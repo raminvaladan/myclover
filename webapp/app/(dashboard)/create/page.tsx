@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import DateTimePicker from './DateTimePicker'
+import LottieIcon from '@/components/LottieIcon'
 
 interface Category { id: string; name: string; slug: string; icon: string }
 interface WinnerConfig { place: number; percent: number }
@@ -116,23 +117,14 @@ export default function CreateLotteryPage() {
   const handlePublish = async () => {
     setError(''); setLoading(true)
     try {
-      const supabase = createClient()
       if (coverFile) {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (!user) throw new Error('Session expired — please sign in again')
-        const ext = (coverFile.name.split('.').pop() || 'jpg').toLowerCase()
-        const path = `${user.id}/${lotteryId}.${ext}`
-        const { error: upErr } = await supabase.storage
-          .from('lottery-images')
-          .upload(path, coverFile, { upsert: true, cacheControl: '3600', contentType: coverFile.type })
-        if (upErr) throw new Error(`Upload failed: ${upErr.message}`)
-        const { data: pub } = supabase.storage.from('lottery-images').getPublicUrl(path)
-        const cacheBusted = `${pub.publicUrl}?v=${Date.now()}`
-        const { error: updErr } = await supabase
-          .from('lotteries')
-          .update({ cover_image: cacheBusted })
-          .eq('id', lotteryId)
-        if (updErr) throw new Error(`Could not save image: ${updErr.message}`)
+        // upload server-side (service role) → avoids storage RLS and saves the URL
+        const fd = new FormData()
+        fd.append('lotteryId', lotteryId)
+        fd.append('file', coverFile)
+        const res = await fetch('/api/lottery-cover', { method: 'POST', body: fd })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(`Upload failed: ${data.error || res.statusText}`)
       }
       await apiCall('POST', `/lottery/creator/${lotteryId}/publish`, {})
       router.push('/dashboard?tab=manage')
@@ -348,7 +340,9 @@ export default function CreateLotteryPage() {
                       style={{ width: '100%', maxHeight: 320, objectFit: 'cover', display: 'block' }} />
                   ) : (
                     <div className="py-10 px-4">
-                      <div style={{ fontSize: 40, marginBottom: 8 }}>🖼️</div>
+                      <div className="flex justify-center" style={{ marginBottom: 6 }}>
+                        <LottieIcon src="/lottie/upload_image.json" style={{ width: 96, height: 96 }} />
+                      </div>
                       <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>Click to upload an image</p>
                       <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>or drag &amp; drop</p>
                     </div>
@@ -364,9 +358,11 @@ export default function CreateLotteryPage() {
                   <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {coverFile?.name}
                   </span>
-                  <button onClick={() => onPickFile(null)} className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--error)', cursor: 'pointer' }}>
-                    Remove
+                  <button onClick={() => onPickFile(null)} aria-label="Remove image"
+                    className="inline-flex items-center justify-center rounded-lg transition-transform hover:-translate-y-0.5"
+                    style={{ width: 34, height: 34, background: 'linear-gradient(135deg,#E0573E,#9E2B17)', boxShadow: '0 4px 12px rgba(158,43,23,0.3)', cursor: 'pointer' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/icons/delete.png" alt="" width={17} height={17} style={{ display: 'block' }} />
                   </button>
                 </div>
               )}
