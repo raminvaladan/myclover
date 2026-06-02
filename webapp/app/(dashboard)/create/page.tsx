@@ -359,10 +359,17 @@ export default function CreateLotteryPage() {
                     {coverFile?.name}
                   </span>
                   <button onClick={() => onPickFile(null)} aria-label="Remove image"
-                    className="inline-flex items-center justify-center rounded-lg transition-transform hover:-translate-y-0.5"
-                    style={{ width: 34, height: 34, background: 'linear-gradient(135deg,#E0573E,#9E2B17)', boxShadow: '0 4px 12px rgba(158,43,23,0.3)', cursor: 'pointer' }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/icons/delete.png" alt="" width={17} height={17} style={{ display: 'block' }} />
+                    className="inline-flex items-center justify-center transition-transform hover:scale-110"
+                    style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}>
+                    {/* the delete glyph itself takes a red gradient (logo-black-style alpha mask) */}
+                    <span aria-hidden style={{
+                      display: 'block', width: 22, height: 22,
+                      background: 'linear-gradient(135deg,#E0573E,#9E2B17)',
+                      WebkitMaskImage: 'url(/icons/delete.png)', maskImage: 'url(/icons/delete.png)',
+                      WebkitMaskSize: 'contain', maskSize: 'contain',
+                      WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+                      WebkitMaskPosition: 'center', maskPosition: 'center',
+                    }} />
                   </button>
                 </div>
               )}
