@@ -12,6 +12,29 @@ const LOTTIE_RUNNING = '/lottie/lottery_time.json'
 const LOTTIE_CLOSED = '/lottie/closed.json'
 const LOTTIE_BUY = '/lottie/buy_ticket.json'
 const LOTTIE_COINS = '/lottie/coinsbox.json'
+const LOTTIE_PREMIUM = '/lottie/Premium.json'
+const LOTTIE_REWARDS = '/lottie/rewards.json'
+
+// rank medallion — the brand clover (logo-black) used as an alpha mask so it
+// takes a per-rank metallic gradient: gold · silver · copper · green (4th+).
+function rankGradient(place: number): string {
+  if (place === 1) return 'linear-gradient(135deg,#F7E08A,#C79226)'
+  if (place === 2) return 'linear-gradient(135deg,#EDEEF2,#9BA1AC)'
+  if (place === 3) return 'linear-gradient(135deg,#E7A977,#A85C2E)'
+  return 'linear-gradient(135deg,#3E8C68,#1C3F2A)'
+}
+function RankLogo({ place, size = 26 }: { place: number; size?: number }) {
+  return (
+    <div aria-hidden style={{
+      width: size, height: size, flexShrink: 0,
+      background: rankGradient(place),
+      WebkitMaskImage: 'url(/logo-black.png)', maskImage: 'url(/logo-black.png)',
+      WebkitMaskSize: 'contain', maskSize: 'contain',
+      WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+      WebkitMaskPosition: 'center', maskPosition: 'center',
+    }} />
+  )
+}
 
 interface Lottery {
   id: string
@@ -458,24 +481,24 @@ export default function LotteryDetailPage() {
                 {/* referral — link · code · QR (logo-in-QR + brand gradient), auto per lottery */}
                 <div className="mt-5 pt-4" style={{ borderTop: '1px dashed var(--border)' }}>
                   <div className="flex items-center gap-1.5 mb-3">
-                    <span style={{ fontSize: 13 }}>🔗</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/icons/link.png" alt="" width={16} height={16} style={{ display: 'block' }} />
                     <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>SHARE &amp; REFER</p>
                   </div>
                   <div className="flex gap-3">
-                    {/* QR */}
-                    <div className="rounded-2xl p-2 flex-shrink-0 flex items-center justify-center"
-                      style={{ background: '#fff', border: '1px solid var(--border)', boxShadow: '0 4px 14px rgba(28,63,42,0.10)' }}>
+                    {/* QR — sits directly on the ticket (no white card) */}
+                    <div className="flex-shrink-0 flex items-center justify-center">
                       {refLink ? (
                         <QRCodeSVG
                           value={refLink}
-                          size={104}
+                          size={110}
                           level="H"
-                          bgColor="#ffffff"
+                          bgColor="transparent"
                           fgColor="url(#qrGrad)"
-                          imageSettings={{ src: '/logo-black.png', height: 26, width: 26, excavate: true }}
+                          imageSettings={{ src: '/logo-black.png', height: 28, width: 28, excavate: true }}
                         />
                       ) : (
-                        <div className="rounded-lg animate-pulse" style={{ width: 104, height: 104, background: 'var(--bg-input)' }} />
+                        <div className="rounded-lg animate-pulse" style={{ width: 110, height: 110, background: 'var(--bg-input)' }} />
                       )}
                     </div>
                     {/* link + code */}
@@ -520,16 +543,18 @@ export default function LotteryDetailPage() {
             {/* ── Prize distribution ── */}
             {lottery.winners_config?.length > 0 && (
               <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>🏅 PRIZE DISTRIBUTION</p>
+                <div className="flex items-center gap-2 mb-3">
+                  <LottieIcon src={LOTTIE_PREMIUM} style={{ width: 34, height: 34, flexShrink: 0 }} />
+                  <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>PRIZE DISTRIBUTION</p>
+                </div>
                 <div className="space-y-2">
                   {lottery.winners_config.slice(0, 6).map((w, i) => {
                     const place = w.place ?? i + 1
-                    const medal = place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : '🎖'
                     const amount = w.percent != null ? prizePool * w.percent / 100 : 0
                     return (
                       <div key={`pd-${i}-${place}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5"
                         style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-                        <span style={{ fontSize: 18 }}>{medal}</span>
+                        <RankLogo place={place} size={26} />
                         <span className="text-sm font-medium flex-1">{place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : `${place}th`} Place</span>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-md" style={{ background: 'rgba(199,146,38,0.12)', color: 'var(--gold)' }}>{w.percent != null ? `${w.percent}%` : '—'}</span>
                         <span style={{ color: 'var(--success)' }}><Usdt n={amount} size={13} /></span>
@@ -609,8 +634,7 @@ export default function LotteryDetailPage() {
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
-                        style={{ background: 'rgba(46,107,80,0.15)', border: '1px solid rgba(46,107,80,0.25)' }}>💎</div>
+                      <LottieIcon src={LOTTIE_REWARDS} style={{ width: 38, height: 38, flexShrink: 0 }} />
                       <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Lottery Wallet · On-Chain</span>
                     </div>
                     <div className="flex items-center gap-1.5">
