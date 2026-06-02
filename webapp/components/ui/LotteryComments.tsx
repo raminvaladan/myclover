@@ -3,6 +3,9 @@
 import { useEffect, useState, useRef } from 'react'
 import { commentApi } from '@/lib/api'
 import { createClient } from '@/lib/supabase/client'
+import LottieIcon from '@/components/LottieIcon'
+
+const LOTTIE_MESSAGE = '/lottie/message.json'
 
 interface CommentUser {
   username: string
@@ -248,11 +251,8 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
       style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: '0 1px 2px rgba(28,63,42,0.04), 0 8px 24px rgba(28,63,42,0.06)' }}>
 
       {/* Header */}
-      <div className="flex items-center gap-2.5 mb-5">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0"
-          style={{ background: 'linear-gradient(135deg, rgba(46,107,80,0.12), rgba(199,146,38,0.12))', border: '1px solid var(--border)' }}>
-          💬
-        </div>
+      <div className="flex items-center gap-2 mb-5">
+        <LottieIcon src={LOTTIE_MESSAGE} style={{ width: 36, height: 36, flexShrink: 0 }} />
         <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>Comments</h3>
         {totalCount > 0 && (
           <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
@@ -320,10 +320,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
         </div>
       ) : comments.length === 0 ? (
         <div className="text-center py-10">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3"
-            style={{ background: 'linear-gradient(135deg, rgba(46,107,80,0.10), rgba(199,146,38,0.10))', border: '1px solid var(--border)' }}>
-            🗨️
-          </div>
+          <LottieIcon src={LOTTIE_MESSAGE} style={{ width: 84, height: 84, margin: '0 auto 10px' }} />
           <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>No comments yet</p>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Be the first to share your thoughts 🍀</p>
         </div>

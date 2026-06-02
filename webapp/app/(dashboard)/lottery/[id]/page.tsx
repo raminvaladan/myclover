@@ -422,7 +422,7 @@ export default function LotteryDetailPage() {
                   <div className="relative z-10 flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <LottieIcon src={LOTTIE_COINS} style={{ width: 24, height: 24, flexShrink: 0 }} />
+                        <LottieIcon src={LOTTIE_COINS} style={{ width: 36, height: 36, flexShrink: 0 }} />
                         <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Prize Pool ({lottery.winners_percent}%)</p>
                       </div>
                       <div className="mt-1 flex items-center" style={{ color: 'var(--gold)' }}>
@@ -634,7 +634,7 @@ export default function LotteryDetailPage() {
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
-                      <LottieIcon src={LOTTIE_REWARDS} style={{ width: 38, height: 38, flexShrink: 0 }} />
+                      <LottieIcon src={LOTTIE_REWARDS} style={{ width: 56, height: 56, flexShrink: 0 }} />
                       <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Lottery Wallet · On-Chain</span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -717,9 +717,13 @@ export default function LotteryDetailPage() {
         {/* On-Chain Transactions */}
         <div className="rounded-2xl overflow-hidden mt-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-            <div>
-              <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>🔗 ON-CHAIN TRANSACTIONS</p>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>Verified on TRON blockchain — public data</p>
+            <div className="flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icons/order_history.png" alt="" width={24} height={24} style={{ display: 'block', flexShrink: 0 }} />
+              <div>
+                <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>ON-CHAIN TRANSACTIONS</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>Verified on TRON blockchain — tap to view on Tronscan</p>
+              </div>
             </div>
             <div className="flex items-center gap-1.5">
               {walletLoading
@@ -739,8 +743,11 @@ export default function LotteryDetailPage() {
             </div>
           ) : (
             txs.map((tx, i) => (
-              <div key={tx.tx_hash} className="flex items-center gap-3 px-5 py-4"
-                style={{ borderBottom: i < txs.length - 1 ? '1px solid var(--border)' : 'none' }}>
+              <a key={tx.tx_hash}
+                href={`https://nile.tronscan.org/#/transaction/${tx.tx_hash}`}
+                target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+                style={{ borderBottom: i < txs.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-sm"
                   style={{ background: tx.direction === 'in' ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)' }}>
                   {tx.direction === 'in' ? (tx.is_platform_user ? '🎫' : '🔗') : '↑'}
@@ -757,8 +764,9 @@ export default function LotteryDetailPage() {
                       {tx.direction === 'in' ? 'received' : 'sent'}
                     </span>
                   </div>
-                  <p className="text-xs font-mono" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
+                  <p className="text-xs font-mono flex items-center gap-1" style={{ color: 'var(--accent)', opacity: 0.85 }}>
                     {shortHash(tx.tx_hash)}
+                    <span aria-hidden style={{ fontSize: 11 }}>↗</span>
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
                     {fmtDate(tx.timestamp)}
@@ -770,7 +778,7 @@ export default function LotteryDetailPage() {
                   </p>
                   <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>USDT</p>
                 </div>
-              </div>
+              </a>
             ))
           )}
         </div>
