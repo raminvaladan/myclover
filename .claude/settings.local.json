@@ -32,6 +32,11 @@
             "type": "command",
             "statusMessage": "Loading lottery-app standing review task",
             "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Standing task for the lottery-app project: before other work this session, first review GitHub repo status (run: git status; and gh via \\\"C:/Program Files/GitHub CLI/gh.exe\\\" repo view ramdev155/lottery-app) and then review Supabase health/advisors (project hqgpmgdfwzajmsgdoxab via the Supabase MCP get_advisors and list_tables), then give the user a brief status summary. If the user opens with a specific task, do this quick review first, then proceed.\"}}'"
+          },
+          {
+            "type": "command",
+            "statusMessage": "Loading lottery-app post-change workflow",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Standing post-change workflow for the lottery-app project: AFTER making ANY change to the project, before treating the task as done, perform these steps IN ORDER: (1) update .lotto_context.md to reflect what changed; (2) check README.txt and update it only if the change affects it, otherwise skip; (3) ALWAYS as the FINAL step, git add the changed files and git commit with a clear, descriptive message. Step 3 (commit) is mandatory and must come last. Commit only -- do NOT push unless the user explicitly asks.\"}}'"
           }
         ]
       }
