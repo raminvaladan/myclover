@@ -771,9 +771,11 @@ export default function LotteryDetailPage() {
                 target="_blank" rel="noopener noreferrer"
                 className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
                 style={{ borderBottom: i < txs.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-sm"
-                  style={{ background: tx.direction === 'in' ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)' }}>
-                  {tx.direction === 'in' ? (tx.is_platform_user ? '🎫' : '🔗') : '↑'}
+                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
+                  style={tx.is_platform_user
+                    ? { background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }
+                    : { background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>
+                  {tx.is_platform_user ? (tx.counterparty_username?.[0]?.toUpperCase() ?? '?') : '?'}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
@@ -795,11 +797,15 @@ export default function LotteryDetailPage() {
                     {fmtDate(tx.timestamp)}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold" style={{ color: tx.direction === 'in' ? 'var(--success)' : 'var(--error)' }}>
-                    {tx.direction === 'in' ? '+' : '-'}{tx.amount_usdt.toFixed(2)}
-                  </p>
-                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>USDT</p>
+                <div className="text-right flex-shrink-0">
+                  <div className="flex items-center gap-1 justify-end">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/icons/usdt.png" alt="USDT" width={15} height={15} style={{ display: 'block' }} />
+                    <p className="text-sm font-bold" style={{ color: tx.direction === 'in' ? 'var(--success)' : 'var(--error)' }}>
+                      {tx.direction === 'in' ? '+' : '-'}{tx.amount_usdt.toFixed(2)}
+                    </p>
+                  </div>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>USDT</p>
                 </div>
               </a>
             ))
