@@ -370,9 +370,12 @@ export default function CreateLotteryPage() {
 
             <div className="rounded-xl p-3 text-xs"
               style={{ background: 'rgba(46, 107, 80,0.04)', border: '1px solid rgba(46, 107, 80,0.1)' }}>
-              <p style={{ color: 'var(--text-secondary)' }}>
-                🚀 Publishing creates the lottery wallet and makes it live. You can skip the image and add it later.
-              </p>
+              <div className="flex items-start gap-2">
+                <LottieIcon src="/lottie/warning.json" style={{ width: 28, height: 28, flexShrink: 0 }} />
+                <p style={{ color: 'var(--text-secondary)' }}>
+                  Publishing creates the lottery wallet and makes it live. You can skip the image and add it later.
+                </p>
+              </div>
             </div>
 
             <div className="flex gap-3">
@@ -386,7 +389,12 @@ export default function CreateLotteryPage() {
                   background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff',
                   cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
                 }}>
-                {loading ? (coverFile ? '⏳ Uploading…' : '⏳ Publishing…') : '🚀 Publish Lottery'}
+                {loading ? (coverFile ? '⏳ Uploading…' : '⏳ Publishing…') : (
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <LottieIcon src="/lottie/warning.json" style={{ width: 22, height: 22, flexShrink: 0 }} />
+                    Publish Lottery
+                  </span>
+                )}
               </button>
             </div>
             {!coverFile && (
