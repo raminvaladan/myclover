@@ -389,12 +389,7 @@ export default function CreateLotteryPage() {
                   background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff',
                   cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
                 }}>
-                {loading ? (coverFile ? '⏳ Uploading…' : '⏳ Publishing…') : (
-                  <span className="inline-flex items-center justify-center gap-2">
-                    <LottieIcon src="/lottie/warning.json" style={{ width: 22, height: 22, flexShrink: 0 }} />
-                    Publish Lottery
-                  </span>
-                )}
+                {loading ? (coverFile ? '⏳ Uploading…' : '⏳ Publishing…') : 'Publish Lottery'}
               </button>
             </div>
             {!coverFile && (
