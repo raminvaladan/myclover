@@ -8,7 +8,6 @@ export type NotificationType =
   | 'ticket_purchased'
   | 'lottery_won'
   | 'lottery_closed'
-  | 'lottery_refunded'
   | 'lottery_ticket_sold'
   | 'new_follower'
   | 'subscription_activated'
@@ -105,21 +104,6 @@ export class NotificationService {
     })
   }
 
-  async notifyLotteryRefunded(
-    userId: string,
-    lotteryTitle: string,
-    lotteryId: string,
-    refundUsdt: number,
-  ) {
-    await this.send({
-      userId,
-      type: 'lottery_refunded',
-      title: '↩️ Lottery Refunded',
-      body: `"${lotteryTitle}" did not reach its target. ${refundUsdt.toFixed(2)} USDT will be refunded.`,
-      data: { lottery_id: lotteryId, refund_usdt: refundUsdt },
-    })
-  }
-
   async notifyTicketSold(
     creatorId: string,
     lotteryTitle: string,
@@ -136,10 +120,10 @@ export class NotificationService {
     })
   }
 
-  // notify همه شرکت‌کنندگان یه لاتاری (closed یا refunded)
+  // notify همه شرکت‌کنندگان یه لاتاری (مثلاً closed)
   async notifyAllParticipants(
     lotteryId: string,
-    type: Extract<NotificationType, 'lottery_closed' | 'lottery_refunded'>,
+    type: Extract<NotificationType, 'lottery_closed'>,
     title: string,
     body: string,
     data?: Record<string, unknown>,

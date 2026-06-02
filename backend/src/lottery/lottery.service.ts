@@ -290,8 +290,17 @@ export class LotteryService {
   async cancelLottery(creatorId: string, lotteryId: string) {
     const lottery = await this.assertOwner(creatorId, lotteryId)
     if (!['draft', 'active'].includes(lottery.status)) throw new BadRequestException('Cannot cancel a lottery in this state')
+    // Once a lottery has participants it can no longer be cancelled — it must run
+    // to its draw (there are no refunds). Only empty (or draft) lotteries can be cancelled.
+    if (lottery.status === 'active') {
+      const { count } = await this.supabase
+        .from('lottery_tickets')
+        .select('id', { count: 'exact', head: true })
+        .eq('lottery_id', lotteryId)
+      if ((count ?? 0) > 0)
+        throw new BadRequestException('Cannot cancel: this lottery already has participants and will be drawn at its end time.')
+    }
     await this.supabase.from('lotteries').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
-    if (lottery.status === 'active') await this.refundTickets(lotteryId, lottery.title)
     return { message: 'Lottery cancelled' }
   }
 
@@ -301,26 +310,34 @@ export class LotteryService {
     await this.supabase.from('lotteries').update({ status: 'drawing', updated_at: new Date().toISOString() }).eq('id', lotteryId)
     const { data: tickets } = await this.supabase.from('lottery_tickets').select('id, user_id, referral_entries').eq('lottery_id', lotteryId)
     if (!tickets || tickets.length === 0) {
-      await this.supabase.from('lotteries').update({ status: 'refunded', updated_at: new Date().toISOString() }).eq('id', lotteryId)
+      // No participants → nobody paid, so just cancel (no refunds).
+      await this.supabase.from('lotteries').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
       return
     }
     const pool: { id: string; user_id: string }[] = []
     for (const t of tickets) for (let i = 0; i < t.referral_entries; i++) pool.push({ id: t.id, user_id: t.user_id })
+    // Cap winners at the number of participants — everyone wins when fewer than configured.
+    const effectiveWinnerCount = Math.min(lottery.winner_count, new Set(tickets.map((t: { user_id: string }) => t.user_id)).size)
     const winners: { ticket_id: string; user_id: string; place: number }[] = []
     const usedUsers = new Set<string>()
     for (const entry of [...pool].sort(() => Math.random() - 0.5)) {
-      if (winners.length >= lottery.winner_count) break
+      if (winners.length >= effectiveWinnerCount) break
       if (usedUsers.has(entry.user_id)) continue
       winners.push({ ticket_id: entry.id, user_id: entry.user_id, place: winners.length + 1 })
       usedUsers.add(entry.user_id)
     }
     const prizePool = Math.floor(lottery.total_collected * (lottery.winners_percent / 100))
+    // Re-normalize percentages across actual winners so the full prize pool is distributed.
+    const cfgPercentFor = (place: number) =>
+      lottery.winners_config.find((c: { place: number }) => c.place === place)?.percent ?? Math.floor(100 / effectiveWinnerCount)
+    const percentSum = winners.reduce((s, w) => s + cfgPercentFor(w.place), 0) || 1
     for (const winner of winners) {
-      const config = lottery.winners_config.find((c: { place: number }) => c.place === winner.place)
-      const percent = config?.percent ?? Math.floor(100 / lottery.winner_count)
+      const cfgPercent = cfgPercentFor(winner.place)
       await this.supabase.from('lottery_winners').insert({
         lottery_id: lotteryId, user_id: winner.user_id, ticket_id: winner.ticket_id,
-        place: winner.place, prize_amount: Math.floor(prizePool * (percent / 100)), prize_percent: percent,
+        place: winner.place,
+        prize_amount: Math.floor(prizePool * cfgPercent / percentSum),
+        prize_percent: Math.round(cfgPercent / percentSum * 100),
       })
     }
     await this.supabase.from('lotteries')
@@ -353,84 +370,4 @@ export class LotteryService {
       .eq('lottery_id', lotteryId).eq('user_id', userId).order('purchased_at', { ascending: false }).limit(1)
   }
 
-  private async refundTickets(lotteryId: string, lotteryTitle?: string) {
-    const { data: lottery } = await this.supabase.from('lotteries')
-      .select('ticket_price, title, lottery_wallet_address, lottery_wallet_id').eq('id', lotteryId).single()
-    if (!lottery) return
-    const title = lotteryTitle ?? lottery.title
-    const { data: tickets } = await this.supabase.from('lottery_tickets').select('id, user_id, transaction_id').eq('lottery_id', lotteryId)
-    if (!tickets || tickets.length === 0) {
-      await this.supabase.from('lotteries').update({ status: 'refunded', updated_at: new Date().toISOString() }).eq('id', lotteryId)
-      return
-    }
-    const refundAmountUsdt = lottery.ticket_price / 1_000_000
-    const PLATFORM_FEE_WALLET_ID = process.env.PLATFORM_FEE_WALLET_ID || ''
-    const PLATFORM_FEE_WALLET_ADDRESS = process.env.PLATFORM_FEE_WALLET_ADDRESS || ''
-    if (PLATFORM_FEE_WALLET_ID && lottery.lottery_wallet_address) {
-      try {
-        await this.walletCall('/transfer/trx', {
-          from_wallet_id: PLATFORM_FEE_WALLET_ID, from_wallet_address: PLATFORM_FEE_WALLET_ADDRESS,
-          to_address: lottery.lottery_wallet_address, amount_sun: tickets.length * 3_000_000,
-        })
-        await new Promise(r => setTimeout(r, 3000))
-      } catch (e) { this.logger.error(`Failed to fund lottery wallet with TRX: ${e}`) }
-    }
-    for (const t of tickets) {
-      const { data: existing } = await this.supabase.from('refund_claims').select('id, status')
-        .eq('lottery_id', lotteryId).eq('user_id', t.user_id).maybeSingle()
-      if (existing?.status === 'completed') continue
-      const { data: userWallet } = await this.supabase.from('wallets').select('id, deposit_address')
-        .eq('user_id', t.user_id).eq('is_active', true).single()
-      if (!userWallet) continue
-      let hasTrx = false
-      try {
-        const balRes = await fetch(`${this.WALLET_SERVICE}/api/v1/wallets/address/${userWallet.deposit_address}/balance`,
-          { headers: { 'X-Internal-Key': this.WALLET_KEY } })
-        if (balRes.ok) { const bal = await balRes.json(); hasTrx = (bal.trx_balance ?? 0) >= 10 }
-      } catch {}
-      if (!hasTrx) {
-        if (!existing) await this.supabase.from('refund_claims').insert({
-          lottery_id: lotteryId, user_id: t.user_id, ticket_id: t.id,
-          refund_amount: lottery.ticket_price, status: 'pending',
-          failure_reason: 'Insufficient TRX for network fee.',
-        })
-        this.notificationService.send({
-          userId: t.user_id, type: 'lottery_refunded',
-          title: '↩️ Refund Pending — Action Required',
-          body: `"${title}" refund needs TRX for fees. Add TRX and claim your ${refundAmountUsdt.toFixed(2)} USDT.`,
-          data: { lottery_id: lotteryId, refund_amount_usdt: refundAmountUsdt, needs_trx: true },
-        }).catch(() => {})
-        continue
-      }
-      try {
-        const transfer = await this.walletCall('/transfer/usdt', {
-          from_wallet_id: lottery.lottery_wallet_id, from_wallet_address: lottery.lottery_wallet_address,
-          to_address: userWallet.deposit_address, amount_usdt: refundAmountUsdt,
-        })
-        if (t.transaction_id) await this.supabase.from('transactions')
-          .update({ status: 'refunded', refunded_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-          .eq('id', t.transaction_id)
-        await this.supabase.from('transactions').insert({
-          user_id: t.user_id, wallet_id: userWallet.id, type: 'refund', status: 'completed',
-          amount: lottery.ticket_price, currency: 'USDT', network: 'tron_nile',
-          from_address: lottery.lottery_wallet_address, to_address: userWallet.deposit_address,
-          tx_hash: transfer.tx_hash, lottery_id: lotteryId, note: `↩️ Refund — ${title}`,
-          confirmed_at: new Date().toISOString(),
-        })
-        await this.supabase.from('refund_claims').upsert({
-          lottery_id: lotteryId, user_id: t.user_id, ticket_id: t.id,
-          refund_amount: lottery.ticket_price, status: 'completed',
-          tx_hash: transfer.tx_hash, completed_at: new Date().toISOString(),
-        }, { onConflict: 'lottery_id,user_id' })
-        this.notificationService.notifyLotteryRefunded(t.user_id, title, lotteryId, refundAmountUsdt).catch(() => {})
-      } catch (err) {
-        this.logger.error(`Refund failed for user ${t.user_id}:`, err)
-        await this.supabase.from('refund_claims').upsert({
-          lottery_id: lotteryId, user_id: t.user_id, ticket_id: t.id,
-          refund_amount: lottery.ticket_price, status: 'failed', failure_reason: String(err),
-        }, { onConflict: 'lottery_id,user_id' })
-      }
-    }
-    await this.supabase.from('lotteries').update({ status: 'refunded', updated_at: new Date().toISOString() }).eq('id', lotteryId)
-  }
 }

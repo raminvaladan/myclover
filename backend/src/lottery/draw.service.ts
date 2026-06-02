@@ -140,15 +140,10 @@ export class DrawService {
       .eq('lottery_id', lotteryId)
 
     if (!tickets || tickets.length === 0) {
-      await this.supabase.from('lotteries').update({ status: 'refunded' }).eq('id', lotteryId)
-      // notify همه شرکت‌کنندگان (اگه کسی بود)
-      await this.notificationService.notifyAllParticipants(
-        lotteryId, 'lottery_refunded',
-        '↩️ Lottery Refunded',
-        `"${lottery.title}" had no participants and was refunded.`,
-        { lottery_id: lotteryId },
-      )
-      throw new BadRequestException('No tickets sold — lottery refunded')
+      // No participants → nobody paid, so the lottery is simply cancelled (no refunds).
+      await this.supabase.from('lotteries').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
+      this.logger.log(`Lottery ${lotteryId} cancelled — no participants`)
+      throw new BadRequestException('No tickets sold — lottery cancelled')
     }
 
     const participants: Participant[] = tickets.map((t: any) => ({
@@ -157,9 +152,12 @@ export class DrawService {
       points: t.users?.points ?? 0,
     }))
 
-    this.logger.log(`Participants: ${participants.length} | Winners needed: ${lottery.winner_count}`)
+    // If there are fewer participants than configured winners, everyone wins:
+    // draw only as many winners as there are participants.
+    const effectiveWinnerCount = Math.min(lottery.winner_count, participants.length)
+    this.logger.log(`Participants: ${participants.length} | Winners configured: ${lottery.winner_count} | Drawing: ${effectiveWinnerCount}`)
 
-    const drawResult = fairDraw(participants, lottery.winner_count)
+    const drawResult = fairDraw(participants, effectiveWinnerCount)
     this.logger.log(`Draw seed: ${drawResult.seed}`)
 
     const totalSun = lottery.total_collected
@@ -268,13 +266,20 @@ export class DrawService {
     }
 
     // ── پرداخت به برندگان ────────────────────────────────────────────────────
+    // Re-normalize the configured place percentages across the winners actually
+    // drawn, so the FULL prize pool is paid out even when fewer participants than
+    // configured winners showed up (keeps the relative split, no funds stranded).
+    const cfgPercentFor = (place: number) =>
+      (lottery.winners_config as any[]).find(c => c.place === place)?.percent ?? Math.floor(100 / effectiveWinnerCount)
+    const percentSum = drawResult.winners.reduce((s, w) => s + cfgPercentFor(w.place), 0) || 1
+
     const winnerResults: any[] = []
     const winnerUserIds = new Set<string>()
 
     for (const winner of drawResult.winners) {
-      const config = (lottery.winners_config as any[]).find(c => c.place === winner.place)
-      const percent = config?.percent ?? Math.floor(100 / lottery.winner_count)
-      const prizeSun = Math.floor(prizePoolSun * percent / 100)
+      const cfgPercent = cfgPercentFor(winner.place)
+      const percent = Math.round(cfgPercent / percentSum * 100) // effective % of the prize pool
+      const prizeSun = Math.floor(prizePoolSun * cfgPercent / percentSum)
 
       const { data: winnerWallet } = await this.supabase
         .from('wallets').select('id, deposit_address')

@@ -14,7 +14,6 @@ interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: numb
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string }
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
-interface RefundClaimData { id: string; lottery_id: string; refund_amount: number; status: string; failure_reason: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
 interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null }
 
@@ -33,9 +32,7 @@ export default function DashboardPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
   const [pendingClaims, setPendingClaims] = useState<PrizeClaimData[]>([])
-  const [pendingRefunds, setPendingRefunds] = useState<RefundClaimData[]>([])
   const [claimingId, setClaimingId] = useState<string | null>(null)
-  const [claimingRefundId, setClaimingRefundId] = useState<string | null>(null)
   const [myLotteries, setMyLotteries] = useState<MyLottery[]>([])
   const [activeLotteries, setActiveLotteries] = useState<ActiveLottery[]>([])
   const [loading, setLoading] = useState(true)
@@ -103,14 +100,12 @@ export default function DashboardPage() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    const [{ data: tickets }, { data: claims }, { data: refunds }] = await Promise.all([
+    const [{ data: tickets }, { data: claims }] = await Promise.all([
       supabase.from('lottery_tickets').select('id,ticket_number,purchased_at,lottery_id,lotteries(id,title,status,ends_at,ticket_price)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
       supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
-      supabase.from('refund_claims').select('id,lottery_id,refund_amount,status,failure_reason,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
     ])
     setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null })) as unknown as UserTicketData[])
     setPendingClaims((claims ?? []).map((c: Record<string, unknown>) => ({ id: String(c.id), lottery_id: String(c.lottery_id), prize_amount: Number(c.prize_amount), status: String(c.status), created_at: String(c.created_at), lottery: c.lotteries ? (Array.isArray(c.lotteries) ? c.lotteries[0] : c.lotteries) : { title: '' } })) as unknown as PrizeClaimData[])
-    setPendingRefunds((refunds ?? []).map((r: Record<string, unknown>) => ({ id: String(r.id), lottery_id: String(r.lottery_id), refund_amount: Number(r.refund_amount), status: String(r.status), failure_reason: String(r.failure_reason ?? ''), created_at: String(r.created_at), lottery: r.lotteries ? (Array.isArray(r.lotteries) ? r.lotteries[0] : r.lotteries) : { title: '' } })) as unknown as RefundClaimData[])
   }
   const loadLotteries = async () => {
     // Browse all public lotteries (active + closed) via service-role API so we get
@@ -135,27 +130,6 @@ export default function DashboardPage() {
   const handleClaim = async (claimId: string) => {
     setClaimingId(claimId)
     try { const res = await fetch('/api/claim-prize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_id: claimId }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Claim failed'); alert(`✓ Prize claimed! TX: ${data.tx_hash?.slice(0, 12)}...`); loadTickets(); loadData() } catch (e: unknown) { alert(`❌ ${(e as Error).message}`) } finally { setClaimingId(null) }
-  }
-  const handleClaimRefund = async (claimId: string) => {
-    setClaimingRefundId(claimId)
-    try {
-      const res = await fetch('/api/claim-refund', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_id: claimId }) })
-      const data = await res.json()
-      if (!res.ok) {
-        if (data.needs_trx) {
-          // اطلاعات بیشتر برای UI ذخیره کن
-          setPendingRefunds(prev => prev.map(r =>
-            r.id === claimId ? { ...r, failure_reason: data.error } : r
-          ))
-          return
-        }
-        throw new Error(data.error || 'Refund failed')
-      }
-      // موفق — از لیست حذف کن
-      setPendingRefunds(prev => prev.filter(r => r.id !== claimId))
-      loadData()
-    } catch (e: unknown) { alert(`❌ ${(e as Error).message}`) }
-    finally { setClaimingRefundId(null) }
   }
   const handleWithdraw = async () => {
     setWithdrawError(''); setWithdrawSuccess('')
@@ -492,105 +466,6 @@ export default function DashboardPage() {
                     </button>
                   </div>
                 ))}
-              </div>
-            )}
-
-            {/* Refund claims */}
-            {pendingRefunds.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>REFUND PENDING</p>
-                {pendingRefunds.map(refund => {
-                  const needsTrx = refund.failure_reason?.includes('TRX') || refund.failure_reason?.includes('Insufficient')
-                  const isProcessing = claimingRefundId === refund.id
-                  return (
-                    <div key={refund.id} className="rounded-2xl overflow-hidden"
-                      style={{ background: 'var(--bg-card)', border: `1px solid ${needsTrx ? 'rgba(245,158,11,0.4)' : 'rgba(239,68,68,0.25)'}` }}>
-
-                      {/* Header */}
-                      <div className="flex items-center gap-3 px-4 py-3"
-                        style={{ background: needsTrx ? 'rgba(245,158,11,0.06)' : 'rgba(239,68,68,0.04)', borderBottom: `1px solid ${needsTrx ? 'rgba(245,158,11,0.15)' : 'rgba(239,68,68,0.12)'}` }}>
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0"
-                          style={{ background: needsTrx ? 'rgba(245,158,11,0.15)' : 'rgba(239,68,68,0.1)' }}>
-                          {needsTrx ? '⚡' : '↩️'}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold truncate">{refund.lottery?.title ?? 'Lottery'}</p>
-                          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                            {new Date(refund.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                          </p>
-                        </div>
-                        <div className="text-right flex-shrink-0">
-                          <p className="text-base font-bold" style={{ color: needsTrx ? '#f59e0b' : 'var(--error)' }}>
-                            +{(refund.refund_amount / 1_000_000).toFixed(2)}
-                          </p>
-                          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>USDT</p>
-                        </div>
-                      </div>
-
-                      {/* Body */}
-                      <div className="px-4 py-3 space-y-3">
-                        {needsTrx ? (
-                          <>
-                            {/* Warning */}
-                            <div className="rounded-xl p-3 flex items-start gap-2"
-                              style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
-                              <span className="text-sm flex-shrink-0 mt-0.5">⚠️</span>
-                              <div className="text-xs space-y-1">
-                                <p className="font-semibold" style={{ color: '#f59e0b' }}>TRX Required for Network Fee</p>
-                                <p style={{ color: 'var(--text-secondary)' }}>Your wallet needs at least <strong>10 TRX</strong> to cover the TRON network fee for this refund transfer.</p>
-                              </div>
-                            </div>
-                            {/* Steps */}
-                            <div className="space-y-2">
-                              {[
-                                { n: '1', text: 'Copy your wallet address from the Wallet tab' },
-                                { n: '2', text: 'Send at least 10 TRX from any exchange or wallet' },
-                                { n: '3', text: 'Return here and tap “Claim Refund” below' },
-                              ].map(s => (
-                                <div key={s.n} className="flex items-center gap-2">
-                                  <div className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                                    style={{ background: 'rgba(245,158,11,0.2)', color: '#f59e0b' }}>{s.n}</div>
-                                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{s.text}</p>
-                                </div>
-                              ))}
-                            </div>
-                            {/* Go to wallet shortcut */}
-                            <button onClick={() => setTab('wallet')} className="w-full py-2 rounded-xl text-xs font-medium"
-                              style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b', cursor: 'pointer' }}>
-                              💳 Go to Wallet Tab →
-                            </button>
-                          </>
-                        ) : (
-                          <div className="rounded-xl p-3 text-xs"
-                            style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', color: 'var(--text-secondary)' }}>
-                            Refund is ready to be sent to your wallet.
-                          </div>
-                        )}
-
-                        {/* Claim button */}
-                        <button
-                          onClick={() => handleClaimRefund(refund.id)}
-                          disabled={isProcessing}
-                          className="w-full py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
-                          style={{
-                            background: isProcessing ? 'rgba(100,116,139,0.1)' : needsTrx ? 'linear-gradient(135deg,#d97706,#f59e0b)' : 'linear-gradient(135deg,#dc2626,#ef4444)',
-                            color: isProcessing ? 'var(--text-secondary)' : needsTrx ? '#000' : '#fff',
-                            cursor: isProcessing ? 'not-allowed' : 'pointer',
-                            opacity: isProcessing ? 0.7 : 1,
-                          }}>
-                          {isProcessing ? (
-                            <>
-                              <div className="w-4 h-4 rounded-full border-2 animate-spin" style={{ borderColor: 'rgba(255,255,255,0.3)', borderTopColor: '#fff' }} />
-                              Processing...
-                            </>
-                          ) : (
-                            <>↩️ {needsTrx ? 'I\'ve added TRX — Claim Refund' : 'Claim Refund'} &mdash; {(refund.refund_amount / 1_000_000).toFixed(2)} USDT</>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
               </div>
             )}
 
