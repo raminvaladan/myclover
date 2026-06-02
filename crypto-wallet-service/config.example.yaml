@@ -1,3 +1,6 @@
+# Copy this file to `config.yaml` and fill in real secrets.
+# config.yaml is gitignored — never commit real credentials.
+
 # Server
 server:
   host: "0.0.0.0"
@@ -6,12 +9,12 @@ server:
   read_timeout: 30s
   write_timeout: 30s
 
-# Database - Supabase Session Pooler
+# Database - Supabase Session Pooler (IPv4-friendly; use the pooler host, not db.<ref>.supabase.co)
 database:
   host: "aws-1-eu-central-1.pooler.supabase.com"
   port: "5432"
-  user: "postgres.hqgpmgdfwzajmsgdoxab"
-  password: "lhcbIfCn1AwWxzZZ"
+  user: "postgres.<project-ref>"
+  password: "<DB_PASSWORD>"
   dbname: "postgres"
   sslmode: "require"
   max_open_conns: 10
@@ -27,22 +30,22 @@ redis:
 
 # JWT
 jwt:
-  secret: "change-this-in-production"
+  secret: "<JWT_SECRET>"
   expiry: 24h
   refresh_expiry: 168h
 
 # Encryption
 encryption:
-  key: "change-this-to-a-32-byte-random-key"
-  mnemonic_passphrase: "change-this-in-production"
+  key: "<32_BYTE_RANDOM_KEY>"
+  mnemonic_passphrase: "<MNEMONIC_PASSPHRASE>"
 
 # TRON / TronGrid
 tron:
   network: "nile"
   rpc_url: "https://nile.trongrid.io"
-  api_key: "035e88c1-ff8c-4f77-a858-2dc1382314d7"
+  api_key: "<TRONGRID_API_KEY>"
   usdt_contract: "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf"
   confirmations: 19
 
 # Internal Auth
-internal_api_key: "lottery-internal-secret-2026"
+internal_api_key: "<INTERNAL_API_KEY>"
