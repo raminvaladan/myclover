@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import LotteryCard from '@/components/ui/LotteryCard'
+import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
 
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number }
 interface Wallet { deposit_address: string; network: string }
@@ -12,8 +14,8 @@ interface Transaction { id: string; type: string; status: string; amount: number
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface RefundClaimData { id: string; lottery_id: string; refund_amount: number; status: string; failure_reason: string; created_at: string; lottery: { title: string } }
-interface MyLottery { id: string; title: string; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null }
-interface ActiveLottery { id: string; title: string; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; cover_image: string | null }
+interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
+interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null }
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -48,6 +50,8 @@ export default function DashboardPage() {
   const [buyingId, setBuyingId] = useState<string | null>(null)
   const [buyErrors, setBuyErrors] = useState<Record<string, string>>({})
   const [buySuccess, setBuySuccess] = useState<Record<string, boolean>>({})
+  const [lotteryFilters, setLotteryFilters] = useState<LotteryFilterState>({ ...emptyFilters, status: 'active' })
+  const [manageFilters, setManageFilters] = useState<LotteryFilterState>(emptyFilters)
 
   const loadData = useCallback(async () => {
     const supabase = createClient()
@@ -103,15 +107,19 @@ export default function DashboardPage() {
     setPendingRefunds((refunds ?? []).map((r: Record<string, unknown>) => ({ id: String(r.id), lottery_id: String(r.lottery_id), refund_amount: Number(r.refund_amount), status: String(r.status), failure_reason: String(r.failure_reason ?? ''), created_at: String(r.created_at), lottery: r.lotteries ? (Array.isArray(r.lotteries) ? r.lotteries[0] : r.lotteries) : { title: '' } })) as unknown as RefundClaimData[])
   }
   const loadLotteries = async () => {
-    const supabase = createClient()
-    const { data } = await supabase.from('lotteries').select('id,title,status,type,ticket_price,tickets_sold,ends_at,winner_count,total_collected,creator_id,cover_image').eq('status', 'active').order('created_at', { ascending: false }).limit(20)
-    setActiveLotteries(data ?? [])
+    // Browse all public lotteries (active + closed) via service-role API so we get
+    // creator usernames (users RLS is own-row only). Status filter narrows client-side.
+    try {
+      const res = await fetch('/api/lotteries')
+      const data = await res.json()
+      setActiveLotteries(data.lotteries ?? [])
+    } catch { setActiveLotteries([]) }
   }
   const loadMyLotteries = async () => {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    const { data } = await supabase.from('lotteries').select('id,title,status,type,ticket_price,tickets_sold,ends_at,total_collected,cover_image').eq('creator_id', user.id).order('created_at', { ascending: false })
+    const { data } = await supabase.from('lotteries').select('id,title,description,status,type,ticket_price,tickets_sold,ends_at,total_collected,cover_image,share_code').eq('creator_id', user.id).order('created_at', { ascending: false })
     setMyLotteries(data ?? [])
   }
   const handleCreateWallet = async () => {
@@ -164,6 +172,8 @@ export default function DashboardPage() {
   const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
   const isCreator = profile?.role === 'creator' || profile?.role === 'admin'
+  const filteredActive = filterLotteries(activeLotteries, lotteryFilters)
+  const filteredMine = filterLotteries(myLotteries, manageFilters)
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center">
@@ -194,10 +204,10 @@ export default function DashboardPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-lg mx-auto px-4 pt-4">
+      <div className="px-4 pt-4">
 
         {tab === 'wallet' && (
-          <div className="space-y-4">
+          <div className="space-y-4 max-w-lg mx-auto">
             <div className="rounded-2xl p-6 relative overflow-hidden"
               style={{ background: 'linear-gradient(135deg,#EFF6FF,#F0F9FF)', border: '1px solid #BFDBFE' }}>
               <div className="absolute top-0 right-0 w-48 h-48 pointer-events-none"
@@ -397,46 +407,54 @@ export default function DashboardPage() {
         )}
 
         {tab === 'lotteries' && (
-          <div className="space-y-3">
-            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>ACTIVE LOTTERIES</p>
+          <div className="space-y-4 max-w-6xl mx-auto">
+            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>BROWSE LOTTERIES</p>
+            <LotteryFilterBar value={lotteryFilters} onChange={setLotteryFilters} resultCount={filteredActive.length} showCreator />
             {activeLotteries.length === 0 ? (
               <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No active lotteries</p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No lotteries yet</p>
               </div>
-            ) : activeLotteries.map(l => (
-              <div key={l.id} onClick={() => router.push(`/lottery/${l.id}`)} className="rounded-2xl overflow-hidden cursor-pointer" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                {l.cover_image && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={l.cover_image} alt={l.title} style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }} />
-                )}
-                <div className="p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div><p className="font-semibold">{l.title}</p><p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>⏱ Time based</p></div>
-                  <span className="text-xs px-2 py-1 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.2)' }}>Active</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2 mb-4">
-                  {[{ label: 'Ticket', value: `${fmt(l.ticket_price)} USDT` }, { label: 'Sold', value: l.tickets_sold }, { label: 'Winners', value: l.winner_count }].map(({ label, value }) => (
-                    <div key={label} className="rounded-lg p-2 text-center" style={{ background: 'rgba(0,0,0,0.02)' }}>
-                      <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</p>
-                      <p className="text-sm font-semibold">{value}</p>
-                    </div>
-                  ))}
-                </div>
-                {buyErrors[l.id] && <p className="text-xs px-1 mb-2" style={{ color: 'var(--error)' }}>{buyErrors[l.id]}</p>}
-                <button onClick={e => { e.stopPropagation(); handleBuyTicket(l.id, l.ticket_price, l.creator_id) }}
-                  disabled={buyingId === l.id || authUserId === l.creator_id}
-                  className="w-full py-2.5 rounded-xl text-sm font-semibold"
-                  style={{ background: buySuccess[l.id] ? 'rgba(16,185,129,0.2)' : authUserId === l.creator_id ? 'rgba(100,116,139,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: buySuccess[l.id] ? 'var(--success)' : authUserId === l.creator_id ? 'var(--text-secondary)' : '#fff', border: authUserId === l.creator_id ? '1px solid var(--border)' : 'none', cursor: (buyingId === l.id || authUserId === l.creator_id) ? 'not-allowed' : 'pointer', opacity: buyingId === l.id ? 0.7 : 1 }}>
-                  {buySuccess[l.id] ? '✓ Ticket purchased!' : buyingId === l.id ? 'Processing...' : authUserId === l.creator_id ? 'Your lottery' : `Buy Ticket — ${fmt(l.ticket_price)} USDT`}
-                </button>
-                </div>
+            ) : filteredActive.length === 0 ? (
+              <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <p className="text-2xl mb-2">🔍</p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No lotteries match your filters</p>
               </div>
-            ))}
+            ) : (
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredActive.map(l => (
+                  <LotteryCard
+                    key={l.id}
+                    id={l.id}
+                    title={l.title}
+                    description={l.description}
+                    status={l.status}
+                    type={l.type}
+                    ticketPrice={l.ticket_price}
+                    ticketsSold={l.tickets_sold}
+                    totalCollected={l.total_collected}
+                    endsAt={l.ends_at}
+                    coverImage={l.cover_image}
+                    onClick={() => router.push(`/lottery/${l.id}`)}
+                    footer={l.status !== 'active' ? undefined : (
+                      <>
+                        {buyErrors[l.id] && <p className="text-xs px-1 mb-2" style={{ color: 'var(--error)' }}>{buyErrors[l.id]}</p>}
+                        <button onClick={e => { e.stopPropagation(); handleBuyTicket(l.id, l.ticket_price, l.creator_id) }}
+                          disabled={buyingId === l.id || authUserId === l.creator_id}
+                          className="w-full py-2.5 rounded-xl text-sm font-semibold"
+                          style={{ background: buySuccess[l.id] ? 'rgba(16,185,129,0.2)' : authUserId === l.creator_id ? 'rgba(100,116,139,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: buySuccess[l.id] ? 'var(--success)' : authUserId === l.creator_id ? 'var(--text-secondary)' : '#fff', border: authUserId === l.creator_id ? '1px solid var(--border)' : 'none', cursor: (buyingId === l.id || authUserId === l.creator_id) ? 'not-allowed' : 'pointer', opacity: buyingId === l.id ? 0.7 : 1 }}>
+                          {buySuccess[l.id] ? '✓ Ticket purchased!' : buyingId === l.id ? 'Processing...' : authUserId === l.creator_id ? 'Your lottery' : `Buy Ticket — ${fmt(l.ticket_price)} USDT`}
+                        </button>
+                      </>
+                    )}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {tab === 'tickets' && (
-          <div className="space-y-4">
+          <div className="space-y-4 max-w-lg mx-auto">
             {/* Prize claims */}
             {pendingClaims.length > 0 && (
               <div className="rounded-2xl overflow-hidden" style={{ background: 'rgba(234,179,8,0.05)', border: '1px solid rgba(234,179,8,0.3)' }}>
@@ -579,7 +597,7 @@ export default function DashboardPage() {
         )}
 
         {tab === 'account' && (
-          <div className="space-y-4">
+          <div className="space-y-4 max-w-lg mx-auto">
             <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(135deg,#EEF2FF,#E0E7FF)', border: '1px solid #C7D2FE' }}>
               <div className="flex items-center gap-2 mb-3"><span className="text-lg">⭐</span><span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>LOYALTY POINTS</span></div>
               <div className="flex items-baseline gap-2 mb-4"><span className="text-4xl font-bold" style={{ color: '#a5b4fc' }}>{profile?.points ?? 0}</span><span className="text-sm" style={{ color: 'var(--text-secondary)' }}>pts</span></div>
@@ -611,7 +629,7 @@ export default function DashboardPage() {
         )}
 
         {tab === 'create' && isCreator && (
-          <div className="rounded-2xl p-6" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          <div className="rounded-2xl p-6 max-w-lg mx-auto" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
             <p className="font-semibold mb-1">Create Lottery</p>
             <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>3-step process to launch your lottery</p>
             <div className="space-y-3">
@@ -627,7 +645,7 @@ export default function DashboardPage() {
         )}
 
         {tab === 'manage' && isCreator && (
-          <div className="space-y-3">
+          <div className="space-y-4 max-w-6xl mx-auto">
             <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>MY LOTTERIES</p>
             {myLotteries.length === 0 ? (
               <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
@@ -635,30 +653,36 @@ export default function DashboardPage() {
                 <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>No lotteries yet</p>
                 <button onClick={() => setTab('create')} className="text-sm px-4 py-2 rounded-lg" style={{ background: 'rgba(46, 107, 80,0.15)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)', cursor: 'pointer' }}>Create your first lottery</button>
               </div>
-            ) : myLotteries.map(l => (
-              <div key={l.id} onClick={() => router.push(`/lottery/${l.id}`)}
-                className="rounded-2xl overflow-hidden cursor-pointer transition-shadow hover:shadow-md"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                {l.cover_image && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={l.cover_image} alt={l.title} style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }} />
-                )}
-                <div className="p-5">
-                  <div className="flex items-start justify-between mb-3">
-                    <p className="font-semibold">{l.title}</p>
-                    <span className="text-xs px-2 py-1 rounded-lg" style={{ background: l.status === 'active' ? 'rgba(16,185,129,0.1)' : l.status === 'draft' ? 'rgba(234,179,8,0.1)' : 'rgba(100,116,139,0.1)', color: l.status === 'active' ? 'var(--success)' : l.status === 'draft' ? '#EAB308' : 'var(--text-secondary)' }}>{l.status}</span>
+            ) : (
+              <>
+                <LotteryFilterBar value={manageFilters} onChange={setManageFilters} resultCount={filteredMine.length} />
+                {filteredMine.length === 0 ? (
+                  <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <p className="text-2xl mb-2">🔍</p>
+                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No lotteries match your filters</p>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[{ label: 'Price', value: `${fmt(l.ticket_price)} USDT` }, { label: 'Sold', value: l.tickets_sold }, { label: 'Collected', value: `${fmt(l.total_collected)}` }].map(({ label, value }) => (
-                      <div key={label} className="rounded-lg p-2 text-center" style={{ background: 'rgba(0,0,0,0.02)' }}>
-                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</p>
-                        <p className="text-sm font-semibold">{value}</p>
-                      </div>
+                ) : (
+                  <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                    {filteredMine.map(l => (
+                      <LotteryCard
+                        key={l.id}
+                        id={l.id}
+                        title={l.title}
+                        description={l.description}
+                        status={l.status}
+                        type={l.type}
+                        ticketPrice={l.ticket_price}
+                        ticketsSold={l.tickets_sold}
+                        totalCollected={l.total_collected}
+                        endsAt={l.ends_at}
+                        coverImage={l.cover_image}
+                        onClick={() => router.push(`/lottery/${l.id}`)}
+                      />
                     ))}
                   </div>
-                </div>
-              </div>
-            ))}
+                )}
+              </>
+            )}
           </div>
         )}
 

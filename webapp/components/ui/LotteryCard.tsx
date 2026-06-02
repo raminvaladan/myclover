@@ -1,0 +1,239 @@
+'use client'
+
+import { useEffect, useState, type ReactNode } from 'react'
+import LottieIcon from '@/components/LottieIcon'
+
+/**
+ * MY CLOVER — premium lottery card.
+ * First touch-point a user has with a lottery, so it leans on the brand
+ * palette (ivory + forest green + gold), a live day/hour/minute/second
+ * countdown, and a Lottie accent (running hourglass while live, a "closed"
+ * animation once the draw is over). The whole card is the click target —
+ * no separate "Details" button.
+ */
+
+const USDT_ICON = '/icons/usdt.png'
+const LOTTIE_RUNNING = '/lottie/lottery_time.json'
+const LOTTIE_CLOSED = '/lottie/closed.json'
+
+export interface LotteryCardProps {
+  id: string
+  title: string
+  description?: string | null
+  status: string
+  type: string
+  /** raw on-chain integer (sun, 1 USDT = 1_000_000) */
+  ticketPrice: number
+  ticketsSold: number
+  /** raw on-chain integer (sun) */
+  totalCollected: number
+  endsAt: string
+  coverImage?: string | null
+  winnerCount?: number
+  onClick?: () => void
+  /** optional area rendered at the bottom of the card (e.g. a Buy button) */
+  footer?: ReactNode
+}
+
+const toUsdt = (sun: number) => (sun ? sun / 1_000_000 : 0)
+const fmtUsdt = (sun: number) =>
+  toUsdt(sun).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+interface TimeParts { d: number; h: number; m: number; s: number; ended: boolean }
+function diffToParts(target: number, now: number): TimeParts {
+  const diff = target - now
+  if (diff <= 0) return { d: 0, h: 0, m: 0, s: 0, ended: true }
+  return {
+    d: Math.floor(diff / 86_400_000),
+    h: Math.floor((diff % 86_400_000) / 3_600_000),
+    m: Math.floor((diff % 3_600_000) / 60_000),
+    s: Math.floor((diff % 60_000) / 1000),
+    ended: false,
+  }
+}
+const pad = (n: number) => String(n).padStart(2, '0')
+
+function UsdtAmount({ sun, size = 13 }: { sun: number; size?: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 font-semibold" style={{ fontSize: size }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={USDT_ICON} alt="USDT" width={size + 3} height={size + 3} style={{ display: 'block' }} />
+      {fmtUsdt(sun)}
+    </span>
+  )
+}
+
+function CountdownUnit({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="flex flex-col items-center" style={{ flex: 1, maxWidth: 52 }}>
+      <div
+        className="w-full rounded-md flex items-center justify-center font-bold tabular-nums"
+        style={{
+          padding: '3px 0',
+          fontSize: 15,
+          color: '#fff',
+          background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.15), 0 1px 3px rgba(28,63,42,0.2)',
+          letterSpacing: 0.5,
+        }}
+      >
+        {pad(value)}
+      </div>
+      <span style={{ fontSize: 8, fontWeight: 600, letterSpacing: 0.6, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+        {label}
+      </span>
+    </div>
+  )
+}
+
+function Sep() {
+  return <span className="font-bold pb-3" style={{ fontSize: 13, color: 'var(--gold)' }}>:</span>
+}
+
+export default function LotteryCard(props: LotteryCardProps) {
+  const {
+    title, description, status, type, ticketPrice, ticketsSold,
+    totalCollected, endsAt, coverImage, winnerCount, onClick, footer,
+  } = props
+
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const target = endsAt ? new Date(endsAt).getTime() : 0
+  const parts = diffToParts(target, now)
+  const isClosed = status === 'completed' || status === 'closed' || status === 'cancelled' || parts.ended
+  const isTimeBased = type === 'time_based'
+
+  const statusStyle: Record<string, { bg: string; fg: string; bd: string; label: string }> = {
+    active:    { bg: 'rgba(46,107,80,0.12)',  fg: 'var(--success)', bd: 'rgba(46,107,80,0.3)',  label: 'Active' },
+    draft:     { bg: 'rgba(199,146,38,0.12)', fg: 'var(--gold)',    bd: 'rgba(199,146,38,0.3)', label: 'Draft' },
+    completed: { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)', label: 'Completed' },
+    closed:    { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)', label: 'Closed' },
+    cancelled: { bg: 'rgba(192,73,47,0.12)',  fg: 'var(--error)',   bd: 'rgba(192,73,47,0.3)',  label: 'Cancelled' },
+  }
+  const st = statusStyle[status] ?? statusStyle.active
+
+  return (
+    <div
+      onClick={onClick}
+      className="rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-0.5"
+      style={{
+        background: 'var(--bg-card)',
+        border: '1px solid var(--border)',
+        boxShadow: '0 1px 2px rgba(28,63,42,0.04), 0 8px 24px rgba(28,63,42,0.06)',
+        cursor: onClick ? 'pointer' : 'default',
+      }}
+    >
+      {/* ── Cover ── */}
+      <div className="relative" style={{ height: 168 }}>
+        {coverImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={coverImage}
+            alt={title}
+            style={{
+              width: '100%', height: '100%', objectFit: 'cover', display: 'block',
+              filter: isClosed ? 'grayscale(0.55) brightness(0.92)' : 'none',
+            }}
+          />
+        ) : (
+          <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)' }} />
+        )}
+
+        {/* gradient for top-badge legibility + brand tint */}
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: 'linear-gradient(180deg, rgba(26,24,20,0.32) 0%, transparent 38%)' }} />
+
+        {/* type badge */}
+        <div className="absolute top-3 left-3">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
+            style={{ background: 'rgba(26,24,20,0.55)', backdropFilter: 'blur(6px)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}>
+            {isTimeBased ? '⏱ Time Based' : '🎯 Target Based'}
+          </span>
+        </div>
+
+        {/* status badge */}
+        <div className="absolute top-3 right-3">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+            style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(6px)', color: st.fg, border: `1px solid ${st.bd}` }}>
+            {status === 'active' && <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />}
+            {st.label}
+          </span>
+        </div>
+      </div>
+
+      {/* ── Countdown strip (floats over the cover/body seam) ── */}
+      <div className="px-4">
+        <div className="rounded-xl flex items-center gap-2.5 px-3 py-2"
+          style={{
+            marginTop: -26, position: 'relative', zIndex: 2,
+            background: 'rgba(255,255,255,0.96)', backdropFilter: 'blur(8px)',
+            border: '1px solid var(--border)',
+            boxShadow: '0 6px 20px rgba(28,63,42,0.12)',
+          }}>
+          <LottieIcon
+            src={isClosed ? LOTTIE_CLOSED : LOTTIE_RUNNING}
+            style={{ width: isClosed ? 42 : 46, height: isClosed ? 42 : 46, flexShrink: 0 }}
+            loop={!isClosed}
+          />
+          {isClosed ? (
+            <div className="flex-1">
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>This lottery is</p>
+              <p className="font-bold" style={{ fontSize: 15, color: 'var(--text-primary)' }}>Closed</p>
+            </div>
+          ) : (
+            <div className="flex-1">
+              <p className="mb-1 font-medium" style={{ fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+                {isTimeBased ? 'Time Remaining' : 'Draw Closes In'}
+              </p>
+              <div className="flex items-end justify-center gap-2">
+                <CountdownUnit value={parts.d} label="Days" />
+                <Sep />
+                <CountdownUnit value={parts.h} label="Hrs" />
+                <Sep />
+                <CountdownUnit value={parts.m} label="Min" />
+                <Sep />
+                <CountdownUnit value={parts.s} label="Sec" />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Body ── */}
+      <div className="px-4 pt-3 pb-4">
+        <h3 className="font-bold leading-tight mb-1" style={{ fontSize: 17, color: 'var(--text-primary)' }}>
+          {title}
+        </h3>
+        {description && (
+          <p className="text-xs mb-3 line-clamp-2" style={{ color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            {description}
+          </p>
+        )}
+        {!description && <div className="mb-3" />}
+
+        {/* stat tiles */}
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Ticket</p>
+            <div className="flex justify-center"><UsdtAmount sun={ticketPrice} /></div>
+          </div>
+          <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{winnerCount != null ? 'Winners' : 'Sold'}</p>
+            <p className="font-semibold" style={{ fontSize: 13 }}>{winnerCount != null ? winnerCount : ticketsSold}</p>
+          </div>
+          <div className="rounded-xl p-2.5 text-center"
+            style={{ background: 'linear-gradient(135deg,rgba(199,146,38,0.10),rgba(232,197,120,0.12))', border: '1px solid rgba(199,146,38,0.25)' }}>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Prize Pool</p>
+            <div className="flex justify-center"><UsdtAmount sun={totalCollected} /></div>
+          </div>
+        </div>
+
+        {footer && <div className="mt-3">{footer}</div>}
+      </div>
+    </div>
+  )
+}
