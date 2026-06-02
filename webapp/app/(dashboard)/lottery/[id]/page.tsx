@@ -327,17 +327,19 @@ export default function LotteryDetailPage() {
 
       {/* Header (paddingRight clears the dashboard's floating chat/notification icons) */}
       <div className="sticky top-0 z-10 py-3 flex items-center gap-3"
-        style={{ background: 'rgba(246,244,237,0.85)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)', paddingLeft: 16, paddingRight: 124 }}>
-        <button onClick={() => router.back()} className="text-sm px-3 py-1.5 rounded-lg transition-colors"
+        style={{ background: 'rgba(246,244,237,0.85)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)', paddingLeft: 16, paddingRight: 16 }}>
+        <button onClick={() => router.back()} className="text-sm px-3 py-1.5 rounded-lg transition-colors flex-shrink-0"
           style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
           ← Back
         </button>
-        <h1 className="flex-1 font-semibold truncate text-sm">{lottery.title}</h1>
+        <h1 className="font-semibold truncate text-sm" style={{ minWidth: 0, maxWidth: '55%' }}>{lottery.title}</h1>
         <span className="text-xs px-2.5 py-1 rounded-full flex-shrink-0 inline-flex items-center gap-1.5"
           style={{ background: lottery.status === 'active' ? 'rgba(46,107,80,0.12)' : 'rgba(106,101,88,0.12)', color: lottery.status === 'active' ? 'var(--success)' : 'var(--text-secondary)', border: `1px solid ${lottery.status === 'active' ? 'rgba(46,107,80,0.3)' : 'var(--border)'}` }}>
           {lottery.status === 'active' && <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />}
           {lottery.status}
         </span>
+        {/* keep the right side empty so the floating top bar (Get Premium etc.) has nothing to overlap */}
+        <div style={{ flex: 1 }} />
       </div>
 
       <div className="max-w-5xl mx-auto px-4 pt-5">
