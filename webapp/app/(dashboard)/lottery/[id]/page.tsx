@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
 import LottieIcon from '@/components/LottieIcon'
+import { QRCodeSVG } from 'qrcode.react'
 
 const USDT_ICON = '/icons/usdt.png'
 const LOTTIE_RUNNING = '/lottie/lottery_time.json'
@@ -106,18 +107,6 @@ function Usdt({ n, size = 14, bold = true }: { n: number; size?: number; bold?: 
   )
 }
 
-// varying-width bars → a tasteful ticket "barcode" flourish
-const BAR_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 3, 1, 2, 1, 3, 1, 4, 1, 2, 1, 3, 2, 1, 4, 1, 2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 1, 4, 2, 1, 3, 1, 2, 1, 4, 1, 2, 3, 1, 2]
-function Barcode() {
-  return (
-    <div className="flex items-stretch gap-[2px]" style={{ height: 34, opacity: 0.85 }}>
-      {BAR_WIDTHS.map((w, i) => (
-        <div key={i} style={{ width: w * 2, background: 'var(--text-primary)', borderRadius: 1 }} />
-      ))}
-    </div>
-  )
-}
-
 export default function LotteryDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
@@ -132,7 +121,13 @@ export default function LotteryDetailPage() {
   const [buyError, setBuyError] = useState('')
   const [buySuccess, setBuySuccess] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
+  const [copiedCode, setCopiedCode] = useState(false)
+  const [origin, setOrigin] = useState('')
   const [now, setNow] = useState(() => Date.now())
+
+  // absolute origin for the shareable referral link (client only → avoids hydration mismatch)
+  useEffect(() => { setOrigin(window.location.origin) }, [])
 
   // Timer to update timeLeft every second
   useEffect(() => {
@@ -263,6 +258,21 @@ export default function LotteryDetailPage() {
       <p style={{ color: 'var(--text-secondary)' }}>Lottery not found</p>
     </div>
   )
+
+  // referral — derived automatically from the lottery's share_code (set at creation)
+  const refCode = lottery.share_code || lottery.id
+  const refLink = origin ? `${origin}/lottery/${lottery.id}?ref=${refCode}` : ''
+  const copyLink = () => {
+    if (!refLink) return
+    navigator.clipboard.writeText(refLink)
+    setCopiedLink(true)
+    setTimeout(() => setCopiedLink(false), 2000)
+  }
+  const copyCode = () => {
+    navigator.clipboard.writeText(refCode)
+    setCopiedCode(true)
+    setTimeout(() => setCopiedCode(false), 2000)
+  }
 
   // shared tile renderer for the right-rail key stats
   const tiles: { label: string; node: React.ReactNode; tint?: 'gold' | 'green' }[] = [
@@ -445,12 +455,64 @@ export default function LotteryDetailPage() {
                   </div>
                 )}
 
-                {/* barcode flourish */}
-                <div className="mt-5 pt-4 flex items-center gap-3" style={{ borderTop: '1px dashed var(--border)' }}>
-                  <Barcode />
-                  <span className="text-xs font-mono flex-shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                    #{(lottery.share_code || lottery.id).slice(0, 10).toUpperCase()}
-                  </span>
+                {/* referral — link · code · QR (logo-in-QR + brand gradient), auto per lottery */}
+                <div className="mt-5 pt-4" style={{ borderTop: '1px dashed var(--border)' }}>
+                  <div className="flex items-center gap-1.5 mb-3">
+                    <span style={{ fontSize: 13 }}>🔗</span>
+                    <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>SHARE &amp; REFER</p>
+                  </div>
+                  <div className="flex gap-3">
+                    {/* QR */}
+                    <div className="rounded-2xl p-2 flex-shrink-0 flex items-center justify-center"
+                      style={{ background: '#fff', border: '1px solid var(--border)', boxShadow: '0 4px 14px rgba(28,63,42,0.10)' }}>
+                      {refLink ? (
+                        <QRCodeSVG
+                          value={refLink}
+                          size={104}
+                          level="H"
+                          bgColor="#ffffff"
+                          fgColor="url(#qrGrad)"
+                          imageSettings={{ src: '/logo-black.png', height: 26, width: 26, excavate: true }}
+                        />
+                      ) : (
+                        <div className="rounded-lg animate-pulse" style={{ width: 104, height: 104, background: 'var(--bg-input)' }} />
+                      )}
+                    </div>
+                    {/* link + code */}
+                    <div className="flex-1 min-w-0 flex flex-col justify-center gap-2.5">
+                      <div>
+                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Referral link</p>
+                        <div className="flex items-center gap-2 rounded-xl px-3 py-2"
+                          style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                          <span className="text-xs font-mono flex-1 truncate">{refLink || '…'}</span>
+                          <button onClick={copyLink} className="text-xs px-2.5 py-1 rounded-lg flex-shrink-0"
+                            style={{ background: copiedLink ? 'rgba(46,107,80,0.18)' : 'rgba(46,107,80,0.1)', border: `1px solid ${copiedLink ? 'rgba(46,107,80,0.35)' : 'rgba(46,107,80,0.2)'}`, color: 'var(--success)', cursor: 'pointer' }}>
+                            {copiedLink ? '✓' : 'Copy'}
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Referral code</p>
+                        <div className="flex items-center gap-2 rounded-xl px-3 py-2"
+                          style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                          <span className="text-sm font-mono font-bold flex-1 truncate" style={{ color: 'var(--accent)', letterSpacing: 1 }}>{refCode}</span>
+                          <button onClick={copyCode} className="text-xs px-2.5 py-1 rounded-lg flex-shrink-0"
+                            style={{ background: copiedCode ? 'rgba(46,107,80,0.18)' : 'rgba(46,107,80,0.1)', border: `1px solid ${copiedCode ? 'rgba(46,107,80,0.35)' : 'rgba(46,107,80,0.2)'}`, color: 'var(--success)', cursor: 'pointer' }}>
+                            {copiedCode ? '✓' : 'Copy'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  {/* brand gradient used by the QR modules (objectBoundingBox → maps onto the QR) */}
+                  <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
+                    <defs>
+                      <linearGradient id="qrGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#1C3F2A" />
+                        <stop offset="100%" stopColor="#2E6B50" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
                 </div>
               </div>
             </div>
