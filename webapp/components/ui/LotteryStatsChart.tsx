@@ -72,7 +72,8 @@ export default function LotteryStatsChart({ deposits, views }: { deposits: Depos
     <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
       {/* header */}
       <div className="flex items-center gap-2 mb-1">
-        <span aria-hidden style={{ fontSize: 15 }}>📊</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icons/stocks.png" alt="" width={18} height={18} style={{ display: 'block' }} />
         <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>ACTIVITY &amp; STATS</p>
         <span className="ml-auto inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full"
           style={{ background: 'rgba(28,63,42,0.06)', color: 'var(--accent)', border: '1px solid var(--border)' }}>
