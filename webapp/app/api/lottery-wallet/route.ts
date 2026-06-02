@@ -12,83 +12,109 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 export async function GET(req: NextRequest) {
   const address = req.nextUrl.searchParams.get('address')
   if (!address) return NextResponse.json({ error: 'address required' }, { status: 400 })
 
+  // ── 1) Balance from the Go wallet service (best-effort).
+  //    Isolated so an outage can NEVER sink the rest of the response.
+  let usdt_balance: number | null = null
   try {
-    // balance از Go service
     const balRes = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`,
-      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' } }
+      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(5000) }
     )
-    const balance = balRes.ok ? await balRes.json() : { usdt_balance: 0 }
+    if (balRes.ok) {
+      const b = await balRes.json()
+      if (typeof b?.usdt_balance === 'number') usdt_balance = b.usdt_balance
+    }
+  } catch { /* wallet service down/unreachable — fall back to TronGrid below */ }
 
-    // همه TRC20 transactions — هم ورودی هم خروجی
+  // ── 2) Transactions from TronGrid (independent of the Go service).
+  let rawTxs: any[] = []
+  try {
     const txRes = await fetch(
       `${TRON_API}/v1/accounts/${address}/transactions/trc20?contract_address=${USDT_CONTRACT}&limit=50&order_by=block_timestamp,desc`,
-      { headers: { 'TRON-PRO-API-KEY': TRON_KEY } }
+      { headers: { 'TRON-PRO-API-KEY': TRON_KEY }, signal: AbortSignal.timeout(8000) }
     )
-    const txData = txRes.ok ? await txRes.json() : { data: [] }
-    const rawTxs: any[] = txData.data ?? []
+    if (txRes.ok) rawTxs = (await txRes.json())?.data ?? []
+  } catch { /* TronGrid hiccup — return whatever else we have */ }
 
-    if (rawTxs.length === 0) {
-      return NextResponse.json({ address, usdt_balance: balance.usdt_balance, unique_participants: 0, transactions: [] })
-    }
+  // ── 3) Balance fallback: if the wallet service gave us nothing, read the
+  //    USDT TRC-20 balance straight from TronGrid so it still shows.
+  if (usdt_balance == null) {
+    try {
+      const accRes = await fetch(`${TRON_API}/v1/accounts/${address}`,
+        { headers: { 'TRON-PRO-API-KEY': TRON_KEY }, signal: AbortSignal.timeout(6000) })
+      if (accRes.ok) {
+        const acc = await accRes.json()
+        const trc20: any[] = acc?.data?.[0]?.trc20 ?? []
+        const entry = trc20.find((m: any) => USDT_CONTRACT in m)
+        if (entry) usdt_balance = parseInt(entry[USDT_CONTRACT] || '0') / 1_000_000
+      }
+    } catch { /* leave as null → 0 below */ }
+  }
+  if (usdt_balance == null) usdt_balance = 0
 
-    // همه آدرس‌های from و to رو جمع کن برای username lookup
-    const allAddresses = [...new Set([
-      ...rawTxs.map((tx: any) => tx.from as string),
-      ...rawTxs.map((tx: any) => tx.to as string),
-    ])]
+  // No transactions → return early with whatever balance we resolved.
+  if (rawTxs.length === 0) {
+    return NextResponse.json({ address, usdt_balance, unique_participants: 0, transactions: [] })
+  }
 
-    // username lookup برای همه آدرس‌ها
+  // ── username lookup for every from/to address ──
+  const allAddresses = [...new Set([
+    ...rawTxs.map((tx: any) => tx.from as string),
+    ...rawTxs.map((tx: any) => tx.to as string),
+  ])]
+
+  let addressToUser: Record<string, string> = {}
+  try {
     const { data: wallets } = await supabaseAdmin
       .from('wallets')
       .select('deposit_address, users!inner(username)')
       .in('deposit_address', allAddresses)
-
-    const addressToUser: Record<string, string> = {}
     if (wallets) {
+      const map: Record<string, string> = {}
       for (const w of wallets) {
         const username = (w.users as any)?.username
-        if (username) addressToUser[w.deposit_address] = username
+        if (username) map[w.deposit_address] = username
       }
+      addressToUser = map
     }
+  } catch { /* username enrichment is optional */ }
 
-    // format transactions — هم ورودی هم خروجی
-    const transactions = rawTxs.map((tx: any) => {
-      const isIncoming = tx.to === address
-      const counterpartyAddr = isIncoming ? tx.from : tx.to
-      const counterpartyUsername = addressToUser[counterpartyAddr] ?? null
+  // format transactions — both incoming and outgoing
+  const transactions = rawTxs.map((tx: any) => {
+    const isIncoming = tx.to === address
+    const counterpartyAddr = isIncoming ? tx.from : tx.to
+    const counterpartyUsername = addressToUser[counterpartyAddr] ?? null
 
-      return {
-        tx_hash: tx.transaction_id,
-        from: tx.from,
-        to: tx.to,
-        amount_usdt: parseInt(tx.value || '0') / 1_000_000,
-        timestamp: tx.block_timestamp,
-        direction: isIncoming ? 'in' : 'out',
-        counterparty_address: counterpartyAddr,
-        counterparty_username: counterpartyUsername,
-        is_platform_user: !!counterpartyUsername,
-        // backward compat
-        sender_username: addressToUser[tx.from] ?? null,
-      }
-    })
+    return {
+      tx_hash: tx.transaction_id,
+      from: tx.from,
+      to: tx.to,
+      amount_usdt: parseInt(tx.value || '0') / 1_000_000,
+      timestamp: tx.block_timestamp,
+      direction: isIncoming ? 'in' : 'out',
+      counterparty_address: counterpartyAddr,
+      counterparty_username: counterpartyUsername,
+      is_platform_user: !!counterpartyUsername,
+      // backward compat
+      sender_username: addressToUser[tx.from] ?? null,
+    }
+  })
 
-    // فقط ورودی‌ها برای participants
-    const uniqueParticipants = new Set(
-      rawTxs.filter((tx: any) => tx.to === address).map((tx: any) => tx.from)
-    ).size
+  // unique incoming senders → participants
+  const uniqueParticipants = new Set(
+    rawTxs.filter((tx: any) => tx.to === address).map((tx: any) => tx.from)
+  ).size
 
-    return NextResponse.json({
-      address,
-      usdt_balance: balance.usdt_balance,
-      unique_participants: uniqueParticipants,
-      transactions,
-    })
-  } catch (e: unknown) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 })
-  }
+  return NextResponse.json({
+    address,
+    usdt_balance,
+    unique_participants: uniqueParticipants,
+    transactions,
+  })
 }
