@@ -41,7 +41,7 @@ function timeAgo(date: string) {
 function Avatar({ username }: { username: string }) {
   return (
     <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
-      style={{ background: 'linear-gradient(135deg, #7c3aed, #ec4899)', color: '#fff' }}>
+      style={{ background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)', color: '#fff' }}>
       {username?.[0]?.toUpperCase() ?? '?'}
     </div>
   )
@@ -95,7 +95,7 @@ function CommentItem({
             {currentUserId && (
               <button onClick={() => setReplyingTo(isReplying ? null : comment.id)}
                 className="text-xs transition-colors"
-                style={{ color: isReplying ? '#7c3aed' : 'var(--text-secondary)' }}>
+                style={{ color: isReplying ? 'var(--accent)' : 'var(--text-secondary)' }}>
                 {isReplying ? 'Cancel' : '↩ Reply'}
               </button>
             )}
@@ -120,7 +120,7 @@ function CommentItem({
                 maxLength={1000}
                 className="flex-1 text-sm rounded-xl px-3 py-2 resize-none outline-none"
                 style={{
-                  background: 'var(--surface-2, rgba(255,255,255,0.05))',
+                  background: 'var(--bg-input)',
                   border: '1px solid var(--border)',
                   color: 'var(--text-primary)',
                 }}
@@ -130,7 +130,7 @@ function CommentItem({
               <button onClick={handleReply} disabled={submitting || !replyBody.trim()}
                 className="px-3 py-2 rounded-xl text-sm font-medium self-end transition-opacity"
                 style={{
-                  background: 'linear-gradient(135deg, #7c3aed, #ec4899)',
+                  background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)',
                   color: '#fff',
                   opacity: submitting || !replyBody.trim() ? 0.5 : 1,
                 }}>
@@ -245,25 +245,29 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
 
   return (
     <div className="rounded-2xl p-5 mt-6"
-      style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+      style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: '0 1px 2px rgba(28,63,42,0.04), 0 8px 24px rgba(28,63,42,0.06)' }}>
 
       {/* Header */}
-      <h3 className="text-base font-semibold mb-5 flex items-center gap-2"
-        style={{ color: 'var(--text-primary)' }}>
-        💬 Comments
+      <div className="flex items-center gap-2.5 mb-5">
+        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0"
+          style={{ background: 'linear-gradient(135deg, rgba(46,107,80,0.12), rgba(199,146,38,0.12))', border: '1px solid var(--border)' }}>
+          💬
+        </div>
+        <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>Comments</h3>
         {totalCount > 0 && (
-          <span className="text-xs px-2 py-0.5 rounded-full font-normal"
-            style={{ background: 'rgba(124,58,237,0.15)', color: '#7c3aed' }}>
+          <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
+            style={{ background: 'rgba(46,107,80,0.12)', color: 'var(--success)', border: '1px solid rgba(46,107,80,0.2)' }}>
             {totalCount}
           </span>
         )}
-      </h3>
+        <div className="flex-1 h-px" style={{ background: 'linear-gradient(90deg, var(--border), transparent)' }} />
+      </div>
 
       {/* Input box */}
       {currentUserId && canComment ? (
         <div className="flex gap-3 mb-6">
           <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
-            style={{ background: 'linear-gradient(135deg, #7c3aed, #ec4899)', color: '#fff' }}>
+            style={{ background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)', color: '#fff' }}>
             U
           </div>
           <div className="flex-1">
@@ -275,7 +279,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
               maxLength={1000}
               className="w-full text-sm rounded-xl px-4 py-3 resize-none outline-none transition-all"
               style={{
-                background: 'var(--surface-2, rgba(255,255,255,0.05))',
+                background: 'var(--bg-input)',
                 border: '1px solid var(--border)',
                 color: 'var(--text-primary)',
               }}
@@ -288,20 +292,22 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
               <button
                 onClick={handleSubmit}
                 disabled={submitting || !newComment.trim()}
-                className="px-4 py-2 rounded-xl text-sm font-medium transition-opacity"
+                className="px-5 py-2 rounded-xl text-sm font-semibold transition-all"
                 style={{
-                  background: 'linear-gradient(135deg, #7c3aed, #ec4899)',
+                  background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)',
                   color: '#fff',
-                  opacity: submitting || !newComment.trim() ? 0.5 : 1,
+                  opacity: submitting || !newComment.trim() ? 0.45 : 1,
+                  boxShadow: submitting || !newComment.trim() ? 'none' : '0 4px 14px rgba(28,63,42,0.25)',
+                  cursor: submitting || !newComment.trim() ? 'not-allowed' : 'pointer',
                 }}>
-                {submitting ? 'Sending...' : 'Post Comment'}
+                {submitting ? 'Sending...' : '🍀 Post Comment'}
               </button>
             </div>
           </div>
         </div>
       ) : !currentUserId ? (
         <p className="text-sm mb-5 text-center py-3 rounded-xl"
-          style={{ color: 'var(--text-secondary)', background: 'var(--surface-2, rgba(255,255,255,0.03))' }}>
+          style={{ color: 'var(--text-secondary)', background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
           Please log in to leave a comment
         </p>
       ) : null}
@@ -313,9 +319,13 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
           <p className="text-sm">Loading comments...</p>
         </div>
       ) : comments.length === 0 ? (
-        <div className="text-center py-8" style={{ color: 'var(--text-secondary)' }}>
-          <div className="text-2xl mb-2">🗨️</div>
-          <p className="text-sm">No comments yet. Be the first!</p>
+        <div className="text-center py-10">
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3"
+            style={{ background: 'linear-gradient(135deg, rgba(46,107,80,0.10), rgba(199,146,38,0.10))', border: '1px solid var(--border)' }}>
+            🗨️
+          </div>
+          <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>No comments yet</p>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Be the first to share your thoughts 🍀</p>
         </div>
       ) : (
         <div>

@@ -9,6 +9,8 @@ import LottieIcon from '@/components/LottieIcon'
 const USDT_ICON = '/icons/usdt.png'
 const LOTTIE_RUNNING = '/lottie/lottery_time.json'
 const LOTTIE_CLOSED = '/lottie/closed.json'
+const LOTTIE_BUY = '/lottie/buy_ticket.json'
+const LOTTIE_COINS = '/lottie/coinsbox.json'
 
 interface Lottery {
   id: string
@@ -335,17 +337,18 @@ export default function LotteryDetailPage() {
                 )}
               </div>
 
-              {/* perforation seam */}
-              <div className="relative" style={{ height: 22 }}>
+              {/* perforation fold — notches bite the ticket edge right at the cover/body seam
+                  (card is overflow-hidden, so the ivory circles clip to clean semicircular cut-outs) */}
+              <div className="relative" style={{ height: 0 }}>
                 <div className="absolute rounded-full"
-                  style={{ width: 26, height: 26, background: 'var(--bg-primary)', left: -13, top: -2, boxShadow: 'inset -1px 0 0 var(--border)' }} />
+                  style={{ width: 24, height: 24, background: 'var(--bg-primary)', left: -12, top: -12 }} />
                 <div className="absolute rounded-full"
-                  style={{ width: 26, height: 26, background: 'var(--bg-primary)', right: -13, top: -2, boxShadow: 'inset 1px 0 0 var(--border)' }} />
-                <div className="absolute" style={{ left: 18, right: 18, top: 10, borderTop: '2px dashed var(--border)' }} />
+                  style={{ width: 24, height: 24, background: 'var(--bg-primary)', right: -12, top: -12 }} />
+                <div className="absolute" style={{ left: 14, right: 14, top: -1, borderTop: '2px dashed var(--border)' }} />
               </div>
 
               {/* body */}
-              <div className="px-5 pb-5 pt-1">
+              <div className="px-5 pb-5 pt-4">
                 <h2 className="font-bold leading-tight" style={{ fontSize: 22 }}>{lottery.title}</h2>
                 {lottery.description && (
                   <p className="text-sm mt-2" style={{ color: 'var(--text-secondary)', lineHeight: 1.55 }}>{lottery.description}</p>
@@ -385,7 +388,10 @@ export default function LotteryDetailPage() {
                   <div className="absolute pointer-events-none" style={{ width: 130, height: 130, right: -30, top: -40, background: 'radial-gradient(circle, rgba(199,146,38,0.18), transparent 70%)' }} />
                   <div className="relative z-10 flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>🏆 Prize Pool ({lottery.winners_percent}%)</p>
+                      <div className="flex items-center gap-1.5">
+                        <LottieIcon src={LOTTIE_COINS} style={{ width: 24, height: 24, flexShrink: 0 }} />
+                        <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Prize Pool ({lottery.winners_percent}%)</p>
+                      </div>
                       <div className="mt-1 flex items-center" style={{ color: 'var(--gold)' }}>
                         <Usdt n={prizePool} size={28} />
                       </div>
@@ -422,7 +428,14 @@ export default function LotteryDetailPage() {
                         cursor: (buying || isOwn || hasTicket) ? 'not-allowed' : 'pointer',
                         opacity: buying ? 0.7 : 1,
                       }}>
-                      {isOwn ? '🍀 Your lottery' : hasTicket ? '✓ Already have a ticket' : buying ? '⏳ Processing...' : `🎫 Buy Ticket — ${fmt(lottery.ticket_price)} USDT`}
+                      <span className="flex items-center justify-center gap-2">
+                        {isOwn ? '🍀 Your lottery' : hasTicket ? '✓ Already have a ticket' : buying ? '⏳ Processing...' : (
+                          <>
+                            <LottieIcon src={LOTTIE_BUY} style={{ width: 28, height: 28, flexShrink: 0 }} />
+                            Buy Ticket — {fmt(lottery.ticket_price)} USDT
+                          </>
+                        )}
+                      </span>
                     </button>
                     {!isOwn && !hasTicket && (
                       <p className="text-xs text-center mt-2" style={{ color: 'var(--text-secondary)' }}>
@@ -679,12 +692,14 @@ export default function LotteryDetailPage() {
 
       {/* Comments */}
       {lottery && (
-        <LotteryComments
-          lotteryId={lottery.id}
-          lotteryStatus={lottery.status}
-          lotteryCreatorId={lottery.creator_id}
-          currentUserId={authUserId}
-        />
+        <div className="max-w-5xl mx-auto px-4">
+          <LotteryComments
+            lotteryId={lottery.id}
+            lotteryStatus={lottery.status}
+            lotteryCreatorId={lottery.creator_id}
+            currentUserId={authUserId}
+          />
+        </div>
       )}
 
     </div>
