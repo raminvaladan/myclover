@@ -1,0 +1,16 @@
+# Environment
+.env
+.env.local
+
+# Build
+*.exe
+*.out
+/bin/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

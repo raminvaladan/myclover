@@ -1,0 +1,339 @@
+'use client'
+
+import { useEffect, useState, useRef } from 'react'
+import { commentApi } from '@/lib/api'
+import { createClient } from '@/lib/supabase/client'
+
+interface CommentUser {
+  username: string
+}
+
+interface Comment {
+  id: string
+  lottery_id: string
+  user_id: string
+  parent_id: string | null
+  body: string
+  created_at: string
+  users: CommentUser
+  replies: Comment[]
+  lottery_creator_id?: string
+}
+
+interface Props {
+  lotteryId: string
+  lotteryStatus: string
+  lotteryCreatorId: string
+  currentUserId: string
+}
+
+function timeAgo(date: string) {
+  const diff = Date.now() - new Date(date).getTime()
+  const m = Math.floor(diff / 60000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m ago`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h ago`
+  const d = Math.floor(h / 24)
+  return `${d}d ago`
+}
+
+function Avatar({ username }: { username: string }) {
+  return (
+    <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
+      style={{ background: 'linear-gradient(135deg, #7c3aed, #ec4899)', color: '#fff' }}>
+      {username?.[0]?.toUpperCase() ?? '?'}
+    </div>
+  )
+}
+
+function CommentItem({
+  comment, currentUserId, lotteryCreatorId, lotteryId, onDelete, onReply, replyingTo, setReplyingTo,
+}: {
+  comment: Comment
+  currentUserId: string | null
+  lotteryCreatorId: string
+  lotteryId: string
+  onDelete: (id: string) => void
+  onReply: (parentId: string, body: string) => Promise<void>
+  replyingTo: string | null
+  setReplyingTo: (id: string | null) => void
+}) {
+  const [replyBody, setReplyBody] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const isReplying = replyingTo === comment.id
+
+  const handleReply = async () => {
+    if (!replyBody.trim()) return
+    setSubmitting(true)
+    await onReply(comment.id, replyBody.trim())
+    setReplyBody('')
+    setReplyingTo(null)
+    setSubmitting(false)
+  }
+
+  return (
+    <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '16px', marginBottom: '16px' }}>
+      {/* کامنت اصلی */}
+      <div className="flex gap-3">
+        <Avatar username={comment.users?.username} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+              @{comment.users?.username}
+            </span>
+            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {timeAgo(comment.created_at)}
+            </span>
+          </div>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--text-primary)', wordBreak: 'break-word' }}>
+            {comment.body}
+          </p>
+          <div className="flex items-center gap-3 mt-2">
+            {currentUserId && (
+              <button onClick={() => setReplyingTo(isReplying ? null : comment.id)}
+                className="text-xs transition-colors"
+                style={{ color: isReplying ? '#7c3aed' : 'var(--text-secondary)' }}>
+                {isReplying ? 'Cancel' : '↩ Reply'}
+              </button>
+            )}
+            {(currentUserId === comment.user_id || currentUserId === lotteryCreatorId) && (
+              <button onClick={() => onDelete(comment.id)}
+                className="text-xs transition-colors"
+                style={{ color: 'var(--error, #ef4444)' }}>
+                Delete
+              </button>
+            )}
+          </div>
+
+          {/* Reply input */}
+          {isReplying && (
+            <div className="mt-3 flex gap-2">
+              <textarea
+                ref={textareaRef}
+                value={replyBody}
+                onChange={e => setReplyBody(e.target.value)}
+                placeholder="Write a reply..."
+                rows={2}
+                maxLength={1000}
+                className="flex-1 text-sm rounded-xl px-3 py-2 resize-none outline-none"
+                style={{
+                  background: 'var(--surface-2, rgba(255,255,255,0.05))',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-primary)',
+                }}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleReply() } }}
+                autoFocus
+              />
+              <button onClick={handleReply} disabled={submitting || !replyBody.trim()}
+                className="px-3 py-2 rounded-xl text-sm font-medium self-end transition-opacity"
+                style={{
+                  background: 'linear-gradient(135deg, #7c3aed, #ec4899)',
+                  color: '#fff',
+                  opacity: submitting || !replyBody.trim() ? 0.5 : 1,
+                }}>
+                {submitting ? '...' : 'Send'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Replies */}
+      {comment.replies?.length > 0 && (
+        <div className="mt-3 ml-11 space-y-3">
+          {comment.replies.map(reply => (
+            <div key={reply.id} className="flex gap-3">
+              <Avatar username={reply.users?.username} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    @{reply.users?.username}
+                  </span>
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {timeAgo(reply.created_at)}
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-primary)', wordBreak: 'break-word' }}>
+                  {reply.body}
+                </p>
+                {(currentUserId === reply.user_id || currentUserId === lotteryCreatorId) && (
+                  <button onClick={() => onDelete(reply.id)}
+                    className="text-xs mt-1 transition-colors"
+                    style={{ color: 'var(--error, #ef4444)' }}>
+                    Delete
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreatorId, currentUserId: initialUserId }: Props) {
+  const [comments, setComments] = useState<Comment[]>([])
+  const [loading, setLoading] = useState(true)
+  const [newComment, setNewComment] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [replyingTo, setReplyingTo] = useState<string | null>(null)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(initialUserId || null)
+
+  const canComment = !['draft'].includes(lotteryStatus)
+
+  // فقط اگه initialUserId نداشتیم از supabase بگیر
+  useEffect(() => {
+    if (initialUserId) return
+    createClient().auth.getUser().then(({ data }) => {
+      setCurrentUserId(data.user?.id ?? null)
+    })
+  }, [initialUserId])
+
+  // لود کامنت‌ها
+  const loadComments = async () => {
+    try {
+      const res = await commentApi.getComments(lotteryId)
+      setComments(res.data)
+    } catch { /* silent */ }
+    finally { setLoading(false) }
+  }
+
+  useEffect(() => { loadComments() }, [lotteryId])
+
+  // ارسال کامنت جدید
+  const handleSubmit = async () => {
+    if (!newComment.trim()) return
+    setSubmitting(true)
+    try {
+      const res = await commentApi.createComment(lotteryId, newComment.trim())
+      setComments(prev => [...prev, { ...res.data, replies: [] }])
+      setNewComment('')
+    } catch { /* silent */ }
+    finally { setSubmitting(false) }
+  }
+
+  // ارسال reply
+  const handleReply = async (parentId: string, body: string) => {
+    const res = await commentApi.createComment(lotteryId, body, parentId)
+    setComments(prev => prev.map(c =>
+      c.id === parentId
+        ? { ...c, replies: [...(c.replies ?? []), res.data] }
+        : c
+    ))
+  }
+
+  // حذف کامنت یا reply
+  const handleDelete = async (commentId: string) => {
+    try {
+      await commentApi.deleteComment(lotteryId, commentId)
+      // اگه top-level بود حذف کن، اگه reply بود از replies پدرش حذف کن
+      setComments(prev => {
+        const filtered = prev.filter(c => c.id !== commentId)
+        return filtered.map(c => ({
+          ...c,
+          replies: c.replies?.filter(r => r.id !== commentId) ?? [],
+        }))
+      })
+    } catch { /* silent */ }
+  }
+
+  const totalCount = comments.reduce((s, c) => s + 1 + (c.replies?.length ?? 0), 0)
+
+  return (
+    <div className="rounded-2xl p-5 mt-6"
+      style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+
+      {/* Header */}
+      <h3 className="text-base font-semibold mb-5 flex items-center gap-2"
+        style={{ color: 'var(--text-primary)' }}>
+        💬 Comments
+        {totalCount > 0 && (
+          <span className="text-xs px-2 py-0.5 rounded-full font-normal"
+            style={{ background: 'rgba(124,58,237,0.15)', color: '#7c3aed' }}>
+            {totalCount}
+          </span>
+        )}
+      </h3>
+
+      {/* Input box */}
+      {currentUserId && canComment ? (
+        <div className="flex gap-3 mb-6">
+          <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
+            style={{ background: 'linear-gradient(135deg, #7c3aed, #ec4899)', color: '#fff' }}>
+            U
+          </div>
+          <div className="flex-1">
+            <textarea
+              value={newComment}
+              onChange={e => setNewComment(e.target.value)}
+              placeholder="Share your thoughts about this lottery..."
+              rows={3}
+              maxLength={1000}
+              className="w-full text-sm rounded-xl px-4 py-3 resize-none outline-none transition-all"
+              style={{
+                background: 'var(--surface-2, rgba(255,255,255,0.05))',
+                border: '1px solid var(--border)',
+                color: 'var(--text-primary)',
+              }}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit() } }}
+            />
+            <div className="flex items-center justify-between mt-2">
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                {newComment.length}/1000
+              </span>
+              <button
+                onClick={handleSubmit}
+                disabled={submitting || !newComment.trim()}
+                className="px-4 py-2 rounded-xl text-sm font-medium transition-opacity"
+                style={{
+                  background: 'linear-gradient(135deg, #7c3aed, #ec4899)',
+                  color: '#fff',
+                  opacity: submitting || !newComment.trim() ? 0.5 : 1,
+                }}>
+                {submitting ? 'Sending...' : 'Post Comment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : !currentUserId ? (
+        <p className="text-sm mb-5 text-center py-3 rounded-xl"
+          style={{ color: 'var(--text-secondary)', background: 'var(--surface-2, rgba(255,255,255,0.03))' }}>
+          Please log in to leave a comment
+        </p>
+      ) : null}
+
+      {/* List */}
+      {loading ? (
+        <div className="text-center py-8" style={{ color: 'var(--text-secondary)' }}>
+          <div className="text-2xl mb-2">💬</div>
+          <p className="text-sm">Loading comments...</p>
+        </div>
+      ) : comments.length === 0 ? (
+        <div className="text-center py-8" style={{ color: 'var(--text-secondary)' }}>
+          <div className="text-2xl mb-2">🗨️</div>
+          <p className="text-sm">No comments yet. Be the first!</p>
+        </div>
+      ) : (
+        <div>
+          {comments.map(comment => (
+            <CommentItem
+              key={comment.id}
+              comment={comment}
+              currentUserId={currentUserId}
+              lotteryCreatorId={lotteryCreatorId}
+              lotteryId={lotteryId}
+              onDelete={handleDelete}
+              onReply={handleReply}
+              replyingTo={replyingTo}
+              setReplyingTo={setReplyingTo}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

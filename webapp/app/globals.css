@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+:root {
+  /* MY CLOVER palette — Ivory + Forest Green + Gold */
+  --bg-primary: #F6F4ED;
+  --bg-card: #FFFFFF;
+  --bg-input: #EDEADE;
+  --border: rgba(28, 63, 42, 0.12);
+  --border-focus: #2E6B50;
+  --text-primary: #1A1814;
+  --text-secondary: #6A6558;
+  --accent: #1C3F2A;
+  --accent-hover: #2E6B50;
+  --accent-glow: rgba(28, 63, 42, 0.10);
+  --gold: #C79226;
+  --gold-lite: #E8C578;
+  --success: #2E6B50;
+  --error: #C0492F;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* Hide scrollbars (keep scroll functionality) — اسکرول کار می‌کنه ولی نوار دیده نمی‌شه */
+html {
+  scrollbar-width: none;     /* Firefox */
+  -ms-overflow-style: none;  /* legacy Edge/IE */
+}
+* {
+  scrollbar-width: none;     /* Firefox — هر المان اسکرول‌دار */
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {        /* Chrome / Safari / new Edge */
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
+input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0px 1000px var(--bg-input) inset;
+  -webkit-text-fill-color: var(--text-primary);
+}
+

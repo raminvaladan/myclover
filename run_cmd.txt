@@ -1,0 +1,35 @@
+══════════════════════════════════════
+  BUILD COMMANDS
+══════════════════════════════════════
+
+# 1. Crypto Wallet Service (Go)
+cd C:\Ramin\prj\lottery-app\crypto-wallet-service
+go build -o wallet_service.exe ./cmd/server
+
+# 2. Backend (NestJS)
+cd C:\Ramin\prj\lottery-app\backend
+npm run build
+
+# 3. Webapp (Next.js)
+cd C:\Ramin\prj\lottery-app\webapp
+npx next build
+
+══════════════════════════════════════
+  RUN COMMANDS
+══════════════════════════════════════
+
+# Wallet Service
+cd C:\Ramin\prj\lottery-app\crypto-wallet-service
+.\wallet_service.exe
+
+# Backend (dev)
+cd C:\Ramin\prj\lottery-app\backend
+npm run start:dev
+
+# Backend (prod)
+cd C:\Ramin\prj\lottery-app\backend
+npm run start:prod
+
+# Webapp
+cd C:\Ramin\prj\lottery-app\webapp
+npx next start -p 3001

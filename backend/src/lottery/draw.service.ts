@@ -1,0 +1,397 @@
+import {
+  Injectable, Inject, NotFoundException, BadRequestException, Logger,
+} from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import { SupabaseClient } from '@supabase/supabase-js'
+import { SUPABASE_ADMIN } from '../supabase/supabase.module'
+import { NotificationService } from '../notification/notification.service'
+import * as crypto from 'crypto'
+
+const TRX_PER_TRANSFER = 5_000_000 // 5 TRX in sun
+
+interface Participant {
+  user_id: string
+  ticket_id: string
+  points: number
+}
+
+interface DrawResult {
+  winners: { user_id: string; ticket_id: string; place: number; pool: 'merit' | 'random' }[]
+  seed: string
+  pool_a_hash: string
+  pool_b_hash: string
+}
+
+function cryptoRandom(): number {
+  const buf = crypto.randomBytes(4)
+  return buf.readUInt32BE(0) / 0xFFFFFFFF
+}
+
+function weightedPick(participants: Participant[], used: Set<string>): Participant | null {
+  const available = participants.filter(p => !used.has(p.user_id))
+  if (available.length === 0) return null
+  const totalPoints = available.reduce((s, p) => s + Math.max(p.points, 1), 0)
+  let roll = cryptoRandom() * totalPoints
+  for (const p of available) {
+    roll -= Math.max(p.points, 1)
+    if (roll <= 0) return p
+  }
+  return available[available.length - 1]
+}
+
+function randomPick(participants: Participant[], used: Set<string>): Participant | null {
+  const available = participants.filter(p => !used.has(p.user_id))
+  if (available.length === 0) return null
+  return available[Math.floor(cryptoRandom() * available.length)]
+}
+
+function fairDraw(participants: Participant[], winnerCount: number): DrawResult {
+  const seed = crypto.createHash('sha256')
+    .update(participants.map(p => p.user_id).sort().join(',') + Date.now())
+    .digest('hex')
+  const poolAHash = crypto.createHash('sha256')
+    .update(participants.map(p => `${p.user_id}:${p.points}`).sort().join(','))
+    .digest('hex')
+  const poolBHash = crypto.createHash('sha256')
+    .update(participants.map(p => p.user_id).sort().join(','))
+    .digest('hex')
+
+  const winners: DrawResult['winners'] = []
+  const usedUsers = new Set<string>()
+  const meritWinners = Math.ceil(winnerCount / 2)
+  const randomWinners = winnerCount - meritWinners
+
+  for (let i = 0; i < meritWinners && winners.length < winnerCount; i++) {
+    const w = weightedPick(participants, usedUsers)
+    if (!w) break
+    usedUsers.add(w.user_id)
+    winners.push({ ...w, place: winners.length + 1, pool: 'merit' })
+  }
+  for (let i = 0; i < randomWinners && winners.length < winnerCount; i++) {
+    const w = randomPick(participants, usedUsers)
+    if (!w) break
+    usedUsers.add(w.user_id)
+    winners.push({ ...w, place: winners.length + 1, pool: 'random' })
+  }
+  while (winners.length < winnerCount) {
+    const w = randomPick(participants, usedUsers)
+    if (!w) break
+    usedUsers.add(w.user_id)
+    winners.push({ ...w, place: winners.length + 1, pool: 'random' })
+  }
+
+  return { winners, seed, pool_a_hash: poolAHash, pool_b_hash: poolBHash }
+}
+
+@Injectable()
+export class DrawService {
+  private readonly logger = new Logger(DrawService.name)
+  private readonly WALLET_SERVICE: string
+  private readonly WALLET_KEY: string
+  private readonly PLATFORM_FEE_WALLET_ID: string
+  private readonly PLATFORM_FEE_WALLET_ADDRESS: string
+
+  constructor(
+    @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient,
+    private readonly config: ConfigService,
+    private readonly notificationService: NotificationService,
+  ) {
+    this.WALLET_SERVICE = this.config.get('WALLET_SERVICE_URL') || 'http://localhost:8080'
+    this.WALLET_KEY = this.config.get('WALLET_INTERNAL_KEY') || this.config.get('INTERNAL_API_KEY') || 'lottery-internal-secret-2026'
+    this.PLATFORM_FEE_WALLET_ID = this.config.get('PLATFORM_FEE_WALLET_ID') || ''
+    this.PLATFORM_FEE_WALLET_ADDRESS = this.config.get('PLATFORM_FEE_WALLET_ADDRESS') || ''
+    this.logger.log(`Platform wallet: ${this.PLATFORM_FEE_WALLET_ADDRESS}`)
+  }
+
+  private async walletPost(endpoint: string, body: object) {
+    const res = await fetch(`${this.WALLET_SERVICE}/api/v1${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Internal-Key': this.WALLET_KEY },
+      body: JSON.stringify(body),
+    })
+    if (!res.ok) {
+      const err = await res.text()
+      throw new BadRequestException(`Wallet service: ${err}`)
+    }
+    return res.json()
+  }
+
+  async executeDraw(lotteryId: string) {
+    const { data: lottery, error } = await this.supabase
+      .from('lotteries').select('*').eq('id', lotteryId).single()
+
+    if (error || !lottery) throw new NotFoundException('Lottery not found')
+    if (!['active', 'drawing'].includes(lottery.status))
+      throw new BadRequestException(`Lottery status is ${lottery.status} — must be active`)
+    if (!lottery.lottery_wallet_address || !lottery.lottery_wallet_id)
+      throw new BadRequestException('Lottery wallet not configured')
+
+    this.logger.log(`=== Starting draw: ${lottery.title} ===`)
+
+    const { error: lockErr } = await this.supabase
+      .from('lotteries')
+      .update({ status: 'drawing', updated_at: new Date().toISOString() })
+      .eq('id', lotteryId).eq('status', 'active')
+    if (lockErr) throw new BadRequestException('Failed to lock lottery — try again')
+
+    const { data: tickets } = await this.supabase
+      .from('lottery_tickets')
+      .select('id, user_id, users!inner(points)')
+      .eq('lottery_id', lotteryId)
+
+    if (!tickets || tickets.length === 0) {
+      await this.supabase.from('lotteries').update({ status: 'refunded' }).eq('id', lotteryId)
+      // notify همه شرکت‌کنندگان (اگه کسی بود)
+      await this.notificationService.notifyAllParticipants(
+        lotteryId, 'lottery_refunded',
+        '↩️ Lottery Refunded',
+        `"${lottery.title}" had no participants and was refunded.`,
+        { lottery_id: lotteryId },
+      )
+      throw new BadRequestException('No tickets sold — lottery refunded')
+    }
+
+    const participants: Participant[] = tickets.map((t: any) => ({
+      user_id: t.user_id,
+      ticket_id: t.id,
+      points: t.users?.points ?? 0,
+    }))
+
+    this.logger.log(`Participants: ${participants.length} | Winners needed: ${lottery.winner_count}`)
+
+    const drawResult = fairDraw(participants, lottery.winner_count)
+    this.logger.log(`Draw seed: ${drawResult.seed}`)
+
+    const totalSun = lottery.total_collected
+    const prizePoolSun = Math.floor(totalSun * lottery.winners_percent / 100)
+    const platformFeeSun = Math.floor(totalSun * lottery.platform_fee_percent / 100)
+    const creatorFeeSun = Math.floor(totalSun * lottery.creator_fee_percent / 100)
+
+    this.logger.log(`Total: ${totalSun / 1e6} USDT | Prize: ${prizePoolSun / 1e6} | Platform: ${platformFeeSun / 1e6} | Creator: ${creatorFeeSun / 1e6}`)
+
+    // TRX کارمزد
+    const totalTransfers = drawResult.winners.length + 2
+    const trxNeeded = TRX_PER_TRANSFER * totalTransfers
+    try {
+      await this.walletPost('/transfer/trx', {
+        from_wallet_id: this.PLATFORM_FEE_WALLET_ID,
+        from_wallet_address: this.PLATFORM_FEE_WALLET_ADDRESS,
+        to_address: lottery.lottery_wallet_address,
+        amount_sun: trxNeeded,
+      })
+      this.logger.log('TRX fee transfer ✓')
+      await new Promise(r => setTimeout(r, 3000))
+    } catch (e) {
+      this.logger.error(`TRX fee transfer failed: ${e}`)
+      await this.supabase.from('lotteries').update({ status: 'active' }).eq('id', lotteryId)
+      throw new BadRequestException(`Cannot fund lottery wallet with TRX: ${e}`)
+    }
+
+    const getTRXBalance = async (address: string): Promise<number> => {
+      try {
+        const r = await fetch(
+          `${this.WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`,
+          { headers: { 'X-Internal-Key': this.WALLET_KEY } }
+        )
+        if (!r.ok) return 0
+        const d = await r.json()
+        return d.trx_balance ?? 0
+      } catch { return 0 }
+    }
+
+    const payRecipient = async (opts: {
+      userId: string; walletId: string; walletAddress: string
+      prizeSun: number; txType: 'prize' | 'creator_fee' | 'platform_fee'
+      note: string; lotteryId: string; lotteryWalletId: string; lotteryWalletAddress: string
+      winnerPlace?: number; winnerPool?: string; winnerPercent?: number
+      ticketId?: string; drawSeed?: string
+    }) => {
+      const MIN_TRX = 3
+      const trxBalance = await getTRXBalance(opts.walletAddress)
+
+      if (trxBalance < MIN_TRX && opts.txType === 'prize') {
+        this.logger.log(`${opts.note} — insufficient TRX (${trxBalance}), creating pending claim`)
+        const { data: winnerRec } = await this.supabase.from('lottery_winners').upsert({
+          lottery_id: opts.lotteryId, user_id: opts.userId, ticket_id: opts.ticketId,
+          place: opts.winnerPlace, prize_amount: opts.prizeSun, prize_percent: opts.winnerPercent,
+          draw_pool: opts.winnerPool, draw_seed: opts.drawSeed,
+        }).select().single()
+        await this.supabase.from('prize_claims').upsert({
+          lottery_id: opts.lotteryId, user_id: opts.userId,
+          winner_id: winnerRec?.data?.id, prize_amount: opts.prizeSun, status: 'pending',
+        })
+        return { status: 'pending_claim', reason: `Need ${MIN_TRX} TRX (have ${trxBalance.toFixed(2)})` }
+      }
+
+      const trxBefore = trxBalance
+      const transfer = await this.walletPost('/transfer/usdt', {
+        from_wallet_id: opts.lotteryWalletId,
+        from_wallet_address: opts.lotteryWalletAddress,
+        to_address: opts.walletAddress,
+        amount_usdt: opts.prizeSun / 1e6,
+      })
+
+      if (opts.txType === 'prize') {
+        await this.supabase.from('lottery_winners').upsert({
+          lottery_id: opts.lotteryId, user_id: opts.userId, ticket_id: opts.ticketId,
+          place: opts.winnerPlace, prize_amount: opts.prizeSun, prize_percent: opts.winnerPercent,
+          tx_hash: transfer.tx_hash, paid_at: new Date().toISOString(),
+          draw_pool: opts.winnerPool, draw_seed: opts.drawSeed,
+        })
+      }
+
+      await this.supabase.from('transactions').insert({
+        user_id: opts.userId, wallet_id: opts.walletId,
+        type: opts.txType, status: 'completed', amount: opts.prizeSun,
+        currency: 'USDT', network: 'tron_nile',
+        from_address: opts.lotteryWalletAddress, to_address: opts.walletAddress,
+        tx_hash: transfer.tx_hash, lottery_id: opts.lotteryId, note: opts.note,
+        confirmed_at: new Date().toISOString(),
+      })
+
+      await new Promise(r => setTimeout(r, 2000))
+      const trxAfter = await getTRXBalance(opts.walletAddress)
+      const trxFee = trxBefore - trxAfter
+      if (trxFee > 0.01 && trxFee < 50) {
+        await this.supabase.from('transactions').insert({
+          user_id: opts.userId, wallet_id: opts.walletId,
+          type: 'network_fee', status: 'completed',
+          amount: Math.round(trxFee * 1_000_000), currency: 'TRX', network: 'tron_nile',
+          from_address: opts.walletAddress, to_address: 'network',
+          tx_hash: transfer.tx_hash, lottery_id: opts.lotteryId,
+          note: `⚡ Network fee: ${trxFee.toFixed(4)} TRX — for ${opts.txType} transfer`,
+          confirmed_at: new Date().toISOString(),
+        })
+      }
+
+      return { status: 'paid', tx_hash: transfer.tx_hash, trx_fee: trxFee }
+    }
+
+    // ── پرداخت به برندگان ────────────────────────────────────────────────────
+    const winnerResults: any[] = []
+    const winnerUserIds = new Set<string>()
+
+    for (const winner of drawResult.winners) {
+      const config = (lottery.winners_config as any[]).find(c => c.place === winner.place)
+      const percent = config?.percent ?? Math.floor(100 / lottery.winner_count)
+      const prizeSun = Math.floor(prizePoolSun * percent / 100)
+
+      const { data: winnerWallet } = await this.supabase
+        .from('wallets').select('id, deposit_address')
+        .eq('user_id', winner.user_id).eq('is_active', true).single()
+
+      if (!winnerWallet) { this.logger.warn(`No wallet for winner ${winner.user_id}`); continue }
+
+      try {
+        const result = await payRecipient({
+          userId: winner.user_id, walletId: winnerWallet.id, walletAddress: winnerWallet.deposit_address,
+          prizeSun, txType: 'prize',
+          note: `🏆 Prize #${winner.place} (${percent}%) — ${lottery.title}`,
+          lotteryId, lotteryWalletId: lottery.lottery_wallet_id,
+          lotteryWalletAddress: lottery.lottery_wallet_address,
+          winnerPlace: winner.place, winnerPool: winner.pool,
+          winnerPercent: percent, ticketId: winner.ticket_id, drawSeed: drawResult.seed,
+        })
+
+        if (result.status === 'paid') {
+          await this.supabase.rpc('award_points_for_ticket', {
+            p_user_id: winner.user_id, p_lottery_id: lotteryId,
+            p_points: 100 * (lottery.winner_count - winner.place + 1),
+          })
+
+          // ── Notification: برنده شدی ─────────────────────────────────────
+          this.notificationService.notifyLotteryWon(
+            winner.user_id, lottery.title, lotteryId, winner.place, prizeSun / 1e6,
+          ).catch(() => {})
+          // ──────────────────────────────────────────────────────────────────
+        }
+
+        winnerUserIds.add(winner.user_id)
+        this.logger.log(`Winner #${winner.place}: ${result.status} — ${prizeSun / 1e6} USDT`)
+        winnerResults.push({ place: winner.place, pool: winner.pool, prize_usdt: prizeSun / 1e6, ...result })
+      } catch (e) {
+        this.logger.error(`Failed to pay winner #${winner.place}: ${e}`)
+      }
+    }
+
+    // ── platform fee ─────────────────────────────────────────────────────────
+    try {
+      const { data: pfWallet } = await this.supabase.from('wallets')
+        .select('id').eq('deposit_address', this.PLATFORM_FEE_WALLET_ADDRESS).single()
+      await payRecipient({
+        userId: '00000000-0000-0000-0000-000000000001',
+        walletId: pfWallet?.id ?? this.PLATFORM_FEE_WALLET_ID,
+        walletAddress: this.PLATFORM_FEE_WALLET_ADDRESS,
+        prizeSun: platformFeeSun, txType: 'platform_fee',
+        note: `Platform fee (${lottery.platform_fee_percent}%) — ${lottery.title}`,
+        lotteryId, lotteryWalletId: lottery.lottery_wallet_id,
+        lotteryWalletAddress: lottery.lottery_wallet_address,
+      })
+      this.logger.log(`Platform fee: ${platformFeeSun / 1e6} USDT ✓`)
+    } catch (e) { this.logger.error(`Platform fee failed: ${e}`) }
+
+    // ── creator fee ──────────────────────────────────────────────────────────
+    try {
+      const { data: cw } = await this.supabase.from('wallets')
+        .select('id, deposit_address').eq('user_id', lottery.creator_id).eq('is_active', true).single()
+      if (cw) {
+        await payRecipient({
+          userId: lottery.creator_id, walletId: cw.id, walletAddress: cw.deposit_address,
+          prizeSun: creatorFeeSun, txType: 'creator_fee',
+          note: `Creator fee (${lottery.creator_fee_percent}%) — ${lottery.title}`,
+          lotteryId, lotteryWalletId: lottery.lottery_wallet_id,
+          lotteryWalletAddress: lottery.lottery_wallet_address,
+        })
+        this.logger.log(`Creator fee: ${creatorFeeSun / 1e6} USDT ✓`)
+      }
+    } catch (e) { this.logger.error(`Creator fee failed: ${e}`) }
+
+    // ── lottery completed ────────────────────────────────────────────────────
+    await this.supabase.from('lotteries').update({
+      status: 'completed',
+      drawn_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq('id', lotteryId)
+
+    // ── Notifications: lottery closed (همه شرکت‌کنندگان غیر از برنده‌ها) ────
+    const { data: allTickets } = await this.supabase
+      .from('lottery_tickets').select('user_id').eq('lottery_id', lotteryId)
+
+    if (allTickets) {
+      const nonWinners = allTickets
+        .map((t: { user_id: string }) => t.user_id)
+        .filter(uid => !winnerUserIds.has(uid))
+
+      const closedRows = nonWinners.map(uid => ({
+        user_id: uid,
+        type: 'lottery_closed' as const,
+        title: '🔒 Lottery Closed',
+        body: `"${lottery.title}" has ended. Unfortunately you didn't win this time. Better luck next time!`,
+        data: { lottery_id: lotteryId },
+      }))
+
+      if (closedRows.length > 0) {
+        await this.supabase.from('notifications').insert(closedRows)
+      }
+    }
+    // ─────────────────────────────────────────────────────────────────────────
+
+    this.logger.log(`=== Lottery ${lotteryId} COMPLETED ===`)
+
+    return {
+      lottery_id: lotteryId,
+      title: lottery.title,
+      draw_seed: drawResult.seed,
+      pool_a_hash: drawResult.pool_a_hash,
+      pool_b_hash: drawResult.pool_b_hash,
+      total_participants: participants.length,
+      winners: winnerResults,
+      totals: {
+        collected_usdt: totalSun / 1e6,
+        prize_pool_usdt: prizePoolSun / 1e6,
+        platform_fee_usdt: platformFeeSun / 1e6,
+        creator_fee_usdt: creatorFeeSun / 1e6,
+      },
+    }
+  }
+}

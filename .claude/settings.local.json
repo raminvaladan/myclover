@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"C:\\\\Ramin\\\\prj\\\\lottery-app\")",
+      "PowerShell(head -40)",
+      "PowerShell(Get-ChildItem \"C:\\\\Ramin\\\\prj\\\\lottery-app\\\\services\\\\api\\\\src\" -Recurse -File | Select-Object -First 40 | ForEach-Object { $_.FullName })",
+      "Bash(uv tool *)",
+      "PowerShell(pip install graphifyy 2>&1)",
+      "mcp__68945a5a-78da-4ce8-a216-c31e4752cf3f__execute_sql",
+      "Bash(npx tsc *)",
+      "Bash(go build *)",
+      "mcp__68945a5a-78da-4ce8-a216-c31e4752cf3f__apply_migration",
+      "Bash(node -e \"const p=require\\('/c/Ramin/prj/lottery-app/webapp/package.json'\\); console.log\\(JSON.stringify\\(p.scripts,null,2\\)\\)\")",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(cd /c/Ramin/prj/lottery-app/webapp && echo \"=== globals.css \\(html/body/overflow rules\\) ===\" && grep -nE \"html|body|overflow|height|100vh|:root\" app/globals.css | head -40)",
+      "Bash(cd /c/Ramin/prj/lottery-app/webapp && echo \"=== logos in tests ===\" && ls -la ../tests/*logo*.png 2>/dev/null; echo \"=== app root files ===\" && ls -la app/ | head -40; echo \"=== any \\(marketing\\) or landing dirs ===\" && find app -maxdepth 2 -iname \"*page*\" -o -maxdepth 2 -iname \"*landing*\" 2>/dev/null | head; echo \"=== public dir ===\" && ls -la public/ 2>/dev/null | head -20; echo \"=== pages router? ===\" && ls -la pages/ 2>/dev/null || echo \"no pages/ dir\")",
+      "Bash(cd /c/Ramin/prj/lottery-app && echo \"=== run_cmd.txt ===\" && cat run_cmd.txt 2>/dev/null; echo \"=== .next build exists? ===\" && ls -la webapp/.next/ 2>/dev/null | head -5 || echo \"no .next\"; echo \"=== BUILD_ID date ===\" && stat -c '%y' webapp/.next/BUILD_ID 2>/dev/null || echo \"no BUILD_ID\"; echo \"=== middleware? ===\" && ls webapp/middleware.* 2>/dev/null || echo \"no middleware\")",
+      "Bash(node -e ' *)",
+      "Bash(npx next *)",
+      "Read(//c/Ramin/prj/lottery-app/webapp/**)",
+      "Read(//c/c/Ramin/prj/lottery-app/webapp/**)",
+      "PowerShell($c = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if \\($c\\) { \"port 3001 IN USE by PID $\\($c.OwningProcess\\)\" } else { \"port 3001 free\" })",
+      "Bash(git -C . rev-parse --is-inside-work-tree)",
+      "Bash(npx eslint *)"
+    ]
+  }
+}

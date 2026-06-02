@@ -1,0 +1,116 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/joho/godotenv"
+	"github.com/yourusername/crypto-wallet-service/internal/api/handlers"
+	"github.com/yourusername/crypto-wallet-service/internal/api/router"
+	"github.com/yourusername/crypto-wallet-service/internal/config"
+	"github.com/yourusername/crypto-wallet-service/internal/repository/postgres"
+	"github.com/yourusername/crypto-wallet-service/internal/service"
+	"go.uber.org/zap"
+)
+
+func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Println(".env file not found, using system environment variables")
+	}
+
+	cfg := config.Load()
+
+	logger, err := zap.NewProduction()
+	if err != nil {
+		log.Fatalf("failed to initialize logger: %v", err)
+	}
+	defer func() { _ = logger.Sync() }()
+
+	db, err := postgres.NewDB(cfg.Database)
+	if err != nil {
+		logger.Warn("database not connected — running without DB", zap.Error(err))
+	}
+
+	// ── Notification Service ──────────────────────────────────────────────────
+	// از env بگیر: SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY
+	supabaseURL := os.Getenv("SUPABASE_URL")
+	supabaseKey := os.Getenv("SUPABASE_SERVICE_ROLE_KEY")
+	notifSvc := service.NewNotificationService(supabaseURL, supabaseKey, logger)
+	if supabaseURL != "" {
+		logger.Info("notification service enabled", zap.String("supabase_url", supabaseURL))
+	} else {
+		logger.Warn("SUPABASE_URL not set — notifications disabled")
+	}
+	// ─────────────────────────────────────────────────────────────────────────
+
+	walletService := service.NewWalletService(cfg, logger)
+	txService := service.NewTransactionService(cfg, logger)
+	blockchainService := service.NewBlockchainService(cfg, logger)
+
+	workerMgr := service.NewWorkerManager(blockchainService, txService, logger)
+	workerMgr.WithNotificationService(notifSvc)
+
+	if db != nil {
+		walletRepo := postgres.NewWalletRepository(db, logger)
+		txRepo := postgres.NewTransactionRepository(db, logger)
+		walletService.WithRepositories(walletRepo, txRepo)
+		txService.WithTxRepository(txRepo)
+		workerMgr.WithAddressMonitorRepos(walletRepo, txRepo)
+		logger.Info("database connected — Supabase PostgreSQL")
+	}
+
+	handler := handlers.NewAuthHandler(cfg, walletService, txService, blockchainService, logger)
+	handler.WithNotificationService(notifSvc)
+
+	r := router.Setup(cfg, handler, logger)
+
+	ctx, cancelWorkers := context.WithCancel(context.Background())
+	workerMgr.Start(ctx)
+	logger.Info("background workers started")
+
+	port := cfg.Server.Port
+	if port == 0 {
+		port = 8080
+	}
+
+	srv := &http.Server{
+		Addr:         fmt.Sprintf(":%d", port),
+		Handler:      r,
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	}
+
+	go func() {
+		logger.Info("wallet service started",
+			zap.Int("port", port),
+			zap.String("mode", cfg.Server.Mode),
+			zap.String("network", cfg.Tron.Network),
+		)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Fatal("server error", zap.Error(err))
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	logger.Info("shutting down…")
+	cancelWorkers()
+	workerMgr.Stop()
+
+	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutCtx); err != nil {
+		logger.Fatal("forced shutdown", zap.Error(err))
+	}
+	logger.Info("server stopped")
+}

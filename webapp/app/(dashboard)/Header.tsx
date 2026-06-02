@@ -1,0 +1,189 @@
+'use client'
+
+import { useEffect, useState, useCallback } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import ChatDrawer from './ChatDrawer'
+import LottieIcon from '@/components/LottieIcon'
+
+interface Notification {
+  id: string; type: string; title: string; body: string
+  is_read: boolean; created_at: string; data: Record<string, unknown>
+}
+
+const NOTIF_ICON: Record<string, string> = {
+  deposit: '💰', withdrawal: '↑', ticket_purchased: '🎫',
+  lottery_won: '🏆', lottery_closed: '🔒', lottery_refunded: '↩️', lottery_ticket_sold: '🎟️',
+  new_follower: '👤', subscription_activated: '💎', subscription_expired: '⌛',
+  comment_reply: '💬', comment_posted: '🗨️',
+}
+
+const fmtAgo = (iso: string) => {
+  const d = Date.now() - new Date(iso).getTime()
+  if (d < 60000) return 'Just now'
+  if (d < 3600000) return `${Math.floor(d / 60000)}m ago`
+  if (d < 86400000) return `${Math.floor(d / 3600000)}h ago`
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+export default function Header() {
+  const [authUserId, setAuthUserId] = useState('')
+  const [notifications, setNotifications] = useState<Notification[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [unreadMessages, setUnreadMessages] = useState(0)
+  const [showNotif, setShowNotif] = useState(false)
+  const [notifLoading, setNotifLoading] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [isPro, setIsPro] = useState(false)
+  const [subChecked, setSubChecked] = useState(false)
+
+  const loadNotifications = useCallback(async () => {
+    setNotifLoading(true)
+    try {
+      const res = await fetch('/api/notifications')
+      if (!res.ok) return
+      const json = await res.json()
+      const list: Notification[] = json.data ?? []
+      setNotifications(list)
+      setUnreadCount(list.filter(n => !n.is_read).length)
+    } finally { setNotifLoading(false) }
+  }, [])
+
+  const markAllRead = useCallback(() => {
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
+    setUnreadCount(0)
+    fetch('/api/notifications', { method: 'POST' }).catch(() => {})
+  }, [])
+
+  const toggleNotif = useCallback(() => {
+    setShowNotif(v => {
+      if (!v) loadNotifications()
+      return !v
+    })
+  }, [loadNotifications])
+
+  // initial loads
+  useEffect(() => { loadNotifications() }, [loadNotifications])
+
+  // who am I (for notifications realtime) + Pro subscription status (for the upgrade lottie)
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const supabase = createClient()
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return
+        setAuthUserId(user.id)
+        const { data: sub } = await supabase
+          .from('subscriptions')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('status', 'active')
+          .gt('expires_at', new Date().toISOString())
+          .maybeSingle()
+        setIsPro(!!sub)
+      } catch { } finally { setSubChecked(true) }
+    }
+    load()
+  }, [])
+
+  // realtime: notifications insert/update
+  useEffect(() => {
+    if (!authUserId) return
+    const supabase = createClient()
+    const ch = supabase.channel('hdr-notifs')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
+        const n = p.new as Notification
+        setNotifications(prev => [n, ...prev].slice(0, 20))
+        setUnreadCount(prev => prev + 1)
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
+        const u = p.new as Notification
+        setNotifications(prev => prev.map(n => n.id === u.id ? { ...n, is_read: u.is_read } : n))
+        if (u.is_read) setUnreadCount(prev => Math.max(0, prev - 1))
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [authUserId])
+
+  // close dropdown on outside click
+  useEffect(() => {
+    if (!showNotif) return
+    const handler = (e: MouseEvent) => {
+      const t = e.target as HTMLElement
+      if (!t.closest('#db-notif-panel') && !t.closest('#db-notif-btn')) setShowNotif(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [showNotif])
+
+  return (
+    <>
+    <div className="db-topbar">
+      {/* ── Get Premium (only for users without an active Pro plan) ── */}
+      {subChecked && !isPro && (
+        <a href="/pro" className="db-prem" aria-label="Get Premium" title="Get Premium">
+          <LottieIcon src="/lottie/get_premium.json" style={{ width: 150, height: 26 }} />
+        </a>
+      )}
+
+      {/* ── Messages (opens chat drawer) ── */}
+      <button type="button" onClick={() => setChatOpen(v => !v)}
+        className={`db-hbtn ${chatOpen ? 'active' : ''}`} aria-label="Messages">
+        <img src="/icons/sms.png" alt="" />
+        {unreadMessages > 0 && (
+          <span className="db-badge">{unreadMessages > 9 ? '9+' : unreadMessages}</span>
+        )}
+      </button>
+
+      {/* ── Notifications ── */}
+      <div style={{ position: 'relative' }}>
+        <button id="db-notif-btn" type="button" onClick={toggleNotif}
+          className={`db-hbtn ${showNotif ? 'active' : ''}`} aria-label="Notifications">
+          <img src="/icons/notification.png" alt="" />
+          {unreadCount > 0 && (
+            <span className="db-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+          )}
+        </button>
+
+        {showNotif && (
+          <div id="db-notif-panel" className="db-npanel">
+            <div className="db-nhead">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                <span className="db-ntitle">Notifications</span>
+                {unreadCount > 0 && <span className="db-npill">{unreadCount} new</span>}
+              </div>
+              {unreadCount > 0 && (
+                <button type="button" className="db-mark" onClick={markAllRead}>Mark all read</button>
+              )}
+            </div>
+
+            <div className="db-nlist">
+              {notifLoading ? (
+                <div className="db-nempty">
+                  <div className="db-nspin" />
+                </div>
+              ) : notifications.length === 0 ? (
+                <div className="db-nempty">
+                  <p style={{ fontSize: '1.6rem', marginBottom: '.4rem' }}>🔔</p>
+                  No notifications yet
+                </div>
+              ) : notifications.map(n => (
+                <div key={n.id} className={`db-nrow ${!n.is_read ? 'unread' : ''}`}>
+                  <div className="db-nemoji">{NOTIF_ICON[n.type] ?? '🔔'}</div>
+                  <div className="db-ntxt">
+                    <p className="db-nt">{n.title}</p>
+                    <p className="db-nb">{n.body}</p>
+                    <p className="db-na">{fmtAgo(n.created_at)}</p>
+                  </div>
+                  {!n.is_read && <span className="db-ndot" />}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} onUnread={setUnreadMessages} />
+    </>
+  )
+}

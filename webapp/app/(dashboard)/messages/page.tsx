@@ -1,0 +1,472 @@
+'use client'
+
+import { Suspense } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+import { messageApi } from '@/lib/api'
+
+interface Conversation {
+  id: string
+  other_user: { id: string; username: string }
+  last_message: string | null
+  last_message_at: string | null
+  unread_count: number
+}
+
+interface Message {
+  id: string
+  body: string
+  sender_id: string
+  is_read: boolean
+  edited_at: string | null
+  deleted_at: string | null
+  created_at: string
+  conversation_id?: string
+}
+
+function MessagesInner() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const [myId, setMyId] = useState('')
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [activeConvId, setActiveConvId] = useState<string | null>(null)
+  const [activeOther, setActiveOther] = useState<{ id: string; username: string } | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [loadingConvs, setLoadingConvs] = useState(true)
+  const [loadingMsgs, setLoadingMsgs] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editBody, setEditBody] = useState('')
+  const bottomRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const activeConvIdRef = useRef<string | null>(null)
+
+  // همیشه ref رو sync نگه دار
+  useEffect(() => { activeConvIdRef.current = activeConvId }, [activeConvId])
+
+  // ── init ────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const init = async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { router.push('/login'); return }
+      setMyId(user.id)
+      await loadConversations()
+      const userId = searchParams.get('userId')
+      if (userId) startOrOpenConversation(userId, user.id)
+    }
+    init()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const loadConversations = useCallback(async () => {
+    setLoadingConvs(true)
+    try {
+      const res = await messageApi.getConversations()
+      setConversations(res.data)
+      return res.data as Conversation[]
+    } catch { return [] } finally { setLoadingConvs(false) }
+  }, [])
+
+  const startOrOpenConversation = async (userId: string, myUserId?: string) => {
+    try {
+      const res = await messageApi.startConversation(userId)
+      const conv = res.data
+      const convsRes = await messageApi.getConversations()
+      setConversations(convsRes.data)
+      const full = convsRes.data.find((c: Conversation) => c.id === conv.id)
+      const fallback = conv.participant1 === (myUserId || myId)
+        ? { id: conv.participant2, username: '' }
+        : { id: conv.participant1, username: '' }
+      openConversation(conv.id, full?.other_user || fallback)
+    } catch (e) { console.error(e) }
+  }
+
+  const openConversation = useCallback(async (convId: string, other: { id: string; username: string }) => {
+    setActiveConvId(convId)
+    activeConvIdRef.current = convId
+    setActiveOther(other)
+    setMessages([])
+    setLoadingMsgs(true)
+    try {
+      const res = await messageApi.getMessages(convId)
+      setMessages(res.data)
+      setConversations(prev => prev.map(c => c.id === convId ? { ...c, unread_count: 0 } : c))
+    } catch { } finally {
+      setLoadingMsgs(false)
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+    }
+  }, [])
+
+  // ── Realtime: یه channel واحد برای همه چیز ─────────────────────────────
+  useEffect(() => {
+    if (!myId) return
+    const supabase = createClient()
+
+    const ch = supabase.channel('messages-realtime')
+      // پیام جدید
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+      }, (p) => {
+        const msg = p.new as Message
+        const currentConvId = activeConvIdRef.current
+
+        if (msg.conversation_id === currentConvId) {
+          // اگه چت فعال همینه، پیام رو اضافه کن
+          setMessages(prev => prev.find(m => m.id === msg.id) ? prev : [...prev, msg])
+          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+        }
+
+        // inbox رو آپدیت کن (هر conversation)
+        if (msg.sender_id !== myId) {
+          setConversations(prev => prev.map(c =>
+            c.id === msg.conversation_id
+              ? {
+                  ...c,
+                  last_message: msg.body,
+                  last_message_at: msg.created_at,
+                  // اگه چت این conversation الان open نیست، unread++
+                  unread_count: msg.conversation_id === currentConvId
+                    ? c.unread_count
+                    : c.unread_count + 1,
+                }
+              : c
+          ))
+        }
+      })
+      // ویرایش/حذف پیام
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'messages',
+      }, (p) => {
+        const updated = p.new as Message
+        if (updated.conversation_id === activeConvIdRef.current) {
+          setMessages(prev => prev.map(m => m.id === updated.id ? updated : m))
+        }
+        // آپدیت last_message در inbox اگه آخرین پیام بود
+        setConversations(prev => prev.map(c =>
+          c.id === updated.conversation_id && c.last_message !== updated.body
+            ? { ...c, last_message: updated.body }
+            : c
+        ))
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          console.log('✅ Realtime connected')
+        }
+      })
+
+    return () => { supabase.removeChannel(ch) }
+  }, [myId])
+
+  const handleSend = async () => {
+    if (!input.trim() || !activeConvId || sending) return
+    const body = input.trim()
+    setInput('')
+    setSending(true)
+    try {
+      await messageApi.send(activeConvId, body)
+      // پیام از طریق Realtime میاد — نیازی به push دستی نیست
+      setConversations(prev => prev.map(c =>
+        c.id === activeConvId ? { ...c, last_message: body, last_message_at: new Date().toISOString() } : c
+      ))
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+    } catch { setInput(body) }
+    finally { setSending(false); inputRef.current?.focus() }
+  }
+
+  const handleEdit = async (msgId: string) => {
+    if (!editBody.trim()) return
+    try {
+      await messageApi.edit(msgId, editBody)
+      // از Realtime UPDATE میاد
+      setEditingId(null)
+    } catch { }
+  }
+
+  const handleDelete = async (msgId: string) => {
+    if (!confirm('Delete this message?')) return
+    try {
+      await messageApi.delete(msgId)
+      // از Realtime UPDATE میاد
+    } catch { }
+  }
+
+  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const fmtDay = (iso: string) => {
+    const d = new Date(iso), today = new Date()
+    if (d.toDateString() === today.toDateString()) return 'Today'
+    const yest = new Date(today); yest.setDate(today.getDate() - 1)
+    if (d.toDateString() === yest.toDateString()) return 'Yesterday'
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+  }
+
+  const groupedMessages = messages.reduce((acc, msg) => {
+    const day = new Date(msg.created_at).toDateString()
+    if (!acc[day]) acc[day] = []
+    acc[day].push(msg)
+    return acc
+  }, {} as Record<string, Message[]>)
+
+  const totalUnread = conversations.reduce((s, c) => s + c.unread_count, 0)
+
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column' }}>
+
+      {/* ── Header ── */}
+      <div style={{
+        background: 'rgba(248,250,252,0.95)', backdropFilter: 'blur(12px)',
+        borderBottom: '1px solid var(--border)', padding: '12px 16px',
+        display: 'flex', alignItems: 'center', gap: 12,
+        position: 'sticky', top: 0, zIndex: 30,
+      }}>
+        {activeConvId ? (
+          <>
+            <button onClick={() => { setActiveConvId(null); activeConvIdRef.current = null; setActiveOther(null); setMessages([]) }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 20, padding: 4 }}>←</button>
+            <div style={{
+              width: 36, height: 36, borderRadius: '50%',
+              background: 'linear-gradient(135deg, var(--accent), #7c3aed)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 15, fontWeight: 700, color: '#fff', flexShrink: 0,
+            }}>
+              {activeOther?.username?.[0]?.toUpperCase() ?? '?'}
+            </div>
+            <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
+              @{activeOther?.username}
+            </span>
+          </>
+        ) : (
+          <>
+            <button onClick={() => router.push('/dashboard')}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 20, padding: 4 }}>←</button>
+            <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text-primary)' }}>Messages</span>
+            {totalUnread > 0 && (
+              <span style={{ background: '#EF4444', color: '#fff', fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 99 }}>
+                {totalUnread}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* ── Content ── */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+
+        {/* ══ INBOX ══ */}
+        {!activeConvId && (
+          <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 80 }}>
+            {loadingConvs ? (
+              <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
+                <div style={{ fontSize: 28, marginBottom: 8 }}>💬</div>Loading...
+              </div>
+            ) : conversations.length === 0 ? (
+              <div style={{ padding: 60, textAlign: 'center' }}>
+                <div style={{ fontSize: 52, marginBottom: 16 }}>💬</div>
+                <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: 17, marginBottom: 8 }}>No messages yet</div>
+                <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Visit a user profile and tap "Message" to start chatting</div>
+              </div>
+            ) : conversations.map(conv => (
+              <div key={conv.id}
+                onClick={() => openConversation(conv.id, conv.other_user)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 14,
+                  padding: '14px 16px', borderBottom: '1px solid var(--border)',
+                  cursor: 'pointer',
+                  background: conv.unread_count > 0 ? 'rgba(46, 107, 80,0.03)' : 'transparent',
+                }}
+                onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-secondary)')}
+                onMouseLeave={e => (e.currentTarget.style.background = conv.unread_count > 0 ? 'rgba(46, 107, 80,0.03)' : 'transparent')}
+              >
+                <div style={{
+                  width: 48, height: 48, borderRadius: '50%', flexShrink: 0,
+                  background: 'linear-gradient(135deg, var(--accent), #7c3aed)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 20, fontWeight: 700, color: '#fff',
+                  boxShadow: '0 2px 8px rgba(139,92,246,0.25)',
+                }}>
+                  {conv.other_user?.username?.[0]?.toUpperCase() ?? '?'}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
+                    <span style={{ fontWeight: conv.unread_count > 0 ? 700 : 600, fontSize: 15, color: 'var(--text-primary)' }}>
+                      @{conv.other_user?.username}
+                    </span>
+                    {conv.last_message_at && (
+                      <span style={{ fontSize: 11, color: 'var(--text-secondary)', flexShrink: 0 }}>
+                        {fmtDay(conv.last_message_at)}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{
+                      fontSize: 13,
+                      color: conv.unread_count > 0 ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      fontWeight: conv.unread_count > 0 ? 500 : 400,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200,
+                    }}>
+                      {conv.last_message ?? 'Start a conversation...'}
+                    </span>
+                    {conv.unread_count > 0 && (
+                      <span style={{
+                        background: 'var(--accent)', color: '#fff', fontSize: 11, fontWeight: 700,
+                        minWidth: 20, height: 20, borderRadius: 99, flexShrink: 0, marginLeft: 8,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 5px',
+                      }}>
+                        {conv.unread_count > 9 ? '9+' : conv.unread_count}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ══ CHAT VIEW ══ */}
+        {activeConvId && (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 12px 8px' }}>
+              {loadingMsgs ? (
+                <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>Loading...</div>
+              ) : messages.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: 40 }}>
+                  <div style={{ fontSize: 36, marginBottom: 8 }}>👋</div>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Say hi to @{activeOther?.username}!</div>
+                </div>
+              ) : Object.entries(groupedMessages).map(([day, dayMsgs]) => (
+                <div key={day}>
+                  <div style={{ textAlign: 'center', margin: '12px 0' }}>
+                    <span style={{
+                      fontSize: 11, color: 'var(--text-secondary)',
+                      background: 'var(--bg-secondary)', padding: '3px 12px',
+                      borderRadius: 99, border: '1px solid var(--border)',
+                    }}>
+                      {fmtDay(dayMsgs[0].created_at)}
+                    </span>
+                  </div>
+                  {dayMsgs.map((msg, i) => {
+                    const isMe = msg.sender_id === myId
+                    const isDeleted = !!msg.deleted_at
+                    const showAvatar = !isMe && (i === 0 || dayMsgs[i - 1]?.sender_id !== msg.sender_id)
+                    return (
+                      <div key={msg.id} style={{
+                        display: 'flex', flexDirection: isMe ? 'row-reverse' : 'row',
+                        alignItems: 'flex-end', gap: 8, marginBottom: 4,
+                      }}>
+                        {!isMe && (
+                          <div style={{
+                            width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
+                            background: showAvatar ? 'linear-gradient(135deg, var(--accent), #7c3aed)' : 'transparent',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            fontSize: 12, fontWeight: 700, color: '#fff',
+                          }}>
+                            {showAvatar ? activeOther?.username?.[0]?.toUpperCase() : ''}
+                          </div>
+                        )}
+                        <div style={{ maxWidth: '72%', display: 'flex', flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start' }}>
+                          <div
+                            style={{
+                              padding: '10px 14px',
+                              borderRadius: isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                              background: isMe ? 'linear-gradient(135deg, #2E6B50, #7c3aed)' : 'var(--bg-secondary)',
+                              border: isMe ? 'none' : '1px solid var(--border)',
+                              color: isMe ? '#fff' : 'var(--text-primary)',
+                              fontSize: 14, lineHeight: 1.5, wordBreak: 'break-word',
+                              opacity: isDeleted ? 0.55 : 1, fontStyle: isDeleted ? 'italic' : 'normal',
+                            }}
+                            onContextMenu={e => {
+                              if (isMe && !isDeleted) {
+                                e.preventDefault()
+                                setEditingId(editingId === msg.id ? null : msg.id)
+                                setEditBody(msg.body)
+                              }
+                            }}
+                          >
+                            {editingId === msg.id ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 180 }}>
+                                <textarea
+                                  value={editBody} onChange={e => setEditBody(e.target.value)}
+                                  rows={2} autoFocus
+                                  style={{ background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, padding: '6px 8px', color: '#fff', fontSize: 13, resize: 'none', outline: 'none' }}
+                                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleEdit(msg.id) } if (e.key === 'Escape') setEditingId(null) }}
+                                />
+                                <div style={{ display: 'flex', gap: 6 }}>
+                                  <button onClick={() => handleEdit(msg.id)} style={{ flex: 1, padding: '4px', borderRadius: 6, background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', fontSize: 12, cursor: 'pointer' }}>✓ Save</button>
+                                  <button onClick={() => setEditingId(null)} style={{ padding: '4px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', fontSize: 12, cursor: 'pointer' }}>✕</button>
+                                </div>
+                              </div>
+                            ) : msg.body}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexDirection: isMe ? 'row-reverse' : 'row' }}>
+                            <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>{fmtTime(msg.created_at)}</span>
+                            {msg.edited_at && !isDeleted && <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontStyle: 'italic' }}>edited</span>}
+                            {isMe && !isDeleted && editingId !== msg.id && (
+                              <div style={{ display: 'flex', gap: 4, opacity: 0, transition: 'opacity 0.15s' }} className="msg-actions">
+                                <button onClick={() => { setEditingId(msg.id); setEditBody(msg.body) }}
+                                  style={{ fontSize: 10, color: 'var(--text-secondary)', background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px' }}>✏️</button>
+                                <button onClick={() => handleDelete(msg.id)}
+                                  style={{ fontSize: 10, color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px' }}>🗑</button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
+              <div ref={bottomRef} />
+            </div>
+
+            {/* Input */}
+            <div style={{ padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--bg-primary)', display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+              <textarea
+                ref={inputRef} value={input} onChange={e => setInput(e.target.value)}
+                placeholder="Message..." rows={1}
+                style={{
+                  flex: 1, background: 'var(--bg-secondary)', border: '1px solid var(--border)',
+                  borderRadius: 22, padding: '10px 16px', fontSize: 14, color: 'var(--text-primary)',
+                  resize: 'none', outline: 'none', maxHeight: 120, lineHeight: 1.5,
+                  fontFamily: 'inherit', overflowY: 'auto',
+                }}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
+                onInput={e => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px' }}
+              />
+              <button onClick={handleSend} disabled={!input.trim() || sending} style={{
+                width: 44, height: 44, borderRadius: '50%', border: 'none', flexShrink: 0,
+                background: !input.trim() || sending ? 'var(--bg-secondary)' : 'linear-gradient(135deg, #2E6B50, #7c3aed)',
+                cursor: !input.trim() || sending ? 'not-allowed' : 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s',
+                boxShadow: !input.trim() || sending ? 'none' : '0 2px 12px rgba(46, 107, 80,0.35)',
+              }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M22 2L11 13" stroke={!input.trim() || sending ? 'var(--text-secondary)' : '#fff'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke={!input.trim() || sending ? 'var(--text-secondary)' : '#fff'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+      <style>{`div:hover .msg-actions { opacity: 1 !important; }`}</style>
+    </div>
+  )
+}
+
+export default function MessagesPage() {
+  return (
+    <Suspense fallback={
+      <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ color: 'var(--text-secondary)', fontSize: 16 }}>💬 Loading...</div>
+      </div>
+    }>
+      <MessagesInner />
+    </Suspense>
+  )
+}

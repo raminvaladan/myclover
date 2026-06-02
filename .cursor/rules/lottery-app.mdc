@@ -1,0 +1,21 @@
+---
+alwaysApply: true
+---
+
+# 🎯 Project Rules (Lottery App)
+
+- No Persian in code, comments, or filenames. (UI text
+- No hardcoded secrets. Use `.env` files.
+- No database integration until final step. Use in-memory repos for now.
+- Keep modular and clean folder structure (`apps/`, `services/`, `packages/`).
+- Use TypeScript strict mode everywhere.
+- All features behind **feature-flags** (e.g., `paid-entry`).
+- Prioritize production-grade code, no quick dirty hacks.
+
+## 🛠 Coding Tasks Style
+
+- Always specify: **file path → what to search → exact replace/insert**.
+- Keep diffs minimal and explicit.
+- When commands are needed: give **exact terminal line**.
+- Respect workspace structure (apps/web, apps/mobile, services/api, services/worker, packages/*).
+- Mock adapters first → replace with real DB/blockchain later.

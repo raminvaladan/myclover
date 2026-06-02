@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"cSpell.words": [
+			"Millis"
+		],
+		"claudeCode.useTerminal": true
+	}
+}

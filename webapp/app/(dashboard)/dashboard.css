@@ -1,0 +1,291 @@
+/* MY CLOVER — Dashboard shell + collapsible (hover-expand) sidebar */
+.db {
+  --iv:#F6F4ED; --iv2:#EDEADE; --gr:#1C3F2A; --gr2:#2E6B50; --grl:#74BA95;
+  --gold:#C79226; --txt:#1A1814; --muted:#6A6558; --hint:#9A9286; --bd:rgba(28,63,42,.1);
+  min-height:100vh; background:var(--iv);
+  font-family:var(--font-dmsans),'DM Sans',sans-serif;
+}
+
+/* ── sidebar ── */
+.db-sidebar {
+  position:fixed; top:0; left:0; bottom:0; z-index:120;
+  width:74px; overflow:hidden;
+  display:flex; flex-direction:column;
+  background:rgba(255,255,255,.92);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  border-right:1px solid var(--bd);
+  transition:width .26s cubic-bezier(.4,0,.2,1), box-shadow .26s;
+}
+.db-sidebar:hover { width:248px; box-shadow:18px 0 50px rgba(28,63,42,.1) }
+
+.db-brand {
+  display:flex; align-items:center; gap:.7rem; height:70px; flex-shrink:0;
+  padding-left:21px; text-decoration:none; border-bottom:1px solid var(--bd);
+}
+.db-brand img { width:32px; height:32px; object-fit:contain; flex-shrink:0 }
+.db-brand-name {
+  font-family:var(--font-cormorant),'Cormorant Garamond',serif;
+  font-size:1.3rem; font-weight:600; letter-spacing:.05em; color:var(--gr);
+  white-space:nowrap; opacity:0; transform:translateX(-6px); transition:opacity .2s, transform .26s;
+}
+.db-sidebar:hover .db-brand-name { opacity:1; transform:none }
+
+.db-nav { display:flex; flex-direction:column; gap:3px; padding:.9rem .7rem; flex:1; overflow-y:auto; overflow-x:hidden }
+.db-nav::-webkit-scrollbar { width:0 }
+.db-item {
+  position:relative; display:flex; align-items:center; gap:.85rem;
+  height:46px; border-radius:13px; padding-left:13px; text-decoration:none;
+  color:var(--muted); transition:background .18s, color .18s;
+}
+.db-item:hover { background:var(--iv2); color:var(--txt) }
+.db-item.active { background:rgba(46,107,80,.1); color:var(--gr) }
+.db-item.active::before {
+  content:''; position:absolute; left:-7px; top:50%; transform:translateY(-50%);
+  width:4px; height:22px; border-radius:0 4px 4px 0; background:var(--gold);
+}
+.db-ico { width:23px; height:23px; object-fit:contain; flex-shrink:0; opacity:.85 }
+.db-item.active .db-ico { opacity:1 }
+.db-label {
+  font-size:.9rem; font-weight:500; white-space:nowrap;
+  opacity:0; transform:translateX(-6px); transition:opacity .2s, transform .26s; pointer-events:none;
+}
+.db-sidebar:hover .db-label { opacity:1; transform:none }
+
+.db-foot { padding:.7rem; border-top:1px solid var(--bd); flex-shrink:0 }
+.db-logout {
+  width:100%; display:flex; align-items:center; gap:.85rem; height:46px;
+  border-radius:13px; padding-left:13px; border:none; background:none; cursor:pointer;
+  color:var(--muted); font-family:inherit; transition:background .18s, color .18s;
+}
+.db-logout:hover { background:rgba(192,73,47,.1); color:#C0492F }
+.db-logout .db-ico { width:21px; height:21px }
+
+/* ── main content offset ── */
+.db-main { margin-left:74px; min-height:100vh; position:relative }
+
+/* ── top-right header (notifications + messages) ── */
+.db-topbar {
+  position:fixed; top:14px; right:22px; z-index:130;
+  display:flex; align-items:center; gap:.6rem;
+}
+.db-hbtn {
+  position:relative; width:44px; height:44px; border-radius:13px;
+  display:flex; align-items:center; justify-content:center;
+  background:transparent; border:none; cursor:pointer; text-decoration:none;
+  transition:transform .15s, opacity .15s;
+}
+.db-hbtn:hover { transform:translateY(-1px) }
+.db-hbtn:hover img, .db-hbtn.active img { opacity:1 }
+.db-hbtn img { width:27px; height:27px; object-fit:contain; opacity:.78 }
+.db-badge {
+  position:absolute; top:6px; right:6px; min-width:14px; height:14px; padding:0 3px;
+  border-radius:7px; background:#EF4444; color:#fff;
+  font-size:9px; font-weight:700; line-height:14px; text-align:center;
+  box-shadow:0 0 0 2px var(--iv);
+}
+
+/* Get Premium lottie (non-Pro users) — no box, just the animation */
+.db-prem {
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; cursor:pointer; text-decoration:none;
+  background:none; border:none;
+  transition:transform .15s;
+}
+.db-prem:hover { transform:translateY(-1px) scale(1.05) }
+
+/* ── notifications dropdown ── */
+.db-npanel {
+  position:absolute; top:52px; right:0; width:330px;
+  background:#fff; border:1px solid var(--bd); border-radius:18px;
+  box-shadow:0 16px 50px rgba(28,63,42,.16); overflow:hidden;
+}
+.db-nhead {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:.85rem 1rem; border-bottom:1px solid var(--bd);
+}
+.db-ntitle {
+  font-family:var(--font-cormorant),'Cormorant Garamond',serif;
+  font-size:1.05rem; font-weight:600; color:var(--gr);
+}
+.db-npill {
+  font-size:.7rem; font-weight:600; padding:.1rem .45rem; border-radius:999px;
+  background:rgba(239,68,68,.1); color:#EF4444;
+}
+.db-mark { background:none; border:none; color:var(--gr2); font-size:.75rem; font-weight:600; cursor:pointer; padding:0 }
+.db-mark:hover { color:var(--gr) }
+.db-nlist { max-height:380px; overflow-y:auto }
+.db-nrow {
+  display:flex; gap:.7rem; padding:.7rem 1rem; align-items:flex-start;
+  border-bottom:1px solid var(--bd); border-left:2px solid transparent;
+}
+.db-nrow:last-child { border-bottom:none }
+.db-nrow.unread { background:rgba(46,107,80,.04); border-left-color:var(--gr2) }
+.db-nemoji {
+  width:34px; height:34px; border-radius:10px; flex-shrink:0; font-size:15px;
+  display:flex; align-items:center; justify-content:center; background:rgba(46,107,80,.08);
+}
+.db-ntxt { flex:1; min-width:0 }
+.db-nt { font-size:.8rem; font-weight:600; color:var(--txt); line-height:1.3 }
+.db-nb { font-size:.78rem; color:var(--muted); margin-top:2px; line-height:1.35 }
+.db-na { font-size:.7rem; color:var(--hint); margin-top:3px }
+.db-ndot { width:7px; height:7px; border-radius:50%; flex-shrink:0; margin-top:5px; background:var(--gr2) }
+.db-nempty { padding:2.6rem 1rem; text-align:center; color:var(--muted); font-size:.85rem }
+.db-nspin {
+  width:22px; height:22px; margin:0 auto; border-radius:50%;
+  border:2px solid var(--gr2); border-top-color:transparent; animation:db-spin .7s linear infinite;
+}
+@keyframes db-spin { to { transform:rotate(360deg) } }
+
+/* ── chat drawer (slides from right) ── */
+.db-chat-overlay {
+  position:fixed; inset:0; z-index:200; background:rgba(20,30,24,.32);
+  opacity:0; pointer-events:none; transition:opacity .28s;
+  -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+}
+.db-chat-overlay.show { opacity:1; pointer-events:auto }
+.db-chat {
+  position:fixed; top:0; right:0; bottom:0; z-index:201;
+  width:400px; max-width:92vw; display:flex; flex-direction:column;
+  background:var(--iv); border-left:1px solid var(--bd);
+  box-shadow:-24px 0 60px rgba(28,63,42,.18);
+  transform:translateX(100%); transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+.db-chat.open { transform:none }
+
+.db-chat-head {
+  display:flex; align-items:center; gap:.6rem; flex-shrink:0;
+  height:62px; padding:0 .8rem; border-bottom:1px solid var(--bd);
+  background:rgba(255,255,255,.7); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+}
+.db-chat-title {
+  font-family:var(--font-cormorant),'Cormorant Garamond',serif;
+  font-size:1.35rem; font-weight:600; color:var(--gr);
+}
+.db-chat-name { font-weight:700; font-size:.95rem; color:var(--txt) }
+.db-chat-badge {
+  background:#EF4444; color:#fff; font-size:.66rem; font-weight:700;
+  padding:.1rem .42rem; border-radius:999px;
+}
+.db-chat-new {
+  margin-left:auto; font-size:.78rem; font-weight:600; color:var(--gr2);
+  background:rgba(46,107,80,.1); border:1px solid var(--bd); border-radius:999px;
+  padding:.3rem .7rem; cursor:pointer;
+}
+.db-chat-new:hover { background:rgba(46,107,80,.16) }
+.db-chat-icbtn {
+  width:34px; height:34px; border-radius:10px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  background:none; border:none; cursor:pointer; color:var(--muted); font-size:1.05rem;
+}
+.db-chat-icbtn:hover { background:var(--iv2); color:var(--txt) }
+.db-chat-icbtn.close { margin-left:auto }
+.db-chat-head .db-chat-new + .db-chat-icbtn.close { margin-left:.3rem }
+
+.db-chat-body { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden }
+
+/* avatars */
+.db-chat-av {
+  width:42px; height:42px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1rem; font-weight:700; color:#fff;
+  background:linear-gradient(135deg,var(--gr),var(--gr2));
+}
+.db-chat-av.sm { width:34px; height:34px; font-size:.85rem }
+.db-chat-av.xs { width:26px; height:26px; font-size:.7rem }
+
+/* inbox */
+.db-chat-inbox { flex:1; overflow-y:auto }
+.db-chat-conv {
+  display:flex; align-items:center; gap:.8rem; padding:.75rem .9rem;
+  border-bottom:1px solid var(--bd); cursor:pointer; transition:background .15s;
+}
+.db-chat-conv:hover { background:var(--iv2) }
+.db-chat-conv.unread { background:rgba(46,107,80,.05) }
+.db-chat-convtxt { flex:1; min-width:0 }
+.db-chat-convtop { display:flex; align-items:center; justify-content:space-between; margin-bottom:2px }
+.db-chat-convname { font-weight:600; font-size:.9rem; color:var(--txt) }
+.db-chat-convtime { font-size:.7rem; color:var(--hint); flex-shrink:0 }
+.db-chat-convbot { display:flex; align-items:center; justify-content:space-between; gap:.4rem }
+.db-chat-convlast { font-size:.8rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.db-chat-convbadge {
+  background:var(--gr2); color:#fff; font-size:.66rem; font-weight:700; flex-shrink:0;
+  min-width:18px; height:18px; border-radius:999px; padding:0 5px;
+  display:flex; align-items:center; justify-content:center;
+}
+
+/* empty / loading */
+.db-chat-empty { padding:2.4rem 1.2rem; text-align:center; color:var(--muted); font-size:.85rem; line-height:1.5 }
+
+/* new-chat search */
+.db-chat-search { flex:1; display:flex; flex-direction:column; overflow:hidden; padding:.8rem }
+.db-chat-searchin {
+  width:100%; flex-shrink:0; border:1px solid var(--bd); border-radius:12px;
+  padding:.6rem .9rem; font-size:.88rem; color:var(--txt); background:#fff;
+  outline:none; font-family:inherit;
+}
+.db-chat-searchin:focus { border-color:var(--gr2) }
+.db-chat-results { flex:1; overflow-y:auto; margin-top:.6rem }
+.db-chat-uitem {
+  display:flex; align-items:center; gap:.7rem; padding:.55rem .5rem;
+  border-radius:12px; cursor:pointer; transition:background .15s;
+}
+.db-chat-uitem:hover { background:var(--iv2) }
+.db-chat-uname { font-weight:600; font-size:.88rem; color:var(--txt) }
+
+/* chat view */
+.db-chat-view { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden }
+.db-chat-msgs { flex:1; overflow-y:auto; padding:1rem .8rem .5rem }
+.db-chat-daysep { text-align:center; margin:.7rem 0 }
+.db-chat-daysep span {
+  font-size:.68rem; color:var(--muted); background:#fff;
+  padding:.18rem .7rem; border-radius:999px; border:1px solid var(--bd);
+}
+.db-chat-row { display:flex; align-items:flex-end; gap:.5rem; margin-bottom:.25rem }
+.db-chat-row.me { flex-direction:row-reverse }
+.db-chat-bubblewrap { max-width:74%; display:flex; flex-direction:column; align-items:flex-start }
+.db-chat-bubblewrap.me { align-items:flex-end }
+.db-chat-bubble {
+  padding:.55rem .8rem; border-radius:16px 16px 16px 4px; font-size:.86rem; line-height:1.45;
+  background:#fff; border:1px solid var(--bd); color:var(--txt); word-break:break-word;
+}
+.db-chat-bubble.me {
+  border-radius:16px 16px 4px 16px; border:none; color:#fff;
+  background:linear-gradient(135deg,var(--gr),var(--gr2));
+}
+.db-chat-bubble.del { opacity:.55; font-style:italic }
+.db-chat-meta { display:flex; align-items:center; gap:.4rem; margin-top:2px; font-size:.64rem; color:var(--hint) }
+.db-chat-meta.me { flex-direction:row-reverse }
+.db-chat-actions { display:flex; gap:.2rem; opacity:0; transition:opacity .15s }
+.db-chat-row:hover .db-chat-actions { opacity:1 }
+.db-chat-actions button { background:none; border:none; cursor:pointer; font-size:.66rem; padding:0 1px }
+.db-chat-editarea {
+  background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.35); border-radius:8px;
+  padding:.35rem .5rem; color:#fff; font-size:.8rem; resize:none; outline:none; font-family:inherit;
+}
+.db-chat-editbtn { flex:1; padding:.25rem; border-radius:6px; background:rgba(255,255,255,.22); border:none; color:#fff; font-size:.72rem; cursor:pointer }
+.db-chat-editbtn.ghost { flex:0 0 auto; padding:.25rem .5rem; background:rgba(255,255,255,.12) }
+
+/* input row */
+.db-chat-input {
+  flex-shrink:0; display:flex; align-items:flex-end; gap:.5rem;
+  padding:.6rem .7rem; border-top:1px solid var(--bd); background:#fff;
+}
+.db-chat-textarea {
+  flex:1; background:var(--iv2); border:1px solid var(--bd); border-radius:20px;
+  padding:.6rem 1rem; font-size:.86rem; color:var(--txt); resize:none; outline:none;
+  max-height:110px; line-height:1.45; font-family:inherit; overflow-y:auto;
+}
+.db-chat-textarea:focus { border-color:var(--gr2) }
+.db-chat-send {
+  width:40px; height:40px; border-radius:50%; border:none; flex-shrink:0; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; color:#fff;
+  background:linear-gradient(135deg,var(--gr),var(--gr2)); transition:opacity .2s, transform .1s;
+}
+.db-chat-send:disabled { background:var(--iv2); color:var(--hint); cursor:not-allowed }
+.db-chat-send:not(:disabled):hover { transform:scale(1.06) }
+
+@media (max-width:900px) {
+  .db-sidebar { display:none }
+  .db-main { margin-left:0 }
+  .db-topbar { top:10px; right:12px }
+}

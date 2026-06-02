@@ -1,0 +1,669 @@
+'use client'
+
+import { useEffect, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+
+interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number }
+interface Wallet { deposit_address: string; network: string }
+interface OnChainBalance { usdt_balance: number; trx_balance: number }
+interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
+interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string }
+interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
+interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
+interface RefundClaimData { id: string; lottery_id: string; refund_amount: number; status: string; failure_reason: string; created_at: string; lottery: { title: string } }
+interface MyLottery { id: string; title: string; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null }
+interface ActiveLottery { id: string; title: string; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; cover_image: string | null }
+
+export default function DashboardPage() {
+  const router = useRouter()
+  const [tab, setTab] = useState('wallet')
+  // honor ?tab= from the sidebar (e.g. /dashboard?tab=tickets)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    if (t && ['wallet', 'lotteries', 'tickets', 'account', 'manage', 'create'].includes(t)) setTab(t)
+  }, [])
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [wallet, setWallet] = useState<Wallet | null>(null)
+  const [onChainBalance, setOnChainBalance] = useState<OnChainBalance | null>(null)
+  const [trxTransactions, setTrxTransactions] = useState<TRXTransaction[]>([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
+  const [pendingClaims, setPendingClaims] = useState<PrizeClaimData[]>([])
+  const [pendingRefunds, setPendingRefunds] = useState<RefundClaimData[]>([])
+  const [claimingId, setClaimingId] = useState<string | null>(null)
+  const [claimingRefundId, setClaimingRefundId] = useState<string | null>(null)
+  const [myLotteries, setMyLotteries] = useState<MyLottery[]>([])
+  const [activeLotteries, setActiveLotteries] = useState<ActiveLottery[]>([])
+  const [loading, setLoading] = useState(true)
+  const [creating, setCreating] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [authUserId, setAuthUserId] = useState('')
+  const [showWithdraw, setShowWithdraw] = useState(false)
+  const [withdrawAddr, setWithdrawAddr] = useState('')
+  const [withdrawAmount, setWithdrawAmount] = useState('')
+  const [withdrawLoading, setWithdrawLoading] = useState(false)
+  const [withdrawError, setWithdrawError] = useState('')
+  const [withdrawSuccess, setWithdrawSuccess] = useState('')
+  const [buyingId, setBuyingId] = useState<string | null>(null)
+  const [buyErrors, setBuyErrors] = useState<Record<string, string>>({})
+  const [buySuccess, setBuySuccess] = useState<Record<string, boolean>>({})
+
+  const loadData = useCallback(async () => {
+    const supabase = createClient()
+    const { data: { user: authUser } } = await supabase.auth.getUser()
+    if (!authUser) { router.push('/login'); return }
+    setAuthUserId(authUser.id)
+    const [{ data: userData }, { data: walletData }, { data: txData }] = await Promise.all([
+      supabase.from('users').select('username,email,referral_code,role,points,total_referrals').eq('id', authUser.id).single(),
+      supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true).maybeSingle(),
+      supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
+    ])
+    setProfile(userData)
+    setWallet(walletData)
+    setTransactions(txData ?? [])
+    if (walletData?.deposit_address) {
+      const addr = walletData.deposit_address
+      fetch(`/api/balance?address=${addr}`).then(r => r.json()).then(setOnChainBalance).catch(() => {})
+      fetch(`/api/trx-transactions?address=${addr}`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
+    }
+    setLoading(false)
+  }, [router])
+
+  useEffect(() => { loadData() }, [loadData])
+
+  // ── Realtime ─────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!authUserId) return
+    const supabase = createClient()
+    const ch2 = supabase.channel('txs')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions', filter: `user_id=eq.${authUserId}` }, p => {
+        setTransactions(prev => [p.new as Transaction, ...prev].slice(0, 20))
+      }).subscribe()
+    return () => { supabase.removeChannel(ch2) }
+  }, [authUserId])
+
+  useEffect(() => {
+    if (tab === 'tickets' && myTickets.length === 0) loadTickets()
+    if (tab === 'manage' && myLotteries.length === 0) loadMyLotteries()
+  }, [tab])
+  useEffect(() => { loadLotteries() }, [])
+
+  const loadTickets = async () => {
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
+    const [{ data: tickets }, { data: claims }, { data: refunds }] = await Promise.all([
+      supabase.from('lottery_tickets').select('id,ticket_number,purchased_at,lottery_id,lotteries(id,title,status,ends_at,ticket_price)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
+      supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
+      supabase.from('refund_claims').select('id,lottery_id,refund_amount,status,failure_reason,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
+    ])
+    setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null })) as unknown as UserTicketData[])
+    setPendingClaims((claims ?? []).map((c: Record<string, unknown>) => ({ id: String(c.id), lottery_id: String(c.lottery_id), prize_amount: Number(c.prize_amount), status: String(c.status), created_at: String(c.created_at), lottery: c.lotteries ? (Array.isArray(c.lotteries) ? c.lotteries[0] : c.lotteries) : { title: '' } })) as unknown as PrizeClaimData[])
+    setPendingRefunds((refunds ?? []).map((r: Record<string, unknown>) => ({ id: String(r.id), lottery_id: String(r.lottery_id), refund_amount: Number(r.refund_amount), status: String(r.status), failure_reason: String(r.failure_reason ?? ''), created_at: String(r.created_at), lottery: r.lotteries ? (Array.isArray(r.lotteries) ? r.lotteries[0] : r.lotteries) : { title: '' } })) as unknown as RefundClaimData[])
+  }
+  const loadLotteries = async () => {
+    const supabase = createClient()
+    const { data } = await supabase.from('lotteries').select('id,title,status,type,ticket_price,tickets_sold,ends_at,winner_count,total_collected,creator_id,cover_image').eq('status', 'active').order('created_at', { ascending: false }).limit(20)
+    setActiveLotteries(data ?? [])
+  }
+  const loadMyLotteries = async () => {
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
+    const { data } = await supabase.from('lotteries').select('id,title,status,type,ticket_price,tickets_sold,ends_at,total_collected,cover_image').eq('creator_id', user.id).order('created_at', { ascending: false })
+    setMyLotteries(data ?? [])
+  }
+  const handleCreateWallet = async () => {
+    setCreating(true)
+    try { const res = await fetch('/api/wallet', { method: 'POST' }); const data = await res.json(); if (!res.ok) throw new Error(data.error); await loadData() } catch { } finally { setCreating(false) }
+  }
+  const handleClaim = async (claimId: string) => {
+    setClaimingId(claimId)
+    try { const res = await fetch('/api/claim-prize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_id: claimId }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Claim failed'); alert(`✓ Prize claimed! TX: ${data.tx_hash?.slice(0, 12)}...`); loadTickets(); loadData() } catch (e: unknown) { alert(`❌ ${(e as Error).message}`) } finally { setClaimingId(null) }
+  }
+  const handleClaimRefund = async (claimId: string) => {
+    setClaimingRefundId(claimId)
+    try {
+      const res = await fetch('/api/claim-refund', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_id: claimId }) })
+      const data = await res.json()
+      if (!res.ok) {
+        if (data.needs_trx) {
+          // اطلاعات بیشتر برای UI ذخیره کن
+          setPendingRefunds(prev => prev.map(r =>
+            r.id === claimId ? { ...r, failure_reason: data.error } : r
+          ))
+          return
+        }
+        throw new Error(data.error || 'Refund failed')
+      }
+      // موفق — از لیست حذف کن
+      setPendingRefunds(prev => prev.filter(r => r.id !== claimId))
+      loadData()
+    } catch (e: unknown) { alert(`❌ ${(e as Error).message}`) }
+    finally { setClaimingRefundId(null) }
+  }
+  const handleWithdraw = async () => {
+    setWithdrawError(''); setWithdrawSuccess('')
+    if (!withdrawAddr || !withdrawAmount) { setWithdrawError('Please fill all fields'); return }
+    const amount = parseFloat(withdrawAmount)
+    if (isNaN(amount) || amount < 1) { setWithdrawError('Minimum withdrawal is 1 USDT'); return }
+    setWithdrawLoading(true)
+    try { const res = await fetch('/api/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to_address: withdrawAddr.trim(), amount_usdt: amount }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Withdrawal failed'); setWithdrawSuccess(`✓ Sent! TX: ${data.tx_hash.slice(0, 10)}...`); setWithdrawAddr(''); setWithdrawAmount(''); setTimeout(() => { setShowWithdraw(false); setWithdrawSuccess(''); loadData() }, 3000) } catch (e: unknown) { setWithdrawError((e as Error).message) } finally { setWithdrawLoading(false) }
+  }
+  const handleBuyTicket = async (lotteryId: string, price: number, creatorId: string) => {
+    if (authUserId === creatorId) { setBuyErrors(prev => ({ ...prev, [lotteryId]: 'You cannot buy tickets for your own lottery' })); return }
+    if (!window.confirm(`Buy 1 ticket for ${fmt(price)} USDT?`)) return
+    setBuyingId(lotteryId); setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
+    try { const res = await fetch(`/api/lottery/${lotteryId}/tickets`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const data = await res.json(); if (!res.ok) throw new Error(data.message || 'Failed to buy ticket'); setBuySuccess(prev => ({ ...prev, [lotteryId]: true })); setTimeout(() => setBuySuccess(prev => ({ ...prev, [lotteryId]: false })), 3000); loadData() } catch (e: unknown) { setBuyErrors(prev => ({ ...prev, [lotteryId]: (e as Error).message })) } finally { setBuyingId(null) }
+  }
+  const copyAddress = () => { if (!wallet?.deposit_address) return; navigator.clipboard.writeText(wallet.deposit_address); setCopied(true); setTimeout(() => setCopied(false), 2000) }
+
+  const fmt = (sun: number) => sun === 0 ? '0.00' : (sun / 1_000_000).toFixed(2)
+  const shortAddr = (a: string) => `${a.slice(0, 10)}...${a.slice(-8)}`
+  const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const isCreator = profile?.role === 'creator' || profile?.role === 'admin'
+
+  if (loading) return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="w-6 h-6 rounded-full border-2 animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+    </div>
+  )
+
+
+  return (
+    <div className="min-h-screen pb-24" style={{ background: 'var(--bg-primary)' }}>
+
+      {/* ── Header ── */}
+      <div className="sticky top-0 z-30 px-4 py-3 flex items-center justify-between"
+        style={{ background: 'rgba(248,250,252,0.9)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
+        <div>
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Welcome back</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-base font-bold">{profile?.username}</h1>
+            {isCreator && (
+              <span className="text-xs px-1.5 py-0.5 rounded-md font-medium"
+                style={{ background: 'rgba(46, 107, 80,0.2)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)' }}>
+                Creator
+              </span>
+            )}
+          </div>
+        </div>
+
+      </div>
+
+      {/* Content */}
+      <div className="max-w-lg mx-auto px-4 pt-4">
+
+        {tab === 'wallet' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl p-6 relative overflow-hidden"
+              style={{ background: 'linear-gradient(135deg,#EFF6FF,#F0F9FF)', border: '1px solid #BFDBFE' }}>
+              <div className="absolute top-0 right-0 w-48 h-48 pointer-events-none"
+                style={{ background: 'radial-gradient(circle,rgba(46, 107, 80,0.06) 0%,transparent 70%)', transform: 'translate(30%,-30%)' }} />
+              <div className="relative z-10">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
+                      style={{ background: 'rgba(46, 107, 80,0.2)', border: '1px solid rgba(46, 107, 80,0.3)' }}>💎</div>
+                    <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>USDT · TRC-20</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
+                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>live</span>
+                  </div>
+                </div>
+                <div className="mb-5">
+                  <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Balance (on-chain)</p>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-bold">{onChainBalance !== null ? onChainBalance.usdt_balance.toFixed(2) : '...'}</span>
+                    <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>USDT</span>
+                  </div>
+                </div>
+                {wallet ? (
+                  <div>
+                    <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>Deposit address (USDT TRC-20)</p>
+                    <div className="flex items-center gap-2 rounded-xl px-4 py-3"
+                      style={{ background: 'rgba(46, 107, 80,0.04)', border: '1px solid rgba(46, 107, 80,0.12)' }}>
+                      <span className="text-sm font-mono flex-1">{shortAddr(wallet.deposit_address)}</span>
+                      <button onClick={copyAddress} className="text-xs px-3 py-1 rounded-lg flex-shrink-0"
+                        style={{ background: copied ? 'rgba(16,185,129,0.15)' : 'rgba(46, 107, 80,0.15)', border: `1px solid ${copied ? 'rgba(16,185,129,0.3)' : 'rgba(46, 107, 80,0.3)'}`, color: copied ? 'var(--success)' : 'var(--accent)', cursor: 'pointer' }}>
+                        {copied ? '✓ Copied' : 'Copy'}
+                      </button>
+                    </div>
+                    <p className="text-xs mt-2 font-mono break-all" style={{ color: 'rgba(100,116,139,0.6)' }}>{wallet.deposit_address}</p>
+                  </div>
+                ) : (
+                  <button onClick={handleCreateWallet} disabled={creating} className="w-full rounded-xl py-3 text-sm font-semibold"
+                    style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>
+                    {creating ? '⏳ Creating...' : '+ Create Wallet'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {wallet && (
+              <div className="rounded-2xl p-6 relative overflow-hidden"
+                style={{ background: 'linear-gradient(135deg,#F5F3FF,#FAF5FF)', border: '1px solid #DDD6FE' }}>
+                <div className="absolute top-0 right-0 w-48 h-48 pointer-events-none"
+                  style={{ background: 'radial-gradient(circle,rgba(139,92,246,0.06) 0%,transparent 70%)', transform: 'translate(30%,-30%)' }} />
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
+                        style={{ background: 'rgba(139,92,246,0.2)', border: '1px solid rgba(139,92,246,0.3)' }}>⚡</div>
+                      <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>TRX · Network Fee</span>
+                    </div>
+                    <span className="text-xs px-2 py-1 rounded-lg" style={{ background: 'rgba(139,92,246,0.1)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.3)' }}>Min 10 TRX</span>
+                  </div>
+                  <div className="mb-5">
+                    <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Balance (on-chain)</p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-bold" style={{ color: onChainBalance && onChainBalance.trx_balance >= 10 ? 'var(--text-primary)' : onChainBalance ? 'var(--error)' : 'var(--text-primary)' }}>
+                        {onChainBalance ? onChainBalance.trx_balance.toFixed(2) : '0.00'}
+                      </span>
+                      <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>TRX</span>
+                      {onChainBalance && onChainBalance.trx_balance < 10 && <span className="text-xs" style={{ color: 'var(--error)' }}>⚠️ Low</span>}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>Deposit address (same address)</p>
+                    <div className="flex items-center gap-2 rounded-xl px-4 py-3"
+                      style={{ background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.15)' }}>
+                      <span className="text-sm font-mono flex-1">{shortAddr(wallet.deposit_address)}</span>
+                      <button onClick={copyAddress} className="text-xs px-3 py-1 rounded-lg flex-shrink-0"
+                        style={{ background: copied ? 'rgba(16,185,129,0.15)' : 'rgba(139,92,246,0.15)', border: `1px solid ${copied ? 'rgba(16,185,129,0.3)' : 'rgba(139,92,246,0.3)'}`, color: copied ? 'var(--success)' : '#a78bfa', cursor: 'pointer' }}>
+                        {copied ? '✓ Copied' : 'Copy'}
+                      </button>
+                    </div>
+                    {onChainBalance && onChainBalance.trx_balance < 10 && (
+                      <div className="mt-3 rounded-xl px-4 py-3 text-xs"
+                        style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--error)' }}>
+                        ⚠️ You need at least 10 TRX to pay network fees.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {wallet && (
+              <div className="space-y-3">
+                <button onClick={() => { setShowWithdraw(!showWithdraw); setWithdrawError(''); setWithdrawSuccess('') }}
+                  className="w-full py-2.5 rounded-xl text-sm font-semibold"
+                  style={{ background: showWithdraw ? 'rgba(239,68,68,0.08)' : 'rgba(0,0,0,0.02)', border: `1px solid ${showWithdraw ? 'rgba(239,68,68,0.3)' : 'var(--border)'}`, color: showWithdraw ? 'var(--error)' : 'var(--text-secondary)', cursor: 'pointer' }}>
+                  {showWithdraw ? '× Cancel' : '↑ Withdraw USDT'}
+                </button>
+                {showWithdraw && (
+                  <div className="rounded-2xl p-5 space-y-4" style={{ background: 'var(--bg-card)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                    <p className="text-sm font-semibold" style={{ color: 'var(--error)' }}>↑ Withdraw USDT</p>
+                    {withdrawError && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--error)' }}>⚠️ {withdrawError}</div>}
+                    {withdrawSuccess && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', color: 'var(--success)' }}>{withdrawSuccess}</div>}
+                    <div>
+                      <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Destination TRON Address</label>
+                      <input value={withdrawAddr} onChange={e => setWithdrawAddr(e.target.value)} placeholder="TXxx..."
+                        className="w-full rounded-xl px-4 py-3 text-sm font-mono outline-none"
+                        style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
+                    </div>
+                    <div>
+                      <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Amount (USDT)</label>
+                      <div className="flex gap-2">
+                        <input type="number" value={withdrawAmount} onChange={e => setWithdrawAmount(e.target.value)} placeholder="min 1 USDT" min="1" step="0.1"
+                          className="flex-1 rounded-xl px-4 py-3 text-sm outline-none"
+                          style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
+                        <button onClick={() => setWithdrawAmount((onChainBalance?.usdt_balance ?? 0).toFixed(2))}
+                          className="px-4 py-3 rounded-xl text-xs flex-shrink-0"
+                          style={{ background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>Max</button>
+                      </div>
+                      <p className="text-xs mt-1" style={{ color: 'rgba(100,116,139,0.6)' }}>Available: {onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '...'} USDT</p>
+                    </div>
+                    <div className="rounded-xl p-3 text-xs space-y-1" style={{ background: 'rgba(0,0,0,0.02)', border: '1px solid var(--border)' }}>
+                      <p style={{ color: 'var(--text-secondary)' }}>⚠️ Network fee (~3 TRX) deducted from TRX balance</p>
+                      <p style={{ color: 'var(--text-secondary)' }}>⚠️ Withdrawals are irreversible</p>
+                    </div>
+                    <button onClick={handleWithdraw} disabled={withdrawLoading} className="w-full py-3 rounded-xl text-sm font-semibold"
+                      style={{ background: 'linear-gradient(135deg,#dc2626,#ef4444)', color: '#fff', cursor: withdrawLoading ? 'not-allowed' : 'pointer', opacity: withdrawLoading ? 0.7 : 1 }}>
+                      {withdrawLoading ? '⏳ Processing...' : `↑ Withdraw ${withdrawAmount || '0'} USDT`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {wallet && trxTransactions.length > 0 && (
+              <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
+                  <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>TRX TRANSACTIONS</p>
+                </div>
+                {trxTransactions.map((tx, i) => (
+                  <div key={tx.tx_hash} className="flex items-center gap-3 px-5 py-4"
+                    style={{ borderBottom: i < trxTransactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-sm"
+                      style={{ background: tx.type === 'in' ? 'rgba(139,92,246,0.15)' : 'rgba(239,68,68,0.1)' }}>
+                      {tx.type === 'in' ? '↓' : '↑'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-sm font-medium">{tx.type === 'in' ? 'Received' : 'Sent'} TRX</span>
+                      <p className="text-xs font-mono" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash.slice(0, 8)}...{tx.tx_hash.slice(-6)}</p>
+                      <p className="text-xs mt-0.5" style={{ color: 'rgba(100,116,139,0.6)' }}>{new Date(tx.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-bold" style={{ color: tx.type === 'in' ? '#a78bfa' : 'var(--error)' }}>{tx.type === 'in' ? '+' : '-'}{tx.amount_trx.toFixed(2)}</p>
+                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>TRX</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+              <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
+                <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>TRANSACTIONS</p>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>realtime</span>
+                </div>
+              </div>
+              {transactions.length === 0 ? (
+                <div className="py-10 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>No transactions yet</div>
+              ) : transactions.map((tx, i) => (
+                <div key={tx.id} className="flex items-center gap-3 px-5 py-4"
+                  style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                    style={{ background: tx.type === 'deposit' ? 'rgba(16,185,129,0.1)' : tx.type === 'prize' ? 'rgba(234,179,8,0.1)' : tx.type === 'network_fee' ? 'rgba(100,116,139,0.1)' : 'rgba(239,68,68,0.1)', fontSize: 14 }}>
+                    {tx.type === 'deposit' ? '↓' : tx.type === 'prize' ? '🏆' : tx.type === 'network_fee' ? '⚡' : tx.type === 'ticket_purchase' ? '🎫' : tx.type === 'withdrawal' ? '↑' : tx.type === 'creator_fee' ? '🎨' : tx.type === 'refund' ? '↩️' : '↔'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-sm font-medium">
+                        {tx.type === 'ticket_purchase' ? 'Ticket Purchase' : tx.type === 'prize' ? 'Prize Won' : tx.type === 'network_fee' ? 'Network Fee' : tx.type === 'creator_fee' ? 'Creator Fee' : tx.type === 'withdrawal' ? 'Withdrawal' : tx.type === 'deposit' ? 'Deposit' : tx.type === 'refund' ? 'Refund' : tx.type}
+                      </span>
+                      <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(16,185,129,0.15)' : 'rgba(234,179,8,0.15)', color: 'var(--text-secondary)' }}>{tx.status}</span>
+                    </div>
+                    <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : tx.note}</p>
+                    <p className="text-xs mt-0.5" style={{ color: 'rgba(100,116,139,0.6)' }}>{fmtDate(tx.created_at)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold" style={{ color: tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' ? 'var(--success)' : tx.type === 'network_fee' ? 'var(--text-secondary)' : 'var(--error)' }}>
+                      {tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' ? '+' : '-'}{(tx.amount / 1_000_000).toFixed(tx.type === 'network_fee' ? 4 : 2)}
+                    </p>
+                    <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'USDT'}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'lotteries' && (
+          <div className="space-y-3">
+            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>ACTIVE LOTTERIES</p>
+            {activeLotteries.length === 0 ? (
+              <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No active lotteries</p>
+              </div>
+            ) : activeLotteries.map(l => (
+              <div key={l.id} onClick={() => router.push(`/lottery/${l.id}`)} className="rounded-2xl overflow-hidden cursor-pointer" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                {l.cover_image && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={l.cover_image} alt={l.title} style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }} />
+                )}
+                <div className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <div><p className="font-semibold">{l.title}</p><p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>⏱ Time based</p></div>
+                  <span className="text-xs px-2 py-1 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.2)' }}>Active</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  {[{ label: 'Ticket', value: `${fmt(l.ticket_price)} USDT` }, { label: 'Sold', value: l.tickets_sold }, { label: 'Winners', value: l.winner_count }].map(({ label, value }) => (
+                    <div key={label} className="rounded-lg p-2 text-center" style={{ background: 'rgba(0,0,0,0.02)' }}>
+                      <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</p>
+                      <p className="text-sm font-semibold">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                {buyErrors[l.id] && <p className="text-xs px-1 mb-2" style={{ color: 'var(--error)' }}>{buyErrors[l.id]}</p>}
+                <button onClick={e => { e.stopPropagation(); handleBuyTicket(l.id, l.ticket_price, l.creator_id) }}
+                  disabled={buyingId === l.id || authUserId === l.creator_id}
+                  className="w-full py-2.5 rounded-xl text-sm font-semibold"
+                  style={{ background: buySuccess[l.id] ? 'rgba(16,185,129,0.2)' : authUserId === l.creator_id ? 'rgba(100,116,139,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: buySuccess[l.id] ? 'var(--success)' : authUserId === l.creator_id ? 'var(--text-secondary)' : '#fff', border: authUserId === l.creator_id ? '1px solid var(--border)' : 'none', cursor: (buyingId === l.id || authUserId === l.creator_id) ? 'not-allowed' : 'pointer', opacity: buyingId === l.id ? 0.7 : 1 }}>
+                  {buySuccess[l.id] ? '✓ Ticket purchased!' : buyingId === l.id ? 'Processing...' : authUserId === l.creator_id ? 'Your lottery' : `Buy Ticket — ${fmt(l.ticket_price)} USDT`}
+                </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'tickets' && (
+          <div className="space-y-4">
+            {/* Prize claims */}
+            {pendingClaims.length > 0 && (
+              <div className="rounded-2xl overflow-hidden" style={{ background: 'rgba(234,179,8,0.05)', border: '1px solid rgba(234,179,8,0.3)' }}>
+                <div className="px-5 py-4" style={{ borderBottom: '1px solid rgba(234,179,8,0.2)' }}>
+                  <div className="flex items-center gap-2"><span>⚠️</span><p className="text-sm font-semibold" style={{ color: '#f59e0b' }}>PRIZE PENDING — Action Required</p></div>
+                </div>
+                {pendingClaims.map(claim => (
+                  <div key={claim.id} className="flex items-center gap-4 px-5 py-4">
+                    <div className="text-2xl">🏆</div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold">{claim.lottery?.title ?? 'Lottery'}</p>
+                      <p className="text-xs" style={{ color: '#f59e0b' }}>{(claim.prize_amount / 1_000_000).toFixed(2)} USDT waiting</p>
+                    </div>
+                    <button onClick={() => handleClaim(claim.id)} disabled={claimingId === claim.id}
+                      className="px-4 py-2 rounded-xl text-sm font-semibold flex-shrink-0"
+                      style={{ background: 'linear-gradient(135deg,#d97706,#f59e0b)', color: '#000', cursor: claimingId === claim.id ? 'not-allowed' : 'pointer', opacity: claimingId === claim.id ? 0.7 : 1 }}>
+                      {claimingId === claim.id ? '⏳...' : '🏆 Claim'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Refund claims */}
+            {pendingRefunds.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>REFUND PENDING</p>
+                {pendingRefunds.map(refund => {
+                  const needsTrx = refund.failure_reason?.includes('TRX') || refund.failure_reason?.includes('Insufficient')
+                  const isProcessing = claimingRefundId === refund.id
+                  return (
+                    <div key={refund.id} className="rounded-2xl overflow-hidden"
+                      style={{ background: 'var(--bg-card)', border: `1px solid ${needsTrx ? 'rgba(245,158,11,0.4)' : 'rgba(239,68,68,0.25)'}` }}>
+
+                      {/* Header */}
+                      <div className="flex items-center gap-3 px-4 py-3"
+                        style={{ background: needsTrx ? 'rgba(245,158,11,0.06)' : 'rgba(239,68,68,0.04)', borderBottom: `1px solid ${needsTrx ? 'rgba(245,158,11,0.15)' : 'rgba(239,68,68,0.12)'}` }}>
+                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0"
+                          style={{ background: needsTrx ? 'rgba(245,158,11,0.15)' : 'rgba(239,68,68,0.1)' }}>
+                          {needsTrx ? '⚡' : '↩️'}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold truncate">{refund.lottery?.title ?? 'Lottery'}</p>
+                          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                            {new Date(refund.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          </p>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-base font-bold" style={{ color: needsTrx ? '#f59e0b' : 'var(--error)' }}>
+                            +{(refund.refund_amount / 1_000_000).toFixed(2)}
+                          </p>
+                          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>USDT</p>
+                        </div>
+                      </div>
+
+                      {/* Body */}
+                      <div className="px-4 py-3 space-y-3">
+                        {needsTrx ? (
+                          <>
+                            {/* Warning */}
+                            <div className="rounded-xl p-3 flex items-start gap-2"
+                              style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
+                              <span className="text-sm flex-shrink-0 mt-0.5">⚠️</span>
+                              <div className="text-xs space-y-1">
+                                <p className="font-semibold" style={{ color: '#f59e0b' }}>TRX Required for Network Fee</p>
+                                <p style={{ color: 'var(--text-secondary)' }}>Your wallet needs at least <strong>10 TRX</strong> to cover the TRON network fee for this refund transfer.</p>
+                              </div>
+                            </div>
+                            {/* Steps */}
+                            <div className="space-y-2">
+                              {[
+                                { n: '1', text: 'Copy your wallet address from the Wallet tab' },
+                                { n: '2', text: 'Send at least 10 TRX from any exchange or wallet' },
+                                { n: '3', text: 'Return here and tap “Claim Refund” below' },
+                              ].map(s => (
+                                <div key={s.n} className="flex items-center gap-2">
+                                  <div className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                                    style={{ background: 'rgba(245,158,11,0.2)', color: '#f59e0b' }}>{s.n}</div>
+                                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{s.text}</p>
+                                </div>
+                              ))}
+                            </div>
+                            {/* Go to wallet shortcut */}
+                            <button onClick={() => setTab('wallet')} className="w-full py-2 rounded-xl text-xs font-medium"
+                              style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b', cursor: 'pointer' }}>
+                              💳 Go to Wallet Tab →
+                            </button>
+                          </>
+                        ) : (
+                          <div className="rounded-xl p-3 text-xs"
+                            style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', color: 'var(--text-secondary)' }}>
+                            Refund is ready to be sent to your wallet.
+                          </div>
+                        )}
+
+                        {/* Claim button */}
+                        <button
+                          onClick={() => handleClaimRefund(refund.id)}
+                          disabled={isProcessing}
+                          className="w-full py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
+                          style={{
+                            background: isProcessing ? 'rgba(100,116,139,0.1)' : needsTrx ? 'linear-gradient(135deg,#d97706,#f59e0b)' : 'linear-gradient(135deg,#dc2626,#ef4444)',
+                            color: isProcessing ? 'var(--text-secondary)' : needsTrx ? '#000' : '#fff',
+                            cursor: isProcessing ? 'not-allowed' : 'pointer',
+                            opacity: isProcessing ? 0.7 : 1,
+                          }}>
+                          {isProcessing ? (
+                            <>
+                              <div className="w-4 h-4 rounded-full border-2 animate-spin" style={{ borderColor: 'rgba(255,255,255,0.3)', borderTopColor: '#fff' }} />
+                              Processing...
+                            </>
+                          ) : (
+                            <>↩️ {needsTrx ? 'I\'ve added TRX — Claim Refund' : 'Claim Refund'} &mdash; {(refund.refund_amount / 1_000_000).toFixed(2)} USDT</>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>MY TICKETS</p>
+            {myTickets.length === 0 ? (
+              <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <p className="text-2xl mb-2">🎫</p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No tickets yet</p>
+              </div>
+            ) : myTickets.map(t => (
+              <div key={t.id} onClick={() => router.push(`/lottery/${t.lottery?.id}`)} className="rounded-2xl p-5 flex items-center gap-4" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', cursor: 'pointer' }}>
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg flex-shrink-0" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>#{t.ticket_number}</div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{t.lottery?.title}</p>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{fmtDate(t.purchased_at)}</p>
+                </div>
+                <span className="text-xs px-2 py-1 rounded-lg flex-shrink-0" style={{ background: t.lottery?.status === 'active' ? 'rgba(16,185,129,0.1)' : 'rgba(100,116,139,0.1)', color: t.lottery?.status === 'active' ? 'var(--success)' : 'var(--text-secondary)' }}>{t.lottery?.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'account' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(135deg,#EEF2FF,#E0E7FF)', border: '1px solid #C7D2FE' }}>
+              <div className="flex items-center gap-2 mb-3"><span className="text-lg">⭐</span><span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>LOYALTY POINTS</span></div>
+              <div className="flex items-baseline gap-2 mb-4"><span className="text-4xl font-bold" style={{ color: '#a5b4fc' }}>{profile?.points ?? 0}</span><span className="text-sm" style={{ color: 'var(--text-secondary)' }}>pts</span></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl p-3" style={{ background: 'rgba(99,102,241,0.08)' }}><p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Friends invited</p><p className="text-lg font-bold">{profile?.total_referrals ?? 0}</p></div>
+                <div className="rounded-xl p-3" style={{ background: 'rgba(99,102,241,0.08)' }}><p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>How to earn</p><p className="text-xs" style={{ color: '#6366F1' }}>Invite +50 · Join +20 · Ticket +10</p></div>
+              </div>
+            </div>
+            <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+              <p className="text-xs font-medium mb-3" style={{ color: 'var(--text-secondary)' }}>YOUR REFERRAL LINK</p>
+              <div className="flex items-center gap-2 rounded-xl px-3 py-2.5 mb-2" style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.15)' }}>
+                <span className="text-xs font-mono flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>{`${typeof window !== 'undefined' ? window.location.origin : ''}/register?ref=${profile?.referral_code}`}</span>
+                <button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/register?ref=${profile?.referral_code}`)} className="text-xs px-3 py-1 rounded-lg flex-shrink-0" style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc', cursor: 'pointer' }}>Copy</button>
+              </div>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Code: <span className="font-mono font-bold">{profile?.referral_code}</span></p>
+            </div>
+            <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+              <p className="text-xs font-medium mb-4" style={{ color: 'var(--text-secondary)' }}>ACCOUNT INFO</p>
+              <div className="space-y-3">
+                {[{ label: 'Username', value: profile?.username }, { label: 'Email', value: profile?.email }, { label: 'Role', value: profile?.role }].map(({ label, value }) => (
+                  <div key={label} className="flex items-center justify-between py-1" style={{ borderBottom: '1px solid var(--border)' }}>
+                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</span>
+                    <span className="text-sm font-medium">{value ?? '—'}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === 'create' && isCreator && (
+          <div className="rounded-2xl p-6" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+            <p className="font-semibold mb-1">Create Lottery</p>
+            <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>3-step process to launch your lottery</p>
+            <div className="space-y-3">
+              {[{ step: 1, title: 'Basic Info', desc: 'Title, description, category' }, { step: 2, title: 'Type', desc: 'Time-based or Target-based' }, { step: 3, title: 'Config & Publish', desc: 'Price, winners, schedule' }].map(s => (
+                <div key={s.step} className="flex items-center gap-4 p-4 rounded-xl" style={{ background: 'rgba(46, 107, 80,0.03)', border: '1px solid var(--border)' }}>
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>{s.step}</div>
+                  <div><p className="text-sm font-medium">{s.title}</p><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{s.desc}</p></div>
+                </div>
+              ))}
+            </div>
+            <button onClick={() => router.push('/create')} className="w-full mt-6 py-3 rounded-xl text-sm font-semibold" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>Start Creating →</button>
+          </div>
+        )}
+
+        {tab === 'manage' && isCreator && (
+          <div className="space-y-3">
+            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>MY LOTTERIES</p>
+            {myLotteries.length === 0 ? (
+              <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <p className="text-2xl mb-2">📋</p>
+                <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>No lotteries yet</p>
+                <button onClick={() => setTab('create')} className="text-sm px-4 py-2 rounded-lg" style={{ background: 'rgba(46, 107, 80,0.15)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)', cursor: 'pointer' }}>Create your first lottery</button>
+              </div>
+            ) : myLotteries.map(l => (
+              <div key={l.id} onClick={() => router.push(`/lottery/${l.id}`)}
+                className="rounded-2xl overflow-hidden cursor-pointer transition-shadow hover:shadow-md"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                {l.cover_image && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={l.cover_image} alt={l.title} style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }} />
+                )}
+                <div className="p-5">
+                  <div className="flex items-start justify-between mb-3">
+                    <p className="font-semibold">{l.title}</p>
+                    <span className="text-xs px-2 py-1 rounded-lg" style={{ background: l.status === 'active' ? 'rgba(16,185,129,0.1)' : l.status === 'draft' ? 'rgba(234,179,8,0.1)' : 'rgba(100,116,139,0.1)', color: l.status === 'active' ? 'var(--success)' : l.status === 'draft' ? '#EAB308' : 'var(--text-secondary)' }}>{l.status}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[{ label: 'Price', value: `${fmt(l.ticket_price)} USDT` }, { label: 'Sold', value: l.tickets_sold }, { label: 'Collected', value: `${fmt(l.total_collected)}` }].map(({ label, value }) => (
+                      <div key={label} className="rounded-lg p-2 text-center" style={{ background: 'rgba(0,0,0,0.02)' }}>
+                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</p>
+                        <p className="text-sm font-semibold">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+      </div>
+
+    </div>
+  )
+}

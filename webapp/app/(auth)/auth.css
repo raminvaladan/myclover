@@ -1,0 +1,126 @@
+/* MY CLOVER — Auth pages (login / register) · matches the Kinetic/Aurora landing */
+.au {
+  --iv:#F6F4ED; --iv2:#EDEADE; --gr:#1C3F2A; --gr2:#2E6B50; --grl:#74BA95;
+  --gold:#C79226; --goldl:#E8C578; --txt:#1A1814; --muted:#6A6558; --hint:#9A9286;
+  --bd:rgba(28,63,42,.12); --bd2:rgba(28,63,42,.2); --err:#C0492F;
+
+  position:relative; min-height:100vh; overflow:clip;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:2.75rem 1.25rem; gap:1.6rem;
+  background:var(--iv); color:var(--txt);
+  font-family:var(--font-dmsans),'DM Sans',sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ── aurora background ── */
+.au-aurora { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:clip }
+.au-blob { position:absolute; border-radius:50%; filter:blur(70px); will-change:transform }
+.au-blob-1 {
+  width:46vw; height:46vw; min-width:360px; min-height:360px; top:-14vh; left:-10vw; opacity:.6;
+  background:radial-gradient(circle at 40% 40%, rgba(116,186,149,.7), rgba(46,107,80,.22) 60%, transparent 72%);
+  animation:auDrift1 24s ease-in-out infinite;
+}
+.au-blob-2 {
+  width:42vw; height:42vw; min-width:320px; min-height:320px; bottom:-16vh; right:-12vw; opacity:.55;
+  background:radial-gradient(circle at 50% 50%, rgba(232,197,120,.55), rgba(199,146,38,.18) 58%, transparent 72%);
+  animation:auDrift2 28s ease-in-out infinite;
+}
+@keyframes auDrift1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(5vw,5vh) scale(1.12)} }
+@keyframes auDrift2 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-5vw,-5vh) scale(1.1)} }
+.au-grain {
+  position:absolute; inset:0; z-index:1; pointer-events:none; opacity:.04;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+}
+
+/* ── shell + brand ── */
+.au-shell { position:relative; z-index:2; width:100%; max-width:430px; display:flex; flex-direction:column; align-items:center; gap:1.6rem }
+.au-brand { display:inline-flex; align-items:center; gap:.6rem; text-decoration:none; opacity:0; animation:auUp .7s .05s both }
+.au-brand-mark { width:38px; height:38px; display:block; object-fit:contain; filter:drop-shadow(0 8px 20px rgba(28,63,42,.18)) }
+.au-brand-name {
+  font-family:var(--font-cormorant),'Cormorant Garamond',serif;
+  font-size:1.55rem; font-weight:600; letter-spacing:.05em; color:var(--gr);
+}
+
+/* ── card column ── */
+.au-wrap { width:100%; display:flex; flex-direction:column; align-items:stretch; gap:1.4rem }
+.au-head { text-align:center; opacity:0; animation:auUp .7s .14s both }
+.au-title {
+  font-family:var(--font-cormorant),'Cormorant Garamond',serif;
+  font-size:2.6rem; font-weight:600; line-height:1.05; letter-spacing:-.01em; color:var(--txt);
+}
+.au-title em { font-style:italic; color:var(--gr) }
+.au-sub { font-size:.92rem; color:var(--muted); font-weight:300; margin-top:.4rem }
+
+.au-card {
+  background:rgba(255,255,255,.72);
+  backdrop-filter:blur(22px) saturate(135%); -webkit-backdrop-filter:blur(22px) saturate(135%);
+  border:1px solid rgba(255,255,255,.65); border-radius:24px; padding:2.4rem;
+  box-shadow:0 30px 80px rgba(28,63,42,.13), 0 2px 8px rgba(28,63,42,.05);
+  opacity:0; animation:auUp .8s .22s both;
+}
+
+/* ── form ── */
+.au-form { display:flex; flex-direction:column; gap:1.15rem }
+.au-field { display:flex; flex-direction:column; gap:.45rem }
+.au-label-row { display:flex; align-items:center; justify-content:space-between }
+.au-label { font-size:.8rem; font-weight:500; color:var(--muted); letter-spacing:.01em }
+.au-label .au-opt { font-weight:400; color:var(--hint) }
+.au-input {
+  width:100%; background:rgba(246,244,237,.65); border:1px solid var(--bd); border-radius:13px;
+  padding:.82rem 1rem; font-size:.92rem; color:var(--txt); font-family:inherit;
+  transition:border-color .2s, box-shadow .2s, background .2s;
+}
+.au-input::placeholder { color:var(--hint) }
+.au-input:focus { outline:none; border-color:var(--gr2); background:#fff; box-shadow:0 0 0 3px rgba(46,107,80,.13) }
+.au-input--err { border-color:var(--err) }
+.au-input--err:focus { box-shadow:0 0 0 3px rgba(192,73,47,.13) }
+.au-err { font-size:.74rem; color:var(--err); margin-top:-.05rem }
+
+.au-alert { border-radius:12px; padding:.7rem 1rem; font-size:.84rem; line-height:1.5 }
+.au-alert--err { background:rgba(192,73,47,.08); border:1px solid rgba(192,73,47,.25); color:var(--err) }
+
+/* primary button — forest-green pill with shine (matches landing) */
+.au-btn {
+  position:relative; overflow:hidden; width:100%; margin-top:.3rem;
+  background:var(--gr); color:var(--iv); border:none; border-radius:100px;
+  padding:.92rem 1.5rem; font-size:.92rem; font-weight:500; letter-spacing:.02em; cursor:pointer;
+  font-family:inherit; transition:background .25s, box-shadow .35s, transform .15s;
+  box-shadow:0 10px 30px rgba(28,63,42,.2);
+}
+.au-btn::after {
+  content:''; position:absolute; inset:0; border-radius:inherit;
+  background:linear-gradient(110deg, transparent 30%, rgba(232,197,120,.45) 50%, transparent 70%);
+  transform:translateX(-120%); transition:transform .7s;
+}
+.au-btn:hover:not(:disabled) { background:var(--gr2); box-shadow:0 16px 42px rgba(28,63,42,.28) }
+.au-btn:hover:not(:disabled)::after { transform:translateX(120%) }
+.au-btn:active:not(:disabled) { transform:translateY(1px) }
+.au-btn:disabled { background:var(--iv2); color:var(--hint); box-shadow:none; cursor:not-allowed }
+
+/* links + footer */
+.au-link { color:var(--gold); font-weight:500; text-decoration:none; transition:opacity .2s }
+.au-link:hover { opacity:.75 }
+.au-link-sm { font-size:.78rem; color:var(--gold); text-decoration:none; transition:opacity .2s }
+.au-link-sm:hover { opacity:.75 }
+.au-foot { text-align:center; font-size:.88rem; color:var(--muted); font-weight:300; opacity:0; animation:auUp .8s .3s both }
+
+/* register success state */
+.au-success { text-align:center; padding:.6rem 0 }
+.au-success-mark { width:64px; height:64px; margin:0 auto 1.2rem; display:block; object-fit:contain; animation:auPop .6s cubic-bezier(.16,1,.3,1) both }
+.au-success-title { font-family:var(--font-cormorant),'Cormorant Garamond',serif; font-size:1.9rem; font-weight:600; color:var(--txt); margin-bottom:.3rem }
+.au-success-sub { font-size:.9rem; color:var(--muted); font-weight:300 }
+
+/* loading spinner (Suspense fallback) */
+.au-spinner { width:26px; height:26px; border-radius:50%; border:2.5px solid var(--bd2); border-top-color:var(--gr); animation:auSpin .7s linear infinite }
+
+@keyframes auUp { from{opacity:0; transform:translateY(16px)} to{opacity:1; transform:translateY(0)} }
+@keyframes auPop { from{opacity:0; transform:scale(.6)} to{opacity:1; transform:scale(1)} }
+@keyframes auSpin { to{ transform:rotate(360deg) } }
+
+@media (max-width:480px) {
+  .au-card { padding:1.8rem 1.4rem }
+  .au-title { font-size:2.2rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  .au *, .au *::before, .au *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important }
+}

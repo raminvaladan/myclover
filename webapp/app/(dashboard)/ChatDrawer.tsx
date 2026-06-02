@@ -1,0 +1,385 @@
+'use client'
+
+import { useEffect, useState, useCallback, useRef } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { messageApi, followApi } from '@/lib/api'
+import LottieIcon from '@/components/LottieIcon'
+
+interface Conversation {
+  id: string
+  other_user: { id: string; username: string }
+  last_message: string | null
+  last_message_at: string | null
+  unread_count: number
+}
+
+interface Message {
+  id: string
+  body: string
+  sender_id: string
+  is_read: boolean
+  edited_at: string | null
+  deleted_at: string | null
+  created_at: string
+  conversation_id?: string
+}
+
+interface SearchUser { id: string; username: string; role?: string }
+
+export default function ChatDrawer({
+  open,
+  onClose,
+  onUnread,
+}: {
+  open: boolean
+  onClose: () => void
+  onUnread: (count: number) => void
+}) {
+  const [myId, setMyId] = useState('')
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [activeConvId, setActiveConvId] = useState<string | null>(null)
+  const [activeOther, setActiveOther] = useState<{ id: string; username: string } | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [loadingConvs, setLoadingConvs] = useState(true)
+  const [loadingMsgs, setLoadingMsgs] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editBody, setEditBody] = useState('')
+  // new-chat search
+  const [searching, setSearching] = useState(false)
+  const [searchQ, setSearchQ] = useState('')
+  const [searchResults, setSearchResults] = useState<SearchUser[]>([])
+  const [searchLoading, setSearchLoading] = useState(false)
+
+  const bottomRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const activeConvIdRef = useRef<string | null>(null)
+  useEffect(() => { activeConvIdRef.current = activeConvId }, [activeConvId])
+
+  const totalUnread = conversations.reduce((s, c) => s + c.unread_count, 0)
+  useEffect(() => { onUnread(totalUnread) }, [totalUnread, onUnread])
+
+  const loadConversations = useCallback(async () => {
+    setLoadingConvs(true)
+    try {
+      const res = await messageApi.getConversations()
+      setConversations(res.data)
+    } catch { } finally { setLoadingConvs(false) }
+  }, [])
+
+  // init: who am I + conversations
+  useEffect(() => {
+    const init = async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      setMyId(user.id)
+      loadConversations()
+    }
+    init()
+  }, [loadConversations])
+
+  const openConversation = useCallback(async (convId: string, other: { id: string; username: string }) => {
+    setSearching(false)
+    setActiveConvId(convId)
+    activeConvIdRef.current = convId
+    setActiveOther(other)
+    setMessages([])
+    setLoadingMsgs(true)
+    try {
+      const res = await messageApi.getMessages(convId)
+      setMessages(res.data)
+      setConversations(prev => prev.map(c => c.id === convId ? { ...c, unread_count: 0 } : c))
+    } catch { } finally {
+      setLoadingMsgs(false)
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+    }
+  }, [])
+
+  const startChatWith = async (user: SearchUser) => {
+    try {
+      const res = await messageApi.startConversation(user.id)
+      const conv = res.data
+      await loadConversations()
+      openConversation(conv.id, { id: user.id, username: user.username })
+    } catch (e) { console.error(e) }
+  }
+
+  // user search (debounced)
+  useEffect(() => {
+    if (!searching) return
+    const q = searchQ.trim()
+    if (q.length < 1) { setSearchResults([]); return }
+    setSearchLoading(true)
+    const t = setTimeout(async () => {
+      try {
+        const res = await followApi.searchUsers(q)
+        setSearchResults(res.data ?? [])
+      } catch { setSearchResults([]) } finally { setSearchLoading(false) }
+    }, 300)
+    return () => clearTimeout(t)
+  }, [searchQ, searching])
+
+  // realtime — always on while mounted
+  useEffect(() => {
+    if (!myId) return
+    const supabase = createClient()
+    const ch = supabase.channel('chatdrawer-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
+        const msg = p.new as Message
+        const currentConvId = activeConvIdRef.current
+        if (msg.conversation_id === currentConvId) {
+          setMessages(prev => prev.find(m => m.id === msg.id) ? prev : [...prev, msg])
+          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+        }
+        if (msg.sender_id !== myId) {
+          setConversations(prev => prev.map(c =>
+            c.id === msg.conversation_id
+              ? {
+                  ...c,
+                  last_message: msg.body,
+                  last_message_at: msg.created_at,
+                  unread_count: msg.conversation_id === currentConvId ? c.unread_count : c.unread_count + 1,
+                }
+              : c
+          ))
+        }
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => {
+        const updated = p.new as Message
+        if (updated.conversation_id === activeConvIdRef.current) {
+          setMessages(prev => prev.map(m => m.id === updated.id ? updated : m))
+        }
+        setConversations(prev => prev.map(c =>
+          c.id === updated.conversation_id && c.last_message !== updated.body
+            ? { ...c, last_message: updated.body }
+            : c
+        ))
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [myId])
+
+  // focus message input when a conversation opens
+  useEffect(() => {
+    if (open && activeConvId) setTimeout(() => inputRef.current?.focus(), 120)
+  }, [open, activeConvId])
+
+  // ESC closes
+  useEffect(() => {
+    if (!open) return
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', h)
+    return () => document.removeEventListener('keydown', h)
+  }, [open, onClose])
+
+  const handleSend = async () => {
+    if (!input.trim() || !activeConvId || sending) return
+    const body = input.trim()
+    setInput('')
+    setSending(true)
+    try {
+      await messageApi.send(activeConvId, body)
+      setConversations(prev => prev.map(c =>
+        c.id === activeConvId ? { ...c, last_message: body, last_message_at: new Date().toISOString() } : c
+      ))
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+    } catch { setInput(body) }
+    finally { setSending(false); inputRef.current?.focus() }
+  }
+
+  const handleEdit = async (msgId: string) => {
+    if (!editBody.trim()) return
+    try { await messageApi.edit(msgId, editBody); setEditingId(null) } catch { }
+  }
+  const handleDelete = async (msgId: string) => {
+    if (!confirm('Delete this message?')) return
+    try { await messageApi.delete(msgId) } catch { }
+  }
+
+  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const fmtDay = (iso: string) => {
+    const d = new Date(iso), today = new Date()
+    if (d.toDateString() === today.toDateString()) return 'Today'
+    const yest = new Date(today); yest.setDate(today.getDate() - 1)
+    if (d.toDateString() === yest.toDateString()) return 'Yesterday'
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+  }
+  const groupedMessages = messages.reduce((acc, msg) => {
+    const day = new Date(msg.created_at).toDateString()
+    if (!acc[day]) acc[day] = []
+    acc[day].push(msg)
+    return acc
+  }, {} as Record<string, Message[]>)
+
+  const backToInbox = () => {
+    setActiveConvId(null); activeConvIdRef.current = null; setActiveOther(null); setMessages([])
+  }
+
+  return (
+    <>
+      <div className={`db-chat-overlay ${open ? 'show' : ''}`} onClick={onClose} />
+      <aside className={`db-chat ${open ? 'open' : ''}`} aria-hidden={!open}>
+
+        {/* ── Drawer header ── */}
+        <div className="db-chat-head">
+          {activeConvId ? (
+            <>
+              <button className="db-chat-icbtn" onClick={backToInbox} aria-label="Back">←</button>
+              <div className="db-chat-av sm">{activeOther?.username?.[0]?.toUpperCase() ?? '?'}</div>
+              <span className="db-chat-name">@{activeOther?.username}</span>
+            </>
+          ) : searching ? (
+            <>
+              <button className="db-chat-icbtn" onClick={() => { setSearching(false); setSearchQ('') }} aria-label="Back">←</button>
+              <span className="db-chat-title">New chat</span>
+            </>
+          ) : (
+            <>
+              <span className="db-chat-title">Messages</span>
+              {totalUnread > 0 && <span className="db-chat-badge">{totalUnread}</span>}
+              <button className="db-chat-new" onClick={() => { setSearching(true); setSearchResults([]) }}>+ New</button>
+            </>
+          )}
+          <button className="db-chat-icbtn close" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+
+        {/* ── Body ── */}
+        <div className="db-chat-body">
+
+          {/* NEW CHAT SEARCH */}
+          {searching && (
+            <div className="db-chat-search">
+              <input
+                autoFocus value={searchQ} onChange={e => setSearchQ(e.target.value)}
+                placeholder="Search username…" className="db-chat-searchin"
+              />
+              <div className="db-chat-results">
+                {searchLoading ? (
+                  <div className="db-chat-empty">Searching…</div>
+                ) : searchQ.trim() && searchResults.length === 0 ? (
+                  <div className="db-chat-empty">No users found</div>
+                ) : searchResults.map(u => (
+                  <div key={u.id} className="db-chat-uitem" onClick={() => startChatWith(u)}>
+                    <div className="db-chat-av">{u.username?.[0]?.toUpperCase() ?? '?'}</div>
+                    <span className="db-chat-uname">@{u.username}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* INBOX */}
+          {!searching && !activeConvId && (
+            <div className="db-chat-inbox">
+              {loadingConvs ? (
+                <div className="db-chat-empty">💬<br />Loading…</div>
+              ) : conversations.length === 0 ? (
+                <div className="db-chat-empty">
+                  <LottieIcon src="/lottie/billboard.json" style={{ width: 160, height: 160, margin: '0 auto 6px' }} />
+                  <div style={{ fontWeight: 700, color: 'var(--txt)', marginBottom: 6 }}>No messages yet</div>
+                  <div>Tap “+ New” to start chatting with someone</div>
+                </div>
+              ) : conversations.map(conv => (
+                <div key={conv.id} className={`db-chat-conv ${conv.unread_count > 0 ? 'unread' : ''}`}
+                  onClick={() => openConversation(conv.id, conv.other_user)}>
+                  <div className="db-chat-av">{conv.other_user?.username?.[0]?.toUpperCase() ?? '?'}</div>
+                  <div className="db-chat-convtxt">
+                    <div className="db-chat-convtop">
+                      <span className="db-chat-convname">@{conv.other_user?.username}</span>
+                      {conv.last_message_at && <span className="db-chat-convtime">{fmtDay(conv.last_message_at)}</span>}
+                    </div>
+                    <div className="db-chat-convbot">
+                      <span className="db-chat-convlast">{conv.last_message ?? 'Start a conversation…'}</span>
+                      {conv.unread_count > 0 && (
+                        <span className="db-chat-convbadge">{conv.unread_count > 9 ? '9+' : conv.unread_count}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* CHAT VIEW */}
+          {!searching && activeConvId && (
+            <div className="db-chat-view">
+              <div className="db-chat-msgs">
+                {loadingMsgs ? (
+                  <div className="db-chat-empty">Loading…</div>
+                ) : messages.length === 0 ? (
+                  <div className="db-chat-empty">
+                    <div style={{ fontSize: 32, marginBottom: 8 }}>👋</div>
+                    Say hi to @{activeOther?.username}!
+                  </div>
+                ) : Object.entries(groupedMessages).map(([day, dayMsgs]) => (
+                  <div key={day}>
+                    <div className="db-chat-daysep"><span>{fmtDay(dayMsgs[0].created_at)}</span></div>
+                    {dayMsgs.map((msg, i) => {
+                      const isMe = msg.sender_id === myId
+                      const isDeleted = !!msg.deleted_at
+                      const showAvatar = !isMe && (i === 0 || dayMsgs[i - 1]?.sender_id !== msg.sender_id)
+                      return (
+                        <div key={msg.id} className={`db-chat-row ${isMe ? 'me' : ''}`}>
+                          {!isMe && (
+                            <div className="db-chat-av xs" style={{ visibility: showAvatar ? 'visible' : 'hidden' }}>
+                              {activeOther?.username?.[0]?.toUpperCase()}
+                            </div>
+                          )}
+                          <div className={`db-chat-bubblewrap ${isMe ? 'me' : ''}`}>
+                            <div className={`db-chat-bubble ${isMe ? 'me' : ''} ${isDeleted ? 'del' : ''}`}
+                              onContextMenu={e => {
+                                if (isMe && !isDeleted) { e.preventDefault(); setEditingId(editingId === msg.id ? null : msg.id); setEditBody(msg.body) }
+                              }}>
+                              {editingId === msg.id ? (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 170 }}>
+                                  <textarea value={editBody} onChange={e => setEditBody(e.target.value)} rows={2} autoFocus
+                                    className="db-chat-editarea"
+                                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleEdit(msg.id) } if (e.key === 'Escape') setEditingId(null) }} />
+                                  <div style={{ display: 'flex', gap: 6 }}>
+                                    <button onClick={() => handleEdit(msg.id)} className="db-chat-editbtn">✓ Save</button>
+                                    <button onClick={() => setEditingId(null)} className="db-chat-editbtn ghost">✕</button>
+                                  </div>
+                                </div>
+                              ) : msg.body}
+                            </div>
+                            <div className={`db-chat-meta ${isMe ? 'me' : ''}`}>
+                              <span>{fmtTime(msg.created_at)}</span>
+                              {msg.edited_at && !isDeleted && <span style={{ fontStyle: 'italic' }}>edited</span>}
+                              {isMe && !isDeleted && editingId !== msg.id && (
+                                <span className="db-chat-actions">
+                                  <button onClick={() => { setEditingId(msg.id); setEditBody(msg.body) }}>✏️</button>
+                                  <button onClick={() => handleDelete(msg.id)}>🗑</button>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ))}
+                <div ref={bottomRef} />
+              </div>
+
+              {/* input */}
+              <div className="db-chat-input">
+                <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)}
+                  placeholder="Message…" rows={1} className="db-chat-textarea"
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
+                  onInput={e => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 110) + 'px' }} />
+                <button onClick={handleSend} disabled={!input.trim() || sending} className="db-chat-send" aria-label="Send">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M22 2L11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    </>
+  )
+}

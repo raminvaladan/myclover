@@ -1,0 +1,227 @@
+package handlers
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/yourusername/crypto-wallet-service/internal/config"
+	"github.com/yourusername/crypto-wallet-service/internal/service"
+	"go.uber.org/zap"
+)
+
+type AuthHandler struct {
+	cfg             *config.Config
+	walletService   *service.WalletService
+	txService       *service.TransactionService
+	blockchain      *service.BlockchainService
+	transferService *service.TransferService
+	notifSvc        *service.NotificationService
+	logger          *zap.Logger
+}
+
+func NewAuthHandler(
+	cfg *config.Config,
+	walletSvc *service.WalletService,
+	txSvc *service.TransactionService,
+	blockchainSvc *service.BlockchainService,
+	logger *zap.Logger,
+) *AuthHandler {
+	return &AuthHandler{
+		cfg:             cfg,
+		walletService:   walletSvc,
+		txService:       txSvc,
+		blockchain:      blockchainSvc,
+		transferService: service.NewTransferService(walletSvc, blockchainSvc, logger),
+		logger:          logger,
+	}
+}
+
+func (h *AuthHandler) WithNotificationService(notifSvc *service.NotificationService) *AuthHandler {
+	h.notifSvc = notifSvc
+	return h
+}
+
+func getUserID(c *gin.Context) string {
+	if id := c.GetString("userID"); id != "" {
+		return id
+	}
+	return c.GetHeader("X-User-ID")
+}
+
+// ─── Wallet ───────────────────────────────────────────────────────────────────
+
+type CreateWalletRequest struct {
+	CoinType uint32 `json:"coin_type"`
+}
+
+func (h *AuthHandler) CreateWallet(c *gin.Context) {
+	entityType := c.GetHeader("X-Entity-Type") // "lottery" یا خالی (= user)
+	entityID := getUserID(c)
+
+	if entityID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "X-User-ID header required"})
+		return
+	}
+
+	var req CreateWalletRequest
+	_ = c.ShouldBindJSON(&req)
+	if req.CoinType == 0 {
+		req.CoinType = service.CoinTypeTRON
+	}
+
+	var wallet interface{}
+	var err error
+
+	if entityType == "lottery" {
+		// lottery wallet — بدون ذخیره در wallets table (foreign key مشکل داره)
+		wallet, err = h.walletService.GenerateLotteryWallet(c.Request.Context(), entityID)
+	} else {
+		// user wallet — معمولی
+		wallet, err = h.walletService.CreateWallet(c.Request.Context(), entityID, req.CoinType)
+	}
+
+	if err != nil {
+		h.logger.Error("CreateWallet failed", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, wallet)
+}
+
+func (h *AuthHandler) ImportWallet(c *gin.Context) {
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "X-User-ID header required"})
+		return
+	}
+	var req struct {
+		Mnemonic string `json:"mnemonic" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	wallet, err := h.walletService.ImportWallet(c.Request.Context(), userID, req.Mnemonic)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, wallet)
+}
+
+func (h *AuthHandler) ListWallets(c *gin.Context) {
+	userID := getUserID(c)
+	wallets, err := h.walletService.GetWalletsByUser(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"wallets": wallets})
+}
+
+func (h *AuthHandler) GetWalletBalance(c *gin.Context) {
+	walletID := c.Param("id")
+	balance, err := h.walletService.GetWalletBalance(c.Request.Context(), walletID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"wallet_id": walletID, "balance_usdt": balance})
+}
+
+func (h *AuthHandler) GetAddressBalance(c *gin.Context) {
+	address := c.Param("address")
+	if address == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "address required"})
+		return
+	}
+	usdtBalance, err := h.blockchain.GetUSDTBalance(c.Request.Context(), address)
+	if err != nil {
+		usdtBalance = 0
+	}
+	trxSun, err := h.blockchain.GetTRXBalance(c.Request.Context(), address)
+	if err != nil {
+		trxSun = 0
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"address":      address,
+		"usdt_balance": usdtBalance,
+		"trx_balance":  float64(trxSun) / 1_000_000,
+		"trx_sun":      trxSun,
+	})
+}
+
+func (h *AuthHandler) GetAddressTRXTransactions(c *gin.Context) {
+	address := c.Param("address")
+	if address == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "address required"})
+		return
+	}
+	txs, err := h.blockchain.GetTRXTransactions(c.Request.Context(), address)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": txs, "address": address})
+}
+
+// ─── Transaction ──────────────────────────────────────────────────────────────
+
+func (h *AuthHandler) CreateTransaction(c *gin.Context) {
+	var req struct {
+		WalletID   string  `json:"wallet_id"  binding:"required"`
+		ToAddress  string  `json:"to_address" binding:"required"`
+		AmountUSDT float64 `json:"amount"     binding:"required"`
+		FeeUSDT    float64 `json:"fee"`
+		Note       string  `json:"note"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	walletID, err := uuid.Parse(req.WalletID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid wallet_id"})
+		return
+	}
+	tx, err := h.txService.CreateUnsignedTransaction(c.Request.Context(), &service.CreateTransactionRequest{
+		WalletID:   walletID,
+		UserID:     getUserID(c),
+		ToAddress:  req.ToAddress,
+		AmountUSDT: req.AmountUSDT,
+		FeeUSDT:    req.FeeUSDT,
+		Note:       req.Note,
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, tx)
+}
+
+func (h *AuthHandler) GetTransaction(c *gin.Context) {
+	txID := c.Param("id")
+	tx, err := h.txService.GetTransactionStatus(c.Request.Context(), txID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, tx)
+}
+
+// ─── Health ───────────────────────────────────────────────────────────────────
+
+func (h *AuthHandler) Health(c *gin.Context) {
+	block, err := h.blockchain.GetLatestBlock(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"status": "degraded", "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"status":       "ok",
+		"block_number": strconv.FormatUint(block.Number, 10),
+		"network":      h.cfg.Tron.Network,
+	})
+}

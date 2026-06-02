@@ -1,0 +1,74 @@
+# ───────────────────────────────────────────────
+#  lottery-app — root .gitignore
+# ───────────────────────────────────────────────
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Secrets & environment (NEVER commit these)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+db_supabase.txt
+
+# Next.js / build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Go compiled binaries & archives
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.zip
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Caches
+.cache/
+.turbo/
+.eslintcache
+
+# Testing / coverage
+coverage/
+*.lcov
+
+# Expo / React Native (apps/mobile)
+.expo/
+.expo-shared/
+
+# OS / Editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# IDE (kept project-level configs, ignore local user state)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# Misc local files
+*.patch
+
+# Local-only folders — kept on disk, NOT pushed to GitHub
+# (leading slash = root only, so apps/mobile is NOT affected)
+/mobile/
+/tests/

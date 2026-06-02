@@ -1,0 +1,48 @@
+# Server
+server:
+  host: "0.0.0.0"
+  port: 8080
+  mode: "debug"
+  read_timeout: 30s
+  write_timeout: 30s
+
+# Database - Supabase Session Pooler
+database:
+  host: "aws-1-eu-central-1.pooler.supabase.com"
+  port: "5432"
+  user: "postgres.hqgpmgdfwzajmsgdoxab"
+  password: "lhcbIfCn1AwWxzZZ"
+  dbname: "postgres"
+  sslmode: "require"
+  max_open_conns: 10
+  max_idle_conns: 3
+  conn_max_lifetime: 5m
+
+# Redis
+redis:
+  host: "localhost"
+  port: "6379"
+  password: ""
+  db: 0
+
+# JWT
+jwt:
+  secret: "change-this-in-production"
+  expiry: 24h
+  refresh_expiry: 168h
+
+# Encryption
+encryption:
+  key: "change-this-to-a-32-byte-random-key"
+  mnemonic_passphrase: "change-this-in-production"
+
+# TRON / TronGrid
+tron:
+  network: "nile"
+  rpc_url: "https://nile.trongrid.io"
+  api_key: "035e88c1-ff8c-4f77-a858-2dc1382314d7"
+  usdt_contract: "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf"
+  confirmations: 19
+
+# Internal Auth
+internal_api_key: "lottery-internal-secret-2026"
