@@ -7,6 +7,9 @@ node_modules/
 .pnp
 .pnp.js
 
+# Local backups (may contain plaintext secrets — NEVER commit)
+backup/
+
 # Secrets & environment (NEVER commit these)
 .env
 .env.*
