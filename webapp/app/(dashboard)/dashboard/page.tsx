@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number }
 interface Wallet { deposit_address: string; network: string }
@@ -52,20 +53,25 @@ export default function DashboardPage() {
   const [buySuccess, setBuySuccess] = useState<Record<string, boolean>>({})
   const [lotteryFilters, setLotteryFilters] = useState<LotteryFilterState>({ ...emptyFilters, status: 'active' })
   const [manageFilters, setManageFilters] = useState<LotteryFilterState>(emptyFilters)
+  const [confirmBuy, setConfirmBuy] = useState<{ id: string; price: number; creatorId: string } | null>(null)
+  // lottery ids the current user already holds a ticket for → hides the Buy button on cards
+  const [ownedLotteryIds, setOwnedLotteryIds] = useState<Set<string>>(new Set())
 
   const loadData = useCallback(async () => {
     const supabase = createClient()
     const { data: { user: authUser } } = await supabase.auth.getUser()
     if (!authUser) { router.push('/login'); return }
     setAuthUserId(authUser.id)
-    const [{ data: userData }, { data: walletData }, { data: txData }] = await Promise.all([
+    const [{ data: userData }, { data: walletData }, { data: txData }, { data: ticketRows }] = await Promise.all([
       supabase.from('users').select('username,email,referral_code,role,points,total_referrals').eq('id', authUser.id).single(),
       supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true).maybeSingle(),
       supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
+      supabase.from('lottery_tickets').select('lottery_id').eq('user_id', authUser.id),
     ])
     setProfile(userData)
     setWallet(walletData)
     setTransactions(txData ?? [])
+    setOwnedLotteryIds(new Set((ticketRows ?? []).map((t: { lottery_id: string }) => t.lottery_id)))
     if (walletData?.deposit_address) {
       const addr = walletData.deposit_address
       fetch(`/api/balance?address=${addr}`).then(r => r.json()).then(setOnChainBalance).catch(() => {})
@@ -159,11 +165,17 @@ export default function DashboardPage() {
     setWithdrawLoading(true)
     try { const res = await fetch('/api/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to_address: withdrawAddr.trim(), amount_usdt: amount }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Withdrawal failed'); setWithdrawSuccess(`✓ Sent! TX: ${data.tx_hash.slice(0, 10)}...`); setWithdrawAddr(''); setWithdrawAmount(''); setTimeout(() => { setShowWithdraw(false); setWithdrawSuccess(''); loadData() }, 3000) } catch (e: unknown) { setWithdrawError((e as Error).message) } finally { setWithdrawLoading(false) }
   }
-  const handleBuyTicket = async (lotteryId: string, price: number, creatorId: string) => {
+  // open the themed confirm modal (replaces native window.confirm)
+  const requestBuy = (lotteryId: string, price: number, creatorId: string) => {
     if (authUserId === creatorId) { setBuyErrors(prev => ({ ...prev, [lotteryId]: 'You cannot buy tickets for your own lottery' })); return }
-    if (!window.confirm(`Buy 1 ticket for ${fmt(price)} USDT?`)) return
+    setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
+    setConfirmBuy({ id: lotteryId, price, creatorId })
+  }
+  const handleBuyTicket = async () => {
+    if (!confirmBuy) return
+    const { id: lotteryId } = confirmBuy
     setBuyingId(lotteryId); setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
-    try { const res = await fetch(`/api/lottery/${lotteryId}/tickets`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const data = await res.json(); if (!res.ok) throw new Error(data.message || 'Failed to buy ticket'); setBuySuccess(prev => ({ ...prev, [lotteryId]: true })); setTimeout(() => setBuySuccess(prev => ({ ...prev, [lotteryId]: false })), 3000); loadData() } catch (e: unknown) { setBuyErrors(prev => ({ ...prev, [lotteryId]: (e as Error).message })) } finally { setBuyingId(null) }
+    try { const res = await fetch(`/api/lottery/${lotteryId}/tickets`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const data = await res.json(); if (!res.ok) throw new Error(data.message || 'Failed to buy ticket'); setBuySuccess(prev => ({ ...prev, [lotteryId]: true })); setOwnedLotteryIds(prev => new Set(prev).add(lotteryId)); setTimeout(() => setBuySuccess(prev => ({ ...prev, [lotteryId]: false })), 3000); loadData() } catch (e: unknown) { setBuyErrors(prev => ({ ...prev, [lotteryId]: (e as Error).message })) } finally { setBuyingId(null); setConfirmBuy(null) }
   }
   const copyAddress = () => { if (!wallet?.deposit_address) return; navigator.clipboard.writeText(wallet.deposit_address); setCopied(true); setTimeout(() => setCopied(false), 2000) }
 
@@ -435,17 +447,22 @@ export default function DashboardPage() {
                     endsAt={l.ends_at}
                     coverImage={l.cover_image}
                     onClick={() => router.push(`/lottery/${l.id}`)}
-                    footer={l.status !== 'active' ? undefined : (
-                      <>
-                        {buyErrors[l.id] && <p className="text-xs px-1 mb-2" style={{ color: 'var(--error)' }}>{buyErrors[l.id]}</p>}
-                        <button onClick={e => { e.stopPropagation(); handleBuyTicket(l.id, l.ticket_price, l.creator_id) }}
-                          disabled={buyingId === l.id || authUserId === l.creator_id}
-                          className="w-full py-2.5 rounded-xl text-sm font-semibold"
-                          style={{ background: buySuccess[l.id] ? 'rgba(16,185,129,0.2)' : authUserId === l.creator_id ? 'rgba(100,116,139,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: buySuccess[l.id] ? 'var(--success)' : authUserId === l.creator_id ? 'var(--text-secondary)' : '#fff', border: authUserId === l.creator_id ? '1px solid var(--border)' : 'none', cursor: (buyingId === l.id || authUserId === l.creator_id) ? 'not-allowed' : 'pointer', opacity: buyingId === l.id ? 0.7 : 1 }}>
-                          {buySuccess[l.id] ? '✓ Ticket purchased!' : buyingId === l.id ? 'Processing...' : authUserId === l.creator_id ? 'Your lottery' : `Buy Ticket — ${fmt(l.ticket_price)} USDT`}
-                        </button>
-                      </>
-                    )}
+                    footer={l.status !== 'active' ? undefined : (() => {
+                      const isOwn = authUserId === l.creator_id
+                      const owned = ownedLotteryIds.has(l.id)
+                      const disabled = buyingId === l.id || isOwn || (owned && !buySuccess[l.id])
+                      return (
+                        <>
+                          {buyErrors[l.id] && <p className="text-xs px-1 mb-2" style={{ color: 'var(--error)' }}>{buyErrors[l.id]}</p>}
+                          <button onClick={e => { e.stopPropagation(); requestBuy(l.id, l.ticket_price, l.creator_id) }}
+                            disabled={disabled}
+                            className="w-full py-2.5 rounded-xl text-sm font-semibold"
+                            style={{ background: buySuccess[l.id] ? 'rgba(46,107,80,0.2)' : (isOwn || owned) ? 'rgba(106,101,88,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: buySuccess[l.id] ? 'var(--success)' : (isOwn || owned) ? 'var(--text-secondary)' : '#fff', border: (isOwn || owned) ? '1px solid var(--border)' : 'none', cursor: disabled ? 'not-allowed' : 'pointer', opacity: buyingId === l.id ? 0.7 : 1 }}>
+                            {buySuccess[l.id] ? '✓ Ticket purchased!' : buyingId === l.id ? 'Processing...' : isOwn ? 'Your lottery' : owned ? '✓ Already have a ticket' : `Buy Ticket — ${fmt(l.ticket_price)} USDT`}
+                          </button>
+                        </>
+                      )
+                    })()}
                   />
                 ))}
               </div>
@@ -687,6 +704,21 @@ export default function DashboardPage() {
         )}
 
       </div>
+
+      <ConfirmDialog
+        open={!!confirmBuy}
+        title="Confirm Purchase"
+        message={confirmBuy && <>You&apos;re buying <strong>1 ticket</strong> for <strong style={{ color: 'var(--accent)' }}>{fmt(confirmBuy.price)} USDT</strong>.<br />Requires ~10 TRX for the network fee.</>}
+        confirmLabel="Buy Ticket"
+        cancelLabel="Cancel"
+        loading={!!confirmBuy && buyingId === confirmBuy.id}
+        icon={
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src="/icons/ticket.png" alt="" width={40} height={40} />
+        }
+        onConfirm={handleBuyTicket}
+        onCancel={() => setConfirmBuy(null)}
+      />
 
     </div>
   )
