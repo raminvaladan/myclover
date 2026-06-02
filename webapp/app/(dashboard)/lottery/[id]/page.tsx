@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
 import LottieIcon from '@/components/LottieIcon'
+import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import { QRCodeSVG } from 'qrcode.react'
 
 const USDT_ICON = '/icons/usdt.png'
@@ -58,6 +59,7 @@ interface Lottery {
   creator: { username: string } | null
   category: { name: string; icon: string } | null
   cover_image: string | null
+  views: number
 }
 
 interface OnChainTx {
@@ -151,6 +153,21 @@ export default function LotteryDetailPage() {
 
   // absolute origin for the shareable referral link (client only → avoids hydration mismatch)
   useEffect(() => { setOrigin(window.location.origin) }, [])
+
+  // count a page view once per browser session per lottery
+  useEffect(() => {
+    if (!id) return
+    const key = `lv:${id}`
+    try {
+      if (sessionStorage.getItem(key)) return
+      sessionStorage.setItem(key, '1')
+    } catch { /* sessionStorage unavailable — count anyway */ }
+    fetch('/api/lottery-view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    }).catch(() => {})
+  }, [id])
 
   // Timer to update timeLeft every second
   useEffect(() => {
@@ -667,6 +684,12 @@ export default function LotteryDetailPage() {
                 </div>
               </div>
             )}
+
+            {/* activity & stats — fills the right rail, public for transparency */}
+            <LotteryStatsChart
+              deposits={txs.filter(t => t.direction === 'in').map(t => ({ timestamp: t.timestamp, amount_usdt: t.amount_usdt }))}
+              views={lottery.views ?? 0}
+            />
           </div>
         </div>
 
