@@ -150,9 +150,7 @@ export default function ProPage() {
 
           <div className="relative flex flex-col sm:flex-row sm:items-center gap-6">
             <div className="flex-shrink-0">
-              <div className="flex items-center justify-center" style={{ width: 96, height: 96, borderRadius: 26, background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(232,197,120,0.4)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' }}>
-                <LottieIcon src="/lottie/Premium.json" style={{ width: 76, height: 76 }} />
-              </div>
+              <LottieIcon src="/lottie/king.json" style={{ width: 104, height: 104 }} />
             </div>
 
             <div className="flex-1 min-w-0">
@@ -265,6 +263,17 @@ export default function ProPage() {
               <div>
                 <div className="font-bold text-[15px]" style={{ color: 'var(--success)' }}>Pro activated 🎉</div>
                 <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>Unlimited lotteries until {formatDate(status?.subscription?.expires_at ?? '')}.</div>
+              </div>
+            </div>
+          ) : isPro ? (
+            <div className="rounded-2xl p-5 flex items-center gap-4" style={{ background: 'linear-gradient(135deg,rgba(199,146,38,0.1),rgba(232,197,120,0.05))', border: '1px solid rgba(199,146,38,0.3)' }}>
+              <span className="inline-flex items-center justify-center rounded-full flex-shrink-0" style={{ width: 46, height: 46, background: 'rgba(199,146,38,0.16)' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/gem.png" alt="" width={24} height={24} style={{ display: 'block' }} />
+              </span>
+              <div>
+                <div className="font-bold text-[15px]" style={{ color: '#9A6F12' }}>You&apos;re a Pro member ✨</div>
+                <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>Unlimited lotteries and every premium feature are unlocked for you.</div>
               </div>
             </div>
           ) : (
