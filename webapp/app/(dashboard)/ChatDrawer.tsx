@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { messageApi, followApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
+import ProBadge from '@/components/ui/ProBadge'
+import { proIdSet } from '@/lib/pro'
 
 interface Conversation {
   id: string
@@ -51,8 +53,18 @@ export default function ChatDrawer({
   const [searchQ, setSearchQ] = useState('')
   const [searchResults, setSearchResults] = useState<SearchUser[]>([])
   const [searchLoading, setSearchLoading] = useState(false)
+  const [proIds, setProIds] = useState<Set<string>>(new Set())
 
   const bottomRef = useRef<HTMLDivElement>(null)
+
+  // gold tick next to Pro members in chat (inbox, active header, user search)
+  useEffect(() => {
+    const ids = [...conversations.map(c => c.other_user?.id), activeOther?.id, ...searchResults.map(u => u.id)]
+    if (ids.filter(Boolean).length === 0) return
+    let alive = true
+    proIdSet(ids).then(set => { if (alive && set.size) setProIds(prev => new Set([...prev, ...set])) })
+    return () => { alive = false }
+  }, [conversations, activeOther, searchResults])
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const activeConvIdRef = useRef<string | null>(null)
   useEffect(() => { activeConvIdRef.current = activeConvId }, [activeConvId])
@@ -229,6 +241,7 @@ export default function ChatDrawer({
               <button className="db-chat-icbtn" onClick={backToInbox} aria-label="Back">←</button>
               <div className="db-chat-av sm">{activeOther?.username?.[0]?.toUpperCase() ?? '?'}</div>
               <span className="db-chat-name">@{activeOther?.username}</span>
+              {activeOther && proIds.has(activeOther.id) && <ProBadge size={13} />}
             </>
           ) : searching ? (
             <>
@@ -264,6 +277,7 @@ export default function ChatDrawer({
                   <div key={u.id} className="db-chat-uitem" onClick={() => startChatWith(u)}>
                     <div className="db-chat-av">{u.username?.[0]?.toUpperCase() ?? '?'}</div>
                     <span className="db-chat-uname">@{u.username}</span>
+                    {proIds.has(u.id) && <ProBadge size={12} />}
                   </div>
                 ))}
               </div>
@@ -287,7 +301,10 @@ export default function ChatDrawer({
                   <div className="db-chat-av">{conv.other_user?.username?.[0]?.toUpperCase() ?? '?'}</div>
                   <div className="db-chat-convtxt">
                     <div className="db-chat-convtop">
-                      <span className="db-chat-convname">@{conv.other_user?.username}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                        <span className="db-chat-convname">@{conv.other_user?.username}</span>
+                        {conv.other_user && proIds.has(conv.other_user.id) && <ProBadge size={12} />}
+                      </span>
                       {conv.last_message_at && <span className="db-chat-convtime">{fmtDay(conv.last_message_at)}</span>}
                     </div>
                     <div className="db-chat-convbot">

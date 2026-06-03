@@ -5,6 +5,8 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { messageApi } from '@/lib/api'
+import ProBadge from '@/components/ui/ProBadge'
+import { proIdSet } from '@/lib/pro'
 
 interface Conversation {
   id: string
@@ -39,12 +41,22 @@ function MessagesInner() {
   const [loadingMsgs, setLoadingMsgs] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editBody, setEditBody] = useState('')
+  const [proIds, setProIds] = useState<Set<string>>(new Set())
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const activeConvIdRef = useRef<string | null>(null)
 
   // همیشه ref رو sync نگه دار
   useEffect(() => { activeConvIdRef.current = activeConvId }, [activeConvId])
+
+  // gold tick next to Pro members (inbox + active header)
+  useEffect(() => {
+    const ids = [...conversations.map(c => c.other_user?.id), activeOther?.id]
+    if (ids.filter(Boolean).length === 0) return
+    let alive = true
+    proIdSet(ids).then(set => { if (alive && set.size) setProIds(prev => new Set([...prev, ...set])) })
+    return () => { alive = false }
+  }, [conversations, activeOther])
 
   // ── init ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -240,6 +252,7 @@ function MessagesInner() {
             <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
               @{activeOther?.username}
             </span>
+            {activeOther && proIds.has(activeOther.id) && <ProBadge size={13} />}
           </>
         ) : (
           <>
@@ -294,8 +307,11 @@ function MessagesInner() {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
-                    <span style={{ fontWeight: conv.unread_count > 0 ? 700 : 600, fontSize: 15, color: 'var(--text-primary)' }}>
-                      @{conv.other_user?.username}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                      <span style={{ fontWeight: conv.unread_count > 0 ? 700 : 600, fontSize: 15, color: 'var(--text-primary)' }}>
+                        @{conv.other_user?.username}
+                      </span>
+                      {conv.other_user && proIds.has(conv.other_user.id) && <ProBadge size={12} />}
                     </span>
                     {conv.last_message_at && (
                       <span style={{ fontSize: 11, color: 'var(--text-secondary)', flexShrink: 0 }}>
