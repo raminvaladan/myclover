@@ -31,13 +31,14 @@ export interface AccountProfile {
 }
 
 // ── loyalty tiers (by points) ─────────────────────────────────────────────────
-const TIERS = [
+// exported so the dashboard Overview shows the same tier/progress as this tab
+export const TIERS = [
   { name: 'Seedling', min: 0, color: '#74BA95' },
   { name: 'Lucky Clover', min: 100, color: GREEN_MID },
   { name: 'Golden Clover', min: 500, color: GOLD },
   { name: 'Fortune', min: 2000, color: '#B07A1E' },
 ]
-function tierFor(points: number) {
+export function tierFor(points: number) {
   let i = 0
   for (let k = 0; k < TIERS.length; k++) if (points >= TIERS[k].min) i = k
   const cur = TIERS[i], next = TIERS[i + 1] ?? null
