@@ -691,6 +691,7 @@ export default function LotteryDetailPage() {
             <LotteryStatsChart
               deposits={txs.filter(t => t.direction === 'in').map(t => ({ timestamp: t.timestamp, amount_usdt: t.amount_usdt }))}
               views={lottery.views ?? 0}
+              anchorTime={isClosed && lottery.ends_at ? new Date(lottery.ends_at).getTime() : undefined}
             />
           </div>
         </div>

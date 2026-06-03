@@ -42,12 +42,15 @@ const TIMEFRAMES: Timeframe[] = [
 
 const fmtUsdt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export default function LotteryStatsChart({ deposits, views }: { deposits: DepositPoint[]; views: number }) {
+export default function LotteryStatsChart({ deposits, views, anchorTime }: { deposits: DepositPoint[]; views: number; anchorTime?: number }) {
   const [tfKey, setTfKey] = useState('1d')
   const tf = TIMEFRAMES.find(t => t.key === tfKey) ?? TIMEFRAMES[3]
 
   const { bars, total, count, peakIdx } = useMemo(() => {
-    const now = Date.now()
+    // For a closed lottery, anchor the window to the lottery's end time so the
+    // figures stay STABLE forever (deposits never "age out" of a trailing
+    // now-based window). Active lotteries keep tracking live time.
+    const now = anchorTime ?? Date.now()
     const start = now - tf.ms
     const size = tf.ms / tf.buckets
     const bars = Array.from({ length: tf.buckets }, (_, i) => ({ sum: 0, count: 0, start: start + i * size }))
@@ -63,7 +66,7 @@ export default function LotteryStatsChart({ deposits, views }: { deposits: Depos
     let peakIdx = -1
     bars.forEach((b, i) => { if (b.sum > 0 && (peakIdx < 0 || b.sum > bars[peakIdx].sum)) peakIdx = i })
     return { bars, total, count, peakIdx }
-  }, [deposits, tf])
+  }, [deposits, tf, anchorTime])
 
   const max = Math.max(...bars.map(b => b.sum), 1)
   const CHART_H = 96

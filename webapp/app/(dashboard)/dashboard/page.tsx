@@ -381,8 +381,8 @@ export default function DashboardPage() {
                     <p className="text-xs mt-0.5" style={{ color: 'rgba(100,116,139,0.6)' }}>{fmtDate(tx.created_at)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-bold" style={{ color: tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' ? 'var(--success)' : tx.type === 'network_fee' ? 'var(--text-secondary)' : 'var(--error)' }}>
-                      {tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' ? '+' : '-'}{(tx.amount / 1_000_000).toFixed(tx.type === 'network_fee' ? 4 : 2)}
+                    <p className="text-sm font-bold" style={{ color: tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' || tx.type === 'creator_fee' ? 'var(--success)' : tx.type === 'network_fee' ? 'var(--text-secondary)' : 'var(--error)' }}>
+                      {tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' || tx.type === 'creator_fee' ? '+' : '-'}{(tx.amount / 1_000_000).toFixed(tx.type === 'network_fee' ? 4 : 2)}
                     </p>
                     <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'USDT'}</p>
                   </div>

@@ -213,11 +213,11 @@ export class DrawService {
           lottery_id: opts.lotteryId, user_id: opts.userId, ticket_id: opts.ticketId,
           place: opts.winnerPlace, prize_amount: opts.prizeSun, prize_percent: opts.winnerPercent,
           draw_pool: opts.winnerPool, draw_seed: opts.drawSeed,
-        }).select().single()
+        }, { onConflict: 'lottery_id,place' }).select().single()
         await this.supabase.from('prize_claims').upsert({
           lottery_id: opts.lotteryId, user_id: opts.userId,
-          winner_id: winnerRec?.data?.id, prize_amount: opts.prizeSun, status: 'pending',
-        })
+          winner_id: winnerRec?.id, prize_amount: opts.prizeSun, status: 'pending',
+        }, { onConflict: 'lottery_id,user_id' })
         return { status: 'pending_claim', reason: `Need ${MIN_TRX} TRX (have ${trxBalance.toFixed(2)})` }
       }
 
@@ -235,7 +235,7 @@ export class DrawService {
           place: opts.winnerPlace, prize_amount: opts.prizeSun, prize_percent: opts.winnerPercent,
           tx_hash: transfer.tx_hash, paid_at: new Date().toISOString(),
           draw_pool: opts.winnerPool, draw_seed: opts.drawSeed,
-        })
+        }, { onConflict: 'lottery_id,place' })
       }
 
       await this.supabase.from('transactions').insert({
@@ -276,16 +276,49 @@ export class DrawService {
     const winnerResults: any[] = []
     const winnerUserIds = new Set<string>()
 
+    // Helper: a winner whose payout could not be completed (no wallet, wallet
+    // service error, on-chain failure, …) must NEVER be lost. Persist the winner
+    // record and a pending prize_claim so the prize stays attributed and can be
+    // retried/claimed later — instead of being silently dropped with the funds
+    // stranded in the lottery wallet.
+    const recordUnpaidWinner = async (
+      winner: { user_id: string; ticket_id: string; place: number; pool: 'merit' | 'random' },
+      prizeSun: number, percent: number, reason: string,
+    ) => {
+      try {
+        const { data: wRow } = await this.supabase.from('lottery_winners').upsert({
+          lottery_id: lotteryId, user_id: winner.user_id, ticket_id: winner.ticket_id,
+          place: winner.place, prize_amount: prizeSun, prize_percent: percent,
+          draw_pool: winner.pool, draw_seed: drawResult.seed,
+        }, { onConflict: 'lottery_id,place' }).select('id').single()
+        await this.supabase.from('prize_claims').upsert({
+          lottery_id: lotteryId, user_id: winner.user_id,
+          winner_id: wRow?.id, prize_amount: prizeSun, status: 'pending',
+        }, { onConflict: 'lottery_id,user_id' })
+        this.logger.warn(`Winner #${winner.place} recorded as PENDING claim (${prizeSun / 1e6} USDT) — ${reason}`)
+      } catch (e) {
+        this.logger.error(`Could not record pending winner #${winner.place}: ${e}`)
+      }
+    }
+
     for (const winner of drawResult.winners) {
       const cfgPercent = cfgPercentFor(winner.place)
       const percent = Math.round(cfgPercent / percentSum * 100) // effective % of the prize pool
       const prizeSun = Math.floor(prizePoolSun * cfgPercent / percentSum)
 
+      // A drawn winner is final regardless of whether the payout succeeds.
+      winnerUserIds.add(winner.user_id)
+
       const { data: winnerWallet } = await this.supabase
         .from('wallets').select('id, deposit_address')
         .eq('user_id', winner.user_id).eq('is_active', true).single()
 
-      if (!winnerWallet) { this.logger.warn(`No wallet for winner ${winner.user_id}`); continue }
+      if (!winnerWallet) {
+        this.logger.warn(`No active wallet for winner ${winner.user_id} (#${winner.place})`)
+        await recordUnpaidWinner(winner, prizeSun, percent, 'no active wallet')
+        winnerResults.push({ place: winner.place, pool: winner.pool, prize_usdt: prizeSun / 1e6, status: 'pending_claim', reason: 'no active wallet' })
+        continue
+      }
 
       try {
         const result = await payRecipient({
@@ -311,11 +344,14 @@ export class DrawService {
           // ──────────────────────────────────────────────────────────────────
         }
 
-        winnerUserIds.add(winner.user_id)
         this.logger.log(`Winner #${winner.place}: ${result.status} — ${prizeSun / 1e6} USDT`)
         winnerResults.push({ place: winner.place, pool: winner.pool, prize_usdt: prizeSun / 1e6, ...result })
       } catch (e) {
+        // Payout threw (wallet service down, on-chain revert, timeout, …).
+        // Keep the winner + create a pending claim so nothing is lost.
         this.logger.error(`Failed to pay winner #${winner.place}: ${e}`)
+        await recordUnpaidWinner(winner, prizeSun, percent, String(e))
+        winnerResults.push({ place: winner.place, pool: winner.pool, prize_usdt: prizeSun / 1e6, status: 'pending_claim', reason: String(e) })
       }
     }
 
