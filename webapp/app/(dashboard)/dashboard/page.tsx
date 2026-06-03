@@ -8,12 +8,14 @@ import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterStat
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import LottieIcon from '@/components/LottieIcon'
 import { QRCodeSVG } from 'qrcode.react'
+import WithdrawModal from '@/components/wallet/WithdrawModal'
+import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
 
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number }
 interface Wallet { deposit_address: string; network: string }
 interface OnChainBalance { usdt_balance: number; trx_balance: number }
 interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
-interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string }
+interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null }
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
@@ -113,12 +115,8 @@ export default function DashboardPage() {
   const [creating, setCreating] = useState(false)
   const [copied, setCopied] = useState(false)
   const [authUserId, setAuthUserId] = useState('')
-  const [showWithdraw, setShowWithdraw] = useState(false)
-  const [withdrawAddr, setWithdrawAddr] = useState('')
-  const [withdrawAmount, setWithdrawAmount] = useState('')
-  const [withdrawLoading, setWithdrawLoading] = useState(false)
-  const [withdrawError, setWithdrawError] = useState('')
-  const [withdrawSuccess, setWithdrawSuccess] = useState('')
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null)
   const [buyingId, setBuyingId] = useState<string | null>(null)
   const [buyErrors, setBuyErrors] = useState<Record<string, string>>({})
   const [buySuccess, setBuySuccess] = useState<Record<string, boolean>>({})
@@ -136,7 +134,7 @@ export default function DashboardPage() {
     const [{ data: userData }, { data: walletData }, { data: txData }, { data: ticketRows }] = await Promise.all([
       supabase.from('users').select('username,email,referral_code,role,points,total_referrals').eq('id', authUser.id).single(),
       supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true).maybeSingle(),
-      supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
+      supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
       supabase.from('lottery_tickets').select('lottery_id').eq('user_id', authUser.id),
     ])
     setProfile(userData)
@@ -208,13 +206,20 @@ export default function DashboardPage() {
     setClaimingId(claimId)
     try { const res = await fetch('/api/claim-prize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_id: claimId }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Claim failed'); alert(`✓ Prize claimed! TX: ${data.tx_hash?.slice(0, 12)}...`); loadTickets(); loadData() } catch (e: unknown) { alert(`❌ ${(e as Error).message}`) } finally { setClaimingId(null) }
   }
-  const handleWithdraw = async () => {
-    setWithdrawError(''); setWithdrawSuccess('')
-    if (!withdrawAddr || !withdrawAmount) { setWithdrawError('Please fill all fields'); return }
-    const amount = parseFloat(withdrawAmount)
-    if (isNaN(amount) || amount < 1) { setWithdrawError('Minimum withdrawal is 1 USDT'); return }
-    setWithdrawLoading(true)
-    try { const res = await fetch('/api/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to_address: withdrawAddr.trim(), amount_usdt: amount }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Withdrawal failed'); setWithdrawSuccess(`✓ Sent! TX: ${data.tx_hash.slice(0, 10)}...`); setWithdrawAddr(''); setWithdrawAmount(''); setTimeout(() => { setShowWithdraw(false); setWithdrawSuccess(''); loadData() }, 3000) } catch (e: unknown) { setWithdrawError((e as Error).message) } finally { setWithdrawLoading(false) }
+  // withdraw wizard finished → show the receipt and refresh balances/activity
+  const handleWithdrawResult = (r: ReceiptData) => {
+    setReceipt(r)
+    if (r.status === 'success') loadData()
+  }
+  // build a receipt from a USDT/DB transaction row (clicking the activity feed)
+  const txToReceipt = (tx: Transaction): ReceiptData => {
+    const m = txMeta(tx.type)
+    return {
+      status: tx.status === 'completed' ? 'success' : tx.status === 'failed' ? 'failed' : 'pending',
+      title: m.label, asset: tx.currency || 'USDT', amount: tx.amount / 1_000_000,
+      direction: m.positive ? 'in' : 'out', from: tx.from_address ?? null, to: tx.to_address ?? null,
+      txHash: tx.tx_hash || null, network: 'TRON (Nile)', date: tx.created_at,
+    }
   }
   // open the themed confirm modal (replaces native window.confirm)
   const requestBuy = (lotteryId: string, price: number, creatorId: string) => {
@@ -290,7 +295,7 @@ export default function DashboardPage() {
               <div className="relative">
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2.5">
-                    <LottieIcon src="/lottie/coinsbox.json" style={{ width: 40, height: 40, flexShrink: 0 }} />
+                    <LottieIcon src="/lottie/wallet_glass.json" style={{ width: 44, height: 44, flexShrink: 0 }} />
                     <div>
                       <p className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.6)', letterSpacing: '0.14em' }}>TOTAL BALANCE</p>
                       <div className="flex items-center gap-1.5 mt-0.5">
@@ -315,7 +320,10 @@ export default function DashboardPage() {
                 {wallet ? (
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center justify-center rounded-xl text-base" style={{ width: 38, height: 38, background: 'rgba(232,197,120,0.16)', border: '1px solid rgba(232,197,120,0.28)' }}>⚡</span>
+                      <span className="inline-flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 38, height: 38, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)' }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src="/icons/tron.png" alt="TRX" width={22} height={22} style={{ display: 'block' }} />
+                      </span>
                       <div>
                         <p className="text-sm font-semibold tabular-nums" style={{ color: '#fff' }}>
                           {onChainBalance ? onChainBalance.trx_balance.toFixed(2) : '0.00'}
@@ -331,10 +339,10 @@ export default function DashboardPage() {
                         style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', color: '#fff', cursor: 'pointer' }}>
                         {copied ? '✓ Copied' : '⧉ Copy address'}
                       </button>
-                      <button onClick={() => { setShowWithdraw(!showWithdraw); setWithdrawError(''); setWithdrawSuccess('') }}
+                      <button onClick={() => setWithdrawOpen(true)}
                         className="px-4 py-2 rounded-xl text-xs font-bold"
-                        style={{ background: showWithdraw ? 'rgba(255,255,255,0.12)' : 'linear-gradient(135deg,#C79226,#E8C578)', border: `1px solid ${showWithdraw ? 'rgba(255,255,255,0.2)' : 'rgba(232,197,120,0.5)'}`, color: showWithdraw ? '#fff' : '#1C3F2A', cursor: 'pointer' }}>
-                        {showWithdraw ? '× Cancel' : '↑ Withdraw'}
+                        style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', border: '1px solid rgba(232,197,120,0.5)', color: '#1C3F2A', cursor: 'pointer' }}>
+                        ↑ Withdraw
                       </button>
                     </div>
                   </div>
@@ -375,43 +383,6 @@ export default function DashboardPage() {
                       </p>
                     </div>
                   </div>
-
-                  {showWithdraw && (
-                    <div className="rounded-2xl p-5 space-y-4" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center rounded-lg" style={{ width: 28, height: 28, background: 'rgba(46,107,80,0.12)', color: 'var(--accent)' }}>↑</span>
-                        <p className="text-sm font-semibold">Withdraw USDT</p>
-                      </div>
-                      {withdrawError && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(192,73,47,0.08)', border: '1px solid rgba(192,73,47,0.22)', color: 'var(--error)' }}>⚠️ {withdrawError}</div>}
-                      {withdrawSuccess && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.2)', color: 'var(--success)' }}>✓ {withdrawSuccess}</div>}
-                      <div>
-                        <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Destination TRON Address</label>
-                        <input value={withdrawAddr} onChange={e => setWithdrawAddr(e.target.value)} placeholder="TXxx…"
-                          className="w-full rounded-xl px-4 py-3 text-sm font-mono outline-none"
-                          style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
-                      </div>
-                      <div>
-                        <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Amount (USDT)</label>
-                        <div className="flex gap-2">
-                          <input type="number" value={withdrawAmount} onChange={e => setWithdrawAmount(e.target.value)} placeholder="min 1 USDT" min="1" step="0.1"
-                            className="flex-1 rounded-xl px-4 py-3 text-sm outline-none"
-                            style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
-                          <button onClick={() => setWithdrawAmount((onChainBalance?.usdt_balance ?? 0).toFixed(2))}
-                            className="px-4 py-3 rounded-xl text-xs flex-shrink-0 font-medium"
-                            style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.2)', color: 'var(--accent)', cursor: 'pointer' }}>Max</button>
-                        </div>
-                        <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>Available: {onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '…'} USDT</p>
-                      </div>
-                      <div className="rounded-xl p-3 text-[11px] space-y-1" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-                        <p style={{ color: 'var(--text-secondary)' }}>⚡ A network fee (~3 TRX) is taken from your TRX balance.</p>
-                        <p style={{ color: 'var(--text-secondary)' }}>🔒 Withdrawals are on-chain and <b style={{ color: 'var(--error)' }}>irreversible</b>.</p>
-                      </div>
-                      <button onClick={handleWithdraw} disabled={withdrawLoading} className="w-full py-3 rounded-xl text-sm font-bold"
-                        style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: withdrawLoading ? 'not-allowed' : 'pointer', opacity: withdrawLoading ? 0.7 : 1 }}>
-                        {withdrawLoading ? '⏳ Processing…' : `↑ Withdraw ${withdrawAmount || '0'} USDT`}
-                      </button>
-                    </div>
-                  )}
                 </div>
 
                 {/* ── RIGHT: activity ── */}
@@ -433,8 +404,9 @@ export default function DashboardPage() {
                       const m = txMeta(tx.type)
                       const amtColor = m.neutral ? 'var(--text-secondary)' : m.positive ? 'var(--success)' : 'var(--error)'
                       return (
-                        <div key={tx.id} className="flex items-center gap-3 px-5 py-3.5"
-                          style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                        <div key={tx.id} onClick={() => setReceipt(txToReceipt(tx))}
+                          className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+                          style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
                           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm"
                             style={{ background: m.neutral ? 'rgba(100,116,139,0.1)' : m.positive ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)' }}>{m.icon}</div>
                           <div className="flex-1 min-w-0">
@@ -460,8 +432,13 @@ export default function DashboardPage() {
                         <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>TRX · GAS HISTORY</p>
                       </div>
                       {trxTransactions.map((tx, i) => (
-                        <div key={tx.tx_hash} className="flex items-center gap-3 px-5 py-3.5"
-                          style={{ borderBottom: i < trxTransactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                        <div key={tx.tx_hash} onClick={() => setReceipt({
+                          status: 'success', title: tx.type === 'in' ? 'Received TRX' : 'Sent TRX', asset: 'TRX',
+                          amount: tx.amount_trx, direction: tx.type === 'in' ? 'in' : 'out', from: tx.from, to: tx.to,
+                          txHash: tx.tx_hash, network: 'TRON (Nile)', date: new Date(tx.timestamp).toISOString(),
+                        })}
+                          className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+                          style={{ borderBottom: i < trxTransactions.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
                           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm"
                             style={{ background: tx.type === 'in' ? 'rgba(199,146,38,0.12)' : 'rgba(192,73,47,0.08)' }}>{tx.type === 'in' ? '↓' : '↑'}</div>
                           <div className="flex-1 min-w-0">
@@ -820,6 +797,18 @@ export default function DashboardPage() {
         onConfirm={handleBuyTicket}
         onCancel={() => setConfirmBuy(null)}
       />
+
+      {withdrawOpen && (
+        <WithdrawModal
+          onClose={() => setWithdrawOpen(false)}
+          walletAddress={wallet?.deposit_address ?? ''}
+          usdtBalance={onChainBalance?.usdt_balance ?? 0}
+          trxBalance={onChainBalance?.trx_balance ?? 0}
+          onResult={handleWithdrawResult}
+        />
+      )}
+
+      <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
 
     </div>
   )
