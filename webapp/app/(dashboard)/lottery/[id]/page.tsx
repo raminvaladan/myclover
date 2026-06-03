@@ -762,7 +762,15 @@ export default function LotteryDetailPage() {
                     {/* identity */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold truncate" style={{ color: '#fff' }}>@{uname}</span>
+                        {uname !== '—' ? (
+                          <span role="link" tabIndex={0}
+                            onClick={() => router.push(`/u/${uname}`)}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/u/${uname}`) } }}
+                            className="font-semibold truncate hover:underline" style={{ color: '#fff', cursor: 'pointer' }}
+                            title={`View @${uname}'s profile`}>@{uname}</span>
+                        ) : (
+                          <span className="font-semibold truncate" style={{ color: '#fff' }}>@{uname}</span>
+                        )}
                         <span className="inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md"
                           style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.08)', color: w.draw_pool === 'merit' ? 'var(--gold-lite)' : '#bfe0cf' }}>
                           {w.draw_pool === 'merit' ? '⭐ merit' : '🎲 random'}
@@ -833,8 +841,12 @@ export default function LotteryDetailPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
-                    {tx.is_platform_user ? (
-                      <span className="text-sm font-medium">@{tx.counterparty_username}</span>
+                    {tx.is_platform_user && tx.counterparty_username ? (
+                      <span role="link" tabIndex={0}
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) } }}
+                        className="text-sm font-medium hover:underline" style={{ cursor: 'pointer' }}
+                        title={`View @${tx.counterparty_username}'s profile`}>@{tx.counterparty_username}</span>
                     ) : (
                       <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Unknown</span>
                     )}
