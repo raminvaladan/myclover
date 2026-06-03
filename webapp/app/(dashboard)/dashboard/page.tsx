@@ -7,6 +7,7 @@ import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import LottieIcon from '@/components/LottieIcon'
+import { QRCodeSVG } from 'qrcode.react'
 
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number }
 interface Wallet { deposit_address: string; network: string }
@@ -29,6 +30,20 @@ function statusStyle(status: string): { label: string; bg: string; color: string
   }
 }
 const placeLabel = (n: number) => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`
+// icon + label + sign for a wallet transaction type
+function txMeta(type: string): { icon: string; label: string; positive: boolean; neutral?: boolean } {
+  switch (type) {
+    case 'deposit': return { icon: '↓', label: 'Deposit', positive: true }
+    case 'prize': return { icon: '🏆', label: 'Prize Won', positive: true }
+    case 'creator_fee': return { icon: '🎨', label: 'Creator Earnings', positive: true }
+    case 'refund': return { icon: '↩️', label: 'Refund', positive: true }
+    case 'ticket_purchase': return { icon: '🎫', label: 'Ticket Purchase', positive: false }
+    case 'withdrawal': return { icon: '↑', label: 'Withdrawal', positive: false }
+    case 'platform_fee': return { icon: '🏛️', label: 'Platform Fee', positive: false }
+    case 'network_fee': return { icon: '⚡', label: 'Network Fee', positive: false, neutral: true }
+    default: return { icon: '↔', label: type, positive: false }
+  }
+}
 const placeMedal = (n: number) => n === 1 ? '🥇' : n === 2 ? '🥈' : n === 3 ? '🥉' : '🎖'
 
 // live ticking countdown to a lottery's draw time — rendered as a gold pill with
@@ -216,7 +231,6 @@ export default function DashboardPage() {
   const copyAddress = () => { if (!wallet?.deposit_address) return; navigator.clipboard.writeText(wallet.deposit_address); setCopied(true); setTimeout(() => setCopied(false), 2000) }
 
   const fmt = (sun: number) => sun === 0 ? '0.00' : (sun / 1_000_000).toFixed(2)
-  const shortAddr = (a: string) => `${a.slice(0, 10)}...${a.slice(-8)}`
   const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
   const isCreator = profile?.role === 'creator' || profile?.role === 'admin'
@@ -266,202 +280,206 @@ export default function DashboardPage() {
       <div className="px-4 pt-4">
 
         {tab === 'wallet' && (
-          <div className="space-y-4 max-w-lg mx-auto">
-            <div className="rounded-2xl p-6 relative overflow-hidden"
-              style={{ background: 'linear-gradient(135deg,#EFF6FF,#F0F9FF)', border: '1px solid #BFDBFE' }}>
-              <div className="absolute top-0 right-0 w-48 h-48 pointer-events-none"
-                style={{ background: 'radial-gradient(circle,rgba(46, 107, 80,0.06) 0%,transparent 70%)', transform: 'translate(30%,-30%)' }} />
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
-                      style={{ background: 'rgba(46, 107, 80,0.2)', border: '1px solid rgba(46, 107, 80,0.3)' }}>💎</div>
-                    <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>USDT · TRC-20</span>
+          <div className="max-w-5xl mx-auto space-y-5">
+
+            {/* ══ Hero balance ══ */}
+            <div className="rounded-3xl p-6 relative overflow-hidden"
+              style={{ background: 'linear-gradient(135deg,#1C3F2A 0%,#22513A 55%,#2E6B50 100%)', boxShadow: '0 20px 55px -24px rgba(0,0,0,0.55)' }}>
+              <div className="absolute pointer-events-none" aria-hidden
+                style={{ top: 0, right: 0, width: 280, height: 280, background: 'radial-gradient(circle, rgba(232,197,120,0.18) 0%, transparent 68%)', transform: 'translate(28%,-32%)' }} />
+              <div className="relative">
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex items-center gap-2.5">
+                    <LottieIcon src="/lottie/coinsbox.json" style={{ width: 40, height: 40, flexShrink: 0 }} />
+                    <div>
+                      <p className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.6)', letterSpacing: '0.14em' }}>TOTAL BALANCE</p>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: '#7ee0a8' }} />
+                        <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.55)' }}>live · on-chain</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
-                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>live</span>
-                  </div>
+                  <span className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>USDT · TRC-20</span>
                 </div>
-                <div className="mb-5">
-                  <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Balance (on-chain)</p>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-bold">{onChainBalance !== null ? onChainBalance.usdt_balance.toFixed(2) : '...'}</span>
-                    <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>USDT</span>
-                  </div>
+
+                <div className="flex items-end gap-2 mb-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/usdt.png" alt="" width={30} height={30} style={{ display: 'block', marginBottom: 7 }} />
+                  <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{onChainBalance !== null ? onChainBalance.usdt_balance.toFixed(2) : '—'}</span>
+                  <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>USDT</span>
                 </div>
+                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>Available to spend &amp; withdraw</p>
+
+                <div className="h-px my-5" style={{ background: 'rgba(255,255,255,0.12)' }} />
+
                 {wallet ? (
-                  <div>
-                    <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>Deposit address (USDT TRC-20)</p>
-                    <div className="flex items-center gap-2 rounded-xl px-4 py-3"
-                      style={{ background: 'rgba(46, 107, 80,0.04)', border: '1px solid rgba(46, 107, 80,0.12)' }}>
-                      <span className="text-sm font-mono flex-1">{shortAddr(wallet.deposit_address)}</span>
-                      <button onClick={copyAddress} className="text-xs px-3 py-1 rounded-lg flex-shrink-0"
-                        style={{ background: copied ? 'rgba(16,185,129,0.15)' : 'rgba(46, 107, 80,0.15)', border: `1px solid ${copied ? 'rgba(16,185,129,0.3)' : 'rgba(46, 107, 80,0.3)'}`, color: copied ? 'var(--success)' : 'var(--accent)', cursor: 'pointer' }}>
-                        {copied ? '✓ Copied' : 'Copy'}
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex items-center justify-center rounded-xl text-base" style={{ width: 38, height: 38, background: 'rgba(232,197,120,0.16)', border: '1px solid rgba(232,197,120,0.28)' }}>⚡</span>
+                      <div>
+                        <p className="text-sm font-semibold tabular-nums" style={{ color: '#fff' }}>
+                          {onChainBalance ? onChainBalance.trx_balance.toFixed(2) : '0.00'}
+                          <span className="text-xs font-normal ml-1" style={{ color: 'rgba(255,255,255,0.55)' }}>TRX</span>
+                        </p>
+                        <p className="text-[11px]" style={{ color: onChainBalance && onChainBalance.trx_balance < 10 ? '#ffc2b8' : 'rgba(255,255,255,0.5)' }}>
+                          {onChainBalance && onChainBalance.trx_balance < 10 ? '⚠ Low gas — top up TRX' : 'Gas for network fees'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={copyAddress} className="px-3.5 py-2 rounded-xl text-xs font-semibold"
+                        style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', color: '#fff', cursor: 'pointer' }}>
+                        {copied ? '✓ Copied' : '⧉ Copy address'}
+                      </button>
+                      <button onClick={() => { setShowWithdraw(!showWithdraw); setWithdrawError(''); setWithdrawSuccess('') }}
+                        className="px-4 py-2 rounded-xl text-xs font-bold"
+                        style={{ background: showWithdraw ? 'rgba(255,255,255,0.12)' : 'linear-gradient(135deg,#C79226,#E8C578)', border: `1px solid ${showWithdraw ? 'rgba(255,255,255,0.2)' : 'rgba(232,197,120,0.5)'}`, color: showWithdraw ? '#fff' : '#1C3F2A', cursor: 'pointer' }}>
+                        {showWithdraw ? '× Cancel' : '↑ Withdraw'}
                       </button>
                     </div>
-                    <p className="text-xs mt-2 font-mono break-all" style={{ color: 'rgba(100,116,139,0.6)' }}>{wallet.deposit_address}</p>
                   </div>
                 ) : (
-                  <button onClick={handleCreateWallet} disabled={creating} className="w-full rounded-xl py-3 text-sm font-semibold"
-                    style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>
-                    {creating ? '⏳ Creating...' : '+ Create Wallet'}
+                  <button onClick={handleCreateWallet} disabled={creating} className="w-full rounded-xl py-3 text-sm font-bold"
+                    style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A', cursor: creating ? 'not-allowed' : 'pointer', opacity: creating ? 0.7 : 1 }}>
+                    {creating ? '⏳ Creating…' : '+ Create Wallet'}
                   </button>
                 )}
               </div>
             </div>
 
             {wallet && (
-              <div className="rounded-2xl p-6 relative overflow-hidden"
-                style={{ background: 'linear-gradient(135deg,#F5F3FF,#FAF5FF)', border: '1px solid #DDD6FE' }}>
-                <div className="absolute top-0 right-0 w-48 h-48 pointer-events-none"
-                  style={{ background: 'radial-gradient(circle,rgba(139,92,246,0.06) 0%,transparent 70%)', transform: 'translate(30%,-30%)' }} />
-                <div className="relative z-10">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
-                        style={{ background: 'rgba(139,92,246,0.2)', border: '1px solid rgba(139,92,246,0.3)' }}>⚡</div>
-                      <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>TRX · Network Fee</span>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* ── LEFT: receive + withdraw ── */}
+                <div className="lg:col-span-5 space-y-5">
+                  <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <div className="flex items-center justify-between mb-4">
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>DEPOSIT · RECEIVE</p>
+                      <span className="text-[11px] px-2 py-0.5 rounded-md" style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.18)' }}>TRON Nile</span>
                     </div>
-                    <span className="text-xs px-2 py-1 rounded-lg" style={{ background: 'rgba(139,92,246,0.1)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.3)' }}>Min 10 TRX</span>
-                  </div>
-                  <div className="mb-5">
-                    <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Balance (on-chain)</p>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-bold" style={{ color: onChainBalance && onChainBalance.trx_balance >= 10 ? 'var(--text-primary)' : onChainBalance ? 'var(--error)' : 'var(--text-primary)' }}>
-                        {onChainBalance ? onChainBalance.trx_balance.toFixed(2) : '0.00'}
-                      </span>
-                      <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>TRX</span>
-                      {onChainBalance && onChainBalance.trx_balance < 10 && <span className="text-xs" style={{ color: 'var(--error)' }}>⚠️ Low</span>}
+                    <div className="flex justify-center mb-4">
+                      <div style={{ background: '#fff', padding: 14, borderRadius: 18, border: '1px solid var(--border)', boxShadow: '0 10px 26px -16px rgba(0,0,0,0.3)' }}>
+                        <QRCodeSVG value={wallet.deposit_address} size={150} level="M" fgColor="#1C3F2A" bgColor="#ffffff" />
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>Deposit address (same address)</p>
-                    <div className="flex items-center gap-2 rounded-xl px-4 py-3"
-                      style={{ background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.15)' }}>
-                      <span className="text-sm font-mono flex-1">{shortAddr(wallet.deposit_address)}</span>
-                      <button onClick={copyAddress} className="text-xs px-3 py-1 rounded-lg flex-shrink-0"
-                        style={{ background: copied ? 'rgba(16,185,129,0.15)' : 'rgba(139,92,246,0.15)', border: `1px solid ${copied ? 'rgba(16,185,129,0.3)' : 'rgba(139,92,246,0.3)'}`, color: copied ? 'var(--success)' : '#a78bfa', cursor: 'pointer' }}>
-                        {copied ? '✓ Copied' : 'Copy'}
+                    <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                      <span className="text-xs font-mono flex-1 truncate" title={wallet.deposit_address}>{wallet.deposit_address}</span>
+                      <button onClick={copyAddress} className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0 font-medium"
+                        style={{ background: copied ? 'rgba(46,107,80,0.15)' : 'var(--accent)', color: copied ? 'var(--success)' : '#fff', border: `1px solid ${copied ? 'rgba(46,107,80,0.3)' : 'var(--accent)'}`, cursor: 'pointer' }}>
+                        {copied ? '✓' : 'Copy'}
                       </button>
                     </div>
-                    {onChainBalance && onChainBalance.trx_balance < 10 && (
-                      <div className="mt-3 rounded-xl px-4 py-3 text-xs"
-                        style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--error)' }}>
-                        ⚠️ You need at least 10 TRX to pay network fees.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {wallet && (
-              <div className="space-y-3">
-                <button onClick={() => { setShowWithdraw(!showWithdraw); setWithdrawError(''); setWithdrawSuccess('') }}
-                  className="w-full py-2.5 rounded-xl text-sm font-semibold"
-                  style={{ background: showWithdraw ? 'rgba(239,68,68,0.08)' : 'rgba(0,0,0,0.02)', border: `1px solid ${showWithdraw ? 'rgba(239,68,68,0.3)' : 'var(--border)'}`, color: showWithdraw ? 'var(--error)' : 'var(--text-secondary)', cursor: 'pointer' }}>
-                  {showWithdraw ? '× Cancel' : '↑ Withdraw USDT'}
-                </button>
-                {showWithdraw && (
-                  <div className="rounded-2xl p-5 space-y-4" style={{ background: 'var(--bg-card)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                    <p className="text-sm font-semibold" style={{ color: 'var(--error)' }}>↑ Withdraw USDT</p>
-                    {withdrawError && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--error)' }}>⚠️ {withdrawError}</div>}
-                    {withdrawSuccess && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', color: 'var(--success)' }}>{withdrawSuccess}</div>}
-                    <div>
-                      <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Destination TRON Address</label>
-                      <input value={withdrawAddr} onChange={e => setWithdrawAddr(e.target.value)} placeholder="TXxx..."
-                        className="w-full rounded-xl px-4 py-3 text-sm font-mono outline-none"
-                        style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
+                    <div className="flex items-start gap-2 mt-3 rounded-xl px-3 py-2.5" style={{ background: 'rgba(199,146,38,0.06)', border: '1px solid rgba(199,146,38,0.18)' }}>
+                      <span className="text-sm leading-none mt-0.5">🛡️</span>
+                      <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                        Send only <b style={{ color: 'var(--text-primary)' }}>USDT (TRC-20)</b> or <b style={{ color: 'var(--text-primary)' }}>TRX</b> on the <b style={{ color: 'var(--text-primary)' }}>TRON</b> network to this address. Other assets or networks may be lost permanently.
+                      </p>
                     </div>
-                    <div>
-                      <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Amount (USDT)</label>
-                      <div className="flex gap-2">
-                        <input type="number" value={withdrawAmount} onChange={e => setWithdrawAmount(e.target.value)} placeholder="min 1 USDT" min="1" step="0.1"
-                          className="flex-1 rounded-xl px-4 py-3 text-sm outline-none"
+                  </div>
+
+                  {showWithdraw && (
+                    <div className="rounded-2xl p-5 space-y-4" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center justify-center rounded-lg" style={{ width: 28, height: 28, background: 'rgba(46,107,80,0.12)', color: 'var(--accent)' }}>↑</span>
+                        <p className="text-sm font-semibold">Withdraw USDT</p>
+                      </div>
+                      {withdrawError && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(192,73,47,0.08)', border: '1px solid rgba(192,73,47,0.22)', color: 'var(--error)' }}>⚠️ {withdrawError}</div>}
+                      {withdrawSuccess && <div className="rounded-xl px-4 py-3 text-xs" style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.2)', color: 'var(--success)' }}>✓ {withdrawSuccess}</div>}
+                      <div>
+                        <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Destination TRON Address</label>
+                        <input value={withdrawAddr} onChange={e => setWithdrawAddr(e.target.value)} placeholder="TXxx…"
+                          className="w-full rounded-xl px-4 py-3 text-sm font-mono outline-none"
                           style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
-                        <button onClick={() => setWithdrawAmount((onChainBalance?.usdt_balance ?? 0).toFixed(2))}
-                          className="px-4 py-3 rounded-xl text-xs flex-shrink-0"
-                          style={{ background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>Max</button>
                       </div>
-                      <p className="text-xs mt-1" style={{ color: 'rgba(100,116,139,0.6)' }}>Available: {onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '...'} USDT</p>
+                      <div>
+                        <label className="block text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>Amount (USDT)</label>
+                        <div className="flex gap-2">
+                          <input type="number" value={withdrawAmount} onChange={e => setWithdrawAmount(e.target.value)} placeholder="min 1 USDT" min="1" step="0.1"
+                            className="flex-1 rounded-xl px-4 py-3 text-sm outline-none"
+                            style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
+                          <button onClick={() => setWithdrawAmount((onChainBalance?.usdt_balance ?? 0).toFixed(2))}
+                            className="px-4 py-3 rounded-xl text-xs flex-shrink-0 font-medium"
+                            style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.2)', color: 'var(--accent)', cursor: 'pointer' }}>Max</button>
+                        </div>
+                        <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>Available: {onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '…'} USDT</p>
+                      </div>
+                      <div className="rounded-xl p-3 text-[11px] space-y-1" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                        <p style={{ color: 'var(--text-secondary)' }}>⚡ A network fee (~3 TRX) is taken from your TRX balance.</p>
+                        <p style={{ color: 'var(--text-secondary)' }}>🔒 Withdrawals are on-chain and <b style={{ color: 'var(--error)' }}>irreversible</b>.</p>
+                      </div>
+                      <button onClick={handleWithdraw} disabled={withdrawLoading} className="w-full py-3 rounded-xl text-sm font-bold"
+                        style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: withdrawLoading ? 'not-allowed' : 'pointer', opacity: withdrawLoading ? 0.7 : 1 }}>
+                        {withdrawLoading ? '⏳ Processing…' : `↑ Withdraw ${withdrawAmount || '0'} USDT`}
+                      </button>
                     </div>
-                    <div className="rounded-xl p-3 text-xs space-y-1" style={{ background: 'rgba(0,0,0,0.02)', border: '1px solid var(--border)' }}>
-                      <p style={{ color: 'var(--text-secondary)' }}>⚠️ Network fee (~3 TRX) deducted from TRX balance</p>
-                      <p style={{ color: 'var(--text-secondary)' }}>⚠️ Withdrawals are irreversible</p>
+                  )}
+                </div>
+
+                {/* ── RIGHT: activity ── */}
+                <div className="lg:col-span-7 space-y-5">
+                  <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>ACTIVITY</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
+                        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>realtime</span>
+                      </div>
                     </div>
-                    <button onClick={handleWithdraw} disabled={withdrawLoading} className="w-full py-3 rounded-xl text-sm font-semibold"
-                      style={{ background: 'linear-gradient(135deg,#dc2626,#ef4444)', color: '#fff', cursor: withdrawLoading ? 'not-allowed' : 'pointer', opacity: withdrawLoading ? 0.7 : 1 }}>
-                      {withdrawLoading ? '⏳ Processing...' : `↑ Withdraw ${withdrawAmount || '0'} USDT`}
-                    </button>
+                    {transactions.length === 0 ? (
+                      <div className="py-12 text-center">
+                        <p className="text-2xl mb-2">🪙</p>
+                        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No transactions yet</p>
+                      </div>
+                    ) : transactions.map((tx, i) => {
+                      const m = txMeta(tx.type)
+                      const amtColor = m.neutral ? 'var(--text-secondary)' : m.positive ? 'var(--success)' : 'var(--error)'
+                      return (
+                        <div key={tx.id} className="flex items-center gap-3 px-5 py-3.5"
+                          style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm"
+                            style={{ background: m.neutral ? 'rgba(100,116,139,0.1)' : m.positive ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)' }}>{m.icon}</div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium">{m.label}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : 'var(--gold)' }}>{tx.status}</span>
+                            </div>
+                            <p className="text-[11px] mt-0.5 font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : (tx.note || '—')}</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-sm font-bold tabular-nums" style={{ color: amtColor }}>{m.positive ? '+' : '-'}{(tx.amount / 1_000_000).toFixed(m.neutral ? 4 : 2)}</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'USDT'}</p>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                )}
+
+                  {trxTransactions.length > 0 && (
+                    <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                      <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
+                        <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>TRX · GAS HISTORY</p>
+                      </div>
+                      {trxTransactions.map((tx, i) => (
+                        <div key={tx.tx_hash} className="flex items-center gap-3 px-5 py-3.5"
+                          style={{ borderBottom: i < trxTransactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm"
+                            style={{ background: tx.type === 'in' ? 'rgba(199,146,38,0.12)' : 'rgba(192,73,47,0.08)' }}>{tx.type === 'in' ? '↓' : '↑'}</div>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium">{tx.type === 'in' ? 'Received' : 'Sent'} TRX</span>
+                            <p className="text-[11px] font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash.slice(0, 8)}...{tx.tx_hash.slice(-6)}</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{new Date(tx.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-sm font-bold tabular-nums" style={{ color: tx.type === 'in' ? 'var(--gold)' : 'var(--error)' }}>{tx.type === 'in' ? '+' : '-'}{tx.amount_trx.toFixed(2)}</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>TRX</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
-
-            {wallet && trxTransactions.length > 0 && (
-              <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>TRX TRANSACTIONS</p>
-                </div>
-                {trxTransactions.map((tx, i) => (
-                  <div key={tx.tx_hash} className="flex items-center gap-3 px-5 py-4"
-                    style={{ borderBottom: i < trxTransactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-sm"
-                      style={{ background: tx.type === 'in' ? 'rgba(139,92,246,0.15)' : 'rgba(239,68,68,0.1)' }}>
-                      {tx.type === 'in' ? '↓' : '↑'}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-sm font-medium">{tx.type === 'in' ? 'Received' : 'Sent'} TRX</span>
-                      <p className="text-xs font-mono" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash.slice(0, 8)}...{tx.tx_hash.slice(-6)}</p>
-                      <p className="text-xs mt-0.5" style={{ color: 'rgba(100,116,139,0.6)' }}>{new Date(tx.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-bold" style={{ color: tx.type === 'in' ? '#a78bfa' : 'var(--error)' }}>{tx.type === 'in' ? '+' : '-'}{tx.amount_trx.toFixed(2)}</p>
-                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>TRX</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-              <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-                <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>TRANSACTIONS</p>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
-                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>realtime</span>
-                </div>
-              </div>
-              {transactions.length === 0 ? (
-                <div className="py-10 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>No transactions yet</div>
-              ) : transactions.map((tx, i) => (
-                <div key={tx.id} className="flex items-center gap-3 px-5 py-4"
-                  style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ background: tx.type === 'deposit' ? 'rgba(16,185,129,0.1)' : tx.type === 'prize' ? 'rgba(234,179,8,0.1)' : tx.type === 'network_fee' ? 'rgba(100,116,139,0.1)' : 'rgba(239,68,68,0.1)', fontSize: 14 }}>
-                    {tx.type === 'deposit' ? '↓' : tx.type === 'prize' ? '🏆' : tx.type === 'network_fee' ? '⚡' : tx.type === 'ticket_purchase' ? '🎫' : tx.type === 'withdrawal' ? '↑' : tx.type === 'creator_fee' ? '🎨' : tx.type === 'refund' ? '↩️' : '↔'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-sm font-medium">
-                        {tx.type === 'ticket_purchase' ? 'Ticket Purchase' : tx.type === 'prize' ? 'Prize Won' : tx.type === 'network_fee' ? 'Network Fee' : tx.type === 'creator_fee' ? 'Creator Fee' : tx.type === 'withdrawal' ? 'Withdrawal' : tx.type === 'deposit' ? 'Deposit' : tx.type === 'refund' ? 'Refund' : tx.type}
-                      </span>
-                      <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(16,185,129,0.15)' : 'rgba(234,179,8,0.15)', color: 'var(--text-secondary)' }}>{tx.status}</span>
-                    </div>
-                    <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : tx.note}</p>
-                    <p className="text-xs mt-0.5" style={{ color: 'rgba(100,116,139,0.6)' }}>{fmtDate(tx.created_at)}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold" style={{ color: tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' || tx.type === 'creator_fee' ? 'var(--success)' : tx.type === 'network_fee' ? 'var(--text-secondary)' : 'var(--error)' }}>
-                      {tx.type === 'deposit' || tx.type === 'prize' || tx.type === 'refund' || tx.type === 'creator_fee' ? '+' : '-'}{(tx.amount / 1_000_000).toFixed(tx.type === 'network_fee' ? 4 : 2)}
-                    </p>
-                    <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'USDT'}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
         )}
 
