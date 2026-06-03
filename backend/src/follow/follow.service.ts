@@ -136,7 +136,7 @@ export class FollowService {
     const { data, error, count } = await this.supabase
       .from('follows')
       .select(
-        `follower:follower_id ( id, username, role, followers_count, following_count )`,
+        `follower:follower_id ( id, username, display_name, avatar_url, role, followers_count, following_count )`,
         { count: 'exact' },
       )
       .eq('following_id', userId)
@@ -160,7 +160,7 @@ export class FollowService {
     const { data, error, count } = await this.supabase
       .from('follows')
       .select(
-        `following:following_id ( id, username, role, followers_count, following_count )`,
+        `following:following_id ( id, username, display_name, avatar_url, role, followers_count, following_count )`,
         { count: 'exact' },
       )
       .eq('follower_id', userId)
@@ -183,7 +183,7 @@ export class FollowService {
 
     const { data, error } = await this.supabase
       .from('users')
-      .select('id, username, role, followers_count, following_count, social_platform, social_handle')
+      .select('id, username, display_name, avatar_url, role, followers_count, following_count, social_platform, social_handle')
       .ilike('username', `%${query.trim()}%`)
       .neq('id', viewerUserId ?? '00000000-0000-0000-0000-000000000000')
       .order('followers_count', { ascending: false })

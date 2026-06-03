@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
 import LottieIcon from '@/components/LottieIcon'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
+import Avatar from '@/components/ui/Avatar'
 import { QRCodeSVG } from 'qrcode.react'
 
 const USDT_ICON = '/icons/usdt.png'
@@ -64,7 +65,7 @@ interface Lottery {
   winners_percent: number
   platform_fee_percent: number
   creator_fee_percent: number
-  creator: { username: string } | null
+  creator: { username: string; display_name?: string | null; avatar_url?: string | null } | null
   category: { name: string; icon: string } | null
   cover_image: string | null
   views: number
@@ -97,7 +98,7 @@ interface LotteryWinner {
   prize_percent: number
   tx_hash: string | null
   draw_pool: string
-  user: { username: string } | null
+  user: { username: string; display_name?: string | null; avatar_url?: string | null } | null
 }
 
 // ── presentational helpers (module scope so they're defined once) ──────────
@@ -635,13 +636,10 @@ export default function LotteryDetailPage() {
 
             {/* creator */}
             <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-              <div className="w-11 h-11 rounded-full flex items-center justify-center text-base font-bold flex-shrink-0"
-                style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>
-                {(lottery.creator?.username ?? '?').charAt(0).toUpperCase()}
-              </div>
+              <Avatar src={lottery.creator?.avatar_url} name={lottery.creator?.username} size={44} />
               <div className="flex-1 min-w-0">
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Hosted by</p>
-                <p className="font-semibold truncate">@{lottery.creator?.username ?? '—'}</p>
+                <p className="font-semibold truncate">{lottery.creator?.display_name || `@${lottery.creator?.username ?? '—'}`}</p>
               </div>
               {lottery.creator?.username && (
                 <button onClick={() => router.push(`/u/${lottery.creator!.username}`)}
@@ -762,12 +760,13 @@ export default function LotteryDetailPage() {
                     {/* identity */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
+                        <Avatar src={w.user?.avatar_url} name={w.user?.username} size={22} ring />
                         {uname !== '—' ? (
                           <span role="link" tabIndex={0}
                             onClick={() => router.push(`/u/${uname}`)}
                             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/u/${uname}`) } }}
                             className="font-semibold truncate hover:underline" style={{ color: '#fff', cursor: 'pointer' }}
-                            title={`View @${uname}'s profile`}>@{uname}</span>
+                            title={`View @${uname}'s profile`}>{w.user?.display_name || `@${uname}`}</span>
                         ) : (
                           <span className="font-semibold truncate" style={{ color: '#fff' }}>@{uname}</span>
                         )}

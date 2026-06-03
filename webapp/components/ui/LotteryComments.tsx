@@ -1,14 +1,18 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { commentApi } from '@/lib/api'
 import { createClient } from '@/lib/supabase/client'
 import LottieIcon from '@/components/LottieIcon'
+import Avatar from './Avatar'
 
 const LOTTIE_MESSAGE = '/lottie/message.json'
 
 interface CommentUser {
   username: string
+  display_name?: string | null
+  avatar_url?: string | null
 }
 
 interface Comment {
@@ -41,12 +45,15 @@ function timeAgo(date: string) {
   return `${d}d ago`
 }
 
-function Avatar({ username }: { username: string }) {
+// author name → display_name when set, otherwise @username; clickable to profile
+function AuthorName({ user }: { user?: CommentUser }) {
+  const router = useRouter()
+  if (!user?.username) return <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>@—</span>
   return (
-    <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
-      style={{ background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)', color: '#fff' }}>
-      {username?.[0]?.toUpperCase() ?? '?'}
-    </div>
+    <button onClick={() => router.push(`/u/${user.username}`)}
+      className="text-sm font-semibold hover:underline" style={{ color: 'var(--text-primary)', cursor: 'pointer' }}>
+      {user.display_name || `@${user.username}`}
+    </button>
   )
 }
 
@@ -81,12 +88,10 @@ function CommentItem({
     <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '16px', marginBottom: '16px' }}>
       {/* کامنت اصلی */}
       <div className="flex gap-3">
-        <Avatar username={comment.users?.username} />
+        <Avatar src={comment.users?.avatar_url} name={comment.users?.username} size={32} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-              @{comment.users?.username}
-            </span>
+            <AuthorName user={comment.users} />
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
               {timeAgo(comment.created_at)}
             </span>
@@ -149,12 +154,10 @@ function CommentItem({
         <div className="mt-3 ml-11 space-y-3">
           {comment.replies.map(reply => (
             <div key={reply.id} className="flex gap-3">
-              <Avatar username={reply.users?.username} />
+              <Avatar src={reply.users?.avatar_url} name={reply.users?.username} size={32} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    @{reply.users?.username}
-                  </span>
+                  <AuthorName user={reply.users} />
                   <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {timeAgo(reply.created_at)}
                   </span>
@@ -185,6 +188,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
   const [submitting, setSubmitting] = useState(false)
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string | null>(initialUserId || null)
+  const [me, setMe] = useState<{ username: string; display_name: string | null; avatar_url: string | null } | null>(null)
 
   const canComment = !['draft'].includes(lotteryStatus)
 
@@ -195,6 +199,13 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
       setCurrentUserId(data.user?.id ?? null)
     })
   }, [initialUserId])
+
+  // پروفایلِ خودم (برای آواتارِ کادرِ ورودی)
+  useEffect(() => {
+    if (!currentUserId) return
+    createClient().from('users').select('username, display_name, avatar_url').eq('id', currentUserId).single()
+      .then(({ data }) => { if (data) setMe(data) })
+  }, [currentUserId])
 
   // لود کامنت‌ها
   const loadComments = async () => {
@@ -266,10 +277,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
       {/* Input box */}
       {currentUserId && canComment ? (
         <div className="flex gap-3 mb-6">
-          <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
-            style={{ background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)', color: '#fff' }}>
-            U
-          </div>
+          <Avatar src={me?.avatar_url} name={me?.username} size={32} />
           <div className="flex-1">
             <textarea
               value={newComment}

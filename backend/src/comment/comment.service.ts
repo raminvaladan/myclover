@@ -23,7 +23,7 @@ export class CommentService {
       .from('lottery_comments')
       .select(`
         id, lottery_id, user_id, parent_id, body, created_at, updated_at,
-        users!inner ( username )
+        users!inner ( username, display_name, avatar_url )
       `)
       .eq('lottery_id', lotteryId)
       .is('deleted_at', null)
@@ -81,7 +81,7 @@ export class CommentService {
       })
       .select(`
         id, lottery_id, user_id, parent_id, body, created_at,
-        users!inner ( username )
+        users!inner ( username, display_name, avatar_url )
       `)
       .single()
 

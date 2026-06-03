@@ -11,6 +11,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
 import AccountTab from '@/components/dashboard/AccountTab'
+import Avatar from '@/components/ui/Avatar'
 
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number; display_name: string | null; bio: string | null; avatar_url: string | null; username_changed_at: string | null; created_at: string; followers_count: number; following_count: number; creator_verified_at: string | null }
 interface Wallet { deposit_address: string; network: string }
@@ -267,18 +268,21 @@ export default function DashboardPage() {
       {/* ── Header ── */}
       <div className="sticky top-0 z-30 px-4 py-3 flex items-center justify-between"
         style={{ background: 'rgba(248,250,252,0.9)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
-        <div>
-          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Welcome back</p>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-bold">{profile?.username}</h1>
-            {isCreator && (
-              <span className="text-xs px-1.5 py-0.5 rounded-md font-medium"
-                style={{ background: 'rgba(46, 107, 80,0.2)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)' }}>
-                Creator
-              </span>
-            )}
+        <button onClick={() => setTab('account')} className="flex items-center gap-3" style={{ cursor: 'pointer' }} title="View account">
+          <Avatar src={profile?.avatar_url} name={profile?.display_name || profile?.username} size={40} ring />
+          <div className="text-left">
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Welcome back</p>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-bold">{profile?.display_name || profile?.username}</h1>
+              {isCreator && (
+                <span className="text-xs px-1.5 py-0.5 rounded-md font-medium"
+                  style={{ background: 'rgba(46, 107, 80,0.2)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)' }}>
+                  Creator
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        </button>
 
       </div>
 
