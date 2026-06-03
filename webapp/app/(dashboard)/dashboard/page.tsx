@@ -649,15 +649,14 @@ export default function DashboardPage() {
                       className="group rounded-2xl p-4"
                       style={{ background: 'var(--bg-card)', border: `1px solid ${win ? 'rgba(199,146,38,0.35)' : 'var(--border)'}`, cursor: 'pointer' }}>
                       <div className="flex items-center gap-4">
-                        {/* ticket stub */}
-                        <div className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center flex-shrink-0"
-                          style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>
-                          <span className="text-[8px] uppercase tracking-wider" style={{ opacity: 0.65 }}>Ticket</span>
-                          <span className="text-base font-bold leading-none">#{t.ticket_number}</span>
-                        </div>
+                        {/* ticket icon (animated) */}
+                        <LottieIcon src="/lottie/ticket2.json" style={{ width: 54, height: 54, flexShrink: 0 }} />
                         {/* identity + meta */}
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold truncate">{t.lottery?.title ?? 'Lottery'}</p>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md flex-shrink-0" style={{ background: 'rgba(46,107,80,0.12)', color: 'var(--accent)' }}>#{t.ticket_number}</span>
+                            <p className="font-semibold truncate">{t.lottery?.title ?? 'Lottery'}</p>
+                          </div>
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                             <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
