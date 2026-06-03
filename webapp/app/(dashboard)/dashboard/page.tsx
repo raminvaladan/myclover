@@ -31,8 +31,8 @@ function statusStyle(status: string): { label: string; bg: string; color: string
 const placeLabel = (n: number) => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`
 const placeMedal = (n: number) => n === 1 ? '🥇' : n === 2 ? '🥈' : n === 3 ? '🥉' : '🎖'
 
-// live ticking countdown to a lottery's draw time — ticks itself so only this
-// node re-renders (not the whole dashboard) every second.
+// live ticking countdown to a lottery's draw time — rendered as a gold pill with
+// a clock glyph and segmented units. Ticks itself so only this node re-renders.
 function Countdown({ endsAt }: { endsAt: string }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -40,12 +40,37 @@ function Countdown({ endsAt }: { endsAt: string }) {
     return () => clearInterval(id)
   }, [])
   const diff = new Date(endsAt).getTime() - now
-  if (diff <= 0) return <>drawing soon…</>
+  const ended = diff <= 0
   const d = Math.floor(diff / 86_400_000)
   const h = Math.floor((diff % 86_400_000) / 3_600_000)
   const m = Math.floor((diff % 3_600_000) / 60_000)
   const s = Math.floor((diff % 60_000) / 1000)
-  return <>{d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`}</>
+  const units: [number, string][] = ended ? []
+    : d > 0 ? [[d, 'd'], [h, 'h'], [m, 'm']]
+      : h > 0 ? [[h, 'h'], [m, 'm'], [s, 's']]
+        : [[m, 'm'], [s, 's']]
+  const accent = ended ? '#64748b' : '#C79226'
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full py-1 pl-2 pr-2.5"
+      style={{ background: ended ? 'rgba(100,116,139,0.10)' : 'rgba(199,146,38,0.10)', border: `1px solid ${ended ? 'rgba(100,116,139,0.22)' : 'rgba(199,146,38,0.26)'}` }}>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }} aria-hidden>
+        <circle cx="12" cy="12" r="9" stroke={accent} strokeWidth="2.2" />
+        <path d="M12 7.5V12l3 1.8" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {ended ? (
+        <span className="text-[11px] font-semibold" style={{ color: accent }}>drawing soon…</span>
+      ) : (
+        <span className="inline-flex items-baseline gap-1" style={{ color: accent }}>
+          {units.map(([val, u], i) => (
+            <span key={i} className="inline-flex items-baseline">
+              <span className="text-[12px] font-bold tabular-nums leading-none">{String(val).padStart(2, '0')}</span>
+              <span className="text-[9px] font-semibold ml-px" style={{ opacity: 0.6 }}>{u}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
 }
 
 export default function DashboardPage() {
@@ -642,12 +667,7 @@ export default function DashboardPage() {
                             <span className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.4 }}>•</span>
                             <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{fmtDate(t.purchased_at)}</span>
                             {live && t.lottery?.ends_at && (
-                              <>
-                                <span className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.4 }}>•</span>
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--gold)' }}>
-                                  ⏳ <Countdown endsAt={t.lottery.ends_at} />
-                                </span>
-                              </>
+                              <Countdown endsAt={t.lottery.ends_at} />
                             )}
                           </div>
                         </div>
