@@ -14,6 +14,7 @@ const LOTTIE_CLOSED = '/lottie/closed.json'
 const LOTTIE_BUY = '/lottie/buy_ticket.json'
 const LOTTIE_COINS = '/lottie/coinsbox.json'
 const LOTTIE_PREMIUM = '/lottie/Premium.json'
+const LOTTIE_PREMIUM1 = '/lottie/premium1.json'
 const LOTTIE_REWARDS = '/lottie/rewards.json'
 
 // rank medallion — the brand clover (logo-black) used as an alpha mask so it
@@ -23,6 +24,13 @@ function rankGradient(place: number): string {
   if (place === 2) return 'linear-gradient(135deg,#EDEEF2,#9BA1AC)'
   if (place === 3) return 'linear-gradient(135deg,#E7A977,#A85C2E)'
   return 'linear-gradient(135deg,#3E8C68,#1C3F2A)'
+}
+// translucent ring colour that echoes each rank's metal — used by the winners medallions
+function rankRing(place: number): string {
+  if (place === 1) return 'rgba(232,197,120,0.55)'
+  if (place === 2) return 'rgba(203,206,214,0.50)'
+  if (place === 3) return 'rgba(214,140,90,0.50)'
+  return 'rgba(62,140,104,0.50)'
 }
 function RankLogo({ place, size = 26 }: { place: number; size?: number }) {
   return (
@@ -700,43 +708,86 @@ export default function LotteryDetailPage() {
 
         {/* Winners — only when completed */}
         {lottery.status === 'completed' && winners.length > 0 && (
-          <div className="rounded-2xl overflow-hidden mt-5"
-            style={{ background: 'linear-gradient(135deg,#1C3F2A,#143620)', border: '1px solid rgba(46,107,80,0.4)' }}>
-            <div className="px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-              <div className="flex items-center gap-2">
-                <span className="text-lg">🏆</span>
-                <p className="text-sm font-semibold" style={{ color: 'var(--gold-lite)' }}>WINNERS</p>
-                <span className="text-xs px-2 py-0.5 rounded-md ml-auto"
-                  style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}>Completed</span>
+          <div className="rounded-3xl overflow-hidden mt-5 relative"
+            style={{
+              background: 'linear-gradient(150deg,#1C3F2A 0%,#16361F 55%,#102b19 100%)',
+              border: '1px solid rgba(199,146,38,0.28)',
+              boxShadow: '0 18px 50px -22px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.05)',
+            }}>
+            {/* ambient gold glow, top-right */}
+            <div className="absolute pointer-events-none" aria-hidden
+              style={{ top: 0, right: 0, width: 300, height: 300, background: 'radial-gradient(circle, rgba(232,197,120,0.14) 0%, transparent 68%)', transform: 'translate(28%,-34%)' }} />
+
+            {/* header */}
+            <div className="relative flex items-center gap-3 px-6 pt-5 pb-4">
+              <LottieIcon src={LOTTIE_PREMIUM1} style={{ width: 46, height: 46, flexShrink: 0 }} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold" style={{ color: 'var(--gold-lite)', letterSpacing: '0.18em' }}>WINNERS</p>
+                <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                  Verified on-chain · {winners.length} {winners.length === 1 ? 'winner' : 'winners'}
+                </p>
               </div>
+              <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full font-medium flex-shrink-0"
+                style={{ background: 'rgba(232,197,120,0.12)', border: '1px solid rgba(232,197,120,0.3)', color: 'var(--gold-lite)' }}>
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--gold-lite)' }} />
+                Completed
+              </span>
             </div>
-            {winners.map((w, i) => (
-              <div key={i} className="flex items-center gap-4 px-5 py-4"
-                style={{ borderBottom: i < winners.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none' }}>
-                <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg flex-shrink-0"
-                  style={{ background: 'rgba(255,255,255,0.1)' }}>
-                  {w.place === 1 ? '🥇' : w.place === 2 ? '🥈' : w.place === 3 ? '🥉' : '🎖'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold" style={{ color: '#fff' }}>@{(w.user as { username: string } | null)?.username ?? '—'}</span>
-                    <span className="text-xs px-1.5 py-0.5 rounded-md"
-                      style={{ background: 'rgba(255,255,255,0.12)', color: w.draw_pool === 'merit' ? 'var(--gold-lite)' : '#cde7da' }}>
-                      {w.draw_pool === 'merit' ? '⭐ merit' : '🎲 random'}
-                    </span>
+
+            {/* gold hairline */}
+            <div className="h-px mx-6" style={{ background: 'linear-gradient(90deg,transparent,rgba(232,197,120,0.35),transparent)' }} />
+
+            {/* rows */}
+            <div className="relative p-3 sm:p-4">
+              {winners.map((w, i) => {
+                const champ = w.place === 1
+                const uname = (w.user as { username: string } | null)?.username ?? '—'
+                return (
+                  <div key={i} className="flex items-center gap-3.5 rounded-2xl px-3.5 py-3"
+                    style={{
+                      background: champ ? 'linear-gradient(90deg, rgba(232,197,120,0.13), rgba(232,197,120,0.02))' : 'transparent',
+                      border: `1px solid ${champ ? 'rgba(232,197,120,0.22)' : 'transparent'}`,
+                      marginBottom: i < winners.length - 1 ? 6 : 0,
+                    }}>
+                    {/* medallion: brand clover, per-rank metal, with a place badge */}
+                    <div className="relative flex items-center justify-center flex-shrink-0" style={{ width: 44, height: 44 }}>
+                      <div className="absolute inset-0 rounded-full" style={{ background: 'rgba(255,255,255,0.05)', border: `1px solid ${rankRing(w.place)}` }} />
+                      <RankLogo place={w.place} size={24} />
+                      <span className="absolute flex items-center justify-center font-bold"
+                        style={{ bottom: -2, right: -2, width: 18, height: 18, fontSize: 10, borderRadius: 999, background: rankGradient(w.place), color: '#13301d', border: '1.5px solid #16361F' }}>
+                        {w.place}
+                      </span>
+                    </div>
+
+                    {/* identity */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold truncate" style={{ color: '#fff' }}>@{uname}</span>
+                        <span className="inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md"
+                          style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.08)', color: w.draw_pool === 'merit' ? 'var(--gold-lite)' : '#bfe0cf' }}>
+                          {w.draw_pool === 'merit' ? '⭐ merit' : '🎲 random'}
+                        </span>
+                      </div>
+                      {w.tx_hash && (
+                        <a href={`https://nile.tronscan.org/#/transaction/${w.tx_hash}`} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-mono mt-1 hover:underline"
+                          style={{ color: 'rgba(255,255,255,0.42)' }}>
+                          {w.tx_hash.slice(0, 8)}...{w.tx_hash.slice(-6)} <span style={{ fontSize: 10 }}>↗</span>
+                        </a>
+                      )}
+                    </div>
+
+                    {/* prize */}
+                    <div className="text-right flex-shrink-0">
+                      <p className="font-bold tabular-nums" style={{ fontSize: champ ? 18 : 16, color: 'var(--gold-lite)' }}>
+                        +{(w.prize_amount / 1_000_000).toFixed(2)}
+                      </p>
+                      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>USDT · {w.prize_percent}%</p>
+                    </div>
                   </div>
-                  {w.tx_hash && (
-                    <p className="text-xs font-mono mt-0.5" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                      {w.tx_hash.slice(0, 8)}...{w.tx_hash.slice(-6)}
-                    </p>
-                  )}
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-bold" style={{ color: 'var(--gold-lite)' }}>+{(w.prize_amount / 1_000_000).toFixed(2)}</p>
-                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>USDT ({w.prize_percent}%)</p>
-                </div>
-              </div>
-            ))}
+                )
+              })}
+            </div>
           </div>
         )}
 
