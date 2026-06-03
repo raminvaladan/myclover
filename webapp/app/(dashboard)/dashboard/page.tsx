@@ -10,8 +10,9 @@ import LottieIcon from '@/components/LottieIcon'
 import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
+import AccountTab from '@/components/dashboard/AccountTab'
 
-interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number }
+interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number; display_name: string | null; bio: string | null; avatar_url: string | null; username_changed_at: string | null; created_at: string; followers_count: number; following_count: number; creator_verified_at: string | null }
 interface Wallet { deposit_address: string; network: string }
 interface OnChainBalance { usdt_balance: number; trx_balance: number }
 interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
@@ -132,7 +133,7 @@ export default function DashboardPage() {
     if (!authUser) { router.push('/login'); return }
     setAuthUserId(authUser.id)
     const [{ data: userData }, { data: walletData }, { data: txData }, { data: ticketRows }] = await Promise.all([
-      supabase.from('users').select('username,email,referral_code,role,points,total_referrals').eq('id', authUser.id).single(),
+      supabase.from('users').select('username,email,referral_code,role,points,total_referrals,display_name,bio,avatar_url,username_changed_at,created_at,followers_count,following_count,creator_verified_at').eq('id', authUser.id).single(),
       supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true).maybeSingle(),
       supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
       supabase.from('lottery_tickets').select('lottery_id').eq('user_id', authUser.id),
@@ -691,36 +692,8 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {tab === 'account' && (
-          <div className="space-y-4 max-w-lg mx-auto">
-            <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(135deg,#EEF2FF,#E0E7FF)', border: '1px solid #C7D2FE' }}>
-              <div className="flex items-center gap-2 mb-3"><span className="text-lg">⭐</span><span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>LOYALTY POINTS</span></div>
-              <div className="flex items-baseline gap-2 mb-4"><span className="text-4xl font-bold" style={{ color: '#a5b4fc' }}>{profile?.points ?? 0}</span><span className="text-sm" style={{ color: 'var(--text-secondary)' }}>pts</span></div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl p-3" style={{ background: 'rgba(99,102,241,0.08)' }}><p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Friends invited</p><p className="text-lg font-bold">{profile?.total_referrals ?? 0}</p></div>
-                <div className="rounded-xl p-3" style={{ background: 'rgba(99,102,241,0.08)' }}><p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>How to earn</p><p className="text-xs" style={{ color: '#6366F1' }}>Invite +50 · Join +20 · Ticket +10</p></div>
-              </div>
-            </div>
-            <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-              <p className="text-xs font-medium mb-3" style={{ color: 'var(--text-secondary)' }}>YOUR REFERRAL LINK</p>
-              <div className="flex items-center gap-2 rounded-xl px-3 py-2.5 mb-2" style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.15)' }}>
-                <span className="text-xs font-mono flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>{`${typeof window !== 'undefined' ? window.location.origin : ''}/register?ref=${profile?.referral_code}`}</span>
-                <button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/register?ref=${profile?.referral_code}`)} className="text-xs px-3 py-1 rounded-lg flex-shrink-0" style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc', cursor: 'pointer' }}>Copy</button>
-              </div>
-              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Code: <span className="font-mono font-bold">{profile?.referral_code}</span></p>
-            </div>
-            <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-              <p className="text-xs font-medium mb-4" style={{ color: 'var(--text-secondary)' }}>ACCOUNT INFO</p>
-              <div className="space-y-3">
-                {[{ label: 'Username', value: profile?.username }, { label: 'Email', value: profile?.email }, { label: 'Role', value: profile?.role }].map(({ label, value }) => (
-                  <div key={label} className="flex items-center justify-between py-1" style={{ borderBottom: '1px solid var(--border)' }}>
-                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</span>
-                    <span className="text-sm font-medium">{value ?? '—'}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+        {tab === 'account' && profile && (
+          <AccountTab profile={profile} hasWallet={!!wallet} onUpdated={loadData} />
         )}
 
         {tab === 'create' && isCreator && (
