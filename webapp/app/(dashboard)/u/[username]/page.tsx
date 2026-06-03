@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { followApi } from '@/lib/api'
 import Avatar from '@/components/ui/Avatar'
+import ProBadge from '@/components/ui/ProBadge'
+import { proIdSet } from '@/lib/pro'
 
 const GREEN = '#1C3F2A', GREEN_MID = '#2E6B50', GOLD = '#C79226', GOLD_LITE = '#E8C578'
 
@@ -24,6 +26,7 @@ interface PublicProfile {
   created_at: string
   is_following: boolean
   is_self: boolean
+  is_pro: boolean
   active_lotteries: ActiveLottery[]
 }
 
@@ -73,6 +76,7 @@ export default function UserProfilePage() {
   const [modalLoading, setModalLoading] = useState(false)
   const [modalTotal, setModalTotal] = useState(0)
   const [modalPage, setModalPage] = useState(1)
+  const [proIds, setProIds] = useState<Set<string>>(new Set())
 
   const loadProfile = useCallback(async () => {
     setLoading(true)
@@ -124,9 +128,13 @@ export default function UserProfilePage() {
       const res = type === 'followers'
         ? await followApi.getFollowers(profile.id, page)
         : await followApi.getFollowing(profile.id, page)
-      if (page === 1) setModalList(res.data.data)
-      else setModalList(prev => [...prev, ...res.data.data])
+      const incoming: FollowUser[] = res.data.data
+      if (page === 1) setModalList(incoming)
+      else setModalList(prev => [...prev, ...incoming])
       setModalTotal(res.data.total)
+      // gold tick: which of these users currently hold an active Pro plan
+      const pro = await proIdSet(incoming.map(u => u.id))
+      setProIds(prev => page === 1 ? pro : new Set([...prev, ...pro]))
     } finally {
       setModalLoading(false)
     }
@@ -199,6 +207,7 @@ export default function UserProfilePage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="font-bold truncate" style={{ fontSize: 22, color: '#fff', lineHeight: 1.15 }}>{name}</h1>
+                  {profile.is_pro && <ProBadge size={19} />}
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-full"
                     style={{ background: `${badge.color}26`, color: badge.color === GOLD ? GOLD_LITE : '#fff', border: `1px solid ${badge.color}55` }}>
                     {badge.label}
@@ -317,7 +326,10 @@ export default function UserProfilePage() {
                       className="w-full flex items-center gap-3 text-left" style={{ padding: '10px 20px', cursor: 'pointer' }}>
                       <Avatar src={u.avatar_url} name={u.display_name || u.username} size={40} />
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>{u.display_name || `@${u.username}`}</div>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>{u.display_name || `@${u.username}`}</span>
+                          {proIds.has(u.id) && <ProBadge size={13} />}
+                        </div>
                         <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>{u.followers_count} followers</div>
                       </div>
                       {u.role === 'creator' && (

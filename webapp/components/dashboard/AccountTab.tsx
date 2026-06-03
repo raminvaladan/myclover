@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import LottieIcon from '@/components/LottieIcon'
+import ProBadge from '@/components/ui/ProBadge'
 import { QRCodeSVG } from 'qrcode.react'
 
 // ── brand ────────────────────────────────────────────────────────────────────
@@ -85,10 +86,11 @@ const cap = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s
 const labelCss: React.CSSProperties = { color: 'var(--text-secondary)', letterSpacing: '0.08em' }
 const cardCss: React.CSSProperties = { background: 'var(--bg-card)', border: '1px solid var(--border)' }
 
-export default function AccountTab({ profile, hasWallet, onUpdated }: {
+export default function AccountTab({ profile, hasWallet, onUpdated, isPro = false }: {
   profile: AccountProfile
   hasWallet: boolean
   onUpdated: () => void
+  isPro?: boolean
 }) {
   const router = useRouter()
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
@@ -280,6 +282,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated }: {
                 <h2 className="font-bold truncate" style={{ fontSize: 24, color: '#fff', lineHeight: 1.1 }}>
                   {profile.display_name || profile.username}
                 </h2>
+                {isPro && <ProBadge size={20} />}
                 {isVerified && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
                     style={{ background: 'rgba(232,197,120,0.18)', border: '1px solid rgba(232,197,120,0.4)', color: GOLD_LITE }}>

@@ -6,6 +6,8 @@ import { commentApi } from '@/lib/api'
 import { createClient } from '@/lib/supabase/client'
 import LottieIcon from '@/components/LottieIcon'
 import Avatar from './Avatar'
+import ProBadge from './ProBadge'
+import { proIdSet } from '@/lib/pro'
 
 const LOTTIE_MESSAGE = '/lottie/message.json'
 
@@ -58,7 +60,7 @@ function AuthorName({ user }: { user?: CommentUser }) {
 }
 
 function CommentItem({
-  comment, currentUserId, lotteryCreatorId, lotteryId, onDelete, onReply, replyingTo, setReplyingTo,
+  comment, currentUserId, lotteryCreatorId, lotteryId, onDelete, onReply, replyingTo, setReplyingTo, proSet,
 }: {
   comment: Comment
   currentUserId: string | null
@@ -68,6 +70,7 @@ function CommentItem({
   onReply: (parentId: string, body: string) => Promise<void>
   replyingTo: string | null
   setReplyingTo: (id: string | null) => void
+  proSet: Set<string>
 }) {
   const [replyBody, setReplyBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -92,6 +95,7 @@ function CommentItem({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <AuthorName user={comment.users} />
+            {proSet.has(comment.user_id) && <ProBadge size={13} />}
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
               {timeAgo(comment.created_at)}
             </span>
@@ -158,6 +162,7 @@ function CommentItem({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <AuthorName user={reply.users} />
+                  {proSet.has(reply.user_id) && <ProBadge size={12} />}
                   <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {timeAgo(reply.created_at)}
                   </span>
@@ -189,6 +194,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string | null>(initialUserId || null)
   const [me, setMe] = useState<{ username: string; display_name: string | null; avatar_url: string | null } | null>(null)
+  const [proSet, setProSet] = useState<Set<string>>(new Set())
 
   const canComment = !['draft'].includes(lotteryStatus)
 
@@ -217,6 +223,15 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
   }
 
   useEffect(() => { loadComments() }, [lotteryId])
+
+  // gold tick next to Pro members — resolve the authors' Pro status by user id
+  useEffect(() => {
+    const ids = comments.flatMap(c => [c.user_id, ...(c.replies ?? []).map(r => r.user_id)])
+    if (ids.length === 0) return
+    let alive = true
+    proIdSet(ids).then(set => { if (alive && set.size) setProSet(prev => new Set([...prev, ...set])) })
+    return () => { alive = false }
+  }, [comments])
 
   // ارسال کامنت جدید
   const handleSubmit = async () => {
@@ -345,6 +360,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
               onReply={handleReply}
               replyingTo={replyingTo}
               setReplyingTo={setReplyingTo}
+              proSet={proSet}
             />
           ))}
         </div>

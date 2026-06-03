@@ -7,6 +7,8 @@ import LotteryComments from '@/components/ui/LotteryComments'
 import LottieIcon from '@/components/LottieIcon'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
+import ProBadge from '@/components/ui/ProBadge'
+import { proUsernameSet } from '@/lib/pro'
 import { QRCodeSVG } from 'qrcode.react'
 
 const USDT_ICON = '/icons/usdt.png'
@@ -149,6 +151,7 @@ export default function LotteryDetailPage() {
   const [lottery, setLottery] = useState<Lottery | null>(null)
   const [walletData, setWalletData] = useState<LotteryWalletData | null>(null)
   const [winners, setWinners] = useState<LotteryWinner[]>([])
+  const [proNames, setProNames] = useState<Set<string>>(new Set())
   const [authUserId, setAuthUserId] = useState('')
   const [hasTicket, setHasTicket] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -230,6 +233,19 @@ export default function LotteryDetailPage() {
     const interval = setInterval(() => loadOnChain(lottery.lottery_wallet_address), 15_000)
     return () => clearInterval(interval)
   }, [lottery?.lottery_wallet_address])
+
+  // gold tick next to Pro members shown on this page (host, winners, on-chain counterparties)
+  useEffect(() => {
+    const names = [
+      lottery?.creator?.username,
+      ...winners.map(w => w.user?.username),
+      ...(walletData?.transactions ?? []).map(t => t.counterparty_username),
+    ]
+    if (names.filter(Boolean).length === 0) return
+    let alive = true
+    proUsernameSet(names).then(set => { if (alive && set.size) setProNames(set) })
+    return () => { alive = false }
+  }, [lottery, winners, walletData])
 
   const handleBuy = async () => {
     if (!authUserId) { router.push('/login'); return }
@@ -641,7 +657,10 @@ export default function LotteryDetailPage() {
               <Avatar src={lottery.creator?.avatar_url} name={lottery.creator?.username} size={44} />
               <div className="flex-1 min-w-0">
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Hosted by</p>
-                <p className="font-semibold truncate">{lottery.creator?.display_name || `@${lottery.creator?.username ?? '—'}`}</p>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="font-semibold truncate">{lottery.creator?.display_name || `@${lottery.creator?.username ?? '—'}`}</p>
+                  {lottery.creator?.username && proNames.has(lottery.creator.username) && <ProBadge size={15} />}
+                </div>
               </div>
               {lottery.creator?.username && (
                 <button onClick={() => router.push(`/u/${lottery.creator!.username}`)}
@@ -772,6 +791,7 @@ export default function LotteryDetailPage() {
                         ) : (
                           <span className="font-semibold truncate" style={{ color: '#fff' }}>@{uname}</span>
                         )}
+                        {proNames.has(uname) && <ProBadge size={14} />}
                         <span className="inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md"
                           style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.08)', color: w.draw_pool === 'merit' ? 'var(--gold-lite)' : '#bfe0cf' }}>
                           {w.draw_pool === 'merit' ? '⭐ merit' : '🎲 random'}
@@ -851,6 +871,7 @@ export default function LotteryDetailPage() {
                     ) : (
                       <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Unknown</span>
                     )}
+                    {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
                     <span className="text-xs px-1.5 py-0.5 rounded-md"
                       style={{ background: tx.direction === 'in' ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)', color: tx.direction === 'in' ? 'var(--success)' : 'var(--error)' }}>
                       {tx.direction === 'in' ? 'received' : 'sent'}
