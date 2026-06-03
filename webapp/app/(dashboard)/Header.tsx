@@ -12,7 +12,7 @@ interface Notification {
 
 const NOTIF_ICON: Record<string, string> = {
   deposit: '💰', withdrawal: '↑', ticket_purchased: '🎫',
-  lottery_won: '🏆', lottery_closed: '🔒', lottery_refunded: '↩️', lottery_ticket_sold: '🎟️',
+  lottery_won: '🏆', lottery_closed: '🔒', lottery_refunded: '↩️', lottery_ticket_sold: '🎟️', creator_earnings: '🎨',
   new_follower: '👤', subscription_activated: '💎', subscription_expired: '⌛',
   comment_reply: '💬', comment_posted: '🗨️',
 }

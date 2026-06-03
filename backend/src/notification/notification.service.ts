@@ -9,6 +9,7 @@ export type NotificationType =
   | 'lottery_won'
   | 'lottery_closed'
   | 'lottery_ticket_sold'
+  | 'creator_earnings'
   | 'new_follower'
   | 'subscription_activated'
   | 'subscription_expired'
@@ -117,6 +118,21 @@ export class NotificationService {
       title: '🎟️ New Ticket Sold',
       body: `Ticket #${ticketsSold} sold for "${lotteryTitle}". Total: ${totalCollectedUsdt.toFixed(2)} USDT`,
       data: { lottery_id: lotteryId, tickets_sold: ticketsSold, total_collected_usdt: totalCollectedUsdt },
+    })
+  }
+
+  async notifyCreatorEarnings(
+    creatorId: string,
+    lotteryTitle: string,
+    lotteryId: string,
+    amountUsdt: number,
+  ) {
+    await this.send({
+      userId: creatorId,
+      type: 'creator_earnings',
+      title: '🎨 Creator Earnings',
+      body: `You earned ${amountUsdt.toFixed(2)} USDT in creator fees from "${lotteryTitle}".`,
+      data: { lottery_id: lotteryId, amount_usdt: amountUsdt },
     })
   }
 

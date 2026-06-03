@@ -384,6 +384,12 @@ export class DrawService {
           lotteryWalletAddress: lottery.lottery_wallet_address,
         })
         this.logger.log(`Creator fee: ${creatorFeeSun / 1e6} USDT ✓`)
+
+        // ── Notification: درآمد سازنده ──────────────────────────────────────
+        this.notificationService.notifyCreatorEarnings(
+          lottery.creator_id, lottery.title, lotteryId, creatorFeeSun / 1e6,
+        ).catch(() => {})
+        // ──────────────────────────────────────────────────────────────────
       }
     } catch (e) { this.logger.error(`Creator fee failed: ${e}`) }
 
