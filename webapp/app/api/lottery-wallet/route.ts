@@ -69,17 +69,18 @@ export async function GET(req: NextRequest) {
     ...rawTxs.map((tx: any) => tx.to as string),
   ])]
 
-  let addressToUser: Record<string, string> = {}
+  type CpUser = { username: string; display_name: string | null; avatar_url: string | null }
+  let addressToUser: Record<string, CpUser> = {}
   try {
     const { data: wallets } = await supabaseAdmin
       .from('wallets')
-      .select('deposit_address, users!inner(username)')
+      .select('deposit_address, users!inner(username, display_name, avatar_url)')
       .in('deposit_address', allAddresses)
     if (wallets) {
-      const map: Record<string, string> = {}
+      const map: Record<string, CpUser> = {}
       for (const w of wallets) {
-        const username = (w.users as any)?.username
-        if (username) map[w.deposit_address] = username
+        const u = w.users as any
+        if (u?.username) map[w.deposit_address] = { username: u.username, display_name: u.display_name ?? null, avatar_url: u.avatar_url ?? null }
       }
       addressToUser = map
     }
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
   const transactions = rawTxs.map((tx: any) => {
     const isIncoming = tx.to === address
     const counterpartyAddr = isIncoming ? tx.from : tx.to
-    const counterpartyUsername = addressToUser[counterpartyAddr] ?? null
+    const cp = addressToUser[counterpartyAddr] ?? null
 
     return {
       tx_hash: tx.transaction_id,
@@ -99,10 +100,12 @@ export async function GET(req: NextRequest) {
       timestamp: tx.block_timestamp,
       direction: isIncoming ? 'in' : 'out',
       counterparty_address: counterpartyAddr,
-      counterparty_username: counterpartyUsername,
-      is_platform_user: !!counterpartyUsername,
+      counterparty_username: cp?.username ?? null,
+      counterparty_display_name: cp?.display_name ?? null,
+      counterparty_avatar_url: cp?.avatar_url ?? null,
+      is_platform_user: !!cp,
       // backward compat
-      sender_username: addressToUser[tx.from] ?? null,
+      sender_username: addressToUser[tx.from]?.username ?? null,
     }
   })
 

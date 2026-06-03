@@ -80,6 +80,8 @@ interface OnChainTx {
   direction: 'in' | 'out'
   counterparty_address: string
   counterparty_username: string | null
+  counterparty_display_name: string | null
+  counterparty_avatar_url: string | null
   is_platform_user: boolean
   sender_username: string | null
 }
@@ -832,12 +834,12 @@ export default function LotteryDetailPage() {
                 target="_blank" rel="noopener noreferrer"
                 className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
                 style={{ borderBottom: i < txs.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
-                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
-                  style={tx.is_platform_user
-                    ? { background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }
-                    : { background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>
-                  {tx.is_platform_user ? (tx.counterparty_username?.[0]?.toUpperCase() ?? '?') : '?'}
-                </div>
+                {tx.is_platform_user ? (
+                  <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_username} size={36} />
+                ) : (
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
+                    style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>?</div>
+                )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
                     {tx.is_platform_user && tx.counterparty_username ? (
@@ -845,7 +847,7 @@ export default function LotteryDetailPage() {
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) }}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) } }}
                         className="text-sm font-medium hover:underline" style={{ cursor: 'pointer' }}
-                        title={`View @${tx.counterparty_username}'s profile`}>@{tx.counterparty_username}</span>
+                        title={`View @${tx.counterparty_username}'s profile`}>{tx.counterparty_display_name || `@${tx.counterparty_username}`}</span>
                     ) : (
                       <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Unknown</span>
                     )}
