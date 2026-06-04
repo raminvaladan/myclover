@@ -83,3 +83,12 @@ npx expo start --tunnel
 cd C:\Ramin\prj\lottery-app\apps\mobile
 npx tsc --noEmit
 npx expo export -p android
+
+
+cd C:\Ramin\prj\lottery-app\apps\mobile
+$env:REACT_NATIVE_PACKAGER_HOSTNAME = "192.168.0.103"
+npm start
+
+اگر باز نشد اینو باید بزنم 
+New-NetFirewallRule -DisplayName "Backend 3000" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow
+New-NetFirewallRule -DisplayName "Expo Metro 8081" -Direction Inbound -LocalPort 8081 -Protocol TCP -Action Allow
