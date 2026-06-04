@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
 import { createClient } from '@/lib/supabase/client'
+import LottieIcon from '@/components/LottieIcon'
 import './landing.css'
 
 const cormorant = Cormorant_Garamond({
@@ -261,23 +262,39 @@ export default function Home() {
             <div className="lp-clover-wrap">
               <div className="lp-clover-halo"></div>
               <div className="lp-clover-ring"></div>
+              <div className="lp-clover-ring2"></div>
+
+              {/* on-chain orbit — USDT & TRON tokens circling the platform */}
+              <div className="lp-orbit lp-orbit-a">
+                <span className="lp-orbit-coin"><img src="/icons/usdt.png" alt="USDT" /></span>
+              </div>
+              <div className="lp-orbit lp-orbit-b">
+                <span className="lp-orbit-coin"><img src="/icons/tron.png" alt="TRON" /></span>
+              </div>
+
+              {/* pulsing network nodes */}
+              <span className="lp-node lp-node-1" aria-hidden></span>
+              <span className="lp-node lp-node-2" aria-hidden></span>
+              <span className="lp-node lp-node-3" aria-hidden></span>
+
               <img src="/logo-green.png" alt="" className="lp-clover-svg" />
+
               <div className="lp-fb lp-fb-1">
-                <div className="lp-fb-icon lp-fi-gold">💎</div>
+                <div className="lp-fb-icon"><img src="/icons/usdt.png" alt="" /></div>
                 <div className="lp-fb-t">
                   <strong>Instant USDT</strong>
                   <small>TRC-20 · Paid in seconds</small>
                 </div>
               </div>
               <div className="lp-fb lp-fb-2">
-                <div className="lp-fb-icon lp-fi-green">🔗</div>
+                <div className="lp-fb-icon"><img src="/icons/tron.png" alt="" /></div>
                 <div className="lp-fb-t">
-                  <strong>Fully On-Chain</strong>
-                  <small>Every draw verifiable</small>
+                  <strong>Built on TRON</strong>
+                  <small>Every draw on-chain</small>
                 </div>
               </div>
               <div className="lp-fb lp-fb-3">
-                <div className="lp-fb-icon lp-fi-green">👑</div>
+                <div className="lp-fb-icon lp-fb-ico-lottie"><LottieIcon src="/lottie/king.json" style={{ width: 30, height: 30 }} /></div>
                 <div className="lp-fb-t">
                   <strong>You&apos;re the Host</strong>
                   <small>No bank needed</small>
