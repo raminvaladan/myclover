@@ -81,6 +81,16 @@ export default function Login() {
           onSubmitEditing={submit}
         />
 
+        <Pressable
+          onPress={() => router.push('/(auth)/forgot-password')}
+          hitSlop={8}
+          style={{ alignSelf: 'flex-end', marginTop: -4 }}
+        >
+          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: colors.green }}>
+            Forgot password?
+          </Text>
+        </Pressable>
+
         <Button title="Sign in" onPress={submit} loading={loading} size="lg" />
       </Card>
     </AuthScreen>

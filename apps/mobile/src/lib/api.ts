@@ -6,6 +6,9 @@ import type {
   Wallet,
   Lottery,
   Transaction,
+  Category,
+  Ticket,
+  WinnerConfig,
 } from '../types'
 
 /** Axios instance pointed at the NestJS backend, auto-authed with the Supabase JWT. */
@@ -40,13 +43,57 @@ export const walletApi = {
   getTransactions: () => api.get<Transaction[]>('/api/v1/transactions'),
 }
 
+export interface LotteryListParams {
+  status?: string
+  category?: string
+  page?: number
+  limit?: number
+}
+
+export interface LotteryListResponse {
+  data: Lottery[]
+  total: number
+  page: number
+  limit: number
+}
+
+// NestJS lottery routes live under the singular `/lottery` prefix.
 export const lotteryApi = {
-  getById: (id: string) => api.get<Lottery>(`/api/v1/lotteries/${id}`),
-  getByShareCode: (code: string) => api.get<Lottery>(`/api/v1/lotteries/share/${code}`),
-  create: (data: Partial<Lottery>) => api.post<Lottery>('/api/v1/lotteries', data),
+  list: (params?: LotteryListParams) =>
+    api.get<LotteryListResponse>('/api/v1/lottery', { params }),
+  getById: (id: string) => api.get<Lottery>(`/api/v1/lottery/${id}`),
+  categories: () => api.get<Category[]>('/api/v1/lottery/categories'),
+
   buyTicket: (lotteryId: string, referralCode?: string) =>
-    api.post(`/api/v1/lotteries/${lotteryId}/tickets`, { referral_code: referralCode }),
-  getMyLotteries: () => api.get<Lottery[]>('/api/v1/lotteries/mine'),
+    api.post(`/api/v1/lottery/${lotteryId}/tickets`, { referral_code: referralCode }),
+  myTickets: () => api.get<Ticket[]>('/api/v1/lottery/me/tickets'),
+
+  // Creator flow
+  myLotteries: () => api.get<Lottery[]>('/api/v1/lottery/creator/my-lotteries'),
+  upgradeToCreator: (data: {
+    social_platform?: string
+    social_handle?: string
+    social_followers?: number
+  }) => api.post('/api/v1/lottery/upgrade-to-creator', data),
+  createStep1: (data: {
+    title: string
+    description?: string
+    cover_image?: string
+    category_id?: string
+    tags?: string[]
+  }) => api.post<Lottery>('/api/v1/lottery/creator/step1', data),
+  createStep2: (
+    id: string,
+    data: {
+      ticket_price: number
+      max_tickets?: number
+      winner_count: number
+      winners_config: WinnerConfig[]
+      ends_at: string
+    }
+  ) => api.patch<Lottery>(`/api/v1/lottery/creator/${id}/step2`, data),
+  publish: (id: string) => api.post<Lottery>(`/api/v1/lottery/creator/${id}/publish`),
+  cancel: (id: string) => api.post(`/api/v1/lottery/creator/${id}/cancel`),
 }
 
 export const followApi = {

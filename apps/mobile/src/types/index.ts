@@ -48,10 +48,20 @@ export interface WinnerConfig {
   percent: number
 }
 
+export interface Category {
+  id: string
+  name: string
+  slug: string
+  icon?: string | null
+}
+
 export interface Lottery {
   id: string
   creator_id: string
   creator_username?: string
+  /** Joined by the API (GET /lottery, /lottery/:id). */
+  creator?: { username?: string | null } | null
+  category?: { name: string; slug: string; icon?: string | null } | null
   title: string
   description?: string
   cover_image?: string | null
@@ -118,5 +128,28 @@ export interface Profile {
   following_count?: number
   pro_expires_at?: string | null
   tickets_bought?: number
+  created_at?: string
+}
+
+export interface Ticket {
+  id: string
+  lottery_id: string
+  user_id: string
+  ticket_number: number
+  referral_entries?: number
+  transaction_id?: string
+  purchased_at?: string
+  created_at?: string
+  lottery?: Pick<Lottery, 'id' | 'title' | 'status' | 'ends_at' | 'type'>
+}
+
+export interface LotteryWinner {
+  id: string
+  lottery_id: string
+  user_id: string
+  ticket_id: string
+  place: number
+  prize_amount: number
+  prize_percent: number
   created_at?: string
 }

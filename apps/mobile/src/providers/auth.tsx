@@ -75,3 +75,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export const useAuth = () => useContext(AuthContext)
+
+/** Current Supabase user id (== public.users.id), or undefined when signed out. */
+export const useUserId = () => useContext(AuthContext).session?.user.id

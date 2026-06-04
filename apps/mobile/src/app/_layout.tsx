@@ -55,10 +55,11 @@ function RootNavigator() {
 
   useEffect(() => {
     if (initializing) return
-    const inAuth = segments[0] === '(auth)'
-    const inApp = segments[0] === '(app)'
+    const segs = segments as string[]
+    const inAuth = segs[0] === '(auth)'
+    const atRoot = segs.length === 0
     if (!session && !inAuth) router.replace('/(auth)/login')
-    else if (session && !inApp) router.replace('/(app)/home')
+    else if (session && (inAuth || atRoot)) router.replace('/(app)/home')
     void SplashScreen.hideAsync()
   }, [session, initializing, segments, router])
 
