@@ -206,7 +206,7 @@ export default function Header() {
                   <div key={n.id} className={`db-nrow ${!n.is_read ? 'unread' : ''}`}>
                     <div className={`db-nemoji ${lottie ? 'lottie' : ''}`}>
                       {lottie
-                        ? <LottieIcon src={lottie} loop={false} style={{ width: 34, height: 34 }} />
+                        ? <LottieIcon src={lottie} loop style={{ width: 34, height: 34 }} />
                         : (NOTIF_ICON[n.type] ?? '🔔')}
                     </div>
                     <div className="db-ntxt">

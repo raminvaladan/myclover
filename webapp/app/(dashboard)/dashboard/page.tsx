@@ -64,7 +64,7 @@ function TxIcon({ type, m }: { type: string; m: { icon: string; positive: boolea
     : m.neutral ? 'rgba(100,116,139,0.1)' : m.positive ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)'
   return (
     <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm" style={{ background: bg }}>
-      {lottie ? <LottieIcon src={lottie} loop={false} style={{ width: 34, height: 34 }} /> : m.icon}
+      {lottie ? <LottieIcon src={lottie} loop style={{ width: 34, height: 34 }} /> : m.icon}
     </div>
   )
 }
