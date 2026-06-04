@@ -16,15 +16,15 @@ type Item = { key: string; label: string; icon: string; href: string }
 
 // two on the left of the center Create button, one on the right, then "More"
 const LEFT: Item[] = [
-  { key: 'overview', label: 'Home',    icon: 'home.png',   href: '/dashboard' },
-  { key: 'tickets',  label: 'Tickets', icon: 'ticket.png', href: '/dashboard?tab=tickets' },
+  { key: 'overview',  label: 'Home',      icon: 'home.png',   href: '/dashboard' },
+  { key: 'lotteries', label: 'Lotteries', icon: 'voting.png', href: '/dashboard?tab=lotteries' },
 ]
 const RIGHT: Item[] = [
   { key: 'wallet',   label: 'Wallet',  icon: 'wallet.png', href: '/dashboard?tab=wallet' },
 ]
 const MORE: Item[] = [
   { key: 'manage',    label: 'My Lotteries', icon: 'bubble.png',      href: '/dashboard?tab=manage' },
-  { key: 'lotteries', label: 'Lotteries',    icon: 'voting.png',      href: '/dashboard?tab=lotteries' },
+  { key: 'tickets',   label: 'Tickets',      icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
   { key: 'pro',       label: 'Price',        icon: 'gem.png',         href: '/pro' },
   { key: 'account',   label: 'Account',      icon: 'user-circle.png', href: '/dashboard?tab=account' },
 ]
