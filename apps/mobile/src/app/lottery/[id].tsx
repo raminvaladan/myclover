@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { Text, Lottie, Loading, ErrorState, TopBar } from '@/components/ui'
+import { BuyBar } from '@/components/lottery/BuyBar'
 import { useLottery } from '@/hooks/useLotteries'
 import { colors, gradients } from '@/theme/colors'
 import { radius } from '@/theme/spacing'
@@ -95,7 +96,7 @@ export default function LotteryDetail() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 110 }} showsVerticalScrollIndicator={false}>
         {/* cover */}
         <View style={{ height: 270 }}>
           {l.cover_image ? (
@@ -192,6 +193,8 @@ export default function LotteryDetail() {
           </View>
         </View>
       </ScrollView>
+
+      <BuyBar lottery={l} />
     </View>
   )
 }
