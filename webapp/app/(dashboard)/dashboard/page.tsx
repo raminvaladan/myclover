@@ -49,6 +49,25 @@ function txMeta(type: string): { icon: string; label: string; positive: boolean;
     default: return { icon: '↔', label: type, positive: false }
   }
 }
+// Lottie per transaction type (reuses the notification set). Types without a
+// mapping (refund, platform_fee, network_fee, …) keep their emoji glyph.
+const TX_LOTTIE: Record<string, string> = {
+  deposit:         '/lottie/deposit.json',
+  withdrawal:      '/lottie/withdraw.json',
+  ticket_purchase: '/lottie/ticket.json',
+  prize:           '/lottie/gift_premium.json',
+  creator_fee:     '/lottie/Success.json',
+}
+function TxIcon({ type, m }: { type: string; m: { icon: string; positive: boolean; neutral?: boolean } }) {
+  const lottie = TX_LOTTIE[type]
+  const bg = lottie ? 'transparent'
+    : m.neutral ? 'rgba(100,116,139,0.1)' : m.positive ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)'
+  return (
+    <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm" style={{ background: bg }}>
+      {lottie ? <LottieIcon src={lottie} loop={false} style={{ width: 34, height: 34 }} /> : m.icon}
+    </div>
+  )
+}
 const placeMedal = (n: number) => n === 1 ? '🥇' : n === 2 ? '🥈' : n === 3 ? '🥉' : '🎖'
 
 // live ticking countdown to a lottery's draw time — rendered as a gold pill with
@@ -414,7 +433,7 @@ export default function DashboardPage() {
                       <div key={tx.id} onClick={() => setReceipt(txToReceipt(tx))}
                         className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
                         style={{ borderTop: i === 0 ? 'none' : '1px solid var(--border)', cursor: 'pointer' }}>
-                        <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm" style={{ background: m.neutral ? 'rgba(100,116,139,0.1)' : m.positive ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)' }}>{m.icon}</div>
+                        <TxIcon type={tx.type} m={m} />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium">{m.label}</p>
                           <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
@@ -704,8 +723,7 @@ export default function DashboardPage() {
                         <div key={tx.id} onClick={() => setReceipt(txToReceipt(tx))}
                           className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
                           style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
-                          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm"
-                            style={{ background: m.neutral ? 'rgba(100,116,139,0.1)' : m.positive ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)' }}>{m.icon}</div>
+                          <TxIcon type={tx.type} m={m} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-medium">{m.label}</span>
