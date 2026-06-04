@@ -32,7 +32,13 @@
         {
           "backgroundColor": "#F6F4ED",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 130
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow MY CLOVER to access your photos to set a lottery cover image."
         }
       ],
       "@react-native-community/datetimepicker"

@@ -1,56 +1,87 @@
-# Welcome to your Expo app 👋
+# MY CLOVER — Mobile App 🍀
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Native **iOS + Android** app for MY CLOVER, built with **Expo (SDK 56) + Expo Router + TypeScript**.
+It talks to the same backend and database as the web app — Supabase Auth (JWT) and the
+NestJS API at `/api/v1` — so it is a real native client, not a PWA wrapper.
 
-## Get started
+## Stack
 
-1. Install dependencies
+- **Expo Router** file-based navigation, React 19 / RN 0.85
+- **Supabase** auth (AsyncStorage session) + Realtime (notifications)
+- **NestJS API** via axios with a Bearer-token interceptor
+- **TanStack Query** (server state) + **Zustand** (client state)
+- **Theme:** MY CLOVER palette (ivory / forest green / gold), Cormorant Garamond + DM Sans,
+  Lottie animations, LinearGradient — kept in lockstep with `webapp`.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it (development)
 
 ```bash
-npm run reset-project
+cd apps/mobile
+npm install
+npm start          # then scan the QR with Expo Go, or press a / i for emulators
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Requirements:
 
-### Other setup steps
+- The **NestJS backend** must be running on port **3000** and reachable on your LAN.
+  In dev the app auto-detects the Metro host and talks to `http://<that-host>:3000`
+  (so Expo Go on a phone on the **same Wi-Fi** just works). No config needed.
+- Override the API URL for a deployed backend by setting `EXPO_PUBLIC_API_URL` in `.env`.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### Environment (`.env`)
 
-## Learn more
+Public values only (safe to embed). Generated from the web app's env:
 
-To learn more about developing your project with Expo, look at the following resources:
+```
+EXPO_PUBLIC_SUPABASE_URL=...
+EXPO_PUBLIC_SUPABASE_ANON_KEY=...
+# EXPO_PUBLIC_API_URL=https://api.myclover.win   # production / TestFlight / Play
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Build for the stores (EAS)
 
-## Join the community
+The app is configured for [EAS Build](https://docs.expo.dev/build/introduction/) via `eas.json`.
 
-Join our community of developers creating universal apps.
+```bash
+npm i -g eas-cli
+eas login                       # your Expo account
+eas init                        # links the project (writes extra.eas.projectId)
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+eas build -p android --profile preview      # internal APK for testing
+eas build -p android --profile production   # AAB for Google Play
+eas build -p ios     --profile production   # IPA for the App Store (Apple account required)
+
+eas submit -p android --profile production
+eas submit -p ios     --profile production
+```
+
+- iOS bundle id / Android package: `win.myclover.app`
+- App icon, adaptive icon and splash are the MY CLOVER clover on ivory
+  (`assets/images/icon.png`, `android-icon-foreground.png`, `splash-icon.png`).
+
+## Project layout
+
+```
+src/
+├─ app/                    # Expo Router routes
+│  ├─ (auth)/              # login · register · forgot-password
+│  ├─ (app)/               # tab bar: home · lotteries · create · wallet · profile
+│  ├─ lottery/[id].tsx     # lottery detail + buy bar
+│  ├─ notifications.tsx    # realtime feed
+│  └─ pro.tsx              # subscription
+├─ components/             # ui/ primitives + lottery/ wallet/ dashboard/ pieces
+├─ hooks/                  # React Query hooks per domain
+├─ lib/                    # env · supabase · api · storage
+├─ providers/              # query · auth (+ gate)
+├─ store/                  # zustand
+├─ theme/                  # colors · typography · spacing · lottie/icon registries
+└─ utils/                  # formatting
+```
+
+## Verify
+
+```bash
+npx tsc --noEmit       # types
+npx expo-doctor        # config / dependency health
+npx expo export -p android   # full Metro bundle (catches runtime import errors)
+```
