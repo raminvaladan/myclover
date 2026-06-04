@@ -17,6 +17,27 @@ const NOTIF_ICON: Record<string, string> = {
   comment_reply: '💬', comment_posted: '🗨️',
 }
 
+// Per-notification Lottie, keyed by type. The two types that carry more than
+// one title are disambiguated by an ASCII substring of the title, so matching
+// never depends on emoji. Refund (legacy) + anything unknown → null = keep emoji.
+function notifLottie(n: { type: string; title: string }): string | null {
+  switch (n.type) {
+    case 'deposit':              return '/lottie/deposit.json'
+    case 'withdrawal':           return '/lottie/withdraw.json'
+    case 'ticket_purchased':     return '/lottie/ticket.json'
+    case 'lottery_won':          return n.title.includes('Prize') ? '/lottie/gift_premium.json' : '/lottie/premium1.json'
+    case 'lottery_closed':       return '/lottie/warning.json'
+    case 'lottery_ticket_sold':  return n.title.includes('Published') ? '/lottie/success_popup.json' : '/lottie/buy_ticket.json'
+    case 'creator_earnings':     return '/lottie/Success.json'
+    case 'new_follower':         return '/lottie/Star.json'
+    case 'comment_reply':
+    case 'comment_posted':       return '/lottie/comments.json'
+    case 'subscription_activated':
+    case 'subscription_expired': return '/lottie/Premium.json'
+    default:                     return null
+  }
+}
+
 const fmtAgo = (iso: string) => {
   const d = Date.now() - new Date(iso).getTime()
   if (d < 60000) return 'Just now'
@@ -179,17 +200,24 @@ export default function Header() {
                   <p style={{ fontSize: '1.6rem', marginBottom: '.4rem' }}>🔔</p>
                   No notifications yet
                 </div>
-              ) : notifications.map(n => (
-                <div key={n.id} className={`db-nrow ${!n.is_read ? 'unread' : ''}`}>
-                  <div className="db-nemoji">{NOTIF_ICON[n.type] ?? '🔔'}</div>
-                  <div className="db-ntxt">
-                    <p className="db-nt">{n.title}</p>
-                    <p className="db-nb">{n.body}</p>
-                    <p className="db-na">{fmtAgo(n.created_at)}</p>
+              ) : notifications.map(n => {
+                const lottie = notifLottie(n)
+                return (
+                  <div key={n.id} className={`db-nrow ${!n.is_read ? 'unread' : ''}`}>
+                    <div className={`db-nemoji ${lottie ? 'lottie' : ''}`}>
+                      {lottie
+                        ? <LottieIcon src={lottie} loop={false} style={{ width: 34, height: 34 }} />
+                        : (NOTIF_ICON[n.type] ?? '🔔')}
+                    </div>
+                    <div className="db-ntxt">
+                      <p className="db-nt">{n.title}</p>
+                      <p className="db-nb">{n.body}</p>
+                      <p className="db-na">{fmtAgo(n.created_at)}</p>
+                    </div>
+                    {!n.is_read && <span className="db-ndot" />}
                   </div>
-                  {!n.is_read && <span className="db-ndot" />}
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}

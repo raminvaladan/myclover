@@ -124,6 +124,8 @@
   width:34px; height:34px; border-radius:10px; flex-shrink:0; font-size:15px;
   display:flex; align-items:center; justify-content:center; background:rgba(46,107,80,.08);
 }
+.db-nemoji.lottie { background:transparent }
+.db-nemoji.lottie lottie-player { width:34px; height:34px }
 .db-ntxt { flex:1; min-width:0 }
 .db-nt { font-size:.8rem; font-weight:600; color:var(--txt); line-height:1.3 }
 .db-nb { font-size:.78rem; color:var(--muted); margin-top:2px; line-height:1.35 }
