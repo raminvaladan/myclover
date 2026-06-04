@@ -61,6 +61,14 @@ function IconSmallArrow() {
   return <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M1.5 6.5h10M7 2l4.5 4.5L7 11"/></svg>
 }
 
+// ─── store badge logos (monochrome, sit on dark glass badges) ──
+function AppleLogo() {
+  return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+}
+function GooglePlayLogo() {
+  return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198l2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.39 12l2.308-2.491zM5.864 2.658L16.802 8.99l-2.303 2.303-8.635-8.635z"/></svg>
+}
+
 // ─── MARQUEE ITEMS ────────────────────────────────────────
 const marqueeItems = ['User-Hosted','Crypto-Native','Instant Payouts','Dedicated Wallet','Fully On-Chain','USDT · TRC-20','No Bank Needed','Provably Fair','Transparent by Design','Earn Anywhere']
 
@@ -427,6 +435,55 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── DOWNLOAD / MOBILE APP ── */}
+      <section className="lp-download" id="download">
+        <div className="lp-wrap">
+          <div className="lp-dl-panel reveal">
+            <div className="lp-dl-glow" aria-hidden="true"></div>
+
+            <div className="lp-dl-copy">
+              <div className="lp-dl-eyebrow">
+                <span className="lp-eyebrow-dot"></span>
+                Mobile App · Coming Soon
+              </div>
+              <h2>Carry your luck<br /><em>in your pocket</em></h2>
+              <p>
+                The full MY CLOVER experience — host lotteries, buy tickets, and get paid in
+                USDT — on iPhone and Android. Instant on-chain payouts, real-time draws and your
+                own dedicated wallet, wherever you go.
+              </p>
+              <ul className="lp-dl-feats">
+                <li><span className="lp-dl-check"><IconCheck /></span> Instant USDT, in &amp; out</li>
+                <li><span className="lp-dl-check"><IconCheck /></span> Real-time draws &amp; alerts</li>
+                <li><span className="lp-dl-check"><IconCheck /></span> Your wallet, fully on-chain</li>
+              </ul>
+              <div className="lp-dl-badges">
+                <a href="#" className="lp-store lp-mag" aria-label="Download on the App Store — coming soon">
+                  <span className="lp-store-ico"><AppleLogo /></span>
+                  <span className="lp-store-t"><small>Download on the</small><strong>App Store</strong></span>
+                  <span className="lp-store-soon">Soon</span>
+                </a>
+                <a href="#" className="lp-store lp-mag" aria-label="Get it on Google Play — coming soon">
+                  <span className="lp-store-ico"><GooglePlayLogo /></span>
+                  <span className="lp-store-t"><small>Get it on</small><strong>Google Play</strong></span>
+                  <span className="lp-store-soon">Soon</span>
+                </a>
+              </div>
+              <p className="lp-dl-note">iOS &amp; Android · launching soon — download links land right here.</p>
+            </div>
+
+            <div className="lp-dl-visual">
+              <div className="lp-dl-phones">
+                <img src="/images/iPhone-14-PRO-localhost%20(2).png" alt="" className="lp-dl-phone lp-dl-phone-back" />
+                <img src="/images/iPhone-14-PRO-MAX-localhost.png" alt="MY CLOVER mobile app" className="lp-dl-phone lp-dl-phone-front" />
+                <div className="lp-dl-chip lp-dl-chip-1"><img src="/icons/usdt.png" alt="" /> +50 USDT</div>
+                <div className="lp-dl-chip lp-dl-chip-2"><LottieIcon src="/lottie/winners.json" loop style={{ width: 24, height: 24 }} /> You won!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── CTA ── */}
       <section className="lp-cta">
         <div className="lp-wrap">
@@ -457,6 +514,7 @@ export default function Home() {
           <li><a href="#features">Features</a></li>
           <li><a href="#how">How It Works</a></li>
           <li><a href="#numbers">Stats</a></li>
+          <li><a href="#download">Get the App</a></li>
           <li><a href="#">Terms</a></li>
           <li><a href="#">Privacy</a></li>
         </ul>

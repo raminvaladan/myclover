@@ -479,6 +479,113 @@ html { scroll-behavior: smooth }
 .lp .lp-footer-links a:hover { color:var(--lp-ivory) }
 .lp .lp-footer-copy { font-size:.78rem; color:rgba(246,244,237,.38); letter-spacing:.04em }
 
+/* ── DOWNLOAD / MOBILE APP ── */
+.lp .lp-download { padding: 5rem 0 6rem }
+.lp .lp-dl-panel {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 1.06fr .94fr; gap: 2rem; align-items: center;
+  background: linear-gradient(150deg, #1d4029 0%, #16331f 55%, #112619 100%);
+  border: 1px solid rgba(232,197,120,.22);
+  border-radius: 32px; padding: 3.6rem 4rem;
+  box-shadow: 0 44px 100px -34px rgba(28,63,42,.55), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.lp .lp-dl-glow {
+  position: absolute; top: -34%; right: -12%; width: 640px; height: 640px; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgba(116,186,149,.2), rgba(199,146,38,.08) 44%, transparent 68%);
+  animation: lpBreathe 8s ease-in-out infinite;
+}
+
+.lp .lp-dl-copy { position: relative; z-index: 2 }
+.lp .lp-dl-eyebrow {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background: rgba(232,197,120,.12); border:1px solid rgba(232,197,120,.32);
+  color: var(--lp-gold-lite); padding:.38rem 1rem; border-radius:100px;
+  font-size:.72rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; margin-bottom:1.5rem;
+}
+.lp .lp-dl-copy h2 {
+  font-family: var(--font-cormorant), 'Cormorant Garamond', serif;
+  font-size: clamp(2.5rem,3.6vw,4rem); font-weight:600; line-height:1.04;
+  color: var(--lp-ivory); letter-spacing:-.01em; margin-bottom:1.1rem;
+}
+.lp .lp-dl-copy h2 em {
+  font-style:italic;
+  background:linear-gradient(105deg, var(--lp-green-lite) 8%, var(--lp-gold-lite));
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  background-size:200% auto; animation:lpSheen 6s linear infinite;
+}
+.lp .lp-dl-copy > p {
+  font-size:1rem; line-height:1.75; color:rgba(246,244,237,.62); font-weight:300; max-width:430px; margin-bottom:1.5rem;
+}
+.lp .lp-dl-feats { list-style:none; display:flex; flex-direction:column; gap:.65rem; margin-bottom:1.9rem }
+.lp .lp-dl-feats li { display:flex; align-items:center; gap:.7rem; font-size:.9rem; color:rgba(246,244,237,.85); font-weight:300 }
+.lp .lp-dl-check { width:24px; height:24px; border-radius:50%; flex-shrink:0; display:grid; place-items:center; background:rgba(116,186,149,.18); color:var(--lp-green-lite) }
+.lp .lp-dl-check svg { width:13px; height:13px }
+
+.lp .lp-dl-badges { display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem }
+.lp .lp-store {
+  position:relative; display:inline-flex; align-items:center; gap:.7rem;
+  background:rgba(0,0,0,.26); border:1px solid rgba(246,244,237,.18);
+  border-radius:14px; padding:.66rem 1.15rem; text-decoration:none; color:var(--lp-ivory);
+  transition: transform .25s cubic-bezier(.22,1,.36,1), background .25s, border-color .25s, box-shadow .35s;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.lp .lp-store:hover { background:rgba(0,0,0,.4); border-color:rgba(232,197,120,.55); box-shadow:0 16px 36px -14px rgba(0,0,0,.7) }
+.lp .lp-store-ico { width:25px; height:25px; flex-shrink:0; display:grid; place-items:center; color:var(--lp-ivory) }
+.lp .lp-store-ico svg { width:25px; height:25px; display:block }
+.lp .lp-store-t { display:flex; flex-direction:column; line-height:1.08; text-align:left }
+.lp .lp-store-t small { font-size:.6rem; font-weight:400; color:rgba(246,244,237,.62); letter-spacing:.05em }
+.lp .lp-store-t strong { font-size:1.02rem; font-weight:600; letter-spacing:.01em }
+.lp .lp-store-soon {
+  position:absolute; top:-9px; right:-9px;
+  background:linear-gradient(135deg, var(--lp-gold-lite), var(--lp-gold));
+  color:#3a2a06; font-size:.55rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+  padding:.16rem .44rem; border-radius:100px; box-shadow:0 5px 12px -3px rgba(0,0,0,.5);
+}
+.lp .lp-dl-note { font-size:.76rem; color:rgba(246,244,237,.45); letter-spacing:.02em }
+
+.lp .lp-dl-visual { position:relative; z-index:2; display:flex; align-items:center; justify-content:center }
+.lp .lp-dl-phones { position:relative; width:380px; height:500px }
+.lp .lp-dl-phone {
+  position:absolute; width:auto; display:block;
+  filter: drop-shadow(0 34px 54px rgba(0,0,0,.5));
+}
+.lp .lp-dl-phone-back {
+  height:412px; left:8px; top:46px; transform:rotate(-9deg); opacity:.97;
+  animation: lpPhoneA 5s -1.6s ease-in-out infinite;
+}
+.lp .lp-dl-phone-front {
+  height:470px; right:8px; top:15px; transform:rotate(5deg); z-index:2;
+  animation: lpPhoneB 4.4s ease-in-out infinite;
+}
+@keyframes lpPhoneA { 0%,100%{transform:rotate(-9deg) translateY(0)} 50%{transform:rotate(-9deg) translateY(-16px)} }
+@keyframes lpPhoneB { 0%,100%{transform:rotate(5deg) translateY(0)} 50%{transform:rotate(5deg) translateY(-12px)} }
+
+.lp .lp-dl-chip {
+  position:absolute; z-index:3; display:flex; align-items:center; gap:.45rem;
+  background: linear-gradient(140deg, rgba(255,255,255,.96), rgba(246,244,237,.85));
+  border:1px solid rgba(199,146,38,.28); border-radius:13px; padding:.46rem .75rem;
+  font-size:.82rem; font-weight:700; color:var(--lp-green); white-space:nowrap;
+  box-shadow:0 16px 38px -12px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.7);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.lp .lp-dl-chip img { width:22px; height:22px; object-fit:contain }
+.lp .lp-dl-chip-1 { top:7%; left:-2%; animation: lpFloat 3.8s -.6s ease-in-out infinite }
+.lp .lp-dl-chip-2 { bottom:13%; right:-2%; animation: lpFloat 3.8s -2s ease-in-out infinite }
+
+@media (max-width: 980px) {
+  .lp .lp-dl-panel { grid-template-columns:1fr; padding:2.6rem 1.3rem 3rem; text-align:center; gap:.5rem; border-radius:24px }
+  .lp .lp-dl-copy { display:flex; flex-direction:column; align-items:center }
+  .lp .lp-dl-copy > p { margin-left:auto; margin-right:auto }
+  .lp .lp-dl-feats { align-items:flex-start; margin-left:auto; margin-right:auto }
+  .lp .lp-dl-badges { width:100%; justify-content:center }
+  .lp .lp-dl-visual { order:-1; margin-bottom:1.5rem }
+  .lp .lp-dl-phones { width:266px; height:392px }
+  .lp .lp-dl-phone-back { height:326px; left:0; top:40px }
+  .lp .lp-dl-phone-front { height:368px; right:0; top:10px }
+  .lp .lp-dl-chip-1 { top:5%; left:0 }
+  .lp .lp-dl-chip-2 { bottom:12%; right:0 }
+}
+
 /* ── RESPONSIVE ── */
 @media (max-width: 980px) {
   .lp nav { padding: 1rem 1.4rem }
