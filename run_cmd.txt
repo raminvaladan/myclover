@@ -51,15 +51,27 @@ npx expo start --tunnel
 #   login/register, dashboard Points & Total Won, profile, notifications (realtime).
 # Needs the backend: live lottery list, wallet (balance/QR), buy ticket, create.
 
-# C) TUNNEL + FULL data (also expose the backend to the phone):
-#   1) Backend:   cd C:\Ramin\prj\lottery-app\backend ; npm run start:dev
-#   2) Wallet:    cd C:\Ramin\prj\lottery-app\crypto-wallet-service ; .\wallet_service.exe
-#   3) Tunnel the backend (separate terminal):
-#         npx ngrok http 3000
-#   4) Put the https URL into apps\mobile\.env :
-#         EXPO_PUBLIC_API_URL=https://xxxx.ngrok-free.app
-#   5) Start the app:
-#         cd C:\Ramin\prj\lottery-app\apps\mobile ; npx expo start --tunnel
+# C) FULL data on your phone — pick ONE path:
+#
+#   ── BEST: phone on the SAME Wi-Fi as the PC → NO tunnel needed at all ──
+#     1) Backend:  cd C:\Ramin\prj\lottery-app\backend ; npm run start:dev
+#     2) Wallet:   cd C:\Ramin\prj\lottery-app\crypto-wallet-service ; .\wallet_service.exe
+#     3) App:      cd C:\Ramin\prj\lottery-app\apps\mobile ; npm start
+#        (app auto-detects http://<PC-LAN-IP>:3000)
+#     If data still won't load: allow Node.js through Windows Firewall on port 3000.
+#
+#   ── Phone on a DIFFERENT network → expose the backend too ──
+#     1) Backend + Wallet running (as above)
+#     2) Tunnel the backend. ngrok now needs a FREE authtoken (one-time):
+#          sign up:  https://dashboard.ngrok.com/signup
+#          token:    https://dashboard.ngrok.com/get-started/your-authtoken
+#          set it:   npx ngrok config add-authtoken <YOUR_TOKEN>
+#          run:      npx ngrok http 3000
+#        No-account alternative:  npx localtunnel --port 3000   (gives https://xxx.loca.lt)
+#     3) Put the https URL into apps\mobile\.env :
+#          EXPO_PUBLIC_API_URL=https://xxxx.ngrok-free.app
+#     4) App:  cd C:\Ramin\prj\lottery-app\apps\mobile ; npx expo start --tunnel
+#        (restart Metro after editing .env so the new URL is picked up)
 
 # ── NOTE on the Wallet Service ───────────────────────────────────────────────
 # The Go wallet service (:8080) does NOT need a tunnel. It is only called by the
