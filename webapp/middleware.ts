@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/pro']
+const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/pro', '/admin']
 const authRoutes = ['/login', '/register']
 
 export async function middleware(request: NextRequest) {

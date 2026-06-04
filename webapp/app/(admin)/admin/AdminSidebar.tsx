@@ -1,0 +1,105 @@
+'use client'
+
+import { usePathname, useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+import type { AdminUser } from '@/lib/admin/guard'
+
+/* — minimal inline line-icons (match the hand-built SVG style used elsewhere) — */
+const I = {
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
+  users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
+  ticket: <><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4Z" /><path d="M13 7v10" /></>,
+  chat: <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />,
+  dollar: <><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>,
+  arrowUp: <><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></>,
+  shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
+  external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
+  logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
+}
+
+const Svg = ({ children }: { children: React.ReactNode }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+)
+
+type Item = { label: string; icon: React.ReactNode; href?: string }
+const SECTIONS: { title: string; items: Item[] }[] = [
+  { title: 'Overview', items: [{ label: 'Dashboard', icon: I.grid, href: '/admin' }] },
+  { title: 'Management', items: [
+    { label: 'Users', icon: I.users },
+    { label: 'Lotteries', icon: I.ticket },
+    { label: 'Comments', icon: I.chat },
+  ] },
+  { title: 'Finance', items: [
+    { label: 'Transactions', icon: I.dollar },
+    { label: 'Withdrawals', icon: I.arrowUp },
+  ] },
+  { title: 'System', items: [{ label: 'Audit log', icon: I.shield }] },
+]
+
+export default function AdminSidebar({ admin }: { admin: AdminUser }) {
+  const pathname = usePathname()
+  const router = useRouter()
+
+  const logout = async () => {
+    try { await createClient().auth.signOut() } catch {}
+    router.push('/login')
+  }
+
+  const name = admin.display_name || admin.username || 'Admin'
+  const initial = name.charAt(0).toUpperCase()
+
+  return (
+    <aside className="adm-side">
+      <a href="/admin" className="adm-brand">
+        <img src="/logo-green.png" alt="" />
+        <b>MY CLOVER</b>
+        <small>ADMIN</small>
+      </a>
+
+      <nav className="adm-nav">
+        {SECTIONS.map((sec) => (
+          <div key={sec.title}>
+            <div className="adm-navlabel">{sec.title}</div>
+            {sec.items.map((it) =>
+              it.href ? (
+                <a key={it.label} href={it.href} className={`adm-item ${pathname === it.href ? 'active' : ''}`}>
+                  <Svg>{it.icon}</Svg>
+                  <span>{it.label}</span>
+                </a>
+              ) : (
+                <div key={it.label} className="adm-item soon" title="Coming in a later phase">
+                  <Svg>{it.icon}</Svg>
+                  <span>{it.label}</span>
+                  <span className="soonpill">SOON</span>
+                </div>
+              )
+            )}
+          </div>
+        ))}
+      </nav>
+
+      <div className="adm-foot">
+        <div className="adm-me">
+          {admin.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="adm-me-av" src={admin.avatar_url} alt="" />
+          ) : (
+            <div className="adm-me-av">{initial}</div>
+          )}
+          <div className="adm-me-txt">
+            <div className="adm-me-name">{name}</div>
+            <div className="adm-me-role">Administrator</div>
+          </div>
+        </div>
+        <a href="/dashboard" className="adm-foot-btn">
+          <Svg>{I.external}</Svg>
+          <span>Back to app</span>
+        </a>
+        <button type="button" onClick={logout} className="adm-foot-btn danger">
+          <Svg>{I.logout}</Svg>
+          <span>Log out</span>
+        </button>
+      </div>
+    </aside>
+  )
+}
