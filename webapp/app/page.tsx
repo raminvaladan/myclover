@@ -38,6 +38,9 @@ function IconShield() {
 function IconGrid() {
   return <svg viewBox="0 0 24 24" {...svgProps}><rect x="2" y="2" width="9" height="9" rx="2"/><rect x="13" y="2" width="9" height="9" rx="2"/><rect x="2" y="13" width="9" height="9" rx="2"/><rect x="13" y="13" width="9" height="9" rx="2"/></svg>
 }
+function IconWallet() {
+  return <svg viewBox="0 0 24 24" {...svgProps}><path d="M3 7a2 2 0 012-2h12a2 2 0 012 2v0H5a2 2 0 00-2 2v6a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2"/><circle cx="16" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+}
 function IconDollar() {
   return <svg viewBox="0 0 24 24" {...svgProps}><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
 }
@@ -58,14 +61,41 @@ function IconSmallArrow() {
 }
 
 // ─── MARQUEE ITEMS ────────────────────────────────────────
-const marqueeItems = ['Transparent','Blockchain-Powered','Fair Draw Algorithm','USDT Rewards','Create in Minutes','TRON Network','Referral Bonuses','Real-time Tickets','Creator Dashboard']
+const marqueeItems = ['User-Hosted','Crypto-Native','Instant Payouts','Dedicated Wallet','Fully On-Chain','USDT · TRC-20','No Bank Needed','Provably Fair','Transparent by Design','Earn Anywhere']
+
+// ─── LIVE STATS ───────────────────────────────────────────
+interface Stats { creators: number; lotteries: number; tickets: number; winners: number; prizesPaid: number; volume: number }
+const fmtN = (n: number) => n.toLocaleString()
+const fmtMoney = (n: number) => n >= 1000 ? `$${(n / 1000).toFixed(1)}K` : `$${n}`
+
+// count up to the element's current data-t (read at call time, so it works with live values)
+function animateCounter(el: HTMLElement, duration = 1600) {
+  const target = Number(el.getAttribute('data-t') || '0')
+  const start = performance.now()
+  const tick = (now: number) => {
+    const p = Math.min((now - start) / duration, 1)
+    const eased = 1 - Math.pow(1 - p, 3)
+    el.textContent = Math.floor(eased * target).toLocaleString()
+    if (p < 1) requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
 
 // ─── MAIN COMPONENT ──────────────────────────────────────
 export default function Home() {
   const [authed, setAuthed] = useState(false)
+  const [stats, setStats] = useState<Stats | null>(null)
+
   useEffect(() => {
     let active = true
     createClient().auth.getUser().then(({ data }) => { if (active) setAuthed(!!data.user) }).catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  // real, live network numbers — straight from the chain via /api/stats
+  useEffect(() => {
+    let active = true
+    fetch('/api/stats').then(r => r.json()).then(d => { if (active) setStats(d) }).catch(() => {})
     return () => { active = false }
   }, [])
 
@@ -87,23 +117,18 @@ export default function Home() {
     }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' })
     document.querySelectorAll('.lp .reveal').forEach(el => ro.observe(el))
 
-    // Animated counters
-    function runCounter(el: Element) {
-      const target = parseInt(el.getAttribute('data-t') || '0')
-      const duration = 1800
-      const start = performance.now()
-      const tick = (now: number) => {
-        const p = Math.min((now - start) / duration, 1)
-        const eased = 1 - Math.pow(1 - p, 3)
-        el.textContent = Math.floor(eased * target).toLocaleString()
-        if (p < 1) requestAnimationFrame(tick)
-      }
-      requestAnimationFrame(tick)
-    }
+    // Animated counters — fire when scrolled into view, reading the live data-t at that
+    // moment. Stop watching only once a real (non-zero) value has been shown, so a counter
+    // that scrolls in before /api/stats resolves still animates once the numbers arrive.
     const co = new IntersectionObserver(entries => {
-      entries.forEach(e => { if (e.isIntersecting) { runCounter(e.target); co.unobserve(e.target) } })
-    }, { threshold: 0.6 })
-    document.querySelectorAll('.lp .cnt').forEach(el => co.observe(el))
+      entries.forEach(e => {
+        if (!e.isIntersecting) return
+        const el = e.target as HTMLElement
+        animateCounter(el)
+        if (Number(el.getAttribute('data-t') || '0') > 0) co.unobserve(el)
+      })
+    }, { threshold: 0.4 })
+    document.querySelectorAll<HTMLElement>('.lp .cnt').forEach(el => co.observe(el))
 
     // Mouse parallax (hero visual + aurora) + magnetic buttons
     const magCleanups: Array<() => void> = []
@@ -149,6 +174,19 @@ export default function Home() {
     }
   }, [])
 
+  // when the live numbers arrive, animate any counter that's already on-screen
+  // (the scroll observer above covers the ones still below the fold)
+  useEffect(() => {
+    if (!stats) return
+    document.querySelectorAll<HTMLElement>('.lp .cnt').forEach(el => {
+      const r = el.getBoundingClientRect()
+      const target = Number(el.getAttribute('data-t') || '0')
+      if (target > 0 && el.textContent === '0' && r.top < window.innerHeight && r.bottom > 0) {
+        animateCounter(el)
+      }
+    })
+  }, [stats])
+
   return (
     <div className={`lp ${cormorant.variable} ${dmSans.variable}`}>
 
@@ -180,7 +218,7 @@ export default function Home() {
         <div className="lp-hero-copy">
           <div className="lp-eyebrow">
             <span className="lp-eyebrow-dot"></span>
-            Blockchain-Powered Lottery Platform
+            The first user-hosted crypto lottery
           </div>
           <h1>
             <span className="lp-line"><span>Host</span></span>
@@ -188,9 +226,10 @@ export default function Home() {
             <span className="lp-line"><span>Build Fortune.</span></span>
           </h1>
           <p className="lp-hero-sub">
-            Create, share, and run transparent lotteries on the TRON blockchain.
-            Instant USDT prizes, cryptographically fair draws, and a community
-            that grows with every ticket.
+            MY CLOVER is the first platform where <strong>you</strong> host the lottery — not us.
+            Launch your own crypto lottery in minutes, give it a dedicated on-chain wallet, and let
+            anyone join with USDT. Deposits and prizes settle <strong>instantly</strong> on the
+            blockchain — no bank, no middleman, just verifiable transparency.
           </p>
           <div className="lp-hero-actions">
             <a href={createHref} className="lp-btn-fill lp-mag">
@@ -203,15 +242,15 @@ export default function Home() {
           </div>
           <div className="lp-hero-stats">
             <div>
-              <div className="lp-stat-n">12,450</div>
-              <div className="lp-stat-l">Active Creators</div>
+              <div className="lp-stat-n">{stats ? fmtN(stats.lotteries) : '—'}</div>
+              <div className="lp-stat-l">Lotteries Launched</div>
             </div>
             <div>
-              <div className="lp-stat-n">3,200+</div>
-              <div className="lp-stat-l">Lotteries Hosted</div>
+              <div className="lp-stat-n">{stats ? fmtMoney(stats.volume) : '—'}</div>
+              <div className="lp-stat-l">USDT Volume</div>
             </div>
             <div>
-              <div className="lp-stat-n">$980K</div>
+              <div className="lp-stat-n">{stats ? fmtMoney(stats.prizesPaid) : '—'}</div>
               <div className="lp-stat-l">Prizes Paid</div>
             </div>
           </div>
@@ -226,22 +265,22 @@ export default function Home() {
               <div className="lp-fb lp-fb-1">
                 <div className="lp-fb-icon lp-fi-gold">💎</div>
                 <div className="lp-fb-t">
-                  <strong>USDT Prizes</strong>
-                  <small>TRC-20 · Instant payout</small>
+                  <strong>Instant USDT</strong>
+                  <small>TRC-20 · Paid in seconds</small>
                 </div>
               </div>
               <div className="lp-fb lp-fb-2">
                 <div className="lp-fb-icon lp-fi-green">🔗</div>
                 <div className="lp-fb-t">
-                  <strong>On-Chain Draw</strong>
-                  <small>Fully verifiable</small>
+                  <strong>Fully On-Chain</strong>
+                  <small>Every draw verifiable</small>
                 </div>
               </div>
               <div className="lp-fb lp-fb-3">
-                <div className="lp-fb-icon lp-fi-green">✨</div>
+                <div className="lp-fb-icon lp-fi-green">👑</div>
                 <div className="lp-fb-t">
-                  <strong>Free to Start</strong>
-                  <small>5 lotteries / month</small>
+                  <strong>You&apos;re the Host</strong>
+                  <small>No bank needed</small>
                 </div>
               </div>
             </div>
@@ -264,11 +303,11 @@ export default function Home() {
           <div className="lp-how-head">
             <div>
               <div className="lp-tag reveal">How It Works</div>
-              <h2 className="reveal d1">Three steps to<br/>your <em>first lottery</em></h2>
+              <h2 className="reveal d1">Three steps to<br/>your <em>own lottery</em></h2>
             </div>
             <p className="reveal d2">
-              No technical experience required. Create a lottery in minutes, share your link,
-              and let the blockchain handle everything — fairly, transparently, and instantly.
+              No code. No bank. No middleman. Launch a lottery in minutes, share your link,
+              and let the blockchain handle the rest — fairly, transparently, and instantly.
             </p>
           </div>
           <div className="lp-steps">
@@ -276,19 +315,19 @@ export default function Home() {
               <div className="lp-step-n">01</div>
               <div className="lp-step-ico"><IconPlus /></div>
               <h3>Create Your Lottery</h3>
-              <p>Set your ticket price, prize distribution, and draw date. Your lottery instantly gets a dedicated wallet address on the TRON blockchain.</p>
+              <p>Set your ticket price, prizes, and draw time. The moment you publish, your lottery gets its own dedicated wallet on the TRON blockchain.</p>
             </div>
             <div className="lp-step reveal d1">
               <div className="lp-step-n">02</div>
               <div className="lp-step-ico"><IconShare /></div>
               <h3>Share &amp; Sell Tickets</h3>
-              <p>Post your lottery link anywhere. Participants buy tickets with USDT directly on-chain. Watch your ticket sales grow in real-time.</p>
+              <p>Drop your link anywhere. Anyone can join with USDT, settled on-chain in seconds. Watch entries and the prize pool climb in real time.</p>
             </div>
             <div className="lp-step reveal d2">
               <div className="lp-step-n">03</div>
               <div className="lp-step-ico"><IconTrophy /></div>
-              <h3>Draw &amp; Reward</h3>
-              <p>Our cryptographically secure algorithm selects winners on-chain at draw time. Prizes are automatically paid in USDT — no delays, no disputes.</p>
+              <h3>Draw &amp; Pay Instantly</h3>
+              <p>At draw time a verifiable on-chain algorithm picks the winners — and pays them in USDT the same second. No delays, no disputes, no bank.</p>
             </div>
           </div>
         </div>
@@ -298,15 +337,15 @@ export default function Home() {
       <section className="lp-features" id="features">
         <div className="lp-wrap">
           <div className="lp-tag reveal">Platform Features</div>
-          <h2 className="reveal d1">Everything you need to run<br/>a <em>world-class</em> lottery</h2>
+          <h2 className="reveal d1">Everything you need to run<br/>a lottery <em>of your own</em></h2>
           <div className="lp-fgrid">
             {[
-              { icon: <IconShield />, title: 'Provably Fair Draw', body: 'Every winner selected by cryptographic randomness anchored to the TRON blockchain. Zero manipulation. Fully auditable by anyone, forever.' },
-              { icon: <IconGrid />, title: 'Creator Dashboard', body: 'A powerful yet simple interface for managing lotteries, tracking earnings, viewing participants, and accessing your full transaction history.' },
-              { icon: <IconDollar />, title: 'USDT Instant Payouts', body: 'Prizes disbursed in USDT (TRC-20) directly to winners\' wallets. No banks. No conversion delays. Pure crypto simplicity at every step.' },
-              { icon: <IconUsers />, title: 'Referral System', body: 'Participants earn bonus entries by referring friends. Bigger networks create bigger pools — and bigger prizes for everyone involved.' },
-              { icon: <IconClock />, title: 'Real-time Ticket Sales', body: 'Watch your lottery fill up in real-time. Live counters, participant lists, and prize pool totals update as tickets are purchased on-chain.' },
-              { icon: <IconCheck />, title: 'Pro Plan — Unlimited', body: 'Upgrade to Pro for just 20 USDT/month. Run unlimited lotteries, access priority support, and grow your creator community without boundaries.' },
+              { icon: <IconUsers />, title: 'You Host, We Secure', body: 'The first platform that hands the lottery to its people. You create it, you run it, you earn from it — we just keep the blockchain rails fair and safe.' },
+              { icon: <IconShield />, title: 'Provably Fair Draws', body: 'Every winner is chosen by cryptographic randomness anchored to the TRON blockchain. Zero manipulation — auditable by anyone, forever.' },
+              { icon: <IconDollar />, title: 'Instant USDT, In & Out', body: 'Deposits and prize payouts settle directly on-chain in USDT (TRC-20), in seconds. No banks, no conversions, no waiting around.' },
+              { icon: <IconWallet />, title: 'Dedicated On-Chain Wallet', body: 'Every lottery gets its own TRON wallet the instant it’s created. Funds stay isolated, traceable, and fully on-chain — never pooled, never hidden.' },
+              { icon: <IconClock />, title: 'Live & Transparent', body: 'Tickets, participants, and prize pools update in real time and are tokenized on-chain. Anyone can verify every number, any time.' },
+              { icon: <IconCheck />, title: 'Free to Start, Pro to Scale', body: 'Host up to 5 lotteries a month for free. Go Pro for 20 USDT/month and run unlimited — no bank account ever required.' },
             ].map((f, i) => (
               <div key={i} className={`lp-fcard reveal d${i % 3 + 1}`}>
                 <div className="lp-fcard-ico">{f.icon}</div>
@@ -318,53 +357,55 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── NUMBERS ── */}
+      {/* ── NUMBERS (real, live) ── */}
       <section className="lp-numbers" id="numbers">
         <div className="lp-wrap">
+          <div className="reveal" style={{ textAlign: 'center', marginBottom: '2.6rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.55rem', fontSize: '.74rem', letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--lp-muted)', fontWeight: 600 }}>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--lp-green-lite)', boxShadow: '0 0 0 4px rgba(116,186,149,0.22)', display: 'inline-block' }} />
+            Real numbers — live from the blockchain
+          </div>
           <div className="lp-ngrid">
             <div className="lp-nitem reveal">
-              <div className="lp-nbig"><span className="cnt" data-t="12450">0</span></div>
-              <div className="lp-nlabel">Registered Creators</div>
+              <div className="lp-nbig"><span className="cnt" data-t={stats?.creators ?? 0}>0</span></div>
+              <div className="lp-nlabel">Creators</div>
             </div>
             <div className="lp-nitem reveal d1">
-              <div className="lp-nbig"><span className="cnt" data-t="3200">0</span><span className="lp-nsuffix">+</span></div>
-              <div className="lp-nlabel">Lotteries Hosted</div>
+              <div className="lp-nbig"><span className="cnt" data-t={stats?.tickets ?? 0}>0</span></div>
+              <div className="lp-nlabel">Tickets Sold</div>
             </div>
             <div className="lp-nitem reveal d2">
-              <div className="lp-nbig">$<span className="cnt" data-t="980">0</span><span className="lp-nsuffix">K</span></div>
-              <div className="lp-nlabel">Total Prizes Paid</div>
+              <div className="lp-nbig"><span className="cnt" data-t={stats?.winners ?? 0}>0</span></div>
+              <div className="lp-nlabel">Winners Paid</div>
             </div>
             <div className="lp-nitem reveal d3">
-              <div className="lp-nbig"><span className="cnt" data-t="99">0</span><span className="lp-nsuffix">%</span></div>
-              <div className="lp-nlabel">Draw Accuracy</div>
+              <div className="lp-nbig">$<span className="cnt" data-t={stats?.prizesPaid ?? 0}>0</span></div>
+              <div className="lp-nlabel">USDT in Prizes</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── TESTIMONIALS ── */}
-      <section className="lp-testi">
+      {/* ── THE DIFFERENCE ── */}
+      <section className="lp-features">
         <div className="lp-wrap">
-          <div className="lp-tag reveal">What Creators Say</div>
-          <h2 className="reveal d1">Communities built on <em>trust</em><br/>and transparency</h2>
-          <div className="lp-tgrid">
-            {[
-              { quote: '"I ran my first lottery in under 10 minutes. The dashboard is elegant, the draw was instant, and my community loved every second of it."', name: 'Sara K.', role: 'Twitch Streamer · 24K Followers', initials: 'SK' },
-              { quote: '"The blockchain verification is what sold me. My audience can verify every draw themselves. That level of transparency is unmatched."', name: 'Marcus R.', role: 'YouTube Creator · 180K Subscribers', initials: 'MR' },
-              { quote: '"USDT payouts hit my wallet within seconds of the draw. No middlemen, no waiting, no friction. This is how crypto should work."', name: 'Aisha L.', role: 'Community Manager · 50K Members', initials: 'AL' },
-            ].map((t, i) => (
-              <div key={i} className={`lp-tcard reveal d${i + 1}`}>
-                <div className="lp-stars">{'★★★★★'.split('').map((s, j) => <span key={j} className="lp-star">{s}</span>)}</div>
-                <div className="lp-tcard-quote">{t.quote}</div>
-                <div className="lp-tcard-author">
-                  <div className="lp-tcard-av">{t.initials}</div>
-                  <div>
-                    <div className="lp-tcard-name">{t.name}</div>
-                    <div className="lp-tcard-role">{t.role}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="lp-tag reveal">Why MY CLOVER</div>
+          <h2 className="reveal d1">A <em>first</em> of its kind</h2>
+          <div className="lp-fgrid">
+            <div className="lp-fcard reveal d1">
+              <div className="lp-fcard-ico"><IconUsers /></div>
+              <h3>The people host — not us</h3>
+              <p>MY CLOVER is the first platform where the community runs the lotteries. You launch them, you set the rules, you keep the rewards. We never operate a single draw — we just secure the rails.</p>
+            </div>
+            <div className="lp-fcard reveal d2">
+              <div className="lp-fcard-ico"><IconDollar /></div>
+              <h3>Crypto-native, bank-free</h3>
+              <p>The first lottery platform built entirely on crypto. Every deposit and payout settles instantly in USDT on the TRON blockchain. No bank account, no borders — anyone, anywhere can earn.</p>
+            </div>
+            <div className="lp-fcard reveal d3">
+              <div className="lp-fcard-ico"><IconShield /></div>
+              <h3>Transparent by default</h3>
+              <p>Tickets, prize pools, and payouts are fully tokenized and verifiable on-chain. Nothing is pooled in the dark. Transparency isn&apos;t a promise here — it&apos;s written into every transaction.</p>
+            </div>
           </div>
         </div>
       </section>
@@ -374,10 +415,10 @@ export default function Home() {
         <div className="lp-wrap">
           <div className="lp-cta-in">
             <div className="lp-cta-mark"><img src="/logo-green.png" alt="" width={70} height={70} /></div>
-            <h2 className="reveal">Your <em>fortune</em><br/>starts with one lottery</h2>
+            <h2 className="reveal">Be one of the <em>first</em><br/>to host your own lottery</h2>
             <p className="reveal d1">
-              Join thousands of creators already building their communities on MY CLOVER.
-              Start free — no credit card, no blockchain expertise required.
+              MY CLOVER puts the lottery in your hands — fully on-chain, fully yours.
+              Start free; no bank account and no blockchain expertise required.
             </p>
             <div className="lp-cta-row reveal d2">
               <a href={createHref} className="lp-btn-fill lp-mag" style={{ padding: '.95rem 2.4rem', fontSize: '.98rem' }}>
@@ -398,7 +439,7 @@ export default function Home() {
         <ul className="lp-footer-links">
           <li><a href="#features">Features</a></li>
           <li><a href="#how">How It Works</a></li>
-          <li><a href="#">Pricing</a></li>
+          <li><a href="#numbers">Stats</a></li>
           <li><a href="#">Terms</a></li>
           <li><a href="#">Privacy</a></li>
         </ul>
