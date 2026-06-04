@@ -33,3 +33,41 @@ npm run start:prod
 # Webapp
 cd C:\Ramin\prj\lottery-app\webapp
 npx next start -p 3001
+
+══════════════════════════════════════
+  MOBILE APP (Expo) — apps/mobile
+══════════════════════════════════════
+
+# A) Same Wi-Fi (LAN) — simplest. API auto-detects <host>:3000.
+cd C:\Ramin\prj\lottery-app\apps\mobile
+npm start
+# → scan the QR with Expo Go (phone + PC on the SAME Wi-Fi).
+
+# B) TUNNEL — Expo Go from ANY network (no same-Wi-Fi needed)
+cd C:\Ramin\prj\lottery-app\apps\mobile
+npx expo start --tunnel
+# → scan the QR with Expo Go from anywhere (@expo/ngrok already installed).
+# Works WITHOUT the backend (data straight from Supabase cloud):
+#   login/register, dashboard Points & Total Won, profile, notifications (realtime).
+# Needs the backend: live lottery list, wallet (balance/QR), buy ticket, create.
+
+# C) TUNNEL + FULL data (also expose the backend to the phone):
+#   1) Backend:   cd C:\Ramin\prj\lottery-app\backend ; npm run start:dev
+#   2) Wallet:    cd C:\Ramin\prj\lottery-app\crypto-wallet-service ; .\wallet_service.exe
+#   3) Tunnel the backend (separate terminal):
+#         npx ngrok http 3000
+#   4) Put the https URL into apps\mobile\.env :
+#         EXPO_PUBLIC_API_URL=https://xxxx.ngrok-free.app
+#   5) Start the app:
+#         cd C:\Ramin\prj\lottery-app\apps\mobile ; npx expo start --tunnel
+
+# ── NOTE on the Wallet Service ───────────────────────────────────────────────
+# The Go wallet service (:8080) does NOT need a tunnel. It is only called by the
+# backend over localhost. The phone never talks to it directly. So:
+#   • LAN mode  → run wallet service locally (no tunnel).
+#   • Tunnel    → run wallet service locally; only the BACKEND needs exposing.
+
+# Verify (no device needed):
+cd C:\Ramin\prj\lottery-app\apps\mobile
+npx tsc --noEmit
+npx expo export -p android
