@@ -284,8 +284,88 @@
 .db-chat-send:disabled { background:var(--iv2); color:var(--hint); cursor:not-allowed }
 .db-chat-send:not(:disabled):hover { transform:scale(1.06) }
 
+/* ── mobile bottom navigation (app-style) — hidden on desktop ── */
+.db-bottomnav, .db-sheet, .db-sheet-overlay { display:none }
+
 @media (max-width:900px) {
   .db-sidebar { display:none }
-  .db-main { margin-left:0 }
+  .db-main { margin-left:0; padding-bottom:calc(84px + env(safe-area-inset-bottom)) }
   .db-topbar { top:10px; right:12px }
+
+  /* the bar */
+  .db-bottomnav {
+    display:flex; align-items:stretch;
+    position:fixed; left:0; right:0; bottom:0; z-index:140;
+    height:calc(60px + env(safe-area-inset-bottom));
+    padding:0 .3rem env(safe-area-inset-bottom);
+    background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
+    border-top:1px solid var(--bd);
+    box-shadow:0 -8px 30px rgba(28,63,42,.08);
+  }
+  .db-bn-item {
+    position:relative; flex:1 1 0; min-width:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    background:none; border:none; cursor:pointer; text-decoration:none;
+    color:var(--muted); font-family:inherit; -webkit-tap-highlight-color:transparent;
+  }
+  .db-bn-item img, .db-bn-more svg {
+    width:23px; height:23px; object-fit:contain; opacity:.68;
+    transition:opacity .15s, transform .15s;
+  }
+  .db-bn-more svg { fill:currentColor }
+  .db-bn-item span { font-size:.6rem; font-weight:600; line-height:1; letter-spacing:.01em }
+  .db-bn-item.active { color:var(--gr) }
+  .db-bn-item.active img, .db-bn-item.active svg { opacity:1; transform:translateY(-1px) }
+  .db-bn-item.active::before {
+    content:''; position:absolute; top:0; left:50%; transform:translateX(-50%);
+    width:22px; height:3px; border-radius:0 0 3px 3px; background:var(--gold);
+  }
+
+  /* raised center "create" button */
+  .db-bn-create {
+    flex:0 0 auto; align-self:center; margin:-22px .15rem 0;
+    width:54px; height:54px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; background:linear-gradient(135deg,var(--gr2),var(--gr));
+    border:3px solid var(--iv); box-shadow:0 8px 20px rgba(28,63,42,.32);
+    text-decoration:none; cursor:pointer; transition:transform .14s;
+  }
+  .db-bn-create:active { transform:scale(.93) }
+  .db-bn-create svg { width:26px; height:26px }
+  .db-bn-create.active { background:linear-gradient(135deg,var(--gold),#9c7320) }
+
+  /* "more" bottom-sheet */
+  .db-sheet-overlay {
+    display:block; position:fixed; inset:0; z-index:150; background:rgba(20,30,24,.42);
+    opacity:0; pointer-events:none; transition:opacity .26s;
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+  }
+  .db-sheet-overlay.show { opacity:1; pointer-events:auto }
+  .db-sheet {
+    display:block; position:fixed; left:0; right:0; bottom:0; z-index:151;
+    background:var(--iv); border-radius:22px 22px 0 0; border-top:1px solid var(--bd);
+    box-shadow:0 -20px 50px rgba(28,63,42,.2);
+    padding:.4rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    transform:translateY(112%); transition:transform .3s cubic-bezier(.4,0,.2,1);
+  }
+  .db-sheet.open { transform:none }
+  .db-sheet-grab { width:40px; height:4px; border-radius:999px; background:var(--bd); margin:.45rem auto .9rem }
+  .db-sheet-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem }
+  .db-sheet-item {
+    display:flex; flex-direction:column; align-items:center; gap:.5rem;
+    padding:.85rem .3rem; border-radius:16px; text-decoration:none;
+    color:var(--txt); background:#fff; border:1px solid var(--bd); transition:transform .1s;
+  }
+  .db-sheet-item:active { transform:scale(.95) }
+  .db-sheet-item img { width:25px; height:25px; object-fit:contain; opacity:.85 }
+  .db-sheet-item span { font-size:.68rem; font-weight:600; text-align:center; line-height:1.15 }
+  .db-sheet-item.active { background:rgba(46,107,80,.1); border-color:rgba(46,107,80,.25); color:var(--gr) }
+  .db-sheet-logout {
+    width:100%; margin-top:.7rem; display:flex; align-items:center; justify-content:center; gap:.5rem;
+    height:46px; border-radius:14px; cursor:pointer; font-family:inherit; font-size:.84rem; font-weight:600;
+    color:#C0492F; background:rgba(192,73,47,.08); border:1px solid rgba(192,73,47,.18);
+  }
+  .db-sheet-logout:active { transform:scale(.98) }
+  .db-sheet-logout img { width:19px; height:19px; object-fit:contain }
 }

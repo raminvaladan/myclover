@@ -1,6 +1,7 @@
 import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
 import Sidebar from './Sidebar'
 import Header from './Header'
+import MobileNav from './MobileNav'
 import './dashboard.css'
 
 const cormorant = Cormorant_Garamond({
@@ -23,6 +24,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <Sidebar />
       <Header />
       <div className="db-main">{children}</div>
+      <MobileNav />
     </div>
   )
 }
