@@ -16,7 +16,7 @@ export type TxType =
   | 'ticket_purchase'
   | 'prize_payout'
   | 'refund'
-export type TxStatus = 'pending' | 'confirmed' | 'failed'
+export type TxStatus = 'pending' | 'confirmed' | 'completed' | 'failed'
 
 export interface User {
   id: string
@@ -35,7 +35,7 @@ export interface User {
 
 export interface Wallet {
   id: string
-  user_id: string
+  user_id?: string
   network: string
   deposit_address: string
   coin_type: number

@@ -12,6 +12,13 @@ export function fmtUsdt(sun: number, fractionDigits = 2): string {
   return fractionDigits > 0 ? `${withSep}.${frac}` : withSep
 }
 
+/** Thousand-separated decimal for a plain number (e.g. an on-chain USDT float). */
+export function fmtNum(n: number, fractionDigits = 2): string {
+  const [int, frac = ''] = (n ?? 0).toFixed(fractionDigits).split('.')
+  const withSep = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return fractionDigits > 0 ? `${withSep}.${frac}` : withSep
+}
+
 export const pad = (n: number): string => String(n).padStart(2, '0')
 
 export interface TimeParts {

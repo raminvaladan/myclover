@@ -38,9 +38,16 @@ export const authApi = {
   logout: () => api.post('/api/v1/auth/logout'),
 }
 
+export interface Balance {
+  usdt_balance: number
+  trx_balance: number
+  address: string | null
+}
+
 export const walletApi = {
-  getMyWallet: () => api.get<Wallet>('/api/v1/wallets/me'),
-  getTransactions: () => api.get<Transaction[]>('/api/v1/transactions'),
+  getMyWallet: () => api.get<Wallet | null>('/api/v1/wallets/me'),
+  getBalance: () => api.get<Balance>('/api/v1/wallets/me/balance'),
+  getTransactions: () => api.get<Transaction[]>('/api/v1/wallets/me/transactions'),
 }
 
 export interface LotteryListParams {

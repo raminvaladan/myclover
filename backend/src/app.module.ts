@@ -11,6 +11,7 @@ import { FollowModule } from './follow/follow.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 import { MessageModule } from './message/message.module';
 import { CommentModule } from './comment/comment.module';
+import { WalletModule } from './wallet/wallet.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -26,6 +27,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     SubscriptionModule,
     MessageModule,
     CommentModule,
+    WalletModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
