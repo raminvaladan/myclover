@@ -243,7 +243,7 @@ export default function UserProfilePage() {
                     {followLoading ? '…' : profile.is_following ? '✓ Following' : '+ Follow'}
                   </button>
                   {myId && (
-                    <button onClick={() => router.push(`/messages?userId=${profile.id}`)}
+                    <button onClick={() => window.dispatchEvent(new CustomEvent('myclover:open-chat', { detail: { id: profile.id, username: profile.username } }))}
                       className="px-5 py-2.5 rounded-xl text-sm font-semibold"
                       style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.22)', color: '#fff', cursor: 'pointer' }}>
                       Message

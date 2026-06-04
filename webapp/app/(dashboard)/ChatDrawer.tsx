@@ -30,10 +30,12 @@ interface SearchUser { id: string; username: string; role?: string }
 
 export default function ChatDrawer({
   open,
+  target,
   onClose,
   onUnread,
 }: {
   open: boolean
+  target?: { id: string; username: string; token: number } | null
   onClose: () => void
   onUnread: (count: number) => void
 }) {
@@ -117,6 +119,17 @@ export default function ChatDrawer({
       openConversation(conv.id, { id: user.id, username: user.username })
     } catch (e) { console.error(e) }
   }
+
+  // jump straight into a conversation when opened from a profile "Message" button.
+  // token guard keeps it from re-firing when the drawer is toggled by the header button.
+  const handledTokenRef = useRef(0)
+  useEffect(() => {
+    if (!open || !target || !myId) return
+    if (target.token === handledTokenRef.current) return
+    handledTokenRef.current = target.token
+    startChatWith({ id: target.id, username: target.username })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, target, myId])
 
   // user search (debounced)
   useEffect(() => {

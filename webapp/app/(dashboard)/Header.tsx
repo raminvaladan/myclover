@@ -33,6 +33,7 @@ export default function Header() {
   const [showNotif, setShowNotif] = useState(false)
   const [notifLoading, setNotifLoading] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [chatTarget, setChatTarget] = useState<{ id: string; username: string; token: number } | null>(null)
   const [isPro, setIsPro] = useState(false)
   const [subChecked, setSubChecked] = useState(false)
 
@@ -63,6 +64,18 @@ export default function Header() {
 
   // initial loads
   useEffect(() => { loadNotifications() }, [loadNotifications])
+
+  // open the chat drawer straight onto a user (fired by profile "Message" buttons)
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const d = (e as CustomEvent).detail as { id?: string; username?: string }
+      if (!d?.id) return
+      setChatTarget({ id: d.id, username: d.username ?? '', token: Date.now() })
+      setChatOpen(true)
+    }
+    window.addEventListener('myclover:open-chat', handler)
+    return () => window.removeEventListener('myclover:open-chat', handler)
+  }, [])
 
   // who am I (for notifications realtime) + Pro subscription status (for the upgrade lottie)
   useEffect(() => {
@@ -183,7 +196,7 @@ export default function Header() {
       </div>
     </div>
 
-    <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} onUnread={setUnreadMessages} />
+    <ChatDrawer open={chatOpen} target={chatTarget} onClose={() => setChatOpen(false)} onUnread={setUnreadMessages} />
     </>
   )
 }
