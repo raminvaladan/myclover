@@ -387,18 +387,24 @@ export default function DashboardPage() {
             {/* ── KPI row ── */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {[
-                { label: 'Balance', value: onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '—', sub: 'USDT available', icon: 'usdt.png', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('wallet') },
-                { label: 'In Play', value: String(liveCount), sub: liveCount === 1 ? 'active entry' : 'active entries', icon: 'ticket.png', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('tickets') },
-                { label: 'Total Won', value: fmt(wonSun), sub: `${wonCount} ${wonCount === 1 ? 'win' : 'wins'} · USDT`, icon: 'trophy.png', tint: 'rgba(199,146,38,0.12)', gold: true, go: () => setTab('tickets') },
-                { label: 'Points', value: String(profile?.points ?? 0), sub: overviewTier.cur.name, icon: 'gem.png', tint: 'rgba(199,146,38,0.12)', gold: false, go: () => setTab('account') },
+                { label: 'Balance', value: onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '—', sub: 'USDT available', icon: 'usdt.png', lottie: '', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('wallet') },
+                { label: 'In Play', value: String(liveCount), sub: liveCount === 1 ? 'active entry' : 'active entries', icon: 'ticket.png', lottie: '/lottie/buy_ticket.json', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('tickets') },
+                { label: 'Total Won', value: fmt(wonSun), sub: `${wonCount} ${wonCount === 1 ? 'win' : 'wins'} · USDT`, icon: 'trophy.png', lottie: '/lottie/premium1.json', tint: 'rgba(199,146,38,0.12)', gold: true, go: () => setTab('tickets') },
+                { label: 'Points', value: String(profile?.points ?? 0), sub: overviewTier.cur.name, icon: 'gem.png', lottie: '/lottie/Star.json', tint: 'rgba(199,146,38,0.12)', gold: false, go: () => setTab('account') },
               ].map(k => (
                 <button key={k.label} onClick={k.go}
                   className="rounded-2xl p-4 text-left transition-transform hover:-translate-y-0.5"
                   style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', cursor: 'pointer' }}>
                   <div className="flex items-center gap-2 mb-2.5">
-                    <span className="inline-flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 34, height: 34, background: k.tint }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/icons/${k.icon}`} alt="" width={18} height={18} style={{ display: 'block' }} />
+                    <span className="inline-flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 34, height: 34, background: k.lottie ? 'transparent' : k.tint }}>
+                      {k.lottie ? (
+                        <LottieIcon src={k.lottie} loop style={{ width: 28, height: 28 }} />
+                      ) : (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/icons/${k.icon}`} alt="" width={18} height={18} style={{ display: 'block' }} />
+                        </>
+                      )}
                     </span>
                     <span className="text-[11px] font-semibold uppercase" style={{ color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>{k.label}</span>
                   </div>
