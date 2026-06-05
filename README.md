@@ -54,7 +54,7 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 
 ### Accounts & social
 - Profiles with avatars, bios, and follower/following graphs
-- Real‑time notifications, direct messaging, and per‑lottery comments
+- Real‑time notifications, direct messaging (with user blocking & bulk message deletion), and per‑lottery comments
 - Points and referral rewards
 
 ### Subscriptions
@@ -187,7 +187,7 @@ cd webapp && npx next build && npx next start -p 3001
 The schema is managed through versioned SQL migrations in `supabase/migrations/`. Core
 tables include `users`, `wallets`, `transactions`, `lotteries`, `lottery_tickets`,
 `lottery_winners`, `subscriptions`, `notifications`, `follows`, `conversations`,
-`messages`, `lottery_comments`, `platform_wallets`, `platform_settings`, and `audit_logs`.
+`messages`, `user_blocks`, `lottery_comments`, `platform_wallets`, `platform_settings`, and `audit_logs`.
 **Row‑Level Security is enabled on every table.**
 
 ---

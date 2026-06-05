@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { blockApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
 import ProBadge from '@/components/ui/ProBadge'
 import { QRCodeSVG } from 'qrcode.react'
@@ -121,6 +122,27 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
     })()
     return () => { alive = false }
   }, [])
+
+  // ── blocked users (privacy & safety) ─────────────────────────────────────────
+  type BlockedUser = { id: string; username: string; display_name: string | null; avatar_url: string | null; blocked_at: string; _blocked: boolean }
+  const [blocked, setBlocked] = useState<BlockedUser[] | null>(null)
+  const [blockBusy, setBlockBusy] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    blockApi.list()
+      .then(r => { if (alive) setBlocked((r.data ?? []).map((u: any) => ({ ...u, _blocked: true }))) })
+      .catch(() => { if (alive) setBlocked([]) })
+    return () => { alive = false }
+  }, [])
+  async function toggleBlock(u: BlockedUser) {
+    setBlockBusy(u.id)
+    try {
+      if (u._blocked) { await blockApi.unblock(u.id); flash(`@${u.username} unblocked`) }
+      else { await blockApi.block(u.id); flash(`@${u.username} blocked again`) }
+      setBlocked(prev => prev?.map(x => x.id === u.id ? { ...x, _blocked: !x._blocked } : x) ?? null)
+    } catch { flash('Could not update', false) }
+    finally { setBlockBusy(null) }
+  }
 
   // ── avatar ──────────────────────────────────────────────────────────────────
   const fileRef = useRef<HTMLInputElement>(null)
@@ -495,6 +517,53 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
               style={{ background: 'rgba(192,73,47,0.06)', border: '1px solid rgba(192,73,47,0.22)', color: 'var(--error)', cursor: 'pointer' }}>
               <Ico name="logout" size={15} /> Sign out of all devices
             </button>
+          </div>
+
+          {/* PRIVACY & SAFETY — blocked users */}
+          <div className="rounded-2xl p-5" style={cardCss}>
+            <div className="flex items-center gap-2 mb-3">
+              <Ico name="shield" size={19} style={{ color: 'var(--accent)' }} />
+              <span className="text-xs font-semibold" style={labelCss}>PRIVACY &amp; SAFETY</span>
+            </div>
+            <p className="text-[12px] mb-3.5" style={{ color: 'var(--text-secondary)' }}>
+              Blocked people can’t message you or start a chat. You can unblock anytime.
+            </p>
+
+            {blocked === null ? (
+              <div className="text-[13px] py-5 text-center" style={{ color: 'var(--text-secondary)' }}>Loading…</div>
+            ) : blocked.length === 0 ? (
+              <div className="rounded-xl px-4 py-6 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 26, marginBottom: 6 }}>🛡️</div>
+                <p className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>No blocked users</p>
+                <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>You haven’t blocked anyone yet.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {blocked.map(u => (
+                  <div key={u.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5"
+                    style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', opacity: u._blocked ? 1 : 0.55, transition: 'opacity .2s' }}>
+                    <div className="rounded-full overflow-hidden grid place-items-center flex-shrink-0"
+                      style={{ width: 38, height: 38, background: `linear-gradient(135deg,${GOLD},${GOLD_LITE})` }}>
+                      {u.avatar_url
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={u.avatar_url} alt="" width={38} height={38} style={{ width: 38, height: 38, objectFit: 'cover' }} />
+                        : <span style={{ fontWeight: 700, color: GREEN }}>{(u.display_name || u.username || '?').charAt(0).toUpperCase()}</span>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{u.display_name || `@${u.username}`}</p>
+                      <p className="text-[11px] truncate" style={{ color: 'var(--text-secondary)' }}>@{u.username}</p>
+                    </div>
+                    <button onClick={() => toggleBlock(u)} disabled={blockBusy === u.id}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-lg flex-shrink-0"
+                      style={u._blocked
+                        ? { background: 'rgba(192,73,47,0.08)', border: '1px solid rgba(192,73,47,0.25)', color: 'var(--error)', cursor: 'pointer' }
+                        : { background: 'var(--accent)', border: '1px solid var(--accent)', color: '#fff', cursor: 'pointer' }}>
+                      {blockBusy === u.id ? '…' : (u._blocked ? 'Unblock' : 'Block again')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

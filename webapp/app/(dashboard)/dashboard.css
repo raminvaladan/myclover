@@ -286,6 +286,96 @@
 .db-chat-send:disabled { background:var(--iv2); color:var(--hint); cursor:not-allowed }
 .db-chat-send:not(:disabled):hover { transform:scale(1.06) }
 
+/* ── header kebab menu (block / select) ── */
+.db-chat-menuwrap { margin-left:auto; display:flex; align-items:center; gap:.1rem; position:relative }
+.db-chat-menu-ov { position:fixed; inset:0; z-index:202 }
+.db-chat-menu {
+  position:absolute; top:46px; right:4px; z-index:203; min-width:212px;
+  background:#fff; border:1px solid var(--bd); border-radius:14px;
+  box-shadow:0 16px 40px rgba(28,63,42,.18); padding:.35rem;
+}
+.db-chat-menuitem {
+  width:100%; display:flex; align-items:center; gap:.6rem; padding:.6rem .7rem;
+  background:none; border:none; border-radius:10px; cursor:pointer;
+  font-size:.85rem; font-weight:600; color:var(--txt); text-align:left; font-family:inherit;
+}
+.db-chat-menuitem:hover { background:var(--iv2) }
+.db-chat-menuitem.danger { color:#C0492F }
+.db-chat-menuitem.danger:hover { background:rgba(192,73,47,.08) }
+.db-chat-menuitem:disabled { opacity:.55; cursor:default }
+.db-chat-menuico { width:18px; text-align:center; font-size:.92rem; flex-shrink:0 }
+
+/* ── multi-select ── */
+.db-chat-row.selmode { cursor:pointer; border-radius:12px; transition:background .12s }
+.db-chat-row.sel { background:rgba(46,107,80,.09) }
+.db-chat-selcircle {
+  width:20px; height:20px; border-radius:50%; flex-shrink:0; align-self:center;
+  display:flex; align-items:center; justify-content:center;
+  border:1.5px solid var(--bd); background:#fff; color:#fff; font-size:.7rem; transition:all .12s;
+}
+.db-chat-selcircle.on { background:var(--gr2); border-color:var(--gr2) }
+.db-chat-selbar {
+  flex-shrink:0; display:flex; align-items:center; gap:.6rem;
+  padding:.7rem .8rem; border-top:1px solid var(--bd); background:#fff;
+}
+.db-chat-selcancel {
+  padding:.55rem .9rem; border-radius:12px; border:1px solid var(--bd);
+  background:#fff; color:var(--muted); font-size:.82rem; font-weight:600; cursor:pointer; font-family:inherit;
+}
+.db-chat-seldel {
+  flex:1; padding:.6rem; border-radius:12px; border:none; cursor:pointer; font-family:inherit;
+  background:#C0492F; color:#fff; font-size:.85rem; font-weight:700;
+}
+.db-chat-seldel:disabled { background:var(--iv2); color:var(--hint); cursor:not-allowed }
+
+/* ── blocked banner ── */
+.db-chat-banner {
+  flex-shrink:0; display:flex; align-items:center; justify-content:center; gap:.7rem; flex-wrap:wrap;
+  padding:.85rem .8rem; border-top:1px solid var(--bd);
+  background:var(--iv2); color:var(--muted); font-size:.82rem; text-align:center;
+}
+.db-chat-banner button {
+  padding:.4rem .9rem; border-radius:999px; border:none; cursor:pointer; font-family:inherit;
+  background:var(--gr2); color:#fff; font-size:.78rem; font-weight:700;
+}
+.db-chat-banner button:disabled { opacity:.6; cursor:default }
+
+/* ── delete action sheet ── */
+.db-chat-sheet-ov {
+  position:absolute; inset:0; z-index:204; background:rgba(20,30,24,.32);
+  -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+}
+.db-chat-sheet {
+  position:absolute; left:12px; right:12px; bottom:12px; z-index:205;
+  background:#fff; border:1px solid var(--bd); border-radius:18px; padding:.7rem;
+  box-shadow:0 20px 50px rgba(28,63,42,.22);
+  display:flex; flex-direction:column; gap:.45rem;
+  animation:db-sheet-up .22s cubic-bezier(.4,0,.2,1);
+}
+@keyframes db-sheet-up { from { transform:translateY(16px); opacity:0 } to { transform:none; opacity:1 } }
+.db-chat-sheet-title { font-weight:700; font-size:.9rem; color:var(--txt); padding:.3rem .4rem .1rem }
+.db-chat-sheet-btn {
+  display:flex; flex-direction:column; align-items:flex-start; gap:1px;
+  width:100%; padding:.6rem .8rem; border-radius:12px; cursor:pointer; font-family:inherit;
+  background:var(--iv2); border:1px solid var(--bd); color:var(--txt); font-size:.86rem; font-weight:700;
+}
+.db-chat-sheet-btn:hover { background:var(--iv) }
+.db-chat-sheet-btn.danger { background:rgba(192,73,47,.07); border-color:rgba(192,73,47,.25); color:#C0492F }
+.db-chat-sheet-btn.danger:hover { background:rgba(192,73,47,.12) }
+.db-chat-sheet-btn.ghost { background:none; border:none; align-items:center; color:var(--muted); font-weight:600 }
+.db-chat-sheet-btn:disabled { opacity:.6; cursor:default }
+.db-chat-sheet-sub { font-size:.7rem; font-weight:500; color:var(--hint) }
+.db-chat-sheet-btn.danger .db-chat-sheet-sub { color:rgba(192,73,47,.7) }
+
+/* ── toast ── */
+.db-chat-notice {
+  position:absolute; left:50%; bottom:78px; transform:translateX(-50%); z-index:206;
+  background:var(--gr); color:#fff; font-size:.8rem; font-weight:600;
+  padding:.5rem .9rem; border-radius:999px; box-shadow:0 12px 30px rgba(28,63,42,.3);
+  white-space:nowrap; animation:db-sheet-up .2s ease;
+}
+.db-chat-notice.err { background:#C0492F }
+
 /* ── mobile bottom navigation (app-style) — hidden on desktop ── */
 .db-bottomnav, .db-sheet, .db-sheet-overlay { display:none }
 

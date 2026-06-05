@@ -64,7 +64,17 @@ export const messageApi = {
   edit: (msgId: string, body: string) =>
     api.patch(`/api/v1/messages/msg/${msgId}`, { body }),
   delete: (msgId: string) => api.delete(`/api/v1/messages/msg/${msgId}`),
+  // bulk: "delete for me" (hide) vs "unsend for everyone" (own messages)
+  bulkHide: (ids: string[]) => api.post('/api/v1/messages/bulk/hide', { ids }),
+  bulkUnsend: (ids: string[]) => api.post('/api/v1/messages/bulk/unsend', { ids }),
   getUnreadCount: () => api.get('/api/v1/messages/unread/count'),
+}
+
+export const blockApi = {
+  list: () => api.get('/api/v1/blocks'),
+  status: (userId: string) => api.get(`/api/v1/blocks/status/${userId}`),
+  block: (userId: string) => api.post(`/api/v1/blocks/${userId}`),
+  unblock: (userId: string) => api.delete(`/api/v1/blocks/${userId}`),
 }
 
 export const commentApi = {

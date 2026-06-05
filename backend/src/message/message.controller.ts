@@ -25,6 +25,26 @@ export class MessageController {
     return this.svc.getOrCreateConversation(me.id, userId)
   }
 
+  // POST /api/v1/messages/bulk/hide  — "delete for me" (hide from my view)
+  @Post('bulk/hide')
+  @HttpCode(HttpStatus.OK)
+  bulkHide(
+    @CurrentUser() me: { id: string },
+    @Body() body: { ids: string[] },
+  ) {
+    return this.svc.bulkHide(me.id, body?.ids ?? [])
+  }
+
+  // POST /api/v1/messages/bulk/unsend  — "unsend for everyone" (own messages)
+  @Post('bulk/unsend')
+  @HttpCode(HttpStatus.OK)
+  bulkUnsend(
+    @CurrentUser() me: { id: string },
+    @Body() body: { ids: string[] },
+  ) {
+    return this.svc.bulkUnsend(me.id, body?.ids ?? [])
+  }
+
   // GET /api/v1/messages/:conversationId
   @Get(':conversationId')
   getMessages(

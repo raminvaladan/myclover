@@ -10,6 +10,7 @@ import { NotificationModule } from './notification/notification.module';
 import { FollowModule } from './follow/follow.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 import { MessageModule } from './message/message.module';
+import { BlockModule } from './block/block.module';
 import { CommentModule } from './comment/comment.module';
 import { WalletModule } from './wallet/wallet.module';
 import { AdminFinanceModule } from './admin-finance/admin-finance.module';
@@ -27,6 +28,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     FollowModule,
     SubscriptionModule,
     MessageModule,
+    BlockModule,
     CommentModule,
     WalletModule,
     AdminFinanceModule,

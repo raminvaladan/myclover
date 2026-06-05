@@ -4,6 +4,9 @@ import {
 } from '@nestjs/common'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
+import { BlockService } from '../block/block.service'
+
+const MAX_BULK = 200
 
 @Injectable()
 export class MessageService {
@@ -11,6 +14,7 @@ export class MessageService {
 
   constructor(
     @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient,
+    private readonly blocks: BlockService,
   ) {}
 
   async getOrCreateConversation(myId: string, otherUserId: string) {
@@ -20,6 +24,13 @@ export class MessageService {
     const { data: other } = await this.supabase
       .from('users').select('id, username').eq('id', otherUserId).single()
     if (!other) throw new NotFoundException('کاربر پیدا نشد')
+
+    // block gate: can't start a conversation if either side has blocked the other
+    const status = await this.blocks.getStatus(myId, otherUserId)
+    if (status.blocking)
+      throw new ForbiddenException('این کاربر رو بلاک کردی. برای پیام دادن اول از بلاک خارجش کن.')
+    if (status.blocked_by)
+      throw new ForbiddenException('این کاربر اجازهٔ پیام دادن به تو رو نداده.')
 
     const { data: existing } = await this.supabase
       .from('conversations')
@@ -98,6 +109,22 @@ export class MessageService {
     const { data, error } = await query
     if (error) throw new BadRequestException(error.message)
 
+    const rows = (data ?? []) as any[]
+
+    // hide messages this user has "deleted for me"
+    let visible = rows
+    if (rows.length > 0) {
+      const { data: hidden } = await this.supabase
+        .from('message_hidden')
+        .select('message_id')
+        .eq('user_id', myId)
+        .in('message_id', rows.map((m) => m.id))
+      if (hidden && hidden.length > 0) {
+        const hiddenSet = new Set(hidden.map((h: any) => h.message_id))
+        visible = rows.filter((m) => !hiddenSet.has(m.id))
+      }
+    }
+
     // mark as read
     await this.supabase
       .from('messages')
@@ -106,14 +133,18 @@ export class MessageService {
       .eq('is_read', false)
       .neq('sender_id', myId)
 
-    return (data ?? []).reverse()
+    return visible.reverse()
   }
 
   async sendMessage(myId: string, conversationId: string, body: string) {
-    await this.assertParticipant(myId, conversationId)
+    const otherId = await this.assertParticipant(myId, conversationId)
     const trimmed = body?.trim()
     if (!trimmed || trimmed.length > 2000)
       throw new BadRequestException('متن پیام نامعتبر است')
+
+    // block gate: no new messages while a block exists in either direction
+    if (otherId && await this.blocks.areBlocked(myId, otherId))
+      throw new ForbiddenException('این گفتگو بسته شده — یکی از طرفین دیگری رو بلاک کرده.')
 
     const { data, error } = await this.supabase
       .from('messages')
@@ -151,6 +182,51 @@ export class MessageService {
     return data
   }
 
+  // ─── Bulk: "delete for me" (hide selected messages from my own view only) ───
+  async bulkHide(myId: string, ids: string[]) {
+    const clean = [...new Set((ids ?? []).filter(Boolean))].slice(0, MAX_BULK)
+    if (clean.length === 0) return { hidden: 0 }
+
+    // only allow hiding messages from conversations I'm a participant of
+    const { data: rows } = await this.supabase
+      .from('messages')
+      .select('id, conversation:conversation_id ( participant1, participant2 )')
+      .in('id', clean)
+
+    const allowed = (rows ?? [])
+      .filter((r: any) => r.conversation?.participant1 === myId || r.conversation?.participant2 === myId)
+      .map((r: any) => r.id)
+
+    if (allowed.length === 0) return { hidden: 0 }
+
+    const { error } = await this.supabase
+      .from('message_hidden')
+      .upsert(
+        allowed.map((message_id: string) => ({ user_id: myId, message_id })),
+        { onConflict: 'user_id,message_id', ignoreDuplicates: true },
+      )
+
+    if (error) throw new BadRequestException('خطا در حذف پیام‌ها')
+    return { hidden: allowed.length }
+  }
+
+  // ─── Bulk: "unsend for everyone" (soft-delete my own messages) ──────────────
+  async bulkUnsend(myId: string, ids: string[]) {
+    const clean = [...new Set((ids ?? []).filter(Boolean))].slice(0, MAX_BULK)
+    if (clean.length === 0) return { unsent: 0 }
+
+    const { data, error } = await this.supabase
+      .from('messages')
+      .update({ deleted_at: new Date().toISOString(), body: '🗑 Deleted message' })
+      .in('id', clean)
+      .eq('sender_id', myId)
+      .is('deleted_at', null)
+      .select('id')
+
+    if (error) throw new BadRequestException('خطا در حذف پیام‌ها')
+    return { unsent: (data ?? []).length }
+  }
+
   async getUnreadCount(myId: string): Promise<{ count: number }> {
     const { data: convs } = await this.supabase
       .from('conversations').select('id')
@@ -168,13 +244,14 @@ export class MessageService {
     return { count: count ?? 0 }
   }
 
-  private async assertParticipant(userId: string, convId: string) {
+  // Returns the OTHER participant's id (or null) after asserting access.
+  private async assertParticipant(userId: string, convId: string): Promise<string | null> {
     const { data } = await this.supabase
-      .from('conversations').select('id').eq('id', convId)
+      .from('conversations').select('participant1, participant2').eq('id', convId)
       .or(`participant1.eq.${userId},participant2.eq.${userId}`)
       .maybeSingle()
     if (!data) throw new ForbiddenException('دسترسی ندارید')
-    return data
+    return data.participant1 === userId ? data.participant2 : data.participant1
   }
 
   private async assertOwner(userId: string, messageId: string) {
