@@ -156,12 +156,15 @@ func (s *WalletService) GenerateLotteryWallet(ctx context.Context, lotteryID str
 		UpdatedAt:       now(),
 	}
 
-	// ذخیره در DB با user_id = NULL
-	if s.walletRepo != nil {
-		if err := s.walletRepo.Create(ctx, wallet); err != nil {
-			s.logger.Warn("failed to store lottery wallet in DB", zap.Error(err))
-			// ادامه بده — address رو برمیگردونیم حتی اگه DB fail شد
-		}
+	// A lottery/platform wallet MUST be persisted — otherwise its encrypted seed is
+	// lost and any funds later sent to this address can never be signed for (a money
+	// trap). Fail hard instead of returning an unsaveable wallet, so lottery creation
+	// is refused cleanly when the DB is unavailable rather than silently broken.
+	if s.walletRepo == nil {
+		return nil, fmt.Errorf("database not connected — refusing to create an unsaveable lottery wallet")
+	}
+	if err := s.walletRepo.Create(ctx, wallet); err != nil {
+		return nil, fmt.Errorf("persist lottery wallet: %w", err)
 	}
 
 	s.logger.Info("Lottery TRON wallet generated & stored",
