@@ -67,6 +67,8 @@ export const messageApi = {
   // bulk: "delete for me" (hide) vs "unsend for everyone" (own messages)
   bulkHide: (ids: string[]) => api.post('/api/v1/messages/bulk/hide', { ids }),
   bulkUnsend: (ids: string[]) => api.post('/api/v1/messages/bulk/unsend', { ids }),
+  // inbox: "delete chat" for me (hide selected conversations)
+  clearConversations: (ids: string[]) => api.post('/api/v1/messages/bulk/clear-conversations', { ids }),
   getUnreadCount: () => api.get('/api/v1/messages/unread/count'),
 }
 

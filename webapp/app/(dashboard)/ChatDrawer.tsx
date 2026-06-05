@@ -65,6 +65,10 @@ export default function ChatDrawer({
   const [blockStatus, setBlockStatus] = useState<BlockStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ msg: string; ok: boolean } | null>(null)
+  // inbox: multi-select + delete chat
+  const [convSelect, setConvSelect] = useState(false)
+  const [selectedConvs, setSelectedConvs] = useState<Set<string>>(new Set())
+  const [confirmConvDel, setConfirmConvDel] = useState(false)
 
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -115,6 +119,7 @@ export default function ChatDrawer({
   const openConversation = useCallback(async (convId: string, other: { id: string; username: string }) => {
     setSearching(false)
     setMenuOpen(false); setSelectMode(false); setSelected(new Set()); setConfirmDel(false); setBlockStatus(null)
+    setConvSelect(false); setSelectedConvs(new Set()); setConfirmConvDel(false)
     setActiveConvId(convId)
     activeConvIdRef.current = convId
     setActiveOther(other)
@@ -220,13 +225,15 @@ export default function ChatDrawer({
       if (e.key !== 'Escape') return
       if (menuOpen) setMenuOpen(false)
       else if (confirmDel) setConfirmDel(false)
+      else if (confirmConvDel) setConfirmConvDel(false)
       else if (selectMode) { setSelectMode(false); setSelected(new Set()) }
+      else if (convSelect) { setConvSelect(false); setSelectedConvs(new Set()) }
       else onClose()
     }
     document.addEventListener('keydown', h)
     return () => document.removeEventListener('keydown', h)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, onClose, menuOpen, selectMode, confirmDel])
+  }, [open, onClose, menuOpen, selectMode, confirmDel, convSelect, confirmConvDel])
 
   const handleSend = async () => {
     if (!input.trim() || !activeConvId || sending) return
@@ -317,6 +324,24 @@ export default function ChatDrawer({
 
   const blocked = !!blockStatus && (blockStatus.blocking || blockStatus.blocked_by)
 
+  // ── inbox: select & delete whole chats (per-user "delete chat") ─────────────
+  const enterConvSelect = () => { setConvSelect(true); setSelectedConvs(new Set()) }
+  const exitConvSelect = () => { setConvSelect(false); setSelectedConvs(new Set()); setConfirmConvDel(false) }
+  const toggleConv = (id: string) => {
+    setSelectedConvs(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  }
+  const handleClearConvs = async () => {
+    const ids = [...selectedConvs]
+    if (!ids.length) return
+    setBusy(true)
+    try {
+      await messageApi.clearConversations(ids)
+      setConversations(prev => prev.filter(c => !selectedConvs.has(c.id)))
+      notify(`${ids.length} chat${ids.length > 1 ? 's' : ''} deleted`)
+    } catch { notify('Could not delete', false) }
+    finally { setBusy(false); setConfirmConvDel(false); exitConvSelect() }
+  }
+
   const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const fmtDay = (iso: string) => {
     const d = new Date(iso), today = new Date()
@@ -387,12 +412,26 @@ export default function ChatDrawer({
               <span className="db-chat-title">New chat</span>
               <button className="db-chat-icbtn close" onClick={onClose} aria-label="Close">✕</button>
             </>
+          ) : convSelect ? (
+            <>
+              <button className="db-chat-icbtn" onClick={exitConvSelect} aria-label="Cancel">✕</button>
+              <span className="db-chat-name">{selectedConvs.size} selected</span>
+              <button className="db-chat-new" style={{ marginLeft: 'auto' }}
+                onClick={() => setSelectedConvs(new Set(conversations.map(c => c.id)))}>Select all</button>
+            </>
           ) : (
             <>
               <span className="db-chat-title">Messages</span>
               {totalUnread > 0 && <span className="db-chat-badge">{totalUnread}</span>}
-              <button className="db-chat-new" onClick={() => { setSearching(true); setSearchResults([]) }}>+ New</button>
-              <button className="db-chat-icbtn close" onClick={onClose} aria-label="Close">✕</button>
+              <div className="db-chat-menuwrap" style={{ gap: '.35rem' }}>
+                {conversations.length > 0 && (
+                  <button className="db-chat-icbtn" onClick={enterConvSelect} aria-label="Select chats" title="Select chats">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+                  </button>
+                )}
+                <button className="db-chat-new" style={{ margin: 0 }} onClick={() => { setSearching(true); setSearchResults([]) }}>+ New</button>
+                <button className="db-chat-icbtn" onClick={onClose} aria-label="Close">✕</button>
+              </div>
             </>
           )}
         </div>
@@ -425,6 +464,7 @@ export default function ChatDrawer({
 
           {/* INBOX */}
           {!searching && !activeConvId && (
+            <>
             <div className="db-chat-inbox">
               {loadingConvs ? (
                 <div className="db-chat-empty">💬<br />Loading…</div>
@@ -435,8 +475,12 @@ export default function ChatDrawer({
                   <div>Tap “+ New” to start chatting with someone</div>
                 </div>
               ) : conversations.map(conv => (
-                <div key={conv.id} className={`db-chat-conv ${conv.unread_count > 0 ? 'unread' : ''}`}
-                  onClick={() => openConversation(conv.id, conv.other_user)}>
+                <div key={conv.id}
+                  className={`db-chat-conv ${conv.unread_count > 0 ? 'unread' : ''} ${convSelect ? 'selmode' : ''} ${selectedConvs.has(conv.id) ? 'sel' : ''}`}
+                  onClick={() => convSelect ? toggleConv(conv.id) : openConversation(conv.id, conv.other_user)}>
+                  {convSelect && (
+                    <span className={`db-chat-selcircle ${selectedConvs.has(conv.id) ? 'on' : ''}`}>{selectedConvs.has(conv.id) ? '✓' : ''}</span>
+                  )}
                   <div className="db-chat-av">{conv.other_user?.username?.[0]?.toUpperCase() ?? '?'}</div>
                   <div className="db-chat-convtxt">
                     <div className="db-chat-convtop">
@@ -456,6 +500,15 @@ export default function ChatDrawer({
                 </div>
               ))}
             </div>
+            {convSelect && (
+              <div className="db-chat-selbar">
+                <button className="db-chat-selcancel" onClick={exitConvSelect}>Cancel</button>
+                <button className="db-chat-seldel" disabled={selectedConvs.size === 0 || busy} onClick={() => setConfirmConvDel(true)}>
+                  🗑 Delete{selectedConvs.size ? ` (${selectedConvs.size})` : ''}
+                </button>
+              </div>
+            )}
+            </>
           )}
 
           {/* CHAT VIEW */}
@@ -579,6 +632,21 @@ export default function ChatDrawer({
                 </button>
               )}
               <button className="db-chat-sheet-btn ghost" onClick={() => setConfirmDel(false)} disabled={busy}>Cancel</button>
+            </div>
+          </>
+        )}
+
+        {/* delete chat (whole conversation) confirm */}
+        {confirmConvDel && (
+          <>
+            <div className="db-chat-sheet-ov" onClick={() => !busy && setConfirmConvDel(false)} />
+            <div className="db-chat-sheet">
+              <div className="db-chat-sheet-title">Delete {selectedConvs.size} chat{selectedConvs.size > 1 ? 's' : ''}?</div>
+              <button className="db-chat-sheet-btn danger" onClick={handleClearConvs} disabled={busy}>
+                <span>Delete for me</span>
+                <span className="db-chat-sheet-sub">Removes from your inbox · the other person keeps their copy</span>
+              </button>
+              <button className="db-chat-sheet-btn ghost" onClick={() => setConfirmConvDel(false)} disabled={busy}>Cancel</button>
             </div>
           </>
         )}

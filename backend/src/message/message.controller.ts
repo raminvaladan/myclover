@@ -45,6 +45,16 @@ export class MessageController {
     return this.svc.bulkUnsend(me.id, body?.ids ?? [])
   }
 
+  // POST /api/v1/messages/bulk/clear-conversations  — "delete chat" for me
+  @Post('bulk/clear-conversations')
+  @HttpCode(HttpStatus.OK)
+  clearConversations(
+    @CurrentUser() me: { id: string },
+    @Body() body: { ids: string[] },
+  ) {
+    return this.svc.clearConversations(me.id, body?.ids ?? [])
+  }
+
   // GET /api/v1/messages/:conversationId
   @Get(':conversationId')
   getMessages(

@@ -81,21 +81,47 @@ export class MessageService {
       }
     }
 
-    return (data ?? []).map((c: any) => {
-      const other = c.participant1 === myId ? c.p2 : c.p1
-      return {
-        id: c.id,
-        other_user: other,
-        last_message: c.last_message,
-        last_message_at: c.last_message_at,
-        created_at: c.created_at,
-        unread_count: unreadMap[c.id] ?? 0,
-      }
-    })
+    // conversations this user "deleted" stay hidden until a newer message arrives
+    const clearMap: Record<string, string> = {}
+    if (convIds.length > 0) {
+      const { data: clears } = await this.supabase
+        .from('conversation_clears')
+        .select('conversation_id, cleared_at')
+        .eq('user_id', myId)
+        .in('conversation_id', convIds)
+      for (const c of (clears ?? [])) clearMap[c.conversation_id] = c.cleared_at
+    }
+
+    return (data ?? [])
+      .filter((c: any) => {
+        const cleared = clearMap[c.id]
+        if (!cleared) return true
+        if (!c.last_message_at) return false
+        return new Date(c.last_message_at).getTime() > new Date(cleared).getTime()
+      })
+      .map((c: any) => {
+        const other = c.participant1 === myId ? c.p2 : c.p1
+        return {
+          id: c.id,
+          other_user: other,
+          last_message: c.last_message,
+          last_message_at: c.last_message_at,
+          created_at: c.created_at,
+          unread_count: unreadMap[c.id] ?? 0,
+        }
+      })
   }
 
   async getMessages(myId: string, conversationId: string, cursor?: string) {
     await this.assertParticipant(myId, conversationId)
+
+    // if this user "deleted" the chat, only show messages created after that point
+    const { data: clearRow } = await this.supabase
+      .from('conversation_clears')
+      .select('cleared_at')
+      .eq('user_id', myId)
+      .eq('conversation_id', conversationId)
+      .maybeSingle()
 
     let query = this.supabase
       .from('messages')
@@ -104,6 +130,7 @@ export class MessageService {
       .order('created_at', { ascending: false })
       .limit(40) as any
 
+    if (clearRow?.cleared_at) query = query.gt('created_at', clearRow.cleared_at)
     if (cursor) query = query.lt('created_at', cursor)
 
     const { data, error } = await query
@@ -225,6 +252,35 @@ export class MessageService {
 
     if (error) throw new BadRequestException('خطا در حذف پیام‌ها')
     return { unsent: (data ?? []).length }
+  }
+
+  // ─── "Delete chat" for me: hide selected conversations from my own inbox ────
+  async clearConversations(myId: string, ids: string[]) {
+    const clean = [...new Set((ids ?? []).filter(Boolean))].slice(0, MAX_BULK)
+    if (clean.length === 0) return { cleared: 0 }
+
+    // only allow clearing conversations I'm a participant of
+    const { data: rows } = await this.supabase
+      .from('conversations')
+      .select('id, participant1, participant2')
+      .in('id', clean)
+
+    const allowed = (rows ?? [])
+      .filter((c: any) => c.participant1 === myId || c.participant2 === myId)
+      .map((c: any) => c.id)
+
+    if (allowed.length === 0) return { cleared: 0 }
+
+    const now = new Date().toISOString()
+    const { error } = await this.supabase
+      .from('conversation_clears')
+      .upsert(
+        allowed.map((conversation_id: string) => ({ user_id: myId, conversation_id, cleared_at: now })),
+        { onConflict: 'user_id,conversation_id' },
+      )
+
+    if (error) throw new BadRequestException('خطا در حذف گفتگوها')
+    return { cleared: allowed.length }
   }
 
   async getUnreadCount(myId: string): Promise<{ count: number }> {

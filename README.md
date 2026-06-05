@@ -54,7 +54,7 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 
 ### Accounts & social
 - Profiles with avatars, bios, and follower/following graphs
-- Real‑time notifications, direct messaging (with user blocking & bulk message deletion), and per‑lottery comments
+- Real‑time notifications, direct messaging (with user blocking, plus bulk message and chat deletion), and per‑lottery comments
 - Points and referral rewards
 
 ### Subscriptions
