@@ -186,13 +186,17 @@ export class LotteryService {
     if (!balanceCheck.has_enough_usdt)
       throw new BadRequestException(`Insufficient USDT: you have ${balanceCheck.usdt_balance.toFixed(2)}, need ${ticketPriceUSDT.toFixed(2)} USDT`)
 
-    const PLATFORM_FEE_WALLET_ID = process.env.PLATFORM_FEE_WALLET_ID || ''
-    const PLATFORM_FEE_WALLET_ADDRESS = process.env.PLATFORM_FEE_WALLET_ADDRESS || ''
-    if (PLATFORM_FEE_WALLET_ID && balanceCheck.trx_balance < 10) {
+    // Gas top-up for the buyer comes from the active gas wallet (registry → env fallback).
+    const gasReg = await this.supabase
+      .from('platform_wallets').select('wallet_id, address')
+      .eq('role', 'gas').eq('is_active', true).maybeSingle()
+    const GAS_WALLET_ID = gasReg.data?.wallet_id || process.env.PLATFORM_FEE_WALLET_ID || ''
+    const GAS_WALLET_ADDRESS = gasReg.data?.address || process.env.PLATFORM_FEE_WALLET_ADDRESS || ''
+    if (GAS_WALLET_ID && balanceCheck.trx_balance < 10) {
       try {
         await this.walletCall('/transfer/trx', {
-          from_wallet_id: PLATFORM_FEE_WALLET_ID,
-          from_wallet_address: PLATFORM_FEE_WALLET_ADDRESS,
+          from_wallet_id: GAS_WALLET_ID,
+          from_wallet_address: GAS_WALLET_ADDRESS,
           to_address: userWallet.deposit_address,
           amount_sun: 3_000_000,
         })

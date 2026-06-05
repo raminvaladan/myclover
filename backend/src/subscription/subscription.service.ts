@@ -40,6 +40,18 @@ export class SubscriptionService {
     return res.json()
   }
 
+  /** Active platform wallet for a role from the registry (null → caller falls back to env). */
+  private async getActiveWallet(role: 'gas' | 'platform_fee'): Promise<{ wallet_id: string; address: string } | null> {
+    const { data } = await this.supabase
+      .from('platform_wallets')
+      .select('wallet_id, address')
+      .eq('role', role)
+      .eq('is_active', true)
+      .maybeSingle()
+    if (!data?.wallet_id || !data?.address) return null
+    return { wallet_id: data.wallet_id, address: data.address }
+  }
+
   // ─── وضعیت اشتراک ────────────────────────────────────────────────────────
   async getStatus(userId: string) {
     const { data: sub } = await this.supabase
@@ -81,7 +93,14 @@ export class SubscriptionService {
 
   // ─── خرید اشتراک Pro ─────────────────────────────────────────────────────
   async purchasePro(userId: string) {
-    if (!this.PLATFORM_WALLET_ADDRESS || !this.PLATFORM_WALLET_ID)
+    // Pro income → active platform_fee wallet; user gas top-up → active gas wallet.
+    // Both fall back to the env wallet for back-compat (before a fee wallet exists).
+    const feeReg = await this.getActiveWallet('platform_fee')
+    const gasReg = await this.getActiveWallet('gas')
+    const feeWalletAddress = feeReg?.address || this.PLATFORM_WALLET_ADDRESS
+    const gasWalletId = gasReg?.wallet_id || this.PLATFORM_WALLET_ID
+    const gasWalletAddress = gasReg?.address || this.PLATFORM_WALLET_ADDRESS
+    if (!feeWalletAddress || !gasWalletId)
       throw new BadRequestException('Platform wallet not configured')
 
     const { data: userWallet, error: walletErr } = await this.supabase
@@ -108,8 +127,8 @@ export class SubscriptionService {
     if ((balanceCheck.trx_balance ?? 0) < 10) {
       try {
         await this.walletCall('/transfer/trx', {
-          from_wallet_id: this.PLATFORM_WALLET_ID,
-          from_wallet_address: this.PLATFORM_WALLET_ADDRESS,
+          from_wallet_id: gasWalletId,
+          from_wallet_address: gasWalletAddress,
           to_address: userWallet.deposit_address,
           amount_sun: 3_000_000,
         })
@@ -122,7 +141,7 @@ export class SubscriptionService {
     const transfer = await this.walletCall('/transfer/usdt', {
       from_wallet_id: userWallet.id,
       from_wallet_address: userWallet.deposit_address,
-      to_address: this.PLATFORM_WALLET_ADDRESS,
+      to_address: feeWalletAddress,
       amount_usdt: 20,
     })
 
@@ -153,7 +172,7 @@ export class SubscriptionService {
         currency: 'USDT',
         network: 'tron_nile',
         from_address: userWallet.deposit_address,
-        to_address: this.PLATFORM_WALLET_ADDRESS,
+        to_address: feeWalletAddress,
         tx_hash: transfer.tx_hash,
         note: '⭐ Pro Subscription — 30 days',
         balance_before: balanceBefore,
