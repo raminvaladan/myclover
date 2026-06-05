@@ -193,7 +193,7 @@ export interface UserDetail {
     withdrawalsUsdt: number
   }
   pro: { active: boolean; expiresAt: string | null } | null
-  lotteries: { id: string; title: string; status: string; collectedUsdt: number; ticketsSold: number; endsAt: string | null; createdAt: string }[]
+  lotteries: { id: string; title: string; status: string; collectedUsdt: number; ticketPriceUsdt: number; ticketsSold: number; endsAt: string | null; createdAt: string }[]
   participations: { lotteryId: string; title: string; tickets: number; spentUsdt: number; status: string }[]
   wins: { id: string; lotteryId: string; title: string; place: number; prizeUsdt: number; paid: boolean; wonAt: string }[]
   transactions: { id: string; type: string; status: string; amount: number; currency: string; txHash: string | null; createdAt: string }[]
@@ -301,6 +301,7 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
     pro: sub ? { active: proActive, expiresAt: sub.expires_at } : null,
     lotteries: lotteries.map((l) => ({
       id: l.id, title: l.title, status: l.status, collectedUsdt: toUnit(l.total_collected),
+      ticketPriceUsdt: toUnit(l.ticket_price),
       ticketsSold: Number(l.tickets_sold || 0), endsAt: l.ends_at, createdAt: l.created_at,
     })),
     participations,

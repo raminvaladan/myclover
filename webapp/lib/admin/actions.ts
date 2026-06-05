@@ -21,10 +21,10 @@ const BUCKET = 'avatars'
 const AVATAR_MAX = 2 * 1024 * 1024
 const AVATAR_MIME = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif']
 
-async function audit(adminId: string, action: string, targetId: string, metadata: Record<string, unknown> = {}) {
+async function audit(adminId: string, action: string, targetId: string, metadata: Record<string, unknown> = {}, resource = 'user') {
   try {
     await createAdminClient().from('audit_logs').insert({
-      user_id: adminId, action, resource: 'user', resource_id: targetId, metadata,
+      user_id: adminId, action, resource, resource_id: targetId, metadata,
     })
   } catch { /* never let audit failure break the action */ }
 }
@@ -254,5 +254,94 @@ export async function adminForceLogout(userId: string): Promise<ActionResult> {
   const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: userId })
   if (error) return { ok: false, error: error.message }
   await audit(admin.id, 'user.force_logout', userId, {})
+  return { ok: true }
+}
+
+/* ───────────────── messaging ───────────────── */
+
+export interface AdminMessage { id: string; body: string; mine: boolean; sender: string; createdAt: string; deleted: boolean }
+export type MessagesResult = { ok: true; messages: AdminMessage[] } | { ok: false; error: string }
+
+const oneOf = <T,>(v: T | T[] | null): T | null => Array.isArray(v) ? v[0] ?? null : v ?? null
+
+/** Send a message from the admin to a user (find-or-create the 1:1 conversation). */
+export async function adminMessageUser(userId: string, bodyRaw: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const body = bodyRaw.trim()
+  if (!body) return { ok: false, error: 'Message is empty' }
+  if (body.length > 2000) return { ok: false, error: 'Message too long (max 2000 chars)' }
+  if (userId === admin.id) return { ok: false, error: 'Cannot message yourself' }
+
+  const db = createAdminClient()
+  const { data: existing } = await db.from('conversations').select('id')
+    .or(`and(participant1.eq.${admin.id},participant2.eq.${userId}),and(participant1.eq.${userId},participant2.eq.${admin.id})`)
+    .maybeSingle()
+
+  let convId = existing?.id
+  if (!convId) {
+    const { data: created, error } = await db.from('conversations')
+      .insert({ participant1: admin.id, participant2: userId }).select('id').single()
+    if (error) return { ok: false, error: error.message }
+    convId = created.id
+  }
+
+  const { error: msgErr } = await db.from('messages').insert({ conversation_id: convId, sender_id: admin.id, body })
+  if (msgErr) return { ok: false, error: msgErr.message }
+  await db.from('conversations').update({ last_message: body, last_message_at: new Date().toISOString() }).eq('id', convId)
+  await audit(admin.id, 'user.message_sent', userId, { conversationId: convId })
+  refresh(userId)
+  return { ok: true }
+}
+
+/** Read a full conversation thread (admin oversight of a user's DMs). */
+export async function adminGetMessages(conversationId: string): Promise<MessagesResult> {
+  const admin = await requireAdmin()
+  const { data, error } = await createAdminClient().from('messages')
+    .select('id, body, sender_id, created_at, deleted_at, sender:users!messages_sender_id_fkey(username, display_name)')
+    .eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(300)
+  if (error) return { ok: false, error: error.message }
+  const messages: AdminMessage[] = (data || []).map((m: any) => {
+    const s = oneOf(m.sender)
+    return {
+      id: m.id, body: m.deleted_at ? '(deleted)' : m.body, mine: m.sender_id === admin.id,
+      sender: s?.display_name || s?.username || '—', createdAt: m.created_at, deleted: !!m.deleted_at,
+    }
+  })
+  return { ok: true, messages }
+}
+
+/* ───────────────── lottery edit ───────────────── */
+
+export async function adminUpdateLottery(
+  lotteryId: string,
+  creatorId: string,
+  fields: { title?: string; ticketPriceUsdt?: number; endsAt?: string | null }
+): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const patch: Record<string, unknown> = {}
+
+  if (fields.title !== undefined) {
+    const t = fields.title.trim()
+    if (!t) return { ok: false, error: 'Title cannot be empty' }
+    patch.title = t
+  }
+  if (fields.ticketPriceUsdt !== undefined) {
+    if (isNaN(fields.ticketPriceUsdt) || fields.ticketPriceUsdt < 0) return { ok: false, error: 'Invalid ticket price' }
+    patch.ticket_price = Math.round(fields.ticketPriceUsdt * 1_000_000)
+  }
+  if (fields.endsAt !== undefined) {
+    if (fields.endsAt === null || fields.endsAt === '') patch.ends_at = null
+    else {
+      const d = new Date(fields.endsAt)
+      if (isNaN(d.getTime())) return { ok: false, error: 'Invalid date' }
+      patch.ends_at = d.toISOString()
+    }
+  }
+  if (Object.keys(patch).length === 0) return { ok: false, error: 'Nothing to update' }
+
+  const { error } = await createAdminClient().from('lotteries').update(patch).eq('id', lotteryId)
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, 'lottery.edit', lotteryId, patch, 'lottery')
+  refresh(creatorId)
   return { ok: true }
 }

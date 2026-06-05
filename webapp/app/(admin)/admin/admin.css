@@ -327,6 +327,29 @@ select.adm-input { cursor:pointer }
 .adm-statusline b.on { color:var(--gr2) }
 .adm-statusline b.off { color:var(--err) }
 
+/* ── messages ── */
+.adm-composer { display:flex; gap:.5rem; align-items:flex-end; margin-bottom:.8rem }
+.adm-composer .adm-textarea { flex:1 }
+.adm-composer .adm-btn { flex-shrink:0 }
+.adm-convlist { display:flex; flex-direction:column; gap:.4rem }
+.adm-conv { border:1px solid var(--bd); border-radius:11px; overflow:hidden }
+.adm-conv-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:.6rem; align-items:center; width:100%; text-align:left; padding:.55rem .7rem; background:var(--card); border:none; cursor:pointer; font-family:inherit; font-size:.82rem; color:var(--txt) }
+.adm-conv-row:hover { background:rgba(46,107,80,.04) }
+.adm-conv-with { font-weight:600; white-space:nowrap }
+.adm-conv-last { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.adm-conv-when { font-size:.72rem; white-space:nowrap }
+.adm-conv-chev { color:var(--hint) }
+.adm-thread { display:flex; flex-direction:column; gap:.5rem; padding:.7rem; background:var(--iv); border-top:1px solid var(--bd); max-height:340px; overflow-y:auto }
+.adm-msg { max-width:80%; align-self:flex-start }
+.adm-msg.mine { align-self:flex-end; text-align:right }
+.adm-msg-meta { font-size:.66rem; color:var(--hint); margin-bottom:.15rem }
+.adm-msg-bubble { display:inline-block; padding:.45rem .7rem; border-radius:12px; font-size:.82rem; line-height:1.45; background:var(--card); border:1px solid var(--bd); color:var(--txt); text-align:left; white-space:pre-wrap; word-break:break-word }
+.adm-msg.mine .adm-msg-bubble { background:var(--gr); color:#fff; border-color:var(--gr) }
+.adm-msg-bubble.deleted { font-style:italic; color:var(--hint) }
+
+.adm-rowbtn { height:28px; padding:0 .65rem; border-radius:8px; border:1px solid var(--bd); background:var(--card); color:var(--txt); font-family:inherit; font-size:.74rem; font-weight:600; cursor:pointer }
+.adm-rowbtn:hover { border-color:var(--gr2); color:var(--gr) }
+
 /* ── responsive ── */
 @media (max-width:1100px) { .adm-kpis { grid-template-columns:repeat(2,1fr) } .adm-grid.three { grid-template-columns:1fr } }
 @media (max-width:900px) {

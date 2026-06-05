@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { getUserDetail } from '@/lib/admin/users'
 import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
 import UserActions from './UserActions'
+import UserMessages from './UserMessages'
+import EditLottery from './EditLottery'
 
 export const dynamic = 'force-dynamic'
 
@@ -132,15 +134,19 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         <div className="adm-panel-h"><h3>Lotteries created</h3><span>{num(d.lotteries.length)}</span></div>
         {d.lotteries.length === 0 ? <div className="adm-empty">None</div> : (
           <table className="adm-table">
-            <thead><tr><th>Title</th><th>Status</th><th style={{ textAlign: 'right' }}>Collected</th><th style={{ textAlign: 'right' }}>Tickets</th><th>Ends</th></tr></thead>
+            <thead><tr><th>Title</th><th>Status</th><th style={{ textAlign: 'right' }}>Price</th><th style={{ textAlign: 'right' }}>Collected</th><th style={{ textAlign: 'right' }}>Tickets</th><th>Ends</th><th></th></tr></thead>
             <tbody>
               {d.lotteries.map((l) => (
                 <tr key={l.id}>
                   <td><a className="adm-tlink" href={`/lottery/${l.id}`}>{l.title || 'Untitled'}</a></td>
                   <td><span className={`adm-pill ${l.status}`}>{l.status}</span></td>
+                  <td className="num">{usdt(l.ticketPriceUsdt)} <span className="muted">USDT</span></td>
                   <td className="num">{usdt(l.collectedUsdt)} <span className="muted">USDT</span></td>
                   <td className="num">{num(l.ticketsSold)}</td>
                   <td className="muted">{fmtDate(l.endsAt)}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <EditLottery lotteryId={l.id} creatorId={u.id} title={l.title} ticketPriceUsdt={l.ticketPriceUsdt} endsAt={l.endsAt} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -216,24 +222,8 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
       </div>
 
       <section className="adm-grid">
-        {/* ── conversations ── */}
-        <div className="adm-panel">
-          <div className="adm-panel-h"><h3>Conversations</h3><span>{num(d.conversations.length)}</span></div>
-          {d.conversations.length === 0 ? <div className="adm-empty">No messages</div> : (
-            <table className="adm-table">
-              <thead><tr><th>With</th><th>Last message</th><th>When</th></tr></thead>
-              <tbody>
-                {d.conversations.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.withId ? <Link className="adm-tlink" href={`/admin/users/${c.withId}`}>{c.withName}</Link> : c.withName}</td>
-                    <td className="muted" style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.lastMessage || '—'}</td>
-                    <td className="muted">{ago(c.lastMessageAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        {/* ── messages (composer + thread viewer) ── */}
+        <UserMessages userId={u.id} conversations={d.conversations} />
 
         {/* ── audit trail ── */}
         <div className="adm-panel">
