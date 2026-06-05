@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getUserDetail } from '@/lib/admin/users'
+import { getUserSessions } from '@/lib/admin/sessions'
 import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
 import UserActions from './UserActions'
 import UserMessages from './UserMessages'
+import UserSessions from './UserSessions'
 import EditLottery from './EditLottery'
 
 export const dynamic = 'force-dynamic'
@@ -21,7 +23,7 @@ function Stat({ label, value, unit, gold }: { label: string; value: string; unit
 
 export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const d = await getUserDetail(id)
+  const [d, sessions] = await Promise.all([getUserDetail(id), getUserSessions(id).catch(() => [])])
   if (!d) notFound()
   const { user: u, wallet, stats, pro } = d
   const name = u.display_name || u.username || 'Unnamed'
@@ -128,6 +130,9 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
           </div>
         </div>
       </section>
+
+      {/* ── sessions / devices ── */}
+      <UserSessions userId={u.id} sessions={sessions} />
 
       {/* ── lotteries created ── */}
       <div className="adm-panel adm-mb">

@@ -349,6 +349,15 @@ select.adm-input { cursor:pointer }
 
 .adm-rowbtn { height:28px; padding:0 .65rem; border-radius:8px; border:1px solid var(--bd); background:var(--card); color:var(--txt); font-family:inherit; font-size:.74rem; font-weight:600; cursor:pointer }
 .adm-rowbtn:hover { border-color:var(--gr2); color:var(--gr) }
+.adm-rowbtn:disabled { opacity:.5; cursor:default }
+.adm-rowbtn.danger { color:var(--err); border-color:rgba(192,73,47,.25) }
+.adm-rowbtn.danger:hover { border-color:var(--err); background:rgba(192,73,47,.06); color:var(--err) }
+
+/* ── sessions / devices ── */
+.adm-dev { display:flex; align-items:center; gap:.55rem }
+.adm-dev-ic { font-size:1.1rem; line-height:1; width:22px; text-align:center; flex-shrink:0 }
+.adm-dev-main { display:block; font-weight:600; color:var(--txt) }
+.adm-hint-line { margin-top:.7rem; font-size:.72rem; color:var(--hint) }
 
 /* ── responsive ── */
 @media (max-width:1100px) { .adm-kpis { grid-template-columns:repeat(2,1fr) } .adm-grid.three { grid-template-columns:1fr } }

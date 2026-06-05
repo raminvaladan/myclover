@@ -254,6 +254,27 @@ export async function adminForceLogout(userId: string): Promise<ActionResult> {
   const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: userId })
   if (error) return { ok: false, error: error.message }
   await audit(admin.id, 'user.force_logout', userId, {})
+  refresh(userId)
+  return { ok: true }
+}
+
+/** Terminate a single login session/device. */
+export async function adminTerminateSession(userId: string, sessionId: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient().rpc('admin_terminate_session', { p_session: sessionId })
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, 'user.session_terminate', userId, { sessionId })
+  refresh(userId)
+  return { ok: true }
+}
+
+/** Terminate ALL of a user's sessions/devices at once. */
+export async function adminTerminateAllSessions(userId: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: userId })
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, 'user.sessions_terminate_all', userId, {})
+  refresh(userId)
   return { ok: true }
 }
 
