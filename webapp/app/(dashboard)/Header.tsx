@@ -30,6 +30,7 @@ function notifLottie(n: { type: string; title: string }): string | null {
     case 'lottery_ticket_sold':  return n.title.includes('Published') ? '/lottie/success_popup.json' : '/lottie/buy_ticket.json'
     case 'creator_earnings':     return '/lottie/Success.json'
     case 'new_follower':         return '/lottie/Star.json'
+    case 'admin_announcement':   return '/lottie/announcement.json'
     case 'comment_reply':
     case 'comment_posted':       return '/lottie/comments.json'
     case 'subscription_activated':
