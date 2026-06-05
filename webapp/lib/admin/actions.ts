@@ -197,3 +197,62 @@ export async function adminSetPro(userId: string, action: 'grant' | 'revoke', da
   refresh(userId)
   return { ok: true }
 }
+
+/* ───────────────── moderation / money controls ───────────────── */
+
+export async function adminSetStatus(
+  userId: string,
+  status: 'active' | 'suspended' | 'banned'
+): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  if (!['active', 'suspended', 'banned'].includes(status)) return { ok: false, error: 'Invalid status' }
+  if (userId === admin.id) return { ok: false, error: 'You cannot change your own status' }
+
+  const db = createAdminClient()
+  const { error } = await db.from('users').update({ status }).eq('id', userId)
+  if (error) return { ok: false, error: error.message }
+
+  // GoTrue-level enforcement: a ban blocks login + token refresh outright and we
+  // kick existing sessions immediately; going active lifts the ban. "suspended"
+  // is app-level only (can still browse; blocked from withdrawing / transacting).
+  try {
+    if (status === 'banned') {
+      await db.auth.admin.updateUserById(userId, { ban_duration: '876000h' })
+      await db.rpc('admin_force_logout', { p_user: userId })
+    } else if (status === 'active') {
+      await db.auth.admin.updateUserById(userId, { ban_duration: 'none' })
+    }
+  } catch { /* status flag already saved; GoTrue sync is best-effort */ }
+
+  await audit(admin.id, 'user.status_change', userId, { status })
+  refresh(userId)
+  return { ok: true }
+}
+
+export async function adminSetWithdrawalDisabled(userId: string, disabled: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient().from('users').update({ withdrawal_disabled: !!disabled }).eq('id', userId)
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, disabled ? 'user.withdrawal_disable' : 'user.withdrawal_enable', userId, {})
+  refresh(userId)
+  return { ok: true }
+}
+
+export async function adminSetFrozen(userId: string, amountUsdt: number): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  if (isNaN(amountUsdt) || amountUsdt < 0) return { ok: false, error: 'Enter a non-negative amount' }
+  const sun = Math.round(amountUsdt * 1_000_000)
+  const { error } = await createAdminClient().from('users').update({ frozen_amount: sun }).eq('id', userId)
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, 'user.freeze_set', userId, { frozenUsdt: amountUsdt })
+  refresh(userId)
+  return { ok: true }
+}
+
+export async function adminForceLogout(userId: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: userId })
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, 'user.force_logout', userId, {})
+  return { ok: true }
+}

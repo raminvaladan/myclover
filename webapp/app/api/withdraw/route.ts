@@ -43,6 +43,15 @@ export async function POST(req: NextRequest) {
   if (to_address === wallet.deposit_address)
     return NextResponse.json({ error: 'Cannot withdraw to your own deposit address' }, { status: 400 })
 
+  // ── admin controls: account status / withdrawal lock (frozen hold checked below) ──
+  const { data: acct } = await supabaseAdmin
+    .from('users').select('status, withdrawal_disabled, frozen_amount')
+    .eq('id', user.id).single()
+  if (acct?.status === 'banned' || acct?.status === 'suspended')
+    return NextResponse.json({ error: 'Withdrawals are disabled on this account. Please contact support.' }, { status: 403 })
+  if (acct?.withdrawal_disabled)
+    return NextResponse.json({ error: 'Withdrawals are temporarily disabled on your account.' }, { status: 403 })
+
   const balRes = await fetch(
     `${WALLET_SERVICE}/api/v1/wallets/address/${wallet.deposit_address}/balance`,
     { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': user.id } }
@@ -55,8 +64,13 @@ export async function POST(req: NextRequest) {
 
   // ── balance / gas guards per asset ──
   if (asset === 'USDT') {
-    if (balance.usdt_balance < amount)
-      return NextResponse.json({ error: `Insufficient USDT. You have ${balance.usdt_balance.toFixed(2)} USDT` }, { status: 400 })
+    // frozen hold: admin can lock part of the balance; only the rest is withdrawable
+    const frozenUsdt = Number(acct?.frozen_amount || 0) / 1_000_000
+    const availableUsdt = Math.max(0, balance.usdt_balance - frozenUsdt)
+    if (availableUsdt < amount)
+      return NextResponse.json({ error: frozenUsdt > 0
+        ? `Insufficient available USDT — ${frozenUsdt.toFixed(2)} USDT is frozen. You can withdraw up to ${availableUsdt.toFixed(2)} USDT`
+        : `Insufficient USDT. You have ${balance.usdt_balance.toFixed(2)} USDT` }, { status: 400 })
     if (balance.trx_balance < MIN_TRX_FOR_FEE)
       return NextResponse.json({ error: `Insufficient TRX for gas. Need ${MIN_TRX_FOR_FEE} TRX, have ${balance.trx_balance.toFixed(2)}` }, { status: 400 })
   } else {

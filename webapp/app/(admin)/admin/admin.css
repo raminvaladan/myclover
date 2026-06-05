@@ -321,6 +321,12 @@ select.adm-input { cursor:pointer }
 .adm-linkbox { display:flex; gap:.5rem; align-items:center }
 .adm-linkbox .adm-input { font-size:.72rem }
 
+.adm-actbar-l.danger { color:var(--err) }
+.adm-statusline { font-size:.84rem; color:var(--muted); margin-bottom:.9rem; line-height:1.6 }
+.adm-statusline b { color:var(--txt); font-weight:600 }
+.adm-statusline b.on { color:var(--gr2) }
+.adm-statusline b.off { color:var(--err) }
+
 /* ── responsive ── */
 @media (max-width:1100px) { .adm-kpis { grid-template-columns:repeat(2,1fr) } .adm-grid.three { grid-template-columns:1fr } }
 @media (max-width:900px) {

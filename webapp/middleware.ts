@@ -44,6 +44,14 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/login', request.url))
     }
 
+    // Banned accounts are blocked from the whole app (own-row read allowed by RLS).
+    if (isProtected && user) {
+      const { data: me } = await supabase.from('users').select('status').eq('id', user.id).single()
+      if (me?.status === 'banned') {
+        return NextResponse.redirect(new URL('/suspended', request.url))
+      }
+    }
+
     if (isAuthRoute && user) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }

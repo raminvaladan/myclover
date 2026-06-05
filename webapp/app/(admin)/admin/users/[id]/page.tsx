@@ -70,6 +70,10 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         role={u.role}
         points={u.points}
         proActive={!!pro?.active}
+        status={u.status}
+        withdrawalDisabled={u.withdrawalDisabled}
+        frozenUsdt={u.frozenUsdt}
+        balanceUsdt={wallet.balance ? wallet.balance.usdt : null}
       />
 
       {/* ── wallet + key stats ── */}

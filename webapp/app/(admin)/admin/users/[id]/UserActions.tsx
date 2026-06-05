@@ -5,11 +5,15 @@ import { useRouter } from 'next/navigation'
 import {
   adminUpdateProfile, adminUpdateUsername, adminUpdateEmail, adminSetPassword,
   adminSendPasswordReset, adminUploadAvatar, adminSetRole, adminAdjustPoints, adminSetPro,
+  adminSetStatus, adminSetWithdrawalDisabled, adminSetFrozen, adminForceLogout,
   type ActionResult,
 } from '@/lib/admin/actions'
 
 type Role = 'user' | 'creator' | 'admin'
-type ModalKey = null | 'profile' | 'username' | 'email' | 'password' | 'reset' | 'avatar' | 'role' | 'points' | 'pro'
+type Status = 'active' | 'suspended' | 'banned'
+type ModalKey =
+  | null | 'profile' | 'username' | 'email' | 'password' | 'reset' | 'avatar' | 'role' | 'points' | 'pro'
+  | 'status' | 'withdraw' | 'freeze' | 'logout'
 
 interface Props {
   userId: string
@@ -20,6 +24,10 @@ interface Props {
   role: Role
   points: number
   proActive: boolean
+  status: Status
+  withdrawalDisabled: boolean
+  frozenUsdt: number
+  balanceUsdt: number | null
 }
 
 export default function UserActions(props: Props) {
@@ -69,6 +77,14 @@ export default function UserActions(props: Props) {
         <button className="adm-actbtn" onClick={() => setOpen('pro')}>Pro</button>
       </div>
 
+      <div className="adm-actbar">
+        <span className="adm-actbar-l danger">Moderation</span>
+        <button className="adm-actbtn" onClick={() => setOpen('status')}>Status</button>
+        <button className="adm-actbtn" onClick={() => setOpen('withdraw')}>Withdrawals</button>
+        <button className="adm-actbtn" onClick={() => setOpen('freeze')}>Freeze balance</button>
+        <button className="adm-actbtn" onClick={() => setOpen('logout')}>Force logout</button>
+      </div>
+
       {open && (
         <div className="adm-modal-overlay" onMouseDown={close}>
           <div className="adm-modal" onMouseDown={(e) => e.stopPropagation()}>
@@ -81,6 +97,10 @@ export default function UserActions(props: Props) {
             {open === 'role' && <RoleForm {...props} run={run} busy={busy} err={err} />}
             {open === 'points' && <PointsForm {...props} run={run} busy={busy} err={err} />}
             {open === 'pro' && <ProForm {...props} run={run} busy={busy} err={err} />}
+            {open === 'status' && <StatusForm {...props} run={run} busy={busy} err={err} />}
+            {open === 'withdraw' && <WithdrawForm {...props} run={run} busy={busy} err={err} />}
+            {open === 'freeze' && <FreezeForm {...props} run={run} busy={busy} err={err} />}
+            {open === 'logout' && <LogoutForm {...props} run={run} busy={busy} err={err} />}
             <button className="adm-modal-x" onClick={close} aria-label="Close">×</button>
           </div>
         </div>
@@ -258,6 +278,74 @@ function ProForm({ userId, proActive, run, busy, err }: FormBits) {
         <input className="adm-input" type="number" value={days} onChange={(e) => setDays(e.target.value)} min={1} /></label>
       <Err err={err} />
       <Foot busy={busy} label="Grant Pro" onSave={() => run(() => adminSetPro(userId, 'grant', parseInt(days, 10) || 30))} />
+    </>
+  )
+}
+
+function StatusForm({ userId, status, run, busy, err }: FormBits) {
+  const [v, setV] = useState<Status>(status)
+  return (
+    <>
+      <Head title="Account status" sub="Banned = blocked from the app + can't log in. Suspended = can browse but can't withdraw." />
+      <label className="adm-field"><span>Status</span>
+        <select className="adm-input" value={v} onChange={(e) => setV(e.target.value as Status)}>
+          <option value="active">Active</option>
+          <option value="suspended">Suspended</option>
+          <option value="banned">Banned</option>
+        </select></label>
+      {v === 'banned' && <div className="adm-err">This signs the user out everywhere and blocks future logins.</div>}
+      <Err err={err} />
+      <Foot busy={busy} danger={v !== 'active'} label="Save status" onSave={() => run(() => adminSetStatus(userId, v))} />
+    </>
+  )
+}
+
+function WithdrawForm({ userId, withdrawalDisabled, run, busy, err }: FormBits) {
+  return (
+    <>
+      <Head title="Withdrawal access" sub="Blocks all on-chain withdrawals from this account, without changing the balance." />
+      <div className="adm-statusline">
+        Currently: <b className={withdrawalDisabled ? 'off' : 'on'}>{withdrawalDisabled ? 'DISABLED' : 'ENABLED'}</b>
+      </div>
+      <Err err={err} />
+      <Foot
+        busy={busy}
+        danger={!withdrawalDisabled}
+        label={withdrawalDisabled ? 'Re-enable withdrawals' : 'Disable withdrawals'}
+        onSave={() => run(() => adminSetWithdrawalDisabled(userId, !withdrawalDisabled))}
+      />
+    </>
+  )
+}
+
+function FreezeForm({ userId, frozenUsdt, balanceUsdt, run, busy, err }: FormBits) {
+  const [v, setV] = useState(frozenUsdt ? String(frozenUsdt) : '')
+  const amt = parseFloat(v)
+  return (
+    <>
+      <Head title="Freeze balance" sub="A logical hold (USDT): funds stay in the wallet but can't be withdrawn." />
+      <div className="adm-statusline">
+        On-chain balance: <b>{balanceUsdt == null ? '—' : balanceUsdt.toFixed(2)} USDT</b> · Currently frozen: <b>{frozenUsdt.toFixed(2)} USDT</b>
+      </div>
+      <label className="adm-field"><span>Freeze amount (USDT) — set 0 to unfreeze</span>
+        <input className="adm-input" type="number" min={0} step="0.01" value={v} onChange={(e) => setV(e.target.value)} placeholder="0.00" /></label>
+      <Err err={err} />
+      <div className="adm-modal-foot">
+        {frozenUsdt > 0 && <button className="adm-btn ghost" disabled={busy} onClick={() => run(() => adminSetFrozen(userId, 0))}>Unfreeze all</button>}
+        <button className="adm-btn primary" disabled={busy} onClick={() => run(() => adminSetFrozen(userId, isNaN(amt) ? 0 : amt))}>
+          {busy ? 'Working…' : 'Save freeze'}
+        </button>
+      </div>
+    </>
+  )
+}
+
+function LogoutForm({ userId, run, busy, err }: FormBits) {
+  return (
+    <>
+      <Head title="Force log out" sub="Revokes all active sessions. The user can sign back in (use Ban to block re-login)." />
+      <Err err={err} />
+      <Foot busy={busy} danger label="Force log out everywhere" onSave={() => run(() => adminForceLogout(userId))} />
     </>
   )
 }
