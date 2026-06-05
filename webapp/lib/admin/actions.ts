@@ -434,6 +434,20 @@ export async function adminCancelLottery(lotteryId: string): Promise<ActionResul
   return r
 }
 
+/* ── comment moderation ── */
+
+export async function adminSetCommentDeleted(commentId: string, lotteryId: string, deleted: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient()
+    .from('lottery_comments')
+    .update({ deleted_at: deleted ? new Date().toISOString() : null })
+    .eq('id', commentId)
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, deleted ? 'comment.delete' : 'comment.restore', commentId, { lotteryId }, 'comment')
+  refreshLottery(lotteryId)
+  return { ok: true }
+}
+
 /* ───────────────── broadcast / announcements ───────────────── */
 
 export async function adminBroadcast(

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getLotteryDetail } from '@/lib/admin/lotteries'
 import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
 import LotteryActions from './LotteryActions'
+import LotteryComments from './LotteryComments'
 
 export const dynamic = 'force-dynamic'
 
@@ -223,24 +224,8 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
         </div>
       </section>
 
-      {/* comments */}
-      <div className="adm-panel">
-        <div className="adm-panel-h"><h3>Comments</h3><span>{num(d.comments.length)}</span></div>
-        {d.comments.length === 0 ? <div className="adm-empty">No comments</div> : (
-          <table className="adm-table">
-            <thead><tr><th>User</th><th>Comment</th><th>When</th></tr></thead>
-            <tbody>
-              {d.comments.map((c) => (
-                <tr key={c.id} style={c.deleted ? { opacity: 0.5 } : undefined}>
-                  <td className="muted">{c.user}</td>
-                  <td>{c.deleted ? <i className="muted">(deleted)</i> : c.body}</td>
-                  <td className="muted">{ago(c.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {/* comments (with moderation) */}
+      <LotteryComments lotteryId={d.id} comments={d.comments} />
     </>
   )
 }
