@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getUserDetail } from '@/lib/admin/users'
 import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
+import UserActions from './UserActions'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,6 +60,17 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
           <div><dt>Referral code</dt><dd className="mono">{u.referralCode || '—'}</dd></div>
         </dl>
       </header>
+
+      <UserActions
+        userId={u.id}
+        displayName={u.display_name}
+        username={u.username}
+        email={u.email}
+        bio={u.bio}
+        role={u.role}
+        points={u.points}
+        proActive={!!pro?.active}
+      />
 
       {/* ── wallet + key stats ── */}
       <section className="adm-grid">
