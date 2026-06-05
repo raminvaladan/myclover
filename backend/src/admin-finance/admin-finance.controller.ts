@@ -1,0 +1,40 @@
+import { Body, Controller, Post, UseGuards } from '@nestjs/common'
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
+import { AdminGuard } from '../lottery/guards/admin.guard'
+import { CurrentUser } from '../auth/decorators/current-user.decorator'
+import { AdminFinanceService } from './admin-finance.service'
+import { GenerateWalletDto, SetActiveWalletDto, SweepDto, GasTopupDto } from './dto/admin-finance.dto'
+
+/**
+ * Admin treasury endpoints — all under /api/v1/admin/finance, AdminGuard-gated.
+ * On-chain work is delegated to the Go wallet service inside AdminFinanceService.
+ */
+@Controller('admin/finance')
+@UseGuards(JwtAuthGuard, AdminGuard)
+export class AdminFinanceController {
+  constructor(private readonly svc: AdminFinanceService) {}
+
+  // POST /api/v1/admin/finance/wallets/generate
+  @Post('wallets/generate')
+  generate(@CurrentUser() me: { id: string }, @Body() dto: GenerateWalletDto) {
+    return this.svc.generateWallet(dto.role, dto.label, me.id)
+  }
+
+  // POST /api/v1/admin/finance/wallets/set-active
+  @Post('wallets/set-active')
+  setActive(@Body() dto: SetActiveWalletDto) {
+    return this.svc.setActiveWallet(dto.id, dto.role)
+  }
+
+  // POST /api/v1/admin/finance/sweep
+  @Post('sweep')
+  sweep(@Body() dto: SweepDto) {
+    return this.svc.sweep(dto.amountUsdt)
+  }
+
+  // POST /api/v1/admin/finance/gas-topup
+  @Post('gas-topup')
+  gasTopup(@Body() dto: GasTopupDto) {
+    return this.svc.gasTopup(dto.toAddress, dto.amountTrx)
+  }
+}

@@ -116,6 +116,18 @@ export class DrawService {
     return res.json()
   }
 
+  /** Active platform wallet for a role from the registry (null → caller falls back to env). */
+  private async getActiveWallet(role: 'gas' | 'platform_fee'): Promise<{ wallet_id: string; address: string } | null> {
+    const { data } = await this.supabase
+      .from('platform_wallets')
+      .select('wallet_id, address')
+      .eq('role', role)
+      .eq('is_active', true)
+      .maybeSingle()
+    if (!data?.wallet_id || !data?.address) return null
+    return { wallet_id: data.wallet_id, address: data.address }
+  }
+
   async executeDraw(lotteryId: string) {
     const { data: lottery, error } = await this.supabase
       .from('lotteries').select('*').eq('id', lotteryId).single()
@@ -167,13 +179,24 @@ export class DrawService {
 
     this.logger.log(`Total: ${totalSun / 1e6} USDT | Prize: ${prizePoolSun / 1e6} | Platform: ${platformFeeSun / 1e6} | Creator: ${creatorFeeSun / 1e6}`)
 
+    // Resolve treasury wallets from the registry; fall back to env for back-compat.
+    // Gas (TRX) is funded from the active `gas` wallet; platform fee (USDT) goes to
+    // the active `platform_fee` wallet once one is generated (Phase 2).
+    const gasWallet = await this.getActiveWallet('gas')
+    const feeWallet = await this.getActiveWallet('platform_fee')
+    const gasWalletId = gasWallet?.wallet_id || this.PLATFORM_FEE_WALLET_ID
+    const gasWalletAddress = gasWallet?.address || this.PLATFORM_FEE_WALLET_ADDRESS
+    const feeWalletId = feeWallet?.wallet_id || this.PLATFORM_FEE_WALLET_ID
+    const feeWalletAddress = feeWallet?.address || this.PLATFORM_FEE_WALLET_ADDRESS
+    this.logger.log(`Treasury → gas: ${gasWalletAddress} | fee: ${feeWalletAddress}`)
+
     // TRX کارمزد
     const totalTransfers = drawResult.winners.length + 2
     const trxNeeded = TRX_PER_TRANSFER * totalTransfers
     try {
       await this.walletPost('/transfer/trx', {
-        from_wallet_id: this.PLATFORM_FEE_WALLET_ID,
-        from_wallet_address: this.PLATFORM_FEE_WALLET_ADDRESS,
+        from_wallet_id: gasWalletId,
+        from_wallet_address: gasWalletAddress,
         to_address: lottery.lottery_wallet_address,
         amount_sun: trxNeeded,
       })
@@ -358,11 +381,11 @@ export class DrawService {
     // ── platform fee ─────────────────────────────────────────────────────────
     try {
       const { data: pfWallet } = await this.supabase.from('wallets')
-        .select('id').eq('deposit_address', this.PLATFORM_FEE_WALLET_ADDRESS).single()
+        .select('id').eq('deposit_address', feeWalletAddress).single()
       await payRecipient({
         userId: '00000000-0000-0000-0000-000000000001',
-        walletId: pfWallet?.id ?? this.PLATFORM_FEE_WALLET_ID,
-        walletAddress: this.PLATFORM_FEE_WALLET_ADDRESS,
+        walletId: pfWallet?.id ?? feeWalletId,
+        walletAddress: feeWalletAddress,
         prizeSun: platformFeeSun, txType: 'platform_fee',
         note: `Platform fee (${lottery.platform_fee_percent}%) — ${lottery.title}`,
         lotteryId, lotteryWalletId: lottery.lottery_wallet_id,

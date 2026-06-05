@@ -12,6 +12,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
 import { MessageModule } from './message/message.module';
 import { CommentModule } from './comment/comment.module';
 import { WalletModule } from './wallet/wallet.module';
+import { AdminFinanceModule } from './admin-finance/admin-finance.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -28,6 +29,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     MessageModule,
     CommentModule,
     WalletModule,
+    AdminFinanceModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
