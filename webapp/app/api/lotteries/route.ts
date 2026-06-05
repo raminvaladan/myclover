@@ -14,8 +14,11 @@ const PUBLIC_STATUSES = ['active', 'completed', 'drawing', 'cancelled', 'refunde
 export async function GET() {
   const { data, error } = await supabaseAdmin
     .from('lotteries')
-    .select('id,title,description,status,type,ticket_price,tickets_sold,ends_at,winner_count,total_collected,creator_id,cover_image,share_code,creator:users!creator_id(username)')
+    .select('id,title,description,status,type,ticket_price,tickets_sold,ends_at,winner_count,total_collected,creator_id,cover_image,share_code,pinned,creator:users!creator_id(username)')
     .in('status', PUBLIC_STATUSES)
+    .eq('hidden', false)                                   // admin-hidden lotteries never show publicly
+    .order('pinned', { ascending: false })                // pinned lotteries first
+    .order('pinned_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(60)
 

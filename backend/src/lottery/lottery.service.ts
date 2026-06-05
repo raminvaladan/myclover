@@ -257,7 +257,12 @@ export class LotteryService {
     const page = params.page ?? 1; const limit = Math.min(params.limit ?? 20, 50); const offset = (page - 1) * limit
     let query = this.supabase.from('lotteries')
       .select(`*, category:lottery_categories(name, slug, icon), creator:users!creator_id(username)`, { count: 'exact' })
-      .eq('type', 'time_based').order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+      .eq('type', 'time_based')
+      .eq('hidden', false)                                  // admin-hidden lotteries never show publicly
+      .order('pinned', { ascending: false })               // pinned lotteries first
+      .order('pinned_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1)
     if (params.status) query = query.eq('status', params.status)
     if (params.category) query = query.eq('category_id', params.category)
     const { data, error, count } = await query

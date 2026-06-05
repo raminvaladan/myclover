@@ -35,6 +35,11 @@ function refresh(userId: string) {
   revalidatePath('/admin/users')
 }
 
+function refreshLottery(lotteryId: string) {
+  revalidatePath(`/admin/lotteries/${lotteryId}`)
+  revalidatePath('/admin/lotteries')
+}
+
 /* ───────────────── profile ───────────────── */
 
 export async function adminUpdateProfile(
@@ -337,7 +342,7 @@ export async function adminGetMessages(conversationId: string): Promise<Messages
 export async function adminUpdateLottery(
   lotteryId: string,
   creatorId: string,
-  fields: { title?: string; ticketPriceUsdt?: number; endsAt?: string | null }
+  fields: { title?: string; description?: string | null; ticketPriceUsdt?: number; endsAt?: string | null }
 ): Promise<ActionResult> {
   const admin = await requireAdmin()
   const patch: Record<string, unknown> = {}
@@ -347,6 +352,7 @@ export async function adminUpdateLottery(
     if (!t) return { ok: false, error: 'Title cannot be empty' }
     patch.title = t
   }
+  if (fields.description !== undefined) patch.description = fields.description?.trim() || null
   if (fields.ticketPriceUsdt !== undefined) {
     if (isNaN(fields.ticketPriceUsdt) || fields.ticketPriceUsdt < 0) return { ok: false, error: 'Invalid ticket price' }
     patch.ticket_price = Math.round(fields.ticketPriceUsdt * 1_000_000)
@@ -365,6 +371,28 @@ export async function adminUpdateLottery(
   if (error) return { ok: false, error: error.message }
   await audit(admin.id, 'lottery.edit', lotteryId, patch, 'lottery')
   refresh(creatorId)
+  refreshLottery(lotteryId)
+  return { ok: true }
+}
+
+export async function adminSetLotteryPinned(lotteryId: string, pinned: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient()
+    .from('lotteries')
+    .update({ pinned, pinned_at: pinned ? new Date().toISOString() : null })
+    .eq('id', lotteryId)
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, pinned ? 'lottery.pin' : 'lottery.unpin', lotteryId, {}, 'lottery')
+  refreshLottery(lotteryId)
+  return { ok: true }
+}
+
+export async function adminSetLotteryHidden(lotteryId: string, hidden: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient().from('lotteries').update({ hidden }).eq('id', lotteryId)
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, hidden ? 'lottery.hide' : 'lottery.unhide', lotteryId, {}, 'lottery')
+  refreshLottery(lotteryId)
   return { ok: true }
 }
 

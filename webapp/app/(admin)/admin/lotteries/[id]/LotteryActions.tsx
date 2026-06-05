@@ -1,0 +1,94 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  adminUpdateLottery, adminSetLotteryPinned, adminSetLotteryHidden, type ActionResult,
+} from '@/lib/admin/actions'
+
+interface Props {
+  lotteryId: string
+  creatorId: string
+  title: string
+  description: string | null
+  ticketPriceUsdt: number
+  endsAt: string | null
+  pinned: boolean
+  hidden: boolean
+}
+
+function toLocalInput(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+export default function LotteryActions(props: Props) {
+  const router = useRouter()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [edit, setEdit] = useState(false)
+
+  const [title, setTitle] = useState(props.title)
+  const [desc, setDesc] = useState(props.description || '')
+  const [price, setPrice] = useState(String(props.ticketPriceUsdt))
+  const [ends, setEnds] = useState(toLocalInput(props.endsAt))
+
+  const run = async (key: string, fn: () => Promise<ActionResult>, onOk?: () => void) => {
+    setBusy(key); setErr(null)
+    try {
+      const r = await fn()
+      if (!r.ok) { setErr(r.error); return }
+      onOk?.(); router.refresh()
+    } catch (e: any) { setErr(e?.message || 'Failed') } finally { setBusy(null) }
+  }
+
+  return (
+    <>
+      <div className="adm-actbar">
+        <span className="adm-actbar-l">Manage</span>
+        <button className="adm-actbtn" onClick={() => setEdit(true)}>Edit details</button>
+        <button className="adm-actbtn" disabled={!!busy}
+          onClick={() => run('pin', () => adminSetLotteryPinned(props.lotteryId, !props.pinned))}>
+          {props.pinned ? '📌 Unpin from top' : '📌 Pin to top'}
+        </button>
+        <button className="adm-actbtn" disabled={!!busy}
+          onClick={() => run('hide', () => adminSetLotteryHidden(props.lotteryId, !props.hidden))}>
+          {props.hidden ? '👁 Unhide (show publicly)' : '🚫 Hide from public'}
+        </button>
+      </div>
+      {err && !edit && <div className="adm-err adm-mb">{err}</div>}
+
+      {edit && (
+        <div className="adm-modal-overlay" onMouseDown={() => !busy && setEdit(false)}>
+          <div className="adm-modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="adm-modal-h"><h3>Edit lottery</h3><p>Title, description, ticket price and draw time.</p></div>
+            <label className="adm-field"><span>Title</span>
+              <input className="adm-input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
+            <label className="adm-field"><span>Description</span>
+              <textarea className="adm-input adm-textarea" rows={3} value={desc} maxLength={2000} onChange={(e) => setDesc(e.target.value)} /></label>
+            <label className="adm-field"><span>Ticket price (USDT)</span>
+              <input className="adm-input" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+            <label className="adm-field"><span>Draw / end time</span>
+              <input className="adm-input" type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>
+            {err && <div className="adm-err">{err}</div>}
+            <div className="adm-modal-foot">
+              <button className="adm-btn ghost" disabled={!!busy} onClick={() => setEdit(false)}>Cancel</button>
+              <button className="adm-btn primary" disabled={!!busy}
+                onClick={() => run('edit',
+                  () => adminUpdateLottery(props.lotteryId, props.creatorId, {
+                    title, description: desc, ticketPriceUsdt: parseFloat(price), endsAt: ends || null,
+                  }),
+                  () => setEdit(false))}>
+                {busy === 'edit' ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+            <button className="adm-modal-x" onClick={() => !busy && setEdit(false)} aria-label="Close">×</button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

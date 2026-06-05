@@ -27,7 +27,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'Overview', items: [{ label: 'Dashboard', icon: I.grid, href: '/admin' }] },
   { title: 'Management', items: [
     { label: 'Users', icon: I.users, href: '/admin/users' },
-    { label: 'Lotteries', icon: I.ticket },
+    { label: 'Lotteries', icon: I.ticket, href: '/admin/lotteries' },
     { label: 'Comments', icon: I.chat },
   ] },
   { title: 'Communication', items: [
