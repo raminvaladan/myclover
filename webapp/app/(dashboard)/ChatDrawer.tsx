@@ -429,7 +429,9 @@ export default function ChatDrawer({
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
                   </button>
                 )}
-                <button className="db-chat-new" style={{ margin: 0 }} onClick={() => { setSearching(true); setSearchResults([]) }}>+ New</button>
+                <button className="db-chat-icbtn" style={{ margin: 0 }} onClick={() => { setSearching(true); setSearchResults([]) }} aria-label="New chat" title="New chat">
+                  <LottieIcon src="/lottie/add.json" style={{ width: 30, height: 30 }} />
+                </button>
                 <button className="db-chat-icbtn" onClick={onClose} aria-label="Close">✕</button>
               </div>
             </>
@@ -472,7 +474,7 @@ export default function ChatDrawer({
                 <div className="db-chat-empty">
                   <LottieIcon src="/lottie/billboard.json" style={{ width: 160, height: 160, margin: '0 auto 6px' }} />
                   <div style={{ fontWeight: 700, color: 'var(--txt)', marginBottom: 6 }}>No messages yet</div>
-                  <div>Tap “+ New” to start chatting with someone</div>
+                  <div>Tap ➕ above to start chatting with someone</div>
                 </div>
               ) : conversations.map(conv => (
                 <div key={conv.id}

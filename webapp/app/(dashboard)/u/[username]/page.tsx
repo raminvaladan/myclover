@@ -15,6 +15,7 @@ interface PublicProfile {
   username: string
   display_name: string | null
   avatar_url: string | null
+  bio: string | null
   role: string
   social_platform: string | null
   social_handle: string | null
@@ -224,6 +225,14 @@ export default function UserProfilePage() {
                 </div>
               </div>
             </div>
+
+            {/* bio */}
+            {profile.bio && (
+              <p className="mt-4 text-sm whitespace-pre-wrap"
+                style={{ color: 'rgba(255,255,255,0.82)', lineHeight: 1.55, wordBreak: 'break-word' }}>
+                {profile.bio}
+              </p>
+            )}
 
             {/* actions */}
             <div className="flex gap-2.5 mt-5">

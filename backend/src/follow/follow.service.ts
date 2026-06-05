@@ -121,8 +121,16 @@ export class FollowService {
       .order('created_at', { ascending: false })
       .limit(6)
 
+    // bio lives on `users` (not the public projection view) — fetch it separately
+    const { data: extra } = await this.supabase
+      .from('users')
+      .select('bio')
+      .eq('id', user.id)
+      .single()
+
     return {
       ...user,
+      bio: extra?.bio ?? null,
       is_following,
       is_self: viewerUserId === user.id,
       active_lotteries: activeLotteries ?? [],
