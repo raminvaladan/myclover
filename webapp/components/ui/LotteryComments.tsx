@@ -74,6 +74,7 @@ function CommentItem({
 }) {
   const [replyBody, setReplyBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [replyError, setReplyError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const isReplying = replyingTo === comment.id
@@ -81,10 +82,16 @@ function CommentItem({
   const handleReply = async () => {
     if (!replyBody.trim()) return
     setSubmitting(true)
-    await onReply(comment.id, replyBody.trim())
-    setReplyBody('')
-    setReplyingTo(null)
-    setSubmitting(false)
+    setReplyError(null)
+    try {
+      await onReply(comment.id, replyBody.trim())
+      setReplyBody('')
+      setReplyingTo(null)
+    } catch (e: any) {
+      setReplyError(e?.response?.data?.message || 'Could not post your reply. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -150,6 +157,9 @@ function CommentItem({
               </button>
             </div>
           )}
+          {isReplying && replyError && (
+            <p className="text-xs mt-1" style={{ color: 'var(--error, #ef4444)' }}>{replyError}</p>
+          )}
         </div>
       </div>
 
@@ -191,6 +201,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
   const [loading, setLoading] = useState(true)
   const [newComment, setNewComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string | null>(initialUserId || null)
   const [me, setMe] = useState<{ username: string; display_name: string | null; avatar_url: string | null } | null>(null)
@@ -237,11 +248,14 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
   const handleSubmit = async () => {
     if (!newComment.trim()) return
     setSubmitting(true)
+    setError(null)
     try {
       const res = await commentApi.createComment(lotteryId, newComment.trim())
       setComments(prev => [...prev, { ...res.data, replies: [] }])
       setNewComment('')
-    } catch { /* silent */ }
+    } catch (e: any) {
+      setError(e?.response?.data?.message || 'Could not post your comment. Please try again.')
+    }
     finally { setSubmitting(false) }
   }
 
@@ -308,6 +322,9 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
               }}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit() } }}
             />
+            {error && (
+              <p className="text-xs mt-2" style={{ color: 'var(--error, #ef4444)' }}>{error}</p>
+            )}
             <div className="flex items-center justify-between mt-2">
               <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                 {newComment.length}/1000

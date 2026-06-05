@@ -44,7 +44,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
     'lottery.edit', 'lottery.pin', 'lottery.unpin', 'lottery.hide', 'lottery.unhide',
     'lottery.force_draw', 'lottery.cancel',
   ] },
-  { label: 'Comment', actions: ['comment.delete', 'comment.restore'] },
+  { label: 'Comment', actions: ['comment.delete', 'comment.restore', 'comment.ban', 'comment.unban', 'comment.moderation_update'] },
   { label: 'Broadcast', actions: ['broadcast.send'] },
   { label: 'Finance', actions: [
     'finance.wallet_generate', 'finance.wallet_set_active', 'finance.sweep',
@@ -56,7 +56,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
 const HIGH_RISK = new Set<string>([
   'user.role_change', 'user.status_change', 'user.freeze_set', 'user.withdrawal_disable',
   'user.password_set', 'user.email_change', 'user.points_adjust', 'user.force_logout',
-  'user.sessions_terminate_all', 'lottery.force_draw', 'lottery.cancel',
+  'user.sessions_terminate_all', 'lottery.force_draw', 'lottery.cancel', 'comment.ban',
 ])
 // every `finance.*` action is high-risk too (treasury config / on-chain money movement)
 
@@ -106,8 +106,18 @@ function summarize(action: string, m: Meta): string {
     case 'lottery.unhide': return 'unhidden'
     case 'lottery.force_draw': return 'forced draw'
     case 'lottery.cancel': return 'cancelled'
-    case 'comment.delete': return 'comment deleted'
-    case 'comment.restore': return 'comment restored'
+    case 'comment.delete': return x.bulk ? `${x.count ?? '?'} comments deleted` : 'comment deleted'
+    case 'comment.restore': return x.bulk ? `${x.count ?? '?'} comments restored` : 'comment restored'
+    case 'comment.ban': {
+      if (!x.until) return 'muted from commenting'
+      const d = new Date(x.until)
+      const when = isNaN(d.getTime()) ? String(x.until)
+        : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      return `muted until ${when}`
+    }
+    case 'comment.unban': return 'mute lifted'
+    case 'comment.moderation_update':
+      return `filter: links ${x.blockLinks ? 'on' : 'off'} · ${x.domains ?? 0} domains · ${x.words ?? 0} words`
     case 'broadcast.send': return `→ ${x.audience ?? 'all'} (${x.count ?? '?'} users)`
     case 'finance.wallet_generate': return `${x.role} · ${short(x.address)}`
     case 'finance.wallet_set_active': return `active → ${x.role}`
@@ -122,11 +132,14 @@ function summarize(action: string, m: Meta): string {
 }
 
 /** Deep-link to the affected entity's admin page (so the log is actionable). */
-function targetHref(category: AuditCategory, resourceId: string | null, m: Meta): string | null {
+function targetHref(category: AuditCategory, action: string, resourceId: string | null, m: Meta): string | null {
   switch (category) {
     case 'user': return resourceId ? `/admin/users/${resourceId}` : null
     case 'lottery': return resourceId ? `/admin/lotteries/${resourceId}` : null
-    case 'comment': return m?.lotteryId ? `/admin/lotteries/${m.lotteryId}` : null
+    case 'comment':
+      if (m?.lotteryId) return `/admin/lotteries/${m.lotteryId}`        // legacy per-lottery deletes
+      if (resourceId && (action === 'comment.ban' || action === 'comment.unban')) return `/admin/users/${resourceId}`
+      return '/admin/comments'
     case 'broadcast': return '/admin/broadcast'
     case 'finance': return '/admin/finance'
     default: return null
@@ -224,7 +237,7 @@ export async function listAuditLogs(params: ListAuditParams = {}): Promise<ListA
       category,
       risk: riskOf(r.action),
       summary: summarize(r.action, metadata),
-      targetHref: targetHref(category, r.resource_id, metadata),
+      targetHref: targetHref(category, r.action, r.resource_id, metadata),
     }
   })
 

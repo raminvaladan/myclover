@@ -65,6 +65,7 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 - Dashboard analytics — users, volume, fees, prizes, trends
 - User management & moderation — roles, ban/suspend, fund freeze, withdrawal locks, session control
 - Lottery management — edit, pin, hide, force‑draw, cancel
+- Comment moderation — global feed, single & bulk delete, timed comment‑mutes, content filter (links, domains, words)
 - Finance & treasury — platform wallet registry, on‑chain sweeps, gas top‑ups, P&L accounting, automation
 - Broadcast announcements
 - **Audit log** — append‑only record of every administrative action

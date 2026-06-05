@@ -5,6 +5,20 @@ import {
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
 import { NotificationService } from '../notification/notification.service'
+import {
+  findFirstViolation, normalizeRules, userFriendlyMessage,
+  type ModerationRules,
+} from './comment-moderation'
+
+/** Human-readable mute expiry, always in UTC so it's unambiguous. */
+function formatUntil(iso: string): string {
+  return (
+    new Date(iso).toLocaleString('en-GB', {
+      day: '2-digit', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
+    }) + ' UTC'
+  )
+}
 
 @Injectable()
 export class CommentService {
@@ -12,6 +26,31 @@ export class CommentService {
     @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient,
     private readonly notificationService: NotificationService,
   ) {}
+
+  // ── moderation rules cache (60s) — avoids a settings query on every comment ──
+  private rulesCache: { rules: ModerationRules; at: number } | null = null
+
+  private async getModerationRules(): Promise<ModerationRules> {
+    const now = Date.now()
+    if (this.rulesCache && now - this.rulesCache.at < 60_000) return this.rulesCache.rules
+    const { data } = await this.supabase
+      .from('platform_settings').select('value').eq('key', 'comment_moderation').maybeSingle()
+    const rules = normalizeRules(data?.value)
+    this.rulesCache = { rules, at: now }
+    return rules
+  }
+
+  /** Gate a would-be comment: timed ban first, then the content filter (block & warn). */
+  private async assertCanComment(userId: string, body: string) {
+    const { data: u } = await this.supabase
+      .from('users').select('comment_banned_until').eq('id', userId).single()
+    const until = u?.comment_banned_until
+    if (until && new Date(until).getTime() > Date.now())
+      throw new ForbiddenException(`You're muted from commenting until ${formatUntil(until)}.`)
+
+    const violation = findFirstViolation(body, await this.getModerationRules())
+    if (violation) throw new BadRequestException(userFriendlyMessage(violation.kind))
+  }
 
   // ── لیست کامنت‌های یه لاتاری ──────────────────────────────────────────────
   async getComments(lotteryId: string) {
@@ -56,6 +95,9 @@ export class CommentService {
     const allowed = ['active', 'completed', 'drawing', 'refunded', 'cancelled']
     if (!allowed.includes(lottery.status))
       throw new BadRequestException('Cannot comment on a draft lottery')
+
+    // moderation: timed ban + content filter (rejects with a clear message)
+    await this.assertCanComment(userId, body)
 
     if (parentId) {
       const { data: parent } = await this.supabase
