@@ -66,6 +66,10 @@ export default function CreateLotteryPage() {
     if (!title.trim()) { setError('Title is required'); return }
     setError(''); setLoading(true)
     try {
+      // Everyone can host — promote to creator before the first lottery.
+      // Backend is idempotent (no-op if already a creator/admin).
+      await apiCall('POST', '/lottery/upgrade-to-creator', {})
+
       const data = await apiCall('POST', '/lottery/creator/step1', {
         title: title.trim(),
         description: description.trim() || undefined,

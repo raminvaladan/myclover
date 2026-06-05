@@ -28,6 +28,17 @@ export class LotteryService {
   }
 
   async upgradeToCreator(userId: string, dto: UpgradeToCreatorDto) {
+    // Everyone can host — the first lottery auto-promotes the user to creator.
+    // Idempotent: if they're already a creator/admin, return their current
+    // identity without resetting creator_verified_at or wiping social info.
+    const { data: current } = await this.supabase
+      .from('users')
+      .select('id, username, role, creator_verified_at')
+      .eq('id', userId).single()
+    if (current && (current.role === 'creator' || current.role === 'admin')) {
+      return current
+    }
+
     const { data, error } = await this.supabase
       .from('users')
       .update({
