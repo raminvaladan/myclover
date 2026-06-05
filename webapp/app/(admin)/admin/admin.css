@@ -440,3 +440,51 @@ select.adm-input { cursor:pointer }
   .adm-grid { grid-template-columns:1fr }
 }
 @media (max-width:560px) { .adm-kpis { grid-template-columns:1fr 1fr } .adm-head h1 { font-size:1.7rem } }
+
+/* ── audit log ── */
+.adm-audtable tbody tr { transition:background .12s }
+.adm-audtable tbody tr:hover { background:rgba(46,107,80,.04) }
+.adm-audtable td { vertical-align:top }
+.adm-audtable th:nth-child(1),.adm-audtable td:nth-child(1) { white-space:nowrap }
+
+.adm-aud-admin { display:flex; align-items:center; gap:.5rem }
+.adm-aud-av { width:26px; height:26px; border-radius:8px; object-fit:cover; flex-shrink:0 }
+.adm-aud-av.fallback { display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.72rem; color:#16331F; background:linear-gradient(135deg,var(--grl),var(--gr2)) }
+.adm-aud-admin-name { font-size:.8rem; font-weight:600; color:var(--txt); white-space:nowrap }
+
+.adm-aud-act {
+  display:inline-flex; align-items:center; gap:.35rem; font-family:ui-monospace,Menlo,monospace;
+  font-size:.74rem; font-weight:600; padding:.2rem .5rem; border-radius:7px; white-space:nowrap;
+  background:rgba(154,146,134,.14); color:var(--muted);
+}
+.adm-aud-act.user { background:rgba(46,107,80,.1); color:var(--gr2) }
+.adm-aud-act.lottery { background:rgba(199,146,38,.14); color:var(--gold) }
+.adm-aud-act.finance { background:rgba(199,146,38,.16); color:var(--gold) }
+.adm-aud-act.comment { background:rgba(154,146,134,.16); color:var(--muted) }
+.adm-aud-act.broadcast { background:rgba(116,186,149,.18); color:var(--gr2) }
+.adm-aud-act.risk { box-shadow:inset 0 0 0 1px rgba(192,73,47,.5) }
+.adm-aud-risk { color:var(--err); font-size:.8rem; line-height:1 }
+
+.adm-aud-sum { font-size:.8rem; color:var(--txt); max-width:42ch; line-height:1.4 }
+.adm-aud-details { margin-top:.3rem }
+.adm-aud-details > summary {
+  font-size:.7rem; color:var(--hint); cursor:pointer; list-style:none; user-select:none;
+  display:inline-flex; align-items:center; gap:.3rem;
+}
+.adm-aud-details > summary::-webkit-details-marker { display:none }
+.adm-aud-details > summary::before { content:'▸'; font-size:.6rem; transition:transform .15s }
+.adm-aud-details[open] > summary::before { transform:rotate(90deg) }
+.adm-aud-details > summary:hover { color:var(--gr2) }
+.adm-aud-json {
+  margin-top:.4rem; padding:.6rem .7rem; border-radius:9px; background:var(--iv); border:1px solid var(--bd);
+  font-family:ui-monospace,Menlo,monospace; font-size:.72rem; color:var(--txt);
+  white-space:pre-wrap; word-break:break-word; max-width:420px; overflow-x:auto;
+}
+
+.adm-date {
+  height:42px; padding:0 .7rem; border-radius:11px; border:1px solid var(--bd); background:var(--card);
+  color:var(--txt); font-family:inherit; font-size:.8rem; font-weight:500; cursor:pointer;
+}
+.adm-date:focus { outline:none; border-color:var(--gr2); box-shadow:0 0 0 3px rgba(46,107,80,.1) }
+.adm-clear { background:none; border:none; color:var(--hint); font-size:.8rem; font-weight:500; cursor:pointer; padding:.3rem .5rem; font-family:inherit }
+.adm-clear:hover { color:var(--err) }

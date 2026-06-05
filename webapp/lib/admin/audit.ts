@@ -1,0 +1,248 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { createAdminClient } from '@/lib/supabase/admin'
+
+/**
+ * MY CLOVER — admin audit-log data layer (phase 5, read-only).
+ *
+ * SERVER-ONLY. Every query uses the service-role client (RLS bypassed). The
+ * `audit_logs` rows are written by the admin Server Actions in `actions.ts` /
+ * `finance-actions.ts` (one row per mutation: who / what / on-what / metadata).
+ * This module only READS them — it never writes, so viewing the log does not
+ * itself create log noise.
+ */
+
+const oneOf = <T,>(v: T | T[] | null | undefined): T | null =>
+  Array.isArray(v) ? (v[0] ?? null) : (v ?? null)
+
+/** Truncate a long id/address/hash for compact display: T1234…ABCD */
+const short = (s: unknown) => {
+  const v = String(s ?? '')
+  return v.length > 14 ? `${v.slice(0, 6)}…${v.slice(-4)}` : v
+}
+
+export type AuditCategory = 'user' | 'lottery' | 'finance' | 'comment' | 'broadcast' | 'other'
+
+/** Categories shown as filter chips (in display order). */
+export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
+  { value: 'user', label: 'Users' },
+  { value: 'lottery', label: 'Lotteries' },
+  { value: 'finance', label: 'Finance' },
+  { value: 'comment', label: 'Comments' },
+  { value: 'broadcast', label: 'Broadcast' },
+]
+
+/** Known action taxonomy — powers the grouped "action" filter dropdown. */
+export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
+  { label: 'User', actions: [
+    'user.profile_update', 'user.username_change', 'user.email_change', 'user.password_set',
+    'user.password_reset_link', 'user.avatar_change', 'user.role_change', 'user.points_adjust',
+    'user.pro_grant', 'user.pro_revoke', 'user.status_change', 'user.withdrawal_disable',
+    'user.withdrawal_enable', 'user.freeze_set', 'user.force_logout', 'user.session_terminate',
+    'user.sessions_terminate_all', 'user.message_sent',
+  ] },
+  { label: 'Lottery', actions: [
+    'lottery.edit', 'lottery.pin', 'lottery.unpin', 'lottery.hide', 'lottery.unhide',
+    'lottery.force_draw', 'lottery.cancel',
+  ] },
+  { label: 'Comment', actions: ['comment.delete', 'comment.restore'] },
+  { label: 'Broadcast', actions: ['broadcast.send'] },
+  { label: 'Finance', actions: [
+    'finance.wallet_generate', 'finance.wallet_set_active', 'finance.sweep',
+    'finance.gas_topup', 'finance.settings_update',
+  ] },
+]
+
+/** Money / security / privilege actions — flagged + highlighted in the UI. */
+const HIGH_RISK = new Set<string>([
+  'user.role_change', 'user.status_change', 'user.freeze_set', 'user.withdrawal_disable',
+  'user.password_set', 'user.email_change', 'user.points_adjust', 'user.force_logout',
+  'user.sessions_terminate_all', 'lottery.force_draw', 'lottery.cancel',
+])
+// every `finance.*` action is high-risk too (treasury config / on-chain money movement)
+
+function categoryOf(resource: string | null, action: string): AuditCategory {
+  const r = (resource || action.split('.')[0] || '').toLowerCase()
+  if (r === 'user' || r === 'lottery' || r === 'finance' || r === 'comment' || r === 'broadcast') return r
+  return 'other'
+}
+
+function riskOf(action: string): 'high' | 'normal' {
+  if (action.startsWith('finance.')) return 'high'
+  return HIGH_RISK.has(action) ? 'high' : 'normal'
+}
+
+type Meta = Record<string, any> | null
+
+/** Human one-liner per action, derived from its metadata. */
+function summarize(action: string, m: Meta): string {
+  const x = m || {}
+  switch (action) {
+    case 'user.role_change': return `role → ${x.role}`
+    case 'user.status_change': return `status → ${x.status}`
+    case 'user.points_adjust': {
+      const d = x.delta
+      const sign = typeof d === 'number' && d > 0 ? '+' : ''
+      return `${sign}${d ?? '?'} pts${x.balance != null ? ` (→ ${x.balance})` : ''}`
+    }
+    case 'user.freeze_set': return Number(x.frozenUsdt) > 0 ? `freeze ${x.frozenUsdt} USDT` : 'unfreeze'
+    case 'user.withdrawal_disable': return 'withdrawals disabled'
+    case 'user.withdrawal_enable': return 'withdrawals enabled'
+    case 'user.pro_grant': return `+${x.days}d Pro`
+    case 'user.pro_revoke': return 'Pro revoked'
+    case 'user.email_change': return `email → ${x.email}`
+    case 'user.username_change': return `@${x.username}`
+    case 'user.profile_update': return `edited ${Object.keys(x).join(', ') || 'profile'}`
+    case 'user.password_set': return 'password set'
+    case 'user.password_reset_link': return 'reset link generated'
+    case 'user.avatar_change': return 'avatar changed'
+    case 'user.force_logout': return 'forced logout'
+    case 'user.session_terminate': return 'session terminated'
+    case 'user.sessions_terminate_all': return 'all sessions terminated'
+    case 'user.message_sent': return 'sent a message'
+    case 'lottery.edit': return `edited ${Object.keys(x).join(', ') || 'lottery'}`
+    case 'lottery.pin': return 'pinned'
+    case 'lottery.unpin': return 'unpinned'
+    case 'lottery.hide': return 'hidden'
+    case 'lottery.unhide': return 'unhidden'
+    case 'lottery.force_draw': return 'forced draw'
+    case 'lottery.cancel': return 'cancelled'
+    case 'comment.delete': return 'comment deleted'
+    case 'comment.restore': return 'comment restored'
+    case 'broadcast.send': return `→ ${x.audience ?? 'all'} (${x.count ?? '?'} users)`
+    case 'finance.wallet_generate': return `${x.role} · ${short(x.address)}`
+    case 'finance.wallet_set_active': return `active → ${x.role}`
+    case 'finance.sweep': return `${x.amount ?? '?'} USDT → ${short(x.to)}`
+    case 'finance.gas_topup': return `${x.amountTrx ?? '?'} TRX → ${short(x.to)}`
+    case 'finance.settings_update': return `keys: ${(x.keys || []).join(', ') || '—'}`
+    default: {
+      const keys = Object.keys(x)
+      return keys.length ? keys.slice(0, 3).map((k) => `${k}: ${short(x[k])}`).join(' · ') : ''
+    }
+  }
+}
+
+/** Deep-link to the affected entity's admin page (so the log is actionable). */
+function targetHref(category: AuditCategory, resourceId: string | null, m: Meta): string | null {
+  switch (category) {
+    case 'user': return resourceId ? `/admin/users/${resourceId}` : null
+    case 'lottery': return resourceId ? `/admin/lotteries/${resourceId}` : null
+    case 'comment': return m?.lotteryId ? `/admin/lotteries/${m.lotteryId}` : null
+    case 'broadcast': return '/admin/broadcast'
+    case 'finance': return '/admin/finance'
+    default: return null
+  }
+}
+
+export interface AuditRow {
+  id: string
+  createdAt: string
+  action: string
+  resource: string | null
+  resourceId: string | null
+  ipAddress: string | null
+  metadata: Meta
+  admin: { id: string | null; username: string | null; displayName: string | null; avatarUrl: string | null }
+  category: AuditCategory
+  risk: 'high' | 'normal'
+  summary: string
+  targetHref: string | null
+}
+
+export interface ListAuditParams {
+  search?: string
+  resource?: AuditCategory | 'all'
+  action?: string | 'all'
+  adminId?: string | 'all'
+  from?: string   // 'YYYY-MM-DD'
+  to?: string     // 'YYYY-MM-DD' (inclusive)
+  page?: number
+  perPage?: number
+}
+
+export interface ListAuditResult {
+  rows: AuditRow[]
+  total: number
+  page: number
+  perPage: number
+  counts: Record<string, number>             // by category, for the filter chips
+  admins: { id: string; label: string }[]    // for the "admin" filter dropdown
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export async function listAuditLogs(params: ListAuditParams = {}): Promise<ListAuditResult> {
+  const db = createAdminClient()
+  const {
+    search = '', resource = 'all', action = 'all', adminId = 'all',
+    from, to, page = 1, perPage = 50,
+  } = params
+
+  // ── main page query: DB-side filter + paginate + exact count of the filtered set ──
+  let q = db
+    .from('audit_logs')
+    .select(
+      'id, user_id, action, resource, resource_id, ip_address, metadata, created_at, ' +
+      'admin:users!audit_logs_user_id_fkey(id, username, display_name, avatar_url)',
+      { count: 'exact' },
+    )
+  if (resource !== 'all') q = q.eq('resource', resource)
+  if (action !== 'all') q = q.eq('action', action)
+  if (adminId !== 'all') q = q.eq('user_id', adminId)
+  if (from) q = q.gte('created_at', from)
+  if (to) q = q.lte('created_at', `${to}T23:59:59.999Z`)
+  const s = search.trim()
+  if (s) {
+    q = UUID_RE.test(s)
+      ? q.or(`action.ilike.%${s}%,resource_id.eq.${s}`)
+      : q.ilike('action', `%${s}%`)
+  }
+
+  const start = (page - 1) * perPage
+  const { data, count, error } = await q
+    .order('created_at', { ascending: false })
+    .range(start, start + perPage - 1)
+  if (error) throw new Error(error.message)
+
+  const rows: AuditRow[] = ((data || []) as any[]).map((r) => {
+    const a = oneOf(r.admin)
+    const category = categoryOf(r.resource, r.action)
+    const metadata: Meta = r.metadata && typeof r.metadata === 'object' ? r.metadata : null
+    return {
+      id: r.id,
+      createdAt: r.created_at,
+      action: r.action,
+      resource: r.resource,
+      resourceId: r.resource_id,
+      ipAddress: r.ip_address,
+      metadata,
+      admin: {
+        id: a?.id ?? null,
+        username: a?.username ?? null,
+        displayName: a?.display_name ?? null,
+        avatarUrl: a?.avatar_url ?? null,
+      },
+      category,
+      risk: riskOf(r.action),
+      summary: summarize(r.action, metadata),
+      targetHref: targetHref(category, r.resource_id, metadata),
+    }
+  })
+
+  // ── category counts (global; single small two-column scan, like users.ts tally) ──
+  const { data: resAll } = await db.from('audit_logs').select('resource, action')
+  const counts: Record<string, number> = { all: 0, user: 0, lottery: 0, finance: 0, comment: 0, broadcast: 0, other: 0 }
+  for (const r of (resAll || []) as any[]) {
+    counts.all++
+    counts[categoryOf(r.resource, r.action)]++
+  }
+
+  // ── admins for the filter dropdown (few rows) ──
+  const { data: adminsData } = await db
+    .from('users').select('id, username, display_name').eq('role', 'admin').order('username')
+  const admins = ((adminsData || []) as any[]).map((u) => ({
+    id: u.id,
+    label: u.display_name || u.username || u.id.slice(0, 8),
+  }))
+
+  return { rows, total: count || 0, page, perPage, counts, admins }
+}

@@ -40,7 +40,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Accounting', icon: I.chart, href: '/admin/finance/accounting' },
     { label: 'Settings', icon: I.cog, href: '/admin/finance/settings' },
   ] },
-  { title: 'System', items: [{ label: 'Audit log', icon: I.shield }] },
+  { title: 'System', items: [{ label: 'Audit log', icon: I.shield, href: '/admin/audit' }] },
 ]
 
 export default function AdminSidebar({ admin }: { admin: AdminUser }) {
