@@ -1,0 +1,242 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { getUserDetail } from '@/lib/admin/users'
+import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
+
+export const dynamic = 'force-dynamic'
+
+const NILE = 'https://nile.tronscan.org/#/transaction/'
+
+function Stat({ label, value, unit, gold }: { label: string; value: string; unit?: string; gold?: boolean }) {
+  return (
+    <div className="adm-ministat">
+      <span className="adm-ministat-l">{label}</span>
+      <span className={`adm-ministat-v ${gold ? 'gold' : ''}`}>{value}{unit && <i>{unit}</i>}</span>
+    </div>
+  )
+}
+
+export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const d = await getUserDetail(id)
+  if (!d) notFound()
+  const { user: u, wallet, stats, pro } = d
+  const name = u.display_name || u.username || 'Unnamed'
+  const initial = name.charAt(0).toUpperCase()
+  const available = wallet.balance ? Math.max(0, wallet.balance.usdt - u.frozenUsdt) : 0
+
+  return (
+    <>
+      <Link href="/admin/users" className="adm-back">← Back to users</Link>
+
+      {/* ── identity header ── */}
+      <header className="adm-uhead">
+        <div className="adm-uhead-id">
+          {u.avatar_url
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img className="adm-uhead-av" src={u.avatar_url} alt="" />
+            : <div className="adm-uhead-av fallback">{initial}</div>}
+          <div>
+            <div className="adm-uhead-name">
+              {name}
+              <span className={`adm-rolepill ${u.role}`}>{u.role}</span>
+              <span className={`adm-pill ${u.status}`}>{u.status}</span>
+              {u.frozenUsdt > 0 && <span className="adm-flag freeze" title={`Frozen ${usdt(u.frozenUsdt)} USDT`}>❄ frozen</span>}
+              {u.withdrawalDisabled && <span className="adm-flag block" title="Withdrawals disabled">⊘ no-withdraw</span>}
+            </div>
+            <div className="adm-uhead-sub">
+              {u.username && <span>@{u.username}</span>}
+              {u.email && <span>{u.email}</span>}
+            </div>
+            {u.bio && <p className="adm-uhead-bio">{u.bio}</p>}
+          </div>
+        </div>
+        <dl className="adm-uhead-facts">
+          <div><dt>User ID</dt><dd className="mono">{u.id}</dd></div>
+          <div><dt>Joined</dt><dd>{fmtDate(u.createdAt)}</dd></div>
+          <div><dt>Last login</dt><dd>{ago(u.lastLoginAt)} <span className="muted">({fmtDateTime(u.lastLoginAt)})</span></dd></div>
+          <div><dt>Total logins</dt><dd>{num(u.loginCount)}</dd></div>
+          <div><dt>Referral code</dt><dd className="mono">{u.referralCode || '—'}</dd></div>
+        </dl>
+      </header>
+
+      {/* ── wallet + key stats ── */}
+      <section className="adm-grid">
+        <div className="adm-panel">
+          <div className="adm-panel-h"><h3>Wallet</h3><span>{wallet.network || 'TRON'}</span></div>
+          {!wallet.address ? (
+            <div className="adm-empty">No wallet provisioned</div>
+          ) : (
+            <>
+              <div className="adm-wallet-addr">
+                <span className="muted">Deposit address</span>
+                <code>{wallet.address}</code>
+              </div>
+              {wallet.walletOffline ? (
+                <div className="adm-warn">Balance unavailable — wallet service offline</div>
+              ) : (
+                <div className="adm-balgrid">
+                  <Stat label="USDT" value={usdt(wallet.balance!.usdt)} unit="USDT" gold />
+                  <Stat label="TRX" value={usdt(wallet.balance!.trx)} unit="TRX" />
+                  <Stat label="Frozen" value={usdt(u.frozenUsdt)} unit="USDT" />
+                  <Stat label="Available" value={usdt(available)} unit="USDT" />
+                </div>
+              )}
+              <div className="adm-wallet-flags">
+                <span className={`adm-pill ${u.withdrawalDisabled ? 'failed' : 'active'}`}>
+                  {u.withdrawalDisabled ? 'Withdrawals OFF' : 'Withdrawals ON'}
+                </span>
+                {pro && <span className={`adm-pill ${pro.active ? 'drawing' : 'draft'}`}>{pro.active ? 'PRO' : 'PRO expired'}</span>}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="adm-panel">
+          <div className="adm-panel-h"><h3>Activity</h3><span>lifetime</span></div>
+          <div className="adm-ministats">
+            <Stat label="Lotteries created" value={num(stats.lotteriesCreated)} />
+            <Stat label="Total raised" value={usdt(stats.totalRaisedUsdt)} unit="USDT" gold />
+            <Stat label="Participated in" value={num(stats.participations)} />
+            <Stat label="Tickets bought" value={num(stats.ticketsBought)} />
+            <Stat label="Spent on tickets" value={usdt(stats.spentUsdt)} unit="USDT" />
+            <Stat label="Wins" value={num(stats.wins)} />
+            <Stat label="Total won" value={usdt(stats.totalWonUsdt)} unit="USDT" gold />
+            <Stat label="Points" value={num(u.points)} />
+            <Stat label="Deposited" value={usdt(stats.depositsUsdt)} unit="USDT" />
+            <Stat label="Withdrawn" value={usdt(stats.withdrawalsUsdt)} unit="USDT" />
+            <Stat label="Followers" value={num(u.followers)} />
+            <Stat label="Following" value={num(u.following)} />
+          </div>
+        </div>
+      </section>
+
+      {/* ── lotteries created ── */}
+      <div className="adm-panel adm-mb">
+        <div className="adm-panel-h"><h3>Lotteries created</h3><span>{num(d.lotteries.length)}</span></div>
+        {d.lotteries.length === 0 ? <div className="adm-empty">None</div> : (
+          <table className="adm-table">
+            <thead><tr><th>Title</th><th>Status</th><th style={{ textAlign: 'right' }}>Collected</th><th style={{ textAlign: 'right' }}>Tickets</th><th>Ends</th></tr></thead>
+            <tbody>
+              {d.lotteries.map((l) => (
+                <tr key={l.id}>
+                  <td><a className="adm-tlink" href={`/lottery/${l.id}`}>{l.title || 'Untitled'}</a></td>
+                  <td><span className={`adm-pill ${l.status}`}>{l.status}</span></td>
+                  <td className="num">{usdt(l.collectedUsdt)} <span className="muted">USDT</span></td>
+                  <td className="num">{num(l.ticketsSold)}</td>
+                  <td className="muted">{fmtDate(l.endsAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <section className="adm-grid">
+        {/* ── participations ── */}
+        <div className="adm-panel">
+          <div className="adm-panel-h"><h3>Participated in</h3><span>{num(d.participations.length)}</span></div>
+          {d.participations.length === 0 ? <div className="adm-empty">None</div> : (
+            <table className="adm-table">
+              <thead><tr><th>Lottery</th><th>Status</th><th style={{ textAlign: 'right' }}>Tickets</th><th style={{ textAlign: 'right' }}>Spent</th></tr></thead>
+              <tbody>
+                {d.participations.map((p) => (
+                  <tr key={p.lotteryId}>
+                    <td><a className="adm-tlink" href={`/lottery/${p.lotteryId}`}>{p.title}</a></td>
+                    <td><span className={`adm-pill ${p.status}`}>{p.status}</span></td>
+                    <td className="num">{num(p.tickets)}</td>
+                    <td className="num">{usdt(p.spentUsdt)} <span className="muted">USDT</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* ── wins ── */}
+        <div className="adm-panel">
+          <div className="adm-panel-h"><h3>Wins</h3><span>{num(d.wins.length)}</span></div>
+          {d.wins.length === 0 ? <div className="adm-empty">None</div> : (
+            <table className="adm-table">
+              <thead><tr><th>Lottery</th><th style={{ textAlign: 'right' }}>Place</th><th style={{ textAlign: 'right' }}>Prize</th><th>Paid</th></tr></thead>
+              <tbody>
+                {d.wins.map((w) => (
+                  <tr key={w.id}>
+                    <td><a className="adm-tlink" href={`/lottery/${w.lotteryId}`}>{w.title}</a></td>
+                    <td className="num">#{w.place}</td>
+                    <td className="num">{usdt(w.prizeUsdt)} <span className="muted">USDT</span></td>
+                    <td><span className={`adm-pill ${w.paid ? 'completed' : 'pending'}`}>{w.paid ? 'paid' : 'pending'}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+
+      {/* ── transactions ── */}
+      <div className="adm-panel adm-mb">
+        <div className="adm-panel-h"><h3>Transactions</h3><span>latest {num(d.transactions.length)}</span></div>
+        {d.transactions.length === 0 ? <div className="adm-empty">None</div> : (
+          <table className="adm-table">
+            <thead><tr><th>Type</th><th>Status</th><th style={{ textAlign: 'right' }}>Amount</th><th>When</th><th>Tx</th></tr></thead>
+            <tbody>
+              {d.transactions.map((t) => (
+                <tr key={t.id}>
+                  <td style={{ textTransform: 'capitalize' }}>{t.type.replace(/_/g, ' ')}</td>
+                  <td><span className={`adm-pill ${t.status}`}>{t.status}</span></td>
+                  <td className="num">{usdt(t.amount)} <span className="muted">{t.currency}</span></td>
+                  <td className="muted">{fmtDateTime(t.createdAt)}</td>
+                  <td>
+                    {t.txHash && !t.txHash.includes('_')
+                      ? <a className="adm-tlink mono" href={`${NILE}${t.txHash}`} target="_blank" rel="noreferrer">{t.txHash.slice(0, 8)}…</a>
+                      : <span className="muted mono">{t.txHash ? t.txHash.slice(0, 8) + '…' : '—'}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <section className="adm-grid">
+        {/* ── conversations ── */}
+        <div className="adm-panel">
+          <div className="adm-panel-h"><h3>Conversations</h3><span>{num(d.conversations.length)}</span></div>
+          {d.conversations.length === 0 ? <div className="adm-empty">No messages</div> : (
+            <table className="adm-table">
+              <thead><tr><th>With</th><th>Last message</th><th>When</th></tr></thead>
+              <tbody>
+                {d.conversations.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.withId ? <Link className="adm-tlink" href={`/admin/users/${c.withId}`}>{c.withName}</Link> : c.withName}</td>
+                    <td className="muted" style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.lastMessage || '—'}</td>
+                    <td className="muted">{ago(c.lastMessageAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* ── audit trail ── */}
+        <div className="adm-panel">
+          <div className="adm-panel-h"><h3>Admin actions</h3><span>{num(d.audit.length)}</span></div>
+          {d.audit.length === 0 ? <div className="adm-empty">No admin actions yet</div> : (
+            <table className="adm-table">
+              <thead><tr><th>Action</th><th>When</th></tr></thead>
+              <tbody>
+                {d.audit.map((a) => (
+                  <tr key={a.id}>
+                    <td style={{ textTransform: 'capitalize' }}>{a.action.replace(/[._]/g, ' ')}</td>
+                    <td className="muted">{fmtDateTime(a.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+    </>
+  )
+}

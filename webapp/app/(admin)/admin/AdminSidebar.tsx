@@ -25,7 +25,7 @@ type Item = { label: string; icon: React.ReactNode; href?: string }
 const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'Overview', items: [{ label: 'Dashboard', icon: I.grid, href: '/admin' }] },
   { title: 'Management', items: [
-    { label: 'Users', icon: I.users },
+    { label: 'Users', icon: I.users, href: '/admin/users' },
     { label: 'Lotteries', icon: I.ticket },
     { label: 'Comments', icon: I.chat },
   ] },
@@ -39,6 +39,10 @@ const SECTIONS: { title: string; items: Item[] }[] = [
 export default function AdminSidebar({ admin }: { admin: AdminUser }) {
   const pathname = usePathname()
   const router = useRouter()
+
+  // Dashboard matches exactly; section links stay active on their sub-pages.
+  const isActive = (href: string) =>
+    href === '/admin' ? pathname === '/admin' : pathname.startsWith(href)
 
   const logout = async () => {
     try { await createClient().auth.signOut() } catch {}
@@ -62,7 +66,7 @@ export default function AdminSidebar({ admin }: { admin: AdminUser }) {
             <div className="adm-navlabel">{sec.title}</div>
             {sec.items.map((it) =>
               it.href ? (
-                <a key={it.label} href={it.href} className={`adm-item ${pathname === it.href ? 'active' : ''}`}>
+                <a key={it.label} href={it.href} className={`adm-item ${isActive(it.href!) ? 'active' : ''}`}>
                   <Svg>{it.icon}</Svg>
                   <span>{it.label}</span>
                 </a>
