@@ -1,5 +1,6 @@
 'use server'
 
+import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -15,7 +16,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
  * `subscriptions` / auth.
  */
 
-export type ActionResult = { ok: true; link?: string } | { ok: false; error: string }
+export type ActionResult = { ok: true; link?: string; count?: number } | { ok: false; error: string }
 
 const BUCKET = 'avatars'
 const AVATAR_MAX = 2 * 1024 * 1024
@@ -365,4 +366,56 @@ export async function adminUpdateLottery(
   await audit(admin.id, 'lottery.edit', lotteryId, patch, 'lottery')
   refresh(creatorId)
   return { ok: true }
+}
+
+/* ───────────────── broadcast / announcements ───────────────── */
+
+export async function adminBroadcast(
+  titleRaw: string,
+  bodyRaw: string,
+  audience: 'all' | 'active' | 'creators' | 'pro'
+): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const title = titleRaw.trim()
+  const body = bodyRaw.trim()
+  if (!title) return { ok: false, error: 'Title is required' }
+  if (title.length > 120) return { ok: false, error: 'Title too long (max 120)' }
+  if (!body) return { ok: false, error: 'Message is required' }
+  if (body.length > 1000) return { ok: false, error: 'Message too long (max 1000)' }
+
+  const db = createAdminClient()
+
+  // resolve recipients by audience
+  let recips: { id: string }[] | null = null
+  let qErr: { message: string } | null = null
+  if (audience === 'pro') {
+    const r = await db.from('profiles').select('id').gt('pro_expires_at', new Date().toISOString())
+    recips = r.data; qErr = r.error
+  } else {
+    let q = db.from('users').select('id')
+    if (audience === 'active') q = q.eq('status', 'active')
+    else if (audience === 'creators') q = q.eq('role', 'creator')
+    const r = await q
+    recips = r.data; qErr = r.error
+  }
+  if (qErr) return { ok: false, error: qErr.message }
+
+  const ids = (recips || []).map((r) => r.id).filter((id) => id !== admin.id)
+  if (ids.length === 0) return { ok: false, error: 'No recipients match that audience' }
+
+  const broadcastId = randomUUID()
+  const rows = ids.map((uid) => ({
+    user_id: uid, type: 'admin_announcement' as const, title, body,
+    data: { broadcast_id: broadcastId, audience, by: admin.id },
+  }))
+
+  // insert in chunks so a large audience doesn't exceed payload limits
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error: insErr } = await db.from('notifications').insert(rows.slice(i, i + 500))
+    if (insErr) return { ok: false, error: insErr.message }
+  }
+
+  await audit(admin.id, 'broadcast.send', broadcastId, { audience, count: ids.length, title }, 'broadcast')
+  revalidatePath('/admin/broadcast')
+  return { ok: true, count: ids.length }
 }

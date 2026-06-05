@@ -13,6 +13,7 @@ const I = {
   dollar: <><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>,
   arrowUp: <><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></>,
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
+  megaphone: <><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>,
   external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
 }
@@ -28,6 +29,9 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Users', icon: I.users, href: '/admin/users' },
     { label: 'Lotteries', icon: I.ticket },
     { label: 'Comments', icon: I.chat },
+  ] },
+  { title: 'Communication', items: [
+    { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast' },
   ] },
   { title: 'Finance', items: [
     { label: 'Transactions', icon: I.dollar },

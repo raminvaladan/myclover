@@ -358,6 +358,7 @@ select.adm-input { cursor:pointer }
 .adm-dev-ic { font-size:1.1rem; line-height:1; width:22px; text-align:center; flex-shrink:0 }
 .adm-dev-main { display:block; font-weight:600; color:var(--txt) }
 .adm-hint-line { margin-top:.7rem; font-size:.72rem; color:var(--hint) }
+.adm-charcount { display:block; text-align:right; font-size:.68rem; color:var(--hint); margin-top:.25rem }
 
 /* ── responsive ── */
 @media (max-width:1100px) { .adm-kpis { grid-template-columns:repeat(2,1fr) } .adm-grid.three { grid-template-columns:1fr } }
