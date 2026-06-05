@@ -1,0 +1,215 @@
+# MY CLOVER 🍀
+
+> **Host Lotteries. Build Fortune.**
+
+MY CLOVER is a crypto‑native, creator‑hosted lottery platform. Any user can launch a
+transparent, provably‑fair lottery in minutes — entries and prizes settle **on‑chain in
+USDT on the TRON network**, with the blockchain (not a database) as the source of truth.
+
+![Next.js](https://img.shields.io/badge/Web-Next.js-000?logo=nextdotjs&logoColor=white)
+![NestJS](https://img.shields.io/badge/API-NestJS-E0234E?logo=nestjs&logoColor=white)
+![Go](https://img.shields.io/badge/Wallet-Go-00ADD8?logo=go&logoColor=white)
+![Supabase](https://img.shields.io/badge/DB-Supabase-3FCF8E?logo=supabase&logoColor=white)
+![TRON](https://img.shields.io/badge/Chain-TRON%20USDT-EF0027?logo=tron&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+
+> **Legal notice.** Paid‑entry lotteries and raffles are regulated in many jurisdictions.
+> Operating with real funds may require licensing and compliance review. Ensure you meet
+> local regulatory requirements before enabling paid entry in production.
+
+---
+
+## Why MY CLOVER
+
+- **Creator‑hosted** — every user can host their own lottery. The platform provides the
+  rails; it is not the operator.
+- **Crypto‑native** — deposits, entries, and payouts in USDT (TRC‑20) on TRON, through
+  internal custodial wallets with on‑chain settlement.
+- **Provably fair** — winners are drawn from a verifiable seed; the draw and every payout
+  are recorded on‑chain and independently auditable.
+- **Transparency‑first** — public per‑lottery wallet, on‑chain transaction history, and
+  live platform statistics. No hidden mechanics, no fabricated numbers.
+
+---
+
+## Features
+
+### Lottery hosting
+- Guided three‑step creation (basic info → prize configuration → cover image)
+- Time‑based draws executed automatically at the scheduled moment
+- Up to 50 winners with fully customizable prize‑split percentages
+- Optional ticket caps, categories, cover images, and shareable referral codes
+- `draft → active → drawing → completed` lifecycle
+
+### Provably‑fair draws & payouts
+- Seed‑based winner selection (merit + random pools) stored with each lottery
+- Automatic on‑chain payouts to winners
+- Transparent fee split — **80% winners · 10% creator · 10% platform**
+- Unpaid winners fall back to claimable prize records, so funds are never stranded
+
+### Wallets & payments
+- USDT (TRC‑20) on TRON, with a dedicated wallet per lottery
+- Custodial HD wallets managed by an isolated Go service — **private keys never leave it**
+- Deposits, balances, and withdrawals verified directly against the chain
+
+### Accounts & social
+- Profiles with avatars, bios, and follower/following graphs
+- Real‑time notifications, direct messaging, and per‑lottery comments
+- Points and referral rewards
+
+### Subscriptions
+- **Free** — up to 5 lotteries per month
+- **Pro** — unlimited hosting for 20 USDT / 30 days
+
+### Admin control panel (`/admin`)
+- Dashboard analytics — users, volume, fees, prizes, trends
+- User management & moderation — roles, ban/suspend, fund freeze, withdrawal locks, session control
+- Lottery management — edit, pin, hide, force‑draw, cancel
+- Finance & treasury — platform wallet registry, on‑chain sweeps, gas top‑ups, P&L accounting, automation
+- Broadcast announcements
+- **Audit log** — append‑only record of every administrative action
+
+### Native mobile app
+- iOS / Android client built with Expo (React Native), sharing the same backend and auth
+
+---
+
+## Architecture
+
+Four independent services backed by a managed Postgres database:
+
+```
+        Web (Next.js · :3001)          Mobile (Expo · React Native)
+                  │                                 │
+                  └──────────────┬──────────────────┘
+                                 │  Supabase JWT (ES256)
+                                 ▼
+                   ┌───────────────────────────┐        ┌──────────────────────────┐
+                   │     API — NestJS (:3000)   │        │   Supabase (Postgres)    │
+                   │          /api/v1           │ ─────▶ │  Auth · RLS · Storage    │
+                   └──────────────┬─────────────┘        └──────────────────────────┘
+                                  │  internal key
+                                  ▼
+                   ┌───────────────────────────┐
+                   │ Wallet service — Go (:8080)│ ─────▶  TRON network (USDT TRC‑20)
+                   │   custodial HD wallets     │
+                   └───────────────────────────┘
+```
+
+| Service | Path | Stack | Port |
+|---------|------|-------|------|
+| Web app | `webapp/` | Next.js (App Router), React, TypeScript | `3001` |
+| API | `backend/` | NestJS, TypeScript | `3000` |
+| Wallet service | `crypto-wallet-service/` | Go, TronGrid | `8080` |
+| Mobile | `apps/mobile/` | Expo, React Native | — |
+| Database | `supabase/` | Supabase / Postgres — Auth, RLS, Storage | — |
+
+- **Auth** — Supabase Auth issues JWTs; the NestJS API verifies them against cached JWKS.
+- **Money** — the Go wallet service is the only component that holds private keys; the API
+  reaches it over an internal key, and on‑chain balances are treated as the source of truth.
+- **Security** — Row‑Level Security on every table; admin routes are guarded server‑side and
+  service‑role access is strictly server‑only.
+
+---
+
+## Repository layout
+
+```
+lottery-app/
+├─ webapp/                 # Next.js web app — public site, creator dashboard, admin panel
+├─ backend/                # NestJS API — auth, lotteries, draws, wallets, admin, finance
+├─ crypto-wallet-service/  # Go service — TRON custodial wallets & on-chain transfers
+├─ apps/mobile/            # Expo (React Native) iOS/Android app
+├─ supabase/migrations/    # Versioned Postgres schema migrations
+└─ tests/                  # Test suites
+```
+
+---
+
+## Getting started
+
+### Prerequisites
+- Node.js 18+ and npm
+- Go 1.21+ (wallet service)
+- A Supabase project (Postgres + Auth + Storage)
+- TRON access — Nile **testnet** for development
+
+### Configuration
+Each service reads its own configuration. **Never commit secrets.**
+
+| Service | File | Key values |
+|---------|------|-----------|
+| Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key |
+| API | `backend/.env` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, `ALLOWED_ORIGINS` |
+| Wallet service | `crypto-wallet-service/config.yaml` | database (pooler) URL, TRON network, internal key |
+| Mobile | `apps/mobile/.env` | `EXPO_PUBLIC_*` (built from the web app's env) |
+
+### Run (development)
+```bash
+# 1) Wallet service (Go) — http://localhost:8080
+cd crypto-wallet-service
+go build -o wallet_service.exe ./cmd/server
+./wallet_service.exe
+
+# 2) API (NestJS) — http://localhost:3000
+cd backend
+npm install
+npm run start:dev
+
+# 3) Web app (Next.js) — http://localhost:3001
+cd webapp
+npm install
+npm run dev
+
+# 4) Mobile (Expo) — optional
+cd apps/mobile
+npm install
+npm start
+```
+
+### Production build
+```bash
+# Wallet service
+cd crypto-wallet-service && go build -o wallet_service.exe ./cmd/server
+
+# API
+cd backend && npm run build && npm run start:prod
+
+# Web app (served as a production build — rebuild after source changes)
+cd webapp && npx next build && npx next start -p 3001
+```
+
+---
+
+## Database
+
+The schema is managed through versioned SQL migrations in `supabase/migrations/`. Core
+tables include `users`, `wallets`, `transactions`, `lotteries`, `lottery_tickets`,
+`lottery_winners`, `subscriptions`, `notifications`, `follows`, `conversations`,
+`messages`, `lottery_comments`, `platform_wallets`, `platform_settings`, and `audit_logs`.
+**Row‑Level Security is enabled on every table.**
+
+---
+
+## Security & fairness
+
+- Custodial keys are isolated inside the Go wallet service and are never exposed to the API
+  or to clients.
+- Every database table enforces Row‑Level Security; privileged operations run through a
+  server‑only service role.
+- Draws are seed‑based and verifiable; payouts and fees are recorded on‑chain.
+- Every administrative action is written to an append‑only audit log.
+
+---
+
+## Project status
+
+Active development. The web platform, API, wallet service, and admin control panel are
+implemented; the native mobile app is in progress. The system runs against the TRON
+**testnet** during development.
+
+---
+
+## License
+
+Proprietary — all rights reserved. © MY CLOVER.
