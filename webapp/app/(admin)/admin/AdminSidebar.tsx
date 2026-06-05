@@ -12,6 +12,7 @@ const I = {
   chat: <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />,
   dollar: <><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>,
   arrowUp: <><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></>,
+  chart: <><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></>,
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
   megaphone: <><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>,
   external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
@@ -34,8 +35,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast' },
   ] },
   { title: 'Finance', items: [
-    { label: 'Transactions', icon: I.dollar },
-    { label: 'Withdrawals', icon: I.arrowUp },
+    { label: 'Wallets & Fees', icon: I.dollar, href: '/admin/finance' },
+    { label: 'Accounting', icon: I.chart, href: '/admin/finance/accounting' },
   ] },
   { title: 'System', items: [{ label: 'Audit log', icon: I.shield }] },
 ]
@@ -44,9 +45,17 @@ export default function AdminSidebar({ admin }: { admin: AdminUser }) {
   const pathname = usePathname()
   const router = useRouter()
 
-  // Dashboard matches exactly; section links stay active on their sub-pages.
-  const isActive = (href: string) =>
-    href === '/admin' ? pathname === '/admin' : pathname.startsWith(href)
+  // Pick the single best-matching nav link: an exact match wins, otherwise the
+  // longest href that is a path-prefix of the current route — so /admin/finance
+  // doesn't also light up while on /admin/finance/accounting.
+  const hrefs = SECTIONS.flatMap((s) => s.items.map((i) => i.href).filter(Boolean) as string[])
+  const exact = hrefs.find((h) => h === pathname)
+  const activeHref =
+    exact ??
+    hrefs
+      .filter((h) => h !== '/admin' && pathname.startsWith(h + '/'))
+      .sort((a, b) => b.length - a.length)[0]
+  const isActive = (href: string) => href === activeHref
 
   const logout = async () => {
     try { await createClient().auth.signOut() } catch {}

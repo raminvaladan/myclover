@@ -360,6 +360,56 @@ select.adm-input { cursor:pointer }
 .adm-hint-line { margin-top:.7rem; font-size:.72rem; color:var(--hint) }
 .adm-charcount { display:block; text-align:right; font-size:.68rem; color:var(--hint); margin-top:.25rem }
 
+/* ── finance: alerts ── */
+.adm-alerts { display:flex; flex-direction:column; gap:.5rem; margin-bottom:1.3rem }
+.adm-alert { display:flex; gap:.55rem; align-items:flex-start; font-size:.84rem; line-height:1.45; border-radius:12px; padding:.7rem .9rem; border:1px solid }
+.adm-alert .ic { flex-shrink:0; font-size:1rem; line-height:1.4 }
+.adm-alert.warn { color:var(--err); background:rgba(192,73,47,.07); border-color:rgba(192,73,47,.22) }
+.adm-alert.info { color:var(--gr2); background:rgba(46,107,80,.06); border-color:rgba(46,107,80,.18) }
+
+/* ── finance: wallet cards ── */
+.adm-wallets { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:1rem; margin-bottom:1.3rem }
+.adm-wcard { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:1.1rem 1.2rem; display:flex; flex-direction:column; gap:.75rem; text-decoration:none; color:inherit; transition:border-color .15s, box-shadow .15s }
+.adm-wcard:hover { border-color:var(--gr2); box-shadow:0 6px 22px rgba(16,38,25,.07) }
+.adm-wcard.static:hover { border-color:var(--bd); box-shadow:none }
+.adm-wcard-top { display:flex; align-items:center; justify-content:space-between; gap:.6rem }
+.adm-wcard-top h3 { font-size:.9rem; font-weight:700; color:var(--txt) }
+.adm-wbadge { font-size:.62rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:.2rem .5rem; border-radius:7px; white-space:nowrap }
+.adm-wbadge.platform_fee { background:rgba(199,146,38,.16); color:var(--gold) }
+.adm-wbadge.gas { background:rgba(46,107,80,.13); color:var(--gr2) }
+.adm-wbadge.cold_external { background:rgba(116,186,149,.18); color:var(--gr2) }
+.adm-wbadge.off { background:rgba(154,146,134,.16); color:var(--muted) }
+.adm-wcard-bal { display:flex; gap:1.6rem }
+.adm-wcard-bal .b { display:flex; flex-direction:column; gap:.15rem }
+.adm-wcard-bal .b .v { font-size:1.5rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1 }
+.adm-wcard-bal .b .v.gold { color:var(--gold) }
+.adm-wcard-bal .b .v.dim { color:var(--hint) }
+.adm-wcard-bal .b .l { font-size:.64rem; color:var(--muted); font-weight:600; letter-spacing:.05em; text-transform:uppercase }
+.adm-wcard-addr { font-family:ui-monospace,Menlo,monospace; font-size:.72rem; color:var(--muted); word-break:break-all }
+.adm-wcard-meta { display:flex; gap:1.1rem; flex-wrap:wrap; font-size:.72rem; color:var(--hint); border-top:1px solid var(--bd); padding-top:.6rem }
+.adm-wcard-meta b { color:var(--txt); font-weight:600 }
+
+/* ── finance: P&L statement ── */
+.adm-pnl { display:flex; flex-direction:column }
+.adm-pnl-sec { font-size:.66rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--hint); margin:.95rem 0 .15rem }
+.adm-pnl-sec:first-child { margin-top:0 }
+.adm-pnl-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.48rem 0; font-size:.86rem; border-bottom:1px solid var(--bd) }
+.adm-pnl-row:last-child { border-bottom:none }
+.adm-pnl-row .l { color:var(--muted) }
+.adm-pnl-row .v { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap }
+.adm-pnl-row.sub .l { padding-left:.9rem; color:var(--hint); font-size:.82rem }
+.adm-pnl-row.total { border-top:2px solid var(--bd); border-bottom:none; margin-top:.25rem; padding-top:.7rem }
+.adm-pnl-row.total .l { color:var(--txt); font-weight:700; font-size:.92rem }
+.adm-pnl-row.total .v { font-size:1.2rem; font-weight:700 }
+.adm-pos { color:var(--gr2) }
+.adm-neg { color:var(--err) }
+
+/* ── finance: misc ── */
+.adm-recon { display:flex; align-items:center; gap:.5rem; font-size:.8rem; color:var(--muted); margin-top:.7rem }
+.adm-recon .dot { width:8px; height:8px; border-radius:50% }
+.adm-recon .dot.ok { background:var(--gr2) } .adm-recon .dot.bad { background:var(--err) } .adm-recon .dot.na { background:var(--hint) }
+.adm-dir { font-weight:700 } .adm-dir.in { color:var(--gr2) } .adm-dir.out { color:var(--err) }
+
 /* ── responsive ── */
 @media (max-width:1100px) { .adm-kpis { grid-template-columns:repeat(2,1fr) } .adm-grid.three { grid-template-columns:1fr } }
 @media (max-width:900px) {

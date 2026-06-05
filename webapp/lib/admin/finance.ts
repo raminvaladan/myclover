@@ -1,0 +1,464 @@
+import { createAdminClient } from '@/lib/supabase/admin'
+import { toUnit, getWalletBalance, type WalletBalance } from '@/lib/admin/users'
+
+/**
+ * MY CLOVER — admin finance / wallet-management data layer. SERVER-ONLY.
+ *
+ * Every query uses the service-role client (RLS bypassed). Monetary amounts are
+ * stored in "sun" (1 USDT = 1e6; TRX is also tracked in sun) and converted with
+ * `toUnit`. On-chain balances/transactions are NOT in the DB — they live on the
+ * TRON chain and are fetched live from the Go wallet service (graceful when down).
+ *
+ * Platform-owned wallets are tracked in `platform_wallets` (roles: platform_fee /
+ * gas / cold_external). Their on-chain transactions are recorded against the
+ * system user `00000000-…-001`, so they never appear in user-facing feeds.
+ *
+ * Data volumes are small today, so we page through the rows and aggregate in TS
+ * (same approach as stats.ts). If `transactions` grows large, move the heavy
+ * reductions into a Postgres view / RPC — the return shapes can stay the same.
+ */
+
+const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001'
+const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
+const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
+
+export type WalletRole = 'platform_fee' | 'gas' | 'cold_external'
+
+/* ───────────────────────────── settings ───────────────────────────── */
+
+export interface PlatformSettings {
+  coldWalletAddress: string | null
+  sweepThresholdUsdt: number
+  sweepReserveUsdt: number
+  gasLowThresholdTrx: number
+  trxUsdRate: number
+  autoSweepEnabled: boolean
+  autoAlertEnabled: boolean
+}
+
+const SETTINGS_DEFAULTS: PlatformSettings = {
+  coldWalletAddress: null,
+  sweepThresholdUsdt: 20000,
+  sweepReserveUsdt: 0,
+  gasLowThresholdTrx: 50,
+  trxUsdRate: 0.12,
+  autoSweepEnabled: false,
+  autoAlertEnabled: false,
+}
+
+export async function getSettings(): Promise<PlatformSettings> {
+  const db = createAdminClient()
+  const { data } = await db.from('platform_settings').select('key, value')
+  const m = new Map<string, unknown>((data || []).map((r: any) => [r.key, r.value]))
+  const str = (k: string, d: string | null) => {
+    const v = m.get(k)
+    return typeof v === 'string' && v.trim() ? v.trim() : d
+  }
+  const numv = (k: string, d: number) => {
+    const v = m.get(k)
+    const n = typeof v === 'number' ? v : Number(v)
+    return Number.isFinite(n) ? n : d
+  }
+  const boolv = (k: string, d: boolean) => {
+    const v = m.get(k)
+    return typeof v === 'boolean' ? v : d
+  }
+  return {
+    coldWalletAddress: str('cold_wallet_address', SETTINGS_DEFAULTS.coldWalletAddress),
+    sweepThresholdUsdt: numv('sweep_threshold_usdt', SETTINGS_DEFAULTS.sweepThresholdUsdt),
+    sweepReserveUsdt: numv('sweep_reserve_usdt', SETTINGS_DEFAULTS.sweepReserveUsdt),
+    gasLowThresholdTrx: numv('gas_low_threshold_trx', SETTINGS_DEFAULTS.gasLowThresholdTrx),
+    trxUsdRate: numv('trx_usd_rate', SETTINGS_DEFAULTS.trxUsdRate),
+    autoSweepEnabled: boolv('auto_sweep_enabled', SETTINGS_DEFAULTS.autoSweepEnabled),
+    autoAlertEnabled: boolv('auto_alert_enabled', SETTINGS_DEFAULTS.autoAlertEnabled),
+  }
+}
+
+/* ───────────────────────── platform wallets ───────────────────────── */
+
+export interface PlatformWallet {
+  id: string                    // platform_wallets registry id
+  role: WalletRole
+  walletId: string | null       // wallets.id holding the encrypted seed (null for cold)
+  address: string
+  label: string | null
+  isActive: boolean
+  createdAt: string
+  balance: WalletBalance | null // live on-chain { usdt, trx }
+  offline: boolean              // wallet service unreachable
+  inUsdt: number                // USDT received (DB ledger)
+  outUsdt: number               // USDT sent out (DB ledger)
+  txCount: number
+}
+
+export async function getPlatformWallets(): Promise<PlatformWallet[]> {
+  const db = createAdminClient()
+  const { data: regs } = await db
+    .from('platform_wallets')
+    .select('id, role, wallet_id, address, label, is_active, created_at')
+    .order('is_active', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  const rows = (regs || []) as any[]
+  if (rows.length === 0) return []
+
+  const addrs = rows.map((r) => r.address)
+  const [{ data: txData }, balances] = await Promise.all([
+    db
+      .from('transactions')
+      .select('amount, currency, status, from_address, to_address')
+      .or(`from_address.in.(${addrs.join(',')}),to_address.in.(${addrs.join(',')})`),
+    Promise.all(rows.map((r) => getWalletBalance(r.address, SYSTEM_USER_ID))),
+  ])
+  const txs = (txData || []) as any[]
+
+  return rows.map((r, i) => {
+    let inUsdt = 0, outUsdt = 0, txCount = 0
+    for (const t of txs) {
+      const isIn = t.to_address === r.address
+      const isOut = t.from_address === r.address
+      if (!isIn && !isOut) continue
+      txCount++
+      if (t.status !== 'completed' || (t.currency || 'USDT') !== 'USDT') continue
+      const u = toUnit(t.amount)
+      if (isIn) inUsdt += u
+      if (isOut) outUsdt += u
+    }
+    const balance = balances[i]
+    return {
+      id: r.id, role: r.role, walletId: r.wallet_id, address: r.address,
+      label: r.label, isActive: r.is_active, createdAt: r.created_at,
+      balance, offline: balance === null, inUsdt, outUsdt, txCount,
+    }
+  })
+}
+
+/* ─────────────────────────── wallet ledger ─────────────────────────── */
+
+export interface OnchainTrxTx {
+  tx_hash: string
+  type: 'in' | 'out'
+  amount_trx: number
+  amount_sun: number
+  from: string
+  to: string
+  timestamp: number
+}
+
+export interface LedgerTx {
+  id: string
+  type: string
+  status: string
+  amount: number          // whole units (USDT or TRX)
+  currency: string
+  dir: 'in' | 'out'
+  txHash: string | null
+  note: string | null
+  createdAt: string
+}
+
+export interface WalletLedger {
+  wallet: PlatformWallet
+  notes: string | null
+  ledger: LedgerTx[]
+  onchainTrx: OnchainTrxTx[]
+  reconciliation: {
+    inUsdt: number
+    outUsdt: number
+    expectedUsdt: number          // in − out (DB ledger)
+    onchainUsdt: number | null    // live balance
+    diffUsdt: number | null       // onchain − expected
+  }
+}
+
+async function getOnchainTrxTxs(address: string): Promise<OnchainTrxTx[]> {
+  try {
+    const res = await fetch(
+      `${WALLET_SERVICE}/api/v1/wallets/address/${address}/trx-transactions`,
+      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': SYSTEM_USER_ID }, cache: 'no-store' }
+    )
+    if (!res.ok) return []
+    const d = await res.json()
+    return (d.data || []) as OnchainTrxTx[]
+  } catch {
+    return []
+  }
+}
+
+export async function getWalletLedger(id: string): Promise<WalletLedger | null> {
+  const db = createAdminClient()
+  const { data: reg } = await db
+    .from('platform_wallets')
+    .select('id, role, wallet_id, address, label, is_active, created_at, notes')
+    .eq('id', id)
+    .maybeSingle()
+  if (!reg) return null
+
+  const [balance, onchainTrx, txR] = await Promise.all([
+    getWalletBalance(reg.address, SYSTEM_USER_ID),
+    getOnchainTrxTxs(reg.address),
+    db
+      .from('transactions')
+      .select('id, type, amount, currency, status, from_address, to_address, tx_hash, note, created_at')
+      .or(`from_address.eq.${reg.address},to_address.eq.${reg.address}`)
+      .order('created_at', { ascending: false })
+      .limit(300),
+  ])
+
+  const txs = (txR.data || []) as any[]
+  let inUsdt = 0, outUsdt = 0
+  const ledger: LedgerTx[] = txs.map((t) => {
+    const dir: 'in' | 'out' = t.to_address === reg.address ? 'in' : 'out'
+    if (t.status === 'completed' && (t.currency || 'USDT') === 'USDT') {
+      if (dir === 'in') inUsdt += toUnit(t.amount)
+      else outUsdt += toUnit(t.amount)
+    }
+    return {
+      id: t.id, type: t.type, status: t.status, amount: toUnit(t.amount),
+      currency: t.currency || 'USDT', dir, txHash: t.tx_hash, note: t.note, createdAt: t.created_at,
+    }
+  })
+
+  const expectedUsdt = inUsdt - outUsdt
+  const onchainUsdt = balance?.usdt ?? null
+
+  return {
+    wallet: {
+      id: reg.id, role: reg.role, walletId: reg.wallet_id, address: reg.address,
+      label: reg.label, isActive: reg.is_active, createdAt: reg.created_at,
+      balance, offline: balance === null, inUsdt, outUsdt, txCount: txs.length,
+    },
+    notes: reg.notes ?? null,
+    ledger,
+    onchainTrx,
+    reconciliation: {
+      inUsdt, outUsdt, expectedUsdt, onchainUsdt,
+      diffUsdt: onchainUsdt === null ? null : onchainUsdt - expectedUsdt,
+    },
+  }
+}
+
+/* ───────────────────────────── accounting ───────────────────────────── */
+
+export type AcctPeriod = 'all' | '90d' | '30d' | '7d'
+
+export interface Accounting {
+  period: AcctPeriod
+  windowLabel: string
+  revenue: { platformFees: number; subscriptions: number; total: number }
+  costs: { gasTrx: number; gasUsd: number; total: number }
+  passthrough: { prizes: number; creatorFees: number; total: number }
+  liabilities: { userFloat: number; pendingPrizeClaims: number; pendingWithdrawals: number; total: number }
+  netProfit: number
+  marginPct: number
+  gmvUsdt: number
+  takeRatePct: number
+  trxUsdRate: number
+  series: { label: string; value: number }[]        // net profit per bucket
+  revenueSeries: { label: string; value: number }[] // platform-fee revenue per bucket
+}
+
+const WINDOW_DAYS: Record<Exclude<AcctPeriod, 'all'>, number> = { '7d': 7, '30d': 30, '90d': 90 }
+const WINDOW_LABEL: Record<AcctPeriod, string> = {
+  all: 'All time', '90d': 'Last 90 days', '30d': 'Last 30 days', '7d': 'Last 7 days',
+}
+
+async function fetchAllCompletedTx(db: ReturnType<typeof createAdminClient>) {
+  const cols = 'type, amount, currency, user_id, created_at'
+  const all: any[] = []
+  const pageSize = 1000
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await db
+      .from('transactions')
+      .select(cols)
+      .eq('status', 'completed')
+      .order('created_at', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error || !data || data.length === 0) break
+    all.push(...data)
+    if (data.length < pageSize) break
+  }
+  return all as { type: string; amount: number | null; currency: string | null; user_id: string; created_at: string }[]
+}
+
+/** Build {key,label} buckets: daily for windowed periods, monthly for "all". */
+function makeBuckets(period: AcctPeriod, earliestISO: string | null) {
+  const out: { key: string; label: string }[] = []
+  if (period !== 'all') {
+    const n = WINDOW_DAYS[period]
+    const d = new Date(); d.setUTCHours(0, 0, 0, 0)
+    for (let i = n - 1; i >= 0; i--) {
+      const day = new Date(d.getTime() - i * 86_400_000)
+      out.push({ key: day.toISOString().slice(0, 10), label: `${day.getUTCDate()}/${day.getUTCMonth() + 1}` })
+    }
+    return { buckets: out, keyOf: (iso: string) => iso.slice(0, 10) }
+  }
+  const start = earliestISO ? new Date(earliestISO) : new Date()
+  const cur = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1))
+  const now = new Date()
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  while (cur <= end) {
+    out.push({ key: cur.toISOString().slice(0, 7), label: `${MON[cur.getUTCMonth()]} '${String(cur.getUTCFullYear()).slice(2)}` })
+    cur.setUTCMonth(cur.getUTCMonth() + 1)
+  }
+  return { buckets: out, keyOf: (iso: string) => iso.slice(0, 7) }
+}
+
+export async function getAccounting(period: AcctPeriod = '30d'): Promise<Accounting> {
+  const db = createAdminClient()
+  const [txs, subsR, claimsR, wdR, settings] = await Promise.all([
+    fetchAllCompletedTx(db),
+    db.from('subscriptions').select('price_usdt, created_at, status'),
+    db.from('prize_claims').select('prize_amount, status'),
+    db.from('withdrawal_requests').select('amount, status'),
+    getSettings(),
+  ])
+
+  const subs = (subsR.data || []) as { price_usdt: number | null; created_at: string; status: string }[]
+  const claims = (claimsR.data || []) as { prize_amount: number | null; status: string | null }[]
+  const wds = (wdR.data || []) as { amount: number | null; status: string }[]
+
+  const since = period === 'all' ? null : Date.now() - WINDOW_DAYS[period] * 86_400_000
+  const inWindow = (iso: string) => since === null || new Date(iso).getTime() >= since
+
+  // ── windowed flows (revenue / cost / passthrough / GMV) ──
+  let platformFees = 0, gasTrx = 0, prizes = 0, creatorFees = 0, gmv = 0
+  // ── lifetime user float (custodial liability), real users only ──
+  let lifeDeposit = 0, lifeWithdraw = 0, lifeTicket = 0, lifePrize = 0, lifeCreator = 0
+
+  for (const t of txs) {
+    const usd = (t.currency || 'USDT') === 'USDT' ? toUnit(t.amount) : 0
+    const trx = (t.currency || 'USDT') === 'TRX' ? toUnit(t.amount) : 0
+    if (inWindow(t.created_at)) {
+      switch (t.type) {
+        case 'platform_fee': platformFees += usd; break
+        case 'prize': prizes += usd; break
+        case 'creator_fee': creatorFees += usd; break
+        case 'ticket_purchase': gmv += usd; break
+        case 'network_fee': case 'gas_topup': gasTrx += trx; break
+      }
+    }
+    if (t.user_id !== SYSTEM_USER_ID && usd > 0) {
+      switch (t.type) {
+        case 'deposit': lifeDeposit += usd; break
+        case 'withdrawal': lifeWithdraw += usd; break
+        case 'ticket_purchase': lifeTicket += usd; break
+        case 'prize': lifePrize += usd; break
+        case 'creator_fee': lifeCreator += usd; break
+      }
+    }
+  }
+
+  const subscriptions = subs
+    .filter((s) => Number(s.price_usdt || 0) > 0 && inWindow(s.created_at))
+    .reduce((a, s) => a + Number(s.price_usdt || 0), 0)
+
+  const gasUsd = gasTrx * settings.trxUsdRate
+  const revenueTotal = platformFees + subscriptions
+  const costsTotal = gasUsd
+  const netProfit = revenueTotal - costsTotal
+
+  // liabilities (point-in-time, not windowed)
+  const userFloat = Math.max(0, lifeDeposit - lifeWithdraw - lifeTicket + lifePrize + lifeCreator)
+  const pendingPrizeClaims = claims
+    .filter((c) => c.status === 'pending')
+    .reduce((a, c) => a + toUnit(c.prize_amount), 0)
+  const PENDING_WD = new Set(['completed', 'rejected', 'failed', 'cancelled'])
+  const pendingWithdrawals = wds
+    .filter((w) => !PENDING_WD.has(w.status))
+    .reduce((a, w) => a + toUnit(w.amount), 0)
+
+  // ── per-bucket series (net profit + platform-fee revenue) ──
+  const earliest = txs.length ? txs[0].created_at : (subs[0]?.created_at ?? null)
+  const { buckets, keyOf } = makeBuckets(period, earliest)
+  const revMap = new Map(buckets.map((b) => [b.key, 0]))
+  const netMap = new Map(buckets.map((b) => [b.key, 0]))
+  for (const t of txs) {
+    if (!inWindow(t.created_at)) continue
+    const k = keyOf(t.created_at)
+    if (!revMap.has(k)) continue
+    const usd = (t.currency || 'USDT') === 'USDT' ? toUnit(t.amount) : 0
+    const trx = (t.currency || 'USDT') === 'TRX' ? toUnit(t.amount) : 0
+    if (t.type === 'platform_fee') { revMap.set(k, revMap.get(k)! + usd); netMap.set(k, netMap.get(k)! + usd) }
+    else if (t.type === 'network_fee' || t.type === 'gas_topup') netMap.set(k, netMap.get(k)! - trx * settings.trxUsdRate)
+  }
+  for (const s of subs) {
+    if (Number(s.price_usdt || 0) <= 0 || !inWindow(s.created_at)) continue
+    const k = keyOf(s.created_at)
+    if (netMap.has(k)) netMap.set(k, netMap.get(k)! + Number(s.price_usdt))
+  }
+
+  return {
+    period,
+    windowLabel: WINDOW_LABEL[period],
+    revenue: { platformFees, subscriptions, total: revenueTotal },
+    costs: { gasTrx, gasUsd, total: costsTotal },
+    passthrough: { prizes, creatorFees, total: prizes + creatorFees },
+    liabilities: {
+      userFloat, pendingPrizeClaims, pendingWithdrawals,
+      total: userFloat + pendingPrizeClaims + pendingWithdrawals,
+    },
+    netProfit,
+    marginPct: revenueTotal > 0 ? (netProfit / revenueTotal) * 100 : 0,
+    gmvUsdt: gmv,
+    takeRatePct: gmv > 0 ? (platformFees / gmv) * 100 : 0,
+    trxUsdRate: settings.trxUsdRate,
+    series: buckets.map((b) => ({ label: b.label, value: netMap.get(b.key) || 0 })),
+    revenueSeries: buckets.map((b) => ({ label: b.label, value: revMap.get(b.key) || 0 })),
+  }
+}
+
+/* ───────────────────────────── alerts ───────────────────────────── */
+
+export type AlertLevel = 'warn' | 'info'
+export interface FinanceAlert {
+  level: AlertLevel
+  kind: 'gas_low' | 'sweep_due' | 'no_platform_fee_wallet' | 'cold_unset' | 'wallet_offline'
+  message: string
+}
+
+export async function getFinanceAlerts(): Promise<FinanceAlert[]> {
+  const [wallets, settings] = await Promise.all([getPlatformWallets(), getSettings()])
+  return computeAlerts(wallets, settings)
+}
+
+/** Pure: derive alerts from already-fetched wallets + settings (no extra I/O). */
+export function computeAlerts(wallets: PlatformWallet[], settings: PlatformSettings): FinanceAlert[] {
+  const alerts: FinanceAlert[] = []
+
+  const gas = wallets.find((w) => w.role === 'gas' && w.isActive)
+  const fee = wallets.find((w) => w.role === 'platform_fee' && w.isActive)
+
+  if (gas && gas.balance && gas.balance.trx < settings.gasLowThresholdTrx) {
+    alerts.push({
+      level: 'warn', kind: 'gas_low',
+      message: `Gas wallet is low: ${gas.balance.trx.toFixed(1)} TRX (threshold ${settings.gasLowThresholdTrx}). Top it up so lottery prizes keep paying out on time.`,
+    })
+  }
+  if (fee && fee.balance && fee.balance.usdt >= settings.sweepThresholdUsdt) {
+    alerts.push({
+      level: 'warn', kind: 'sweep_due',
+      message: `Platform-fee wallet holds ${fee.balance.usdt.toLocaleString()} USDT (≥ sweep threshold ${settings.sweepThresholdUsdt.toLocaleString()}). Consider sweeping to cold storage.`,
+    })
+  }
+  if (!fee) {
+    alerts.push({
+      level: 'info', kind: 'no_platform_fee_wallet',
+      message: 'No dedicated platform-fee wallet yet — fees currently share the gas wallet. Generate one in Settings (Phase 2) to separate income from gas.',
+    })
+  }
+  if (!settings.coldWalletAddress) {
+    alerts.push({
+      level: 'info', kind: 'cold_unset',
+      message: 'No cold wallet address configured. Set one in Settings to enable sweeping platform fees to cold storage.',
+    })
+  }
+  for (const w of wallets) {
+    if (w.offline) {
+      alerts.push({ level: 'info', kind: 'wallet_offline', message: `Live balance for the ${w.role} wallet is unavailable (wallet service offline).` })
+      break
+    }
+  }
+  return alerts
+}
