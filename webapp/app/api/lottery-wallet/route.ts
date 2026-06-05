@@ -86,6 +86,30 @@ export async function GET(req: NextRequest) {
     }
   } catch { /* username enrichment is optional */ }
 
+  // ── platform/system wallets (NULL user_id → never in the users join) ──
+  //    The platform-fee / gas / treasury wallets are tracked in the
+  //    `platform_wallets` registry, not owned by a user, so they'd otherwise
+  //    render as "Unknown". Resolve them to a friendly label.
+  const ROLE_LABEL: Record<string, string> = {
+    platform_fee: 'Platform',
+    gas: 'Platform Gas',
+    cold_external: 'Treasury',
+  }
+  let addressToPlatform: Record<string, string> = {}
+  try {
+    const { data: pwallets } = await supabaseAdmin
+      .from('platform_wallets')
+      .select('address, role, label')
+      .in('address', allAddresses)
+    if (pwallets) {
+      const map: Record<string, string> = {}
+      for (const w of pwallets as any[]) {
+        if (w.address) map[w.address] = w.label || ROLE_LABEL[w.role] || 'Platform'
+      }
+      addressToPlatform = map
+    }
+  } catch { /* platform label enrichment is optional */ }
+
   // format transactions — both incoming and outgoing
   const transactions = rawTxs.map((tx: any) => {
     const isIncoming = tx.to === address
@@ -104,6 +128,8 @@ export async function GET(req: NextRequest) {
       counterparty_display_name: cp?.display_name ?? null,
       counterparty_avatar_url: cp?.avatar_url ?? null,
       is_platform_user: !!cp,
+      // platform/system wallet (fee/gas/treasury) — friendly label, no profile
+      counterparty_label: cp ? null : (addressToPlatform[counterpartyAddr] ?? null),
       // backward compat
       sender_username: addressToUser[tx.from]?.username ?? null,
     }

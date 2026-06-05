@@ -85,6 +85,7 @@ interface OnChainTx {
   counterparty_display_name: string | null
   counterparty_avatar_url: string | null
   is_platform_user: boolean
+  counterparty_label: string | null
   sender_username: string | null
 }
 
@@ -856,6 +857,8 @@ export default function LotteryDetailPage() {
                 style={{ borderBottom: i < txs.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
                 {tx.is_platform_user ? (
                   <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_username} size={36} />
+                ) : tx.counterparty_label ? (
+                  <Avatar name={tx.counterparty_label} size={36} />
                 ) : (
                   <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
                     style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>?</div>
@@ -868,6 +871,14 @@ export default function LotteryDetailPage() {
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) } }}
                         className="text-sm font-medium hover:underline" style={{ cursor: 'pointer' }}
                         title={`View @${tx.counterparty_username}'s profile`}>{tx.counterparty_display_name || `@${tx.counterparty_username}`}</span>
+                    ) : tx.counterparty_label ? (
+                      <span className="flex items-center gap-1.5 text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                        {tx.counterparty_label}
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
+                          style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.25)' }}>
+                          platform
+                        </span>
+                      </span>
                     ) : (
                       <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Unknown</span>
                     )}
