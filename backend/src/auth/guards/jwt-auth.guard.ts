@@ -1,4 +1,4 @@
-import { Injectable, ExecutionContext } from '@nestjs/common';
+import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
@@ -37,7 +37,9 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     ]);
 
     if (isPublic) return user ?? null
-    if (err || !user) throw err || new Error('Unauthorized')
+    // Always surface a clean 401 (never the raw jwks/passport error): keeps logs
+    // quiet and avoids leaking internal auth details to the client.
+    if (err || !user) throw new UnauthorizedException()
     return user
   }
 }
