@@ -94,13 +94,15 @@ export interface SaveSettingsInput {
   sweepReserveUsdt?: number
   gasLowThresholdTrx?: number
   trxUsdRate?: number
+  autoSweepEnabled?: boolean
+  autoAlertEnabled?: boolean
 }
 
 export async function adminSaveSettings(input: SaveSettingsInput): Promise<ActionResult> {
   const admin = await requireAdmin()
   const db = createAdminClient()
 
-  const updates: { key: string; value: string | number }[] = []
+  const updates: { key: string; value: string | number | boolean }[] = []
 
   if (input.coldWalletAddress !== undefined) {
     const addr = (input.coldWalletAddress || '').trim()
@@ -121,6 +123,16 @@ export async function adminSaveSettings(input: SaveSettingsInput): Promise<Actio
     const n = Number(v)
     if (!Number.isFinite(n) || n < min || n > max) return { ok: false, error: `Invalid value for ${key.replace(/_/g, ' ')}` }
     updates.push({ key, value: n })
+  }
+
+  const boolFields: [keyof SaveSettingsInput, string][] = [
+    ['autoSweepEnabled', 'auto_sweep_enabled'],
+    ['autoAlertEnabled', 'auto_alert_enabled'],
+  ]
+  for (const [k, key] of boolFields) {
+    const v = input[k]
+    if (v === undefined) continue
+    updates.push({ key, value: !!v })
   }
 
   if (updates.length === 0) return { ok: false, error: 'Nothing to update' }

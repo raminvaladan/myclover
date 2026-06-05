@@ -63,6 +63,32 @@ export class AdminFinanceService {
     return (data as ActiveWallet) ?? null
   }
 
+  private async getSettingsMap() {
+    const { data: rows } = await this.supabase.from('platform_settings').select('key, value')
+    const s = new Map<string, unknown>((rows || []).map((r: any) => [r.key, r.value]))
+    const str = (k: string) => (typeof s.get(k) === 'string' && (s.get(k) as string).trim() ? (s.get(k) as string).trim() : null)
+    const num = (k: string, d: number) => { const v = s.get(k); const n = typeof v === 'number' ? v : Number(v); return Number.isFinite(n) ? n : d }
+    const bool = (k: string) => s.get(k) === true
+    return {
+      cold: str('cold_wallet_address'),
+      sweepThreshold: num('sweep_threshold_usdt', 20000),
+      reserve: num('sweep_reserve_usdt', 0),
+      gasLow: num('gas_low_threshold_trx', 50),
+      autoSweep: bool('auto_sweep_enabled'),
+      autoAlert: bool('auto_alert_enabled'),
+      gasAlertLastAt: str('gas_alert_last_at'),
+    }
+  }
+
+  /** Insert a bell notification for every admin user. */
+  private async notifyAdmins(title: string, body: string, data: Record<string, unknown>) {
+    const { data: admins } = await this.supabase.from('users').select('id').eq('role', 'admin')
+    const rows = (admins || []).map((a: { id: string }) => ({
+      user_id: a.id, type: 'admin_announcement', title, body, data: { ...data, source: 'treasury' },
+    }))
+    if (rows.length) await this.supabase.from('notifications').insert(rows)
+  }
+
   private async recordTx(
     type: 'sweep' | 'gas_topup', walletId: string, amountSun: number, currency: 'USDT' | 'TRX',
     from: string, to: string, txHash: string | null, note: string,
@@ -122,11 +148,9 @@ export class AdminFinanceService {
 
   // ── sweep platform-fee USDT to the configured cold wallet ──
   async sweep(amountOverride?: number) {
-    const { data: rows } = await this.supabase.from('platform_settings').select('key, value')
-    const s = new Map<string, unknown>((rows || []).map((r: any) => [r.key, r.value]))
-    const coldRaw = s.get('cold_wallet_address')
-    const cold = typeof coldRaw === 'string' && coldRaw.trim() ? coldRaw.trim() : null
-    const reserve = Number(s.get('sweep_reserve_usdt') ?? 0) || 0
+    const cfg = await this.getSettingsMap()
+    const cold = cfg.cold
+    const reserve = cfg.reserve
     if (!cold) throw new BadRequestException('No cold wallet address configured (set one in Settings)')
 
     const fee = await this.getActive('platform_fee')
@@ -173,5 +197,60 @@ export class AdminFinanceService {
     await this.recordTx('gas_topup', gas.wallet_id, amountSun, 'TRX', gas.address, toAddress, res.tx_hash ?? null, 'Manual gas top-up')
     this.logger.log(`Gas top-up ${amountTrx} TRX → ${toAddress} (${res.tx_hash})`)
     return { ok: true, tx_hash: res.tx_hash, amount_trx: amountTrx, to: toAddress }
+  }
+
+  /* ───────────────── automation (driven by TreasuryScheduler) ───────────────── */
+
+  /**
+   * Periodic treasury check. No-op unless an automation toggle is on, so the manual
+   * controls remain the only path until the admin opts in. Auto-alert fires a bell
+   * notification when gas runs low (rate-limited); auto-sweep moves fees to cold
+   * storage once the balance crosses the threshold (then balance drops below it,
+   * so it naturally won't re-fire until fees accumulate again).
+   */
+  async runAutomations() {
+    const s = await this.getSettingsMap()
+    if (!s.autoAlert && !s.autoSweep) return
+
+    if (s.autoAlert) {
+      const gas = await this.getActive('gas')
+      if (gas) {
+        const bal = await this.walletBalance(gas.address)
+        if (bal.trx < s.gasLow) await this.maybeAlertGasLow(bal.trx, s.gasLow, s.gasAlertLastAt)
+      }
+    }
+
+    if (s.autoSweep && s.cold) {
+      const fee = await this.getActive('platform_fee')
+      if (fee) {
+        const bal = await this.walletBalance(fee.address)
+        if (bal.usdt >= s.sweepThreshold && bal.usdt - s.reserve > 0) {
+          try {
+            const r = await this.sweep()
+            await this.notifyAdmins('✅ Auto-sweep complete', `Swept ${r.amount_usdt} USDT to cold storage.`, { kind: 'sweep', tx: r.tx_hash, amount: r.amount_usdt })
+            this.logger.log(`Auto-sweep: ${r.amount_usdt} USDT → cold`)
+          } catch (e) {
+            // log only — don't spam admins every tick while a transient error persists
+            this.logger.error(`Auto-sweep failed: ${e}`)
+          }
+        }
+      }
+    }
+  }
+
+  private async maybeAlertGasLow(trx: number, threshold: number, lastAtIso: string | null) {
+    const COOLDOWN_MS = 6 * 3_600_000 // at most one gas-low alert per 6h
+    const last = lastAtIso ? new Date(lastAtIso).getTime() : 0
+    if (Date.now() - last < COOLDOWN_MS) return
+    await this.notifyAdmins(
+      '⚠️ Gas wallet low',
+      `The gas wallet is at ${trx.toFixed(1)} TRX (threshold ${threshold}). Top it up so lottery prizes keep paying out on time.`,
+      { kind: 'gas_low', trx },
+    )
+    await this.supabase.from('platform_settings').upsert(
+      { key: 'gas_alert_last_at', value: new Date().toISOString(), updated_at: new Date().toISOString() },
+      { onConflict: 'key' },
+    )
+    this.logger.warn(`Gas-low alert sent (${trx.toFixed(1)} TRX)`)
   }
 }

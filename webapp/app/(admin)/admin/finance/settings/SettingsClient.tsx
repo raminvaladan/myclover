@@ -21,6 +21,20 @@ interface Settings {
 
 const short = (a: string) => `${a.slice(0, 8)}…${a.slice(-6)}`
 
+function ToggleRow({ label, hint, checked, disabled, onToggle }: {
+  label: string; hint: string; checked: boolean; disabled: boolean; onToggle: (v: boolean) => void
+}) {
+  return (
+    <div className="adm-toggle-row">
+      <div className="adm-toggle-txt"><b>{label}</b><span>{hint}</span></div>
+      <button
+        type="button" className="adm-switch" data-on={checked} aria-pressed={checked}
+        disabled={disabled} onClick={() => onToggle(!checked)}
+      />
+    </div>
+  )
+}
+
 export default function SettingsClient({ settings, wallets }: { settings: Settings; wallets: WalletLite[] }) {
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -32,6 +46,8 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
   const [reserve, setReserve] = useState(String(settings.sweepReserveUsdt))
   const [gasLow, setGasLow] = useState(String(settings.gasLowThresholdTrx))
   const [trxRate, setTrxRate] = useState(String(settings.trxUsdRate))
+  const [autoSweep, setAutoSweep] = useState(settings.autoSweepEnabled)
+  const [autoAlert, setAutoAlert] = useState(settings.autoAlertEnabled)
 
   const run = (key: string, fn: () => Promise<ActionResult>, okText: string) => {
     setMsg(null); setBusy(key)
@@ -40,6 +56,18 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
       setBusy('')
       if (r.ok) { setMsg({ kind: 'ok', text: okText }); router.refresh() }
       else setMsg({ kind: 'err', text: r.error })
+    })
+  }
+
+  // toggles save immediately and revert on failure (so the switch never lies)
+  const toggle = (which: 'sweep' | 'alert', v: boolean) => {
+    const setter = which === 'sweep' ? setAutoSweep : setAutoAlert
+    setter(v); setMsg(null); setBusy(`auto-${which}`)
+    start(async () => {
+      const r = await adminSaveSettings(which === 'sweep' ? { autoSweepEnabled: v } : { autoAlertEnabled: v })
+      setBusy('')
+      if (r.ok) setMsg({ kind: 'ok', text: v ? 'Automation enabled.' : 'Automation disabled.' })
+      else { setter(!v); setMsg({ kind: 'err', text: r.error }) }
     })
   }
 
@@ -134,6 +162,25 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
         >
           {busy === 'save' ? 'Saving…' : 'Save settings'}
         </button>
+      </div>
+
+      <div className="adm-panel adm-mb">
+        <div className="adm-panel-h"><h3>Automation</h3><span>backend checks every 5 min</span></div>
+        <p className="adm-statusline">When enabled, the backend acts automatically on a 5-minute timer. The manual controls above always work regardless.</p>
+        <ToggleRow
+          label="Auto-sweep to cold storage"
+          hint={`Sweeps fees to cold once the platform-fee wallet ≥ ${settings.sweepThresholdUsdt} USDT (needs a cold address + platform-fee wallet).`}
+          checked={autoSweep}
+          disabled={pending}
+          onToggle={(v) => toggle('sweep', v)}
+        />
+        <ToggleRow
+          label="Auto gas-low alert"
+          hint={`Notifies admins when the gas wallet drops below ${settings.gasLowThresholdTrx} TRX (at most once per 6h).`}
+          checked={autoAlert}
+          disabled={pending}
+          onToggle={(v) => toggle('alert', v)}
+        />
       </div>
 
       <div className="adm-panel">
