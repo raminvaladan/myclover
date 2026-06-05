@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -33,8 +34,20 @@ func main() {
 	}
 	defer func() { _ = logger.Sync() }()
 
-	db, err := postgres.NewDB(cfg.Database)
-	if err != nil {
+	// Retry the DB connection a few times so a transient pooler/network blip at
+	// startup doesn't leave the service running degraded (which makes every wallet
+	// op fail with "database not connected" until a manual restart).
+	var db *sql.DB
+	for attempt := 1; attempt <= 5; attempt++ {
+		db, err = postgres.NewDB(cfg.Database)
+		if err == nil {
+			break
+		}
+		logger.Warn("database connect failed — retrying",
+			zap.Int("attempt", attempt), zap.Error(err))
+		time.Sleep(3 * time.Second)
+	}
+	if err != nil || db == nil {
 		logger.Warn("database not connected — running without DB", zap.Error(err))
 	}
 
