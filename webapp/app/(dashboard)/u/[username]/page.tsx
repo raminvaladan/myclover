@@ -302,9 +302,9 @@ export default function UserProfilePage() {
       {/* ── Followers / Following modal ── */}
       {modal && (
         <div onClick={() => setModal(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(20,30,24,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
+          style={{ position: 'fixed', inset: 0, background: 'rgba(20,30,24,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(4px)', padding: 16 }}>
           <div onClick={e => e.stopPropagation()}
-            style={{ background: 'var(--bg-primary)', borderRadius: '20px 20px 0 0', width: '100%', maxWidth: 600, maxHeight: '72vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', border: '1px solid var(--border)' }}>
+            style={{ background: 'var(--bg-primary)', borderRadius: 20, width: '100%', maxWidth: 600, maxHeight: '80vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', border: '1px solid var(--border)', boxShadow: '0 24px 60px -20px rgba(0,0,0,0.5)' }}>
             <div className="flex items-center justify-between" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
               <span className="font-bold" style={{ color: 'var(--text-primary)', fontSize: 16 }}>
                 {modal === 'followers' ? 'Followers' : 'Following'}
