@@ -71,6 +71,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
         endsAt={d.endsAt}
         pinned={d.pinned}
         hidden={d.hidden}
+        status={d.status}
       />
 
       {/* money + config */}

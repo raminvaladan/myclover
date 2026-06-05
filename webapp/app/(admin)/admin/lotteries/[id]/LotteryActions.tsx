@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  adminUpdateLottery, adminSetLotteryPinned, adminSetLotteryHidden, type ActionResult,
+  adminUpdateLottery, adminSetLotteryPinned, adminSetLotteryHidden,
+  adminDrawLottery, adminCancelLottery, type ActionResult,
 } from '@/lib/admin/actions'
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
   endsAt: string | null
   pinned: boolean
   hidden: boolean
+  status: string
 }
 
 function toLocalInput(iso: string | null): string {
@@ -59,6 +61,30 @@ export default function LotteryActions(props: Props) {
           {props.hidden ? '👁 Unhide (show publicly)' : '🚫 Hide from public'}
         </button>
       </div>
+
+      {(props.status === 'active' || props.status === 'drawing' || props.status === 'draft') && (
+        <div className="adm-actbar">
+          <span className="adm-actbar-l danger">Lifecycle</span>
+          {(props.status === 'active' || props.status === 'drawing') && (
+            <button className="adm-actbtn" disabled={!!busy}
+              onClick={() => {
+                if (!confirm('Run the draw NOW? Winners are picked (provably-fair) and paid on-chain. This cannot be undone.')) return
+                run('draw', () => adminDrawLottery(props.lotteryId))
+              }}>
+              {busy === 'draw' ? 'Drawing…' : '🎲 Force draw now'}
+            </button>
+          )}
+          {(props.status === 'draft' || props.status === 'active') && (
+            <button className="adm-actbtn" disabled={!!busy}
+              onClick={() => {
+                if (!confirm('Cancel this lottery? (Only works if it has no participants.)')) return
+                run('cancel', () => adminCancelLottery(props.lotteryId))
+              }}>
+              {busy === 'cancel' ? 'Cancelling…' : '✕ Cancel lottery'}
+            </button>
+          )}
+        </div>
+      )}
       {err && !edit && <div className="adm-err adm-mb">{err}</div>}
 
       {edit && (

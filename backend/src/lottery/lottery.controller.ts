@@ -5,6 +5,7 @@ import {
 import { Throttle } from '@nestjs/throttler'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { CreatorGuard } from './guards/creator.guard'
+import { AdminGuard } from './guards/admin.guard'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { Public } from '../auth/decorators/public.decorator'
 import { LotteryService } from './lottery.service'
@@ -125,5 +126,23 @@ export class LotteryController {
   @HttpCode(HttpStatus.OK)
   triggerDraw(@Param('id') id: string) {
     return this.drawService.executeDraw(id)
+  }
+
+  // ── Admin ─────────────────────────────────────────────────────────────────
+  // Force the provably-fair draw + on-chain payouts on ANY lottery (reuses the
+  // exact same engine creators use). Admin-only.
+  @Post('admin/:id/draw')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @HttpCode(HttpStatus.OK)
+  adminDraw(@Param('id') id: string) {
+    return this.drawService.executeDraw(id)
+  }
+
+  // Cancel any draft / empty-active lottery (no funds stranded — see service).
+  @Post('admin/:id/cancel')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @HttpCode(HttpStatus.OK)
+  adminCancel(@Param('id') id: string) {
+    return this.lotteryService.adminCancelLottery(id)
   }
 }

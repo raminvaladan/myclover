@@ -309,6 +309,24 @@ export class LotteryService {
     return { message: 'Lottery cancelled' }
   }
 
+  // Admin cancel (no creator-ownership check). Still refuses to cancel a lottery
+  // that already has paying participants — there is no refund engine, so doing so
+  // would strand their funds. For those, force the draw instead (everyone is paid).
+  async adminCancelLottery(lotteryId: string) {
+    const { data: lottery } = await this.supabase
+      .from('lotteries').select('status').eq('id', lotteryId).single()
+    if (!lottery) throw new NotFoundException('Lottery not found')
+    if (['completed', 'cancelled', 'refunded', 'drawing'].includes(lottery.status))
+      throw new BadRequestException(`Cannot cancel a lottery that is ${lottery.status}`)
+    const { count } = await this.supabase
+      .from('lottery_tickets').select('id', { count: 'exact', head: true }).eq('lottery_id', lotteryId)
+    if ((count ?? 0) > 0)
+      throw new BadRequestException('This lottery has participants — force the draw instead (no refund engine, cancelling would strand their funds).')
+    await this.supabase.from('lotteries')
+      .update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
+    return { message: 'Lottery cancelled' }
+  }
+
   async triggerDraw(lotteryId: string) {
     const { data: lottery } = await this.supabase.from('lotteries').select('*').eq('id', lotteryId).single()
     if (!lottery || lottery.status !== 'active') return

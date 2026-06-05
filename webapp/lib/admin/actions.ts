@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { createClient as createServerClient } from '@/lib/supabase/server'
 
 /**
  * MY CLOVER — admin user-management write actions.
@@ -394,6 +395,43 @@ export async function adminSetLotteryHidden(lotteryId: string, hidden: boolean):
   await audit(admin.id, hidden ? 'lottery.hide' : 'lottery.unhide', lotteryId, {}, 'lottery')
   refreshLottery(lotteryId)
   return { ok: true }
+}
+
+/* ── lifecycle (on-chain, delegated to the NestJS engine via admin endpoints) ── */
+
+async function callBackendAdmin(path: string): Promise<ActionResult> {
+  const supabase = await createServerClient()
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) return { ok: false, error: 'Not signed in' }
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+  try {
+    const res = await fetch(`${base}/api/v1/lottery/admin/${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+      cache: 'no-store',
+    })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) return { ok: false, error: body.message || body.error || `Engine error ${res.status}` }
+    return { ok: true }
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'Lottery engine unreachable' }
+  }
+}
+
+/** Force the provably-fair draw + on-chain payouts now (reuses the backend engine). */
+export async function adminDrawLottery(lotteryId: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const r = await callBackendAdmin(`${lotteryId}/draw`)
+  if (r.ok) { await audit(admin.id, 'lottery.force_draw', lotteryId, {}, 'lottery'); refreshLottery(lotteryId) }
+  return r
+}
+
+/** Cancel a draft / empty lottery (engine refuses if it has participants). */
+export async function adminCancelLottery(lotteryId: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const r = await callBackendAdmin(`${lotteryId}/cancel`)
+  if (r.ok) { await audit(admin.id, 'lottery.cancel', lotteryId, {}, 'lottery'); refreshLottery(lotteryId) }
+  return r
 }
 
 /* ───────────────── broadcast / announcements ───────────────── */
