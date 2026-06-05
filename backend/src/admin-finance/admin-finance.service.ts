@@ -104,13 +104,19 @@ export class AdminFinanceService {
 
   // ── generate a new platform-owned wallet, registered active for `role` ──
   async generateWallet(role: Role, label: string | undefined, adminId: string) {
-    // Go generates the wallet (owned by the system user) and keeps the encrypted seed.
+    // Generate as a "lottery-type" wallet so Go stores it with user_id = NULL.
+    // `wallets` is UNIQUE on (user_id, network) and the system user already owns the
+    // gas wallet, so a second system-owned wallet on the same network would collide.
+    // The platform wallet is tracked by the platform_wallets registry (not user_id),
+    // and the encrypted seed still stays inside the Go service. The X-User-ID below
+    // is only a log label — lottery-type generation ignores it for the stored user_id.
     const res = await fetch(`${this.WALLET_SERVICE}/api/v1/wallets`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Internal-Key': this.WALLET_KEY,
-        'X-User-ID': SYSTEM_USER_ID,
+        'X-User-ID': `platform-${role}`,
+        'X-Entity-Type': 'lottery',
       },
       body: JSON.stringify({}),
     })
