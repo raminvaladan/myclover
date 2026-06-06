@@ -1,0 +1,24 @@
+{
+  "common": {
+    "appName": "MY CLOVER",
+    "language": "Language"
+  },
+  "login": {
+    "title": "Welcome <em>back</em>",
+    "subtitle": "Sign in to your MY CLOVER account",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@example.com",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "••••••••",
+    "forgot": "Forgot password?",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "noAccount": "Don't have an account?",
+    "createOne": "Create one",
+    "errorInvalid": "Invalid email or password.",
+    "validation": {
+      "email": "Invalid email",
+      "passwordRequired": "Password is required"
+    }
+  }
+}

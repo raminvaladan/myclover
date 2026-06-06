@@ -6,21 +6,22 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
 
-const schema = z.object({
-  email: z.string().email('Invalid email'),
-  password: z.string().min(1, 'Password is required'),
-})
-
-type FormData = z.infer<typeof schema>
-
 export default function LoginPage() {
+  const t = useTranslations('login')
   const router = useRouter()
   const { setUser } = useAuthStore()
   const [serverError, setServerError] = useState('')
+
+  const schema = z.object({
+    email: z.string().email(t('validation.email')),
+    password: z.string().min(1, t('validation.passwordRequired')),
+  })
+  type FormData = z.infer<typeof schema>
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -37,7 +38,7 @@ export default function LoginPage() {
     })
 
     if (signInError) {
-      setServerError('Invalid email or password.')
+      setServerError(t('errorInvalid'))
       return
     }
 
@@ -55,8 +56,8 @@ export default function LoginPage() {
   return (
     <div className="au-wrap">
       <div className="au-head">
-        <h1 className="au-title">Welcome <em>back</em></h1>
-        <p className="au-sub">Sign in to your MY CLOVER account</p>
+        <h1 className="au-title">{t.rich('title', { em: (chunks) => <em>{chunks}</em> })}</h1>
+        <p className="au-sub">{t('subtitle')}</p>
       </div>
 
       <div className="au-card">
@@ -67,31 +68,31 @@ export default function LoginPage() {
           )}
 
           <div className="au-field">
-            <label className="au-label">Email</label>
-            <input {...register('email')} type="email" placeholder="you@example.com"
+            <label className="au-label">{t('emailLabel')}</label>
+            <input {...register('email')} type="email" placeholder={t('emailPlaceholder')}
               className={`au-input ${errors.email ? 'au-input--err' : ''}`} />
             {errors.email && <p className="au-err">{errors.email.message}</p>}
           </div>
 
           <div className="au-field">
             <div className="au-label-row">
-              <label className="au-label">Password</label>
-              <Link href="/forgot-password" className="au-link-sm">Forgot password?</Link>
+              <label className="au-label">{t('passwordLabel')}</label>
+              <Link href="/forgot-password" className="au-link-sm">{t('forgot')}</Link>
             </div>
-            <input {...register('password')} type="password" placeholder="••••••••"
+            <input {...register('password')} type="password" placeholder={t('passwordPlaceholder')}
               className={`au-input ${errors.password ? 'au-input--err' : ''}`} />
             {errors.password && <p className="au-err">{errors.password.message}</p>}
           </div>
 
           <button type="submit" disabled={isSubmitting} className="au-btn">
-            {isSubmitting ? 'Signing in…' : 'Sign in'}
+            {isSubmitting ? t('submitting') : t('submit')}
           </button>
         </form>
       </div>
 
       <p className="au-foot">
-        Don&apos;t have an account?{' '}
-        <Link href="/register" className="au-link">Create one</Link>
+        {t('noAccount')}{' '}
+        <Link href="/register" className="au-link">{t('createOne')}</Link>
       </p>
     </div>
   )

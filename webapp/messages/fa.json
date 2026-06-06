@@ -1,0 +1,24 @@
+{
+  "common": {
+    "appName": "MY CLOVER",
+    "language": "زبان"
+  },
+  "login": {
+    "title": "<em>دوباره</em> خوش آمدید",
+    "subtitle": "به حساب MY CLOVER خود وارد شوید",
+    "emailLabel": "ایمیل",
+    "emailPlaceholder": "you@example.com",
+    "passwordLabel": "گذرواژه",
+    "passwordPlaceholder": "••••••••",
+    "forgot": "گذرواژه را فراموش کرده‌اید؟",
+    "submit": "ورود",
+    "submitting": "در حال ورود…",
+    "noAccount": "حساب کاربری ندارید؟",
+    "createOne": "ایجاد حساب",
+    "errorInvalid": "ایمیل یا گذرواژه نادرست است.",
+    "validation": {
+      "email": "ایمیل نامعتبر است",
+      "passwordRequired": "گذرواژه الزامی است"
+    }
+  }
+}

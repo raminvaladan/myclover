@@ -1,5 +1,6 @@
 import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
 import Link from 'next/link'
+import LocaleSwitcher from '@/components/LocaleSwitcher'
 import './auth.css'
 
 const cormorant = Cormorant_Garamond({
@@ -20,6 +21,9 @@ const dmSans = DM_Sans({
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className={`au ${cormorant.variable} ${dmSans.variable}`}>
+      <div className="au-topbar">
+        <LocaleSwitcher />
+      </div>
       <div className="au-aurora" aria-hidden="true">
         <span className="au-blob au-blob-1"></span>
         <span className="au-blob au-blob-2"></span>

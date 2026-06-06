@@ -1,0 +1,71 @@
+// Central i18n configuration for the webapp.
+// Full plan + locale matrix: docs/i18n-plan.md
+//
+// ALL_LOCALES drives <html dir> and font selection for the entire 25-locale
+// target set. A locale only becomes *selectable* once it is also listed in
+// ENABLED_LOCALES below AND has a complete messages/<code>.json file.
+
+export type Dir = 'ltr' | 'rtl'
+
+export interface LocaleMeta {
+  code: string
+  /** Native name shown in the language switcher. */
+  label: string
+  dir: Dir
+}
+
+export const ALL_LOCALES: LocaleMeta[] = [
+  { code: 'en', label: 'English', dir: 'ltr' },
+  { code: 'fa', label: 'فارسی', dir: 'rtl' },
+  { code: 'ar', label: 'العربية', dir: 'rtl' },
+  { code: 'he', label: 'עברית', dir: 'rtl' },
+  { code: 'de', label: 'Deutsch', dir: 'ltr' },
+  { code: 'fr', label: 'Français', dir: 'ltr' },
+  { code: 'it', label: 'Italiano', dir: 'ltr' },
+  { code: 'es', label: 'Español', dir: 'ltr' },
+  { code: 'pt-BR', label: 'Português (BR)', dir: 'ltr' },
+  { code: 'pt-PT', label: 'Português (PT)', dir: 'ltr' },
+  { code: 'ro', label: 'Română', dir: 'ltr' },
+  { code: 'tr', label: 'Türkçe', dir: 'ltr' },
+  { code: 'vi', label: 'Tiếng Việt', dir: 'ltr' },
+  { code: 'ru', label: 'Русский', dir: 'ltr' },
+  { code: 'uk', label: 'Українська', dir: 'ltr' },
+  { code: 'bg', label: 'Български', dir: 'ltr' },
+  { code: 'el', label: 'Ελληνικά', dir: 'ltr' },
+  { code: 'zh-CN', label: '简体中文', dir: 'ltr' },
+  { code: 'zh-TW', label: '繁體中文', dir: 'ltr' },
+  { code: 'ja', label: '日本語', dir: 'ltr' },
+  { code: 'ko', label: '한국어', dir: 'ltr' },
+  { code: 'th', label: 'ไทย', dir: 'ltr' },
+  { code: 'hi', label: 'हिन्दी', dir: 'ltr' },
+  { code: 'hy', label: 'Հայերեն', dir: 'ltr' },
+  { code: 'ka', label: 'ქართული', dir: 'ltr' },
+]
+
+// Shipped locales (have a complete messages file). Phase 0 ships en + fa;
+// more are added per docs/i18n-plan.md Phase 6.
+export const ENABLED_LOCALES = ['en', 'fa'] as const
+export type EnabledLocale = (typeof ENABLED_LOCALES)[number]
+
+export const DEFAULT_LOCALE: EnabledLocale = 'en'
+
+/** Cookie that stores the user's chosen locale (no URL prefix — see plan). */
+export const LOCALE_COOKIE = 'NEXT_LOCALE'
+
+const META_BY_CODE = new Map(ALL_LOCALES.map((l) => [l.code, l]))
+
+export function localeMeta(code: string): LocaleMeta {
+  return META_BY_CODE.get(code) ?? META_BY_CODE.get(DEFAULT_LOCALE)!
+}
+
+export function dirFor(code: string): Dir {
+  return localeMeta(code).dir
+}
+
+export function isEnabled(code: string | undefined | null): code is EnabledLocale {
+  return !!code && (ENABLED_LOCALES as readonly string[]).includes(code)
+}
+
+export function enabledLocaleMetas(): LocaleMeta[] {
+  return ENABLED_LOCALES.map((c) => localeMeta(c))
+}
