@@ -163,7 +163,7 @@ export default function Header() {
       {/* ── Messages (opens chat drawer) ── */}
       <button type="button" onClick={() => setChatOpen(v => !v)}
         className={`db-hbtn ${chatOpen ? 'active' : ''}`} aria-label="Messages">
-        <span aria-hidden className="db-icm" style={{ WebkitMaskImage: 'url(/icons/sms.png)', maskImage: 'url(/icons/sms.png)' }} />
+        <img src="/icons/sms.png" alt="" />
         {unreadMessages > 0 && (
           <span className="db-badge">{unreadMessages > 9 ? '9+' : unreadMessages}</span>
         )}
@@ -173,7 +173,7 @@ export default function Header() {
       <div style={{ position: 'relative' }}>
         <button id="db-notif-btn" type="button" onClick={toggleNotif}
           className={`db-hbtn ${showNotif ? 'active' : ''}`} aria-label="Notifications">
-          <span aria-hidden className="db-icm" style={{ WebkitMaskImage: 'url(/icons/notification.png)', maskImage: 'url(/icons/notification.png)' }} />
+          <img src="/icons/notification.png" alt="" />
           {unreadCount > 0 && (
             <span className="db-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
           )}
