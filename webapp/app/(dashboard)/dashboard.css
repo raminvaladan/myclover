@@ -43,7 +43,7 @@
   content:''; position:absolute; left:-7px; top:50%; transform:translateY(-50%);
   width:4px; height:22px; border-radius:0 4px 4px 0; background:var(--gold);
 }
-.db-ico { width:23px; height:23px; object-fit:contain; flex-shrink:0; opacity:.85 }
+.db-ico { width:27px; height:27px; object-fit:contain; flex-shrink:0; opacity:.85 }
 .db-item.active .db-ico { opacity:1 }
 .db-label {
   font-size:.9rem; font-weight:500; white-space:nowrap;
@@ -58,7 +58,7 @@
   color:var(--muted); font-family:inherit; transition:background .18s, color .18s;
 }
 .db-logout:hover { background:rgba(192,73,47,.1); color:#C0492F }
-.db-logout .db-ico { width:21px; height:21px }
+.db-logout .db-ico { width:25px; height:25px }
 
 /* ── main content offset ── */
 .db-main { margin-left:74px; min-height:100vh; position:relative }
@@ -76,7 +76,7 @@
 }
 .db-hbtn:hover { transform:translateY(-1px) }
 .db-hbtn:hover img, .db-hbtn.active img { opacity:1 }
-.db-hbtn img { width:27px; height:27px; object-fit:contain; opacity:.78 }
+.db-hbtn img { width:31px; height:31px; object-fit:contain; opacity:.78 }
 .db-badge {
   position:absolute; top:6px; right:6px; min-width:14px; height:14px; padding:0 3px;
   border-radius:7px; background:#EF4444; color:#fff;
