@@ -48,7 +48,7 @@ export default function Sidebar() {
       <nav className="db-nav">
         {NAV.map(item => (
           <a key={item.key} href={item.href} className={`db-item ${isActive(item) ? 'active' : ''}`}>
-            <img src={`/icons/${item.icon}`} alt="" className="db-ico" />
+            <span aria-hidden className="db-icm" style={{ WebkitMaskImage: `url(/icons/${item.icon})`, maskImage: `url(/icons/${item.icon})` }} />
             <span className="db-label">{item.label}</span>
           </a>
         ))}
@@ -56,7 +56,7 @@ export default function Sidebar() {
 
       <div className="db-foot">
         <button type="button" onClick={logout} className="db-logout">
-          <img src="/icons/logout.png" alt="" className="db-ico" />
+          <span aria-hidden className="db-icm" style={{ WebkitMaskImage: 'url(/icons/logout.png)', maskImage: 'url(/icons/logout.png)' }} />
           <span className="db-label">Log out</span>
         </button>
       </div>

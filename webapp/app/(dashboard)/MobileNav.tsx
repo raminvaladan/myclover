@@ -75,13 +75,13 @@ export default function MobileNav() {
             <a key={it.key} href={it.href}
                className={`db-sheet-item ${active(it) ? 'active' : ''}`}
                onClick={() => setMoreOpen(false)}>
-              <img src={`/icons/${it.icon}`} alt="" />
+              <span aria-hidden className="db-icm" style={{ WebkitMaskImage: `url(/icons/${it.icon})`, maskImage: `url(/icons/${it.icon})` }} />
               <span>{it.label}</span>
             </a>
           ))}
         </div>
         <button type="button" className="db-sheet-logout" onClick={logout}>
-          <img src="/icons/logout.png" alt="" />
+          <span aria-hidden className="db-icm" style={{ WebkitMaskImage: 'url(/icons/logout.png)', maskImage: 'url(/icons/logout.png)' }} />
           <span>Log out</span>
         </button>
       </div>
@@ -90,7 +90,7 @@ export default function MobileNav() {
       <nav className="db-bottomnav" aria-label="Primary">
         {LEFT.map(it => (
           <a key={it.key} href={it.href} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
-            <img src={`/icons/${it.icon}`} alt="" />
+            <span aria-hidden className="db-icm" style={{ WebkitMaskImage: `url(/icons/${it.icon})`, maskImage: `url(/icons/${it.icon})` }} />
             <span>{it.label}</span>
           </a>
         ))}
@@ -103,7 +103,7 @@ export default function MobileNav() {
 
         {RIGHT.map(it => (
           <a key={it.key} href={it.href} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
-            <img src={`/icons/${it.icon}`} alt="" />
+            <span aria-hidden className="db-icm" style={{ WebkitMaskImage: `url(/icons/${it.icon})`, maskImage: `url(/icons/${it.icon})` }} />
             <span>{it.label}</span>
           </a>
         ))}

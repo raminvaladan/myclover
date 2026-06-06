@@ -2,6 +2,7 @@
 .db {
   --iv:#F6F4ED; --iv2:#EDEADE; --gr:#1C3F2A; --gr2:#2E6B50; --grl:#74BA95;
   --gold:#C79226; --txt:#1A1814; --muted:#6A6558; --hint:#9A9286; --bd:rgba(28,63,42,.1);
+  --ico-grad:linear-gradient(135deg, var(--gold) 0%, var(--gr2) 55%, var(--gr) 100%);
   min-height:100vh; background:var(--iv);
   font-family:var(--font-dmsans),'DM Sans',sans-serif;
 }
@@ -43,8 +44,16 @@
   content:''; position:absolute; left:-7px; top:50%; transform:translateY(-50%);
   width:4px; height:22px; border-radius:0 4px 4px 0; background:var(--gold);
 }
-.db-ico { width:27px; height:27px; object-fit:contain; flex-shrink:0; opacity:.85 }
-.db-item.active .db-ico { opacity:1 }
+/* gradient-masked icons — gold→forest theme, painted through each PNG's alpha */
+.db-icm {
+  display:block; flex-shrink:0;
+  background:var(--ico-grad, linear-gradient(135deg,#C79226,#2E6B50 55%,#1C3F2A));
+  -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+  -webkit-mask-position:center;  mask-position:center;
+  -webkit-mask-size:contain;     mask-size:contain;
+}
+.db-item .db-icm { width:27px; height:27px; opacity:.82; transition:opacity .18s }
+.db-item:hover .db-icm, .db-item.active .db-icm { opacity:1 }
 .db-label {
   font-size:.9rem; font-weight:500; white-space:nowrap;
   opacity:0; transform:translateX(-6px); transition:opacity .2s, transform .26s; pointer-events:none;
@@ -58,7 +67,8 @@
   color:var(--muted); font-family:inherit; transition:background .18s, color .18s;
 }
 .db-logout:hover { background:rgba(192,73,47,.1); color:#C0492F }
-.db-logout .db-ico { width:25px; height:25px }
+.db-logout .db-icm { width:25px; height:25px }
+.db-logout:hover .db-icm { background:#C0492F }   /* destructive: turn red on hover */
 
 /* ── main content offset ── */
 .db-main { margin-left:74px; min-height:100vh; position:relative }
@@ -75,8 +85,8 @@
   transition:transform .15s, opacity .15s;
 }
 .db-hbtn:hover { transform:translateY(-1px) }
-.db-hbtn:hover img, .db-hbtn.active img { opacity:1 }
-.db-hbtn img { width:31px; height:31px; object-fit:contain; opacity:.78 }
+.db-hbtn .db-icm { width:31px; height:31px; opacity:.85; transition:opacity .15s }
+.db-hbtn:hover .db-icm, .db-hbtn.active .db-icm { opacity:1 }
 .db-badge {
   position:absolute; top:6px; right:6px; min-width:14px; height:14px; padding:0 3px;
   border-radius:7px; background:#EF4444; color:#fff;
@@ -403,14 +413,14 @@
     background:none; border:none; cursor:pointer; text-decoration:none;
     color:var(--muted); font-family:inherit; -webkit-tap-highlight-color:transparent;
   }
-  .db-bn-item img, .db-bn-more svg {
-    width:23px; height:23px; object-fit:contain; opacity:.68;
+  .db-bn-item .db-icm, .db-bn-more svg {
+    width:23px; height:23px; opacity:.68;
     transition:opacity .15s, transform .15s;
   }
   .db-bn-more svg { fill:currentColor }
   .db-bn-item span { font-size:.6rem; font-weight:600; line-height:1; letter-spacing:.01em }
   .db-bn-item.active { color:var(--gr) }
-  .db-bn-item.active img, .db-bn-item.active svg { opacity:1; transform:translateY(-1px) }
+  .db-bn-item.active .db-icm, .db-bn-item.active svg { opacity:1; transform:translateY(-1px) }
   .db-bn-item.active::before {
     content:''; position:absolute; top:0; left:50%; transform:translateX(-50%);
     width:22px; height:3px; border-radius:0 0 3px 3px; background:var(--gold);
@@ -452,7 +462,7 @@
     color:var(--txt); background:#fff; border:1px solid var(--bd); transition:transform .1s;
   }
   .db-sheet-item:active { transform:scale(.95) }
-  .db-sheet-item img { width:25px; height:25px; object-fit:contain; opacity:.85 }
+  .db-sheet-item .db-icm { width:25px; height:25px; opacity:.9 }
   .db-sheet-item span { font-size:.68rem; font-weight:600; text-align:center; line-height:1.15 }
   .db-sheet-item.active { background:rgba(46,107,80,.1); border-color:rgba(46,107,80,.25); color:var(--gr) }
   .db-sheet-logout {
@@ -461,5 +471,5 @@
     color:#C0492F; background:rgba(192,73,47,.08); border:1px solid rgba(192,73,47,.18);
   }
   .db-sheet-logout:active { transform:scale(.98) }
-  .db-sheet-logout img { width:19px; height:19px; object-fit:contain }
+  .db-sheet-logout .db-icm { width:19px; height:19px; background:#C0492F }   /* red to match destructive button */
 }
