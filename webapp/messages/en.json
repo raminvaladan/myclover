@@ -74,5 +74,145 @@
       "email": "Invalid email",
       "passwordRequired": "Password is required"
     }
+  },
+  "register": {
+    "title": "Create <em>account</em>",
+    "subtitle": "Join MY CLOVER and start hosting",
+    "usernameLabel": "Username",
+    "usernamePlaceholder": "your_username",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@example.com",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "••••••••",
+    "referralLabel": "Referral code",
+    "optional": "(optional)",
+    "referralPlaceholder": "e.g. ab3f92c1",
+    "submit": "Create account",
+    "submitting": "Creating account…",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "successTitle": "Welcome aboard!",
+    "successSub": "Taking you to your dashboard…",
+    "errorEmailTaken": "This email is already registered.",
+    "errorCreatedSignIn": "Account created! Please sign in.",
+    "errorGeneric": "Registration failed. Try again.",
+    "validation": {
+      "usernameMin": "At least 3 characters",
+      "usernameChars": "Only letters, numbers, underscore",
+      "email": "Invalid email",
+      "passwordMin": "At least 8 characters",
+      "passwordUpper": "One uppercase letter",
+      "passwordLower": "One lowercase letter",
+      "passwordNumber": "One number",
+      "passwordSpecial": "One special character"
+    }
+  },
+  "landing": {
+    "nav": {
+      "howItWorks": "How It Works",
+      "features": "Features",
+      "stats": "Stats",
+      "getStarted": "Get Started",
+      "signIn": "Sign In",
+      "dashboard": "Dashboard"
+    },
+    "hero": {
+      "eyebrow": "The first user-hosted crypto lottery",
+      "title1": "Host",
+      "title2": "Lotteries.",
+      "title3": "Build Fortune.",
+      "sub": "MY CLOVER is the first platform where <b>you</b> host the lottery — not us. Launch your own crypto lottery in minutes, give it a dedicated on-chain wallet, and let anyone join with USDT. Deposits and prizes settle <b>instantly</b> on the blockchain — no bank, no middleman, just verifiable transparency.",
+      "ctaCreate": "Create a Lottery",
+      "ctaStartFree": "Start for Free",
+      "howItWorks": "How it works",
+      "statLotteries": "Lotteries Launched",
+      "statVolume": "USDT Volume",
+      "statPrizes": "Prizes Paid"
+    },
+    "badges": {
+      "usdtTitle": "Instant USDT",
+      "usdtSub": "TRC-20 · Paid in seconds",
+      "tronTitle": "Built on TRON",
+      "tronSub": "Every draw on-chain",
+      "hostTitle": "You're the Host",
+      "hostSub": "No bank needed"
+    },
+    "marquee": ["User-Hosted", "Crypto-Native", "Instant Payouts", "Dedicated Wallet", "Fully On-Chain", "USDT · TRC-20", "No Bank Needed", "Provably Fair", "Transparent by Design", "Earn Anywhere"],
+    "how": {
+      "tag": "How It Works",
+      "heading": "Three steps to<br></br>your <em>own lottery</em>",
+      "intro": "No code. No bank. No middleman. Launch a lottery in minutes, share your link, and let the blockchain handle the rest — fairly, transparently, and instantly.",
+      "step1Title": "Create Your Lottery",
+      "step1Body": "Set your ticket price, prizes, and draw time. The moment you publish, your lottery gets its own dedicated wallet on the TRON blockchain.",
+      "step2Title": "Share & Sell Tickets",
+      "step2Body": "Drop your link anywhere. Anyone can join with USDT, settled on-chain in seconds. Watch entries and the prize pool climb in real time.",
+      "step3Title": "Draw & Pay Instantly",
+      "step3Body": "At draw time a verifiable on-chain algorithm picks the winners — and pays them in USDT the same second. No delays, no disputes, no bank."
+    },
+    "features": {
+      "tag": "Platform Features",
+      "heading": "Everything you need to run<br></br>a lottery <em>of your own</em>",
+      "hostTitle": "You Host, We Secure",
+      "hostBody": "The first platform that hands the lottery to its people. You create it, you run it, you earn from it — we just keep the blockchain rails fair and safe.",
+      "fairTitle": "Provably Fair Draws",
+      "fairBody": "Every winner is chosen by cryptographic randomness anchored to the TRON blockchain. Zero manipulation — auditable by anyone, forever.",
+      "instantTitle": "Instant USDT, In & Out",
+      "instantBody": "Deposits and prize payouts settle directly on-chain in USDT (TRC-20), in seconds. No banks, no conversions, no waiting around.",
+      "walletTitle": "Dedicated On-Chain Wallet",
+      "walletBody": "Every lottery gets its own TRON wallet the instant it's created. Funds stay isolated, traceable, and fully on-chain — never pooled, never hidden.",
+      "liveTitle": "Live & Transparent",
+      "liveBody": "Tickets, participants, and prize pools update in real time and are tokenized on-chain. Anyone can verify every number, any time.",
+      "proTitle": "Free to Start, Pro to Scale",
+      "proBody": "Host up to 5 lotteries a month for free. Go Pro for 20 USDT/month and run unlimited — no bank account ever required."
+    },
+    "numbers": {
+      "eyebrow": "Real numbers — live from the blockchain",
+      "creators": "Creators",
+      "tickets": "Tickets Sold",
+      "winners": "Winners Paid",
+      "prizes": "USDT in Prizes"
+    },
+    "why": {
+      "tag": "Why MY CLOVER",
+      "heading": "A <em>first</em> of its kind",
+      "peopleTitle": "The people host — not us",
+      "peopleBody": "MY CLOVER is the first platform where the community runs the lotteries. You launch them, you set the rules, you keep the rewards. We never operate a single draw — we just secure the rails.",
+      "cryptoTitle": "Crypto-native, bank-free",
+      "cryptoBody": "The first lottery platform built entirely on crypto. Every deposit and payout settles instantly in USDT on the TRON blockchain. No bank account, no borders — anyone, anywhere can earn.",
+      "transparentTitle": "Transparent by default",
+      "transparentBody": "Tickets, prize pools, and payouts are fully tokenized and verifiable on-chain. Nothing is pooled in the dark. Transparency isn't a promise here — it's written into every transaction."
+    },
+    "download": {
+      "eyebrow": "Mobile App · Coming Soon",
+      "heading": "Carry your luck<br></br><em>in your pocket</em>",
+      "body": "The full MY CLOVER experience — host lotteries, buy tickets, and get paid in USDT — on iPhone and Android. Instant on-chain payouts, real-time draws and your own dedicated wallet, wherever you go.",
+      "feat1": "Instant USDT, in & out",
+      "feat2": "Real-time draws & alerts",
+      "feat3": "Your wallet, fully on-chain",
+      "appStoreSmall": "Download on the",
+      "appStoreName": "App Store",
+      "googleSmall": "Get it on",
+      "googleName": "Google Play",
+      "soon": "Soon",
+      "youWon": "You won!",
+      "appStoreAria": "Download on the App Store — coming soon",
+      "googleAria": "Get it on Google Play — coming soon",
+      "note": "iOS & Android · launching soon — download links land right here."
+    },
+    "cta": {
+      "heading": "Be one of the <em>first</em><br></br>to host your own lottery",
+      "body": "MY CLOVER puts the lottery in your hands — fully on-chain, fully yours. Start free; no bank account and no blockchain expertise required.",
+      "createAuthed": "Create a Lottery",
+      "createGuest": "Create Your First Lottery"
+    },
+    "footer": {
+      "features": "Features",
+      "howItWorks": "How It Works",
+      "stats": "Stats",
+      "getApp": "Get the App",
+      "terms": "Terms",
+      "privacy": "Privacy",
+      "copy": "© 2026 MY CLOVER · myclover.win"
+    }
   }
 }

@@ -31,6 +31,13 @@ body {
   font-family: var(--font-vazir), 'Vazirmatn', Tahoma, system-ui, sans-serif;
 }
 
+/* RTL: the landing page sets its own Latin display fonts (Cormorant/DM Sans);
+   force the Persian/Arabic webfont across its whole subtree. */
+[dir="rtl"] .lp,
+[dir="rtl"] .lp * {
+  font-family: var(--font-vazir), 'Vazirmatn', Tahoma, sans-serif !important;
+}
+
 /* Language switcher (used app-wide) */
 .lang-select {
   appearance: none;

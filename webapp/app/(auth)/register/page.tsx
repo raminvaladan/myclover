@@ -6,30 +6,31 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
 
-const schema = z.object({
-  username: z.string().min(3, 'At least 3 characters').max(30).regex(/^[a-zA-Z0-9_]+$/, 'Only letters, numbers, underscore'),
-  email: z.string().email('Invalid email'),
-  password: z.string()
-    .min(8, 'At least 8 characters')
-    .regex(/[A-Z]/, 'One uppercase letter')
-    .regex(/[a-z]/, 'One lowercase letter')
-    .regex(/[0-9]/, 'One number')
-    .regex(/[^a-zA-Z0-9]/, 'One special character'),
-  referral_code: z.string().optional(),
-})
-
-type FormData = z.infer<typeof schema>
-
 function RegisterForm() {
+  const t = useTranslations('register')
   const router = useRouter()
   const searchParams = useSearchParams()
   const { setUser } = useAuthStore()
   const [serverError, setServerError] = useState('')
   const [success, setSuccess] = useState(false)
+
+  const schema = z.object({
+    username: z.string().min(3, t('validation.usernameMin')).max(30).regex(/^[a-zA-Z0-9_]+$/, t('validation.usernameChars')),
+    email: z.string().email(t('validation.email')),
+    password: z.string()
+      .min(8, t('validation.passwordMin'))
+      .regex(/[A-Z]/, t('validation.passwordUpper'))
+      .regex(/[a-z]/, t('validation.passwordLower'))
+      .regex(/[0-9]/, t('validation.passwordNumber'))
+      .regex(/[^a-zA-Z0-9]/, t('validation.passwordSpecial')),
+    referral_code: z.string().optional(),
+  })
+  type FormData = z.infer<typeof schema>
 
   const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -55,7 +56,7 @@ function RegisterForm() {
 
       if (signUpError) {
         if (signUpError.message.toLowerCase().includes('already registered')) {
-          setServerError('This email is already registered.')
+          setServerError(t('errorEmailTaken'))
         } else {
           setServerError(signUpError.message)
         }
@@ -69,7 +70,7 @@ function RegisterForm() {
       })
 
       if (signInError) {
-        setServerError('Account created! Please sign in.')
+        setServerError(t('errorCreatedSignIn'))
         router.push('/login')
         return
       }
@@ -87,7 +88,7 @@ function RegisterForm() {
 
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } }; message?: string }
-      setServerError(e?.response?.data?.message || e?.message || 'Registration failed. Try again.')
+      setServerError(e?.response?.data?.message || e?.message || t('errorGeneric'))
     }
   }
 
@@ -96,8 +97,8 @@ function RegisterForm() {
       <div className="au-wrap">
         <div className="au-card au-success">
           <img src="/logo-green.png" alt="" className="au-success-mark" width={64} height={64} />
-          <p className="au-success-title">Welcome aboard!</p>
-          <p className="au-success-sub">Taking you to your dashboard…</p>
+          <p className="au-success-title">{t('successTitle')}</p>
+          <p className="au-success-sub">{t('successSub')}</p>
         </div>
       </div>
     )
@@ -106,8 +107,8 @@ function RegisterForm() {
   return (
     <div className="au-wrap">
       <div className="au-head">
-        <h1 className="au-title">Create <em>account</em></h1>
-        <p className="au-sub">Join MY CLOVER and start hosting</p>
+        <h1 className="au-title">{t.rich('title', { em: (chunks) => <em>{chunks}</em> })}</h1>
+        <p className="au-sub">{t('subtitle')}</p>
       </div>
 
       <div className="au-card">
@@ -118,40 +119,40 @@ function RegisterForm() {
           )}
 
           <div className="au-field">
-            <label className="au-label">Username</label>
-            <input {...register('username')} placeholder="your_username"
+            <label className="au-label">{t('usernameLabel')}</label>
+            <input {...register('username')} placeholder={t('usernamePlaceholder')}
               className={`au-input ${errors.username ? 'au-input--err' : ''}`} />
             {errors.username && <p className="au-err">{errors.username.message}</p>}
           </div>
 
           <div className="au-field">
-            <label className="au-label">Email</label>
-            <input {...register('email')} type="email" placeholder="you@example.com"
+            <label className="au-label">{t('emailLabel')}</label>
+            <input {...register('email')} type="email" placeholder={t('emailPlaceholder')}
               className={`au-input ${errors.email ? 'au-input--err' : ''}`} />
             {errors.email && <p className="au-err">{errors.email.message}</p>}
           </div>
 
           <div className="au-field">
-            <label className="au-label">Password</label>
-            <input {...register('password')} type="password" placeholder="••••••••"
+            <label className="au-label">{t('passwordLabel')}</label>
+            <input {...register('password')} type="password" placeholder={t('passwordPlaceholder')}
               className={`au-input ${errors.password ? 'au-input--err' : ''}`} />
             {errors.password && <p className="au-err">{errors.password.message}</p>}
           </div>
 
           <div className="au-field">
-            <label className="au-label">Referral code <span className="au-opt">(optional)</span></label>
-            <input {...register('referral_code')} placeholder="e.g. ab3f92c1" className="au-input" />
+            <label className="au-label">{t('referralLabel')} <span className="au-opt">{t('optional')}</span></label>
+            <input {...register('referral_code')} placeholder={t('referralPlaceholder')} className="au-input" />
           </div>
 
           <button type="submit" disabled={isSubmitting} className="au-btn">
-            {isSubmitting ? 'Creating account…' : 'Create account'}
+            {isSubmitting ? t('submitting') : t('submit')}
           </button>
         </form>
       </div>
 
       <p className="au-foot">
-        Already have an account?{' '}
-        <Link href="/login" className="au-link">Sign in</Link>
+        {t('haveAccount')}{' '}
+        <Link href="/login" className="au-link">{t('signIn')}</Link>
       </p>
     </div>
   )
@@ -164,4 +165,3 @@ export default function RegisterPage() {
     </Suspense>
   )
 }
-
