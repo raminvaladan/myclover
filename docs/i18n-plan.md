@@ -1,0 +1,119 @@
+# MY CLOVER — Internationalization (i18n) Plan
+
+**Status:** Planned (locked) — implementation not yet started
+**Created:** 2026-06-06 (session 32)
+**Owner:** Ramin + Claude
+**Scope:** `webapp/` **and its admin panel only**. The mobile app (`apps/mobile/`) and
+backend services are **out of scope** for this initiative.
+
+---
+
+## 1. Goal
+
+Make the webapp (public site + user dashboard + admin panel) fully multilingual with
+**professional, safe, and highly readable translations** as the top priority. Quality of
+translation matters more than speed.
+
+## 2. Locked decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Library | **`next-intl`** | The de-facto standard for Next.js 16 App Router; works in both Server and Client Components; ICU MessageFormat for plurals/numbers. |
+| Routing | **Cookie-based, no URL change** (next-intl *without* i18n routing) | App is mostly auth-gated. Keeps the `app/` folder structure intact — no moving 23 pages under `[locale]`. Lowest risk. |
+| Spanish | **One unified `es`** (es-419) | Mexico / Colombia / Argentina collapse to one neutral Latin-American Spanish. Cleaner, fewer errors, simpler maintenance. |
+| Source language | `en` (already in code) | Strings are extracted from existing English UI as the source of truth. |
+| Build order | **Infra on `en` + `fa` first**, then languages 2-at-a-time | `fa` is the hardest case (RTL + non-Latin font), so proving it proves everything. |
+
+## 3. Locale matrix — 25 locales (3 RTL, ~10 font families)
+
+| Language (country) | Code | Dir | Script · Font |
+|---|---|---|---|
+| English | `en` | LTR | Latin · Geist |
+| Deutsch (Germany) | `de` | LTR | Latin · Geist |
+| Français (France) | `fr` | LTR | Latin · Geist |
+| Italiano (Italy) | `it` | LTR | Latin · Geist |
+| Română (Romania) | `ro` | LTR | Latin-ext · Geist |
+| Türkçe (Turkey) | `tr` | LTR | Latin-ext · Geist |
+| Tiếng Việt (Vietnam) | `vi` | LTR | Latin (heavy diacritics) · Geist |
+| Português (Brazil) | `pt-BR` | LTR | Latin · Geist |
+| Português (Portugal) | `pt-PT` | LTR | Latin · Geist |
+| Español (LatAm, unified) | `es` | LTR | Latin · Geist |
+| Русский (Russia) | `ru` | LTR | Cyrillic · Geist |
+| Українська (Ukraine) | `uk` | LTR | Cyrillic · Geist |
+| Български (Bulgaria) | `bg` | LTR | Cyrillic · Geist |
+| Ελληνικά (Greece) | `el` | LTR | Greek · Noto Sans |
+| العربية (Arabic) | `ar` | **RTL** | Arabic · Vazirmatn |
+| فارسی (Persian) | `fa` | **RTL** | Arabic · Vazirmatn |
+| עברית (Israel) | `he` | **RTL** | Hebrew · Heebo |
+| 简体中文 (China) | `zh-CN` | LTR | CJK · Noto Sans SC |
+| 繁體中文 (Taiwan) | `zh-TW` | LTR | CJK · Noto Sans TC |
+| 日本語 (Japan) | `ja` | LTR | CJK · Noto Sans JP |
+| 한국어 (Korea) | `ko` | LTR | CJK · Noto Sans KR |
+| ไทย (Thailand) | `th` | LTR | Thai · Noto Sans Thai |
+| हिन्दी (India) | `hi` | LTR | Devanagari · Noto Sans |
+| Հայերեն (Armenia) | `hy` | LTR | Armenian · Noto Sans |
+| ქართული (Georgia) | `ka` | LTR | Georgian · Noto Sans |
+
+## 4. Translation Quality Charter (the priority — applies to every phase)
+
+1. **Frozen glossary.** Each domain term has exactly ONE translation per language. Build
+   before translating. Seed terms: ticket, draw, winner, prize, wallet, deposit,
+   withdrawal, host/creator, referral, on-chain, subscription/pro, USDT, TRON.
+2. **Tone & register.** Decide once per language. Persian = respectful-but-warm "شما".
+   Brand voice: clear, confident, trustworthy.
+3. **ICU MessageFormat.** No string concatenation. Proper plural rules per language
+   (Arabic has 6 forms, Persian/English differ).
+4. **Locale-aware formatting.** Dates / numbers / currency via `useFormatter`. Decision
+   pending: native digits for fa/ar (۰۱۲۳) — yes/no.
+5. **Meaningful keys + context.** Namespaced keys (`dashboard.wallet.empty`) + a
+   description so translation is never blind. Disambiguate vague source strings (e.g.
+   bare "Active").
+6. **No hardcoding / no concatenation.** Interpolation only, so word order is free per
+   language.
+7. **Honest review loop.** `fa` reviewed by Ramin. Other languages translated
+   professionally; any low-confidence string is flagged for native review — never
+   presented as flawless when it isn't.
+8. **Validation gates (automated).** Key-parity vs `en.json`, placeholder integrity, no
+   English leakage, length/overflow check, RTL visual check.
+
+### Confidence tiers (transparency)
+- 🟢 High confidence (light review): de, fr, it, es, pt-BR, pt-PT, ru, uk, ar, fa, tr, ja, ko, zh-CN, zh-TW, el, he
+- 🟡 Good, native review recommended: ro, bg, vi, th, hi, hy, ka
+
+## 5. Phases
+
+| Phase | Work | Deliverable |
+|---|---|---|
+| **0 — Foundation + live proof** | Install next-intl (cookie-based); dynamic `<html lang dir>`; provider; locale switcher; font wiring (Vazirmatn + Geist); key-parity script; pseudo-localization mode | `login` page fully working `en↔fa` with RTL — **Ramin approves before scaling** |
+| **1 — Quality foundation** | Build glossary + tone guide; extract shared strings (nav, buttons, statuses like `statusStyle`/`txMeta`, toasts) into namespaces | The standard all later phases follow |
+| **2 — User-facing pages** | Public (landing, lottery detail/share, login/register) + app (dashboard, create, lottery, profile, messages, pro) | Each page: extract → key → translate → validate → screenshot |
+| **3 — Admin panel** | All `/admin/*` pages (last; internal-only) | Admin fully localized |
+| **4 — Server-side & DB strings** | API route messages; **notifications (428 rows) migrated to key+params** so they render in the user's locale; metadata/SEO; wire Zod `fa` locale (free) | Server strings localized |
+| **5 — RTL & formatting polish** | Mirror inline styles (`left/right` → logical `start/end`); flip icons/chevrons; ordinals (`placeLabel` 1st→اول); number/date/digit formatting; per-locale visual QA + overflow | Pixel-correct in all directions |
+| **6 — Scale languages** | Add remaining languages 2-at-a-time, grouped by script, each through the validation gate + per-locale screenshot | All 25 locales live |
+
+### Phase 6 batch order (paired by writing system)
+`ar+he` → `de+fr` → `it+ro` → `tr+vi` → `pt-BR+pt-PT` → `es` → `ru+uk` → `bg+el` →
+`zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka`
+
+## 6. Font loading strategy
+
+~10 script families. Do **not** ship all fonts to every visitor. The root layout already
+becomes dynamic (reads the locale cookie), so it selects the correct `next/font` per
+locale and sets the matching `<body>` class + `<html dir>`. Latin/Cyrillic/Greek can share
+Geist subsets; Arabic→Vazirmatn; Hebrew→Heebo; CJK→Noto Sans SC/TC/JP/KR; plus Thai,
+Devanagari, Armenian, Georgian Noto families loaded only for their locales.
+
+## 7. Guarantees
+
+- No page ships with a missing key (script blocks it).
+- No English leaks into a translated locale.
+- Terminology is consistent app-wide (glossary).
+- Plurals / dates / numbers are grammatically correct (ICU).
+- Every low-confidence translation is flagged for review.
+- End of each phase: validation green → update `.lotto_context.md` → commit.
+
+## 8. Open items (decide before the relevant phase)
+- Native digits for fa/ar (۰۱۲۳)? — needed by Phase 5.
+- Default fallback locale when a key is missing (recommend: `en`).
+- Should the admin panel be fully translated or English-only? (Currently: in scope / Phase 3.)
