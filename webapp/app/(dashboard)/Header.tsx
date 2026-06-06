@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import ChatDrawer from './ChatDrawer'
 import LottieIcon from '@/components/LottieIcon'
@@ -39,15 +40,16 @@ function notifLottie(n: { type: string; title: string }): string | null {
   }
 }
 
-const fmtAgo = (iso: string) => {
-  const d = Date.now() - new Date(iso).getTime()
-  if (d < 60000) return 'Just now'
-  if (d < 3600000) return `${Math.floor(d / 60000)}m ago`
-  if (d < 86400000) return `${Math.floor(d / 3600000)}h ago`
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-}
-
 export default function Header() {
+  const t = useTranslations('header')
+  const locale = useLocale()
+  const fmtAgo = useCallback((iso: string) => {
+    const d = Date.now() - new Date(iso).getTime()
+    if (d < 60000) return t('justNow')
+    if (d < 3600000) return t('minutesAgo', { count: Math.floor(d / 60000) })
+    if (d < 86400000) return t('hoursAgo', { count: Math.floor(d / 3600000) })
+    return new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  }, [t, locale])
   const [authUserId, setAuthUserId] = useState('')
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
@@ -155,14 +157,14 @@ export default function Header() {
     <div className="db-topbar">
       {/* ── Get Premium (only for users without an active Pro plan) ── */}
       {subChecked && !isPro && (
-        <a href="/pro" className="db-prem" aria-label="Get Premium" title="Get Premium">
+        <a href="/pro" className="db-prem" aria-label={t('getPremium')} title={t('getPremium')}>
           <LottieIcon src="/lottie/get_premium.json" style={{ width: 150, height: 26 }} />
         </a>
       )}
 
       {/* ── Messages (opens chat drawer) ── */}
       <button type="button" onClick={() => setChatOpen(v => !v)}
-        className={`db-hbtn ${chatOpen ? 'active' : ''}`} aria-label="Messages">
+        className={`db-hbtn ${chatOpen ? 'active' : ''}`} aria-label={t('messages')}>
         <img src="/icons/sms.png" alt="" />
         {unreadMessages > 0 && (
           <span className="db-badge">{unreadMessages > 9 ? '9+' : unreadMessages}</span>
@@ -172,7 +174,7 @@ export default function Header() {
       {/* ── Notifications ── */}
       <div style={{ position: 'relative' }}>
         <button id="db-notif-btn" type="button" onClick={toggleNotif}
-          className={`db-hbtn ${showNotif ? 'active' : ''}`} aria-label="Notifications">
+          className={`db-hbtn ${showNotif ? 'active' : ''}`} aria-label={t('notifications')}>
           <img src="/icons/notification.png" alt="" />
           {unreadCount > 0 && (
             <span className="db-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
@@ -183,11 +185,11 @@ export default function Header() {
           <div id="db-notif-panel" className="db-npanel">
             <div className="db-nhead">
               <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                <span className="db-ntitle">Notifications</span>
-                {unreadCount > 0 && <span className="db-npill">{unreadCount} new</span>}
+                <span className="db-ntitle">{t('notifications')}</span>
+                {unreadCount > 0 && <span className="db-npill">{t('newCount', { count: unreadCount })}</span>}
               </div>
               {unreadCount > 0 && (
-                <button type="button" className="db-mark" onClick={markAllRead}>Mark all read</button>
+                <button type="button" className="db-mark" onClick={markAllRead}>{t('markAllRead')}</button>
               )}
             </div>
 
@@ -199,7 +201,7 @@ export default function Header() {
               ) : notifications.length === 0 ? (
                 <div className="db-nempty">
                   <p style={{ fontSize: '1.6rem', marginBottom: '.4rem' }}>🔔</p>
-                  No notifications yet
+                  {t('empty')}
                 </div>
               ) : notifications.map(n => {
                 const lottie = notifLottie(n)

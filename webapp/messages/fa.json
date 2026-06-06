@@ -1,7 +1,61 @@
 {
   "common": {
     "appName": "MY CLOVER",
-    "language": "زبان"
+    "language": "زبان",
+    "save": "ذخیره",
+    "cancel": "انصراف",
+    "delete": "حذف",
+    "confirm": "تأیید",
+    "close": "بستن",
+    "edit": "ویرایش",
+    "back": "بازگشت",
+    "next": "بعدی",
+    "loading": "در حال بارگذاری…",
+    "retry": "تلاش دوباره",
+    "copy": "کپی",
+    "copied": "کپی شد",
+    "share": "اشتراک‌گذاری",
+    "search": "جستجو"
+  },
+  "nav": {
+    "dashboard": "داشبورد",
+    "home": "خانه",
+    "createLottery": "ساخت قرعه‌کشی",
+    "myLotteries": "قرعه‌کشی‌های من",
+    "tickets": "بلیت‌ها",
+    "lotteries": "قرعه‌کشی‌ها",
+    "wallet": "کیف پول",
+    "price": "تعرفه",
+    "account": "حساب",
+    "logout": "خروج",
+    "more": "بیشتر"
+  },
+  "header": {
+    "getPremium": "تهیه اشتراک ویژه",
+    "messages": "پیام‌ها",
+    "notifications": "اعلان‌ها",
+    "newCount": "{count} جدید",
+    "markAllRead": "علامت‌گذاری همه به‌عنوان خوانده‌شده",
+    "empty": "هنوز اعلانی نیست",
+    "justNow": "همین حالا",
+    "minutesAgo": "{count} دقیقه پیش",
+    "hoursAgo": "{count} ساعت پیش"
+  },
+  "status": {
+    "active": "فعال",
+    "drawing": "در حال قرعه‌کشی",
+    "completed": "تکمیل شده",
+    "cancelled": "لغو شده"
+  },
+  "tx": {
+    "deposit": "واریز",
+    "prize": "جایزه برده‌شده",
+    "creatorFee": "درآمد سازنده",
+    "refund": "بازپرداخت",
+    "ticketPurchase": "خرید بلیت",
+    "withdrawal": "برداشت",
+    "platformFee": "کارمزد پلتفرم",
+    "networkFee": "کارمزد شبکه"
   },
   "login": {
     "title": "<em>دوباره</em> خوش آمدید",

@@ -10,26 +10,28 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 
-type Item = { key: string; label: string; icon: string; href: string }
+type Item = { key: string; tkey: string; icon: string; href: string }
 
 // two on the left of the center Create button, one on the right, then "More"
 const LEFT: Item[] = [
-  { key: 'overview',  label: 'Home',      icon: 'home.png',   href: '/dashboard' },
-  { key: 'lotteries', label: 'Lotteries', icon: 'voting.png', href: '/dashboard?tab=lotteries' },
+  { key: 'overview',  tkey: 'home',      icon: 'home.png',   href: '/dashboard' },
+  { key: 'lotteries', tkey: 'lotteries', icon: 'voting.png', href: '/dashboard?tab=lotteries' },
 ]
 const RIGHT: Item[] = [
-  { key: 'wallet',   label: 'Wallet',  icon: 'wallet.png', href: '/dashboard?tab=wallet' },
+  { key: 'wallet',   tkey: 'wallet',  icon: 'wallet.png', href: '/dashboard?tab=wallet' },
 ]
 const MORE: Item[] = [
-  { key: 'manage',    label: 'My Lotteries', icon: 'bubble.png',      href: '/dashboard?tab=manage' },
-  { key: 'tickets',   label: 'Tickets',      icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
-  { key: 'pro',       label: 'Price',        icon: 'gem.png',         href: '/pro' },
-  { key: 'account',   label: 'Account',      icon: 'user-circle.png', href: '/dashboard?tab=account' },
+  { key: 'manage',    tkey: 'myLotteries', icon: 'bubble.png',      href: '/dashboard?tab=manage' },
+  { key: 'tickets',   tkey: 'tickets',     icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
+  { key: 'pro',       tkey: 'price',       icon: 'gem.png',         href: '/pro' },
+  { key: 'account',   tkey: 'account',     icon: 'user-circle.png', href: '/dashboard?tab=account' },
 ]
 
 export default function MobileNav() {
+  const t = useTranslations('nav')
   const pathname = usePathname()
   const router = useRouter()
   const [tab, setTab] = useState<string | null>(null)
@@ -68,7 +70,7 @@ export default function MobileNav() {
     <>
       {/* ── More bottom-sheet ── */}
       <div className={`db-sheet-overlay ${moreOpen ? 'show' : ''}`} onClick={() => setMoreOpen(false)} />
-      <div className={`db-sheet ${moreOpen ? 'open' : ''}`} role="dialog" aria-label="More menu" aria-hidden={!moreOpen}>
+      <div className={`db-sheet ${moreOpen ? 'open' : ''}`} role="dialog" aria-label={t('more')} aria-hidden={!moreOpen}>
         <div className="db-sheet-grab" />
         <div className="db-sheet-grid">
           {MORE.map(it => (
@@ -76,13 +78,13 @@ export default function MobileNav() {
                className={`db-sheet-item ${active(it) ? 'active' : ''}`}
                onClick={() => setMoreOpen(false)}>
               <img src={`/icons/${it.icon}`} alt="" />
-              <span>{it.label}</span>
+              <span>{t(it.tkey)}</span>
             </a>
           ))}
         </div>
         <button type="button" className="db-sheet-logout" onClick={logout}>
           <img src="/icons/logout.png" alt="" />
-          <span>Log out</span>
+          <span>{t('logout')}</span>
         </button>
       </div>
 
@@ -91,11 +93,11 @@ export default function MobileNav() {
         {LEFT.map(it => (
           <a key={it.key} href={it.href} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
             <img src={`/icons/${it.icon}`} alt="" />
-            <span>{it.label}</span>
+            <span>{t(it.tkey)}</span>
           </a>
         ))}
 
-        <a href="/create" className={`db-bn-create ${createActive ? 'active' : ''}`} aria-label="Create lottery">
+        <a href="/create" className={`db-bn-create ${createActive ? 'active' : ''}`} aria-label={t('createLottery')}>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
@@ -104,17 +106,17 @@ export default function MobileNav() {
         {RIGHT.map(it => (
           <a key={it.key} href={it.href} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
             <img src={`/icons/${it.icon}`} alt="" />
-            <span>{it.label}</span>
+            <span>{t(it.tkey)}</span>
           </a>
         ))}
 
         <button type="button"
           className={`db-bn-item db-bn-more ${moreOpen || moreActive ? 'active' : ''}`}
-          onClick={() => setMoreOpen(v => !v)} aria-label="More" aria-expanded={moreOpen}>
+          onClick={() => setMoreOpen(v => !v)} aria-label={t('more')} aria-expanded={moreOpen}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
           </svg>
-          <span>More</span>
+          <span>{t('more')}</span>
         </button>
       </nav>
     </>

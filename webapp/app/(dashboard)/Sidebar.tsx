@@ -2,20 +2,22 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 
 const NAV = [
-  { key: 'home',      label: 'Dashboard',      icon: 'home.png',        href: '/dashboard' },
-  { key: 'create',    label: 'Create Lottery', icon: 'plus.png',        href: '/create' },
-  { key: 'manage',    label: 'My Lotteries',   icon: 'bubble.png',      href: '/dashboard?tab=manage' },
-  { key: 'tickets',   label: 'Tickets',        icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
-  { key: 'lotteries', label: 'Lotteries',      icon: 'voting.png',      href: '/dashboard?tab=lotteries' },
-  { key: 'wallet',    label: 'Wallet',         icon: 'wallet.png',      href: '/dashboard?tab=wallet' },
-  { key: 'pro',       label: 'Price',          icon: 'gem.png',         href: '/pro' },
-  { key: 'account',   label: 'Account',        icon: 'user-circle.png', href: '/dashboard?tab=account' },
+  { key: 'home',      tkey: 'dashboard',     icon: 'home.png',        href: '/dashboard' },
+  { key: 'create',    tkey: 'createLottery', icon: 'plus.png',        href: '/create' },
+  { key: 'manage',    tkey: 'myLotteries',   icon: 'bubble.png',      href: '/dashboard?tab=manage' },
+  { key: 'tickets',   tkey: 'tickets',       icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
+  { key: 'lotteries', tkey: 'lotteries',     icon: 'voting.png',      href: '/dashboard?tab=lotteries' },
+  { key: 'wallet',    tkey: 'wallet',        icon: 'wallet.png',      href: '/dashboard?tab=wallet' },
+  { key: 'pro',       tkey: 'price',         icon: 'gem.png',         href: '/pro' },
+  { key: 'account',   tkey: 'account',       icon: 'user-circle.png', href: '/dashboard?tab=account' },
 ] as const
 
 export default function Sidebar() {
+  const t = useTranslations('nav')
   const pathname = usePathname()
   const router = useRouter()
   const [tab, setTab] = useState<string | null>(null)
@@ -49,7 +51,7 @@ export default function Sidebar() {
         {NAV.map(item => (
           <a key={item.key} href={item.href} className={`db-item ${isActive(item) ? 'active' : ''}`}>
             <img src={`/icons/${item.icon}`} alt="" className="db-ico" />
-            <span className="db-label">{item.label}</span>
+            <span className="db-label">{t(item.tkey)}</span>
           </a>
         ))}
       </nav>
@@ -57,7 +59,7 @@ export default function Sidebar() {
       <div className="db-foot">
         <button type="button" onClick={logout} className="db-logout">
           <img src="/icons/logout.png" alt="" className="db-ico" />
-          <span className="db-label">Log out</span>
+          <span className="db-label">{t('logout')}</span>
         </button>
       </div>
     </aside>

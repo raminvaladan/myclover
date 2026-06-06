@@ -1,7 +1,61 @@
 {
   "common": {
     "appName": "MY CLOVER",
-    "language": "Language"
+    "language": "Language",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirm": "Confirm",
+    "close": "Close",
+    "edit": "Edit",
+    "back": "Back",
+    "next": "Next",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "copy": "Copy",
+    "copied": "Copied",
+    "share": "Share",
+    "search": "Search"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "home": "Home",
+    "createLottery": "Create Lottery",
+    "myLotteries": "My Lotteries",
+    "tickets": "Tickets",
+    "lotteries": "Lotteries",
+    "wallet": "Wallet",
+    "price": "Price",
+    "account": "Account",
+    "logout": "Log out",
+    "more": "More"
+  },
+  "header": {
+    "getPremium": "Get Premium",
+    "messages": "Messages",
+    "notifications": "Notifications",
+    "newCount": "{count} new",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications yet",
+    "justNow": "Just now",
+    "minutesAgo": "{count}m ago",
+    "hoursAgo": "{count}h ago"
+  },
+  "status": {
+    "active": "Active",
+    "drawing": "Drawing",
+    "completed": "Completed",
+    "cancelled": "Cancelled"
+  },
+  "tx": {
+    "deposit": "Deposit",
+    "prize": "Prize Won",
+    "creatorFee": "Creator Earnings",
+    "refund": "Refund",
+    "ticketPurchase": "Ticket Purchase",
+    "withdrawal": "Withdrawal",
+    "platformFee": "Platform Fee",
+    "networkFee": "Network Fee"
   },
   "login": {
     "title": "Welcome <em>back</em>",
