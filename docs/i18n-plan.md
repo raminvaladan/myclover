@@ -10,13 +10,18 @@ at 665 keys, `ENABLED_LOCALES=['en','fa','ar','he']`, Heebo wired for `he` (ar r
 Vazirmatn), `[lang]`-keyed fonts in globals.css + auth.css; all gates green + live ar/he
 login screenshots. **Batch 2 (`de`+`fr`) SHIPPED** (session 35): both at 665 keys,
 `ENABLED_LOCALES` now 6 (en/fa/ar/he/de/fr), Latin → no font work; gates green + live de/fr
-SSR check (switcher = 6 options). **NEXT = Phase 6 batch 3 = `it`+`ro`** (Latin).
+SSR check (switcher = 6 options). **Batch 3 (`it`+`ro`) SHIPPED** (session 36): both at 665 keys,
+`ENABLED_LOCALES` now **8** (en/fa/ar/he/de/fr/it/ro); `it` tone informal «tu», `ro` polite
+«dumneavoastră»; `ro` plural `one/few/other` + **`latin-ext` added to Geist subsets** (`ș ț ă î â`);
+gates green (`i18n:check` 8×665 + clean `next build`). **NEXT = Phase 6 batch 4 = `tr`+`vi`**
+(Latin; verify `vi` glyphs in Geist).
 Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
 ### ▶ Phase 6 checklist (per locale)
 ✅ **Batch 1 `ar`+`he` DONE** (session 34) — `ar` reused Vazirmatn, `he` added Heebo.
 ✅ **Batch 2 `de`+`fr` DONE** (session 35) — Latin, step 3 was a no-op (Geist).
-**Next = batch 3 `it`+`ro`** (Latin → no font work). Per-locale, following the batch order below:
+✅ **Batch 3 `it`+`ro` DONE** (session 36) — Latin; `ro` needed `'latin-ext'` added to Geist `subsets` (`ș ț ă î â`) + `one/few/other` plural; `it` plain `latin`, `one/other`.
+**Next = batch 4 `tr`+`vi`** (Latin; Geist now ships `latin-ext` — **verify Vietnamese stacked-tone glyphs render**, else load a vi font). Per-locale, following the batch order below:
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).

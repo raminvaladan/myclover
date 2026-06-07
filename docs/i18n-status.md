@@ -5,8 +5,8 @@
 > frozen terms = [i18n-glossary.md](./i18n-glossary.md). LTR-only — **never** add
 > `dir="rtl"` / `[dir="rtl"]` (RTL layout was dropped; see plan banner).
 
-**Last updated:** 2026-06-07 (session 35) · **Progress: 6 / 25 locales live (24%)** ·
-**NEXT = Phase 6 batch 3 = `it` + `ro`**
+**Last updated:** 2026-06-07 (session 36) · **Progress: 8 / 25 locales live (32%)** ·
+**NEXT = Phase 6 batch 4 = `tr` + `vi`**
 
 ---
 
@@ -20,10 +20,10 @@
 | `he` | Hebrew | 6 · batch 1 | Hebrew · Heebo | ✅ live |
 | `de` | German | 6 · batch 2 | Latin · Geist | ✅ live |
 | `fr` | French | 6 · batch 2 | Latin · Geist | ✅ live |
-| `it` | Italian | 6 · batch 3 | Latin · Geist | ⬜ **NEXT** |
-| `ro` | Romanian | 6 · batch 3 | Latin-ext · Geist | ⬜ **NEXT** |
-| `tr` | Turkish | 6 · batch 4 | Latin-ext · Geist | ⬜ pending |
-| `vi` | Vietnamese | 6 · batch 4 | Latin (heavy diacritics) · Geist | ⬜ pending |
+| `it` | Italian | 6 · batch 3 | Latin · Geist | ✅ live |
+| `ro` | Romanian | 6 · batch 3 | Latin-ext · Geist | ✅ live |
+| `tr` | Turkish | 6 · batch 4 | Latin-ext · Geist | ⬜ **NEXT** |
+| `vi` | Vietnamese | 6 · batch 4 | Latin (heavy diacritics) · Geist | ⬜ **NEXT** |
 | `pt-BR` | Portuguese (Brazil) | 6 · batch 5 | Latin · Geist | ⬜ pending |
 | `pt-PT` | Portuguese (Portugal) | 6 · batch 5 | Latin · Geist | ⬜ pending |
 | `es` | Spanish (LatAm, unified) | 6 · batch 6 | Latin · Geist | ⬜ pending |
@@ -40,7 +40,7 @@
 | `hy` | Armenian | 6 · batch 12 | Armenian · Noto Sans (load) | ⬜ pending |
 | `ka` | Georgian | 6 · batch 12 | Georgian · Noto Sans (load) | ⬜ pending |
 
-Remaining batch order: **`it+ro`** → `tr+vi` → `pt-BR+pt-PT` → `es` → `ru+uk` →
+Remaining batch order: **`tr+vi`** → `pt-BR+pt-PT` → `es` → `ru+uk` →
 `bg+el` → `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka`.
 
 ---
@@ -59,19 +59,19 @@ namespaces `common`/`nav`/`header`/`status`/`tx`/`login`/`register`/`landing`/`d
 `statsChart`/`comments`. Pages: landing, login, register, dashboard, create, pro,
 u/[username], messages+ChatDrawer, AccountTab, lottery/[id]+chart+comments.
 
-**Locales live (6):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
-`de`+`fr` (batch 2, commit `a90dd4d`). All pushed to `origin/master`.
+**Locales live (8):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
+`de`+`fr` (batch 2, commit `a90dd4d`); `it`+`ro` (batch 3). All pushed to `origin/master`.
 
 **Key decisions locked:** RTL layout DROPPED → LTR-only, translate-in-place, font keyed on
 `lang` not `dir`. Brand/USDT/TRON/TRC-20 stay Latin. Western digits (for now). Arrows not
 flipped for new locales (LTR). Per-language tone frozen in the glossary (fa شما / de du /
-fr vous). Pro plan name: ar «برو», he «פרו», de/fr "Pro".
+fr vous). Pro plan name: ar «برو», he «פרו», de/fr/it/ro "Pro". **it tone = informal «tu», ro tone = polite «dumneavoastră».** **ro required `latin-ext` added to Geist subsets** (`ș ț ă î â`); it fine with `latin`. **ro plural = `one/few/other`** (3-form CLDR; `other` uses «de»); it plural = `one/other`.
 
 ---
 
 ## ⬜ What's REMAINING
 
-**Phase 6 — 19 locales left** (batches 3–12 above). Each: copy `en.json` → `<code>.json`,
+**Phase 6 — 17 locales left** (batches 4–12 above). Each: copy `en.json` → `<code>.json`,
 translate 665 keys per glossary, add to `ENABLED_LOCALES`, wire font only if non-Latin,
 run gates, commit + push per batch.
 
@@ -85,45 +85,49 @@ run gates, commit + push per batch.
 
 ---
 
-## ▶ NEXT SESSION RUNBOOK — add `it` + `ro` (batch 3)
+## ▶ NEXT SESSION RUNBOOK — add `tr` + `vi` (batch 4)
 
-1. `cd webapp`. Copy `messages/en.json` → `messages/it.json` and `messages/ro.json`
-   (use `de.json`/`fr.json` as structural references). Translate **all 665 keys** per the
+1. `cd webapp`. Copy `messages/en.json` → `messages/tr.json` and `messages/vi.json`
+   (use `it.json`/`fr.json` as structural references). Translate **all 665 keys** per the
    glossary; keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; brand/USDT/TRON Latin.
-2. **Plurals:** Italian = simple `one/other`. **Romanian = `one/few/other`** (CLDR `ro` has 3
-   categories — `one`=1, `few`=0 and 2–19/…, `other`=rest). Branches start with `#` (or a
-   non-Latin/diacritic word) so `i18n:check` doesn't miscount.
-3. **Tone:** Italian → informal **"tu"** (modern app norm) unless Ramin prefers "Lei";
-   Romanian → standard polite. Confirm + freeze in `i18n-glossary.md`.
-4. Add `'it','ro'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
-5. **Font:** both Latin → no new font family. **BUT `ro` needs Latin-Extended glyphs**
-   (`ș ț ă î â`): the current `Geist({ subsets: ['latin'] })` in `app/layout.tsx` may not
-   cover them → **add `'latin-ext'` to the Geist `subsets`** (`['latin','latin-ext']`). No
-   `[lang]` CSS rule needed (Geist is the default body font). `it` is fine with `latin`.
-6. Gates: `npm run i18n:check` (green) + `npm run build` (clean). Optional: ICU-parse all
-   strings (recreate the temp `@formatjs/icu-messageformat-parser` script — see session 34/35
-   notes) and a live `next start` SSR check of `/login` in it/ro.
-7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (it/ro terms),
+2. **Plurals:** Turkish = simple `one/other` (`one`=1). **Vietnamese = `other` only** (CLDR
+   `vi` has a single category — every count uses the `other` form; still write it as
+   `{count, plural, other {# …}}`). Branches start with `#` so `i18n:check` doesn't miscount.
+3. **Tone:** Turkish → informal **"sen"** (modern Turkish app norm) unless Ramin prefers
+   formal "siz"; Vietnamese → standard neutral-polite **"bạn"**. Confirm + freeze in
+   `i18n-glossary.md`.
+4. Add `'tr','vi'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
+5. **Font:** both Latin; Geist already ships `['latin','latin-ext']` (added batch 3 for `ro`),
+   which covers Turkish (`ç ğ ı İ ş ö ü`). **⚠ Vietnamese is the risk:** its stacked
+   tone+vowel glyphs (`ằ ẵ ự ợ …`) may NOT render in Geist even with `latin-ext` — **verify
+   live**; if broken, load a vi-capable font (e.g. Be Vietnam Pro, or Noto Sans `vietnamese`
+   subset) and key it with a `[lang="vi"]` rule, exactly like Heebo was added for `he`.
+6. Gates: `npm run i18n:check` (green) + `npm run build` (clean). Recommended for `vi`: a live
+   `next start` SSR check + screenshot of `/login` to confirm diacritics render.
+7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (tr/vi terms),
    memory `i18n-initiative`. Commit per batch; push (Ramin keeps git updated).
 
-**Suggested seed terms to freeze (confirm while translating):**
-| EN | it | ro |
+**Suggested seed terms to freeze (confirm while translating — vi especially: native review recommended):**
+| EN | tr | vi |
 |---|---|---|
-| Lottery | Lotteria | Loterie |
-| Ticket | Biglietto | Bilet |
-| Winner | Vincitore | Câștigător |
-| Prize / Prize Pool | Premio / Montepremi | Premiu / Fond de premii |
-| Wallet | Portafoglio | Portofel |
-| Deposit / Withdrawal | Deposito / Prelievo | Depunere / Retragere |
-| Fee | Commissione | Comision |
-| Referral | Invito (codice invito) | Recomandare (cod) |
-| Subscription | Abbonamento | Abonament |
-| Draw / Drawing | Estrazione / In estrazione | Extragere / În extragere |
+| Lottery | Çekiliş / Piyango | Xổ số |
+| Ticket | Bilet | Vé |
+| Winner | Kazanan | Người thắng |
+| Prize / Prize Pool | Ödül / Ödül havuzu | Giải thưởng / Quỹ giải thưởng |
+| Wallet | Cüzdan | Ví |
+| Deposit / Withdrawal | Para yatırma / Para çekme | Nạp tiền / Rút tiền |
+| Fee | Ücret / Komisyon | Phí |
+| Referral | Davet (davet kodu) | Giới thiệu (mã giới thiệu) |
+| Subscription | Abonelik | Gói đăng ký |
+| Draw / Drawing | Çekiliş / Çekiliş yapılıyor | Quay số / Đang quay số |
 
 ---
 
 ## ⚠ Carry-forward caveats / open items
-- **Romanian (batch 3):** add `latin-ext` to Geist subsets (step 5 above) + `one/few/other` plural.
+- **Romanian (batch 3) — ✅ DONE (session 36):** `latin-ext` added to Geist subsets + `one/few/other` plural shipped.
+- **Turkish + Vietnamese (batch 4):** Geist + `latin-ext` covers Turkish; **Vietnamese stacked tone marks
+  are UNVERIFIED in Geist** — verify, else load a vi-capable font keyed by `[lang="vi"]`. vi plural = `other`
+  only; Turkish = `one/other` (mind dotless `ı` / `İ` casing).
 - **Cyrillic + Greek (batches 7–8):** the plan assumes Geist covers Cyrillic/Greek — **UNVERIFIED.**
   Verify `ru/uk/bg/el` glyphs render in Geist; if not, load **Noto Sans** (subsets cyrillic/greek)
   and add `[lang]` rules, exactly like Heebo was added for `he`.

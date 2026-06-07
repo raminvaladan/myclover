@@ -4,7 +4,8 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import './globals.css'
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' })
+// latin-ext covers Romanian (ș ț ă î â) and other Latin-script diacritics.
+const geist = Geist({ subsets: ['latin', 'latin-ext'], variable: '--font-geist', display: 'swap' })
 // Vazirmatn covers both Persian (fa) and Arabic (ar) — same Arabic script.
 const vazirmatn = Vazirmatn({ subsets: ['arabic'], variable: '--font-vazir', display: 'swap' })
 // Heebo covers Hebrew (he).

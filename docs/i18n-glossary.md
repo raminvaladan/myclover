@@ -130,6 +130,49 @@ both use Geist (no `layout.tsx`/CSS change).
 **prize ≠ price:** German "Preis" means *both*, so prize is frozen as **Gewinn** to keep them
 distinct. French "prix" also means both, so prize is **Lot** and the pool is **Cagnotte**.
 
+## Italian (it) & Romanian (ro) — frozen terms (added session 36, batch 3)
+
+**Tone — Italian (it):** informal **«tu»** (the modern Italian app/consumer norm; matches the
+playful English voice). Clear, friendly, trustworthy. **Tone — Romanian (ro):** **polite/formal**
+— 2nd-person-plural «dumneavoastră» imperatives (Conectați-vă, Creați, Salvați), the standard
+register for Romanian finance/SaaS UI (pairs with fr=vous). **Both:** Western digits; brand/chain
+stay Latin (MY CLOVER, USDT, TRON, TRC-20); arrows NOT flipped (Latin LTR); Pro stays "Pro".
+
+**Fonts / plurals:** `it` is plain Latin → Geist `latin`, plural `one/other`. **`ro` needed
+`'latin-ext'` added to the Geist `subsets`** in `app/layout.tsx` (for `ș ț ă î â`; no `[lang]`
+rule — Geist is the body default), and uses the **3-form CLDR plural `one/few/other`**: `one`=1
+(un bilet), `few`=0 and 2–19 (2 bilete), `other`=20+ with the linking word «de» (20 de bilete).
+All plural branches start with `#` so `i18n:check` doesn't miscount.
+
+| English | Italiano (it) | Română (ro) |
+|---|---|---|
+| Lottery / Lotteries | Lotteria / Lotterie | Loterie / Loterii |
+| Ticket | Biglietto | Bilet |
+| Winner | Vincitore | Câștigător |
+| **Prize** (disambig.) | **Premio** | **Premiu** |
+| **Prize Pool** | **Montepremi** | **Fond de premii** |
+| **Price** (disambig.) | **Prezzo** | **Preț** |
+| Wallet | Portafoglio | Portofel |
+| Balance | Saldo | Sold |
+| Deposit | Deposito | Depunere |
+| Withdraw / Withdrawal | Prelievo | Retragere |
+| Refund | Rimborso | Rambursare |
+| Fee | Commissione | Comision |
+| Platform / Network fee | Commissione della piattaforma / di rete | Comision de platformă / de rețea |
+| Host / Creator | Host (vb. ospitare) / Creatore | Gazdă (vb. a găzdui) / Creator |
+| Referral | Invito (codice invito) | Recomandare (cod de recomandare) |
+| On-chain | on-chain | on-chain |
+| Subscription | Abbonamento | Abonament |
+| Pro (plan name) | Pro | Pro |
+| Notification | Notifica | Notificare |
+| Account | Account | Cont |
+| Dashboard | Dashboard | Panou de control |
+| Draw / Drawing (status) | Estrazione / Estrazione in corso | Extragere / În extragere |
+
+**prize ≠ price:** both languages distinguish them natively (it Premio ≠ Prezzo, ro Premiu ≠ Preț),
+so no workaround is needed (unlike de/fr). **Confidence:** `it` 🟢 high; **`ro` 🟡 good but native
+review recommended** (per plan §4 confidence tiers).
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.
