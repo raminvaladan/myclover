@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { blockApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
@@ -94,6 +95,11 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
   isPro?: boolean
 }) {
   const router = useRouter()
+  const t = useTranslations('account')
+  const tc = useTranslations('common')
+  const tProfile = useTranslations('profile')
+  const locale = useLocale()
+  const roleLabel = ['user', 'creator', 'admin'].includes(profile.role) ? tProfile(`roles.${profile.role}`) : cap(profile.role)
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const refLink = `${origin}/register?ref=${profile.referral_code}`
 
@@ -137,10 +143,10 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
   async function toggleBlock(u: BlockedUser) {
     setBlockBusy(u.id)
     try {
-      if (u._blocked) { await blockApi.unblock(u.id); flash(`@${u.username} unblocked`) }
-      else { await blockApi.block(u.id); flash(`@${u.username} blocked again`) }
+      if (u._blocked) { await blockApi.unblock(u.id); flash(t('privacy.unblockedToast', { username: u.username })) }
+      else { await blockApi.block(u.id); flash(t('privacy.blockedAgainToast', { username: u.username })) }
       setBlocked(prev => prev?.map(x => x.id === u.id ? { ...x, _blocked: !x._blocked } : x) ?? null)
-    } catch { flash('Could not update', false) }
+    } catch { flash(t('privacy.errUpdate'), false) }
     finally { setBlockBusy(null) }
   }
 
@@ -152,17 +158,17 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    if (!ALLOWED.includes(file.type)) return flash('Use PNG, JPG, WEBP or GIF', false)
-    if (file.size > MAX_AVATAR_BYTES) return flash('Image must be up to 2 MB', false)
+    if (!ALLOWED.includes(file.type)) return flash(t('toasts.errAvatarType'), false)
+    if (file.size > MAX_AVATAR_BYTES) return flash(t('toasts.errAvatarSize'), false)
     const local = URL.createObjectURL(file)
     setPreview(local); setUploading(true)
     try {
       const fd = new FormData(); fd.append('file', file)
       const res = await fetch('/api/avatar', { method: 'POST', body: fd })
       const data = await res.json()
-      if (!res.ok) { setPreview(null); flash(data.error || 'Upload failed', false) }
-      else { flash('Profile photo updated ✨'); onUpdated() }
-    } catch { setPreview(null); flash('Upload failed', false) }
+      if (!res.ok) { setPreview(null); flash(data.error || t('toasts.errUpload'), false) }
+      else { flash(t('toasts.photoUpdated')); onUpdated() }
+    } catch { setPreview(null); flash(t('toasts.errUpload'), false) }
     finally { setUploading(false) }
   }
   const avatarSrc = preview ?? profile.avatar_url
@@ -182,8 +188,8 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
         body: JSON.stringify({ display_name: displayName, bio }),
       })
       const data = await res.json()
-      if (!res.ok) flash(data.error || 'Could not save', false)
-      else { flash('Profile saved 🍀'); onUpdated() }
+      if (!res.ok) flash(data.error || t('toasts.errSave'), false)
+      else { flash(t('toasts.profileSaved')); onUpdated() }
     } finally { setSavingInfo(false) }
   }
 
@@ -204,8 +210,8 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
         body: JSON.stringify({ username: usernameDraft }),
       })
       const data = await res.json()
-      if (!res.ok) setUsernameErr(data.error || 'Could not change username')
-      else { flash('Username updated 🎉'); setEditingUsername(false); onUpdated() }
+      if (!res.ok) setUsernameErr(data.error || t('toasts.errUsername'))
+      else { flash(t('toasts.usernameUpdated')); setEditingUsername(false); onUpdated() }
     } finally { setSavingUsername(false) }
   }
 
@@ -215,13 +221,13 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
   const [pwErr, setPwErr] = useState(''); const [savingPw, setSavingPw] = useState(false)
   async function savePassword() {
     setPwErr('')
-    if (pw1.length < 8) return setPwErr('Password must be at least 8 characters')
-    if (pw1 !== pw2) return setPwErr('Passwords do not match')
+    if (pw1.length < 8) return setPwErr(t('toasts.errPwShort'))
+    if (pw1 !== pw2) return setPwErr(t('toasts.errPwMatch'))
     setSavingPw(true)
     const { error } = await createClient().auth.updateUser({ password: pw1 })
     setSavingPw(false)
     if (error) setPwErr(error.message)
-    else { flash('Password changed 🔒'); setPwOpen(false); setPw1(''); setPw2('') }
+    else { flash(t('toasts.pwChanged')); setPwOpen(false); setPw1(''); setPw2('') }
   }
 
   async function signOutEverywhere() {
@@ -230,41 +236,41 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
   }
 
   function copy(text: string, label: string) {
-    navigator.clipboard.writeText(text).then(() => flash(`${label} copied`))
+    navigator.clipboard.writeText(text).then(() => flash(t('invite.copiedToast', { label })))
   }
   function share(kind: 'telegram' | 'whatsapp' | 'x') {
-    const text = `Join me on MY CLOVER and start winning! 🍀`
-    const u = encodeURIComponent(refLink), t = encodeURIComponent(text)
+    const text = t('invite.shareText')
+    const u = encodeURIComponent(refLink), txt = encodeURIComponent(text)
     const urls = {
-      telegram: `https://t.me/share/url?url=${u}&text=${t}`,
-      whatsapp: `https://wa.me/?text=${t}%20${u}`,
-      x: `https://twitter.com/intent/tweet?text=${t}&url=${u}`,
+      telegram: `https://t.me/share/url?url=${u}&text=${txt}`,
+      whatsapp: `https://wa.me/?text=${txt}%20${u}`,
+      x: `https://twitter.com/intent/tweet?text=${txt}&url=${u}`,
     }
     window.open(urls[kind], '_blank', 'noopener,noreferrer')
   }
 
   // ── profile strength ────────────────────────────────────────────────────────
   const checklist = [
-    { key: 'photo', label: 'Add a profile photo', done: !!profile.avatar_url, action: () => fileRef.current?.click() },
-    { key: 'name', label: 'Set a display name', done: !!profile.display_name, action: () => infoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
-    { key: 'bio', label: 'Write a short bio', done: !!profile.bio, action: () => infoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
-    { key: 'wallet', label: 'Create your wallet', done: hasWallet, action: () => router.push('/dashboard?tab=wallet') },
-    { key: 'ticket', label: 'Buy your first ticket', done: (stats?.tickets ?? 0) > 0, action: () => router.push('/dashboard?tab=lotteries') },
-    { key: 'host', label: 'Host your first lottery', done: (stats?.hosted ?? 0) > 0, action: () => router.push('/create') },
+    { key: 'photo', label: t('checklist.photo'), done: !!profile.avatar_url, action: () => fileRef.current?.click() },
+    { key: 'name', label: t('checklist.name'), done: !!profile.display_name, action: () => infoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
+    { key: 'bio', label: t('checklist.bio'), done: !!profile.bio, action: () => infoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
+    { key: 'wallet', label: t('checklist.wallet'), done: hasWallet, action: () => router.push('/dashboard?tab=wallet') },
+    { key: 'ticket', label: t('checklist.ticket'), done: (stats?.tickets ?? 0) > 0, action: () => router.push('/dashboard?tab=lotteries') },
+    { key: 'host', label: t('checklist.host'), done: (stats?.hosted ?? 0) > 0, action: () => router.push('/create') },
   ]
   const doneCount = checklist.filter(c => c.done).length
   const strength = Math.round((doneCount / checklist.length) * 100)
   const infoRef = useRef<HTMLDivElement>(null)
 
   const tier = tierFor(profile.points)
-  const memberSince = new Date(profile.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+  const memberSince = new Date(profile.created_at).toLocaleDateString(locale === 'en' ? 'en-US' : locale, { month: 'short', year: 'numeric' })
   const isVerified = !!profile.creator_verified_at
 
   const statTiles = [
-    { icon: 'ticket', label: 'Tickets', value: stats?.tickets, gold: false },
-    { icon: 'trophy', label: 'Wins', value: stats?.wins, gold: true },
-    { icon: 'grid', label: 'Hosted', value: stats?.hosted, gold: false },
-    { icon: 'users', label: 'Invited', value: profile.total_referrals, gold: false },
+    { icon: 'ticket', label: t('stats.tickets'), value: stats?.tickets, gold: false },
+    { icon: 'trophy', label: t('stats.wins'), value: stats?.wins, gold: true },
+    { icon: 'grid', label: t('stats.hosted'), value: stats?.hosted, gold: false },
+    { icon: 'users', label: t('stats.invited'), value: profile.total_referrals, gold: false },
   ]
 
   return (
@@ -291,7 +297,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                   <LottieIcon src="/lottie/loading.json" style={{ width: 46, height: 46 }} />
                 </div>}
               </div>
-              <button onClick={() => fileRef.current?.click()} title="Change photo"
+              <button onClick={() => fileRef.current?.click()} title={t('changePhoto')}
                 className="absolute grid place-items-center rounded-full"
                 style={{ width: 30, height: 30, right: -2, bottom: -2, background: `linear-gradient(135deg,${GOLD},${GOLD_LITE})`, border: '2px solid #1C3F2A', color: GREEN, cursor: 'pointer' }}>
                 <Ico name="camera" size={15} />
@@ -308,7 +314,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                 {isVerified && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
                     style={{ background: 'rgba(232,197,120,0.18)', border: '1px solid rgba(232,197,120,0.4)', color: GOLD_LITE }}>
-                    <Ico name="check" size={11} stroke={3} /> VERIFIED
+                    <Ico name="check" size={11} stroke={3} /> {t('verified')}
                   </span>
                 )}
               </div>
@@ -316,18 +322,18 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
               <div className="flex items-center gap-2.5 mt-2 flex-wrap text-[12px]" style={{ color: 'rgba(255,255,255,0.72)' }}>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold"
                   style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>
-                  {cap(profile.role)}
+                  {roleLabel}
                 </span>
-                <span className="inline-flex items-center gap-1"><Ico name="calendar" size={12} /> Member since {memberSince}</span>
+                <span className="inline-flex items-center gap-1"><Ico name="calendar" size={12} /> {t('memberSince', { date: memberSince })}</span>
               </div>
               <div className="flex items-center gap-3 mt-2 text-[12px]" style={{ color: 'rgba(255,255,255,0.8)' }}>
-                <span><b style={{ color: '#fff' }}>{profile.followers_count}</b> followers</span>
+                <span><b style={{ color: '#fff' }}>{profile.followers_count}</b> {t('followersWord')}</span>
                 <span style={{ opacity: 0.4 }}>·</span>
-                <span><b style={{ color: '#fff' }}>{profile.following_count}</b> following</span>
+                <span><b style={{ color: '#fff' }}>{profile.following_count}</b> {t('followingWord')}</span>
                 <button onClick={() => router.push(`/u/${profile.username}`)}
                   className="inline-flex items-center gap-1 font-semibold"
                   style={{ color: GOLD_LITE, cursor: 'pointer' }}>
-                  View public profile <Ico name="external" size={12} />
+                  {t('viewPublicProfile')} <Ico name="external" size={12} />
                 </button>
               </div>
               {profile.bio && <p className="text-[13px] mt-2 max-w-md" style={{ color: 'rgba(255,255,255,0.7)' }}>{profile.bio}</p>}
@@ -356,7 +362,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <LottieIcon src="/lottie/Star.json" style={{ width: 26, height: 26 }} />
-            <span className="text-xs font-semibold" style={labelCss}>PROFILE STRENGTH</span>
+            <span className="text-xs font-semibold" style={labelCss}>{t('strength.title')}</span>
           </div>
           <span className="text-sm font-bold tabular-nums" style={{ color: strength === 100 ? GOLD : 'var(--accent)' }}>{strength}%</span>
         </div>
@@ -389,13 +395,13 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
           <div ref={infoRef} className="rounded-2xl p-5" style={cardCss}>
             <div className="flex items-center gap-2 mb-4">
               <LottieIcon src="/lottie/personal.json" style={{ width: 28, height: 28 }} />
-              <span className="text-xs font-semibold" style={labelCss}>EDIT PROFILE</span>
+              <span className="text-xs font-semibold" style={labelCss}>{t('edit.title')}</span>
             </div>
 
             {/* display name */}
             <label className="block mb-4">
-              <span className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-secondary)' }}>Display name</span>
-              <input value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={30} placeholder="Your name"
+              <span className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('edit.displayName')}</span>
+              <input value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={30} placeholder={t('edit.displayNamePlaceholder')}
                 className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none"
                 style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
             </label>
@@ -403,10 +409,10 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
             {/* username */}
             <div className="mb-4">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Username</span>
+                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('edit.username')}</span>
                 {usernameLocked
-                  ? <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}><Ico name="lock" size={11} /> Available in {lockDaysLeft} day{lockDaysLeft === 1 ? '' : 's'}</span>
-                  : <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>Changeable once / 30 days</span>}
+                  ? <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}><Ico name="lock" size={11} /> {t('edit.availableIn', { days: lockDaysLeft })}</span>
+                  : <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{t('edit.changeableHint')}</span>}
               </div>
               {!editingUsername ? (
                 <div className="flex items-center gap-2 rounded-xl px-3.5 py-2.5" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
@@ -415,7 +421,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                     disabled={usernameLocked}
                     className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg"
                     style={{ background: usernameLocked ? 'var(--bg-card)' : 'rgba(28,63,42,0.07)', border: '1px solid var(--border)', color: usernameLocked ? 'var(--text-secondary)' : 'var(--accent)', cursor: usernameLocked ? 'not-allowed' : 'pointer', opacity: usernameLocked ? 0.6 : 1 }}>
-                    <Ico name="pencil" size={12} /> Edit
+                    <Ico name="pencil" size={12} /> {tc('edit')}
                   </button>
                 </div>
               ) : (
@@ -428,12 +434,12 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                     <button onClick={saveUsername} disabled={savingUsername || usernameDraft === profile.username}
                       className="text-xs font-semibold px-3 py-1.5 rounded-lg"
                       style={{ background: 'var(--accent)', color: '#fff', cursor: 'pointer', opacity: savingUsername || usernameDraft === profile.username ? 0.6 : 1 }}>
-                      {savingUsername ? '…' : 'Save'}
+                      {savingUsername ? '…' : tc('save')}
                     </button>
-                    <button onClick={() => { setEditingUsername(false); setUsernameErr('') }} className="text-xs px-2 py-1.5 rounded-lg" style={{ color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
+                    <button onClick={() => { setEditingUsername(false); setUsernameErr('') }} className="text-xs px-2 py-1.5 rounded-lg" style={{ color: 'var(--text-secondary)', cursor: 'pointer' }}>{tc('cancel')}</button>
                   </div>
                   <p className="text-[11px] mt-1.5" style={{ color: usernameErr ? 'var(--error)' : 'var(--text-secondary)' }}>
-                    {usernameErr || '3–20 letters, numbers or underscores. You won’t be able to change it again for 30 days.'}
+                    {usernameErr || t('edit.usernameHelp')}
                   </p>
                 </div>
               )}
@@ -441,23 +447,23 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
 
             {/* email (read-only) */}
             <div className="mb-4">
-              <span className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-secondary)' }}>Email</span>
+              <span className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('edit.email')}</span>
               <div className="flex items-center gap-2 rounded-xl px-3.5 py-2.5" style={{ background: 'rgba(28,63,42,0.04)', border: '1px solid var(--border)' }}>
                 <Ico name="mail" size={15} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
                 <span className="text-sm flex-1 truncate" style={{ color: 'var(--text-primary)' }}>{profile.email}</span>
                 {emailVerified
-                  ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(46,107,80,0.12)', color: 'var(--success)' }}><Ico name="check" size={10} stroke={3} /> Verified</span>
-                  : <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}><Ico name="lock" size={11} /> Locked</span>}
+                  ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(46,107,80,0.12)', color: 'var(--success)' }}><Ico name="check" size={10} stroke={3} /> {t('edit.emailVerified')}</span>
+                  : <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}><Ico name="lock" size={11} /> {t('edit.emailLocked')}</span>}
               </div>
             </div>
 
             {/* bio */}
             <label className="block mb-4">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Bio</span>
+                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('edit.bio')}</span>
                 <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>{bio.length}/160</span>
               </div>
-              <textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={160} rows={3} placeholder="Tell the community a little about yourself…"
+              <textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={160} rows={3} placeholder={t('edit.bioPlaceholder')}
                 className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none resize-none"
                 style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
             </label>
@@ -465,7 +471,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
             <button onClick={saveInfo} disabled={!infoDirty || savingInfo}
               className="w-full py-2.5 rounded-xl text-sm font-semibold"
               style={{ background: infoDirty ? `linear-gradient(135deg,${GREEN},${GREEN_MID})` : 'var(--bg-input)', color: infoDirty ? '#fff' : 'var(--text-secondary)', cursor: infoDirty && !savingInfo ? 'pointer' : 'not-allowed' }}>
-              {savingInfo ? 'Saving…' : 'Save changes'}
+              {savingInfo ? t('edit.saving') : t('edit.saveChanges')}
             </button>
           </div>
 
@@ -473,7 +479,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
           <div className="rounded-2xl p-5" style={cardCss}>
             <div className="flex items-center gap-2 mb-4">
               <LottieIcon src="/lottie/security_feature.json" style={{ width: 28, height: 28 }} />
-              <span className="text-xs font-semibold" style={labelCss}>SECURITY</span>
+              <span className="text-xs font-semibold" style={labelCss}>{t('security.title')}</span>
             </div>
 
             {!pwOpen ? (
@@ -481,41 +487,41 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                 className="w-full flex items-center justify-between rounded-xl px-3.5 py-3 mb-2.5"
                 style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', cursor: 'pointer' }}>
                 <span className="flex items-center gap-2.5 text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                  <Ico name="lock" size={16} style={{ color: 'var(--accent)' }} /> Change password
+                  <Ico name="lock" size={16} style={{ color: 'var(--accent)' }} /> {t('security.changePassword')}
                 </span>
                 <Ico name="pencil" size={14} style={{ color: 'var(--text-secondary)' }} />
               </button>
             ) : (
               <div className="rounded-xl p-3.5 mb-2.5" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-                <input type="password" value={pw1} onChange={e => setPw1(e.target.value)} placeholder="New password"
+                <input type="password" value={pw1} onChange={e => setPw1(e.target.value)} placeholder={t('security.newPassword')}
                   className="w-full rounded-lg px-3 py-2 text-sm outline-none mb-2" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
-                <input type="password" value={pw2} onChange={e => setPw2(e.target.value)} placeholder="Confirm new password"
+                <input type="password" value={pw2} onChange={e => setPw2(e.target.value)} placeholder={t('security.confirmPassword')}
                   className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} />
                 {pwErr && <p className="text-[11px] mt-1.5" style={{ color: 'var(--error)' }}>{pwErr}</p>}
                 <div className="flex gap-2 mt-3">
-                  <button onClick={savePassword} disabled={savingPw} className="flex-1 py-2 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent)', color: '#fff', cursor: 'pointer', opacity: savingPw ? 0.6 : 1 }}>{savingPw ? 'Updating…' : 'Update password'}</button>
-                  <button onClick={() => { setPwOpen(false); setPw1(''); setPw2(''); setPwErr('') }} className="px-4 py-2 rounded-lg text-xs" style={{ color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>Cancel</button>
+                  <button onClick={savePassword} disabled={savingPw} className="flex-1 py-2 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent)', color: '#fff', cursor: 'pointer', opacity: savingPw ? 0.6 : 1 }}>{savingPw ? t('security.updating') : t('security.updatePassword')}</button>
+                  <button onClick={() => { setPwOpen(false); setPw1(''); setPw2(''); setPwErr('') }} className="px-4 py-2 rounded-lg text-xs" style={{ color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>{tc('cancel')}</button>
                 </div>
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-2.5 mb-2.5">
               <div className="rounded-xl px-3.5 py-2.5" style={{ background: 'rgba(28,63,42,0.04)', border: '1px solid var(--border)' }}>
-                <p className="text-[11px] mb-0.5" style={{ color: 'var(--text-secondary)' }}>Account status</p>
+                <p className="text-[11px] mb-0.5" style={{ color: 'var(--text-secondary)' }}>{t('security.accountStatus')}</p>
                 <p className="text-sm font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--success)' }}>
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--success)' }} /> Active
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--success)' }} /> {t('security.statusActive')}
                 </p>
               </div>
               <div className="rounded-xl px-3.5 py-2.5" style={{ background: 'rgba(28,63,42,0.04)', border: '1px solid var(--border)' }}>
-                <p className="text-[11px] mb-0.5" style={{ color: 'var(--text-secondary)' }}>Role</p>
-                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{cap(profile.role)}</p>
+                <p className="text-[11px] mb-0.5" style={{ color: 'var(--text-secondary)' }}>{t('security.role')}</p>
+                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{roleLabel}</p>
               </div>
             </div>
 
             <button onClick={signOutEverywhere}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold"
               style={{ background: 'rgba(192,73,47,0.06)', border: '1px solid rgba(192,73,47,0.22)', color: 'var(--error)', cursor: 'pointer' }}>
-              <Ico name="logout" size={15} /> Sign out of all devices
+              <Ico name="logout" size={15} /> {t('security.signOutAll')}
             </button>
           </div>
 
@@ -523,19 +529,19 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
           <div className="rounded-2xl p-5" style={cardCss}>
             <div className="flex items-center gap-2 mb-3">
               <Ico name="shield" size={19} style={{ color: 'var(--accent)' }} />
-              <span className="text-xs font-semibold" style={labelCss}>PRIVACY &amp; SAFETY</span>
+              <span className="text-xs font-semibold" style={labelCss}>{t('privacy.title')}</span>
             </div>
             <p className="text-[12px] mb-3.5" style={{ color: 'var(--text-secondary)' }}>
-              Blocked people can’t message you or start a chat. You can unblock anytime.
+              {t('privacy.desc')}
             </p>
 
             {blocked === null ? (
-              <div className="text-[13px] py-5 text-center" style={{ color: 'var(--text-secondary)' }}>Loading…</div>
+              <div className="text-[13px] py-5 text-center" style={{ color: 'var(--text-secondary)' }}>{tc('loading')}</div>
             ) : blocked.length === 0 ? (
               <div className="rounded-xl px-4 py-6 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 26, marginBottom: 6 }}>🛡️</div>
-                <p className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>No blocked users</p>
-                <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>You haven’t blocked anyone yet.</p>
+                <p className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('privacy.noBlockedTitle')}</p>
+                <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('privacy.noBlockedSub')}</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -558,7 +564,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                       style={u._blocked
                         ? { background: 'rgba(192,73,47,0.08)', border: '1px solid rgba(192,73,47,0.25)', color: 'var(--error)', cursor: 'pointer' }
                         : { background: 'var(--accent)', border: '1px solid var(--accent)', color: '#fff', cursor: 'pointer' }}>
-                      {blockBusy === u.id ? '…' : (u._blocked ? 'Unblock' : 'Block again')}
+                      {blockBusy === u.id ? '…' : (u._blocked ? t('privacy.unblock') : t('privacy.blockAgain'))}
                     </button>
                   </div>
                 ))}
@@ -575,7 +581,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <LottieIcon src="/lottie/rewards.json" style={{ width: 30, height: 30 }} />
-                <span className="text-xs font-semibold" style={labelCss}>LOYALTY</span>
+                <span className="text-xs font-semibold" style={labelCss}>{t('loyalty.title')}</span>
               </div>
               <span className="px-2.5 py-1 rounded-full text-[11px] font-bold" style={{ background: `${tier.cur.color}1f`, color: tier.cur.color, border: `1px solid ${tier.cur.color}44` }}>
                 {tier.cur.name}
@@ -583,18 +589,18 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
             </div>
             <div className="flex items-baseline gap-2 mb-3">
               <span className="text-4xl font-bold tabular-nums" style={{ color: 'var(--accent)' }}>{profile.points}</span>
-              <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>points</span>
+              <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('loyalty.points')}</span>
             </div>
             <div className="h-2 rounded-full overflow-hidden mb-1.5" style={{ background: 'var(--bg-input)' }}>
               <div className="h-full rounded-full" style={{ width: `${tier.pct}%`, background: `linear-gradient(90deg,${tier.cur.color},${GOLD})`, transition: 'width .6s ease' }} />
             </div>
             <p className="text-[11px] mb-4" style={{ color: 'var(--text-secondary)' }}>
-              {tier.next ? <>{tier.toNext} pts to <b style={{ color: GOLD }}>{tier.next.name}</b></> : <>Top tier reached — you’re a legend 👑</>}
+              {tier.next ? t.rich('loyalty.toNext', { count: tier.toNext, tier: tier.next.name, b: (c) => <b style={{ color: GOLD }}>{c}</b> }) : t('loyalty.topTier')}
             </p>
             <div className="rounded-xl p-3" style={{ background: 'rgba(199,146,38,0.07)', border: '1px solid rgba(199,146,38,0.18)' }}>
-              <p className="text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>HOW TO EARN</p>
+              <p className="text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('loyalty.howToEarn')}</p>
               <div className="flex gap-1.5 flex-wrap text-[11px]">
-                {[['Invite a friend', '+50'], ['They join', '+20'], ['Buy a ticket', '+10']].map(([k, v]) => (
+                {[[t('loyalty.earnInvite'), '+50'], [t('loyalty.earnJoin'), '+20'], [t('loyalty.earnTicket'), '+10']].map(([k, v]) => (
                   <span key={k} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     {k} <b style={{ color: GOLD }}>{v}</b>
                   </span>
@@ -607,7 +613,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
           <div className="rounded-2xl p-5" style={cardCss}>
             <div className="flex items-center gap-2 mb-4">
               <LottieIcon src="/lottie/network_share.json" style={{ width: 30, height: 30 }} />
-              <span className="text-xs font-semibold" style={labelCss}>INVITE &amp; EARN</span>
+              <span className="text-xs font-semibold" style={labelCss}>{t('invite.title')}</span>
             </div>
 
             {/* QR */}
@@ -622,13 +628,13 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
             <div className="flex items-center gap-2 rounded-xl px-3 py-2.5 mb-2" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
               <Ico name="link" size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
               <span className="text-xs font-mono flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>{refLink.replace(/^https?:\/\//, '')}</span>
-              <button onClick={() => copy(refLink, 'Link')} className="text-xs px-2.5 py-1 rounded-lg flex-shrink-0 font-semibold" style={{ background: 'var(--accent)', color: '#fff', cursor: 'pointer' }}>Copy</button>
+              <button onClick={() => copy(refLink, t('invite.linkLabel'))} className="text-xs px-2.5 py-1 rounded-lg flex-shrink-0 font-semibold" style={{ background: 'var(--accent)', color: '#fff', cursor: 'pointer' }}>{tc('copy')}</button>
             </div>
 
             {/* code */}
             <div className="flex items-center justify-between mb-3 px-1">
-              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Your code</span>
-              <button onClick={() => copy(profile.referral_code, 'Code')} className="inline-flex items-center gap-1.5 text-sm font-mono font-bold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('invite.yourCode')}</span>
+              <button onClick={() => copy(profile.referral_code, t('invite.codeLabel'))} className="inline-flex items-center gap-1.5 text-sm font-mono font-bold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>
                 {profile.referral_code} <Ico name="copy" size={13} />
               </button>
             </div>
@@ -636,7 +642,7 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
             {/* share */}
             <div className="grid grid-cols-3 gap-2">
               {([['telegram', 'Telegram'], ['whatsapp', 'WhatsApp'], ['x', 'X']] as const).map(([kind, name]) => (
-                <button key={kind} onClick={() => share(kind)} title={`Share on ${name}`}
+                <button key={kind} onClick={() => share(kind)} title={t('invite.shareOn', { name })}
                   className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
                   style={{ background: 'rgba(28,63,42,0.05)', border: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer' }}>
                   <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={SocialGlyph[kind]} /></svg>

@@ -625,5 +625,101 @@
       "blockedToast": "@{username} blocked",
       "unblockedToast": "@{username} unblocked"
     }
+  },
+  "account": {
+    "changePhoto": "Change photo",
+    "verified": "VERIFIED",
+    "memberSince": "Member since {date}",
+    "followersWord": "followers",
+    "followingWord": "following",
+    "viewPublicProfile": "View public profile",
+    "strength": {
+      "title": "PROFILE STRENGTH"
+    },
+    "checklist": {
+      "photo": "Add a profile photo",
+      "name": "Set a display name",
+      "bio": "Write a short bio",
+      "wallet": "Create your wallet",
+      "ticket": "Buy your first ticket",
+      "host": "Host your first lottery"
+    },
+    "stats": {
+      "tickets": "Tickets",
+      "wins": "Wins",
+      "hosted": "Hosted",
+      "invited": "Invited"
+    },
+    "edit": {
+      "title": "EDIT PROFILE",
+      "displayName": "Display name",
+      "displayNamePlaceholder": "Your name",
+      "username": "Username",
+      "availableIn": "Available in {days, plural, one {# day} other {# days}}",
+      "changeableHint": "Changeable once / 30 days",
+      "usernameHelp": "3–20 letters, numbers or underscores. You won’t be able to change it again for 30 days.",
+      "email": "Email",
+      "emailVerified": "Verified",
+      "emailLocked": "Locked",
+      "bio": "Bio",
+      "bioPlaceholder": "Tell the community a little about yourself…",
+      "saving": "Saving…",
+      "saveChanges": "Save changes"
+    },
+    "security": {
+      "title": "SECURITY",
+      "changePassword": "Change password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "updating": "Updating…",
+      "updatePassword": "Update password",
+      "accountStatus": "Account status",
+      "statusActive": "Active",
+      "role": "Role",
+      "signOutAll": "Sign out of all devices"
+    },
+    "privacy": {
+      "title": "PRIVACY & SAFETY",
+      "desc": "Blocked people can’t message you or start a chat. You can unblock anytime.",
+      "noBlockedTitle": "No blocked users",
+      "noBlockedSub": "You haven’t blocked anyone yet.",
+      "unblock": "Unblock",
+      "blockAgain": "Block again",
+      "unblockedToast": "@{username} unblocked",
+      "blockedAgainToast": "@{username} blocked again",
+      "errUpdate": "Could not update"
+    },
+    "loyalty": {
+      "title": "LOYALTY",
+      "points": "points",
+      "toNext": "{count} pts to <b>{tier}</b>",
+      "topTier": "Top tier reached — you’re a legend 👑",
+      "howToEarn": "HOW TO EARN",
+      "earnInvite": "Invite a friend",
+      "earnJoin": "They join",
+      "earnTicket": "Buy a ticket"
+    },
+    "invite": {
+      "title": "INVITE & EARN",
+      "yourCode": "Your code",
+      "linkLabel": "Link",
+      "codeLabel": "Code",
+      "copiedToast": "{label} copied",
+      "shareText": "Join me on MY CLOVER and start winning! 🍀",
+      "shareOn": "Share on {name}"
+    },
+    "toasts": {
+      "errAvatarType": "Use PNG, JPG, WEBP or GIF",
+      "errAvatarSize": "Image must be up to 2 MB",
+      "errUpload": "Upload failed",
+      "photoUpdated": "Profile photo updated ✨",
+      "errSave": "Could not save",
+      "profileSaved": "Profile saved 🍀",
+      "errUsername": "Could not change username",
+      "usernameUpdated": "Username updated 🎉",
+      "errPwShort": "Password must be at least 8 characters",
+      "errPwMatch": "Passwords do not match",
+      "pwChanged": "Password changed 🔒"
+    }
   }
 }

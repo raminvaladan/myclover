@@ -625,5 +625,101 @@
       "blockedToast": "@{username} مسدود شد",
       "unblockedToast": "@{username} رفع مسدودی شد"
     }
+  },
+  "account": {
+    "changePhoto": "تغییر عکس",
+    "verified": "تأییدشده",
+    "memberSince": "عضو از {date}",
+    "followersWord": "دنبال‌کننده",
+    "followingWord": "دنبال‌شده",
+    "viewPublicProfile": "مشاهدهٔ پروفایل عمومی",
+    "strength": {
+      "title": "قدرت پروفایل"
+    },
+    "checklist": {
+      "photo": "یک عکس پروفایل اضافه کنید",
+      "name": "یک نام نمایشی تعیین کنید",
+      "bio": "یک بیوگرافی کوتاه بنویسید",
+      "wallet": "کیف پول خود را بسازید",
+      "ticket": "اولین بلیت خود را بخرید",
+      "host": "اولین قرعه‌کشی خود را میزبانی کنید"
+    },
+    "stats": {
+      "tickets": "بلیت‌ها",
+      "wins": "بردها",
+      "hosted": "میزبانی‌شده",
+      "invited": "دعوت‌شده"
+    },
+    "edit": {
+      "title": "ویرایش پروفایل",
+      "displayName": "نام نمایشی",
+      "displayNamePlaceholder": "نام شما",
+      "username": "نام کاربری",
+      "availableIn": "موجود تا {days, plural, one {# روز} other {# روز}} دیگر",
+      "changeableHint": "هر ۳۰ روز یک‌بار قابل تغییر",
+      "usernameHelp": "۳ تا ۲۰ حرف، عدد یا زیرخط. تا ۳۰ روز دیگر نمی‌توانید آن را تغییر دهید.",
+      "email": "ایمیل",
+      "emailVerified": "تأییدشده",
+      "emailLocked": "قفل‌شده",
+      "bio": "بیوگرافی",
+      "bioPlaceholder": "کمی دربارهٔ خودتان به جامعه بگویید…",
+      "saving": "در حال ذخیره…",
+      "saveChanges": "ذخیرهٔ تغییرات"
+    },
+    "security": {
+      "title": "امنیت",
+      "changePassword": "تغییر گذرواژه",
+      "newPassword": "گذرواژهٔ جدید",
+      "confirmPassword": "تأیید گذرواژهٔ جدید",
+      "updating": "در حال به‌روزرسانی…",
+      "updatePassword": "به‌روزرسانی گذرواژه",
+      "accountStatus": "وضعیت حساب",
+      "statusActive": "فعال",
+      "role": "نقش",
+      "signOutAll": "خروج از همهٔ دستگاه‌ها"
+    },
+    "privacy": {
+      "title": "حریم خصوصی و امنیت",
+      "desc": "افراد مسدودشده نمی‌توانند به شما پیام دهند یا گفتگو شروع کنند. هر زمان می‌توانید رفع مسدودی کنید.",
+      "noBlockedTitle": "کاربر مسدودی نیست",
+      "noBlockedSub": "هنوز کسی را مسدود نکرده‌اید.",
+      "unblock": "رفع مسدودی",
+      "blockAgain": "مسدودکردن دوباره",
+      "unblockedToast": "@{username} رفع مسدودی شد",
+      "blockedAgainToast": "@{username} دوباره مسدود شد",
+      "errUpdate": "به‌روزرسانی ممکن نشد"
+    },
+    "loyalty": {
+      "title": "وفاداری",
+      "points": "امتیاز",
+      "toNext": "{count} امتیاز تا <b>{tier}</b>",
+      "topTier": "بالاترین سطح — شما یک اسطوره‌اید 👑",
+      "howToEarn": "روش کسب امتیاز",
+      "earnInvite": "دعوت یک دوست",
+      "earnJoin": "عضو شدن آن‌ها",
+      "earnTicket": "خرید یک بلیت"
+    },
+    "invite": {
+      "title": "دعوت و کسب درآمد",
+      "yourCode": "کد شما",
+      "linkLabel": "لینک",
+      "codeLabel": "کد",
+      "copiedToast": "{label} کپی شد",
+      "shareText": "به من در MY CLOVER بپیوندید و بردن را شروع کنید! 🍀",
+      "shareOn": "اشتراک در {name}"
+    },
+    "toasts": {
+      "errAvatarType": "از PNG، JPG، WEBP یا GIF استفاده کنید",
+      "errAvatarSize": "تصویر باید حداکثر ۲ مگابایت باشد",
+      "errUpload": "بارگذاری ناموفق بود",
+      "photoUpdated": "عکس پروفایل به‌روزرسانی شد ✨",
+      "errSave": "ذخیره ممکن نشد",
+      "profileSaved": "پروفایل ذخیره شد 🍀",
+      "errUsername": "تغییر نام کاربری ممکن نشد",
+      "usernameUpdated": "نام کاربری به‌روزرسانی شد 🎉",
+      "errPwShort": "گذرواژه باید حداقل ۸ کاراکتر باشد",
+      "errPwMatch": "گذرواژه‌ها مطابقت ندارند",
+      "pwChanged": "گذرواژه تغییر کرد 🔒"
+    }
   }
 }
