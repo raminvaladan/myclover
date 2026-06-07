@@ -541,5 +541,38 @@
       "purchaseFailed": "Purchase failed",
       "generic": "Error purchasing subscription"
     }
+  },
+  "profile": {
+    "back": "Back",
+    "loadMore": "Load more",
+    "notFoundTitle": "User not found",
+    "notFoundSub": "@{username} doesn't exist",
+    "goBack": "Go Back",
+    "joined": "Joined {date}",
+    "followersCount": "{count} followers",
+    "editProfile": "Edit profile",
+    "follow": "+ Follow",
+    "following": "✓ Following",
+    "message": "Message",
+    "lotteriesHeading": "🎰 LOTTERIES",
+    "ticketsCount": "🎫 {count} tickets",
+    "ended": "Ended",
+    "daysLeft": "{days}d left",
+    "hoursLeft": "{hours}h left",
+    "completed": "✓ Completed",
+    "noLotteries": "No lotteries yet",
+    "noFollowers": "No followers yet",
+    "noFollowing": "Not following anyone",
+    "stats": {
+      "followers": "Followers",
+      "following": "Following",
+      "lotteries": "Lotteries",
+      "tickets": "Tickets"
+    },
+    "roles": {
+      "creator": "Creator",
+      "admin": "Admin",
+      "user": "User"
+    }
   }
 }

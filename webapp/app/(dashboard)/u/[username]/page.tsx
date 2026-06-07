@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { followApi } from '@/lib/api'
 import Avatar from '@/components/ui/Avatar'
@@ -54,10 +55,10 @@ interface FollowUser {
 
 type ModalType = 'followers' | 'following' | null
 
-const ROLE_BADGE: Record<string, { label: string; color: string }> = {
-  creator: { label: 'Creator', color: GOLD },
-  admin:   { label: 'Admin',   color: GREEN_MID },
-  user:    { label: 'User',    color: '#6A6558' },
+const ROLE_BADGE: Record<string, { labelKey: string; color: string }> = {
+  creator: { labelKey: 'roles.creator', color: GOLD },
+  admin:   { labelKey: 'roles.admin',   color: GREEN_MID },
+  user:    { labelKey: 'roles.user',    color: '#6A6558' },
 }
 
 const SOCIAL_ICON: Record<string, string> = { instagram: '📷', twitter: '🐦', telegram: '✈️' }
@@ -65,6 +66,9 @@ const SOCIAL_ICON: Record<string, string> = { instagram: '📷', twitter: '🐦'
 export default function UserProfilePage() {
   const { username } = useParams<{ username: string }>()
   const router = useRouter()
+  const t = useTranslations('profile')
+  const tc = useTranslations('common')
+  const locale = useLocale()
 
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -142,23 +146,23 @@ export default function UserProfilePage() {
   }
 
   const formatDate = (d: string) =>
-    new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+    new Date(d).toLocaleDateString(locale === 'en' ? 'en-US' : locale, { year: 'numeric', month: 'long' })
 
   const formatPrice = (sun: number) => (sun / 1_000_000).toFixed(2)
 
   const timeLeft = (ends: string) => {
     const diff = new Date(ends).getTime() - Date.now()
-    if (diff <= 0) return 'Ended'
+    if (diff <= 0) return t('ended')
     const h = Math.floor(diff / 3600000)
     const d = Math.floor(h / 24)
-    return d > 0 ? `${d}d left` : `${h}h left`
+    return d > 0 ? t('daysLeft', { days: d }) : t('hoursLeft', { hours: h })
   }
 
   const Shell = ({ children }: { children: React.ReactNode }) => (
     <div className="min-h-screen pb-24" style={{ background: 'var(--bg-primary)' }}>
       <div className="sticky top-0 z-30 px-4 py-3 flex items-center gap-3"
         style={{ background: 'rgba(246,244,237,0.92)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
-        <button onClick={() => router.back()} aria-label="Back"
+        <button onClick={() => router.back()} aria-label={t('back')}
           className="grid place-items-center rounded-lg"
           style={{ width: 32, height: 32, background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>←</button>
         <span className="font-bold" style={{ color: 'var(--text-primary)' }}>@{username}</span>
@@ -168,17 +172,17 @@ export default function UserProfilePage() {
   )
 
   if (loading) return (
-    <Shell><div className="flex items-center justify-center" style={{ minHeight: '50vh', color: 'var(--text-secondary)' }}>Loading…</div></Shell>
+    <Shell><div className="flex items-center justify-center" style={{ minHeight: '50vh', color: 'var(--text-secondary)' }}>{tc('loading')}</div></Shell>
   )
 
   if (notFound || !profile) return (
     <Shell>
       <div className="flex flex-col items-center justify-center gap-3" style={{ minHeight: '50vh' }}>
         <div style={{ fontSize: 56 }}>🔍</div>
-        <div style={{ color: 'var(--text-primary)', fontSize: 20, fontWeight: 700 }}>User not found</div>
-        <div style={{ color: 'var(--text-secondary)', fontSize: 14 }}>@{username} doesn&apos;t exist</div>
+        <div style={{ color: 'var(--text-primary)', fontSize: 20, fontWeight: 700 }}>{t('notFoundTitle')}</div>
+        <div style={{ color: 'var(--text-secondary)', fontSize: 14 }}>{t('notFoundSub', { username })}</div>
         <button onClick={() => router.back()} className="mt-1 px-5 py-2.5 rounded-xl text-sm font-semibold"
-          style={{ background: `linear-gradient(135deg,${GREEN},${GREEN_MID})`, color: '#fff', cursor: 'pointer' }}>Go Back</button>
+          style={{ background: `linear-gradient(135deg,${GREEN},${GREEN_MID})`, color: '#fff', cursor: 'pointer' }}>{t('goBack')}</button>
       </div>
     </Shell>
   )
@@ -187,10 +191,10 @@ export default function UserProfilePage() {
   const name = profile.display_name || `@${profile.username}`
 
   const stats = [
-    { label: 'Followers', value: profile.followers_count, onClick: () => openModal('followers') },
-    { label: 'Following', value: profile.following_count, onClick: () => openModal('following') },
-    { label: 'Lotteries', value: profile.lotteries_hosted, onClick: undefined },
-    { label: 'Tickets', value: profile.tickets_bought, onClick: undefined },
+    { label: t('stats.followers'), value: profile.followers_count, onClick: () => openModal('followers') },
+    { label: t('stats.following'), value: profile.following_count, onClick: () => openModal('following') },
+    { label: t('stats.lotteries'), value: profile.lotteries_hosted, onClick: undefined },
+    { label: t('stats.tickets'), value: profile.tickets_bought, onClick: undefined },
   ]
 
   return (
@@ -211,15 +215,15 @@ export default function UserProfilePage() {
                   {profile.is_pro && <ProBadge size={19} />}
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-full"
                     style={{ background: `${badge.color}26`, color: badge.color === GOLD ? GOLD_LITE : '#fff', border: `1px solid ${badge.color}55` }}>
-                    {badge.label}
+                    {t(badge.labelKey)}
                   </span>
                 </div>
                 <p className="text-sm mt-0.5" style={{ color: GOLD_LITE }}>@{profile.username}</p>
                 <div className="flex items-center gap-2.5 mt-2 flex-wrap text-[12px]" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                  <span>Joined {formatDate(profile.created_at)}</span>
+                  <span>{t('joined', { date: formatDate(profile.created_at) })}</span>
                   {profile.social_handle && (
                     <span>· {SOCIAL_ICON[profile.social_platform ?? ''] ?? '🌐'} @{profile.social_handle}
-                      {profile.social_followers > 0 && <> · {profile.social_followers.toLocaleString()} followers</>}
+                      {profile.social_followers > 0 && <> · {t('followersCount', { count: profile.social_followers })}</>}
                     </span>
                   )}
                 </div>
@@ -240,7 +244,7 @@ export default function UserProfilePage() {
                 <button onClick={() => router.push('/dashboard?tab=account')}
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold"
                   style={{ background: `linear-gradient(135deg,${GOLD},${GOLD_LITE})`, color: GREEN, cursor: 'pointer' }}>
-                  Edit profile
+                  {t('editProfile')}
                 </button>
               ) : (
                 <>
@@ -249,13 +253,13 @@ export default function UserProfilePage() {
                     style={profile.is_following
                       ? { background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.22)', color: '#fff', cursor: 'pointer', opacity: followLoading ? 0.7 : 1 }
                       : { background: `linear-gradient(135deg,${GOLD},${GOLD_LITE})`, color: GREEN, cursor: 'pointer', opacity: followLoading ? 0.7 : 1 }}>
-                    {followLoading ? '…' : profile.is_following ? '✓ Following' : '+ Follow'}
+                    {followLoading ? '…' : profile.is_following ? t('following') : t('follow')}
                   </button>
                   {myId && (
                     <button onClick={() => window.dispatchEvent(new CustomEvent('myclover:open-chat', { detail: { id: profile.id, username: profile.username } }))}
                       className="px-5 py-2.5 rounded-xl text-sm font-semibold"
                       style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.22)', color: '#fff', cursor: 'pointer' }}>
-                      Message
+                      {t('message')}
                     </button>
                   )}
                 </>
@@ -279,7 +283,7 @@ export default function UserProfilePage() {
         {/* ── Lotteries ── */}
         {profile.active_lotteries.length > 0 ? (
           <div>
-            <p className="text-xs font-semibold mb-2.5 px-1" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>🎰 LOTTERIES</p>
+            <p className="text-xs font-semibold mb-2.5 px-1" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('lotteriesHeading')}</p>
             <div className="space-y-2.5">
               {profile.active_lotteries.map(l => (
                 <button key={l.id} onClick={() => router.push(`/lottery/${l.id}`)}
@@ -288,10 +292,10 @@ export default function UserProfilePage() {
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>{l.title}</div>
                     <div className="flex gap-3 flex-wrap mt-1 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
-                      <span>🎫 {l.tickets_sold} tickets</span>
+                      <span>{t('ticketsCount', { count: l.tickets_sold })}</span>
                       <span>{formatPrice(l.ticket_price)} USDT</span>
                       <span style={{ color: l.status === 'active' ? GREEN_MID : 'var(--text-secondary)', fontWeight: 600 }}>
-                        {l.status === 'active' ? `⏱ ${timeLeft(l.ends_at)}` : '✓ Completed'}
+                        {l.status === 'active' ? `⏱ ${timeLeft(l.ends_at)}` : t('completed')}
                       </span>
                     </div>
                   </div>
@@ -303,7 +307,7 @@ export default function UserProfilePage() {
         ) : profile.role === 'creator' && (
           <div className="text-center rounded-2xl py-8" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 36, marginBottom: 6 }}>🎰</div>
-            <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>No lotteries yet</div>
+            <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('noLotteries')}</div>
           </div>
         )}
       </div>
@@ -316,17 +320,17 @@ export default function UserProfilePage() {
             style={{ background: 'var(--bg-primary)', borderRadius: 20, width: '100%', maxWidth: 600, maxHeight: '80vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', border: '1px solid var(--border)', boxShadow: '0 24px 60px -20px rgba(0,0,0,0.5)' }}>
             <div className="flex items-center justify-between" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
               <span className="font-bold" style={{ color: 'var(--text-primary)', fontSize: 16 }}>
-                {modal === 'followers' ? 'Followers' : 'Following'}
+                {modal === 'followers' ? t('stats.followers') : t('stats.following')}
                 <span style={{ color: 'var(--text-secondary)', fontWeight: 400, fontSize: 14, marginLeft: 8 }}>({modalTotal})</span>
               </span>
               <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 22, lineHeight: 1 }}>×</button>
             </div>
             <div style={{ overflowY: 'auto', flex: 1, padding: '8px 0' }}>
               {modalLoading && modalPage === 1 ? (
-                <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-secondary)' }}>Loading…</div>
+                <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-secondary)' }}>{tc('loading')}</div>
               ) : modalList.length === 0 ? (
                 <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-secondary)' }}>
-                  {modal === 'followers' ? 'No followers yet' : 'Not following anyone'}
+                  {modal === 'followers' ? t('noFollowers') : t('noFollowing')}
                 </div>
               ) : (
                 <>
@@ -339,10 +343,10 @@ export default function UserProfilePage() {
                           <span className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>{u.display_name || `@${u.username}`}</span>
                           {proIds.has(u.id) && <ProBadge size={13} />}
                         </div>
-                        <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>{u.followers_count} followers</div>
+                        <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('followersCount', { count: u.followers_count })}</div>
                       </div>
                       {u.role === 'creator' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: `${GOLD}1f`, color: GOLD, border: `1px solid ${GOLD}44` }}>Creator</span>
+                        <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: `${GOLD}1f`, color: GOLD, border: `1px solid ${GOLD}44` }}>{t('roles.creator')}</span>
                       )}
                     </button>
                   ))}
@@ -351,7 +355,7 @@ export default function UserProfilePage() {
                       <button onClick={() => openModal(modal, modalPage + 1)} disabled={modalLoading}
                         className="px-5 py-2 rounded-lg text-sm"
                         style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                        {modalLoading ? 'Loading…' : 'Load more'}
+                        {modalLoading ? tc('loading') : t('loadMore')}
                       </button>
                     </div>
                   )}

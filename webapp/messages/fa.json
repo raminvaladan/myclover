@@ -541,5 +541,38 @@
       "purchaseFailed": "خرید ناموفق بود",
       "generic": "خطا در خرید اشتراک"
     }
+  },
+  "profile": {
+    "back": "بازگشت",
+    "loadMore": "بارگذاری بیشتر",
+    "notFoundTitle": "کاربر یافت نشد",
+    "notFoundSub": "@{username} وجود ندارد",
+    "goBack": "بازگشت",
+    "joined": "عضو از {date}",
+    "followersCount": "{count} دنبال‌کننده",
+    "editProfile": "ویرایش پروفایل",
+    "follow": "+ دنبال‌کردن",
+    "following": "✓ دنبال‌می‌کنید",
+    "message": "پیام",
+    "lotteriesHeading": "🎰 قرعه‌کشی‌ها",
+    "ticketsCount": "🎫 {count} بلیت",
+    "ended": "پایان‌یافته",
+    "daysLeft": "{days} روز مانده",
+    "hoursLeft": "{hours} ساعت مانده",
+    "completed": "✓ تکمیل شده",
+    "noLotteries": "هنوز قرعه‌کشی‌ای نیست",
+    "noFollowers": "هنوز دنبال‌کننده‌ای نیست",
+    "noFollowing": "کسی را دنبال نمی‌کند",
+    "stats": {
+      "followers": "دنبال‌کنندگان",
+      "following": "دنبال‌شده‌ها",
+      "lotteries": "قرعه‌کشی‌ها",
+      "tickets": "بلیت‌ها"
+    },
+    "roles": {
+      "creator": "سازنده",
+      "admin": "مدیر",
+      "user": "کاربر"
+    }
   }
 }
