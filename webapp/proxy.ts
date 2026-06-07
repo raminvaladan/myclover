@@ -1,10 +1,14 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+// Renamed from `middleware.ts`/`middleware()` to the Next.js 16 `proxy` convention
+// (the old name is deprecated — see https://nextjs.org/docs/messages/middleware-to-proxy).
+// Behaviour is identical; only the file + function name changed.
+
 const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/pro', '/admin']
 const authRoutes = ['/login', '/register']
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
   const { pathname } = request.nextUrl
 

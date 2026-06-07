@@ -1,26 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import LottieIcon from '@/components/LottieIcon'
 import './landing.css'
-
-const cormorant = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-cormorant',
-  display: 'swap',
-})
-
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
-  variable: '--font-dmsans',
-  display: 'swap',
-})
+// Fonts (Cormorant Garamond + DM Sans) are self-hosted via Fontsource and registered once in
+// app/layout.tsx; the --font-* CSS variables live in globals.css. See app/layout.tsx for why.
 
 // ─── SVG icons ───────────────────────────────────────────
 const svgProps = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -212,7 +198,7 @@ export default function Home() {
   }, [stats])
 
   return (
-    <div className={`lp ${cormorant.variable} ${dmSans.variable}`}>
+    <div className="lp">
 
       {/* ── AURORA BACKGROUND ── */}
       <div className="lp-aurora" aria-hidden="true">

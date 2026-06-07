@@ -16,6 +16,22 @@
   --gold-lite: #E8C578;
   --success: #2E6B50;
   --error: #C0492F;
+
+  /* Webfont family names — self-hosted via Fontsource (npm). The @font-face rules are
+     registered by the `@fontsource-variable/*` imports in app/layout.tsx. These replace
+     the next/font/google objects so `next build` never downloads from fonts.gstatic.com
+     (that flaky multi-file fetch is what broke the build). All are VARIABLE fonts. */
+  --font-geist: 'Geist Variable';
+  --font-vazir: 'Vazirmatn Variable';
+  --font-heebo: 'Heebo Variable';
+  --font-noto-greek: 'Noto Sans Variable';
+  --font-noto-sc: 'Noto Sans SC Variable';
+  --font-noto-jp: 'Noto Sans JP Variable';
+  --font-noto-kr: 'Noto Sans KR Variable';
+  --font-noto-thai: 'Noto Sans Thai Variable';
+  --font-noto-deva: 'Noto Sans Devanagari Variable';
+  --font-dmsans: 'DM Sans Variable';
+  --font-cormorant: 'Cormorant Garamond Variable';
 }
 
 * { box-sizing: border-box; }

@@ -1,29 +1,25 @@
 import type { Metadata } from 'next'
-import { Geist, Vazirmatn, Heebo, Noto_Sans, Noto_Sans_SC, Noto_Sans_JP, Noto_Sans_KR, Noto_Sans_Thai, Noto_Sans_Devanagari } from 'next/font/google'
+// Webfonts are self-hosted via Fontsource (npm) instead of next/font/google. next/font fetches
+// every font file from fonts.gstatic.com at BUILD time — for the CJK families that's 100+
+// unicode-range chunks each (355+ files total), and Google rate-limiting/flaky downloads made
+// `next build` fail intermittently. These imports register the @font-face rules from node_modules,
+// so the build never touches the network; per-script unicode-range subsetting is preserved.
+// The CSS variables that point at these family names live in app/globals.css (:root).
+import '@fontsource-variable/geist'                              // --font-geist (Latin + Cyrillic UI default)
+import '@fontsource-variable/vazirmatn'                          // --font-vazir (fa + ar, Arabic script)
+import '@fontsource-variable/heebo'                              // --font-heebo (he, Hebrew script)
+import '@fontsource-variable/noto-sans'                          // --font-noto-greek (el, Greek script)
+import '@fontsource-variable/noto-sans-sc'                       // --font-noto-sc (zh-CN + zh-SG)
+import '@fontsource-variable/noto-sans-jp'                       // --font-noto-jp (ja)
+import '@fontsource-variable/noto-sans-kr'                       // --font-noto-kr (ko)
+import '@fontsource-variable/noto-sans-thai'                     // --font-noto-thai (th)
+import '@fontsource-variable/noto-sans-devanagari'               // --font-noto-deva (hi)
+import '@fontsource-variable/dm-sans'                            // --font-dmsans (landing/dashboard body)
+import '@fontsource-variable/cormorant-garamond'                 // --font-cormorant (display serif)
+import '@fontsource-variable/cormorant-garamond/wght-italic.css' // italic <em> inside serif headings
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import './globals.css'
-
-// latin-ext covers Romanian (ș ț ă î â) and other Latin-script diacritics;
-// cyrillic covers Russian (ru) and Ukrainian (uk).
-const geist = Geist({ subsets: ['latin', 'latin-ext', 'cyrillic'], variable: '--font-geist', display: 'swap' })
-// Vazirmatn covers both Persian (fa) and Arabic (ar) — same Arabic script.
-const vazirmatn = Vazirmatn({ subsets: ['arabic'], variable: '--font-vazir', display: 'swap' })
-// Heebo covers Hebrew (he).
-const heebo = Heebo({ subsets: ['hebrew'], variable: '--font-heebo', display: 'swap' })
-// Noto Sans covers Greek (el) — Geist has no `greek` subset.
-const notoGreek = Noto_Sans({ subsets: ['greek'], variable: '--font-noto-greek', display: 'swap' })
-// Noto Sans SC covers Simplified Chinese (zh-CN + zh-SG). It's a variable font (no explicit
-// weight needed); the Hanzi load via unicode-range — there is no named CJK `subsets` value.
-const notoSC = Noto_Sans_SC({ subsets: ['latin'], variable: '--font-noto-sc', display: 'swap' })
-// Noto Sans JP covers Japanese (ja); Noto Sans KR covers Korean (ko). Both are variable fonts
-// (verified — no explicit weight); Kana/Kanji/Hangul load via unicode-range (same as Noto Sans SC).
-const notoJP = Noto_Sans_JP({ subsets: ['latin'], variable: '--font-noto-jp', display: 'swap' })
-const notoKR = Noto_Sans_KR({ subsets: ['latin'], variable: '--font-noto-kr', display: 'swap' })
-// Noto Sans Thai (th) + Noto Sans Devanagari (hi). Both variable fonts (no explicit weight);
-// unlike the CJK fonts these expose NAMED subsets ('thai' / 'devanagari'), so load those directly.
-const notoThai = Noto_Sans_Thai({ subsets: ['thai'], variable: '--font-noto-thai', display: 'swap' })
-const notoDeva = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-noto-deva', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'MY CLOVER — Host Lotteries. Build Fortune.',
@@ -40,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // UI rewrite (see docs/i18n-plan.md). The right webfont per script is picked by
   // `lang` in CSS (fa/ar → Vazirmatn, he → Heebo).
   return (
-    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable} ${heebo.variable} ${notoGreek.variable} ${notoSC.variable} ${notoJP.variable} ${notoKR.variable} ${notoThai.variable} ${notoDeva.variable}`}>
+    <html lang={locale} dir="ltr">
       <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}

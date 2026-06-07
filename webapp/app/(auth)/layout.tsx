@@ -1,26 +1,11 @@
-import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
 import Link from 'next/link'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
 import './auth.css'
-
-const cormorant = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-cormorant',
-  display: 'swap',
-})
-
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
-  variable: '--font-dmsans',
-  display: 'swap',
-})
+// Fonts self-hosted via Fontsource, registered in app/layout.tsx; --font-* vars in globals.css.
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`au ${cormorant.variable} ${dmSans.variable}`}>
+    <div className="au">
       <div className="au-topbar">
         <LocaleSwitcher />
       </div>
