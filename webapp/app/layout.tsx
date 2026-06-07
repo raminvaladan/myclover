@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Geist, Vazirmatn, Heebo, Noto_Sans } from 'next/font/google'
+import { Geist, Vazirmatn, Heebo, Noto_Sans, Noto_Sans_SC } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import './globals.css'
@@ -13,6 +13,9 @@ const vazirmatn = Vazirmatn({ subsets: ['arabic'], variable: '--font-vazir', dis
 const heebo = Heebo({ subsets: ['hebrew'], variable: '--font-heebo', display: 'swap' })
 // Noto Sans covers Greek (el) — Geist has no `greek` subset.
 const notoGreek = Noto_Sans({ subsets: ['greek'], variable: '--font-noto-greek', display: 'swap' })
+// Noto Sans SC covers Simplified Chinese (zh-CN + zh-SG). It's a variable font (no explicit
+// weight needed); the Hanzi load via unicode-range — there is no named CJK `subsets` value.
+const notoSC = Noto_Sans_SC({ subsets: ['latin'], variable: '--font-noto-sc', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'MY CLOVER — Host Lotteries. Build Fortune.',
@@ -29,7 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // UI rewrite (see docs/i18n-plan.md). The right webfont per script is picked by
   // `lang` in CSS (fa/ar → Vazirmatn, he → Heebo).
   return (
-    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable} ${heebo.variable} ${notoGreek.variable}`}>
+    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable} ${heebo.variable} ${notoGreek.variable} ${notoSC.variable}`}>
       <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}

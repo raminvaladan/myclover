@@ -29,8 +29,12 @@ both formal (bg «Вие/Ви», el «εσείς/Σας»); both plural `one/oth
 `cyrillic`); **el Greek → new `Noto_Sans({subsets:['greek']})` loaded + `[lang="el"]` rules** in
 globals.css/auth.css (Heebo pattern); el keeps «blockchain» Latin, bg «блокчейн»; gates green (`i18n:check`
 15×665 + clean `next build` + ICU parse 10,784 strings × 16 locales = 0 errors + live `el`/`bg` SSR check).
-**NEXT = Phase 6 batch 8 = `zh-CN`+`zh-TW`** (CJK → load Noto Sans SC/TC, same font pattern as Greek); `vi`
-deferred until a dedicated Vietnamese font is wired.
+**Batch 8 (`zh-CN`+`zh-SG`) SHIPPED** (session 41): both at 665 keys, `ENABLED_LOCALES` now **18** (…/zh-CN/zh-SG);
+**Singapore (`zh-SG`) instead of Taiwan** (Ramin); both formal 您; plural `other`-only; **one `Noto_Sans_SC` (variable,
+no weight, `subsets:['latin']`) covers both** Simplified variants + `[lang="zh-CN"]`/`[lang="zh-SG"]` rules; zh-SG uses
+Singapore-standard vocab (资讯/讯息/设定/预设/搜寻/储存/提款); blockchain→区块链, on-chain→链上; gates green
+(`i18n:check` 17×665 + clean `next build` + ICU parse 12,132 × 18 = 0 errors + live SSR). **NEXT = Phase 6 batch 9 =
+`ja`+`ko`** (CJK → load Noto Sans JP/KR, same recipe as Chinese); `zh-TW` (Traditional) + `vi` deferred.
 Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
 ### ▶ Phase 6 checklist (per locale)
@@ -41,7 +45,8 @@ Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 ✅ **Batch 5 `pt-BR`+`pt-PT` DONE** (session 38) — both Latin → Geist `latin`, no font work; `one/other`; pt-BR informal «você», pt-PT formal/3rd-person «você» (Ramin's call); two variants kept distinct by spelling (Prêmio/Prémio) + vocab (loteria/lotaria, saque/levantamento, usuário/utilizador…) + grammar (BR gerund vs PT «a+inf»; PT article+possessive).
 ✅ **Batch 6 `ru`+`uk` DONE** (session 39) — Cyrillic; **`'cyrillic'` added to Geist `subsets`** (now `['latin','latin-ext','cyrillic']`, no Noto); both formal (ru «вы», uk «ви»); **4-form CLDR plural `one/few/many/other`** on all 13 ICU plural strings (ru few==other; uk few=nom-plural, other=gen-singular); binary paired keys use genitive plural for `Other`; **uk apostrophe = typographic `’` (not ASCII `'`, ICU escape char)**; ICU-parse verified (0 errors).
 ✅ **Batch 7 `bg`+`el` DONE** (session 40) — bg Cyrillic → Geist `cyrillic` (no font work); **el Greek → `Noto_Sans({subsets:['greek']})` added to `layout.tsx` + `--font-noto-greek` var + `[lang="el"]` rules in globals.css/auth.css** (Heebo pattern, no explicit weight — variable font); both formal (bg «Вие», el «εσείς»); both plural `one/other`; el keeps «blockchain» Latin, bg «блокчейн»; gates green (i18n:check 15×665, build clean, ICU 0 errors, live SSR el/bg verified).
-**Next = batch 8 `zh-CN`+`zh-TW`** (CJK → load Noto Sans SC/TC + `[lang]` rule, **exact same font pattern as Greek** but CJK Noto needs an explicit `weight` array — not variable; plural `other` only). Per-locale, following the batch order below:
+✅ **Batch 8 `zh-CN`+`zh-SG` DONE** (session 41) — **Singapore instead of Taiwan** (Ramin); both Simplified Chinese → one **`Noto_Sans_SC`** added to `layout.tsx` (`subsets:['latin']`, **variable → NO weight** — corrected the earlier "CJK needs weight" guess after checking font-data) + `--font-noto-sc` var + `[lang="zh-CN"]`/`[lang="zh-SG"]` rules in globals.css/auth.css; both formal 您; plural `other`-only; zh-SG = Singapore-standard vocab (资讯/讯息/设定/预设/搜寻/储存/提款) vs CN (信息/消息/设置/默认/搜索/保存/提现); blockchain→区块链, on-chain→链上 (USDT/TRON/TRC-20 stay Latin); gates green (i18n:check 17×665, build clean, ICU 12,132×18 = 0 errors, live SSR verified — html carries `noto_sans_sc`). zh-TW (Traditional) deferred.
+**Next = batch 9 `ja`+`ko`** (CJK → load Noto Sans JP/KR + `[lang]` rule, **exact same recipe as Chinese**; expect variable fonts — verify font-data; plural `other`-only). Per-locale, following the batch order below:
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).
@@ -154,8 +159,8 @@ translation matters more than speed.
 | **6 — Scale languages** | Add remaining languages 2-at-a-time, grouped by script, each through the validation gate + per-locale screenshot | All 25 locales live |
 
 ### Phase 6 batch order (paired by writing system)
-Done: `ar+he` → `de+fr` → `it+ro` → `tr+es` (b4, `vi` swapped for `es`) → `pt-BR+pt-PT` (b5) → `ru+uk` (b6) → **`bg+el`** (b7).
-Remaining: **`zh-CN+zh-TW`** → `ja+ko` → `th+hi` → `hy+ka`,
+Done: `ar+he` → `de+fr` → `it+ro` → `tr+es` (b4, `vi` swapped for `es`) → `pt-BR+pt-PT` (b5) → `ru+uk` (b6) → `bg+el` (b7) → **`zh-CN+zh-SG`** (b8, Singapore instead of Taiwan).
+Remaining: **`ja+ko`** → `th+hi` → `hy+ka`,
 then **`vi`** (deferred — needs a dedicated Vietnamese font; Geist has no `vietnamese` subset).
 
 ## 6. Font loading strategy

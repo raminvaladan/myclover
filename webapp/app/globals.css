@@ -40,6 +40,11 @@ body {
 [lang="el"] body {
   font-family: var(--font-noto-greek), 'Noto Sans', Tahoma, system-ui, sans-serif;
 }
+/* zh-CN + zh-SG → Noto Sans SC (Simplified Chinese); Geist has no CJK glyphs. */
+[lang="zh-CN"] body,
+[lang="zh-SG"] body {
+  font-family: var(--font-noto-sc), 'Noto Sans SC', system-ui, sans-serif;
+}
 
 /* The landing page sets its own Latin display fonts (Cormorant/DM Sans);
    force the script webfont across its whole subtree for non-Latin locales. */
@@ -56,6 +61,12 @@ body {
 [lang="el"] .lp,
 [lang="el"] .lp * {
   font-family: var(--font-noto-greek), 'Noto Sans', Tahoma, sans-serif !important;
+}
+[lang="zh-CN"] .lp,
+[lang="zh-CN"] .lp *,
+[lang="zh-SG"] .lp,
+[lang="zh-SG"] .lp * {
+  font-family: var(--font-noto-sc), 'Noto Sans SC', sans-serif !important;
 }
 
 /* Language switcher (used app-wide) */

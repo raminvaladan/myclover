@@ -36,6 +36,7 @@ export const ALL_LOCALES: LocaleMeta[] = [
   { code: 'bg', label: 'Български', dir: 'ltr' },
   { code: 'el', label: 'Ελληνικά', dir: 'ltr' },
   { code: 'zh-CN', label: '简体中文', dir: 'ltr' },
+  { code: 'zh-SG', label: '华语（新加坡）', dir: 'ltr' },
   { code: 'zh-TW', label: '繁體中文', dir: 'ltr' },
   { code: 'ja', label: '日本語', dir: 'ltr' },
   { code: 'ko', label: '한국어', dir: 'ltr' },
@@ -48,10 +49,12 @@ export const ALL_LOCALES: LocaleMeta[] = [
 // Shipped locales (have a complete messages file). Phase 0 ships en + fa;
 // more are added per docs/i18n-plan.md Phase 6 (batch 1: ar + he; batch 2: de + fr;
 // batch 3: it + ro; batch 4: tr + es; batch 5: pt-BR + pt-PT; batch 6: ru + uk;
-// batch 7: bg + el). bg reuses Geist's cyrillic subset; el loads Noto Sans (greek).
+// batch 7: bg + el; batch 8: zh-CN + zh-SG). bg/ru/uk reuse Geist's cyrillic subset;
+// el loads Noto Sans (greek); zh-CN + zh-SG (Simplified Chinese — Singapore variant in
+// place of Taiwan) load Noto Sans SC. zh-TW (Traditional) is deferred for a later batch.
 // Note: vi (Vietnamese) was swapped out of batch 4 because Geist has no `vietnamese`
 // subset — deferred until a vi-capable font is wired.
-export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he', 'de', 'fr', 'it', 'ro', 'tr', 'es', 'pt-BR', 'pt-PT', 'ru', 'uk', 'bg', 'el'] as const
+export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he', 'de', 'fr', 'it', 'ro', 'tr', 'es', 'pt-BR', 'pt-PT', 'ru', 'uk', 'bg', 'el', 'zh-CN', 'zh-SG'] as const
 export type EnabledLocale = (typeof ENABLED_LOCALES)[number]
 
 export const DEFAULT_LOCALE: EnabledLocale = 'en'

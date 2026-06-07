@@ -363,6 +363,54 @@ crypto writing); `on-chain` / USDT / TRON / TRC-20 / MY CLOVER stay Latin in bot
 
 **Confidence:** `bg` 🟢 high; `el` 🟢 high.
 
+## Chinese zh-CN + zh-SG — frozen terms (added session 41, batch 8)
+
+**Variant choice:** **Singapore (`zh-SG`) instead of Taiwan** (Ramin) → this batch is **two Simplified-Chinese
+variants**. `zh-CN` = Mainland Standard; `zh-SG` = Singapore Standard Mandarin (Simplified characters, but
+TW/SG-aligned vocabulary for some words). `zh-TW` (Traditional) deferred to a later batch.
+
+**Tone (frozen):** both **formal 您** (matches ru/uk/bg/el). **Plurals:** `other`-only (Chinese has one CLDR
+plural category; branches start with `#`). **CJK loanwords:** unlike the alphabetic locales (which keep
+`blockchain`/`on-chain` Latin), Chinese **localizes** them — blockchain → 区块链, on-chain → 链上.
+`USDT` / `TRON` / `TRC-20` / `TRX` / `MY CLOVER` / `Pro` / `Gas` / `Tronscan` / `App Store` / `Google Play` stay Latin.
+
+**zh-CN ↔ zh-SG vocabulary forks** (Simplified chars in both; Singapore leans Taiwan-aligned):
+| English | zh-CN (Mainland) | zh-SG (Singapore) |
+|---|---|---|
+| Information / info | 信息 | 资讯 |
+| Message(s) | 消息 | 讯息 |
+| Settings / Configure | 设置 / 配置 | 设定 |
+| Default | 默认 | 预设 |
+| Search | 搜索 | 搜寻 |
+| Save | 保存 | 储存 |
+| Withdraw / Withdrawal | 提现 | 提款 |
+| Network (kept the same) | 网络 | 网络 |
+
+**Shared core terms** (identical in zh-CN & zh-SG):
+| English | 中文 |
+|---|---|
+| Lottery | 抽奖 |
+| Ticket | 彩票 |
+| Winner | 中奖者 |
+| Prize / Prize Pool | 奖金 / 奖池 |
+| Price | 价格 |
+| Wallet | 钱包 |
+| Balance | 余额 |
+| Deposit | 充值 |
+| Refund | 退款 |
+| Fee | 手续费 |
+| Host / Creator | 主办方 / 创建者 |
+| Referral (code) | 推荐（码） |
+| Subscription | 订阅 |
+| Notification | 通知 |
+| Account | 账户 |
+| Username / Password | 用户名 / 密码 |
+| Dashboard | 仪表盘 |
+| Draw / Drawing (status) | 开奖 / 开奖中 |
+| Blockchain / On-chain | 区块链 / 链上 |
+
+**Confidence:** `zh-CN` 🟢 high; `zh-SG` 🟢 high (Singapore lexical set applied; a native SG review is a nice-to-have).
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.

@@ -5,12 +5,12 @@
 > frozen terms = [i18n-glossary.md](./i18n-glossary.md). LTR-only — **never** add
 > `dir="rtl"` / `[dir="rtl"]` (RTL layout was dropped; see plan banner).
 
-**Last updated:** 2026-06-07 (session 40) · **Progress: 16 / 25 locales live (64%)** ·
-**NEXT = Phase 6 batch 8 = `zh-CN` + `zh-TW`** (CJK → Noto Sans SC/TC, same font pattern as Greek) · `vi` deferred (Geist has no `vietnamese` subset)
+**Last updated:** 2026-06-07 (session 41) · **Progress: 18 / 26 locales live (69%)** ·
+**NEXT = Phase 6 batch 9 = `ja` + `ko`** (CJK → Noto Sans JP/KR, same font recipe as Chinese) · `zh-TW` (Traditional) + `vi` deferred
 
 ---
 
-## Per-locale status (all 25)
+## Per-locale status (all 26)
 
 | Code | Language | Batch | Script · Font | Status |
 |---|---|---|---|---|
@@ -30,26 +30,28 @@
 | `uk` | Ukrainian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset) | ✅ live |
 | `bg` | Bulgarian | 6 · batch 7 | Cyrillic · Geist (`cyrillic` subset) | ✅ live |
 | `el` | Greek | 6 · batch 7 | Greek · Noto Sans (`greek` subset) | ✅ live |
-| `zh-CN` | Chinese (Simplified) | 6 · batch 8 | CJK · Noto Sans SC (load) | ⬜ **NEXT** |
-| `zh-TW` | Chinese (Traditional) | 6 · batch 8 | CJK · Noto Sans TC (load) | ⬜ **NEXT** |
-| `ja` | Japanese | 6 · batch 9 | CJK · Noto Sans JP (load) | ⬜ pending |
-| `ko` | Korean | 6 · batch 9 | CJK · Noto Sans KR (load) | ⬜ pending |
+| `zh-CN` | Chinese (Simplified, China) | 6 · batch 8 | CJK · Noto Sans SC | ✅ live |
+| `zh-SG` | Chinese (Simplified, Singapore) | 6 · batch 8 | CJK · Noto Sans SC (reused) | ✅ live |
+| `zh-TW` | Chinese (Traditional) | 6 · deferred | CJK · Noto Sans TC (load) | ⬜ deferred (swapped for `zh-SG`) |
+| `ja` | Japanese | 6 · batch 9 | CJK · Noto Sans JP (load) | ⬜ **NEXT** |
+| `ko` | Korean | 6 · batch 9 | CJK · Noto Sans KR (load) | ⬜ **NEXT** |
 | `th` | Thai | 6 · batch 10 | Thai · Noto Sans Thai (load) | ⬜ pending |
 | `hi` | Hindi | 6 · batch 10 | Devanagari · Noto Sans (load) | ⬜ pending |
 | `hy` | Armenian | 6 · batch 11 | Armenian · Noto Sans (load) | ⬜ pending |
 | `ka` | Georgian | 6 · batch 11 | Georgian · Noto Sans (load) | ⬜ pending |
-| `vi` | Vietnamese | 6 · batch 12 (deferred) | Vietnamese · dedicated font (Be Vietnam Pro / Noto) | ⬜ deferred |
+| `vi` | Vietnamese | 6 · (deferred) | Vietnamese · dedicated font (Be Vietnam Pro / Noto) | ⬜ deferred |
 
-Remaining batch order: **`zh-CN+zh-TW`** → `ja+ko` → `th+hi` → `hy+ka`. **`vi` deferred** (needs a dedicated Vietnamese webfont — Geist has no
-`vietnamese` subset; fold into a later font-loading batch). (`es` pulled forward into batch 4; `pt-BR+pt-PT` shipped in batch 5; `ru+uk` in batch 6; `bg+el` in batch 7.)
+Remaining batch order: **`ja+ko`** → `th+hi` → `hy+ka`. **`zh-TW` (Traditional) deferred** — swapped for `zh-SG`
+(Singapore) in batch 8 at Ramin's request; fold into a later batch. **`vi` deferred** (Geist has no `vietnamese`
+subset). (`es` pulled forward into batch 4; `pt-BR+pt-PT` b5; `ru+uk` b6; `bg+el` b7; `zh-CN+zh-SG` b8.)
 
 ---
 
 ## ✅ What's DONE
 
 **Infrastructure (Phase 0/1):** `next-intl` cookie-based (`NEXT_LOCALE`, no URL change);
-`webapp/i18n/config.ts` (25-locale meta + `ENABLED_LOCALES`); `webapp/i18n/request.ts`;
-`app/layout.tsx` (dynamic `<html lang>`, **`dir="ltr"` hardcoded**, fonts Geist+Vazirmatn+Heebo+Noto-Sans-greek
+`webapp/i18n/config.ts` (26-locale meta + `ENABLED_LOCALES`); `webapp/i18n/request.ts`;
+`app/layout.tsx` (dynamic `<html lang>`, **`dir="ltr"` hardcoded**, fonts Geist+Vazirmatn+Heebo+Noto-Sans-greek+Noto-Sans-SC
 as CSS vars); `components/LocaleSwitcher.tsx` (auto-grows from `ENABLED_LOCALES`);
 `scripts/i18n-check.mjs` (`npm run i18n:check` — key parity + placeholder/tag gate).
 
@@ -59,30 +61,33 @@ namespaces `common`/`nav`/`header`/`status`/`tx`/`login`/`register`/`landing`/`d
 `statsChart`/`comments`. Pages: landing, login, register, dashboard, create, pro,
 u/[username], messages+ChatDrawer, AccountTab, lottery/[id]+chart+comments.
 
-**Locales live (16):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
+**Locales live (18):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
 `de`+`fr` (batch 2, commit `a90dd4d`); `it`+`ro` (batch 3); `tr`+`es` (batch 4, `vi` swapped out);
-`pt-BR`+`pt-PT` (batch 5); `ru`+`uk` (batch 6); `bg`+`el` (batch 7). Committed to `master`
-(earlier batches pushed to `origin/master`).
+`pt-BR`+`pt-PT` (batch 5); `ru`+`uk` (batch 6); `bg`+`el` (batch 7); `zh-CN`+`zh-SG` (batch 8,
+Singapore in place of Taiwan). Committed to `master` (earlier batches pushed to `origin/master`).
 
 **Key decisions locked:** RTL layout DROPPED → LTR-only, translate-in-place, font keyed on
 `lang` not `dir`. Brand/USDT/TRON/TRC-20 stay Latin. Western digits (for now). Arrows not
 flipped for new locales (LTR). Per-language tone frozen in the glossary (fa شما / de du /
 fr vous). Pro plan name: ar «برو», he «פרו», de/fr/it/ro "Pro". **it tone = informal «tu», ro tone = polite «dumneavoastră».** **ro required `latin-ext` added to Geist subsets** (`ș ț ă î â`); it fine with `latin`. **ro plural = `one/few/other`** (3-form CLDR; `other` uses «de»); it plural = `one/other`.
-Batch 4: **tr tone «sen» (informal), es tone «tú» (informal)** — both modern app norm; tr `one/other`
-(Turkish noun unchanged after numbers → identical branches), es `one/other`; both covered by existing Geist
-(tr `latin-ext`, es `latin`) — no font work. **Geist also ships a `cyrillic` subset** (verified) → ru/uk/bg
-reuse Geist later. **`vi` dropped from batch 4** (Geist lacks `vietnamese` subset → deferred).
+Batch 4: **tr tone «sen» (informal), es tone «tú» (informal)**; both covered by existing Geist — no font work.
+**Geist also ships a `cyrillic` subset** (verified) → ru/uk/bg reuse Geist. **`vi` dropped from batch 4** (Geist lacks `vietnamese` subset → deferred).
 Batch 6: **ru/uk both formal (вы/ви), 4-form CLDR plural**, `'cyrillic'` added to Geist subsets.
 Batch 7: **bg/el both formal (bg «Вие/Ви», el «εσείς/Σας»), 2-form `one/other`**; bg reuses Geist `cyrillic`;
 **el loaded its own Noto Sans (`greek`)** — Geist has no greek subset; el keeps «blockchain» Latin, bg «блокчейн».
+Batch 8: **zh-CN + zh-SG both formal (您); plural `other`-only**; **Singapore (`zh-SG`) chosen instead of Taiwan**
+(Ramin) — both Simplified → one **Noto Sans SC** (variable, no weight) covers both; zh-SG distinguished by
+Singapore-standard vocab (资讯/讯息/设定/预设/搜寻/储存/提款 vs Mainland 信息/消息/设置/默认/搜索/保存/提现) on
+Simplified chars (+ Mainland 网络); **blockchain→区块链, on-chain→链上** (Chinese localizes these; USDT/TRON/TRC-20
+stay Latin). zh-TW (Traditional) deferred.
 
 ---
 
 ## ⬜ What's REMAINING
 
-**Phase 6 — 9 locales left** (batches 8–11 above + deferred `vi`). Each: copy `en.json` → `<code>.json`,
-translate 665 keys per glossary, add to `ENABLED_LOCALES`, wire font only if non-Latin,
-run gates, commit + push per batch.
+**Phase 6 — 7 locales left** (`ja`/`ko` b9, `th`/`hi` b10, `hy`/`ka` b11 + deferred `zh-TW` & `vi`). Each: copy
+`en.json` → `<code>.json`, translate 665 keys per glossary, add to `ENABLED_LOCALES`, wire font only if
+non-Latin, run gates, commit + push per batch.
 
 **Later phases (after languages, separate from batches):**
 - **Phase 3 — Admin panel** (`app/(admin)/admin/*`): all admin pages. **DEFERRED at Ramin's
@@ -94,128 +99,118 @@ run gates, commit + push per batch.
 
 ---
 
-## ✅ batch 6 DONE (ru + uk) — session 39
-
-Shipped `messages/ru.json` + `uk.json` (665 keys each, in sync). **Cyrillic → added `'cyrillic'` to the Geist
-`subsets`** in `app/layout.tsx` (now `['latin','latin-ext','cyrillic']`) — no Noto, no `[lang]` rule (Geist is
-body default). **Tone (frozen): both formal — ru «вы», uk «ви»** (Ramin's call; 2nd-person-plural imperatives:
-ru Войдите/Создайте, uk Увійдіть/Створіть). **Plurals = CLDR 4-form `one/few/many/other`** for all 13 ICU
-plural strings (ru: few==other==genitive-singular; uk: few=nominative-plural, other=genitive-singular). The
-binary paired keys (`inPlay/total/wins` `One`/`Other`, picked in JS by `===1`) use genitive plural for `Other`.
-**uk apostrophe = typographic `’` (U+2019), NOT ASCII `'`** (ASCII `'` is ICU's escape char). on-chain stays
-Latin; blockchain→блокчейн. Gates green: `i18n:check` (13×665) + `next build` clean + **formatjs ICU parse of
-674 strings × 5 locales = 0 errors**.
-
----
-
 ## ✅ batch 7 DONE (bg + el) — session 40
 
-Shipped `messages/bg.json` + `el.json` (665 keys each, in sync). **Tone (frozen): both formal** — bg «Вие/Ви»
-(polite-plural imperatives: Влезте/Създайте/Запазете), el πληθυντικός ευγενείας «εσείς/Σας» (Συνδεθείτε/
-Δημιουργήστε; verbal nouns for compact buttons: Αποθήκευση/Διαγραφή/Αντιγραφή). **Plurals = 2-form CLDR
-`one/other`** (much simpler than ru/uk's 4-form; every branch starts with `#`). **bg Cyrillic → zero font work**
-(reuses the Geist `cyrillic` subset added in batch 6). **el Greek → new webfont:**
-`Noto_Sans({ subsets: ['greek'], variable: '--font-noto-greek', display: 'swap' })` added to `app/layout.tsx`
-(4th font on `<html>`; **no explicit weight needed — Noto Sans is a variable font**, like Heebo/Geist) + a
-`[lang="el"]` body/`.lp` rule in `globals.css` and `.au*`/`em` rules in `auth.css` — exactly the Heebo pattern.
-**Loanword: el keeps «blockchain» Latin** (standard in Greek crypto writing); bg → «блокчейн». Greek question
-mark «;». Gates green: `i18n:check` (15×665) + `next build` clean (27 pages) + **formatjs ICU-parse 10,784
-strings × 16 locales = 0 errors** + **live `next start` :3100 SSR check** — `/login` + landing render Greek &
-Bulgarian; `<html lang="el">` carries 4 font classes incl. `noto_sans`; Greek text «Καλώς»/«Κωδικός» confirmed
-(not a system fallback); `<html lang="bg">` renders «Вход»/«Добре дошли»/«Парола».
+Shipped `messages/bg.json` + `el.json` (665 keys each). **Both formal** — bg «Вие/Ви», el πληθυντικός ευγενείας
+«εσείς/Σας». **Plurals = 2-form `one/other`**. **bg Cyrillic → zero font work** (Geist `cyrillic`). **el Greek →
+new `Noto_Sans({ subsets: ['greek'], variable: '--font-noto-greek' })`** in `layout.tsx` + `[lang="el"]` rules in
+`globals.css`/`auth.css` (Heebo pattern, variable font → no weight). **el keeps «blockchain» Latin**; bg «блокчейн».
+Gates: `i18n:check` (15×665) + clean `next build` + ICU-parse 10,784×16 = 0 errors + live SSR el/bg verified.
 
 ---
 
-## ▶ NEXT SESSION RUNBOOK — add `zh-CN` + `zh-TW` (batch 8)
+## ✅ batch 8 DONE (zh-CN + zh-SG) — session 41
 
-> **The font pattern is now proven.** Greek (batch 7) wired Noto Sans exactly like Heebo for `he`.
-> **zh-CN + zh-TW just repeat that recipe** with two CJK Noto families. Translation is the bulk of the work;
-> the font wiring is mechanical (copy the `el` edits). **One CJK gotcha:** CJK Noto fonts are **not variable**,
-> so they **require an explicit `weight` array** (unlike Greek/Heebo which omit it).
+Shipped `messages/zh-CN.json` + `zh-SG.json` (665 keys each, in sync). **Singapore (`zh-SG`) chosen instead of
+Taiwan** (Ramin's call) — so this batch is **two Simplified-Chinese variants**, not Simplified+Traditional.
+**One font for both:** `Noto_Sans_SC({ subsets: ['latin'], variable: '--font-noto-sc', display: 'swap' })` in
+`app/layout.tsx` (5th `<html>` font) + `[lang="zh-CN"]`/`[lang="zh-SG"]` rules in `globals.css` (body + `.lp`) and
+`auth.css`. **Font finding (verify-fonts-FIRST):** font-data shows Noto Sans SC IS a **variable** font (weights
+include `variable`, axis `wght`) → **no explicit `weight` needed** (this corrected the batch-7 runbook's wrong
+guess that CJK Noto needs weight); its `subsets` are `cyrillic/latin/latin-ext/vietnamese` (no named CJK subset)
+→ `['latin']` + the Hanzi load via unicode-range. **Tone: formal 您** (matches ru/uk/bg/el). **Plural = `other`
+only** (Chinese has 1 CLDR category; every branch starts with `#`). **zh-CN = Mainland standard; zh-SG = Singapore
+Standard Mandarin** — Simplified chars + Mainland 网络, but TW/SG-aligned vocab where it genuinely differs:
+**资讯/讯息/设定/预设/搜寻/储存/提款** (vs CN **信息/消息/设置/默认/搜索/保存/提现**) — ~35 SG-distinct vs ~32
+CN-distinct occurrences. **Crypto terms localized for CJK:** blockchain→区块链, on-chain→链上 (unlike alphabetic
+locales which keep them Latin); USDT/TRON/TRC-20/Pro/Gas/Tronscan stay Latin. Terms: Lottery→抽奖, Ticket→彩票,
+Winner→中奖者, Prize→奖金, Prize Pool→奖池, Wallet→钱包, Deposit→充值. Gates green: `i18n:check` (17×665) +
+`next build` clean (27 pages) + **formatjs ICU-parse 12,132 strings × 18 locales = 0 errors** + **live `next start`
+:3100 SSR check** — `/login`+landing render Hanzi; `<html lang="zh-CN">` carries **5 font classes incl.
+`noto_sans_sc`**; 欢迎/密码/举办/抽奖/区块链 confirmed (not tofu). **`zh-TW` (Traditional) deferred** to a later batch.
 
-1. `cd webapp`. Copy `messages/en.json` → `messages/zh-CN.json` and `messages/zh-TW.json`. Translate **all 665
-   keys** per the glossary; keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; brand/USDT/TRON/`on-chain`/
-   `blockchain` stay Latin (CJK keeps the Latin tech terms). **zh-CN = Simplified, zh-TW = Traditional** —
-   genuinely distinct Hanzi **and** vocabulary (e.g. 网络/網路, 钱包/錢包, 用户/使用者, 视频/影片); do NOT just
-   convert characters — translate each variant natively.
-2. **Plurals:** Chinese has **one CLDR category → `other` only**. Each ICU plural still needs an `other` branch
-   (`{count, plural, other {# …}}`), branch starting with `#`. No measure words inside `#`.
-3. **Tone:** Chinese UI is register-neutral (no T/V split). Use 您 (formal "you") to match the formal precedent
-   (ru/uk/bg/el formal) — or plain 你 if Ramin prefers casual. **Ask Ramin and freeze in `i18n-glossary.md`.**
-4. Add `'zh-CN','zh-TW'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
-5. **Fonts — two new Noto families (copy the `el`/Heebo recipe exactly):**
-   - **a. `app/layout.tsx`** — import + consts + html class vars:
+---
+
+## ▶ NEXT SESSION RUNBOOK — add `ja` + `ko` (batch 9)
+
+> **The CJK font recipe is now proven** (batch 8 wired Noto Sans SC exactly like Heebo/Greek). **ja + ko just
+> repeat it** with Noto Sans JP and Noto Sans KR. **Expect both to be variable fonts** (like Noto Sans SC →
+> no `weight` needed) — but **verify in font-data first** (`webapp/node_modules/next/dist/compiled/@next/font/dist/google/font-data.json`).
+> Translation is the bulk of the work; the font wiring is mechanical (copy the zh-CN edits).
+
+1. `cd webapp`. Copy `messages/en.json` → `messages/ja.json` and `messages/ko.json`. Translate **all 665 keys**;
+   keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; USDT/TRON/TRC-20/Pro/Gas stay Latin; **blockchain /
+   on-chain → native** (ja ブロックチェーン / オンチェーン; ko 블록체인 / 온체인) like Chinese did.
+2. **Plurals:** ja + ko are both **`other`-only** (1 CLDR category, like Chinese). Branches start with `#`.
+3. **Tone:** ja = polite ですます (teineigo); ko = formal 존댓말 / 합니다체. Both match the formal precedent.
+   Freeze in `i18n-glossary.md`.
+4. Add `'ja','ko'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
+5. **Fonts — copy the zh-CN recipe exactly:**
+   - **a. `app/layout.tsx`** — `import { …, Noto_Sans_JP, Noto_Sans_KR } from 'next/font/google'`; then:
      ```ts
-     import { Geist, Vazirmatn, Heebo, Noto_Sans, Noto_Sans_SC, Noto_Sans_TC } from 'next/font/google'
-     // CJK Noto fonts are NOT variable → an explicit weight array is REQUIRED.
-     const notoSC = Noto_Sans_SC({ subsets: ['latin'], variable: '--font-noto-sc', display: 'swap', weight: ['400','500','700'] })
-     const notoTC = Noto_Sans_TC({ subsets: ['latin'], variable: '--font-noto-tc', display: 'swap', weight: ['400','500','700'] })
-     // …append ${notoSC.variable} ${notoTC.variable} to the <html className> list
+     const notoJP = Noto_Sans_JP({ subsets: ['latin'], variable: '--font-noto-jp', display: 'swap' })
+     const notoKR = Noto_Sans_KR({ subsets: ['latin'], variable: '--font-noto-kr', display: 'swap' })
+     // …append ${notoJP.variable} ${notoKR.variable} to the <html className> list
      ```
-     (The huge `chinese-simplified`/`chinese-traditional` ranges aren't selectable `subsets`; `['latin']`
-     lets `next/font` pull the CJK glyph range automatically. If the build complains about a subset, drop it.)
-   - **b. `app/globals.css`** — right after the `[lang="el"]` rules:
+     (If font-data shows JP/KR are NOT variable, add `weight: ['400','500','700']`. SC was variable → likely same.)
+   - **b. `app/globals.css`** — right after the `[lang="zh-SG"]` rules:
      ```css
-     [lang="zh-CN"] body { font-family: var(--font-noto-sc), 'Noto Sans SC', system-ui, sans-serif; }
-     [lang="zh-CN"] .lp, [lang="zh-CN"] .lp * { font-family: var(--font-noto-sc), 'Noto Sans SC', sans-serif !important; }
-     [lang="zh-TW"] body { font-family: var(--font-noto-tc), 'Noto Sans TC', system-ui, sans-serif; }
-     [lang="zh-TW"] .lp, [lang="zh-TW"] .lp * { font-family: var(--font-noto-tc), 'Noto Sans TC', sans-serif !important; }
+     [lang="ja"] body { font-family: var(--font-noto-jp), 'Noto Sans JP', system-ui, sans-serif; }
+     [lang="ja"] .lp, [lang="ja"] .lp * { font-family: var(--font-noto-jp), 'Noto Sans JP', sans-serif !important; }
+     [lang="ko"] body { font-family: var(--font-noto-kr), 'Noto Sans KR', system-ui, sans-serif; }
+     [lang="ko"] .lp, [lang="ko"] .lp * { font-family: var(--font-noto-kr), 'Noto Sans KR', sans-serif !important; }
      ```
-   - **c. `app/(auth)/auth.css`** — right after the `[lang="el"]` block, the matching
-     `[lang="zh-CN"] .au, …` / `[lang="zh-TW"] .au, …` rules (+ `em { font-style:normal }`).
-6. Gates: `npm run i18n:check` (green, 17×665) + `npm run build` (clean) + the formatjs ICU-parse one-liner
-   (see batch 6/7). **Do a live `next start` SSR check for both** — confirm Hanzi renders in Noto SC/TC (not
-   a tofu/□ fallback) on `/login` and the landing page.
-7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (zh terms),
+   - **c. `app/(auth)/auth.css`** — right after the `[lang="zh-SG"]` block, the matching
+     `[lang="ja"] .au, …` / `[lang="ko"] .au, …` rules (+ add both to the `em { font-style:normal }` list).
+6. Gates: `npm run i18n:check` (green, 19×665) + `npm run build` (clean) + the formatjs ICU-parse one-liner
+   (see batch 6/7/8). **Do a live `next start` SSR check for both** — confirm Kana/Kanji + Hangul render in
+   Noto JP/KR (not tofu/□) on `/login` and the landing page.
+7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (ja/ko terms),
    memory `i18n-initiative`. Commit per batch (push if Ramin asks).
 
-**Seed terms to freeze while translating (zh-CN ↔ zh-TW, confirm with a native eye):**
-| EN | 简体中文 (zh-CN) | 繁體中文 (zh-TW) |
+**Seed terms to freeze while translating (confirm with native eyes):**
+| EN | 日本語 (ja) | 한국어 (ko) |
 |---|---|---|
-| Lottery | 彩票 / 抽奖 | 彩票 / 抽獎 |
-| Ticket | 彩票 / 票 | 彩券 / 票 |
-| Winner | 中奖者 | 中獎者 |
-| Prize / Prize Pool | 奖品 / 奖池 | 獎品 / 獎池 |
-| Wallet | 钱包 | 錢包 |
-| Balance | 余额 | 餘額 |
-| Deposit / Withdrawal | 存款 / 提现 | 存款 / 提領 |
-| Host / Creator | 主办方 / 创建者 | 主辦方 / 創建者 |
-| Subscription | 订阅 | 訂閱 |
-| Account / Dashboard | 账户 / 仪表板 | 帳戶 / 儀表板 |
+| Lottery | 抽選 / 宝くじ | 추첨 / 복권 |
+| Ticket | チケット | 티켓 / 응모권 |
+| Winner | 当選者 | 당첨자 |
+| Prize / Prize Pool | 賞金 / 賞金プール | 상금 / 상금 풀 |
+| Wallet | ウォレット | 지갑 |
+| Balance | 残高 | 잔액 |
+| Deposit / Withdrawal | 入金 / 出金 | 입금 / 출금 |
+| Host / Creator | 主催者 / 作成者 | 주최자 / 생성자 |
+| Subscription | サブスクリプション | 구독 |
+| Account / Dashboard | アカウント / ダッシュボード | 계정 / 대시보드 |
+| Draw / Drawing (status) | 抽選 / 抽選中 | 추첨 / 추첨 중 |
 
-**After zh-CN/zh-TW:** `ja+ko` → `th+hi` → `hy+ka` (each non-Latin loads its own Noto family, same recipe as
-Greek/CJK). **`vi` still pending a dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans `vietnamese`).
+**After ja/ko:** `th+hi` → `hy+ka` (each non-Latin loads its own Noto family, same recipe). **Deferred:**
+`zh-TW` (Traditional Chinese — swapped out of b8 for Singapore) + `vi` (needs Be Vietnam Pro / Noto `vietnamese`).
 
 ---
 
 ## ⚠ Carry-forward caveats / open items
 - **Romanian (batch 3) — ✅ DONE (session 36):** `latin-ext` added to Geist subsets + `one/few/other` plural shipped.
-- **Turkish (batch 4) — ✅ DONE (session 37):** covered by Geist `latin-ext`; `one/other` (Turkish noun
-  unchanged after numbers → branches identical; mind dotless `ı` / `İ` casing). Tone informal «sen».
+- **Turkish (batch 4) — ✅ DONE (session 37):** covered by Geist `latin-ext`; `one/other`. Tone informal «sen».
 - **Spanish (batch 4) — ✅ DONE (session 37):** `es` pulled forward to replace `vi`; Geist `latin`; tone informal «tú».
-- **Portuguese (batch 5) — ✅ DONE (session 38):** pt-BR informal «você» + pt-PT formal/3rd-person «você»
-  (Ramin's call); both Geist `latin`, no font work; `one/other`. Two variants kept genuinely distinct by
-  **spelling** (Prêmio/Prémio, gênero/género), **vocab** (loteria/lotaria, saque/levantamento,
-  usuário/utilizador, hospedar/alojar, compartilhar/partilhar, senha/palavra-passe, recursos/funcionalidades,
-  baixar/transferir…), and **grammar** (BR gerund «Carregando…» vs PT «a+inf» «A carregar…»; PT
-  article+possessive «a sua conta», «para si/lhe»).
+- **Portuguese (batch 5) — ✅ DONE (session 38):** pt-BR informal «você» + pt-PT formal/3rd-person «você»;
+  both Geist `latin`; `one/other`. Two variants kept distinct by spelling/vocab/grammar (see plan).
 - **Russian + Ukrainian (batch 6) — ✅ DONE (session 39):** both formal (ru «вы», uk «ви»); **`'cyrillic'`
-  added to Geist `subsets`** (no Noto); **4-form CLDR plural `one/few/many/other`** on all 13 ICU plural strings;
-  binary paired keys use genitive plural for `Other`; **uk uses typographic apostrophe `’` not ASCII `'`** (ICU
-  escape char). ICU-parse verified (0 errors).
-- **Bulgarian + Greek (batch 7) — ✅ DONE (session 40):** both formal (bg «Вие/Ви», el «εσείς/Σας»); both 2-form
-  `one/other`. **bg reused the Geist `cyrillic` subset → zero font work.** **el loaded its own
-  `Noto_Sans({subsets:['greek']})`** + `--font-noto-greek` var + `[lang="el"]` rules (globals.css + auth.css),
-  the Heebo pattern (variable font → no weight). el keeps «blockchain» Latin; bg «блокчейн». Greek `;` question
-  mark. ICU-parse 10,784 strings × 16 locales = 0 errors; live SSR el/bg verified.
-- **Vietnamese — ⛔ DEFERRED (session 37):** confirmed Geist has **no `vietnamese` subset** (only
-  cyrillic/latin/latin-ext via next font-data), so stacked tone marks fall back to a system font. Needs a
-  dedicated vi font (Be Vietnam Pro / Noto Sans `vietnamese`) keyed by `[lang="vi"]` before shipping.
-- **Cyrillic + Greek DONE:** `'cyrillic'` is in the Geist `subsets` (ru/uk/bg, zero font work). **Greek loaded
-  Noto Sans (greek)** with a `[lang="el"]` rule — the proven template for every remaining non-Latin script.
-- **CJK/Thai/Devanagari/Armenian/Georgian (batches 8–11):** each needs its **Noto family**
-  loaded in `layout.tsx` (`next/font` import + CSS var + `[lang]` rule) — same pattern as Heebo/Greek.
-  **CJK (zh/ja/ko) Noto fonts need an explicit `weight` array** (not variable, unlike Greek/Heebo).
+  added to Geist `subsets`** (no Noto); **4-form CLDR plural**; **uk uses typographic apostrophe `’` not ASCII `'`**.
+- **Bulgarian + Greek (batch 7) — ✅ DONE (session 40):** both formal; 2-form `one/other`. bg reused Geist
+  `cyrillic` (no font work); **el loaded its own `Noto_Sans({subsets:['greek']})`** + `[lang="el"]` rules (Heebo
+  pattern, variable font → no weight). el keeps «blockchain» Latin; bg «блокчейн». Greek `;` question mark.
+- **Chinese zh-CN + zh-SG (batch 8) — ✅ DONE (session 41):** **Singapore variant instead of Taiwan** (Ramin).
+  One **Noto Sans SC** (variable → no weight; `subsets:['latin']`, Hanzi via unicode-range) covers both. Formal
+  您, `other`-only plural. zh-SG = Singapore Standard Mandarin vocab (资讯/讯息/设定/预设/搜寻/储存/提款) on
+  Simplified chars. **blockchain→区块链, on-chain→链上**. **`zh-TW` (Traditional) deferred.**
+- **Vietnamese — ⛔ DEFERRED (session 37):** Geist has **no `vietnamese` subset** → needs a dedicated vi font
+  (Be Vietnam Pro / Noto Sans `vietnamese`) keyed by `[lang="vi"]`.
+- **Non-Latin Noto fonts — verify `variable` per family FIRST:** Noto Sans SC turned out to be a **variable**
+  font (no `weight` needed) — do NOT assume CJK needs an explicit weight. **Check font-data** (weights array +
+  `axes`) before wiring each Noto family. `subsets` for CJK = `latin`/`latin-ext`/`cyrillic`/`vietnamese` only
+  (no named CJK subset) → use `['latin']`; the CJK glyphs load via unicode-range.
+- **CJK/Thai/Devanagari/Armenian/Georgian (batches 9–11):** each loads its **Noto family** in `layout.tsx`
+  (`next/font` import + CSS var + `[lang]` rule) — same pattern as Heebo/Greek/Noto-Sans-SC.
 - **Ordinals:** `placeLabel` (lottery place 1st/2nd/…) is implemented only for `en`+`fa`; other
   locales fall back to the English-style ordinal in `placeN`/`wonPlace`. Minor; revisit if needed.
 - **Native digits** for fa/ar (۰۱۲۳) still deferred.

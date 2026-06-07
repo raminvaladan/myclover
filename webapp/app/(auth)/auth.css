@@ -29,10 +29,18 @@
 [lang="el"] .au,
 [lang="el"] .au-title,
 [lang="el"] .au-brand-name { font-family:var(--font-noto-greek),'Noto Sans',Tahoma,sans-serif }
+[lang="zh-CN"] .au,
+[lang="zh-CN"] .au-title,
+[lang="zh-CN"] .au-brand-name,
+[lang="zh-SG"] .au,
+[lang="zh-SG"] .au-title,
+[lang="zh-SG"] .au-brand-name { font-family:var(--font-noto-sc),'Noto Sans SC',sans-serif }
 [lang="fa"] .au-title em,
 [lang="ar"] .au-title em,
 [lang="he"] .au-title em,
-[lang="el"] .au-title em { font-style:normal }
+[lang="el"] .au-title em,
+[lang="zh-CN"] .au-title em,
+[lang="zh-SG"] .au-title em { font-style:normal }
 
 /* ── aurora background ── */
 .au-aurora { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:clip }
