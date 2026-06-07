@@ -24,8 +24,13 @@ spelling/vocab/grammar; gates green (`i18n:check` 11×665 + clean `next build`).
 (session 39): both at 665 keys, `ENABLED_LOCALES` now **14** (…/ru/uk); both formal (ru «вы», uk «ви»); **4-form
 CLDR plural `one/few/many/other`**; **`'cyrillic'` added to Geist `subsets`** (no Noto); uk uses typographic
 apostrophe `’`; gates green (`i18n:check` 13×665 + clean `next build` + formatjs ICU parse 0 errors).
-**NEXT = Phase 6 batch 7 = `bg`+`el`** (bg Cyrillic via Geist; el Greek needs Noto Sans); `vi` deferred until a
-dedicated Vietnamese font is wired.
+**Batch 7 (`bg`+`el`) SHIPPED** (session 40): both at 665 keys, `ENABLED_LOCALES` now **16** (…/bg/el);
+both formal (bg «Вие/Ви», el «εσείς/Σας»); both plural `one/other`; **bg Cyrillic → no font work** (Geist
+`cyrillic`); **el Greek → new `Noto_Sans({subsets:['greek']})` loaded + `[lang="el"]` rules** in
+globals.css/auth.css (Heebo pattern); el keeps «blockchain» Latin, bg «блокчейн»; gates green (`i18n:check`
+15×665 + clean `next build` + ICU parse 10,784 strings × 16 locales = 0 errors + live `el`/`bg` SSR check).
+**NEXT = Phase 6 batch 8 = `zh-CN`+`zh-TW`** (CJK → load Noto Sans SC/TC, same font pattern as Greek); `vi`
+deferred until a dedicated Vietnamese font is wired.
 Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
 ### ▶ Phase 6 checklist (per locale)
@@ -35,7 +40,8 @@ Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 ✅ **Batch 4 `tr`+`es` DONE** (session 37) — `vi` dropped (Geist has no `vietnamese` subset, confirmed in next font-data) and replaced by `es`; `tr` via `latin-ext`, `es` via `latin`, both `one/other`, no font work. **Discovery: Geist ships a `cyrillic` subset** → `ru`/`uk`/`bg` can reuse Geist later (no Noto).
 ✅ **Batch 5 `pt-BR`+`pt-PT` DONE** (session 38) — both Latin → Geist `latin`, no font work; `one/other`; pt-BR informal «você», pt-PT formal/3rd-person «você» (Ramin's call); two variants kept distinct by spelling (Prêmio/Prémio) + vocab (loteria/lotaria, saque/levantamento, usuário/utilizador…) + grammar (BR gerund vs PT «a+inf»; PT article+possessive).
 ✅ **Batch 6 `ru`+`uk` DONE** (session 39) — Cyrillic; **`'cyrillic'` added to Geist `subsets`** (now `['latin','latin-ext','cyrillic']`, no Noto); both formal (ru «вы», uk «ви»); **4-form CLDR plural `one/few/many/other`** on all 13 ICU plural strings (ru few==other; uk few=nom-plural, other=gen-singular); binary paired keys use genitive plural for `Other`; **uk apostrophe = typographic `’` (not ASCII `'`, ICU escape char)**; ICU-parse verified (0 errors).
-**Next = batch 7 `bg`+`el`** (bg Cyrillic → Geist `cyrillic`, no font work; **el Greek → load Noto Sans + `[lang="el"]` rule** like Heebo; both plural `one/other`). Per-locale, following the batch order below:
+✅ **Batch 7 `bg`+`el` DONE** (session 40) — bg Cyrillic → Geist `cyrillic` (no font work); **el Greek → `Noto_Sans({subsets:['greek']})` added to `layout.tsx` + `--font-noto-greek` var + `[lang="el"]` rules in globals.css/auth.css** (Heebo pattern, no explicit weight — variable font); both formal (bg «Вие», el «εσείς»); both plural `one/other`; el keeps «blockchain» Latin, bg «блокчейн»; gates green (i18n:check 15×665, build clean, ICU 0 errors, live SSR el/bg verified).
+**Next = batch 8 `zh-CN`+`zh-TW`** (CJK → load Noto Sans SC/TC + `[lang]` rule, **exact same font pattern as Greek** but CJK Noto needs an explicit `weight` array — not variable; plural `other` only). Per-locale, following the batch order below:
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).
@@ -148,8 +154,8 @@ translation matters more than speed.
 | **6 — Scale languages** | Add remaining languages 2-at-a-time, grouped by script, each through the validation gate + per-locale screenshot | All 25 locales live |
 
 ### Phase 6 batch order (paired by writing system)
-Done: `ar+he` → `de+fr` → `it+ro` → `tr+es` (b4, `vi` swapped for `es`) → `pt-BR+pt-PT` (b5) → **`ru+uk`** (b6).
-Remaining: **`bg+el`** → `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka`,
+Done: `ar+he` → `de+fr` → `it+ro` → `tr+es` (b4, `vi` swapped for `es`) → `pt-BR+pt-PT` (b5) → `ru+uk` (b6) → **`bg+el`** (b7).
+Remaining: **`zh-CN+zh-TW`** → `ja+ko` → `th+hi` → `hy+ka`,
 then **`vi`** (deferred — needs a dedicated Vietnamese font; Geist has no `vietnamese` subset).
 
 ## 6. Font loading strategy

@@ -36,6 +36,10 @@ body {
 [lang="he"] body {
   font-family: var(--font-heebo), 'Heebo', Tahoma, system-ui, sans-serif;
 }
+/* el → Noto Sans (Greek script); Geist has no greek subset. */
+[lang="el"] body {
+  font-family: var(--font-noto-greek), 'Noto Sans', Tahoma, system-ui, sans-serif;
+}
 
 /* The landing page sets its own Latin display fonts (Cormorant/DM Sans);
    force the script webfont across its whole subtree for non-Latin locales. */
@@ -48,6 +52,10 @@ body {
 [lang="he"] .lp,
 [lang="he"] .lp * {
   font-family: var(--font-heebo), 'Heebo', Tahoma, sans-serif !important;
+}
+[lang="el"] .lp,
+[lang="el"] .lp * {
+  font-family: var(--font-noto-greek), 'Noto Sans', Tahoma, sans-serif !important;
 }
 
 /* Language switcher (used app-wide) */

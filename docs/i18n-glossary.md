@@ -323,6 +323,46 @@ fr=vous, ro=dumneavoastră, pt-PT). **Both:** Western digits; brand/chain stay L
 
 **Confidence:** `ru` 🟢 high; `uk` 🟢 high.
 
+## Bulgarian (bg) & Greek (el) — frozen terms (added session 40, batch 7)
+
+**Tone (frozen):** both **formal** (Ramin's call). **bg** addresses the user as «Вие/Ви»
+(polite plural; polite-plural imperatives on CTAs — Влезте/Създайте/Запазете); verbal nouns
+are fine for compact command buttons. **el** uses the **πληθυντικός ευγενείας** (formal plural
+«εσείς/Σας/σας» — Συνδεθείτε/Δημιουργήστε); verbal nouns for toolbar-style buttons
+(Αποθήκευση/Διαγραφή/Αντιγραφή). **Plurals:** both 2-form CLDR `one/other` (branches start
+with `#`). **Punctuation:** el question mark = «;» (Greek erotimatiko). **Loanword:**
+`blockchain` → bg «блокчейн» (Cyrillic), **el keeps «blockchain» Latin** (standard in Greek
+crypto writing); `on-chain` / USDT / TRON / TRC-20 / MY CLOVER stay Latin in both.
+
+| English | Български (bg) | Ελληνικά (el) |
+|---|---|---|
+| Lottery / Lotteries | Лотария / Лотарии | Λαχείο / Λαχεία |
+| Ticket | Билет | Λαχνός |
+| Winner | Победител / Печеливш | Νικητής |
+| **Prize** | **Награда** | **Έπαθλο** |
+| **Prize Pool** | **Награден фонд** | **Σύνολο επάθλων** |
+| **Price** | **Цена** | **Τιμή** |
+| Wallet | Портфейл | Πορτοφόλι |
+| Balance | Баланс | Υπόλοιπο |
+| Deposit | Депозит | Κατάθεση |
+| Withdraw / Withdrawal | Теглене | Ανάληψη |
+| Refund | Възстановяване | Επιστροφή χρημάτων |
+| Fee | Такса | Προμήθεια |
+| Host (organizer) / Creator | Организатор / Създател | Διοργανωτής / Δημιουργός |
+| Referral | Реферал (код) | Παραπομπή (κωδικός) |
+| On-chain | on-chain | on-chain |
+| Subscription | Абонамент | Συνδρομή |
+| Pro (plan name) | Pro | Pro |
+| Notification | Известие | Ειδοποίηση |
+| Account | Акаунт | Λογαριασμός |
+| Username | Потребителско име | Όνομα χρήστη |
+| Password | Парола | Κωδικός |
+| Dashboard | Табло | Πίνακας |
+| Draw / Drawing (status) | Теглене / Тегли се | Κλήρωση / Σε κλήρωση |
+| Blockchain | блокчейн | blockchain (Latin) |
+
+**Confidence:** `bg` 🟢 high; `el` 🟢 high.
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.

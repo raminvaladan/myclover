@@ -26,9 +26,13 @@
 [lang="he"] .au,
 [lang="he"] .au-title,
 [lang="he"] .au-brand-name { font-family:var(--font-heebo),'Heebo',Tahoma,sans-serif }
+[lang="el"] .au,
+[lang="el"] .au-title,
+[lang="el"] .au-brand-name { font-family:var(--font-noto-greek),'Noto Sans',Tahoma,sans-serif }
 [lang="fa"] .au-title em,
 [lang="ar"] .au-title em,
-[lang="he"] .au-title em { font-style:normal }
+[lang="he"] .au-title em,
+[lang="el"] .au-title em { font-style:normal }
 
 /* ── aurora background ── */
 .au-aurora { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:clip }

@@ -74,14 +74,16 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
 
 ### Languages (i18n)
-- **14 languages live**, selectable from the in‑app switcher (cookie‑based — no URL change, no reload):
+- **16 languages live**, selectable from the in‑app switcher (cookie‑based — no URL change, no reload):
   English · فارسی (Persian) · العربية (Arabic) · עברית (Hebrew) · Deutsch · Français · Italiano ·
-  Română · Türkçe · Español · Português (BR) · Português (PT) · Русский · Українська.
+  Română · Türkçe · Español · Português (BR) · Português (PT) · Русский · Українська · Български (Bulgarian) · Ελληνικά (Greek).
 - Built on **next‑intl** with ICU MessageFormat (grammatically correct plurals per language) and a
   frozen per‑language glossary + tone guide. Every locale carries the full **665‑key** UI, kept in
   sync with English by an automated key‑parity gate (`npm run i18n:check`).
-- LTR layout throughout; right‑to‑left scripts (fa / ar / he) are translated in place and rendered in
-  their own webfont (Vazirmatn / Heebo). More locales are rolling out toward a **25‑language** target.
+- LTR layout throughout; non‑Latin scripts render in their own webfont — Vazirmatn (Persian / Arabic),
+  Heebo (Hebrew), Noto Sans (Greek), with Cyrillic and Latin‑Extended covered by the base typeface.
+  Right‑to‑left languages are translated in place (no layout mirroring). More locales are rolling out
+  toward a **25‑language** target.
 
 ---
 
