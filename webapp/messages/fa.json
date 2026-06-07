@@ -410,5 +410,68 @@
     "any": "هر زمان",
     "results": "{count, plural, one {# نتیجه} other {# نتیجه}}",
     "clearAll": "پاک‌کردن همه"
+  },
+  "createLottery": {
+    "back": "→ بازگشت",
+    "title": "ساخت قرعه‌کشی",
+    "saving": "در حال ذخیره...",
+    "steps": {
+      "basicInfo": "اطلاعات پایه",
+      "configure": "پیکربندی",
+      "coverImage": "تصویر کاور"
+    },
+    "proLimit": {
+      "reached": "⚠️ به محدودیت ۵ قرعه‌کشی در این ماه رسیده‌اید.",
+      "getPro": "⭐ تهیه پرو ←"
+    },
+    "step1": {
+      "titleLabel": "عنوان قرعه‌کشی *",
+      "titlePlaceholder": "مثلاً برندهٔ ۱۰۰ USDT شوید!",
+      "descLabel": "توضیحات",
+      "descPlaceholder": "قرعه‌کشی خود را توضیح دهید...",
+      "categoryLabel": "دسته",
+      "categoryPlaceholder": "انتخاب دسته...",
+      "next": "ادامه: پیکربندی ←"
+    },
+    "step2": {
+      "priceLabel": "قیمت بلیت (USDT) *",
+      "pricePlaceholder": "مثلاً ۱۰",
+      "maxTicketsLabel": "حداکثر بلیت (اختیاری)",
+      "maxTicketsPlaceholder": "نامحدود",
+      "drawLabel": "تاریخ و زمان قرعه‌کشی *",
+      "winnersLabel": "تعداد برندگان",
+      "place1": "مقام اول",
+      "place2": "مقام دوم",
+      "place3": "مقام سوم",
+      "placeN": "مقام {place}",
+      "total": "مجموع",
+      "needMore": "({remaining}٪ دیگر لازم است)",
+      "infoDraw": "⏱ قرعه‌کشی به‌صورت خودکار در تاریخ و زمان تعیین‌شده انجام می‌شود",
+      "infoFees": "💎 کارمزد پلتفرم: ۱۰٪ · کارمزد سازنده: ۱۰٪ · استخر جایزه: ۸۰٪",
+      "next": "ادامه: تصویر کاور ←"
+    },
+    "step3": {
+      "coverLabel": "تصویر کاور (اختیاری)",
+      "coverHint": "برای قرعه‌کشی خود تصویری اضافه کنید. PNG، JPG، WEBP یا GIF · تا ۵ مگابایت.",
+      "coverPreviewAlt": "پیش‌نمایش کاور",
+      "uploadClick": "برای بارگذاری تصویر کلیک کنید",
+      "uploadDrag": "یا بکشید و رها کنید",
+      "removeImage": "حذف تصویر",
+      "publishHint": "انتشار، کیف پولِ قرعه‌کشی را می‌سازد و آن را فعال می‌کند. می‌توانید تصویر را رد کنید و بعداً اضافه کنید.",
+      "uploading": "⏳ در حال بارگذاری…",
+      "publishing": "⏳ در حال انتشار…",
+      "publish": "انتشار قرعه‌کشی",
+      "noImageNote": "تصویری انتخاب نشده — بدون کاور منتشر می‌شود."
+    },
+    "errors": {
+      "titleRequired": "عنوان الزامی است",
+      "validPrice": "یک قیمت بلیت معتبر وارد کنید",
+      "endDateRequired": "تاریخ پایان الزامی است",
+      "percentSum": "مجموع درصدها باید ۱۰۰ شود (در حال حاضر {total}٪)",
+      "imageFile": "لطفاً یک فایل تصویری انتخاب کنید",
+      "imageSize": "تصویر باید کمتر از ۵ مگابایت باشد",
+      "uploadFailed": "بارگذاری ناموفق بود: {error}",
+      "requestFailed": "درخواست ناموفق بود"
+    }
   }
 }

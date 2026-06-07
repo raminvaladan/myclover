@@ -410,5 +410,68 @@
     "any": "Any",
     "results": "{count, plural, one {# result} other {# results}}",
     "clearAll": "Clear all"
+  },
+  "createLottery": {
+    "back": "← Back",
+    "title": "Create Lottery",
+    "saving": "Saving...",
+    "steps": {
+      "basicInfo": "Basic Info",
+      "configure": "Configure",
+      "coverImage": "Cover Image"
+    },
+    "proLimit": {
+      "reached": "⚠️ You've reached the 5 lottery limit for this month.",
+      "getPro": "⭐ Get Pro →"
+    },
+    "step1": {
+      "titleLabel": "Lottery Title *",
+      "titlePlaceholder": "e.g. Win 100 USDT!",
+      "descLabel": "Description",
+      "descPlaceholder": "Describe your lottery...",
+      "categoryLabel": "Category",
+      "categoryPlaceholder": "Select category...",
+      "next": "Next: Configure →"
+    },
+    "step2": {
+      "priceLabel": "Ticket Price (USDT) *",
+      "pricePlaceholder": "e.g. 10",
+      "maxTicketsLabel": "Max Tickets (optional)",
+      "maxTicketsPlaceholder": "Unlimited",
+      "drawLabel": "Draw Date & Time *",
+      "winnersLabel": "Number of Winners",
+      "place1": "1st Place",
+      "place2": "2nd Place",
+      "place3": "3rd Place",
+      "placeN": "{place}th Place",
+      "total": "Total",
+      "needMore": "(need {remaining}% more)",
+      "infoDraw": "⏱ Draw happens automatically at the scheduled date & time",
+      "infoFees": "💎 Platform fee: 10% · Creator fee: 10% · Prize pool: 80%",
+      "next": "Next: Cover Image →"
+    },
+    "step3": {
+      "coverLabel": "Cover Image (optional)",
+      "coverHint": "Add a picture for your lottery. PNG, JPG, WEBP or GIF · up to 5 MB.",
+      "coverPreviewAlt": "Cover preview",
+      "uploadClick": "Click to upload an image",
+      "uploadDrag": "or drag & drop",
+      "removeImage": "Remove image",
+      "publishHint": "Publishing creates the lottery wallet and makes it live. You can skip the image and add it later.",
+      "uploading": "⏳ Uploading…",
+      "publishing": "⏳ Publishing…",
+      "publish": "Publish Lottery",
+      "noImageNote": "No image selected — it will publish without a cover."
+    },
+    "errors": {
+      "titleRequired": "Title is required",
+      "validPrice": "Enter a valid ticket price",
+      "endDateRequired": "End date is required",
+      "percentSum": "Percentages must sum to 100 (currently {total}%)",
+      "imageFile": "Please choose an image file",
+      "imageSize": "Image must be under 5 MB",
+      "uploadFailed": "Upload failed: {error}",
+      "requestFailed": "Request failed"
+    }
   }
 }
