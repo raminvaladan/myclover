@@ -1,5 +1,7 @@
 # MY CLOVER — Internationalization (i18n) Plan
 
+> 📍 **At-a-glance status + next-batch runbook → [i18n-status.md](./i18n-status.md)** (open that first when resuming).
+
 **Status:** IN PROGRESS — Phases 0/1/2a/2b/2c done (en+fa). **Phase 2 COMPLETE** — every
 user-facing page (public + dashboard + all behind-login: create, pro, profile, messages,
 ChatDrawer, AccountTab, lottery detail + chart + comments) is localized (665 keys).
