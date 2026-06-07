@@ -134,9 +134,11 @@ Winner→中奖者, Prize→奖金, Prize Pool→奖池, Wallet→钱包, Deposi
 ## ▶ NEXT SESSION RUNBOOK — add `ja` + `ko` (batch 9)
 
 > **The CJK font recipe is now proven** (batch 8 wired Noto Sans SC exactly like Heebo/Greek). **ja + ko just
-> repeat it** with Noto Sans JP and Noto Sans KR. **Expect both to be variable fonts** (like Noto Sans SC →
-> no `weight` needed) — but **verify in font-data first** (`webapp/node_modules/next/dist/compiled/@next/font/dist/google/font-data.json`).
-> Translation is the bulk of the work; the font wiring is mechanical (copy the zh-CN edits).
+> repeat it** with Noto Sans JP and Noto Sans KR. **CONFIRMED (session 41, font-data checked): both Noto Sans JP
+> and Noto Sans KR are variable fonts** (weights include `variable`, axis `wght` 100–900) → **no `weight` needed**;
+> subsets are `cyrillic/latin/latin-ext/vietnamese` (no named CJK subset) → use `['latin']`, and Kana/Kanji/Hangul
+> load via unicode-range — **identical to Noto Sans SC**. Translation is the bulk of the work; the font wiring is
+> mechanical (copy the zh-CN edits).
 
 1. `cd webapp`. Copy `messages/en.json` → `messages/ja.json` and `messages/ko.json`. Translate **all 665 keys**;
    keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; USDT/TRON/TRC-20/Pro/Gas stay Latin; **blockchain /
@@ -152,7 +154,7 @@ Winner→中奖者, Prize→奖金, Prize Pool→奖池, Wallet→钱包, Deposi
      const notoKR = Noto_Sans_KR({ subsets: ['latin'], variable: '--font-noto-kr', display: 'swap' })
      // …append ${notoJP.variable} ${notoKR.variable} to the <html className> list
      ```
-     (If font-data shows JP/KR are NOT variable, add `weight: ['400','500','700']`. SC was variable → likely same.)
+     (font-data CONFIRMED JP + KR are variable, session 41 → no `weight`, exactly like Noto Sans SC.)
    - **b. `app/globals.css`** — right after the `[lang="zh-SG"]` rules:
      ```css
      [lang="ja"] body { font-family: var(--font-noto-jp), 'Noto Sans JP', system-ui, sans-serif; }
