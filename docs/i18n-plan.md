@@ -5,14 +5,16 @@ user-facing page (public + dashboard + all behind-login: create, pro, profile, m
 ChatDrawer, AccountTab, lottery detail + chart + comments) is localized (665 keys).
 **Phase 6 IN PROGRESS — batch 1 (`ar`+`he`) SHIPPED** (session 34, 2026-06-07): both files
 at 665 keys, `ENABLED_LOCALES=['en','fa','ar','he']`, Heebo wired for `he` (ar reuses
-Vazirmatn), `[lang]`-keyed fonts in globals.css + auth.css; all gates green (i18n:check +
-ICU parse + build) + live ar/he login screenshots. **NEXT = Phase 6 batch 2 = `de`+`fr`**
-(Latin — no new font). Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
+Vazirmatn), `[lang]`-keyed fonts in globals.css + auth.css; all gates green + live ar/he
+login screenshots. **Batch 2 (`de`+`fr`) SHIPPED** (session 35): both at 665 keys,
+`ENABLED_LOCALES` now 6 (en/fa/ar/he/de/fr), Latin → no font work; gates green + live de/fr
+SSR check (switcher = 6 options). **NEXT = Phase 6 batch 3 = `it`+`ro`** (Latin).
+Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
 ### ▶ Phase 6 checklist (per locale)
-✅ **Batch 1 `ar`+`he` DONE** (session 34) — `ar` reused Vazirmatn, `he` added Heebo;
-this checklist was followed exactly. **Next = batch 2 `de`+`fr`** (Latin → step 3 font
-wiring is a no-op, they use Geist). Per-locale, following the batch order below:
+✅ **Batch 1 `ar`+`he` DONE** (session 34) — `ar` reused Vazirmatn, `he` added Heebo.
+✅ **Batch 2 `de`+`fr` DONE** (session 35) — Latin, step 3 was a no-op (Geist).
+**Next = batch 3 `it`+`ro`** (Latin → no font work). Per-locale, following the batch order below:
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).

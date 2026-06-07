@@ -46,8 +46,8 @@ export const ALL_LOCALES: LocaleMeta[] = [
 ]
 
 // Shipped locales (have a complete messages file). Phase 0 ships en + fa;
-// more are added per docs/i18n-plan.md Phase 6 (batch 1: ar + he).
-export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he'] as const
+// more are added per docs/i18n-plan.md Phase 6 (batch 1: ar + he; batch 2: de + fr).
+export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he', 'de', 'fr'] as const
 export type EnabledLocale = (typeof ENABLED_LOCALES)[number]
 
 export const DEFAULT_LOCALE: EnabledLocale = 'en'

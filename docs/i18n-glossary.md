@@ -93,6 +93,43 @@ shaped per-locale by next-intl. Brand/chain stay Latin (MY CLOVER, USDT, TRON, T
 uses `one/other` (its `two`/`many` fall back to the `other` plural form). Branches start with
 a non-Latin word or `#` so `i18n:check`'s var-regex never miscounts them.
 
+## German (de) & French (fr) — frozen terms (added session 35, batch 2)
+
+**Tone — German (de):** informal **«du»** (the modern German fintech/app norm — N26,
+Trade Republic — and it fits the playful English voice). Clear, friendly, trustworthy.
+**Tone — French (fr):** formal **«vous»** (standard professional French UI). **Both:**
+Western digits; brand/chain stay Latin (MY CLOVER, USDT, TRON, TRC-20); arrows NOT flipped
+(Latin LTR); plural is simple `one/other` (correct for both — fr `one`={0,1}). No new font:
+both use Geist (no `layout.tsx`/CSS change).
+
+| English | Deutsch (de) | Français (fr) |
+|---|---|---|
+| Lottery / Lotteries | Lotterie / Lotterien | Loterie / Loteries |
+| Ticket | Ticket | Ticket |
+| Winner | Gewinner | Gagnant |
+| **Prize** (disambig.) | **Gewinn** | **Lot** |
+| **Prize Pool** | **Gewinnpool** | **Cagnotte** |
+| **Price** (disambig.) | **Preis** | **Prix** |
+| Wallet | Wallet | Portefeuille |
+| Balance | Guthaben | Solde |
+| Deposit | Einzahlung | Dépôt |
+| Withdraw / Withdrawal | Auszahlung | Retrait |
+| Refund | Rückerstattung | Remboursement |
+| Fee | Gebühr | Frais |
+| Platform / Network fee | Plattformgebühr / Netzwerkgebühr | Frais de plateforme / Frais de réseau |
+| Host / Creator | Gastgeber / Ersteller | Hôte / Créateur |
+| Referral | Empfehlung | Parrainage |
+| On-chain | on-chain | on-chain |
+| Subscription | Abo | Abonnement |
+| Pro (plan name) | Pro | Pro |
+| Notification | Benachrichtigung | Notification |
+| Account | Konto | Compte |
+| Dashboard | Dashboard | Tableau de bord |
+| Draw / Drawing (status) | Ziehung / Ziehung läuft | Tirage / Tirage en cours |
+
+**prize ≠ price:** German "Preis" means *both*, so prize is frozen as **Gewinn** to keep them
+distinct. French "prix" also means both, so prize is **Lot** and the pool is **Cagnotte**.
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.
