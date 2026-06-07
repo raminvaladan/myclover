@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Geist, Vazirmatn, Heebo, Noto_Sans, Noto_Sans_SC } from 'next/font/google'
+import { Geist, Vazirmatn, Heebo, Noto_Sans, Noto_Sans_SC, Noto_Sans_JP, Noto_Sans_KR } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import './globals.css'
@@ -16,6 +16,10 @@ const notoGreek = Noto_Sans({ subsets: ['greek'], variable: '--font-noto-greek',
 // Noto Sans SC covers Simplified Chinese (zh-CN + zh-SG). It's a variable font (no explicit
 // weight needed); the Hanzi load via unicode-range — there is no named CJK `subsets` value.
 const notoSC = Noto_Sans_SC({ subsets: ['latin'], variable: '--font-noto-sc', display: 'swap' })
+// Noto Sans JP covers Japanese (ja); Noto Sans KR covers Korean (ko). Both are variable fonts
+// (verified — no explicit weight); Kana/Kanji/Hangul load via unicode-range (same as Noto Sans SC).
+const notoJP = Noto_Sans_JP({ subsets: ['latin'], variable: '--font-noto-jp', display: 'swap' })
+const notoKR = Noto_Sans_KR({ subsets: ['latin'], variable: '--font-noto-kr', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'MY CLOVER — Host Lotteries. Build Fortune.',
@@ -32,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // UI rewrite (see docs/i18n-plan.md). The right webfont per script is picked by
   // `lang` in CSS (fa/ar → Vazirmatn, he → Heebo).
   return (
-    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable} ${heebo.variable} ${notoGreek.variable} ${notoSC.variable}`}>
+    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable} ${heebo.variable} ${notoGreek.variable} ${notoSC.variable} ${notoJP.variable} ${notoKR.variable}`}>
       <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}

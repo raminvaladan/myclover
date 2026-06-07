@@ -411,6 +411,54 @@ plural category; branches start with `#`). **CJK loanwords:** unlike the alphabe
 
 **Confidence:** `zh-CN` 🟢 high; `zh-SG` 🟢 high (Singapore lexical set applied; a native SG review is a nice-to-have).
 
+## Japanese (ja) & Korean (ko) — frozen terms (added session 42, batch 9)
+
+**Tone (frozen):** both **formal/polite** (matches the ru/uk/bg/el/zh precedent). **ja** = polite
+**ですます調 (teineigo)** — verbs end です/ます (サインインしています…), the standard app/finance
+register; address the user as あなた. **ko** = formal **합니다체 / 존댓말** — sentence enders -습니다/-세요
+(로그인하세요, 환영합니다), the trust register for Korean finance/SaaS UI; address the user as 여러분.
+**Plurals:** both **`other`-only** (ja & ko each have one CLDR plural category, like Chinese; branches
+start with `#` or a non-Latin word so `i18n:check`'s var-regex never miscounts). **CJK loanwords:** like
+Chinese (and unlike the alphabetic locales), both **localize** the chain words — blockchain → ja
+ブロックチェーン / ko 블록체인, on-chain → ja オンチェーン / ko 온체인. `USDT` / `TRON` / `TRC-20` /
+`TRX` / `MY CLOVER` / `Pro` / `Gas` / `Tronscan` / `App Store` / `Google Play` stay Latin.
+
+**Fonts:** each loads its own variable Noto family — **ja → `Noto_Sans_JP`**, **ko → `Noto_Sans_KR`**
+(both confirmed variable → no explicit `weight`; `subsets:['latin']`, Kana/Kanji/Hangul via unicode-range;
+same recipe as Noto Sans SC). Wired in `app/layout.tsx` (vars `--font-noto-jp` / `--font-noto-kr`) +
+`[lang="ja"]`/`[lang="ko"]` rules in `globals.css` (body + `.lp`) and `auth.css` (`.au` + `em{font-style:normal}`).
+
+| English | 日本語 (ja) | 한국어 (ko) |
+|---|---|---|
+| Lottery / Lotteries | 抽選 | 추첨 |
+| Ticket | チケット | 티켓 |
+| Winner | 当選者 | 당첨자 |
+| **Prize** | **賞金** | **상금** |
+| **Prize Pool** | **賞金プール** | **상금 풀** |
+| **Price** | **料金 / 価格** | **요금 / 가격** |
+| Wallet | ウォレット | 지갑 |
+| Balance | 残高 | 잔액 |
+| Deposit | 入金 | 입금 |
+| Withdraw / Withdrawal | 出金 | 출금 |
+| Refund | 返金 | 환불 |
+| Fee | 手数料 | 수수료 |
+| Platform / Network fee | プラットフォーム手数料 / ネットワーク手数料 | 플랫폼 수수료 / 네트워크 수수료 |
+| Host (organizer) / Creator | 主催者 | 주최자 |
+| Referral (code) | 紹介（コード） | 추천 (코드) |
+| On-chain | オンチェーン | 온체인 |
+| Subscription | サブスクリプション | 구독 |
+| Pro (plan name) | Pro | Pro |
+| Notification | 通知 | 알림 |
+| Account | アカウント | 계정 |
+| Username / Password | ユーザー名 / パスワード | 사용자 이름 / 비밀번호 |
+| Dashboard | ダッシュボード | 대시보드 |
+| Draw / Drawing (status) | 抽選 / 抽選中 | 추첨 / 추첨 중 |
+| Blockchain / On-chain | ブロックチェーン / オンチェーン | 블록체인 / 온체인 |
+
+**Note:** both collapse "Host" and "Creator" to a single natural term (ja 主催者 / ko 주최자 = organizer),
+matching how the platform's creator *is* the host (zh kept them split as 主办方/创建者). **Confidence:**
+`ja` 🟢 high; `ko` 🟢 high (native review a nice-to-have for marketing-voice nuance on the landing page).
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.
