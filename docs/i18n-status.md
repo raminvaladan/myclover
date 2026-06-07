@@ -137,22 +137,67 @@ Latin; blockchain→блокчейн. Gates green: `i18n:check` (13×665) + `nex
 
 ## ▶ NEXT SESSION RUNBOOK — add `bg` + `el` (batch 7)
 
-1. `cd webapp`. Copy `messages/en.json` → `messages/bg.json` and `messages/el.json`. Translate **all 665
-   keys** per the glossary; keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; brand/USDT/TRON Latin.
-2. **Plurals:** both **`one/other`** (Bulgarian + Greek are 2-form CLDR). Branches start with `#`.
-3. **Tone:** confirm with Ramin (bg/el modern app register) and freeze in `i18n-glossary.md`.
-4. Add `'bg','el'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
-5. **Font:** **`bg` is Cyrillic → already covered by Geist `cyrillic`** (added batch 6), no font work.
-   **`el` (Greek) has NO Geist subset** → load **Noto Sans** (`subsets:['greek']`) in `app/layout.tsx`
-   with a `--font-noto-greek` CSS var + a `[lang="el"]` rule in `globals.css`/`auth.css` — **same pattern as
-   Heebo for `he`**.
-6. Gates: `npm run i18n:check` (green) + `npm run build` (clean). Optional live `next start` SSR check
-   (worth it for `el` to confirm the Greek font actually loads).
-7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (bg/el terms),
-   memory `i18n-initiative`. Commit per batch.
+> **`bg` (Bulgarian) is the easy half** — Cyrillic, reuses the Geist `cyrillic` subset (added batch 6), zero
+> font work. **`el` (Greek) is the real work of this batch:** Geist has **no `greek` subset**, so Greek needs
+> its own webfont wired exactly the way Heebo was wired for `he` (3 files). Do `el` carefully.
 
-**After bg/el:** `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka` (each non-Latin loads its Noto family). **`vi`
-still pending a dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans `vietnamese`).
+1. `cd webapp`. Copy `messages/en.json` → `messages/bg.json` and `messages/el.json`. Translate **all 665
+   keys** per the glossary; keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; brand/USDT/TRON/`on-chain`
+   stay Latin; `blockchain` → bg «блокчейн», el «blockchain» (Greek keeps the Latin loanword, or «μπλοκτσέιν» — confirm).
+2. **Plurals:** both **`one/other`** (Bulgarian + Greek are 2-form CLDR; `one`=1). Every plural branch starts
+   with `#` so `i18n:check` doesn't miscount. (Much simpler than ru/uk's 4-form.)
+3. **Tone:** **ask Ramin first** and freeze in `i18n-glossary.md` before translating. Precedent so far —
+   formal: fr/ro/pt-PT/ru/uk; informal: de/it/tr/es/pt-BR. (el typically uses formal πληθυντικός ευγενείας for
+   finance; bg formal «Вие» or informal «ти» both common.) Seed term tables at the bottom of this runbook.
+4. Add `'bg','el'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
+5. **Font — `bg` = nothing to do** (Geist `cyrillic` already covers it). **`el` = wire Noto Sans (greek),
+   mirroring Heebo — 3 edits:**
+   - **a. `app/layout.tsx`** — add the import, a font const, and the html class var:
+     ```ts
+     import { Geist, Vazirmatn, Heebo, Noto_Sans } from 'next/font/google'
+     // Noto Sans covers Greek (el) — Geist has no greek subset.
+     const notoGreek = Noto_Sans({ subsets: ['greek'], variable: '--font-noto-greek', display: 'swap' })
+     // …then append ${notoGreek.variable} inside the <html className={`… ${heebo.variable}`}> list
+     ```
+     (If `next/font` demands an explicit weight for Noto_Sans, add `weight: ['400','500','600','700']`.)
+   - **b. `app/globals.css`** — right after the `[lang="he"] body` / `.lp` rules:
+     ```css
+     [lang="el"] body { font-family: var(--font-noto-greek), 'Noto Sans', Tahoma, system-ui, sans-serif; }
+     [lang="el"] .lp, [lang="el"] .lp * { font-family: var(--font-noto-greek), 'Noto Sans', Tahoma, sans-serif !important; }
+     ```
+   - **c. `app/(auth)/auth.css`** — right after the `[lang="he"]` block:
+     ```css
+     [lang="el"] .au, [lang="el"] .au-title, [lang="el"] .au-brand-name { font-family:var(--font-noto-greek),'Noto Sans',Tahoma,sans-serif }
+     [lang="el"] .au-title em { font-style:normal }
+     ```
+6. Gates: `npm run i18n:check` (green, 15×665) + `npm run build` (clean) + the formatjs ICU-parse one-liner
+   (see batch 6). **Do a live `next start` SSR check for `el`** — confirm Greek text actually renders in Noto
+   Sans (not a system fallback) on `/login` and the landing page.
+7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (bg/el terms),
+   memory `i18n-initiative`. Commit per batch (push if Ramin asks).
+
+**Seed terms to freeze while translating (confirm — `el` especially needs a native eye):**
+| EN | Български (bg) | Ελληνικά (el) |
+|---|---|---|
+| Lottery / Lotteries | Лотария / Лотарии | Λαχείο / Λαχεία (or Λοταρία) |
+| Ticket | Билет | Λαχνός (or Εισιτήριο) |
+| Winner | Победител | Νικητής |
+| Prize / Prize Pool | Награда / Награден фонд | Έπαθλο / Συνολικά έπαθλα |
+| Price | Цена | Τιμή |
+| Wallet | Портфейл | Πορτοφόλι |
+| Balance | Баланс | Υπόλοιπο |
+| Deposit / Withdrawal | Депозит / Теглене | Κατάθεση / Ανάληψη |
+| Fee | Такса | Προμήθεια |
+| Host / Creator | Организатор / Създател | Διοργανωτής / Δημιουργός |
+| Referral | Реферал (код) | Παραπομπή (κωδικός) |
+| Subscription | Абонамент | Συνδρομή |
+| Notification | Известие | Ειδοποίηση |
+| Account / Dashboard | Акаунт / Табло | Λογαριασμός / Πίνακας |
+| Draw / Drawing (status) | Теглене / Тегли се | Κλήρωση / Σε κλήρωση |
+
+**After bg/el:** `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka` (each non-Latin loads its own Noto family, same
+3-file pattern as Greek here). **`vi` still pending a dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans
+`vietnamese`).
 
 ---
 
