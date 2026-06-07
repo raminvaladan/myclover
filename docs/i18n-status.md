@@ -26,19 +26,19 @@
 | `es` | Spanish (LatAm, unified) | 6 · batch 4 | Latin · Geist | ✅ live |
 | `pt-BR` | Portuguese (Brazil) | 6 · batch 5 | Latin · Geist | ⬜ **NEXT** |
 | `pt-PT` | Portuguese (Portugal) | 6 · batch 5 | Latin · Geist | ⬜ **NEXT** |
-| `vi` | Vietnamese | 6 · deferred | Vietnamese subset · **needs dedicated font** (Geist lacks it) | ⬜ deferred |
-| `ru` | Russian | 6 · batch 7 | Cyrillic · font TBD ⚠ | ⬜ pending |
-| `uk` | Ukrainian | 6 · batch 7 | Cyrillic · font TBD ⚠ | ⬜ pending |
-| `bg` | Bulgarian | 6 · batch 8 | Cyrillic · font TBD ⚠ | ⬜ pending |
-| `el` | Greek | 6 · batch 8 | Greek · Noto Sans (load) | ⬜ pending |
-| `zh-CN` | Chinese (Simplified) | 6 · batch 9 | CJK · Noto Sans SC (load) | ⬜ pending |
-| `zh-TW` | Chinese (Traditional) | 6 · batch 9 | CJK · Noto Sans TC (load) | ⬜ pending |
-| `ja` | Japanese | 6 · batch 10 | CJK · Noto Sans JP (load) | ⬜ pending |
-| `ko` | Korean | 6 · batch 10 | CJK · Noto Sans KR (load) | ⬜ pending |
-| `th` | Thai | 6 · batch 11 | Thai · Noto Sans Thai (load) | ⬜ pending |
-| `hi` | Hindi | 6 · batch 11 | Devanagari · Noto Sans (load) | ⬜ pending |
-| `hy` | Armenian | 6 · batch 12 | Armenian · Noto Sans (load) | ⬜ pending |
-| `ka` | Georgian | 6 · batch 12 | Georgian · Noto Sans (load) | ⬜ pending |
+| `ru` | Russian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ pending |
+| `uk` | Ukrainian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ pending |
+| `bg` | Bulgarian | 6 · batch 7 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ pending |
+| `el` | Greek | 6 · batch 7 | Greek · Noto Sans (load — Geist has no greek) | ⬜ pending |
+| `zh-CN` | Chinese (Simplified) | 6 · batch 8 | CJK · Noto Sans SC (load) | ⬜ pending |
+| `zh-TW` | Chinese (Traditional) | 6 · batch 8 | CJK · Noto Sans TC (load) | ⬜ pending |
+| `ja` | Japanese | 6 · batch 9 | CJK · Noto Sans JP (load) | ⬜ pending |
+| `ko` | Korean | 6 · batch 9 | CJK · Noto Sans KR (load) | ⬜ pending |
+| `th` | Thai | 6 · batch 10 | Thai · Noto Sans Thai (load) | ⬜ pending |
+| `hi` | Hindi | 6 · batch 10 | Devanagari · Noto Sans (load) | ⬜ pending |
+| `hy` | Armenian | 6 · batch 11 | Armenian · Noto Sans (load) | ⬜ pending |
+| `ka` | Georgian | 6 · batch 11 | Georgian · Noto Sans (load) | ⬜ pending |
+| `vi` | Vietnamese | 6 · batch 12 (deferred) | Vietnamese · dedicated font (Be Vietnam Pro / Noto) | ⬜ deferred |
 
 Remaining batch order: **`pt-BR+pt-PT`** → `ru+uk` → `bg+el` → `zh-CN+zh-TW` →
 `ja+ko` → `th+hi` → `hy+ka`. **`vi` deferred** (needs a dedicated Vietnamese webfont — Geist has no

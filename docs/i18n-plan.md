@@ -139,8 +139,9 @@ translation matters more than speed.
 | **6 — Scale languages** | Add remaining languages 2-at-a-time, grouped by script, each through the validation gate + per-locale screenshot | All 25 locales live |
 
 ### Phase 6 batch order (paired by writing system)
-`ar+he` → `de+fr` → `it+ro` → `tr+vi` → `pt-BR+pt-PT` → `es` → `ru+uk` → `bg+el` →
-`zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka`
+Done: `ar+he` → `de+fr` → `it+ro` → **`tr+es`** (batch 4 — `vi` was swapped out for `es`).
+Remaining: **`pt-BR+pt-PT`** → `ru+uk` → `bg+el` → `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka`,
+then **`vi`** (deferred — needs a dedicated Vietnamese font; Geist has no `vietnamese` subset).
 
 ## 6. Font loading strategy
 
