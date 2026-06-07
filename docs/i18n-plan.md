@@ -2,8 +2,22 @@
 
 **Status:** IN PROGRESS — Phases 0/1/2a/2b/2c done (en+fa). **Phase 2 COMPLETE** — every
 user-facing page (public + dashboard + all behind-login: create, pro, profile, messages,
-ChatDrawer, AccountTab, lottery detail + chart + comments) is localized (665 keys). Next:
-Phase 3 (admin) or Phase 6 (more languages).
+ChatDrawer, AccountTab, lottery detail + chart + comments) is localized (665 keys).
+**NEXT = Phase 6 (scale languages).** Phase 3 (admin) is **DEFERRED at Ramin's request**
+(2026-06-07) — do it later, after more languages ship.
+
+### ▶ Phase 6 kickoff checklist (do this next session)
+Per-locale, following the batch order below (first batch = `ar+he`):
+1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
+   glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
+   branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).
+2. Add `<code>` to `ENABLED_LOCALES` in `webapp/i18n/config.ts` (the switcher grows automatically).
+3. **Font wiring for non-Latin scripts** (app is LTR-only; font is keyed on `lang`, NOT `dir`):
+   add a `[lang="<code>"] body, [lang="<code>"] .lp, …` rule in `globals.css` (+ auth pages in
+   `auth.css`). `ar`→Vazirmatn (already loaded for fa — reuse), `he`→**Heebo** (NOT yet loaded —
+   add a `next/font` import in `app/layout.tsx` + CSS var like `--font-vazir`). CJK/Thai/etc.
+   in later batches each need their Noto family loaded the same way.
+4. Gate: `cd webapp && npm run i18n:check` (green) **and** `npm run build` (clean). Commit per batch.
 **Created:** 2026-06-06 (session 32)
 **Owner:** Ramin + Claude
 **Scope:** `webapp/` **and its admin panel only**. The mobile app (`apps/mobile/`) and
