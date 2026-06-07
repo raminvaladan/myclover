@@ -273,6 +273,56 @@ work**. Plural `one/other` for both (`one`=1). All plural branches start with `#
 **prize ≠ price:** Portuguese distinguishes them natively (Prêmio/Prémio ≠ Preço), so no de/fr-style
 workaround is needed. **Confidence:** `pt-BR` 🟢 high; `pt-PT` 🟢 high (formal register per Ramin).
 
+## Russian (ru) & Ukrainian (uk) — frozen terms (added session 39, batch 6)
+
+**Tone — both formal** (Ramin's call): ru **«вы»**, uk **«ви»** — 2nd-person-plural verbs & imperatives
+(ru Войдите/Создайте/Сохраните; uk Увійдіть/Створіть/Збережіть), the trust register for finance UI (pairs with
+fr=vous, ro=dumneavoastră, pt-PT). **Both:** Western digits; brand/chain stay Latin; `on-chain` stays Latin;
+`blockchain`→блокчейн; arrows NOT flipped; Pro stays "Pro".
+
+**Font:** Cyrillic → **`'cyrillic'` added to the Geist `subsets`** in `app/layout.tsx`
+(`['latin','latin-ext','cyrillic']`) — no Noto, no `[lang]` rule (Geist is the body default).
+
+**Plurals — CLDR 4-form `one/few/many/other`** (all 13 ICU plural strings):
+- **ru:** one = 1,21,31… ; few = 2–4,22–24… (genitive singular «2 билета») ; many = 0,5–20… (genitive plural
+  «5 билетов») ; other = fractions (genitive singular, == few form).
+- **uk:** one = 1,21… ; few = 2–4 (nominative plural «2 квитки») ; many = 0,5–20… (genitive plural «5 квитків») ;
+  other = fractions (genitive singular «1,5 квитка»). So **uk few ≠ other** (unlike ru).
+- Binary paired keys (`inPlay`/`total`/`wins` `One`/`Other`, picked in JS by `===1`) → `Other` uses the genitive
+  plural (the best single form for a 2-way split).
+- **uk apostrophe = typographic `’` (U+2019), NOT ASCII `'`** — ASCII `'` is ICU's quote/escape char and can
+  break parsing inside messages with `{vars}`.
+
+| English | Русский (ru) | Українська (uk) |
+|---|---|---|
+| Lottery / Lotteries | Лотерея / Лотереи | Лотерея / Лотереї |
+| Ticket | Билет | Квиток |
+| Winner | Победитель | Переможець |
+| **Prize** | **Приз** | **Приз** |
+| **Prize Pool** | **Призовой фонд** | **Призовий фонд** |
+| **Prize Won** (tx) | **Выигрыш** | **Виграш** |
+| **Price** | **Цена** | **Ціна** |
+| Wallet | Кошелёк | Гаманець |
+| Balance | Баланс | Баланс |
+| Deposit | Пополнение | Поповнення |
+| Withdraw / Withdrawal | Вывод | Виведення |
+| Refund | Возврат | Повернення |
+| Fee | Комиссия | Комісія |
+| Platform / Network fee | Комиссия платформы / сети | Комісія платформи / мережі |
+| Host (organizer) / Creator | Организатор / Создатель | Організатор / Творець |
+| Referral | Реферальный (код) | Реферальний (код) |
+| On-chain | on-chain | on-chain |
+| Subscription | Подписка | Підписка |
+| Pro (plan name) | Pro | Pro |
+| Notification | Уведомление | Сповіщення |
+| Account | Аккаунт | Акаунт |
+| Username | Имя пользователя | Ім’я користувача |
+| Password | Пароль | Пароль |
+| Dashboard | Панель | Панель |
+| Draw / Drawing (status) | Розыгрыш | Розіграш |
+
+**Confidence:** `ru` 🟢 high; `uk` 🟢 high.
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.

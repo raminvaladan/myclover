@@ -5,8 +5,8 @@
 > frozen terms = [i18n-glossary.md](./i18n-glossary.md). LTR-only — **never** add
 > `dir="rtl"` / `[dir="rtl"]` (RTL layout was dropped; see plan banner).
 
-**Last updated:** 2026-06-07 (session 38) · **Progress: 12 / 25 locales live (48%)** ·
-**NEXT = Phase 6 batch 6 = `ru` + `uk`** (Cyrillic — Geist has `cyrillic` subset) · `vi` deferred (Geist has no `vietnamese` subset)
+**Last updated:** 2026-06-07 (session 39) · **Progress: 14 / 25 locales live (56%)** ·
+**NEXT = Phase 6 batch 7 = `bg` + `el`** (bg Cyrillic via Geist; el Greek needs Noto Sans) · `vi` deferred (Geist has no `vietnamese` subset)
 
 ---
 
@@ -26,10 +26,10 @@
 | `es` | Spanish (LatAm, unified) | 6 · batch 4 | Latin · Geist | ✅ live |
 | `pt-BR` | Portuguese (Brazil) | 6 · batch 5 | Latin · Geist | ✅ live |
 | `pt-PT` | Portuguese (Portugal) | 6 · batch 5 | Latin · Geist | ✅ live |
-| `ru` | Russian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ **NEXT** |
-| `uk` | Ukrainian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ **NEXT** |
-| `bg` | Bulgarian | 6 · batch 7 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ pending |
-| `el` | Greek | 6 · batch 7 | Greek · Noto Sans (load — Geist has no greek) | ⬜ pending |
+| `ru` | Russian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset) | ✅ live |
+| `uk` | Ukrainian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset) | ✅ live |
+| `bg` | Bulgarian | 6 · batch 7 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ **NEXT** |
+| `el` | Greek | 6 · batch 7 | Greek · Noto Sans (load — Geist has no greek) | ⬜ **NEXT** |
 | `zh-CN` | Chinese (Simplified) | 6 · batch 8 | CJK · Noto Sans SC (load) | ⬜ pending |
 | `zh-TW` | Chinese (Traditional) | 6 · batch 8 | CJK · Noto Sans TC (load) | ⬜ pending |
 | `ja` | Japanese | 6 · batch 9 | CJK · Noto Sans JP (load) | ⬜ pending |
@@ -40,9 +40,9 @@
 | `ka` | Georgian | 6 · batch 11 | Georgian · Noto Sans (load) | ⬜ pending |
 | `vi` | Vietnamese | 6 · batch 12 (deferred) | Vietnamese · dedicated font (Be Vietnam Pro / Noto) | ⬜ deferred |
 
-Remaining batch order: **`ru+uk`** → `bg+el` → `zh-CN+zh-TW` →
+Remaining batch order: **`bg+el`** → `zh-CN+zh-TW` →
 `ja+ko` → `th+hi` → `hy+ka`. **`vi` deferred** (needs a dedicated Vietnamese webfont — Geist has no
-`vietnamese` subset; fold into a later font-loading batch). (`es` was pulled forward into batch 4; `pt-BR+pt-PT` shipped in batch 5.)
+`vietnamese` subset; fold into a later font-loading batch). (`es` pulled forward into batch 4; `pt-BR+pt-PT` shipped in batch 5; `ru+uk` in batch 6.)
 
 ---
 
@@ -60,9 +60,9 @@ namespaces `common`/`nav`/`header`/`status`/`tx`/`login`/`register`/`landing`/`d
 `statsChart`/`comments`. Pages: landing, login, register, dashboard, create, pro,
 u/[username], messages+ChatDrawer, AccountTab, lottery/[id]+chart+comments.
 
-**Locales live (12):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
+**Locales live (14):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
 `de`+`fr` (batch 2, commit `a90dd4d`); `it`+`ro` (batch 3); `tr`+`es` (batch 4, `vi` swapped out);
-`pt-BR`+`pt-PT` (batch 5). All pushed to `origin/master`.
+`pt-BR`+`pt-PT` (batch 5); `ru`+`uk` (batch 6). All pushed to `origin/master`.
 
 **Key decisions locked:** RTL layout DROPPED → LTR-only, translate-in-place, font keyed on
 `lang` not `dir`. Brand/USDT/TRON/TRC-20 stay Latin. Western digits (for now). Arrows not
@@ -77,7 +77,7 @@ reuse Geist later. **`vi` dropped from batch 4** (Geist lacks `vietnamese` subse
 
 ## ⬜ What's REMAINING
 
-**Phase 6 — 15 locales left** (batches 5–12 above + deferred `vi`). Each: copy `en.json` → `<code>.json`,
+**Phase 6 — 11 locales left** (batches 7–12 above + deferred `vi`). Each: copy `en.json` → `<code>.json`,
 translate 665 keys per glossary, add to `ENABLED_LOCALES`, wire font only if non-Latin,
 run gates, commit + push per batch.
 
@@ -121,25 +121,38 @@ distinguished by spelling + vocabulary + grammar register, not conjugation. Gate
 
 ---
 
-## ▶ NEXT SESSION RUNBOOK — add `ru` + `uk` (batch 6, Cyrillic)
+## ✅ batch 6 DONE (ru + uk) — session 39
 
-1. `cd webapp`. Copy `messages/en.json` → `messages/ru.json` and `messages/uk.json`. Translate **all 665
+Shipped `messages/ru.json` + `uk.json` (665 keys each, in sync). **Cyrillic → added `'cyrillic'` to the Geist
+`subsets`** in `app/layout.tsx` (now `['latin','latin-ext','cyrillic']`) — no Noto, no `[lang]` rule (Geist is
+body default). **Tone (frozen): both formal — ru «вы», uk «ви»** (Ramin's call; 2nd-person-plural imperatives:
+ru Войдите/Создайте, uk Увійдіть/Створіть). **Plurals = CLDR 4-form `one/few/many/other`** for all 13 ICU
+plural strings (ru: few==other==genitive-singular; uk: few=nominative-plural, other=genitive-singular). The
+binary paired keys (`inPlay/total/wins` `One`/`Other`, picked in JS by `===1`) use genitive plural for `Other`.
+**uk apostrophe = typographic `’` (U+2019), NOT ASCII `'`** (ASCII `'` is ICU's escape char). on-chain stays
+Latin; blockchain→блокчейн. Gates green: `i18n:check` (13×665) + `next build` clean + **formatjs ICU parse of
+674 strings × 5 locales = 0 errors**.
+
+---
+
+## ▶ NEXT SESSION RUNBOOK — add `bg` + `el` (batch 7)
+
+1. `cd webapp`. Copy `messages/en.json` → `messages/bg.json` and `messages/el.json`. Translate **all 665
    keys** per the glossary; keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; brand/USDT/TRON Latin.
-2. **Plurals:** Russian + Ukrainian use CLDR **`one/few/many/other`** (4 categories) — NOT `one/other`
-   (1 / 2–4 / 5–20 / fractional). Fill all four branches per plural string; start each branch with `#`
-   so `i18n:check` doesn't miscount.
-3. **Tone:** modern consumer app — informal/neutral "ты"/"ти" register is usual; confirm with Ramin and
-   freeze in `i18n-glossary.md`.
-4. Add `'ru','uk'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
-5. **Font:** Cyrillic → **Geist HAS a `cyrillic` subset** (verified). Add `'cyrillic'` to the Geist
-   `subsets` array in `app/layout.tsx` (same one-line change as `latin-ext` for ro) — **no Noto needed**.
-6. Gates: `npm run i18n:check` (green) + `npm run build` (clean). Optional live `next start` SSR check.
-7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (ru/uk terms),
+2. **Plurals:** both **`one/other`** (Bulgarian + Greek are 2-form CLDR). Branches start with `#`.
+3. **Tone:** confirm with Ramin (bg/el modern app register) and freeze in `i18n-glossary.md`.
+4. Add `'bg','el'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
+5. **Font:** **`bg` is Cyrillic → already covered by Geist `cyrillic`** (added batch 6), no font work.
+   **`el` (Greek) has NO Geist subset** → load **Noto Sans** (`subsets:['greek']`) in `app/layout.tsx`
+   with a `--font-noto-greek` CSS var + a `[lang="el"]` rule in `globals.css`/`auth.css` — **same pattern as
+   Heebo for `he`**.
+6. Gates: `npm run i18n:check` (green) + `npm run build` (clean). Optional live `next start` SSR check
+   (worth it for `el` to confirm the Greek font actually loads).
+7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (bg/el terms),
    memory `i18n-initiative`. Commit per batch.
 
-**After ru/uk:** `bg+el` (bg Cyrillic via Geist; **el Greek needs Noto Sans** — Geist has no greek subset) →
-`zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka` (each non-Latin loads its Noto family). **`vi` still pending a
-dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans `vietnamese`).
+**After bg/el:** `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka` (each non-Latin loads its Noto family). **`vi`
+still pending a dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans `vietnamese`).
 
 ---
 
@@ -154,12 +167,16 @@ dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans `vietnamese`).
   usuário/utilizador, hospedar/alojar, compartilhar/partilhar, senha/palavra-passe, recursos/funcionalidades,
   baixar/transferir…), and **grammar** (BR gerund «Carregando…» vs PT «a+inf» «A carregar…»; PT
   article+possessive «a sua conta», «para si/lhe»). Full contrast table in the batch-5 DONE block above.
+- **Russian + Ukrainian (batch 6) — ✅ DONE (session 39):** both formal (ru «вы», uk «ви»); **`'cyrillic'`
+  added to Geist `subsets`** (no Noto); **4-form CLDR plural `one/few/many/other`** on all 13 ICU plural strings;
+  binary paired keys use genitive plural for `Other`; **uk uses typographic apostrophe `’` not ASCII `'`** (ICU
+  escape char). ICU-parse verified (0 errors). See the batch-6 DONE block above.
 - **Vietnamese — ⛔ DEFERRED (session 37):** confirmed Geist has **no `vietnamese` subset** (only
   cyrillic/latin/latin-ext via next font-data), so stacked tone marks fall back to a system font. Needs a
   dedicated vi font (Be Vietnam Pro / Noto Sans `vietnamese`) keyed by `[lang="vi"]` before shipping.
-- **Cyrillic now VERIFIED / Greek still needs Noto:** Geist **does** ship a `cyrillic` subset (next font-data,
-  session 37) → `ru`/`uk`/`bg` can reuse Geist (add `'cyrillic'` to `subsets`, like `latin-ext`). **`el` (Greek)
-  has NO Geist subset** → load **Noto Sans** (greek) with a `[lang="el"]` rule, like Heebo for `he`.
+- **Cyrillic DONE / Greek still needs Noto:** `'cyrillic'` is now in the Geist `subsets` (added session 39 for
+  ru/uk) → **`bg` reuses it with zero font work**. **`el` (Greek) has NO Geist subset** → load **Noto Sans**
+  (greek) with a `[lang="el"]` rule, like Heebo for `he`.
 - **CJK/Thai/Devanagari/Armenian/Georgian (batches 9–12):** each needs its **Noto family**
   loaded in `layout.tsx` (`next/font` import + CSS var + `[lang]` rule) — same pattern as Heebo.
 - **Ordinals:** `placeLabel` (lottery place 1st/2nd/…) is implemented only for `en`+`fa`; other
