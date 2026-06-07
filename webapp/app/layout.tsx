@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Geist, Vazirmatn, Heebo, Noto_Sans, Noto_Sans_SC, Noto_Sans_JP, Noto_Sans_KR } from 'next/font/google'
+import { Geist, Vazirmatn, Heebo, Noto_Sans, Noto_Sans_SC, Noto_Sans_JP, Noto_Sans_KR, Noto_Sans_Thai, Noto_Sans_Devanagari } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import './globals.css'
@@ -20,6 +20,10 @@ const notoSC = Noto_Sans_SC({ subsets: ['latin'], variable: '--font-noto-sc', di
 // (verified — no explicit weight); Kana/Kanji/Hangul load via unicode-range (same as Noto Sans SC).
 const notoJP = Noto_Sans_JP({ subsets: ['latin'], variable: '--font-noto-jp', display: 'swap' })
 const notoKR = Noto_Sans_KR({ subsets: ['latin'], variable: '--font-noto-kr', display: 'swap' })
+// Noto Sans Thai (th) + Noto Sans Devanagari (hi). Both variable fonts (no explicit weight);
+// unlike the CJK fonts these expose NAMED subsets ('thai' / 'devanagari'), so load those directly.
+const notoThai = Noto_Sans_Thai({ subsets: ['thai'], variable: '--font-noto-thai', display: 'swap' })
+const notoDeva = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-noto-deva', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'MY CLOVER — Host Lotteries. Build Fortune.',
@@ -36,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // UI rewrite (see docs/i18n-plan.md). The right webfont per script is picked by
   // `lang` in CSS (fa/ar → Vazirmatn, he → Heebo).
   return (
-    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable} ${heebo.variable} ${notoGreek.variable} ${notoSC.variable} ${notoJP.variable} ${notoKR.variable}`}>
+    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable} ${heebo.variable} ${notoGreek.variable} ${notoSC.variable} ${notoJP.variable} ${notoKR.variable} ${notoThai.variable} ${notoDeva.variable}`}>
       <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}

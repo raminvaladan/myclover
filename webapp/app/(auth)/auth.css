@@ -41,6 +41,12 @@
 [lang="ko"] .au,
 [lang="ko"] .au-title,
 [lang="ko"] .au-brand-name { font-family:var(--font-noto-kr),'Noto Sans KR',sans-serif }
+[lang="th"] .au,
+[lang="th"] .au-title,
+[lang="th"] .au-brand-name { font-family:var(--font-noto-thai),'Noto Sans Thai',sans-serif }
+[lang="hi"] .au,
+[lang="hi"] .au-title,
+[lang="hi"] .au-brand-name { font-family:var(--font-noto-deva),'Noto Sans Devanagari',sans-serif }
 [lang="fa"] .au-title em,
 [lang="ar"] .au-title em,
 [lang="he"] .au-title em,
@@ -48,7 +54,9 @@
 [lang="zh-CN"] .au-title em,
 [lang="zh-SG"] .au-title em,
 [lang="ja"] .au-title em,
-[lang="ko"] .au-title em { font-style:normal }
+[lang="ko"] .au-title em,
+[lang="th"] .au-title em,
+[lang="hi"] .au-title em { font-style:normal }
 
 /* ── aurora background ── */
 .au-aurora { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:clip }

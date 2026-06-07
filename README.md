@@ -74,17 +74,18 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
 
 ### Languages (i18n)
-- **20 languages live**, selectable from the in‑app switcher (cookie‑based — no URL change, no reload):
+- **22 languages live**, selectable from the in‑app switcher (cookie‑based — no URL change, no reload):
   English · فارسی (Persian) · العربية (Arabic) · עברית (Hebrew) · Deutsch · Français · Italiano ·
   Română · Türkçe · Español · Português (BR) · Português (PT) · Русский · Українська · Български (Bulgarian) ·
-  Ελληνικά (Greek) · 简体中文 (Chinese · China) · 华语 (Chinese · Singapore) · 日本語 (Japanese) · 한국어 (Korean).
+  Ελληνικά (Greek) · 简体中文 (Chinese · China) · 华语 (Chinese · Singapore) · 日本語 (Japanese) · 한국어 (Korean) ·
+  ไทย (Thai) · हिन्दी (Hindi).
 - Built on **next‑intl** with ICU MessageFormat (grammatically correct plurals per language) and a
   frozen per‑language glossary + tone guide. Every locale carries the full **665‑key** UI, kept in
   sync with English by an automated key‑parity gate (`npm run i18n:check`).
 - LTR layout throughout; non‑Latin scripts render in their own webfont — Vazirmatn (Persian / Arabic),
   Heebo (Hebrew), Noto Sans (Greek), Noto Sans SC (Simplified Chinese), Noto Sans JP (Japanese),
-  Noto Sans KR (Korean), with Cyrillic and Latin‑Extended covered by the base typeface. Right‑to‑left
-  languages are translated in place (no layout mirroring).
+  Noto Sans KR (Korean), Noto Sans Thai (Thai), Noto Sans Devanagari (Hindi), with Cyrillic and
+  Latin‑Extended covered by the base typeface. Right‑to‑left languages are translated in place (no layout mirroring).
   More locales are rolling out toward a **26‑language** target.
 
 ---

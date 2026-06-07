@@ -38,10 +38,14 @@ Singapore-standard vocab (资讯/讯息/设定/预设/搜寻/储存/提款); blo
 own **variable** Noto family — `Noto_Sans_JP` (`--font-noto-jp`) + `Noto_Sans_KR` (`--font-noto-kr`), `subsets:['latin']`,
 Kana/Kanji/Hangul via unicode-range, no weight (now 7 `<html>` font classes); ja ですます / ko 합니다체; plural `other`-only;
 blockchain→ブロックチェーン/블록체인, on-chain→オンチェーン/온체인; Host & Creator collapsed to 主催者/주최자; gates green
-(`i18n:check` 19×665 + clean `next build` + ICU parse 13,480 × 20 = 0 errors + live SSR). **NEXT = Phase 6 batch 10 =
-`th`+`hi`** (Thai → Noto Sans Thai `subsets:['thai']`; Hindi → Noto Sans Devanagari `subsets:['devanagari']` — NAMED
-subsets, unlike CJK; verify variable; th plural `other`-only, hi `one/other`); `zh-TW` (Traditional) + `vi` deferred.
-Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
+(`i18n:check` 19×665 + clean `next build` + ICU parse 13,480 × 20 = 0 errors + live SSR).
+**Batch 10 (`th`+`hi`) SHIPPED** (session 43): both at 665 keys, `ENABLED_LOCALES` now **22** (…/th/hi); th →
+`Noto_Sans_Thai` (`subsets:['thai']`, `--font-noto-thai`) + hi → `Noto_Sans_Devanagari` (`subsets:['devanagari']`,
+`--font-noto-deva`), **both variable with NAMED subsets** (unlike CJK → no unicode-range trick; now 9 `<html>` font
+classes); th neutral-polite, hi formal आप; **th plural `other`-only, hi `one/other`**; blockchain→บล็อกเชน/ब्लॉकचेन,
+on-chain→ออนเชน/ऑन-चेन; Host & Creator collapsed (ผู้จัด/आयोजक); gates green (`i18n:check` 21×665 + clean `next build`
++ ICU parse 14,828 × 22 = 0 errors + live SSR). **🏁 Phase 6 language rollout WRAPPED at `th`+`hi` per Ramin** —
+`hy`/`ka`/`zh-TW`/`vi` deferred. Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
 ### ▶ Phase 6 checklist (per locale)
 ✅ **Batch 1 `ar`+`he` DONE** (session 34) — `ar` reused Vazirmatn, `he` added Heebo.
@@ -53,7 +57,8 @@ Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 ✅ **Batch 7 `bg`+`el` DONE** (session 40) — bg Cyrillic → Geist `cyrillic` (no font work); **el Greek → `Noto_Sans({subsets:['greek']})` added to `layout.tsx` + `--font-noto-greek` var + `[lang="el"]` rules in globals.css/auth.css** (Heebo pattern, no explicit weight — variable font); both formal (bg «Вие», el «εσείς»); both plural `one/other`; el keeps «blockchain» Latin, bg «блокчейн»; gates green (i18n:check 15×665, build clean, ICU 0 errors, live SSR el/bg verified).
 ✅ **Batch 8 `zh-CN`+`zh-SG` DONE** (session 41) — **Singapore instead of Taiwan** (Ramin); both Simplified Chinese → one **`Noto_Sans_SC`** added to `layout.tsx` (`subsets:['latin']`, **variable → NO weight** — corrected the earlier "CJK needs weight" guess after checking font-data) + `--font-noto-sc` var + `[lang="zh-CN"]`/`[lang="zh-SG"]` rules in globals.css/auth.css; both formal 您; plural `other`-only; zh-SG = Singapore-standard vocab (资讯/讯息/设定/预设/搜寻/储存/提款) vs CN (信息/消息/设置/默认/搜索/保存/提现); blockchain→区块链, on-chain→链上 (USDT/TRON/TRC-20 stay Latin); gates green (i18n:check 17×665, build clean, ICU 12,132×18 = 0 errors, live SSR verified — html carries `noto_sans_sc`). zh-TW (Traditional) deferred.
 ✅ **Batch 9 `ja`+`ko` DONE** (session 42) — CJK; each loaded its own **variable** Noto family (`Noto_Sans_JP` → `--font-noto-jp`, `Noto_Sans_KR` → `--font-noto-kr`) in `layout.tsx` + `[lang="ja"]`/`[lang="ko"]` rules in globals.css/auth.css — same recipe as Noto Sans SC (`subsets:['latin']`, Kana/Kanji/Hangul via unicode-range, no weight; font-data confirmed variable); ja polite ですます / ko formal 합니다체; plural `other`-only (both); blockchain→ブロックチェーン/블록체인, on-chain→オンチェーン/온체인 (USDT/TRON/TRC-20 stay Latin); Host & Creator collapsed to one term (主催者/주최자); gates green (i18n:check 19×665, build clean, ICU 13,480×20 = 0 errors, live SSR verified — html carries `noto_sans_jp`/`noto_sans_kr`).
-**Next = batch 10 `th`+`hi`** (Thai → `Noto_Sans_Thai({subsets:['thai']})`; Hindi → `Noto_Sans_Devanagari({subsets:['devanagari']})` — **named subsets, unlike CJK**; verify variable via font-data; **th plural `other`-only, hi `one/other`**). Per-locale, following the batch order below:
+✅ **Batch 10 `th`+`hi` DONE** (session 43, **FINAL batch per Ramin**) — Thai + Hindi; each loaded its own **variable** Noto family with a **NAMED subset** (`Noto_Sans_Thai` `subsets:['thai']` → `--font-noto-thai`; `Noto_Sans_Devanagari` `subsets:['devanagari']` → `--font-noto-deva`) in `layout.tsx` (9 `<html>` font classes) + `[lang="th"]`/`[lang="hi"]` rules in globals.css/auth.css — unlike CJK these expose named subsets (no unicode-range trick; font-data confirmed variable, no weight); th neutral-polite (no gendered particles), hi formal आप; **th plural `other`-only, hi `one/other`** (`one`={0,1}); blockchain→บล็อกเชน/ब्लॉकचेन, on-chain→ออนเชน/ऑन-चेन; Host & Creator collapsed (ผู้จัด/आयोजक); gates green (i18n:check 21×665, build clean, ICU 14,828×22 = 0 errors, live SSR verified — html carries `noto_sans_thai`/`noto_sans_devanagari`).
+**🏁 Language rollout WRAPPED at `th`+`hi` per Ramin.** Remaining `hy`+`ka` (Armenian + Georgian) + deferred `zh-TW` (Traditional Chinese) & `vi` (Vietnamese) are **deferred**; resume per the runbook in `docs/i18n-status.md` if reopened.
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).
@@ -166,8 +171,8 @@ translation matters more than speed.
 | **6 — Scale languages** | Add remaining languages 2-at-a-time, grouped by script, each through the validation gate + per-locale screenshot | All 25 locales live |
 
 ### Phase 6 batch order (paired by writing system)
-Done: `ar+he` → `de+fr` → `it+ro` → `tr+es` (b4, `vi` swapped for `es`) → `pt-BR+pt-PT` (b5) → `ru+uk` (b6) → `bg+el` (b7) → `zh-CN+zh-SG` (b8, Singapore instead of Taiwan) → **`ja+ko`** (b9, CJK).
-Remaining: **`th+hi`** → `hy+ka`,
+Done: `ar+he` → `de+fr` → `it+ro` → `tr+es` (b4, `vi` swapped for `es`) → `pt-BR+pt-PT` (b5) → `ru+uk` (b6) → `bg+el` (b7) → `zh-CN+zh-SG` (b8, Singapore instead of Taiwan) → `ja+ko` (b9, CJK) → **`th+hi`** (b10, **final per Ramin**).
+Remaining (all deferred — rollout wrapped at `th+hi`): `hy+ka`,
 then **`vi`** (deferred — needs a dedicated Vietnamese font; Geist has no `vietnamese` subset).
 
 ## 6. Font loading strategy

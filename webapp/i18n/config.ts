@@ -52,10 +52,12 @@ export const ALL_LOCALES: LocaleMeta[] = [
 // batch 7: bg + el; batch 8: zh-CN + zh-SG; batch 9: ja + ko). bg/ru/uk reuse Geist's
 // cyrillic subset; el loads Noto Sans (greek); zh-CN + zh-SG (Simplified Chinese — Singapore
 // variant in place of Taiwan) load Noto Sans SC; ja loads Noto Sans JP, ko loads Noto Sans KR
-// (both variable CJK fonts — Kana/Kanji/Hangul via unicode-range). zh-TW (Traditional) is
-// deferred for a later batch. Note: vi (Vietnamese) was swapped out of batch 4 because Geist
-// has no `vietnamese` subset — deferred until a vi-capable font is wired.
-export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he', 'de', 'fr', 'it', 'ro', 'tr', 'es', 'pt-BR', 'pt-PT', 'ru', 'uk', 'bg', 'el', 'zh-CN', 'zh-SG', 'ja', 'ko'] as const
+// (both variable CJK fonts — Kana/Kanji/Hangul via unicode-range). batch 10: th + hi — th loads
+// Noto Sans Thai (subset 'thai'), hi loads Noto Sans Devanagari (subset 'devanagari'); both are
+// variable fonts with NAMED script subsets (unlike CJK). zh-TW (Traditional) is deferred for a
+// later batch. Note: vi (Vietnamese) was swapped out of batch 4 because Geist has no `vietnamese`
+// subset — deferred until a vi-capable font is wired.
+export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he', 'de', 'fr', 'it', 'ro', 'tr', 'es', 'pt-BR', 'pt-PT', 'ru', 'uk', 'bg', 'el', 'zh-CN', 'zh-SG', 'ja', 'ko', 'th', 'hi'] as const
 export type EnabledLocale = (typeof ENABLED_LOCALES)[number]
 
 export const DEFAULT_LOCALE: EnabledLocale = 'en'

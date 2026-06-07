@@ -5,8 +5,8 @@
 > frozen terms = [i18n-glossary.md](./i18n-glossary.md). LTR-only — **never** add
 > `dir="rtl"` / `[dir="rtl"]` (RTL layout was dropped; see plan banner).
 
-**Last updated:** 2026-06-07 (session 42) · **Progress: 20 / 26 locales live (77%)** ·
-**NEXT = Phase 6 batch 10 = `th` + `hi`** (Thai → Noto Sans Thai; Hindi → Noto Sans Devanagari, same Noto recipe) · `zh-TW` (Traditional) + `vi` deferred
+**Last updated:** 2026-06-07 (session 43) · **Progress: 22 / 26 locales live (85%)** ·
+**Phase 6 language rollout WRAPPED at `th`+`hi` (batch 10) per Ramin** — the 4 remaining (`hy`, `ka`, `zh-TW`, `vi`) are deferred; resume runbook below if/when more are wanted.
 
 ---
 
@@ -35,13 +35,13 @@
 | `zh-TW` | Chinese (Traditional) | 6 · deferred | CJK · Noto Sans TC (load) | ⬜ deferred (swapped for `zh-SG`) |
 | `ja` | Japanese | 6 · batch 9 | CJK · Noto Sans JP | ✅ live |
 | `ko` | Korean | 6 · batch 9 | CJK · Noto Sans KR | ✅ live |
-| `th` | Thai | 6 · batch 10 | Thai · Noto Sans Thai (load) | ⬜ **NEXT** |
-| `hi` | Hindi | 6 · batch 10 | Devanagari · Noto Sans (load) | ⬜ **NEXT** |
-| `hy` | Armenian | 6 · batch 11 | Armenian · Noto Sans (load) | ⬜ pending |
-| `ka` | Georgian | 6 · batch 11 | Georgian · Noto Sans (load) | ⬜ pending |
+| `th` | Thai | 6 · batch 10 | Thai · Noto Sans Thai | ✅ live |
+| `hi` | Hindi | 6 · batch 10 | Devanagari · Noto Sans Devanagari | ✅ live |
+| `hy` | Armenian | 6 · (deferred) | Armenian · Noto Sans (load) | ⬜ deferred |
+| `ka` | Georgian | 6 · (deferred) | Georgian · Noto Sans (load) | ⬜ deferred |
 | `vi` | Vietnamese | 6 · (deferred) | Vietnamese · dedicated font (Be Vietnam Pro / Noto) | ⬜ deferred |
 
-Remaining batch order: **`th+hi`** → `hy+ka`. **`zh-TW` (Traditional) deferred** — swapped for `zh-SG`
+Remaining (all deferred — rollout wrapped at `th+hi` per Ramin): `hy+ka` (Armenian + Georgian). **`zh-TW` (Traditional) deferred** — swapped for `zh-SG`
 (Singapore) in batch 8 at Ramin's request; fold into a later batch. **`vi` deferred** (Geist has no `vietnamese`
 subset). (`es` pulled forward into batch 4; `pt-BR+pt-PT` b5; `ru+uk` b6; `bg+el` b7; `zh-CN+zh-SG` b8.)
 
@@ -61,11 +61,11 @@ namespaces `common`/`nav`/`header`/`status`/`tx`/`login`/`register`/`landing`/`d
 `statsChart`/`comments`. Pages: landing, login, register, dashboard, create, pro,
 u/[username], messages+ChatDrawer, AccountTab, lottery/[id]+chart+comments.
 
-**Locales live (20):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
+**Locales live (22):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
 `de`+`fr` (batch 2, commit `a90dd4d`); `it`+`ro` (batch 3); `tr`+`es` (batch 4, `vi` swapped out);
 `pt-BR`+`pt-PT` (batch 5); `ru`+`uk` (batch 6); `bg`+`el` (batch 7); `zh-CN`+`zh-SG` (batch 8,
-Singapore in place of Taiwan); `ja`+`ko` (batch 9, CJK). Committed to `master` (earlier batches
-pushed to `origin/master`).
+Singapore in place of Taiwan); `ja`+`ko` (batch 9, CJK); `th`+`hi` (batch 10 — **final batch per Ramin**).
+Committed to `master` (earlier batches pushed to `origin/master`).
 
 **Key decisions locked:** RTL layout DROPPED → LTR-only, translate-in-place, font keyed on
 `lang` not `dir`. Brand/USDT/TRON/TRC-20 stay Latin. Western digits (for now). Arrows not
@@ -86,7 +86,7 @@ stay Latin). zh-TW (Traditional) deferred.
 
 ## ⬜ What's REMAINING
 
-**Phase 6 — 5 locales left** (`th`/`hi` b10, `hy`/`ka` b11 + deferred `zh-TW` & `vi`). Each: copy
+**Phase 6 — rollout WRAPPED at `th`+`hi` per Ramin; 4 locales deferred** (`hy`/`ka` + `zh-TW` & `vi`). If resumed, each: copy
 `en.json` → `<code>.json`, translate 665 keys per glossary, add to `ENABLED_LOCALES`, wire font only if
 non-Latin, run gates, commit + push per batch.
 
@@ -154,55 +154,54 @@ USDT/TRON/TRC-20 verified kept Latin.
 
 ---
 
-## ▶ NEXT SESSION RUNBOOK — add `th` + `hi` (batch 10)
+## ✅ batch 10 DONE (th + hi) — session 43 · **final language batch per Ramin**
 
-> **Same Noto recipe as Greek/CJK — but two NEW twists vs the CJK batches.** (1) **Noto Sans Thai** and **Noto
-> Sans Devanagari** have **named subsets** (`'thai'` / `'devanagari'`) — so use those, NOT the `['latin']`+unicode-range
-> trick the CJK fonts needed. (2) **Verify `variable` per family FIRST** (carry-forward caveat) — check font-data
-> before wiring; if variable, no `weight`. (3) **Plurals differ:** **Thai = `other`-only** (1 CLDR category, like CJK);
-> **Hindi = `one/other`** (2 categories — `one` = {0,1}). Translation is the bulk; font wiring is mechanical.
+Shipped `messages/th.json` + `hi.json` (665 keys each, in sync). **Same Noto recipe — but with NAMED script
+subsets** (the new twist vs CJK): **th → `Noto_Sans_Thai({subsets:['thai'],variable:'--font-noto-thai'})`** +
+**hi → `Noto_Sans_Devanagari({subsets:['devanagari'],variable:'--font-noto-deva'})`** in `app/layout.tsx` (now
+**9 `<html>` font classes**) + `[lang="th"]`/`[lang="hi"]` rules in `globals.css` (body + `.lp`) and `auth.css`
+(`.au` + `em{font-style:normal}`). **Font finding (verify-FIRST):** font-data confirms **both are variable**
+(weights incl. `variable`, axes `wght` 100–900 + `wdth`) → **no explicit `weight`**; and unlike the CJK fonts they
+**do expose named subsets** (`thai`, `devanagari`) → loaded those directly (no `['latin']`+unicode-range trick).
+**Tone:** th neutral-polite (no gendered ครับ/ค่ะ particles), hi formal **आप**. **Plurals:** **th = `other`-only**
+(1 CLDR category); **hi = `one/other`** (`one`={0,1}; both branches present) — all branches start with `#`/non-Latin.
+**Loanwords localized** (like the CJK batches): blockchain → th บล็อกเชน / hi ब्लॉकचेन, on-chain → th ออนเชน /
+hi ऑन-चेन; USDT/TRON/TRC-20/TRX/Pro/Gas/Tronscan stay Latin. **Host & Creator collapsed to one term** (th ผู้จัด /
+hi आयोजक = organizer). Gates green: `i18n:check` (21×665) + `next build` clean + **formatjs ICU-parse 14,828
+strings × 22 locales = 0 errors** + **live `next start` :3100 SSR check** — `/login`+landing render Thai +
+Devanagari; `<html lang="th">`/`"hi"` carry the **`noto_sans_thai`/`noto_sans_devanagari`** classes; ยินดีต้อนรับ/
+เข้าสู่ระบบ/จัดลอตเตอรี/บล็อกเชน + फिर से स्वागत/साइन इन करें/लॉटरी/ब्लॉकचेन confirmed (not tofu); USDT/TRON/TRC-20 kept Latin.
 
-1. `cd webapp`. Copy `messages/en.json` → `messages/th.json` and `messages/hi.json`. Translate **all 665 keys**;
-   keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; USDT/TRON/TRC-20/Pro/Gas stay Latin. **Loanwords:**
-   decide per language (Thai often keeps บล็อกเชน / Hindi ब्लॉकचेन for blockchain — confirm while translating).
-2. **Plurals:** **th = `other`-only** (branches start with `#`/non-Latin); **hi = `one/other`** (`one`={0,1}).
-3. **Tone:** th = polite (ครับ/ค่ะ register optional in UI — keep neutral-polite); hi = formal आप. Freeze in glossary.
-4. Add `'th','hi'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
-5. **Fonts — verify variable FIRST, then copy the Greek/CJK pattern (note the named subset):**
-   - **a. `app/layout.tsx`** — `import { …, Noto_Sans_Thai, Noto_Sans_Devanagari } from 'next/font/google'`; then
-     (assuming variable — verify):
-     ```ts
-     const notoThai = Noto_Sans_Thai({ subsets: ['thai'], variable: '--font-noto-thai', display: 'swap' })
-     const notoDeva = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-noto-deva', display: 'swap' })
-     // …append ${notoThai.variable} ${notoDeva.variable} to the <html className> list
-     ```
-   - **b. `app/globals.css`** — right after the `[lang="ko"]` rules: `[lang="th"] body{…--font-noto-thai…}` +
-     `.lp` rule; `[lang="hi"] body{…--font-noto-deva…}` + `.lp` rule.
-   - **c. `app/(auth)/auth.css`** — right after the `[lang="ko"]` block, the matching `[lang="th"] .au, …` /
-     `[lang="hi"] .au, …` rules (+ add both to the `em { font-style:normal }` list).
-6. Gates: `npm run i18n:check` (green, 21×665) + `npm run build` (clean) + the formatjs ICU-parse one-liner
-   (see batch 6–9). **Do a live `next start` SSR check for both** — confirm Thai + Devanagari render (not tofu/□)
-   on `/login` and the landing page, and `<html lang>` carries the new font classes.
-7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (th/hi terms),
-   memory `i18n-initiative`. Commit per batch (push if Ramin asks).
+**🏁 Phase 6 language rollout is WRAPPED here at Ramin's request** — `th`+`hi` was declared the final batch. The
+4 remaining locales (`hy`, `ka`, `zh-TW`, `vi`) stay **deferred**; the runbook below is preserved for if/when the
+rollout resumes. Later phases (Phase 3 admin, Phase 4 server/DB strings) remain as noted above, independent of this.
 
-**Seed terms to freeze while translating (confirm with native eyes):**
-| EN | ไทย (th) | हिन्दी (hi) |
-|---|---|---|
-| Lottery | ลอตเตอรี / การจับรางวัล | लॉटरी |
-| Ticket | ตั๋ว / บัตร | टिकट |
-| Winner | ผู้ชนะ | विजेता |
-| Prize / Prize Pool | รางวัล / กองรางวัล | इनाम / इनाम पूल |
-| Wallet | กระเป๋าเงิน | वॉलेट |
-| Balance | ยอดคงเหลือ | बैलेंस |
-| Deposit / Withdrawal | ฝาก / ถอน | जमा / निकासी |
-| Host / Creator | ผู้จัด / ผู้สร้าง | होस्ट / निर्माता |
-| Subscription | การสมัครสมาชิก | सदस्यता |
-| Account / Dashboard | บัญชี / แดชบอร์ด | खाता / डैशबोर्ड |
-| Draw / Drawing (status) | จับรางวัล / กำลังจับรางวัล | ड्रॉ / ड्रॉ हो रहा है |
+---
 
-**After th/hi:** `hy+ka` (Armenian + Georgian — each loads its own Noto family, same recipe). **Deferred:**
-`zh-TW` (Traditional Chinese — swapped out of b8 for Singapore) + `vi` (needs Be Vietnam Pro / Noto `vietnamese`).
+## ▶ RESUME RUNBOOK (if rollout reopens) — `hy` + `ka` (Armenian + Georgian)
+
+> Same proven Noto recipe as Greek/Thai/Devanagari. **Verify `variable` per family FIRST** (carry-forward caveat) —
+> check font-data before wiring; if variable, no `weight`. Expect **named subsets** `'armenian'` / `'georgian'`
+> (like Thai/Devanagari, not the CJK unicode-range trick). **Plurals:** **hy = `one/other`** (Armenian `one`={0,1});
+> **ka = `one/other`** (Georgian, with a `one` category). Translation is the bulk; font wiring is mechanical.
+
+1. `cd webapp`. Copy `messages/en.json` → `messages/hy.json` and `messages/ka.json`. Translate **all 665 keys**;
+   keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; USDT/TRON/TRC-20/Pro/Gas stay Latin; decide
+   blockchain/on-chain localization per language while translating (Armenian/Georgian likely transliterate).
+2. **Plurals:** hy `one/other`, ka `one/other` — branches start with `#`/non-Latin.
+3. **Tone:** both formal (matches the ru/uk/bg/el/zh/ja/ko/hi precedent). Freeze in `i18n-glossary.md`.
+4. Add `'hy','ka'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
+5. **Fonts — verify variable FIRST, then copy the Thai/Devanagari pattern (named subset):**
+   `Noto_Sans_Armenian({ subsets: ['armenian'], variable: '--font-noto-armenian' })` +
+   `Noto_Sans_Georgian({ subsets: ['georgian'], variable: '--font-noto-georgian' })` in `app/layout.tsx`; then
+   `[lang="hy"]`/`[lang="ka"]` rules in `globals.css` (body + `.lp`) and `auth.css` (`.au` + `em{font-style:normal}`),
+   right after the `[lang="hi"]` block.
+6. Gates: `npm run i18n:check` (green, 23×665) + `npm run build` (clean) + the formatjs ICU-parse one-liner
+   (see batch 6–10). **Do a live `next start` SSR check for both** — confirm Armenian + Georgian render (not tofu/□).
+7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md`, memory. Commit per batch (push if asked).
+
+**Still deferred regardless:** `zh-TW` (Traditional Chinese — swapped out of b8 for Singapore; would load Noto Sans
+TC) + `vi` (Vietnamese — Geist has no `vietnamese` subset; needs Be Vietnam Pro / Noto Sans `vietnamese`).
 
 ---
 
@@ -226,6 +225,12 @@ USDT/TRON/TRC-20 verified kept Latin.
   via unicode-range (no named CJK subset, like Noto Sans SC) → no `weight`. **7 `<html>` font classes** now. Tone
   ja ですます / ko 합니다체; **`other`-only plural** (both). **blockchain→ブロックチェーン/블록체인,
   on-chain→オンチェーン/온체인** (localized like Chinese). **Host & Creator collapsed to one** (主催者/주최자).
+- **Thai + Hindi (batch 10) — ✅ DONE (session 43, FINAL batch per Ramin):** each loads its own **variable** Noto
+  family with a **NAMED subset** — th `Noto_Sans_Thai` (`subsets:['thai']`, `--font-noto-thai`), hi
+  `Noto_Sans_Devanagari` (`subsets:['devanagari']`, `--font-noto-deva`); **9 `<html>` font classes** now. Unlike
+  CJK, these fonts expose named script subsets → no unicode-range trick. **th `other`-only, hi `one/other`** (`one`={0,1}).
+  th neutral-polite (no gendered particles), hi formal आप. **blockchain→บล็อกเชน/ब्लॉकचेन, on-chain→ออนเชน/ऑन-चेन**.
+  **Host & Creator collapsed** (ผู้จัด/आयोजक). **🏁 language rollout wrapped here**; `hy`/`ka`/`zh-TW`/`vi` deferred.
 - **Vietnamese — ⛔ DEFERRED (session 37):** Geist has **no `vietnamese` subset** → needs a dedicated vi font
   (Be Vietnam Pro / Noto Sans `vietnamese`) keyed by `[lang="vi"]`.
 - **Non-Latin Noto fonts — verify `variable` per family FIRST:** Noto Sans SC turned out to be a **variable**

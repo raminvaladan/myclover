@@ -459,6 +459,52 @@ same recipe as Noto Sans SC). Wired in `app/layout.tsx` (vars `--font-noto-jp` /
 matching how the platform's creator *is* the host (zh kept them split as 主办方/创建者). **Confidence:**
 `ja` 🟢 high; `ko` 🟢 high (native review a nice-to-have for marketing-voice nuance on the landing page).
 
+## Thai (th) & Hindi (hi) — frozen terms (added session 43, batch 10)
+
+**Tone (frozen):** **th** neutral-polite UI register — clear polite forms, **no gendered ครับ/ค่ะ particles**
+(the app doesn't know the user's gender); polite imperatives on CTAs (เข้าสู่ระบบ/สร้าง/บันทึก). **hi** formal
+**आप** — formal imperatives -ें/-िए (साइन इन करें/बनाएं/सहेजें), the trust register for Indian finance/SaaS UI.
+**Plurals:** **th = `other`-only** (Thai has 1 CLDR category; branches start with `#`/non-Latin). **hi =
+`one/other`** (`one` = {0,1}; both branches present, start with `#`/Devanagari). **Loanwords (localized in
+both, like the CJK batches):** blockchain → th บล็อกเชน / hi ब्लॉकचेन, on-chain → th ออนเชน / hi ऑन-चेन.
+`USDT` / `TRON` / `TRC-20` / `TRX` / `MY CLOVER` / `Pro` / `Gas` / `Tronscan` / `App Store` / `Google Play` stay Latin.
+
+**Fonts:** each loads its own variable Noto family with a **NAMED script subset** (unlike the CJK fonts, which
+have none) — **th → `Noto_Sans_Thai({subsets:['thai']})`** (`--font-noto-thai`), **hi →
+`Noto_Sans_Devanagari({subsets:['devanagari']})`** (`--font-noto-deva`); both confirmed variable → no `weight`.
+Wired in `app/layout.tsx` (now 9 `<html>` font classes) + `[lang="th"]`/`[lang="hi"]` rules in `globals.css`
+(body + `.lp`) and `auth.css` (`.au` + `em{font-style:normal}`).
+
+| English | ไทย (th) | हिन्दी (hi) |
+|---|---|---|
+| Lottery / Lotteries | ลอตเตอรี | लॉटरी |
+| Ticket | ตั๋ว | टिकट |
+| Winner | ผู้ชนะ | विजेता |
+| **Prize** | **รางวัล** | **इनाम** |
+| **Prize Pool** | **กองรางวัล** | **इनाम पूल** |
+| **Price** | **ราคา** | **कीमत** |
+| Wallet | กระเป๋าเงิน | वॉलेट |
+| Balance | ยอดคงเหลือ | बैलेंस |
+| Deposit | ฝากเงิน | जमा |
+| Withdraw / Withdrawal | ถอนเงิน | निकासी |
+| Refund | คืนเงิน | रिफंड |
+| Fee | ค่าธรรมเนียม | शुल्क |
+| Platform / Network fee | ค่าธรรมเนียมแพลตฟอร์ม / เครือข่าย | प्लेटफ़ॉर्म शुल्क / नेटवर्क शुल्क |
+| Host (organizer) / Creator | ผู้จัด | आयोजक |
+| Referral (code) | การแนะนำ (รหัสแนะนำ) | रेफ़रल (कोड) |
+| On-chain | ออนเชน | ऑन-चेन |
+| Subscription | การสมัครสมาชิก | सदस्यता |
+| Pro (plan name) | Pro | Pro |
+| Notification | การแจ้งเตือน | सूचना |
+| Account | บัญชี | खाता |
+| Username / Password | ชื่อผู้ใช้ / รหัสผ่าน | उपयोगकर्ता नाम / पासवर्ड |
+| Dashboard | แดชบอร์ด | डैशबोर्ड |
+| Draw / Drawing (status) | จับรางวัล / กำลังจับรางวัล | ड्रॉ / ड्रॉ हो रहा है |
+| Blockchain / On-chain | บล็อกเชน / ออนเชน | ब्लॉकचेन / ऑन-चेन |
+
+**Note:** like ja/ko, both collapse "Host" and "Creator" to a single natural term (th ผู้จัด / hi आयोजक =
+organizer). **Confidence:** `th` 🟢 high; `hi` 🟢 high (native review a nice-to-have for marketing-voice nuance).
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.

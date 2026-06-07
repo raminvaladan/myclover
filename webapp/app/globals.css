@@ -52,6 +52,13 @@ body {
 [lang="ko"] body {
   font-family: var(--font-noto-kr), 'Noto Sans KR', system-ui, sans-serif;
 }
+/* th → Noto Sans Thai; hi → Noto Sans Devanagari (Geist has neither script). */
+[lang="th"] body {
+  font-family: var(--font-noto-thai), 'Noto Sans Thai', system-ui, sans-serif;
+}
+[lang="hi"] body {
+  font-family: var(--font-noto-deva), 'Noto Sans Devanagari', system-ui, sans-serif;
+}
 
 /* The landing page sets its own Latin display fonts (Cormorant/DM Sans);
    force the script webfont across its whole subtree for non-Latin locales. */
@@ -82,6 +89,14 @@ body {
 [lang="ko"] .lp,
 [lang="ko"] .lp * {
   font-family: var(--font-noto-kr), 'Noto Sans KR', sans-serif !important;
+}
+[lang="th"] .lp,
+[lang="th"] .lp * {
+  font-family: var(--font-noto-thai), 'Noto Sans Thai', sans-serif !important;
+}
+[lang="hi"] .lp,
+[lang="hi"] .lp * {
+  font-family: var(--font-noto-deva), 'Noto Sans Devanagari', sans-serif !important;
 }
 
 /* Language switcher (used app-wide) */
