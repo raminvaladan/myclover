@@ -17,8 +17,12 @@ gates green (`i18n:check` 8×665 + clean `next build`). **Batch 4 (`tr`+`es`) SH
 `vi` was **swapped out** — Geist has no `vietnamese` subset (verified in next font-data), so `es`
 (Spanish, huge reach, pure Latin) was pulled forward in its place. `ENABLED_LOCALES` now **10**
 (…/tr/es); `tr` tone «sen», `es` tone «tú»; both `one/other`; no font work (tr `latin-ext`, es `latin`);
-gates green (`i18n:check` 9×665 + clean `next build`). **NEXT = Phase 6 batch 5 = `pt-BR`+`pt-PT`**;
-`vi` deferred until a dedicated Vietnamese font is wired.
+gates green (`i18n:check` 9×665 + clean `next build`). **Batch 5 (`pt-BR`+`pt-PT`) SHIPPED** (session 38):
+both at 665 keys, `ENABLED_LOCALES` now **12** (…/pt-BR/pt-PT); pt-BR informal «você», pt-PT formal/3rd-person
+«você» (Ramin's call); both `one/other`; no font work (Geist `latin`); BR↔PT kept distinct by
+spelling/vocab/grammar; gates green (`i18n:check` 11×665 + clean `next build`). **NEXT = Phase 6 batch 6 =
+`ru`+`uk`** (Cyrillic — add `'cyrillic'` to Geist subsets, no Noto); `vi` deferred until a dedicated
+Vietnamese font is wired.
 Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
 ### ▶ Phase 6 checklist (per locale)
@@ -26,7 +30,8 @@ Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 ✅ **Batch 2 `de`+`fr` DONE** (session 35) — Latin, step 3 was a no-op (Geist).
 ✅ **Batch 3 `it`+`ro` DONE** (session 36) — Latin; `ro` needed `'latin-ext'` added to Geist `subsets` (`ș ț ă î â`) + `one/few/other` plural; `it` plain `latin`, `one/other`.
 ✅ **Batch 4 `tr`+`es` DONE** (session 37) — `vi` dropped (Geist has no `vietnamese` subset, confirmed in next font-data) and replaced by `es`; `tr` via `latin-ext`, `es` via `latin`, both `one/other`, no font work. **Discovery: Geist ships a `cyrillic` subset** → `ru`/`uk`/`bg` can reuse Geist later (no Noto).
-**Next = batch 5 `pt-BR`+`pt-PT`** (Latin, no font work; Romance siblings — keep BR vs PT vocab distinct). Per-locale, following the batch order below:
+✅ **Batch 5 `pt-BR`+`pt-PT` DONE** (session 38) — both Latin → Geist `latin`, no font work; `one/other`; pt-BR informal «você», pt-PT formal/3rd-person «você» (Ramin's call); two variants kept distinct by spelling (Prêmio/Prémio) + vocab (loteria/lotaria, saque/levantamento, usuário/utilizador…) + grammar (BR gerund vs PT «a+inf»; PT article+possessive).
+**Next = batch 6 `ru`+`uk`** (Cyrillic — Geist has `cyrillic` subset; add `'cyrillic'` to subsets, no Noto; plural `one/few/many/other`). Per-locale, following the batch order below:
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).
@@ -139,8 +144,8 @@ translation matters more than speed.
 | **6 — Scale languages** | Add remaining languages 2-at-a-time, grouped by script, each through the validation gate + per-locale screenshot | All 25 locales live |
 
 ### Phase 6 batch order (paired by writing system)
-Done: `ar+he` → `de+fr` → `it+ro` → **`tr+es`** (batch 4 — `vi` was swapped out for `es`).
-Remaining: **`pt-BR+pt-PT`** → `ru+uk` → `bg+el` → `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka`,
+Done: `ar+he` → `de+fr` → `it+ro` → `tr+es` (batch 4 — `vi` swapped out for `es`) → **`pt-BR+pt-PT`** (batch 5).
+Remaining: **`ru+uk`** → `bg+el` → `zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka`,
 then **`vi`** (deferred — needs a dedicated Vietnamese font; Geist has no `vietnamese` subset).
 
 ## 6. Font loading strategy

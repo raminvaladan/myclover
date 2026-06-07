@@ -5,8 +5,8 @@
 > frozen terms = [i18n-glossary.md](./i18n-glossary.md). LTR-only — **never** add
 > `dir="rtl"` / `[dir="rtl"]` (RTL layout was dropped; see plan banner).
 
-**Last updated:** 2026-06-07 (session 37) · **Progress: 10 / 25 locales live (40%)** ·
-**NEXT = Phase 6 batch 5 = `pt-BR` + `pt-PT`** · `vi` deferred (Geist has no `vietnamese` subset)
+**Last updated:** 2026-06-07 (session 38) · **Progress: 12 / 25 locales live (48%)** ·
+**NEXT = Phase 6 batch 6 = `ru` + `uk`** (Cyrillic — Geist has `cyrillic` subset) · `vi` deferred (Geist has no `vietnamese` subset)
 
 ---
 
@@ -24,10 +24,10 @@
 | `ro` | Romanian | 6 · batch 3 | Latin-ext · Geist | ✅ live |
 | `tr` | Turkish | 6 · batch 4 | Latin-ext · Geist | ✅ live |
 | `es` | Spanish (LatAm, unified) | 6 · batch 4 | Latin · Geist | ✅ live |
-| `pt-BR` | Portuguese (Brazil) | 6 · batch 5 | Latin · Geist | ⬜ **NEXT** |
-| `pt-PT` | Portuguese (Portugal) | 6 · batch 5 | Latin · Geist | ⬜ **NEXT** |
-| `ru` | Russian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ pending |
-| `uk` | Ukrainian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ pending |
+| `pt-BR` | Portuguese (Brazil) | 6 · batch 5 | Latin · Geist | ✅ live |
+| `pt-PT` | Portuguese (Portugal) | 6 · batch 5 | Latin · Geist | ✅ live |
+| `ru` | Russian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ **NEXT** |
+| `uk` | Ukrainian | 6 · batch 6 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ **NEXT** |
 | `bg` | Bulgarian | 6 · batch 7 | Cyrillic · Geist (`cyrillic` subset ✓ verified) | ⬜ pending |
 | `el` | Greek | 6 · batch 7 | Greek · Noto Sans (load — Geist has no greek) | ⬜ pending |
 | `zh-CN` | Chinese (Simplified) | 6 · batch 8 | CJK · Noto Sans SC (load) | ⬜ pending |
@@ -40,9 +40,9 @@
 | `ka` | Georgian | 6 · batch 11 | Georgian · Noto Sans (load) | ⬜ pending |
 | `vi` | Vietnamese | 6 · batch 12 (deferred) | Vietnamese · dedicated font (Be Vietnam Pro / Noto) | ⬜ deferred |
 
-Remaining batch order: **`pt-BR+pt-PT`** → `ru+uk` → `bg+el` → `zh-CN+zh-TW` →
+Remaining batch order: **`ru+uk`** → `bg+el` → `zh-CN+zh-TW` →
 `ja+ko` → `th+hi` → `hy+ka`. **`vi` deferred** (needs a dedicated Vietnamese webfont — Geist has no
-`vietnamese` subset; fold into a later font-loading batch). (`es` was pulled forward into batch 4.)
+`vietnamese` subset; fold into a later font-loading batch). (`es` was pulled forward into batch 4; `pt-BR+pt-PT` shipped in batch 5.)
 
 ---
 
@@ -60,9 +60,9 @@ namespaces `common`/`nav`/`header`/`status`/`tx`/`login`/`register`/`landing`/`d
 `statsChart`/`comments`. Pages: landing, login, register, dashboard, create, pro,
 u/[username], messages+ChatDrawer, AccountTab, lottery/[id]+chart+comments.
 
-**Locales live (10):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
-`de`+`fr` (batch 2, commit `a90dd4d`); `it`+`ro` (batch 3); `tr`+`es` (batch 4, `vi` swapped out).
-All pushed to `origin/master`.
+**Locales live (12):** `en`, `fa` (Phase 0–2); `ar`+`he` (batch 1, commit `defb1e1`);
+`de`+`fr` (batch 2, commit `a90dd4d`); `it`+`ro` (batch 3); `tr`+`es` (batch 4, `vi` swapped out);
+`pt-BR`+`pt-PT` (batch 5). All pushed to `origin/master`.
 
 **Key decisions locked:** RTL layout DROPPED → LTR-only, translate-in-place, font keyed on
 `lang` not `dir`. Brand/USDT/TRON/TRC-20 stay Latin. Western digits (for now). Arrows not
@@ -91,39 +91,55 @@ run gates, commit + push per batch.
 
 ---
 
-## ▶ NEXT SESSION RUNBOOK — add `pt-BR` + `pt-PT` (batch 5)
+## ✅ batch 5 DONE (pt-BR + pt-PT) — session 38
 
-1. `cd webapp`. Copy `messages/en.json` → `messages/pt-BR.json` and `messages/pt-PT.json`
-   (use `es.json`/`fr.json` as structural references — Romance siblings). Translate **all 665
-   keys** per the glossary; keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; brand/USDT/TRON Latin.
-2. **Plurals:** both = simple `one/other` (`one`=1). Branches start with `#` so `i18n:check` doesn't miscount.
-3. **Tone:** pt-BR → informal **"você"** (Brazilian norm); pt-PT → **"tu"** (informal) or polite
-   3rd-person — confirm with Ramin and freeze in `i18n-glossary.md`. Keep the two variants genuinely
-   distinct (BR vs European spelling/vocabulary — see seed table).
-4. Add `'pt-BR','pt-PT'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
-5. **Font:** both Latin → fully covered by Geist (`latin`); **no font work** (`layout.tsx`/CSS untouched).
-6. Gates: `npm run i18n:check` (green) + `npm run build` (clean). Optional live `next start` SSR check.
-7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (pt terms),
-   memory `i18n-initiative`. Commit per batch; push (Ramin keeps git updated).
+Shipped `messages/pt-BR.json` + `pt-PT.json` (665 keys each, in sync). Both Latin → Geist `latin`,
+**no font work**. Plurals both `one/other`. **Tone (frozen): pt-BR informal "você"; pt-PT formal /
+3rd-person "você"** (Ramin's call at session start) — same 3rd-person morphology, so the two variants are
+distinguished by spelling + vocabulary + grammar register, not conjugation. Gates green:
+`i18n:check` (11×665) + `next build` clean.
 
-**After pt:** `ru+uk` (Cyrillic — **Geist HAS a `cyrillic` subset**, verified session 37; add `'cyrillic'`
-to Geist `subsets` like `latin-ext`, no Noto needed) → `bg+el` (bg Cyrillic via Geist; **el Greek needs
-Noto Sans** — Geist has no greek subset) → CJK/Thai/Devanagari/Armenian/Georgian (each loads its Noto
-family). **`vi` still pending a dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans `vietnamese`).
-
-**Suggested seed terms to freeze (confirm while translating):**
+**Frozen BR ↔ PT contrasts (apply if ever revising pt):**
 | EN | pt-BR | pt-PT |
 |---|---|---|
-| Lottery | Loteria | Lotaria |
-| Ticket | Bilhete | Bilhete |
-| Winner | Vencedor | Vencedor |
-| Prize / Prize Pool | Prêmio / Prêmio acumulado | Prémio / Prémio acumulado |
-| Wallet | Carteira | Carteira |
-| Deposit / Withdrawal | Depósito / Saque | Depósito / Levantamento |
-| Fee | Taxa | Taxa |
-| Referral | Indicação (código) | Referência (código) |
-| Subscription | Assinatura | Subscrição |
-| Draw / Drawing | Sorteio / Em sorteio | Sorteio / Em sorteio |
+| Lottery | Loteria | **Lotaria** |
+| Ticket / Winner | Bilhete / **Ganhador** | Bilhete / **Vencedor** |
+| Prize / Prize Pool | **Prêmio** / Prêmio acumulado | **Prémio** / Prémio acumulado |
+| Withdrawal / withdraw | **Saque / Sacar** | **Levantamento / Levantar** |
+| User / Username | **Usuário** | **Utilizador** |
+| Password | **Senha** | **Palavra-passe** |
+| Host (verb) / hosting | **Hospedar / Hospedagem** | **Alojar / Alojamento** |
+| Share / Search | **Compartilhar / Buscar** | **Partilhar / Pesquisar** |
+| Save / Delete / Next | **Salvar / Excluir / Avançar** | **Guardar / Eliminar / Seguinte** |
+| Features / Support | **Recursos / Suporte** | **Funcionalidades / Apoio** |
+| Referral / Subscription | **Indicação / Assinatura** | **Referência / Subscrição** |
+| Download / by default | **Baixar / por padrão** | **Transferir / por defeito** |
+| live / anywhere | **ao vivo / qualquer lugar** | **em direto / qualquer lado** |
+| gerund vs `a`+inf | **Carregando… / Salvando…** | **A carregar… / A guardar…** |
+| genre/kind spelling | gênero | género |
+| "for you" / article+poss | para você / sua conta | **para si** / **a sua** conta |
+
+---
+
+## ▶ NEXT SESSION RUNBOOK — add `ru` + `uk` (batch 6, Cyrillic)
+
+1. `cd webapp`. Copy `messages/en.json` → `messages/ru.json` and `messages/uk.json`. Translate **all 665
+   keys** per the glossary; keep `{vars}` and `<em>/<b>/<accent>/<br></br>` exactly; brand/USDT/TRON Latin.
+2. **Plurals:** Russian + Ukrainian use CLDR **`one/few/many/other`** (4 categories) — NOT `one/other`
+   (1 / 2–4 / 5–20 / fractional). Fill all four branches per plural string; start each branch with `#`
+   so `i18n:check` doesn't miscount.
+3. **Tone:** modern consumer app — informal/neutral "ты"/"ти" register is usual; confirm with Ramin and
+   freeze in `i18n-glossary.md`.
+4. Add `'ru','uk'` to `ENABLED_LOCALES` in `webapp/i18n/config.ts`.
+5. **Font:** Cyrillic → **Geist HAS a `cyrillic` subset** (verified). Add `'cyrillic'` to the Geist
+   `subsets` array in `app/layout.tsx` (same one-line change as `latin-ext` for ro) — **no Noto needed**.
+6. Gates: `npm run i18n:check` (green) + `npm run build` (clean). Optional live `next start` SSR check.
+7. Update `.lotto_context.md`, this file, `i18n-plan.md`, `i18n-glossary.md` (ru/uk terms),
+   memory `i18n-initiative`. Commit per batch.
+
+**After ru/uk:** `bg+el` (bg Cyrillic via Geist; **el Greek needs Noto Sans** — Geist has no greek subset) →
+`zh-CN+zh-TW` → `ja+ko` → `th+hi` → `hy+ka` (each non-Latin loads its Noto family). **`vi` still pending a
+dedicated Vietnamese font** (Be Vietnam Pro / Noto Sans `vietnamese`).
 
 ---
 
@@ -132,6 +148,12 @@ family). **`vi` still pending a dedicated Vietnamese font** (Be Vietnam Pro / No
 - **Turkish (batch 4) — ✅ DONE (session 37):** covered by Geist `latin-ext`; `one/other` (Turkish noun
   unchanged after numbers → branches identical; mind dotless `ı` / `İ` casing). Tone informal «sen».
 - **Spanish (batch 4) — ✅ DONE (session 37):** `es` pulled forward to replace `vi`; Geist `latin`; tone informal «tú».
+- **Portuguese (batch 5) — ✅ DONE (session 38):** pt-BR informal «você» + pt-PT formal/3rd-person «você»
+  (Ramin's call); both Geist `latin`, no font work; `one/other`. Two variants kept genuinely distinct by
+  **spelling** (Prêmio/Prémio, gênero/género), **vocab** (loteria/lotaria, saque/levantamento,
+  usuário/utilizador, hospedar/alojar, compartilhar/partilhar, senha/palavra-passe, recursos/funcionalidades,
+  baixar/transferir…), and **grammar** (BR gerund «Carregando…» vs PT «a+inf» «A carregar…»; PT
+  article+possessive «a sua conta», «para si/lhe»). Full contrast table in the batch-5 DONE block above.
 - **Vietnamese — ⛔ DEFERRED (session 37):** confirmed Geist has **no `vietnamese` subset** (only
   cyrillic/latin/latin-ext via next font-data), so stacked tone marks fall back to a system font. Needs a
   dedicated vi font (Be Vietnam Pro / Noto Sans `vietnamese`) keyed by `[lang="vi"]` before shipping.

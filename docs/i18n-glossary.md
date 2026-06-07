@@ -214,6 +214,65 @@ after a number** (1 bilet / 5 bilet) so its `one` and `other` branches are ident
 **Disambiguation:** tr keeps **Çekiliş** for the lottery and **Çekiliyor** ("being drawn") for the in-progress
 status, so the noun and the status don't collide. **Confidence:** `tr` 🟢 high, `es` 🟢 high (per plan §4).
 
+## Portuguese — Brazil (pt-BR) & Portugal (pt-PT) — frozen terms (added session 38, batch 5)
+
+**Tone — pt-BR:** informal **«você»** (the universal Brazilian register; «você» governs 3rd-person verbs,
+regional "tu" avoided). **Tone — pt-PT:** **formal / polite 3rd-person «você»** (Ramin's call — the standard
+European-Portuguese software register, Microsoft/Apple PT-PT style; subject often dropped, verbs 3rd-person).
+Both registers share 3rd-person morphology, so **the two locales are distinguished by spelling, vocabulary and
+grammar register — not by conjugation.** **Both:** Western digits; brand/chain stay Latin (MY CLOVER, USDT,
+TRON, TRC-20); arrows NOT flipped; Pro stays "Pro".
+
+**Fonts / plurals:** both plain Latin → **existing Geist `latin`** (`ã õ ç á é í ó ú â ê ô à`) — **no font
+work**. Plural `one/other` for both (`one`=1). All plural branches start with `#`.
+
+**The BR ↔ PT split (what keeps the two genuinely distinct):**
+- **Spelling** — BR circumflex vs PT acute on stressed vowels: **Prêmio→Prémio**, **gênero→género**; BR
+  **caractere** vs PT **carácter** (singular).
+- **Continuous tense** — BR gerund **«Carregando…»/«Salvando…»** vs PT **«a»+infinitive «A carregar…»/«A guardar…»**.
+- **Grammar** — PT uses article+possessive (**«a sua conta»**, «o meu painel») and **«para si» / «-lhe»**;
+  BR uses bare possessive («sua conta») and **«para você» / «te»**.
+
+| English | Português BR (pt-BR) | Português PT (pt-PT) |
+|---|---|---|
+| Lottery / Lotteries | **Loteria / Loterias** | **Lotaria / Lotarias** |
+| Ticket | Bilhete | Bilhete |
+| Winner | **Ganhador** | **Vencedor** |
+| **Prize** (disambig.) | **Prêmio** | **Prémio** |
+| **Prize Pool** | **Prêmio acumulado** | **Prémio acumulado** |
+| **Price** (disambig.) | Preço | Preço |
+| Wallet | Carteira | Carteira |
+| Balance | Saldo | Saldo |
+| Deposit | Depósito | Depósito |
+| Withdraw / Withdrawal | **Sacar / Saque** | **Levantar / Levantamento** |
+| Refund | Reembolso | Reembolso |
+| Fee | Taxa | Taxa |
+| Platform / Network fee | Taxa da plataforma / Taxa de rede | Taxa da plataforma / Taxa de rede |
+| Host (verb) / Creator | **Hospedar** / Criador | **Alojar** / Criador |
+| Referral | **Indicação (código de indicação)** | **Referência (código de referência)** |
+| On-chain | on-chain | on-chain |
+| Subscription | **Assinatura** | **Subscrição** |
+| Pro (plan name) | Pro | Pro |
+| Notification | Notificação | Notificação |
+| Account | Conta | Conta |
+| Dashboard | Painel | Painel |
+| Draw / Drawing (status) | Sorteio / Em sorteio | Sorteio / Em sorteio |
+
+**Extra UI-vocabulary contrasts (frozen):**
+| English | pt-BR | pt-PT |
+|---|---|---|
+| User / Username | **Usuário / Nome de usuário** | **Utilizador / Nome de utilizador** |
+| Password | **Senha** | **Palavra-passe** |
+| Save / Delete / Next | **Salvar / Excluir / Avançar** | **Guardar / Eliminar / Seguinte** |
+| Share / Search | **Compartilhar / Buscar** | **Partilhar / Pesquisar** |
+| Features / Support | **Recursos / Suporte** | **Funcionalidades / Apoio** |
+| Download / by default | **Baixar / por padrão** | **Transferir / por defeito** |
+| live / anywhere | **ao vivo / qualquer lugar** | **em direto / qualquer lado** |
+| App (mobile) | **Aplicativo** | **Aplicação** |
+
+**prize ≠ price:** Portuguese distinguishes them natively (Prêmio/Prémio ≠ Preço), so no de/fr-style
+workaround is needed. **Confidence:** `pt-BR` 🟢 high; `pt-PT` 🟢 high (formal register per Ramin).
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.
