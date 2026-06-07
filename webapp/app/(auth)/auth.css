@@ -15,11 +15,20 @@
 /* language switcher (top corner) */
 .au-topbar { position:absolute; top:1.1rem; inset-inline-end:1.1rem; z-index:5 }
 
-/* Persian font instead of the Latin display fonts (selected by language; layout stays LTR) */
+/* Script webfonts instead of the Latin display fonts (selected by language; layout stays LTR).
+   fa + ar → Vazirmatn (Arabic script); he → Heebo (Hebrew script). */
 [lang="fa"] .au,
 [lang="fa"] .au-title,
-[lang="fa"] .au-brand-name { font-family:var(--font-vazir),'Vazirmatn',Tahoma,sans-serif }
-[lang="fa"] .au-title em { font-style:normal }
+[lang="fa"] .au-brand-name,
+[lang="ar"] .au,
+[lang="ar"] .au-title,
+[lang="ar"] .au-brand-name { font-family:var(--font-vazir),'Vazirmatn',Tahoma,sans-serif }
+[lang="he"] .au,
+[lang="he"] .au-title,
+[lang="he"] .au-brand-name { font-family:var(--font-heebo),'Heebo',Tahoma,sans-serif }
+[lang="fa"] .au-title em,
+[lang="ar"] .au-title em,
+[lang="he"] .au-title em { font-style:normal }
 
 /* ── aurora background ── */
 .au-aurora { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:clip }

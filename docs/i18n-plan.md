@@ -3,11 +3,16 @@
 **Status:** IN PROGRESS — Phases 0/1/2a/2b/2c done (en+fa). **Phase 2 COMPLETE** — every
 user-facing page (public + dashboard + all behind-login: create, pro, profile, messages,
 ChatDrawer, AccountTab, lottery detail + chart + comments) is localized (665 keys).
-**NEXT = Phase 6 (scale languages).** Phase 3 (admin) is **DEFERRED at Ramin's request**
-(2026-06-07) — do it later, after more languages ship.
+**Phase 6 IN PROGRESS — batch 1 (`ar`+`he`) SHIPPED** (session 34, 2026-06-07): both files
+at 665 keys, `ENABLED_LOCALES=['en','fa','ar','he']`, Heebo wired for `he` (ar reuses
+Vazirmatn), `[lang]`-keyed fonts in globals.css + auth.css; all gates green (i18n:check +
+ICU parse + build) + live ar/he login screenshots. **NEXT = Phase 6 batch 2 = `de`+`fr`**
+(Latin — no new font). Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
-### ▶ Phase 6 kickoff checklist (do this next session)
-Per-locale, following the batch order below (first batch = `ar+he`):
+### ▶ Phase 6 checklist (per locale)
+✅ **Batch 1 `ar`+`he` DONE** (session 34) — `ar` reused Vazirmatn, `he` added Heebo;
+this checklist was followed exactly. **Next = batch 2 `de`+`fr`** (Latin → step 3 font
+wiring is a no-op, they use Geist). Per-locale, following the batch order below:
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).

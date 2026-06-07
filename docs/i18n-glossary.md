@@ -56,6 +56,43 @@ deferred to Phase 5 — see plan open items).
 | Platform Fee | کارمزد پلتفرم | `tx.platformFee` |
 | Network Fee | کارمزد شبکه | `tx.networkFee` |
 
+## Arabic (ar) & Hebrew (he) — frozen terms (added session 34, batch 1)
+
+**Tone — Arabic (ar):** Modern Standard Arabic (فصحى/MSA), clear and professional, no
+dialect. Arabic punctuation: comma «،», question mark «؟». **Tone — Hebrew (he):** standard
+modern Hebrew, professional; plural imperative where natural (התחברו, צרו), singular where the
+English source is singular. Standard Latin punctuation. **Both:** Western digits (0-9) in
+static text for now (matches the fa "Western for now" decision); dynamic `#`/`{count}` are
+shaped per-locale by next-intl. Brand/chain stay Latin (MY CLOVER, USDT, TRON, TRC-20).
+**Arrows are NOT flipped** (app is LTR — `←`/`→` keep their English direction/position).
+
+| English | العربية (ar) | עברית (he) |
+|---|---|---|
+| Lottery / Lotteries | يانصيب / يانصيبات | הגרלה / הגרלות |
+| Ticket | تذكرة | כרטיס |
+| Winner | فائز | זוכה |
+| Prize | جائزة | פרס |
+| Wallet | محفظة | ארנק |
+| Balance | الرصيد | יתרה |
+| Deposit | إيداع | הפקדה |
+| Withdraw / Withdrawal | سحب | משיכה |
+| Refund | استرداد | החזר |
+| Fee | رسوم | עמלה |
+| Platform / Network fee | رسوم المنصة / رسوم الشبكة | עמלת פלטפורמה / עמלת רשת |
+| Host / Creator | مضيف / منشئ | מארח / יוצר |
+| Referral | إحالة | הפניה |
+| On-chain | على السلسلة | על-השרשרת |
+| Subscription | اشتراك | מנוי |
+| Pro (plan name) | برو | פרו |
+| Notification | إشعار | התראה |
+| Account | حساب | חשבון |
+| Dashboard | لوحة التحكم | לוח בקרה |
+| Draw / Drawing (status) | السحب / قيد السحب | הגרלה / בהגרלה |
+
+**Plurals:** Arabic uses the full 6 CLDR categories (`zero/one/two/few/many/other`); Hebrew
+uses `one/other` (its `two`/`many` fall back to the `other` plural form). Branches start with
+a non-Latin word or `#` so `i18n:check`'s var-regex never miscounts them.
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.

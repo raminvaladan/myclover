@@ -26,17 +26,28 @@ body {
   font-family: var(--font-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-/* Persian/Arabic webfont — selected by language, not direction (layout stays LTR;
-   RTL mirroring was dropped — see app/layout.tsx). */
-[lang="fa"] body {
+/* Non-Latin webfonts — selected by language, not direction (layout stays LTR;
+   RTL mirroring was dropped — see app/layout.tsx). fa + ar share Vazirmatn
+   (Arabic script); he uses Heebo (Hebrew script). */
+[lang="fa"] body,
+[lang="ar"] body {
   font-family: var(--font-vazir), 'Vazirmatn', Tahoma, system-ui, sans-serif;
+}
+[lang="he"] body {
+  font-family: var(--font-heebo), 'Heebo', Tahoma, system-ui, sans-serif;
 }
 
 /* The landing page sets its own Latin display fonts (Cormorant/DM Sans);
-   force the Persian webfont across its whole subtree for fa. */
+   force the script webfont across its whole subtree for non-Latin locales. */
 [lang="fa"] .lp,
-[lang="fa"] .lp * {
+[lang="fa"] .lp *,
+[lang="ar"] .lp,
+[lang="ar"] .lp * {
   font-family: var(--font-vazir), 'Vazirmatn', Tahoma, sans-serif !important;
+}
+[lang="he"] .lp,
+[lang="he"] .lp * {
+  font-family: var(--font-heebo), 'Heebo', Tahoma, sans-serif !important;
 }
 
 /* Language switcher (used app-wide) */
