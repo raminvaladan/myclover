@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 
 /**
  * MY CLOVER — lottery activity & stats card.
@@ -43,8 +44,9 @@ const TIMEFRAMES: Timeframe[] = [
 const fmtUsdt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export default function LotteryStatsChart({ deposits, views, anchorTime }: { deposits: DepositPoint[]; views: number; anchorTime?: number }) {
+  const t = useTranslations('statsChart')
   const [tfKey, setTfKey] = useState('1d')
-  const tf = TIMEFRAMES.find(t => t.key === tfKey) ?? TIMEFRAMES[3]
+  const tf = TIMEFRAMES.find(f => f.key === tfKey) ?? TIMEFRAMES[3]
 
   const { bars, total, count, peakIdx } = useMemo(() => {
     // For a closed lottery, anchor the window to the lottery's end time so the
@@ -77,21 +79,21 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
       <div className="flex items-center gap-2 mb-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/stocks.png" alt="" width={18} height={18} style={{ display: 'block' }} />
-        <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>ACTIVITY &amp; STATS</p>
+        <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>{t('title')}</p>
         <span className="ml-auto inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full"
           style={{ background: 'rgba(28,63,42,0.06)', color: 'var(--accent)', border: '1px solid var(--border)' }}>
           {/* eye */}
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
           </svg>
-          {views.toLocaleString('en-US')} views
+          {t('views', { count: views })}
         </span>
       </div>
 
       {/* headline figures */}
       <div className="flex items-end gap-4 mb-3">
         <div>
-          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Deposits · this range</p>
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('depositsRange')}</p>
           <div className="flex items-baseline gap-1.5">
             <span className="font-bold tabular-nums" style={{ fontSize: 22, color: 'var(--accent)' }}>{fmtUsdt(total)}</span>
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>USDT</span>
@@ -99,7 +101,7 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
         </div>
         <div className="pb-1">
           <span className="text-xs px-2 py-0.5 rounded-md" style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--success)' }}>
-            {count} {count === 1 ? 'deposit' : 'deposits'}
+            {t('depositsCount', { count })}
           </span>
         </div>
       </div>
@@ -111,7 +113,7 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
         {count === 0 ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
             <span style={{ fontSize: 20, opacity: 0.5 }}>🍃</span>
-            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>No deposits in this range</span>
+            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('noDeposits')}</span>
           </div>
         ) : (
           <div className="flex items-end justify-between gap-[3px] h-full">
@@ -119,7 +121,7 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
               const h = b.sum > 0 ? Math.max(4, (b.sum / max) * (CHART_H - 6)) : 2
               const isPeak = i === peakIdx
               return (
-                <div key={i} className="flex-1 flex items-end justify-center h-full" title={`${tf.fmt(new Date(b.start))} · ${fmtUsdt(b.sum)} USDT · ${b.count} tx`}>
+                <div key={i} className="flex-1 flex items-end justify-center h-full" title={t('barTitle', { time: tf.fmt(new Date(b.start)), amount: fmtUsdt(b.sum), count: b.count })}>
                   <div className="w-full rounded-t-md transition-all" style={{
                     height: h,
                     background: b.sum > 0
@@ -138,17 +140,17 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
       <div className="flex items-center justify-between mt-1.5">
         <span className="text-xs" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{tf.fmt(new Date(bars[0].start))}</span>
         {peakIdx >= 0 && (
-          <span className="text-xs font-medium" style={{ color: 'var(--gold)' }}>peak {tf.fmt(new Date(bars[peakIdx].start))}</span>
+          <span className="text-xs font-medium" style={{ color: 'var(--gold)' }}>{t('peak', { time: tf.fmt(new Date(bars[peakIdx].start)) })}</span>
         )}
-        <span className="text-xs" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>now</span>
+        <span className="text-xs" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t('now')}</span>
       </div>
 
       {/* timeframe selector */}
       <div className="flex flex-wrap gap-1.5 mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
-        {TIMEFRAMES.map(t => {
-          const active = t.key === tfKey
+        {TIMEFRAMES.map(frame => {
+          const active = frame.key === tfKey
           return (
-            <button key={t.key} onClick={() => setTfKey(t.key)}
+            <button key={frame.key} onClick={() => setTfKey(frame.key)}
               className="text-xs px-2.5 py-1 rounded-lg font-medium transition-colors"
               style={{
                 background: active ? 'linear-gradient(135deg,#1C3F2A,#2E6B50)' : 'var(--bg-input)',
@@ -156,7 +158,7 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
                 border: `1px solid ${active ? 'transparent' : 'var(--border)'}`,
                 cursor: 'pointer',
               }}>
-              {t.label}
+              {t(`tf.${frame.key}`)}
             </button>
           )
         })}

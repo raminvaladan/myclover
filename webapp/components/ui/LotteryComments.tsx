@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
 import { commentApi } from '@/lib/api'
 import { createClient } from '@/lib/supabase/client'
 import LottieIcon from '@/components/LottieIcon'
@@ -36,17 +37,6 @@ interface Props {
   currentUserId: string
 }
 
-function timeAgo(date: string) {
-  const diff = Date.now() - new Date(date).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m}m ago`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
-  const d = Math.floor(h / 24)
-  return `${d}d ago`
-}
-
 // author name → display_name when set, otherwise @username; clickable to profile
 function AuthorName({ user }: { user?: CommentUser }) {
   const router = useRouter()
@@ -72,6 +62,18 @@ function CommentItem({
   setReplyingTo: (id: string | null) => void
   proSet: Set<string>
 }) {
+  const t = useTranslations('comments')
+  const tc = useTranslations('common')
+  const timeAgo = (date: string) => {
+    const diff = Date.now() - new Date(date).getTime()
+    const m = Math.floor(diff / 60000)
+    if (m < 1) return t('justNow')
+    if (m < 60) return t('minutesAgo', { count: m })
+    const h = Math.floor(m / 60)
+    if (h < 24) return t('hoursAgo', { count: h })
+    const d = Math.floor(h / 24)
+    return t('daysAgo', { count: d })
+  }
   const [replyBody, setReplyBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [replyError, setReplyError] = useState<string | null>(null)
@@ -88,7 +90,7 @@ function CommentItem({
       setReplyBody('')
       setReplyingTo(null)
     } catch (e: any) {
-      setReplyError(e?.response?.data?.message || 'Could not post your reply. Please try again.')
+      setReplyError(e?.response?.data?.message || t('replyError'))
     } finally {
       setSubmitting(false)
     }
@@ -115,14 +117,14 @@ function CommentItem({
               <button onClick={() => setReplyingTo(isReplying ? null : comment.id)}
                 className="text-xs transition-colors"
                 style={{ color: isReplying ? 'var(--accent)' : 'var(--text-secondary)' }}>
-                {isReplying ? 'Cancel' : '↩ Reply'}
+                {isReplying ? tc('cancel') : t('reply')}
               </button>
             )}
             {(currentUserId === comment.user_id || currentUserId === lotteryCreatorId) && (
               <button onClick={() => onDelete(comment.id)}
                 className="text-xs transition-colors"
                 style={{ color: 'var(--error, #ef4444)' }}>
-                Delete
+                {tc('delete')}
               </button>
             )}
           </div>
@@ -134,7 +136,7 @@ function CommentItem({
                 ref={textareaRef}
                 value={replyBody}
                 onChange={e => setReplyBody(e.target.value)}
-                placeholder="Write a reply..."
+                placeholder={t('replyPlaceholder')}
                 rows={2}
                 maxLength={1000}
                 className="flex-1 text-sm rounded-xl px-3 py-2 resize-none outline-none"
@@ -153,7 +155,7 @@ function CommentItem({
                   color: '#fff',
                   opacity: submitting || !replyBody.trim() ? 0.5 : 1,
                 }}>
-                {submitting ? '...' : 'Send'}
+                {submitting ? '...' : t('send')}
               </button>
             </div>
           )}
@@ -184,7 +186,7 @@ function CommentItem({
                   <button onClick={() => onDelete(reply.id)}
                     className="text-xs mt-1 transition-colors"
                     style={{ color: 'var(--error, #ef4444)' }}>
-                    Delete
+                    {tc('delete')}
                   </button>
                 )}
               </div>
@@ -197,6 +199,7 @@ function CommentItem({
 }
 
 export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreatorId, currentUserId: initialUserId }: Props) {
+  const t = useTranslations('comments')
   const [comments, setComments] = useState<Comment[]>([])
   const [loading, setLoading] = useState(true)
   const [newComment, setNewComment] = useState('')
@@ -254,7 +257,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
       setComments(prev => [...prev, { ...res.data, replies: [] }])
       setNewComment('')
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Could not post your comment. Please try again.')
+      setError(e?.response?.data?.message || t('postError'))
     }
     finally { setSubmitting(false) }
   }
@@ -293,7 +296,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
       {/* Header */}
       <div className="flex items-center gap-2 mb-5">
         <LottieIcon src={LOTTIE_MESSAGE} style={{ width: 36, height: 36, flexShrink: 0 }} />
-        <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>Comments</h3>
+        <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>{t('title')}</h3>
         {totalCount > 0 && (
           <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
             style={{ background: 'rgba(46,107,80,0.12)', color: 'var(--success)', border: '1px solid rgba(46,107,80,0.2)' }}>
@@ -311,7 +314,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
             <textarea
               value={newComment}
               onChange={e => setNewComment(e.target.value)}
-              placeholder="Share your thoughts about this lottery..."
+              placeholder={t('placeholder')}
               rows={3}
               maxLength={1000}
               className="w-full text-sm rounded-xl px-4 py-3 resize-none outline-none transition-all"
@@ -340,7 +343,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
                   boxShadow: submitting || !newComment.trim() ? 'none' : '0 4px 14px rgba(28,63,42,0.25)',
                   cursor: submitting || !newComment.trim() ? 'not-allowed' : 'pointer',
                 }}>
-                {submitting ? 'Sending...' : '🍀 Post Comment'}
+                {submitting ? t('posting') : t('post')}
               </button>
             </div>
           </div>
@@ -348,7 +351,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
       ) : !currentUserId ? (
         <p className="text-sm mb-5 text-center py-3 rounded-xl"
           style={{ color: 'var(--text-secondary)', background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-          Please log in to leave a comment
+          {t('loginPrompt')}
         </p>
       ) : null}
 
@@ -356,13 +359,13 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
       {loading ? (
         <div className="text-center py-8" style={{ color: 'var(--text-secondary)' }}>
           <div className="text-2xl mb-2">💬</div>
-          <p className="text-sm">Loading comments...</p>
+          <p className="text-sm">{t('loading')}</p>
         </div>
       ) : comments.length === 0 ? (
         <div className="text-center py-10">
           <LottieIcon src={LOTTIE_MESSAGE} style={{ width: 84, height: 84, margin: '0 auto 10px' }} />
-          <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>No comments yet</p>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Be the first to share your thoughts 🍀</p>
+          <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{t('empty')}</p>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('emptySub')}</p>
         </div>
       ) : (
         <div>

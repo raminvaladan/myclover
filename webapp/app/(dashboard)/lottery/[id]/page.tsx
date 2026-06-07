@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
 import LottieIcon from '@/components/LottieIcon'
@@ -149,6 +150,14 @@ function Usdt({ n, size = 14, bold = true }: { n: number; size?: number; bold?: 
 export default function LotteryDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
+  const t = useTranslations('lottery')
+  const tCard = useTranslations('lotteryCard')
+  const tStatus = useTranslations('status')
+  const tBuy = useTranslations('dashboard.buy')
+  const locale = useLocale()
+  const intlLocale = locale === 'en' ? 'en-US' : locale
+  const STATUS_KEYS = new Set(['active', 'drawing', 'completed', 'cancelled', 'draft', 'closed'])
+  const statusLabel = (s: string) => STATUS_KEYS.has(s) ? tStatus(s) : s
   const [lottery, setLottery] = useState<Lottery | null>(null)
   const [walletData, setWalletData] = useState<LotteryWalletData | null>(null)
   const [winners, setWinners] = useState<LotteryWinner[]>([])
@@ -251,7 +260,7 @@ export default function LotteryDetailPage() {
   const handleBuy = async () => {
     if (!authUserId) { router.push('/login'); return }
     if (lottery?.creator_id === authUserId) {
-      setBuyError('You cannot buy tickets for your own lottery')
+      setBuyError(tBuy('cannotBuyOwn'))
       return
     }
     setBuying(true)
@@ -263,7 +272,7 @@ export default function LotteryDetailPage() {
         body: JSON.stringify({}),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.message || 'Failed')
+      if (!res.ok) throw new Error(data.message || t('buyFailed'))
       setBuySuccess(true)
       setHasTicket(true)
       setTimeout(() => { setBuySuccess(false); loadLottery() }, 4000)
@@ -284,9 +293,9 @@ export default function LotteryDetailPage() {
   const fmt = (sun: number) => (sun / 1_000_000).toFixed(2)
   const shortAddr = (a: string) => a ? `${a.slice(0, 10)}...${a.slice(-8)}` : '—'
   const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
-  const fmtDate = (ts: number) => new Date(ts).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const fmtDate = (ts: number) => new Date(ts).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
   const fmtFull = (iso: string) => iso
-    ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+    ? new Date(iso).toLocaleString(intlLocale, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
     : '—'
 
   // d/h/m/s countdown (matches the LotteryCard rhythm)
@@ -323,7 +332,7 @@ export default function LotteryDetailPage() {
   )
   if (!lottery) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-primary)' }}>
-      <p style={{ color: 'var(--text-secondary)' }}>Lottery not found</p>
+      <p style={{ color: 'var(--text-secondary)' }}>{t('notFound')}</p>
     </div>
   )
 
@@ -344,10 +353,10 @@ export default function LotteryDetailPage() {
 
   // shared tile renderer for the right-rail key stats
   const tiles: { label: string; node: React.ReactNode; tint?: 'gold' | 'green' }[] = [
-    { label: 'Ticket Price', node: <Usdt n={Number(fmt(lottery.ticket_price))} size={15} /> },
-    { label: 'Tickets Sold', node: <span className="font-bold" style={{ fontSize: 15 }}>{lottery.tickets_sold}{lottery.max_tickets ? ` / ${lottery.max_tickets}` : ''}</span> },
-    { label: 'Participants', node: <span className="font-bold" style={{ fontSize: 15 }}>{participants ?? '—'}</span> },
-    { label: 'Winners', node: <span className="font-bold" style={{ fontSize: 15 }}>{lottery.winner_count}</span> },
+    { label: t('ticketPrice'), node: <Usdt n={Number(fmt(lottery.ticket_price))} size={15} /> },
+    { label: t('ticketsSold'), node: <span className="font-bold" style={{ fontSize: 15 }}>{lottery.tickets_sold}{lottery.max_tickets ? ` / ${lottery.max_tickets}` : ''}</span> },
+    { label: t('participants'), node: <span className="font-bold" style={{ fontSize: 15 }}>{participants ?? '—'}</span> },
+    { label: t('winners'), node: <span className="font-bold" style={{ fontSize: 15 }}>{lottery.winner_count}</span> },
   ]
 
   return (
@@ -358,13 +367,13 @@ export default function LotteryDetailPage() {
         style={{ background: 'rgba(246,244,237,0.85)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)', paddingLeft: 16, paddingRight: 16 }}>
         <button onClick={() => router.back()} className="text-sm px-3 py-1.5 rounded-lg transition-colors flex-shrink-0"
           style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-          ← Back
+          {t('back')}
         </button>
         <h1 className="font-semibold truncate text-sm" style={{ minWidth: 0, maxWidth: '55%' }}>{lottery.title}</h1>
         <span className="text-xs px-2.5 py-1 rounded-full flex-shrink-0 inline-flex items-center gap-1.5"
           style={{ background: lottery.status === 'active' ? 'rgba(46,107,80,0.12)' : 'rgba(106,101,88,0.12)', color: lottery.status === 'active' ? 'var(--success)' : 'var(--text-secondary)', border: `1px solid ${lottery.status === 'active' ? 'rgba(46,107,80,0.3)' : 'var(--border)'}` }}>
           {lottery.status === 'active' && <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />}
-          {lottery.status}
+          {statusLabel(lottery.status)}
         </span>
         {/* keep the right side empty so the floating top bar (Get Premium etc.) has nothing to overlap */}
         <div style={{ flex: 1 }} />
@@ -404,7 +413,7 @@ export default function LotteryDetailPage() {
                 <div className="absolute bottom-3 left-3">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
                     style={{ background: 'rgba(199,146,38,0.92)', color: '#1A1814', border: '1px solid rgba(255,255,255,0.25)' }}>
-                    {isTimeBased ? '⏱ Time Based' : '🎯 Target Based'}
+                    {isTimeBased ? tCard('timeBased') : tCard('targetBased')}
                   </span>
                 </div>
                 {lottery.category && (
@@ -441,22 +450,22 @@ export default function LotteryDetailPage() {
                     style={{ width: 52, height: 52, flexShrink: 0 }} loop={!isClosed} />
                   {isClosed ? (
                     <div className="flex-1">
-                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>This lottery is</p>
-                      <p className="font-bold" style={{ fontSize: 18 }}>Closed</p>
+                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tCard('thisLotteryIs')}</p>
+                      <p className="font-bold" style={{ fontSize: 18 }}>{tStatus('closed')}</p>
                     </div>
                   ) : (
                     <div className="flex-1">
                       <p className="mb-1.5 font-medium" style={{ fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-                        {isTimeBased ? 'Time Remaining' : 'Draw Closes In'}
+                        {isTimeBased ? tCard('timeRemaining') : tCard('drawClosesIn')}
                       </p>
                       <div className="flex items-end gap-2">
-                        <CountdownUnit value={cd.d} label="Days" />
+                        <CountdownUnit value={cd.d} label={tCard('days')} />
                         <Sep />
-                        <CountdownUnit value={cd.h} label="Hrs" />
+                        <CountdownUnit value={cd.h} label={tCard('hrs')} />
                         <Sep />
-                        <CountdownUnit value={cd.m} label="Min" />
+                        <CountdownUnit value={cd.m} label={tCard('min')} />
                         <Sep />
-                        <CountdownUnit value={cd.s} label="Sec" />
+                        <CountdownUnit value={cd.s} label={tCard('sec')} />
                       </div>
                     </div>
                   )}
@@ -470,14 +479,14 @@ export default function LotteryDetailPage() {
                     <div>
                       <div className="flex items-center gap-1.5">
                         <LottieIcon src={LOTTIE_COINS} style={{ width: 36, height: 36, flexShrink: 0 }} />
-                        <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Prize Pool ({lottery.winners_percent}%)</p>
+                        <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('prizePoolPct', { percent: lottery.winners_percent })}</p>
                       </div>
                       <div className="mt-1 flex items-center" style={{ color: 'var(--gold)' }}>
                         <Usdt n={prizePool} size={28} />
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Collected</p>
+                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('collected')}</p>
                       <div className="mt-0.5"><Usdt n={collected} size={16} /></div>
                     </div>
                   </div>
@@ -495,7 +504,7 @@ export default function LotteryDetailPage() {
                     {buySuccess && (
                       <div className="rounded-xl px-4 py-3 mb-3 text-sm"
                         style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.22)', color: 'var(--success)' }}>
-                        ✓ Ticket purchased! Transaction visible on blockchain shortly.
+                        {t('purchaseSuccess')}
                       </div>
                     )}
                     <button onClick={handleBuy} disabled={buying || isOwn || hasTicket}
@@ -509,17 +518,17 @@ export default function LotteryDetailPage() {
                         opacity: buying ? 0.7 : 1,
                       }}>
                       <span className="flex items-center justify-center gap-2">
-                        {isOwn ? '🍀 Your lottery' : hasTicket ? '✓ Already have a ticket' : buying ? '⏳ Processing...' : (
+                        {isOwn ? `🍀 ${tBuy('yourLottery')}` : hasTicket ? tBuy('alreadyHave') : buying ? `⏳ ${tBuy('processing')}` : (
                           <>
                             <LottieIcon src={LOTTIE_BUY} style={{ width: 28, height: 28, flexShrink: 0 }} />
-                            Buy Ticket — {fmt(lottery.ticket_price)} USDT
+                            {tBuy('buyTicket', { price: fmt(lottery.ticket_price) })}
                           </>
                         )}
                       </span>
                     </button>
                     {!isOwn && !hasTicket && (
                       <p className="text-xs text-center mt-2" style={{ color: 'var(--text-secondary)' }}>
-                        Requires {fmt(lottery.ticket_price)} USDT + ~10 TRX for network fee
+                        {t('requiresFee', { price: fmt(lottery.ticket_price) })}
                       </p>
                     )}
                   </div>
@@ -530,7 +539,7 @@ export default function LotteryDetailPage() {
                   <div className="flex items-center gap-1.5 mb-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/icons/link.png" alt="" width={16} height={16} style={{ display: 'block' }} />
-                    <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>SHARE &amp; REFER</p>
+                    <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>{t('shareRefer')}</p>
                   </div>
                   <div className="flex gap-3">
                     {/* QR — sits directly on the ticket (no white card) */}
@@ -551,24 +560,24 @@ export default function LotteryDetailPage() {
                     {/* link + code */}
                     <div className="flex-1 min-w-0 flex flex-col justify-center gap-2.5">
                       <div>
-                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Referral link</p>
+                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('referralLink')}</p>
                         <div className="flex items-center gap-2 rounded-xl px-3 py-2"
                           style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
                           <span className="text-xs font-mono flex-1 truncate">{refLink || '…'}</span>
                           <button onClick={copyLink} className="text-xs px-2.5 py-1 rounded-lg flex-shrink-0"
                             style={{ background: copiedLink ? 'rgba(46,107,80,0.18)' : 'rgba(46,107,80,0.1)', border: `1px solid ${copiedLink ? 'rgba(46,107,80,0.35)' : 'rgba(46,107,80,0.2)'}`, color: 'var(--success)', cursor: 'pointer' }}>
-                            {copiedLink ? '✓' : 'Copy'}
+                            {copiedLink ? '✓' : t('copy')}
                           </button>
                         </div>
                       </div>
                       <div>
-                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Referral code</p>
+                        <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('referralCode')}</p>
                         <div className="flex items-center gap-2 rounded-xl px-3 py-2"
                           style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
                           <span className="text-sm font-mono font-bold flex-1 truncate" style={{ color: 'var(--accent)', letterSpacing: 1 }}>{refCode}</span>
                           <button onClick={copyCode} className="text-xs px-2.5 py-1 rounded-lg flex-shrink-0"
                             style={{ background: copiedCode ? 'rgba(46,107,80,0.18)' : 'rgba(46,107,80,0.1)', border: `1px solid ${copiedCode ? 'rgba(46,107,80,0.35)' : 'rgba(46,107,80,0.2)'}`, color: 'var(--success)', cursor: 'pointer' }}>
-                            {copiedCode ? '✓' : 'Copy'}
+                            {copiedCode ? '✓' : t('copy')}
                           </button>
                         </div>
                       </div>
@@ -592,7 +601,7 @@ export default function LotteryDetailPage() {
               <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                 <div className="flex items-center gap-2 mb-3">
                   <LottieIcon src={LOTTIE_PREMIUM} style={{ width: 34, height: 34, flexShrink: 0 }} />
-                  <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>PRIZE DISTRIBUTION</p>
+                  <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>{t('prizeDistribution')}</p>
                 </div>
                 <div className="space-y-2">
                   {lottery.winners_config.slice(0, 6).map((w, i) => {
@@ -602,7 +611,7 @@ export default function LotteryDetailPage() {
                       <div key={`pd-${i}-${place}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5"
                         style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
                         <RankLogo place={place} size={26} />
-                        <span className="text-sm font-medium flex-1">{place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : `${place}th`} Place</span>
+                        <span className="text-sm font-medium flex-1">{place === 1 ? t('place1') : place === 2 ? t('place2') : place === 3 ? t('place3') : t('placeN', { place })}</span>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-md" style={{ background: 'rgba(199,146,38,0.12)', color: 'var(--gold)' }}>{w.percent != null ? `${w.percent}%` : '—'}</span>
                         <span style={{ color: 'var(--success)' }}><Usdt n={amount} size={13} /></span>
                       </div>
@@ -610,7 +619,7 @@ export default function LotteryDetailPage() {
                   })}
                   {lottery.winners_config.length > 6 && (
                     <p className="text-xs text-center pt-1" style={{ color: 'var(--text-secondary)' }}>
-                      + {lottery.winners_config.length - 6} more winners
+                      {t('moreWinners', { count: lottery.winners_config.length - 6 })}
                     </p>
                   )}
                 </div>
@@ -633,7 +642,7 @@ export default function LotteryDetailPage() {
 
             {/* economics / split */}
             <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-              <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>💰 POOL SPLIT</p>
+              <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>{t('poolSplit')}</p>
               {/* stacked bar */}
               <div className="flex rounded-full overflow-hidden mb-3" style={{ height: 10, border: '1px solid var(--border)' }}>
                 <div style={{ width: `${lottery.winners_percent}%`, background: 'linear-gradient(90deg,#1C3F2A,#2E6B50)' }} />
@@ -641,9 +650,9 @@ export default function LotteryDetailPage() {
                 <div style={{ width: `${lottery.creator_fee_percent}%`, background: 'var(--gold-lite)' }} />
               </div>
               {[
-                { dot: '#2E6B50', label: `Prize Pool (${lottery.winners_percent}%)`, val: prizePool },
-                { dot: 'var(--gold)', label: `Platform Fee (${lottery.platform_fee_percent}%)`, val: platformCut },
-                { dot: 'var(--gold-lite)', label: `Creator Fee (${lottery.creator_fee_percent}%)`, val: creatorCut },
+                { dot: '#2E6B50', label: t('prizePoolPct', { percent: lottery.winners_percent }), val: prizePool },
+                { dot: 'var(--gold)', label: t('platformFeePct', { percent: lottery.platform_fee_percent }), val: platformCut },
+                { dot: 'var(--gold-lite)', label: t('creatorFeePct', { percent: lottery.creator_fee_percent }), val: creatorCut },
               ].map(({ dot, label, val }) => (
                 <div key={label} className="flex items-center gap-2 py-1.5">
                   <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: dot }} />
@@ -657,7 +666,7 @@ export default function LotteryDetailPage() {
             <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
               <Avatar src={lottery.creator?.avatar_url} name={lottery.creator?.username} size={44} />
               <div className="flex-1 min-w-0">
-                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Hosted by</p>
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('hostedBy')}</p>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <p className="font-semibold truncate">{lottery.creator?.display_name || `@${lottery.creator?.username ?? '—'}`}</p>
                   {lottery.creator?.username && proNames.has(lottery.creator.username) && <ProBadge size={15} />}
@@ -667,7 +676,7 @@ export default function LotteryDetailPage() {
                 <button onClick={() => router.push(`/u/${lottery.creator!.username}`)}
                   className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0"
                   style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer' }}>
-                  View
+                  {t('view')}
                 </button>
               )}
             </div>
@@ -682,32 +691,32 @@ export default function LotteryDetailPage() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <LottieIcon src={LOTTIE_REWARDS} style={{ width: 56, height: 56, flexShrink: 0 }} />
-                      <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Lottery Wallet · On-Chain</span>
+                      <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('walletOnChain')}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       {walletLoading
                         ? <div className="w-3 h-3 rounded-full border border-t-transparent animate-spin" style={{ borderColor: 'var(--text-secondary)', borderTopColor: 'transparent' }} />
                         : <><div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
-                          <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>live</span></>
+                          <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('live')}</span></>
                       }
                     </div>
                   </div>
 
                   <div className="mb-4">
-                    <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Balance (on-chain)</p>
+                    <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('balanceOnChain')}</p>
                     <div className="flex items-baseline gap-2">
                       <Usdt n={usdtBal ?? 0} size={28} />
                     </div>
                   </div>
 
                   <div>
-                    <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>Wallet address (public)</p>
+                    <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>{t('walletAddress')}</p>
                     <div className="flex items-center gap-2 rounded-xl px-4 py-3"
                       style={{ background: 'rgba(46,107,80,0.05)', border: '1px solid rgba(46,107,80,0.14)' }}>
                       <span className="text-sm font-mono flex-1 truncate">{shortAddr(lottery.lottery_wallet_address)}</span>
                       <button onClick={copyAddr} className="text-xs px-3 py-1 rounded-lg flex-shrink-0"
                         style={{ background: copied ? 'rgba(46,107,80,0.15)' : 'rgba(46,107,80,0.12)', border: `1px solid ${copied ? 'rgba(46,107,80,0.3)' : 'rgba(46,107,80,0.22)'}`, color: 'var(--success)', cursor: 'pointer' }}>
-                        {copied ? '✓ Copied' : 'Copy'}
+                        {copied ? t('copied') : t('copy')}
                       </button>
                     </div>
                   </div>
@@ -742,15 +751,15 @@ export default function LotteryDetailPage() {
             <div className="relative flex items-center gap-3 px-6 pt-5 pb-4">
               <LottieIcon src={LOTTIE_PREMIUM1} style={{ width: 46, height: 46, flexShrink: 0 }} />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold" style={{ color: 'var(--gold-lite)', letterSpacing: '0.18em' }}>WINNERS</p>
+                <p className="text-sm font-bold" style={{ color: 'var(--gold-lite)', letterSpacing: '0.18em' }}>{t('winnersTitle')}</p>
                 <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>
-                  Verified on-chain · {winners.length} {winners.length === 1 ? 'winner' : 'winners'}
+                  {t('verifiedWinners', { count: winners.length })}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full font-medium flex-shrink-0"
                 style={{ background: 'rgba(232,197,120,0.12)', border: '1px solid rgba(232,197,120,0.3)', color: 'var(--gold-lite)' }}>
                 <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--gold-lite)' }} />
-                Completed
+                {tStatus('completed')}
               </span>
             </div>
 
@@ -788,14 +797,14 @@ export default function LotteryDetailPage() {
                             onClick={() => router.push(`/u/${uname}`)}
                             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/u/${uname}`) } }}
                             className="font-semibold truncate hover:underline" style={{ color: '#fff', cursor: 'pointer' }}
-                            title={`View @${uname}'s profile`}>{w.user?.display_name || `@${uname}`}</span>
+                            title={t('viewProfile', { username: uname })}>{w.user?.display_name || `@${uname}`}</span>
                         ) : (
                           <span className="font-semibold truncate" style={{ color: '#fff' }}>@{uname}</span>
                         )}
                         {proNames.has(uname) && <ProBadge size={14} />}
                         <span className="inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md"
                           style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.08)', color: w.draw_pool === 'merit' ? 'var(--gold-lite)' : '#bfe0cf' }}>
-                          {w.draw_pool === 'merit' ? '⭐ merit' : '🎲 random'}
+                          {w.draw_pool === 'merit' ? t('merit') : t('random')}
                         </span>
                       </div>
                       {w.tx_hash && (
@@ -828,15 +837,15 @@ export default function LotteryDetailPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/icons/order_history.png" alt="" width={24} height={24} style={{ display: 'block', flexShrink: 0 }} />
               <div>
-                <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>ON-CHAIN TRANSACTIONS</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>Verified on TRON blockchain — tap to view on Tronscan</p>
+                <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>{t('onChainTx')}</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t('onChainTxSub')}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
               {walletLoading
                 ? <div className="w-3 h-3 rounded-full border border-t-transparent animate-spin" style={{ borderColor: 'var(--text-secondary)', borderTopColor: 'transparent' }} />
                 : <><div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
-                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>blockchain</span></>
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('blockchain')}</span></>
               }
             </div>
           </div>
@@ -845,7 +854,7 @@ export default function LotteryDetailPage() {
             <div className="py-10 text-center">
               <p className="text-2xl mb-2">🔗</p>
               <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                {walletLoading ? 'Loading from blockchain...' : 'No on-chain transactions yet. Be the first!'}
+                {walletLoading ? t('loadingChain') : t('noTx')}
               </p>
             </div>
           ) : (
@@ -870,22 +879,22 @@ export default function LotteryDetailPage() {
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) }}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) } }}
                         className="text-sm font-medium hover:underline" style={{ cursor: 'pointer' }}
-                        title={`View @${tx.counterparty_username}'s profile`}>{tx.counterparty_display_name || `@${tx.counterparty_username}`}</span>
+                        title={t('viewProfile', { username: tx.counterparty_username ?? '' })}>{tx.counterparty_display_name || `@${tx.counterparty_username}`}</span>
                     ) : tx.counterparty_label ? (
                       <span className="flex items-center gap-1.5 text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                         {tx.counterparty_label}
                         <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
                           style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.25)' }}>
-                          platform
+                          {t('platformBadge')}
                         </span>
                       </span>
                     ) : (
-                      <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Unknown</span>
+                      <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('unknown')}</span>
                     )}
                     {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
                     <span className="text-xs px-1.5 py-0.5 rounded-md"
                       style={{ background: tx.direction === 'in' ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)', color: tx.direction === 'in' ? 'var(--success)' : 'var(--error)' }}>
-                      {tx.direction === 'in' ? 'received' : 'sent'}
+                      {tx.direction === 'in' ? t('received') : t('sent')}
                     </span>
                   </div>
                   <p className="text-xs font-mono flex items-center gap-1" style={{ color: 'var(--accent)', opacity: 0.85 }}>
