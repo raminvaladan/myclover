@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import { Geist, Vazirmatn } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
-import { dirFor } from '@/i18n/config'
 import './globals.css'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' })
@@ -16,10 +15,13 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale()
   const messages = await getMessages()
-  const dir = dirFor(locale)
 
+  // Layout is always LTR. RTL-script languages (fa/ar/he) are translated in place:
+  // the text itself still renders correctly via the browser's bidi algorithm, but
+  // the UI keeps its LTR layout — full RTL mirroring was dropped to avoid a costly
+  // UI rewrite (see docs/i18n-plan.md). Persian font is picked by `lang` in CSS.
   return (
-    <html lang={locale} dir={dir} className={`${geist.variable} ${vazirmatn.variable}`}>
+    <html lang={locale} dir="ltr" className={`${geist.variable} ${vazirmatn.variable}`}>
       <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}

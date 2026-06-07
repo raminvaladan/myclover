@@ -1,9 +1,12 @@
 // Central i18n configuration for the webapp.
 // Full plan + locale matrix: docs/i18n-plan.md
 //
-// ALL_LOCALES drives <html dir> and font selection for the entire 25-locale
-// target set. A locale only becomes *selectable* once it is also listed in
-// ENABLED_LOCALES below AND has a complete messages/<code>.json file.
+// NOTE: the app renders LTR-only — full RTL layout mirroring was dropped (too much
+// UI rework). RTL-script locales (fa/ar/he) are translated in place; the `dir` field
+// below is kept as script metadata only and is NOT applied to <html> (layout.tsx
+// hardcodes dir="ltr"). Persian font is selected by `lang` in globals.css.
+// A locale becomes *selectable* once listed in ENABLED_LOCALES AND it has a
+// complete messages/<code>.json file.
 
 export type Dir = 'ltr' | 'rtl'
 

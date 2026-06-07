@@ -26,15 +26,16 @@ body {
   font-family: var(--font-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-/* RTL locales (fa, ar, he) — use the Persian/Arabic webfont */
-[dir="rtl"] body {
+/* Persian/Arabic webfont — selected by language, not direction (layout stays LTR;
+   RTL mirroring was dropped — see app/layout.tsx). */
+[lang="fa"] body {
   font-family: var(--font-vazir), 'Vazirmatn', Tahoma, system-ui, sans-serif;
 }
 
-/* RTL: the landing page sets its own Latin display fonts (Cormorant/DM Sans);
-   force the Persian/Arabic webfont across its whole subtree. */
-[dir="rtl"] .lp,
-[dir="rtl"] .lp * {
+/* The landing page sets its own Latin display fonts (Cormorant/DM Sans);
+   force the Persian webfont across its whole subtree for fa. */
+[lang="fa"] .lp,
+[lang="fa"] .lp * {
   font-family: var(--font-vazir), 'Vazirmatn', Tahoma, sans-serif !important;
 }
 
@@ -58,10 +59,6 @@ body {
   background-position: right 0.65rem center;
 }
 .lang-select:hover { border-color: rgba(28, 63, 42, 0.35); }
-[dir="rtl"] .lang-select {
-  padding: 0.45rem 0.85rem 0.45rem 1.9rem;
-  background-position: left 0.65rem center;
-}
 
 /* Hide scrollbars (keep scroll functionality) — اسکرول کار می‌کنه ولی نوار دیده نمی‌شه */
 html {

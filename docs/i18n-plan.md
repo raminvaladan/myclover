@@ -1,10 +1,20 @@
 # MY CLOVER — Internationalization (i18n) Plan
 
-**Status:** Planned (locked) — implementation not yet started
+**Status:** IN PROGRESS — Phases 0/1/2a/2b done (en+fa). Phase 2b = dashboard + shared cards.
 **Created:** 2026-06-06 (session 32)
 **Owner:** Ramin + Claude
 **Scope:** `webapp/` **and its admin panel only**. The mobile app (`apps/mobile/`) and
 backend services are **out of scope** for this initiative.
+
+> ## ⚠️ DECISION (session 33, 2026-06-07): RTL layout DROPPED
+> Full RTL **layout mirroring is cancelled** — it required too much UI rework. The app
+> now renders **LTR-only** (`<html dir="ltr">` hardcoded in `app/layout.tsx`). RTL-script
+> locales (**fa/ar/he**) are still fully **translated** and shown in their proper webfont
+> (Vazirmatn, selected by `lang`, not `dir`); the browser's bidi algorithm renders the
+> script correctly **inside** an otherwise-LTR layout — i.e. text is translated *in place*,
+> with no mirroring. **Phase 5 below (RTL polish) is therefore obsolete** (only the
+> optional native-digit decision may remain). **Do NOT reintroduce `dir="rtl"` or
+> `[dir="rtl"]` CSS** without an explicit new decision from Ramin.
 
 ---
 

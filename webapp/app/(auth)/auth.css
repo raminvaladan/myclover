@@ -12,14 +12,14 @@
   -webkit-font-smoothing:antialiased;
 }
 
-/* language switcher (top corner) — flips side automatically in RTL */
+/* language switcher (top corner) */
 .au-topbar { position:absolute; top:1.1rem; inset-inline-end:1.1rem; z-index:5 }
 
-/* RTL: Persian/Arabic font instead of the Latin display fonts */
-[dir="rtl"] .au,
-[dir="rtl"] .au-title,
-[dir="rtl"] .au-brand-name { font-family:var(--font-vazir),'Vazirmatn',Tahoma,sans-serif }
-[dir="rtl"] .au-title em { font-style:normal }
+/* Persian font instead of the Latin display fonts (selected by language; layout stays LTR) */
+[lang="fa"] .au,
+[lang="fa"] .au-title,
+[lang="fa"] .au-brand-name { font-family:var(--font-vazir),'Vazirmatn',Tahoma,sans-serif }
+[lang="fa"] .au-title em { font-style:normal }
 
 /* ── aurora background ── */
 .au-aurora { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:clip }
