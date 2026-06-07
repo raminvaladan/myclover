@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import ChatDrawer from './ChatDrawer'
 import LottieIcon from '@/components/LottieIcon'
+import LocaleSwitcher from '@/components/LocaleSwitcher'
 
 interface Notification {
   id: string; type: string; title: string; body: string
@@ -225,6 +226,9 @@ export default function Header() {
           </div>
         )}
       </div>
+
+      {/* ── Language switcher ── */}
+      <LocaleSwitcher />
     </div>
 
     <ChatDrawer open={chatOpen} target={chatTarget} onClose={() => setChatOpen(false)} onUnread={setUnreadMessages} />
