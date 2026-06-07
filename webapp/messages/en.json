@@ -473,5 +473,73 @@
       "uploadFailed": "Upload failed: {error}",
       "requestFailed": "Request failed"
     }
+  },
+  "pro": {
+    "back": "Go back",
+    "title": "Pro Subscription",
+    "hero": {
+      "eyebrow": "MY CLOVER MEMBERSHIP",
+      "titlePro": "Your Pro Membership",
+      "titleFree": "Go Pro, win bigger",
+      "subPro": "Unlimited hosting, priority support, and every premium feature — all unlocked.",
+      "subFree": "Unlock unlimited lotteries and everything MY CLOVER has to offer, for 20 USDT a month.",
+      "active": "ACTIVE",
+      "expires": "Expires {date} · <b>{days} days left</b>",
+      "usedOfFree": "<b>{used}</b> of {limit} free lotteries used",
+      "leftThisMonth": "{remaining} left this month"
+    },
+    "plans": {
+      "heading": "Choose your plan",
+      "subheading": "Pay from your wallet balance. No card, no auto-renew.",
+      "free": "FREE",
+      "yourPlan": "YOUR PLAN",
+      "perForever": "/ forever",
+      "recommended": "RECOMMENDED",
+      "pro": "PRO",
+      "per30days": "/ 30 days"
+    },
+    "features": {
+      "fiveMonth": "5 lotteries per month",
+      "allFeatures": "All lottery features",
+      "wallet": "Wallet & withdrawals",
+      "unlimited": "Unlimited lotteries",
+      "priority": "Priority support",
+      "extend": "Extend anytime"
+    },
+    "cta": {
+      "successTitle": "Pro activated 🎉",
+      "successBody": "Unlimited lotteries until {date}.",
+      "proTitle": "You're a Pro member ✨",
+      "proBody": "Unlimited lotteries and every premium feature are unlocked for you.",
+      "processing": "Processing…",
+      "extend": "Extend Pro — 20 USDT",
+      "get": "Get Pro — 20 USDT",
+      "instant": "⚡ Instant activation",
+      "fromWallet": "🛡️ Paid from wallet",
+      "noRenew": "↻ No auto-renew",
+      "needUsdt": "Need USDT? Go to your wallet"
+    },
+    "benefits": {
+      "heading": "Everything you get with Pro",
+      "unlimitedTitle": "Unlimited lotteries",
+      "unlimitedDesc": "Host as many draws as you like, every single month.",
+      "premiumTitle": "All premium features",
+      "premiumDesc": "Every MY CLOVER feature, fully unlocked for you.",
+      "supportTitle": "Priority support",
+      "supportDesc": "Skip the line with faster, dedicated help.",
+      "extendTitle": "Extend anytime",
+      "extendDesc": "Stack 30 more days before your plan expires."
+    },
+    "how": {
+      "heading": "How it works",
+      "step1": "20 USDT is deducted from your wallet balance",
+      "step2": "Pro activates instantly for 30 days",
+      "step3": "Extending before expiry adds 30 more days",
+      "step4": "All your existing lotteries remain unaffected"
+    },
+    "errors": {
+      "purchaseFailed": "Purchase failed",
+      "generic": "Error purchasing subscription"
+    }
   }
 }
