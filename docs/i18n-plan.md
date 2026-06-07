@@ -13,15 +13,20 @@ login screenshots. **Batch 2 (`de`+`fr`) SHIPPED** (session 35): both at 665 key
 SSR check (switcher = 6 options). **Batch 3 (`it`+`ro`) SHIPPED** (session 36): both at 665 keys,
 `ENABLED_LOCALES` now **8** (en/fa/ar/he/de/fr/it/ro); `it` tone informal «tu», `ro` polite
 «dumneavoastră»; `ro` plural `one/few/other` + **`latin-ext` added to Geist subsets** (`ș ț ă î â`);
-gates green (`i18n:check` 8×665 + clean `next build`). **NEXT = Phase 6 batch 4 = `tr`+`vi`**
-(Latin; verify `vi` glyphs in Geist).
+gates green (`i18n:check` 8×665 + clean `next build`). **Batch 4 (`tr`+`es`) SHIPPED** (session 37):
+`vi` was **swapped out** — Geist has no `vietnamese` subset (verified in next font-data), so `es`
+(Spanish, huge reach, pure Latin) was pulled forward in its place. `ENABLED_LOCALES` now **10**
+(…/tr/es); `tr` tone «sen», `es` tone «tú»; both `one/other`; no font work (tr `latin-ext`, es `latin`);
+gates green (`i18n:check` 9×665 + clean `next build`). **NEXT = Phase 6 batch 5 = `pt-BR`+`pt-PT`**;
+`vi` deferred until a dedicated Vietnamese font is wired.
 Phase 3 (admin) is **DEFERRED at Ramin's request** (2026-06-07).
 
 ### ▶ Phase 6 checklist (per locale)
 ✅ **Batch 1 `ar`+`he` DONE** (session 34) — `ar` reused Vazirmatn, `he` added Heebo.
 ✅ **Batch 2 `de`+`fr` DONE** (session 35) — Latin, step 3 was a no-op (Geist).
 ✅ **Batch 3 `it`+`ro` DONE** (session 36) — Latin; `ro` needed `'latin-ext'` added to Geist `subsets` (`ș ț ă î â`) + `one/few/other` plural; `it` plain `latin`, `one/other`.
-**Next = batch 4 `tr`+`vi`** (Latin; Geist now ships `latin-ext` — **verify Vietnamese stacked-tone glyphs render**, else load a vi font). Per-locale, following the batch order below:
+✅ **Batch 4 `tr`+`es` DONE** (session 37) — `vi` dropped (Geist has no `vietnamese` subset, confirmed in next font-data) and replaced by `es`; `tr` via `latin-ext`, `es` via `latin`, both `one/other`, no font work. **Discovery: Geist ships a `cyrillic` subset** → `ru`/`uk`/`bg` can reuse Geist later (no Noto).
+**Next = batch 5 `pt-BR`+`pt-PT`** (Latin, no font work; Romance siblings — keep BR vs PT vocab distinct). Per-locale, following the batch order below:
 1. Copy `messages/en.json` → `messages/<code>.json` and translate **all 665 keys** (keep the
    glossary in `docs/i18n-glossary.md`; brand/USDT/TRON/MY CLOVER stay Latin; ICU plural
    branches must start with `#` so `i18n:check` passes — see "plural pitfall" in the memory).
@@ -75,7 +80,7 @@ translation matters more than speed.
 | Italiano (Italy) | `it` | LTR | Latin · Geist |
 | Română (Romania) | `ro` | LTR | Latin-ext · Geist |
 | Türkçe (Turkey) | `tr` | LTR | Latin-ext · Geist |
-| Tiếng Việt (Vietnam) | `vi` | LTR | Latin (heavy diacritics) · Geist |
+| Tiếng Việt (Vietnam) | `vi` | LTR | Vietnamese · **needs dedicated font** (Geist lacks subset) |
 | Português (Brazil) | `pt-BR` | LTR | Latin · Geist |
 | Português (Portugal) | `pt-PT` | LTR | Latin · Geist |
 | Español (LatAm, unified) | `es` | LTR | Latin · Geist |

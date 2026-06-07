@@ -173,6 +173,47 @@ All plural branches start with `#` so `i18n:check` doesn't miscount.
 so no workaround is needed (unlike de/fr). **Confidence:** `it` 🟢 high; **`ro` 🟡 good but native
 review recommended** (per plan §4 confidence tiers).
 
+## Turkish (tr) & Spanish (es) — frozen terms (added session 37, batch 4)
+
+**Tone — Turkish (tr):** informal **«sen»** (modern Turkish app/fintech norm; matches the playful EN
+voice). 2nd-singular imperatives (Giriş yap, Oluştur, Kaydet). **Tone — Spanish (es):** informal **«tú»**
+(neutral Latin-American Spanish, es-419 — the dominant consumer-app register; not «vos», not formal «usted»).
+**Both:** Western digits; brand/chain stay Latin; arrows NOT flipped; Pro stays "Pro".
+
+**Fonts / plurals:** both covered by **existing Geist** — `tr` via `latin-ext` (`ç ğ ı İ ş ö ü`), `es` via
+`latin` (`á é í ó ú ñ ¿ ¡`) — **no font work**. Plural `one/other` for both: **Turkish nouns don't pluralise
+after a number** (1 bilet / 5 bilet) so its `one` and `other` branches are identical; Spanish `one`=1,
+`other`=rest. All plural branches start with `#`. **Note:** `vi` (Vietnamese) was planned for this batch but
+**dropped** — Geist has no `vietnamese` subset, so it needs a dedicated font (deferred); `es` took its slot.
+
+| English | Türkçe (tr) | Español (es, LatAm) |
+|---|---|---|
+| Lottery / Lotteries | Çekiliş / Çekilişler | Lotería / Loterías |
+| Ticket | Bilet | Boleto |
+| Winner | Kazanan | Ganador |
+| **Prize** | **Ödül** | **Premio** |
+| **Prize Pool** | **Ödül havuzu** | **Fondo de premios** |
+| **Price** | **Fiyat** | **Precio** |
+| Wallet | Cüzdan | Billetera |
+| Balance | Bakiye | Saldo |
+| Deposit | Para yatırma | Depósito |
+| Withdraw / Withdrawal | Para çekme | Retiro |
+| Refund | İade | Reembolso |
+| Fee | Ücret | Comisión |
+| Platform / Network fee | Platform ücreti / Ağ ücreti | Comisión de la plataforma / de red |
+| Host / Creator | Ev sahibi (host: düzenlemek) / Oluşturan | Anfitrión (host: alojar) / Creador |
+| Referral | Davet (davet kodu) | Invitación (código de invitación) |
+| On-chain | on-chain | on-chain |
+| Subscription | Abonelik | Suscripción |
+| Pro (plan name) | Pro | Pro |
+| Notification | Bildirim | Notificación |
+| Account | Hesap | Cuenta |
+| Dashboard | Panel | Panel |
+| Draw / Drawing (status) | Çekiliş / Çekiliyor | Sorteo / En sorteo |
+
+**Disambiguation:** tr keeps **Çekiliş** for the lottery and **Çekiliyor** ("being drawn") for the in-progress
+status, so the noun and the status don't collide. **Confidence:** `tr` 🟢 high, `es` 🟢 high (per plan §4).
+
 ## Adding a new language
 Translate every key in `messages/en.json` into `messages/<code>.json`, follow this
 glossary, then run `npm run i18n:check` (must be green) before committing.

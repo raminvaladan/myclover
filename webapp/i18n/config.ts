@@ -47,8 +47,9 @@ export const ALL_LOCALES: LocaleMeta[] = [
 
 // Shipped locales (have a complete messages file). Phase 0 ships en + fa;
 // more are added per docs/i18n-plan.md Phase 6 (batch 1: ar + he; batch 2: de + fr;
-// batch 3: it + ro).
-export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he', 'de', 'fr', 'it', 'ro'] as const
+// batch 3: it + ro; batch 4: tr + es). Note: vi (Vietnamese) was swapped out of batch 4
+// because Geist has no `vietnamese` subset — deferred until a vi-capable font is wired.
+export const ENABLED_LOCALES = ['en', 'fa', 'ar', 'he', 'de', 'fr', 'it', 'ro', 'tr', 'es'] as const
 export type EnabledLocale = (typeof ENABLED_LOCALES)[number]
 
 export const DEFAULT_LOCALE: EnabledLocale = 'en'
