@@ -93,11 +93,12 @@
 }
 .db-prem:hover { transform:translateY(-1px) scale(1.05) }
 
-/* language switcher pill in the top bar (reuses .lang-select from globals.css) */
-.db-topbar .lang-select { height:40px }
+/* language switcher pill in the top bar (themed dropdown — .lc from globals.css) */
+.db-topbar .lc-trigger { height:40px }
 @media (max-width:640px) {
   .db-topbar { gap:.4rem }
-  .db-topbar .lang-select { height:38px; max-width:90px; font-size:.74rem; padding:.4rem 1.5rem .4rem .55rem }
+  .db-topbar .lc-trigger { height:38px; font-size:.76rem; padding:0 .55rem }
+  .db-topbar .lc-cur { max-width:4.5rem }
 }
 
 /* ── notifications dropdown ── */
