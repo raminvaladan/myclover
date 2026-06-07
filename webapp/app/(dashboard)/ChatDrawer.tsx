@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback, useRef } from 'react'
+import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { messageApi, followApi, blockApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
@@ -40,6 +41,9 @@ export default function ChatDrawer({
   onClose: () => void
   onUnread: (count: number) => void
 }) {
+  const t = useTranslations('messages')
+  const tc = useTranslations('common')
+  const locale = useLocale()
   const [myId, setMyId] = useState('')
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeConvId, setActiveConvId] = useState<string | null>(null)
@@ -143,7 +147,7 @@ export default function ChatDrawer({
       await loadConversations()
       openConversation(conv.id, { id: user.id, username: user.username })
     } catch (e: any) {
-      notify(e?.response?.data?.message || 'Could not start chat', false)
+      notify(e?.response?.data?.message || t('chat.errStartChat'), false)
     }
   }
 
@@ -164,13 +168,13 @@ export default function ChatDrawer({
     const q = searchQ.trim()
     if (q.length < 1) { setSearchResults([]); return }
     setSearchLoading(true)
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const res = await followApi.searchUsers(q)
         setSearchResults(res.data ?? [])
       } catch { setSearchResults([]) } finally { setSearchLoading(false) }
     }, 300)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
   }, [searchQ, searching])
 
   // realtime — always on while mounted
@@ -246,7 +250,7 @@ export default function ChatDrawer({
         c.id === activeConvId ? { ...c, last_message: body, last_message_at: new Date().toISOString() } : c
       ))
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
-    } catch (e: any) { setInput(body); notify(e?.response?.data?.message || 'Could not send', false) }
+    } catch (e: any) { setInput(body); notify(e?.response?.data?.message || t('chat.errSend'), false) }
     finally { setSending(false); inputRef.current?.focus() }
   }
 
@@ -255,7 +259,7 @@ export default function ChatDrawer({
     try { await messageApi.edit(msgId, editBody); setEditingId(null) } catch { }
   }
   const handleDelete = async (msgId: string) => {
-    if (!confirm('Delete this message?')) return
+    if (!confirm(t('confirmDelete'))) return
     try { await messageApi.delete(msgId) } catch { }
   }
 
@@ -280,8 +284,8 @@ export default function ChatDrawer({
     try {
       await messageApi.bulkHide(ids)
       setMessages(prev => prev.filter(m => !selected.has(m.id)))
-      notify(`${ids.length} message${ids.length > 1 ? 's' : ''} removed`)
-    } catch { notify('Could not delete', false) }
+      notify(t('chat.removedToast', { count: ids.length }))
+    } catch { notify(t('chat.errDelete'), false) }
     finally { setBusy(false); setConfirmDel(false); exitSelect() }
   }
 
@@ -293,10 +297,10 @@ export default function ChatDrawer({
       await messageApi.bulkUnsend(ids)
       const now = new Date().toISOString()
       setMessages(prev => prev.map(m =>
-        selected.has(m.id) ? { ...m, deleted_at: now, body: '🗑 Deleted message' } : m
+        selected.has(m.id) ? { ...m, deleted_at: now, body: t('chat.deletedMessage') } : m
       ))
-      notify(`${ids.length} message${ids.length > 1 ? 's' : ''} unsent`)
-    } catch { notify('Could not unsend', false) }
+      notify(t('chat.unsentToast', { count: ids.length }))
+    } catch { notify(t('chat.errUnsend'), false) }
     finally { setBusy(false); setConfirmDel(false); exitSelect() }
   }
 
@@ -307,8 +311,8 @@ export default function ChatDrawer({
     try {
       await blockApi.block(activeOther.id)
       setBlockStatus(s => ({ blocking: true, blocked_by: s?.blocked_by ?? false }))
-      notify(`@${activeOther.username} blocked`)
-    } catch { notify('Could not block', false) }
+      notify(t('chat.blockedToast', { username: activeOther.username }))
+    } catch { notify(t('chat.errBlock'), false) }
     finally { setBusy(false) }
   }
   const handleUnblock = async () => {
@@ -317,8 +321,8 @@ export default function ChatDrawer({
     try {
       await blockApi.unblock(activeOther.id)
       setBlockStatus(s => ({ blocking: false, blocked_by: s?.blocked_by ?? false }))
-      notify(`@${activeOther.username} unblocked`)
-    } catch { notify('Could not unblock', false) }
+      notify(t('chat.unblockedToast', { username: activeOther.username }))
+    } catch { notify(t('chat.errUnblock'), false) }
     finally { setBusy(false) }
   }
 
@@ -337,18 +341,19 @@ export default function ChatDrawer({
     try {
       await messageApi.clearConversations(ids)
       setConversations(prev => prev.filter(c => !selectedConvs.has(c.id)))
-      notify(`${ids.length} chat${ids.length > 1 ? 's' : ''} deleted`)
-    } catch { notify('Could not delete', false) }
+      notify(t('chat.chatsDeletedToast', { count: ids.length }))
+    } catch { notify(t('chat.errDelete'), false) }
     finally { setBusy(false); setConfirmConvDel(false); exitConvSelect() }
   }
 
-  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const intlLocale = locale === 'en' ? 'en-GB' : locale
+  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' })
   const fmtDay = (iso: string) => {
     const d = new Date(iso), today = new Date()
-    if (d.toDateString() === today.toDateString()) return 'Today'
+    if (d.toDateString() === today.toDateString()) return t('today')
     const yest = new Date(today); yest.setDate(today.getDate() - 1)
-    if (d.toDateString() === yest.toDateString()) return 'Yesterday'
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+    if (d.toDateString() === yest.toDateString()) return t('yesterday')
+    return d.toLocaleDateString(intlLocale, { day: '2-digit', month: 'short' })
   }
   const groupedMessages = messages.reduce((acc, msg) => {
     const day = new Date(msg.created_at).toDateString()
@@ -371,34 +376,34 @@ export default function ChatDrawer({
         <div className="db-chat-head">
           {selectMode ? (
             <>
-              <button className="db-chat-icbtn" onClick={exitSelect} aria-label="Cancel">✕</button>
-              <span className="db-chat-name">{selected.size} selected</span>
+              <button className="db-chat-icbtn" onClick={exitSelect} aria-label={tc('cancel')}>✕</button>
+              <span className="db-chat-name">{t('chat.selectedCount', { count: selected.size })}</span>
               <button className="db-chat-new" style={{ marginLeft: 'auto' }}
-                onClick={() => setSelected(new Set(messages.map(m => m.id)))}>Select all</button>
+                onClick={() => setSelected(new Set(messages.map(m => m.id)))}>{t('chat.selectAll')}</button>
             </>
           ) : activeConvId ? (
             <>
-              <button className="db-chat-icbtn" onClick={backToInbox} aria-label="Back">←</button>
+              <button className="db-chat-icbtn" onClick={backToInbox} aria-label={tc('back')}>←</button>
               <div className="db-chat-av sm">{activeOther?.username?.[0]?.toUpperCase() ?? '?'}</div>
               <span className="db-chat-name">@{activeOther?.username}</span>
               {activeOther && proIds.has(activeOther.id) && <ProBadge size={13} />}
               <div className="db-chat-menuwrap">
-                <button className="db-chat-icbtn" onClick={() => setMenuOpen(o => !o)} aria-label="More">⋮</button>
-                <button className="db-chat-icbtn" onClick={onClose} aria-label="Close">✕</button>
+                <button className="db-chat-icbtn" onClick={() => setMenuOpen(o => !o)} aria-label={t('chat.more')}>⋮</button>
+                <button className="db-chat-icbtn" onClick={onClose} aria-label={tc('close')}>✕</button>
                 {menuOpen && (
                   <>
                     <div className="db-chat-menu-ov" onClick={() => setMenuOpen(false)} />
                     <div className="db-chat-menu">
                       <button className="db-chat-menuitem" onClick={enterSelect}>
-                        <span className="db-chat-menuico">☑</span> Select messages
+                        <span className="db-chat-menuico">☑</span> {t('chat.selectMessages')}
                       </button>
                       {blockStatus?.blocking ? (
                         <button className="db-chat-menuitem" onClick={handleUnblock} disabled={busy}>
-                          <span className="db-chat-menuico">✓</span> Unblock @{activeOther?.username}
+                          <span className="db-chat-menuico">✓</span> {t('chat.unblockUser', { username: activeOther?.username ?? '' })}
                         </button>
                       ) : (
                         <button className="db-chat-menuitem danger" onClick={handleBlock} disabled={busy}>
-                          <span className="db-chat-menuico">⊘</span> Block @{activeOther?.username}
+                          <span className="db-chat-menuico">⊘</span> {t('chat.blockUser', { username: activeOther?.username ?? '' })}
                         </button>
                       )}
                     </div>
@@ -408,31 +413,31 @@ export default function ChatDrawer({
             </>
           ) : searching ? (
             <>
-              <button className="db-chat-icbtn" onClick={() => { setSearching(false); setSearchQ('') }} aria-label="Back">←</button>
-              <span className="db-chat-title">New chat</span>
-              <button className="db-chat-icbtn close" onClick={onClose} aria-label="Close">✕</button>
+              <button className="db-chat-icbtn" onClick={() => { setSearching(false); setSearchQ('') }} aria-label={tc('back')}>←</button>
+              <span className="db-chat-title">{t('chat.newChat')}</span>
+              <button className="db-chat-icbtn close" onClick={onClose} aria-label={tc('close')}>✕</button>
             </>
           ) : convSelect ? (
             <>
-              <button className="db-chat-icbtn" onClick={exitConvSelect} aria-label="Cancel">✕</button>
-              <span className="db-chat-name">{selectedConvs.size} selected</span>
+              <button className="db-chat-icbtn" onClick={exitConvSelect} aria-label={tc('cancel')}>✕</button>
+              <span className="db-chat-name">{t('chat.selectedCount', { count: selectedConvs.size })}</span>
               <button className="db-chat-new" style={{ marginLeft: 'auto' }}
-                onClick={() => setSelectedConvs(new Set(conversations.map(c => c.id)))}>Select all</button>
+                onClick={() => setSelectedConvs(new Set(conversations.map(c => c.id)))}>{t('chat.selectAll')}</button>
             </>
           ) : (
             <>
-              <span className="db-chat-title">Messages</span>
+              <span className="db-chat-title">{t('title')}</span>
               {totalUnread > 0 && <span className="db-chat-badge">{totalUnread}</span>}
               <div className="db-chat-menuwrap" style={{ gap: '.35rem' }}>
                 {conversations.length > 0 && (
-                  <button className="db-chat-icbtn" onClick={enterConvSelect} aria-label="Select chats" title="Select chats">
+                  <button className="db-chat-icbtn" onClick={enterConvSelect} aria-label={t('chat.selectChats')} title={t('chat.selectChats')}>
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
                   </button>
                 )}
-                <button className="db-chat-icbtn" style={{ margin: 0 }} onClick={() => { setSearching(true); setSearchResults([]) }} aria-label="New chat" title="New chat">
+                <button className="db-chat-icbtn" style={{ margin: 0 }} onClick={() => { setSearching(true); setSearchResults([]) }} aria-label={t('chat.newChat')} title={t('chat.newChat')}>
                   <LottieIcon src="/lottie/add.json" style={{ width: 30, height: 30 }} />
                 </button>
-                <button className="db-chat-icbtn" onClick={onClose} aria-label="Close">✕</button>
+                <button className="db-chat-icbtn" onClick={onClose} aria-label={tc('close')}>✕</button>
               </div>
             </>
           )}
@@ -446,13 +451,13 @@ export default function ChatDrawer({
             <div className="db-chat-search">
               <input
                 autoFocus value={searchQ} onChange={e => setSearchQ(e.target.value)}
-                placeholder="Search username…" className="db-chat-searchin"
+                placeholder={t('chat.searchPlaceholder')} className="db-chat-searchin"
               />
               <div className="db-chat-results">
                 {searchLoading ? (
-                  <div className="db-chat-empty">Searching…</div>
+                  <div className="db-chat-empty">{t('chat.searching')}</div>
                 ) : searchQ.trim() && searchResults.length === 0 ? (
-                  <div className="db-chat-empty">No users found</div>
+                  <div className="db-chat-empty">{t('chat.noUsers')}</div>
                 ) : searchResults.map(u => (
                   <div key={u.id} className="db-chat-uitem" onClick={() => startChatWith(u)}>
                     <div className="db-chat-av">{u.username?.[0]?.toUpperCase() ?? '?'}</div>
@@ -469,12 +474,12 @@ export default function ChatDrawer({
             <>
             <div className="db-chat-inbox">
               {loadingConvs ? (
-                <div className="db-chat-empty">💬<br />Loading…</div>
+                <div className="db-chat-empty">💬<br />{t('loading')}</div>
               ) : conversations.length === 0 ? (
                 <div className="db-chat-empty">
                   <LottieIcon src="/lottie/billboard.json" style={{ width: 160, height: 160, margin: '0 auto 6px' }} />
-                  <div style={{ fontWeight: 700, color: 'var(--txt)', marginBottom: 6 }}>No messages yet</div>
-                  <div>Tap ➕ above to start chatting with someone</div>
+                  <div style={{ fontWeight: 700, color: 'var(--txt)', marginBottom: 6 }}>{t('empty')}</div>
+                  <div>{t('chat.emptyHint')}</div>
                 </div>
               ) : conversations.map(conv => (
                 <div key={conv.id}
@@ -493,7 +498,7 @@ export default function ChatDrawer({
                       {conv.last_message_at && <span className="db-chat-convtime">{fmtDay(conv.last_message_at)}</span>}
                     </div>
                     <div className="db-chat-convbot">
-                      <span className="db-chat-convlast">{conv.last_message ?? 'Start a conversation…'}</span>
+                      <span className="db-chat-convlast">{conv.last_message ?? t('startConversation')}</span>
                       {conv.unread_count > 0 && (
                         <span className="db-chat-convbadge">{conv.unread_count > 9 ? '9+' : conv.unread_count}</span>
                       )}
@@ -504,9 +509,9 @@ export default function ChatDrawer({
             </div>
             {convSelect && (
               <div className="db-chat-selbar">
-                <button className="db-chat-selcancel" onClick={exitConvSelect}>Cancel</button>
+                <button className="db-chat-selcancel" onClick={exitConvSelect}>{tc('cancel')}</button>
                 <button className="db-chat-seldel" disabled={selectedConvs.size === 0 || busy} onClick={() => setConfirmConvDel(true)}>
-                  🗑 Delete{selectedConvs.size ? ` (${selectedConvs.size})` : ''}
+                  🗑 {tc('delete')}{selectedConvs.size ? ` (${selectedConvs.size})` : ''}
                 </button>
               </div>
             )}
@@ -518,11 +523,11 @@ export default function ChatDrawer({
             <div className="db-chat-view">
               <div className="db-chat-msgs">
                 {loadingMsgs ? (
-                  <div className="db-chat-empty">Loading…</div>
+                  <div className="db-chat-empty">{t('loading')}</div>
                 ) : messages.length === 0 ? (
                   <div className="db-chat-empty">
                     <div style={{ fontSize: 32, marginBottom: 8 }}>👋</div>
-                    Say hi to @{activeOther?.username}!
+                    {t('sayHi', { username: activeOther?.username ?? '' })}
                   </div>
                 ) : Object.entries(groupedMessages).map(([day, dayMsgs]) => (
                   <div key={day}>
@@ -555,7 +560,7 @@ export default function ChatDrawer({
                                     className="db-chat-editarea"
                                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleEdit(msg.id) } if (e.key === 'Escape') setEditingId(null) }} />
                                   <div style={{ display: 'flex', gap: 6 }}>
-                                    <button onClick={() => handleEdit(msg.id)} className="db-chat-editbtn">✓ Save</button>
+                                    <button onClick={() => handleEdit(msg.id)} className="db-chat-editbtn">{t('save')}</button>
                                     <button onClick={() => setEditingId(null)} className="db-chat-editbtn ghost">✕</button>
                                   </div>
                                 </div>
@@ -563,7 +568,7 @@ export default function ChatDrawer({
                             </div>
                             <div className={`db-chat-meta ${isMe ? 'me' : ''}`}>
                               <span>{fmtTime(msg.created_at)}</span>
-                              {msg.edited_at && !isDeleted && <span style={{ fontStyle: 'italic' }}>edited</span>}
+                              {msg.edited_at && !isDeleted && <span style={{ fontStyle: 'italic' }}>{t('edited')}</span>}
                               {!selectMode && isMe && !isDeleted && editingId !== msg.id && (
                                 <span className="db-chat-actions">
                                   <button onClick={() => { setEditingId(msg.id); setEditBody(msg.body) }}>✏️</button>
@@ -583,29 +588,29 @@ export default function ChatDrawer({
               {/* footer: select bar · blocked banner · input */}
               {selectMode ? (
                 <div className="db-chat-selbar">
-                  <button className="db-chat-selcancel" onClick={exitSelect}>Cancel</button>
+                  <button className="db-chat-selcancel" onClick={exitSelect}>{tc('cancel')}</button>
                   <button className="db-chat-seldel" disabled={selected.size === 0 || busy} onClick={() => setConfirmDel(true)}>
-                    🗑 Delete{selected.size ? ` (${selected.size})` : ''}
+                    🗑 {tc('delete')}{selected.size ? ` (${selected.size})` : ''}
                   </button>
                 </div>
               ) : blocked ? (
                 <div className="db-chat-banner">
                   {blockStatus?.blocking ? (
                     <>
-                      <span>You blocked <b>@{activeOther?.username}</b>.</span>
-                      <button onClick={handleUnblock} disabled={busy}>Unblock</button>
+                      <span>{t.rich('chat.youBlocked', { username: activeOther?.username ?? '', b: (c) => <b>{c}</b> })}</span>
+                      <button onClick={handleUnblock} disabled={busy}>{t('chat.unblock')}</button>
                     </>
                   ) : (
-                    <span>You can no longer reply to this conversation.</span>
+                    <span>{t('chat.cannotReply')}</span>
                   )}
                 </div>
               ) : (
                 <div className="db-chat-input">
                   <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)}
-                    placeholder="Message…" rows={1} className="db-chat-textarea"
+                    placeholder={t('inputPlaceholder')} rows={1} className="db-chat-textarea"
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
-                    onInput={e => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 110) + 'px' }} />
-                  <button onClick={handleSend} disabled={!input.trim() || sending} className="db-chat-send" aria-label="Send">
+                    onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 110) + 'px' }} />
+                  <button onClick={handleSend} disabled={!input.trim() || sending} className="db-chat-send" aria-label={t('chat.send')}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                       <path d="M22 2L11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -622,18 +627,18 @@ export default function ChatDrawer({
           <>
             <div className="db-chat-sheet-ov" onClick={() => !busy && setConfirmDel(false)} />
             <div className="db-chat-sheet">
-              <div className="db-chat-sheet-title">Delete {selected.size} message{selected.size > 1 ? 's' : ''}?</div>
+              <div className="db-chat-sheet-title">{t('chat.deleteMsgsTitle', { count: selected.size })}</div>
               <button className="db-chat-sheet-btn" onClick={handleBulkHide} disabled={busy}>
-                <span>Delete for me</span>
-                <span className="db-chat-sheet-sub">Removes from your chat only</span>
+                <span>{t('chat.deleteForMe')}</span>
+                <span className="db-chat-sheet-sub">{t('chat.deleteForMeSub')}</span>
               </button>
               {allSelectedMine && (
                 <button className="db-chat-sheet-btn danger" onClick={handleBulkUnsend} disabled={busy}>
-                  <span>Unsend for everyone</span>
-                  <span className="db-chat-sheet-sub">Also deletes for @{activeOther?.username}</span>
+                  <span>{t('chat.unsendForAll')}</span>
+                  <span className="db-chat-sheet-sub">{t('chat.unsendForAllSub', { username: activeOther?.username ?? '' })}</span>
                 </button>
               )}
-              <button className="db-chat-sheet-btn ghost" onClick={() => setConfirmDel(false)} disabled={busy}>Cancel</button>
+              <button className="db-chat-sheet-btn ghost" onClick={() => setConfirmDel(false)} disabled={busy}>{tc('cancel')}</button>
             </div>
           </>
         )}
@@ -643,12 +648,12 @@ export default function ChatDrawer({
           <>
             <div className="db-chat-sheet-ov" onClick={() => !busy && setConfirmConvDel(false)} />
             <div className="db-chat-sheet">
-              <div className="db-chat-sheet-title">Delete {selectedConvs.size} chat{selectedConvs.size > 1 ? 's' : ''}?</div>
+              <div className="db-chat-sheet-title">{t('chat.deleteChatsTitle', { count: selectedConvs.size })}</div>
               <button className="db-chat-sheet-btn danger" onClick={handleClearConvs} disabled={busy}>
-                <span>Delete for me</span>
-                <span className="db-chat-sheet-sub">Removes from your inbox · the other person keeps their copy</span>
+                <span>{t('chat.deleteForMe')}</span>
+                <span className="db-chat-sheet-sub">{t('chat.deleteChatSub')}</span>
               </button>
-              <button className="db-chat-sheet-btn ghost" onClick={() => setConfirmConvDel(false)} disabled={busy}>Cancel</button>
+              <button className="db-chat-sheet-btn ghost" onClick={() => setConfirmConvDel(false)} disabled={busy}>{tc('cancel')}</button>
             </div>
           </>
         )}

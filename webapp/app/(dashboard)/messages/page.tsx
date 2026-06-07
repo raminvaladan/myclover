@@ -3,6 +3,7 @@
 import { Suspense } from 'react'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { messageApi } from '@/lib/api'
 import ProBadge from '@/components/ui/ProBadge'
@@ -30,6 +31,8 @@ interface Message {
 function MessagesInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const t = useTranslations('messages')
+  const locale = useLocale()
   const [myId, setMyId] = useState('')
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeConvId, setActiveConvId] = useState<string | null>(null)
@@ -202,20 +205,21 @@ function MessagesInner() {
   }
 
   const handleDelete = async (msgId: string) => {
-    if (!confirm('Delete this message?')) return
+    if (!confirm(t('confirmDelete'))) return
     try {
       await messageApi.delete(msgId)
       // از Realtime UPDATE میاد
     } catch { }
   }
 
-  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const intlLocale = locale === 'en' ? 'en-GB' : locale
+  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' })
   const fmtDay = (iso: string) => {
     const d = new Date(iso), today = new Date()
-    if (d.toDateString() === today.toDateString()) return 'Today'
+    if (d.toDateString() === today.toDateString()) return t('today')
     const yest = new Date(today); yest.setDate(today.getDate() - 1)
-    if (d.toDateString() === yest.toDateString()) return 'Yesterday'
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+    if (d.toDateString() === yest.toDateString()) return t('yesterday')
+    return d.toLocaleDateString(intlLocale, { day: '2-digit', month: 'short' })
   }
 
   const groupedMessages = messages.reduce((acc, msg) => {
@@ -258,7 +262,7 @@ function MessagesInner() {
           <>
             <button onClick={() => router.push('/dashboard')}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 20, padding: 4 }}>←</button>
-            <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text-primary)' }}>Messages</span>
+            <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text-primary)' }}>{t('title')}</span>
             {totalUnread > 0 && (
               <span style={{ background: '#EF4444', color: '#fff', fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 99 }}>
                 {totalUnread}
@@ -276,13 +280,13 @@ function MessagesInner() {
           <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 80 }}>
             {loadingConvs ? (
               <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <div style={{ fontSize: 28, marginBottom: 8 }}>💬</div>Loading...
+                <div style={{ fontSize: 28, marginBottom: 8 }}>💬</div>{t('loading')}
               </div>
             ) : conversations.length === 0 ? (
               <div style={{ padding: 60, textAlign: 'center' }}>
                 <div style={{ fontSize: 52, marginBottom: 16 }}>💬</div>
-                <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: 17, marginBottom: 8 }}>No messages yet</div>
-                <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Visit a user profile and tap "Message" to start chatting</div>
+                <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: 17, marginBottom: 8 }}>{t('empty')}</div>
+                <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>{t('emptyHint')}</div>
               </div>
             ) : conversations.map(conv => (
               <div key={conv.id}
@@ -326,7 +330,7 @@ function MessagesInner() {
                       fontWeight: conv.unread_count > 0 ? 500 : 400,
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200,
                     }}>
-                      {conv.last_message ?? 'Start a conversation...'}
+                      {conv.last_message ?? t('startConversation')}
                     </span>
                     {conv.unread_count > 0 && (
                       <span style={{
@@ -349,11 +353,11 @@ function MessagesInner() {
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ flex: 1, overflowY: 'auto', padding: '16px 12px 8px' }}>
               {loadingMsgs ? (
-                <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>Loading...</div>
+                <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>{t('loading')}</div>
               ) : messages.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: 40 }}>
                   <div style={{ fontSize: 36, marginBottom: 8 }}>👋</div>
-                  <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Say hi to @{activeOther?.username}!</div>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>{t('sayHi', { username: activeOther?.username ?? '' })}</div>
                 </div>
               ) : Object.entries(groupedMessages).map(([day, dayMsgs]) => (
                 <div key={day}>
@@ -413,7 +417,7 @@ function MessagesInner() {
                                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleEdit(msg.id) } if (e.key === 'Escape') setEditingId(null) }}
                                 />
                                 <div style={{ display: 'flex', gap: 6 }}>
-                                  <button onClick={() => handleEdit(msg.id)} style={{ flex: 1, padding: '4px', borderRadius: 6, background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', fontSize: 12, cursor: 'pointer' }}>✓ Save</button>
+                                  <button onClick={() => handleEdit(msg.id)} style={{ flex: 1, padding: '4px', borderRadius: 6, background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', fontSize: 12, cursor: 'pointer' }}>{t('save')}</button>
                                   <button onClick={() => setEditingId(null)} style={{ padding: '4px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', fontSize: 12, cursor: 'pointer' }}>✕</button>
                                 </div>
                               </div>
@@ -421,7 +425,7 @@ function MessagesInner() {
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexDirection: isMe ? 'row-reverse' : 'row' }}>
                             <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>{fmtTime(msg.created_at)}</span>
-                            {msg.edited_at && !isDeleted && <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontStyle: 'italic' }}>edited</span>}
+                            {msg.edited_at && !isDeleted && <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontStyle: 'italic' }}>{t('edited')}</span>}
                             {isMe && !isDeleted && editingId !== msg.id && (
                               <div style={{ display: 'flex', gap: 4, opacity: 0, transition: 'opacity 0.15s' }} className="msg-actions">
                                 <button onClick={() => { setEditingId(msg.id); setEditBody(msg.body) }}
@@ -444,7 +448,7 @@ function MessagesInner() {
             <div style={{ padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--bg-primary)', display: 'flex', alignItems: 'flex-end', gap: 10 }}>
               <textarea
                 ref={inputRef} value={input} onChange={e => setInput(e.target.value)}
-                placeholder="Message..." rows={1}
+                placeholder={t('inputPlaceholder')} rows={1}
                 style={{
                   flex: 1, background: 'var(--bg-secondary)', border: '1px solid var(--border)',
                   borderRadius: 22, padding: '10px 16px', fontSize: 14, color: 'var(--text-primary)',
@@ -475,13 +479,18 @@ function MessagesInner() {
   )
 }
 
+function MessagesFallback() {
+  const t = useTranslations('messages')
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ color: 'var(--text-secondary)', fontSize: 16 }}>💬 {t('loading')}</div>
+    </div>
+  )
+}
+
 export default function MessagesPage() {
   return (
-    <Suspense fallback={
-      <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ color: 'var(--text-secondary)', fontSize: 16 }}>💬 Loading...</div>
-      </div>
-    }>
+    <Suspense fallback={<MessagesFallback />}>
       <MessagesInner />
     </Suspense>
   )
