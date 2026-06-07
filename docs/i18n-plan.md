@@ -1,6 +1,9 @@
 # MY CLOVER — Internationalization (i18n) Plan
 
-**Status:** IN PROGRESS — Phases 0/1/2a/2b done (en+fa). Phase 2b = dashboard + shared cards.
+**Status:** IN PROGRESS — Phases 0/1/2a/2b/2c done (en+fa). **Phase 2 COMPLETE** — every
+user-facing page (public + dashboard + all behind-login: create, pro, profile, messages,
+ChatDrawer, AccountTab, lottery detail + chart + comments) is localized (665 keys). Next:
+Phase 3 (admin) or Phase 6 (more languages).
 **Created:** 2026-06-06 (session 32)
 **Owner:** Ramin + Claude
 **Scope:** `webapp/` **and its admin panel only**. The mobile app (`apps/mobile/`) and
