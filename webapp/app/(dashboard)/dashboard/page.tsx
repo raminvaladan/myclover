@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
@@ -25,30 +26,26 @@ interface MyLottery { id: string; title: string; description: string | null; sta
 interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null }
 
 // ── ticket helpers ──────────────────────────────────────────────────────────
-function statusStyle(status: string): { label: string; bg: string; color: string } {
-  switch (status) {
-    case 'active': return { label: 'Active', bg: 'rgba(46,107,80,0.12)', color: '#2E6B50' }
-    case 'drawing': return { label: 'Drawing', bg: 'rgba(199,146,38,0.16)', color: '#C79226' }
-    case 'completed': return { label: 'Completed', bg: 'rgba(100,116,139,0.14)', color: '#64748b' }
-    case 'cancelled': return { label: 'Cancelled', bg: 'rgba(192,73,47,0.10)', color: '#C0492F' }
-    default: return { label: status || '—', bg: 'rgba(100,116,139,0.12)', color: '#64748b' }
-  }
+// statusStyle / txMeta / placeLabel live inside the component so their labels can
+// use translations. These module-level maps hold only the colour/icon data.
+const STATUS_COLOR: Record<string, { bg: string; color: string }> = {
+  active:    { bg: 'rgba(46,107,80,0.12)',  color: '#2E6B50' },
+  drawing:   { bg: 'rgba(199,146,38,0.16)', color: '#C79226' },
+  completed: { bg: 'rgba(100,116,139,0.14)', color: '#64748b' },
+  cancelled: { bg: 'rgba(192,73,47,0.10)',  color: '#C0492F' },
 }
-const placeLabel = (n: number) => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`
-// icon + label + sign for a wallet transaction type
-function txMeta(type: string): { icon: string; label: string; positive: boolean; neutral?: boolean } {
-  switch (type) {
-    case 'deposit': return { icon: '↓', label: 'Deposit', positive: true }
-    case 'prize': return { icon: '🏆', label: 'Prize Won', positive: true }
-    case 'creator_fee': return { icon: '🎨', label: 'Creator Earnings', positive: true }
-    case 'refund': return { icon: '↩️', label: 'Refund', positive: true }
-    case 'ticket_purchase': return { icon: '🎫', label: 'Ticket Purchase', positive: false }
-    case 'withdrawal': return { icon: '↑', label: 'Withdrawal', positive: false }
-    case 'platform_fee': return { icon: '🏛️', label: 'Platform Fee', positive: false }
-    case 'network_fee': return { icon: '⚡', label: 'Network Fee', positive: false, neutral: true }
-    default: return { icon: '↔', label: type, positive: false }
-  }
+const STATUS_KEYS = new Set(['active', 'drawing', 'completed', 'cancelled', 'draft', 'closed'])
+const TX_META: Record<string, { icon: string; positive: boolean; neutral?: boolean }> = {
+  deposit:         { icon: '↓',  positive: true },
+  prize:           { icon: '🏆', positive: true },
+  creator_fee:     { icon: '🎨', positive: true },
+  refund:          { icon: '↩️', positive: true },
+  ticket_purchase: { icon: '🎫', positive: false },
+  withdrawal:      { icon: '↑',  positive: false },
+  platform_fee:    { icon: '🏛️', positive: false },
+  network_fee:     { icon: '⚡', positive: false, neutral: true },
 }
+const TX_KEY: Record<string, string> = { deposit: 'deposit', prize: 'prize', creator_fee: 'creatorFee', refund: 'refund', ticket_purchase: 'ticketPurchase', withdrawal: 'withdrawal', platform_fee: 'platformFee', network_fee: 'networkFee' }
 // Lottie per transaction type (reuses the notification set). Types without a
 // mapping (refund, platform_fee, network_fee, …) keep their emoji glyph.
 const TX_LOTTIE: Record<string, string> = {
@@ -73,6 +70,7 @@ const placeMedal = (n: number) => n === 1 ? '🥇' : n === 2 ? '🥈' : n === 3 
 // live ticking countdown to a lottery's draw time — rendered as a gold pill with
 // a clock glyph and segmented units. Ticks itself so only this node re-renders.
 function Countdown({ endsAt }: { endsAt: string }) {
+  const t = useTranslations('dashboard')
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000)
@@ -97,7 +95,7 @@ function Countdown({ endsAt }: { endsAt: string }) {
         <path d="M12 7.5V12l3 1.8" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {ended ? (
-        <span className="text-[11px] font-semibold" style={{ color: accent }}>drawing soon…</span>
+        <span className="text-[11px] font-semibold" style={{ color: accent }}>{t('drawingSoon')}</span>
       ) : (
         <span className="inline-flex items-baseline gap-1" style={{ color: accent }}>
           {units.map(([val, u], i) => (
@@ -114,6 +112,36 @@ function Countdown({ endsAt }: { endsAt: string }) {
 
 export default function DashboardPage() {
   const router = useRouter()
+  const t = useTranslations('dashboard')
+  const tStatus = useTranslations('status')
+  const tTx = useTranslations('tx')
+  const tCommon = useTranslations('common')
+  const locale = useLocale()
+  // labels translated here; module-level maps hold only colours/icons
+  const statusStyle = (status: string): { label: string; bg: string; color: string } => {
+    const c = STATUS_COLOR[status] ?? { bg: 'rgba(100,116,139,0.12)', color: '#64748b' }
+    return { label: STATUS_KEYS.has(status) ? tStatus(status) : (status || '—'), ...c }
+  }
+  const txMeta = (type: string): { icon: string; label: string; positive: boolean; neutral?: boolean } => {
+    const base = TX_META[type] ?? { icon: '↔', positive: false }
+    return { ...base, label: TX_KEY[type] ? tTx(TX_KEY[type]) : type }
+  }
+  const placeLabel = (n: number) => {
+    if (locale === 'fa') {
+      const w = ['', 'اول', 'دوم', 'سوم', 'چهارم', 'پنجم', 'ششم', 'هفتم', 'هشتم', 'نهم', 'دهم']
+      return w[n] ?? `${n}اُم`
+    }
+    return n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`
+  }
+  const txStatusLabel = (s: string) => {
+    switch (s) {
+      case 'pending': return t('txStatus.pending')
+      case 'completed': return t('txStatus.completed')
+      case 'failed': return t('txStatus.failed')
+      case 'processing': return t('txStatus.processing')
+      default: return s
+    }
+  }
   const [tab, setTab] = useState('overview')
   // honor ?tab= from the sidebar (e.g. /dashboard?tab=tickets). No ?tab → Overview (home).
   useEffect(() => {
@@ -240,7 +268,7 @@ export default function DashboardPage() {
   }
   const handleClaim = async (claimId: string) => {
     setClaimingId(claimId)
-    try { const res = await fetch('/api/claim-prize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_id: claimId }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Claim failed'); alert(`✓ Prize claimed! TX: ${data.tx_hash?.slice(0, 12)}...`); loadTickets(); loadData() } catch (e: unknown) { alert(`❌ ${(e as Error).message}`) } finally { setClaimingId(null) }
+    try { const res = await fetch('/api/claim-prize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim_id: claimId }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || t('claim.failed')); alert(t('claim.success', { hash: data.tx_hash?.slice(0, 12) ?? '' })); loadTickets(); loadData() } catch (e: unknown) { alert(`❌ ${(e as Error).message}`) } finally { setClaimingId(null) }
   }
   // withdraw wizard finished → show the receipt and refresh balances/activity
   const handleWithdrawResult = (r: ReceiptData) => {
@@ -259,7 +287,7 @@ export default function DashboardPage() {
   }
   // open the themed confirm modal (replaces native window.confirm)
   const requestBuy = (lotteryId: string, price: number, creatorId: string) => {
-    if (authUserId === creatorId) { setBuyErrors(prev => ({ ...prev, [lotteryId]: 'You cannot buy tickets for your own lottery' })); return }
+    if (authUserId === creatorId) { setBuyErrors(prev => ({ ...prev, [lotteryId]: t('buy.cannotBuyOwn') })); return }
     setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
     setConfirmBuy({ id: lotteryId, price, creatorId })
   }
@@ -267,13 +295,13 @@ export default function DashboardPage() {
     if (!confirmBuy) return
     const { id: lotteryId } = confirmBuy
     setBuyingId(lotteryId); setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
-    try { const res = await fetch(`/api/lottery/${lotteryId}/tickets`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const data = await res.json(); if (!res.ok) throw new Error(data.message || 'Failed to buy ticket'); setBuySuccess(prev => ({ ...prev, [lotteryId]: true })); setOwnedLotteryIds(prev => new Set(prev).add(lotteryId)); setTimeout(() => setBuySuccess(prev => ({ ...prev, [lotteryId]: false })), 3000); loadData() } catch (e: unknown) { setBuyErrors(prev => ({ ...prev, [lotteryId]: (e as Error).message })) } finally { setBuyingId(null); setConfirmBuy(null) }
+    try { const res = await fetch(`/api/lottery/${lotteryId}/tickets`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const data = await res.json(); if (!res.ok) throw new Error(data.message || t('buy.failed')); setBuySuccess(prev => ({ ...prev, [lotteryId]: true })); setOwnedLotteryIds(prev => new Set(prev).add(lotteryId)); setTimeout(() => setBuySuccess(prev => ({ ...prev, [lotteryId]: false })), 3000); loadData() } catch (e: unknown) { setBuyErrors(prev => ({ ...prev, [lotteryId]: (e as Error).message })) } finally { setBuyingId(null); setConfirmBuy(null) }
   }
   const copyAddress = () => { if (!wallet?.deposit_address) return; navigator.clipboard.writeText(wallet.deposit_address); setCopied(true); setTimeout(() => setCopied(false), 2000) }
 
   const fmt = (sun: number) => sun === 0 ? '0.00' : (sun / 1_000_000).toFixed(2)
   const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
-  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
   const isCreator = profile?.role === 'creator' || profile?.role === 'admin'
   const filteredActive = filterLotteries(activeLotteries, lotteryFilters)
   const filteredMine = filterLotteries(myLotteries, manageFilters)
@@ -302,7 +330,7 @@ export default function DashboardPage() {
           disabled={disabled}
           className="w-full py-2.5 rounded-xl text-sm font-semibold"
           style={{ background: buySuccess[l.id] ? 'rgba(46,107,80,0.2)' : (isOwn || owned) ? 'rgba(106,101,88,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: buySuccess[l.id] ? 'var(--success)' : (isOwn || owned) ? 'var(--text-secondary)' : '#fff', border: (isOwn || owned) ? '1px solid var(--border)' : 'none', cursor: disabled ? 'not-allowed' : 'pointer', opacity: buyingId === l.id ? 0.7 : 1 }}>
-          {buySuccess[l.id] ? '✓ Ticket purchased!' : buyingId === l.id ? 'Processing...' : isOwn ? 'Your lottery' : owned ? '✓ Already have a ticket' : `Buy Ticket — ${fmt(l.ticket_price)} USDT`}
+          {buySuccess[l.id] ? t('buy.purchased') : buyingId === l.id ? t('buy.processing') : isOwn ? t('buy.yourLottery') : owned ? t('buy.alreadyHave') : t('buy.buyTicket', { price: fmt(l.ticket_price) })}
         </button>
       </>
     )
@@ -322,10 +350,10 @@ export default function DashboardPage() {
   const subLimit = subStatus?.lottery_limit ?? 5
   const subUsagePct = Math.min(100, Math.round((subUsed / (subLimit || 5)) * 100))
   const quickActions = [
-    ...(isCreator ? [{ icon: 'plus.png', label: 'Create', go: () => router.push('/create') }] : []),
-    { icon: 'voting.png', label: 'Browse', go: () => setTab('lotteries') },
-    { icon: 'wallet.png', label: 'Deposit', go: () => setTab('wallet') },
-    { icon: 'users.png', label: 'Invite', go: () => setTab('account') },
+    ...(isCreator ? [{ icon: 'plus.png', label: t('quickActions.create'), go: () => router.push('/create') }] : []),
+    { icon: 'voting.png', label: t('quickActions.browse'), go: () => setTab('lotteries') },
+    { icon: 'wallet.png', label: t('quickActions.deposit'), go: () => setTab('wallet') },
+    { icon: 'users.png', label: t('quickActions.invite'), go: () => setTab('account') },
   ].slice(0, 4)
 
   if (loading) return (
@@ -341,17 +369,17 @@ export default function DashboardPage() {
       {/* ── Header ── */}
       <div className="sticky top-0 z-30 px-4 py-3 flex items-center justify-between"
         style={{ background: 'rgba(248,250,252,0.9)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
-        <button onClick={() => setTab('account')} className="flex items-center gap-3" style={{ cursor: 'pointer' }} title="View account">
+        <button onClick={() => setTab('account')} className="flex items-center gap-3" style={{ cursor: 'pointer' }} title={t('viewAccount')}>
           <Avatar src={profile?.avatar_url} name={profile?.display_name || profile?.username} size={40} ring />
           <div className="text-left">
-            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Welcome back</p>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('welcomeBack')}</p>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-bold">{profile?.display_name || profile?.username}</h1>
               {subStatus?.is_pro && <ProBadge size={16} />}
               {isCreator && (
                 <span className="text-xs px-1.5 py-0.5 rounded-md font-medium"
                   style={{ background: 'rgba(46, 107, 80,0.2)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)' }}>
-                  Creator
+                  {t('creator')}
                 </span>
               )}
             </div>
@@ -377,20 +405,20 @@ export default function DashboardPage() {
                 </span>
                 <span className="text-2xl flex-shrink-0">🏆</span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold" style={{ color: '#9A6F12' }}>{pendingClaims.length} prize{pendingClaims.length === 1 ? '' : 's'} ready to claim</p>
-                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{fmt(claimsTotalSun)} USDT waiting for you — tap to claim now.</p>
+                  <p className="text-sm font-bold" style={{ color: '#9A6F12' }}>{t('claims.ready', { count: pendingClaims.length })}</p>
+                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('claims.waiting', { amount: fmt(claimsTotalSun) })}</p>
                 </div>
-                <span className="text-sm font-bold flex-shrink-0" style={{ color: 'var(--gold)' }}>Claim →</span>
+                <span className="text-sm font-bold flex-shrink-0" style={{ color: 'var(--gold)' }}>{t('claims.claim')}</span>
               </button>
             )}
 
             {/* ── KPI row ── */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {[
-                { label: 'Balance', value: onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '—', sub: 'USDT available', icon: 'usdt.png', lottie: '', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('wallet') },
-                { label: 'In Play', value: String(liveCount), sub: liveCount === 1 ? 'active entry' : 'active entries', icon: 'ticket.png', lottie: '/lottie/buy_ticket.json', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('tickets') },
-                { label: 'Total Won', value: fmt(wonSun), sub: `${wonCount} ${wonCount === 1 ? 'win' : 'wins'} · USDT`, icon: 'trophy.png', lottie: '/lottie/premium1.json', tint: 'rgba(199,146,38,0.12)', gold: true, go: () => setTab('tickets') },
-                { label: 'Points', value: String(profile?.points ?? 0), sub: overviewTier.cur.name, icon: 'gem.png', lottie: '/lottie/Star.json', tint: 'rgba(199,146,38,0.12)', gold: false, go: () => setTab('account') },
+                { label: t('kpi.balance'), value: onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '—', sub: t('kpi.balanceSub'), icon: 'usdt.png', lottie: '', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('wallet') },
+                { label: t('kpi.inPlay'), value: String(liveCount), sub: liveCount === 1 ? t('kpi.inPlayOne') : t('kpi.inPlayOther'), icon: 'ticket.png', lottie: '/lottie/buy_ticket.json', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('tickets') },
+                { label: t('kpi.totalWon'), value: fmt(wonSun), sub: t('kpi.totalWonSub', { count: wonCount }), icon: 'trophy.png', lottie: '/lottie/premium1.json', tint: 'rgba(199,146,38,0.12)', gold: true, go: () => setTab('tickets') },
+                { label: t('kpi.points'), value: String(profile?.points ?? 0), sub: overviewTier.cur.name, icon: 'gem.png', lottie: '/lottie/Star.json', tint: 'rgba(199,146,38,0.12)', gold: false, go: () => setTab('account') },
               ].map(k => (
                 <button key={k.label} onClick={k.go}
                   className="rounded-2xl p-4 text-left transition-transform hover:-translate-y-0.5"
@@ -423,14 +451,14 @@ export default function DashboardPage() {
                 {/* recent activity */}
                 <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                   <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: '1px solid var(--border)' }}>
-                    <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>RECENT ACTIVITY</p>
-                    <button onClick={() => setTab('wallet')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>View all →</button>
+                    <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('sections.recentActivity')}</p>
+                    <button onClick={() => setTab('wallet')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>{t('sections.viewAll')}</button>
                   </div>
                   {recentTx.length === 0 ? (
                     <div className="px-5 py-10 text-center">
                       <p className="text-2xl mb-2">🪙</p>
-                      <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>No activity yet</p>
-                      <button onClick={() => setTab('wallet')} className="text-xs font-semibold px-4 py-2 rounded-lg" style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.2)', cursor: 'pointer' }}>Deposit to get started</button>
+                      <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>{t('sections.noActivity')}</p>
+                      <button onClick={() => setTab('wallet')} className="text-xs font-semibold px-4 py-2 rounded-lg" style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.2)', cursor: 'pointer' }}>{t('sections.depositToStart')}</button>
                     </div>
                   ) : recentTx.map((tx, i) => {
                     const m = txMeta(tx.type)
@@ -454,19 +482,19 @@ export default function DashboardPage() {
                 {liveEntries.length > 0 && (
                   <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: '1px solid var(--border)' }}>
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>LIVE ENTRIES</p>
-                      <button onClick={() => setTab('tickets')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>All tickets →</button>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('sections.liveEntries')}</p>
+                      <button onClick={() => setTab('tickets')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>{t('sections.allTickets')}</button>
                     </div>
-                    {liveEntries.map((t, i) => (
-                      <div key={t.id} onClick={() => router.push(`/lottery/${t.lottery?.id}`)}
+                    {liveEntries.map((tk, i) => (
+                      <div key={tk.id} onClick={() => router.push(`/lottery/${tk.lottery?.id}`)}
                         className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
                         style={{ borderTop: i === 0 ? 'none' : '1px solid var(--border)', cursor: 'pointer' }}>
                         <LottieIcon src="/lottie/ticket2.json" style={{ width: 40, height: 40, flexShrink: 0 }} />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{t.lottery?.title ?? 'Lottery'}</p>
-                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>Ticket #{t.ticket_number}</p>
+                          <p className="text-sm font-medium truncate">{tk.lottery?.title ?? t('lotteryFallback')}</p>
+                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('ticketLabel', { number: tk.ticket_number })}</p>
                         </div>
-                        {t.lottery?.ends_at && <Countdown endsAt={t.lottery.ends_at} />}
+                        {tk.lottery?.ends_at && <Countdown endsAt={tk.lottery.ends_at} />}
                       </div>
                     ))}
                   </div>
@@ -476,8 +504,8 @@ export default function DashboardPage() {
                 {isCreator && (
                   <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: '1px solid var(--border)' }}>
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>MY LOTTERIES</p>
-                      <button onClick={() => setTab('manage')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>Manage →</button>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('sections.myLotteries')}</p>
+                      <button onClick={() => setTab('manage')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>{t('sections.manage')}</button>
                     </div>
                     {!myLotteriesLoaded ? (
                       <div className="px-5 py-4 space-y-3">
@@ -490,8 +518,8 @@ export default function DashboardPage() {
                       </div>
                     ) : hostedSnapshot.length === 0 ? (
                       <div className="px-5 py-8 text-center">
-                        <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>You haven&apos;t hosted a lottery yet</p>
-                        <button onClick={() => router.push('/create')} className="text-xs font-semibold px-4 py-2 rounded-lg" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>Create your first →</button>
+                        <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>{t('sections.noHosted')}</p>
+                        <button onClick={() => router.push('/create')} className="text-xs font-semibold px-4 py-2 rounded-lg" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('sections.createFirst')}</button>
                       </div>
                     ) : hostedSnapshot.map((l, i) => {
                       const sty = statusStyle(l.status)
@@ -504,7 +532,7 @@ export default function DashboardPage() {
                               <p className="text-sm font-medium truncate">{l.title}</p>
                               <span className="text-[10px] px-1.5 py-0.5 rounded-md flex-shrink-0" style={{ background: sty.bg, color: sty.color }}>{sty.label}</span>
                             </div>
-                            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{l.tickets_sold} sold · {fmt(l.total_collected)} USDT collected</p>
+                            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('sections.soldCollected', { sold: l.tickets_sold, amount: fmt(l.total_collected) })}</p>
                           </div>
                           {l.status === 'active' && l.ends_at ? <Countdown endsAt={l.ends_at} /> : <span style={{ color: 'var(--text-secondary)', opacity: 0.4 }}>→</span>}
                         </div>
@@ -523,28 +551,28 @@ export default function DashboardPage() {
                     <div aria-hidden className="absolute pointer-events-none" style={{ top: 0, right: 0, width: 200, height: 200, background: 'radial-gradient(circle, rgba(232,197,120,0.2) 0%, transparent 70%)', transform: 'translate(28%,-30%)' }} />
                     <div className="relative">
                       <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.7)', letterSpacing: '0.08em' }}>MEMBERSHIP</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A' }}>PRO</span>
+                        <span className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.7)', letterSpacing: '0.08em' }}>{t('membership.title')}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A' }}>{t('membership.pro')}</span>
                       </div>
-                      <p className="text-base font-bold mb-1" style={{ color: '#fff' }}>Pro is active ✨</p>
+                      <p className="text-base font-bold mb-1" style={{ color: '#fff' }}>{t('membership.proActive')}</p>
                       <p className="text-xs mb-4" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                        {subExpires ? <>Expires {new Date(subExpires).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} · <b style={{ color: '#E8C578' }}>{subDaysLeft} days left</b></> : 'Unlimited lotteries unlocked'}
+                        {subExpires ? t.rich('membership.expires', { date: new Date(subExpires).toLocaleDateString(locale === 'en' ? 'en-US' : locale, { month: 'long', day: 'numeric' }), days: subDaysLeft, b: (c) => <b style={{ color: '#E8C578' }}>{c}</b> }) : t('membership.unlimited')}
                       </p>
-                      <button onClick={() => router.push('/pro')} className="w-full py-2.5 rounded-xl text-sm font-semibold" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', cursor: 'pointer' }}>Manage membership →</button>
+                      <button onClick={() => router.push('/pro')} className="w-full py-2.5 rounded-xl text-sm font-semibold" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', cursor: 'pointer' }}>{t('membership.manage')}</button>
                     </div>
                   </div>
                 ) : (
                   <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(160deg,#FFFDF7,#FBF2D9)', border: '1px solid rgba(199,146,38,0.35)' }}>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>MEMBERSHIP</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(106,101,88,0.12)', color: 'var(--text-secondary)' }}>FREE</span>
+                      <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('membership.title')}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(106,101,88,0.12)', color: 'var(--text-secondary)' }}>{t('membership.free')}</span>
                     </div>
-                    <p className="text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>Unlock unlimited lotteries</p>
-                    <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{subUsed} of {subLimit || 5} free lotteries used this month</p>
+                    <p className="text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>{t('membership.unlock')}</p>
+                    <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{t('membership.used', { used: subUsed, limit: subLimit || 5 })}</p>
                     <div className="h-2 rounded-full overflow-hidden mb-4" style={{ background: 'rgba(199,146,38,0.14)' }}>
                       <div className="h-full rounded-full" style={{ width: `${subUsagePct}%`, background: 'linear-gradient(90deg,#C79226,#E8C578)', transition: 'width .6s ease' }} />
                     </div>
-                    <button onClick={() => router.push('/pro')} className="w-full py-2.5 rounded-xl text-sm font-bold" style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A', cursor: 'pointer' }}>Upgrade to Pro →</button>
+                    <button onClick={() => router.push('/pro')} className="w-full py-2.5 rounded-xl text-sm font-bold" style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A', cursor: 'pointer' }}>{t('membership.upgrade')}</button>
                   </div>
                 )}
 
@@ -553,25 +581,25 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <LottieIcon src="/lottie/rewards.json" style={{ width: 26, height: 26 }} />
-                      <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>LOYALTY</span>
+                      <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('loyalty.title')}</span>
                     </div>
                     <span className="px-2.5 py-1 rounded-full text-[11px] font-bold" style={{ background: `${overviewTier.cur.color}1f`, color: overviewTier.cur.color, border: `1px solid ${overviewTier.cur.color}44` }}>{overviewTier.cur.name}</span>
                   </div>
                   <div className="flex items-baseline gap-2 mb-3">
                     <span className="text-3xl font-bold tabular-nums" style={{ color: 'var(--accent)' }}>{profile?.points ?? 0}</span>
-                    <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>points</span>
+                    <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('loyalty.points')}</span>
                   </div>
                   <div className="h-2 rounded-full overflow-hidden mb-1.5" style={{ background: 'var(--bg-input)' }}>
                     <div className="h-full rounded-full" style={{ width: `${overviewTier.pct}%`, background: `linear-gradient(90deg,${overviewTier.cur.color},#C79226)`, transition: 'width .6s ease' }} />
                   </div>
                   <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    {overviewTier.next ? <>{overviewTier.toNext} pts to <b style={{ color: 'var(--gold)' }}>{overviewTier.next.name}</b></> : <>Top tier reached — legend 👑</>}
+                    {overviewTier.next ? t.rich('loyalty.toNext', { count: overviewTier.toNext, tier: overviewTier.next.name, b: (c) => <b style={{ color: 'var(--gold)' }}>{c}</b> }) : t('loyalty.topTier')}
                   </p>
                 </div>
 
                 {/* quick actions */}
                 <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                  <span className="text-xs font-semibold block mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>QUICK ACTIONS</span>
+                  <span className="text-xs font-semibold block mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('quickActions.title')}</span>
                   <div className="grid grid-cols-2 gap-2.5">
                     {quickActions.map(a => (
                       <button key={a.label} onClick={a.go}
@@ -591,8 +619,8 @@ export default function DashboardPage() {
             {discover.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-3 px-1">
-                  <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>DISCOVER LOTTERIES</p>
-                  <button onClick={() => setTab('lotteries')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>Browse all →</button>
+                  <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('sections.discover')}</p>
+                  <button onClick={() => setTab('lotteries')} className="text-xs font-semibold" style={{ color: 'var(--accent)', cursor: 'pointer' }}>{t('sections.browseAll')}</button>
                 </div>
                 <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
                   {discover.map(l => (
@@ -619,10 +647,10 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-2.5">
                     <LottieIcon src="/lottie/wallet_glass.json" style={{ width: 44, height: 44, flexShrink: 0 }} />
                     <div>
-                      <p className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.6)', letterSpacing: '0.14em' }}>TOTAL BALANCE</p>
+                      <p className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.6)', letterSpacing: '0.14em' }}>{t('wallet.totalBalance')}</p>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: '#7ee0a8' }} />
-                        <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.55)' }}>live · on-chain</span>
+                        <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.55)' }}>{t('wallet.liveOnChain')}</span>
                       </div>
                     </div>
                   </div>
@@ -635,7 +663,7 @@ export default function DashboardPage() {
                   <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{onChainBalance !== null ? onChainBalance.usdt_balance.toFixed(2) : '—'}</span>
                   <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>USDT</span>
                 </div>
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>Available to spend &amp; withdraw</p>
+                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>{t('wallet.available')}</p>
 
                 <div className="h-px my-5" style={{ background: 'rgba(255,255,255,0.12)' }} />
 
@@ -652,26 +680,26 @@ export default function DashboardPage() {
                           <span className="text-xs font-normal ml-1" style={{ color: 'rgba(255,255,255,0.55)' }}>TRX</span>
                         </p>
                         <p className="text-[11px]" style={{ color: onChainBalance && onChainBalance.trx_balance < 10 ? '#ffc2b8' : 'rgba(255,255,255,0.5)' }}>
-                          {onChainBalance && onChainBalance.trx_balance < 10 ? '⚠ Low gas — top up TRX' : 'Gas for network fees'}
+                          {onChainBalance && onChainBalance.trx_balance < 10 ? t('wallet.lowGas') : t('wallet.gasFor')}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <button onClick={copyAddress} className="px-3.5 py-2 rounded-xl text-xs font-semibold"
                         style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', color: '#fff', cursor: 'pointer' }}>
-                        {copied ? '✓ Copied' : '⧉ Copy address'}
+                        {copied ? t('wallet.copied') : t('wallet.copyAddress')}
                       </button>
                       <button onClick={() => setWithdrawOpen(true)}
                         className="px-4 py-2 rounded-xl text-xs font-bold"
                         style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', border: '1px solid rgba(232,197,120,0.5)', color: '#1C3F2A', cursor: 'pointer' }}>
-                        ↑ Withdraw
+                        {t('wallet.withdraw')}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <button onClick={handleCreateWallet} disabled={creating} className="w-full rounded-xl py-3 text-sm font-bold"
                     style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A', cursor: creating ? 'not-allowed' : 'pointer', opacity: creating ? 0.7 : 1 }}>
-                    {creating ? '⏳ Creating…' : '+ Create Wallet'}
+                    {creating ? t('wallet.creating') : t('wallet.createWallet')}
                   </button>
                 )}
               </div>
@@ -683,7 +711,7 @@ export default function DashboardPage() {
                 <div className="lg:col-span-5 space-y-5">
                   <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <div className="flex items-center justify-between mb-4">
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>DEPOSIT · RECEIVE</p>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.depositReceive')}</p>
                       <span className="text-[11px] px-2 py-0.5 rounded-md" style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.18)' }}>TRON Nile</span>
                     </div>
                     <div className="flex justify-center mb-4">
@@ -695,13 +723,13 @@ export default function DashboardPage() {
                       <span className="text-xs font-mono flex-1 truncate" title={wallet.deposit_address}>{wallet.deposit_address}</span>
                       <button onClick={copyAddress} className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0 font-medium"
                         style={{ background: copied ? 'rgba(46,107,80,0.15)' : 'var(--accent)', color: copied ? 'var(--success)' : '#fff', border: `1px solid ${copied ? 'rgba(46,107,80,0.3)' : 'var(--accent)'}`, cursor: 'pointer' }}>
-                        {copied ? '✓' : 'Copy'}
+                        {copied ? '✓' : t('wallet.copy')}
                       </button>
                     </div>
                     <div className="flex items-start gap-2 mt-3 rounded-xl px-3 py-2.5" style={{ background: 'rgba(199,146,38,0.06)', border: '1px solid rgba(199,146,38,0.18)' }}>
                       <span className="text-sm leading-none mt-0.5">🛡️</span>
                       <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                        Send only <b style={{ color: 'var(--text-primary)' }}>USDT (TRC-20)</b> or <b style={{ color: 'var(--text-primary)' }}>TRX</b> on the <b style={{ color: 'var(--text-primary)' }}>TRON</b> network to this address. Other assets or networks may be lost permanently.
+                        {t.rich('wallet.sendOnly', { b: (c) => <b style={{ color: 'var(--text-primary)' }}>{c}</b> })}
                       </p>
                     </div>
                   </div>
@@ -711,16 +739,16 @@ export default function DashboardPage() {
                 <div className="lg:col-span-7 space-y-5">
                   <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>ACTIVITY</p>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.activity')}</p>
                       <div className="flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
-                        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>realtime</span>
+                        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('wallet.realtime')}</span>
                       </div>
                     </div>
                     {transactions.length === 0 ? (
                       <div className="py-12 text-center">
                         <p className="text-2xl mb-2">🪙</p>
-                        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No transactions yet</p>
+                        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('wallet.noTransactions')}</p>
                       </div>
                     ) : transactions.map((tx, i) => {
                       const m = txMeta(tx.type)
@@ -733,7 +761,7 @@ export default function DashboardPage() {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-medium">{m.label}</span>
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : 'var(--gold)' }}>{tx.status}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : 'var(--gold)' }}>{txStatusLabel(tx.status)}</span>
                             </div>
                             <p className="text-[11px] mt-0.5 font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : (tx.note || '—')}</p>
                             <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
@@ -750,11 +778,11 @@ export default function DashboardPage() {
                   {trxTransactions.length > 0 && (
                     <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                       <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-                        <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>TRX · GAS HISTORY</p>
+                        <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.gasHistory')}</p>
                       </div>
                       {trxTransactions.map((tx, i) => (
                         <div key={tx.tx_hash} onClick={() => setReceipt({
-                          status: 'success', title: tx.type === 'in' ? 'Received TRX' : 'Sent TRX', asset: 'TRX',
+                          status: 'success', title: tx.type === 'in' ? t('wallet.receivedTrx') : t('wallet.sentTrx'), asset: 'TRX',
                           amount: tx.amount_trx, direction: tx.type === 'in' ? 'in' : 'out', from: tx.from, to: tx.to,
                           txHash: tx.tx_hash, network: 'TRON (Nile)', date: new Date(tx.timestamp).toISOString(),
                         })}
@@ -763,9 +791,9 @@ export default function DashboardPage() {
                           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm"
                             style={{ background: tx.type === 'in' ? 'rgba(199,146,38,0.12)' : 'rgba(192,73,47,0.08)' }}>{tx.type === 'in' ? '↓' : '↑'}</div>
                           <div className="flex-1 min-w-0">
-                            <span className="text-sm font-medium">{tx.type === 'in' ? 'Received' : 'Sent'} TRX</span>
+                            <span className="text-sm font-medium">{tx.type === 'in' ? t('wallet.received') : t('wallet.sent')} TRX</span>
                             <p className="text-[11px] font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash.slice(0, 8)}...{tx.tx_hash.slice(-6)}</p>
-                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{new Date(tx.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(new Date(tx.timestamp).toISOString())}</p>
                           </div>
                           <div className="text-right flex-shrink-0">
                             <p className="text-sm font-bold tabular-nums" style={{ color: tx.type === 'in' ? 'var(--gold)' : 'var(--error)' }}>{tx.type === 'in' ? '+' : '-'}{tx.amount_trx.toFixed(2)}</p>
@@ -783,16 +811,16 @@ export default function DashboardPage() {
 
         {tab === 'lotteries' && (
           <div className="space-y-4 max-w-6xl mx-auto">
-            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>BROWSE LOTTERIES</p>
+            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>{t('browse.title')}</p>
             <LotteryFilterBar value={lotteryFilters} onChange={setLotteryFilters} resultCount={filteredActive.length} showCreator />
             {activeLotteries.length === 0 ? (
               <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No lotteries yet</p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('browse.none')}</p>
               </div>
             ) : filteredActive.length === 0 ? (
               <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                 <p className="text-2xl mb-2">🔍</p>
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No lotteries match your filters</p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('browse.noMatch')}</p>
               </div>
             ) : (
               <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
@@ -831,16 +859,16 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-3 mb-5">
                     <LottieIcon src="/lottie/buy_ticket.json" style={{ width: 44, height: 44, flexShrink: 0 }} />
                     <div>
-                      <p className="text-sm font-bold" style={{ color: '#fff', letterSpacing: '0.14em' }}>MY TICKETS</p>
-                      <p className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>Your entries across every lottery</p>
+                      <p className="text-sm font-bold" style={{ color: '#fff', letterSpacing: '0.14em' }}>{t('tickets.title')}</p>
+                      <p className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>{t('tickets.subtitle')}</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      { label: 'Total', value: String(myTickets.length), sub: myTickets.length === 1 ? 'ticket' : 'tickets', gold: false },
-                      { label: 'In Play', value: String(liveCount), sub: 'live now', gold: false },
-                      { label: 'Wins', value: String(wonCount), sub: wonCount === 1 ? 'win' : 'wins', gold: false },
-                      { label: 'Won', value: fmt(wonSun), sub: 'USDT', gold: true },
+                      { label: t('tickets.total'), value: String(myTickets.length), sub: myTickets.length === 1 ? t('tickets.totalOne') : t('tickets.totalOther'), gold: false },
+                      { label: t('tickets.inPlay'), value: String(liveCount), sub: t('tickets.liveNow'), gold: false },
+                      { label: t('tickets.wins'), value: String(wonCount), sub: wonCount === 1 ? t('tickets.winsOne') : t('tickets.winsOther'), gold: false },
+                      { label: t('tickets.won'), value: fmt(wonSun), sub: 'USDT', gold: true },
                     ].map(s => (
                       <div key={s.label} className="rounded-2xl px-3 py-3"
                         style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.10)' }}>
@@ -851,7 +879,7 @@ export default function DashboardPage() {
                     ))}
                   </div>
                   <div className="flex items-center justify-between mt-4 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.10)' }}>
-                    <span className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>Total spent on entries</span>
+                    <span className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>{t('tickets.totalSpent')}</span>
                     <span className="text-sm font-semibold flex items-center gap-1" style={{ color: '#fff' }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src="/icons/usdt.png" alt="USDT" width={14} height={14} style={{ display: 'block' }} /> {fmt(spentSun)}
@@ -869,23 +897,23 @@ export default function DashboardPage() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: 'var(--gold)' }} />
                     <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: 'var(--gold)' }} />
                   </span>
-                  <p className="text-xs font-bold" style={{ color: 'var(--gold)', letterSpacing: '0.08em' }}>PRIZE READY TO CLAIM</p>
+                  <p className="text-xs font-bold" style={{ color: 'var(--gold)', letterSpacing: '0.08em' }}>{t('tickets.claimReady')}</p>
                 </div>
                 {pendingClaims.map(claim => (
                   <div key={claim.id} className="flex items-center gap-4 px-5 py-4">
                     <div className="text-2xl flex-shrink-0">🏆</div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate">{claim.lottery?.title ?? 'Lottery'}</p>
+                      <p className="text-sm font-semibold truncate">{claim.lottery?.title ?? t('lotteryFallback')}</p>
                       <p className="text-xs flex items-center gap-1" style={{ color: 'var(--gold)' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src="/icons/usdt.png" alt="" width={12} height={12} style={{ display: 'block' }} />
-                        {(claim.prize_amount / 1_000_000).toFixed(2)} waiting for you
+                        {t('tickets.waiting', { amount: (claim.prize_amount / 1_000_000).toFixed(2) })}
                       </p>
                     </div>
                     <button onClick={() => handleClaim(claim.id)} disabled={claimingId === claim.id}
                       className="px-4 py-2 rounded-xl text-sm font-semibold flex-shrink-0"
                       style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A', cursor: claimingId === claim.id ? 'not-allowed' : 'pointer', opacity: claimingId === claim.id ? 0.7 : 1 }}>
-                      {claimingId === claim.id ? '⏳ …' : 'Claim now'}
+                      {claimingId === claim.id ? '⏳ …' : t('tickets.claimNow')}
                     </button>
                   </div>
                 ))}
@@ -904,7 +932,7 @@ export default function DashboardPage() {
                       style={on
                         ? { background: 'var(--accent)', color: '#fff', border: '1px solid var(--accent)', cursor: 'pointer' }
                         : { background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>
-                      {f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Ended'}
+                      {f === 'all' ? t('tickets.filterAll') : f === 'active' ? t('tickets.filterActive') : t('tickets.filterEnded')}
                       <span style={{ opacity: 0.6 }}> · {count}</span>
                     </button>
                   )
@@ -928,25 +956,25 @@ export default function DashboardPage() {
             ) : myTickets.length === 0 ? (
               <div className="rounded-3xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
                 <div className="text-4xl mb-3">🎫</div>
-                <p className="font-semibold mb-1">No tickets yet</p>
-                <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>Join a lottery to get your first ticket and a shot at the prize pool.</p>
+                <p className="font-semibold mb-1">{t('tickets.noTickets')}</p>
+                <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>{t('tickets.noTicketsSub')}</p>
                 <button onClick={() => setTab('lotteries')} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                  style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>Browse Lotteries →</button>
+                  style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('tickets.browseLotteries')}</button>
               </div>
             ) : filteredTickets.length === 0 ? (
               <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                 <p className="text-2xl mb-2">🔍</p>
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No {ticketFilter === 'active' ? 'active' : 'ended'} tickets</p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{ticketFilter === 'active' ? t('tickets.noActive') : t('tickets.noEnded')}</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredTickets.map(t => {
-                  const st = t.lottery?.status ?? 'active'
+                {filteredTickets.map(tk => {
+                  const st = tk.lottery?.status ?? 'active'
                   const live = isLive(st)
-                  const win = t.lottery?.id ? myWins[t.lottery.id] : undefined
+                  const win = tk.lottery?.id ? myWins[tk.lottery.id] : undefined
                   const sty = statusStyle(st)
                   return (
-                    <div key={t.id} onClick={() => router.push(`/lottery/${t.lottery?.id}`)}
+                    <div key={tk.id} onClick={() => router.push(`/lottery/${tk.lottery?.id}`)}
                       className="group rounded-2xl p-4"
                       style={{ background: 'var(--bg-card)', border: `1px solid ${win ? 'rgba(199,146,38,0.35)' : 'var(--border)'}`, cursor: 'pointer' }}>
                       <div className="flex items-center gap-4">
@@ -955,19 +983,19 @@ export default function DashboardPage() {
                         {/* identity + meta */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md flex-shrink-0" style={{ background: 'rgba(46,107,80,0.12)', color: 'var(--accent)' }}>#{t.ticket_number}</span>
-                            <p className="font-semibold truncate">{t.lottery?.title ?? 'Lottery'}</p>
+                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md flex-shrink-0" style={{ background: 'rgba(46,107,80,0.12)', color: 'var(--accent)' }}>#{tk.ticket_number}</span>
+                            <p className="font-semibold truncate">{tk.lottery?.title ?? t('lotteryFallback')}</p>
                           </div>
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                             <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img src="/icons/usdt.png" alt="" width={11} height={11} style={{ display: 'block' }} />
-                              {fmt(t.lottery?.ticket_price ?? 0)}
+                              {fmt(tk.lottery?.ticket_price ?? 0)}
                             </span>
                             <span className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.4 }}>•</span>
-                            <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{fmtDate(t.purchased_at)}</span>
-                            {live && t.lottery?.ends_at && (
-                              <Countdown endsAt={t.lottery.ends_at} />
+                            <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{fmtDate(tk.purchased_at)}</span>
+                            {live && tk.lottery?.ends_at && (
+                              <Countdown endsAt={tk.lottery.ends_at} />
                             )}
                           </div>
                         </div>
@@ -981,7 +1009,7 @@ export default function DashboardPage() {
                       {win && (
                         <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ marginTop: 12, background: 'linear-gradient(90deg, rgba(199,146,38,0.13), rgba(199,146,38,0.02))', border: '1px solid rgba(199,146,38,0.25)' }}>
                           <span className="text-base leading-none">{placeMedal(win.place)}</span>
-                          <span className="text-xs font-semibold" style={{ color: 'var(--gold)' }}>You won {placeLabel(win.place)} place</span>
+                          <span className="text-xs font-semibold" style={{ color: 'var(--gold)' }}>{t('tickets.wonPlace', { place: placeLabel(win.place) })}</span>
                           <span className="ml-auto text-sm font-bold flex items-center gap-1" style={{ color: 'var(--gold)' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src="/icons/usdt.png" alt="" width={13} height={13} style={{ display: 'block' }} />
@@ -1003,28 +1031,28 @@ export default function DashboardPage() {
 
         {tab === 'create' && isCreator && (
           <div className="rounded-2xl p-6 max-w-lg mx-auto" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-            <p className="font-semibold mb-1">Create Lottery</p>
-            <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>3-step process to launch your lottery</p>
+            <p className="font-semibold mb-1">{t('create.title')}</p>
+            <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>{t('create.subtitle')}</p>
             <div className="space-y-3">
-              {[{ step: 1, title: 'Basic Info', desc: 'Title, description, category' }, { step: 2, title: 'Type', desc: 'Time-based or Target-based' }, { step: 3, title: 'Config & Publish', desc: 'Price, winners, schedule' }].map(s => (
+              {[{ step: 1, title: t('create.step1Title'), desc: t('create.step1Desc') }, { step: 2, title: t('create.step2Title'), desc: t('create.step2Desc') }, { step: 3, title: t('create.step3Title'), desc: t('create.step3Desc') }].map(s => (
                 <div key={s.step} className="flex items-center gap-4 p-4 rounded-xl" style={{ background: 'rgba(46, 107, 80,0.03)', border: '1px solid var(--border)' }}>
                   <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>{s.step}</div>
                   <div><p className="text-sm font-medium">{s.title}</p><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{s.desc}</p></div>
                 </div>
               ))}
             </div>
-            <button onClick={() => router.push('/create')} className="w-full mt-6 py-3 rounded-xl text-sm font-semibold" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>Start Creating →</button>
+            <button onClick={() => router.push('/create')} className="w-full mt-6 py-3 rounded-xl text-sm font-semibold" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('create.start')}</button>
           </div>
         )}
 
         {tab === 'manage' && isCreator && (
           <div className="space-y-4 max-w-6xl mx-auto">
-            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>MY LOTTERIES</p>
+            <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>{t('manage.title')}</p>
             {myLotteries.length === 0 ? (
               <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                 <p className="text-2xl mb-2">📋</p>
-                <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>No lotteries yet</p>
-                <button onClick={() => setTab('create')} className="text-sm px-4 py-2 rounded-lg" style={{ background: 'rgba(46, 107, 80,0.15)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)', cursor: 'pointer' }}>Create your first lottery</button>
+                <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>{t('manage.none')}</p>
+                <button onClick={() => setTab('create')} className="text-sm px-4 py-2 rounded-lg" style={{ background: 'rgba(46, 107, 80,0.15)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)', cursor: 'pointer' }}>{t('manage.createFirst')}</button>
               </div>
             ) : (
               <>
@@ -1032,7 +1060,7 @@ export default function DashboardPage() {
                 {filteredMine.length === 0 ? (
                   <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <p className="text-2xl mb-2">🔍</p>
-                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No lotteries match your filters</p>
+                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('manage.noMatch')}</p>
                   </div>
                 ) : (
                   <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
@@ -1063,10 +1091,10 @@ export default function DashboardPage() {
 
       <ConfirmDialog
         open={!!confirmBuy}
-        title="Confirm Purchase"
-        message={confirmBuy && <>You&apos;re buying <strong>1 ticket</strong> for <strong style={{ color: 'var(--accent)' }}>{fmt(confirmBuy.price)} USDT</strong>.<br />Requires ~10 TRX for the network fee.</>}
-        confirmLabel="Buy Ticket"
-        cancelLabel="Cancel"
+        title={t('confirmBuy.title')}
+        message={confirmBuy && t.rich('confirmBuy.message', { price: fmt(confirmBuy.price), b: (c) => <strong>{c}</strong>, accent: (c) => <strong style={{ color: 'var(--accent)' }}>{c}</strong>, br: () => <br /> })}
+        confirmLabel={t('confirmBuy.confirm')}
+        cancelLabel={tCommon('cancel')}
         loading={!!confirmBuy && buyingId === confirmBuy.id}
         icon={
           // eslint-disable-next-line @next/next/no-img-element

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { useTranslations } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
 
 /**
@@ -96,6 +97,8 @@ export default function LotteryCard(props: LotteryCardProps) {
     totalCollected, endsAt, coverImage, winnerCount, onClick, footer,
   } = props
 
+  const t = useTranslations('lotteryCard')
+  const tStatus = useTranslations('status')
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -107,14 +110,15 @@ export default function LotteryCard(props: LotteryCardProps) {
   const isClosed = status === 'completed' || status === 'closed' || status === 'cancelled' || parts.ended
   const isTimeBased = type === 'time_based'
 
-  const statusStyle: Record<string, { bg: string; fg: string; bd: string; label: string }> = {
-    active:    { bg: 'rgba(46,107,80,0.12)',  fg: 'var(--success)', bd: 'rgba(46,107,80,0.3)',  label: 'Active' },
-    draft:     { bg: 'rgba(199,146,38,0.12)', fg: 'var(--gold)',    bd: 'rgba(199,146,38,0.3)', label: 'Draft' },
-    completed: { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)', label: 'Completed' },
-    closed:    { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)', label: 'Closed' },
-    cancelled: { bg: 'rgba(192,73,47,0.12)',  fg: 'var(--error)',   bd: 'rgba(192,73,47,0.3)',  label: 'Cancelled' },
+  const statusStyle: Record<string, { bg: string; fg: string; bd: string }> = {
+    active:    { bg: 'rgba(46,107,80,0.12)',  fg: 'var(--success)', bd: 'rgba(46,107,80,0.3)' },
+    draft:     { bg: 'rgba(199,146,38,0.12)', fg: 'var(--gold)',    bd: 'rgba(199,146,38,0.3)' },
+    completed: { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)' },
+    closed:    { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)' },
+    cancelled: { bg: 'rgba(192,73,47,0.12)',  fg: 'var(--error)',   bd: 'rgba(192,73,47,0.3)' },
   }
   const st = statusStyle[status] ?? statusStyle.active
+  const statusLabel = ['active', 'draft', 'completed', 'closed', 'cancelled', 'drawing'].includes(status) ? tStatus(status) : status
 
   return (
     <div
@@ -151,7 +155,7 @@ export default function LotteryCard(props: LotteryCardProps) {
         <div className="absolute top-3 left-3">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
             style={{ background: 'rgba(26,24,20,0.55)', backdropFilter: 'blur(6px)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}>
-            {isTimeBased ? '⏱ Time Based' : '🎯 Target Based'}
+            {isTimeBased ? t('timeBased') : t('targetBased')}
           </span>
         </div>
 
@@ -160,7 +164,7 @@ export default function LotteryCard(props: LotteryCardProps) {
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
             style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(6px)', color: st.fg, border: `1px solid ${st.bd}` }}>
             {status === 'active' && <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />}
-            {st.label}
+            {statusLabel}
           </span>
         </div>
       </div>
@@ -181,22 +185,22 @@ export default function LotteryCard(props: LotteryCardProps) {
           />
           {isClosed ? (
             <div className="flex-1">
-              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>This lottery is</p>
-              <p className="font-bold" style={{ fontSize: 15, color: 'var(--text-primary)' }}>Closed</p>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('thisLotteryIs')}</p>
+              <p className="font-bold" style={{ fontSize: 15, color: 'var(--text-primary)' }}>{tStatus('closed')}</p>
             </div>
           ) : (
             <div className="flex-1">
               <p className="mb-1 font-medium" style={{ fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-                {isTimeBased ? 'Time Remaining' : 'Draw Closes In'}
+                {isTimeBased ? t('timeRemaining') : t('drawClosesIn')}
               </p>
               <div className="flex items-end justify-center gap-2">
-                <CountdownUnit value={parts.d} label="Days" />
+                <CountdownUnit value={parts.d} label={t('days')} />
                 <Sep />
-                <CountdownUnit value={parts.h} label="Hrs" />
+                <CountdownUnit value={parts.h} label={t('hrs')} />
                 <Sep />
-                <CountdownUnit value={parts.m} label="Min" />
+                <CountdownUnit value={parts.m} label={t('min')} />
                 <Sep />
-                <CountdownUnit value={parts.s} label="Sec" />
+                <CountdownUnit value={parts.s} label={t('sec')} />
               </div>
             </div>
           )}
@@ -218,16 +222,16 @@ export default function LotteryCard(props: LotteryCardProps) {
         {/* stat tiles */}
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Ticket</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('ticket')}</p>
             <div className="flex justify-center"><UsdtAmount sun={ticketPrice} /></div>
           </div>
           <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{winnerCount != null ? 'Winners' : 'Sold'}</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{winnerCount != null ? t('winners') : t('sold')}</p>
             <p className="font-semibold" style={{ fontSize: 13 }}>{winnerCount != null ? winnerCount : ticketsSold}</p>
           </div>
           <div className="rounded-xl p-2.5 text-center"
             style={{ background: 'linear-gradient(135deg,rgba(199,146,38,0.10),rgba(232,197,120,0.12))', border: '1px solid rgba(199,146,38,0.25)' }}>
-            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Prize Pool</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('prizePool')}</p>
             <div className="flex justify-center"><UsdtAmount sun={totalCollected} /></div>
           </div>
         </div>

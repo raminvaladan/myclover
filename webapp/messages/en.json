@@ -45,7 +45,9 @@
     "active": "Active",
     "drawing": "Drawing",
     "completed": "Completed",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "draft": "Draft",
+    "closed": "Closed"
   },
   "tx": {
     "deposit": "Deposit",
@@ -214,5 +216,199 @@
       "privacy": "Privacy",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "dashboard": {
+    "welcomeBack": "Welcome back",
+    "creator": "Creator",
+    "viewAccount": "View account",
+    "drawingSoon": "drawing soon…",
+    "lotteryFallback": "Lottery",
+    "ticketLabel": "Ticket #{number}",
+    "claims": {
+      "ready": "{count, plural, one {# prize ready to claim} other {# prizes ready to claim}}",
+      "waiting": "{amount} USDT waiting for you — tap to claim now.",
+      "claim": "Claim →"
+    },
+    "kpi": {
+      "balance": "Balance",
+      "balanceSub": "USDT available",
+      "inPlay": "In Play",
+      "inPlayOne": "active entry",
+      "inPlayOther": "active entries",
+      "totalWon": "Total Won",
+      "totalWonSub": "{count, plural, one {# win} other {# wins}} · USDT",
+      "points": "Points"
+    },
+    "sections": {
+      "recentActivity": "RECENT ACTIVITY",
+      "viewAll": "View all →",
+      "noActivity": "No activity yet",
+      "depositToStart": "Deposit to get started",
+      "liveEntries": "LIVE ENTRIES",
+      "allTickets": "All tickets →",
+      "myLotteries": "MY LOTTERIES",
+      "manage": "Manage →",
+      "noHosted": "You haven't hosted a lottery yet",
+      "createFirst": "Create your first →",
+      "soldCollected": "{sold} sold · {amount} USDT collected",
+      "discover": "DISCOVER LOTTERIES",
+      "browseAll": "Browse all →"
+    },
+    "membership": {
+      "title": "MEMBERSHIP",
+      "pro": "PRO",
+      "free": "FREE",
+      "proActive": "Pro is active ✨",
+      "expires": "Expires {date} · <b>{days} days left</b>",
+      "unlimited": "Unlimited lotteries unlocked",
+      "manage": "Manage membership →",
+      "unlock": "Unlock unlimited lotteries",
+      "used": "{used} of {limit} free lotteries used this month",
+      "upgrade": "Upgrade to Pro →"
+    },
+    "loyalty": {
+      "title": "LOYALTY",
+      "points": "points",
+      "toNext": "{count} pts to <b>{tier}</b>",
+      "topTier": "Top tier reached — legend 👑"
+    },
+    "quickActions": {
+      "title": "QUICK ACTIONS",
+      "create": "Create",
+      "browse": "Browse",
+      "deposit": "Deposit",
+      "invite": "Invite"
+    },
+    "buy": {
+      "purchased": "✓ Ticket purchased!",
+      "processing": "Processing…",
+      "yourLottery": "Your lottery",
+      "alreadyHave": "✓ Already have a ticket",
+      "buyTicket": "Buy Ticket — {price} USDT",
+      "cannotBuyOwn": "You cannot buy tickets for your own lottery",
+      "failed": "Failed to buy ticket"
+    },
+    "confirmBuy": {
+      "title": "Confirm Purchase",
+      "message": "You're buying <b>1 ticket</b> for <accent>{price} USDT</accent>.<br></br>Requires ~10 TRX for the network fee.",
+      "confirm": "Buy Ticket"
+    },
+    "wallet": {
+      "totalBalance": "TOTAL BALANCE",
+      "liveOnChain": "live · on-chain",
+      "available": "Available to spend & withdraw",
+      "lowGas": "⚠ Low gas — top up TRX",
+      "gasFor": "Gas for network fees",
+      "copyAddress": "⧉ Copy address",
+      "copied": "✓ Copied",
+      "withdraw": "↑ Withdraw",
+      "creating": "⏳ Creating…",
+      "createWallet": "+ Create Wallet",
+      "depositReceive": "DEPOSIT · RECEIVE",
+      "copy": "Copy",
+      "sendOnly": "Send only <b>USDT (TRC-20)</b> or <b>TRX</b> on the <b>TRON</b> network to this address. Other assets or networks may be lost permanently.",
+      "activity": "ACTIVITY",
+      "realtime": "realtime",
+      "noTransactions": "No transactions yet",
+      "gasHistory": "TRX · GAS HISTORY",
+      "receivedTrx": "Received TRX",
+      "sentTrx": "Sent TRX",
+      "received": "Received",
+      "sent": "Sent"
+    },
+    "txStatus": {
+      "pending": "pending",
+      "completed": "completed",
+      "failed": "failed",
+      "processing": "processing"
+    },
+    "browse": {
+      "title": "BROWSE LOTTERIES",
+      "none": "No lotteries yet",
+      "noMatch": "No lotteries match your filters"
+    },
+    "tickets": {
+      "title": "MY TICKETS",
+      "subtitle": "Your entries across every lottery",
+      "total": "Total",
+      "totalOne": "ticket",
+      "totalOther": "tickets",
+      "inPlay": "In Play",
+      "liveNow": "live now",
+      "wins": "Wins",
+      "winsOne": "win",
+      "winsOther": "wins",
+      "won": "Won",
+      "totalSpent": "Total spent on entries",
+      "claimReady": "PRIZE READY TO CLAIM",
+      "waiting": "{amount} waiting for you",
+      "claimNow": "Claim now",
+      "filterAll": "All",
+      "filterActive": "Active",
+      "filterEnded": "Ended",
+      "noTickets": "No tickets yet",
+      "noTicketsSub": "Join a lottery to get your first ticket and a shot at the prize pool.",
+      "browseLotteries": "Browse Lotteries →",
+      "noActive": "No active tickets",
+      "noEnded": "No ended tickets",
+      "wonPlace": "You won {place} place"
+    },
+    "claim": {
+      "success": "✓ Prize claimed! TX: {hash}…",
+      "failed": "Claim failed"
+    },
+    "create": {
+      "title": "Create Lottery",
+      "subtitle": "3-step process to launch your lottery",
+      "step1Title": "Basic Info",
+      "step1Desc": "Title, description, category",
+      "step2Title": "Type",
+      "step2Desc": "Time-based or Target-based",
+      "step3Title": "Config & Publish",
+      "step3Desc": "Price, winners, schedule",
+      "start": "Start Creating →"
+    },
+    "manage": {
+      "title": "MY LOTTERIES",
+      "none": "No lotteries yet",
+      "createFirst": "Create your first lottery",
+      "noMatch": "No lotteries match your filters"
+    }
+  },
+  "lotteryCard": {
+    "timeBased": "⏱ Time Based",
+    "targetBased": "🎯 Target Based",
+    "timeRemaining": "Time Remaining",
+    "drawClosesIn": "Draw Closes In",
+    "days": "Days",
+    "hrs": "Hrs",
+    "min": "Min",
+    "sec": "Sec",
+    "thisLotteryIs": "This lottery is",
+    "ticket": "Ticket",
+    "winners": "Winners",
+    "sold": "Sold",
+    "prizePool": "Prize Pool"
+  },
+  "filter": {
+    "searchPlaceholder": "Search by name or referral code…",
+    "search": "Search",
+    "filters": "Filters",
+    "clearSearch": "Clear search",
+    "creator": "Creator (username)",
+    "creatorPlaceholder": "e.g. ramtest13",
+    "clearCreator": "Clear creator",
+    "status": "Status",
+    "statusAll": "All statuses",
+    "statusActive": "Active only",
+    "statusClosed": "Closed only",
+    "ticketPrice": "Ticket Price (USDT)",
+    "prizePool": "Prize Pool (USDT)",
+    "min": "Min",
+    "max": "Max",
+    "endsWithin": "Ends Within",
+    "any": "Any",
+    "results": "{count, plural, one {# result} other {# results}}",
+    "clearAll": "Clear all"
   }
 }

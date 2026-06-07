@@ -45,7 +45,9 @@
     "active": "فعال",
     "drawing": "در حال قرعه‌کشی",
     "completed": "تکمیل شده",
-    "cancelled": "لغو شده"
+    "cancelled": "لغو شده",
+    "draft": "پیش‌نویس",
+    "closed": "بسته"
   },
   "tx": {
     "deposit": "واریز",
@@ -214,5 +216,199 @@
       "privacy": "حریم خصوصی",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "dashboard": {
+    "welcomeBack": "خوش آمدید",
+    "creator": "سازنده",
+    "viewAccount": "مشاهدهٔ حساب",
+    "drawingSoon": "به‌زودی قرعه‌کشی…",
+    "lotteryFallback": "قرعه‌کشی",
+    "ticketLabel": "بلیت شمارهٔ {number}",
+    "claims": {
+      "ready": "{count, plural, one {# جایزه آمادهٔ دریافت است} other {# جایزه آمادهٔ دریافت است}}",
+      "waiting": "{amount} USDT منتظر شماست — برای دریافت بزنید.",
+      "claim": "دریافت ←"
+    },
+    "kpi": {
+      "balance": "موجودی",
+      "balanceSub": "USDT در دسترس",
+      "inPlay": "در بازی",
+      "inPlayOne": "بلیت فعال",
+      "inPlayOther": "بلیت فعال",
+      "totalWon": "مجموع برده",
+      "totalWonSub": "{count, plural, one {# برد} other {# برد}} · USDT",
+      "points": "امتیاز"
+    },
+    "sections": {
+      "recentActivity": "فعالیت اخیر",
+      "viewAll": "مشاهدهٔ همه ←",
+      "noActivity": "هنوز فعالیتی نیست",
+      "depositToStart": "برای شروع واریز کنید",
+      "liveEntries": "بلیت‌های فعال",
+      "allTickets": "همهٔ بلیت‌ها ←",
+      "myLotteries": "قرعه‌کشی‌های من",
+      "manage": "مدیریت ←",
+      "noHosted": "هنوز قرعه‌کشی‌ای میزبانی نکرده‌اید",
+      "createFirst": "اولین قرعه‌کشی‌تان را بسازید ←",
+      "soldCollected": "{sold} فروخته‌شده · {amount} USDT جمع‌آوری‌شده",
+      "discover": "کشف قرعه‌کشی‌ها",
+      "browseAll": "مشاهدهٔ همه ←"
+    },
+    "membership": {
+      "title": "اشتراک",
+      "pro": "ویژه",
+      "free": "رایگان",
+      "proActive": "اشتراک ویژه فعال است ✨",
+      "expires": "انقضا {date} · <b>{days} روز باقی‌مانده</b>",
+      "unlimited": "قرعه‌کشی نامحدود فعال شد",
+      "manage": "مدیریت اشتراک ←",
+      "unlock": "قرعه‌کشی نامحدود را باز کنید",
+      "used": "{used} از {limit} قرعه‌کشی رایگانِ این ماه استفاده شده",
+      "upgrade": "ارتقا به ویژه ←"
+    },
+    "loyalty": {
+      "title": "وفاداری",
+      "points": "امتیاز",
+      "toNext": "{count} امتیاز تا <b>{tier}</b>",
+      "topTier": "بالاترین سطح — یک اسطوره 👑"
+    },
+    "quickActions": {
+      "title": "دسترسی سریع",
+      "create": "ساخت",
+      "browse": "مرور",
+      "deposit": "واریز",
+      "invite": "دعوت"
+    },
+    "buy": {
+      "purchased": "✓ بلیت خریداری شد!",
+      "processing": "در حال پردازش…",
+      "yourLottery": "قرعه‌کشی شما",
+      "alreadyHave": "✓ از قبل بلیت دارید",
+      "buyTicket": "خرید بلیت — {price} USDT",
+      "cannotBuyOwn": "نمی‌توانید برای قرعه‌کشی خودتان بلیت بخرید",
+      "failed": "خرید بلیت ناموفق بود"
+    },
+    "confirmBuy": {
+      "title": "تأیید خرید",
+      "message": "در حال خرید <b>۱ بلیت</b> به مبلغ <accent>{price} USDT</accent> هستید.<br></br>برای کارمزد شبکه حدود ۱۰ TRX لازم است.",
+      "confirm": "خرید بلیت"
+    },
+    "wallet": {
+      "totalBalance": "موجودی کل",
+      "liveOnChain": "زنده · روی زنجیره",
+      "available": "قابل خرج و برداشت",
+      "lowGas": "⚠ گس کم — TRX شارژ کنید",
+      "gasFor": "گس برای کارمزد شبکه",
+      "copyAddress": "⧉ کپی آدرس",
+      "copied": "✓ کپی شد",
+      "withdraw": "↑ برداشت",
+      "creating": "⏳ در حال ساخت…",
+      "createWallet": "+ ساخت کیف پول",
+      "depositReceive": "واریز · دریافت",
+      "copy": "کپی",
+      "sendOnly": "فقط <b>USDT (TRC-20)</b> یا <b>TRX</b> را روی شبکهٔ <b>TRON</b> به این آدرس بفرستید. سایر دارایی‌ها یا شبکه‌ها ممکن است برای همیشه از دست بروند.",
+      "activity": "فعالیت",
+      "realtime": "زنده",
+      "noTransactions": "هنوز تراکنشی نیست",
+      "gasHistory": "TRX · تاریخچهٔ گس",
+      "receivedTrx": "دریافت TRX",
+      "sentTrx": "ارسال TRX",
+      "received": "دریافت",
+      "sent": "ارسال"
+    },
+    "txStatus": {
+      "pending": "در انتظار",
+      "completed": "تکمیل شده",
+      "failed": "ناموفق",
+      "processing": "در حال پردازش"
+    },
+    "browse": {
+      "title": "مرور قرعه‌کشی‌ها",
+      "none": "هنوز قرعه‌کشی‌ای نیست",
+      "noMatch": "قرعه‌کشی‌ای با فیلترهای شما مطابقت ندارد"
+    },
+    "tickets": {
+      "title": "بلیت‌های من",
+      "subtitle": "شرکت‌های شما در همهٔ قرعه‌کشی‌ها",
+      "total": "کل",
+      "totalOne": "بلیت",
+      "totalOther": "بلیت",
+      "inPlay": "در بازی",
+      "liveNow": "هم‌اکنون زنده",
+      "wins": "بردها",
+      "winsOne": "برد",
+      "winsOther": "برد",
+      "won": "برده",
+      "totalSpent": "مجموع خرج‌شده برای شرکت",
+      "claimReady": "جایزهٔ آمادهٔ دریافت",
+      "waiting": "{amount} منتظر شماست",
+      "claimNow": "دریافت کنید",
+      "filterAll": "همه",
+      "filterActive": "فعال",
+      "filterEnded": "پایان‌یافته",
+      "noTickets": "هنوز بلیتی نیست",
+      "noTicketsSub": "در یک قرعه‌کشی شرکت کنید تا اولین بلیتتان و شانس بردِ استخر جایزه را به‌دست آورید.",
+      "browseLotteries": "مرور قرعه‌کشی‌ها ←",
+      "noActive": "بلیت فعالی نیست",
+      "noEnded": "بلیت پایان‌یافته‌ای نیست",
+      "wonPlace": "برندهٔ مقام {place} شدید"
+    },
+    "claim": {
+      "success": "✓ جایزه دریافت شد! TX: {hash}…",
+      "failed": "دریافت جایزه ناموفق بود"
+    },
+    "create": {
+      "title": "ساخت قرعه‌کشی",
+      "subtitle": "فرایند ۳ مرحله‌ای برای راه‌اندازی قرعه‌کشی",
+      "step1Title": "اطلاعات پایه",
+      "step1Desc": "عنوان، توضیحات، دسته",
+      "step2Title": "نوع",
+      "step2Desc": "زمان‌محور یا هدف‌محور",
+      "step3Title": "تنظیمات و انتشار",
+      "step3Desc": "قیمت، برندگان، زمان‌بندی",
+      "start": "شروع ساخت ←"
+    },
+    "manage": {
+      "title": "قرعه‌کشی‌های من",
+      "none": "هنوز قرعه‌کشی‌ای نیست",
+      "createFirst": "اولین قرعه‌کشی‌تان را بسازید",
+      "noMatch": "قرعه‌کشی‌ای با فیلترهای شما مطابقت ندارد"
+    }
+  },
+  "lotteryCard": {
+    "timeBased": "⏱ زمان‌محور",
+    "targetBased": "🎯 هدف‌محور",
+    "timeRemaining": "زمان باقی‌مانده",
+    "drawClosesIn": "زمان تا قرعه‌کشی",
+    "days": "روز",
+    "hrs": "ساعت",
+    "min": "دقیقه",
+    "sec": "ثانیه",
+    "thisLotteryIs": "این قرعه‌کشی",
+    "ticket": "بلیت",
+    "winners": "برندگان",
+    "sold": "فروخته‌شده",
+    "prizePool": "استخر جایزه"
+  },
+  "filter": {
+    "searchPlaceholder": "جستجو با نام یا کد معرف…",
+    "search": "جستجو",
+    "filters": "فیلترها",
+    "clearSearch": "پاک‌کردن جستجو",
+    "creator": "سازنده (نام کاربری)",
+    "creatorPlaceholder": "مثلاً ramtest13",
+    "clearCreator": "پاک‌کردن سازنده",
+    "status": "وضعیت",
+    "statusAll": "همهٔ وضعیت‌ها",
+    "statusActive": "فقط فعال",
+    "statusClosed": "فقط بسته",
+    "ticketPrice": "قیمت بلیت (USDT)",
+    "prizePool": "استخر جایزه (USDT)",
+    "min": "حداقل",
+    "max": "حداکثر",
+    "endsWithin": "پایان تا",
+    "any": "هر زمان",
+    "results": "{count, plural, one {# نتیجه} other {# نتیجه}}",
+    "clearAll": "پاک‌کردن همه"
   }
 }

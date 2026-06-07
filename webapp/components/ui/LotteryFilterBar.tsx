@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslations } from 'next-intl'
 
 /**
  * Search + filter bar for lottery grids.
@@ -126,6 +127,7 @@ export default function LotteryFilterBar({
   resultCount: number
   showCreator?: boolean
 }) {
+  const t = useTranslations('filter')
   const [open, setOpen] = useState(false)
   const set = (patch: Partial<LotteryFilterState>) => onChange({ ...value, ...patch })
   const count = activeFilterCount(value)
@@ -138,19 +140,19 @@ export default function LotteryFilterBar({
         <div className="flex items-center gap-2 flex-1 rounded-xl px-3 py-2"
           style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/search.png" alt="Search" width={16} height={16} style={{ opacity: 0.6, flexShrink: 0 }} />
+          <img src="/icons/search.png" alt={t('search')} width={16} height={16} style={{ opacity: 0.6, flexShrink: 0 }} />
           <input
             value={value.q} onChange={e => set({ q: e.target.value })}
-            placeholder="Search by name or referral code…"
+            placeholder={t('searchPlaceholder')}
             className="flex-1 bg-transparent text-sm outline-none"
             style={{ color: 'var(--text-primary)' }}
           />
           {value.q && (
-            <button onClick={() => set({ q: '' })} aria-label="Clear search"
+            <button onClick={() => set({ q: '' })} aria-label={t('clearSearch')}
               style={{ color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>×</button>
           )}
         </div>
-        <button onClick={() => setOpen(o => !o)} aria-label="Filters"
+        <button onClick={() => setOpen(o => !o)} aria-label={t('filters')}
           className="flex items-center gap-1.5 px-3 py-2 rounded-xl flex-shrink-0"
           style={{
             background: open || count > 0 ? 'rgba(46,107,80,0.12)' : 'var(--bg-input)',
@@ -158,7 +160,7 @@ export default function LotteryFilterBar({
             cursor: 'pointer', minHeight: 38,
           }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/filter.png" alt="Filters" width={18} height={18}
+          <img src="/icons/filter.png" alt={t('filters')} width={18} height={18}
             style={{ opacity: count > 0 ? 1 : 0.7, flexShrink: 0 }} />
           {count > 0 && (
             <span className="inline-flex items-center justify-center rounded-full text-xs font-bold"
@@ -174,26 +176,26 @@ export default function LotteryFilterBar({
           <div className="grid grid-cols-2 gap-3">
             {showCreator && (
               <div>
-                <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>Creator (username)</p>
+                <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>{t('creator')}</p>
                 <div className="flex items-center gap-2 rounded-lg px-2.5 py-2"
                   style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/icons/user-circle.png" alt="" width={15} height={15} style={{ opacity: 0.6, flexShrink: 0 }} />
                   <input
                     value={value.creatorQ} onChange={e => set({ creatorQ: e.target.value })}
-                    placeholder="e.g. ramtest13"
+                    placeholder={t('creatorPlaceholder')}
                     className="flex-1 bg-transparent text-sm outline-none"
                     style={{ color: 'var(--text-primary)' }}
                   />
                   {value.creatorQ && (
-                    <button onClick={() => set({ creatorQ: '' })} aria-label="Clear creator"
+                    <button onClick={() => set({ creatorQ: '' })} aria-label={t('clearCreator')}
                       style={{ color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>×</button>
                   )}
                 </div>
               </div>
             )}
             <div className={showCreator ? '' : 'col-span-2'}>
-              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>Status</p>
+              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>{t('status')}</p>
               <select
                 value={value.status} onChange={e => set({ status: e.target.value as StatusFilter })}
                 className="w-full rounded-lg px-2.5 py-2 text-sm outline-none"
@@ -206,26 +208,26 @@ export default function LotteryFilterBar({
           {/* price + pool */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>Ticket Price (USDT)</p>
+              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>{t('ticketPrice')}</p>
               <div className="flex items-center gap-2">
-                <NumInput value={value.ticketMin} onChange={v => set({ ticketMin: v })} placeholder="Min" />
+                <NumInput value={value.ticketMin} onChange={v => set({ ticketMin: v })} placeholder={t('min')} />
                 <span style={{ color: 'var(--text-secondary)' }}>–</span>
-                <NumInput value={value.ticketMax} onChange={v => set({ ticketMax: v })} placeholder="Max" />
+                <NumInput value={value.ticketMax} onChange={v => set({ ticketMax: v })} placeholder={t('max')} />
               </div>
             </div>
             <div>
-              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>Prize Pool (USDT)</p>
+              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>{t('prizePool')}</p>
               <div className="flex items-center gap-2">
-                <NumInput value={value.poolMin} onChange={v => set({ poolMin: v })} placeholder="Min" />
+                <NumInput value={value.poolMin} onChange={v => set({ poolMin: v })} placeholder={t('min')} />
                 <span style={{ color: 'var(--text-secondary)' }}>–</span>
-                <NumInput value={value.poolMax} onChange={v => set({ poolMax: v })} placeholder="Max" />
+                <NumInput value={value.poolMax} onChange={v => set({ poolMax: v })} placeholder={t('max')} />
               </div>
             </div>
           </div>
 
           {/* ends within */}
           <div>
-            <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>Ends Within</p>
+            <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>{t('endsWithin')}</p>
             <div className="flex flex-wrap gap-2">
               {TIME_PRESETS.map(p => {
                 const sel = value.endsWithinHours === p.hours
@@ -236,7 +238,7 @@ export default function LotteryFilterBar({
                       background: sel ? 'linear-gradient(135deg,#1C3F2A,#2E6B50)' : 'var(--bg-input)',
                       color: sel ? '#fff' : 'var(--text-secondary)',
                       border: `1px solid ${sel ? 'transparent' : 'var(--border)'}`, cursor: 'pointer',
-                    }}>{p.label}</button>
+                    }}>{p.hours === null ? t('any') : p.label}</button>
                 )
               })}
             </div>
@@ -247,9 +249,9 @@ export default function LotteryFilterBar({
       {/* footer: result count + clear */}
       {hasAny && (
         <div className="flex items-center justify-between mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
-          <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{resultCount} result{resultCount === 1 ? '' : 's'}</span>
+          <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('results', { count: resultCount })}</span>
           <button onClick={() => onChange(emptyFilters)} className="text-xs font-medium" style={{ color: 'var(--error)', cursor: 'pointer' }}>
-            Clear all
+            {t('clearAll')}
           </button>
         </div>
       )}
