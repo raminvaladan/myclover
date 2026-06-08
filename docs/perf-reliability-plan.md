@@ -69,7 +69,7 @@ reserve/release atomicity + counter math in a rolled-back tx; validation raises.
 
 ---
 
-## Phase 2 — On-chain balance caching + polling cadence  🟠 (P2)   — STATUS: ☐ not started
+## Phase 2 — On-chain balance caching + polling cadence  🟠 (P2)   — STATUS: ✅ DONE (2026-06-08)
 
 **Problem.** `/api/balance` + `/api/trx-transactions` hit Go→TronGrid uncached on every
 call; `lottery/[id]` polls the wallet balance every 15s per viewer; dashboard does 2
@@ -85,6 +85,18 @@ hidden (Page Visibility API); dedupe in-flight requests for the same address.
 `webapp/app/(dashboard)/lottery/[id]/page.tsx`, possibly the Go balance handler.
 
 **Verify:** balance still correct; repeated loads serve from cache; poll pauses when hidden.
+
+**Shipped:** new `webapp/lib/ttl-cache.ts` (process-local TTL cache + single-flight dedup).
+`/api/balance` (10s), `/api/trx-transactions` (12s) and the heavy `/api/lottery-wallet`
+(15s) now cache per-address with a `?refresh=1` bypass and `Cache-Control: no-store`
+(balance/trx switched `X-User-ID` to `system` — the Go `GetAddressBalance` is address-only,
+verified). **No-confusion guarantee:** the dashboard realtime tx handler pulls a FRESH
+balance + trx on every new tx (deposit/prize/buy/withdraw), and the Go `AddressMonitor`
+records each deposit as a `transactions` row with the user's id — which fires that realtime
+event — so a user waiting on a deposit sees the balance update the instant it lands, never
+a stale cached number. Lottery page polls `/api/lottery-wallet` 15s→30s, only while the tab
+is visible, with an immediate refresh on tab-focus. `next build` clean. **⚠️ webapp :3001
+rebuild+restart to serve.**
 
 ---
 
@@ -125,5 +137,8 @@ notifies the user via Realtime. Remove in-request `setTimeout` sleeps.
 
 - **2026-06-08 (session 47):** Plan recorded. Pre-work already shipped this session:
   disabled `pg_graphql`; admin delete-wallet button.
-- **2026-06-08 (session 47):** **Phase 1 shipped** (atomic ticket purchase). Awaiting
-  Ramin's confirmation to start Phase 2.
+- **2026-06-08 (session 47):** **Phase 1 shipped** (atomic ticket purchase). Confirmed
+  working by Ramin (built, restarted, lottery + ticket purchase OK).
+- **2026-06-08 (session 47):** **Phase 2 shipped** (on-chain caching + polling cadence,
+  with a realtime fresh-refresh so deposits are never shown stale). Awaiting Ramin's
+  confirmation to start Phase 3.

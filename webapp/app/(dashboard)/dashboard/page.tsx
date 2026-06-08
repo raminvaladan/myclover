@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
@@ -150,6 +150,8 @@ export default function DashboardPage() {
   }, [])
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [wallet, setWallet] = useState<Wallet | null>(null)
+  // latest wallet address for the realtime handler closure (avoids re-subscribing)
+  const walletAddrRef = useRef<string | null>(null)
   const [onChainBalance, setOnChainBalance] = useState<OnChainBalance | null>(null)
   const [trxTransactions, setTrxTransactions] = useState<TRXTransaction[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -193,6 +195,7 @@ export default function DashboardPage() {
     ])
     setProfile(userData)
     setWallet(walletData)
+    walletAddrRef.current = walletData?.deposit_address ?? null
     setTransactions(txData ?? [])
     setOwnedLotteryIds(new Set((ticketRows ?? []).map((t: { lottery_id: string }) => t.lottery_id)))
     if (walletData?.deposit_address) {
@@ -212,6 +215,14 @@ export default function DashboardPage() {
     const ch2 = supabase.channel('txs')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions', filter: `user_id=eq.${authUserId}` }, p => {
         setTransactions(prev => [p.new as Transaction, ...prev].slice(0, 20))
+        // A new tx (deposit / prize / purchase / withdrawal) changes the balance — pull a
+        // FRESH on-chain balance immediately (bypassing the cache) so a user waiting for
+        // e.g. a deposit to land never sees a stale number.
+        const addr = walletAddrRef.current
+        if (addr) {
+          fetch(`/api/balance?address=${addr}&refresh=1`).then(r => r.json()).then(setOnChainBalance).catch(() => {})
+          fetch(`/api/trx-transactions?address=${addr}&refresh=1`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
+        }
       }).subscribe()
     return () => { supabase.removeChannel(ch2) }
   }, [authUserId])

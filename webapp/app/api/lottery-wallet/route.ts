@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createTtlCache } from '@/lib/ttl-cache'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
@@ -14,12 +15,14 @@ const supabaseAdmin = createClient(
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export async function GET(req: NextRequest) {
-  const address = req.nextUrl.searchParams.get('address')
-  if (!address) return NextResponse.json({ error: 'address required' }, { status: 400 })
+// This endpoint is heavy (Go balance + a TronGrid tx pull + username/platform DB
+// enrichment) and is polled by every viewer of a lottery page. Since the wallet address
+// is identical for all of them, one short-lived cache entry + single-flight collapses
+// that whole crowd into ~one upstream pass per TTL window. Pass ?refresh=1 to bypass.
+const cache = createTtlCache<any>(15_000)
 
+async function buildLotteryWallet(address: string) {
   // ── 1) Balance from the Go wallet service (best-effort).
-  //    Isolated so an outage can NEVER sink the rest of the response.
   let usdt_balance: number | null = null
   try {
     const balRes = await fetch(
@@ -60,7 +63,7 @@ export async function GET(req: NextRequest) {
 
   // No transactions → return early with whatever balance we resolved.
   if (rawTxs.length === 0) {
-    return NextResponse.json({ address, usdt_balance, unique_participants: 0, transactions: [] })
+    return { address, usdt_balance, unique_participants: 0, transactions: [] }
   }
 
   // ── username lookup for every from/to address ──
@@ -87,9 +90,6 @@ export async function GET(req: NextRequest) {
   } catch { /* username enrichment is optional */ }
 
   // ── platform/system wallets (NULL user_id → never in the users join) ──
-  //    The platform-fee / gas / treasury wallets are tracked in the
-  //    `platform_wallets` registry, not owned by a user, so they'd otherwise
-  //    render as "Unknown". Resolve them to a friendly label.
   const ROLE_LABEL: Record<string, string> = {
     platform_fee: 'Platform',
     gas: 'Platform Gas',
@@ -128,9 +128,7 @@ export async function GET(req: NextRequest) {
       counterparty_display_name: cp?.display_name ?? null,
       counterparty_avatar_url: cp?.avatar_url ?? null,
       is_platform_user: !!cp,
-      // platform/system wallet (fee/gas/treasury) — friendly label, no profile
       counterparty_label: cp ? null : (addressToPlatform[counterpartyAddr] ?? null),
-      // backward compat
       sender_username: addressToUser[tx.from]?.username ?? null,
     }
   })
@@ -140,10 +138,14 @@ export async function GET(req: NextRequest) {
     rawTxs.filter((tx: any) => tx.to === address).map((tx: any) => tx.from)
   ).size
 
-  return NextResponse.json({
-    address,
-    usdt_balance,
-    unique_participants: uniqueParticipants,
-    transactions,
-  })
+  return { address, usdt_balance, unique_participants: uniqueParticipants, transactions }
+}
+
+export async function GET(req: NextRequest) {
+  const address = req.nextUrl.searchParams.get('address')
+  if (!address) return NextResponse.json({ error: 'address required' }, { status: 400 })
+
+  const fresh = req.nextUrl.searchParams.get('refresh') === '1'
+  const data = await cache.get(address, () => buildLotteryWallet(address), fresh)
+  return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } })
 }

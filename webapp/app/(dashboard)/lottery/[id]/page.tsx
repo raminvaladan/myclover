@@ -239,9 +239,16 @@ export default function LotteryDetailPage() {
   useEffect(() => { loadLotteryRef.current = loadLottery }, [loadLottery])
 
   useEffect(() => {
-    if (!lottery?.lottery_wallet_address) return
-    const interval = setInterval(() => loadOnChain(lottery.lottery_wallet_address), 15_000)
-    return () => clearInterval(interval)
+    const addr = lottery?.lottery_wallet_address
+    if (!addr) return
+    // Poll the on-chain pool only while the tab is visible, every 30s. The server-side
+    // cache + single-flight collapse all viewers of this lottery into ~one upstream call
+    // per window; refresh immediately when the tab regains focus so it never looks stale.
+    const tick = () => { if (document.visibilityState === 'visible') loadOnChain(addr) }
+    const interval = setInterval(tick, 30_000)
+    const onVisible = () => { if (document.visibilityState === 'visible') loadOnChain(addr) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onVisible) }
   }, [lottery?.lottery_wallet_address])
 
   // gold tick next to Pro members shown on this page (host, winners, on-chain counterparties)
