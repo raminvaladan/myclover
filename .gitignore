@@ -76,3 +76,17 @@ Thumbs.db
 # (leading slash = root only, so apps/mobile is NOT affected)
 /mobile/
 /tests/
+
+# Supabase CLI local temp/cache (version stamp etc. — not project state)
+supabase/.temp/
+
+# Local-only raw image downloads (stock photos picked as lottery covers via the UI →
+# uploaded to Supabase storage, never served from the repo). Unreferenced + large, so
+# kept on disk and out of git history. Add new local-only source images here too.
+/webapp/public/images/10780.jpg
+/webapp/public/images/12407833_123Z_2101.w021.n001.326A.p30.326.jpg
+/webapp/public/images/13821566_1910.i029.027..realistic lotto illustration.jpg
+/webapp/public/images/2151660836.jpg
+/webapp/public/images/32906499_sl_031122_49140_19.jpg
+/webapp/public/images/58815520_2403.jpg
+/webapp/public/images/77927323_SL-031122-49140-20.jpg
