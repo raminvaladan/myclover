@@ -1,6 +1,6 @@
 import {
   Injectable, Inject, NotFoundException,
-  BadRequestException, ForbiddenException, Logger,
+  BadRequestException, ForbiddenException, Logger, OnModuleInit,
 } from '@nestjs/common'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
@@ -10,15 +10,27 @@ import {
 } from './dto/lottery.dto'
 import { NotificationService } from '../notification/notification.service'
 import { SubscriptionService } from '../subscription/subscription.service'
+import { QueueService } from '../queue/queue.service'
+import { JobType, QueueJob } from '../queue/queue.types'
 
 @Injectable()
-export class LotteryService {
+export class LotteryService implements OnModuleInit {
   private readonly logger = new Logger(LotteryService.name)
   constructor(
     @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient,
     private readonly notificationService: NotificationService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly queue: QueueService,
   ) {}
+
+  onModuleInit(): void {
+    // The buyer's on-chain payment + finalize runs off the request path on the queue.
+    // ticket_payment is idempotent (Phase 1 reserve→pay→finalize invariants + a
+    // payment_attempted_at marker), so an at-least-once retry never double-charges a buyer.
+    this.queue.registerHandler(JobType.TICKET_PAYMENT, (job: QueueJob) =>
+      this.processTicketPayment(job),
+    )
+  }
 
   async getCategories() {
     const { data, error } = await this.supabase
@@ -190,8 +202,10 @@ export class LotteryService {
     const lotteryWalletAddress: string = reserved.lottery_wallet_address
     const ticketPriceUSDT = ticketPriceSun / 1_000_000
 
-    let paid = false
     try {
+      // ── 2) Fast in-request pre-checks so common failures are instant (no "processing"
+      // followed by a delayed failure): the buyer needs a wallet and enough USDT. The slow
+      // on-chain work (gas top-up + transfer + finalize) is handed to the queue (Phase 3c).
       const { data: userWallet } = await this.supabase
         .from('wallets').select('id, deposit_address').eq('user_id', userId).eq('is_active', true).single()
       if (!userWallet) throw new BadRequestException('User wallet not found')
@@ -199,11 +213,104 @@ export class LotteryService {
       const balanceCheck = await this.walletCall('/transfer/check-balance', {
         wallet_address: userWallet.deposit_address, required_usdt: ticketPriceUSDT,
       })
-      const balanceBeforePurchase = Math.round(balanceCheck.usdt_balance * 1_000_000)
       if (!balanceCheck.has_enough_usdt)
         throw new BadRequestException(`Insufficient USDT: you have ${balanceCheck.usdt_balance.toFixed(2)}, need ${ticketPriceUSDT.toFixed(2)} USDT`)
 
-      // Gas top-up for the buyer comes from the active gas wallet (registry → env fallback).
+      // ── 3) Enqueue the on-chain payment and return immediately. The worker pays + finalizes
+      // and notifies; the ticket flips reserved→active when it settles. Frontend polls status.
+      await this.queue.enqueue({
+        type: JobType.TICKET_PAYMENT,
+        ticket_id: ticketId,
+        user_id: userId,
+        lottery_id: lotteryId,
+        ticket_number: ticketNumber,
+        ticket_price_sun: ticketPriceSun,
+        lottery_title: lotteryTitle,
+        lottery_wallet_address: lotteryWalletAddress,
+        user_wallet_id: userWallet.id,
+        user_wallet_address: userWallet.deposit_address,
+        referral_code: dto.referral_code ?? null,
+      })
+
+      return {
+        status: 'processing',
+        ticket: { id: ticketId, ticket_number: ticketNumber },
+        lottery_wallet: lotteryWalletAddress,
+        message: 'Payment is being confirmed on-chain. Your ticket activates once it settles.',
+      }
+    } catch (e) {
+      // Pre-payment failure (no wallet / insufficient funds / enqueue error) → free the slot
+      // so the user can retry. Nothing moved on-chain yet.
+      try { await this.supabase.rpc('release_lottery_ticket', { p_ticket_id: ticketId }) } catch { /* best-effort */ }
+      throw e
+    }
+  }
+
+  /** Status of a reserved/active ticket so the frontend can poll a "processing" purchase. */
+  async getTicketStatus(userId: string, ticketId: string) {
+    const { data, error } = await this.supabase
+      .from('lottery_tickets')
+      .select('id, status, ticket_number, lottery_id, payment_attempted_at')
+      .eq('id', ticketId).eq('user_id', userId).maybeSingle()
+    if (error) throw new BadRequestException(error.message)
+    if (!data) return { status: 'gone' as const } // released after a pre-payment failure
+    // 'reserved' + payment attempted but not yet active → still confirming on-chain.
+    const phase = data.status === 'active' ? 'active' : 'processing'
+    return { status: phase, ticket_number: data.ticket_number, lottery_id: data.lottery_id }
+  }
+
+  /**
+   * Queue handler: performs the buyer's on-chain payment for a reserved ticket, then
+   * finalizes it. Idempotent + at-least-once safe:
+   *  - ticket already 'active' → finalized before, done.
+   *  - ticket gone / not 'reserved' → released or never existed, done.
+   *  - payment_attempted_at already set (still reserved) → a prior attempt may have
+   *    transferred; do NOT re-pay (reconcile), matching Phase 1's reconcile-safe rule.
+   *  - pre-payment failure → release the slot (nothing moved).
+   *  - post-payment finalize failure → never release (funds moved); retry finalize, and a
+   *    later retry hits the marker gate so it can't double-pay.
+   */
+  private async processTicketPayment(job: QueueJob): Promise<void> {
+    const ticketId = job.ticket_id as string
+    const userId = job.user_id as string
+    const lotteryId = job.lottery_id as string
+    const ticketNumber = job.ticket_number as number
+    const ticketPriceSun = job.ticket_price_sun as number
+    const lotteryTitle = job.lottery_title as string
+    const lotteryWalletAddress = job.lottery_wallet_address as string
+    const userWalletId = job.user_wallet_id as string
+    const userWalletAddress = job.user_wallet_address as string
+    const referralCode = (job.referral_code as string) || null
+    const ticketPriceUSDT = ticketPriceSun / 1_000_000
+
+    // ── Idempotency gate ──
+    const { data: ticket } = await this.supabase
+      .from('lottery_tickets').select('status, payment_attempted_at').eq('id', ticketId).maybeSingle()
+    if (!ticket) { this.logger.warn(`ticket_payment: ${ticketId} gone — skipping`); return }
+    if (ticket.status === 'active') { this.logger.log(`ticket_payment: ${ticketId} already finalized`); return }
+    if (ticket.status !== 'reserved') { this.logger.warn(`ticket_payment: ${ticketId} is ${ticket.status} — skipping`); return }
+    if (ticket.payment_attempted_at) {
+      // A prior attempt may have sent the transfer but not finalized — never re-pay.
+      this.logger.error(`ticket_payment: ${ticketId} already attempted — NOT re-paying; needs reconcile`)
+      return
+    }
+
+    let paid = false
+    try {
+      // Re-check balance at execution (it may have changed since reserve). If short now,
+      // the buyer can't pay → free the slot. Rare (checked in-request), so just release.
+      const balanceCheck = await this.walletCall('/transfer/check-balance', {
+        wallet_address: userWalletAddress, required_usdt: ticketPriceUSDT,
+      })
+      if (!balanceCheck.has_enough_usdt) {
+        try { await this.supabase.rpc('release_lottery_ticket', { p_ticket_id: ticketId }) } catch { /* best-effort */ }
+        this.logger.warn(`ticket_payment: ${ticketId} insufficient funds at execution — released`)
+        return
+      }
+      const balanceBeforePurchase = Math.round(balanceCheck.usdt_balance * 1_000_000)
+
+      // Gas top-up for the buyer (active gas wallet → env fallback). Sleep is fine here:
+      // we're in the worker, not the request path.
       const gasReg = await this.supabase
         .from('platform_wallets').select('wallet_id, address')
         .eq('role', 'gas').eq('is_active', true).maybeSingle()
@@ -212,33 +319,30 @@ export class LotteryService {
       if (GAS_WALLET_ID && balanceCheck.trx_balance < 10) {
         try {
           await this.walletCall('/transfer/trx', {
-            from_wallet_id: GAS_WALLET_ID,
-            from_wallet_address: GAS_WALLET_ADDRESS,
-            to_address: userWallet.deposit_address,
-            amount_sun: 3_000_000,
+            from_wallet_id: GAS_WALLET_ID, from_wallet_address: GAS_WALLET_ADDRESS,
+            to_address: userWalletAddress, amount_sun: 3_000_000,
           })
           await new Promise(r => setTimeout(r, 2000))
         } catch (e) { this.logger.warn(`Failed to send TRX fee: ${e}`) }
       }
 
-      // ── 2) Move the money — slot is reserved, ticket not yet finalized ──
+      // Mark BEFORE paying so a crash in the transfer↔finalize gap is detected on retry
+      // (→ reconcile, never a blind re-pay).
+      await this.supabase.from('lottery_tickets')
+        .update({ payment_attempted_at: new Date().toISOString() }).eq('id', ticketId)
+
       const transfer = await this.walletCall('/transfer/usdt', {
-        from_wallet_id: userWallet.id,
-        from_wallet_address: userWallet.deposit_address,
-        to_address: lotteryWalletAddress,
-        amount_usdt: ticketPriceUSDT,
+        from_wallet_id: userWalletId, from_wallet_address: userWalletAddress,
+        to_address: lotteryWalletAddress, amount_usdt: ticketPriceUSDT,
       })
       paid = true // from here a failure must NOT release the slot — money has moved
 
-      // ── 3) Atomic finalize — records the tx, activates the ticket, bumps collected.
-      // Retry a few times: it's pure DB work, so a transient error shouldn't strand a
-      // paid ticket as 'reserved'. The RPC is idempotent (returns the same tx).
-      let txHash: string | null = transfer.tx_hash ?? null
+      const txHash: string | null = transfer.tx_hash ?? null
       let finalized = false
       for (let attempt = 1; attempt <= 3; attempt++) {
         const { error: finErr } = await this.supabase.rpc('finalize_lottery_ticket', {
-          p_ticket_id: ticketId, p_wallet_id: userWallet.id, p_tx_hash: txHash,
-          p_amount: ticketPriceSun, p_from: userWallet.deposit_address, p_to: lotteryWalletAddress,
+          p_ticket_id: ticketId, p_wallet_id: userWalletId, p_tx_hash: txHash,
+          p_amount: ticketPriceSun, p_from: userWalletAddress, p_to: lotteryWalletAddress,
           p_note: `Ticket #${ticketNumber} — ${lotteryTitle}`,
           p_balance_before: balanceBeforePurchase, p_balance_after: balanceBeforePurchase - ticketPriceSun,
         })
@@ -247,13 +351,13 @@ export class LotteryService {
         if (attempt < 3) await new Promise(r => setTimeout(r, 1000))
       }
       if (!finalized) {
-        // Money moved but the record could not be written after retries. The 'reserved'
-        // ticket + on-chain tx remain for reconciliation — never release (would strand funds).
-        throw new BadRequestException('Payment sent but recording failed — our team will reconcile it. Please do not retry.')
+        // Money moved but recording failed after retries — leave 'reserved' for reconcile
+        // (never release). Re-throw so the worker retries; the marker gate prevents re-pay.
+        throw new Error(`finalize failed after payment (tx ${txHash})`)
       }
 
-      // best-effort extras — never block or fail a completed purchase
-      if (dto.referral_code) await this.processReferral(userId, lotteryId, dto.referral_code).catch(() => {})
+      // best-effort extras — never block a completed purchase
+      if (referralCode) await this.processReferral(userId, lotteryId, referralCode).catch(() => {})
       this.notificationService.notifyTicketPurchased(userId, lotteryTitle, lotteryId, ticketNumber, ticketPriceUSDT).catch(() => {})
       if (ticketNumber % 5 === 0 || ticketNumber === 1) {
         const { data: lot } = await this.supabase
@@ -262,15 +366,14 @@ export class LotteryService {
           this.notificationService.notifyTicketSold(lot.creator_id, lotteryTitle, lotteryId, ticketNumber, Number(lot.total_collected) / 1_000_000).catch(() => {})
       }
       await this.supabase.rpc('award_points_for_ticket', { p_user_id: userId, p_lottery_id: lotteryId, p_points: 10 })
-
-      return { ticket: { id: ticketId, ticket_number: ticketNumber }, tx_hash: txHash, lottery_wallet: lotteryWalletAddress }
+      this.logger.log(`✓ ticket_payment ${ticketId} (#${ticketNumber}) tx ${txHash}`)
     } catch (e) {
-      // Pre-payment failure → free the reserved slot so the user can retry (nothing moved).
-      // Post-payment failures (paid=true) are left intact for reconciliation.
       if (!paid) {
+        // Pre-payment failure → release the slot (nothing moved on-chain).
         try { await this.supabase.rpc('release_lottery_ticket', { p_ticket_id: ticketId }) } catch { /* best-effort */ }
+        this.logger.error(`ticket_payment ${ticketId} failed pre-payment — released: ${e}`)
       }
-      throw e
+      throw e // retry (post-payment is reconcile-safe via the marker gate)
     }
   }
 

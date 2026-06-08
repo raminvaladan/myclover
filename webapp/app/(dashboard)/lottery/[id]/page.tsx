@@ -169,6 +169,7 @@ export default function LotteryDetailPage() {
   const [buying, setBuying] = useState(false)
   const [buyError, setBuyError] = useState('')
   const [buySuccess, setBuySuccess] = useState(false)
+  const [confirming, setConfirming] = useState(false) // Phase 3c: payment queued, awaiting on-chain settle
   const [copied, setCopied] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
@@ -280,14 +281,54 @@ export default function LotteryDetailPage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || t('buyFailed'))
-      setBuySuccess(true)
-      setHasTicket(true)
-      setTimeout(() => { setBuySuccess(false); loadLottery() }, 4000)
+
+      // Phase 3c: payment runs on the queue. The response is "processing" with a reserved
+      // ticket id — the slot is held; poll until it activates (or is released on failure).
+      const ticketId = data?.ticket?.id
+      if (data?.status === 'processing' && ticketId) {
+        setHasTicket(true)
+        setConfirming(true)
+        void pollTicketStatus(ticketId) // fire-and-forget; don't block the button
+      } else {
+        // back-compat: a fully-synchronous success
+        setBuySuccess(true)
+        setHasTicket(true)
+        setTimeout(() => { setBuySuccess(false); loadLottery() }, 4000)
+      }
     } catch (e: unknown) {
       setBuyError((e as Error).message)
     } finally {
       setBuying(false)
     }
+  }
+
+  // Poll a queued ticket payment until it settles (Phase 3c): reserved → active (done) or
+  // gone (released after a payment failure). Times out gracefully — the worker may still
+  // finish, and loadLottery will reflect the final state.
+  const pollTicketStatus = async (ticketId: string) => {
+    const deadline = Date.now() + 90_000
+    while (Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 3000))
+      try {
+        const r = await fetch(`/api/lottery/ticket/${ticketId}/status`)
+        if (!r.ok) continue
+        const s = await r.json()
+        if (s.status === 'active') {
+          setConfirming(false)
+          setBuySuccess(true)
+          setTimeout(() => { setBuySuccess(false); loadLottery() }, 4000)
+          return
+        }
+        if (s.status === 'gone') {
+          setConfirming(false)
+          setHasTicket(false)
+          setBuyError(t('buyFailed'))
+          return
+        }
+      } catch { /* transient — keep polling */ }
+    }
+    setConfirming(false)
+    loadLottery()
   }
 
   const copyAddr = () => {
@@ -508,6 +549,12 @@ export default function LotteryDetailPage() {
                         ⚠️ {buyError}
                       </div>
                     )}
+                    {confirming && (
+                      <div className="rounded-xl px-4 py-3 mb-3 text-sm"
+                        style={{ background: 'rgba(199,146,38,0.08)', border: '1px solid rgba(199,146,38,0.22)', color: '#c79226' }}>
+                        ⏳ {tBuy('processing')}
+                      </div>
+                    )}
                     {buySuccess && (
                       <div className="rounded-xl px-4 py-3 mb-3 text-sm"
                         style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.22)', color: 'var(--success)' }}>
@@ -525,7 +572,7 @@ export default function LotteryDetailPage() {
                         opacity: buying ? 0.7 : 1,
                       }}>
                       <span className="flex items-center justify-center gap-2">
-                        {isOwn ? `🍀 ${tBuy('yourLottery')}` : hasTicket ? tBuy('alreadyHave') : buying ? `⏳ ${tBuy('processing')}` : (
+                        {isOwn ? `🍀 ${tBuy('yourLottery')}` : confirming ? `⏳ ${tBuy('processing')}` : hasTicket ? tBuy('alreadyHave') : buying ? `⏳ ${tBuy('processing')}` : (
                           <>
                             <LottieIcon src={LOTTIE_BUY} style={{ width: 28, height: 28, flexShrink: 0 }} />
                             {tBuy('buyTicket', { price: fmt(lottery.ticket_price) })}

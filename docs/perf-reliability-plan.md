@@ -26,9 +26,10 @@ the UX rolled out phase-by-phase.** Phase 3 is split into sub-phases:
   QueueModule/worker). Worker confirmed live (`✓ healthcheck`).
 - **3b — draw / prize payout → queue + crash recovery ✅ SHIPPED** (idempotent draw,
   never-double-pay marker, scheduler re-queues expired AND crash-stuck draws).
-- **3c — NEXT:** ticket buy → reserve + enqueue, "processing" UX + Realtime notify.
+- **3c — ticket buy → queue + "processing" UX ✅ SHIPPED** (reserve + balance in-request,
+  pay/finalize on the queue, idempotent; frontend polls a status endpoint).
+- **3d — NEXT:** Pro subscription → queue + remove remaining in-request `setTimeout` sleeps.
   **Get Ramin's approval before starting.**
-- **3d:** Pro subscription + remove remaining in-request `setTimeout` sleeps.
 
 Phase 4 follows. Same gated process: one sub-phase per commit, Ramin's approval before the next.
 
@@ -119,7 +120,7 @@ rebuild+restart to serve.**
 
 ---
 
-## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ◑ in progress (3a + 3b done)
+## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ◑ in progress (3a + 3b + 3c done)
 
 **Problem.** Buy/withdraw/claim/draw run their multi-second on-chain work *inside* the HTTP
 request (plus `setTimeout` sleeps), holding a worker for seconds — the main scalability
@@ -182,12 +183,26 @@ Manual draw routes (`creator/:id/draw`, `admin/:id/draw`) still run synchronousl
 Verified: `nest build` clean; `claim_lottery_for_draw` logic in a rolled-back tx
 (active→claim ✓, fresh→skip ✓, stale→recover ✓).
 
-### 3c — Ticket buy → queue + UX  — STATUS: ☐ not started
+### 3c — Ticket buy → queue + UX  — STATUS: ✅ DONE (2026-06-08)
 
-`buyTicket`: keep the synchronous atomic **reserve**, then enqueue a `ticket_payment` job and
-return immediately ("processing"). Worker pays + finalizes (Phase 1 finalize is already
-idempotent) and notifies via Realtime. Frontend shows "payment sent, confirming…" on the
-reserved ticket and flips it to active on the notification.
+Migration `phase3c_ticket_payment_marker`: `lottery_tickets.payment_attempted_at`.
+`buyTicket` now does the fast bits in-request — atomic **reserve** + a USDT **balance check**
+(so "no wallet"/"insufficient funds" still fail instantly) — then enqueues a `ticket_payment`
+job and returns `{ status: 'processing', ticket }`. The worker (`processTicketPayment`) does
+the slow on-chain work off the request path: re-check balance → gas top-up (sleep now in-worker)
+→ set `payment_attempted_at` marker → USDT transfer → finalize (3× retry, idempotent RPC) →
+referral/points/notify. **Idempotent + at-least-once safe:** active→done; gone/not-reserved→done;
+marker-already-set (still reserved)→reconcile, never re-pay; pre-payment failure→release;
+post-payment finalize failure→never release (reconcile-safe via the marker). This holds even if
+the reserve gets reclaimed (Phase 1 reclaim is same-user and doesn't clear the marker).
+
+New `GET /lottery/ticket/:ticketId/status` (reserved→`processing`, active→`active`, missing→
+`gone`). Frontend `lottery/[id]/page.tsx`: `handleBuy` handles the "processing" response, shows
+a gold "⏳ Processing…" banner, and polls the status endpoint every 3s (≤90s) → success on
+active, error on gone, refresh on timeout. No new i18n keys (reused `dashboard.buy.processing`,
+`lottery.purchaseSuccess`, `lottery.buyFailed`) so the 22-locale gate stays green.
+
+Manual draw routes unaffected. Verified: `nest build` + `next build` both clean.
 
 ### 3d — Subscription + cleanup  — STATUS: ☐ not started
 
@@ -241,3 +256,10 @@ idempotent (no double-pay); happy path unchanged.
   always complete once the server is back (durable pgmq jobs). Worker confirmed live earlier
   (`✓ healthcheck`); `nest build` clean; claim logic verified in a rolled-back tx. **Next:
   Phase 3c** (ticket buy → queue + "processing" UX) after approval.
+- **2026-06-08 (session 48):** **Phase 3c shipped** — ticket buy moved onto the queue.
+  buyTicket does reserve + balance-check in-request then enqueues `ticket_payment`; the worker
+  pays + finalizes idempotently (`payment_attempted_at` marker → never double-pay; reconcile-safe
+  on post-pay finalize failure). New `GET /lottery/ticket/:id/status`; frontend shows a
+  "processing" banner and polls until active/gone. Migration `phase3c_ticket_payment_marker`,
+  no new i18n keys. `nest build` + `next build` both clean. **Next: Phase 3d** (Pro subscription
+  + remaining in-request sleep cleanup) after approval.

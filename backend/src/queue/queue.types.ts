@@ -3,7 +3,7 @@
 export const JobType = {
   HEALTHCHECK: 'healthcheck',
   DRAW_EXECUTE: 'draw_execute',
-  // Phase 3c →  TICKET_PAYMENT: 'ticket_payment',
+  TICKET_PAYMENT: 'ticket_payment',
   // Phase 3d →  SUBSCRIPTION_PAYMENT: 'subscription_payment',
 } as const
 

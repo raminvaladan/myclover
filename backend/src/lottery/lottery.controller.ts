@@ -69,6 +69,13 @@ export class LotteryController {
     return this.lotteryService.buyTicket(user.id, lotteryId, dto)
   }
 
+  // Poll a "processing" purchase: reserved (confirming) → active (done) → gone (failed).
+  @Get('ticket/:ticketId/status')
+  @UseGuards(JwtAuthGuard)
+  getTicketStatus(@CurrentUser() user: any, @Param('ticketId') ticketId: string) {
+    return this.lotteryService.getTicketStatus(user.id, ticketId)
+  }
+
   @Post('upgrade-to-creator')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
