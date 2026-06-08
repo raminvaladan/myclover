@@ -54,6 +54,7 @@ type SecurityConfig struct {
 	JWTExpiry          time.Duration
 	EncryptionKey      string
 	MnemonicPassphrase string
+	Source             string // "vault" → load EncryptionKey/MnemonicPassphrase from Supabase Vault at startup
 }
 
 type TronConfig struct {
@@ -105,6 +106,7 @@ func Load() *Config {
 			JWTExpiry:          viper.GetDuration("jwt.expiry"),
 			EncryptionKey:      viper.GetString("encryption.key"),
 			MnemonicPassphrase: viper.GetString("encryption.mnemonic_passphrase"),
+			Source:             viper.GetString("encryption.source"),
 		},
 		Tron: TronConfig{
 			Network:       viper.GetString("tron.network"),

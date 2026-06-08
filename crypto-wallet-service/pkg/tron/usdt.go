@@ -166,6 +166,13 @@ func SignTransaction(unsignedTx map[string]any, privateKeyHex string) (map[strin
 	if err != nil {
 		return nil, fmt.Errorf("decode private key: %w", err)
 	}
+	// Wipe the raw private-key bytes once signing is done (defense in depth —
+	// limits how long key material lingers on the heap after use).
+	defer func() {
+		for i := range privKeyBytes {
+			privKeyBytes[i] = 0
+		}
+	}()
 
 	privKey, _ := btcec.PrivKeyFromBytes(privKeyBytes)
 

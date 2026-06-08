@@ -79,6 +79,20 @@ go mod download
 go run ./cmd/server/
 ```
 
+### Encryption key storage
+
+The wallet encryption key (`encryption.key`) and optional BIP39 passphrase can be
+kept out of `config.yaml` and loaded from **Supabase Vault** at startup:
+
+- Set `encryption.source: vault` in `config.yaml`.
+- Store the values in Vault as secrets named `wallet_encryption_key` and
+  (optionally) `wallet_mnemonic_passphrase`.
+
+The key value is identical either way, so switching the source needs **no wallet
+re-encryption**. The service refuses to start if no encryption key is available.
+Keep a secure offline backup of the key — if it is lost, existing wallets cannot
+be decrypted.
+
 ## Project Rules
 
 - No hardcoded secrets - use `.env` files

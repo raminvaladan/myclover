@@ -51,6 +51,37 @@ func main() {
 		logger.Warn("database not connected — running without DB", zap.Error(err))
 	}
 
+	// ── Encryption keys from Supabase Vault ───────────────────────────────────
+	// When encryption.source=vault, the wallet encryption key (and optional BIP39
+	// passphrase) live in Supabase Vault instead of config.yaml, so they never sit
+	// in a plaintext file on the server. The key VALUE is unchanged — this only
+	// moves where it is stored, so no wallet re-encryption is needed.
+	if cfg.Security.Source == "vault" {
+		if db == nil {
+			logger.Fatal("encryption.source=vault but database not connected — cannot load keys")
+		}
+		vctx, vcancel := context.WithTimeout(context.Background(), 10*time.Second)
+		encKey, kerr := postgres.LoadVaultSecret(vctx, db, "wallet_encryption_key")
+		if kerr != nil {
+			vcancel()
+			logger.Fatal("failed to load wallet_encryption_key from Vault", zap.Error(kerr))
+		}
+		cfg.Security.EncryptionKey = encKey
+		if pass, perr := postgres.LoadVaultSecret(vctx, db, "wallet_mnemonic_passphrase"); perr == nil {
+			cfg.Security.MnemonicPassphrase = pass
+		} else {
+			logger.Warn("wallet_mnemonic_passphrase not in Vault — keeping config value", zap.Error(perr))
+		}
+		vcancel()
+		logger.Info("encryption key loaded from Supabase Vault")
+	}
+
+	// Refuse to run without an encryption key: encrypting with an empty key would
+	// produce predictable ciphertext, and existing wallets could not be decrypted.
+	if cfg.Security.EncryptionKey == "" {
+		logger.Fatal("encryption key is empty — refusing to start")
+	}
+
 	// ── Notification Service ──────────────────────────────────────────────────
 	// از env بگیر: SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY
 	supabaseURL := os.Getenv("SUPABASE_URL")

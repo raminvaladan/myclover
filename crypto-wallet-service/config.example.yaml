@@ -35,8 +35,12 @@ jwt:
   refresh_expiry: 168h
 
 # Encryption
+# source: "vault" → load `key` and `mnemonic_passphrase` from Supabase Vault at
+#   startup (secrets: wallet_encryption_key / wallet_mnemonic_passphrase) so they
+#   never sit in this file. Leave empty to read them from here.
 encryption:
-  key: "<32_BYTE_RANDOM_KEY>"
+  source: ""                                   # set to "vault" to use Supabase Vault
+  key: "<32_BYTE_RANDOM_KEY>"                  # ignored when source=vault
   mnemonic_passphrase: "<MNEMONIC_PASSPHRASE>"
 
 # TRON / TronGrid
