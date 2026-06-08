@@ -186,21 +186,22 @@ export default function CreateLotteryPage() {
         {error && (
           <div className="rounded-xl px-4 py-3 mb-4"
             style={{
-              background: isProLimit ? 'rgba(245,158,11,0.08)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${isProLimit ? 'rgba(245,158,11,0.35)' : 'rgba(239,68,68,0.3)'}`,
+              background: isProLimit ? 'rgba(199,146,38,0.08)' : 'rgba(192,73,47,0.08)',
+              border: `1px solid ${isProLimit ? 'rgba(199,146,38,0.32)' : 'rgba(192,73,47,0.28)'}`,
             }}>
             {isProLimit ? (
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-sm" style={{ color: '#f59e0b' }}>
+                <p className="text-sm" style={{ color: 'var(--accent)' }}>
                   {t('proLimit.reached')}
                 </p>
                 <button
                   onClick={() => router.push('/pro')}
                   style={{
-                    background: 'linear-gradient(135deg,#d97706,#f59e0b)',
-                    color: '#000', border: 'none', borderRadius: 8,
+                    background: 'linear-gradient(135deg,var(--gold),var(--gold-lite))',
+                    color: 'var(--text-primary)', border: 'none', borderRadius: 8,
                     padding: '6px 14px', fontSize: 12, fontWeight: 700,
                     cursor: 'pointer', whiteSpace: 'nowrap',
+                    boxShadow: '0 2px 8px rgba(199,146,38,0.30)',
                   }}>
                   {t('proLimit.getPro')}
                 </button>
