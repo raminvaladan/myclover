@@ -8,7 +8,7 @@ import DateTimePicker from './DateTimePicker'
 import LottieIcon from '@/components/LottieIcon'
 
 interface Category { id: string; name: string; slug: string; icon: string }
-interface WinnerConfig { place: number; percent: number }
+interface WinnerConfig { place: number; percent: string }
 
 export default function CreateLotteryPage() {
   const router = useRouter()
@@ -25,7 +25,7 @@ export default function CreateLotteryPage() {
   const [ticketPrice, setTicketPrice] = useState('')
   const [maxTickets, setMaxTickets] = useState('')
   const [endsAt, setEndsAt] = useState('')
-  const [winners, setWinners] = useState<WinnerConfig[]>([{ place: 1, percent: 100 }])
+  const [winners, setWinners] = useState<WinnerConfig[]>([{ place: 1, percent: '100' }])
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [coverPreview, setCoverPreview] = useState('')
 
@@ -37,13 +37,16 @@ export default function CreateLotteryPage() {
     const count = Math.max(1, Math.min(50, n))
     setWinners(prev => {
       const next: WinnerConfig[] = []
-      for (let i = 0; i < count; i++) next.push({ place: i + 1, percent: prev[i]?.percent ?? 0 })
+      for (let i = 0; i < count; i++) next.push({ place: i + 1, percent: prev[i]?.percent ?? '' })
       return next
     })
   }
 
   const updatePercent = (index: number, val: string) => {
-    setWinners(prev => prev.map((w, i) => i === index ? { ...w, percent: Number(val) || 0 } : w))
+    // Keep the raw typed string (digits only) so the field can be empty/edited
+    // freely instead of snapping back to 0 or fighting the controlled number value.
+    const digits = val.replace(/\D/g, '')
+    setWinners(prev => prev.map((w, i) => i === index ? { ...w, percent: digits } : w))
   }
 
   useEffect(() => {
@@ -287,7 +290,7 @@ export default function CreateLotteryPage() {
                     <div className="flex items-center gap-1">
                       <input type="number" value={w.percent} onChange={e => updatePercent(i, e.target.value)}
                         onKeyDown={blockNonNumeric} inputMode="numeric"
-                        min="1" max="100" className="text-center"
+                        min="1" max="100" placeholder="0" className="text-center"
                         style={{ ...inputStyle, width: 64, padding: '6px 8px' }} />
                       <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>%</span>
                     </div>
