@@ -15,6 +15,17 @@
 
 ---
 
+## ▶ NEXT SESSION — START HERE
+
+Phases 1 + 2 are **shipped & committed** (atomic ticket purchase; on-chain caching +
+polling). **Phase 3 and Phase 4 are deferred to a fresh session at Ramin's request.**
+Plan: in the new session, do the standing project review first, then Ramin will tell you
+to implement **Phase 3**. Before coding Phase 3, resolve its one OPEN decision — full
+async queue **(a)** vs the lite version **(b)** (see Phase 3 below). Phase 4 follows
+Phase 3. Same gated process: one phase per commit, Ramin's approval before the next.
+
+---
+
 ## Audit baseline (what was found)
 
 Already-mitigated (good): Go `GenerateLotteryWallet` hard-fails unless the encrypted seed
@@ -108,9 +119,17 @@ ceiling under concurrency.
 
 **Goal.** Free request workers; absorb spikes; respond fast.
 
-**Approach.** Move on-chain execution to a queue (`pgmq` is available on Supabase, or a
+**Decision (OPEN — confirm with Ramin before coding):**
+- **(a) Full async queue** — buy/withdraw/claim/draw enqueue on `pgmq`, return
+  "processing" immediately; a background worker executes + notifies via Realtime. Max
+  scale; changes the UX to "we'll notify you when it's done".
+- **(b) Lite** — keep the current synchronous UX but remove the in-request `setTimeout`
+  sleeps and add a concurrency cap / small worker pool around the on-chain calls. Lower
+  risk, smaller win, no UX change.
+
+**Approach (option a).** Move on-chain execution to a queue (`pgmq` on Supabase, or a
 NestJS queue). Request enqueues + returns "processing"; a background worker executes and
-notifies the user via Realtime. Remove in-request `setTimeout` sleeps.
+notifies the user via Realtime. Remove the in-request `setTimeout` sleeps either way.
 
 **Touch:** new queue module + worker; `lottery.service` / withdraw / claim / `draw.service`.
 
@@ -140,5 +159,9 @@ notifies the user via Realtime. Remove in-request `setTimeout` sleeps.
 - **2026-06-08 (session 47):** **Phase 1 shipped** (atomic ticket purchase). Confirmed
   working by Ramin (built, restarted, lottery + ticket purchase OK).
 - **2026-06-08 (session 47):** **Phase 2 shipped** (on-chain caching + polling cadence,
-  with a realtime fresh-refresh so deposits are never shown stale). Awaiting Ramin's
-  confirmation to start Phase 3.
+  with a realtime fresh-refresh so deposits are never shown stale).
+- **2026-06-08 (session 47):** Phases 3 + 4 **deferred to a new session** at Ramin's
+  request. He'll do the project review there, then tell me to implement Phase 3 (resolve
+  the (a)/(b) decision first). Related pre-launch backlog noted while here: a
+  privacy/cookie-consent banner + Privacy Notice — only strictly needed once analytics/ads
+  are added, but legal review is advised for a real-money lottery/crypto platform.
