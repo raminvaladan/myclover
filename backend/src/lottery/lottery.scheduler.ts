@@ -26,23 +26,39 @@ export class LotteryScheduler {
   async checkExpiredLotteries() {
     const now = new Date().toISOString()
 
+    // (a) Active lotteries past their end time → time to draw.
     const { data: expired } = await this.supabase
       .from('lotteries')
-      .select('id, title')
+      .select('id, title, status')
       .eq('status', 'active')
       .lte('ends_at', now)
 
-    if (!expired || expired.length === 0) return
+    // (b) Lotteries stuck in 'drawing' → a draw that started but didn't finish (server
+    //     crashed mid-draw, or while several were due at once). This is the recovery path:
+    //     once the server is back online they get re-queued so winners are drawn and prizes
+    //     paid. claim_lottery_for_draw only re-claims a 'drawing' whose stamp has gone STALE,
+    //     so a genuinely in-flight draw is left alone — no duplicate work.
+    const { data: stuck } = await this.supabase
+      .from('lotteries')
+      .select('id, title, status')
+      .eq('status', 'drawing')
 
-    this.logger.log(`Found ${expired.length} expired lotteries`)
+    const candidates = [...(expired ?? []), ...(stuck ?? [])]
+    if (candidates.length === 0) return
 
-    for (const lottery of expired) {
+    // enqueueDraw is atomic + idempotent: it claims the lottery and enqueues a durable
+    // pgmq job (which survives restarts), and the draw handler never re-draws or double-pays.
+    let queued = 0
+    for (const lottery of candidates) {
       try {
-        this.logger.log(`Auto-drawing lottery "${lottery.title}"`)
-        await this.drawService.executeDraw(lottery.id)
+        if (await this.drawService.enqueueDraw(lottery.id)) {
+          queued++
+          this.logger.log(`Queued draw for "${lottery.title}" (was ${lottery.status})`)
+        }
       } catch (err) {
-        this.logger.error(`Failed to draw lottery ${lottery.id}: ${err}`)
+        this.logger.error(`Failed to enqueue draw for ${lottery.id}: ${err}`)
       }
     }
+    if (queued > 0) this.logger.log(`Enqueued ${queued} draw(s) this tick`)
   }
 }

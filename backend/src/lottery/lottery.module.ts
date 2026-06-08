@@ -8,9 +8,10 @@ import { AdminGuard } from './guards/admin.guard'
 import { SupabaseModule } from '../supabase/supabase.module'
 import { NotificationModule } from '../notification/notification.module'
 import { SubscriptionModule } from '../subscription/subscription.module'
+import { QueueModule } from '../queue/queue.module'
 
 @Module({
-  imports: [SupabaseModule, NotificationModule, SubscriptionModule],
+  imports: [SupabaseModule, NotificationModule, SubscriptionModule, QueueModule],
   controllers: [LotteryController],
   providers: [LotteryService, DrawService, LotteryScheduler, CreatorGuard, AdminGuard],
   exports: [LotteryService, DrawService],

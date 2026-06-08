@@ -1,10 +1,12 @@
 import {
-  Injectable, Inject, NotFoundException, BadRequestException, Logger,
+  Injectable, Inject, NotFoundException, BadRequestException, Logger, OnModuleInit,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
 import { NotificationService } from '../notification/notification.service'
+import { QueueService } from '../queue/queue.service'
+import { JobType, QueueJob } from '../queue/queue.types'
 import * as crypto from 'crypto'
 
 const TRX_PER_TRANSFER = 5_000_000 // 5 TRX in sun
@@ -84,23 +86,60 @@ function fairDraw(participants: Participant[], winnerCount: number): DrawResult 
 }
 
 @Injectable()
-export class DrawService {
+export class DrawService implements OnModuleInit {
   private readonly logger = new Logger(DrawService.name)
   private readonly WALLET_SERVICE: string
   private readonly WALLET_KEY: string
   private readonly PLATFORM_FEE_WALLET_ID: string
   private readonly PLATFORM_FEE_WALLET_ADDRESS: string
+  /** Lottery ids currently being drawn in THIS process — blocks a concurrent/duplicate
+   *  draw of the same lottery (duplicate queue job, or a visibility-timeout re-read of a
+   *  long draw). The worker is single-process, so an in-memory set is sufficient and
+   *  removes any double-pay race. Durable cross-restart safety comes from the DB. */
+  private readonly drawing = new Set<string>()
 
   constructor(
     @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient,
     private readonly config: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly queue: QueueService,
   ) {
     this.WALLET_SERVICE = this.config.get('WALLET_SERVICE_URL') || 'http://localhost:8080'
     this.WALLET_KEY = this.config.get('WALLET_INTERNAL_KEY') || this.config.get('INTERNAL_API_KEY') || 'lottery-internal-secret-2026'
     this.PLATFORM_FEE_WALLET_ID = this.config.get('PLATFORM_FEE_WALLET_ID') || ''
     this.PLATFORM_FEE_WALLET_ADDRESS = this.config.get('PLATFORM_FEE_WALLET_ADDRESS') || ''
     this.logger.log(`Platform wallet: ${this.PLATFORM_FEE_WALLET_ADDRESS}`)
+  }
+
+  onModuleInit(): void {
+    // The queue worker runs draws asynchronously. A `draw_execute` job carries a
+    // lottery_id; executeDraw is idempotent, so a retry (after a crash, or the visibility
+    // timeout lapsing on a long draw) never re-draws or double-pays.
+    this.queue.registerHandler(JobType.DRAW_EXECUTE, async (job: QueueJob) => {
+      const lotteryId = job.lottery_id as string
+      if (!lotteryId) throw new Error('draw_execute job missing lottery_id')
+      await this.executeDraw(lotteryId)
+    })
+  }
+
+  /**
+   * Atomically claim a lottery for drawing and enqueue the draw job. Used by the scheduler
+   * for expired AND crash-stuck (`drawing`) lotteries, so the work always survives a server
+   * restart: pgmq is durable, so any enqueued job runs once the server is back. Only the
+   * caller that wins the atomic claim enqueues (no duplicate jobs); an in-flight draw with
+   * a recent stamp is not re-claimed until it goes stale. Returns whether a job was queued.
+   */
+  async enqueueDraw(lotteryId: string): Promise<boolean> {
+    const { data: claimed, error } = await this.supabase
+      .rpc('claim_lottery_for_draw', { p_lottery_id: lotteryId })
+    if (error) {
+      this.logger.error(`claim_lottery_for_draw(${lotteryId}) failed: ${error.message}`)
+      return false
+    }
+    if (!claimed) return false // already drawing/queued recently, or not in a drawable state
+    await this.queue.enqueue({ type: JobType.DRAW_EXECUTE, lottery_id: lotteryId })
+    this.logger.log(`draw enqueued for lottery ${lotteryId}`)
+    return true
   }
 
   private async walletPost(endpoint: string, body: object) {
@@ -129,21 +168,45 @@ export class DrawService {
   }
 
   async executeDraw(lotteryId: string) {
+    // Guard against a concurrent draw of the same lottery in this process (duplicate queue
+    // job, or a visibility-timeout re-read of a long draw). Combined with the DB-level
+    // idempotency below, this makes a duplicate/retried draw safe — never double-pay.
+    if (this.drawing.has(lotteryId)) {
+      this.logger.warn(`draw for ${lotteryId} already in progress — skipping duplicate`)
+      return { lottery_id: lotteryId, skipped: 'already_in_progress' }
+    }
+    this.drawing.add(lotteryId)
+    try {
+      return await this.runDraw(lotteryId)
+    } finally {
+      this.drawing.delete(lotteryId)
+    }
+  }
+
+  private async runDraw(lotteryId: string) {
     const { data: lottery, error } = await this.supabase
       .from('lotteries').select('*').eq('id', lotteryId).single()
 
     if (error || !lottery) throw new NotFoundException('Lottery not found')
+    // Idempotent no-op if already finished — a late/duplicate job must not re-run or error.
+    if (lottery.status === 'completed' || lottery.status === 'cancelled') {
+      this.logger.log(`draw skipped — lottery ${lotteryId} already ${lottery.status}`)
+      return { lottery_id: lotteryId, skipped: lottery.status }
+    }
     if (!['active', 'drawing'].includes(lottery.status))
-      throw new BadRequestException(`Lottery status is ${lottery.status} — must be active`)
+      throw new BadRequestException(`Lottery status is ${lottery.status} — nothing to draw`)
     if (!lottery.lottery_wallet_address || !lottery.lottery_wallet_id)
       throw new BadRequestException('Lottery wallet not configured')
 
     this.logger.log(`=== Starting draw: ${lottery.title} ===`)
 
+    // Lock + stamp for recovery. Accept active→drawing (normal) and drawing→drawing
+    // (queue/recovery re-entry). The fresh stamp keeps the scheduler from re-enqueuing
+    // this draw until it goes stale.
     const { error: lockErr } = await this.supabase
       .from('lotteries')
-      .update({ status: 'drawing', updated_at: new Date().toISOString() })
-      .eq('id', lotteryId).eq('status', 'active')
+      .update({ status: 'drawing', draw_enqueued_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq('id', lotteryId).in('status', ['active', 'drawing'])
     if (lockErr) throw new BadRequestException('Failed to lock lottery — try again')
 
     const { data: tickets } = await this.supabase
@@ -152,26 +215,48 @@ export class DrawService {
       .eq('lottery_id', lotteryId)
       .eq('status', 'active') // never count reserved (unpaid/abandoned) tickets as participants
 
-    if (!tickets || tickets.length === 0) {
-      // No participants → nobody paid, so the lottery is simply cancelled (no refunds).
-      await this.supabase.from('lotteries').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
-      this.logger.log(`Lottery ${lotteryId} cancelled — no participants`)
-      throw new BadRequestException('No tickets sold — lottery cancelled')
-    }
-
-    const participants: Participant[] = tickets.map((t: any) => ({
+    const participants: Participant[] = (tickets ?? []).map((t: any) => ({
       user_id: t.user_id,
       ticket_id: t.id,
       points: t.users?.points ?? 0,
     }))
 
-    // If there are fewer participants than configured winners, everyone wins:
-    // draw only as many winners as there are participants.
-    const effectiveWinnerCount = Math.min(lottery.winner_count, participants.length)
-    this.logger.log(`Participants: ${participants.length} | Winners configured: ${lottery.winner_count} | Drawing: ${effectiveWinnerCount}`)
+    // Idempotent draw: if winners were already drawn in a prior (crashed) attempt, REUSE
+    // them — the seed and the winner set must never change between attempts. Only draw
+    // fresh when none exist yet.
+    const { data: priorWinners } = await this.supabase
+      .from('lottery_winners')
+      .select('user_id, ticket_id, place, prize_amount, prize_percent, draw_pool, draw_seed, tx_hash, paid_at, payout_attempted_at')
+      .eq('lottery_id', lotteryId)
+      .order('place', { ascending: true })
 
-    const drawResult = fairDraw(participants, effectiveWinnerCount)
-    this.logger.log(`Draw seed: ${drawResult.seed}`)
+    if (participants.length === 0 && (!priorWinners || priorWinners.length === 0)) {
+      // No participants and nothing drawn → nobody paid, cancel (no refunds). No-op return
+      // (not a throw) so a queued job completes cleanly instead of retrying forever.
+      await this.supabase.from('lotteries').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
+      this.logger.log(`Lottery ${lotteryId} cancelled — no participants`)
+      return { lottery_id: lotteryId, status: 'cancelled', reason: 'no participants' }
+    }
+
+    let drawResult: DrawResult
+    if (priorWinners && priorWinners.length > 0) {
+      this.logger.log(`Resuming draw for ${lotteryId} — ${priorWinners.length} winner(s) already recorded`)
+      drawResult = {
+        winners: priorWinners.map((w: any) => ({
+          user_id: w.user_id, ticket_id: w.ticket_id, place: w.place,
+          pool: (w.draw_pool ?? 'random') as 'merit' | 'random',
+        })),
+        seed: priorWinners[0].draw_seed ?? '',
+        pool_a_hash: '', pool_b_hash: '',
+      }
+    } else {
+      // Fewer participants than configured winners → everyone wins (draw only that many).
+      const wanted = Math.min(lottery.winner_count, participants.length)
+      this.logger.log(`Participants: ${participants.length} | Winners configured: ${lottery.winner_count} | Drawing: ${wanted}`)
+      drawResult = fairDraw(participants, wanted)
+      this.logger.log(`Draw seed: ${drawResult.seed}`)
+    }
+    const effectiveWinnerCount = drawResult.winners.length
 
     const totalSun = lottery.total_collected
     const prizePoolSun = Math.floor(totalSun * lottery.winners_percent / 100)
@@ -179,6 +264,28 @@ export class DrawService {
     const creatorFeeSun = Math.floor(totalSun * lottery.creator_fee_percent / 100)
 
     this.logger.log(`Total: ${totalSun / 1e6} USDT | Prize: ${prizePoolSun / 1e6} | Platform: ${platformFeeSun / 1e6} | Creator: ${creatorFeeSun / 1e6}`)
+
+    // Re-normalize the configured place percentages across the winners actually drawn, so
+    // the FULL prize pool is paid out even when fewer participants than configured winners
+    // showed up (keeps the relative split, no funds stranded).
+    const cfgPercentFor = (place: number) =>
+      (lottery.winners_config as any[]).find(c => c.place === place)?.percent ?? Math.floor(100 / effectiveWinnerCount)
+    const percentSum = drawResult.winners.reduce((s, w) => s + cfgPercentFor(w.place), 0) || 1
+
+    // Persist the drawn winners up-front (no tx yet) when drawing fresh, so the winner set
+    // + seed are fixed before any payout (idempotent resume) and payout markers have a row
+    // to land on. On a resume, priorWinners already hold these — don't overwrite.
+    if (!priorWinners || priorWinners.length === 0) {
+      for (const w of drawResult.winners) {
+        const prizeSun = Math.floor(prizePoolSun * cfgPercentFor(w.place) / percentSum)
+        const percent = Math.round(cfgPercentFor(w.place) / percentSum * 100)
+        await this.supabase.from('lottery_winners').upsert({
+          lottery_id: lotteryId, user_id: w.user_id, ticket_id: w.ticket_id,
+          place: w.place, prize_amount: prizeSun, prize_percent: percent,
+          draw_pool: w.pool, draw_seed: drawResult.seed,
+        }, { onConflict: 'lottery_id,place' })
+      }
+    }
 
     // Resolve treasury wallets from the registry; fall back to env for back-compat.
     // Gas (TRX) is funded from the active `gas` wallet; platform fee (USDT) goes to
@@ -228,6 +335,33 @@ export class DrawService {
       winnerPlace?: number; winnerPool?: string; winnerPercent?: number
       ticketId?: string; drawSeed?: string
     }) => {
+      // ── Idempotency gate (Phase 3b) — never pay the same thing twice on a retry ──
+      if (opts.txType === 'prize' && opts.winnerPlace != null) {
+        const { data: ex } = await this.supabase
+          .from('lottery_winners').select('tx_hash, payout_attempted_at')
+          .eq('lottery_id', opts.lotteryId).eq('place', opts.winnerPlace).maybeSingle()
+        if (ex?.tx_hash) return { status: 'already_paid', tx_hash: ex.tx_hash }
+        if (ex?.payout_attempted_at) {
+          // A prior attempt may have sent the transfer but not recorded the hash (crash in
+          // the gap). NEVER re-send blindly — leave it as a pending claim for manual
+          // reconcile. Guarantees at-most-once on-chain prize transfer.
+          this.logger.error(`Winner #${opts.winnerPlace} payout attempted but unconfirmed — NOT re-paying; needs reconcile`)
+          const { data: wr } = await this.supabase.from('lottery_winners')
+            .select('id').eq('lottery_id', opts.lotteryId).eq('place', opts.winnerPlace).maybeSingle()
+          await this.supabase.from('prize_claims').upsert({
+            lottery_id: opts.lotteryId, user_id: opts.userId,
+            winner_id: wr?.id, prize_amount: opts.prizeSun, status: 'pending',
+          }, { onConflict: 'lottery_id,user_id' })
+          return { status: 'needs_reconcile' }
+        }
+      } else if (opts.txType !== 'prize') {
+        // Fees: skip if a matching tx is already recorded for this lottery.
+        const { data: feeTx } = await this.supabase
+          .from('transactions').select('tx_hash')
+          .eq('lottery_id', opts.lotteryId).eq('type', opts.txType).maybeSingle()
+        if (feeTx) return { status: 'already_paid', tx_hash: feeTx.tx_hash }
+      }
+
       const MIN_TRX = 3
       const trxBalance = await getTRXBalance(opts.walletAddress)
 
@@ -246,6 +380,16 @@ export class DrawService {
       }
 
       const trxBefore = trxBalance
+
+      // Mark the prize as "payout attempted" BEFORE transferring, so a crash in the gap
+      // between the transfer and recording its hash is detected on retry (→ reconcile,
+      // never a blind re-pay).
+      if (opts.txType === 'prize' && opts.winnerPlace != null) {
+        await this.supabase.from('lottery_winners')
+          .update({ payout_attempted_at: new Date().toISOString() })
+          .eq('lottery_id', opts.lotteryId).eq('place', opts.winnerPlace)
+      }
+
       const transfer = await this.walletPost('/transfer/usdt', {
         from_wallet_id: opts.lotteryWalletId,
         from_wallet_address: opts.lotteryWalletAddress,
@@ -289,14 +433,7 @@ export class DrawService {
       return { status: 'paid', tx_hash: transfer.tx_hash, trx_fee: trxFee }
     }
 
-    // ── پرداخت به برندگان ────────────────────────────────────────────────────
-    // Re-normalize the configured place percentages across the winners actually
-    // drawn, so the FULL prize pool is paid out even when fewer participants than
-    // configured winners showed up (keeps the relative split, no funds stranded).
-    const cfgPercentFor = (place: number) =>
-      (lottery.winners_config as any[]).find(c => c.place === place)?.percent ?? Math.floor(100 / effectiveWinnerCount)
-    const percentSum = drawResult.winners.reduce((s, w) => s + cfgPercentFor(w.place), 0) || 1
-
+    // ── پرداخت به برندگان (idempotent — already-paid places are skipped) ──────
     const winnerResults: any[] = []
     const winnerUserIds = new Set<string>()
 

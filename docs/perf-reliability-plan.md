@@ -23,11 +23,11 @@ it is the global industry standard for on-chain ops and better satisfies R1/R2 �
 the UX rolled out phase-by-phase.** Phase 3 is split into sub-phases:
 
 - **3a — queue infrastructure ✅ SHIPPED** (pgmq + service_role wrappers + NestJS
-  QueueModule/worker). Backend rebuild+restart needed to bring the worker live.
-- **3b — NEXT:** move draw/prize payout onto the queue (lowest-risk; already
-  scheduler-driven). Idempotency is critical (see Phase 3 below). **Get Ramin's approval
-  before starting.**
-- **3c:** ticket buy → queue + "processing" UX + Realtime notify.
+  QueueModule/worker). Worker confirmed live (`✓ healthcheck`).
+- **3b — draw / prize payout → queue + crash recovery ✅ SHIPPED** (idempotent draw,
+  never-double-pay marker, scheduler re-queues expired AND crash-stuck draws).
+- **3c — NEXT:** ticket buy → reserve + enqueue, "processing" UX + Realtime notify.
+  **Get Ramin's approval before starting.**
 - **3d:** Pro subscription + remove remaining in-request `setTimeout` sleeps.
 
 Phase 4 follows. Same gated process: one sub-phase per commit, Ramin's approval before the next.
@@ -119,7 +119,7 @@ rebuild+restart to serve.**
 
 ---
 
-## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ◑ in progress (3a done)
+## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ◑ in progress (3a + 3b done)
 
 **Problem.** Buy/withdraw/claim/draw run their multi-second on-chain work *inside* the HTTP
 request (plus `setTimeout` sleeps), holding a worker for seconds — the main scalability
@@ -151,13 +151,36 @@ be idempotent), `queue.module.ts` (registers a `healthcheck` self-test handler).
 all 4 `dist/queue/*` compiled; security advisor clean. A `healthcheck` job sits queued (msg #2)
 to log `✓ healthcheck` on first worker boot. **⚠️ backend rebuild+restart to bring it live.**
 
-### 3b — Draw / prize payout → queue  — STATUS: ☐ not started (NEXT, needs approval)
+### 3b — Draw / prize payout → queue + crash recovery  — STATUS: ✅ DONE (2026-06-08)
 
-Lowest-risk first: `executeDraw` is already scheduler-driven, so moving it behind the queue
-doesn't change any user-facing latency expectation. Enqueue a `draw_execute` job; the worker
-runs the payout. **Idempotency is critical** — before each USDT transfer, check that place
-hasn't already been paid (`lottery_winners.tx_hash` for that `(lottery_id, place)`); the
-existing `upsert(onConflict)` writes are already idempotent. Remove the in-draw `setTimeout`s.
+Migration `phase3b_draw_queue_recovery`: `lotteries.draw_enqueued_at` + `lottery_winners.
+payout_attempted_at` + atomic `claim_lottery_for_draw(lottery_id, stale_seconds=600)`
+(active→drawing, or re-claim a STALE `drawing` for recovery; only the claim winner enqueues
+→ no duplicate jobs). `draw.service`: `executeDraw` is now a guard wrapper (in-process `Set`
+blocks a concurrent/duplicate draw of the same lottery) around `runDraw`, made **idempotent** —
+no-op if already completed/cancelled; reuses already-drawn winners instead of re-drawing (seed
++ winner set fixed); before any payout checks prize `tx_hash`/`payout_attempted_at` (and fees
+check for an existing tx) → **never double-pays**; winners are persisted up-front and a
+`payout_attempted_at` marker is set BEFORE each transfer so a crash in the transfer↔record gap
+goes to manual reconcile, never a blind re-pay. Registers a `draw_execute` handler + an
+`enqueueDraw` method.
+
+**Crash recovery (Ramin's explicit requirement):** `lottery.scheduler` no longer calls
+`executeDraw` directly — it `enqueueDraw`s BOTH expired-active AND stuck-`drawing` lotteries.
+So if the server is down while several draws are due, they are re-queued and drawn/paid once
+it's back online (pgmq is durable → enqueued jobs survive restarts; `claim` only re-claims a
+stale draw, so an in-flight one isn't disturbed). `lottery.module` now imports `QueueModule`.
+
+**In-draw `setTimeout`s kept on purpose** — they wait for on-chain TRX settlement before USDT
+payout; now that the draw runs in-worker (not in-request) they cost no request capacity, and
+removing them would only cause needless pending-claims. (The in-request sleeps targeted by
+Phase 3 are buyTicket/subscription → Phase 3c/3d.)
+
+Manual draw routes (`creator/:id/draw`, `admin/:id/draw`) still run synchronously for now
+(UX untouched, per "UX phase-by-phase") — they share the same guarded, idempotent engine.
+
+Verified: `nest build` clean; `claim_lottery_for_draw` logic in a rolled-back tx
+(active→claim ✓, fresh→skip ✓, stale→recover ✓).
 
 ### 3c — Ticket buy → queue + UX  — STATUS: ☐ not started
 
@@ -210,3 +233,11 @@ idempotent (no double-pay); happy path unchanged.
   consumer, 4 concurrent fire-and-forget, idempotent at-least-once, backoff + dead-letter).
   DB round-trip + `nest build` + advisor all verified clean. Backend rebuild+restart needed
   to bring the worker live. **Next: Phase 3b** (draw/prize payout → queue) after approval.
+- **2026-06-08 (session 48):** **Phase 3b shipped** — draw/prize payout moved onto the queue
+  with idempotency + crash recovery. Migration adds `draw_enqueued_at`, `payout_attempted_at`,
+  and atomic `claim_lottery_for_draw`. `runDraw` is idempotent (reuse drawn winners, skip
+  already-paid, attempt-marker → never double-pay) behind an in-process concurrency guard. The
+  scheduler now re-queues expired AND crash-stuck (`drawing`) lotteries, so draws/payouts
+  always complete once the server is back (durable pgmq jobs). Worker confirmed live earlier
+  (`✓ healthcheck`); `nest build` clean; claim logic verified in a rolled-back tx. **Next:
+  Phase 3c** (ticket buy → queue + "processing" UX) after approval.
