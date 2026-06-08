@@ -173,92 +173,118 @@ export class LotteryService {
   }
 
   async buyTicket(userId: string, lotteryId: string, dto: BuyTicketDto) {
-    const { data: lottery, error: lErr } = await this.supabase
-      .from('lotteries').select('*').eq('id', lotteryId).eq('status', 'active').single()
-    if (lErr || !lottery) throw new NotFoundException('Lottery not found or not active')
-    if (lottery.creator_id === userId) throw new ForbiddenException('You cannot buy tickets for your own lottery')
+    // ── 1) Atomic reserve — claims a unique slot + ticket number, or fails cleanly.
+    // No money has moved yet. The row-locked RPC also enforces active/own/ended/
+    // sold-out/already-owned, so concurrent buys can't oversell or duplicate numbers
+    // and counters can't be lost (audit R1+R2).
+    const { data: reservedRows, error: resErr } = await this.supabase
+      .rpc('reserve_lottery_ticket', { p_lottery_id: lotteryId, p_user_id: userId })
+    if (resErr) throw new BadRequestException(this.mapReserveError(resErr.message))
+    const reserved = Array.isArray(reservedRows) ? reservedRows[0] : reservedRows
+    if (!reserved?.ticket_id) throw new BadRequestException('Could not reserve a ticket — please try again')
 
-    const { data: existingTicket } = await this.supabase
-      .from('lottery_tickets').select('id').eq('lottery_id', lotteryId).eq('user_id', userId).maybeSingle()
-    if (existingTicket) throw new BadRequestException('You have already purchased a ticket for this lottery')
-    if (lottery.ends_at && new Date(lottery.ends_at) < new Date()) throw new BadRequestException('Lottery has ended')
-    if (lottery.max_tickets && lottery.tickets_sold >= lottery.max_tickets) throw new BadRequestException('Lottery is sold out')
-    if (!lottery.lottery_wallet_address) throw new BadRequestException('Lottery wallet not set up yet. Please try again shortly.')
+    const ticketId: string = reserved.ticket_id
+    const ticketNumber: number = reserved.ticket_number
+    const ticketPriceSun = Number(reserved.ticket_price)
+    const lotteryTitle: string = reserved.lottery_title
+    const lotteryWalletAddress: string = reserved.lottery_wallet_address
+    const ticketPriceUSDT = ticketPriceSun / 1_000_000
 
-    const { data: userWallet } = await this.supabase
-      .from('wallets').select('id, deposit_address').eq('user_id', userId).eq('is_active', true).single()
-    if (!userWallet) throw new BadRequestException('User wallet not found')
+    let paid = false
+    try {
+      const { data: userWallet } = await this.supabase
+        .from('wallets').select('id, deposit_address').eq('user_id', userId).eq('is_active', true).single()
+      if (!userWallet) throw new BadRequestException('User wallet not found')
 
-    const ticketPriceUSDT = lottery.ticket_price / 1_000_000
-    const balanceCheck = await this.walletCall('/transfer/check-balance', {
-      wallet_address: userWallet.deposit_address, required_usdt: ticketPriceUSDT,
-    })
-    const balanceBeforePurchase = Math.round(balanceCheck.usdt_balance * 1_000_000)
-    if (!balanceCheck.has_enough_usdt)
-      throw new BadRequestException(`Insufficient USDT: you have ${balanceCheck.usdt_balance.toFixed(2)}, need ${ticketPriceUSDT.toFixed(2)} USDT`)
+      const balanceCheck = await this.walletCall('/transfer/check-balance', {
+        wallet_address: userWallet.deposit_address, required_usdt: ticketPriceUSDT,
+      })
+      const balanceBeforePurchase = Math.round(balanceCheck.usdt_balance * 1_000_000)
+      if (!balanceCheck.has_enough_usdt)
+        throw new BadRequestException(`Insufficient USDT: you have ${balanceCheck.usdt_balance.toFixed(2)}, need ${ticketPriceUSDT.toFixed(2)} USDT`)
 
-    // Gas top-up for the buyer comes from the active gas wallet (registry → env fallback).
-    const gasReg = await this.supabase
-      .from('platform_wallets').select('wallet_id, address')
-      .eq('role', 'gas').eq('is_active', true).maybeSingle()
-    const GAS_WALLET_ID = gasReg.data?.wallet_id || process.env.PLATFORM_FEE_WALLET_ID || ''
-    const GAS_WALLET_ADDRESS = gasReg.data?.address || process.env.PLATFORM_FEE_WALLET_ADDRESS || ''
-    if (GAS_WALLET_ID && balanceCheck.trx_balance < 10) {
-      try {
-        await this.walletCall('/transfer/trx', {
-          from_wallet_id: GAS_WALLET_ID,
-          from_wallet_address: GAS_WALLET_ADDRESS,
-          to_address: userWallet.deposit_address,
-          amount_sun: 3_000_000,
+      // Gas top-up for the buyer comes from the active gas wallet (registry → env fallback).
+      const gasReg = await this.supabase
+        .from('platform_wallets').select('wallet_id, address')
+        .eq('role', 'gas').eq('is_active', true).maybeSingle()
+      const GAS_WALLET_ID = gasReg.data?.wallet_id || process.env.PLATFORM_FEE_WALLET_ID || ''
+      const GAS_WALLET_ADDRESS = gasReg.data?.address || process.env.PLATFORM_FEE_WALLET_ADDRESS || ''
+      if (GAS_WALLET_ID && balanceCheck.trx_balance < 10) {
+        try {
+          await this.walletCall('/transfer/trx', {
+            from_wallet_id: GAS_WALLET_ID,
+            from_wallet_address: GAS_WALLET_ADDRESS,
+            to_address: userWallet.deposit_address,
+            amount_sun: 3_000_000,
+          })
+          await new Promise(r => setTimeout(r, 2000))
+        } catch (e) { this.logger.warn(`Failed to send TRX fee: ${e}`) }
+      }
+
+      // ── 2) Move the money — slot is reserved, ticket not yet finalized ──
+      const transfer = await this.walletCall('/transfer/usdt', {
+        from_wallet_id: userWallet.id,
+        from_wallet_address: userWallet.deposit_address,
+        to_address: lotteryWalletAddress,
+        amount_usdt: ticketPriceUSDT,
+      })
+      paid = true // from here a failure must NOT release the slot — money has moved
+
+      // ── 3) Atomic finalize — records the tx, activates the ticket, bumps collected.
+      // Retry a few times: it's pure DB work, so a transient error shouldn't strand a
+      // paid ticket as 'reserved'. The RPC is idempotent (returns the same tx).
+      let txHash: string | null = transfer.tx_hash ?? null
+      let finalized = false
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { error: finErr } = await this.supabase.rpc('finalize_lottery_ticket', {
+          p_ticket_id: ticketId, p_wallet_id: userWallet.id, p_tx_hash: txHash,
+          p_amount: ticketPriceSun, p_from: userWallet.deposit_address, p_to: lotteryWalletAddress,
+          p_note: `Ticket #${ticketNumber} — ${lotteryTitle}`,
+          p_balance_before: balanceBeforePurchase, p_balance_after: balanceBeforePurchase - ticketPriceSun,
         })
-        await new Promise(r => setTimeout(r, 2000))
-      } catch (e) { console.warn('Failed to send TRX fee:', e) }
+        if (!finErr) { finalized = true; break }
+        this.logger.error(`finalize attempt ${attempt} failed for ticket ${ticketId} (tx ${txHash}): ${finErr.message}`)
+        if (attempt < 3) await new Promise(r => setTimeout(r, 1000))
+      }
+      if (!finalized) {
+        // Money moved but the record could not be written after retries. The 'reserved'
+        // ticket + on-chain tx remain for reconciliation — never release (would strand funds).
+        throw new BadRequestException('Payment sent but recording failed — our team will reconcile it. Please do not retry.')
+      }
+
+      // best-effort extras — never block or fail a completed purchase
+      if (dto.referral_code) await this.processReferral(userId, lotteryId, dto.referral_code).catch(() => {})
+      this.notificationService.notifyTicketPurchased(userId, lotteryTitle, lotteryId, ticketNumber, ticketPriceUSDT).catch(() => {})
+      if (ticketNumber % 5 === 0 || ticketNumber === 1) {
+        const { data: lot } = await this.supabase
+          .from('lotteries').select('creator_id, total_collected').eq('id', lotteryId).single()
+        if (lot)
+          this.notificationService.notifyTicketSold(lot.creator_id, lotteryTitle, lotteryId, ticketNumber, Number(lot.total_collected) / 1_000_000).catch(() => {})
+      }
+      await this.supabase.rpc('award_points_for_ticket', { p_user_id: userId, p_lottery_id: lotteryId, p_points: 10 })
+
+      return { ticket: { id: ticketId, ticket_number: ticketNumber }, tx_hash: txHash, lottery_wallet: lotteryWalletAddress }
+    } catch (e) {
+      // Pre-payment failure → free the reserved slot so the user can retry (nothing moved).
+      // Post-payment failures (paid=true) are left intact for reconciliation.
+      if (!paid) {
+        try { await this.supabase.rpc('release_lottery_ticket', { p_ticket_id: ticketId }) } catch { /* best-effort */ }
+      }
+      throw e
     }
+  }
 
-    const transfer = await this.walletCall('/transfer/usdt', {
-      from_wallet_id: userWallet.id,
-      from_wallet_address: userWallet.deposit_address,
-      to_address: lottery.lottery_wallet_address,
-      amount_usdt: ticketPriceUSDT,
-    })
-
-    const ticketNumber = lottery.tickets_sold + 1
-    const { data: tx, error: txErr } = await this.supabase
-      .from('transactions')
-      .insert({
-        user_id: userId, wallet_id: userWallet.id, type: 'ticket_purchase', status: 'completed',
-        amount: lottery.ticket_price, fee: 0, currency: 'USDT', network: 'tron_nile',
-        from_address: userWallet.deposit_address, to_address: lottery.lottery_wallet_address,
-        tx_hash: transfer.tx_hash, lottery_id: lotteryId,
-        note: `Ticket #${ticketNumber} — ${lottery.title}`,
-        metadata: { lottery_id: lotteryId, ticket_number: ticketNumber },
-        balance_before: balanceBeforePurchase,
-        balance_after: balanceBeforePurchase - lottery.ticket_price,
-        confirmed_at: new Date().toISOString(),
-      }).select().single()
-    if (txErr) throw new BadRequestException(txErr.message)
-
-    const { data: ticket, error: tickErr } = await this.supabase
-      .from('lottery_tickets')
-      .insert({ lottery_id: lotteryId, user_id: userId, transaction_id: tx.id, ticket_number: ticketNumber, referral_entries: 1 })
-      .select().single()
-    if (tickErr) throw new BadRequestException(tickErr.message)
-
-    await this.supabase.from('transactions').update({ ticket_id: ticket.id }).eq('id', tx.id)
-
-    const newTotal = lottery.total_collected + lottery.ticket_price
-    await this.supabase.from('lotteries')
-      .update({ tickets_sold: ticketNumber, total_collected: newTotal, updated_at: new Date().toISOString() })
-      .eq('id', lotteryId)
-
-    if (dto.referral_code) await this.processReferral(userId, lotteryId, dto.referral_code)
-
-    this.notificationService.notifyTicketPurchased(userId, lottery.title, lotteryId, ticketNumber, ticketPriceUSDT).catch(() => {})
-    if (ticketNumber % 5 === 0 || ticketNumber === 1)
-      this.notificationService.notifyTicketSold(lottery.creator_id, lottery.title, lotteryId, ticketNumber, newTotal / 1_000_000).catch(() => {})
-
-    await this.supabase.rpc('award_points_for_ticket', { p_user_id: userId, p_lottery_id: lotteryId, p_points: 10 })
-    return { ticket, transaction: tx, tx_hash: transfer.tx_hash, lottery_wallet: lottery.lottery_wallet_address }
+  /** Map a reserve_lottery_ticket RAISE code to a friendly message. */
+  private mapReserveError(message: string): string {
+    const m = message || ''
+    if (m.includes('LOTTERY_NOT_FOUND') || m.includes('LOTTERY_NOT_ACTIVE')) return 'Lottery not found or not active'
+    if (m.includes('OWN_LOTTERY')) return 'You cannot buy tickets for your own lottery'
+    if (m.includes('LOTTERY_ENDED')) return 'Lottery has ended'
+    if (m.includes('WALLET_NOT_READY')) return 'Lottery wallet not set up yet. Please try again shortly.'
+    if (m.includes('ALREADY_OWNED')) return 'You have already purchased a ticket for this lottery'
+    if (m.includes('PURCHASE_IN_PROGRESS')) return 'A purchase for this lottery is already in progress — please wait a moment.'
+    if (m.includes('SOLD_OUT')) return 'Lottery is sold out'
+    return 'Could not reserve a ticket — please try again'
   }
 
   async getLottery(id: string) {

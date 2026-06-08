@@ -150,6 +150,7 @@ export class DrawService {
       .from('lottery_tickets')
       .select('id, user_id, users!inner(points)')
       .eq('lottery_id', lotteryId)
+      .eq('status', 'active') // never count reserved (unpaid/abandoned) tickets as participants
 
     if (!tickets || tickets.length === 0) {
       // No participants → nobody paid, so the lottery is simply cancelled (no refunds).

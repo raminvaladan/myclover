@@ -28,7 +28,7 @@ Open issues feed the phases below.
 
 ---
 
-## Phase 1 — Atomic ticket purchase  🔴 (R1 + R2)   — STATUS: ☐ not started
+## Phase 1 — Atomic ticket purchase  🔴 (R1 + R2)   — STATUS: ✅ DONE (2026-06-08)
 
 **Problem.** `lottery.service.ts buyTicket()` transfers USDT on-chain (line ~218) *before*
 inserting the transaction/ticket rows, and increments `tickets_sold`/`total_collected`
@@ -54,6 +54,18 @@ status column), `backend/src/lottery/lottery.service.ts`, possibly `lottery.dto.
 
 **Verify:** concurrent-buy test (no oversell / no dup number); simulated finalize failure
 leaves no money-without-record; happy path unchanged.
+
+**Shipped:** migration `20260608130000_atomic_ticket_purchase.sql` adds
+`lottery_tickets.status` (default `'active'`, back-compat) + `reserve_lottery_ticket`
+(row-locked: re-checks all rules, atomic `tickets_sold++ RETURNING` for a unique number,
+inserts a `'reserved'` ticket, reclaims stale reservations) + `finalize_lottery_ticket`
+(idempotent: records tx, activates ticket, bumps `total_collected`) + `release_lottery_ticket`
+(frees an unpaid slot). EXECUTE granted to `service_role` only. `lottery.service.buyTicket`
+rewritten reserve→pay→finalize with release-on-pre-payment-failure + 3× finalize retry;
+on post-payment finalize failure it never releases (reconcile-safe). `draw.service` now
+filters `status='active'` so abandoned reservations are never participants. Verified:
+reserve/release atomicity + counter math in a rolled-back tx; validation raises. Finalize
+(needs a real on-chain tx) covered by testnet E2E. **⚠️ backend rebuild+restart required.**
 
 ---
 
@@ -112,4 +124,6 @@ notifies the user via Realtime. Remove in-request `setTimeout` sleeps.
 ## Log
 
 - **2026-06-08 (session 47):** Plan recorded. Pre-work already shipped this session:
-  disabled `pg_graphql`; admin delete-wallet button. Awaiting start of Phase 1.
+  disabled `pg_graphql`; admin delete-wallet button.
+- **2026-06-08 (session 47):** **Phase 1 shipped** (atomic ticket purchase). Awaiting
+  Ramin's confirmation to start Phase 2.
