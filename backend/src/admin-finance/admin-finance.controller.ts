@@ -3,7 +3,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AdminGuard } from '../lottery/guards/admin.guard'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { AdminFinanceService } from './admin-finance.service'
-import { GenerateWalletDto, SetActiveWalletDto, SweepDto, GasTopupDto } from './dto/admin-finance.dto'
+import { GenerateWalletDto, SetActiveWalletDto, DeleteWalletDto, SweepDto, GasTopupDto } from './dto/admin-finance.dto'
 
 /**
  * Admin treasury endpoints — all under /api/v1/admin/finance, AdminGuard-gated.
@@ -24,6 +24,12 @@ export class AdminFinanceController {
   @Post('wallets/set-active')
   setActive(@Body() dto: SetActiveWalletDto) {
     return this.svc.setActiveWallet(dto.id, dto.role)
+  }
+
+  // POST /api/v1/admin/finance/wallets/delete
+  @Post('wallets/delete')
+  deleteWallet(@Body() dto: DeleteWalletDto) {
+    return this.svc.deleteWallet(dto.id, dto.role)
   }
 
   // POST /api/v1/admin/finance/sweep

@@ -152,6 +152,47 @@ export class AdminFinanceService {
     return { ok: true }
   }
 
+  // ── delete a previously-generated, INACTIVE platform wallet from the registry ──
+  // Guards: the wallet must exist, match the role, not be active, and be empty
+  // on-chain (verified live) so funds are never orphaned. The encrypted seed in the
+  // Go service is intentionally left intact — only the treasury registry row is removed.
+  async deleteWallet(id: string, role: Role) {
+    const { data: target } = await this.supabase
+      .from('platform_wallets').select('id, role, address, is_active').eq('id', id).maybeSingle()
+    if (!target) throw new BadRequestException('Wallet not found in registry')
+    if (target.role !== role) throw new BadRequestException('Role mismatch for that wallet')
+    if (target.is_active) throw new BadRequestException('Cannot delete the active wallet — set another wallet active first')
+
+    // never orphan funds: confirm the wallet is empty, and that we could actually reach
+    // the chain to confirm it, before removing it.
+    const bal = await this.walletBalanceStrict(target.address)
+    if (bal.usdt >= 0.01 || bal.trx >= 1) {
+      throw new BadRequestException(
+        `Wallet still holds funds (${bal.usdt.toFixed(2)} USDT · ${bal.trx.toFixed(1)} TRX). Move them out before deleting.`,
+      )
+    }
+
+    const { error } = await this.supabase.from('platform_wallets').delete().eq('id', id)
+    if (error) throw new BadRequestException(error.message)
+    this.logger.log(`Deleted ${role} wallet ${target.address} from registry`)
+    return { ok: true }
+  }
+
+  /** Like walletBalance but THROWS if the chain can't be reached — used to gate deletes. */
+  private async walletBalanceStrict(address: string): Promise<{ usdt: number; trx: number }> {
+    let r: Response
+    try {
+      r = await fetch(`${this.WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`, {
+        headers: { 'X-Internal-Key': this.WALLET_KEY },
+      })
+    } catch {
+      throw new BadRequestException('Cannot verify wallet balance (wallet service unreachable). Try again when it is online.')
+    }
+    if (!r.ok) throw new BadRequestException('Cannot verify wallet balance (wallet service error). Try again shortly.')
+    const d = (await r.json()) as { usdt_balance?: number; trx_balance?: number }
+    return { usdt: Number(d.usdt_balance || 0), trx: Number(d.trx_balance || 0) }
+  }
+
   // ── sweep platform-fee USDT to the configured cold wallet ──
   async sweep(amountOverride?: number) {
     const cfg = await this.getSettingsMap()

@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  adminGenerateWallet, adminSetActiveWallet, adminSweepNow, adminSaveSettings,
+  adminGenerateWallet, adminSetActiveWallet, adminDeleteWallet, adminSweepNow, adminSaveSettings,
   type ActionResult,
 } from '@/lib/admin/finance-actions'
 
@@ -108,12 +108,23 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
             {inactive.map((w) => (
               <div className="adm-pnl-row" key={w.id}>
                 <span className="l mono" style={{ fontSize: '.76rem' }}>{short(w.address)}</span>
-                <button
-                  type="button" className="adm-rowbtn" disabled={pending}
-                  onClick={() => run(`act-${w.id}`, () => adminSetActiveWallet(w.id, role), 'Active wallet switched.')}
-                >
-                  {busy === `act-${w.id}` ? '…' : 'Set active'}
-                </button>
+                <span style={{ display: 'flex', gap: '.4rem' }}>
+                  <button
+                    type="button" className="adm-rowbtn" disabled={pending}
+                    onClick={() => run(`act-${w.id}`, () => adminSetActiveWallet(w.id, role), 'Active wallet switched.')}
+                  >
+                    {busy === `act-${w.id}` ? '…' : 'Set active'}
+                  </button>
+                  <button
+                    type="button" className="adm-rowbtn danger" disabled={pending}
+                    onClick={() => {
+                      if (confirm(`Delete this ${role === 'gas' ? 'gas' : 'platform-fee'} wallet?\n\n${w.address}\n\nOnly removes it from the treasury registry — do this only for an unused, empty wallet.`))
+                        run(`del-${w.id}`, () => adminDeleteWallet(w.id, role), 'Wallet deleted.')
+                    }}
+                  >
+                    {busy === `del-${w.id}` ? '…' : 'Delete'}
+                  </button>
+                </span>
               </div>
             ))}
           </div>

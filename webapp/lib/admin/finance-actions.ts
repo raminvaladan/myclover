@@ -69,6 +69,14 @@ export async function adminSetActiveWallet(id: string, role: 'platform_fee' | 'g
   return r
 }
 
+export async function adminDeleteWallet(id: string, role: 'platform_fee' | 'gas'): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  if (role !== 'platform_fee' && role !== 'gas') return { ok: false, error: 'Invalid role' }
+  const r = await callFinance('wallets/delete', { id, role })
+  if (r.ok) { await audit(admin.id, 'finance.wallet_delete', id, { role }); refresh() }
+  return r
+}
+
 export async function adminSweepNow(amountUsdt?: number): Promise<ActionResult> {
   const admin = await requireAdmin()
   if (amountUsdt != null && (!Number.isFinite(amountUsdt) || amountUsdt <= 0)) return { ok: false, error: 'Invalid amount' }

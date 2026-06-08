@@ -17,6 +17,14 @@ export class SetActiveWalletDto {
   role: 'platform_fee' | 'gas'
 }
 
+export class DeleteWalletDto {
+  @IsUUID()
+  id: string
+
+  @IsIn(['platform_fee', 'gas'])
+  role: 'platform_fee' | 'gas'
+}
+
 export class SweepDto {
   // optional manual amount; when omitted, sweeps (balance − reserve)
   @IsOptional()
