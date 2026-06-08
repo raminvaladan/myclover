@@ -14,6 +14,7 @@ import { BlockModule } from './block/block.module';
 import { CommentModule } from './comment/comment.module';
 import { WalletModule } from './wallet/wallet.module';
 import { AdminFinanceModule } from './admin-finance/admin-finance.module';
+import { QueueModule } from './queue/queue.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -32,6 +33,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     CommentModule,
     WalletModule,
     AdminFinanceModule,
+    QueueModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

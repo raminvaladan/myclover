@@ -18,11 +18,19 @@
 ## ▶ NEXT SESSION — START HERE
 
 Phases 1 + 2 are **shipped & committed** (atomic ticket purchase; on-chain caching +
-polling). **Phase 3 and Phase 4 are deferred to a fresh session at Ramin's request.**
-Plan: in the new session, do the standing project review first, then Ramin will tell you
-to implement **Phase 3**. Before coding Phase 3, resolve its one OPEN decision — full
-async queue **(a)** vs the lite version **(b)** (see Phase 3 below). Phase 4 follows
-Phase 3. Same gated process: one phase per commit, Ramin's approval before the next.
+polling). **The Phase 3 OPEN decision is resolved: Ramin chose (a) full async queue** —
+it is the global industry standard for on-chain ops and better satisfies R1/R2 — **with
+the UX rolled out phase-by-phase.** Phase 3 is split into sub-phases:
+
+- **3a — queue infrastructure ✅ SHIPPED** (pgmq + service_role wrappers + NestJS
+  QueueModule/worker). Backend rebuild+restart needed to bring the worker live.
+- **3b — NEXT:** move draw/prize payout onto the queue (lowest-risk; already
+  scheduler-driven). Idempotency is critical (see Phase 3 below). **Get Ramin's approval
+  before starting.**
+- **3c:** ticket buy → queue + "processing" UX + Realtime notify.
+- **3d:** Pro subscription + remove remaining in-request `setTimeout` sleeps.
+
+Phase 4 follows. Same gated process: one sub-phase per commit, Ramin's approval before the next.
 
 ---
 
@@ -111,7 +119,7 @@ rebuild+restart to serve.**
 
 ---
 
-## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ☐ not started
+## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ◑ in progress (3a done)
 
 **Problem.** Buy/withdraw/claim/draw run their multi-second on-chain work *inside* the HTTP
 request (plus `setTimeout` sleeps), holding a worker for seconds — the main scalability
@@ -119,21 +127,52 @@ ceiling under concurrency.
 
 **Goal.** Free request workers; absorb spikes; respond fast.
 
-**Decision (OPEN — confirm with Ramin before coding):**
-- **(a) Full async queue** — buy/withdraw/claim/draw enqueue on `pgmq`, return
-  "processing" immediately; a background worker executes + notifies via Realtime. Max
-  scale; changes the UX to "we'll notify you when it's done".
-- **(b) Lite** — keep the current synchronous UX but remove the in-request `setTimeout`
-  sleeps and add a concurrency cap / small worker pool around the on-chain calls. Lower
-  risk, smaller win, no UX change.
+**Decision — RESOLVED: option (a) full async queue.** Ramin chose the global industry
+standard: on-chain txs are inherently async (broadcast → block → confirmations), so every
+serious exchange/payment gateway enqueues and shows pending → confirmed rather than holding
+the request open. The transactional-queue/outbox pattern also strengthens R1/R2 (atomic
+enqueue + idempotent retrying worker). The UX shift to "processing → notify" is rolled out
+**phase-by-phase** so the money paths migrate one at a time, lowest-risk first.
 
-**Approach (option a).** Move on-chain execution to a queue (`pgmq` on Supabase, or a
-NestJS queue). Request enqueues + returns "processing"; a background worker executes and
-notifies the user via Realtime. Remove the in-request `setTimeout` sleeps either way.
+### 3a — Queue infrastructure  — STATUS: ✅ DONE (2026-06-08)
 
-**Touch:** new queue module + worker; `lottery.service` / withdraw / claim / `draw.service`.
+Migration `phase3a_onchain_queue_pgmq`: enable **pgmq** 1.5.1 + create queue `onchain_ops`
++ five `public` wrapper RPCs (`queue_send`/`queue_read`/`queue_delete`/`queue_archive`/
+`queue_set_vt`), all `SECURITY DEFINER` with `search_path = ''` and **EXECUTE granted to
+`service_role` only** (the NestJS backend connects via PostgREST/RPC and can't reach the
+`pgmq` schema directly; revoked from anon/authenticated → advisor confirmed no new warning).
+New `backend/src/queue/`: `queue.service.ts` (enqueue + read/remove/archive/setVisibility +
+handler registry), `queue.worker.ts` (one in-process consumer, polls every 2s, dispatches up
+to **4 jobs concurrently, fire-and-forget without blocking** — a slow draw never holds up a
+fast ticket payment, while MAX_INFLIGHT caps wallet-service load; vt 90s; exponential-backoff
+retry up to 5× then archive as dead-letter), `queue.types.ts` (at-least-once → handlers MUST
+be idempotent), `queue.module.ts` (registers a `healthcheck` self-test handler). Registered in
+`app.module`. Verified: DB round-trip (send→read→delete, queue_length 0); `nest build` clean,
+all 4 `dist/queue/*` compiled; security advisor clean. A `healthcheck` job sits queued (msg #2)
+to log `✓ healthcheck` on first worker boot. **⚠️ backend rebuild+restart to bring it live.**
 
-**Verify:** buy/withdraw return immediately; worker completes + notifies; retries/idempotent.
+### 3b — Draw / prize payout → queue  — STATUS: ☐ not started (NEXT, needs approval)
+
+Lowest-risk first: `executeDraw` is already scheduler-driven, so moving it behind the queue
+doesn't change any user-facing latency expectation. Enqueue a `draw_execute` job; the worker
+runs the payout. **Idempotency is critical** — before each USDT transfer, check that place
+hasn't already been paid (`lottery_winners.tx_hash` for that `(lottery_id, place)`); the
+existing `upsert(onConflict)` writes are already idempotent. Remove the in-draw `setTimeout`s.
+
+### 3c — Ticket buy → queue + UX  — STATUS: ☐ not started
+
+`buyTicket`: keep the synchronous atomic **reserve**, then enqueue a `ticket_payment` job and
+return immediately ("processing"). Worker pays + finalizes (Phase 1 finalize is already
+idempotent) and notifies via Realtime. Frontend shows "payment sent, confirming…" on the
+reserved ticket and flips it to active on the notification.
+
+### 3d — Subscription + cleanup  — STATUS: ☐ not started
+
+Move Pro subscription purchase onto the queue; remove the remaining in-request `setTimeout`
+sleeps (gas-topup wait in `buyTicket`, subscription, admin-finance sweep).
+
+**Verify (per sub-phase):** request returns fast; worker completes + notifies; retries are
+idempotent (no double-pay); happy path unchanged.
 
 ---
 
@@ -165,3 +204,9 @@ notifies the user via Realtime. Remove the in-request `setTimeout` sleeps either
   the (a)/(b) decision first). Related pre-launch backlog noted while here: a
   privacy/cookie-consent banner + Privacy Notice — only strictly needed once analytics/ads
   are added, but legal review is advised for a real-money lottery/crypto platform.
+- **2026-06-08 (session 48):** Phase 3 OPEN decision **resolved → (a) full async queue**
+  (global standard; UX rolled out phase-by-phase per Ramin). **Phase 3a shipped** — pgmq
+  queue infrastructure + service_role wrapper RPCs + NestJS QueueModule/worker (in-process
+  consumer, 4 concurrent fire-and-forget, idempotent at-least-once, backoff + dead-letter).
+  DB round-trip + `nest build` + advisor all verified clean. Backend rebuild+restart needed
+  to bring the worker live. **Next: Phase 3b** (draw/prize payout → queue) after approval.
