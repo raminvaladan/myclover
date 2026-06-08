@@ -34,8 +34,13 @@ the UX rolled out phase-by-phase.** Phase 3 is split into sub-phases:
   sleep was already moved in-worker by 3c; the admin-sweep sleep is kept synchronous on purpose —
   admin-only + off the hot request path, same call as the 3b draw sleeps).
 
-🏁 **Phase 3 is COMPLETE (3a–3d).** Phase 4 is next — same gated process: one sub-phase per
-commit, Ramin's approval before the next.
+🏁 **Phase 3 is COMPLETE (3a–3d).**
+
+🏁🏁 **THE WHOLE PLAN IS COMPLETE — Phases 1, 2, 3 (a–d), and 4 are all shipped.** Nothing
+queued next. Any further work is new/out-of-plan (e.g. a Go-side wallet→lottery back-link to
+fully close the R5 orphan edge; or a shared Redis cache if the web tier is ever scaled to
+multiple instances — the P4 cache is process-local today). All of it still needs the standard
+backend rebuild+restart, webapp :3001 rebuild+restart, and testnet E2E by Ramin.
 
 ---
 
@@ -255,18 +260,41 @@ advisor clean); `nest build` + `next build` both clean (new route present).
 
 ---
 
-## Phase 4 — Hardening & cleanup  🟡 (R3, R4, R5, P3, P4, P5)   — STATUS: ☐ not started
+## Phase 4 — Hardening & cleanup  🟡 (R3, R4, R5, P3, P4, P5)   — STATUS: ✅ DONE (2026-06-08)
 
-- **R3** effective draw lock: check affected-rows / advisory lock so horizontal scaling
-  can't double-draw (`draw.service.ts:143`).
-- **R4** delete dead `lotteryService.triggerDraw` (biased `Math.random`, no payout).
-- **R5** `publish()` idempotency: reuse an existing `lottery_wallet_id` instead of minting
-  a second wallet on retry/double-click.
-- **P3** cache `/api/lotteries` (`s-maxage` 15–30s).
-- **P4** CDN-independent server-side cache fallback for `/api/stats` + `/api/lotteries`.
-- **P5** replace `count: 'exact'` (full scan) with estimated/maintained counters.
+No migration — all code.
 
-**Verify:** per-item; no behavior regressions.
+- **R3** effective draw lock ✅ — `executeDraw` now routes through the atomic
+  `claim_lottery_for_draw` (active→drawing, affected-rows based) before running. The queue
+  path already claimed in `enqueueDraw` so it passes `{ alreadyClaimed: true }`; a manual
+  creator/admin draw claims here. So two backend instances — or a manual draw racing a queued
+  one — can't both draw the same lottery (the claim only succeeds for `active` or a STALE
+  `drawing`). With `runDraw`'s existing DB idempotency this can never double-pay.
+- **R4** ✅ — deleted dead `lotteryService.triggerDraw` (biased `Math.random`, no on-chain
+  payout). Confirmed no callers; the controller's draw route actually calls
+  `drawService.executeDraw` (its handler was renamed `triggerDraw`→`creatorDraw` for clarity).
+- **R5** `publish()` idempotency ✅ — if the lottery is already `active` with a wallet, return
+  it instead of minting a SECOND wallet (a double-click/retry must never orphan funds in an
+  abandoned wallet; also skips re-charging the Pro quota). The go-live update is now conditional
+  (`.eq('status','draft')`) so a truly-concurrent double-submit can't mint two wallets — the
+  race loser returns the live row and leaves its fund-less mint as a harmless orphan rather than
+  overwriting the live wallet. (Note: lottery wallets carry no back-link to the lottery in the
+  `wallets` table, so a mint-succeeded-but-update-failed orphan can't be auto-reused — a future
+  Go-side wallet→lottery link would close that last edge.)
+- **P3** ✅ — `/api/lotteries` now sends `Cache-Control: public, s-maxage=20, swr=60`.
+- **P4** CDN-independent cache ✅ — `/api/lotteries` (20s) and `/api/stats` (5m) wrapped in the
+  Phase 2 `createTtlCache` (process-local + single-flight). The platform is **user-hosted**, so
+  `s-maxage` alone does nothing without a CDN; the in-process cache serves repeat hits from
+  memory and collapses concurrent loads into one query.
+- **P5** ✅ (kept exact, cached) — the heavy `/api/stats` `count: 'exact'` scans
+  (users/lotteries/tickets) were **deliberately NOT switched to estimates**: the platform's
+  positioning is live, real, transparent stats (no fake/estimated numbers). Instead the P4
+  cache reduces those full scans to at most once per 5-minute window — the load win without the
+  accuracy/transparency loss.
+
+**Verified:** `nest build` + `next build` both clean; all `executeDraw` callers reviewed
+(queue=alreadyClaimed, manual=claims, scheduler=enqueueDraw). **⚠️ backend rebuild+restart +
+webapp :3001 rebuild+restart to serve.**
 
 ---
 
@@ -315,3 +343,13 @@ advisor clean); `nest build` + `next build` both clean (new route present).
   the admin-sweep sleep is kept synchronous on purpose (admin-only, off the hot path — same call as
   3b's draw sleeps). `nest build` + `next build` both clean; security advisor clean. **Next:
   Phase 4** (R3/R4/R5/P3/P4/P5) after Ramin's approval.
+- **2026-06-08 (session 49):** **Phase 4 shipped — 🏁 ENTIRE PLAN COMPLETE (Phases 1–4).** No
+  migration, all code. R3: `executeDraw` routes through the atomic `claim_lottery_for_draw`
+  (queue passes `alreadyClaimed`, manual draws claim) → no cross-instance double-draw. R4:
+  deleted dead `lotteryService.triggerDraw` (controller handler renamed `creatorDraw`). R5:
+  `publish()` is idempotent (already-active → return; reuse over re-mint) + conditional go-live
+  update (`.eq('status','draft')`) so a concurrent double-submit can't orphan a wallet. P3:
+  `Cache-Control` on `/api/lotteries`. P4: process-local `createTtlCache` on `/api/lotteries`
+  (20s) + `/api/stats` (5m) — CDN-independent for the user-hosted deploy. P5: stats counts kept
+  EXACT but cached (transparency > estimates). `nest build` + `next build` both clean. **Backend
+  + webapp :3001 rebuild+restart to serve.**

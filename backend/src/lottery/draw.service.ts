@@ -118,7 +118,9 @@ export class DrawService implements OnModuleInit {
     this.queue.registerHandler(JobType.DRAW_EXECUTE, async (job: QueueJob) => {
       const lotteryId = job.lottery_id as string
       if (!lotteryId) throw new Error('draw_execute job missing lottery_id')
-      await this.executeDraw(lotteryId)
+      // enqueueDraw already won the atomic claim before queuing this job, so the worker
+      // must not re-claim (a fresh 'drawing' stamp would make it skip itself).
+      await this.executeDraw(lotteryId, { alreadyClaimed: true })
     })
   }
 
@@ -167,13 +169,27 @@ export class DrawService implements OnModuleInit {
     return { wallet_id: data.wallet_id, address: data.address }
   }
 
-  async executeDraw(lotteryId: string) {
+  async executeDraw(lotteryId: string, opts: { alreadyClaimed?: boolean } = {}) {
     // Guard against a concurrent draw of the same lottery in this process (duplicate queue
-    // job, or a visibility-timeout re-read of a long draw). Combined with the DB-level
-    // idempotency below, this makes a duplicate/retried draw safe — never double-pay.
+    // job, or a visibility-timeout re-read of a long draw).
     if (this.drawing.has(lotteryId)) {
       this.logger.warn(`draw for ${lotteryId} already in progress — skipping duplicate`)
       return { lottery_id: lotteryId, skipped: 'already_in_progress' }
+    }
+    // Cross-process draw lock (R3): atomically claim active→drawing before running, so two
+    // backend instances — or a manual creator/admin draw racing a queued one — can't both
+    // draw the same lottery. The queue path already claimed in enqueueDraw (passes
+    // alreadyClaimed); a manual draw claims here. claim_lottery_for_draw only succeeds for an
+    // 'active' lottery or a STALE 'drawing' (crash recovery), so a fresh in-flight draw is
+    // never double-run. With runDraw's DB-level idempotency this can never double-pay.
+    if (!opts.alreadyClaimed) {
+      const { data: claimed, error } = await this.supabase
+        .rpc('claim_lottery_for_draw', { p_lottery_id: lotteryId })
+      if (error) throw new BadRequestException(`Failed to claim draw: ${error.message}`)
+      if (!claimed) {
+        this.logger.warn(`draw for ${lotteryId} not claimed (already being drawn) — skipping`)
+        return { lottery_id: lotteryId, skipped: 'already_being_drawn' }
+      }
     }
     this.drawing.add(lotteryId)
     try {

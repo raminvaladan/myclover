@@ -113,11 +113,19 @@ export class LotteryService implements OnModuleInit {
   }
 
   async publish(creatorId: string, lotteryId: string) {
+    const lottery = await this.assertOwner(creatorId, lotteryId)
+
+    // Idempotency (R5): if it is already live with a wallet, return it instead of minting a
+    // SECOND wallet. A double-click / retry must never overwrite lottery_wallet_id and orphan
+    // the first wallet — any USDT later sent there would be stranded (Ramin's R1). This early
+    // return also skips re-charging the monthly Pro quota for an already-published lottery.
+    if (lottery.status === 'active' && lottery.lottery_wallet_id && lottery.lottery_wallet_address)
+      return lottery
+
     // ── Subscription / limit check ──────────────────────────────────────────
     await this.subscriptionService.checkCanCreateLottery(creatorId)
     // ───────────────────────────────────────────────────────────────────────
 
-    const lottery = await this.assertOwner(creatorId, lotteryId)
     if (lottery.draft_step < 2) throw new BadRequestException('Complete all steps before publishing')
     if (lottery.ticket_price <= 0) throw new BadRequestException('Ticket price must be set')
     if (!lottery.ends_at) throw new BadRequestException('End date must be set')
@@ -145,6 +153,9 @@ export class LotteryService implements OnModuleInit {
       throw new BadRequestException(`Failed to create lottery wallet: ${errText}`)
     }
 
+    // Go live, but only if this is still the first publish (status='draft'). This guards a
+    // truly-concurrent double-submit: each request mints once, but only the first transition
+    // from draft wins, so the live lottery's wallet is never overwritten/orphaned by a racer.
     const { data, error } = await this.supabase
       .from('lotteries')
       .update({
@@ -154,8 +165,16 @@ export class LotteryService implements OnModuleInit {
         lottery_wallet_id: lotteryWalletId,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', lotteryId).select().single()
+      .eq('id', lotteryId).eq('status', 'draft').select().maybeSingle()
     if (error) throw new BadRequestException(error.message)
+    if (!data) {
+      // Lost the race — another publish already activated this lottery. Keep the live row and
+      // its wallet; the wallet we just minted holds no funds yet (no tickets), so it is a
+      // harmless orphan, never an overwrite of a wallet that could receive entries.
+      this.logger.warn(`publish race for ${lotteryId}: kept existing wallet, orphaned fresh mint ${lotteryWalletId}`)
+      const { data: live } = await this.supabase.from('lotteries').select('*').eq('id', lotteryId).single()
+      return live
+    }
 
     this.notificationService.send({
       userId: creatorId,
@@ -469,47 +488,6 @@ export class LotteryService implements OnModuleInit {
     await this.supabase.from('lotteries')
       .update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
     return { message: 'Lottery cancelled' }
-  }
-
-  async triggerDraw(lotteryId: string) {
-    const { data: lottery } = await this.supabase.from('lotteries').select('*').eq('id', lotteryId).single()
-    if (!lottery || lottery.status !== 'active') return
-    await this.supabase.from('lotteries').update({ status: 'drawing', updated_at: new Date().toISOString() }).eq('id', lotteryId)
-    const { data: tickets } = await this.supabase.from('lottery_tickets').select('id, user_id, referral_entries').eq('lottery_id', lotteryId)
-    if (!tickets || tickets.length === 0) {
-      // No participants → nobody paid, so just cancel (no refunds).
-      await this.supabase.from('lotteries').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', lotteryId)
-      return
-    }
-    const pool: { id: string; user_id: string }[] = []
-    for (const t of tickets) for (let i = 0; i < t.referral_entries; i++) pool.push({ id: t.id, user_id: t.user_id })
-    // Cap winners at the number of participants — everyone wins when fewer than configured.
-    const effectiveWinnerCount = Math.min(lottery.winner_count, new Set(tickets.map((t: { user_id: string }) => t.user_id)).size)
-    const winners: { ticket_id: string; user_id: string; place: number }[] = []
-    const usedUsers = new Set<string>()
-    for (const entry of [...pool].sort(() => Math.random() - 0.5)) {
-      if (winners.length >= effectiveWinnerCount) break
-      if (usedUsers.has(entry.user_id)) continue
-      winners.push({ ticket_id: entry.id, user_id: entry.user_id, place: winners.length + 1 })
-      usedUsers.add(entry.user_id)
-    }
-    const prizePool = Math.floor(lottery.total_collected * (lottery.winners_percent / 100))
-    // Re-normalize percentages across actual winners so the full prize pool is distributed.
-    const cfgPercentFor = (place: number) =>
-      lottery.winners_config.find((c: { place: number }) => c.place === place)?.percent ?? Math.floor(100 / effectiveWinnerCount)
-    const percentSum = winners.reduce((s, w) => s + cfgPercentFor(w.place), 0) || 1
-    for (const winner of winners) {
-      const cfgPercent = cfgPercentFor(winner.place)
-      await this.supabase.from('lottery_winners').insert({
-        lottery_id: lotteryId, user_id: winner.user_id, ticket_id: winner.ticket_id,
-        place: winner.place,
-        prize_amount: Math.floor(prizePool * cfgPercent / percentSum),
-        prize_percent: Math.round(cfgPercent / percentSum * 100),
-      })
-    }
-    await this.supabase.from('lotteries')
-      .update({ status: 'completed', drawn_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq('id', lotteryId)
   }
 
   private async assertOwner(creatorId: string, lotteryId: string) {

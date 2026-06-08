@@ -131,7 +131,7 @@ export class LotteryController {
   @Post('creator/:id/draw')
   @UseGuards(JwtAuthGuard, CreatorGuard)
   @HttpCode(HttpStatus.OK)
-  triggerDraw(@Param('id') id: string) {
+  creatorDraw(@Param('id') id: string) {
     return this.drawService.executeDraw(id)
   }
 
