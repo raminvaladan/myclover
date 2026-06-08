@@ -236,6 +236,13 @@ handles the "processing" response, keeps the "Processing…" button state, and p
 endpoint every 3s (≤90s) → success on active, error on gone. **No new i18n keys** (reused
 `pro.cta.processing` / `pro.errors.purchaseFailed`) so the 22-locale gate stays green.
 
+**Mobile app kept compatible:** the Expo app calls the backend directly and expected the old
+synchronous `{ expires_at }`. `usePurchasePro` (`apps/mobile/src/hooks/useSubscription.ts`) +
+`subscriptionApi.getPurchaseStatus` (`api.ts`) now detect the `processing` response and poll the
+new status endpoint inside the mutation until it settles — so `pro.tsx` is unchanged (same
+`onSuccess`/`onError`, button stays loading during the poll). `tsc --noEmit` clean. (Needs its own
+Expo build/test by Ramin.)
+
 **Cleanup outcome:** the subscription in-request sleep is gone; the `buyTicket` gas-topup sleep
 was already moved in-worker by 3c (the plan note was stale); the **admin-finance sweep sleep is
 kept synchronous on purpose** — it is admin-only and rare, its auto path already runs off the

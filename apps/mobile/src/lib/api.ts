@@ -113,6 +113,11 @@ export const followApi = {
 export const subscriptionApi = {
   getStatus: () => api.get('/api/v1/subscription/status'),
   purchasePro: () => api.post('/api/v1/subscription/purchase-pro'),
+  // Phase 3d: the Pro payment runs on the queue — poll this until the purchase settles.
+  getPurchaseStatus: (id: string) =>
+    api.get<{ status: 'processing' | 'active' | 'gone'; expires_at?: string }>(
+      `/api/v1/subscription/purchase-status/${id}`,
+    ),
   getHistory: () => api.get('/api/v1/subscription/history'),
 }
 
