@@ -1,0 +1,115 @@
+# Performance & Reliability Plan — MY CLOVER
+
+> **Read this first.** Phased tracker for the load-reliability + request-optimization
+> initiative (started session 47, 2026-06-08). Driven by Ramin's two hard rules:
+>
+> 1. **No wallet may ever be created in a broken/unmanageable state** — funds must never
+>    become impossible to access (past incident: a lottery wallet crashed mid-creation
+>    and a prize could not be paid).
+> 2. **No operation may be recorded incompletely under traffic** — money must never move
+>    without a matching DB record, and counters must never be lost/double-counted.
+> 3. Plus: cut request volume so a server sized for ~1000 users does not fall over at ~100.
+>
+> **Process:** one phase at a time. Each phase = its own commit + `.lotto_context.md`
+> update. **Get Ramin's confirmation before starting the next phase.**
+
+---
+
+## Audit baseline (what was found)
+
+Already-mitigated (good): Go `GenerateLotteryWallet` hard-fails unless the encrypted seed
+is persisted (no more "unsignable wallet"); `draw.service` records unpaid winners as
+`pending` prize_claims (nothing stranded) and uses crypto randomness; dashboard uses
+Supabase Realtime (not polling); DB has `unique_user_per_lottery` + `(lottery_id,
+ticket_number)` + `(lottery_id, place)` unique constraints; `/api/stats` sends a
+Cache-Control header.
+
+Open issues feed the phases below.
+
+---
+
+## Phase 1 — Atomic ticket purchase  🔴 (R1 + R2)   — STATUS: ☐ not started
+
+**Problem.** `lottery.service.ts buyTicket()` transfers USDT on-chain (line ~218) *before*
+inserting the transaction/ticket rows, and increments `tickets_sold`/`total_collected`
+with a non-atomic read-modify-write. Failures or concurrency → "paid but no ticket",
+duplicate ticket numbers, lost counter updates, oversell.
+
+**Goal.** No money moves without a reserved slot; no oversell; no duplicate numbers; no
+lost counters — even under concurrent buys.
+
+**Approach (reserve → pay → finalize).**
+1. Atomic **reserve** in one Postgres function/transaction: re-check active/not-own/
+   not-sold-out/not-already-owned, atomically `tickets_sold = tickets_sold + 1 RETURNING`
+   to claim a unique ticket number, insert the ticket in a `pending` state.
+2. Do the on-chain USDT transfer (outside the DB tx).
+3. Atomic **finalize**: mark ticket active + write the `transactions` row with `tx_hash`,
+   bump `total_collected`.
+4. On transfer failure: **release** the reservation (free the slot, decrement counters) —
+   money never moved, so it is safe. A reserved-but-unfinalized ticket whose transfer
+   actually succeeded is reconcilable from the on-chain tx_hash (never silently dropped).
+
+**Touch:** `supabase/migrations/*` (reserve/finalize/release RPCs + any `lottery_tickets`
+status column), `backend/src/lottery/lottery.service.ts`, possibly `lottery.dto.ts`.
+
+**Verify:** concurrent-buy test (no oversell / no dup number); simulated finalize failure
+leaves no money-without-record; happy path unchanged.
+
+---
+
+## Phase 2 — On-chain balance caching + polling cadence  🟠 (P2)   — STATUS: ☐ not started
+
+**Problem.** `/api/balance` + `/api/trx-transactions` hit Go→TronGrid uncached on every
+call; `lottery/[id]` polls the wallet balance every 15s per viewer; dashboard does 2
+on-chain calls per load.
+
+**Goal.** Slash repeated external on-chain load.
+
+**Approach.** Short-TTL cache (5–15s) on address balance/tx lookups (in-memory on the Go
+service or the Next API layer); lottery-detail poll 15s→30s and pause while the tab is
+hidden (Page Visibility API); dedupe in-flight requests for the same address.
+
+**Touch:** `webapp/app/api/balance/route.ts`, `.../trx-transactions/route.ts`,
+`webapp/app/(dashboard)/lottery/[id]/page.tsx`, possibly the Go balance handler.
+
+**Verify:** balance still correct; repeated loads serve from cache; poll pauses when hidden.
+
+---
+
+## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ☐ not started
+
+**Problem.** Buy/withdraw/claim/draw run their multi-second on-chain work *inside* the HTTP
+request (plus `setTimeout` sleeps), holding a worker for seconds — the main scalability
+ceiling under concurrency.
+
+**Goal.** Free request workers; absorb spikes; respond fast.
+
+**Approach.** Move on-chain execution to a queue (`pgmq` is available on Supabase, or a
+NestJS queue). Request enqueues + returns "processing"; a background worker executes and
+notifies the user via Realtime. Remove in-request `setTimeout` sleeps.
+
+**Touch:** new queue module + worker; `lottery.service` / withdraw / claim / `draw.service`.
+
+**Verify:** buy/withdraw return immediately; worker completes + notifies; retries/idempotent.
+
+---
+
+## Phase 4 — Hardening & cleanup  🟡 (R3, R4, R5, P3, P4, P5)   — STATUS: ☐ not started
+
+- **R3** effective draw lock: check affected-rows / advisory lock so horizontal scaling
+  can't double-draw (`draw.service.ts:143`).
+- **R4** delete dead `lotteryService.triggerDraw` (biased `Math.random`, no payout).
+- **R5** `publish()` idempotency: reuse an existing `lottery_wallet_id` instead of minting
+  a second wallet on retry/double-click.
+- **P3** cache `/api/lotteries` (`s-maxage` 15–30s).
+- **P4** CDN-independent server-side cache fallback for `/api/stats` + `/api/lotteries`.
+- **P5** replace `count: 'exact'` (full scan) with estimated/maintained counters.
+
+**Verify:** per-item; no behavior regressions.
+
+---
+
+## Log
+
+- **2026-06-08 (session 47):** Plan recorded. Pre-work already shipped this session:
+  disabled `pg_graphql`; admin delete-wallet button. Awaiting start of Phase 1.
