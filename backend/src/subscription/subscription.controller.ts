@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Param,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common'
@@ -23,6 +24,13 @@ export class SubscriptionController {
   @HttpCode(HttpStatus.OK)
   purchasePro(@CurrentUser() me: { id: string }) {
     return this.subscriptionService.purchasePro(me.id)
+  }
+
+  // GET /api/v1/subscription/purchase-status/:id
+  // Poll a "processing" Pro purchase: pending (confirming) → active (done) → gone (failed).
+  @Get('purchase-status/:id')
+  getPurchaseStatus(@CurrentUser() me: { id: string }, @Param('id') id: string) {
+    return this.subscriptionService.getPurchaseStatus(me.id, id)
   }
 
   // GET /api/v1/subscription/history

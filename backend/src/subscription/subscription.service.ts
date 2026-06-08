@@ -3,17 +3,20 @@ import {
   Inject,
   BadRequestException,
   Logger,
+  OnModuleInit,
 } from '@nestjs/common'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
 import { NotificationService } from '../notification/notification.service'
+import { QueueService } from '../queue/queue.service'
+import { JobType, QueueJob } from '../queue/queue.types'
 
 export const FREE_LOTTERY_LIMIT = 5
 export const PRO_PRICE_SUN = 20_000_000   // 20 USDT (6 decimal)
 export const PRO_DURATION_DAYS = 30
 
 @Injectable()
-export class SubscriptionService {
+export class SubscriptionService implements OnModuleInit {
   private readonly logger = new Logger(SubscriptionService.name)
 
   private readonly WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
@@ -24,7 +27,18 @@ export class SubscriptionService {
   constructor(
     @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient,
     private readonly notificationService: NotificationService,
+    private readonly queue: QueueService,
   ) {}
+
+  onModuleInit(): void {
+    // The Pro payment (gas top-up + USDT transfer + finalize) runs off the request path on
+    // the queue. subscription_payment is idempotent — a pending-row reservation + a
+    // payment_attempted_at marker + the atomic finalize_subscription_payment RPC — so an
+    // at-least-once retry never charges a buyer twice (Phase 3d).
+    this.queue.registerHandler(JobType.SUBSCRIPTION_PAYMENT, (job: QueueJob) =>
+      this.processSubscriptionPayment(job),
+    )
+  }
 
   // ─── wallet service helper ────────────────────────────────────────────────
   private async walletCall(endpoint: string, body: object) {
@@ -91,16 +105,17 @@ export class SubscriptionService {
     }
   }
 
-  // ─── خرید اشتراک Pro ─────────────────────────────────────────────────────
+  // ─── خرید اشتراک Pro (صف‌محور — Phase 3d) ────────────────────────────────
+  // Fast in-request: validate wallet + USDT balance, reserve a `pending` row, enqueue. The
+  // slow on-chain work (gas top-up + transfer + finalize) runs on the queue, so the request
+  // worker is freed and there is no in-request setTimeout sleep. Returns `processing`; the
+  // frontend polls getPurchaseStatus until the plan activates (or the reservation is freed).
   async purchasePro(userId: string) {
-    // Pro income → active platform_fee wallet; user gas top-up → active gas wallet.
-    // Both fall back to the env wallet for back-compat (before a fee wallet exists).
+    // Pro income → active platform_fee wallet (env fallback for back-compat). The gas wallet
+    // is resolved fresh in the worker. Only a fast config gate runs here.
     const feeReg = await this.getActiveWallet('platform_fee')
-    const gasReg = await this.getActiveWallet('gas')
     const feeWalletAddress = feeReg?.address || this.PLATFORM_WALLET_ADDRESS
-    const gasWalletId = gasReg?.wallet_id || this.PLATFORM_WALLET_ID
-    const gasWalletAddress = gasReg?.address || this.PLATFORM_WALLET_ADDRESS
-    if (!feeWalletAddress || !gasWalletId)
+    if (!feeWalletAddress)
       throw new BadRequestException('Platform wallet not configured')
 
     const { data: userWallet, error: walletErr } = await this.supabase
@@ -113,117 +128,181 @@ export class SubscriptionService {
     if (walletErr || !userWallet)
       throw new BadRequestException('Wallet not found')
 
+    // Fast pre-check so the common "not enough USDT" failure is instant (no "processing"
+    // followed by a delayed failure). The worker re-checks at execution time.
     const balanceCheck = await this.walletCall('/transfer/check-balance', {
       wallet_address: userWallet.deposit_address,
       required_usdt: 20,
     })
-
     if (!balanceCheck.has_enough_usdt) {
       throw new BadRequestException(
         `Insufficient balance. You need 20 USDT. Current balance: ${balanceCheck.usdt_balance?.toFixed(2) ?? 0} USDT`
       )
     }
 
-    if ((balanceCheck.trx_balance ?? 0) < 10) {
-      try {
-        await this.walletCall('/transfer/trx', {
-          from_wallet_id: gasWalletId,
-          from_wallet_address: gasWalletAddress,
-          to_address: userWallet.deposit_address,
-          amount_sun: 3_000_000,
-        })
-        await new Promise(r => setTimeout(r, 2000))
-      } catch (e) {
-        this.logger.warn('TRX fee send failed for subscription', e)
-      }
-    }
-
-    const transfer = await this.walletCall('/transfer/usdt', {
-      from_wallet_id: userWallet.id,
-      from_wallet_address: userWallet.deposit_address,
-      to_address: feeWalletAddress,
-      amount_usdt: 20,
-    })
-
-    this.logger.log(`Subscription payment tx: ${transfer.tx_hash}`)
-
-    const { data: existingSub } = await this.supabase
+    // Reserve a pending purchase. The partial unique index (one pending per user) turns a
+    // double-click / concurrent POST into a clean failure instead of a double charge — the
+    // old synchronous flow had no such guard. expires_at is a placeholder until finalize.
+    const { data: pending, error: pErr } = await this.supabase
       .from('subscriptions')
-      .select('expires_at')
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .gt('expires_at', new Date().toISOString())
-      .maybeSingle()
-
-    const startDate = existingSub ? new Date(existingSub.expires_at) : new Date()
-    const expiresAt = new Date(startDate)
-    expiresAt.setDate(expiresAt.getDate() + PRO_DURATION_DAYS)
-
-    const balanceBefore = Math.round(balanceCheck.usdt_balance * 1_000_000)
-
-    const { data: tx } = await this.supabase
-      .from('transactions')
-      .insert({
-        wallet_id: userWallet.id,
-        user_id: userId,
-        type: 'withdrawal',
-        amount: PRO_PRICE_SUN,
-        status: 'completed',
-        currency: 'USDT',
-        network: 'tron_nile',
-        from_address: userWallet.deposit_address,
-        to_address: feeWalletAddress,
-        tx_hash: transfer.tx_hash,
-        note: '⭐ Pro Subscription — 30 days',
-        balance_before: balanceBefore,
-        balance_after: balanceBefore - PRO_PRICE_SUN,
-        confirmed_at: new Date().toISOString(),
-      })
+      .insert({ user_id: userId, plan: 'pro', status: 'pending', price_usdt: 20, expires_at: new Date().toISOString() })
       .select('id')
       .single()
-
-    if (existingSub) {
-      await this.supabase
-        .from('subscriptions')
-        .update({ expires_at: expiresAt.toISOString(), tx_id: tx?.id ?? null })
-        .eq('user_id', userId)
-        .eq('status', 'active')
-    } else {
-      const { error: subErr } = await this.supabase
-        .from('subscriptions')
-        .insert({
-          user_id: userId,
-          plan: 'pro',
-          status: 'active',
-          started_at: new Date().toISOString(),
-          expires_at: expiresAt.toISOString(),
-          tx_id: tx?.id ?? null,
-          price_usdt: 20,
-        })
-      if (subErr) {
-        this.logger.error('subscription insert error', subErr.message)
-        throw new BadRequestException('Payment successful but subscription activation failed. Contact support.')
-      }
+    if (pErr || !pending) {
+      if ((pErr as { code?: string } | null)?.code === '23505')
+        throw new BadRequestException('A Pro purchase is already being processed — please wait a moment.')
+      throw new BadRequestException(pErr?.message || 'Could not start the Pro purchase — please try again')
     }
 
     try {
-      await this.notificationService.send({
-        userId,
-        type: 'subscription_activated' as any,
-        title: '⭐ Pro Activated!',
-        body: `Pro subscription is active until ${expiresAt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Create unlimited lotteries!`,
-        data: { expires_at: expiresAt.toISOString(), tx_hash: transfer.tx_hash, extended: !!existingSub },
+      await this.queue.enqueue({
+        type: JobType.SUBSCRIPTION_PAYMENT,
+        subscription_id: pending.id,
+        user_id: userId,
+        user_wallet_id: userWallet.id,
+        user_wallet_address: userWallet.deposit_address,
       })
     } catch (e) {
-      this.logger.warn('subscription notification failed', e)
+      // Enqueue failed → free the reservation (nothing moved on-chain) so the user can retry.
+      try { await this.supabase.from('subscriptions').delete().eq('id', pending.id) } catch { /* best-effort */ }
+      throw e
     }
 
     return {
-      success: true,
-      message: existingSub ? 'Pro subscription extended' : 'Pro subscription activated',
-      expires_at: expiresAt.toISOString(),
-      tx_hash: transfer.tx_hash,
-      extended: !!existingSub,
+      status: 'processing',
+      subscription_id: pending.id,
+      message: 'Payment is being confirmed on-chain. Your Pro plan activates once it settles.',
+    }
+  }
+
+  /** Status of a pending/active Pro purchase so the frontend can poll a "processing" buy. */
+  async getPurchaseStatus(userId: string, subscriptionId: string) {
+    const { data } = await this.supabase
+      .from('subscriptions')
+      .select('status, expires_at')
+      .eq('id', subscriptionId).eq('user_id', userId).maybeSingle()
+    if (!data) return { status: 'gone' as const }            // released after a failed payment
+    if (data.status === 'active') return { status: 'active' as const, expires_at: data.expires_at }
+    if (data.status === 'pending') return { status: 'processing' as const }
+    return { status: 'gone' as const }                       // cancelled/expired edge
+  }
+
+  /**
+   * Queue handler: performs the buyer's on-chain Pro payment for a reserved (pending)
+   * subscription, then finalizes it. Idempotent + at-least-once safe (mirrors the ticket flow):
+   *  - row gone / already 'active' → finalized before (or released), done.
+   *  - not 'pending' → skip.
+   *  - payment_attempted_at already set (still pending) → a prior attempt may have transferred;
+   *    do NOT re-pay (→ reconcile).
+   *  - pre-payment failure → delete the reservation (nothing moved).
+   *  - post-payment finalize failure → never release; retry the atomic finalize, and a later
+   *    redelivery hits the marker gate so it can't double-pay.
+   */
+  private async processSubscriptionPayment(job: QueueJob): Promise<void> {
+    const subscriptionId = job.subscription_id as string
+    const userId = job.user_id as string
+    const userWalletId = job.user_wallet_id as string
+    const userWalletAddress = job.user_wallet_address as string
+
+    // ── Idempotency gate ──
+    const { data: sub } = await this.supabase
+      .from('subscriptions').select('status, payment_attempted_at').eq('id', subscriptionId).maybeSingle()
+    if (!sub) { this.logger.warn(`subscription_payment: ${subscriptionId} gone — skipping`); return }
+    if (sub.status === 'active') { this.logger.log(`subscription_payment: ${subscriptionId} already active`); return }
+    if (sub.status !== 'pending') { this.logger.warn(`subscription_payment: ${subscriptionId} is ${sub.status} — skipping`); return }
+    if (sub.payment_attempted_at) {
+      this.logger.error(`subscription_payment: ${subscriptionId} already attempted — NOT re-paying; needs reconcile`)
+      return
+    }
+
+    // Resolve platform wallets fresh (income → active platform_fee; gas → active gas; env fallback).
+    const feeReg = await this.getActiveWallet('platform_fee')
+    const gasReg = await this.getActiveWallet('gas')
+    const feeWalletAddress = feeReg?.address || this.PLATFORM_WALLET_ADDRESS
+    const gasWalletId = gasReg?.wallet_id || this.PLATFORM_WALLET_ID
+    const gasWalletAddress = gasReg?.address || this.PLATFORM_WALLET_ADDRESS
+    if (!feeWalletAddress) {
+      // Platform misconfigured — free the reservation (nothing moved) so a fixed retry is clean.
+      try { await this.supabase.from('subscriptions').delete().eq('id', subscriptionId) } catch { /* best-effort */ }
+      this.logger.error(`subscription_payment: ${subscriptionId} — no platform fee wallet; released`)
+      return
+    }
+
+    let paid = false
+    try {
+      // Re-check balance at execution (it may have changed since reserve). If short now, free
+      // the slot — nothing moved, so it is safe. Rare (checked in-request).
+      const balanceCheck = await this.walletCall('/transfer/check-balance', {
+        wallet_address: userWalletAddress, required_usdt: 20,
+      })
+      if (!balanceCheck.has_enough_usdt) {
+        try { await this.supabase.from('subscriptions').delete().eq('id', subscriptionId) } catch { /* best-effort */ }
+        this.logger.warn(`subscription_payment: ${subscriptionId} insufficient funds at execution — released`)
+        return
+      }
+      const balanceBefore = Math.round(balanceCheck.usdt_balance * 1_000_000)
+
+      // Gas top-up for the buyer. Sleep is fine here — we're in the worker, not the request path.
+      if (gasWalletId && (balanceCheck.trx_balance ?? 0) < 10) {
+        try {
+          await this.walletCall('/transfer/trx', {
+            from_wallet_id: gasWalletId, from_wallet_address: gasWalletAddress,
+            to_address: userWalletAddress, amount_sun: 3_000_000,
+          })
+          await new Promise(r => setTimeout(r, 2000))
+        } catch (e) { this.logger.warn('TRX fee send failed for subscription', e) }
+      }
+
+      // Mark BEFORE paying so a crash in the transfer↔finalize gap is detected on retry
+      // (→ reconcile, never a blind re-pay).
+      await this.supabase.from('subscriptions')
+        .update({ payment_attempted_at: new Date().toISOString() }).eq('id', subscriptionId)
+
+      const transfer = await this.walletCall('/transfer/usdt', {
+        from_wallet_id: userWalletId, from_wallet_address: userWalletAddress,
+        to_address: feeWalletAddress, amount_usdt: 20,
+      })
+      paid = true // from here a failure must NOT release the reservation — money has moved
+
+      const txHash: string | null = transfer.tx_hash ?? null
+      let result: { status?: string; expires_at?: string } | null = null
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { data, error } = await this.supabase.rpc('finalize_subscription_payment', {
+          p_subscription_id: subscriptionId, p_user_id: userId, p_wallet_id: userWalletId,
+          p_tx_hash: txHash, p_amount_sun: PRO_PRICE_SUN,
+          p_from: userWalletAddress, p_to: feeWalletAddress,
+          p_balance_before: balanceBefore, p_duration_days: PRO_DURATION_DAYS,
+        })
+        if (!error) { result = data as { status?: string; expires_at?: string }; break }
+        this.logger.error(`subscription finalize attempt ${attempt} failed (${subscriptionId}, tx ${txHash}): ${error.message}`)
+        if (attempt < 3) await new Promise(r => setTimeout(r, 1000))
+      }
+      if (!result) {
+        // Money moved but recording failed after retries — leave 'pending' + marker for
+        // reconcile (never release). Re-throw so the worker retries; the marker gate prevents re-pay.
+        throw new Error(`subscription finalize failed after payment (tx ${txHash})`)
+      }
+
+      const expiresAt = result.expires_at ?? null
+      this.logger.log(`✓ subscription_payment ${subscriptionId} tx ${txHash} → expires ${expiresAt}`)
+      try {
+        await this.notificationService.send({
+          userId,
+          type: 'subscription_activated' as any,
+          title: '⭐ Pro Activated!',
+          body: expiresAt
+            ? `Pro subscription is active until ${new Date(expiresAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Create unlimited lotteries!`
+            : 'Pro subscription is active. Create unlimited lotteries!',
+          data: { expires_at: expiresAt, tx_hash: txHash },
+        })
+      } catch (e) { this.logger.warn('subscription notification failed', e) }
+    } catch (e) {
+      if (!paid) {
+        // Pre-payment failure → free the reservation (nothing moved on-chain).
+        try { await this.supabase.from('subscriptions').delete().eq('id', subscriptionId) } catch { /* best-effort */ }
+        this.logger.error(`subscription_payment ${subscriptionId} failed pre-payment — released: ${e}`)
+      }
+      throw e // retry (post-payment is reconcile-safe via the marker gate)
     }
   }
 

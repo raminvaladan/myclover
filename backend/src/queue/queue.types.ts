@@ -4,7 +4,7 @@ export const JobType = {
   HEALTHCHECK: 'healthcheck',
   DRAW_EXECUTE: 'draw_execute',
   TICKET_PAYMENT: 'ticket_payment',
-  // Phase 3d →  SUBSCRIPTION_PAYMENT: 'subscription_payment',
+  SUBSCRIPTION_PAYMENT: 'subscription_payment',
 } as const
 
 export type JobType = (typeof JobType)[keyof typeof JobType]

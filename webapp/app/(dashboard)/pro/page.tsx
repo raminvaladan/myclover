@@ -80,21 +80,53 @@ export default function ProPage() {
       const res = await fetch('/api/subscription', { method: 'POST' })
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || t('errors.purchaseFailed'))
-      setSuccess(true)
-      setStatus(prev => prev ? {
-        ...prev,
-        is_pro: true,
-        plan: 'pro',
-        subscription: { expires_at: data.expires_at, started_at: new Date().toISOString() },
-        can_create_lottery: true,
-        lotteries_remaining: null,
-        lottery_limit: null,
-      } : prev)
+
+      // Phase 3d: the Pro payment runs on the queue. The response is "processing" with a
+      // reserved subscription id — the button keeps showing "Processing…" while we poll
+      // until it activates (or is released on a payment failure).
+      if (data?.status === 'processing' && data?.subscription_id) {
+        await pollPurchaseStatus(data.subscription_id)
+      } else if (data?.expires_at) {
+        activate(data.expires_at) // back-compat: a fully-synchronous activation
+        setPurchasing(false)
+      } else {
+        setPurchasing(false)
+      }
     } catch (e: unknown) {
       setError((e as Error).message || t('errors.generic'))
-    } finally {
       setPurchasing(false)
     }
+  }
+
+  // flip the UI to Pro once the worker confirms the on-chain payment
+  const activate = (expiresAt: string) => {
+    setSuccess(true)
+    setStatus(prev => prev ? {
+      ...prev,
+      is_pro: true,
+      plan: 'pro',
+      subscription: { expires_at: expiresAt, started_at: new Date().toISOString() },
+      can_create_lottery: true,
+      lotteries_remaining: null,
+      lottery_limit: null,
+    } : prev)
+  }
+
+  // Poll the purchase status every 3s (≤90s): active → success, gone → failed, timeout →
+  // stop the spinner (the worker may still finish; a reload reflects the final state).
+  const pollPurchaseStatus = async (subscriptionId: string) => {
+    const deadline = Date.now() + 90_000
+    while (Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 3000))
+      try {
+        const r = await fetch(`/api/subscription/purchase-status/${subscriptionId}`)
+        if (!r.ok) continue
+        const s = await r.json()
+        if (s.status === 'active') { activate(s.expires_at); setPurchasing(false); return }
+        if (s.status === 'gone') { setError(t('errors.purchaseFailed')); setPurchasing(false); return }
+      } catch { /* transient — keep polling */ }
+    }
+    setPurchasing(false)
   }
 
   const formatDate = (d: string) =>

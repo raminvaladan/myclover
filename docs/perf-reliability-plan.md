@@ -28,10 +28,14 @@ the UX rolled out phase-by-phase.** Phase 3 is split into sub-phases:
   never-double-pay marker, scheduler re-queues expired AND crash-stuck draws).
 - **3c — ticket buy → queue + "processing" UX ✅ SHIPPED** (reserve + balance in-request,
   pay/finalize on the queue, idempotent; frontend polls a status endpoint).
-- **3d — NEXT:** Pro subscription → queue + remove remaining in-request `setTimeout` sleeps.
-  **Get Ramin's approval before starting.**
+- **3d — Pro subscription → queue + cleanup ✅ SHIPPED** (reserve a `pending` row + balance
+  in-request, pay/finalize on the queue via the atomic idempotent `finalize_subscription_payment`
+  RPC; frontend polls a status endpoint. Removed the subscription in-request sleep; the buyTicket
+  sleep was already moved in-worker by 3c; the admin-sweep sleep is kept synchronous on purpose —
+  admin-only + off the hot request path, same call as the 3b draw sleeps).
 
-Phase 4 follows. Same gated process: one sub-phase per commit, Ramin's approval before the next.
+🏁 **Phase 3 is COMPLETE (3a–3d).** Phase 4 is next — same gated process: one sub-phase per
+commit, Ramin's approval before the next.
 
 ---
 
@@ -120,7 +124,7 @@ rebuild+restart to serve.**
 
 ---
 
-## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ◑ in progress (3a + 3b + 3c done)
+## Phase 3 — Async queue for on-chain ops  🟠 (P1)   — STATUS: ✅ DONE (3a + 3b + 3c + 3d)
 
 **Problem.** Buy/withdraw/claim/draw run their multi-second on-chain work *inside* the HTTP
 request (plus `setTimeout` sleeps), holding a worker for seconds — the main scalability
@@ -204,13 +208,43 @@ active, error on gone, refresh on timeout. No new i18n keys (reused `dashboard.b
 
 Manual draw routes unaffected. Verified: `nest build` + `next build` both clean.
 
-### 3d — Subscription + cleanup  — STATUS: ☐ not started
+### 3d — Subscription + cleanup  — STATUS: ✅ DONE (2026-06-08)
 
-Move Pro subscription purchase onto the queue; remove the remaining in-request `setTimeout`
-sleeps (gas-topup wait in `buyTicket`, subscription, admin-finance sweep).
+Migration `phase3d_subscription_queue`: adds `'pending'` to `subscriptions_status_check` +
+`subscriptions.payment_attempted_at` + a **partial unique index `uniq_subscription_pending_per_user`**
+(one in-flight purchase per user → a double-click / concurrent POST fails cleanly instead of
+charging twice; the old synchronous flow had NO such guard) + the atomic, idempotent
+`finalize_subscription_payment` RPC (records the tx + activates/extends the subscription in ONE
+transaction → a rolled-back retry never leaves a duplicate tx; a renewal stacks the new days on
+remaining active time, then supersedes the previous active row so there is always exactly one
+active subscription; EXECUTE granted to `service_role` only → advisor stays clean).
 
-**Verify (per sub-phase):** request returns fast; worker completes + notifies; retries are
-idempotent (no double-pay); happy path unchanged.
+`subscription.service.purchasePro` now does the fast bits **in-request** — resolve the fee
+wallet + the buyer's wallet + a USDT **balance check** (so "no wallet" / "insufficient funds"
+still fail instantly) — then reserves the `pending` row and enqueues a `subscription_payment`
+job, returning `{ status: 'processing', subscription_id }`. The worker (`processSubscriptionPayment`)
+does the slow on-chain work off the request path: re-check balance → gas top-up (sleep now
+in-worker) → set `payment_attempted_at` marker → USDT transfer → `finalize_subscription_payment`
+(3× retry) → notify. **Idempotent + at-least-once safe** (mirrors the 3c ticket flow): row
+gone / already active → done; not pending → skip; marker-already-set → reconcile, never re-pay;
+pre-payment failure → release the reservation; post-payment finalize failure → never release
+(reconcile-safe via the marker).
+
+New `GET /subscription/purchase-status/:id` (pending→`processing`, active→`active`, missing→
+`gone`) + a `webapp/app/api/subscription/purchase-status/[id]` proxy. Frontend `/pro`: `handlePurchase`
+handles the "processing" response, keeps the "Processing…" button state, and polls the status
+endpoint every 3s (≤90s) → success on active, error on gone. **No new i18n keys** (reused
+`pro.cta.processing` / `pro.errors.purchaseFailed`) so the 22-locale gate stays green.
+
+**Cleanup outcome:** the subscription in-request sleep is gone; the `buyTicket` gas-topup sleep
+was already moved in-worker by 3c (the plan note was stale); the **admin-finance sweep sleep is
+kept synchronous on purpose** — it is admin-only and rare, its auto path already runs off the
+request on `TreasuryScheduler`, and a manual sweep wants its tx_hash back synchronously. This is
+the same reasoning that kept the 3b draw `setTimeout`s ("cost no request capacity"). Can be
+queued later if desired.
+
+Verified: migration applied to remote (constraint/column/index/grant confirmed; security
+advisor clean); `nest build` + `next build` both clean (new route present).
 
 ---
 
@@ -263,3 +297,14 @@ idempotent (no double-pay); happy path unchanged.
   "processing" banner and polls until active/gone. Migration `phase3c_ticket_payment_marker`,
   no new i18n keys. `nest build` + `next build` both clean. **Next: Phase 3d** (Pro subscription
   + remaining in-request sleep cleanup) after approval.
+- **2026-06-08 (session 49):** **Phase 3d shipped — Phase 3 COMPLETE (3a–3d).** Pro subscription
+  moved onto the queue. `purchasePro` reserves a `pending` row + balance-checks in-request then
+  enqueues `subscription_payment`; the worker pays + finalizes via the atomic idempotent
+  `finalize_subscription_payment` RPC (`payment_attempted_at` marker → never double-pay; a partial
+  unique index makes a double-click fail instead of double-charging; a renewal stacks on remaining
+  time then supersedes the old active row). New `GET /subscription/purchase-status/:id` + a webapp
+  proxy; `/pro` shows a "processing" state and polls until active/gone. Migration
+  `phase3d_subscription_queue`, no new i18n keys. The `buyTicket` sleep was already in-worker (3c);
+  the admin-sweep sleep is kept synchronous on purpose (admin-only, off the hot path — same call as
+  3b's draw sleeps). `nest build` + `next build` both clean; security advisor clean. **Next:
+  Phase 4** (R3/R4/R5/P3/P4/P5) after Ramin's approval.
