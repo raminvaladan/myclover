@@ -549,3 +549,98 @@ select.adm-input { cursor:pointer }
 .adm-banrow-main { flex:1; min-width:0 }
 .adm-banrow-sub { font-size:.74rem; color:var(--hint); margin-top:.1rem }
 .adm-banrow-sub b { color:var(--txt); font-weight:600 }
+
+/* ════════════════════════════════════════════════════════════════
+   System Health / monitoring (phase 7)
+   Severity is driven by a single per-element pair of vars (--lc / --lc-bg)
+   set by the .lvl-ok / .lvl-warn / .lvl-crit classes, so every widget
+   (ring, meter, queue, check, hero) tints itself consistently.
+   ════════════════════════════════════════════════════════════════ */
+.adm .lvl-ok   { --lc:#2E6B50; --lc-bg:rgba(46,107,80,.12) }
+.adm .lvl-warn { --lc:#C79226; --lc-bg:rgba(199,146,38,.15) }
+.adm .lvl-crit { --lc:#C0492F; --lc-bg:rgba(192,73,47,.13) }
+
+/* ── header refresher ── */
+.mon-refresh { display:inline-flex; align-items:center; gap:.5rem; background:var(--card); border:1px solid var(--bd); border-radius:999px; padding:.35rem .5rem .35rem .85rem }
+.mon-live { width:8px; height:8px; border-radius:50%; background:var(--hint); flex-shrink:0 }
+.mon-live.on { background:var(--gr2); animation:mon-pulse 2s infinite }
+@keyframes mon-pulse { 0%{box-shadow:0 0 0 0 rgba(46,107,80,.45)} 70%{box-shadow:0 0 0 6px rgba(46,107,80,0)} 100%{box-shadow:0 0 0 0 rgba(46,107,80,0)} }
+.mon-refresh-t { font-size:.74rem; color:var(--muted); white-space:nowrap }
+.mon-refresh-btn { width:26px; height:26px; border-radius:50%; border:1px solid var(--bd); background:var(--card); color:var(--muted); cursor:pointer; font-size:.95rem; line-height:1; display:inline-flex; align-items:center; justify-content:center; transition:color .15s, border-color .15s }
+.mon-refresh-btn:hover:not(:disabled) { color:var(--gr); border-color:var(--gr2) }
+.mon-refresh-btn:disabled { opacity:.45; cursor:default }
+.mon-refresh-toggle { font-size:.66rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; border:1px solid var(--bd); background:var(--card); color:var(--muted); border-radius:999px; padding:.25rem .6rem; cursor:pointer; transition:color .15s, border-color .15s, background .15s }
+.mon-refresh-toggle.on { color:var(--gr2); border-color:rgba(46,107,80,.3); background:rgba(46,107,80,.08) }
+
+/* ── overall status hero ── */
+.mon-hero { display:flex; align-items:center; gap:1rem; margin-bottom:1.3rem; background:var(--card); border:1px solid var(--bd); border-left:4px solid var(--lc); border-radius:16px; padding:1.1rem 1.3rem }
+.mon-hero-ic { width:46px; height:46px; border-radius:13px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:var(--lc-bg); color:var(--lc) }
+.mon-hero-ic svg { width:26px; height:26px }
+.mon-hero-txt { flex:1; min-width:0 }
+.mon-hero-txt h2 { font-family:var(--font-cormorant),serif; font-size:1.5rem; font-weight:600; color:var(--txt); line-height:1.1 }
+.mon-hero-txt p { font-size:.84rem; color:var(--muted); margin-top:.15rem }
+.mon-hero-meta { display:flex; flex-direction:column; gap:.18rem; text-align:right; font-size:.76rem; color:var(--hint); flex-shrink:0 }
+.mon-hero-meta span { white-space:nowrap }
+
+/* ── ring gauges ── */
+.mon-gauges { display:grid; grid-template-columns:repeat(4,1fr); gap:.9rem; margin-bottom:1.3rem }
+.mon-gauge { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:1.1rem; display:flex; flex-direction:column; align-items:center; text-align:center }
+.mon-ring-wrap { position:relative; width:96px; height:96px; margin-bottom:.55rem }
+.mon-ring-wrap svg { width:96px; height:96px; display:block }
+.mon-ring-bg { fill:none; stroke:var(--iv2); stroke-width:7 }
+.mon-ring-fg { fill:none; stroke:var(--lc); stroke-width:7; transition:stroke-dashoffset .6s ease }
+.mon-ring-val { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1.45rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums }
+.mon-ring-val i { font-size:.78rem; font-weight:600; font-style:normal; margin-left:1px }
+.mon-gauge-lbl { font-size:.85rem; font-weight:700; color:var(--txt) }
+.mon-gauge-sub { font-size:.72rem; color:var(--hint); margin-top:.15rem }
+.mon-gauge-note { justify-content:center; gap:.35rem }
+.mon-gauge-note b { font-size:.82rem; color:var(--txt) }
+.mon-gauge-note span { font-size:.72rem; color:var(--muted); line-height:1.4 }
+
+/* ── horizontal meters ── */
+.mon-meters { display:flex; flex-direction:column; gap:1.05rem }
+.mon-meter-top { display:flex; align-items:baseline; justify-content:space-between; font-size:.82rem; color:var(--muted); margin-bottom:.35rem }
+.mon-meter-top b { font-size:.95rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums }
+.mon-meter-track { height:10px; border-radius:999px; background:var(--iv2); overflow:hidden }
+.mon-meter-fill { height:100%; border-radius:999px; background:var(--lc); transition:width .6s ease }
+.mon-meter-foot { display:flex; justify-content:space-between; font-size:.7rem; color:var(--hint); margin-top:.3rem }
+.mon-loadline { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; padding-top:.7rem; margin-top:.2rem; border-top:1px solid var(--bd); font-size:.8rem; color:var(--muted) }
+.mon-loadline span { margin-right:auto }
+.mon-loadline b { font-weight:700; color:var(--txt); font-variant-numeric:tabular-nums }
+.mon-loadline i { font-style:normal; font-size:.66rem; color:var(--hint); margin-right:.35rem }
+
+/* ── on-chain queue card ── */
+.mon-queue { display:flex; align-items:center; gap:.8rem; padding:.9rem; border:1px solid var(--bd); border-left:3px solid var(--lc); border-radius:12px; background:var(--iv) }
+.mon-queue + .mon-queue { margin-top:.6rem }
+.mon-queue-ic { width:38px; height:38px; border-radius:10px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:var(--lc-bg); color:var(--lc) }
+.mon-queue-ic svg { width:20px; height:20px }
+.mon-queue-main { flex:1; min-width:0 }
+.mon-queue-name { font-weight:700; color:var(--txt); font-size:.9rem }
+.mon-queue-sub { font-size:.74rem; color:var(--muted); margin-top:.1rem }
+.mon-queue-stats { display:flex; gap:1.2rem; text-align:right }
+.mon-queue-stats div { display:flex; flex-direction:column }
+.mon-queue-stats b { font-size:1.15rem; font-weight:700; color:var(--txt); font-variant-numeric:tabular-nums; line-height:1 }
+.mon-queue-stats span { font-size:.62rem; color:var(--hint); text-transform:uppercase; letter-spacing:.05em; margin-top:.25rem }
+
+/* ── tables ── */
+.mon-schema { font-size:.58rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:var(--iv2); border-radius:5px; padding:.1rem .32rem; margin-right:.45rem; vertical-align:middle }
+.mon-tname { font-weight:600; color:var(--txt) }
+.mon-bad { color:var(--err); font-weight:700 }
+.mon-qtable td:first-child { max-width:340px }
+.mon-q { font-family:ui-monospace,Menlo,monospace; font-size:.72rem; color:var(--muted); display:block; max-width:340px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+
+/* ── health checklist ── */
+.mon-checks { display:grid; grid-template-columns:repeat(2,1fr); gap:.6rem }
+.mon-check { display:flex; align-items:center; gap:.75rem; padding:.7rem .85rem; border:1px solid var(--bd); border-radius:11px; background:var(--iv) }
+.mon-check-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; background:var(--lc); box-shadow:0 0 0 3px var(--lc-bg) }
+.mon-check-txt { flex:1; min-width:0 }
+.mon-check-txt b { display:block; font-size:.82rem; font-weight:600; color:var(--txt) }
+.mon-check-txt span { font-size:.72rem; color:var(--muted) }
+.mon-check-state { font-size:.6rem; font-weight:700; letter-spacing:.06em; color:var(--lc); background:var(--lc-bg); border-radius:6px; padding:.22rem .45rem; flex-shrink:0 }
+
+.mon-foot { font-size:.72rem; color:var(--hint); text-align:center; margin-top:.4rem }
+.mon-foot code { font-family:ui-monospace,Menlo,monospace; font-size:.92em; color:var(--muted) }
+
+@media (max-width:1100px) { .mon-gauges { grid-template-columns:repeat(2,1fr) } .mon-checks { grid-template-columns:1fr } }
+@media (max-width:900px)  { .mon-hero-meta { display:none } }
+@media (max-width:560px)  { .mon-gauges { grid-template-columns:1fr 1fr } .mon-hero-txt h2 { font-size:1.25rem } }
