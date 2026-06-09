@@ -7,6 +7,7 @@ import UserActions from './UserActions'
 import UserMessages from './UserMessages'
 import UserSessions from './UserSessions'
 import EditLottery from './EditLottery'
+import CountryTag from '@/components/CountryTag'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,6 +59,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         </div>
         <dl className="adm-uhead-facts">
           <div><dt>User ID</dt><dd className="mono">{u.id}</dd></div>
+          <div><dt>Country</dt><dd>{u.country ? <CountryTag code={u.country} /> : '—'}</dd></div>
           <div><dt>Joined</dt><dd>{fmtDate(u.createdAt)}</dd></div>
           <div><dt>Last login</dt><dd>{ago(u.lastLoginAt)} <span className="muted">({fmtDateTime(u.lastLoginAt)})</span></dd></div>
           <div><dt>Total logins</dt><dd>{num(u.loginCount)}</dd></div>

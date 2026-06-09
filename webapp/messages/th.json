@@ -89,6 +89,8 @@
     "referralLabel": "รหัสแนะนำ",
     "optional": "(ไม่บังคับ)",
     "referralPlaceholder": "เช่น ab3f92c1",
+    "countryLabel": "ประเทศ",
+    "countryPlaceholder": "เลือกประเทศของคุณ",
     "submit": "สร้างบัญชี",
     "submitting": "กำลังสร้างบัญชี…",
     "haveAccount": "มีบัญชีอยู่แล้ว?",
@@ -106,7 +108,8 @@
       "passwordUpper": "ตัวพิมพ์ใหญ่ 1 ตัว",
       "passwordLower": "ตัวพิมพ์เล็ก 1 ตัว",
       "passwordNumber": "ตัวเลข 1 ตัว",
-      "passwordSpecial": "อักขระพิเศษ 1 ตัว"
+      "passwordSpecial": "อักขระพิเศษ 1 ตัว",
+      "country": "กรุณาเลือกประเทศของคุณ"
     }
   },
   "landing": {

@@ -89,6 +89,8 @@
     "referralLabel": "Code de parrainage",
     "optional": "(facultatif)",
     "referralPlaceholder": "ex. ab3f92c1",
+    "countryLabel": "Pays",
+    "countryPlaceholder": "Sélectionnez votre pays",
     "submit": "Créer un compte",
     "submitting": "Création du compte…",
     "haveAccount": "Vous avez déjà un compte ?",
@@ -106,7 +108,8 @@
       "passwordUpper": "Une majuscule",
       "passwordLower": "Une minuscule",
       "passwordNumber": "Un chiffre",
-      "passwordSpecial": "Un caractère spécial"
+      "passwordSpecial": "Un caractère spécial",
+      "country": "Veuillez sélectionner votre pays"
     }
   },
   "landing": {

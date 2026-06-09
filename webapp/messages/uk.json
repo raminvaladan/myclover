@@ -89,6 +89,8 @@
     "referralLabel": "Реферальний код",
     "optional": "(необов’язково)",
     "referralPlaceholder": "напр. ab3f92c1",
+    "countryLabel": "Країна",
+    "countryPlaceholder": "Виберіть вашу країну",
     "submit": "Створити акаунт",
     "submitting": "Створення акаунта…",
     "haveAccount": "Вже маєте акаунт?",
@@ -106,7 +108,8 @@
       "passwordUpper": "Одна велика літера",
       "passwordLower": "Одна мала літера",
       "passwordNumber": "Одна цифра",
-      "passwordSpecial": "Один спеціальний символ"
+      "passwordSpecial": "Один спеціальний символ",
+      "country": "Будь ласка, виберіть вашу країну"
     }
   },
   "landing": {

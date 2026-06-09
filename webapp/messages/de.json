@@ -89,6 +89,8 @@
     "referralLabel": "Empfehlungscode",
     "optional": "(optional)",
     "referralPlaceholder": "z. B. ab3f92c1",
+    "countryLabel": "Land",
+    "countryPlaceholder": "Wählen Sie Ihr Land",
     "submit": "Konto erstellen",
     "submitting": "Konto wird erstellt…",
     "haveAccount": "Schon ein Konto?",
@@ -106,7 +108,8 @@
       "passwordUpper": "Ein Großbuchstabe",
       "passwordLower": "Ein Kleinbuchstabe",
       "passwordNumber": "Eine Zahl",
-      "passwordSpecial": "Ein Sonderzeichen"
+      "passwordSpecial": "Ein Sonderzeichen",
+      "country": "Bitte wählen Sie Ihr Land aus"
     }
   },
   "landing": {

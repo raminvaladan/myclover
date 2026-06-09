@@ -89,6 +89,8 @@
     "referralLabel": "रेफ़रल कोड",
     "optional": "(वैकल्पिक)",
     "referralPlaceholder": "जैसे ab3f92c1",
+    "countryLabel": "देश",
+    "countryPlaceholder": "अपना देश चुनें",
     "submit": "खाता बनाएं",
     "submitting": "खाता बन रहा है…",
     "haveAccount": "पहले से खाता है?",
@@ -106,7 +108,8 @@
       "passwordUpper": "एक बड़ा अक्षर",
       "passwordLower": "एक छोटा अक्षर",
       "passwordNumber": "एक संख्या",
-      "passwordSpecial": "एक विशेष वर्ण"
+      "passwordSpecial": "एक विशेष वर्ण",
+      "country": "कृपया अपना देश चुनें"
     }
   },
   "landing": {

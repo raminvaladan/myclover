@@ -89,6 +89,8 @@
     "referralLabel": "Código de referência",
     "optional": "(opcional)",
     "referralPlaceholder": "ex. ab3f92c1",
+    "countryLabel": "País",
+    "countryPlaceholder": "Selecione o seu país",
     "submit": "Criar conta",
     "submitting": "A criar conta…",
     "haveAccount": "Já tem uma conta?",
@@ -106,7 +108,8 @@
       "passwordUpper": "Uma letra maiúscula",
       "passwordLower": "Uma letra minúscula",
       "passwordNumber": "Um número",
-      "passwordSpecial": "Um carácter especial"
+      "passwordSpecial": "Um carácter especial",
+      "country": "Selecione o seu país"
     }
   },
   "landing": {

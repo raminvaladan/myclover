@@ -89,6 +89,8 @@
     "referralLabel": "紹介コード",
     "optional": "（任意）",
     "referralPlaceholder": "例：ab3f92c1",
+    "countryLabel": "国",
+    "countryPlaceholder": "国を選択",
     "submit": "アカウントを作成",
     "submitting": "アカウントを作成しています…",
     "haveAccount": "すでにアカウントをお持ちですか？",
@@ -106,7 +108,8 @@
       "passwordUpper": "大文字を 1 つ",
       "passwordLower": "小文字を 1 つ",
       "passwordNumber": "数字を 1 つ",
-      "passwordSpecial": "特殊文字を 1 つ"
+      "passwordSpecial": "特殊文字を 1 つ",
+      "country": "国を選択してください"
     }
   },
   "landing": {

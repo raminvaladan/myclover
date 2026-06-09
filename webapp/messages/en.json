@@ -89,6 +89,8 @@
     "referralLabel": "Referral code",
     "optional": "(optional)",
     "referralPlaceholder": "e.g. ab3f92c1",
+    "countryLabel": "Country",
+    "countryPlaceholder": "Select your country",
     "submit": "Create account",
     "submitting": "Creating account…",
     "haveAccount": "Already have an account?",
@@ -106,7 +108,8 @@
       "passwordUpper": "One uppercase letter",
       "passwordLower": "One lowercase letter",
       "passwordNumber": "One number",
-      "passwordSpecial": "One special character"
+      "passwordSpecial": "One special character",
+      "country": "Please select your country"
     }
   },
   "landing": {

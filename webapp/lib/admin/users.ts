@@ -58,6 +58,7 @@ export interface UserRow {
   lastLoginAt: string | null
   loginCount: number
   createdAt: string
+  country: string | null
 }
 
 export interface ListUsersResult {
@@ -82,7 +83,7 @@ export async function listUsers(params: ListUsersParams = {}): Promise<ListUsers
   const { search = '', status = 'all', role = 'all', sort = 'recent', page = 1, perPage = 25 } = params
 
   const [usersR, lotteriesR, ticketsR, winnersR] = await Promise.all([
-    db.from('users').select('id, username, display_name, email, avatar_url, role, status, withdrawal_disabled, frozen_amount, points, last_login_at, login_count, created_at'),
+    db.from('users').select('id, username, display_name, email, avatar_url, role, status, withdrawal_disabled, frozen_amount, points, last_login_at, login_count, created_at, country'),
     db.from('lotteries').select('creator_id'),
     db.from('lottery_tickets').select('user_id'),
     db.from('lottery_winners').select('user_id'),
@@ -125,6 +126,7 @@ export async function listUsers(params: ListUsersParams = {}): Promise<ListUsers
     lastLoginAt: u.last_login_at,
     loginCount: Number(u.login_count || 0),
     createdAt: u.created_at,
+    country: u.country ?? null,
   }))
 
   // ── filter ──
@@ -179,6 +181,7 @@ export interface UserDetail {
     loginCount: number
     lastLoginAt: string | null
     createdAt: string
+    country: string | null
   }
   wallet: { address: string | null; network: string | null; balance: WalletBalance | null; walletOffline: boolean }
   stats: {
@@ -206,7 +209,7 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
 
   const { data: u } = await db
     .from('users')
-    .select('id, username, display_name, email, bio, avatar_url, role, status, withdrawal_disabled, frozen_amount, points, referral_code, followers_count, following_count, total_referrals, login_count, last_login_at, created_at')
+    .select('id, username, display_name, email, bio, avatar_url, role, status, withdrawal_disabled, frozen_amount, points, referral_code, followers_count, following_count, total_referrals, login_count, last_login_at, created_at, country')
     .eq('id', id)
     .single()
   if (!u) return null
@@ -291,6 +294,7 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
       followers: Number(u.followers_count || 0), following: Number(u.following_count || 0),
       totalReferrals: Number(u.total_referrals || 0),
       loginCount: Number(u.login_count || 0), lastLoginAt: u.last_login_at, createdAt: u.created_at,
+      country: u.country ?? null,
     },
     wallet: { address: wallet?.deposit_address || null, network: wallet?.network || null, balance, walletOffline: !!wallet?.deposit_address && balance === null },
     stats: {

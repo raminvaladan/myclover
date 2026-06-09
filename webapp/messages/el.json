@@ -89,6 +89,8 @@
     "referralLabel": "Κωδικός παραπομπής",
     "optional": "(προαιρετικό)",
     "referralPlaceholder": "π.χ. ab3f92c1",
+    "countryLabel": "Χώρα",
+    "countryPlaceholder": "Επιλέξτε τη χώρα σας",
     "submit": "Δημιουργία λογαριασμού",
     "submitting": "Δημιουργία λογαριασμού…",
     "haveAccount": "Έχετε ήδη λογαριασμό;",
@@ -106,7 +108,8 @@
       "passwordUpper": "Ένα κεφαλαίο γράμμα",
       "passwordLower": "Ένα πεζό γράμμα",
       "passwordNumber": "Έναν αριθμό",
-      "passwordSpecial": "Έναν ειδικό χαρακτήρα"
+      "passwordSpecial": "Έναν ειδικό χαρακτήρα",
+      "country": "Παρακαλώ επιλέξτε τη χώρα σας"
     }
   },
   "landing": {

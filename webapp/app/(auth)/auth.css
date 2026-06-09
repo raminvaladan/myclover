@@ -122,6 +122,25 @@
 .au-input--err:focus { box-shadow:0 0 0 3px rgba(192,73,47,.13) }
 .au-err { font-size:.74rem; color:var(--err); margin-top:-.05rem }
 
+/* country picker — the .cs-trigger button mirrors .au-input; panel styles are global (globals.css) */
+.au .cs-trigger {
+  width:100%; display:flex; align-items:center; gap:.6rem;
+  background:rgba(246,244,237,.65); border:1px solid var(--bd); border-radius:13px;
+  padding:.82rem 1rem; font-size:.92rem; color:var(--txt); font-family:inherit; cursor:pointer;
+  text-align:start; transition:border-color .2s, box-shadow .2s, background .2s;
+}
+.au .cs-trigger:hover { border-color:var(--bd2) }
+.au .cs[data-open="true"] .cs-trigger,
+.au .cs-trigger:focus-visible { outline:none; border-color:var(--gr2); background:#fff; box-shadow:0 0 0 3px rgba(46,107,80,.13) }
+.au .cs-trigger--err { border-color:var(--err) }
+.au .cs[data-open="true"] .cs-trigger--err,
+.au .cs-trigger--err:focus-visible { box-shadow:0 0 0 3px rgba(192,73,47,.13) }
+.au .cs-cur { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.au .cs-ph { flex:1; color:var(--hint) }
+.au .cs-trigger .cs-flag { flex:none; font-size:1.05rem; border-radius:3px; box-shadow:0 0 0 1px rgba(28,63,42,.1) }
+.au .cs-chev { width:14px; height:14px; color:var(--muted); flex:none; transition:transform .2s ease, color .2s ease }
+.au .cs[data-open="true"] .cs-chev { transform:rotate(180deg); color:var(--gr2) }
+
 .au-alert { border-radius:12px; padding:.7rem 1rem; font-size:.84rem; line-height:1.5 }
 .au-alert--err { background:rgba(192,73,47,.08); border:1px solid rgba(192,73,47,.25); color:var(--err) }
 

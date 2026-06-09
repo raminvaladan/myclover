@@ -89,6 +89,8 @@
     "referralLabel": "Cod de recomandare",
     "optional": "(opțional)",
     "referralPlaceholder": "ex. ab3f92c1",
+    "countryLabel": "Țară",
+    "countryPlaceholder": "Selectați țara dumneavoastră",
     "submit": "Creați cont",
     "submitting": "Se creează contul…",
     "haveAccount": "Aveți deja un cont?",
@@ -106,7 +108,8 @@
       "passwordUpper": "O literă mare",
       "passwordLower": "O literă mică",
       "passwordNumber": "O cifră",
-      "passwordSpecial": "Un caracter special"
+      "passwordSpecial": "Un caracter special",
+      "country": "Vă rugăm să selectați țara dumneavoastră"
     }
   },
   "landing": {

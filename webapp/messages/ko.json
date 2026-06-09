@@ -89,6 +89,8 @@
     "referralLabel": "추천 코드",
     "optional": "(선택 사항)",
     "referralPlaceholder": "예: ab3f92c1",
+    "countryLabel": "국가",
+    "countryPlaceholder": "국가를 선택하세요",
     "submit": "계정 만들기",
     "submitting": "계정 생성 중…",
     "haveAccount": "이미 계정이 있으신가요?",
@@ -106,7 +108,8 @@
       "passwordUpper": "대문자 1개",
       "passwordLower": "소문자 1개",
       "passwordNumber": "숫자 1개",
-      "passwordSpecial": "특수문자 1개"
+      "passwordSpecial": "특수문자 1개",
+      "country": "국가를 선택해 주세요"
     }
   },
   "landing": {

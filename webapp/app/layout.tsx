@@ -17,6 +17,7 @@ import '@fontsource-variable/noto-sans-devanagari'               // --font-noto-
 import '@fontsource-variable/dm-sans'                            // --font-dmsans (landing/dashboard body)
 import '@fontsource-variable/cormorant-garamond'                 // --font-cormorant (display serif)
 import '@fontsource-variable/cormorant-garamond/wght-italic.css' // italic <em> inside serif headings
+import 'flag-icons/css/flag-icons.min.css'                       // country flags (self-hosted SVG; works on Windows where emoji flags don't)
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import './globals.css'

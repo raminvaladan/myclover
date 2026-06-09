@@ -89,6 +89,8 @@
     "referralLabel": "Codice invito",
     "optional": "(facoltativo)",
     "referralPlaceholder": "es. ab3f92c1",
+    "countryLabel": "Paese",
+    "countryPlaceholder": "Seleziona il tuo paese",
     "submit": "Crea account",
     "submitting": "Creazione account…",
     "haveAccount": "Hai già un account?",
@@ -106,7 +108,8 @@
       "passwordUpper": "Una lettera maiuscola",
       "passwordLower": "Una lettera minuscola",
       "passwordNumber": "Un numero",
-      "passwordSpecial": "Un carattere speciale"
+      "passwordSpecial": "Un carattere speciale",
+      "country": "Seleziona il tuo paese"
     }
   },
   "landing": {

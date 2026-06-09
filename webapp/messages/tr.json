@@ -89,6 +89,8 @@
     "referralLabel": "Davet kodu",
     "optional": "(isteğe bağlı)",
     "referralPlaceholder": "örn. ab3f92c1",
+    "countryLabel": "Ülke",
+    "countryPlaceholder": "Ülkeni seç",
     "submit": "Hesap oluştur",
     "submitting": "Hesap oluşturuluyor…",
     "haveAccount": "Zaten hesabın var mı?",
@@ -106,7 +108,8 @@
       "passwordUpper": "Bir büyük harf",
       "passwordLower": "Bir küçük harf",
       "passwordNumber": "Bir rakam",
-      "passwordSpecial": "Bir özel karakter"
+      "passwordSpecial": "Bir özel karakter",
+      "country": "Lütfen ülkeni seç"
     }
   },
   "landing": {

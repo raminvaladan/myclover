@@ -89,6 +89,8 @@
     "referralLabel": "رمز الإحالة",
     "optional": "(اختياري)",
     "referralPlaceholder": "مثال: ab3f92c1",
+    "countryLabel": "الدولة",
+    "countryPlaceholder": "اختر دولتك",
     "submit": "إنشاء حساب",
     "submitting": "جارٍ إنشاء الحساب…",
     "haveAccount": "لديك حساب بالفعل؟",
@@ -106,7 +108,8 @@
       "passwordUpper": "حرف كبير واحد",
       "passwordLower": "حرف صغير واحد",
       "passwordNumber": "رقم واحد",
-      "passwordSpecial": "رمز خاص واحد"
+      "passwordSpecial": "رمز خاص واحد",
+      "country": "يرجى اختيار دولتك"
     }
   },
   "landing": {

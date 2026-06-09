@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { listUsers, type UserRow } from '@/lib/admin/users'
 import { num, usdt, fmtDate, ago } from '../ui'
 import UsersToolbar from './UsersToolbar'
+import CountryTag from '@/components/CountryTag'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,6 +64,7 @@ export default async function AdminUsersPage({
             <thead>
               <tr>
                 <th>User</th>
+                <th>Country</th>
                 <th>Role</th>
                 <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Lotteries</th>
@@ -90,6 +92,7 @@ export default async function AdminUsersPage({
                         </span>
                       </Link>
                     </td>
+                    <td><CountryTag code={u.country} /></td>
                     <td><RolePill role={u.role} /></td>
                     <td><span className={`adm-pill ${u.status}`}>{u.status}</span></td>
                     <td className="num">{num(u.lotteries)}</td>

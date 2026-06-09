@@ -89,6 +89,8 @@
     "referralLabel": "קוד הפניה",
     "optional": "(אופציונלי)",
     "referralPlaceholder": "לדוגמה ab3f92c1",
+    "countryLabel": "מדינה",
+    "countryPlaceholder": "בחר את המדינה שלך",
     "submit": "יצירת חשבון",
     "submitting": "יוצר חשבון…",
     "haveAccount": "כבר יש לך חשבון?",
@@ -106,7 +108,8 @@
       "passwordUpper": "אות גדולה אחת",
       "passwordLower": "אות קטנה אחת",
       "passwordNumber": "ספרה אחת",
-      "passwordSpecial": "תו מיוחד אחד"
+      "passwordSpecial": "תו מיוחד אחד",
+      "country": "יש לבחור מדינה"
     }
   },
   "landing": {

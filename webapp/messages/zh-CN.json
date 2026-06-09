@@ -89,6 +89,8 @@
     "referralLabel": "推荐码",
     "optional": "（可选）",
     "referralPlaceholder": "例如 ab3f92c1",
+    "countryLabel": "国家/地区",
+    "countryPlaceholder": "选择您的国家/地区",
     "submit": "注册账户",
     "submitting": "注册中…",
     "haveAccount": "已有账户？",
@@ -106,7 +108,8 @@
       "passwordUpper": "一个大写字母",
       "passwordLower": "一个小写字母",
       "passwordNumber": "一个数字",
-      "passwordSpecial": "一个特殊字符"
+      "passwordSpecial": "一个特殊字符",
+      "country": "请选择您的国家/地区"
     }
   },
   "landing": {

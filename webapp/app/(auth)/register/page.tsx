@@ -3,13 +3,14 @@
 import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
+import CountrySelect from '@/components/CountrySelect'
 
 function RegisterForm() {
   const t = useTranslations('register')
@@ -22,6 +23,7 @@ function RegisterForm() {
   const schema = z.object({
     username: z.string().min(3, t('validation.usernameMin')).max(30).regex(/^[a-zA-Z0-9_]+$/, t('validation.usernameChars')),
     email: z.string().email(t('validation.email')),
+    country: z.string().min(2, t('validation.country')),
     password: z.string()
       .min(8, t('validation.passwordMin'))
       .regex(/[A-Z]/, t('validation.passwordUpper'))
@@ -32,8 +34,9 @@ function RegisterForm() {
   })
   type FormData = z.infer<typeof schema>
 
-  const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const { register, handleSubmit, control, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
+    defaultValues: { country: '' },
   })
 
   // referral code از URL
@@ -51,7 +54,7 @@ function RegisterForm() {
       const { error: signUpError } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
-        options: { data: { username: data.username, role: 'user' } },
+        options: { data: { username: data.username, role: 'user', country: data.country } },
       })
 
       if (signUpError) {
@@ -130,6 +133,25 @@ function RegisterForm() {
             <input {...register('email')} type="email" placeholder={t('emailPlaceholder')}
               className={`au-input ${errors.email ? 'au-input--err' : ''}`} />
             {errors.email && <p className="au-err">{errors.email.message}</p>}
+          </div>
+
+          <div className="au-field">
+            <label className="au-label" htmlFor="country-select">{t('countryLabel')}</label>
+            <Controller
+              control={control}
+              name="country"
+              render={({ field }) => (
+                <CountrySelect
+                  id="country-select"
+                  value={field.value || ''}
+                  onChange={field.onChange}
+                  placeholder={t('countryPlaceholder')}
+                  ariaLabel={t('countryLabel')}
+                  invalid={!!errors.country}
+                />
+              )}
+            />
+            {errors.country && <p className="au-err">{errors.country.message}</p>}
           </div>
 
           <div className="au-field">
