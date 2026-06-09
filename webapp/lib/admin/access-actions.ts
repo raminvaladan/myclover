@@ -44,10 +44,16 @@ function refresh(userId?: string) {
 export type SearchResult = { ok: true; users: PromotableUser[] } | { ok: false; error: string }
 
 export async function searchUsersForPromotion(query: string): Promise<SearchResult> {
+  // NB: requireOwner() stays OUTSIDE the try — requireAdmin() signals auth failures by throwing a
+  // redirect, which must propagate to Next.js, not be swallowed into an error result.
   const owner = await requireOwner()
   if ('error' in owner) return { ok: false, error: owner.error }
-  const users = await searchPromotableUsers(query)
-  return { ok: true, users }
+  try {
+    const users = await searchPromotableUsers(query)
+    return { ok: true, users }
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'Search failed' }
+  }
 }
 
 /* ───────────────── set permissions ───────────────── */

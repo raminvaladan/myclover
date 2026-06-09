@@ -84,12 +84,13 @@ export async function searchPromotableUsers(query: string): Promise<PromotableUs
   if (q.length < 2) return []
 
   const db = createAdminClient()
-  const { data } = await db
+  const { data, error } = await db
     .from('users')
     .select('id, username, display_name, email, avatar_url, role')
     .neq('role', 'admin')
     .neq('id', SYSTEM_ACCOUNT_ID)
     .limit(500)
+  if (error) throw new Error(error.message) // surfaced as a visible error by the caller, not a silent []
 
   return ((data || []) as any[])
     .filter((u) =>

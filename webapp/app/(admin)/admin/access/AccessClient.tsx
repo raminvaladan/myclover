@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { AdminListItem } from '@/lib/admin/access'
 import {
   SECTIONS, GROUP_PRESETS, editableCapabilities, presetStateFor, detectGroupPreset,
@@ -317,19 +317,40 @@ function AddAdminModal({
   const [results, setResults] = useState<PromotableUser[]>([])
   const [picked, setPicked] = useState<PromotableUser | null>(null)
   const [preset, setPreset] = useState<StartPreset>('view')
-  const [searching, startSearch] = useTransition()
+  const [searching, setSearching] = useState(false)
   const [adding, startAdd] = useTransition()
   const [err, setErr] = useState('')
+  const seqRef = useRef(0)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // cancel a pending debounce timer when the modal unmounts
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current) }, [])
+
+  // Debounced search that ALWAYS settles the loading state (try/catch/finally) — a thrown or slow
+  // server action surfaces an error instead of an endless "Searching…" spinner. A sequence guard
+  // drops out-of-order responses so the newest keystroke always wins.
   const onSearch = (value: string) => {
     setQ(value)
     setPicked(null)
-    if (value.trim().length < 2) { setResults([]); return }
-    startSearch(async () => {
-      const r = await searchUsersForPromotion(value)
-      if (r.ok) setResults(r.users)
-      else setErr(r.error)
-    })
+    setErr('')
+    const trimmed = value.trim().replace(/^@+/, '') // usernames are stored without a leading "@"
+    const seq = ++seqRef.current
+    if (timerRef.current) clearTimeout(timerRef.current)
+    if (trimmed.length < 2) { setResults([]); setSearching(false); return }
+    setSearching(true)
+    timerRef.current = setTimeout(async () => {
+      try {
+        const r = await searchUsersForPromotion(trimmed)
+        if (seq !== seqRef.current) return // superseded by a newer keystroke
+        if (r.ok) setResults(r.users)
+        else { setResults([]); setErr(r.error) }
+      } catch (e: any) {
+        if (seq !== seqRef.current) return
+        setResults([]); setErr(e?.message || 'Search failed — please try again')
+      } finally {
+        if (seq === seqRef.current) setSearching(false)
+      }
+    }, 250)
   }
 
   const confirm = () => {
