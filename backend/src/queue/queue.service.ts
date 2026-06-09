@@ -47,7 +47,7 @@ export class QueueService {
       p_vt: vt,
       p_qty: qty,
     })
-    if (error) throw new Error(`queue_read failed: ${error.message}`)
+    if (error) throw new Error(`queue_read failed: ${error.message}`, { cause: error })
     return (data ?? []) as QueueMessage[]
   }
 

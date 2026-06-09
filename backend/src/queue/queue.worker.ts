@@ -6,6 +6,21 @@ const POLL_MS = 2_000 // how often to check the queue
 const VT_SECONDS = 90 // how long a job stays hidden while a worker holds it
 const MAX_INFLIGHT = 4 // concurrency cap on simultaneous on-chain jobs
 const MAX_ATTEMPTS = 5 // after this many reads a job is archived as a dead-letter
+const READ_RETRY_MS = 300 // wait before a single immediate retry of a failed queue read
+const READ_FAIL_ESCALATE = 5 // consecutive read failures before a WARN becomes an ERROR
+
+/** Unwrap the real reason hidden under undici's opaque "TypeError: fetch failed". */
+function describeCause(e: unknown): string {
+  if (!(e instanceof Error)) return String(e)
+  const cause = (e as Error & { cause?: unknown }).cause
+  if (cause instanceof Error) return `${e.message} → ${cause.message}`
+  if (cause && typeof cause === 'object') {
+    const c = cause as { message?: string; code?: string; details?: string }
+    const extra = c.message ?? c.code ?? c.details
+    return extra ? `${e.message} → ${extra}` : e.message
+  }
+  return e.message
+}
 
 /**
  * Single in-process consumer for the on-chain queue. Polls every POLL_MS and dispatches
@@ -20,6 +35,7 @@ export class QueueWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(QueueWorker.name)
   private timer: NodeJS.Timeout | null = null
   private inFlight = 0
+  private consecutiveReadFailures = 0
 
   constructor(private readonly queue: QueueService) {}
 
@@ -39,9 +55,10 @@ export class QueueWorker implements OnModuleInit, OnModuleDestroy {
     if (capacity <= 0) return
     let msgs: QueueMessage[]
     try {
-      msgs = await this.queue.read(VT_SECONDS, capacity)
+      msgs = await this.readWithRetry(VT_SECONDS, capacity)
+      this.consecutiveReadFailures = 0
     } catch (e) {
-      this.logger.error(`queue read failed: ${e}`)
+      this.onReadFailure(e)
       return
     }
     for (const msg of msgs) {
@@ -50,6 +67,36 @@ export class QueueWorker implements OnModuleInit, OnModuleDestroy {
       void this.process(msg).finally(() => {
         this.inFlight--
       })
+    }
+  }
+
+  /**
+   * Read the queue, retrying once after a short delay. The link to Supabase is
+   * remote (Cloudflare-fronted, high-latency), so an isolated `fetch failed` is
+   * almost always a transient blip that the immediate retry clears — keeping it
+   * out of the logs entirely.
+   */
+  private async readWithRetry(vt: number, qty: number): Promise<QueueMessage[]> {
+    try {
+      return await this.queue.read(vt, qty)
+    } catch {
+      await new Promise((r) => setTimeout(r, READ_RETRY_MS))
+      return this.queue.read(vt, qty) // a second failure propagates to tick()
+    }
+  }
+
+  /**
+   * A read failure is self-healing: pgmq keeps the messages and the next tick
+   * retries, so an isolated failure is a WARN, not an ERROR. Only a sustained
+   * run (Supabase genuinely unreachable) escalates to ERROR.
+   */
+  private onReadFailure(e: unknown): void {
+    this.consecutiveReadFailures++
+    const detail = `queue read failed (${this.consecutiveReadFailures}× in a row): ${describeCause(e)}`
+    if (this.consecutiveReadFailures >= READ_FAIL_ESCALATE) {
+      this.logger.error(`${detail} — Supabase may be unreachable`)
+    } else {
+      this.logger.warn(`${detail} — self-healing, retrying next tick`)
     }
   }
 
