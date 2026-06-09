@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import type { AdminUser } from '@/lib/admin/guard'
@@ -18,6 +19,7 @@ const I = {
   activity: <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />,
   globe: <><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z" /></>,
   megaphone: <><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>,
+  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></>,
   external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
 }
@@ -43,6 +45,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Settings', icon: I.cog, href: '/admin/finance/settings' },
   ] },
   { title: 'System', items: [
+    { label: 'Alerts', icon: I.bell, href: '/admin/alerts' },
     { label: 'System health', icon: I.activity, href: '/admin/monitoring' },
     { label: 'Network', icon: I.globe, href: '/admin/network' },
     { label: 'Audit log', icon: I.shield, href: '/admin/audit' },
@@ -52,6 +55,33 @@ const SECTIONS: { title: string; items: Item[] }[] = [
 export default function AdminSidebar({ admin }: { admin: AdminUser }) {
   const pathname = usePathname()
   const router = useRouter()
+
+  // Live unresolved-alert badge — RLS lets admins read admin_alerts; realtime keeps it
+  // in step so the count is current on every admin page, not just /admin/alerts.
+  const [alerts, setAlerts] = useState<{ count: number; level: 'crit' | 'warn' | 'info' | null }>({ count: 0, level: null })
+  useEffect(() => {
+    const supabase = createClient()
+    const load = async () => {
+      const { data } = await supabase.from('admin_alerts').select('level').neq('status', 'resolved')
+      const rows = (data || []) as { level: string }[]
+      const level = rows.some((r) => r.level === 'crit')
+        ? 'crit'
+        : rows.some((r) => r.level === 'warn')
+          ? 'warn'
+          : rows.length
+            ? 'info'
+            : null
+      setAlerts({ count: rows.length, level })
+    }
+    load()
+    const ch = supabase
+      .channel('side-alerts')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_alerts' }, load)
+      .subscribe()
+    return () => {
+      supabase.removeChannel(ch)
+    }
+  }, [])
 
   // Pick the single best-matching nav link: an exact match wins, otherwise the
   // longest href that is a path-prefix of the current route — so /admin/finance
@@ -90,6 +120,9 @@ export default function AdminSidebar({ admin }: { admin: AdminUser }) {
                 <a key={it.label} href={it.href} className={`adm-item ${isActive(it.href!) ? 'active' : ''}`}>
                   <Svg>{it.icon}</Svg>
                   <span>{it.label}</span>
+                  {it.href === '/admin/alerts' && alerts.count > 0 && (
+                    <span className={`adm-badge lvl-${alerts.level}`}>{alerts.count}</span>
+                  )}
                 </a>
               ) : (
                 <div key={it.label} className="adm-item soon" title="Coming in a later phase">

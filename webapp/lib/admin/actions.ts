@@ -499,3 +499,52 @@ export async function adminBroadcast(
   revalidatePath('/admin/broadcast')
   return { ok: true, count: ids.length }
 }
+
+/* ───────────────── admin alerts ───────────────── */
+// System-generated alerts (admin_alerts) — acknowledge keeps an alert visible but marks
+// it "seen"; resolve clears it. Both are audited. The feed also self-resolves conditions
+// that clear (e.g. gas topped back up) from the backend / Go service.
+
+function refreshAlerts() {
+  revalidatePath('/admin/alerts')
+  revalidatePath('/admin')
+}
+
+export async function adminAckAlert(id: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient()
+    .from('admin_alerts')
+    .update({ status: 'acknowledged', acknowledged_at: new Date().toISOString(), acknowledged_by: admin.id })
+    .eq('id', id)
+    .neq('status', 'resolved')
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, 'alert.acknowledge', id, {}, 'alert')
+  refreshAlerts()
+  return { ok: true }
+}
+
+export async function adminResolveAlert(id: string): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { error } = await createAdminClient()
+    .from('admin_alerts')
+    .update({ status: 'resolved', resolved_at: new Date().toISOString(), resolved_by: admin.id })
+    .eq('id', id)
+  if (error) return { ok: false, error: error.message }
+  await audit(admin.id, 'alert.resolve', id, {}, 'alert')
+  refreshAlerts()
+  return { ok: true }
+}
+
+export async function adminAckAllAlerts(): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const { data, error } = await createAdminClient()
+    .from('admin_alerts')
+    .update({ status: 'acknowledged', acknowledged_at: new Date().toISOString(), acknowledged_by: admin.id })
+    .eq('status', 'open')
+    .select('id')
+  if (error) return { ok: false, error: error.message }
+  const count = data?.length || 0
+  await audit(admin.id, 'alert.acknowledge_all', 'bulk', { count }, 'alert')
+  refreshAlerts()
+  return { ok: true, count }
+}

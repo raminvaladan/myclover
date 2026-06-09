@@ -150,7 +150,7 @@ func main() {
 			return "", nil
 		}
 		return postgres.LoadActiveNetwork(c, db)
-	}, logger)
+	}, logger).WithNotificationService(notifSvc)
 
 	r := router.Setup(cfg, handler, netGuard, logger)
 

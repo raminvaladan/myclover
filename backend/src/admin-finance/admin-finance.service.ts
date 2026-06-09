@@ -2,6 +2,7 @@ import { Injectable, Inject, BadRequestException, Logger } from '@nestjs/common'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
 import { getActiveNetworkDbValue } from '../common/network'
+import { AlertsService } from '../alerts/alerts.service'
 
 /**
  * Admin treasury operations (on-chain, AdminGuard-gated). Delegates signing to the
@@ -27,7 +28,10 @@ export class AdminFinanceService {
   private readonly WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
   private readonly WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
-  constructor(@Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient) {}
+  constructor(
+    @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseClient,
+    private readonly alerts: AlertsService,
+  ) {}
 
   private async walletPost(endpoint: string, body: object, headers: Record<string, string> = {}) {
     const res = await fetch(`${this.WALLET_SERVICE}/api/v1${endpoint}`, {
@@ -80,13 +84,19 @@ export class AdminFinanceService {
     }
   }
 
-  /** Insert a bell notification for every admin user. */
-  private async notifyAdmins(title: string, body: string, data: Record<string, unknown>) {
-    const { data: admins } = await this.supabase.from('users').select('id').eq('role', 'admin')
-    const rows = (admins || []).map((a: { id: string }) => ({
-      user_id: a.id, type: 'admin_announcement', title, body, data: { ...data, source: 'treasury' },
-    }))
-    if (rows.length) await this.supabase.from('notifications').insert(rows)
+  /** Like walletBalance but returns null when the chain/wallet service can't be reached,
+   *  so a transient outage never looks like a genuine zero balance (false "gas low"). */
+  private async walletBalanceOrNull(address: string): Promise<{ usdt: number; trx: number } | null> {
+    try {
+      const r = await fetch(`${this.WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`, {
+        headers: { 'X-Internal-Key': this.WALLET_KEY },
+      })
+      if (!r.ok) return null
+      const d = (await r.json()) as { usdt_balance?: number; trx_balance?: number }
+      return { usdt: Number(d.usdt_balance || 0), trx: Number(d.trx_balance || 0) }
+    } catch {
+      return null
+    }
   }
 
   private async recordTx(
@@ -250,35 +260,41 @@ export class AdminFinanceService {
   /* ───────────────── automation (driven by TreasuryScheduler) ───────────────── */
 
   /**
-   * Periodic treasury check. No-op unless an automation toggle is on, so the manual
-   * controls remain the only path until the admin opts in. Auto-alert fires a bell
-   * notification when gas runs low (rate-limited); auto-sweep moves fees to cold
-   * storage once the balance crosses the threshold (then balance drops below it,
-   * so it naturally won't re-fire until fees accumulate again).
+   * Periodic treasury check, every TreasuryScheduler tick. Two concerns:
+   *
+   *   • ALERTING is always on — the admin must know about low gas, a wallet-service
+   *     outage, or fees ready to sweep regardless of any toggle. These raise/auto-resolve
+   *     rows in `admin_alerts` (coalesced by dedup_key, so no per-tick spam) and surface
+   *     at /admin/alerts.
+   *   • ACTIONS are opt-in — auto-sweep only runs when the admin has enabled it; the
+   *     manual controls always work.
    */
   async runAutomations() {
     const s = await this.getSettingsMap()
-    if (!s.autoAlert && !s.autoSweep) return
 
-    if (s.autoAlert) {
-      const gas = await this.getActive('gas')
-      if (gas) {
-        const bal = await this.walletBalance(gas.address)
-        if (bal.trx < s.gasLow) await this.maybeAlertGasLow(bal.trx, s.gasLow, s.gasAlertLastAt)
-      }
-    }
+    await this.checkGasAlert(s)
+    await this.checkTreasuryAlert(s)
 
     if (s.autoSweep && s.cold) {
       const fee = await this.getActive('platform_fee')
       if (fee) {
-        const bal = await this.walletBalance(fee.address)
-        if (bal.usdt >= s.sweepThreshold && bal.usdt - s.reserve > 0) {
+        const bal = await this.walletBalanceOrNull(fee.address)
+        if (bal && bal.usdt >= s.sweepThreshold && bal.usdt - s.reserve > 0) {
           try {
             const r = await this.sweep()
-            await this.notifyAdmins('✅ Auto-sweep complete', `Swept ${r.amount_usdt} USDT to cold storage.`, { kind: 'sweep', tx: r.tx_hash, amount: r.amount_usdt })
+            await this.alerts.raise({
+              level: 'info', category: 'treasury', title: '✅ Auto-sweep complete',
+              detail: `Swept ${r.amount_usdt} USDT to cold storage.`,
+              data: { tx: r.tx_hash, amount: r.amount_usdt }, source: 'treasury',
+            })
+            await this.alerts.resolve('sweep_failed')
             this.logger.log(`Auto-sweep: ${r.amount_usdt} USDT → cold`)
           } catch (e) {
-            // log only — don't spam admins every tick while a transient error persists
+            await this.alerts.raise({
+              level: 'crit', category: 'treasury', title: '❌ Auto-sweep failed',
+              detail: `Could not sweep platform fees to cold storage: ${(e as Error)?.message ?? e}`,
+              dedupKey: 'sweep_failed', source: 'treasury',
+            })
             this.logger.error(`Auto-sweep failed: ${e}`)
           }
         }
@@ -286,19 +302,47 @@ export class AdminFinanceService {
     }
   }
 
-  private async maybeAlertGasLow(trx: number, threshold: number, lastAtIso: string | null) {
-    const COOLDOWN_MS = 6 * 3_600_000 // at most one gas-low alert per 6h
-    const last = lastAtIso ? new Date(lastAtIso).getTime() : 0
-    if (Date.now() - last < COOLDOWN_MS) return
-    await this.notifyAdmins(
-      '⚠️ Gas wallet low',
-      `The gas wallet is at ${trx.toFixed(1)} TRX (threshold ${threshold}). Top it up so lottery prizes keep paying out on time.`,
-      { kind: 'gas_low', trx },
-    )
-    await this.supabase.from('platform_settings').upsert(
-      { key: 'gas_alert_last_at', value: new Date().toISOString(), updated_at: new Date().toISOString() },
-      { onConflict: 'key' },
-    )
-    this.logger.warn(`Gas-low alert sent (${trx.toFixed(1)} TRX)`)
+  /** Gas wallet health → `gas_low` (warn/crit) + `wallet_service_down` (crit), auto-resolved. */
+  private async checkGasAlert(s: { gasLow: number }) {
+    const gas = await this.getActive('gas')
+    if (!gas) return
+    const bal = await this.walletBalanceOrNull(gas.address)
+    if (bal === null) {
+      await this.alerts.raise({
+        level: 'crit', category: 'onchain', title: '❌ Wallet service unreachable',
+        detail: 'The Go wallet service did not answer a balance check. On-chain payouts and withdrawals are paused until it recovers.',
+        dedupKey: 'wallet_service_down', source: 'treasury',
+      })
+      return
+    }
+    await this.alerts.resolve('wallet_service_down')
+
+    if (bal.trx < s.gasLow) {
+      await this.alerts.raise({
+        level: bal.trx < s.gasLow / 2 ? 'crit' : 'warn', category: 'gas', title: '⚠️ Gas wallet low',
+        detail: `The gas wallet is at ${bal.trx.toFixed(1)} TRX (threshold ${s.gasLow}). Top it up so prizes and withdrawals keep settling on time.`,
+        data: { trx: bal.trx, threshold: s.gasLow }, dedupKey: 'gas_low', source: 'treasury',
+      })
+    } else {
+      await this.alerts.resolve('gas_low')
+    }
+  }
+
+  /** Fee treasury → `sweep_needed` info nudge when auto-sweep is OFF and fees have piled up. */
+  private async checkTreasuryAlert(s: { cold: string | null; sweepThreshold: number; reserve: number; autoSweep: boolean }) {
+    if (!s.cold) return // treasury not configured yet — don't nag
+    const fee = await this.getActive('platform_fee')
+    if (!fee) return
+    const bal = await this.walletBalanceOrNull(fee.address)
+    if (bal === null) return // wallet-service outage already surfaced by checkGasAlert
+    if (!s.autoSweep && bal.usdt >= s.sweepThreshold && bal.usdt - s.reserve > 0) {
+      await this.alerts.raise({
+        level: 'info', category: 'treasury', title: '💰 Platform fees ready to sweep',
+        detail: `${bal.usdt.toFixed(2)} USDT in the fee wallet (threshold ${s.sweepThreshold}). Sweep it to cold storage from Wallets & Fees.`,
+        data: { usdt: bal.usdt, threshold: s.sweepThreshold }, dedupKey: 'sweep_needed', source: 'treasury',
+      })
+    } else {
+      await this.alerts.resolve('sweep_needed')
+    }
   }
 }

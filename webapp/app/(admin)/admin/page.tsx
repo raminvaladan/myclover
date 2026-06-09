@@ -1,5 +1,6 @@
 import { getDashboardStats } from '@/lib/admin/stats'
 import { Kpi, Bars, Breakdown, usdt, num } from './ui'
+import AlertBanner from './AlertBanner'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,6 +34,8 @@ export default async function AdminDashboard() {
         </div>
         <span className="adm-updated">Updated {updatedAt(s.generatedAt)}</span>
       </header>
+
+      <AlertBanner />
 
       {/* KPI cards */}
       <section className="adm-kpis">

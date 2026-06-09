@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -56,6 +57,13 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 	})
 	if err != nil {
 		h.logger.Error("TRX transfer failed", zap.Error(err))
+		if h.notifSvc != nil {
+			h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
+				"On-chain TRX transfer failed",
+				fmt.Sprintf("A TRX (gas) transfer to %s could not be sent: %v", req.ToAddress, err),
+				"onchain_trx_transfer_failed",
+				map[string]any{"to": req.ToAddress, "amount_sun": req.AmountSun, "error": err.Error()})
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -85,6 +93,24 @@ func (h *AuthHandler) HandleTransferUSDT(c *gin.Context) {
 			zap.Float64("amount", req.AmountUSDT),
 			zap.Error(err),
 		)
+		// Admin alert. A USDT transfer carrying X-User-ID is a user withdrawal (a user's
+		// money did not go out → crit); without it, it is an internal transfer (prize /
+		// sweep) whose per-event alert the backend already raises, so coalesce a coarse one.
+		if h.notifSvc != nil {
+			if uid := getUserID(c); uid != "" {
+				h.notifSvc.AdminAlert(c.Request.Context(), "crit", "withdrawal",
+					"User withdrawal failed on-chain",
+					fmt.Sprintf("A withdrawal of %.2f USDT to %s could not be sent: %v", req.AmountUSDT, req.ToAddress, err),
+					"withdrawal_failed_"+uid,
+					map[string]any{"user_id": uid, "to": req.ToAddress, "amount_usdt": req.AmountUSDT, "error": err.Error()})
+			} else {
+				h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
+					"On-chain USDT transfer failed",
+					fmt.Sprintf("An internal USDT transfer to %s could not be sent: %v", req.ToAddress, err),
+					"onchain_usdt_transfer_failed",
+					map[string]any{"to": req.ToAddress, "amount_usdt": req.AmountUSDT, "error": err.Error()})
+			}
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

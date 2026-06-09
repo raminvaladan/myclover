@@ -8,6 +8,7 @@ import { NotificationService } from '../notification/notification.service'
 import { QueueService } from '../queue/queue.service'
 import { JobType, QueueJob } from '../queue/queue.types'
 import { getActiveNetworkDbValue } from '../common/network'
+import { AlertsService } from '../alerts/alerts.service'
 import * as crypto from 'crypto'
 
 const TRX_PER_TRANSFER = 5_000_000 // 5 TRX in sun
@@ -104,6 +105,7 @@ export class DrawService implements OnModuleInit {
     private readonly config: ConfigService,
     private readonly notificationService: NotificationService,
     private readonly queue: QueueService,
+    private readonly alerts: AlertsService,
   ) {
     this.WALLET_SERVICE = this.config.get('WALLET_SERVICE_URL') || 'http://localhost:8080'
     this.WALLET_KEY = this.config.get('WALLET_INTERNAL_KEY') || this.config.get('INTERNAL_API_KEY') || 'lottery-internal-secret-2026'
@@ -475,8 +477,25 @@ export class DrawService implements OnModuleInit {
           winner_id: wRow?.id, prize_amount: prizeSun, status: 'pending',
         }, { onConflict: 'lottery_id,user_id' })
         this.logger.warn(`Winner #${winner.place} recorded as PENDING claim (${prizeSun / 1e6} USDT) — ${reason}`)
+        // Surface to the admin immediately (coalesced per lottery): a prize is owed but
+        // not yet sent — usually low gas or a wallet-service hiccup, needing a retry.
+        await this.alerts.raise({
+          level: 'warn', category: 'payout',
+          title: 'Prize payout could not complete',
+          detail: `A winner in "${lottery.title}" could not be paid (${reason}). Recorded as a pending claim — check gas / the wallet service, then retry the payout.`,
+          data: { lottery_id: lotteryId, place: winner.place, prize_sun: prizeSun, reason },
+          dedupKey: `payout_failed_${lotteryId}`, source: 'draw',
+        })
       } catch (e) {
         this.logger.error(`Could not record pending winner #${winner.place}: ${e}`)
+        // Worse: the payout failed AND we could not even persist the pending claim.
+        await this.alerts.raise({
+          level: 'crit', category: 'payout',
+          title: 'Prize could not be paid or recorded',
+          detail: `A winner in "${lottery.title}" (#${winner.place}, ${prizeSun / 1e6} USDT) failed to pay and the pending-claim write also failed (${e}). Investigate so the prize is not lost.`,
+          data: { lottery_id: lotteryId, place: winner.place, prize_sun: prizeSun },
+          dedupKey: `payout_unrecorded_${lotteryId}_${winner.place}`, source: 'draw',
+        })
       }
     }
 

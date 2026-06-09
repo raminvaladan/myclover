@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ type NetworkGuard struct {
 	bound    string                                // network bound at startup ("nile" | "mainnet")
 	readFlag func(context.Context) (string, error) // reads platform_settings.current_network
 	logger   *zap.Logger
+	notif    *NotificationService // optional — raises an admin alert on a confirmed mismatch
 
 	mu     sync.RWMutex
 	active string // last successfully-read flag value
@@ -29,6 +31,13 @@ type NetworkGuard struct {
 // NewNetworkGuard starts un-mismatched (active == bound) so a missing DB never blocks.
 func NewNetworkGuard(bound string, readFlag func(context.Context) (string, error), logger *zap.Logger) *NetworkGuard {
 	return &NetworkGuard{bound: bound, active: bound, readFlag: readFlag, logger: logger}
+}
+
+// WithNotificationService wires the admin-alert emitter so a confirmed network mismatch
+// (and its recovery) surfaces on the /admin/alerts feed, not just in the logs.
+func (g *NetworkGuard) WithNotificationService(n *NotificationService) *NetworkGuard {
+	g.notif = n
+	return g
 }
 
 // Start refreshes immediately, then every 15s until ctx is cancelled.
@@ -65,8 +74,18 @@ func (g *NetworkGuard) refresh(ctx context.Context) {
 	case net != g.bound && prev == g.bound:
 		g.logger.Warn("active network now differs from bound network — on-chain ops blocked until this service is restarted",
 			zap.String("bound", g.bound), zap.String("active", net))
+		if g.notif != nil {
+			g.notif.AdminAlert(ctx, "crit", "network",
+				"⛔ Network mismatch — on-chain ops blocked",
+				fmt.Sprintf("The active network is now %q but the wallet service is bound to %q. All on-chain operations are blocked until the wallet service is restarted on the new network.", net, g.bound),
+				"network_mismatch",
+				map[string]any{"bound": g.bound, "active": net})
+		}
 	case net == g.bound && prev != g.bound:
 		g.logger.Info("active network matches bound network again", zap.String("network", net))
+		if g.notif != nil {
+			g.notif.ResolveAdminAlert(ctx, "network_mismatch")
+		}
 	}
 }
 

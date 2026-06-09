@@ -68,6 +68,7 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 - Comment moderation — global feed, single & bulk delete, timed comment‑mutes, content filter (links, domains, words)
 - Finance & treasury — platform wallet registry, on‑chain sweeps, gas top‑ups, P&L accounting, automation
 - Broadcast announcements
+- **Alerts** — system‑generated alert feed (system health, low gas, treasury, failed payouts/withdrawals, on‑chain & network mismatch) with severity, de‑duplication, and acknowledge/resolve
 - **Audit log** — append‑only record of every administrative action
 
 ### Native mobile app

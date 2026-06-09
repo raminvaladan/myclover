@@ -106,3 +106,67 @@ func (n *NotificationService) NotifyPrize(ctx context.Context, userID string, am
 		Data:   map[string]any{"amount_usdt": amountUSDT, "tx_hash": txHash},
 	})
 }
+
+/* ───────────────────────────── admin alerts ─────────────────────────────────
+   System alerts for ADMINS (the admin_alerts feed at /admin/alerts), NOT the user
+   notifications table. Written via the raise_admin_alert() / resolve_admin_alert()
+   RPCs with the service-role key. Best-effort + async — never blocks an on-chain op. */
+
+// rpcCall posts a JSON body to a PostgREST RPC with the service-role key.
+func (n *NotificationService) rpcCall(ctx context.Context, fn string, payload map[string]any) {
+	if n.supabaseURL == "" || n.serviceKey == "" {
+		return
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	url := fmt.Sprintf("%s/rest/v1/rpc/%s", n.supabaseURL, fn)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("apikey", n.serviceKey)
+	req.Header.Set("Authorization", "Bearer "+n.serviceKey)
+	req.Header.Set("Prefer", "return=minimal")
+
+	resp, err := n.httpClient.Do(req)
+	if err != nil {
+		n.logger.Warn("admin alert rpc failed", zap.Error(err), zap.String("fn", fn))
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		n.logger.Warn("admin alert rpc rejected", zap.Int("status", resp.StatusCode), zap.String("fn", fn))
+	}
+}
+
+// AdminAlert raises (or coalesces) an admin alert. Pass a stable dedupKey so a recurring
+// condition stays ONE open row instead of spamming a new one each time.
+func (n *NotificationService) AdminAlert(ctx context.Context, level, category, title, detail, dedupKey string, data map[string]any) {
+	if data == nil {
+		data = map[string]any{}
+	}
+	var key any // send JSON null (not "") when there is no dedup key
+	if dedupKey != "" {
+		key = dedupKey
+	}
+	go n.rpcCall(ctx, "raise_admin_alert", map[string]any{
+		"p_level":     level,
+		"p_category":  category,
+		"p_title":     title,
+		"p_detail":    detail,
+		"p_data":      data,
+		"p_dedup_key": key,
+		"p_source":    "wallet-service",
+	})
+}
+
+// ResolveAdminAlert resolves a dedup'd admin alert once its condition has cleared.
+func (n *NotificationService) ResolveAdminAlert(ctx context.Context, dedupKey string) {
+	if dedupKey == "" {
+		return
+	}
+	go n.rpcCall(ctx, "resolve_admin_alert", map[string]any{"p_dedup_key": dedupKey})
+}
