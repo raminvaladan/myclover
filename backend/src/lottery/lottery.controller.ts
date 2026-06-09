@@ -6,6 +6,7 @@ import { Throttle } from '@nestjs/throttler'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { CreatorGuard } from './guards/creator.guard'
 import { AdminGuard } from './guards/admin.guard'
+import { CapabilityGuard } from './guards/capability.guard'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { Public } from '../auth/decorators/public.decorator'
 import { LotteryService } from './lottery.service'
@@ -137,9 +138,12 @@ export class LotteryController {
 
   // ── Admin ─────────────────────────────────────────────────────────────────
   // Force the provably-fair draw + on-chain payouts on ANY lottery (reuses the
-  // exact same engine creators use). Admin-only.
+  // exact same engine creators use). Admin-only AND requires the on-chain
+  // `lotteries.lifecycle` capability at `allow` (or owner) — CapabilityGuard closes
+  // the direct-API bypass for approval-level admins (their requests run under an
+  // approver's session instead).
   @Post('admin/:id/draw')
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard, CapabilityGuard('lotteries.lifecycle'))
   @HttpCode(HttpStatus.OK)
   adminDraw(@Param('id') id: string) {
     return this.drawService.executeDraw(id)
@@ -147,7 +151,7 @@ export class LotteryController {
 
   // Cancel any draft / empty-active lottery (no funds stranded — see service).
   @Post('admin/:id/cancel')
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard, CapabilityGuard('lotteries.lifecycle'))
   @HttpCode(HttpStatus.OK)
   adminCancel(@Param('id') id: string) {
     return this.lotteryService.adminCancelLottery(id)

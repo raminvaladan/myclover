@@ -19,15 +19,19 @@ export default function CommentBans({ bans }: { bans: Ban[] }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
 
   if (bans.length === 0) return null
 
   const lift = (userId: string) => {
-    setBusy(userId)
+    setBusy(userId); setErr(null); setOk(null)
     start(async () => {
-      await adminLiftCommentBan(userId)
+      const r = await adminLiftCommentBan(userId)
       setBusy(null)
-      router.refresh()
+      if (!r.ok) setErr(r.error)
+      else if (r.pending) setOk('Submitted for approval — a senior admin will review it.')
+      else router.refresh()
     })
   }
 
@@ -37,6 +41,8 @@ export default function CommentBans({ bans }: { bans: Ban[] }) {
         <h3>Active comment mutes</h3>
         <span>{bans.length}</span>
       </div>
+      {err && <div className="adm-err adm-mb">{err}</div>}
+      {ok && <div className="adm-ok adm-mb">{ok}</div>}
       <div className="adm-banlist">
         {bans.map((b) => (
           <div className="adm-banrow" key={b.userId}>

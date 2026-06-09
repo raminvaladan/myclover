@@ -11,12 +11,15 @@ export default function LotteryComments({ lotteryId, comments }: { lotteryId: st
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
 
   const toggle = async (c: Comment) => {
-    setBusy(c.id); setErr(null)
+    setBusy(c.id); setErr(null); setOk(null)
     try {
       const r = await adminSetCommentDeleted(c.id, lotteryId, !c.deleted)
-      if (!r.ok) setErr(r.error); else router.refresh()
+      if (!r.ok) setErr(r.error)
+      else if (r.pending) setOk('Submitted for approval — a senior admin will review it.')
+      else router.refresh()
     } finally { setBusy(null) }
   }
 
@@ -24,6 +27,7 @@ export default function LotteryComments({ lotteryId, comments }: { lotteryId: st
     <div className="adm-panel">
       <div className="adm-panel-h"><h3>Comments</h3><span>{num(comments.length)}</span></div>
       {err && <div className="adm-err adm-mb">{err}</div>}
+      {ok && <div className="adm-ok adm-mb">{ok}</div>}
       {comments.length === 0 ? <div className="adm-empty">No comments</div> : (
         <table className="adm-table">
           <thead><tr><th>User</th><th>Comment</th><th>When</th><th></th></tr></thead>

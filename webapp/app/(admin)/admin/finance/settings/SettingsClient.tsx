@@ -49,13 +49,17 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
   const [autoSweep, setAutoSweep] = useState(settings.autoSweepEnabled)
   const [autoAlert, setAutoAlert] = useState(settings.autoAlertEnabled)
 
+  const PENDING_TEXT = 'Submitted for approval — a senior admin will review it.'
+
   const run = (key: string, fn: () => Promise<ActionResult>, okText: string) => {
     setMsg(null); setBusy(key)
     start(async () => {
       const r = await fn()
       setBusy('')
-      if (r.ok) { setMsg({ kind: 'ok', text: okText }); router.refresh() }
-      else setMsg({ kind: 'err', text: r.error })
+      if (!r.ok) { setMsg({ kind: 'err', text: r.error }); return }
+      // approval-level admin: queued, not applied — don't refresh (nothing changed yet)
+      if (r.pending) { setMsg({ kind: 'ok', text: PENDING_TEXT }); return }
+      setMsg({ kind: 'ok', text: okText }); router.refresh()
     })
   }
 
@@ -66,8 +70,10 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
     start(async () => {
       const r = await adminSaveSettings(which === 'sweep' ? { autoSweepEnabled: v } : { autoAlertEnabled: v })
       setBusy('')
-      if (r.ok) setMsg({ kind: 'ok', text: v ? 'Automation enabled.' : 'Automation disabled.' })
-      else { setter(!v); setMsg({ kind: 'err', text: r.error }) }
+      if (!r.ok) { setter(!v); setMsg({ kind: 'err', text: r.error }); return }
+      // queued for approval: revert the optimistic switch since it hasn't actually changed yet
+      if (r.pending) { setter(!v); setMsg({ kind: 'ok', text: PENDING_TEXT }); return }
+      setMsg({ kind: 'ok', text: v ? 'Automation enabled.' : 'Automation disabled.' })
     })
   }
 

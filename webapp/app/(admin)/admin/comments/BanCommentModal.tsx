@@ -29,6 +29,7 @@ export default function BanCommentModal({
   const [active, setActive] = useState<number | null>(null)
   const [pending, start] = useTransition()
   const [err, setErr] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
 
   const pickPreset = (ms: number) => {
     setActive(ms)
@@ -36,14 +37,15 @@ export default function BanCommentModal({
   }
 
   const submit = () => {
-    setErr(null)
+    setErr(null); setOk(null)
     if (!until) { setErr('Choose how long the mute should last'); return }
     start(async () => {
       // datetime-local has no zone → parsed as local; send absolute ISO
       const iso = new Date(until).toISOString()
       const r = await adminBanUserComments(user.id, iso, reason)
-      if (r.ok) { onClose(); router.refresh() }
-      else setErr(r.error)
+      if (!r.ok) { setErr(r.error); return }
+      if (r.pending) { setOk('Submitted for approval — a senior admin will review it.'); return }
+      onClose(); router.refresh()
     })
   }
 
@@ -57,6 +59,7 @@ export default function BanCommentModal({
         </div>
 
         {err && <div className="adm-err adm-mb">{err}</div>}
+        {ok && <div className="adm-ok adm-mb">{ok}</div>}
 
         <div className="adm-field">
           <span>Duration</span>
@@ -97,10 +100,16 @@ export default function BanCommentModal({
         </label>
 
         <div className="adm-modal-foot">
-          <button type="button" className="adm-btn ghost" onClick={onClose} disabled={pending}>Cancel</button>
-          <button type="button" className="adm-btn danger" onClick={submit} disabled={pending}>
-            {pending ? 'Muting…' : 'Mute user'}
-          </button>
+          {ok ? (
+            <button type="button" className="adm-btn primary" onClick={onClose}>Done</button>
+          ) : (
+            <>
+              <button type="button" className="adm-btn ghost" onClick={onClose} disabled={pending}>Cancel</button>
+              <button type="button" className="adm-btn danger" onClick={submit} disabled={pending}>
+                {pending ? 'Muting…' : 'Mute user'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

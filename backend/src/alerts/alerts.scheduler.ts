@@ -28,6 +28,7 @@ export class AlertsScheduler implements OnModuleInit, OnModuleDestroy {
   private async tick() {
     try {
       await this.alerts.runDbChecks()
+      await this.alerts.expireStaleRequests() // sweep stale RBAC approval-queue rows on the same cadence
     } catch (e) {
       this.logger.error(`Alert checks tick failed: ${e}`)
     }

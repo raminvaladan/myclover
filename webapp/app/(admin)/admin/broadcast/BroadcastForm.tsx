@@ -31,8 +31,9 @@ export default function BroadcastForm({ counts }: { counts: AudienceCounts }) {
     try {
       const r = await adminBroadcast(title, body, audience)
       if (!r.ok) { setErr(r.error); return }
-      setOk(`📢 Sent to ${r.count} user(s).`)
       setTitle(''); setBody('')
+      if (r.pending) { setOk('📨 Submitted for approval — a senior admin will review it before it sends.'); return }
+      setOk(`📢 Sent to ${r.count} user(s).`)
       router.refresh()
     } catch (e: any) {
       setErr(e?.message || 'Failed to send')

@@ -1,16 +1,19 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AdminGuard } from '../lottery/guards/admin.guard'
+import { CapabilityGuard } from '../lottery/guards/capability.guard'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { AdminFinanceService } from './admin-finance.service'
 import { GenerateWalletDto, SetActiveWalletDto, DeleteWalletDto, SweepDto, GasTopupDto } from './dto/admin-finance.dto'
 
 /**
- * Admin treasury endpoints — all under /api/v1/admin/finance, AdminGuard-gated.
- * On-chain work is delegated to the Go wallet service inside AdminFinanceService.
+ * Admin treasury endpoints — all under /api/v1/admin/finance. Gated by AdminGuard AND the
+ * `finance.settings` capability (allow/owner): CapabilityGuard closes the direct-API bypass so an
+ * approval-level finance admin can't move funds straight from the API — their requests must go
+ * through the approval queue and run under an approver's session.
  */
 @Controller('admin/finance')
-@UseGuards(JwtAuthGuard, AdminGuard)
+@UseGuards(JwtAuthGuard, AdminGuard, CapabilityGuard('finance.settings'))
 export class AdminFinanceController {
   constructor(private readonly svc: AdminFinanceService) {}
 

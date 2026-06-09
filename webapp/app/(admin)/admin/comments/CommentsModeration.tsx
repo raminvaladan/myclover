@@ -65,8 +65,9 @@ export default function CommentsModeration({ initial }: { initial: Rules }) {
     setMsg(null)
     start(async () => {
       const r = await adminSaveCommentModeration({ blockLinks, blockedDomains: domains, blockedWords: words })
-      if (r.ok) { setMsg({ kind: 'ok', text: 'Filter rules saved.' }); router.refresh() }
-      else setMsg({ kind: 'err', text: r.error })
+      if (!r.ok) { setMsg({ kind: 'err', text: r.error }); return }
+      if (r.pending) { setMsg({ kind: 'ok', text: 'Submitted for approval — a senior admin will review it.' }); return }
+      setMsg({ kind: 'ok', text: 'Filter rules saved.' }); router.refresh()
     })
   }
 

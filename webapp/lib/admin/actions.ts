@@ -1,9 +1,9 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireAdmin, getAdminContext } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createClient as createServerClient } from '@/lib/supabase/server'
+import { can } from './capabilities'
 import { gateAction } from './gate'
 
 /**
@@ -36,90 +36,39 @@ function refresh(userId: string) {
   revalidatePath('/admin/users')
 }
 
-function refreshLottery(lotteryId: string) {
-  revalidatePath(`/admin/lotteries/${lotteryId}`)
-  revalidatePath('/admin/lotteries')
-}
-
 /* ───────────────── profile ───────────────── */
+
+// users.edit — approvable. Logic + validation live in the registry executors (registry.ts) so they
+// run at execute time, never against a stale queued payload. These public actions are thin wrappers.
 
 export async function adminUpdateProfile(
   userId: string,
   fields: { display_name?: string | null; bio?: string | null }
 ): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const patch: Record<string, unknown> = {}
-  if (fields.display_name !== undefined) patch.display_name = fields.display_name?.trim() || null
-  if (fields.bio !== undefined) patch.bio = fields.bio?.trim() || null
-  if (Object.keys(patch).length === 0) return { ok: false, error: 'Nothing to update' }
-
-  const { error } = await createAdminClient().from('users').update(patch).eq('id', userId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.profile_update', userId, patch)
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.update_profile', { userId, fields })
 }
 
 export async function adminUpdateUsername(userId: string, usernameRaw: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const username = usernameRaw.trim().toLowerCase()
-  if (!/^[a-z0-9_]{3,30}$/.test(username))
-    return { ok: false, error: 'Username must be 3–30 chars: a–z, 0–9, underscore' }
-
-  const db = createAdminClient()
-  // bypass the 30-day cooldown trigger: clear the timestamp first (this UPDATE
-  // doesn't touch `username` so trg_username_cooldown doesn't fire), then rename.
-  await db.from('users').update({ username_changed_at: null }).eq('id', userId)
-  const { error } = await db.from('users').update({ username }).eq('id', userId)
-  if (error) {
-    if (error.code === '23505') return { ok: false, error: 'That username is already taken' }
-    return { ok: false, error: error.message }
-  }
-  await audit(admin.id, 'user.username_change', userId, { username })
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.update_username', { userId, username: usernameRaw })
 }
 
 export async function adminUpdateEmail(userId: string, emailRaw: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const email = emailRaw.trim().toLowerCase()
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Invalid email address' }
-
-  const db = createAdminClient()
-  // auth is the source of truth; mark confirmed so the user isn't locked out
-  const { error: authErr } = await db.auth.admin.updateUserById(userId, { email, email_confirm: true })
-  if (authErr) return { ok: false, error: authErr.message }
-  const { error } = await db.from('users').update({ email }).eq('id', userId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.email_change', userId, { email })
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.update_email', { userId, email: emailRaw })
 }
 
 export async function adminSetPassword(userId: string, password: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  if (!password || password.length < 8) return { ok: false, error: 'Password must be at least 8 characters' }
-
-  const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password })
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.password_set', userId, {})
-  return { ok: true }
+  return gateAction('user.set_password', { userId, password })
 }
 
 export async function adminSendPasswordReset(userId: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const db = createAdminClient()
-  const { data: u } = await db.from('users').select('email').eq('id', userId).single()
-  if (!u?.email) return { ok: false, error: 'User has no email on file' }
-
-  const { data, error } = await db.auth.admin.generateLink({ type: 'recovery', email: u.email })
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.password_reset_link', userId, {})
-  return { ok: true, link: data.properties?.action_link }
+  return gateAction('user.send_password_reset', { userId })
 }
 
+// users.edit but NON-approvable: a File/FormData payload can't be JSON-queued, so this is allow-only
+// (the admin needs `users.edit = allow`, or owner; an approval-level admin must ask an allow-level one).
 export async function adminUploadAvatar(formData: FormData): Promise<ActionResult> {
-  const admin = await requireAdmin()
+  const { admin, access } = await getAdminContext()
+  if (!can(access, 'users.edit')) return { ok: false, error: 'You don’t have permission to edit users.' }
   const userId = String(formData.get('userId') || '')
   const file = formData.get('file')
   if (!userId) return { ok: false, error: 'Missing user' }
@@ -146,143 +95,53 @@ export async function adminUploadAvatar(formData: FormData): Promise<ActionResul
 
 /* ───────────────── role / points / pro ───────────────── */
 
-export async function adminSetRole(userId: string, role: 'user' | 'creator' | 'admin'): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  if (!['user', 'creator', 'admin'].includes(role)) return { ok: false, error: 'Invalid role' }
-  if (userId === admin.id && role !== 'admin') return { ok: false, error: 'You cannot remove your own admin role' }
+// users.role / users.points / users.pro — approvable, wired through the gate. Promotion to 'admin'
+// is blocked in the executor (it's owner-only, done from the Admin Access hub).
 
-  const db = createAdminClient()
-  const patch: Record<string, unknown> = { role }
-  if (role === 'creator') {
-    const { data: cur } = await db.from('users').select('creator_verified_at').eq('id', userId).single()
-    if (cur && !cur.creator_verified_at) patch.creator_verified_at = new Date().toISOString()
-  }
-  const { error } = await db.from('users').update(patch).eq('id', userId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.role_change', userId, { role })
-  refresh(userId)
-  return { ok: true }
+export async function adminSetRole(userId: string, role: 'user' | 'creator' | 'admin'): Promise<ActionResult> {
+  return gateAction('user.set_role', { userId, role })
 }
 
 export async function adminAdjustPoints(userId: string, delta: number, note?: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  if (!Number.isInteger(delta) || delta === 0) return { ok: false, error: 'Enter a non-zero whole number' }
-
-  const db = createAdminClient()
-  const { data: u } = await db.from('users').select('points').eq('id', userId).single()
-  if (!u) return { ok: false, error: 'User not found' }
-  const next = Math.max(0, Number(u.points || 0) + delta)
-  const { error } = await db.from('users').update({ points: next }).eq('id', userId)
-  if (error) return { ok: false, error: error.message }
-  await db.from('point_transactions').insert({
-    user_id: userId, points: delta, type: 'admin_adjust',
-    note: note?.trim() || `Admin adjustment (${delta > 0 ? '+' : ''}${delta})`,
-  })
-  await audit(admin.id, 'user.points_adjust', userId, { delta, balance: next, note: note?.trim() || null })
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.adjust_points', { userId, delta, note })
 }
 
 export async function adminSetPro(userId: string, action: 'grant' | 'revoke', days = 30): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const db = createAdminClient()
-
-  if (action === 'grant') {
-    const d = Math.max(1, Math.min(3650, Math.round(days)))
-    const expires = new Date(Date.now() + d * 86_400_000).toISOString()
-    const { error } = await db.from('subscriptions').insert({
-      user_id: userId, plan: 'pro', status: 'active',
-      started_at: new Date().toISOString(), expires_at: expires, price_usdt: 0,
-    })
-    if (error) return { ok: false, error: error.message }
-    await audit(admin.id, 'user.pro_grant', userId, { days: d, expires })
-  } else {
-    const { error } = await db.from('subscriptions').update({ status: 'cancelled' }).eq('user_id', userId).eq('status', 'active')
-    if (error) return { ok: false, error: error.message }
-    await audit(admin.id, 'user.pro_revoke', userId, {})
-  }
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.set_pro', { userId, action, days })
 }
 
 /* ───────────────── moderation / money controls ───────────────── */
+
+// users.moderate — incident response (allow/block only; the gate collapses 'approval' → 'block').
+// users.funds — approvable. All logic + self-guards live in the registry executors.
 
 export async function adminSetStatus(
   userId: string,
   status: 'active' | 'suspended' | 'banned'
 ): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  if (!['active', 'suspended', 'banned'].includes(status)) return { ok: false, error: 'Invalid status' }
-  if (userId === admin.id) return { ok: false, error: 'You cannot change your own status' }
-
-  const db = createAdminClient()
-  const { error } = await db.from('users').update({ status }).eq('id', userId)
-  if (error) return { ok: false, error: error.message }
-
-  // GoTrue-level enforcement: a ban blocks login + token refresh outright and we
-  // kick existing sessions immediately; going active lifts the ban. "suspended"
-  // is app-level only (can still browse; blocked from withdrawing / transacting).
-  try {
-    if (status === 'banned') {
-      await db.auth.admin.updateUserById(userId, { ban_duration: '876000h' })
-      await db.rpc('admin_force_logout', { p_user: userId })
-    } else if (status === 'active') {
-      await db.auth.admin.updateUserById(userId, { ban_duration: 'none' })
-    }
-  } catch { /* status flag already saved; GoTrue sync is best-effort */ }
-
-  await audit(admin.id, 'user.status_change', userId, { status })
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.set_status', { userId, status })
 }
 
 export async function adminSetWithdrawalDisabled(userId: string, disabled: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const { error } = await createAdminClient().from('users').update({ withdrawal_disabled: !!disabled }).eq('id', userId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, disabled ? 'user.withdrawal_disable' : 'user.withdrawal_enable', userId, {})
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.set_withdrawal_disabled', { userId, disabled })
 }
 
 export async function adminSetFrozen(userId: string, amountUsdt: number): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  if (isNaN(amountUsdt) || amountUsdt < 0) return { ok: false, error: 'Enter a non-negative amount' }
-  const sun = Math.round(amountUsdt * 1_000_000)
-  const { error } = await createAdminClient().from('users').update({ frozen_amount: sun }).eq('id', userId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.freeze_set', userId, { frozenUsdt: amountUsdt })
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.set_frozen', { userId, amountUsdt })
 }
 
 export async function adminForceLogout(userId: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: userId })
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.force_logout', userId, {})
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.force_logout', { userId })
 }
 
 /** Terminate a single login session/device. */
 export async function adminTerminateSession(userId: string, sessionId: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const { error } = await createAdminClient().rpc('admin_terminate_session', { p_session: sessionId })
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.session_terminate', userId, { sessionId })
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.terminate_session', { userId, sessionId })
 }
 
 /** Terminate ALL of a user's sessions/devices at once. */
 export async function adminTerminateAllSessions(userId: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: userId })
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'user.sessions_terminate_all', userId, {})
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.terminate_all_sessions', { userId })
 }
 
 /* ───────────────── messaging ───────────────── */
@@ -332,41 +191,17 @@ export async function adminSetLotteryHidden(lotteryId: string, hidden: boolean):
   return gateAction('lottery.set_hidden', { lotteryId, hidden })
 }
 
-/* ── lifecycle (on-chain, delegated to the NestJS engine via admin endpoints) ── */
-
-async function callBackendAdmin(path: string): Promise<ActionResult> {
-  const supabase = await createServerClient()
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session?.access_token) return { ok: false, error: 'Not signed in' }
-  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
-  try {
-    const res = await fetch(`${base}/api/v1/lottery/admin/${path}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-      cache: 'no-store',
-    })
-    const body = await res.json().catch(() => ({}))
-    if (!res.ok) return { ok: false, error: body.message || body.error || `Engine error ${res.status}` }
-    return { ok: true }
-  } catch (e: any) {
-    return { ok: false, error: e?.message || 'Lottery engine unreachable' }
-  }
-}
+/* ── lifecycle (on-chain) ── lotteries.lifecycle, approvable; the executor calls the NestJS engine
+   (which is itself CapabilityGuard-protected — a direct call by an approval-level admin is 403). ── */
 
 /** Force the provably-fair draw + on-chain payouts now (reuses the backend engine). */
 export async function adminDrawLottery(lotteryId: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const r = await callBackendAdmin(`${lotteryId}/draw`)
-  if (r.ok) { await audit(admin.id, 'lottery.force_draw', lotteryId, {}, 'lottery'); refreshLottery(lotteryId) }
-  return r
+  return gateAction('lottery.draw', { lotteryId })
 }
 
 /** Cancel a draft / empty lottery (engine refuses if it has participants). */
 export async function adminCancelLottery(lotteryId: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const r = await callBackendAdmin(`${lotteryId}/cancel`)
-  if (r.ok) { await audit(admin.id, 'lottery.cancel', lotteryId, {}, 'lottery'); refreshLottery(lotteryId) }
-  return r
+  return gateAction('lottery.cancel', { lotteryId })
 }
 
 /* ── comment moderation ── */

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getAccounting, type AcctPeriod } from '@/lib/admin/finance'
+import { requireCapability } from '@/lib/admin/guard'
 import { usdt, num, Bars } from '../../ui'
 import ExportCsv from './ExportCsv'
 
@@ -19,6 +20,7 @@ export default async function AccountingPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>
 }) {
+  await requireCapability('finance.view')
   const sp = await searchParams
   const period = (PERIODS.some((p) => p.key === sp.period) ? sp.period : '30d') as AcctPeriod
   const a = await getAccounting(period)

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { createClient as createServerClient } from '@/lib/supabase/server'
 import { normalizeRules } from './comment-moderation'
 
 /**
@@ -20,7 +21,7 @@ import { normalizeRules } from './comment-moderation'
  */
 
 export type GateResult =
-  | { ok: true; pending?: boolean; link?: string; count?: number }
+  | { ok: true; pending?: boolean; link?: string; count?: number; data?: any }
   | { ok: false; error: string }
 
 export interface RegistryEntry {
@@ -262,6 +263,352 @@ async function execMessageUser(p: { userId: string; body: string }, actorId: str
   return { ok: true }
 }
 
+/* ════════════════════════════ users ════════════════════════════ */
+// Identity / money / moderation. Self-guards and balance re-reads use `actorId` — which is the
+// ORIGINAL requester when an approved request runs later, never the approver — so the audit trail
+// and "can't touch yourself" checks stay honest no matter who clicks approve.
+
+function refreshUser(userId: string) {
+  revalidatePath(`/admin/users/${userId}`)
+  revalidatePath('/admin/users')
+}
+
+/* ── users.edit ── */
+async function execUpdateProfile(p: { userId: string; fields: { display_name?: string | null; bio?: string | null } }, actorId: string): Promise<GateResult> {
+  const patch: Record<string, unknown> = {}
+  if (p.fields?.display_name !== undefined) patch.display_name = p.fields.display_name?.trim() || null
+  if (p.fields?.bio !== undefined) patch.bio = p.fields.bio?.trim() || null
+  if (Object.keys(patch).length === 0) return { ok: false, error: 'Nothing to update' }
+  const { error } = await createAdminClient().from('users').update(patch).eq('id', p.userId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.profile_update', 'user', p.userId, patch)
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execUpdateUsername(p: { userId: string; username: string }, actorId: string): Promise<GateResult> {
+  const username = (p.username || '').trim().toLowerCase()
+  if (!/^[a-z0-9_]{3,30}$/.test(username)) return { ok: false, error: 'Username must be 3–30 chars: a–z, 0–9, underscore' }
+  const db = createAdminClient()
+  // bypass the 30-day cooldown trigger (clear the timestamp first; that UPDATE doesn't touch username)
+  await db.from('users').update({ username_changed_at: null }).eq('id', p.userId)
+  const { error } = await db.from('users').update({ username }).eq('id', p.userId)
+  if (error) {
+    if (error.code === '23505') return { ok: false, error: 'That username is already taken' }
+    return { ok: false, error: error.message }
+  }
+  await audit(actorId, 'user.username_change', 'user', p.userId, { username })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execUpdateEmail(p: { userId: string; email: string }, actorId: string): Promise<GateResult> {
+  const email = (p.email || '').trim().toLowerCase()
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Invalid email address' }
+  const db = createAdminClient()
+  const { error: authErr } = await db.auth.admin.updateUserById(p.userId, { email, email_confirm: true })
+  if (authErr) return { ok: false, error: authErr.message }
+  const { error } = await db.from('users').update({ email }).eq('id', p.userId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.email_change', 'user', p.userId, { email })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execSetPassword(p: { userId: string; password: string }, actorId: string): Promise<GateResult> {
+  if (!p.password || p.password.length < 8) return { ok: false, error: 'Password must be at least 8 characters' }
+  const { error } = await createAdminClient().auth.admin.updateUserById(p.userId, { password: p.password })
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.password_set', 'user', p.userId, {})
+  return { ok: true }
+}
+
+async function execSendPasswordReset(p: { userId: string }, actorId: string): Promise<GateResult> {
+  const db = createAdminClient()
+  const { data: u } = await db.from('users').select('email').eq('id', p.userId).single()
+  if (!u?.email) return { ok: false, error: 'User has no email on file' }
+  const { data, error } = await db.auth.admin.generateLink({ type: 'recovery', email: u.email })
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.password_reset_link', 'user', p.userId, {})
+  return { ok: true, link: data.properties?.action_link }
+}
+
+/* ── users.role ── promotion to 'admin' is BLOCKED here (owner-only, via the Admin Access hub) ── */
+async function execSetRole(p: { userId: string; role: 'user' | 'creator' | 'admin' }, actorId: string): Promise<GateResult> {
+  if (p.role === 'admin') return { ok: false, error: 'Promote to admin from Admin Access, not here' }
+  if (p.role !== 'user' && p.role !== 'creator') return { ok: false, error: 'Invalid role' }
+  if (p.userId === actorId) return { ok: false, error: 'You cannot change your own role' }
+  const db = createAdminClient()
+  const patch: Record<string, unknown> = { role: p.role }
+  if (p.role === 'creator') {
+    const { data: cur } = await db.from('users').select('creator_verified_at').eq('id', p.userId).single()
+    if (cur && !cur.creator_verified_at) patch.creator_verified_at = new Date().toISOString()
+  }
+  const { error } = await db.from('users').update(patch).eq('id', p.userId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.role_change', 'user', p.userId, { role: p.role })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+/* ── users.points ── re-read the balance at run time; the payload only ever carries the delta ── */
+async function execAdjustPoints(p: { userId: string; delta: number; note?: string }, actorId: string): Promise<GateResult> {
+  if (!Number.isInteger(p.delta) || p.delta === 0) return { ok: false, error: 'Enter a non-zero whole number' }
+  const db = createAdminClient()
+  const { data: u } = await db.from('users').select('points').eq('id', p.userId).single()
+  if (!u) return { ok: false, error: 'User not found' }
+  const next = Math.max(0, Number(u.points || 0) + p.delta)
+  const { error } = await db.from('users').update({ points: next }).eq('id', p.userId)
+  if (error) return { ok: false, error: error.message }
+  await db.from('point_transactions').insert({
+    user_id: p.userId, points: p.delta, type: 'admin_adjust',
+    note: p.note?.trim() || `Admin adjustment (${p.delta > 0 ? '+' : ''}${p.delta})`,
+  })
+  await audit(actorId, 'user.points_adjust', 'user', p.userId, { delta: p.delta, balance: next, note: p.note?.trim() || null })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+/* ── users.pro ── */
+async function execSetPro(p: { userId: string; action: 'grant' | 'revoke'; days?: number }, actorId: string): Promise<GateResult> {
+  const db = createAdminClient()
+  if (p.action === 'grant') {
+    const d = Math.max(1, Math.min(3650, Math.round(p.days ?? 30)))
+    const expires = new Date(Date.now() + d * 86_400_000).toISOString()
+    const { error } = await db.from('subscriptions').insert({
+      user_id: p.userId, plan: 'pro', status: 'active',
+      started_at: new Date().toISOString(), expires_at: expires, price_usdt: 0,
+    })
+    if (error) return { ok: false, error: error.message }
+    await audit(actorId, 'user.pro_grant', 'user', p.userId, { days: d, expires })
+  } else if (p.action === 'revoke') {
+    const { error } = await db.from('subscriptions').update({ status: 'cancelled' }).eq('user_id', p.userId).eq('status', 'active')
+    if (error) return { ok: false, error: error.message }
+    await audit(actorId, 'user.pro_revoke', 'user', p.userId, {})
+  } else {
+    return { ok: false, error: 'Invalid action' }
+  }
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+/* ── users.moderate ── non-approvable: the gate collapses 'approval' → 'block', so these only ever
+   run when the caller has `allow` (incident response can't wait on a queue) ── */
+async function execSetStatus(p: { userId: string; status: 'active' | 'suspended' | 'banned' }, actorId: string): Promise<GateResult> {
+  if (!['active', 'suspended', 'banned'].includes(p.status)) return { ok: false, error: 'Invalid status' }
+  if (p.userId === actorId) return { ok: false, error: 'You cannot change your own status' }
+  const db = createAdminClient()
+  const { error } = await db.from('users').update({ status: p.status }).eq('id', p.userId)
+  if (error) return { ok: false, error: error.message }
+  // GoTrue-level enforcement: a ban blocks login + token refresh and kicks live sessions; active lifts it.
+  try {
+    if (p.status === 'banned') {
+      await db.auth.admin.updateUserById(p.userId, { ban_duration: '876000h' })
+      await db.rpc('admin_force_logout', { p_user: p.userId })
+    } else if (p.status === 'active') {
+      await db.auth.admin.updateUserById(p.userId, { ban_duration: 'none' })
+    }
+  } catch { /* status flag saved; GoTrue sync is best-effort */ }
+  await audit(actorId, 'user.status_change', 'user', p.userId, { status: p.status })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execForceLogout(p: { userId: string }, actorId: string): Promise<GateResult> {
+  const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: p.userId })
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.force_logout', 'user', p.userId, {})
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execTerminateSession(p: { userId: string; sessionId: string }, actorId: string): Promise<GateResult> {
+  const { error } = await createAdminClient().rpc('admin_terminate_session', { p_session: p.sessionId })
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.session_terminate', 'user', p.userId, { sessionId: p.sessionId })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execTerminateAllSessions(p: { userId: string }, actorId: string): Promise<GateResult> {
+  const { error } = await createAdminClient().rpc('admin_force_logout', { p_user: p.userId })
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.sessions_terminate_all', 'user', p.userId, {})
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+/* ── users.funds ── */
+async function execSetWithdrawalDisabled(p: { userId: string; disabled: boolean }, actorId: string): Promise<GateResult> {
+  const { error } = await createAdminClient().from('users').update({ withdrawal_disabled: !!p.disabled }).eq('id', p.userId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, p.disabled ? 'user.withdrawal_disable' : 'user.withdrawal_enable', 'user', p.userId, {})
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execSetFrozen(p: { userId: string; amountUsdt: number }, actorId: string): Promise<GateResult> {
+  if (isNaN(p.amountUsdt) || p.amountUsdt < 0) return { ok: false, error: 'Enter a non-negative amount' }
+  const sun = Math.round(p.amountUsdt * 1_000_000)
+  const { error } = await createAdminClient().from('users').update({ frozen_amount: sun }).eq('id', p.userId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'user.freeze_set', 'user', p.userId, { frozenUsdt: p.amountUsdt })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+/* ════════════════════════ lottery lifecycle (on-chain) ════════════════════════ */
+// Delegated to the NestJS engine with the CALLER's JWT (signing stays in the Go wallet service).
+// When an approved request runs, the caller is the APPROVER — who holds `lotteries.lifecycle = allow`,
+// so the backend CapabilityGuard lets it through; a direct call by an approval-level admin is 403.
+
+async function callEngine(path: string, body?: object): Promise<GateResult> {
+  const supabase = await createServerClient()
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) return { ok: false, error: 'Not signed in' }
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+  try {
+    const res = await fetch(`${base}/api/v1/${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) return { ok: false, error: data.message || data.error || `Engine error ${res.status}` }
+    return { ok: true, data }
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'Lottery engine unreachable' }
+  }
+}
+
+async function execLotteryDraw(p: { lotteryId: string }, actorId: string): Promise<GateResult> {
+  const r = await callEngine(`lottery/admin/${p.lotteryId}/draw`)
+  if (r.ok) {
+    await audit(actorId, 'lottery.force_draw', 'lottery', p.lotteryId, {})
+    revalidatePath(`/admin/lotteries/${p.lotteryId}`)
+    revalidatePath('/admin/lotteries')
+  }
+  return r
+}
+
+async function execLotteryCancel(p: { lotteryId: string }, actorId: string): Promise<GateResult> {
+  const r = await callEngine(`lottery/admin/${p.lotteryId}/cancel`)
+  if (r.ok) {
+    await audit(actorId, 'lottery.cancel', 'lottery', p.lotteryId, {})
+    revalidatePath(`/admin/lotteries/${p.lotteryId}`)
+    revalidatePath('/admin/lotteries')
+  }
+  return r
+}
+
+/* ════════════════════════════ finance (finance.settings) ════════════════════════════ */
+// On-chain ops (generate/set-active/delete/sweep/gas) are delegated to the NestJS admin-finance
+// endpoints with the caller's JWT; settings are written straight to platform_settings.
+
+export interface SaveSettingsInput {
+  coldWalletAddress?: string | null
+  sweepThresholdUsdt?: number
+  sweepReserveUsdt?: number
+  gasLowThresholdTrx?: number
+  trxUsdRate?: number
+  autoSweepEnabled?: boolean
+  autoAlertEnabled?: boolean
+}
+
+const TRON_ADDR = /^T[1-9A-HJ-NP-Za-km-z]{33}$/
+
+function refreshFinance() {
+  revalidatePath('/admin/finance')
+  revalidatePath('/admin/finance/settings')
+}
+
+// audit_logs.resource_id is a uuid column → only a wallet row id is safe to pass there; tx hashes
+// and role strings go in metadata with resource_id = null (mirrors network-actions.ts).
+async function execGenerateWallet(p: { role: 'platform_fee' | 'gas'; label?: string }, actorId: string): Promise<GateResult> {
+  if (p.role !== 'platform_fee' && p.role !== 'gas') return { ok: false, error: 'Invalid role' }
+  const r = await callEngine('admin/finance/wallets/generate', { role: p.role, label: p.label })
+  if (r.ok) { await audit(actorId, 'finance.wallet_generate', 'finance', r.data?.walletId ?? null, { role: p.role, address: r.data?.address }); refreshFinance() }
+  return r
+}
+
+async function execSetActiveWallet(p: { id: string; role: 'platform_fee' | 'gas' }, actorId: string): Promise<GateResult> {
+  const r = await callEngine('admin/finance/wallets/set-active', { id: p.id, role: p.role })
+  if (r.ok) { await audit(actorId, 'finance.wallet_set_active', 'finance', p.id, { role: p.role }); refreshFinance() }
+  return r
+}
+
+async function execDeleteWallet(p: { id: string; role: 'platform_fee' | 'gas' }, actorId: string): Promise<GateResult> {
+  if (p.role !== 'platform_fee' && p.role !== 'gas') return { ok: false, error: 'Invalid role' }
+  const r = await callEngine('admin/finance/wallets/delete', { id: p.id, role: p.role })
+  if (r.ok) { await audit(actorId, 'finance.wallet_delete', 'finance', p.id, { role: p.role }); refreshFinance() }
+  return r
+}
+
+async function execSweepNow(p: { amountUsdt?: number }, actorId: string): Promise<GateResult> {
+  if (p.amountUsdt != null && (!Number.isFinite(p.amountUsdt) || p.amountUsdt <= 0)) return { ok: false, error: 'Invalid amount' }
+  const r = await callEngine('admin/finance/sweep', p.amountUsdt != null ? { amountUsdt: p.amountUsdt } : {})
+  if (r.ok) { await audit(actorId, 'finance.sweep', 'finance', null, { txHash: r.data?.tx_hash, amount: r.data?.amount_usdt, to: r.data?.to }); refreshFinance() }
+  return r
+}
+
+async function execGasTopup(p: { toAddress: string; amountTrx: number }, actorId: string): Promise<GateResult> {
+  if (!TRON_ADDR.test((p.toAddress || '').trim())) return { ok: false, error: 'Invalid TRON address' }
+  if (!Number.isFinite(p.amountTrx) || p.amountTrx < 1) return { ok: false, error: 'Amount must be at least 1 TRX' }
+  const r = await callEngine('admin/finance/gas-topup', { toAddress: p.toAddress.trim(), amountTrx: p.amountTrx })
+  if (r.ok) { await audit(actorId, 'finance.gas_topup', 'finance', null, { txHash: r.data?.tx_hash, amountTrx: p.amountTrx, to: p.toAddress }); refreshFinance() }
+  return r
+}
+
+async function execSaveSettings(p: { input: SaveSettingsInput }, actorId: string): Promise<GateResult> {
+  const input = p.input || {}
+  const db = createAdminClient()
+  const updates: { key: string; value: string | number | boolean }[] = []
+
+  if (input.coldWalletAddress !== undefined) {
+    const addr = (input.coldWalletAddress || '').trim()
+    if (addr && !TRON_ADDR.test(addr)) return { ok: false, error: 'Invalid TRON address' }
+    updates.push({ key: 'cold_wallet_address', value: addr }) // '' clears it (getSettings treats empty as unset)
+  }
+
+  const numFields: [keyof SaveSettingsInput, string, number, number][] = [
+    ['sweepThresholdUsdt', 'sweep_threshold_usdt', 0, 1e12],
+    ['sweepReserveUsdt', 'sweep_reserve_usdt', 0, 1e12],
+    ['gasLowThresholdTrx', 'gas_low_threshold_trx', 0, 1e9],
+    ['trxUsdRate', 'trx_usd_rate', 0, 1e6],
+  ]
+  for (const [k, key, min, max] of numFields) {
+    const v = input[k]
+    if (v === undefined) continue
+    const n = Number(v)
+    if (!Number.isFinite(n) || n < min || n > max) return { ok: false, error: `Invalid value for ${key.replace(/_/g, ' ')}` }
+    updates.push({ key, value: n })
+  }
+
+  const boolFields: [keyof SaveSettingsInput, string][] = [
+    ['autoSweepEnabled', 'auto_sweep_enabled'],
+    ['autoAlertEnabled', 'auto_alert_enabled'],
+  ]
+  for (const [k, key] of boolFields) {
+    const v = input[k]
+    if (v === undefined) continue
+    updates.push({ key, value: !!v })
+  }
+
+  if (updates.length === 0) return { ok: false, error: 'Nothing to update' }
+
+  for (const u of updates) {
+    const { error } = await db.from('platform_settings').upsert(
+      { key: u.key, value: u.value, updated_at: new Date().toISOString(), updated_by: actorId },
+      { onConflict: 'key' },
+    )
+    if (error) return { ok: false, error: error.message }
+  }
+  await audit(actorId, 'finance.settings_update', 'finance', null, { keys: updates.map((u) => u.key) })
+  refreshFinance()
+  return { ok: true }
+}
+
 /* ════════════════════════════ registry ════════════════════════════ */
 
 export const REGISTRY: Record<string, RegistryEntry> = {
@@ -327,6 +674,148 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     describe: () => `Message a user`,
     target: (p) => ({ type: 'user', id: p.userId }),
     execute: execMessageUser,
+  },
+
+  /* ── users.edit ── */
+  'user.update_profile': {
+    capability: 'users.edit',
+    describe: () => `Edit a user’s profile`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execUpdateProfile,
+  },
+  'user.update_username': {
+    capability: 'users.edit',
+    describe: (p) => `Change a user’s username to “${p.username}”`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execUpdateUsername,
+  },
+  'user.update_email': {
+    capability: 'users.edit',
+    describe: (p) => `Change a user’s email to “${p.email}”`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execUpdateEmail,
+  },
+  'user.set_password': {
+    capability: 'users.edit',
+    describe: () => `Set a user’s password`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execSetPassword,
+  },
+  'user.send_password_reset': {
+    capability: 'users.edit',
+    describe: () => `Send a password-reset link`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execSendPasswordReset,
+  },
+
+  /* ── users.role ── */
+  'user.set_role': {
+    capability: 'users.role',
+    describe: (p) => `Set a user’s role to “${p.role}”`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execSetRole,
+  },
+
+  /* ── users.points ── */
+  'user.adjust_points': {
+    capability: 'users.points',
+    describe: (p) => `Adjust points by ${p.delta > 0 ? '+' : ''}${p.delta}`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execAdjustPoints,
+  },
+
+  /* ── users.pro ── */
+  'user.set_pro': {
+    capability: 'users.pro',
+    describe: (p) => `${p.action === 'grant' ? 'Grant' : 'Revoke'} Pro`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execSetPro,
+  },
+
+  /* ── users.moderate (allow/block only) ── */
+  'user.set_status': {
+    capability: 'users.moderate',
+    describe: (p) => `Set a user’s status to “${p.status}”`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execSetStatus,
+  },
+  'user.force_logout': {
+    capability: 'users.moderate',
+    describe: () => `Force-logout a user`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execForceLogout,
+  },
+  'user.terminate_session': {
+    capability: 'users.moderate',
+    describe: () => `End a user’s session`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execTerminateSession,
+  },
+  'user.terminate_all_sessions': {
+    capability: 'users.moderate',
+    describe: () => `End all of a user’s sessions`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execTerminateAllSessions,
+  },
+
+  /* ── users.funds ── */
+  'user.set_withdrawal_disabled': {
+    capability: 'users.funds',
+    describe: (p) => `${p.disabled ? 'Disable' : 'Enable'} a user’s withdrawals`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execSetWithdrawalDisabled,
+  },
+  'user.set_frozen': {
+    capability: 'users.funds',
+    describe: (p) => `Freeze ${p.amountUsdt} USDT of a user’s balance`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execSetFrozen,
+  },
+
+  /* ── lotteries.lifecycle (on-chain) ── */
+  'lottery.draw': {
+    capability: 'lotteries.lifecycle',
+    describe: () => `Force the on-chain draw + payouts`,
+    target: (p) => ({ type: 'lottery', id: p.lotteryId }),
+    execute: execLotteryDraw,
+  },
+  'lottery.cancel': {
+    capability: 'lotteries.lifecycle',
+    describe: () => `Cancel a lottery`,
+    target: (p) => ({ type: 'lottery', id: p.lotteryId }),
+    execute: execLotteryCancel,
+  },
+
+  /* ── finance.settings ── */
+  'finance.generate_wallet': {
+    capability: 'finance.settings',
+    describe: (p) => `Generate a new ${p.role === 'gas' ? 'gas' : 'platform-fee'} wallet`,
+    execute: execGenerateWallet,
+  },
+  'finance.set_active_wallet': {
+    capability: 'finance.settings',
+    describe: (p) => `Set the active ${p.role === 'gas' ? 'gas' : 'platform-fee'} wallet`,
+    execute: execSetActiveWallet,
+  },
+  'finance.delete_wallet': {
+    capability: 'finance.settings',
+    describe: (p) => `Delete a ${p.role === 'gas' ? 'gas' : 'platform-fee'} wallet`,
+    execute: execDeleteWallet,
+  },
+  'finance.sweep': {
+    capability: 'finance.settings',
+    describe: (p) => `Sweep ${p.amountUsdt != null ? p.amountUsdt + ' USDT' : 'collected fees'} to cold storage`,
+    execute: execSweepNow,
+  },
+  'finance.gas_topup': {
+    capability: 'finance.settings',
+    describe: (p) => `Top up ${p.amountTrx} TRX of gas`,
+    execute: execGasTopup,
+  },
+  'finance.save_settings': {
+    capability: 'finance.settings',
+    describe: () => `Update finance settings`,
+    execute: execSaveSettings,
   },
 }
 

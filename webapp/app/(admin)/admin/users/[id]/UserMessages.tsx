@@ -18,6 +18,7 @@ export default function UserMessages({ userId, conversations }: { userId: string
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
 
   const [openId, setOpenId] = useState<string | null>(null)
   const [thread, setThread] = useState<AdminMessage[]>([])
@@ -26,11 +27,13 @@ export default function UserMessages({ userId, conversations }: { userId: string
   const send = async () => {
     const body = text.trim()
     if (!body) return
-    setSending(true); setErr(null)
+    setSending(true); setErr(null); setOk(null)
     try {
       const r = await adminMessageUser(userId, body)
       if (!r.ok) { setErr(r.error); return }
-      setText(''); router.refresh()
+      setText('')
+      if (r.pending) { setOk('Submitted for approval — a senior admin will review it.'); return }
+      router.refresh()
     } finally { setSending(false) }
   }
 
@@ -62,6 +65,7 @@ export default function UserMessages({ userId, conversations }: { userId: string
         </button>
       </div>
       {err && <div className="adm-err" style={{ marginBottom: '.7rem' }}>{err}</div>}
+      {ok && <div className="adm-ok" style={{ marginBottom: '.7rem' }}>{ok}</div>}
 
       {conversations.length === 0 ? (
         <div className="adm-empty">No conversations yet</div>

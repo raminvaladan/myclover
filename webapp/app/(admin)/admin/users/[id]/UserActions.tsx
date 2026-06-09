@@ -36,15 +36,19 @@ export default function UserActions(props: Props) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [link, setLink] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
 
-  const close = () => { if (!busy) { setOpen(null); setErr(null); setLink(null) } }
+  const close = () => { if (!busy) { setOpen(null); setErr(null); setLink(null); setPending(false) } }
 
-  // run an action, refresh on success, surface errors
+  // run an action, refresh on success, surface errors. When the caller only has `approval` rights
+  // the action returns { ok, pending } — nothing changed yet, so we swap the modal for a
+  // "submitted for approval" panel instead of refreshing/closing.
   const run = async (fn: () => Promise<ActionResult>, opts: { keepOpen?: boolean } = {}) => {
-    setBusy(true); setErr(null)
+    setBusy(true); setErr(null); setPending(false)
     try {
       const r = await fn()
       if (!r.ok) { setErr(r.error); return }
+      if (r.pending) { setPending(true); return }
       if (r.link) setLink(r.link)
       router.refresh()
       if (!opts.keepOpen) setOpen(null)
@@ -88,6 +92,7 @@ export default function UserActions(props: Props) {
       {open && (
         <div className="adm-modal-overlay" onMouseDown={close}>
           <div className="adm-modal" onMouseDown={(e) => e.stopPropagation()}>
+            {pending ? <PendingPanel onClose={close} /> : <>
             {open === 'profile' && <ProfileForm {...props} run={run} busy={busy} err={err} />}
             {open === 'username' && <UsernameForm {...props} run={run} busy={busy} err={err} />}
             {open === 'email' && <EmailForm {...props} run={run} busy={busy} err={err} />}
@@ -101,6 +106,7 @@ export default function UserActions(props: Props) {
             {open === 'withdraw' && <WithdrawForm {...props} run={run} busy={busy} err={err} />}
             {open === 'freeze' && <FreezeForm {...props} run={run} busy={busy} err={err} />}
             {open === 'logout' && <LogoutForm {...props} run={run} busy={busy} err={err} />}
+            </>}
             <button className="adm-modal-x" onClick={close} aria-label="Close">×</button>
           </div>
         </div>
@@ -125,6 +131,16 @@ const Foot = ({ busy, label, onSave, danger }: { busy: boolean; label: string; o
       {busy ? 'Working…' : label}
     </button>
   </div>
+)
+
+// Shown after an action that the admin can only REQUEST (capability = approval): it was queued,
+// not applied, so a senior admin must review it first.
+const PendingPanel = ({ onClose }: { onClose: () => void }) => (
+  <>
+    <Head title="Submitted for approval" sub="You don’t have direct permission for this, so it was sent to a senior admin to review." />
+    <div className="adm-ok">Request queued — you’ll be notified once it’s approved or declined.</div>
+    <div className="adm-modal-foot"><button className="adm-btn primary" onClick={onClose}>Done</button></div>
+  </>
 )
 
 /* ── forms ── */

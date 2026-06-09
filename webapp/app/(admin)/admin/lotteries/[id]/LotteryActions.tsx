@@ -31,6 +31,7 @@ export default function LotteryActions(props: Props) {
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
   const [edit, setEdit] = useState(false)
 
   const [title, setTitle] = useState(props.title)
@@ -39,10 +40,12 @@ export default function LotteryActions(props: Props) {
   const [ends, setEnds] = useState(toLocalInput(props.endsAt))
 
   const run = async (key: string, fn: () => Promise<ActionResult>, onOk?: () => void) => {
-    setBusy(key); setErr(null)
+    setBusy(key); setErr(null); setOk(null)
     try {
       const r = await fn()
       if (!r.ok) { setErr(r.error); return }
+      // approval-level admin: queued, not applied — close any modal and surface the pending notice
+      if (r.pending) { onOk?.(); setOk('Submitted for approval — a senior admin will review it.'); return }
       onOk?.(); router.refresh()
     } catch (e: any) { setErr(e?.message || 'Failed') } finally { setBusy(null) }
   }
@@ -51,7 +54,7 @@ export default function LotteryActions(props: Props) {
     <>
       <div className="adm-actbar">
         <span className="adm-actbar-l">Manage</span>
-        <button className="adm-actbtn" onClick={() => setEdit(true)}>Edit details</button>
+        <button className="adm-actbtn" onClick={() => { setErr(null); setOk(null); setEdit(true) }}>Edit details</button>
         <button className="adm-actbtn" disabled={!!busy}
           onClick={() => run('pin', () => adminSetLotteryPinned(props.lotteryId, !props.pinned))}>
           {props.pinned ? '📌 Unpin from top' : '📌 Pin to top'}
@@ -86,6 +89,7 @@ export default function LotteryActions(props: Props) {
         </div>
       )}
       {err && !edit && <div className="adm-err adm-mb">{err}</div>}
+      {ok && !edit && <div className="adm-ok adm-mb">{ok}</div>}
 
       {edit && (
         <div className="adm-modal-overlay" onMouseDown={() => !busy && setEdit(false)}>

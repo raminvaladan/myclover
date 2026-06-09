@@ -31,23 +31,29 @@ export default function CommentsTable({ rows }: { rows: CommentRow[] }) {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [banUser, setBanUser] = useState<{ id: string; name: string } | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
+
+  const PENDING_TEXT = 'Submitted for approval — a senior admin will review it.'
 
   const toggleOne = (c: CommentRow) => {
-    setBusy(c.id); setErr(null)
+    setBusy(c.id); setErr(null); setOk(null)
     start(async () => {
       const r = await adminSetCommentDeleted(c.id, !c.deleted)
       setBusy(null)
-      if (!r.ok) setErr(r.error); else router.refresh()
+      if (!r.ok) setErr(r.error)
+      else if (r.pending) setOk(PENDING_TEXT)
+      else router.refresh()
     })
   }
 
   const bulk = (deleted: boolean) => {
     const ids = Array.from(sel)
     if (!ids.length) return
-    setErr(null)
+    setErr(null); setOk(null)
     start(async () => {
       const r = await adminBulkSetCommentsDeleted(ids, deleted)
       if (!r.ok) setErr(r.error)
+      else if (r.pending) { setSel(new Set()); setOk(PENDING_TEXT) }
       else { setSel(new Set()); router.refresh() }
     })
   }
@@ -65,6 +71,7 @@ export default function CommentsTable({ rows }: { rows: CommentRow[] }) {
   return (
     <>
       {err && <div className="adm-err adm-mb">{err}</div>}
+      {ok && <div className="adm-ok adm-mb">{ok}</div>}
 
       {sel.size > 0 && (
         <div className="adm-bulkbar">

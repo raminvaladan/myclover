@@ -1,8 +1,9 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { requireAdmin } from '@/lib/admin/guard'
+import { getAdminContext } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { can } from './capabilities'
 import { toNetworkCode, type NetworkCode } from '@/lib/network'
 
 /**
@@ -17,7 +18,10 @@ import { toNetworkCode, type NetworkCode } from '@/lib/network'
 export type ActionResult = { ok: true; network: NetworkCode } | { ok: false; error: string }
 
 export async function setActiveNetwork(code: NetworkCode, confirm = ''): Promise<ActionResult> {
-  const admin = await requireAdmin()
+  // system.network is owner-only and run-now (never queued for approval): switching to real funds
+  // is too consequential to delegate. Non-owners never hold this capability (it's ownerOnly).
+  const { admin, access } = await getAdminContext()
+  if (!can(access, 'system.network')) return { ok: false, error: 'Only the platform owner can switch networks.' }
   if (code !== 'nile' && code !== 'mainnet') return { ok: false, error: 'Invalid network' }
   if (code === 'mainnet' && confirm.trim().toUpperCase() !== 'MAINNET') {
     return { ok: false, error: 'Type MAINNET to confirm switching to real funds.' }

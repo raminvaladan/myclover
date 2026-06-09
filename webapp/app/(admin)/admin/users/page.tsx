@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { listUsers, type UserRow } from '@/lib/admin/users'
+import { requireCapability } from '@/lib/admin/guard'
 import { num, usdt, fmtDate, ago } from '../ui'
 import UsersToolbar from './UsersToolbar'
 import CountryTag from '@/components/CountryTag'
@@ -22,6 +23,7 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>
 }) {
+  await requireCapability('users.view')
   const sp = await searchParams
   const page = Math.max(1, Number(sp.page || 1) || 1)
   const { rows, total, perPage, counts } = await listUsers({

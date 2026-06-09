@@ -29,9 +29,10 @@ export default function EditLottery({ lotteryId, creatorId, title, ticketPriceUs
   const [ends, setEnds] = useState(toLocalInput(endsAt))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
 
   const save = async () => {
-    setBusy(true); setErr(null)
+    setBusy(true); setErr(null); setOk(null)
     try {
       const r = await adminUpdateLottery(lotteryId, creatorId, {
         title: t,
@@ -39,6 +40,7 @@ export default function EditLottery({ lotteryId, creatorId, title, ticketPriceUs
         endsAt: ends ? ends : null,
       })
       if (!r.ok) { setErr(r.error); return }
+      if (r.pending) { setOk('Submitted for approval — a senior admin will review it.'); return }
       setOpen(false); router.refresh()
     } catch (e: any) {
       setErr(e?.message || 'Failed')
@@ -47,7 +49,7 @@ export default function EditLottery({ lotteryId, creatorId, title, ticketPriceUs
 
   return (
     <>
-      <button className="adm-rowbtn" onClick={() => setOpen(true)}>Edit</button>
+      <button className="adm-rowbtn" onClick={() => { setErr(null); setOk(null); setOpen(true) }}>Edit</button>
       {open && (
         <div className="adm-modal-overlay" onMouseDown={() => !busy && setOpen(false)}>
           <div className="adm-modal" onMouseDown={(e) => e.stopPropagation()}>
@@ -59,9 +61,10 @@ export default function EditLottery({ lotteryId, creatorId, title, ticketPriceUs
             <label className="adm-field"><span>Draw / end time (leave empty for none)</span>
               <input className="adm-input" type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>
             {err && <div className="adm-err">{err}</div>}
+            {ok && <div className="adm-ok">{ok}</div>}
             <div className="adm-modal-foot">
-              <button className="adm-btn ghost" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
-              <button className="adm-btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+              <button className="adm-btn ghost" disabled={busy} onClick={() => setOpen(false)}>{ok ? 'Close' : 'Cancel'}</button>
+              {!ok && <button className="adm-btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>}
             </div>
             <button className="adm-modal-x" onClick={() => !busy && setOpen(false)} aria-label="Close">×</button>
           </div>

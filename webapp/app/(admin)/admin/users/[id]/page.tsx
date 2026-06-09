@@ -8,6 +8,7 @@ import UserMessages from './UserMessages'
 import UserSessions from './UserSessions'
 import EditLottery from './EditLottery'
 import CountryTag from '@/components/CountryTag'
+import { requireCapability } from '@/lib/admin/guard'
 import { getActiveNetworkCode } from '@/lib/admin/network'
 import { explorerTxUrl } from '@/lib/network'
 
@@ -23,6 +24,7 @@ function Stat({ label, value, unit, gold }: { label: string; value: string; unit
 }
 
 export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
+  await requireCapability('users.view')
   const { id } = await params
   const [d, sessions] = await Promise.all([getUserDetail(id), getUserSessions(id).catch(() => [])])
   const net = await getActiveNetworkCode()

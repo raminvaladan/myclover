@@ -1,9 +1,11 @@
 import { getActiveNetwork } from '@/lib/admin/network'
+import { requireCapability } from '@/lib/admin/guard'
 import NetworkClient from './NetworkClient'
 
 export const dynamic = 'force-dynamic'
 
 export default async function NetworkPage() {
+  await requireCapability('system.network') // owner-only (ownerOnly capability → only the owner passes)
   const net = await getActiveNetwork(true)
 
   return (

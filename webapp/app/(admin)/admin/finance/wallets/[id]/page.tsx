@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getWalletLedger, type WalletRole } from '@/lib/admin/finance'
+import { requireCapability } from '@/lib/admin/guard'
 import { usdt, num, fmtDateTime } from '../../../ui'
 
 export const dynamic = 'force-dynamic'
@@ -15,6 +16,7 @@ const amt = (n: number, currency: string) =>
   currency === 'TRX' ? `${num(Math.round(n))} TRX` : `${usdt(n)} USDT`
 
 export default async function WalletDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireCapability('finance.view')
   const { id } = await params
   const data = await getWalletLedger(id)
   if (!data) notFound()

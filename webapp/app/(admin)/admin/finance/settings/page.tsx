@@ -1,10 +1,17 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { getSettings, getPlatformWallets } from '@/lib/admin/finance'
+import { requireCapability } from '@/lib/admin/guard'
+import { canSee } from '@/lib/admin/capabilities'
 import SettingsClient from './SettingsClient'
 
 export const dynamic = 'force-dynamic'
 
 export default async function FinanceSettingsPage() {
+  // need finance.view to open the section, and at least `approval` on finance.settings to use the
+  // form (block ⇒ bounce back to the read-only finance overview).
+  const { access } = await requireCapability('finance.view')
+  if (!canSee(access, 'finance.settings')) redirect('/admin/finance')
   const [settings, wallets] = await Promise.all([getSettings(), getPlatformWallets()])
 
   const lite = wallets.map((w) => ({

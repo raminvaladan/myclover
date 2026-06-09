@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getPlatformWallets, getSettings, computeAlerts, getAccounting, type WalletRole } from '@/lib/admin/finance'
+import { requireCapability } from '@/lib/admin/guard'
 import { usdt, num } from '../ui'
 
 export const dynamic = 'force-dynamic'
@@ -11,6 +12,7 @@ const ROLE_LABEL: Record<WalletRole, string> = {
 }
 
 export default async function FinancePage() {
+  await requireCapability('finance.view')
   const [wallets, settings, acct] = await Promise.all([
     getPlatformWallets(),
     getSettings(),

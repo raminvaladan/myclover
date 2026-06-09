@@ -72,4 +72,18 @@ export class AlertsService {
       this.logger.warn(`admin_run_alert_checks threw: ${e}`)
     }
   }
+
+  /**
+   * Expire stale RBAC approval requests: pending rows past their deadline → 'expired' (never
+   * auto-run), and rows stuck 'executing' after a crash → 'failed' for manual review. Piggybacks
+   * on the alert scheduler so the approval queue can't fill up with zombie rows. Best-effort.
+   */
+  async expireStaleRequests(): Promise<void> {
+    try {
+      const { error } = await this.supabase.rpc('expire_stale_action_requests')
+      if (error) this.logger.warn(`expire_stale_action_requests failed: ${error.message}`)
+    } catch (e) {
+      this.logger.warn(`expire_stale_action_requests threw: ${e}`)
+    }
+  }
 }
