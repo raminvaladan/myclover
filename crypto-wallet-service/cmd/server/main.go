@@ -141,10 +141,22 @@ func main() {
 	handler := handlers.NewAuthHandler(cfg, walletService, txService, blockchainService, logger)
 	handler.WithNotificationService(notifSvc)
 
-	r := router.Setup(cfg, handler, logger)
+	// Fail-safe network guard (network switcher): the service binds to cfg.Tron.Network at
+	// startup; if an admin flips the active network while it runs, the guard detects the
+	// mismatch and the HTTP layer blocks on-chain ops until this service is restarted —
+	// so it never serves the wrong (e.g. testnet) network's balances or moves funds there.
+	netGuard := service.NewNetworkGuard(cfg.Tron.Network, func(c context.Context) (string, error) {
+		if db == nil {
+			return "", nil
+		}
+		return postgres.LoadActiveNetwork(c, db)
+	}, logger)
+
+	r := router.Setup(cfg, handler, netGuard, logger)
 
 	ctx, cancelWorkers := context.WithCancel(context.Background())
 	workerMgr.Start(ctx)
+	netGuard.Start(ctx)
 	logger.Info("background workers started")
 
 	port := cfg.Server.Port

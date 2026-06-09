@@ -8,7 +8,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func Setup(cfg *config.Config, handler *handlers.AuthHandler, logger *zap.Logger) *gin.Engine {
+func Setup(cfg *config.Config, handler *handlers.AuthHandler, guard middleware.NetworkChecker, logger *zap.Logger) *gin.Engine {
 	if cfg.Server.Mode == "release" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -21,6 +21,10 @@ func Setup(cfg *config.Config, handler *handlers.AuthHandler, logger *zap.Logger
 	// Health — public
 	r.GET("/health", handler.Health)
 
+	// Fail-safe network guard: blocks on-chain ops while the platform's active network
+	// differs from the one this service bound to at startup (switch pending a restart).
+	netGuard := middleware.NetworkGuardMiddleware(guard)
+
 	// همه API routes نیاز به internal key دارن
 	api := r.Group("/api/v1")
 	api.Use(middleware.InternalAuthMiddleware(logger))
@@ -30,9 +34,9 @@ func Setup(cfg *config.Config, handler *handlers.AuthHandler, logger *zap.Logger
 			wallets.POST("", handler.CreateWallet)
 			wallets.POST("/import", handler.ImportWallet)
 			wallets.GET("", handler.ListWallets)
-			wallets.GET("/:id/balance", handler.GetWalletBalance)
-			wallets.GET("/address/:address/balance", handler.GetAddressBalance)
-			wallets.GET("/address/:address/trx-transactions", handler.GetAddressTRXTransactions)
+			wallets.GET("/:id/balance", netGuard, handler.GetWalletBalance)
+			wallets.GET("/address/:address/balance", netGuard, handler.GetAddressBalance)
+			wallets.GET("/address/:address/trx-transactions", netGuard, handler.GetAddressTRXTransactions)
 		}
 
 		txs := api.Group("/transactions")
@@ -41,12 +45,12 @@ func Setup(cfg *config.Config, handler *handlers.AuthHandler, logger *zap.Logger
 			txs.GET("/:id", handler.GetTransaction)
 		}
 
-		// Transfer endpoints
+		// Transfer endpoints — guarded: never move funds on the wrong network.
 		transfer := api.Group("/transfer")
 		{
-			transfer.POST("/check-balance", handler.HandleCheckBalance)
-			transfer.POST("/usdt", handler.HandleTransferUSDT)
-			transfer.POST("/trx", handler.HandleTransferTRX)
+			transfer.POST("/check-balance", netGuard, handler.HandleCheckBalance)
+			transfer.POST("/usdt", netGuard, handler.HandleTransferUSDT)
+			transfer.POST("/trx", netGuard, handler.HandleTransferTRX)
 		}
 	}
 
