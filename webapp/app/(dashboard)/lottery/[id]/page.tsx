@@ -10,6 +10,7 @@ import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
 import { proUsernameSet } from '@/lib/pro'
+import { explorerTxUrl, networkFromDbValue } from '@/lib/network'
 import { QRCodeSVG } from 'qrcode.react'
 
 const USDT_ICON = '/icons/usdt.png'
@@ -95,6 +96,7 @@ interface LotteryWalletData {
   trx_balance: number
   transactions: OnChainTx[]
   unique_participants: number
+  network?: string
 }
 
 interface LotteryWinner {
@@ -367,6 +369,7 @@ export default function LotteryDetailPage() {
   // the expected shape — fall back to DB values rather than crashing the page.
   const usdtBal = typeof walletData?.usdt_balance === 'number' ? walletData.usdt_balance : null
   const txs = Array.isArray(walletData?.transactions) ? walletData.transactions : []
+  const chainNet = networkFromDbValue(walletData?.network)
   const participants = typeof walletData?.unique_participants === 'number' ? walletData.unique_participants : null
   const collected = usdtBal != null ? usdtBal : lottery ? lottery.total_collected / 1_000_000 : 0
   const prizePool = lottery ? collected * (lottery.winners_percent / 100) : 0
@@ -862,7 +865,7 @@ export default function LotteryDetailPage() {
                         </span>
                       </div>
                       {w.tx_hash && (
-                        <a href={`https://nile.tronscan.org/#/transaction/${w.tx_hash}`} target="_blank" rel="noopener noreferrer"
+                        <a href={explorerTxUrl(w.tx_hash, chainNet)} target="_blank" rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-mono mt-1 hover:underline"
                           style={{ color: 'rgba(255,255,255,0.42)' }}>
                           {w.tx_hash.slice(0, 8)}...{w.tx_hash.slice(-6)} <span style={{ fontSize: 10 }}>↗</span>
@@ -914,7 +917,7 @@ export default function LotteryDetailPage() {
           ) : (
             txs.map((tx, i) => (
               <a key={tx.tx_hash}
-                href={`https://nile.tronscan.org/#/transaction/${tx.tx_hash}`}
+                href={explorerTxUrl(tx.tx_hash, chainNet)}
                 target="_blank" rel="noopener noreferrer"
                 className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
                 style={{ borderBottom: i < txs.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>

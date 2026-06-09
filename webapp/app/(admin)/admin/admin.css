@@ -644,3 +644,51 @@ select.adm-input { cursor:pointer }
 @media (max-width:1100px) { .mon-gauges { grid-template-columns:repeat(2,1fr) } .mon-checks { grid-template-columns:1fr } }
 @media (max-width:900px)  { .mon-hero-meta { display:none } }
 @media (max-width:560px)  { .mon-gauges { grid-template-columns:1fr 1fr } .mon-hero-txt h2 { font-size:1.25rem } }
+
+/* ════════════════════════════════════════════════════════════════
+   Network switcher (/admin/network) — testnet=gold, mainnet=green;
+   the switch-to-mainnet action itself is danger-styled (real money).
+   ════════════════════════════════════════════════════════════════ */
+.net-pill { display:inline-flex; align-items:center; gap:.4rem; font-size:.8rem; font-weight:700; padding:.4rem .8rem; border-radius:999px; white-space:nowrap }
+.net-pill.testnet { color:var(--gold); background:rgba(199,146,38,.14); border:1px solid rgba(199,146,38,.35) }
+.net-pill.mainnet { color:var(--gr2); background:rgba(46,107,80,.12); border:1px solid rgba(46,107,80,.35) }
+
+.net-cards { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.3rem }
+.net-card { --nc:var(--muted); background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:1.2rem 1.3rem; display:flex; flex-direction:column }
+.net-card.testnet { --nc:#C79226 }
+.net-card.mainnet { --nc:#2E6B50 }
+.net-card.active { border-color:var(--nc); box-shadow:0 0 0 3px color-mix(in srgb, var(--nc) 14%, transparent) }
+.net-card-top { display:flex; align-items:center; gap:.7rem; margin-bottom:1rem }
+.net-card-ic { width:42px; height:42px; border-radius:12px; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:var(--nc); background:color-mix(in srgb, var(--nc) 13%, transparent) }
+.net-card-ic svg { width:22px; height:22px }
+.net-card-h { flex:1; min-width:0 }
+.net-card-h b { display:block; font-size:1.05rem; font-weight:700; color:var(--txt) }
+.net-card-h span { font-size:.74rem; color:var(--muted) }
+.net-active-badge { font-size:.66rem; font-weight:700; letter-spacing:.04em; color:var(--nc); background:color-mix(in srgb, var(--nc) 13%, transparent); border-radius:7px; padding:.25rem .5rem; white-space:nowrap }
+.net-card-facts { display:flex; flex-direction:column; gap:.45rem; margin:0 0 1rem; padding:.7rem .85rem; background:var(--iv); border:1px solid var(--bd); border-radius:11px }
+.net-card-facts div { display:flex; align-items:center; justify-content:space-between; gap:1rem; font-size:.78rem }
+.net-card-facts dt { color:var(--hint) }
+.net-card-facts dd { color:var(--txt); font-weight:500 }
+.net-card-facts dd.mono { font-family:ui-monospace,Menlo,monospace; font-size:.74rem }
+.net-switch { margin-top:auto; height:42px; border-radius:11px; border:1px solid var(--gr2); background:rgba(46,107,80,.06); color:var(--gr); font-family:inherit; font-size:.86rem; font-weight:600; cursor:pointer; transition:background .15s }
+.net-switch:hover:not(:disabled) { background:rgba(46,107,80,.12) }
+.net-switch:disabled { opacity:.5; cursor:default }
+.net-switch.danger { border-color:rgba(192,73,47,.45); background:rgba(192,73,47,.06); color:var(--err) }
+.net-switch.danger:hover:not(:disabled) { background:rgba(192,73,47,.12) }
+
+.net-confirm { background:var(--card); border:1px solid var(--bd); border-left:4px solid var(--gr2); border-radius:14px; padding:1.2rem 1.3rem; margin-bottom:1.3rem }
+.net-confirm.danger { border-left-color:var(--err) }
+.net-confirm h3 { font-family:var(--font-cormorant),serif; font-size:1.3rem; font-weight:600; color:var(--txt) }
+.net-confirm.danger h3 { color:var(--err) }
+.net-confirm > p { font-size:.85rem; color:var(--muted); margin-top:.3rem; line-height:1.5 }
+.net-runbook { margin:.9rem 0; padding:.7rem .9rem .7rem 1.9rem; background:var(--iv); border:1px solid var(--bd); border-radius:11px; display:flex; flex-direction:column; gap:.4rem }
+.net-runbook li { font-size:.8rem; color:var(--txt); line-height:1.45 }
+.net-runbook li b { color:var(--gr2); font-weight:600 }
+.net-confirm.danger .net-runbook li b { color:var(--err) }
+.net-confirm-field { display:block; margin:.8rem 0 }
+.net-confirm-field > span { display:block; font-size:.78rem; color:var(--muted); margin-bottom:.35rem }
+.net-confirm-field > span b { color:var(--err); font-weight:700; letter-spacing:.05em }
+.net-confirm-field .adm-input { max-width:240px; letter-spacing:.1em; font-weight:600; text-transform:uppercase }
+.net-confirm-foot { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem }
+
+@media (max-width:760px) { .net-cards { grid-template-columns:1fr } }

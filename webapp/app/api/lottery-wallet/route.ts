@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createTtlCache } from '@/lib/ttl-cache'
+import { getActiveNetwork } from '@/lib/admin/network'
+import type { NetworkConfig } from '@/lib/network'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
-const TRON_API = 'https://nile.trongrid.io'
-const TRON_KEY = '035e88c1-ff8c-4f77-a858-2dc1382314d7'
-const USDT_CONTRACT = 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf'
+const TRON_KEY = process.env.TRON_PRO_API_KEY || '035e88c1-ff8c-4f77-a858-2dc1382314d7'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,7 +21,7 @@ const supabaseAdmin = createClient(
 // that whole crowd into ~one upstream pass per TTL window. Pass ?refresh=1 to bypass.
 const cache = createTtlCache<any>(15_000)
 
-async function buildLotteryWallet(address: string) {
+async function buildLotteryWallet(address: string, net: NetworkConfig) {
   // ── 1) Balance from the Go wallet service (best-effort).
   let usdt_balance: number | null = null
   try {
@@ -39,7 +39,7 @@ async function buildLotteryWallet(address: string) {
   let rawTxs: any[] = []
   try {
     const txRes = await fetch(
-      `${TRON_API}/v1/accounts/${address}/transactions/trc20?contract_address=${USDT_CONTRACT}&limit=50&order_by=block_timestamp,desc`,
+      `${net.rpcUrl}/v1/accounts/${address}/transactions/trc20?contract_address=${net.usdtContract}&limit=50&order_by=block_timestamp,desc`,
       { headers: { 'TRON-PRO-API-KEY': TRON_KEY }, signal: AbortSignal.timeout(8000) }
     )
     if (txRes.ok) rawTxs = (await txRes.json())?.data ?? []
@@ -49,13 +49,13 @@ async function buildLotteryWallet(address: string) {
   //    USDT TRC-20 balance straight from TronGrid so it still shows.
   if (usdt_balance == null) {
     try {
-      const accRes = await fetch(`${TRON_API}/v1/accounts/${address}`,
+      const accRes = await fetch(`${net.rpcUrl}/v1/accounts/${address}`,
         { headers: { 'TRON-PRO-API-KEY': TRON_KEY }, signal: AbortSignal.timeout(6000) })
       if (accRes.ok) {
         const acc = await accRes.json()
         const trc20: any[] = acc?.data?.[0]?.trc20 ?? []
-        const entry = trc20.find((m: any) => USDT_CONTRACT in m)
-        if (entry) usdt_balance = parseInt(entry[USDT_CONTRACT] || '0') / 1_000_000
+        const entry = trc20.find((m: any) => net.usdtContract in m)
+        if (entry) usdt_balance = parseInt(entry[net.usdtContract] || '0') / 1_000_000
       }
     } catch { /* leave as null → 0 below */ }
   }
@@ -63,7 +63,7 @@ async function buildLotteryWallet(address: string) {
 
   // No transactions → return early with whatever balance we resolved.
   if (rawTxs.length === 0) {
-    return { address, usdt_balance, unique_participants: 0, transactions: [] }
+    return { address, usdt_balance, unique_participants: 0, transactions: [], network: net.code }
   }
 
   // ── username lookup for every from/to address ──
@@ -138,14 +138,15 @@ async function buildLotteryWallet(address: string) {
     rawTxs.filter((tx: any) => tx.to === address).map((tx: any) => tx.from)
   ).size
 
-  return { address, usdt_balance, unique_participants: uniqueParticipants, transactions }
+  return { address, usdt_balance, unique_participants: uniqueParticipants, transactions, network: net.code }
 }
 
 export async function GET(req: NextRequest) {
   const address = req.nextUrl.searchParams.get('address')
   if (!address) return NextResponse.json({ error: 'address required' }, { status: 400 })
 
+  const net = await getActiveNetwork()
   const fresh = req.nextUrl.searchParams.get('refresh') === '1'
-  const data = await cache.get(address, () => buildLotteryWallet(address), fresh)
+  const data = await cache.get(`${net.code}:${address}`, () => buildLotteryWallet(address, net), fresh)
   return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } })
 }

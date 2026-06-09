@@ -8,10 +8,10 @@ import UserMessages from './UserMessages'
 import UserSessions from './UserSessions'
 import EditLottery from './EditLottery'
 import CountryTag from '@/components/CountryTag'
+import { getActiveNetworkCode } from '@/lib/admin/network'
+import { explorerTxUrl } from '@/lib/network'
 
 export const dynamic = 'force-dynamic'
-
-const NILE = 'https://nile.tronscan.org/#/transaction/'
 
 function Stat({ label, value, unit, gold }: { label: string; value: string; unit?: string; gold?: boolean }) {
   return (
@@ -25,6 +25,7 @@ function Stat({ label, value, unit, gold }: { label: string; value: string; unit
 export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const [d, sessions] = await Promise.all([getUserDetail(id), getUserSessions(id).catch(() => [])])
+  const net = await getActiveNetworkCode()
   if (!d) notFound()
   const { user: u, wallet, stats, pro } = d
   const name = u.display_name || u.username || 'Unnamed'
@@ -218,7 +219,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
                   <td className="muted">{fmtDateTime(t.createdAt)}</td>
                   <td>
                     {t.txHash && !t.txHash.includes('_')
-                      ? <a className="adm-tlink mono" href={`${NILE}${t.txHash}`} target="_blank" rel="noreferrer">{t.txHash.slice(0, 8)}…</a>
+                      ? <a className="adm-tlink mono" href={explorerTxUrl(t.txHash, net)} target="_blank" rel="noreferrer">{t.txHash.slice(0, 8)}…</a>
                       : <span className="muted mono">{t.txHash ? t.txHash.slice(0, 8) + '…' : '—'}</span>}
                   </td>
                 </tr>

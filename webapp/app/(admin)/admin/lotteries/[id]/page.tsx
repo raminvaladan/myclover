@@ -4,10 +4,10 @@ import { getLotteryDetail } from '@/lib/admin/lotteries'
 import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
 import LotteryActions from './LotteryActions'
 import LotteryComments from './LotteryComments'
+import { getActiveNetworkCode } from '@/lib/admin/network'
+import { explorerTxUrl } from '@/lib/network'
 
 export const dynamic = 'force-dynamic'
-
-const NILE = 'https://nile.tronscan.org/#/transaction/'
 
 function Stat({ label, value, unit, gold }: { label: string; value: string; unit?: string; gold?: boolean }) {
   return (
@@ -21,6 +21,7 @@ function Stat({ label, value, unit, gold }: { label: string; value: string; unit
 export default async function AdminLotteryDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const d = await getLotteryDetail(id)
+  const net = await getActiveNetworkCode()
   if (!d) notFound()
 
   const bal = d.money.wallet.balance
@@ -214,7 +215,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
                     <td style={{ textTransform: 'capitalize' }}>{t.type.replace(/_/g, ' ')}</td>
                     <td className="num">{usdt(t.usdt)} <span className="muted">{t.currency}</span></td>
                     <td>{t.txHash && !t.txHash.includes('_')
-                      ? <a className="adm-tlink mono" href={`${NILE}${t.txHash}`} target="_blank" rel="noreferrer">{t.txHash.slice(0, 8)}…</a>
+                      ? <a className="adm-tlink mono" href={explorerTxUrl(t.txHash, net)} target="_blank" rel="noreferrer">{t.txHash.slice(0, 8)}…</a>
                       : <span className="muted">—</span>}</td>
                   </tr>
                 ))}
