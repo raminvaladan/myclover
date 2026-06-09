@@ -188,10 +188,21 @@ export default function DashboardPage() {
     const { data: { user: authUser } } = await supabase.auth.getUser()
     if (!authUser) { router.push('/login'); return }
     setAuthUserId(authUser.id)
+    // Scope the activity feed to the platform's ACTIVE network so it matches the on-chain
+    // balance (which follows the active network via the wallet service). Switching back to
+    // testnet restores the testnet feed — nothing is deleted. Falls back to "no filter" if
+    // the flag can't be read, so a glitch never hides the user's history.
+    const activeNetDb: string | null = await fetch('/api/active-network')
+      .then(r => r.json()).then(d => (d?.dbValue as string) ?? null).catch(() => null)
+    let txQuery = supabase
+      .from('transactions')
+      .select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network')
+      .eq('user_id', authUser.id)
+    if (activeNetDb) txQuery = txQuery.eq('network', activeNetDb)
     const [{ data: userData }, { data: walletData }, { data: txData }, { data: ticketRows }] = await Promise.all([
       supabase.from('users').select('username,email,referral_code,role,points,total_referrals,display_name,bio,avatar_url,username_changed_at,created_at,followers_count,following_count,creator_verified_at').eq('id', authUser.id).single(),
       supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true).maybeSingle(),
-      supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
+      txQuery.order('created_at', { ascending: false }).limit(20),
       supabase.from('lottery_tickets').select('lottery_id').eq('user_id', authUser.id),
     ])
     setProfile(userData)

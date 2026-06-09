@@ -232,7 +232,7 @@ func (s *AddressMonitor) processTransfer(ctx context.Context, addr string, tr tr
 		Amount:        amountSun,
 		Fee:           0,
 		Currency:      "USDT",
-		Network:       "tron_nile",
+		Network:       networkEnum(s.blockchain.cfg.Tron.Network),
 		FromAddress:   tr.From,
 		ToAddress:     addr,
 		TxHash:        tr.TransactionID,

@@ -68,6 +68,28 @@ type TronConfig struct {
 const MainnetUSDTContract = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
 const NileUSDTContract = "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf"
 
+// TronGrid full-node endpoints per network (mirror pkg/tron's constants).
+const MainnetRPCURL = "https://api.trongrid.io"
+const NileRPCURL = "https://nile.trongrid.io"
+
+// ApplyNetwork overrides the TRON node + USDT contract + network label to match the
+// given network code ("nile" | "mainnet"). The wallet service calls this at startup
+// with the admin flag (platform_settings.current_network) so flipping the network on
+// /admin/network takes effect on this service's next restart. APIKey + Confirmations
+// are preserved.
+func (c *Config) ApplyNetwork(network string) {
+	switch network {
+	case "mainnet":
+		c.Tron.Network = "mainnet"
+		c.Tron.RPCURL = MainnetRPCURL
+		c.Tron.USDTContract = MainnetUSDTContract
+	default:
+		c.Tron.Network = "nile"
+		c.Tron.RPCURL = NileRPCURL
+		c.Tron.USDTContract = NileUSDTContract
+	}
+}
+
 // Load reads configuration from config.yaml and environment variables.
 func Load() *Config {
 	viper.SetConfigName("config")

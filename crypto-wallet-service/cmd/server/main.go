@@ -94,6 +94,34 @@ func main() {
 	}
 	// ─────────────────────────────────────────────────────────────────────────
 
+	// ── Active TRON network from the admin flag (network switcher, Phase 3) ───
+	// The platform's network is chosen by the admin on /admin/network and stored in
+	// platform_settings.current_network. The TRON client binds at startup, so we read
+	// the flag here and override the config.yaml defaults (node / USDT contract /
+	// network label) — a switch therefore takes effect on this service's next restart.
+	if db != nil {
+		netCtx, netCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		activeNet, nerr := postgres.LoadActiveNetwork(netCtx, db)
+		netCancel()
+		switch {
+		case nerr != nil:
+			logger.Warn("could not read current_network flag — using config.yaml network", zap.Error(nerr))
+		case activeNet == "":
+			logger.Info("current_network flag not set — using config.yaml network", zap.String("network", cfg.Tron.Network))
+		default:
+			if activeNet != cfg.Tron.Network {
+				logger.Warn("TRON network overridden by admin flag",
+					zap.String("from", cfg.Tron.Network), zap.String("to", activeNet))
+			}
+			cfg.ApplyNetwork(activeNet)
+			logger.Info("active TRON network resolved",
+				zap.String("network", cfg.Tron.Network),
+				zap.String("rpc_url", cfg.Tron.RPCURL),
+				zap.String("usdt_contract", cfg.Tron.USDTContract),
+			)
+		}
+	}
+
 	walletService := service.NewWalletService(cfg, logger)
 	txService := service.NewTransactionService(cfg, logger)
 	blockchainService := service.NewBlockchainService(cfg, logger)
