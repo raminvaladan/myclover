@@ -79,7 +79,8 @@ export interface PromotableUser {
  * input into a PostgREST filter string.
  */
 export async function searchPromotableUsers(query: string): Promise<PromotableUser[]> {
-  const q = query.trim().toLowerCase()
+  // tolerate a leading "@" (usernames are stored without it)
+  const q = query.trim().toLowerCase().replace(/^@+/, '')
   if (q.length < 2) return []
 
   const db = createAdminClient()

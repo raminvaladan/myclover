@@ -5,6 +5,7 @@ import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
 import LotteryActions from './LotteryActions'
 import LotteryComments from './LotteryComments'
 import { getActiveNetworkCode } from '@/lib/admin/network'
+import { requireCapability } from '@/lib/admin/guard'
 import { explorerTxUrl } from '@/lib/network'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,7 @@ function Stat({ label, value, unit, gold }: { label: string; value: string; unit
 
 export default async function AdminLotteryDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  await requireCapability('lotteries.view')
   const d = await getLotteryDetail(id)
   const net = await getActiveNetworkCode()
   if (!d) notFound()

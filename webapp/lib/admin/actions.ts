@@ -1,10 +1,10 @@
 'use server'
 
-import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient as createServerClient } from '@/lib/supabase/server'
+import { gateAction } from './gate'
 
 /**
  * MY CLOVER — admin user-management write actions.
@@ -17,7 +17,7 @@ import { createClient as createServerClient } from '@/lib/supabase/server'
  * `subscriptions` / auth.
  */
 
-export type ActionResult = { ok: true; link?: string; count?: number } | { ok: false; error: string }
+export type ActionResult = { ok: true; link?: string; count?: number; pending?: boolean } | { ok: false; error: string }
 
 const BUCKET = 'avatars'
 const AVATAR_MAX = 2 * 1024 * 1024
@@ -294,31 +294,7 @@ const oneOf = <T,>(v: T | T[] | null): T | null => Array.isArray(v) ? v[0] ?? nu
 
 /** Send a message from the admin to a user (find-or-create the 1:1 conversation). */
 export async function adminMessageUser(userId: string, bodyRaw: string): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const body = bodyRaw.trim()
-  if (!body) return { ok: false, error: 'Message is empty' }
-  if (body.length > 2000) return { ok: false, error: 'Message too long (max 2000 chars)' }
-  if (userId === admin.id) return { ok: false, error: 'Cannot message yourself' }
-
-  const db = createAdminClient()
-  const { data: existing } = await db.from('conversations').select('id')
-    .or(`and(participant1.eq.${admin.id},participant2.eq.${userId}),and(participant1.eq.${userId},participant2.eq.${admin.id})`)
-    .maybeSingle()
-
-  let convId = existing?.id
-  if (!convId) {
-    const { data: created, error } = await db.from('conversations')
-      .insert({ participant1: admin.id, participant2: userId }).select('id').single()
-    if (error) return { ok: false, error: error.message }
-    convId = created.id
-  }
-
-  const { error: msgErr } = await db.from('messages').insert({ conversation_id: convId, sender_id: admin.id, body })
-  if (msgErr) return { ok: false, error: msgErr.message }
-  await db.from('conversations').update({ last_message: body, last_message_at: new Date().toISOString() }).eq('id', convId)
-  await audit(admin.id, 'user.message_sent', userId, { conversationId: convId })
-  refresh(userId)
-  return { ok: true }
+  return gateAction('user.message', { userId, body: bodyRaw })
 }
 
 /** Read a full conversation thread (admin oversight of a user's DMs). */
@@ -345,56 +321,15 @@ export async function adminUpdateLottery(
   creatorId: string,
   fields: { title?: string; description?: string | null; ticketPriceUsdt?: number; endsAt?: string | null }
 ): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const patch: Record<string, unknown> = {}
-
-  if (fields.title !== undefined) {
-    const t = fields.title.trim()
-    if (!t) return { ok: false, error: 'Title cannot be empty' }
-    patch.title = t
-  }
-  if (fields.description !== undefined) patch.description = fields.description?.trim() || null
-  if (fields.ticketPriceUsdt !== undefined) {
-    if (isNaN(fields.ticketPriceUsdt) || fields.ticketPriceUsdt < 0) return { ok: false, error: 'Invalid ticket price' }
-    patch.ticket_price = Math.round(fields.ticketPriceUsdt * 1_000_000)
-  }
-  if (fields.endsAt !== undefined) {
-    if (fields.endsAt === null || fields.endsAt === '') patch.ends_at = null
-    else {
-      const d = new Date(fields.endsAt)
-      if (isNaN(d.getTime())) return { ok: false, error: 'Invalid date' }
-      patch.ends_at = d.toISOString()
-    }
-  }
-  if (Object.keys(patch).length === 0) return { ok: false, error: 'Nothing to update' }
-
-  const { error } = await createAdminClient().from('lotteries').update(patch).eq('id', lotteryId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, 'lottery.edit', lotteryId, patch, 'lottery')
-  refresh(creatorId)
-  refreshLottery(lotteryId)
-  return { ok: true }
+  return gateAction('lottery.edit', { lotteryId, creatorId, fields })
 }
 
 export async function adminSetLotteryPinned(lotteryId: string, pinned: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const { error } = await createAdminClient()
-    .from('lotteries')
-    .update({ pinned, pinned_at: pinned ? new Date().toISOString() : null })
-    .eq('id', lotteryId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, pinned ? 'lottery.pin' : 'lottery.unpin', lotteryId, {}, 'lottery')
-  refreshLottery(lotteryId)
-  return { ok: true }
+  return gateAction('lottery.set_pinned', { lotteryId, pinned })
 }
 
 export async function adminSetLotteryHidden(lotteryId: string, hidden: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const { error } = await createAdminClient().from('lotteries').update({ hidden }).eq('id', lotteryId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, hidden ? 'lottery.hide' : 'lottery.unhide', lotteryId, {}, 'lottery')
-  refreshLottery(lotteryId)
-  return { ok: true }
+  return gateAction('lottery.set_hidden', { lotteryId, hidden })
 }
 
 /* ── lifecycle (on-chain, delegated to the NestJS engine via admin endpoints) ── */
@@ -437,15 +372,7 @@ export async function adminCancelLottery(lotteryId: string): Promise<ActionResul
 /* ── comment moderation ── */
 
 export async function adminSetCommentDeleted(commentId: string, lotteryId: string, deleted: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const { error } = await createAdminClient()
-    .from('lottery_comments')
-    .update({ deleted_at: deleted ? new Date().toISOString() : null })
-    .eq('id', commentId)
-  if (error) return { ok: false, error: error.message }
-  await audit(admin.id, deleted ? 'comment.delete' : 'comment.restore', commentId, { lotteryId }, 'comment')
-  refreshLottery(lotteryId)
-  return { ok: true }
+  return gateAction('comment.set_deleted_in_lottery', { commentId, lotteryId, deleted })
 }
 
 /* ───────────────── broadcast / announcements ───────────────── */
@@ -455,49 +382,7 @@ export async function adminBroadcast(
   bodyRaw: string,
   audience: 'all' | 'active' | 'creators' | 'pro'
 ): Promise<ActionResult> {
-  const admin = await requireAdmin()
-  const title = titleRaw.trim()
-  const body = bodyRaw.trim()
-  if (!title) return { ok: false, error: 'Title is required' }
-  if (title.length > 120) return { ok: false, error: 'Title too long (max 120)' }
-  if (!body) return { ok: false, error: 'Message is required' }
-  if (body.length > 1000) return { ok: false, error: 'Message too long (max 1000)' }
-
-  const db = createAdminClient()
-
-  // resolve recipients by audience
-  let recips: { id: string }[] | null = null
-  let qErr: { message: string } | null = null
-  if (audience === 'pro') {
-    const r = await db.from('profiles').select('id').gt('pro_expires_at', new Date().toISOString())
-    recips = r.data; qErr = r.error
-  } else {
-    let q = db.from('users').select('id')
-    if (audience === 'active') q = q.eq('status', 'active')
-    else if (audience === 'creators') q = q.eq('role', 'creator')
-    const r = await q
-    recips = r.data; qErr = r.error
-  }
-  if (qErr) return { ok: false, error: qErr.message }
-
-  const ids = (recips || []).map((r) => r.id).filter((id) => id !== admin.id)
-  if (ids.length === 0) return { ok: false, error: 'No recipients match that audience' }
-
-  const broadcastId = randomUUID()
-  const rows = ids.map((uid) => ({
-    user_id: uid, type: 'admin_announcement' as const, title, body,
-    data: { broadcast_id: broadcastId, audience, by: admin.id },
-  }))
-
-  // insert in chunks so a large audience doesn't exceed payload limits
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error: insErr } = await db.from('notifications').insert(rows.slice(i, i + 500))
-    if (insErr) return { ok: false, error: insErr.message }
-  }
-
-  await audit(admin.id, 'broadcast.send', broadcastId, { audience, count: ids.length, title }, 'broadcast')
-  revalidatePath('/admin/broadcast')
-  return { ok: true, count: ids.length }
+  return gateAction('broadcast.send', { title: titleRaw, body: bodyRaw, audience })
 }
 
 /* ───────────────── admin alerts ───────────────── */

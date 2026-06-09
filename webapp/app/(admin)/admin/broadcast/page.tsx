@@ -1,10 +1,12 @@
 import { getAudienceCounts, listBroadcasts } from '@/lib/admin/broadcast'
+import { requireCapability } from '@/lib/admin/guard'
 import { num, fmtDateTime } from '../ui'
 import BroadcastForm from './BroadcastForm'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminBroadcastPage() {
+  await requireCapability('broadcast.send')
   const [counts, recent] = await Promise.all([getAudienceCounts(), listBroadcasts()])
 
   return (

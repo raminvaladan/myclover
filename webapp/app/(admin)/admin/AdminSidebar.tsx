@@ -24,6 +24,7 @@ const I = {
   external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
   lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
+  inbox: <><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
 }
 
 const Svg = ({ children }: { children: React.ReactNode }) => (
@@ -53,6 +54,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Audit log', icon: I.shield, href: '/admin/audit', cap: 'system.audit' },
   ] },
   { title: 'Access', items: [
+    { label: 'Approvals', icon: I.inbox, href: '/admin/approvals' },
     { label: 'Admin access', icon: I.lock, href: '/admin/access', cap: 'access.manage' },
   ] },
 ]
@@ -88,6 +90,27 @@ export default function AdminSidebar({ admin, access }: { admin: AdminUser; acce
     const ch = supabase
       .channel('side-alerts')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_alerts' }, load)
+      .subscribe()
+    return () => {
+      supabase.removeChannel(ch)
+    }
+  }, [])
+
+  // Live pending-approval badge — requesters see their own pending requests, approvers see all (RLS).
+  const [pendingReqs, setPendingReqs] = useState(0)
+  useEffect(() => {
+    const supabase = createClient()
+    const load = async () => {
+      const { count } = await supabase
+        .from('admin_action_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+      setPendingReqs(count || 0)
+    }
+    load()
+    const ch = supabase
+      .channel('side-approvals')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_action_requests' }, load)
       .subscribe()
     return () => {
       supabase.removeChannel(ch)
@@ -133,6 +156,9 @@ export default function AdminSidebar({ admin, access }: { admin: AdminUser; acce
                   <span>{it.label}</span>
                   {it.href === '/admin/alerts' && alerts.count > 0 && (
                     <span className={`adm-badge lvl-${alerts.level}`}>{alerts.count}</span>
+                  )}
+                  {it.href === '/admin/approvals' && pendingReqs > 0 && (
+                    <span className="adm-badge lvl-warn">{pendingReqs}</span>
                   )}
                 </a>
               ) : (

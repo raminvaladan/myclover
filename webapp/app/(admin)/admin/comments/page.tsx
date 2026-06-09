@@ -8,6 +8,7 @@ import CommentsModeration from './CommentsModeration'
 import CommentBans from './CommentBans'
 import CommentsToolbar from './CommentsToolbar'
 import CommentsTable from './CommentsTable'
+import { requireCapability } from '@/lib/admin/guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +27,7 @@ export default async function AdminCommentsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>
 }) {
+  await requireCapability('comments.view')
   const sp = await searchParams
   const page = Math.max(1, Number(sp.page || 1) || 1)
 

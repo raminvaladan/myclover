@@ -960,3 +960,39 @@ select.adm-input { cursor:pointer }
   .acc { grid-template-columns:1fr }
   .acc-roster { position:static }
 }
+
+/* ═══════════════════ Approvals queue ═══════════════════ */
+.apr { max-width:900px }
+.apr-tabs { display:flex; gap:.3rem; margin-bottom:1.1rem; border-bottom:1px solid var(--bd) }
+.apr-tab {
+  display:inline-flex; align-items:center; gap:.4rem; background:none; border:none; border-bottom:2px solid transparent;
+  padding:.5rem .75rem .7rem; margin-bottom:-1px; font-family:inherit; font-size:.88rem; font-weight:700; color:var(--muted); cursor:pointer;
+}
+.apr-tab:hover { color:var(--txt) }
+.apr-tab.on { color:var(--gr); border-bottom-color:var(--gr) }
+.apr-tab-n { font-size:.64rem; font-weight:800; background:var(--iv2); color:var(--muted); border-radius:20px; padding:.05rem .4rem; min-width:18px; text-align:center }
+.apr-tab.on .apr-tab-n { background:rgba(28,63,42,.12); color:var(--gr) }
+.apr-list { display:flex; flex-direction:column; gap:.7rem }
+.apr-card { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:.9rem 1.05rem }
+.apr-card-main { min-width:0; flex:1 }
+.apr-card-title { font-size:.95rem; font-weight:700; color:var(--txt); display:flex; align-items:center; gap:.5rem; flex-wrap:wrap }
+.apr-target { font-size:.76rem; font-weight:600; color:var(--gr2); background:var(--iv2); border-radius:6px; padding:.1rem .4rem }
+.apr-card-meta { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; font-size:.78rem; color:var(--muted); margin-top:.35rem }
+.apr-by b { color:var(--txt) }
+.apr-dot { color:var(--hint) }
+.apr-card-reason { font-size:.8rem; color:var(--muted); margin-top:.45rem; font-style:italic }
+.apr-card-reason.note { font-style:normal; color:var(--txt) }
+.apr-card-reason.err { font-style:normal; color:var(--err) }
+.apr-status { font-size:.66rem; font-weight:800; letter-spacing:.03em; padding:.12rem .5rem; border-radius:20px; text-transform:uppercase }
+.apr-status.pending { color:var(--gold); background:rgba(199,146,38,.12) }
+.apr-status.ok { color:var(--gr2); background:rgba(46,107,80,.12) }
+.apr-status.bad { color:var(--err); background:rgba(192,73,47,.1) }
+.apr-status.run { color:#2563eb; background:rgba(37,99,235,.1) }
+.apr-status.muted { color:var(--muted); background:var(--iv2) }
+.apr-actions { display:flex; align-items:center; gap:.4rem; flex-shrink:0 }
+.apr-reject-box { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; justify-content:flex-end }
+.apr-reject-box .adm-input { height:34px; min-width:180px }
+@media (max-width:640px) {
+  .apr-card { flex-direction:column }
+  .apr-actions { width:100%; justify-content:flex-end }
+}
