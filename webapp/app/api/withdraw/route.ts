@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient } from '@supabase/supabase-js'
+import { getActiveNetwork } from '@/lib/admin/network'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
@@ -98,6 +99,7 @@ export async function POST(req: NextRequest) {
   const transfer = await transferRes.json()
   const amountSun = Math.round(amount * 1_000_000)
   const balanceBeforeSun = Math.round((asset === 'USDT' ? balance.usdt_balance : balance.trx_balance) * 1_000_000)
+  const net = await getActiveNetwork() // stamp the row with the platform's active TRON network
 
   await supabaseAdmin.from('transactions').insert({
     user_id: user.id,
@@ -106,7 +108,7 @@ export async function POST(req: NextRequest) {
     status: 'completed',
     amount: amountSun,
     currency: asset,
-    network: 'tron_nile',
+    network: net.dbValue,
     from_address: wallet.deposit_address,
     to_address,
     tx_hash: transfer.tx_hash,
@@ -137,7 +139,7 @@ export async function POST(req: NextRequest) {
         status: 'completed',
         amount: Math.round(fee * 1_000_000),
         currency: 'TRX',
-        network: 'tron_nile',
+        network: net.dbValue,
         from_address: wallet.deposit_address,
         to_address: 'network',
         tx_hash: transfer.tx_hash + '_fee',
@@ -164,5 +166,6 @@ export async function POST(req: NextRequest) {
     to_address,
     from_address: wallet.deposit_address,
     fee_trx: feeTrx,
+    network: net.code, // 'nile' | 'mainnet' — lets the receipt link to the right explorer
   })
 }

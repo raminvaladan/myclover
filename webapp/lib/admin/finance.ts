@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getActiveNetwork } from '@/lib/admin/network'
 import { toUnit, getWalletBalance, type WalletBalance } from '@/lib/admin/users'
 
 /**
@@ -263,7 +264,7 @@ const WINDOW_LABEL: Record<AcctPeriod, string> = {
   all: 'All time', '90d': 'Last 90 days', '30d': 'Last 30 days', '7d': 'Last 7 days',
 }
 
-async function fetchAllCompletedTx(db: ReturnType<typeof createAdminClient>) {
+async function fetchAllCompletedTx(db: ReturnType<typeof createAdminClient>, networkDbValue: string) {
   const cols = 'type, amount, currency, user_id, created_at'
   const all: any[] = []
   const pageSize = 1000
@@ -272,6 +273,7 @@ async function fetchAllCompletedTx(db: ReturnType<typeof createAdminClient>) {
       .from('transactions')
       .select(cols)
       .eq('status', 'completed')
+      .eq('network', networkDbValue) // accounting P&L is scoped to the active network — never mix testnet + mainnet money
       .order('created_at', { ascending: true })
       .range(from, from + pageSize - 1)
     if (error || !data || data.length === 0) break
@@ -307,8 +309,9 @@ function makeBuckets(period: AcctPeriod, earliestISO: string | null) {
 
 export async function getAccounting(period: AcctPeriod = '30d'): Promise<Accounting> {
   const db = createAdminClient()
+  const networkDbValue = (await getActiveNetwork()).dbValue
   const [txs, subsR, claimsR, wdR, settings] = await Promise.all([
-    fetchAllCompletedTx(db),
+    fetchAllCompletedTx(db, networkDbValue),
     db.from('subscriptions').select('price_usdt, created_at, status'),
     db.from('prize_claims').select('prize_amount, status'),
     db.from('withdrawal_requests').select('amount, status'),

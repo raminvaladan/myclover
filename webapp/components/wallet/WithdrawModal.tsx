@@ -51,7 +51,7 @@ export default function WithdrawModal({
     const a = Number(amount)
     const base: Omit<ReceiptData, 'status'> = {
       title: 'Withdrawal', asset, amount: a, direction: 'out',
-      network: 'TRON (Nile)', date: new Date().toISOString(),
+      date: new Date().toISOString(),
       from: walletAddress, to: to.trim(),
     }
     try {
@@ -61,7 +61,7 @@ export default function WithdrawModal({
       })
       const data = await res.json()
       if (!res.ok) onResult({ ...base, status: 'failed', reason: data.error || 'Withdrawal failed' })
-      else onResult({ ...base, status: 'success', txHash: data.tx_hash, feeTrx: data.fee_trx ?? null })
+      else onResult({ ...base, status: 'success', txHash: data.tx_hash, feeTrx: data.fee_trx ?? null, networkCode: data.network })
     } catch (e) {
       onResult({ ...base, status: 'failed', reason: (e as Error).message || 'Network error' })
     } finally {

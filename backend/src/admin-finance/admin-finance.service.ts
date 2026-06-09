@@ -1,6 +1,7 @@
 import { Injectable, Inject, BadRequestException, Logger } from '@nestjs/common'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
+import { getActiveNetworkDbValue } from '../common/network'
 
 /**
  * Admin treasury operations (on-chain, AdminGuard-gated). Delegates signing to the
@@ -14,7 +15,6 @@ import { SUPABASE_ADMIN } from '../supabase/supabase.module'
 
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001'
 const SUN = 1_000_000
-const NETWORK = 'tron_nile' // matches draw.service / AddressMonitor; flip with the chain at mainnet
 const SWEEP_MIN_GAS_TRX = 20 // a fee wallet needs gas to send USDT out
 const SWEEP_GAS_TOPUP_TRX = 25 // how much TRX to inject when the fee wallet is low
 
@@ -93,9 +93,10 @@ export class AdminFinanceService {
     type: 'sweep' | 'gas_topup', walletId: string, amountSun: number, currency: 'USDT' | 'TRX',
     from: string, to: string, txHash: string | null, note: string,
   ) {
+    const network = await getActiveNetworkDbValue(this.supabase)
     const { error } = await this.supabase.from('transactions').insert({
       user_id: SYSTEM_USER_ID, wallet_id: walletId, type, status: 'completed',
-      amount: amountSun, currency, network: NETWORK,
+      amount: amountSun, currency, network,
       from_address: from, to_address: to, tx_hash: txHash, note,
       confirmed_at: new Date().toISOString(),
     })

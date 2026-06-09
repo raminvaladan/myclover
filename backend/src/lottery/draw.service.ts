@@ -7,6 +7,7 @@ import { SUPABASE_ADMIN } from '../supabase/supabase.module'
 import { NotificationService } from '../notification/notification.service'
 import { QueueService } from '../queue/queue.service'
 import { JobType, QueueJob } from '../queue/queue.types'
+import { getActiveNetworkDbValue } from '../common/network'
 import * as crypto from 'crypto'
 
 const TRX_PER_TRANSFER = 5_000_000 // 5 TRX in sun
@@ -422,10 +423,11 @@ export class DrawService implements OnModuleInit {
         }, { onConflict: 'lottery_id,place' })
       }
 
+      const network = await getActiveNetworkDbValue(this.supabase)
       await this.supabase.from('transactions').insert({
         user_id: opts.userId, wallet_id: opts.walletId,
         type: opts.txType, status: 'completed', amount: opts.prizeSun,
-        currency: 'USDT', network: 'tron_nile',
+        currency: 'USDT', network,
         from_address: opts.lotteryWalletAddress, to_address: opts.walletAddress,
         tx_hash: transfer.tx_hash, lottery_id: opts.lotteryId, note: opts.note,
         confirmed_at: new Date().toISOString(),
@@ -438,7 +440,7 @@ export class DrawService implements OnModuleInit {
         await this.supabase.from('transactions').insert({
           user_id: opts.userId, wallet_id: opts.walletId,
           type: 'network_fee', status: 'completed',
-          amount: Math.round(trxFee * 1_000_000), currency: 'TRX', network: 'tron_nile',
+          amount: Math.round(trxFee * 1_000_000), currency: 'TRX', network,
           from_address: opts.walletAddress, to_address: 'network',
           tx_hash: transfer.tx_hash, lottery_id: opts.lotteryId,
           note: `⚡ Network fee: ${trxFee.toFixed(4)} TRX — for ${opts.txType} transfer`,

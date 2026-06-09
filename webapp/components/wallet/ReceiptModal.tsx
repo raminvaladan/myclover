@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
+import { explorerTxUrl, type NetworkCode } from '@/lib/network'
 
 export interface ReceiptData {
   status: 'success' | 'failed' | 'pending'
@@ -14,11 +15,16 @@ export interface ReceiptData {
   from?: string | null
   to?: string | null
   txHash?: string | null
-  network?: string               // 'TRON (Nile)'
+  network?: string               // display label override, e.g. 'TRON (Nile)'
+  networkCode?: NetworkCode      // drives the explorer link / QR + default label — the ROW's own network, not the active flag
   date?: string                  // ISO
 }
 
-const TRONSCAN = (hash: string) => `https://nile.tronscan.org/#/transaction/${hash.replace(/_fee$/, '')}`
+// Explorer link follows the transaction's OWN network so historical testnet receipts keep
+// working after the platform switches to mainnet. Falls back to Nile when unspecified.
+const explorerUrl = (hash: string, code: NetworkCode) => explorerTxUrl(hash.replace(/_fee$/, ''), code)
+const netCodeOf = (r: ReceiptData): NetworkCode => r.networkCode ?? 'nile'
+const netLabel = (r: ReceiptData) => r.network || (r.networkCode === 'mainnet' ? 'TRON (Mainnet)' : 'TRON (Nile)')
 const fmtAmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 const fmtDate = (iso?: string) => iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 const shortMid = (s?: string | null) => s ? (s.length > 20 ? `${s.slice(0, 10)}…${s.slice(-8)}` : s) : '—'
@@ -87,7 +93,7 @@ function buildReceiptSVG(r: ReceiptData, a: ReceiptAssets): { svg: string; width
     ['Type', r.title, {}],
     ['Status', completedTxt, { color: ok ? C.mid : failed ? C.red : C.gold }],
     ['Asset', r.asset, { icon: a.assetIcon }],
-    ['Network', r.network || 'TRON (Nile)', {}],
+    ['Network', netLabel(r), {}],
     ['Date', fmtDate(r.date), {}],
     ...(r.from ? [['From', r.from, { mono: true }]] as typeof rows : []),
     ...(r.to ? [['To', r.to, { mono: true }]] as typeof rows : []),
@@ -372,7 +378,7 @@ export default function ReceiptModal({ receipt, onClose }: { receipt: ReceiptDat
         <div className="px-6 pt-5 pb-4">
           <Row k="Status" v={ok ? 'Completed' : failed ? 'Failed' : 'Pending'} accent={accent} />
           <Row k="Asset" v={<AssetTag asset={r.asset} />} />
-          <Row k="Network" v={r.network || 'TRON (Nile)'} />
+          <Row k="Network" v={netLabel(r)} />
           <Row k="Date" v={fmtDate(r.date)} />
           {r.from && (
             <Row k="From" mono v={
@@ -409,7 +415,7 @@ export default function ReceiptModal({ receipt, onClose }: { receipt: ReceiptDat
         {/* actions */}
         <div className="px-6 pb-6 pt-1 space-y-2">
           {cleanHash && (
-            <a href={TRONSCAN(cleanHash)} target="_blank" rel="noopener noreferrer"
+            <a href={explorerUrl(cleanHash, netCodeOf(r))} target="_blank" rel="noopener noreferrer"
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
               style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -433,7 +439,7 @@ export default function ReceiptModal({ receipt, onClose }: { receipt: ReceiptDat
         {/* hidden QR — rasterised into the shared image / printed PDF for on-chain verification */}
         {cleanHash && (
           <div ref={qrWrapRef} aria-hidden style={{ position: 'fixed', left: -99999, top: 0, opacity: 0, pointerEvents: 'none' }}>
-            <QRCodeCanvas value={TRONSCAN(cleanHash)} size={320} level="Q" marginSize={3} fgColor="#10231a" bgColor="#ffffff" />
+            <QRCodeCanvas value={explorerUrl(cleanHash, netCodeOf(r))} size={320} level="Q" marginSize={3} fgColor="#10231a" bgColor="#ffffff" />
           </div>
         )}
       </div>

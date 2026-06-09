@@ -11,6 +11,7 @@ import LottieIcon from '@/components/LottieIcon'
 import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
+import { networkFromDbValue } from '@/lib/network'
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
@@ -19,7 +20,7 @@ interface UserProfile { username: string; email: string; referral_code: string; 
 interface Wallet { deposit_address: string; network: string }
 interface OnChainBalance { usdt_balance: number; trx_balance: number }
 interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
-interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null }
+interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
@@ -190,7 +191,7 @@ export default function DashboardPage() {
     const [{ data: userData }, { data: walletData }, { data: txData }, { data: ticketRows }] = await Promise.all([
       supabase.from('users').select('username,email,referral_code,role,points,total_referrals,display_name,bio,avatar_url,username_changed_at,created_at,followers_count,following_count,creator_verified_at').eq('id', authUser.id).single(),
       supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true).maybeSingle(),
-      supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
+      supabase.from('transactions').select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network').eq('user_id', authUser.id).order('created_at', { ascending: false }).limit(20),
       supabase.from('lottery_tickets').select('lottery_id').eq('user_id', authUser.id),
     ])
     setProfile(userData)
@@ -293,7 +294,7 @@ export default function DashboardPage() {
       status: tx.status === 'completed' ? 'success' : tx.status === 'failed' ? 'failed' : 'pending',
       title: m.label, asset: tx.currency || 'USDT', amount: tx.amount / 1_000_000,
       direction: m.positive ? 'in' : 'out', from: tx.from_address ?? null, to: tx.to_address ?? null,
-      txHash: tx.tx_hash || null, network: 'TRON (Nile)', date: tx.created_at,
+      txHash: tx.tx_hash || null, networkCode: networkFromDbValue(tx.network), date: tx.created_at,
     }
   }
   // open the themed confirm modal (replaces native window.confirm)

@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getActiveNetwork } from '@/lib/admin/network'
 
 /**
  * MY CLOVER — admin dashboard aggregates.
@@ -6,6 +7,12 @@ import { createAdminClient } from '@/lib/supabase/admin'
  * SERVER-ONLY. All figures are computed with the service-role client so they span
  * EVERY row (RLS bypassed). Amounts in the DB are stored in "sun" (1 USDT = 1e6 sun);
  * everything returned here is already converted to USDT.
+ *
+ * Network scoping: figures derived from `transactions` (fees, deposits, withdrawals,
+ * tx-by-type, revenue series, recent transactions) are filtered to the platform's
+ * ACTIVE TRON network so testnet and mainnet money are never mixed. Counts that have no
+ * `network` column (users, lotteries, tickets, winners, prize volume) stay platform-wide
+ * — segregating those would require stamping lotteries with a network (a Phase 4 item).
  *
  * Data volumes are small (hundreds of rows) so we fetch the needed columns and
  * aggregate in TS. If any table grows large, move the heavy reductions into a
@@ -96,6 +103,7 @@ const LOTTERY_STATUSES = ['active', 'completed', 'drawing', 'draft', 'cancelled'
 export async function getDashboardStats(): Promise<DashboardStats> {
   const db = createAdminClient()
   const days = lastNDays(30)
+  const networkDbValue = (await getActiveNetwork()).dbValue // scope money figures to the active network
 
   const [usersR, lotteriesR, ticketsR, winnersR, txR, subsR, recentTxR] = await Promise.all([
     db.from('users').select('created_at, role, status'),
@@ -105,11 +113,12 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       .order('created_at', { ascending: false }),
     db.from('lottery_tickets').select('purchased_at'),
     db.from('lottery_winners').select('prize_amount, paid_at, tx_hash'),
-    db.from('transactions').select('type, status, amount, created_at'),
+    db.from('transactions').select('type, status, amount, created_at').eq('network', networkDbValue),
     db.from('subscriptions').select('status'),
     db
       .from('transactions')
       .select('id, type, status, amount, created_at, user:users!transactions_user_id_fkey(username, display_name)')
+      .eq('network', networkDbValue)
       .order('created_at', { ascending: false })
       .limit(12),
   ])
