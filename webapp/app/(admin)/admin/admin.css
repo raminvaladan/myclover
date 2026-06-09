@@ -776,3 +776,187 @@ select.adm-input { cursor:pointer }
 .alr-banner-txt b { font-size:.9rem; font-weight:700; color:var(--txt) }
 .alr-banner-txt span { font-size:.76rem; color:var(--muted) }
 .alr-banner-go { font-size:.8rem; font-weight:700; color:var(--lc); white-space:nowrap; flex-shrink:0 }
+
+/* ═══════════════════ Admin Access hub (RBAC) ═══════════════════ */
+.acc { display:grid; grid-template-columns:300px 1fr; gap:1.2rem; align-items:start }
+.acc-mb { margin-bottom:1rem }
+
+/* ── roster (left) ── */
+.acc-roster { position:sticky; top:1rem; display:flex; flex-direction:column; gap:.7rem }
+.acc-add {
+  display:flex; align-items:center; justify-content:center; gap:.5rem; height:44px;
+  border-radius:12px; border:1px dashed rgba(28,63,42,.28); background:var(--card);
+  color:var(--gr2); font-family:inherit; font-size:.86rem; font-weight:700; cursor:pointer;
+  transition:background .15s, border-color .15s;
+}
+.acc-add:hover { background:var(--iv2); border-color:var(--gr2) }
+.acc-add svg { width:17px; height:17px }
+.acc-roster-list { display:flex; flex-direction:column; gap:.45rem }
+.acc-rcard {
+  display:flex; align-items:center; gap:.65rem; width:100%; text-align:left;
+  background:var(--card); border:1px solid var(--bd); border-radius:13px; padding:.6rem .7rem;
+  cursor:pointer; font-family:inherit; transition:border-color .15s, box-shadow .15s, transform .05s;
+}
+.acc-rcard:hover { border-color:rgba(28,63,42,.25) }
+.acc-rcard.sel { border-color:var(--gr2); box-shadow:0 0 0 1px var(--gr2), 0 6px 18px -10px rgba(28,63,42,.4) }
+.acc-rcard:active { transform:translateY(1px) }
+.acc-av { width:38px; height:38px; border-radius:10px; object-fit:cover; flex-shrink:0 }
+.acc-av.fallback {
+  display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1rem; color:#16331F;
+  background:linear-gradient(135deg,var(--grl),var(--gr2));
+}
+.acc-av.big { width:48px; height:48px; border-radius:12px; font-size:1.2rem }
+.acc-rcard-txt { min-width:0; flex:1 }
+.acc-rcard-name { display:flex; align-items:center; gap:.4rem; font-size:.9rem; font-weight:700; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.acc-rcard-sub { font-size:.74rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:.05rem }
+.acc-owner-pill {
+  display:inline-flex; align-items:center; gap:.2rem; flex-shrink:0; font-size:.6rem; font-weight:800;
+  letter-spacing:.04em; color:var(--gold); background:rgba(199,146,38,.12);
+  border:1px solid rgba(199,146,38,.32); border-radius:6px; padding:.08rem .32rem;
+}
+.acc-owner-pill svg { width:11px; height:11px }
+
+/* ── editor (right) ── */
+.acc-editor { background:var(--card); border:1px solid var(--bd); border-radius:18px; padding:1.3rem 1.4rem 1.5rem; min-height:340px }
+.acc-editor-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:.4rem }
+.acc-editor-who { display:flex; align-items:center; gap:.8rem }
+.acc-editor-name { font-size:1.15rem; font-weight:700; color:var(--gr); line-height:1.1 }
+.acc-editor-mail { font-size:.8rem; color:var(--muted); margin-top:.1rem }
+.acc-editor-actions { display:flex; align-items:center; gap:.5rem }
+.acc-hint { font-size:.82rem; color:var(--muted); line-height:1.5; margin:.5rem 0 1.1rem }
+.acc-hint b { color:var(--txt); font-weight:700 }
+
+.acc-btn {
+  display:inline-flex; align-items:center; gap:.4rem; height:38px; padding:0 1rem; border-radius:10px;
+  border:1px solid var(--bd); background:var(--card); color:var(--txt); font-family:inherit;
+  font-size:.84rem; font-weight:700; cursor:pointer; transition:background .15s, border-color .15s, opacity .15s;
+}
+.acc-btn svg { width:15px; height:15px }
+.acc-btn.sm { height:30px; padding:0 .7rem; font-size:.76rem }
+.acc-btn:disabled { opacity:.5; cursor:not-allowed }
+.acc-btn.primary { background:var(--gr); border-color:var(--gr); color:#fff }
+.acc-btn.primary:not(:disabled):hover { background:var(--gr2) }
+.acc-btn.ghost:hover { background:var(--iv2) }
+.acc-btn.danger-ghost { color:var(--err); border-color:rgba(192,73,47,.3) }
+.acc-btn.danger-ghost:not(:disabled):hover { background:rgba(192,73,47,.08) }
+
+/* ── owner read-only panel ── */
+.acc-owner-panel { text-align:center; padding:2.6rem 1.5rem; max-width:440px; margin:0 auto }
+.acc-owner-ic {
+  width:56px; height:56px; margin:0 auto 1rem; border-radius:16px; display:flex; align-items:center; justify-content:center;
+  color:var(--gold); background:rgba(199,146,38,.12); border:1px solid rgba(199,146,38,.3);
+}
+.acc-owner-ic svg { width:26px; height:26px }
+.acc-owner-panel h3 { font-size:1.1rem; font-weight:700; color:var(--gr); margin-bottom:.5rem }
+.acc-owner-panel p { font-size:.86rem; color:var(--muted); line-height:1.55 }
+
+/* ── group cards ── */
+.acc-groups { display:flex; flex-direction:column; gap:.7rem }
+.acc-group { border:1px solid var(--bd); border-radius:13px; overflow:visible; background:var(--card) }
+.acc-group.open { border-color:rgba(28,63,42,.2) }
+.acc-group-head { display:flex; align-items:center; gap:.6rem; padding:.55rem .7rem .55rem .55rem }
+.acc-group-toggle {
+  display:flex; align-items:center; gap:.55rem; flex:1; min-width:0; background:none; border:none;
+  font-family:inherit; cursor:pointer; padding:.25rem; border-radius:8px; color:var(--txt);
+}
+.acc-group-toggle:hover { background:var(--iv2) }
+.acc-chev { width:16px; height:16px; transition:transform .18s; color:var(--hint); flex-shrink:0 }
+.acc-group.open .acc-group-toggle > .acc-chev { transform:rotate(180deg) }
+.acc-group-name { font-size:.95rem; font-weight:700 }
+.acc-group-count {
+  font-size:.66rem; font-weight:800; color:var(--muted); background:var(--iv2);
+  border-radius:20px; padding:.1rem .45rem; min-width:20px; text-align:center;
+}
+
+/* preset dropdown */
+.acc-preset { position:relative; flex-shrink:0 }
+.acc-preset-btn {
+  display:inline-flex; align-items:center; gap:.35rem; height:32px; padding:0 .35rem 0 .75rem;
+  border-radius:9px; border:1px solid var(--bd); background:var(--card); color:var(--gr);
+  font-family:inherit; font-size:.8rem; font-weight:700; cursor:pointer; transition:background .15s, border-color .15s;
+}
+.acc-preset-btn:hover { background:var(--iv2) }
+.acc-preset-btn.custom { color:var(--gold); border-color:rgba(199,146,38,.35); background:rgba(199,146,38,.07) }
+.acc-preset-btn svg { width:14px; height:14px; color:var(--hint) }
+.acc-preset-scrim { position:fixed; inset:0; z-index:40 }
+.acc-preset-menu {
+  position:absolute; top:calc(100% + 5px); right:0; z-index:41; min-width:190px;
+  background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:.35rem;
+  box-shadow:0 18px 40px -16px rgba(16,33,25,.45);
+}
+.acc-preset-menu button {
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; text-align:left;
+  background:none; border:none; font-family:inherit; font-size:.82rem; font-weight:600; color:var(--txt);
+  padding:.5rem .6rem; border-radius:8px; cursor:pointer;
+}
+.acc-preset-menu button:hover { background:var(--iv2) }
+.acc-preset-menu button.on { color:var(--gr); font-weight:800 }
+.acc-preset-menu button svg { width:15px; height:15px; color:var(--gr2) }
+
+/* capability rows */
+.acc-caps { padding:.2rem .7rem .7rem; display:flex; flex-direction:column; border-top:1px solid var(--bd) }
+.acc-cap { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.7rem .25rem; border-bottom:1px solid rgba(28,63,42,.06) }
+.acc-cap:last-child { border-bottom:none }
+.acc-cap-txt { min-width:0 }
+.acc-cap-label { font-size:.88rem; font-weight:700; color:var(--txt) }
+.acc-cap-desc { font-size:.76rem; color:var(--muted); line-height:1.45; margin-top:.12rem; max-width:46ch }
+
+/* 3-state segmented control */
+.acc-seg { display:inline-flex; gap:3px; background:var(--iv2); border-radius:10px; padding:3px; flex-shrink:0 }
+.acc-seg-btn {
+  display:flex; align-items:center; justify-content:center; width:38px; height:32px; border-radius:8px;
+  border:none; background:none; color:var(--hint); cursor:pointer; transition:background .14s, color .14s, box-shadow .14s;
+}
+.acc-seg-btn svg { width:17px; height:17px }
+.acc-seg-btn:hover { color:var(--muted) }
+.acc-seg-btn.on { background:var(--card); box-shadow:0 1px 3px rgba(16,33,25,.18) }
+.acc-seg-btn.allow.on { color:var(--gr2) }
+.acc-seg-btn.approval.on { color:var(--gold) }
+.acc-seg-btn.block.on { color:var(--err) }
+
+/* ── add-admin modal ── */
+.acc-modal-scrim {
+  position:fixed; inset:0; z-index:200; background:rgba(16,33,25,.42); backdrop-filter:blur(2px);
+  display:flex; align-items:flex-start; justify-content:center; padding:7vh 1rem 1rem;
+}
+.acc-modal {
+  width:100%; max-width:480px; background:var(--card); border:1px solid var(--bd); border-radius:18px;
+  padding:1.2rem 1.3rem 1.4rem; box-shadow:0 30px 70px -25px rgba(16,33,25,.6);
+}
+.acc-modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem }
+.acc-modal-head h3 { font-size:1.15rem; font-weight:700; color:var(--gr); font-family:var(--font-cormorant),'Cormorant Garamond',serif }
+.acc-modal-x { display:flex; background:none; border:none; color:var(--hint); cursor:pointer; padding:.3rem; border-radius:8px }
+.acc-modal-x:hover { background:var(--iv2); color:var(--txt) }
+.acc-modal-x svg { width:18px; height:18px }
+.acc-srch { display:flex; align-items:center; gap:.5rem; background:var(--iv); border:1px solid var(--bd); border-radius:11px; padding:0 .8rem; height:44px }
+.acc-srch svg { width:17px; height:17px; color:var(--hint); flex-shrink:0 }
+.acc-srch input { flex:1; background:none; border:none; outline:none; font-family:inherit; font-size:.88rem; color:var(--txt) }
+.acc-srch-results { margin-top:.6rem; display:flex; flex-direction:column; gap:.3rem; max-height:300px; overflow-y:auto }
+.acc-srch-hint { font-size:.82rem; color:var(--hint); padding:1rem .2rem; text-align:center }
+.acc-srch-row {
+  display:flex; align-items:center; gap:.6rem; width:100%; text-align:left; background:none;
+  border:1px solid transparent; border-radius:11px; padding:.5rem .55rem; cursor:pointer; font-family:inherit;
+}
+.acc-srch-row:hover { background:var(--iv2); border-color:var(--bd) }
+.acc-picked { display:flex; align-items:center; gap:.6rem; background:var(--iv2); border-radius:12px; padding:.6rem .7rem; margin:.3rem 0 1rem }
+.acc-picked .acc-btn { margin-left:auto }
+.acc-start-label { font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--hint); margin-bottom:.5rem }
+.acc-start { display:flex; flex-direction:column; gap:.45rem }
+.acc-start-opt {
+  display:flex; align-items:flex-start; gap:.65rem; width:100%; text-align:left; background:var(--card);
+  border:1px solid var(--bd); border-radius:12px; padding:.7rem .8rem; cursor:pointer; font-family:inherit;
+  transition:border-color .15s, background .15s;
+}
+.acc-start-opt:hover { background:var(--iv2) }
+.acc-start-opt.on { border-color:var(--gr2); box-shadow:0 0 0 1px var(--gr2) }
+.acc-start-opt b { display:block; font-size:.86rem; color:var(--txt) }
+.acc-start-opt small { display:block; font-size:.76rem; color:var(--muted); margin-top:.1rem }
+.acc-radio { width:18px; height:18px; border-radius:50%; border:2px solid var(--bd); flex-shrink:0; margin-top:.1rem; transition:border-color .15s }
+.acc-start-opt.on .acc-radio { border-color:var(--gr2); border-width:5px }
+.acc-modal-foot { display:flex; justify-content:flex-end; gap:.5rem; margin-top:1.2rem }
+.acc-start-foot { font-size:.74rem; color:var(--hint); text-align:center; margin-top:.7rem }
+
+@media (max-width:880px) {
+  .acc { grid-template-columns:1fr }
+  .acc-roster { position:static }
+}

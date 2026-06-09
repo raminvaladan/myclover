@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import type { AdminUser } from '@/lib/admin/guard'
+import { canSee, type AccessSnapshot } from '@/lib/admin/capabilities'
 
 /* — minimal inline line-icons (match the hand-built SVG style used elsewhere) — */
 const I = {
@@ -22,39 +23,49 @@ const I = {
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></>,
   external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
+  lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
 }
 
 const Svg = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 )
 
-type Item = { label: string; icon: React.ReactNode; href?: string }
+type Item = { label: string; icon: React.ReactNode; href?: string; cap?: string }
 const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'Overview', items: [{ label: 'Dashboard', icon: I.grid, href: '/admin' }] },
   { title: 'Management', items: [
-    { label: 'Users', icon: I.users, href: '/admin/users' },
-    { label: 'Lotteries', icon: I.ticket, href: '/admin/lotteries' },
-    { label: 'Comments', icon: I.chat, href: '/admin/comments' },
+    { label: 'Users', icon: I.users, href: '/admin/users', cap: 'users.view' },
+    { label: 'Lotteries', icon: I.ticket, href: '/admin/lotteries', cap: 'lotteries.view' },
+    { label: 'Comments', icon: I.chat, href: '/admin/comments', cap: 'comments.view' },
   ] },
   { title: 'Communication', items: [
-    { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast' },
+    { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
   ] },
   { title: 'Finance', items: [
-    { label: 'Wallets & Fees', icon: I.dollar, href: '/admin/finance' },
-    { label: 'Accounting', icon: I.chart, href: '/admin/finance/accounting' },
-    { label: 'Settings', icon: I.cog, href: '/admin/finance/settings' },
+    { label: 'Wallets & Fees', icon: I.dollar, href: '/admin/finance', cap: 'finance.view' },
+    { label: 'Accounting', icon: I.chart, href: '/admin/finance/accounting', cap: 'finance.view' },
+    { label: 'Settings', icon: I.cog, href: '/admin/finance/settings', cap: 'finance.settings' },
   ] },
   { title: 'System', items: [
-    { label: 'Alerts', icon: I.bell, href: '/admin/alerts' },
-    { label: 'System health', icon: I.activity, href: '/admin/monitoring' },
-    { label: 'Network', icon: I.globe, href: '/admin/network' },
-    { label: 'Audit log', icon: I.shield, href: '/admin/audit' },
+    { label: 'Alerts', icon: I.bell, href: '/admin/alerts', cap: 'system.alerts' },
+    { label: 'System health', icon: I.activity, href: '/admin/monitoring', cap: 'system.monitoring' },
+    { label: 'Network', icon: I.globe, href: '/admin/network', cap: 'system.network' },
+    { label: 'Audit log', icon: I.shield, href: '/admin/audit', cap: 'system.audit' },
+  ] },
+  { title: 'Access', items: [
+    { label: 'Admin access', icon: I.lock, href: '/admin/access', cap: 'access.manage' },
   ] },
 ]
 
-export default function AdminSidebar({ admin }: { admin: AdminUser }) {
+export default function AdminSidebar({ admin, access }: { admin: AdminUser; access: AccessSnapshot }) {
   const pathname = usePathname()
   const router = useRouter()
+
+  // Hide any nav item the admin can't even see (owner sees everything). Sections with no
+  // visible items drop out entirely. Pages + Server Actions enforce this authoritatively too.
+  const visibleSections = SECTIONS
+    .map((sec) => ({ ...sec, items: sec.items.filter((it) => !it.cap || canSee(access, it.cap)) }))
+    .filter((sec) => sec.items.length > 0)
 
   // Live unresolved-alert badge — RLS lets admins read admin_alerts; realtime keeps it
   // in step so the count is current on every admin page, not just /admin/alerts.
@@ -112,7 +123,7 @@ export default function AdminSidebar({ admin }: { admin: AdminUser }) {
       </a>
 
       <nav className="adm-nav">
-        {SECTIONS.map((sec) => (
+        {visibleSections.map((sec) => (
           <div key={sec.title}>
             <div className="adm-navlabel">{sec.title}</div>
             {sec.items.map((it) =>

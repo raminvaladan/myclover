@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { type AccessSnapshot, type PermState, can } from './capabilities'
 
 export interface AdminUser {
   id: string
@@ -9,6 +10,12 @@ export interface AdminUser {
   display_name: string | null
   avatar_url: string | null
   role: 'user' | 'creator' | 'admin'
+}
+
+/** An admin plus their resolved capability grants (owner ⇒ full access). */
+export interface AdminContext {
+  admin: AdminUser
+  access: AccessSnapshot
 }
 
 /**
@@ -34,4 +41,38 @@ export async function requireAdmin(): Promise<AdminUser> {
   if (!profile || profile.role !== 'admin') redirect('/dashboard')
 
   return profile as AdminUser
+}
+
+/**
+ * requireAdmin() + the admin's capability grants. The owner flag and the permissions map come
+ * from `admin_access` (read with the service-role client). An admin with no row defaults to
+ * least privilege (empty map ⇒ everything blocked). Owner ⇒ full access regardless of the map.
+ *
+ * Use this in the admin layout (to drive sidebar visibility) and wherever a Server Action needs
+ * the caller's grants to decide allow / approval / block.
+ */
+export async function getAdminContext(): Promise<AdminContext> {
+  const admin = await requireAdmin()
+  const { data } = await createAdminClient()
+    .from('admin_access')
+    .select('is_owner, permissions')
+    .eq('user_id', admin.id)
+    .maybeSingle()
+
+  const access: AccessSnapshot = {
+    isOwner: !!data?.is_owner,
+    permissions: (data?.permissions as Record<string, PermState>) || {},
+  }
+  return { admin, access }
+}
+
+/**
+ * Gate an admin PAGE on a capability: the owner always passes, otherwise the capability must be
+ * `allow` (a page you can't even view). Redirects to /admin on failure. Returns the context so the
+ * page can reuse it. (Server Actions enforce allow/approval/block via the gate, not this helper.)
+ */
+export async function requireCapability(capKey: string): Promise<AdminContext> {
+  const ctx = await getAdminContext()
+  if (!can(ctx.access, capKey)) redirect('/admin')
+  return ctx
 }
