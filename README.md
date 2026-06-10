@@ -189,8 +189,12 @@ npm start
 # Wallet service
 cd crypto-wallet-service && go build -o wallet_service.exe ./cmd/server
 
-# API
-cd backend && npm run build && npm run start:prod
+# API — multi-core PM2 topology: N clustered HTTP instances on :3000 + 1 worker
+# process (on-chain queue + schedulers). See ecosystem.config.js + docs/scale-topology-plan.md.
+cd backend && npm run build
+pm2 start ecosystem.config.js   # from the repo root (first time)
+pm2 reload clover-api           # zero-downtime deploy of a new build
+pm2 restart clover-worker
 
 # Web app (served as a production build — rebuild after source changes)
 cd webapp && npx next build && npx next start -p 3001

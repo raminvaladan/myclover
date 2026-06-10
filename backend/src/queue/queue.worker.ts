@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common'
 import { QueueService } from './queue.service'
 import { QueueMessage } from './queue.types'
+import { runsBackgroundJobs } from '../common/app-role'
 
 const POLL_MS = 2_000 // how often to check the queue
 const VT_SECONDS = 90 // how long a job stays hidden while a worker holds it
@@ -40,6 +41,10 @@ export class QueueWorker implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly queue: QueueService) {}
 
   onModuleInit(): void {
+    if (!runsBackgroundJobs()) {
+      this.logger.log('on-chain queue worker disabled in this process (APP_ROLE=api)')
+      return
+    }
     this.timer = setInterval(() => this.tick(), POLL_MS)
     this.logger.log(
       `on-chain queue worker started (poll ${POLL_MS}ms · vt ${VT_SECONDS}s · max ${MAX_INFLIGHT} in-flight)`,

@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { AlertsService } from './alerts.service'
+import { runsBackgroundJobs } from '../common/app-role'
 
 /**
  * Runs the DB-derived admin health checks on a fixed interval (same plain-setInterval
@@ -16,6 +17,10 @@ export class AlertsScheduler implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly alerts: AlertsService) {}
 
   onModuleInit() {
+    if (!runsBackgroundJobs()) {
+      this.logger.log('Alerts scheduler disabled in this process (APP_ROLE=api)')
+      return
+    }
     this.interval = setInterval(() => this.tick(), 180_000) // every 3 minutes
     this.logger.log('Alerts scheduler started (3m interval)')
     setTimeout(() => this.tick(), 15_000) // first pass shortly after boot

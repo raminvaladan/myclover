@@ -26,9 +26,13 @@ cd C:\Ramin\prj\lottery-app\crypto-wallet-service
 cd C:\Ramin\prj\lottery-app\backend
 npm run start:dev
 
-# Backend (prod)
-cd C:\Ramin\prj\lottery-app\backend
-npm run start:prod
+# Backend (prod) — PM2 topology: 4× clustered API on :3000 + 1× worker (queue+schedulers)
+cd C:\Ramin\prj\lottery-app
+pm2 start ecosystem.config.js     # first time (or after `pm2 kill` / reboot)
+pm2 reload clover-api             # deploy a NEW BUILD with zero downtime
+pm2 restart clover-worker         # restart worker after a new build
+pm2 ls                            # status   |   pm2 logs = tail logs
+# (old single-process way still works for quick tests: npm run start:prod)
 
 # Webapp
 cd C:\Ramin\prj\lottery-app\webapp

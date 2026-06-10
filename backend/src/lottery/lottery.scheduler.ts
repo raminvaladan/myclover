@@ -2,6 +2,7 @@ import { Injectable, Inject, Logger } from '@nestjs/common'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ADMIN } from '../supabase/supabase.module'
 import { DrawService } from './draw.service'
+import { runsBackgroundJobs } from '../common/app-role'
 
 @Injectable()
 export class LotteryScheduler {
@@ -14,6 +15,10 @@ export class LotteryScheduler {
   ) {}
 
   onModuleInit() {
+    if (!runsBackgroundJobs()) {
+      this.logger.log('Lottery scheduler disabled in this process (APP_ROLE=api)')
+      return
+    }
     this.interval = setInterval(() => this.checkExpiredLotteries(), 60_000)
     this.logger.log('Lottery scheduler started (60s interval)')
     setTimeout(() => this.checkExpiredLotteries(), 2_000)
