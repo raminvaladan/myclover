@@ -34,9 +34,11 @@ pm2 restart clover-worker         # restart worker after a new build
 pm2 ls                            # status   |   pm2 logs = tail logs
 # (old single-process way still works for quick tests: npm run start:prod)
 
-# Webapp
-cd C:\Ramin\prj\lottery-app\webapp
-npx next start -p 3001
+# Webapp (prod) — PM2: 2× clustered Next.js on :3001
+cd C:\Ramin\prj\lottery-app
+pm2 start ecosystem.config.js     # first time (brings web up too)
+pm2 reload clover-web             # deploy a NEW `npx next build` with zero downtime
+# (old single-process way still works: cd webapp ; npx next start -p 3001)
 
 ══════════════════════════════════════
   MOBILE APP (Expo) — apps/mobile

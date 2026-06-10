@@ -196,8 +196,9 @@ pm2 start ecosystem.config.js   # from the repo root (first time)
 pm2 reload clover-api           # zero-downtime deploy of a new build
 pm2 restart clover-worker
 
-# Web app (served as a production build — rebuild after source changes)
-cd webapp && npx next build && npx next start -p 3001
+# Web app — clustered under the same PM2 topology (rebuild, then zero-downtime reload)
+cd webapp && npx next build
+pm2 reload clover-web
 ```
 
 ---

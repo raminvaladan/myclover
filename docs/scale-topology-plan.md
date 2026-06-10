@@ -57,13 +57,23 @@ OS need headroom). On a dedicated server raise toward core count (`pm2 scale clo
 
 ---
 
-## Phase 2 — Webapp multi-core: Next.js under PM2 🔜
+## Phase 2 — Webapp multi-core: Next.js under PM2 ✅ (2026-06-10)
 
-- Add `clover-web` to `ecosystem.config.js`: cluster mode over `node_modules/next/dist/bin/next start -p 3001` (script must be a JS file for cluster mode), default 2 instances on this host.
-- Caveat to verify: the P4 **process-local TTL cache** in webapp API routes (`/api/lotteries`, `/api/stats`) stays correct under N instances (TTL-bounded staleness) but hit-rate drops — acceptable until Phase 4 Redis L2.
-- Move Ramin's manual run windows fully onto PM2: `pm2 save` after adding web, document `pm2 resurrect`.
-- Optional ops niceties: `pm2 install pm2-logrotate`; boot autostart via `pm2-windows-startup` (or Task Scheduler) — can defer to Phase 6.
-- Verify: both :3001 instances serve, draw/buy flows still pass E2E on testnet.
+**Shipped.** `clover-web` added to `ecosystem.config.js`: cluster ×2 (`WEB_INSTANCES`)
+over `node_modules/next/dist/bin/next start -p 3001` — next's bin is a JS entry, so Node
+cluster can wrap it. Confirmed Next **16.2.6** runs its server in-process and shares
+:3001 cleanly under cluster mode (no EADDRINUSE, no restart loop).
+
+**Verified 2026-06-10:** both instances online with ↺ 0, each "✓ Ready in ~830ms",
+error logs empty; `/` → 200 (56 KB), `/api/stats` → 200, `/api/lotteries` → 200 (live
+data); ~140 MB RSS/instance. `pm2 save` re-run (full 4+1+2 topology in dump);
+`pm2-logrotate` installed (max_size 20M · retain 14).
+
+- The P4 **process-local TTL cache** (`/api/lotteries`, `/api/stats`) is now per-instance:
+  correctness unchanged (TTL-bounded), hit-rate splits across instances until Redis L2 (Phase 4).
+- Deploy runbook: `cd webapp && npx next build` → `pm2 reload clover-web` (zero-downtime).
+- Boot autostart deliberately deferred to Phase 6 (`pm2-windows-startup` vs Task Scheduler decision).
+- Still open from this phase: Ramin's E2E sanity pass (login → buy → draw on testnet) through the clustered web tier.
 
 ## Phase 3 — DB hygiene: Supabase advisor fixes ⏳
 
