@@ -137,12 +137,41 @@ Redis/Memurai later is a config change only.
 The future Linux production host should run real Redis (or keep Garnet) — `REDIS_URL`
 makes that a deployment detail.
 
-## Phase 5 — Load test & capacity baseline (k6) ⏳
+## Phase 5 — Load test & capacity baseline (k6) ✅ (2026-06-10)
 
-- k6 scripts for hot paths: `GET /api/v1/lotteries` (public list), stats, auth'd dashboard reads, ticket-purchase *enqueue* (against testnet, NOT mainnet).
-- Measure 1 instance vs 4 (`pm2 scale clover-api 1` → test → `4` → test) → req/s + p95 latency table in this doc.
-- Identify the first real bottleneck (expected: Supabase REST or TronGrid rate limits — not Node).
-- Feeds the mainnet go-live checklist (network plan P4).
+**Shipped.** k6 **v2.0.0** from the release ZIP into `.runtime/k6` (MSI install avoided —
+broken on this host, see Phase 4). One parametrized probe: `tests/load/k6-probe.js`
+(`TARGET`/`VUS`/`DURATION` via env). New permanent knobs in `app.module.ts`:
+`THROTTLE_TTL_MS` / `THROTTLE_LIMIT` (defaults unchanged 60/min) — set high + `pm2 reload
+clover-api` for load tests, remove + reload after (verified restored: first 429 at #61).
+
+**Results (2026-06-10, 30s runs, k6 sharing the same 8-core host — read as a capacity
+FLOOR and for relative scaling, not a precise ceiling; Supabase reached through a VPN):**
+
+| Test | Target | Instances | VUs | req/s | p95 | errors |
+|---|---|---|---|---|---|---|
+| A | web `/api/lotteries` (cached grid) | **2× web** | 50 | **352.6** | 262 ms | 0% |
+| C | web `/api/lotteries` (cached grid) | **1× web** | 50 | **148.7** | 619 ms | 0% |
+| B | web `/` (homepage SSR) | 2× web | 20 | 80.2 | 447 ms | 0% |
+| D | api `follow/search` (Supabase round-trip) | **4× api** | 40 | **81.4** | 534 ms | 0% |
+| E | api `follow/search` (Supabase round-trip) | **1× api** | 40 | **80.4** | 559 ms | 0% |
+
+**Findings:**
+1. **Web tier scales with instances** — 1→2 = **2.37×** throughput and p95 619→262 ms.
+   The cluster topology (Phases 1–2) does exactly its job on CPU-bound serving.
+2. **API DB paths are upstream-bound, not Node-bound** — min latency 424 ms ≈ the
+   Supabase REST round-trip (cloud + VPN); 4× instances ≈ same ~81 req/s as 1×.
+   Throughput here is concurrency ÷ RTT (Little's law): the SAME 40-concurrency from a
+   production host near the Supabase region (10–50 ms RTT) is ~800–4000 req/s. The fix
+   at scale is locality + caching + fewer round-trips — never more Node instances.
+   This confirms the original migration-decision analysis: the bottleneck was never the
+   runtime, so PHP/.NET would have bought nothing.
+3. **Zero errors across ~22k requests; no process restarts under load.**
+4. Ballpark for launch: ~350 req/s on the public grid ≈ 30M hits/day from THIS dev box —
+   web capacity is not a launch risk; watch the DB tier instead.
+
+**Go-live inputs (feeds network plan P4):** deploy web+api near the Supabase region;
+keep the L2 cache; the dev-box VPN inflates RTT ~10×.
 
 ## Phase 6 — Scale-out playbook + ops hardening ⏳
 

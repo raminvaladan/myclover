@@ -33,7 +33,14 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
       useFactory: () => {
         const url = process.env.REDIS_URL;
         return {
-          throttlers: [{ ttl: 60_000, limit: 60 }],
+          // THROTTLE_* env knobs (scale-topology Phase 5): defaults unchanged (60 req/min);
+          // override for load testing or production tuning without a code change.
+          throttlers: [
+            {
+              ttl: Number(process.env.THROTTLE_TTL_MS || 60_000),
+              limit: Number(process.env.THROTTLE_LIMIT || 60),
+            },
+          ],
           storage: url
             ? new ResilientThrottlerStorage(
                 new ThrottlerStorageRedisService(
