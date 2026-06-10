@@ -75,15 +75,28 @@ data); ~140 MB RSS/instance. `pm2 save` re-run (full 4+1+2 topology in dump);
 - Boot autostart deliberately deferred to Phase 6 (`pm2-windows-startup` vs Task Scheduler decision).
 - Still open from this phase: Ramin's E2E sanity pass (login → buy → draw on testnet) through the clustered web tier.
 
-## Phase 3 — DB hygiene: Supabase advisor fixes ⏳
+## Phase 3 — DB hygiene: Supabase advisor fixes ✅ (2026-06-10)
 
-From the 2026-06-10 advisor run:
-- `auth_rls_initplan` on the new RBAC tables — wrap per-row `auth.uid()` as `(select auth.uid())` in policies: `admin_alerts_admin_read`, `admin_access_self_read`, `aar_requester_read`, `aar_approver_read`.
-- Unindexed FKs: `admin_alerts.acknowledged_by`, `admin_alerts.resolved_by`, `platform_wallets.wallet_id`.
-- Merge the two permissive SELECT policies on `admin_action_requests` (requester ∪ approver) — low priority.
-- ❓ `increment_lottery_views` is SECURITY DEFINER callable by `anon`/`authenticated` (view-count inflation possible). Decide: keep (cosmetic metric, transparency-first means no fake stats — maybe rate-limit or accept) vs restrict.
+**Shipped** — migration `20260610170000_advisor_perf_fixes.sql` (applied live via MCP,
+mirrored in `supabase/migrations/`):
+- `auth_rls_initplan` ×4 fixed — `auth.uid()` → `(select auth.uid())` in
+  `admin_access_self_read`, `admin_alerts_admin_read`, and the aar policies.
+- `aar_requester_read` + `aar_approver_read` **merged into one `aar_read`** policy
+  (permissive policies OR together, so the merged OR policy is semantically identical) —
+  also clears `multiple_permissive_policies`.
+- FK covering indexes added: `idx_admin_alerts_acknowledged_by`,
+  `idx_admin_alerts_resolved_by`, `idx_platform_wallets_wallet_id`.
+
+**Verified 2026-06-10:** RLS semantics unchanged — simulated admin JWT sees own
+`admin_access` row + all 5 requests + all alerts; simulated non-admin JWT sees 0/0/0.
+Advisor re-run: **all 8 perf warnings cleared**; only `unused_index` INFOs remain
+(left alone on purpose — usage data is meaningless pre-launch).
+
+**Decisions:**
+- `increment_lottery_views` **kept as-is** (SECURITY DEFINER, anon-callable): body is a
+  single guarded UPDATE, `search_path` pinned; inflation risk is cosmetic-only. A real
+  anti-inflation fix (dedup/rate-limit) is a product decision for later.
 - Leaked-password protection stays a launch-day dashboard toggle (tracked in memory).
-- Unused indexes: leave until real traffic exists (advisor data is meaningless pre-launch).
 
 ## Phase 4 — Shared state: Redis layer ⏳ ❓
 
