@@ -1,5 +1,10 @@
 # Scale & Execution-Topology Plan (MY CLOVER)
 
+> **🏁 STATUS: ALL 6 PHASES COMPLETE (2026-06-10, one session).** PM2 topology of 9
+> processes live (4×api + 1×worker + 2×web + wallet + redis), shared rate-limit + cache
+> L2, advisor fixes applied, capacity measured (k6), worker heartbeat + boot autostart +
+> scale playbook in place. This document stays as the operating reference.
+
 **Goal:** serve maximum traffic from the existing hardware (and any future server) by
 changing the *execution topology* — NOT the stack. Decision of 2026-06-10 (Ramin +
 Claude): **no migration** to PHP/ASP.NET; NestJS stays. The workload is I/O-bound
@@ -266,16 +271,46 @@ keep the L2 cache; the dev-box VPN inflates RTT ~10×.
 `pm2 reload clover-api`، و بعدِ تست حتماً حذف + reload (برگشتِ سقف را با burst ـ ۶۵تایی
 چک کن: اولین 429 باید حوالی #61 باشد).
 
-## Phase 6 — Scale-out playbook + ops hardening ⏳
+## Phase 6 — Scale-out playbook + ops hardening ✅ (2026-06-10)
 
-- Boot autostart (`pm2-windows-startup` now; systemd `pm2 startup` on a future Linux host), `pm2-logrotate`.
-- Worker heartbeat: tiny external check (or api-role-side alert) that fires an `admin_alerts` row if pgmq backlog grows / worker stops ticking.
-- **Documented triggers** (measure → act):
-  - DB CPU/latency sustained high → upgrade Supabase compute tier; read-heavy → read replica.
-  - Web tier > 1 *machine* → Redis becomes mandatory (Phase 4), plus a real LB (nginx/Caddy) in front.
-  - A specific endpoint CPU-bound at scale → extract that service to **Go** (strangler), keep the rest.
-  - pgmq throughput ceiling → move queue to Redis/BullMQ or RabbitMQ (keep idempotent handler contracts).
-- Revisit `API_INSTANCES` sizing on real hardware.
+### Worker heartbeat (the silent-failure blind spot, closed)
+Every periodic check — including AlertsScheduler itself — runs INSIDE the worker process,
+so a dead/wedged worker silently stalls the queue (draws/payouts/ticket payments) AND the
+alerting that should report it. Now (`backend/src/alerts/worker-heartbeat.ts`):
+- **WorkerHeartbeat** (worker role) stamps `platform_settings.worker_heartbeat` every 60s
+  (10s abort-timeout + one quick retry per beat — the Supabase link blips occasionally).
+- **WorkerHeartbeatMonitor** (api role, cluster instance 0 only — `NODE_APP_INSTANCE`)
+  checks the stamp age every 3 min from an independent process: stale > 5 min
+  (`WORKER_HEARTBEAT_STALE_MS`) → dedup-coalesced **crit** alert at /admin/alerts; fresh
+  again → auto-resolve. Skew-safe: both sides read the same host clock.
+- **Verified live 2026-06-10:** stopped clover-worker + staled the stamp → monitor raised
+  `⛔ Background worker not responding`; restarted worker → auto-resolved. (Also surfaced
+  during testing: the HOST clock was ~87s behind Supabase — `w32tm /resync` recommended;
+  monitor unaffected by skew by design.)
+
+### Boot autostart (Windows, this host)
+`HKCU\…\Run` → `wscript … pm2-resurrect.vbs` (windowless) → `pm2.cmd resurrect`
+(absolute paths — this machine has PATH quirks). Files live in `C:\Users\RAMIN\.pm2\`.
+After any topology change run `pm2 save` so the dump matches. On a future Linux host this
+becomes `pm2 startup` + systemd. (logrotate was installed in Phase 2: 20M × 14.)
+
+### Playbook ِ مقیاس — «کِی، چی را scale کنیم» (فارسی برای یادآوری)
+
+| علامت (اندازه بگیر، حدس نزن) | اقدام |
+|---|---|
+| CPU/latency ِ دیتابیس در داشبورد Supabase به‌طور پایدار بالا | ارتقای compute tier (یک کلیک)؛ اگر فقط «خواندن» سنگین است → read replica |
+| آپلود اینترنت/سرور اشباع (پهنای باند، نه CPU) | CDN جلوی استاتیک‌ها + هاست نزدیک ریجن Supabase (در گو-لایو) |
+| CPU ِ پروسه‌های `clover-web`/`clover-api` پایدار بالای ~۷۰٪ (`pm2 monit`) | `pm2 scale clover-web/api N` به‌سمت تعداد هسته؛ بعد سخت‌افزار بزرگ‌تر |
+| وب‌تیر بیش از **یک ماشین** شد | Redis مشترک از قبل هست (فاز ۴ — فقط `REDIS_URL` را به ماشین‌ها بده) + یک LB واقعی (nginx/Caddy) جلوی همه |
+| یک endpoint ِ مشخص CPU-bound شد (پروفایل کن!) | همان یک سرویس را به **Go** استخراج کن (strangler) — نه بازنویسی کل |
+| صف pgmq به سقف رسید (backlog رشد می‌کند با worker سالم) | اول `MAX_INFLIGHT` ِ worker را بالا ببر؛ بعد صف به Redis/BullMQ یا RabbitMQ با حفظ قرارداد idempotent ِ handlerها |
+| `429` های زیاد برای کاربران واقعی | `THROTTLE_LIMIT`/`THROTTLE_TTL_MS` در `backend/.env` + reload |
+| ریبوت/کرش ویندوز | autostart خودکار (بالا)؛ دستی: `pm2 resurrect` |
+
+**ثابت‌ها:** `clover-worker` همیشه ×۱ (صف idempotent است ولی ۱ کافی و تمیز است) ·
+`clover-wallet` همیشه ×۱ (نگه‌دارنده‌ی کلیدها — هرگز scale نکن) · بعد از هر تغییر توپولوژی
+`pm2 save` · مانیتورینگ: `/admin/alerts` (شامل heartbeat ِ worker) + `pm2 monit` ·
+`API_INSTANCES`/`WEB_INSTANCES` روی سرور واقعی به‌سمت تعداد هسته بازتنظیم شود.
 
 ---
 

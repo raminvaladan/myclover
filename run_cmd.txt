@@ -30,6 +30,9 @@ npm run start:dev
 # + clover-wallet (Go, :8080) + clover-redis (Garnet, 127.0.0.1:6379 — rate-limit + cache L2)
 cd C:\Ramin\prj\lottery-app
 pm2 start ecosystem.config.js     # first time (or after `pm2 kill` / reboot: pm2 resurrect)
+# AUTOSTART: after Windows logon the whole topology auto-resurrects (HKCU Run →
+#   wscript C:\Users\RAMIN\.pm2\pm2-resurrect.vbs → pm2 resurrect). After changing
+#   the topology always run `pm2 save` so the resurrect dump stays current.
 pm2 reload clover-api             # deploy a NEW BUILD with zero downtime
 pm2 restart clover-worker         # restart worker after a new build
 pm2 ls                            # status   |   pm2 logs = tail logs

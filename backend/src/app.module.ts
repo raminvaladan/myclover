@@ -32,6 +32,23 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     ThrottlerModule.forRootAsync({
       useFactory: () => {
         const url = process.env.REDIS_URL;
+        let storage: ResilientThrottlerStorage | undefined;
+        if (url) {
+          const redis = new Redis(url, {
+            maxRetriesPerRequest: 1, // fail fast → resilient fallback kicks in
+            connectTimeout: 2_000,
+            commandTimeout: 1_000,
+            retryStrategy: (times) => Math.min(30_000, 1_000 * 2 ** times),
+          });
+          // swallow socket-level blips (idle ECONNRESET etc.) — ioredis auto-reconnects and
+          // ResilientThrottlerStorage covers the gap; without a listener these spam the log
+          // as "Unhandled error event".
+          redis.on('error', () => {});
+          storage = new ResilientThrottlerStorage(
+            new ThrottlerStorageRedisService(redis),
+            new ThrottlerStorageService(),
+          );
+        }
         return {
           // THROTTLE_* env knobs (scale-topology Phase 5): defaults unchanged (60 req/min);
           // override for load testing or production tuning without a code change.
@@ -41,19 +58,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
               limit: Number(process.env.THROTTLE_LIMIT || 60),
             },
           ],
-          storage: url
-            ? new ResilientThrottlerStorage(
-                new ThrottlerStorageRedisService(
-                  new Redis(url, {
-                    maxRetriesPerRequest: 1, // fail fast → resilient fallback kicks in
-                    connectTimeout: 2_000,
-                    commandTimeout: 1_000,
-                    retryStrategy: (times) => Math.min(30_000, 1_000 * 2 ** times),
-                  }),
-                ),
-                new ThrottlerStorageService(),
-              )
-            : undefined,
+          storage,
         };
       },
     }),
