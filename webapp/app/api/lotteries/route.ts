@@ -12,13 +12,15 @@ const supabaseAdmin = createClient(
 // public-facing statuses (drafts stay private to the creator's own "My Lotteries")
 const PUBLIC_STATUSES = ['active', 'completed', 'drawing', 'cancelled', 'refunded']
 
-// Process-local cache (P3/P4): the public grid is identical for every visitor, so serve it
-// from memory for 20s instead of querying the DB on every page load. This is CDN-independent
+// Cached (P3/P4 + scale-topology P4): the public grid is identical for every visitor, so serve
+// it from memory for 20s instead of querying the DB on every page load. This is CDN-independent
 // (works on a self-hosted `next start` with no edge cache), and single-flight collapses a
-// burst of concurrent visitors into one query. The Cache-Control header still lets any CDN
-// in front cache it too. 20s keeps a freshly published/sold lottery visible quickly.
+// burst of concurrent visitors into one query. The 'lotteries' namespace makes the cache SHARED
+// via Redis L2 across the clustered web instances when REDIS_URL is set. The Cache-Control
+// header still lets any CDN in front cache it too. 20s keeps a freshly published/sold lottery
+// visible quickly.
 type PublicLottery = Record<string, unknown> & { creator_username: string | null }
-const cache = createTtlCache<PublicLottery[]>(20_000)
+const cache = createTtlCache<PublicLottery[]>(20_000, 'lotteries')
 
 export async function GET() {
   try {

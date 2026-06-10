@@ -156,8 +156,8 @@ Each service reads its own configuration. **Never commit secrets.**
 
 | Service | File | Key values |
 |---------|------|-----------|
-| Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key |
-| API | `backend/.env` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, `ALLOWED_ORIGINS` |
+| Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key, optional `REDIS_URL` (shared cache L2) |
+| API | `backend/.env` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, `ALLOWED_ORIGINS`, optional `REDIS_URL` (shared rate‑limit) |
 | Wallet service | `crypto-wallet-service/config.yaml` | database (pooler) URL, TRON network, internal key |
 | Mobile | `apps/mobile/.env` | `EXPO_PUBLIC_*` (built from the web app's env) |
 

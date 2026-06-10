@@ -98,13 +98,44 @@ Advisor re-run: **all 8 perf warnings cleared**; only `unused_index` INFOs remai
   anti-inflation fix (dedup/rate-limit) is a product decision for later.
 - Leaked-password protection stays a launch-day dashboard toggle (tracked in memory).
 
-## Phase 4 — Shared state: Redis layer ⏳ ❓
+## Phase 4 — Shared state: Redis layer ✅ (2026-06-10)
 
-- ❓ **Decision first (Windows host):** Memurai (Redis-compatible Windows service) vs WSL2 Redis vs managed Redis. Docker is unavailable on this machine.
-- Backend: `ThrottlerStorageRedisService` → one global rate-limit across N api instances.
-- Webapp: keep process-local TTL as L1, add Redis as L2 for `/api/lotteries` + `/api/stats` (pattern already anticipated in the perf plan tracker).
-- Backend in-process caches (e.g. on-chain reads, `common/network.ts` 10s TTL) stay process-local — short TTLs, correctness unaffected.
-- Env-gated (`REDIS_URL` unset → current behaviour) so dev without Redis keeps working.
+**Shipped — server is Microsoft Garnet, not Memurai.** Ramin picked Memurai, but its MSI
+fails on this host with 1603 (`SFXCA: Failed to create temp directory. Error code 5`)
+in BOTH silent and interactive installs (Windows-Installer custom-action issue; a
+pending Windows-Update reboot is the prime suspect). Pivoted to **Garnet v1.1.10**
+(Microsoft, MIT, Redis-protocol): single `GarnetServer.exe` in `.runtime/garnet`
+(gitignored), framework-dependent → installed the **.NET 10 runtime** via winget
+(exe bundle — installs fine where MSI fails). Same `REDIS_URL`, so swapping to real
+Redis/Memurai later is a config change only.
+
+- `clover-redis` joined the PM2 topology: `--bind 127.0.0.1` (localhost-only) `--port
+  6379 --lua -m 256m -i 16m`. ~50-60 MB RSS.
+- **Compat probe passed** (`.runtime/garnet-compat-test.mjs`): the exact
+  `@nest-lab/throttler-storage-redis` Lua script (EVAL) + the cache pattern
+  (SET PX / pipelined GET+PTTL) behave identically on Garnet.
+- Backend: `ThrottlerModule.forRootAsync` + `ThrottlerStorageRedisService` wrapped in
+  **`common/resilient-throttler-storage.ts`** — on any Redis error it falls back to the
+  in-memory store, so Redis is never a point of failure (worst case = pre-Phase-4
+  per-process buckets). Env-gated: no `REDIS_URL` → exactly the old config.
+- Webapp: `lib/redis.ts` (best-effort singleton, fail-fast timeouts) + `lib/ttl-cache.ts`
+  gained an opt-in `namespace` → L2 in Redis under `cache:<ns>:<key>`; L1 freshness is
+  derived from the L2 entry's remaining PTTL so end-to-end staleness stays ≤ ttlMs.
+  Opted in: `/api/lotteries` ('lotteries', 20s) + `/api/stats` ('stats', 300s); the
+  per-user on-chain caches (balance etc.) deliberately stay L1-only.
+- `REDIS_URL=redis://127.0.0.1:6379` appended to `backend/.env` + `webapp/.env.local`.
+
+**Verified 2026-06-10:**
+- Shared rate limit: 70 requests against the 4-instance cluster → **exactly 60×200 then
+  10×429, first 429 at request #61** (pre-Phase-4 this needed ~240 requests — buckets
+  were per-process).
+- L2 cache live: `cache:lotteries:public-grid` (pttl ~18.4s) + `cache:stats:landing`
+  (pttl ~299.6s) present in Garnet after hitting the routes; both routes 200.
+- All 9 PM2 processes online after `pm2 reload` (zero-downtime) + `pm2 save`.
+
+**License note:** Memurai Developer would have been dev/test-only anyway; Garnet is MIT.
+The future Linux production host should run real Redis (or keep Garnet) — `REDIS_URL`
+makes that a deployment detail.
 
 ## Phase 5 — Load test & capacity baseline (k6) ⏳
 

@@ -14,6 +14,17 @@
  *                   Phase-2 note: the process-local TTL cache in /api/lotteries +
  *                   /api/stats is per-instance now (correctness unchanged — TTL-bounded;
  *                   hit-rate splits across instances until Redis L2 in Phase 4).
+ *   clover-wallet → the Go wallet service binary (:8080), fork ×1 under PM2 for
+ *                   autorestart/logs/resurrect. PM2 only RUNS it (interpreter:none);
+ *                   rebuild stays `go build` per run_cmd.txt. It reads config.yaml +
+ *                   the network flag AT STARTUP — `pm2 restart clover-wallet` after
+ *                   changing either (network-switcher P3 is restart-based by design).
+ *   clover-redis  → Microsoft Garnet (Redis-protocol server, scale-topology Phase 4)
+ *                   on 127.0.0.1:6379 — shared rate-limit buckets (backend throttler)
+ *                   + shared cache L2 (webapp). LOCALHOST-ONLY bind; --lua needed by
+ *                   the throttler's EVAL script. Binary lives in .runtime/garnet
+ *                   (gitignored; framework-dependent → needs the .NET 10 runtime).
+ *                   Everything degrades gracefully if it's down (in-memory fallback).
  *
  * Usage (backend: `cd backend && npm run build` · webapp: `cd webapp && npx next build`):
  *   pm2 start ecosystem.config.js      # start everything
@@ -30,9 +41,9 @@
  * On a dedicated production server raise toward the core count
  * ($env:API_INSTANCES=8 before `pm2 start`, or `pm2 scale clover-api 8` live).
  *
- * Phase-1 known trade-off (fixed in Phase 4 with Redis): @nestjs/throttler buckets are
- * per-process, so the effective rate-limit for one client is up to N× the configured
- * 60 req/min until throttler storage moves to Redis.
+ * Phase 4 (done): with REDIS_URL set (backend/.env + webapp/.env.local), rate-limit
+ * buckets and the lotteries/stats cache L2 are SHARED across instances via clover-redis.
+ * If clover-redis is down everything degrades gracefully to per-process behaviour.
  */
 const path = require('path')
 
@@ -75,6 +86,30 @@ module.exports = {
       env: { NODE_ENV: 'production' },
       kill_timeout: 10000,
       max_memory_restart: '800M', // Next.js instances are heavier than the NestJS ones
+      time: true,
+    },
+    {
+      name: 'clover-wallet',
+      cwd: path.join(__dirname, 'crypto-wallet-service'), // config.yaml lives here
+      script: 'wallet_service.exe',
+      interpreter: 'none', // native binary, not a Node script
+      exec_mode: 'fork',
+      instances: 1, // single custodial-key holder — never scale this one
+      kill_timeout: 15000,
+      max_memory_restart: '400M',
+      time: true,
+    },
+    {
+      name: 'clover-redis',
+      cwd: path.join(__dirname, '.runtime', 'garnet'),
+      script: 'GarnetServer.exe',
+      // localhost-only + Lua (throttler EVAL) + memory sized for cache/rate-limit duty
+      args: '--bind 127.0.0.1 --port 6379 --lua -m 256m -i 16m',
+      interpreter: 'none',
+      exec_mode: 'fork',
+      instances: 1,
+      kill_timeout: 5000, // pure cache — nothing durable to flush
+      max_memory_restart: '700M',
       time: true,
     },
   ],

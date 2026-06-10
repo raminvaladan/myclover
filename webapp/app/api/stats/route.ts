@@ -22,13 +22,15 @@ interface Stats {
   volume: number
 }
 
-// Process-local cache (P4/P5): the landing stats run several full-table `count: 'exact'`
+// Cached (P4/P5 + scale-topology P4): the landing stats run several full-table `count: 'exact'`
 // scans + two table reads. Caching the computed result for 5 minutes means those scans run
-// at most once per window per instance — CDN-independent (works on a self-hosted `next start`
-// with no edge cache), and single-flight dedups a burst of landing hits into one computation.
-// The counts are kept EXACT on purpose (the platform's positioning is transparency — live,
-// real stats, never estimated/fake), so we reduce frequency rather than accuracy.
-const cache = createTtlCache<Stats>(300_000)
+// at most once per window — CDN-independent (works on a self-hosted `next start` with no edge
+// cache), and single-flight dedups a burst of landing hits into one computation. The 'stats'
+// namespace makes the cache SHARED via Redis L2 across the clustered web instances when
+// REDIS_URL is set (one warm copy, not one per instance). The counts are kept EXACT on purpose
+// (the platform's positioning is transparency — live, real stats, never estimated/fake), so we
+// reduce frequency rather than accuracy.
+const cache = createTtlCache<Stats>(300_000, 'stats')
 
 export async function GET() {
   try {

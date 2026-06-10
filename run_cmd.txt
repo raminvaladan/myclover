@@ -27,12 +27,15 @@ cd C:\Ramin\prj\lottery-app\backend
 npm run start:dev
 
 # Backend (prod) — PM2 topology: 4× clustered API on :3000 + 1× worker (queue+schedulers)
+# + clover-wallet (Go, :8080) + clover-redis (Garnet, 127.0.0.1:6379 — rate-limit + cache L2)
 cd C:\Ramin\prj\lottery-app
-pm2 start ecosystem.config.js     # first time (or after `pm2 kill` / reboot)
+pm2 start ecosystem.config.js     # first time (or after `pm2 kill` / reboot: pm2 resurrect)
 pm2 reload clover-api             # deploy a NEW BUILD with zero downtime
 pm2 restart clover-worker         # restart worker after a new build
 pm2 ls                            # status   |   pm2 logs = tail logs
 # (old single-process way still works for quick tests: npm run start:prod)
+# Redis layer = Microsoft Garnet at .runtime\garnet (needs .NET 10 runtime, installed).
+# REDIS_URL in backend\.env + webapp\.env.local — remove it to fall back to per-process.
 
 # Webapp (prod) — PM2: 2× clustered Next.js on :3001
 cd C:\Ramin\prj\lottery-app

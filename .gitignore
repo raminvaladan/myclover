@@ -27,6 +27,9 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 
+# Local runtime binaries (Garnet redis-compatible server, etc.) — scale-topology Phase 4
+.runtime/
+
 # Go compiled binaries & archives
 *.exe
 *.exe~
