@@ -77,8 +77,11 @@ Thumbs.db
 
 # Local-only folders — kept on disk, NOT pushed to GitHub
 # (leading slash = root only, so apps/mobile is NOT affected)
+# tests/ is a local media dump EXCEPT tests/load/ (k6 scripts — tracked; a parent
+# dir exclude can't be re-included, hence /tests/* + negation instead of /tests/)
 /mobile/
-/tests/
+/tests/*
+!/tests/load/
 
 # Supabase CLI local temp/cache (version stamp etc. — not project state)
 supabase/.temp/
