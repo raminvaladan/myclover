@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Clover.Api.Infrastructure;
 
@@ -91,6 +92,92 @@ public sealed class WalletServiceClient(HttpClient http)
         return await resp.Content.ReadFromJsonAsync<GoBalanceCheck>(ct)
             ?? throw new BadRequestException("Wallet service error: empty response");
     }
+
+    // ── Treasury / admin-finance (internal calls; NO X-User-ID except platform-wallet mint) ──────────
+
+    /// <summary>
+    /// Go: GET address/{address}/balance (internal). Degrades to {usdt:0, trx:0} on ANY failure —
+    /// mirrors AdminFinanceService.walletBalance, used only where a transient outage looking like zero
+    /// is safe (sweep availability). Use <see cref="GetTreasuryBalanceStrictAsync"/> to gate deletes.
+    /// </summary>
+    public async Task<GoTreasuryBalance> GetTreasuryBalanceAsync(string address, CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance", ct);
+            if (!resp.IsSuccessStatusCode) return GoTreasuryBalance.Zero;
+            return await resp.Content.ReadFromJsonAsync<GoTreasuryBalance>(ct) ?? GoTreasuryBalance.Zero;
+        }
+        catch (Exception)
+        {
+            return GoTreasuryBalance.Zero;
+        }
+    }
+
+    /// <summary>
+    /// Like <see cref="GetTreasuryBalanceAsync"/> but THROWS <see cref="BadRequestException"/> when the
+    /// chain can't be reached — so a delete is never allowed against an unverifiable (maybe-funded)
+    /// wallet. Mirrors the NestJS <c>walletBalanceStrict</c> (distinct unreachable vs error messages).
+    /// </summary>
+    public async Task<GoTreasuryBalance> GetTreasuryBalanceStrictAsync(string address, CancellationToken ct = default)
+    {
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance", ct);
+        }
+        catch (Exception)
+        {
+            throw new BadRequestException("Cannot verify wallet balance (wallet service unreachable). Try again when it is online.");
+        }
+        using (resp)
+        {
+            if (!resp.IsSuccessStatusCode)
+                throw new BadRequestException("Cannot verify wallet balance (wallet service error). Try again shortly.");
+            return await resp.Content.ReadFromJsonAsync<GoTreasuryBalance>(ct) ?? GoTreasuryBalance.Zero;
+        }
+    }
+
+    /// <summary>
+    /// Go: POST /api/v1/{endpoint} (internal treasury transfer, e.g. <c>/transfer/trx</c>,
+    /// <c>/transfer/usdt</c>). THROWS <see cref="BadRequestException"/> (<c>Wallet service: …</c>) on
+    /// non-2xx (body text, or the status code when the body is empty). Returns the tx_hash (null when the
+    /// body isn't JSON) — mirroring the NestJS <c>walletPost</c> whose callers only read <c>.tx_hash</c>.
+    /// </summary>
+    public async Task<string?> TreasuryPostAsync(string endpoint, object body, CancellationToken ct = default)
+    {
+        using var resp = await http.PostAsync($"api/v1{endpoint}", JsonContent.Create(body), ct);
+        var text = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new BadRequestException($"Wallet service: {(string.IsNullOrEmpty(text) ? ((int)resp.StatusCode).ToString() : text)}");
+        try { return JsonSerializer.Deserialize<GoTxResult>(text)?.TxHash; } catch { return null; }
+    }
+
+    /// <summary>
+    /// Go: POST /api/v1/wallets with X-User-ID=<c>platform-{role}</c> + X-Entity-Type=<c>lottery</c> —
+    /// mint a new platform-owned (user_id NULL) treasury wallet. THROWS <see cref="BadRequestException"/>
+    /// (<c>Wallet service: …</c>) on non-2xx, or <c>Wallet service returned no wallet</c> when the
+    /// id/deposit_address are missing. Mirrors the raw fetch in NestJS <c>generateWallet</c>.
+    /// </summary>
+    public async Task<GoLotteryWallet> GeneratePlatformWalletAsync(string role, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
+        {
+            Content = JsonContent.Create(new { }),
+        };
+        req.Headers.TryAddWithoutValidation("X-User-ID", $"platform-{role}");
+        req.Headers.TryAddWithoutValidation("X-Entity-Type", "lottery");
+        using var resp = await http.SendAsync(req, ct);
+        var text = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new BadRequestException($"Wallet service: {(string.IsNullOrEmpty(text) ? ((int)resp.StatusCode).ToString() : text)}");
+
+        GoLotteryWallet? wallet;
+        try { wallet = JsonSerializer.Deserialize<GoLotteryWallet>(text); } catch { wallet = null; }
+        if (wallet is null || string.IsNullOrEmpty(wallet.Id) || string.IsNullOrEmpty(wallet.DepositAddress))
+            throw new BadRequestException("Wallet service returned no wallet");
+        return wallet;
+    }
 }
 
 /// <summary>Subset of the Go balance response we consume (address/trx_sun are ignored, like NestJS).</summary>
@@ -113,4 +200,18 @@ public sealed class GoLotteryWallet
 {
     [JsonPropertyName("id")] public string? Id { get; set; }
     [JsonPropertyName("deposit_address")] public string? DepositAddress { get; set; }
+}
+
+/// <summary>Treasury balance (usdt/trx as plain numbers), consumed by the admin-finance service.</summary>
+public sealed class GoTreasuryBalance
+{
+    [JsonPropertyName("usdt_balance")] public double Usdt { get; set; }
+    [JsonPropertyName("trx_balance")] public double Trx { get; set; }
+    public static GoTreasuryBalance Zero => new();
+}
+
+/// <summary>Subset of a Go transfer response — only the on-chain tx hash is consumed.</summary>
+public sealed class GoTxResult
+{
+    [JsonPropertyName("tx_hash")] public string? TxHash { get; set; }
 }

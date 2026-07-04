@@ -1,0 +1,285 @@
+using System.Globalization;
+using System.Text.Json;
+using Clover.Api.Infrastructure;
+using Clover.Core.Data;
+using Dapper;
+using Npgsql;
+
+namespace Clover.Api.Services;
+
+/// <summary>
+/// Port of the REQUEST-PATH surface of NestJS <c>AdminFinanceService</c> — admin-invoked treasury
+/// operations: generate / set-active / delete platform wallets, sweep platform fees to cold storage,
+/// and manual gas top-ups. All on-chain signing is delegated to the Go wallet service via
+/// <see cref="WalletServiceClient"/> (private keys never leave it). Platform-owned wallets live in
+/// <c>platform_wallets</c>; their movements are recorded against the system user so they never surface
+/// in user-facing feeds. audit_logs are written by the webapp Server Actions (as elsewhere in the admin
+/// panel); this service only performs the work + records <c>transactions</c>.
+///
+/// DEFERRED to the worker / treasury-scheduler batch (NOT ported here): <c>runAutomations</c> +
+/// <c>checkGasAlert</c> / <c>checkTreasuryAlert</c> — those are driven by the periodic TreasuryScheduler
+/// and depend on the not-yet-ported AlertsService, so only the admin request paths are native for now.
+/// The extra <c>platform_settings</c> keys they read (sweep threshold, gas-low, auto-sweep, alert
+/// bookkeeping) are intentionally left out of <see cref="GetSettingsMapAsync"/> until that batch.
+/// </summary>
+public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, ILogger<AdminFinanceService> logger)
+{
+    private const string SystemUserId = "00000000-0000-0000-0000-000000000001";
+    private const long Sun = 1_000_000;
+    private const int SweepMinGasTrx = 20;   // a fee wallet needs gas to send USDT out
+    private const int SweepGasTopupTrx = 25; // how much TRX to inject when the fee wallet is low
+
+    // ── generate a new platform-owned wallet, registered active for `role` ─────
+    public async Task<object> GenerateWalletAsync(string role, string? label, string adminId, CancellationToken ct = default)
+    {
+        // Minted as a "lottery-type" wallet so Go stores it with user_id = NULL (the system user already
+        // owns the gas wallet, and `wallets` is UNIQUE on (user_id, network)). The encrypted seed stays
+        // inside the Go service; the platform wallet is tracked by this registry, not by user_id.
+        var minted = await wallet.GeneratePlatformWalletAsync(role, ct);
+
+        await using var conn = await db.OpenAsync(ct);
+        // demote the current active wallet for this role, then register the new one active.
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update platform_wallets set is_active = false where role = @role and is_active = true",
+            new { role }, cancellationToken: ct));
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into platform_wallets (role, wallet_id, address, label, is_active, created_by, notes)
+                values (@role, @walletId::uuid, @address, @label, true, @adminId::uuid, @notes)
+                """,
+                new
+                {
+                    role,
+                    walletId = minted.Id,
+                    address = minted.DepositAddress,
+                    label = string.IsNullOrWhiteSpace(label)
+                        ? (role == "platform_fee" ? "Platform fee wallet" : "Gas wallet")
+                        : label.Trim(),
+                    adminId,
+                    notes = $"Generated via admin panel on {DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)}",
+                }, cancellationToken: ct));
+        }
+        catch (PostgresException e)
+        {
+            throw new BadRequestException(e.MessageText);
+        }
+
+        logger.LogInformation("Generated {Role} wallet {Address}", role, minted.DepositAddress);
+        return new { ok = true, role, address = minted.DepositAddress, walletId = minted.Id };
+    }
+
+    // ── switch the active wallet for a role (no new wallet generated) ──────────
+    public async Task<object> SetActiveWalletAsync(string id, string role, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var target = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Role)?>(new CommandDefinition(
+            "select id, role from platform_wallets where id = @id::uuid", new { id }, cancellationToken: ct));
+        if (target is null) throw new BadRequestException("Wallet not found in registry");
+        if (target.Value.Role != role) throw new BadRequestException("Role mismatch for that wallet");
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update platform_wallets set is_active = false where role = @role and is_active = true",
+            new { role }, cancellationToken: ct));
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update platform_wallets set is_active = true where id = @id::uuid", new { id }, cancellationToken: ct));
+        }
+        catch (PostgresException e)
+        {
+            throw new BadRequestException(e.MessageText);
+        }
+        return new { ok = true };
+    }
+
+    // ── delete a previously-generated, INACTIVE platform wallet from the registry ──
+    // Guards: the wallet must exist, match the role, not be active, and be empty on-chain (verified live)
+    // so funds are never orphaned. The encrypted seed in the Go service is left intact — only the
+    // treasury registry row is removed.
+    public async Task<object> DeleteWalletAsync(string id, string role, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var target = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Role, string Address, bool IsActive)?>(new CommandDefinition(
+            "select id, role, address, is_active from platform_wallets where id = @id::uuid", new { id }, cancellationToken: ct));
+        if (target is null) throw new BadRequestException("Wallet not found in registry");
+        var t = target.Value;
+        if (t.Role != role) throw new BadRequestException("Role mismatch for that wallet");
+        if (t.IsActive) throw new BadRequestException("Cannot delete the active wallet — set another wallet active first");
+
+        // never orphan funds: confirm the wallet is empty AND that we could actually reach the chain to
+        // confirm it, before removing the row.
+        var bal = await wallet.GetTreasuryBalanceStrictAsync(t.Address, ct);
+        if (bal.Usdt >= 0.01 || bal.Trx >= 1)
+            throw new BadRequestException(
+                $"Wallet still holds funds ({bal.Usdt.ToString("F2", CultureInfo.InvariantCulture)} USDT · {bal.Trx.ToString("F1", CultureInfo.InvariantCulture)} TRX). Move them out before deleting.");
+
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "delete from platform_wallets where id = @id::uuid", new { id }, cancellationToken: ct));
+        }
+        catch (PostgresException e)
+        {
+            throw new BadRequestException(e.MessageText);
+        }
+        logger.LogInformation("Deleted {Role} wallet {Address} from registry", role, t.Address);
+        return new { ok = true };
+    }
+
+    // ── sweep platform-fee USDT to the configured cold wallet ──────────────────
+    public async Task<object> SweepAsync(double? amountOverride, CancellationToken ct = default)
+    {
+        var cfg = await GetSettingsMapAsync(ct);
+        if (string.IsNullOrEmpty(cfg.Cold)) throw new BadRequestException("No cold wallet address configured (set one in Settings)");
+        var cold = cfg.Cold;
+        var reserve = cfg.Reserve;
+
+        var fee = await GetActiveAsync("platform_fee", ct);
+        if (fee is null || fee.Value.WalletId is null) throw new BadRequestException("No active platform-fee wallet — generate one first");
+        var (_, feeWalletId, feeAddress, _) = fee.Value;
+
+        var bal = await wallet.GetTreasuryBalanceAsync(feeAddress, ct);
+        var available = bal.Usdt - reserve;
+        var amount = amountOverride ?? available;
+        if (amount <= 0)
+            throw new BadRequestException($"Nothing to sweep (balance {bal.Usdt.ToString(CultureInfo.InvariantCulture)} USDT, reserve {reserve.ToString(CultureInfo.InvariantCulture)})");
+        if (amount > available + 1e-9)
+            throw new BadRequestException($"Amount {amount.ToString(CultureInfo.InvariantCulture)} exceeds available {available.ToString("F6", CultureInfo.InvariantCulture)} USDT");
+
+        // a USDT transfer burns TRX gas — make sure the fee wallet has some, topping up from the gas wallet.
+        if (bal.Trx < SweepMinGasTrx)
+        {
+            var gas = await GetActiveAsync("gas", ct);
+            if (gas is null || gas.Value.WalletId is null)
+                throw new BadRequestException("Fee wallet is low on gas and there is no active gas wallet to top it up");
+            var (_, gasWalletId, gasAddress, _) = gas.Value;
+            var topupSun = SweepGasTopupTrx * Sun;
+            var trxHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+            {
+                from_wallet_id = gasWalletId!.Value,
+                from_wallet_address = gasAddress,
+                to_address = feeAddress,
+                amount_sun = topupSun,
+            }, ct);
+            await RecordTxAsync("gas_topup", gasWalletId.Value, topupSun, "TRX", gasAddress, feeAddress, trxHash, "Gas top-up for sweep", ct);
+            await Task.Delay(3000, ct);
+        }
+
+        var transferHash = await wallet.TreasuryPostAsync("/transfer/usdt", new
+        {
+            from_wallet_id = feeWalletId!.Value,
+            from_wallet_address = feeAddress,
+            to_address = cold,
+            amount_usdt = amount,
+        }, ct);
+        var amountSun = (long)Math.Round(amount * Sun, MidpointRounding.AwayFromZero);
+        await RecordTxAsync("sweep", feeWalletId.Value, amountSun, "USDT", feeAddress, cold, transferHash, "Sweep platform fees to cold storage", ct);
+        logger.LogInformation("Swept {Amount} USDT → {Cold} ({Tx})", amount, cold, transferHash);
+        return new { ok = true, tx_hash = transferHash, amount_usdt = amount, to = cold };
+    }
+
+    // ── manual TRX top-up from the gas wallet to any address (e.g. a stuck lottery wallet) ──
+    public async Task<object> GasTopupAsync(string toAddress, double amountTrx, CancellationToken ct = default)
+    {
+        var gas = await GetActiveAsync("gas", ct);
+        if (gas is null || gas.Value.WalletId is null) throw new BadRequestException("No active gas wallet");
+        var (_, gasWalletId, gasAddress, _) = gas.Value;
+
+        var amountSun = (long)Math.Round(amountTrx * Sun, MidpointRounding.AwayFromZero);
+        var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+        {
+            from_wallet_id = gasWalletId!.Value,
+            from_wallet_address = gasAddress,
+            to_address = toAddress,
+            amount_sun = amountSun,
+        }, ct);
+        await RecordTxAsync("gas_topup", gasWalletId.Value, amountSun, "TRX", gasAddress, toAddress, txHash, "Manual gas top-up", ct);
+        logger.LogInformation("Gas top-up {Amount} TRX → {To} ({Tx})", amountTrx, toAddress, txHash);
+        return new { ok = true, tx_hash = txHash, amount_trx = amountTrx, to = toAddress };
+    }
+
+    // ── helpers ────────────────────────────────────────────────────────────────
+
+    /// <summary>The active wallet for a role, or null. Tuple = (id, wallet_id, address, label).</summary>
+    private async Task<(Guid Id, Guid? WalletId, string Address, string? Label)?> GetActiveAsync(string role, CancellationToken ct)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        return await conn.QuerySingleOrDefaultAsync<(Guid, Guid?, string, string?)?>(new CommandDefinition(
+            "select id, wallet_id, address, label from platform_wallets where role = @role and is_active = true",
+            new { role }, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// The treasury settings sweep needs: cold wallet address + USDT reserve. Values are stored as jsonb
+    /// (string / number / bool literals), so each is parsed with its JSON type checked — mirroring the
+    /// NestJS <c>str()</c>/<c>num()</c> typeof checks. (The alerting/auto-sweep keys the deferred
+    /// TreasuryScheduler reads are intentionally omitted until the worker batch.)
+    /// </summary>
+    private async Task<SettingsMap> GetSettingsMapAsync(CancellationToken ct)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var rows = await conn.QueryAsync<(string Key, string? Value)>(new CommandDefinition(
+            "select key, value::text from platform_settings", cancellationToken: ct));
+
+        var elems = new Dictionary<string, JsonElement>();
+        foreach (var (k, v) in rows)
+        {
+            if (string.IsNullOrEmpty(v)) continue;
+            try { elems[k] = JsonDocument.Parse(v).RootElement.Clone(); } catch { /* skip unparseable */ }
+        }
+
+        string? Str(string k) =>
+            elems.TryGetValue(k, out var e) && e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString())
+                ? e.GetString()!.Trim() : null;
+
+        double Num(string k, double d)
+        {
+            if (!elems.TryGetValue(k, out var e)) return d;
+            if (e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var n)) return n;
+            if (e.ValueKind == JsonValueKind.String &&
+                double.TryParse(e.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var s)) return s;
+            return d;
+        }
+
+        return new SettingsMap(Cold: Str("cold_wallet_address"), Reserve: Num("sweep_reserve_usdt", 0));
+    }
+
+    /// <summary>
+    /// Best-effort ledger row for a treasury movement, recorded against the system user. The network is
+    /// stamped from the DB's own <c>active_network_dbvalue()</c> (same source the webapp + backend read),
+    /// so the row is labelled with the network it actually settled on. Never throws — a failed insert is
+    /// logged and swallowed, exactly like the NestJS <c>recordTx</c>.
+    /// </summary>
+    private async Task RecordTxAsync(
+        string type, Guid walletId, long amountSun, string currency,
+        string from, string to, string? txHash, string note, CancellationToken ct)
+    {
+        try
+        {
+            await using var conn = await db.OpenAsync(ct);
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into transactions (
+                  user_id, wallet_id, type, status, amount, currency, network,
+                  from_address, to_address, tx_hash, note, confirmed_at
+                ) values (
+                  @userId::uuid, @walletId::uuid, @type::tx_type, 'completed'::tx_status, @amount, @currency,
+                  active_network_dbvalue(), @from, @to, @txHash, @note, @confirmedAt
+                )
+                """,
+                new
+                {
+                    userId = SystemUserId, walletId, type, amount = amountSun, currency,
+                    from, to, txHash, note, confirmedAt = DateTimeOffset.UtcNow,
+                }, cancellationToken: ct));
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning("Could not record {Type} tx: {Message}", type, e.Message);
+        }
+    }
+
+    private sealed record SettingsMap(string? Cold, double Reserve);
+}

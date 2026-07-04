@@ -289,6 +289,34 @@ public sealed class LotteryWriteService(
         }
     }
 
+    // POST /lottery/admin/:id/cancel (200) → { message }. Admin-gated in the controller
+    // (AdminGuard + CapabilityGuard('lotteries.lifecycle')). Unlike the creator cancel, this can cancel a
+    // lottery in ANY non-terminal state as long as it has zero participants — with no refund engine,
+    // cancelling one with participants would strand their funds, so that path is blocked (force the draw
+    // instead). The on-chain draw route (admin/:id/draw) stays proxied to NestJS (worker batch).
+    public async Task<object> AdminCancelLotteryAsync(string lotteryId, CancellationToken ct = default)
+    {
+        // NestJS: .select('status').eq('id', lotteryId).single(); a bad/missing id → data null → 404.
+        if (!Guid.TryParse(lotteryId, out _)) throw new NotFoundException("Lottery not found");
+
+        await using var conn = await db.OpenAsync(ct);
+        var status = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select status::text from lotteries where id = @lotteryId::uuid", new { lotteryId }, cancellationToken: ct));
+        if (status is null) throw new NotFoundException("Lottery not found");
+        if (status is "completed" or "cancelled" or "refunded" or "drawing")
+            throw new BadRequestException($"Cannot cancel a lottery that is {status}");
+
+        var count = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
+            "select count(*) from lottery_tickets where lottery_id = @lotteryId::uuid", new { lotteryId }, cancellationToken: ct));
+        if (count > 0)
+            throw new BadRequestException("This lottery has participants — force the draw instead (no refund engine, cancelling would strand their funds).");
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update lotteries set status = 'cancelled'::lottery_status, updated_at = now() where id = @lotteryId::uuid",
+            new { lotteryId }, cancellationToken: ct));
+        return new { message = "Lottery cancelled" };
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     // assertOwner: the lottery must exist AND belong to the creator, else 403 (NestJS: .single() error

@@ -11,16 +11,15 @@ using Microsoft.AspNetCore.Mvc;
 namespace Clover.Api.Controllers;
 
 /// <summary>
-/// /api/v1/lottery/* — read surface + the creator-write / ticket-purchase routes of the NestJS
-/// LotteryController. Still proxied to NestJS (NOT mapped here): the DRAW routes (creator/admin —
-/// <c>DrawService.executeDraw</c> is worker-style on-chain payout logic, ported with the worker batch)
-/// and <c>admin/:id/cancel</c> (needs AdminGuard + CapabilityGuard, ported with admin-finance).
-/// Attribute routing gives literal/method-distinct segments precedence, so nothing native shadows a
-/// proxied route.
+/// /api/v1/lottery/* — read surface + the creator-write / ticket-purchase routes + admin cancel of the
+/// NestJS LotteryController. Still proxied to NestJS (NOT mapped here): the DRAW routes (creator/admin —
+/// <c>DrawService.executeDraw</c> is worker-style on-chain payout logic, ported with the worker batch).
+/// Attribute routing gives literal/method-distinct segments precedence (so native <c>admin/{id}/cancel</c>
+/// never shadows the proxied <c>admin/{id}/draw</c>).
 /// </summary>
 [ApiController]
 [Route("lottery")]
-public sealed partial class LotteryController(Db db, LotteryReadService lottery, LotteryWriteService write) : ControllerBase
+public sealed partial class LotteryController(Db db, LotteryReadService lottery, LotteryWriteService write, AdminAccessService admin) : ControllerBase
 {
     /// <summary>GET /api/v1/lottery/categories — public (Phase 0). Bare JSON array of active categories.</summary>
     [HttpGet("categories")]
@@ -133,6 +132,19 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
         var uid = User.RequireUserId();
         await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
         return Ok(await write.CancelLotteryAsync(uid, id, ct));
+    }
+
+    // ── Admin (JwtAuthGuard + AdminGuard + CapabilityGuard('lotteries.lifecycle')) ──
+    // NOTE: POST /lottery/admin/:id/draw stays PROXIED to NestJS — DrawService.executeDraw is worker-style
+    // on-chain payout logic, ported with the worker batch (not here).
+
+    // POST /lottery/admin/:id/cancel (200) — cancel any non-terminal, empty lottery (admin-only).
+    [HttpPost("admin/{id}/cancel")]
+    public async Task<IActionResult> AdminCancel(string id, CancellationToken ct)
+    {
+        await admin.EnsureAdminAsync(User.UserId(), User.Role(), ct);
+        await admin.EnsureCapabilityAsync(User.UserId(), "lotteries.lifecycle", ct);
+        return Ok(await write.AdminCancelLotteryAsync(id, ct));
     }
 
     // ── DTO validation: mirror class-validator messages (property → decorator order) ──
