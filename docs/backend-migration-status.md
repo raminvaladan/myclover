@@ -5,6 +5,27 @@
 
 ---
 
+## ▶️ ادامه در سشن بعد — «دستهٔ ۳» (رامین آن را «فاز ۳» می‌نامد)
+
+> ⚠️ **دقت در شماره‌گذاری:** «فاز N»ی رامین = **N اُمین دستهٔ کار** (نه فازهای نقشه). «فاز ۲»ی نقشه = **cutover کامل** و «فاز ۳»ی نقشه = **حذف NestJS** — این دو فقط **بعد از پورتِ ۱۰۰٪ ماژول‌ها** می‌آیند. الان هنوز وسطِ **فاز ۱ (پورتِ ماژول‌به‌ماژول)** هستیم.
+
+**📸 وضعیت الان:** **۶ از ~۱۵ ماژول** native شده و پشتِ YARP سرو می‌شوند (بقیه proxy به NestJS). Build `Clover.slnx` = ۰/۰. زیرساختِ آماده: `RawJson`(+`Created` 201)، `Validate.Uuid`، `ValidationException`(آرایه)+`InvalidModelStateResponseFactory`، `WalletServiceClient` (HttpClientِ تایپ‌دار به Go)، `CommentModeration`، `CreatorGuard` (در `LotteryReadService`).
+- ✅ دستهٔ ۱ (`4131834`): `follow` · `notification` · `block`
+- ✅ دستهٔ ۲ (`fe23b94`): `comment` · `wallet` · `lottery`(خواندن)
+
+**🎯 کارِ دستهٔ ۳ (به‌ترتیب):**
+1. **`users`** (سرویسِ مشترک، بدون controller) + **`auth`** (`AuthController`) را **با هم** بزن — `users` تنها مصرف‌کنندهٔ زنده‌اش `auth` است. `auth`: register/login/refresh/forgot/reset/logout/me از طریقِ **GoTrue REST** (کلیدِ anon + service-role)؛ روی register یک **wallet در سرویس Go ساخته می‌شود** (money-adjacent، با احتیاط). *سودِ جانبی:* پورتِ `auth` گرفتنِ توکنِ واقعی برای `AuthedGetParityTests` را باز می‌کند. نکاتِ `users` (از راستی‌آزماییِ workflow): `create` نقش را hard-code `'creator'` می‌کند (override default)، enumها cast لازم دارند (`::user_role`/`::user_status`)، `referral_code` را در INSERT نگذار (DB default)، `findById` را **typed record** برگردان نه raw-JSON (صداکننده‌ها reshape می‌کنند)، `getProfile` مرده است، `findIdByReferralCode` روی نبودِ ردیف null برگرداند (throw نکند).
+2. **`message`** (`MessageController`، ۱۰ route: conversations، bulk hide/unsend/clear، send/edit/delete، unread-count) — گاردِ block از قبل آماده است: `BlockService.AreBlockedAsync`.
+3. سپس (دسته‌های بعد): `subscription` → `lottery`(نوشتن/پول) → `admin-finance` (نیاز به `AdminGuard`+`CapabilityGuard`) → **worker + schedulers (آخر)**.
+
+**🧰 runbook (سشن جدید):** بخشِ «▶️ runbookِ ادامه» پایینِ همین سند. **حتماً** `$env:ASPNETCORE_ENVIRONMENT='Development'` قبل از `dotnet run --no-launch-profile`.
+
+**✅ الگو برای هر ماژولِ جدید:** سورسِ NestJS را بخوان → (اختیاری) یک workflowِ analyze+verify مثلِ دستهٔ ۲ → سرویس/کنترلر با همان الگوها بنویس (RawJson برای خواندن، `json_build_object` **تخت** برای ترتیبِ کلید، Guid.TryParse به‌جای Validate.Uuid وقتی NestJS ParseUUID ندارد) → build ۰/۰ → smoke-test read-only روی :5080 → SQLهای authed را با `execute_sql` بسنج → داک/کامیت/پوش.
+
+**⛔ گیتِ رامین (قبل از اعتماد):** parity harness کامل (هر دو بک‌اند بالا + `TEST_EMAIL`/`TEST_PASSWORD`) + E2E ِ testnet شاملِ **mutationها** (این‌ها اینجا علیهِ prod اجرا نشده‌اند) + مطمئن شو `Clover:WalletInternalKey` == `INTERNAL_API_KEY` سرویس Go.
+
+---
+
 ## 🔒 تصمیم‌های قطعی‌شده
 - **دامنه:** فقط `backend/` (NestJS) → ASP.NET Core. دیتابیس/Auth/Storage/Realtime/Vault/کلید **روی Supabase می‌مانند**. webapp، موبایل، سرویس Go **دست‌نخورده**.
 - **لایهٔ داده:** **Npgsql + Dapper** (اتصالِ مستقیم به همان Supabase Postgres via session pooler). RPCها = `select fn(...)`؛ توابعِ پول در DB می‌مانند، در C# بازنوشته **نمی‌شوند**.

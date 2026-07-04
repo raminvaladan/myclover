@@ -31,7 +31,7 @@
           {
             "type": "command",
             "statusMessage": "Loading lottery-app standing review task",
-            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Standing task for the lottery-app project: before other work this session, first review GitHub repo status (run: git status; and gh via \\\"C:/Program Files/GitHub CLI/gh.exe\\\" repo view myclover-win/lottery-app) and then review Supabase health/advisors (project hqgpmgdfwzajmsgdoxab via the Supabase MCP get_advisors and list_tables), then give the user a brief status summary. If the user opens with a specific task, do this quick review first, then proceed.\"}}'"
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Standing task for the lottery-app project: before other work this session, first review GitHub repo status (run: git status; and gh via \\\"C:/Program Files/GitHub CLI/gh.exe\\\" repo view myclover-win/myclover) and then review Supabase health/advisors (project hqgpmgdfwzajmsgdoxab via the Supabase MCP get_advisors and list_tables), then give the user a brief status summary. If the user opens with a specific task, do this quick review first, then proceed.\"}}'"
           },
           {
             "type": "command",
