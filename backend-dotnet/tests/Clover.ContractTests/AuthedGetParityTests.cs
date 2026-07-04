@@ -59,6 +59,11 @@ public class AuthedGetParityTests
             "/api/v1/messages/unread/count",
             // NB: GET /messages/:conversationId is excluded here — it needs a known conversation id AND
             // has a mark-as-read side effect (not idempotent across two sequential calls); cover in E2E.
+            // Phase-1 batch 4 (subscription DB-only authed reads):
+            "/api/v1/subscription/status",
+            "/api/v1/subscription/history",
+            // NB: purchase-status/:id excluded (needs a specific pending id); purchase-pro is a money
+            // mutation — both covered in Ramin's E2E, not the parity harness.
         ];
 
         foreach (var path in paths)

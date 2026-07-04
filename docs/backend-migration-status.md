@@ -1,7 +1,7 @@
 # وضعیتِ مهاجرتِ بک‌اند (NestJS → ASP.NET Core) — سندِ resume
 
 > **این را اول بخوان.** ردیابِ تک‌نگاهی: چه شده، چه مانده، و runbookِ ادامه. نقشهٔ کامل: `backend-db-migration-plan.md`. جزئیاتِ حافظه: memory `backend-db-migration-initiative`.
-> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (فاز ۱ ادامه — **دستهٔ ۳: `users`+`auth`+`message` پورت و native شدند**. مجموعاً **۹ ماژول native**؛ باقی: `subscription`/`lottery`(نوشتن/پول)/`admin-finance`/worker).
+> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (فاز ۱ ادامه — **دستهٔ ۴ آغاز شد: `subscription` پورت و native شد**. مجموعاً **۱۰ ماژول native**؛ باقیِ دستهٔ ۴: `lottery`(نوشتن/پول)/`admin-finance`/worker).
 
 ---
 
@@ -9,18 +9,18 @@
 
 > ⚠️ **دقت در شماره‌گذاری:** «فاز N»ی رامین = **N اُمین دستهٔ کار** (نه فازهای نقشه). «فاز ۲»ی نقشه = **cutover کامل** و «فاز ۳»ی نقشه = **حذف NestJS** — این دو فقط **بعد از پورتِ ۱۰۰٪ ماژول‌ها** می‌آیند. الان هنوز وسطِ **فاز ۱ (پورتِ ماژول‌به‌ماژول)** هستیم.
 
-**📸 وضعیت الان:** **۹ از ~۱۵ ماژول** native شده و پشتِ YARP سرو می‌شوند (بقیه proxy به NestJS). Build `Clover.slnx` = ۰/۰. زیرساختِ آماده: `RawJson`(+`Created` 201)، `Validate.Uuid`، `ValidationException`(آرایه)+`InvalidModelStateResponseFactory`، `WalletServiceClient`(+`CreateWalletAsync`)، **`GoTrueClient`** (HttpClientِ تایپ‌دار به Supabase Auth REST)، `CommentModeration`، `CreatorGuard`، `BlockService.GetStatusAsync` (typed).
+**📸 وضعیت الان:** **۱۰ از ~۱۵ ماژول** native شده و پشتِ YARP سرو می‌شوند (بقیه proxy به NestJS). Build `Clover.slnx` = ۰/۰. زیرساختِ آماده: `RawJson`(+`Created` 201)، `Validate.Uuid`، `ValidationException`(آرایه)+`InvalidModelStateResponseFactory`، `WalletServiceClient`(+`CreateWalletAsync`+`CheckBalanceAsync`)، **`GoTrueClient`**، **`QueueClient`** (enqueue-only به pgmq `onchain_ops` via `queue_send`)، `CommentModeration`، `CreatorGuard`، `BlockService.GetStatusAsync` (typed).
 - ✅ دستهٔ ۱ (`4131834`): `follow` · `notification` · `block`
 - ✅ دستهٔ ۲ (`fe23b94`): `comment` · `wallet` · `lottery`(خواندن)
-- ✅ دستهٔ ۳ (این کامیت): `users` · `auth` · `message`
+- ✅ دستهٔ ۳ (`1786662`): `users` · `auth` · `message`
+- ✅ دستهٔ ۴ (این کامیت): `subscription`
 
-**🎯 کارِ دستهٔ ۴ (به‌ترتیب، پرریسک — پول/async):**
-1. **`subscription`** (`SubscriptionController`) — JWT؛ `subscriptions` + **RPC** `lottery_count_this_month` + **pgmq enqueue** (purchase-pro) + Go. قراردادِ async `{status:'processing'}`. **پول.**
-2. **`lottery`(نوشتن/پول)** — `POST /lottery/:id/tickets` (RPC `reserve_lottery_ticket`+`release_…`، Go check-balance، **pgmq**)، creator step1/step2/publish/cancel، draw + admin draw/cancel (RPC `claim_lottery_for_draw`). **بالاترین ریسک — توابعِ اتمیک را عیناً صدا بزن.**
-3. **`admin-finance`** (`AdminFinanceController`) — `AdminGuard`+**`CapabilityGuard('finance.settings')`** + Go (sweep/gas-topup/generate). **RBAC + پول.**
-4. **worker + schedulers (`Clover.Worker`) — آخر.**
+**🎯 باقیِ کارِ دستهٔ ۴ (به‌ترتیب، پرریسک — پول/async):**
+1. **`lottery`(نوشتن/پول)** — `POST /lottery/:id/tickets` (RPC `reserve_lottery_ticket`+`release_…`، Go check-balance، **pgmq**)، creator step1/step2/publish/cancel، draw + admin draw/cancel (RPC `claim_lottery_for_draw`). **بالاترین ریسک — توابعِ اتمیک را عیناً صدا بزن.** *(چکِ سقف قبل از publish = `SubscriptionService.EnsureCanCreateLotteryAsync` که همین دسته اضافه شد.)*
+2. **`admin-finance`** (`AdminFinanceController`) — `AdminGuard`+**`CapabilityGuard('finance.settings')`** + Go (sweep/gas-topup/generate). **RBAC + پول.**
+3. **worker + schedulers (`Clover.Worker`) — آخر.** *(هندلرِ پرداختِ اشتراک `processSubscriptionPayment` + کرانِ `expireOldSubscriptions` اینجا می‌آیند؛ تا آن‌موقع workerِ NestJS جاب‌های enqueue‌شدهٔ ASP.NET را از pgmqِ مشترک مصرف می‌کند.)*
 
-**🧰 runbook (سشن جدید):** بخشِ «▶️ runbookِ ادامه» پایینِ همین سند. **حتماً** `$env:ASPNETCORE_ENVIRONMENT='Development'` قبل از `dotnet run --no-launch-profile`. **⚠️ برای دستهٔ ۳ (auth) هنگام اجرا:** `Clover:SupabaseAnonKey` و `Clover:SupabaseServiceRoleKey` باید در `appsettings.Development.json` پر باشند (وگرنه register/login/refresh کار نمی‌کنند — تا حالا هیچ ماژولِ native به GoTrue REST نیاز نداشت).
+**🧰 runbook (سشن جدید):** بخشِ «▶️ runbookِ ادامه» پایینِ همین سند. **حتماً** `$env:ASPNETCORE_ENVIRONMENT='Development'` قبل از `dotnet run --no-launch-profile`. **⚠️ auth (دستهٔ ۳):** `Clover:SupabaseAnonKey`+`Clover:SupabaseServiceRoleKey` باید در `appsettings.Development.json` پر باشند. **⚠️ subscription (دستهٔ ۴):** `Clover:WalletInternalKey` == `INTERNAL_API_KEY` سرویس Go (برای check-balance)؛ **و workerِ NestJS باید بالا باشد** تا خریدِ Pro ِ enqueue‌شده روی pgmq settle شود (workerِ .NET هنوز پورت نشده)؛ اختیاری: `Clover:PlatformFeeWalletAddress` (fallback؛ اگر رجیستریِ `platform_wallets` نقشِ فعالِ `platform_fee` نداشت).
 
 **✅ الگو برای هر ماژولِ جدید:** سورسِ NestJS را بخوان → (اختیاری) یک workflowِ analyze+verify مثلِ دستهٔ ۲ → سرویس/کنترلر با همان الگوها بنویس (RawJson برای خواندن، `json_build_object` **تخت** برای ترتیبِ کلید، Guid.TryParse به‌جای Validate.Uuid وقتی NestJS ParseUUID ندارد) → build ۰/۰ → smoke-test read-only روی :5080 → SQLهای authed را با `execute_sql` بسنج → داک/کامیت/پوش.
 
@@ -89,6 +89,19 @@
 
 ---
 
+## ✅ فاز ۱ — دستهٔ ۴ آغاز: subscription — ۲۰۲۶-۰۷-۰۴
+ماژولِ `subscription` پورت و native شد (build `Clover.slnx`=۰/۰). ۴ route:
+- **`GET /subscription/status`** — `SubscriptionService.GetStatusJsonAsync`: در یک کوئری، اشتراکِ فعال (embed با **`row_to_json(s)`** نه `to_jsonb` تا ترتیبِ کلید = ستونِ جدول = PostgREST، چون jsonb کلیدها را بر اساس طول مرتب می‌کند) + RPCِ `lottery_count_this_month`. آستانهٔ انقضا از **ساعتِ اپ** (`DateTimeOffset.UtcNow`) پاس می‌شود نه `now()` DB — چون NestJS از `new Date()` استفاده می‌کند و ساعتِ این ماشین ~۸۷ث از Supabase عقب بود (اجتنابِ واگراییِ parity).
+- **`POST /subscription/purchase-pro`** (200) — **پول/async.** آدرسِ platform_fee (رجیستری→env fallback `Clover:PlatformFeeWalletAddress`)، کیف‌پولِ فعالِ کاربر، **پیش‌چکِ موجودیِ USDT** با Go `/transfer/check-balance` (`WalletServiceClient.CheckBalanceAsync` — بر خلافِ balance که degrade می‌کرد، اینجا روی non-2xx **throw** می‌کند: `Wallet service error: …`)، رزروِ ردیفِ `pending` (ایندکسِ partial `uniq_subscription_pending_per_user` → دابل-کلیک = 23505 = «already being processed»)، سپس **enqueue** به pgmq با `QueueClient` (`queue_send('onchain_ops', <job>::jsonb, 0)`). jobِ `subscription_payment` عیناً فرمتِ NestJS (subscription_id/user_id/user_wallet_id/user_wallet_address) تا **workerِ NestJS** (که هنوز بالاست) از pgmqِ مشترک مصرفش کند. enqueue شکست خورد → ردیفِ pending پاک، rethrow. خروجی `{status:'processing', subscription_id, message}`.
+- **`GET /subscription/purchase-status/:id`** — poll؛ `gone`/`active`(+expires_at)/`processing`؛ بد-uuid یا ردیفِ کاربرِ دیگر → `gone` (مثلِ NestJS که خطای read را می‌بلعد).
+- **`GET /subscription/history`** — همهٔ ردیف‌های کاربر، `json_agg(s order by created_at desc)` (ترتیبِ ستون)، `[]` روی نبود.
+
+**مهم — تفکیکِ request/worker:** فقط سمتِ **enqueue** پورت شد. هندلرِ on-chain (`processSubscriptionPayment`: gas top-up + USDT transfer + RPCِ اتمیکِ `finalize_subscription_payment` + idempotency با markerِ `payment_attempted_at`) **کدِ workerاست و به دستهٔ آخر موکول** — تا آن‌موقع workerِ NestJS جاب را settle می‌کند (طراحیِ strangler). `expireOldSubscriptions` (کران) هم با workerِ .NET می‌آید. `EnsureCanCreateLotteryAsync` هم اضافه شد (مصرف‌کننده‌اش = lottery-write ِ بعدی).
+
+**اثبات:** build ۰/۰؛ ۴ shape ِ read-only با `execute_sql` روی دادهٔ واقعی تأیید — getStatus (pro: embed با ترتیبِ ستونِ درست + `is_pro:true`؛ free: `lottery_limit:5`/`remaining:5`)، getPurchaseStatus (owner→`active`+expires_at؛ کاربرِ اشتباه→`gone`)، getHistory (`json_agg(s)` با ترتیبِ ستون). `AuthedGetParityTests` حالا `subscription/status`+`subscription/history` را هم دارد. **enqueue عمداً علیهِ prod اجرا نشد** (mutation — جاب واقعی می‌سازد که worker پول جابه‌جا می‌کند؛ signatureِ `queue_send` با `pg_proc` تأیید شد). **باقی برای رامین:** parity کامل + E2E ِ testnet ِ purchase-pro (enqueue→settleِ workerِ NestJS→فعال‌سازی Pro، مسیرِ 23505، insufficient-balance).
+
+---
+
 ## ⏳ فاز ۱ — باقیمانده: پورتِ ماژول‌به‌ماژول (چک‌لیست، کم‌ریسک → پرریسک)
 
 هر ماژول: پورت → افزودن اندپوینت‌هایش به `PublicGetParityTests` (یا تستِ authed) → سبز شدنِ parity → **چرخاندنِ routeِ آن در YARP از NestJS به ASP.NET** (حذف از catch-all یا افزودن routeِ خاص). rollback = برگرداندنِ route.
@@ -102,7 +115,7 @@
 - [x] **`wallet`** (`WalletController`) — ✅ پورت شد (native). JWT؛ `wallets` + **سرویس Go**. `GET /wallets/me`, `/me/balance`, `/me/transactions`. اولین `WalletServiceClient` تایپ‌دار (AddHttpClient، `X-Internal-Key` پیش‌فرض + `X-User-ID` هر-درخواست، هر خطا→null→صفر+آدرس).
 - [x] **`users`** — ✅ پورت شد (`Services/UsersService.cs`، بدون controller). `CreateAsync`/`FindByIdAsync`(typed `AuthUser`)/`GetMeJsonAsync`(raw json)/`ExistsByUsernameAsync`/`FindIdByReferralCodeAsync`. `getProfile` مرده بود → پورت نشد.
 - [x] **`lottery` (خواندن)** — ✅ پورت شد (native). `GET /lottery` (لیست/فیلتر/صفحه + count)، `GET /lottery/:id`، `GET /lottery/me/tickets`، `GET /lottery/ticket/:ticketId/status`، `POST /lottery/upgrade-to-creator` (idempotent write)، `GET /lottery/creator/my-lotteries|:id/tickets`. embedها با `to_jsonb(l) || jsonb_build_object(category CASE-null, creator)`؛ `Guid.TryParse` گارد (بد-uuid → 404/gone/403، نه 400)؛ routeهای پول/نوشتن (buy/step1/step2/publish/cancel/draw/admin) عمداً proxy می‌مانند (بدون تصادمِ 405 — تأییدشده). **`CreatorGuard`** در `LotteryReadService.EnsureCreatorAsync` بازتولید شد (claim ِ JWT، بعد fallback به خواندنِ DB؛ 403 «Only creators can perform this action»).
-- [ ] **`subscription`** (`SubscriptionController`) — JWT؛ `subscriptions` + **RPC** `lottery_count_this_month` + **pgmq enqueue** (purchase-pro) + Go. **پرریسک (پول، قراردادِ async `{status:'processing'}`).**
+- [x] **`subscription`** (`SubscriptionController`) — ✅ پورت شد (native). JWT؛ status/purchase-pro(200)/purchase-status/history. RPC `lottery_count_this_month`، Go check-balance، رزروِ `pending` + **enqueue** به pgmq (`QueueClient.queue_send`)؛ هندلرِ on-chain = worker (موکول). embedها با `row_to_json`/`json_agg(s)` (ترتیبِ ستون)؛ آستانهٔ انقضا از ساعتِ اپ.
 - [ ] **`lottery` (نوشتن/پول)** — `POST /lottery/:id/tickets` (RPC `reserve_lottery_ticket`+`release_…`، Go check-balance، **pgmq**)، creator step1/step2/publish/cancel، `POST /lottery/:id/draw` + admin draw/cancel (RPC `claim_lottery_for_draw`، Go transfers). **بالاترین ریسک — توابعِ اتمیک را عیناً صدا بزن.**
 - [ ] **`admin-finance`** (`AdminFinanceController`) — `AdminGuard`+**`CapabilityGuard('finance.settings')`**؛ `platform_wallets` + Go (sweep/gas-topup/generate). **RBAC + پول.**
 - [x] **`auth`** (`AuthController`) — ✅ پورت شد (native). ۷ route (register **201**/login/refresh/forgot/reset/logout/me) via **`GoTrueClient`** (REST به Supabase Auth) + `WalletServiceClient.CreateWalletAsync` روی register. اعتبارسنجیِ DTO معادلِ class-validator. **پیش‌نیاز:** anon+service-role key در config.
@@ -113,7 +126,7 @@
 - [x] `HttpClient` تایپ‌دار برای سرویس Go (base URL + `X-Internal-Key`) — ✅ `WalletServiceClient` (`AddHttpClient`, timeout 10s).
 - [ ] `AlertsService` (RPCهای raise/resolve/run-checks) برای worker/monitor.
 - [ ] throttler/rate-limit (پیش‌فرض 60/min؛ register 5، login 10، forgot 3، buyTicket 10) — با ASP.NET RateLimiter، ترجیحاً Redis-backed با fallback به in-memory. **⚠️ auth بدونِ throttle پورت شد** (register/login/forgot فعلاً بدونِ محدودیتِ نرخ‌اند تا این آیتم انجام شود).
-- [x] تستِ parity برای اندپوینت‌های authed: **`AuthedGetParityTests`** توکن از login ِ زندهٔ نِست می‌گیرد و GETهای authed را روی هر دو بک‌اند diff می‌کند (خودـskip بدونِ `TEST_EMAIL`/`TEST_PASSWORD`). حالا شاملِ notifications/blocks/wallets/lottery-tickets **+ auth/me + messages/conversations + messages/unread/count**.
+- [x] تستِ parity برای اندپوینت‌های authed: **`AuthedGetParityTests`** توکن از login ِ زندهٔ نِست می‌گیرد و GETهای authed را روی هر دو بک‌اند diff می‌کند (خودـskip بدونِ `TEST_EMAIL`/`TEST_PASSWORD`). حالا شاملِ notifications/blocks/wallets/lottery-tickets **+ auth/me + messages/conversations + messages/unread/count + subscription/status + subscription/history**.
 - [x] **`ValidationException`** (message آرایه) + `InvalidModelStateResponseFactory` → خطاهای binding/DTO به شکلِ ValidationPipe (`{statusCode,message:[…],error}`). `RawJson.Created` (201).
 - [ ] `throttle`/CORS/validation edge-ccaseها را با golden tests قفل کن.
 

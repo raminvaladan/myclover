@@ -27,6 +27,13 @@ public sealed class CloverOptions
     /// <summary>Shared secret sent to the Go wallet service as X-Internal-Key.</summary>
     public string WalletInternalKey { get; set; } = "";
 
+    /// <summary>
+    /// Back-compat env fallback for the platform-fee wallet address (Pro income) when the
+    /// <c>platform_wallets</c> registry has no active <c>platform_fee</c> row. Mirrors the NestJS
+    /// <c>PLATFORM_FEE_WALLET_ADDRESS</c>. The registry is the primary source; this is rarely hit.
+    /// </summary>
+    public string PlatformFeeWalletAddress { get; set; } = "";
+
     /// <summary>Optional Redis/Garnet URL for shared rate-limit buckets (graceful in-memory fallback if unset).</summary>
     public string? RedisUrl { get; set; }
 

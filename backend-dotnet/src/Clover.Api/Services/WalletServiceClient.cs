@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using Clover.Api.Infrastructure;
 
 namespace Clover.Api.Services;
 
@@ -45,11 +46,40 @@ public sealed class WalletServiceClient(HttpClient http)
         using var resp = await http.SendAsync(req, ct);
         resp.EnsureSuccessStatusCode();
     }
+
+    /// <summary>
+    /// Go: POST /api/v1/transfer/check-balance {wallet_address, required_usdt} — internal (no X-User-ID).
+    /// Mirrors the NestJS <c>walletCall</c>: THROWS <see cref="BadRequestException"/> on any non-2xx with
+    /// the body text (<c>Wallet service error: …</c>) so the caller surfaces it as a 400, not a degrade.
+    /// </summary>
+    public async Task<GoBalanceCheck> CheckBalanceAsync(string walletAddress, double requiredUsdt, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/transfer/check-balance")
+        {
+            Content = JsonContent.Create(new { wallet_address = walletAddress, required_usdt = requiredUsdt }),
+        };
+        using var resp = await http.SendAsync(req, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var err = await resp.Content.ReadAsStringAsync(ct);
+            throw new BadRequestException($"Wallet service error: {err}");
+        }
+        return await resp.Content.ReadFromJsonAsync<GoBalanceCheck>(ct)
+            ?? throw new BadRequestException("Wallet service error: empty response");
+    }
 }
 
 /// <summary>Subset of the Go balance response we consume (address/trx_sun are ignored, like NestJS).</summary>
 public sealed class GoBalance
 {
+    [JsonPropertyName("usdt_balance")] public double? UsdtBalance { get; set; }
+    [JsonPropertyName("trx_balance")] public double? TrxBalance { get; set; }
+}
+
+/// <summary>Subset of the Go /transfer/check-balance response (has_enough_usdt + balances).</summary>
+public sealed class GoBalanceCheck
+{
+    [JsonPropertyName("has_enough_usdt")] public bool HasEnoughUsdt { get; set; }
     [JsonPropertyName("usdt_balance")] public double? UsdtBalance { get; set; }
     [JsonPropertyName("trx_balance")] public double? TrxBalance { get; set; }
 }
