@@ -466,7 +466,7 @@ async function callEngine(path: string, body?: object): Promise<GateResult> {
   const supabase = await createServerClient()
   const { data: { session } } = await supabase.auth.getSession()
   if (!session?.access_token) return { ok: false, error: 'Not signed in' }
-  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
   try {
     const res = await fetch(`${base}/api/v1/${path}`, {
       method: 'POST',

@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { User, Lottery, Wallet, Transaction } from '@/types'
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL,
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080',
   headers: { 'Content-Type': 'application/json' },
 })
 

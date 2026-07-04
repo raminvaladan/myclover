@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
-const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
 
 // GET /api/subscription/purchase-status/:id — poll a "processing" Pro purchase (Phase 3d)
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

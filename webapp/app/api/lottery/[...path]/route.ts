@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
-const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   return proxyRequest(req, await params, 'GET')

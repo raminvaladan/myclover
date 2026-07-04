@@ -94,6 +94,11 @@ dotnet test tests/Clover.ContractTests
    on-chain draw/ticket/subscription handlers + schedulers + heartbeat). Build 0/0; read-only shapes +
    RPC signatures validated via execute_sql. Remaining before trusting it: full parity-harness run +
    testnet E2E of the mutations (draws, payments, sweeps) — none run vs prod.
-2. **Full cutover + soak + testnet E2E** — 🚧 next (Ramin). Run `Clover.Worker` instead of the NestJS
-   PM2 worker. Optional pending infra: throttler/rate-limit (auth + buyTicket unthrottled).
-3. Delete NestJS `backend/`.
+2. **Full cutover + soak + testnet E2E** — ✅ **COMPLETE (2026-07-04).** Validated the whole .NET
+   stack live on TRON Nile (lottery create / buyTicket / purchase-pro / on-chain draw with payouts /
+   auto-sweep / full admin panel). NestJS worker down, `Clover.Worker` draining the queue.
+3. **Finalize operational cutover** — ✅ **DONE (2026-07-04).** `ecosystem.config.js` now runs
+   `Clover.Api` (:5080) + `Clover.Worker` under PM2 (replacing the NestJS api/worker); webapp
+   `NEXT_PUBLIC_API_URL` + code fallbacks point at :5080. **NestJS `backend/` is NOT deleted** — it
+   is retained in git as reference/fallback (decision reversed 2026-07-04). Optional pending infra:
+   throttler/rate-limit (auth + buyTicket unthrottled); double-notify cleanup.

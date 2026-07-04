@@ -5,6 +5,24 @@
 
 ---
 
+## 🏁🏁🏁 فاز ۳ (نهایی‌سازیِ cutover عملیاتی) کامل شد — ۲۰۲۶-۰۷-۰۴ (session 64)
+
+> **این را اول بخوان.** استکِ .NET حالا زیر PM2 دائمی و **reboot-safe** است؛ NestJS **حذف نشد** (reference/fallback در git). مهاجرت عملاً تمام است — باقیمانده‌ها همه اختیاری‌اند.
+>
+> **چه شد:**
+> 1. **`ecosystem.config.js` → .NET:** `clover-api` = `Clover.Api` روی :5080 و `clover-worker` = `Clover.Worker`، هر دو با `interpreter: 'C:\Program Files\dotnet\dotnet.exe'` که `bin/Debug/net10.0/*.dll` را اجرا می‌کند، `exec_mode:'fork'`, `instances:1` (Kestrel هم‌روند است؛ monitorِ heartbeatِ api-side تک‌نمونه). api: `ASPNETCORE_ENVIRONMENT=Development`+`ASPNETCORE_URLS=http://localhost:5080`. worker: `DOTNET_ENVIRONMENT=Development`، kill_timeout 30s. `cwd` = پوشهٔ پروژه (content-root تا appsettings لود شود). `clover-web`/`clover-wallet`/`clover-redis` دست‌نخورده. **NestJS به‌صورت بلاکِ commentِ «LEGACY (reference/fallback)»** در همان فایل ماند + runbookِ برگشت. حذفِ `wait_ready` (سیگنالِ Node) و `API_INSTANCES` (‌.NET تک‌نمونه).
+> 2. **defaultِ webapp دائمی به :5080:** ۴ نقطه (`lib/admin/registry.ts`, `app/api/lottery/[...path]/route.ts`, `app/api/subscription/route.ts`, `app/api/subscription/purchase-status/[id]/route.ts`) از `|| 'http://localhost:3000'`→`:5080` + `lib/api/index.ts` fallbackِ `:5080` گرفت. `.env.local` روی دیسک همان :5080 (reboot-safe)؛ حالا حتی بدونِ env هم کد به .NET می‌خورد نه NestJSِ legacy.
+> 3. **build + rollout زنده:** `dotnet build Clover.slnx -c Debug`=**۰/۰**؛ `pm2 start --only clover-api` → «Now listening on http://localhost:5080» + «Hosting environment: Development»، restarts=0، `/health`=۲۰۰، `categories`=دادهٔ واقعی، `wallets/me` بی‌توکن=۴۰۱. `pm2 start --only clover-worker` → «on-chain queue worker started» + «Worker heartbeat started»، restarts=0. **healthcheck round-trip:** `queue_send`→msg #50→worker «✓ healthcheck (msg #50)»→remove؛ صف/archive=۰. **web→api chain:** :3001 `/api/lottery/categories` → پروکسی → .NET :5080 → دادهٔ واقعی. **`pm2 save`** → dump شاملِ `clover-api`+`clover-worker` با interpreterِ dotnet → `pm2 resurrect` بوت استک .NET را می‌آورد.
+> 4. **pre-flight ِ امن (قبل از worker):** `current_network=nile`، ۰ لاتاریِ active/منقضی/drawing، صف خالی → استارتِ worker هیچ on-chainِ ناخواسته تریگر نکرد.
+>
+> **یافته‌های باز (خارج از دامنهٔ فاز ۳، برای رامین):**
+> - **`prizes_unpaid` (warn):** ۱۴ جایزهٔ تستنتِ pending (۳۲۶٫۴۰ USDT) از تست‌های failed-payoutِ صبحِ رامین (۱۸:۰۰، قبل از این سشن) — artifactِ تستنت، نه regression. schedulerها نمی‌پردازندش (۰ لاتاریِ active/منقضی)، فقط alert را warm نگه می‌دارند. تمیزکاری = retryِ draw یا پاک‌کردنِ `prize_claims`ِ pending.
+> - **skewِ ساعتِ هاست:** ~۳دق از Supabase عقب. monitorِ heartbeatِ api by-design مصون است (هر دو سرِ ساعتِ همین هاست)، ولی سنجشِ سن از دیدِ DB متورم می‌شود → `w32tm /resync`.
+>
+> **باقیِ اختیاری (مهاجرت عملاً تمام):** throttler/rate-limit (auth+buyTicket)، تمیزکاریِ double-notify (`notify_on_transaction`)، rebuildِ webapp موقعِ دیپلویِ بعدی (رفتارِ الان درست است چون `.env.local`=:5080).
+
+---
+
 ## 🏁🏁 فاز ۲ (cutover + E2E) عملاً کامل شد — بعدی: فاز ۳ (نهایی‌سازی، نه حذف) — ۲۰۲۶-۰۷-۰۴
 
 > **این را اول بخوان (به‌روزرسانیِ پایانِ سشنِ E2E).** رامین کلِ استکِ **.NET** را بالا آورد و **همهٔ مسیرها را روی Nile زنده تست کرد — بی‌مشکل:**
