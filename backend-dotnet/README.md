@@ -14,9 +14,9 @@ backend-dotnet/
 ├─ src/
 │  ├─ Clover.Core/     — config (CloverOptions) + Npgsql/Dapper data layer (Db)
 │  ├─ Clover.Api/      — HTTP host: /api/v1, Supabase-JWT auth, CORS, YARP strangler
-│  │    ├─ Controllers/  — Lottery(categories), Notification, Block, Follow  (ported so far)
-│  │    ├─ Services/     — NotificationService, BlockService, FollowService
-│  │    └─ Infrastructure/ — exceptions, security headers, RawJson (Postgres-built JSON passthrough), Validate (ParseUUID→400)
+│  │    ├─ Controllers/  — Lottery(categories+reads), Notification, Block, Follow, Comment, Wallet
+│  │    ├─ Services/     — Notification, Block, Follow, Comment, Wallet(+WalletServiceClient→Go), LotteryRead
+│  │    └─ Infrastructure/ — exceptions (+ValidationException array-message), RawJson (+Created 201), Validate (ParseUUID→400), CommentModeration
 │  └─ Clover.Worker/   — background host (pgmq worker + schedulers) — skeleton, filled later in Phase 1
 └─ tests/
    └─ Clover.ContractTests/ — differential parity tests (ASP.NET :5080 must equal NestJS :3000)
@@ -80,9 +80,11 @@ dotnet test tests/Clover.ContractTests
 0. **Skeleton + safety net** ✅ — solution, Npgsql data layer, Supabase-JWT auth, `/api/v1`, first
    endpoint (`lottery/categories`), YARP strangler, contract tests.
 1. **Port modules behind the proxy** (low → high risk; worker/schedulers last) — 🚧 in progress.
-   - ✅ social cluster: `notification`, `block`, `follow` (served natively; build green + read-only
-     smoke test on the real DB). Remaining: full parity-harness run + testnet E2E (incl. mutations).
-   - ⏳ next: `comment` → `wallet`/`users` → `lottery` (read) → `subscription` → `lottery` (money) →
-     `admin-finance` → `auth` → worker + schedulers.
+   - ✅ social cluster: `notification`, `block`, `follow`.
+   - ✅ batch 2: `comment` (moderation + 201 + array-error), `wallet` (+ typed Go client), `lottery` (read).
+   - (served natively; build green + read-only smoke test on the real DB + authed SQL validated via
+     execute_sql. Remaining: full parity-harness run + testnet E2E incl. mutations.)
+   - ⏳ next: `users` (with `auth`) → `message` → `subscription` → `lottery` (money) →
+     `admin-finance` → worker + schedulers.
 2. Full cutover + soak + testnet E2E.
 3. Delete NestJS `backend/`.

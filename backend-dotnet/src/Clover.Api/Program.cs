@@ -16,10 +16,22 @@ var clover = builder.Configuration.GetSection(CloverOptions.SectionName).Get<Clo
 // ── Core (config + Npgsql data source + Db accessor) ─────────────────────────
 builder.Services.AddCloverCore(builder.Configuration);
 
-// ── Ported module services (Phase 1: social cluster) ─────────────────────────
+// ── Ported module services (Phase 1) ────────────────────────────────────────
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<BlockService>();
 builder.Services.AddScoped<FollowService>();
+builder.Services.AddScoped<CommentService>();
+builder.Services.AddScoped<WalletService>();
+builder.Services.AddScoped<LotteryReadService>();
+
+// Typed outbound client for the Go crypto-wallet-service (base URL + shared X-Internal-Key here;
+// X-User-ID is set per-request). Short timeout so a hung Go service degrades to zero balances.
+builder.Services.AddHttpClient<WalletServiceClient>(client =>
+{
+    client.BaseAddress = new Uri(clover.WalletServiceUrl.TrimEnd('/') + "/");
+    client.DefaultRequestHeaders.TryAddWithoutValidation("X-Internal-Key", clover.WalletInternalKey);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services
@@ -33,6 +45,24 @@ builder.Services
         // byte-identical to the shipped clients' expectations (matters for embedded UTF-8 payloads).
         o.JsonSerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
     });
+
+// Model-binding / deserialization failures (malformed JSON, unmapped members, type mismatch) →
+// the NestJS ValidationPipe body shape { statusCode, message:[…], error:'Bad Request' } instead of
+// ASP.NET's default RFC7807 ProblemDetails. Field-level rules we enforce ourselves throw
+// ValidationException (same shape); this covers the binding-layer failures we can't intercept.
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var messages = context.ModelState
+            .SelectMany(kv => kv.Value!.Errors.Select(e => string.IsNullOrEmpty(e.ErrorMessage) ? "Invalid request" : e.ErrorMessage))
+            .ToArray();
+        return new Microsoft.AspNetCore.Mvc.ObjectResult(new { statusCode = 400, message = messages, error = "Bad Request" })
+        {
+            StatusCode = 400,
+        };
+    };
+});
 
 // ── Auth: validate Supabase GoTrue JWTs (unchanged client contract) ──────────
 builder.Services.AddSupabaseJwtAuth(clover);

@@ -21,8 +21,11 @@ public class PublicGetParityTests
     public static TheoryData<string> PublicGetEndpoints =>
     [
         "/api/v1/lottery/categories",      // ✅ migrated to ASP.NET (served natively)
-        "/api/v1/lottery?limit=5&page=1",  // ⏳ not yet migrated (proxied) — must still match
+        "/api/v1/lottery?limit=5&page=1",  // ✅ migrated — list w/ pagination (key order normalized by Canonicalize)
         "/api/v1/lottery?status=active&limit=3",
+        // ✅ lottery detail — bad/missing id must 404 (not 400) on both backends.
+        "/api/v1/lottery/11111111-1111-1111-1111-111111111111",
+        "/api/v1/lottery/not-a-uuid",
         // ✅ follow (migrated) — public search. Data-independent cases (empty / no-match) are
         // deterministic across both backends; real-data profile/followers parity is covered by the
         // authed harness + Ramin's testnet E2E.

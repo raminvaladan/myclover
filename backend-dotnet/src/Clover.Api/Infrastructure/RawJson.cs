@@ -16,4 +16,8 @@ public static class RawJson
 {
     public static ContentResult Ok(string json)
         => new() { Content = json, ContentType = "application/json; charset=utf-8", StatusCode = 200 };
+
+    /// <summary>201 Created variant — for POSTs NestJS marked <c>@HttpCode(HttpStatus.CREATED)</c>.</summary>
+    public static ContentResult Created(string json)
+        => new() { Content = json, ContentType = "application/json; charset=utf-8", StatusCode = 201 };
 }

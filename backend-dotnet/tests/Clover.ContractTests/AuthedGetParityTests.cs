@@ -47,6 +47,12 @@ public class AuthedGetParityTests
             "/api/v1/notifications/unread-count",
             "/api/v1/blocks",
             $"/api/v1/blocks/status/{selfId}", // self ⇒ { blocking:false, blocked_by:false }
+            // Phase-1 batch 2 (DB-only authed reads — deterministic across both backends):
+            "/api/v1/wallets/me",
+            "/api/v1/wallets/me/transactions",
+            "/api/v1/lottery/me/tickets",
+            // NB: /wallets/me/balance is intentionally excluded — it calls the live Go service so its
+            // value isn't guaranteed identical between two sequential calls; cover it in Ramin's E2E.
         ];
 
         foreach (var path in paths)

@@ -19,6 +19,12 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         {
             await next(context);
         }
+        catch (ValidationException ex)
+        {
+            // message as a JSON array (NestJS ValidationPipe parity). Must precede the AppException
+            // catch below, since ValidationException derives from AppException.
+            await WriteAsync(context, ex.StatusCode, ex.Messages, ex.Error);
+        }
         catch (AppException ex)
         {
             await WriteAsync(context, ex.StatusCode, ex.Message, ex.Error);
@@ -34,7 +40,8 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
     }
 
-    private static async Task WriteAsync(HttpContext context, int status, string message, string error)
+    // message is object so it can be a scalar string OR a string[] (ValidationPipe array parity).
+    private static async Task WriteAsync(HttpContext context, int status, object message, string error)
     {
         if (context.Response.HasStarted) return;
         context.Response.Clear();

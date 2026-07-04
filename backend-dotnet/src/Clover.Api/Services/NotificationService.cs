@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Clover.Core.Data;
 using Dapper;
 
@@ -37,6 +38,29 @@ public sealed class NotificationService(Db db)
             // NestJS logs and continues; never surface a notification failure to the caller.
         }
     }
+
+    // 60-char preview used by the comment notifications (mirrors NestJS: >60 → slice(0,60)+'...').
+    private static string Preview(string body) => body.Length > 60 ? body[..60] + "..." : body;
+
+    /// <summary>Port of NestJS <c>notifyCommentPosted</c> — creator gets "🗨️ New Comment".</summary>
+    public Task NotifyCommentPostedAsync(string creatorId, string commenterUsername, string lotteryTitle,
+        string lotteryId, string commentId, string commentBody, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: creatorId,
+            Type: "comment_posted",
+            Title: "🗨️ New Comment",
+            Body: $"@{commenterUsername} commented on \"{lotteryTitle}\": \"{Preview(commentBody)}\"",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, comment_id = commentId })), ct);
+
+    /// <summary>Port of NestJS <c>notifyCommentReply</c> — parent author gets "💬 New Reply" (lottery title unused, per source).</summary>
+    public Task NotifyCommentReplyAsync(string parentUserId, string replierUsername, string lotteryId,
+        string commentId, string replyBody, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: parentUserId,
+            Type: "comment_reply",
+            Title: "💬 New Reply",
+            Body: $"@{replierUsername} replied to your comment: \"{Preview(replyBody)}\"",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, comment_id = commentId })), ct);
 
     /// <summary>Mark every unread notification of a user as read.</summary>
     public async Task MarkAllReadAsync(string userId, CancellationToken ct = default)
