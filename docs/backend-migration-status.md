@@ -1,27 +1,35 @@
 # وضعیتِ مهاجرتِ بک‌اند (NestJS → ASP.NET Core) — سندِ resume
 
 > **این را اول بخوان.** ردیابِ تک‌نگاهی: چه شده، چه مانده، و runbookِ ادامه. نقشهٔ کامل: `backend-db-migration-plan.md`. جزئیاتِ حافظه: memory `backend-db-migration-initiative`.
-> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (فاز ۱ ادامه — دستهٔ ۴: `subscription` + `lottery`(نوشتن) + **RBAC (`AdminAccessService` = AdminGuard+CapabilityGuard) + `admin-finance` (generate/set-active/delete + sweep + gas-topup) + admin `lottery/:id/cancel` پورت و native شدند**. تنها باقیِ دستهٔ ۴: **admin-draw** (کدِ worker-style، با batch worker). بعدی = **worker (آخر)**).
+> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (**🏁 فاز ۱ = پورتِ ماژول‌به‌ماژول تمام شد** — دستهٔ آخر: **`Clover.Worker` (pgmq consumer + هندلرهای on-chain: draw/ticket/subscription + schedulerها: draw60s/alerts180s/treasury300s/heartbeat60s + monitor ِ api-side) + `DrawService`/`AlertsService` + admin-finance `runAutomations` + creator/admin **draw routes native**. همهٔ ~۱۵ ماژول + worker پورت شدند؛ هیچ چیز به NestJS proxy نمی‌شود جز آنچه هنوز map نشده. بعدی = **فاز ۲ نقشه: cutover + soak + E2E ِ testnet ِ رامین** (+ آیتمِ اختیاری throttler)).
 
 ---
 
-## ▶️ ادامه در سشن بعد — «worker (آخر)»
+## 🏁 پورتِ ماژول‌ها تمام شد — بعدی: فاز ۲ نقشه (cutover)
 
-> ⚠️ **دقت در شماره‌گذاری:** «فاز N»ی رامین = **N اُمین دستهٔ کار** (نه فازهای نقشه). «فاز ۲»ی نقشه = **cutover کامل** و «فاز ۳»ی نقشه = **حذف NestJS** — این دو فقط **بعد از پورتِ ۱۰۰٪ ماژول‌ها** می‌آیند. الان هنوز وسطِ **فاز ۱ (پورتِ ماژول‌به‌ماژول)** هستیم.
+> ⚠️ **دقت در شماره‌گذاری:** «فاز N»ی رامین = **N اُمین دستهٔ کار**. **حالا هر ~۱۵ ماژول + worker پورت شده‌اند** پس **فاز ۱ نقشه (پورتِ ماژول‌به‌ماژول) کامل است**. بعدی = **فاز ۲ نقشه: cutover کامل + soak + E2E** سپس **فاز ۳: حذفِ NestJS**.
 
-**📸 وضعیت الان:** **۱۱ از ~۱۵ ماژول** native شده و پشتِ YARP سرو می‌شوند (بقیه proxy به NestJS). Build `Clover.slnx` = ۰/۰. زیرساختِ آماده: `RawJson`(+`Created` 201)، `Validate.Uuid`، `ValidationException`(آرایه)+`InvalidModelStateResponseFactory`، `WalletServiceClient`(+`CreateWalletAsync`+`CheckBalanceAsync`+**treasury: `GeneratePlatformWalletAsync`/`GetTreasuryBalance(Strict)Async`/`TreasuryPostAsync`**)، **`GoTrueClient`**، **`QueueClient`**، `CommentModeration`، `CreatorGuard`، **`AdminAccessService` (AdminGuard+CapabilityGuard)**، `BlockService.GetStatusAsync` (typed).
+**📸 وضعیت الان:** **همهٔ ماژول‌ها native**؛ `Clover.Worker` هم پورت شد. Build `Clover.slnx` = ۰/۰. زیرساخت: `RawJson`، `ValidationException`+`InvalidModelStateResponseFactory`، `WalletServiceClient` (create/check-balance + treasury `GeneratePlatformWallet`/`GetTreasuryBalance(OrNull/Strict)`/`TreasuryPostAsync`/`WalletCallAsync`)، `GoTrueClient`، `QueueClient` (enqueue **+ read/remove/archive/set-vt**)، `AdminAccessService` (RBAC)، **`AlertsService`**، **`DrawService`+`DrawLock`**، **`IJobHandler` + 4 هندلر**، **`IntervalService`**.
 - ✅ دستهٔ ۱ (`4131834`): `follow` · `notification` · `block`
 - ✅ دستهٔ ۲ (`fe23b94`): `comment` · `wallet` · `lottery`(خواندن)
 - ✅ دستهٔ ۳ (`1786662`): `users` · `auth` · `message`
-- ✅ دستهٔ ۴ (`4788350`): `subscription`
-- ✅ دستهٔ ۴ (`d2f8708`): `lottery`(نوشتن) — creator step1/step2/publish/cancel + buyTicket
-- ✅ دستهٔ ۴ (این کامیت): **RBAC (`AdminAccessService`) + `admin-finance` + admin `lottery/:id/cancel`**
+- ✅ دستهٔ ۴ (`4788350`): `subscription` · (`d2f8708`) `lottery`(نوشتن) · (`5d01b44`) RBAC + `admin-finance` + admin-cancel
+- ✅ دستهٔ آخر (این کامیت): **`Clover.Worker` + `DrawService` + on-chain handlers + schedulers + heartbeat + draw routes native**
 
-**🎯 باقیِ کار (به‌ترتیب):**
-1. **admin-draw** — `POST /lottery/creator/:id/draw` + `POST /lottery/admin/:id/draw`. **عمداً proxy ماند:** `DrawService.executeDraw` (~۶۴۲ خط orchestrationِ پرداختِ on-chain: fairDraw ِ crypto + transferهای USDT به هر برنده/فی + idempotency + pending-claims + alerts) **کدِ worker-style است و مشترک با scheduler→worker** → با batch worker می‌آید. گاردِ admin-draw (`CapabilityGuard('lotteries.lifecycle')`) حالا موجود است (`AdminAccessService`)؛ فقط بدنهٔ draw مانده.
-2. **worker + schedulers (`Clover.Worker`) — آخر.** *(هندلرهای `processTicketPayment`/`processSubscriptionPayment`/`DrawService.executeDraw` + کران‌های `expireOldSubscriptions`/scheduler ِ draw/treasury + `runAutomations`+`checkGasAlert`+`checkTreasuryAlert` ِ admin-finance (که در دستهٔ RBAC عمداً پورت نشدند چون AlertsService لازم دارند) اینجا می‌آیند؛ تا آن‌موقع workerِ NestJS جاب‌های enqueue‌شدهٔ ASP.NET را از pgmqِ مشترک مصرف می‌کند.)*
+**🎯 باقیِ کار (فاز ۲ نقشه = رامین):**
+1. **cutover + E2E ِ testnet** (mutationها اینجا اجرا نشده‌اند) — به‌ویژه: draw (creator+admin + scheduler→queue→worker)، buyTicket→settle، purchase-pro→settle، sweep/gas-topup/generate، RBAC. **حالا NestJS worker را پایین بیاور و `Clover.Worker` را بالا بیاور** (هر دو نباید هم‌زمان صف را مصرف کنند — idempotent است ولی زائد).
+2. **throttler/rate-limit** (اختیاری، آیتمِ زیرساختی — auth/buyTicket هنوز throttle ندارند).
+3. **soak** سپس فاز ۳: حذفِ `backend/` (NestJS) از git+لوکال، به‌روزرسانیِ ecosystem.config.js/README/run_cmd.
 
-**🧰 runbook (سشن جدید):** بخشِ «▶️ runbookِ ادامه» پایینِ همین سند. **حتماً** `$env:ASPNETCORE_ENVIRONMENT='Development'` قبل از `dotnet run --no-launch-profile`. **⚠️ auth (دستهٔ ۳):** `Clover:SupabaseAnonKey`+`Clover:SupabaseServiceRoleKey` باید در `appsettings.Development.json` پر باشند. **⚠️ subscription (دستهٔ ۴):** `Clover:WalletInternalKey` == `INTERNAL_API_KEY` سرویس Go (برای check-balance)؛ **و workerِ NestJS باید بالا باشد** تا خریدِ Pro ِ enqueue‌شده روی pgmq settle شود (workerِ .NET هنوز پورت نشده)؛ اختیاری: `Clover:PlatformFeeWalletAddress` (fallback؛ اگر رجیستریِ `platform_wallets` نقشِ فعالِ `platform_fee` نداشت).
+**🧰 runbook (اجرای هر دو نقش):**
+```powershell
+$env:ASPNETCORE_ENVIRONMENT='Development'
+dotnet run --no-launch-profile --project C:\Ramin\prj\lottery-app\backend-dotnet\src\Clover.Api   # :5080 (api + heartbeat-monitor)
+# در ترمینالِ دوم — worker (محیطش DOTNET_ENVIRONMENT است نه ASPNETCORE):
+$env:DOTNET_ENVIRONMENT='Development'
+dotnet run --no-launch-profile --project C:\Ramin\prj\lottery-app\backend-dotnet\src\Clover.Worker  # consumer + schedulers + heartbeat
+```
+**⚠️ پیش‌نیازها:** `Clover:SupabaseAnonKey`+`SupabaseServiceRoleKey` (auth) + `Clover:WalletInternalKey` == Go `INTERNAL_API_KEY` (transferها وگرنه 401). workerِ dev-settings از api کپی شد (هر دو gitignore). timeoutِ walletِ worker = 60s (transferهای on-chain، نه 10s ِ api). worker `DOTNET_ENVIRONMENT=Development` می‌خواهد (نه ASPNETCORE).
 
 **✅ الگو برای هر ماژولِ جدید:** سورسِ NestJS را بخوان → (اختیاری) یک workflowِ analyze+verify مثلِ دستهٔ ۲ → سرویس/کنترلر با همان الگوها بنویس (RawJson برای خواندن، `json_build_object` **تخت** برای ترتیبِ کلید، Guid.TryParse به‌جای Validate.Uuid وقتی NestJS ParseUUID ندارد) → build ۰/۰ → smoke-test read-only روی :5080 → SQLهای authed را با `execute_sql` بسنج → داک/کامیت/پوش.
 
@@ -129,6 +137,23 @@ RBAC مشترک ساخته شد و بخشِ request-path ِ `admin-finance` + ad
 
 ---
 
+## ✅ دستهٔ آخر — worker + draw + schedulers + heartbeat (`Clover.Worker`) — ۲۰۲۶-۰۷-۰۴
+آخرین دسته: کلِ سمتِ پس‌زمینه/on-chain پورت شد (build `Clover.slnx`=۰/۰). `Clover.Worker` به **`Clover.Api` رفرنس می‌دهد** تا سرویس‌های پول را با api به اشتراک بگذارد (routeهای draw ِ دستیِ api هم `DrawService` را هم‌زمان صدا می‌زنند) — معادلِ C# ِ سوییچِ تک‌کدبیسِ `APP_ROLE` ِ NestJS.
+- **`QueueClient` توسعه یافت** (پورتِ consume ِ `queue.service.ts`): `ReadAsync`(throws تا read-retry واکنش دهد)/`RemoveAsync`/`ArchiveAsync`/`SetVisibilityAsync` (best-effort) + رکوردِ `QueueMessage` (helperهای `Type`/`Str`/`Num` روی envelope ِ jsonb).
+- **`Clover.Worker/QueueConsumer`** (BackgroundService، پورتِ `queue.worker.ts`): `PeriodicTimer` 2s، ظرفیت `MaxInflight=4` **fire-and-forget** (جابِ کند جلوی جابِ سریع را نمی‌گیرد)، read-retry ِ ۳۰۰ms + escalate بعد از ۵ خطای پیاپی، dispatch به `IJobHandler` (per-message scope)، success→remove، خطا→ اگر `read_ct>=5` archive(dead-letter) وگرنه `set_vt` backoff ِ `min(60, 2^read_ct)`. هرگز crash نمی‌کند.
+- **هندلرها (`IJobHandler`)**: `DrawJobHandler`(→`DrawService.ExecuteDrawAsync(alreadyClaimed:true)`)، `HealthcheckJobHandler`(no-op)، **`TicketPaymentHandler`** (پورتِ `processTicketPayment`: idempotency gate با `status`/`payment_attempted_at`، check-balance ِ اجرا، gas top-up، markerِ قبل-از-پرداخت، transfer، حلقهٔ finalize ِ `finalize_lottery_ticket` ×۳، referral/notify/award-points؛ pre-payment fail→`release_lottery_ticket`+rethrow؛ post-payment→هرگز release، rethrow برای retry)، **`SubscriptionPaymentHandler`** (پورتِ `processSubscriptionPayment`: مشابه با `finalize_subscription_payment` که jsonb ِ `{status,expires_at}` می‌دهد؛ pre-fail→delete ِ reservation).
+- **`DrawService`** (پورتِ ۶۴۲ خطیِ `draw.service.ts`): `fairDraw` (crypto: `SHA256.HashData` thread-safe، `RandomNumberGenerator` big-endian u32، merit/random pools، seed با `DateTimeOffset.UtcNow` ms)، `EnqueueDrawAsync`(claim+enqueue)، `ExecuteDrawAsync` (in-proc lock via **singleton `DrawLock`** + claim)، `RunDrawAsync` (winners upsert ِ `on conflict (lottery_id,place)`، `payRecipient` با idempotency-gate ِ `tx_hash`/`payout_attempted_at`، pending `prize_claims` + alert روی payout ِ ناموفق، platform/creator fee، `network_fee`، completion، bulk `lottery_closed`). transaction inserts با `active_network_dbvalue()` inline.
+- **`AlertsService`** (پورتِ `alerts.service.ts`): raise/resolve/runDbChecks/expireStaleRequests via RPC، best-effort.
+- **admin-finance `RunAutomationsAsync`** (که در دستهٔ RBAC موکول بود): `checkGasAlert`+`checkTreasuryAlert`+auto-sweep؛ `GetSettingsMapAsync` حالا sweep-threshold/gas-low/auto-sweep را هم می‌خواند؛ `SweepAsync`→`SweepCoreAsync` refactor تا automation مقدارِ typed بگیرد. `AlertsService` به constructor ِ `AdminFinanceService` اضافه شد → api هم `AlertsService` را ثبت می‌کند.
+- **schedulerها** (`IntervalService` base، `PeriodicTimer` + firstDelay): `LotteryDrawScheduler` 60s (active منقضی + stuck `drawing` → `EnqueueDrawAsync`)، `AlertsSchedulerService` 180s، `TreasurySchedulerService` 300s، `WorkerHeartbeat` 60s (stamp با app-clock ِ `updated_at` → skew-immune)، **`WorkerHeartbeatMonitor` در api-side** 180s (سن > 300s → crit alert dedup؛ تازه → resolve). leader-election لازم نشد (هر نقش ×۱).
+- **routeهای draw native**: `creator/:id/draw` (CreatorGuard؛ NestJS مالکیت را چک نمی‌کند — حفظ شد) + `admin/:id/draw` (AdminAccess `lotteries.lifecycle`) → `DrawService.ExecuteDrawAsync(alreadyClaimed:false)`. **دیگر هیچ چیزِ lottery به NestJS proxy نمی‌شود.**
+
+**config ِ worker:** `appsettings.json` (non-secret: SupabaseUrl/WalletServiceUrl) + `appsettings.Development.json` (gitignore، از api کپی شد: ConnectionString+WalletInternalKey) + `appsettings.Development.example.json` (committed). worker `DOTNET_ENVIRONMENT=Development` می‌خواهد (نه ASPNETCORE). timeoutِ walletِ worker = **60s** (transferهای on-chain).
+
+**اثبات:** build `Clover.slnx`=۰/۰؛ shapeهای read-only با `execute_sql` تأیید — lottery row select (winners_config `[{place,percent}...]`، total_collected int8، همه ستون‌ها)، scheduler candidates (active-منقضی ∪ drawing)، tickets+`coalesce(u.points,0)` join، heartbeat read، همهٔ RPC signature (queue_*, claim_lottery_for_draw, finalize_*, award_points, raise/resolve_admin_alert…) + enum/جدول‌ها (lottery_status `drawing`، subscriptions.status **text نه enum**، lottery_winners/prize_claims unique keys). **همهٔ مسیرها mutation/پول‌اند → علیهِ prod اجرا نشدند.** **باقی برای رامین:** فاز ۲ cutover — draw دستی (creator/admin) + scheduler→queue→worker، ticket/Pro settle، sweep automation؛ **NestJS worker را پایین بیاور تا با `Clover.Worker` تصادم نکند** (idempotent ولی زائد).
+
+---
+
 ## 📌 (تاریخچه) نقشهٔ دقیقِ recon-شدهٔ admin-finance — ✅ انجام شد (بالا)
 > این نقشهٔ نشست قبل بود؛ کاملاً اجرا شد. برای مرجع نگه داشته شد.
 
@@ -167,15 +192,15 @@ RBAC مشترک ساخته شد و بخشِ request-path ِ `admin-finance` + ad
 - [x] **`users`** — ✅ پورت شد (`Services/UsersService.cs`، بدون controller). `CreateAsync`/`FindByIdAsync`(typed `AuthUser`)/`GetMeJsonAsync`(raw json)/`ExistsByUsernameAsync`/`FindIdByReferralCodeAsync`. `getProfile` مرده بود → پورت نشد.
 - [x] **`lottery` (خواندن)** — ✅ پورت شد (native). `GET /lottery` (لیست/فیلتر/صفحه + count)، `GET /lottery/:id`، `GET /lottery/me/tickets`، `GET /lottery/ticket/:ticketId/status`، `POST /lottery/upgrade-to-creator` (idempotent write)، `GET /lottery/creator/my-lotteries|:id/tickets`. embedها با `to_jsonb(l) || jsonb_build_object(category CASE-null, creator)`؛ `Guid.TryParse` گارد (بد-uuid → 404/gone/403، نه 400)؛ routeهای پول/نوشتن (buy/step1/step2/publish/cancel/draw/admin) عمداً proxy می‌مانند (بدون تصادمِ 405 — تأییدشده). **`CreatorGuard`** در `LotteryReadService.EnsureCreatorAsync` بازتولید شد (claim ِ JWT، بعد fallback به خواندنِ DB؛ 403 «Only creators can perform this action»).
 - [x] **`subscription`** (`SubscriptionController`) — ✅ پورت شد (native). JWT؛ status/purchase-pro(200)/purchase-status/history. RPC `lottery_count_this_month`، Go check-balance، رزروِ `pending` + **enqueue** به pgmq (`QueueClient.queue_send`)؛ هندلرِ on-chain = worker (موکول). embedها با `row_to_json`/`json_agg(s)` (ترتیبِ ستون)؛ آستانهٔ انقضا از ساعتِ اپ.
-- [~] **`lottery` (نوشتن/پول)** — **creator + buyTicket + admin-cancel ✅ پورت شد** (`LotteryWriteService`): `POST /lottery/:id/tickets` (reserve→enqueue `ticket_payment`)، creator step1(201)/step2/publish/cancel، **admin `:id/cancel`** (AdminGuard+CapabilityGuard(`lotteries.lifecycle`)). **موکول (proxy):** `POST /lottery/creator/:id/draw` + admin `:id/draw` — draw = کدِ worker-style (با batch worker).
+- [x] **`lottery` (نوشتن/پول)** — ✅ کامل پورت شد (`LotteryWriteService` + `DrawService`): `POST /lottery/:id/tickets`، creator step1(201)/step2/publish/cancel، admin `:id/cancel`، **creator/admin `:id/draw`** (حالا native — `DrawService.ExecuteDrawAsync` هم‌زمان، مثل NestJS؛ گاردها CreatorGuard / AdminAccess(`lotteries.lifecycle`)).
 - [x] **`admin-finance`** (`AdminFinanceController`) — ✅ پورت شد (native). `EnsureAdminAsync`+**`EnsureCapabilityAsync('finance.settings')`**؛ ۵ route: wallets/generate·set-active·delete (`platform_wallets` + Go mint/balance) + sweep + gas-topup (**پول** via Go treasury transfers)؛ `recordTx` با `active_network_dbvalue()`. بخشِ automations (`runAutomations`/gas+treasury alerts) موکول به worker (وابسته به AlertsService).
 - [x] **`auth`** (`AuthController`) — ✅ پورت شد (native). ۷ route (register **201**/login/refresh/forgot/reset/logout/me) via **`GoTrueClient`** (REST به Supabase Auth) + `WalletServiceClient.CreateWalletAsync` روی register. اعتبارسنجیِ DTO معادلِ class-validator. **پیش‌نیاز:** anon+service-role key در config.
-- [ ] **worker + schedulers** (`Clover.Worker`) — **آخر.** pgmq consumer (poll 2s، concurrency 4، VT 90s، MAX_ATTEMPTS 5، backoff، dead-letter، at-least-once + idempotent) + schedulerها با `PeriodicTimer` (lottery 60s / alerts 180s / treasury 300s / heartbeat 60s / monitor 180s) + **leader-election مبتنی بر DB** (جای `NODE_APP_INSTANCE==='0'`).
+- [x] **worker + schedulers** (`Clover.Worker`) — ✅ پورت شد. `QueueConsumer` (BackgroundService: poll 2s، concurrency 4 fire-and-forget، VT 90s، MAX_ATTEMPTS 5، backoff min(60,2^n)، dead-letter، read-retry+escalate) + هندلرها (`IJobHandler`: ticket/subscription/draw/healthcheck) + schedulerها با `PeriodicTimer` via `IntervalService` (draw 60s / alerts 180s / treasury 300s / heartbeat 60s) + monitor 180s در **api-side** (`WorkerHeartbeatMonitor`). **leader-election لازم نشد** — هر نقش تک‌نمونه است (worker×1، api×1)؛ nodeِ NestJS ِ instance-0 gate فقط برای cluster ِ PM2 بود. worker به Clover.Api رفرنس می‌دهد (سرویس‌های پول مشترک؛ معادلِ APP_ROLE ِ NestJS). `expireOldSubscriptions` پورت نشد — در NestJS به هیچ scheduler وصل نیست (is_pro زنده ارزیابی می‌شود)، پورتِ کدِ مرده معنا ندارد.
 
 ### کارهای زیرساختیِ فاز ۱ (حین مسیر)
 - [x] گاردها → authorization policies: **`CreatorGuard` ✅** (در `LotteryReadService.EnsureCreatorAsync`، claim+DB-fallback) + **`AdminGuard`+`CapabilityGuard` ✅** (در `Services/AdminAccessService.cs`: `EnsureAdminAsync`+`EnsureCapabilityAsync`؛ ادمینِ approval-level روی صدای مستقیم = **403** با آپاستروفِ curly).
 - [x] `HttpClient` تایپ‌دار برای سرویس Go (base URL + `X-Internal-Key`) — ✅ `WalletServiceClient` (`AddHttpClient`, timeout 10s).
-- [ ] `AlertsService` (RPCهای raise/resolve/run-checks) برای worker/monitor.
+- [x] `AlertsService` (RPCهای raise/resolve/run-checks/expire-stale) — ✅ پورت شد (best-effort، هرگز throw نمی‌کند)؛ مصرف‌کننده‌ها: draw pending-payout، admin-finance automations، AlertsScheduler، heartbeat monitor.
 - [ ] throttler/rate-limit (پیش‌فرض 60/min؛ register 5، login 10، forgot 3، buyTicket 10) — با ASP.NET RateLimiter، ترجیحاً Redis-backed با fallback به in-memory. **⚠️ auth بدونِ throttle پورت شد** (register/login/forgot فعلاً بدونِ محدودیتِ نرخ‌اند تا این آیتم انجام شود).
 - [x] تستِ parity برای اندپوینت‌های authed: **`AuthedGetParityTests`** توکن از login ِ زندهٔ نِست می‌گیرد و GETهای authed را روی هر دو بک‌اند diff می‌کند (خودـskip بدونِ `TEST_EMAIL`/`TEST_PASSWORD`). حالا شاملِ notifications/blocks/wallets/lottery-tickets **+ auth/me + messages/conversations + messages/unread/count + subscription/status + subscription/history**.
 - [x] **`ValidationException`** (message آرایه) + `InvalidModelStateResponseFactory` → خطاهای binding/DTO به شکلِ ValidationPipe (`{statusCode,message:[…],error}`). `RawJson.Created` (201).

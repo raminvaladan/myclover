@@ -13,5 +13,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Clover.Core\Clover.Core.csproj" />
+    <!-- Reuse the money/domain services (draw engine, payment handlers, treasury, alerts) that also
+         serve the API's synchronous manual-draw routes — the C# parallel to NestJS's single-codebase
+         APP_ROLE switch (one build, api/worker roles). -->
+    <ProjectReference Include="..\Clover.Api\Clover.Api.csproj" />
   </ItemGroup>
 </Project>

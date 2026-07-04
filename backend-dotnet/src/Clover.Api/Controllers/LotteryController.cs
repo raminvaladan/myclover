@@ -11,15 +11,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace Clover.Api.Controllers;
 
 /// <summary>
-/// /api/v1/lottery/* — read surface + the creator-write / ticket-purchase routes + admin cancel of the
-/// NestJS LotteryController. Still proxied to NestJS (NOT mapped here): the DRAW routes (creator/admin —
-/// <c>DrawService.executeDraw</c> is worker-style on-chain payout logic, ported with the worker batch).
-/// Attribute routing gives literal/method-distinct segments precedence (so native <c>admin/{id}/cancel</c>
-/// never shadows the proxied <c>admin/{id}/draw</c>).
+/// /api/v1/lottery/* — the full NestJS LotteryController: read surface + creator-write / ticket-purchase
+/// + admin cancel + the manual creator/admin DRAW routes (which run <see cref="DrawService"/> synchronously,
+/// exactly like NestJS). Nothing in this module is proxied to NestJS anymore.
 /// </summary>
 [ApiController]
 [Route("lottery")]
-public sealed partial class LotteryController(Db db, LotteryReadService lottery, LotteryWriteService write, AdminAccessService admin) : ControllerBase
+public sealed partial class LotteryController(Db db, LotteryReadService lottery, LotteryWriteService write, AdminAccessService admin, DrawService draws) : ControllerBase
 {
     /// <summary>GET /api/v1/lottery/categories — public (Phase 0). Bare JSON array of active categories.</summary>
     [HttpGet("categories")]
@@ -134,9 +132,27 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
         return Ok(await write.CancelLotteryAsync(uid, id, ct));
     }
 
+    // POST /lottery/creator/:id/draw (200) — creator triggers the draw (JWT + CreatorGuard; runs the
+    // idempotent DrawService synchronously, exactly like NestJS creatorDraw — note NestJS does NOT
+    // assert ownership here, only the CreatorGuard).
+    [HttpPost("creator/{id}/draw")]
+    public async Task<IActionResult> CreatorDraw(string id, CancellationToken ct)
+    {
+        var uid = User.RequireUserId();
+        await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
+        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, ct));
+    }
+
     // ── Admin (JwtAuthGuard + AdminGuard + CapabilityGuard('lotteries.lifecycle')) ──
-    // NOTE: POST /lottery/admin/:id/draw stays PROXIED to NestJS — DrawService.executeDraw is worker-style
-    // on-chain payout logic, ported with the worker batch (not here).
+
+    // POST /lottery/admin/:id/draw (200) — admin force-draws ANY lottery (same idempotent engine).
+    [HttpPost("admin/{id}/draw")]
+    public async Task<IActionResult> AdminDraw(string id, CancellationToken ct)
+    {
+        await admin.EnsureAdminAsync(User.UserId(), User.Role(), ct);
+        await admin.EnsureCapabilityAsync(User.UserId(), "lotteries.lifecycle", ct);
+        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, ct));
+    }
 
     // POST /lottery/admin/:id/cancel (200) — cancel any non-terminal, empty lottery (admin-only).
     [HttpPost("admin/{id}/cancel")]

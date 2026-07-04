@@ -34,6 +34,13 @@ public sealed class CloverOptions
     /// </summary>
     public string PlatformFeeWalletAddress { get; set; } = "";
 
+    /// <summary>
+    /// Back-compat env fallback for the platform-fee/gas wallet id (used by the draw + payment handlers
+    /// for gas top-ups and fee transfers when the <c>platform_wallets</c> registry has no active row).
+    /// Mirrors the NestJS <c>PLATFORM_FEE_WALLET_ID</c>. The registry is the primary source.
+    /// </summary>
+    public string PlatformFeeWalletId { get; set; } = "";
+
     /// <summary>Optional Redis/Garnet URL for shared rate-limit buckets (graceful in-memory fallback if unset).</summary>
     public string? RedisUrl { get; set; }
 

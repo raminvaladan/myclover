@@ -16,13 +16,11 @@ namespace Clover.Api.Services;
 /// in user-facing feeds. audit_logs are written by the webapp Server Actions (as elsewhere in the admin
 /// panel); this service only performs the work + records <c>transactions</c>.
 ///
-/// DEFERRED to the worker / treasury-scheduler batch (NOT ported here): <c>runAutomations</c> +
-/// <c>checkGasAlert</c> / <c>checkTreasuryAlert</c> — those are driven by the periodic TreasuryScheduler
-/// and depend on the not-yet-ported AlertsService, so only the admin request paths are native for now.
-/// The extra <c>platform_settings</c> keys they read (sweep threshold, gas-low, auto-sweep, alert
-/// bookkeeping) are intentionally left out of <see cref="GetSettingsMapAsync"/> until that batch.
+/// The treasury automations (<see cref="RunAutomationsAsync"/> + gas/treasury alert checks) are driven
+/// by the worker's TreasuryScheduler and use <see cref="AlertsService"/>; auto-sweep is opt-in
+/// (<c>auto_sweep_enabled</c>) while alerting is always on.
 /// </summary>
-public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, ILogger<AdminFinanceService> logger)
+public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, AlertsService alerts, ILogger<AdminFinanceService> logger)
 {
     private const string SystemUserId = "00000000-0000-0000-0000-000000000001";
     private const long Sun = 1_000_000;
@@ -129,7 +127,15 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, ILogg
     }
 
     // ── sweep platform-fee USDT to the configured cold wallet ──────────────────
+    // Public wrapper returns the NestJS response shape { ok, tx_hash, amount_usdt, to } (snake_case);
+    // the auto-sweep automation uses the typed SweepCoreAsync result directly.
     public async Task<object> SweepAsync(double? amountOverride, CancellationToken ct = default)
+    {
+        var r = await SweepCoreAsync(amountOverride, ct);
+        return new { ok = true, tx_hash = r.TxHash, amount_usdt = r.Amount, to = r.Cold };
+    }
+
+    private async Task<SweepOutcome> SweepCoreAsync(double? amountOverride, CancellationToken ct)
     {
         var cfg = await GetSettingsMapAsync(ct);
         if (string.IsNullOrEmpty(cfg.Cold)) throw new BadRequestException("No cold wallet address configured (set one in Settings)");
@@ -177,8 +183,10 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, ILogg
         var amountSun = (long)Math.Round(amount * Sun, MidpointRounding.AwayFromZero);
         await RecordTxAsync("sweep", feeWalletId.Value, amountSun, "USDT", feeAddress, cold, transferHash, "Sweep platform fees to cold storage", ct);
         logger.LogInformation("Swept {Amount} USDT → {Cold} ({Tx})", amount, cold, transferHash);
-        return new { ok = true, tx_hash = transferHash, amount_usdt = amount, to = cold };
+        return new SweepOutcome(transferHash, amount, cold);
     }
+
+    private sealed record SweepOutcome(string? TxHash, double Amount, string Cold);
 
     // ── manual TRX top-up from the gas wallet to any address (e.g. a stuck lottery wallet) ──
     public async Task<object> GasTopupAsync(string toAddress, double amountTrx, CancellationToken ct = default)
@@ -212,10 +220,10 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, ILogg
     }
 
     /// <summary>
-    /// The treasury settings sweep needs: cold wallet address + USDT reserve. Values are stored as jsonb
-    /// (string / number / bool literals), so each is parsed with its JSON type checked — mirroring the
-    /// NestJS <c>str()</c>/<c>num()</c> typeof checks. (The alerting/auto-sweep keys the deferred
-    /// TreasuryScheduler reads are intentionally omitted until the worker batch.)
+    /// Treasury settings used by sweep + the automations: cold wallet, USDT reserve, sweep threshold,
+    /// gas-low threshold, auto-sweep toggle. Values are stored as jsonb (string / number / bool literals),
+    /// so each is parsed with its JSON type checked — mirroring the NestJS <c>str()</c>/<c>num()</c>/
+    /// <c>bool()</c> typeof checks.
     /// </summary>
     private async Task<SettingsMap> GetSettingsMapAsync(CancellationToken ct)
     {
@@ -243,7 +251,119 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, ILogg
             return d;
         }
 
-        return new SettingsMap(Cold: Str("cold_wallet_address"), Reserve: Num("sweep_reserve_usdt", 0));
+        bool Bool(string k) => elems.TryGetValue(k, out var e) && e.ValueKind == JsonValueKind.True;
+
+        return new SettingsMap(
+            Cold: Str("cold_wallet_address"),
+            Reserve: Num("sweep_reserve_usdt", 0),
+            SweepThreshold: Num("sweep_threshold_usdt", 20000),
+            GasLow: Num("gas_low_threshold_trx", 50),
+            AutoSweep: Bool("auto_sweep_enabled"));
+    }
+
+    /* ───────────────── automation (driven by the worker's TreasuryScheduler) ───────────────── */
+
+    /// <summary>
+    /// Periodic treasury check. ALERTING is always on (low gas, wallet-service outage, fees ready to
+    /// sweep — coalesced in <c>admin_alerts</c>); ACTIONS are opt-in (auto-sweep runs only when the admin
+    /// enabled it). Port of NestJS <c>runAutomations</c>.
+    /// </summary>
+    public async Task RunAutomationsAsync(CancellationToken ct = default)
+    {
+        var s = await GetSettingsMapAsync(ct);
+
+        await CheckGasAlertAsync(s, ct);
+        await CheckTreasuryAlertAsync(s, ct);
+
+        if (s.AutoSweep && !string.IsNullOrEmpty(s.Cold))
+        {
+            var fee = await GetActiveAsync("platform_fee", ct);
+            if (fee is not null)
+            {
+                var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct);
+                if (bal is not null && bal.Usdt >= s.SweepThreshold && bal.Usdt - s.Reserve > 0)
+                {
+                    try
+                    {
+                        var r = await SweepCoreAsync(null, ct);
+                        await alerts.RaiseAsync(new RaiseAlert
+                        {
+                            Level = "info", Category = "treasury", Title = "✅ Auto-sweep complete",
+                            Detail = $"Swept {r.Amount.ToString(CultureInfo.InvariantCulture)} USDT to cold storage.",
+                            Data = new { tx = r.TxHash, amount = r.Amount }, Source = "treasury",
+                        }, ct);
+                        await alerts.ResolveAsync("sweep_failed", ct);
+                        logger.LogInformation("Auto-sweep: {Amount} USDT → cold", r.Amount);
+                    }
+                    catch (Exception e)
+                    {
+                        await alerts.RaiseAsync(new RaiseAlert
+                        {
+                            Level = "crit", Category = "treasury", Title = "❌ Auto-sweep failed",
+                            Detail = $"Could not sweep platform fees to cold storage: {e.Message}",
+                            DedupKey = "sweep_failed", Source = "treasury",
+                        }, ct);
+                        logger.LogError("Auto-sweep failed: {Message}", e.Message);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Gas wallet health → <c>gas_low</c> (warn/crit) + <c>wallet_service_down</c> (crit), auto-resolved.</summary>
+    private async Task CheckGasAlertAsync(SettingsMap s, CancellationToken ct)
+    {
+        var gas = await GetActiveAsync("gas", ct);
+        if (gas is null) return;
+        var bal = await wallet.GetTreasuryBalanceOrNullAsync(gas.Value.Address, ct);
+        if (bal is null)
+        {
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "crit", Category = "onchain", Title = "❌ Wallet service unreachable",
+                Detail = "The Go wallet service did not answer a balance check. On-chain payouts and withdrawals are paused until it recovers.",
+                DedupKey = "wallet_service_down", Source = "treasury",
+            }, ct);
+            return;
+        }
+        await alerts.ResolveAsync("wallet_service_down", ct);
+
+        if (bal.Trx < s.GasLow)
+        {
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = bal.Trx < s.GasLow / 2 ? "crit" : "warn", Category = "gas", Title = "⚠️ Gas wallet low",
+                Detail = $"The gas wallet is at {bal.Trx.ToString("F1", CultureInfo.InvariantCulture)} TRX (threshold {s.GasLow.ToString(CultureInfo.InvariantCulture)}). Top it up so prizes and withdrawals keep settling on time.",
+                Data = new { trx = bal.Trx, threshold = s.GasLow }, DedupKey = "gas_low", Source = "treasury",
+            }, ct);
+        }
+        else
+        {
+            await alerts.ResolveAsync("gas_low", ct);
+        }
+    }
+
+    /// <summary>Fee treasury → <c>sweep_needed</c> info nudge when auto-sweep is OFF and fees have piled up.</summary>
+    private async Task CheckTreasuryAlertAsync(SettingsMap s, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(s.Cold)) return; // treasury not configured yet — don't nag
+        var fee = await GetActiveAsync("platform_fee", ct);
+        if (fee is null) return;
+        var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct);
+        if (bal is null) return; // outage already surfaced by CheckGasAlert
+        if (!s.AutoSweep && bal.Usdt >= s.SweepThreshold && bal.Usdt - s.Reserve > 0)
+        {
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "info", Category = "treasury", Title = "💰 Platform fees ready to sweep",
+                Detail = $"{bal.Usdt.ToString("F2", CultureInfo.InvariantCulture)} USDT in the fee wallet (threshold {s.SweepThreshold.ToString(CultureInfo.InvariantCulture)}). Sweep it to cold storage from Wallets & Fees.",
+                Data = new { usdt = bal.Usdt, threshold = s.SweepThreshold }, DedupKey = "sweep_needed", Source = "treasury",
+            }, ct);
+        }
+        else
+        {
+            await alerts.ResolveAsync("sweep_needed", ct);
+        }
     }
 
     /// <summary>
@@ -281,5 +401,5 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, ILogg
         }
     }
 
-    private sealed record SettingsMap(string? Cold, double Reserve);
+    private sealed record SettingsMap(string? Cold, double Reserve, double SweepThreshold, double GasLow, bool AutoSweep);
 }

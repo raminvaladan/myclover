@@ -17,7 +17,9 @@ backend-dotnet/
 │  │    ├─ Controllers/  — Lottery(categories+reads), Notification, Block, Follow, Comment, Wallet
 │  │    ├─ Services/     — Notification, Block, Follow, Comment, Wallet(+WalletServiceClient→Go), LotteryRead
 │  │    └─ Infrastructure/ — exceptions (+ValidationException array-message), RawJson (+Created 201), Validate (ParseUUID→400), CommentModeration
-│  └─ Clover.Worker/   — background host (pgmq worker + schedulers) — skeleton, filled later in Phase 1
+│  └─ Clover.Worker/   — background host: pgmq QueueConsumer + IJobHandlers (draw/ticket/subscription)
+│                        + schedulers (draw/alerts/treasury/heartbeat via IntervalService). References
+│                        Clover.Api to share the money services (DrawService, AlertsService, handlers).
 └─ tests/
    └─ Clover.ContractTests/ — differential parity tests (ASP.NET :5080 must equal NestJS :3000)
 ```
@@ -51,11 +53,18 @@ Supabase keys, wallet internal key) go in `src/Clover.Api/appsettings.Developmen
 $env:ASPNETCORE_ENVIRONMENT='Development'
 dotnet run --no-launch-profile --project src/Clover.Api
 
+# Background worker — SEPARATE process. NOTE: a Worker host reads DOTNET_ENVIRONMENT (NOT
+# ASPNETCORE_ENVIRONMENT), so set that one or its appsettings.Development.json won't load. Its
+# Development secrets (connection string + wallet key) live in Clover.Worker/appsettings.Development.json
+# (gitignored; copy from the .example). Run exactly ONE, and do NOT also run the NestJS PM2 worker —
+# both draining the shared pgmq queue is idempotent but redundant.
+$env:DOTNET_ENVIRONMENT='Development'
+dotnet run --no-launch-profile --project src/Clover.Worker
+
 # quick checks
 curl http://localhost:5080/health
 curl http://localhost:5080/api/v1/lottery/categories   # served natively by ASP.NET
 curl "http://localhost:5080/api/v1/follow/search?q="   # served natively → []
-curl http://localhost:5080/api/v1/lottery              # proxied to NestJS (not yet migrated)
 ```
 
 ## Contract tests (parity gate)
@@ -79,12 +88,12 @@ dotnet test tests/Clover.ContractTests
 
 0. **Skeleton + safety net** ✅ — solution, Npgsql data layer, Supabase-JWT auth, `/api/v1`, first
    endpoint (`lottery/categories`), YARP strangler, contract tests.
-1. **Port modules behind the proxy** (low → high risk; worker/schedulers last) — 🚧 in progress.
-   - ✅ social cluster: `notification`, `block`, `follow`.
-   - ✅ batch 2: `comment` (moderation + 201 + array-error), `wallet` (+ typed Go client), `lottery` (read).
-   - (served natively; build green + read-only smoke test on the real DB + authed SQL validated via
-     execute_sql. Remaining: full parity-harness run + testnet E2E incl. mutations.)
-   - ⏳ next: `users` (with `auth`) → `message` → `subscription` → `lottery` (money) →
-     `admin-finance` → worker + schedulers.
-2. Full cutover + soak + testnet E2E.
+1. **Port modules behind the proxy** (low → high risk; worker/schedulers last) — 🏁 **COMPLETE.**
+   All ~15 modules native: social cluster, `comment`/`wallet`/`lottery`(read), `users`/`auth`/`message`,
+   `subscription`, `lottery`(write + draw), RBAC + `admin-finance`, and `Clover.Worker` (pgmq consumer +
+   on-chain draw/ticket/subscription handlers + schedulers + heartbeat). Build 0/0; read-only shapes +
+   RPC signatures validated via execute_sql. Remaining before trusting it: full parity-harness run +
+   testnet E2E of the mutations (draws, payments, sweeps) — none run vs prod.
+2. **Full cutover + soak + testnet E2E** — 🚧 next (Ramin). Run `Clover.Worker` instead of the NestJS
+   PM2 worker. Optional pending infra: throttler/rate-limit (auth + buyTicket unthrottled).
 3. Delete NestJS `backend/`.

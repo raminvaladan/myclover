@@ -30,7 +30,15 @@ builder.Services.AddScoped<QueueClient>();
 builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddScoped<LotteryWriteService>();
 builder.Services.AddScoped<AdminAccessService>();
+builder.Services.AddScoped<AlertsService>();
 builder.Services.AddScoped<AdminFinanceService>();
+// Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
+// runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
+builder.Services.AddSingleton<DrawLock>();
+builder.Services.AddScoped<DrawService>();
+
+// Watch the worker's liveness heartbeat from this (non-worker) process and alert if it goes stale.
+builder.Services.AddHostedService<WorkerHeartbeatMonitor>();
 
 // Typed outbound client for the Go crypto-wallet-service (base URL + shared X-Internal-Key here;
 // X-User-ID is set per-request). Short timeout so a hung Go service degrades to zero balances.

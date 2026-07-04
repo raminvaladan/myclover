@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Clover.Core.Data;
 using Dapper;
@@ -61,6 +62,79 @@ public sealed class NotificationService(Db db)
             Title: "💬 New Reply",
             Body: $"@{replierUsername} replied to your comment: \"{Preview(replyBody)}\"",
             DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, comment_id = commentId })), ct);
+
+    private static string F2(double n) => n.ToString("F2", CultureInfo.InvariantCulture);
+
+    /// <summary>Port of NestJS <c>notifyTicketPurchased</c> — buyer gets "🎫 Ticket Purchased".</summary>
+    public Task NotifyTicketPurchasedAsync(string userId, string lotteryTitle, string lotteryId,
+        int ticketNumber, double priceUsdt, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "ticket_purchased",
+            Title: "🎫 Ticket Purchased",
+            Body: $"Ticket #{ticketNumber} for \"{lotteryTitle}\" — {F2(priceUsdt)} USDT",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, ticket_number = ticketNumber, price_usdt = priceUsdt })), ct);
+
+    /// <summary>Port of NestJS <c>notifyLotteryWon</c> — winner gets "🏆 You Won!".</summary>
+    public Task NotifyLotteryWonAsync(string userId, string lotteryTitle, string lotteryId,
+        int place, double prizeUsdt, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "lottery_won",
+            Title: "🏆 You Won!",
+            Body: $"Congratulations! You placed #{place} in \"{lotteryTitle}\" and won {F2(prizeUsdt)} USDT.",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, place, prize_usdt = prizeUsdt })), ct);
+
+    /// <summary>Port of NestJS <c>notifyTicketSold</c> — creator gets "🎟️ New Ticket Sold".</summary>
+    public Task NotifyTicketSoldAsync(string creatorId, string lotteryTitle, string lotteryId,
+        int ticketsSold, double totalCollectedUsdt, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: creatorId,
+            Type: "lottery_ticket_sold",
+            Title: "🎟️ New Ticket Sold",
+            Body: $"Ticket #{ticketsSold} sold for \"{lotteryTitle}\". Total: {F2(totalCollectedUsdt)} USDT",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, tickets_sold = ticketsSold, total_collected_usdt = totalCollectedUsdt })), ct);
+
+    /// <summary>Port of NestJS <c>notifyCreatorEarnings</c> — creator gets "🎨 Creator Earnings".</summary>
+    public Task NotifyCreatorEarningsAsync(string creatorId, string lotteryTitle, string lotteryId,
+        double amountUsdt, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: creatorId,
+            Type: "creator_earnings",
+            Title: "🎨 Creator Earnings",
+            Body: $"You earned {F2(amountUsdt)} USDT in creator fees from \"{lotteryTitle}\".",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, amount_usdt = amountUsdt })), ct);
+
+    /// <summary>
+    /// Bulk "🔒 Lottery Closed" notifications for the non-winning participants of a completed lottery
+    /// (single INSERT via <c>unnest</c>, mirroring the NestJS array insert). Best-effort.
+    /// </summary>
+    public async Task InsertLotteryClosedBulkAsync(IReadOnlyCollection<string> userIds, string lotteryTitle,
+        string lotteryId, CancellationToken ct = default)
+    {
+        if (userIds.Count == 0) return;
+        try
+        {
+            await using var conn = await db.OpenAsync(ct);
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into notifications (user_id, type, title, body, data)
+                select uid::uuid, 'lottery_closed'::notification_type, @Title, @Body, @Data::jsonb
+                from unnest(@UserIds) as uid
+                """,
+                new
+                {
+                    UserIds = userIds.ToArray(),
+                    Title = "🔒 Lottery Closed",
+                    Body = $"\"{lotteryTitle}\" has ended. Unfortunately you didn't win this time. Better luck next time!",
+                    Data = JsonSerializer.Serialize(new { lottery_id = lotteryId }),
+                }, cancellationToken: ct));
+        }
+        catch (Exception)
+        {
+            // best-effort — the lottery is already completed + paid; a failed notification never matters.
+        }
+    }
 
     /// <summary>Mark every unread notification of a user as read.</summary>
     public async Task MarkAllReadAsync(string userId, CancellationToken ct = default)

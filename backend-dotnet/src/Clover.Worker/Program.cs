@@ -1,7 +1,26 @@
+using Clover.Api.DependencyInjection;
+using Clover.Core.Config;
+using Clover.Core.DependencyInjection;
 using Clover.Worker;
+using Clover.Worker.Schedulers;
 
+// The MY CLOVER background worker (scale-topology APP_ROLE=worker). Hosts the pgmq on-chain consumer +
+// the periodic schedulers (draw / alerts / treasury) + the liveness heartbeat. Runs exactly ONE
+// instance (the queue handlers + draw are idempotent, but the schedulers should not run redundantly).
+// Reuses the money/domain services from Clover.Api. Set DOTNET_ENVIRONMENT=Development so the
+// gitignored appsettings.Development.json (connection string + wallet key) loads.
 var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<Worker>();
+
+var clover = builder.Configuration.GetSection(CloverOptions.SectionName).Get<CloverOptions>() ?? new CloverOptions();
+
+builder.Services.AddCloverCore(builder.Configuration);
+builder.Services.AddCloverWorkerServices(clover);
+
+builder.Services.AddHostedService<QueueConsumer>();
+builder.Services.AddHostedService<LotteryDrawScheduler>();
+builder.Services.AddHostedService<AlertsSchedulerService>();
+builder.Services.AddHostedService<TreasurySchedulerService>();
+builder.Services.AddHostedService<WorkerHeartbeat>();
 
 var host = builder.Build();
 host.Run();

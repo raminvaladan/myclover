@@ -115,6 +115,26 @@ public sealed class WalletServiceClient(HttpClient http)
     }
 
     /// <summary>
+    /// Like <see cref="GetTreasuryBalanceAsync"/> but returns null when the chain/wallet service can't be
+    /// reached (any non-2xx or transport failure), so a transient outage never looks like a genuine zero
+    /// balance (false "gas low"). Mirrors the NestJS <c>walletBalanceOrNull</c> — used by the treasury
+    /// automations (alerting/auto-sweep).
+    /// </summary>
+    public async Task<GoTreasuryBalance?> GetTreasuryBalanceOrNullAsync(string address, CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance", ct);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadFromJsonAsync<GoTreasuryBalance>(ct);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Like <see cref="GetTreasuryBalanceAsync"/> but THROWS <see cref="BadRequestException"/> when the
     /// chain can't be reached — so a delete is never allowed against an unverifiable (maybe-funded)
     /// wallet. Mirrors the NestJS <c>walletBalanceStrict</c> (distinct unreachable vs error messages).
@@ -142,7 +162,8 @@ public sealed class WalletServiceClient(HttpClient http)
     /// Go: POST /api/v1/{endpoint} (internal treasury transfer, e.g. <c>/transfer/trx</c>,
     /// <c>/transfer/usdt</c>). THROWS <see cref="BadRequestException"/> (<c>Wallet service: …</c>) on
     /// non-2xx (body text, or the status code when the body is empty). Returns the tx_hash (null when the
-    /// body isn't JSON) — mirroring the NestJS <c>walletPost</c> whose callers only read <c>.tx_hash</c>.
+    /// body isn't JSON) — mirroring the NestJS <c>walletPost</c> (draw + admin path) whose callers only
+    /// read <c>.tx_hash</c>.
     /// </summary>
     public async Task<string?> TreasuryPostAsync(string endpoint, object body, CancellationToken ct = default)
     {
@@ -150,6 +171,22 @@ public sealed class WalletServiceClient(HttpClient http)
         var text = await resp.Content.ReadAsStringAsync(ct);
         if (!resp.IsSuccessStatusCode)
             throw new BadRequestException($"Wallet service: {(string.IsNullOrEmpty(text) ? ((int)resp.StatusCode).ToString() : text)}");
+        try { return JsonSerializer.Deserialize<GoTxResult>(text)?.TxHash; } catch { return null; }
+    }
+
+    /// <summary>
+    /// Go: POST /api/v1/{endpoint} (internal transfer for the worker's payment HANDLERS, e.g.
+    /// <c>/transfer/trx</c>, <c>/transfer/usdt</c>). Identical to <see cref="TreasuryPostAsync"/> except
+    /// the error prefix is <c>Wallet service error: …</c> — matching the NestJS <c>walletCall</c> used by
+    /// processTicketPayment / processSubscriptionPayment (the ticket/subscription flows use a different
+    /// prefix than the draw/admin <c>walletPost</c>). Returns tx_hash (null when absent).
+    /// </summary>
+    public async Task<string?> WalletCallAsync(string endpoint, object body, CancellationToken ct = default)
+    {
+        using var resp = await http.PostAsync($"api/v1{endpoint}", JsonContent.Create(body), ct);
+        var text = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new BadRequestException($"Wallet service error: {text}");
         try { return JsonSerializer.Deserialize<GoTxResult>(text)?.TxHash; } catch { return null; }
     }
 
