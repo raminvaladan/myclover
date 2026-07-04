@@ -51,7 +51,19 @@ dotnet run --no-launch-profile --project C:\Ramin\prj\lottery-app\backend-dotnet
 
 **۳) بعد از سبز شدن:** throttler (اختیاری) → soak → فاز ۳ (حذفِ NestJS).
 
-**🔎 یافته‌های بازبینیِ adversarial (کدِ دستهٔ آخر):** _در جریان (workflow)؛ نتایج + اصلاحات اینجا ثبت می‌شوند._
+**🔎 یافته‌های بازبینیِ adversarial (workflow ِ ۸-عامله + verify، ۲۰۲۶-۰۷-۰۴):** ۸ یافتهٔ تأییدشده — **۷ تا اصلاح شد، ۱ تا عمداً نگه داشته شد** (build ۰/۰). یک یافتهٔ نهم (heartbeat-monitor روی هر instance) درست **رد شد** (api ِ C# تک‌نمونه است).
+- **[med] #1 draw:** `NotifyLotteryWonAsync` ِ await شده داخلِ try ِ payout بود → اگر notify پس از پرداختِ موفق throw می‌کرد، برنده اشتباهاً pending-claim + alertِ کاذب می‌شد. **ریشه اصلاح شد:** `NotificationService.SendAsync` حالا `db.OpenAsync` را **داخلِ** try باز می‌کند (کاملاً best-effort، هرگز throw نمی‌کند) — همین #4 و بخشِ notify ِ #5 را هم بست.
+- **[med] #2 draw:** lookup ِ کیفِ برنده با `QuerySingleOrDefault` روی >۱ ردیف (کاربر با کیفِ فعال روی هر دو شبکه، post-mainnet) throw و **کلِ draw را ساقط** می‌کرد. **اصلاح:** count-based → «۱ نباشد» = null (مثلِ `.single()` نِست) → مسیرِ graceful ِ pending-claim.
+- **[med] #3 ticket + subscription:** حلقهٔ finalize فقط `PostgresException` می‌گرفت → یک blip ِ اتصال (`NpgsqlException`) بلیت/اشتراک را «reserved/pending» با USDT جابه‌جا‌شده رها می‌کرد. **اصلاح:** `catch (Exception) when (not OperationCanceledException)` (retry ِ ۳تاییِ درون‌حلقه‌ای، مثلِ rpc ِ NestJS).
+- **[low] #4 draw:** `NotifyCreatorEarningsAsync` ِ await شده «Creator fee failed» ِ کاذب می‌زد — با Fix ِ #1 بسته شد.
+- **[low] #5 ticket:** lookup ِ `lotteries` در tail (best-effort) گارد نداشت → throw ِ گذرا باعث retry ِ بی‌مورد + **از دست رفتنِ ۱۰ امتیازِ** خریدار می‌شد. **اصلاح:** بلاک در try/catch پیچیده شد.
+- **[low] #6/#8 subscription:** تاریخِ notif ِ `subscription_activated` با UTC رندر می‌شد نه TZ ِ محلی (NestJS محلی) → یک روز اختلاف. **اصلاح:** `LocalDateTime`.
+- **[low] #7 admin-finance (نگه داشته شد):** `GetSettingsMap.Num` مثلِ `Number(v)` ِ JS مقدارِ bool/null را coerce نمی‌کند. **عمداً اصلاح نشد** — از UI غیرقابل‌نوشتن است و پیش‌فرضِ C# (threshold=20000 به‌جای 0) **امن‌تر** از NestJS است.
+- **سخت‌سازیِ اضافه:** routeهای draw ِ دستی حالا `CancellationToken.None` به draw می‌دهند (گاردها هنوز ct را رعایت می‌کنند) تا قطعِ اتصالِ کلاینت پرداخت را وسطِ کار cancel نکند — مثلِ NestJS.
+
+**⚠️ نکتهٔ باز (تصمیمِ رامین):** timeoutِ walletِ **api** = 10s است؛ برای draw ِ دستی، transferِ کندِ >10s → pending-claim (با re-draw ِ idempotent قابلِ جبران). اگر خواستی draw ِ دستی روی زنجیرهٔ کند مطمئن‌تر باشد، timeoutِ api را بالا ببر (هزینه‌اش: UX ِ /me/balance موقعِ هنگِ Go).
+
+**✅ الگو برای هر ماژولِ جدید:**
 
 **✅ الگو برای هر ماژولِ جدید:** سورسِ NestJS را بخوان → (اختیاری) یک workflowِ analyze+verify مثلِ دستهٔ ۲ → سرویس/کنترلر با همان الگوها بنویس (RawJson برای خواندن، `json_build_object` **تخت** برای ترتیبِ کلید، Guid.TryParse به‌جای Validate.Uuid وقتی NestJS ParseUUID ندارد) → build ۰/۰ → smoke-test read-only روی :5080 → SQLهای authed را با `execute_sql` بسنج → داک/کامیت/پوش.
 

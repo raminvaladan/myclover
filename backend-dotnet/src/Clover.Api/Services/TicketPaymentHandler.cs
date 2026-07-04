@@ -118,9 +118,13 @@ public sealed class TicketPaymentHandler(
                     finalized = true;
                     break;
                 }
-                catch (PostgresException e)
+                catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    logger.LogError("finalize attempt {Attempt} failed for ticket {Id} (tx {Tx}): {Message}", attempt, ticketId, txHash, e.MessageText);
+                    // Catch transient transport failures (NpgsqlException / TimeoutException), not just SQL
+                    // errors (PostgresException). NestJS's supabase.rpc() loop retries ALL finalize failures,
+                    // and because the marker gate blocks a re-finalize on a later job redelivery, this in-loop
+                    // 3× retry is the ONLY chance to record the ticket after the USDT already moved.
+                    logger.LogError("finalize attempt {Attempt} failed for ticket {Id} (tx {Tx}): {Message}", attempt, ticketId, txHash, e.Message);
                     if (attempt < 3) await Task.Delay(1000, ct);
                 }
             }
@@ -135,10 +139,18 @@ public sealed class TicketPaymentHandler(
             await notifications.NotifyTicketPurchasedAsync(userId, lotteryTitle, lotteryId, ticketNumber, ticketPriceUsdt, ct);
             if (ticketNumber % 5 == 0 || ticketNumber == 1)
             {
-                var lot = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, long TotalCollected)?>(new CommandDefinition(
-                    "select creator_id, total_collected from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
-                if (lot is not null)
-                    await notifications.NotifyTicketSoldAsync(lot.Value.CreatorId.ToString(), lotteryTitle, lotteryId, ticketNumber, lot.Value.TotalCollected / 1_000_000.0, ct);
+                // Best-effort: NestJS uses .single() here (null on failure) so a transient error silently
+                // skips notifyTicketSold and STILL awards points below. Guard the Dapper lookup so a throw
+                // can't rethrow the whole job — which would skip award_points, and the retry would early-exit
+                // on the status='active' gate, permanently dropping the buyer's loyalty points.
+                try
+                {
+                    var lot = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, long TotalCollected)?>(new CommandDefinition(
+                        "select creator_id, total_collected from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
+                    if (lot is not null)
+                        await notifications.NotifyTicketSoldAsync(lot.Value.CreatorId.ToString(), lotteryTitle, lotteryId, ticketNumber, lot.Value.TotalCollected / 1_000_000.0, ct);
+                }
+                catch { /* best-effort */ }
             }
             try
             {

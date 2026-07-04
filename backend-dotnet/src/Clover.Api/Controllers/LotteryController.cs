@@ -140,7 +140,10 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     {
         var uid = User.RequireUserId();
         await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
-        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, ct));
+        // The draw moves money — run it to completion (CancellationToken.None) so a client disconnect
+        // can't cancel a payout mid-flight, matching NestJS (Node doesn't cancel on disconnect). The
+        // guard above still honors the request token. Per-transfer HttpClient/command timeouts bound it.
+        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, CancellationToken.None));
     }
 
     // ── Admin (JwtAuthGuard + AdminGuard + CapabilityGuard('lotteries.lifecycle')) ──
@@ -151,7 +154,8 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     {
         await admin.EnsureAdminAsync(User.UserId(), User.Role(), ct);
         await admin.EnsureCapabilityAsync(User.UserId(), "lotteries.lifecycle", ct);
-        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, ct));
+        // Money operation — run to completion regardless of client disconnect (see CreatorDraw).
+        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, CancellationToken.None));
     }
 
     // POST /lottery/admin/:id/cancel (200) — cancel any non-terminal, empty lottery (admin-only).

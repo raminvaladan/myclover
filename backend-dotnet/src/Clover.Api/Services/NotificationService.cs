@@ -23,9 +23,14 @@ public sealed class NotificationService(Db db)
     /// </summary>
     public async Task SendAsync(Payload p, CancellationToken ct = default)
     {
-        await using var conn = await db.OpenAsync(ct);
         try
         {
+            // The connection open MUST be inside the try: a notification is best-effort and must NEVER
+            // surface to the caller — otherwise a failed `db.OpenAsync` (pool exhaustion, a cancelled
+            // request token) thrown from an awaited notify() would jump a caller's payout try/catch and
+            // misclassify an already-paid draw winner / creator fee as a failure. NestJS fires these
+            // detached (`.catch(() => {})`); this is the C# equivalent.
+            await using var conn = await db.OpenAsync(ct);
             await conn.ExecuteAsync(new CommandDefinition(
                 """
                 insert into notifications (user_id, type, title, body, data)

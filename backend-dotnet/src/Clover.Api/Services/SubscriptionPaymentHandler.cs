@@ -116,9 +116,11 @@ public sealed class SubscriptionPaymentHandler(
                         }, cancellationToken: ct));
                     break;
                 }
-                catch (PostgresException e)
+                catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    logger.LogError("subscription finalize attempt {Attempt} failed ({Id}, tx {Tx}): {Message}", attempt, subscriptionId, txHash, e.MessageText);
+                    // Catch transient transport failures too (not just SQL errors) — the marker gate makes
+                    // this in-loop 3× retry the only chance to record the sub after the USDT already moved.
+                    logger.LogError("subscription finalize attempt {Attempt} failed ({Id}, tx {Tx}): {Message}", attempt, subscriptionId, txHash, e.Message);
                     if (attempt < 3) await Task.Delay(1000, ct);
                 }
             }
@@ -182,9 +184,12 @@ public sealed class SubscriptionPaymentHandler(
         return null;
     }
 
-    // Mirrors JS new Date(x).toLocaleDateString('en-US', {month:'long',day:'numeric',year:'numeric'}).
+    // Mirrors JS new Date(x).toLocaleDateString('en-US', {month:'long',day:'numeric',year:'numeric'}) with
+    // NO timeZone option — which renders in the process's LOCAL timezone. Use LocalDateTime (not UtcDateTime)
+    // so the "active until <date>" body matches NestJS on a non-UTC host (e.g. the day can differ near the
+    // UTC/local midnight boundary). Unlike the comment mute message, this one is intentionally local.
     private static string FormatDate(string iso)
         => DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var d)
-            ? d.UtcDateTime.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)
+            ? d.LocalDateTime.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)
             : iso;
 }

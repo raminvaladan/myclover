@@ -247,9 +247,14 @@ public sealed class DrawService(
 
             winnerUserIds.Add(winner.UserId); // a drawn winner is final regardless of payout outcome
 
-            var winnerWallet = await conn.QuerySingleOrDefaultAsync<(Guid Id, string DepositAddress)?>(new CommandDefinition(
+            // NestJS uses .single(), which yields null on 0 OR >1 rows → the graceful "no active wallet"
+            // path. Dapper's QuerySingleOrDefault would THROW on >1 (a user with an active wallet on both
+            // networks is legal — wallets is only UNIQUE(user_id, network)) and abort the whole draw, so
+            // resolve the count ourselves and treat "not exactly one" as no wallet (a pending claim).
+            var winnerWallets = (await conn.QueryAsync<(Guid Id, string DepositAddress)>(new CommandDefinition(
                 "select id, deposit_address from wallets where user_id = @uid::uuid and is_active = true",
-                new { uid = winner.UserId }, cancellationToken: ct));
+                new { uid = winner.UserId }, cancellationToken: ct))).ToList();
+            (Guid Id, string DepositAddress)? winnerWallet = winnerWallets.Count == 1 ? winnerWallets[0] : null;
 
             if (winnerWallet is null)
             {
