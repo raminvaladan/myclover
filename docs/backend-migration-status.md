@@ -35,6 +35,16 @@ dotnet run --no-launch-profile --project C:\Ramin\prj\lottery-app\backend-dotnet
 **۰) آماده‌سازی:** فلگ `current_network`=`nile` (تأیید شد)، سرویس Go بالا، `Clover.Api`(:5080) + `Clover.Worker` بالا، **و NestJS worker ِ PM2 را STOP کن** (`pm2 stop clover-worker`) تا فقط `Clover.Worker` صف را مصرف کند (دو مصرف‌کننده idempotent ولی زائد).
 - سلامتِ اولیه: worker لاگِ «on-chain queue worker started» + «Worker heartbeat started» بدهد؛ `select value,updated_at from platform_settings where key='worker_heartbeat'` تازه شود؛ یک jobِ `healthcheck` enqueue کن (`select queue_send('onchain_ops','{"type":"healthcheck"}'::jsonb,0)`) → worker «✓ healthcheck» لاگ کند.
 
+**✅ بخشِ امن (بدونِ پول) اجرا و زنده تأیید شد — ۲۰۲۶-۰۷-۰۴ (این سشن؛ Go عمداً خاموش = تضمینِ صفر جابه‌جاییِ on-chain):**
+- **pre-flight ِ DB:** `current_network=nile`؛ ۰ لاتاریِ منقضی/`drawing`/active (DrawScheduler بی‌کار)؛ صف `onchain_ops` خالی؛ `auto_sweep_enabled=true` که با Go ِ خاموش بی‌خطر است — گاردِ `GetTreasuryBalanceOrNullAsync` در `RunAutomationsAsync` (خط ۲۸۳–۲۸۴) `bal=null` می‌دهد و شرطِ `bal is not null` رد می‌شود ⇒ `SweepCoreAsync` **هرگز** صدا زده نمی‌شود.
+- **build:** `Clover.slnx`=۰ warning/۰ error.
+- **`Clover.Api`(:5080):** بالا آمد (Development)؛ `GET /lottery/categories`→۲۰۰ دادهٔ واقعی، `GET /lottery?limit=1`→۲۰۰، `GET /wallets/me` بی‌توکن→۴۰۱ (auth-by-default).
+- **`Clover.Worker`:** بالا آمد؛ لاگِ «on-chain queue worker started (poll 2000ms · vt 90s · max 4 in-flight)» + «Worker heartbeat started (60s interval)».
+- **heartbeat:** `platform_settings.worker_heartbeat` از `2026-07-02` (۲روز کهنه) به `2026-07-04T16:41:52` تازه شد (سنِ زیرِ آستانهٔ ۳۰۰ث مانیتور؛ تورمِ جزئیِ ناشی از skew ِ ساعتِ ویندوز — گوتچای شناخته‌شده، w32tm /resync).
+- **healthcheck round-trip:** `queue_send(...)`→`msg_id=42`→worker «✓ healthcheck (msg #42)»→`RemoveAsync`؛ عمقِ صف→۰، archive→۰ (dead-letter نشد) — کلِ pipeline ِ pgmq→read→dispatch→handler→remove سالم.
+- **side-effect و تمیزکاری:** تنها alert = `wallet_service_down` (crit، چون Go خاموش) که با `resolve_admin_alert('wallet_service_down')` بسته شد → ۰ alert ِ باز. هر دو پروسه STOP، پورت‌های 5080/3000/8080 آزاد.
+- **باقی‌مانده = گیتِ رامین (پول on-chain، Go بالا):** E2E ِ mutationها روی Nile — buyTicket→settle، purchase-pro→settle، draw ِ creator/admin + مسیرِ scheduler→queue→worker، sweep/gas-topup/generate، RBAC، admin-cancel (آیتم‌های ۲–۳ پایین).
+
 **۱) parity ِ read (هر دو بک‌اند بالا):** `TEST_EMAIL`/`TEST_PASSWORD` ست کن، `dotnet test tests/Clover.ContractTests` → سبز.
 
 **۲) E2E ِ mutation (هر کدام: اجرا → poll/DB → تأیید):**
