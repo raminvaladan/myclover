@@ -7,11 +7,17 @@ transparent, provably‑fair lottery in minutes — entries and prizes settle **
 USDT on the TRON network**, with the blockchain (not a database) as the source of truth.
 
 ![Next.js](https://img.shields.io/badge/Web-Next.js-000?logo=nextdotjs&logoColor=white)
-![NestJS](https://img.shields.io/badge/API-NestJS-E0234E?logo=nestjs&logoColor=white)
+![.NET](https://img.shields.io/badge/API-ASP.NET_Core-512BD4?logo=dotnet&logoColor=white)
 ![Go](https://img.shields.io/badge/Wallet-Go-00ADD8?logo=go&logoColor=white)
 ![Supabase](https://img.shields.io/badge/DB-Supabase-3FCF8E?logo=supabase&logoColor=white)
 ![TRON](https://img.shields.io/badge/Chain-TRON%20USDT-EF0027?logo=tron&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+
+> **Backend note.** The API has been migrated from NestJS to **ASP.NET Core (.NET 10)** and validated
+> end‑to‑end on the TRON testnet — accounts, lottery creation, ticket purchases, Pro subscriptions,
+> provably‑fair draws with on‑chain payouts, treasury automation, and the full admin panel. The .NET
+> backend (`backend-dotnet/` — `Clover.Api` + `Clover.Worker`) is the going‑forward API; the original
+> NestJS backend (`backend/`) is retained in the repository as a reference/fallback.
 
 > **Legal notice.** Paid‑entry lotteries and raffles are regulated in many jurisdictions.
 > Operating with real funds may require licensing and compliance review. Ensure you meet
@@ -102,7 +108,7 @@ Four independent services backed by a managed Postgres database:
                                  │  Supabase JWT (ES256)
                                  ▼
                    ┌───────────────────────────┐        ┌──────────────────────────┐
-                   │     API — NestJS (:3000)   │        │   Supabase (Postgres)    │
+                   │     API — ASP.NET Core     │        │   Supabase (Postgres)    │
                    │          /api/v1           │ ─────▶ │  Auth · RLS · Storage    │
                    └──────────────┬─────────────┘        └──────────────────────────┘
                                   │  internal key
@@ -116,12 +122,13 @@ Four independent services backed by a managed Postgres database:
 | Service | Path | Stack | Port |
 |---------|------|-------|------|
 | Web app | `webapp/` | Next.js (App Router), React, TypeScript | `3001` |
-| API | `backend/` | NestJS, TypeScript | `3000` |
+| API | `backend-dotnet/` | ASP.NET Core (.NET 10), C# — `Clover.Api` + `Clover.Worker` | `5080` |
+| API (legacy) | `backend/` | NestJS, TypeScript — retained as reference/fallback | `3000` |
 | Wallet service | `crypto-wallet-service/` | Go, TronGrid | `8080` |
 | Mobile | `apps/mobile/` | Expo, React Native | — |
 | Database | `supabase/` | Supabase / Postgres — Auth, RLS, Storage | — |
 
-- **Auth** — Supabase Auth issues JWTs; the NestJS API verifies them against cached JWKS.
+- **Auth** — Supabase Auth issues JWTs; the API verifies them via Supabase OIDC/JWKS discovery.
 - **Money** — the Go wallet service is the only component that holds private keys; the API
   reaches it over an internal key, and on‑chain balances are treated as the source of truth.
 - **Security** — Row‑Level Security on every table; admin routes are guarded server‑side and
@@ -134,7 +141,8 @@ Four independent services backed by a managed Postgres database:
 ```
 lottery-app/
 ├─ webapp/                 # Next.js web app — public site, creator dashboard, admin panel
-├─ backend/                # NestJS API — auth, lotteries, draws, wallets, admin, finance
+├─ backend-dotnet/         # ASP.NET Core API (.NET 10) — Clover.Api (HTTP) + Clover.Worker (on-chain queue + schedulers)
+├─ backend/                # NestJS API — original backend, retained in git as a reference/fallback
 ├─ crypto-wallet-service/  # Go service — TRON custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/migrations/    # Versioned Postgres schema migrations
@@ -168,10 +176,12 @@ cd crypto-wallet-service
 go build -o wallet_service.exe ./cmd/server
 ./wallet_service.exe
 
-# 2) API (NestJS) — http://localhost:3000
-cd backend
-npm install
-npm run start:dev
+# 2) API (ASP.NET Core · .NET 10) — http://localhost:5080
+#    Clover.Api serves HTTP; Clover.Worker runs the on-chain queue + schedulers (separate terminal).
+cd backend-dotnet
+ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile --project src/Clover.Api
+DOTNET_ENVIRONMENT=Development  dotnet run --no-launch-profile --project src/Clover.Worker
+#    (Legacy NestJS API, retained for reference: cd backend && npm run start:dev)
 
 # 3) Web app (Next.js) — http://localhost:3001
 cd webapp
@@ -189,8 +199,9 @@ npm start
 # Wallet service
 cd crypto-wallet-service && go build -o wallet_service.exe ./cmd/server
 
-# API — multi-core PM2 topology: N clustered HTTP instances on :3000 + 1 worker
-# process (on-chain queue + schedulers). See ecosystem.config.js + docs/scale-topology-plan.md.
+# API — multi-core PM2 topology. NOTE: the ecosystem currently launches the NestJS backend on :3000;
+# the cutover to the ASP.NET Core backend (backend-dotnet/) is being finalized — see
+# docs/backend-migration-status.md. N clustered HTTP instances + 1 worker (on-chain queue + schedulers).
 cd backend && npm run build
 pm2 start ecosystem.config.js   # from the repo root (first time)
 pm2 reload clover-api           # zero-downtime deploy of a new build

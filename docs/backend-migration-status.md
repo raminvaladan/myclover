@@ -5,6 +5,26 @@
 
 ---
 
+## 🏁🏁 فاز ۲ (cutover + E2E) عملاً کامل شد — بعدی: فاز ۳ (نهایی‌سازی، نه حذف) — ۲۰۲۶-۰۷-۰۴
+
+> **این را اول بخوان (به‌روزرسانیِ پایانِ سشنِ E2E).** رامین کلِ استکِ **.NET** را بالا آورد و **همهٔ مسیرها را روی Nile زنده تست کرد — بی‌مشکل:**
+> - **پول (زنده + on-chain، از مسیرِ .NET):** ساختِ لاتاری · خرید بلیت (×۴) · خرید Pro (×۲) · **قرعه‌کشی** (۳ برنده، پرداختِ جایزهٔ on-chain + platform/creator fee، حسابداریِ کامل ۴۰=۱۶+۹.۶+۶.۴+۴+۴) · **auto-sweep** (۱۱۶ USDT→cold) · و **همهٔ ابزارهای ادمین**.
+> - **استک تست:** webapp:3001 (rebuild با `NEXT_PUBLIC_API_URL=:5080`) + `Clover.Api`:5080 + `Clover.Worker` + Go:8080 (`nile`) + Garnet:6379؛ **NestJS:3000 خاموش**.
+> - **۲ باگ حین تست فیکس شد (کامیت `bcfbff1`):** `WorkerHeartbeatMonitor` (خواندنِ `updated_at` timestamptz به‌صورت `DateTimeOffset` → `Invalid cast`؛ اصلاح=`DateTime?`+`DateTime.UtcNow`) · آپلودِ آواتارِ ادمین (Server Action؛ سقفِ ۱MB<UI۲MB؛ اصلاح=`experimental.serverActions.bodySizeLimit='4mb'` در `next.config.ts`، باگِ از-قبل‌موجودِ webapp).
+> - **یافتهٔ باز (اختیاری، NOT fixed):** دابل‌اعلانِ `ticket_purchased`/`lottery_won` = trigger ِ DB `notify_on_transaction` + notify ِ اپ‌لِوِل هر دو می‌سازند → **parity، در NestJS هم هست، نه regression**. تمیزکاری = حذفِ یکی از دو منبع (روی DB/هر دو بک‌اند اثر دارد).
+>
+> **🔑 تصمیمِ جدیدِ رامین (۲۰۲۶-۰۷-۰۴): NestJS حذف نمی‌شود.** از حذفِ قبلی منصرف شد؛ `backend/` به‌عنوان **مرجع/fallback در git می‌ماند** (اگر بعداً باگی مخفی از دیدِ او پیدا شد، مرجع باشد). README به .NET آپدیت شد (backend = ASP.NET Core؛ NestJS = legacy/reference).
+>
+> **▶️ فاز ۳ (سشنِ جدید) = نهایی‌سازیِ cutover ِ عملیاتی، نه حذف:**
+> 1. `Clover.Api` + `Clover.Worker` را به **PM2** ببر (الان فقط با `dotnet run`ِ دستی بالان → با reboot نمی‌مانند). ecosystem را طوری کن که .NET سرو کند (NestJS را به‌عنوان app ِ خاموش/اختیاری نگه دار یا حذف از ecosystem ولی نگه‌داشتن در git).
+> 2. `.env.local` وب الان **موقتاً** `NEXT_PUBLIC_API_URL=http://localhost:5080` است (gitignore) — دائمی‌اش کن.
+> 3. **⚠️ ناسازگاریِ فعلی:** ecosystem هنوز NestJS(:3000) را تعریف می‌کند ولی وب به :5080 اشاره دارد و .NET با `dotnet run`ِ دستی بالاست؛ **اگر ماشین ری‌استارت شود، `pm2 resurrect` نِست را می‌آورد ولی وب به :5080ِ خالی می‌خورد** تا فاز ۳ درستش کند.
+> 4. throttler/rate-limit (اختیاری) · soak · (تمیزکاریِ اختیاریِ دابل‌اعلان).
+>
+> جزئیاتِ کاملِ E2E پایین در بخشِ «✅ بخشِ امن …» + بلاکِ session 63 در `.lotto_context.md`.
+
+---
+
 ## 🏁 پورتِ ماژول‌ها تمام شد — بعدی: فاز ۲ نقشه (cutover)
 
 > ⚠️ **دقت در شماره‌گذاری:** «فاز N»ی رامین = **N اُمین دستهٔ کار**. **حالا هر ~۱۵ ماژول + worker پورت شده‌اند** پس **فاز ۱ نقشه (پورتِ ماژول‌به‌ماژول) کامل است**. بعدی = **فاز ۲ نقشه: cutover کامل + soak + E2E** سپس **فاز ۳: حذفِ NestJS**.
@@ -19,7 +39,7 @@
 **🎯 باقیِ کار (فاز ۲ نقشه = رامین):**
 1. **cutover + E2E ِ testnet** (mutationها اینجا اجرا نشده‌اند) — به‌ویژه: draw (creator+admin + scheduler→queue→worker)، buyTicket→settle، purchase-pro→settle، sweep/gas-topup/generate، RBAC. **حالا NestJS worker را پایین بیاور و `Clover.Worker` را بالا بیاور** (هر دو نباید هم‌زمان صف را مصرف کنند — idempotent است ولی زائد).
 2. **throttler/rate-limit** (اختیاری، آیتمِ زیرساختی — auth/buyTicket هنوز throttle ندارند).
-3. **soak** سپس فاز ۳: حذفِ `backend/` (NestJS) از git+لوکال، به‌روزرسانیِ ecosystem.config.js/README/run_cmd.
+3. **soak** سپس فاز ۳ **(بازتعریف‌شده — ۲۰۲۶-۰۷-۰۴): NestJS حذف نمی‌شود، مرجع/fallback در git می‌ماند.** فاز ۳ = نهایی‌سازیِ cutover ِ عملیاتی (ecosystem→`Clover.Api`/`Clover.Worker` روی PM2، `.env.local` دائمیِ :5080، README ✅ آپدیت‌شده). جزئیات در بلاکِ بالای این سند.
 
 **🧰 runbook (اجرای هر دو نقش):**
 ```powershell
