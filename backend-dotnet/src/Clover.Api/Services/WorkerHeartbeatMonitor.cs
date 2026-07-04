@@ -26,14 +26,18 @@ public sealed class WorkerHeartbeatMonitor(IServiceScopeFactory scopeFactory, IL
         var db = scope.ServiceProvider.GetRequiredService<Db>();
         var alerts = scope.ServiceProvider.GetRequiredService<AlertsService>();
 
-        DateTimeOffset? updatedAt;
+        // platform_settings.updated_at is `timestamp with time zone` → Npgsql returns a DateTime (Kind=Utc).
+        // Reading it as DateTimeOffset throws InvalidCastException, so read DateTime and compare against the
+        // API's own app clock in UTC (matches NestJS: Date.now() - new Date(updated_at)). The worker stamps
+        // updated_at with its app clock on the same host, so this age stays skew-immune.
+        DateTime? updatedAt;
         await using (var conn = await db.OpenAsync(ct))
         {
-            updatedAt = await conn.ExecuteScalarAsync<DateTimeOffset?>(new CommandDefinition(
+            updatedAt = await conn.ExecuteScalarAsync<DateTime?>(new CommandDefinition(
                 "select updated_at from platform_settings where key = 'worker_heartbeat'", cancellationToken: ct));
         }
 
-        var ageMs = updatedAt is not null ? (DateTimeOffset.UtcNow - updatedAt.Value).TotalMilliseconds : double.PositiveInfinity;
+        var ageMs = updatedAt is not null ? (DateTime.UtcNow - updatedAt.Value).TotalMilliseconds : double.PositiveInfinity;
         if (ageMs > StaleMs)
         {
             var ageTxt = double.IsFinite(ageMs) ? $"{Math.Round(ageMs / 1000)}s old" : "missing";
