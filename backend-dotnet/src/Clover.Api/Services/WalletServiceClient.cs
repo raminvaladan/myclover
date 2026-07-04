@@ -29,6 +29,22 @@ public sealed class WalletServiceClient(HttpClient http)
             return null;
         }
     }
+
+    /// <summary>
+    /// Go: POST /api/v1/wallets — provision a TRON (coin_type 195) wallet for a new user on register.
+    /// THROWS on any failure so the caller can log-and-continue exactly like the NestJS try/catch that
+    /// "defers" wallet creation (register still succeeds; the wallet is created later on demand).
+    /// </summary>
+    public async Task CreateWalletAsync(string userId, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
+        {
+            Content = JsonContent.Create(new { coin_type = 195 }),
+        };
+        req.Headers.TryAddWithoutValidation("X-User-ID", userId);
+        using var resp = await http.SendAsync(req, ct);
+        resp.EnsureSuccessStatusCode();
+    }
 }
 
 /// <summary>Subset of the Go balance response we consume (address/trx_sun are ignored, like NestJS).</summary>

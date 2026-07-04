@@ -105,6 +105,24 @@ public sealed class BlockService(Db db)
         return json ?? """{"blocking":false,"blocked_by":false}""";
     }
 
+    // Typed block status between me and another user (blocking = I blocked them; blocked_by = they
+    // blocked me). Used by the message module to pick the right 403 message. Empty result → both false.
+    public async Task<(bool Blocking, bool BlockedBy)> GetStatusAsync(string meId, string otherId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var row = await conn.QuerySingleAsync<(bool Blocking, bool BlockedBy)>(new CommandDefinition(
+            """
+            select
+              coalesce(bool_or(blocker_id = @me::uuid    and blocked_id = @other::uuid), false) as "Blocking",
+              coalesce(bool_or(blocker_id = @other::uuid and blocked_id = @me::uuid),    false) as "BlockedBy"
+            from user_blocks
+            where (blocker_id = @me::uuid and blocked_id = @other::uuid)
+               or (blocker_id = @other::uuid and blocked_id = @me::uuid)
+            """,
+            new { me = meId, other = otherId }, cancellationToken: ct));
+        return row;
+    }
+
     // True if a block exists in EITHER direction (gates messaging — used by the message module).
     public async Task<bool> AreBlockedAsync(string a, string b, CancellationToken ct = default)
     {

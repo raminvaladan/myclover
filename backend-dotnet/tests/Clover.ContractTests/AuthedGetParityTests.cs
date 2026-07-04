@@ -53,6 +53,12 @@ public class AuthedGetParityTests
             "/api/v1/lottery/me/tickets",
             // NB: /wallets/me/balance is intentionally excluded — it calls the live Go service so its
             // value isn't guaranteed identical between two sequential calls; cover it in Ramin's E2E.
+            // Phase-1 batch 3 (auth + message DB-only authed reads):
+            "/api/v1/auth/me",
+            "/api/v1/messages/conversations",
+            "/api/v1/messages/unread/count",
+            // NB: GET /messages/:conversationId is excluded here — it needs a known conversation id AND
+            // has a mark-as-read side effect (not idempotent across two sequential calls); cover in E2E.
         ];
 
         foreach (var path in paths)

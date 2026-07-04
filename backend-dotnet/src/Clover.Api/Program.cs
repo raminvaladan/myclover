@@ -23,6 +23,9 @@ builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<CommentService>();
 builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<LotteryReadService>();
+builder.Services.AddScoped<UsersService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<MessageService>();
 
 // Typed outbound client for the Go crypto-wallet-service (base URL + shared X-Internal-Key here;
 // X-User-ID is set per-request). Short timeout so a hung Go service degrades to zero balances.
@@ -31,6 +34,14 @@ builder.Services.AddHttpClient<WalletServiceClient>(client =>
     client.BaseAddress = new Uri(clover.WalletServiceUrl.TrimEnd('/') + "/");
     client.DefaultRequestHeaders.TryAddWithoutValidation("X-Internal-Key", clover.WalletInternalKey);
     client.Timeout = TimeSpan.FromSeconds(10);
+});
+
+// Typed outbound client for the Supabase GoTrue REST API (auth module). Base = {SupabaseUrl}/auth/v1/;
+// apikey/Authorization headers are per-request (anon vs service-role differ by call).
+builder.Services.AddHttpClient<GoTrueClient>(client =>
+{
+    client.BaseAddress = new Uri(clover.SupabaseAuthAuthority.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(15);
 });
 
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
