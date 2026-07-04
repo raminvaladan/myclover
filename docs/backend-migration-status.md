@@ -1,7 +1,7 @@
 # وضعیتِ مهاجرتِ بک‌اند (NestJS → ASP.NET Core) — سندِ resume
 
 > **این را اول بخوان.** ردیابِ تک‌نگاهی: چه شده، چه مانده، و runbookِ ادامه. نقشهٔ کامل: `backend-db-migration-plan.md`. جزئیاتِ حافظه: memory `backend-db-migration-initiative`.
-> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (فاز ۱ ادامه — **دستهٔ ۴ آغاز شد: `subscription` پورت و native شد**. مجموعاً **۱۰ ماژول native**؛ باقیِ دستهٔ ۴: `lottery`(نوشتن/پول)/`admin-finance`/worker).
+> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (فاز ۱ ادامه — دستهٔ ۴: `subscription` + **`lottery`(نوشتن): creator step1/step2/publish/cancel + buyTicket پورت و native شدند**. باقیِ دستهٔ ۴ موکول: draw (creator+admin) + admin-cancel [worker/RBAC] → `admin-finance` → worker).
 
 ---
 
@@ -13,12 +13,13 @@
 - ✅ دستهٔ ۱ (`4131834`): `follow` · `notification` · `block`
 - ✅ دستهٔ ۲ (`fe23b94`): `comment` · `wallet` · `lottery`(خواندن)
 - ✅ دستهٔ ۳ (`1786662`): `users` · `auth` · `message`
-- ✅ دستهٔ ۴ (این کامیت): `subscription`
+- ✅ دستهٔ ۴ (`4788350`): `subscription`
+- ✅ دستهٔ ۴ (این کامیت): `lottery`(نوشتن) — creator step1/step2/publish/cancel + buyTicket
 
-**🎯 باقیِ کارِ دستهٔ ۴ (به‌ترتیب، پرریسک — پول/async):**
-1. **`lottery`(نوشتن/پول)** — `POST /lottery/:id/tickets` (RPC `reserve_lottery_ticket`+`release_…`، Go check-balance، **pgmq**)، creator step1/step2/publish/cancel، draw + admin draw/cancel (RPC `claim_lottery_for_draw`). **بالاترین ریسک — توابعِ اتمیک را عیناً صدا بزن.** *(چکِ سقف قبل از publish = `SubscriptionService.EnsureCanCreateLotteryAsync` که همین دسته اضافه شد.)*
-2. **`admin-finance`** (`AdminFinanceController`) — `AdminGuard`+**`CapabilityGuard('finance.settings')`** + Go (sweep/gas-topup/generate). **RBAC + پول.**
-3. **worker + schedulers (`Clover.Worker`) — آخر.** *(هندلرِ پرداختِ اشتراک `processSubscriptionPayment` + کرانِ `expireOldSubscriptions` اینجا می‌آیند؛ تا آن‌موقع workerِ NestJS جاب‌های enqueue‌شدهٔ ASP.NET را از pgmqِ مشترک مصرف می‌کند.)*
+**🎯 باقیِ کارِ دستهٔ ۴ (به‌ترتیب):**
+1. **`lottery` draw + admin-cancel** — `POST /lottery/creator/:id/draw`، `POST /lottery/admin/:id/draw`، `POST /lottery/admin/:id/cancel`. **عمداً proxy ماندند:** (الف) `DrawService.executeDraw` (۶۴۲ خط orchestrationِ پرداختِ on-chain: fairDraw ِ crypto + transferهای USDT به هر برنده/فی + idempotency + pending-claims + alerts) **کدِ worker-style است و مشترک با scheduler→worker** → با batch worker می‌آید؛ (ب) routeهای admin به `AdminGuard`+`CapabilityGuard` نیاز دارند → با admin-finance.
+2. **`admin-finance`** (`AdminFinanceController`) — `AdminGuard`+**`CapabilityGuard('finance.settings')`** + Go (sweep/gas-topup/generate). **RBAC + پول.** اینجا `AdminGuard`+`CapabilityGuard` ساخته می‌شوند (بعد admin-cancel + admin-draw هم native می‌شوند).
+3. **worker + schedulers (`Clover.Worker`) — آخر.** *(هندلرهای `processTicketPayment`/`processSubscriptionPayment`/`DrawService.executeDraw` + کران‌های `expireOldSubscriptions`/scheduler ِ draw اینجا می‌آیند؛ تا آن‌موقع workerِ NestJS جاب‌های enqueue‌شدهٔ ASP.NET را از pgmqِ مشترک مصرف می‌کند.)*
 
 **🧰 runbook (سشن جدید):** بخشِ «▶️ runbookِ ادامه» پایینِ همین سند. **حتماً** `$env:ASPNETCORE_ENVIRONMENT='Development'` قبل از `dotnet run --no-launch-profile`. **⚠️ auth (دستهٔ ۳):** `Clover:SupabaseAnonKey`+`Clover:SupabaseServiceRoleKey` باید در `appsettings.Development.json` پر باشند. **⚠️ subscription (دستهٔ ۴):** `Clover:WalletInternalKey` == `INTERNAL_API_KEY` سرویس Go (برای check-balance)؛ **و workerِ NestJS باید بالا باشد** تا خریدِ Pro ِ enqueue‌شده روی pgmq settle شود (workerِ .NET هنوز پورت نشده)؛ اختیاری: `Clover:PlatformFeeWalletAddress` (fallback؛ اگر رجیستریِ `platform_wallets` نقشِ فعالِ `platform_fee` نداشت).
 
@@ -102,6 +103,20 @@
 
 ---
 
+## ✅ فاز ۱ — دستهٔ ۴ ادامه: lottery-write (creator CRUD + buyTicket) — ۲۰۲۶-۰۷-۰۴
+بخشِ نوشتن/پولِ `LotteryController` پورت و native شد (`Services/LotteryWriteService.cs` + توسعهٔ `LotteryController`؛ build ۰/۰). **فقط سمتِ request/enqueue** (مثل subscription؛ هندلرِ on-chain = worker):
+- **`POST /lottery/creator/step1`** (201) — insertِ draft با enum-castها (`'draft'::lottery_status`/`'time_based'::lottery_type`)، `winners_config='[]'::jsonb`، `tags` با `array(select json_array_elements_text(@tagsJson::json))::text[]` (اجتنابِ list-expansion ِ Dapper)، return `row_to_json(ins)`.
+- **`PATCH /lottery/creator/:id/step2`** — assertOwner + **`ValidateAndNormalizeWinnersConfig`** (round با `MidpointRounding.AwayFromZero` = مثلِ JS `Math.round`؛ place پیش‌فرض index+1، percent پیش‌فرض 0؛ count==winner_count، sum==100) + update.
+- **`POST /lottery/creator/:id/publish`** (200) — idempotency (active+wallet → return)، `SubscriptionService.EnsureCanCreateLotteryAsync` (سقفِ ماهانه)، validationها (draft_step/ticket_price/ends_at با ساعتِ اپ)، **مینتِ کیف‌پولِ لاتاری** (`WalletServiceClient.CreateLotteryWalletAsync`، هدرِ `X-Entity-Type:lottery`)، updateِ شرطی `where status='draft'` (گاردِ ریسِ دابل-publish → مینتِ اضافه orphan بی‌ضرر)، اعلانِ best-effort.
+- **`POST /lottery/creator/:id/cancel`** (200) — assertOwner + گاردِ state (فقط draft/active) + اگر active و participant>0 → 400، update → `{message}`.
+- **`POST /lottery/:id/tickets`** (201، **پول**) — RPC `reserve_lottery_ticket` (بد-uuid/RAISE → `MapReserveError` → 400 دقیقِ NestJS)، کیف‌پولِ کاربر، پیش‌چکِ USDT (`Insufficient USDT: you have X, need Y`)، **enqueue** ِ `ticket_payment` (فرمتِ byte-exact با NestJS)، خروجی `{status:'processing', ticket, lottery_wallet, message}`؛ هر خطای پیش‌پرداخت → `release_lottery_ticket` + rethrow.
+
+**گاردها:** `EnsureCreatorAsync` (از LotteryReadService) در کنترلر **قبل از** هندلر صدا زده می‌شود (ترتیبِ NestJS: guard→pipe→handler). `AssertOwnerAsync` (در سرویس) مالکیت را چک می‌کند (بد-uuid/غیرمالک → 403). rowها با `row_to_json` (ترتیبِ ستون). زیرساخت: `WalletServiceClient.CreateLotteryWalletAsync`، DTOهای step1/step2/buyTicket + اعتبارسنجیِ class-validator-معادل.
+
+**اثبات:** build ۰/۰؛ shapeهای read-only با `execute_sql` تأیید (AssertOwner SELECT + ترتیبِ ستونِ `row_to_json(l)`؛ ساختِ `tags` text[] از JSON خالی/غیرخالی؛ round-tripِ `winners_config` jsonb). **همهٔ متدها mutationاند → علیهِ prod اجرا نشدند** (reserve/insert/update/enqueue؛ signatureهای `reserve_lottery_ticket`/`release_lottery_ticket` با pg_proc تأیید شد). **باقی برای رامین:** E2E ِ testnet (buyTicket→enqueue→settleِ NestJS worker؛ step1→step2→publish→خریدِ بلیت→draw؛ مسیرهای RAISE ِ reserve؛ ریسِ publish).
+
+---
+
 ## ⏳ فاز ۱ — باقیمانده: پورتِ ماژول‌به‌ماژول (چک‌لیست، کم‌ریسک → پرریسک)
 
 هر ماژول: پورت → افزودن اندپوینت‌هایش به `PublicGetParityTests` (یا تستِ authed) → سبز شدنِ parity → **چرخاندنِ routeِ آن در YARP از NestJS به ASP.NET** (حذف از catch-all یا افزودن routeِ خاص). rollback = برگرداندنِ route.
@@ -116,7 +131,7 @@
 - [x] **`users`** — ✅ پورت شد (`Services/UsersService.cs`، بدون controller). `CreateAsync`/`FindByIdAsync`(typed `AuthUser`)/`GetMeJsonAsync`(raw json)/`ExistsByUsernameAsync`/`FindIdByReferralCodeAsync`. `getProfile` مرده بود → پورت نشد.
 - [x] **`lottery` (خواندن)** — ✅ پورت شد (native). `GET /lottery` (لیست/فیلتر/صفحه + count)، `GET /lottery/:id`، `GET /lottery/me/tickets`، `GET /lottery/ticket/:ticketId/status`، `POST /lottery/upgrade-to-creator` (idempotent write)، `GET /lottery/creator/my-lotteries|:id/tickets`. embedها با `to_jsonb(l) || jsonb_build_object(category CASE-null, creator)`؛ `Guid.TryParse` گارد (بد-uuid → 404/gone/403، نه 400)؛ routeهای پول/نوشتن (buy/step1/step2/publish/cancel/draw/admin) عمداً proxy می‌مانند (بدون تصادمِ 405 — تأییدشده). **`CreatorGuard`** در `LotteryReadService.EnsureCreatorAsync` بازتولید شد (claim ِ JWT، بعد fallback به خواندنِ DB؛ 403 «Only creators can perform this action»).
 - [x] **`subscription`** (`SubscriptionController`) — ✅ پورت شد (native). JWT؛ status/purchase-pro(200)/purchase-status/history. RPC `lottery_count_this_month`، Go check-balance، رزروِ `pending` + **enqueue** به pgmq (`QueueClient.queue_send`)؛ هندلرِ on-chain = worker (موکول). embedها با `row_to_json`/`json_agg(s)` (ترتیبِ ستون)؛ آستانهٔ انقضا از ساعتِ اپ.
-- [ ] **`lottery` (نوشتن/پول)** — `POST /lottery/:id/tickets` (RPC `reserve_lottery_ticket`+`release_…`، Go check-balance، **pgmq**)، creator step1/step2/publish/cancel، `POST /lottery/:id/draw` + admin draw/cancel (RPC `claim_lottery_for_draw`، Go transfers). **بالاترین ریسک — توابعِ اتمیک را عیناً صدا بزن.**
+- [~] **`lottery` (نوشتن/پول)** — **بخشِ creator + buyTicket ✅ پورت شد** (`LotteryWriteService`): `POST /lottery/:id/tickets` (reserve→enqueue `ticket_payment`)، creator step1(201)/step2/publish/cancel. **موکول (proxy):** `POST /lottery/creator/:id/draw` + admin `:id/draw`/`:id/cancel` — draw = کدِ worker (با batch worker)، admin = نیاز به AdminGuard/CapabilityGuard (با admin-finance).
 - [ ] **`admin-finance`** (`AdminFinanceController`) — `AdminGuard`+**`CapabilityGuard('finance.settings')`**؛ `platform_wallets` + Go (sweep/gas-topup/generate). **RBAC + پول.**
 - [x] **`auth`** (`AuthController`) — ✅ پورت شد (native). ۷ route (register **201**/login/refresh/forgot/reset/logout/me) via **`GoTrueClient`** (REST به Supabase Auth) + `WalletServiceClient.CreateWalletAsync` روی register. اعتبارسنجیِ DTO معادلِ class-validator. **پیش‌نیاز:** anon+service-role key در config.
 - [ ] **worker + schedulers** (`Clover.Worker`) — **آخر.** pgmq consumer (poll 2s، concurrency 4، VT 90s، MAX_ATTEMPTS 5، backoff، dead-letter، at-least-once + idempotent) + schedulerها با `PeriodicTimer` (lottery 60s / alerts 180s / treasury 300s / heartbeat 60s / monitor 180s) + **leader-election مبتنی بر DB** (جای `NODE_APP_INSTANCE==='0'`).

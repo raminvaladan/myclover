@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Clover.Api.Auth;
 using Clover.Api.Infrastructure;
@@ -10,15 +11,16 @@ using Microsoft.AspNetCore.Mvc;
 namespace Clover.Api.Controllers;
 
 /// <summary>
-/// /api/v1/lottery/* — read surface of the NestJS LotteryController. All money/write routes
-/// (POST /:id/tickets, creator step1/step2/publish/cancel/draw, admin draw/cancel) are intentionally
-/// NOT mapped here so they keep proxying to NestJS via YARP. Attribute routing gives literal segments
-/// (categories, me/tickets, ticket/…, creator/…, upgrade-to-creator) precedence over the greedy
-/// GET {id}, and POST upgrade-to-creator differs by method — so nothing native shadows a proxied write.
+/// /api/v1/lottery/* — read surface + the creator-write / ticket-purchase routes of the NestJS
+/// LotteryController. Still proxied to NestJS (NOT mapped here): the DRAW routes (creator/admin —
+/// <c>DrawService.executeDraw</c> is worker-style on-chain payout logic, ported with the worker batch)
+/// and <c>admin/:id/cancel</c> (needs AdminGuard + CapabilityGuard, ported with admin-finance).
+/// Attribute routing gives literal/method-distinct segments precedence, so nothing native shadows a
+/// proxied route.
 /// </summary>
 [ApiController]
 [Route("lottery")]
-public sealed class LotteryController(Db db, LotteryReadService lottery) : ControllerBase
+public sealed partial class LotteryController(Db db, LotteryReadService lottery, LotteryWriteService write) : ControllerBase
 {
     /// <summary>GET /api/v1/lottery/categories — public (Phase 0). Bare JSON array of active categories.</summary>
     [HttpGet("categories")]
@@ -87,6 +89,103 @@ public sealed class LotteryController(Db db, LotteryReadService lottery) : Contr
         await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
         return RawJson.Ok(await lottery.GetLotteryTicketsJsonAsync(uid, id, ct));
     }
+
+    // ── Write / money (guards run before the handler, matching NestJS guard→pipe→handler order) ──
+
+    // POST /lottery/:id/tickets (201) — buy a ticket (JWT only). Atomic reserve → pre-check → enqueue.
+    [HttpPost("{id}/tickets")]
+    public async Task<IActionResult> BuyTicket(string id, [FromBody] BuyTicketDto? dto, CancellationToken ct)
+        => StatusCode(201, await write.BuyTicketAsync(User.RequireUserId(), id, dto?.ReferralCode, ct));
+
+    // POST /lottery/creator/step1 (201) — create a draft lottery (JWT + CreatorGuard).
+    [HttpPost("creator/step1")]
+    public async Task<IActionResult> CreateStep1([FromBody] CreateLotteryStep1Dto dto, CancellationToken ct)
+    {
+        var uid = User.RequireUserId();
+        await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
+        ValidateStep1(dto);
+        return RawJson.Created(await write.CreateStep1JsonAsync(uid, dto, ct));
+    }
+
+    // PATCH /lottery/creator/:id/step2 — configure a draft (JWT + CreatorGuard).
+    [HttpPatch("creator/{id}/step2")]
+    public async Task<IActionResult> CreateStep2(string id, [FromBody] CreateLotteryConfigDto dto, CancellationToken ct)
+    {
+        var uid = User.RequireUserId();
+        await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
+        ValidateStep2(dto);
+        return RawJson.Ok(await write.CreateStep2JsonAsync(uid, id, dto, ct));
+    }
+
+    // POST /lottery/creator/:id/publish (200) — go live (JWT + CreatorGuard).
+    [HttpPost("creator/{id}/publish")]
+    public async Task<IActionResult> Publish(string id, CancellationToken ct)
+    {
+        var uid = User.RequireUserId();
+        await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
+        return RawJson.Ok(await write.PublishJsonAsync(uid, id, ct));
+    }
+
+    // POST /lottery/creator/:id/cancel (200) — cancel a draft / empty-active lottery (JWT + CreatorGuard).
+    [HttpPost("creator/{id}/cancel")]
+    public async Task<IActionResult> Cancel(string id, CancellationToken ct)
+    {
+        var uid = User.RequireUserId();
+        await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
+        return Ok(await write.CancelLotteryAsync(uid, id, ct));
+    }
+
+    // ── DTO validation: mirror class-validator messages (property → decorator order) ──
+    private static void ValidateStep1(CreateLotteryStep1Dto dto)
+    {
+        var errors = new List<string>();
+        if (dto.Title is null)
+        {
+            errors.Add("title must be a string");
+            errors.Add("title must be longer than or equal to 3 characters");
+            errors.Add("title must be shorter than or equal to 200 characters");
+        }
+        else
+        {
+            if (dto.Title.Length < 3) errors.Add("title must be longer than or equal to 3 characters");
+            if (dto.Title.Length > 200) errors.Add("title must be shorter than or equal to 200 characters");
+        }
+        if (dto.Description is { Length: > 2000 }) errors.Add("description must be shorter than or equal to 2000 characters");
+        if (!string.IsNullOrEmpty(dto.CategoryId) && !Guid.TryParse(dto.CategoryId, out _)) errors.Add("category_id must be a UUID");
+        if (errors.Count > 0) throw new ValidationException([.. errors]);
+    }
+
+    private static void ValidateStep2(CreateLotteryConfigDto dto)
+    {
+        var errors = new List<string>();
+        if (dto.TicketPrice is null)
+        {
+            errors.Add("ticket_price must be an integer number");
+            errors.Add("ticket_price must not be less than 1");
+        }
+        else if (dto.TicketPrice < 1) errors.Add("ticket_price must not be less than 1");
+
+        if (dto.MaxTickets is < 1) errors.Add("max_tickets must not be less than 1");
+
+        if (dto.WinnerCount is null)
+        {
+            errors.Add("winner_count must be an integer number");
+            errors.Add("winner_count must not be less than 1");
+        }
+        else
+        {
+            if (dto.WinnerCount < 1) errors.Add("winner_count must not be less than 1");
+            if (dto.WinnerCount > 50) errors.Add("winner_count must not be greater than 50");
+        }
+
+        if (dto.WinnersConfig is null) errors.Add("winners_config must be an array");
+
+        if (dto.EndsAt is null || !DateTimeOffset.TryParse(dto.EndsAt, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out _))
+            errors.Add("ends_at must be a valid ISO 8601 date string");
+
+        if (errors.Count > 0) throw new ValidationException([.. errors]);
+    }
 }
 
 /// <summary>Shape returned to clients: { id, name, slug, icon }.</summary>
@@ -98,4 +197,38 @@ public sealed class UpgradeToCreatorDto
     [JsonPropertyName("social_platform")] public string? SocialPlatform { get; set; }
     [JsonPropertyName("social_handle")] public string? SocialHandle { get; set; }
     [JsonPropertyName("social_followers")] public int? SocialFollowers { get; set; }
+}
+
+/// <summary>POST /lottery/:id/tickets body — optional referral code.</summary>
+public sealed class BuyTicketDto
+{
+    [JsonPropertyName("referral_code")] public string? ReferralCode { get; set; }
+}
+
+/// <summary>POST /lottery/creator/step1 body — basic draft info (title required, rest optional).</summary>
+public sealed class CreateLotteryStep1Dto
+{
+    public string? Title { get; set; }
+    public string? Description { get; set; }
+
+    [JsonPropertyName("cover_image")] public string? CoverImage { get; set; }
+    [JsonPropertyName("category_id")] public string? CategoryId { get; set; }
+    public string[]? Tags { get; set; }
+}
+
+/// <summary>PATCH /lottery/creator/:id/step2 body — time-based config.</summary>
+public sealed class CreateLotteryConfigDto
+{
+    [JsonPropertyName("ticket_price")] public int? TicketPrice { get; set; }
+    [JsonPropertyName("max_tickets")] public int? MaxTickets { get; set; }
+    [JsonPropertyName("winner_count")] public int? WinnerCount { get; set; }
+    [JsonPropertyName("winners_config")] public List<WinnerConfigDto>? WinnersConfig { get; set; }
+    [JsonPropertyName("ends_at")] public string? EndsAt { get; set; }
+}
+
+/// <summary>One winners_config entry — { place, percent } (both rounded/normalized server-side).</summary>
+public sealed class WinnerConfigDto
+{
+    public double? Place { get; set; }
+    public double? Percent { get; set; }
 }

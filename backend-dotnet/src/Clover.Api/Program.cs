@@ -28,6 +28,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<QueueClient>();
 builder.Services.AddScoped<SubscriptionService>();
+builder.Services.AddScoped<LotteryWriteService>();
 
 // Typed outbound client for the Go crypto-wallet-service (base URL + shared X-Internal-Key here;
 // X-User-ID is set per-request). Short timeout so a hung Go service degrades to zero balances.

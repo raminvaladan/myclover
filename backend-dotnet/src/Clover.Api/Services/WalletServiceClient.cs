@@ -48,6 +48,30 @@ public sealed class WalletServiceClient(HttpClient http)
     }
 
     /// <summary>
+    /// Go: POST /api/v1/wallets with X-User-ID=lotteryId + X-Entity-Type=lottery — mint the per-lottery
+    /// deposit wallet on publish. THROWS <see cref="BadRequestException"/> on non-2xx with the body text
+    /// (<c>Failed to create lottery wallet: …</c>), matching the NestJS inline fetch in publish().
+    /// </summary>
+    public async Task<GoLotteryWallet> CreateLotteryWalletAsync(string lotteryId, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
+        {
+            Content = JsonContent.Create(new { coin_type = 195 }),
+        };
+        req.Headers.TryAddWithoutValidation("X-User-ID", lotteryId);
+        req.Headers.TryAddWithoutValidation("X-Entity-Type", "lottery");
+        using var resp = await http.SendAsync(req, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            string err;
+            try { err = await resp.Content.ReadAsStringAsync(ct); } catch { err = "unknown"; }
+            throw new BadRequestException($"Failed to create lottery wallet: {err}");
+        }
+        return await resp.Content.ReadFromJsonAsync<GoLotteryWallet>(ct)
+            ?? throw new BadRequestException("Failed to create lottery wallet: empty response");
+    }
+
+    /// <summary>
     /// Go: POST /api/v1/transfer/check-balance {wallet_address, required_usdt} — internal (no X-User-ID).
     /// Mirrors the NestJS <c>walletCall</c>: THROWS <see cref="BadRequestException"/> on any non-2xx with
     /// the body text (<c>Wallet service error: …</c>) so the caller surfaces it as a 400, not a degrade.
@@ -82,4 +106,11 @@ public sealed class GoBalanceCheck
     [JsonPropertyName("has_enough_usdt")] public bool HasEnoughUsdt { get; set; }
     [JsonPropertyName("usdt_balance")] public double? UsdtBalance { get; set; }
     [JsonPropertyName("trx_balance")] public double? TrxBalance { get; set; }
+}
+
+/// <summary>Subset of the Go wallet-create response consumed by publish() (id + deposit_address).</summary>
+public sealed class GoLotteryWallet
+{
+    [JsonPropertyName("id")] public string? Id { get; set; }
+    [JsonPropertyName("deposit_address")] public string? DepositAddress { get; set; }
 }
