@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace Clover.Api.Infrastructure;
@@ -9,6 +10,9 @@ namespace Clover.Api.Infrastructure;
 /// </summary>
 public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
 {
+    // Emit non-ASCII (Persian) verbatim like Express/NestJS error bodies, not \uXXXX.
+    private static readonly JsonSerializerOptions JsonOpts = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     public async Task InvokeAsync(HttpContext context)
     {
         try
@@ -36,7 +40,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         context.Response.Clear();
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
-        var payload = JsonSerializer.Serialize(new { statusCode = status, message, error });
+        var payload = JsonSerializer.Serialize(new { statusCode = status, message, error }, JsonOpts);
         await context.Response.WriteAsync(payload);
     }
 }

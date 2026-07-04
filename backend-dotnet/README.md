@@ -13,8 +13,11 @@ backend-dotnet/
 ├─ Clover.slnx
 ├─ src/
 │  ├─ Clover.Core/     — config (CloverOptions) + Npgsql/Dapper data layer (Db)
-│  ├─ Clover.Api/      — HTTP host: /api/v1, Supabase-JWT auth, CORS, YARP strangler, controllers
-│  └─ Clover.Worker/   — background host (pgmq worker + schedulers) — skeleton, filled in Phase 1
+│  ├─ Clover.Api/      — HTTP host: /api/v1, Supabase-JWT auth, CORS, YARP strangler
+│  │    ├─ Controllers/  — Lottery(categories), Notification, Block, Follow  (ported so far)
+│  │    ├─ Services/     — NotificationService, BlockService, FollowService
+│  │    └─ Infrastructure/ — exceptions, security headers, RawJson (Postgres-built JSON passthrough), Validate (ParseUUID→400)
+│  └─ Clover.Worker/   — background host (pgmq worker + schedulers) — skeleton, filled later in Phase 1
 └─ tests/
    └─ Clover.ContractTests/ — differential parity tests (ASP.NET :5080 must equal NestJS :3000)
 ```
@@ -42,11 +45,16 @@ Supabase keys, wallet internal key) go in `src/Clover.Api/appsettings.Developmen
 
 ```powershell
 # API on http://localhost:5080  (proxies un-migrated /api/v1/* to NestJS on :3000)
+# NOTE: set the env explicitly — `--no-launch-profile` skips launchSettings, so the environment
+# defaults to Production and appsettings.Development.json (which holds the connection string) is NOT
+# loaded → every DB endpoint 500s with "ConnectionString is not configured".
+$env:ASPNETCORE_ENVIRONMENT='Development'
 dotnet run --no-launch-profile --project src/Clover.Api
 
 # quick checks
 curl http://localhost:5080/health
 curl http://localhost:5080/api/v1/lottery/categories   # served natively by ASP.NET
+curl "http://localhost:5080/api/v1/follow/search?q="   # served natively → []
 curl http://localhost:5080/api/v1/lottery              # proxied to NestJS (not yet migrated)
 ```
 
@@ -56,15 +64,25 @@ With both backends running:
 
 ```powershell
 $env:NEST_BASE='http://localhost:3000'; $env:NET_BASE='http://localhost:5080'
+# optional: exercise JWT-authed GETs too (self-skips if unset)
+$env:TEST_EMAIL='...'; $env:TEST_PASSWORD='...'
 dotnet test tests/Clover.ContractTests
 ```
 
-Add each newly-migrated endpoint to `PublicGetParityTests` before flipping its YARP route.
+- `PublicGetParityTests` — anonymous GETs (categories, lottery list, `follow/search`). Add each
+  newly-migrated public endpoint here before flipping its YARP route.
+- `AuthedGetParityTests` — logs in against the live NestJS backend for a real token, then diffs
+  JWT-authed GETs (`notifications`, `unread-count`, `blocks`, `blocks/status/:self`) across both
+  backends. Self-skips without `TEST_EMAIL`/`TEST_PASSWORD` so `dotnet test` stays green.
 
 ## Migration phases
 
 0. **Skeleton + safety net** ✅ — solution, Npgsql data layer, Supabase-JWT auth, `/api/v1`, first
    endpoint (`lottery/categories`), YARP strangler, contract tests.
-1. Port modules behind the proxy (low → high risk; worker/schedulers last).
+1. **Port modules behind the proxy** (low → high risk; worker/schedulers last) — 🚧 in progress.
+   - ✅ social cluster: `notification`, `block`, `follow` (served natively; build green + read-only
+     smoke test on the real DB). Remaining: full parity-harness run + testnet E2E (incl. mutations).
+   - ⏳ next: `comment` → `wallet`/`users` → `lottery` (read) → `subscription` → `lottery` (money) →
+     `admin-finance` → `auth` → worker + schedulers.
 2. Full cutover + soak + testnet E2E.
 3. Delete NestJS `backend/`.

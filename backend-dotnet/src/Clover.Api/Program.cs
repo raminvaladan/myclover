@@ -1,7 +1,9 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Clover.Api.Auth;
 using Clover.Api.Infrastructure;
+using Clover.Api.Services;
 using Clover.Core.Config;
 using Clover.Core.DependencyInjection;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +16,11 @@ var clover = builder.Configuration.GetSection(CloverOptions.SectionName).Get<Clo
 // ── Core (config + Npgsql data source + Db accessor) ─────────────────────────
 builder.Services.AddCloverCore(builder.Configuration);
 
+// ── Ported module services (Phase 1: social cluster) ─────────────────────────
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<BlockService>();
+builder.Services.AddScoped<FollowService>();
+
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services
     .AddControllers(options => options.Conventions.Add(new GlobalRoutePrefixConvention("api/v1")))
@@ -22,6 +29,9 @@ builder.Services
         o.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         // Reject unknown JSON body fields (NestJS ValidationPipe forbidNonWhitelisted → 400).
         o.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+        // Emit non-ASCII (Persian) verbatim like Express/NestJS, not \uXXXX — keeps message strings
+        // byte-identical to the shipped clients' expectations (matters for embedded UTF-8 payloads).
+        o.JsonSerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
     });
 
 // ── Auth: validate Supabase GoTrue JWTs (unchanged client contract) ──────────

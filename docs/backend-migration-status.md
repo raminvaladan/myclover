@@ -1,7 +1,7 @@
 # وضعیتِ مهاجرتِ بک‌اند (NestJS → ASP.NET Core) — سندِ resume
 
 > **این را اول بخوان.** ردیابِ تک‌نگاهی: چه شده، چه مانده، و runbookِ ادامه. نقشهٔ کامل: `backend-db-migration-plan.md`. جزئیاتِ حافظه: memory `backend-db-migration-initiative`.
-> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (پایانِ فاز ۰).
+> **آخرین به‌روزرسانی:** ۲۰۲۶-۰۷-۰۴ (فاز ۱ آغاز شد — خوشهٔ اجتماعی: `notification`+`block`+`follow` پورت و native سرو می‌شوند).
 
 ---
 
@@ -26,14 +26,30 @@
 
 ---
 
+## ✅ فاز ۱ — انجام‌شده تا کنون (خوشهٔ اجتماعی، کم‌ریسک)
+پورتِ **سه ماژولِ اولِ کم‌ریسک** به ASP.NET (`backend-dotnet/src/Clover.Api`)، بدونِ وابستگی به Go/پول/pgmq:
+- **`notification`** → `Services/NotificationService.cs` (`SendAsync`/`MarkAllReadAsync`) + `Controllers/NotificationController.cs` (`GET /notifications`، `/unread-count`، `POST /mark-all-read`، `/:id/read`).
+- **`block`** → `Services/BlockService.cs` (`Block`/`Unblock`/`ListBlocked`/`GetStatus`/`AreBlocked`) + `Controllers/BlockController.cs` (`GET /blocks`، `/status/:userId`، `POST`/`DELETE /blocks/:userId`).
+- **`follow`** → `Services/FollowService.cs` (`Follow`/`Unfollow`/`GetProfile`/`Search`/`Followers`/`Following`) + `Controllers/FollowController.cs`. وابسته به `NotificationService` (اعلانِ `new_follower`).
+
+**تکنیکِ کلیدیِ parity:** پاسخ‌های خواندنی با توابعِ JSONِ خودِ پستگرس ساخته می‌شوند (`json_build_object`/`json_agg`/`to_jsonb`) و **خام** برگردانده می‌شوند (`Infrastructure/RawJson.cs`) — چون PostgREST هم بدنه را با همان توابع می‌سازد، فرمتِ تاریخ/عدد و کلیدهای snake_case **بدونِ mapping دستی** یکسان می‌شوند. کلیدهای تک‌کلمه‌ای (success/count/…) با آبجکتِ C# و انکودرِ **`UnsafeRelaxedJsonEscaping`** (فارسیِ خام مثل Express، نه `\uXXXX`) برمی‌گردند. `ExceptionHandlingMiddleware` هم به همان انکودر رفت.
+
+**زیرساخت:** `Infrastructure/Validate.cs` (`ParseUUIDPipe` → **400** «Validation failed (uuid is expected)»، نه 404). گاردِ auth: مسیرهای عمومیِ follow با `[AllowAnonymous]` + auth اختیاری (توکنِ معتبر decode می‌شود، نبود/خرابش نادیده) = معادلِ دقیقِ `@Public()` نِست. سه سرویس در `Program.cs` به‌صورت scoped ثبت شدند. کنترلرهای native خودکار بر catch-all ِ YARP اولویت دارند → این سه ماژول همین‌حالا native سرو می‌شوند (بقیه هنوز proxy).
+
+**اثبات (build سبز + smoke-test روی DB واقعی، :5080):** `dotnet build Clover.slnx` = **۰ warning / ۰ error**. اندپوینت‌های read-only زده شد: `search?q=`→`[]`؛ `search?q=a`→دادهٔ واقعی با snake_case + `is_following:false`؛ `profile/<ناموجود>`→**404** با بدنهٔ دقیقِ فارسیِ NestJS؛ `<uuid>/followers`→`{data:[],total:0,page:1,limit:20}`؛ `not-a-uuid`→**400**؛ بدونِ توکن→**401** (auth-by-default). ⚠️ **باقی می‌ماند برای رامین:** اجرای کاملِ parity harness (هر دو بک‌اند بالا) + E2E روی testnet شاملِ mutationها (follow/unfollow/block/unblock، اعلانِ new_follower) — طبقِ نظمِ ثابتِ پروژه، mutationها اینجا علیهِ prod اجرا **نشدند**.
+
+**تستِ parity:** `PublicGetParityTests` دو کیسِ عمومیِ `follow/search` گرفت (خالی/بی‌نتیجه — قطعی). `AuthedGetParityTests` اضافه شد: توکن از login ِ زندهٔ نِست می‌گیرد و GETهای authed (`notifications`، `unread-count`، `blocks`، `blocks/status/:self`) را روی هر دو بک‌اند diff می‌کند؛ بدونِ `TEST_EMAIL`/`TEST_PASSWORD` خودش skip می‌شود تا `dotnet test` سبز بماند.
+
+---
+
 ## ⏳ فاز ۱ — باقیمانده: پورتِ ماژول‌به‌ماژول (چک‌لیست، کم‌ریسک → پرریسک)
 
 هر ماژول: پورت → افزودن اندپوینت‌هایش به `PublicGetParityTests` (یا تستِ authed) → سبز شدنِ parity → **چرخاندنِ routeِ آن در YARP از NestJS به ASP.NET** (حذف از catch-all یا افزودن routeِ خاص). rollback = برگرداندنِ route.
 
-- [ ] **`follow`** (`FollowController`) — public+JWT؛ `follows`/`users`/`user_public_profiles`/`lotteries`. بدون Go/پول/RPC. **کم‌ریسک، شروع از اینجا.**
+- [x] **`follow`** (`FollowController`) — ✅ پورت شد (native). public+JWT؛ `follows`/`users`/`user_public_profiles`/`lotteries`. بدون Go/پول/RPC.
   - `POST/DELETE /follow/:userId`، `GET /follow/profile/:username`، `GET /follow/search`، `GET /follow/:userId/followers|following`.
-- [ ] **`notification`** (`NotificationController`) — JWT؛ `notifications`. `GET /notifications`, `/unread-count`, `POST /mark-all-read`, `/:id/read`.
-- [ ] **`block`** (`BlockController`) — JWT؛ `user_blocks`. `GET /blocks`, `/status/:userId`, `POST/DELETE /blocks/:userId`.
+- [x] **`notification`** (`NotificationController`) — ✅ پورت شد (native). JWT؛ `notifications`. `GET /notifications`, `/unread-count`, `POST /mark-all-read`, `/:id/read`. (فقط `SendAsync`+`MarkAllReadAsync` لازم بود؛ `notify*`های تایپ‌دار با ماژول‌های wallet/lottery/subscription می‌آیند.)
+- [x] **`block`** (`BlockController`) — ✅ پورت شد (native). JWT؛ `user_blocks`. `GET /blocks`, `/status/:userId`, `POST/DELETE /blocks/:userId`.
 - [ ] **`comment`** (`CommentController`) — JWT؛ `lottery_comments`+`platform_settings` (فیلتر محتوا/بن). `GET/POST /lotteries/:lotteryId/comments`, `DELETE …/:commentId`. *(منطقِ فیلترِ لینک/کلمه + بنِ زمان‌دار را دقیق پورت کن.)*
 - [ ] **`message`** (`MessageController`) — JWT؛ `conversations`/`messages`/`message_hidden`/`conversation_clears`/`user_blocks`. ۱۰ route (conversations، bulk hide/unsend/clear، send/edit/delete، unread count). *(گاردِ block در sendMessage.)*
 - [ ] **`wallet`** (`WalletController`) — JWT؛ `wallets` + **سرویس Go** (balance). `GET /wallets/me`, `/me/balance`, `/me/transactions`. *(اولین جایی که HttpClient به Go با `X-Internal-Key`+`X-User-ID` لازم است.)*
@@ -60,7 +76,8 @@
 # 1) NestJS (upstream برای بخش‌های migrate‌نشده) — فقط HTTP، بدون پردازشِ پولِ پس‌زمینه:
 cd C:\Ramin\prj\lottery-app\backend ; $env:APP_ROLE='api' ; node dist/main.js      # :3000
 
-# 2) بک‌اند جدید ASP.NET (content-root حتماً پروژه):
+# 2) بک‌اند جدید ASP.NET (محیط حتماً Development وگرنه connection string لود نمی‌شود):
+$env:ASPNETCORE_ENVIRONMENT='Development'
 dotnet run --no-launch-profile --project C:\Ramin\prj\lottery-app\backend-dotnet\src\Clover.Api   # :5080
 
 # 3) تستِ parity (هر دو بالا):
@@ -70,7 +87,8 @@ dotnet test C:\Ramin\prj\lottery-app\backend-dotnet\tests\Clover.ContractTests
 - بعد از هر ماژول: build → parity سبز → routeِ ماژول را در `appsettings.json` YARP از catch-all جدا کن (native) → دوباره parity.
 - **پس از هر تغییر:** `.lotto_context.md` به‌روز، README چک، سپس commit (طبق روالِ ثابت).
 
-## ⚠️ گوتچاهای کشف‌شده (فاز ۰)
+## ⚠️ گوتچاهای کشف‌شده (فاز ۰ و ۱)
+- **(فاز ۱) محیط باید Development باشد وگرنه connection string لود نمی‌شود.** `dotnet run --no-launch-profile` پروفایلِ launch را دور می‌زند و محیط به **Production** می‌افتد → `appsettings.Development.json` (که connection string در آن است) لود نمی‌شود → هر اندپوینتِ DB با خطای «ConnectionString is not configured» **500** می‌دهد (خطا موقعِ ساختِ `NpgsqlDataSource` در DI رخ می‌دهد، حتی قبل از رسیدن به اکشن — برای همین حتی `not-a-uuid` هم 400 نمی‌شود). راه‌حل: `ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile --project src/Clover.Api`.
 - sln در .NET 10 = **`.slnx`** (نه `.sln`).
 - **content-root:** اگر با `dotnet <dll>` از cwdِ اشتباه اجرا کنی، `appsettings*.json` لود نمی‌شود (پورت :5000 پیش‌فرض، connection string خالی). همیشه `dotnet run --no-launch-profile --project <proj>`.
 - NestJS ِ تستی را با `APP_ROLE=api` اجرا کن (بدون worker → بدون جابه‌جاییِ پول). ولی monitor ِ heartbeatش اگر worker ِ واقعیِ PM2 پایین باشد، alertِ crit «worker not responding» می‌زند → بعد از تست resolve کن (RPC `resolve_admin_alert('worker-heartbeat-stale')`).

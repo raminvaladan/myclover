@@ -23,6 +23,11 @@ public class PublicGetParityTests
         "/api/v1/lottery/categories",      // ✅ migrated to ASP.NET (served natively)
         "/api/v1/lottery?limit=5&page=1",  // ⏳ not yet migrated (proxied) — must still match
         "/api/v1/lottery?status=active&limit=3",
+        // ✅ follow (migrated) — public search. Data-independent cases (empty / no-match) are
+        // deterministic across both backends; real-data profile/followers parity is covered by the
+        // authed harness + Ramin's testnet E2E.
+        "/api/v1/follow/search?q=",
+        "/api/v1/follow/search?q=zzzznomatchzzzz&limit=5",
     ];
 
     [Theory]
