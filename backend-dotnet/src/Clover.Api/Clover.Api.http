@@ -1,0 +1,6 @@
+@Clover.Api_HostAddress = http://localhost:5217
+
+GET {{Clover.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

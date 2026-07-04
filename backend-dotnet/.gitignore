@@ -1,0 +1,15 @@
+# .NET build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+
+# Local secrets — NEVER commit (mirrors crypto-wallet-service/config.yaml being gitignored)
+appsettings.Development.json
+appsettings.Local.json
+*.secrets.json
+
+# Rider / VS
+.idea/
+.vs/

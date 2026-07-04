@@ -124,5 +124,7 @@
 
 ---
 
-## ۹) قدمِ بعدی
-رامین سند را مرور می‌کند. با تأییدِ صریحِ او، از **فاز ۰** آغاز می‌کنیم و ابتدا تصمیمِ لایهٔ داده (بخش ۳) را قطعی می‌کنیم.
+## ۹) وضعیتِ اجرا
+- **تصمیم‌ها قطعی شد (۲۰۲۶-۰۷-۰۴):** لایهٔ داده = **Npgsql** (هیبرید با Dapper). دیتابیس روی Supabase. کلید روی Supabase.
+- **✅ فاز ۰ اجرا و زنده تأیید شد** — `backend-dotnet/` (.NET 10): Core (Npgsql/Dapper) + Api (auth ِ JWKS ِ Supabase + `/api/v1` + CORS + exception-parity + **YARP strangler**) + Worker (اسکلت) + ContractTests. اولین اندپوینتِ native `GET /api/v1/lottery/categories` با **parity ِ JSON کاملِ NestJS**؛ YARP بقیهٔ `/api/v1/*` را به NestJS proxy می‌کند؛ `dotnet test` = ۳/۳. رمزها gitignore. runbook در `backend-dotnet/README.md`.
+- **قدمِ بعدی = فاز ۱:** پورتِ ماژول‌به‌ماژول پشتِ proxy (کم‌ریسک→پرریسک؛ follow/notification/comment/block → wallet/users → lottery(خواندن) → subscription → lottery(خرید) → draw/admin-finance → worker/schedulers). بعد از سبز شدنِ تستِ parity هر ماژول، routeِ آن در proxy به ASP.NET می‌چرخد.

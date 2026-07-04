@@ -1,0 +1,63 @@
+namespace Clover.Core.Config;
+
+/// <summary>
+/// Strongly-typed configuration for the MY CLOVER backend (ASP.NET port of the NestJS service).
+/// Bound from the "Clover" configuration section. Secrets (DB connection string, service-role key,
+/// wallet internal key) come from appsettings.Development.json (gitignored) or environment variables —
+/// NEVER from a committed file.
+/// </summary>
+public sealed class CloverOptions
+{
+    public const string SectionName = "Clover";
+
+    /// <summary>Public Supabase project URL, e.g. https://&lt;ref&gt;.supabase.co (used to build the JWKS issuer).</summary>
+    public string SupabaseUrl { get; set; } = "";
+
+    /// <summary>Supabase anon key (used by the auth module in Phase 1 for GoTrue password sign-in).</summary>
+    public string SupabaseAnonKey { get; set; } = "";
+
+    /// <summary>Supabase service-role key (used by the auth module in Phase 1 for GoTrue admin API).</summary>
+    public string SupabaseServiceRoleKey { get; set; } = "";
+
+    public DatabaseOptions Database { get; set; } = new();
+
+    /// <summary>Go crypto-wallet-service base URL (unchanged by this migration).</summary>
+    public string WalletServiceUrl { get; set; } = "http://localhost:8080";
+
+    /// <summary>Shared secret sent to the Go wallet service as X-Internal-Key.</summary>
+    public string WalletInternalKey { get; set; } = "";
+
+    /// <summary>Optional Redis/Garnet URL for shared rate-limit buckets (graceful in-memory fallback if unset).</summary>
+    public string? RedisUrl { get; set; }
+
+    /// <summary>Frontend base URL (password-reset redirect target).</summary>
+    public string FrontendUrl { get; set; } = "http://localhost:3001";
+
+    /// <summary>CORS allowlist. Empty ⇒ allow any origin (no credentials), mirroring NestJS ALLOWED_ORIGINS fallback.</summary>
+    public string[] AllowedOrigins { get; set; } = [];
+
+    public ThrottleOptions Throttle { get; set; } = new();
+
+    /// <summary>Strangler upstream: where un-migrated /api/v1/* routes are proxied (the live NestJS backend).</summary>
+    public NestOptions Nest { get; set; } = new();
+
+    /// <summary>The Supabase GoTrue issuer / JWKS authority: {SupabaseUrl}/auth/v1.</summary>
+    public string SupabaseAuthAuthority => $"{SupabaseUrl.TrimEnd('/')}/auth/v1";
+
+    public sealed class DatabaseOptions
+    {
+        /// <summary>Npgsql connection string to the (currently Supabase) Postgres via the session pooler.</summary>
+        public string ConnectionString { get; set; } = "";
+    }
+
+    public sealed class ThrottleOptions
+    {
+        public int Limit { get; set; } = 60;
+        public int TtlMs { get; set; } = 60_000;
+    }
+
+    public sealed class NestOptions
+    {
+        public string UpstreamUrl { get; set; } = "http://localhost:3000";
+    }
+}

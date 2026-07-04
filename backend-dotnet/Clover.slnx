@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Clover.Api/Clover.Api.csproj" />
+    <Project Path="src/Clover.Core/Clover.Core.csproj" />
+    <Project Path="src/Clover.Worker/Clover.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Clover.ContractTests/Clover.ContractTests.csproj" />
+  </Folder>
+</Solution>
