@@ -31,6 +31,28 @@ dotnet run --no-launch-profile --project C:\Ramin\prj\lottery-app\backend-dotnet
 ```
 **⚠️ پیش‌نیازها:** `Clover:SupabaseAnonKey`+`SupabaseServiceRoleKey` (auth) + `Clover:WalletInternalKey` == Go `INTERNAL_API_KEY` (transferها وگرنه 401). workerِ dev-settings از api کپی شد (هر دو gitignore). timeoutِ walletِ worker = 60s (transferهای on-chain، نه 10s ِ api). worker `DOTNET_ENVIRONMENT=Development` می‌خواهد (نه ASPNETCORE).
 
+### ▶️ چک‌لیستِ اجرای دستهٔ آخر (فاز ۲ — سشن بعد؛ روی testnet/nile)
+**۰) آماده‌سازی:** فلگ `current_network`=`nile` (تأیید شد)، سرویس Go بالا، `Clover.Api`(:5080) + `Clover.Worker` بالا، **و NestJS worker ِ PM2 را STOP کن** (`pm2 stop clover-worker`) تا فقط `Clover.Worker` صف را مصرف کند (دو مصرف‌کننده idempotent ولی زائد).
+- سلامتِ اولیه: worker لاگِ «on-chain queue worker started» + «Worker heartbeat started» بدهد؛ `select value,updated_at from platform_settings where key='worker_heartbeat'` تازه شود؛ یک jobِ `healthcheck` enqueue کن (`select queue_send('onchain_ops','{"type":"healthcheck"}'::jsonb,0)`) → worker «✓ healthcheck» لاگ کند.
+
+**۱) parity ِ read (هر دو بک‌اند بالا):** `TEST_EMAIL`/`TEST_PASSWORD` ست کن، `dotnet test tests/Clover.ContractTests` → سبز.
+
+**۲) E2E ِ mutation (هر کدام: اجرا → poll/DB → تأیید):**
+- **buyTicket** `POST /lottery/:id/tickets` → `{status:processing}` → worker → `lottery_tickets.status='active'` + `transactions`(ticket) + notif `ticket_purchased`؛ مسیرهای reserve-RAISE؛ **دابل‌کلیک/redelivery ⇒ دابل‌شارژ نشود** (markerِ `payment_attempted_at`).
+- **purchase-pro** `POST /subscription/purchase-pro` → processing → worker → `subscriptions.status='active'`+`expires_at` + notif `subscription_activated`.
+- **draw ِ creator** `POST /lottery/creator/:id/draw` (لاتاریِ active با بلیتِ فعال) → `lottery_winners`(tx_hash/paid_at) + `transactions`(prize/platform_fee/creator_fee/network_fee) + `lotteries.status='completed'` + notif `lottery_won`/`creator_earnings`/`lottery_closed`؛ **idempotency:** دوباره بزن ⇒ `skipped:completed`.
+- **draw ِ admin** `POST /lottery/admin/:id/draw` + **مسیرِ scheduler:** یک لاتاری را منقضی کن (`ends_at<now`) → `LotteryDrawScheduler` (۶۰s) enqueue کند → worker draw کند. **crash-recovery:** یک لاتاری را دستی `status='drawing'` با `draw_enqueued_at` قدیمی کن → scheduler دوباره enqueue کند → resume بدونِ دابل‌پی (priorWinners بازاستفاده شود).
+- **پرداختِ ناموفق:** gas ِ کیفِ برنده را صفر کن یا Go را قطع کن → `prize_claims`(pending) + alert ِ `payout_failed_*` (نه گم‌شدنِ جایزه).
+- **admin-finance:** `sweep` (با/بی amount + gas top-up وقتی fee TRX<20)، `gas-topup`، `generate→set-active→delete` (delete با موجودی≥0.01 باید ۴۰۰ بدهد).
+- **automations (worker treasury 300s):** `auto_sweep_enabled=true` + موجودیِ fee≥threshold ⇒ auto-sweep + alert؛ gas پایین ⇒ `gas_low` (warn/crit)؛ Go قطع ⇒ `wallet_service_down`.
+- **heartbeat monitor (api-side 180s):** `Clover.Worker` را STOP کن → بعد از ۵دق alert ِ crit `worker-heartbeat-stale`؛ دوباره START → auto-resolve.
+- **RBAC:** owner/allow → pass؛ approval/block/non-admin روی صدای مستقیمِ finance/draw → **403** (پیامِ curly).
+- **admin-cancel:** stateهای terminal → ۴۰۰؛ participant>0 → ۴۰۰؛ draft/active خالی → cancelled.
+
+**۳) بعد از سبز شدن:** throttler (اختیاری) → soak → فاز ۳ (حذفِ NestJS).
+
+**🔎 یافته‌های بازبینیِ adversarial (کدِ دستهٔ آخر):** _در جریان (workflow)؛ نتایج + اصلاحات اینجا ثبت می‌شوند._
+
 **✅ الگو برای هر ماژولِ جدید:** سورسِ NestJS را بخوان → (اختیاری) یک workflowِ analyze+verify مثلِ دستهٔ ۲ → سرویس/کنترلر با همان الگوها بنویس (RawJson برای خواندن، `json_build_object` **تخت** برای ترتیبِ کلید، Guid.TryParse به‌جای Validate.Uuid وقتی NestJS ParseUUID ندارد) → build ۰/۰ → smoke-test read-only روی :5080 → SQLهای authed را با `execute_sql` بسنج → داک/کامیت/پوش.
 
 **⛔ گیتِ رامین (قبل از اعتماد):** parity harness کامل (هر دو بک‌اند بالا + `TEST_EMAIL`/`TEST_PASSWORD`) + E2E ِ testnet شاملِ **mutationها** (این‌ها اینجا علیهِ prod اجرا نشده‌اند) + مطمئن شو `Clover:WalletInternalKey` == `INTERNAL_API_KEY` سرویس Go.
