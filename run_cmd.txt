@@ -1,3 +1,32 @@
+# ▶️ استارت کامل (بار اول، یا بعد از pm2 kill):
+cd C:\Ramin\prj\lottery-app
+pm2 start ecosystem.config.js
+
+# ▶️ بعد از ریبوت ویندوز:
+pm2 resurrect          # کل ۹ پروسه برمی‌گرده (ذخیره شده با pm2 save)
+
+----------------------------------------------------------
+# بک‌اند:
+cd backend ; npm run build
+pm2 reload clover-api ; pm2 restart clover-worker
+
+# وب:
+cd webapp ; npx next build
+pm2 reload clover-web
+
+# سرویس Go (بعد از go build):
+pm2 restart clover-wallet
+------------------------------------------------------------
+pm2 ls          # وضعیت همه
+pm2 logs        # لاگ زنده (یا pm2 logs clover-api)
+pm2 stop all    # خاموش‌کردن همه
+-------------------------------------------------------------
+
+
+
+
+
+
 ══════════════════════════════════════
   BUILD COMMANDS
 ══════════════════════════════════════
@@ -104,3 +133,6 @@ npm start
 اگر باز نشد اینو باید بزنم 
 New-NetFirewallRule -DisplayName "Backend 3000" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow
 New-NetFirewallRule -DisplayName "Expo Metro 8081" -Direction Inbound -LocalPort 8081 -Protocol TCP -Action Allow
+
+
+-------------------------------------------------------------------------------------------------------
