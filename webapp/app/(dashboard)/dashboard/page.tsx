@@ -22,14 +22,36 @@ import ProBadge from '@/components/ui/ProBadge'
 
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number; display_name: string | null; bio: string | null; avatar_url: string | null; username_changed_at: string | null; created_at: string; followers_count: number; following_count: number; creator_verified_at: string | null }
 interface Wallet { deposit_address: string; network: string }
-// Per-chain balance: the settlement stablecoin (token) + the native gas coin on one network.
-interface ChainBalance { network: string; token: number; tokenSymbol: string; native: number; nativeSymbol: string }
+// Per-chain balance: the settlement stablecoin(s) + the native gas coin on one network.
+// `tokens` holds EVERY active settlement token on the chain (e.g. USDT + USDC); `token`/`tokenSymbol`
+// mirror the primary (first) one, kept for the aggregate total, the breakdown and withdraw.
+interface TokenBalance { symbol: string; amount: number }
+interface ChainBalance { network: string; token: number; tokenSymbol: string; tokens: TokenBalance[]; native: number; nativeSymbol: string }
 interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
 interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null }
+
+// A coin glyph for the dark wallet card. We only ship usdt.png + tron.png as art; every other
+// token/native (USDC, ETH, POL, SOL, BNB, …) falls back to a translucent circle with its symbol,
+// so new chains render correctly without needing a new image asset each time.
+function CoinBadge({ symbol, size = 28 }: { symbol: string; size?: number }) {
+  const src = symbol === 'USDT' ? '/icons/usdt.png' : symbol === 'TRX' ? '/icons/tron.png' : null
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={symbol} width={size} height={size} style={{ display: 'block', flexShrink: 0 }} />
+  }
+  return (
+    <span aria-label={symbol} style={{
+      width: size, height: size, borderRadius: '50%', flexShrink: 0,
+      background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.22)',
+      color: '#fff', fontWeight: 700, fontSize: Math.max(8, Math.round(size * 0.3)), lineHeight: 1,
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    }}>{symbol.slice(0, 4)}</span>
+  )
+}
 
 // ── ticket helpers ──────────────────────────────────────────────────────────
 // statusStyle / txMeta / placeLabel live inside the component so their labels can
@@ -163,6 +185,10 @@ export default function DashboardPage() {
   const [depositChain, setDepositChain] = useState('')
   // per-network balances (settlement token + native gas), keyed by chains.code
   const [balances, setBalances] = useState<Record<string, ChainBalance>>({})
+  // Wallet hero card selection: which chain ('all' = aggregate across chains) + which of its
+  // settlement tokens (USDT/USDC) to headline. heroToken persists across chains when both have it.
+  const [heroChain, setHeroChain] = useState<string>('all')
+  const [heroToken, setHeroToken] = useState<string>('')
   // latest wallets/registry for the realtime handler closure (avoids re-subscribing)
   const walletsRef = useRef<Wallet[]>([])
   const chainsRef = useRef<Chain[]>([])
@@ -205,17 +231,29 @@ export default function DashboardPage() {
   const loadBalances = useCallback(async (ws: Wallet[], chainList: Chain[], tokenList: Token[], fresh = false) => {
     const entries = await Promise.all(ws.map(async (w) => {
       const chain = chainList.find(c => c.code === w.network)
-      const sym = settlementTokens(tokenList, w.network)[0]?.symbol ?? 'USDT'
-      const qs = new URLSearchParams({ address: w.deposit_address, network: w.network, token: sym })
-      if (fresh) qs.set('refresh', '1')
-      const d = await fetch(`/api/balance?${qs}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      // Fetch a balance for EVERY active settlement token on the chain (e.g. USDT + USDC) so the
+      // wallet card can switch between them with no re-fetch. Native gas comes back with each call.
+      const syms = settlementTokens(tokenList, w.network).map(tk => tk.symbol)
+      if (syms.length === 0) syms.push('USDT')
+      const reads = await Promise.all(syms.map(async (sym) => {
+        const qs = new URLSearchParams({ address: w.deposit_address, network: w.network, token: sym })
+        if (fresh) qs.set('refresh', '1')
+        const d = await fetch(`/api/balance?${qs}`).then(r => r.ok ? r.json() : null).catch(() => null)
+        return { sym, d }
+      }))
+      const tokens: TokenBalance[] = reads.map(({ sym, d }) => ({
+        // || (not ??) so a blank symbol from an errored balance read falls back to the registry.
+        symbol: (d?.token_symbol as string) || sym,
+        amount: Number(d?.token_balance ?? d?.usdt_balance ?? 0),
+      }))
+      const nd = reads.find(r => r.d)?.d  // native is identical across tokens on a chain
       const cb: ChainBalance = {
         network: w.network,
-        token: Number(d?.token_balance ?? d?.usdt_balance ?? 0),
-        // || (not ??) so a blank symbol from an errored balance read falls back to the registry.
-        tokenSymbol: (d?.token_symbol as string) || sym,
-        native: Number(d?.native_balance ?? d?.trx_balance ?? 0),
-        nativeSymbol: (d?.native_symbol as string) || chain?.native_symbol || 'TRX',
+        token: tokens[0]?.amount ?? 0,
+        tokenSymbol: tokens[0]?.symbol ?? 'USDT',
+        tokens,
+        native: Number(nd?.native_balance ?? nd?.trx_balance ?? 0),
+        nativeSymbol: (nd?.native_symbol as string) || chain?.native_symbol || 'TRX',
       }
       return [w.network, cb] as const
     }))
@@ -419,7 +457,20 @@ export default function DashboardPage() {
   const depositTokenLabel = depositTokens.map(t => t.symbol).join(' / ') || 'USDT'
   // unified balance across every chain (stablecoins are $-pegged, so summing is a real total).
   const balancesLoaded = Object.keys(balances).length > 0
-  const totalStable = Object.values(balances).reduce((s, b) => s + b.token, 0)
+  const totalStable = Object.values(balances).reduce((s, b) => s + b.tokens.reduce((a, x) => a + x.amount, 0), 0)
+  // Hero card derived view: 'all' → aggregate across chains; else one chain + one of its settlement tokens.
+  const heroBalance = heroChain === 'all' ? null : (balances[heroChain] ?? null)
+  const heroChainMeta = heroChain === 'all' ? null : (chains.find(c => c.code === heroChain) ?? null)
+  const heroTokens = heroBalance?.tokens ?? []
+  const heroSelectedToken = heroTokens.find(tk => tk.symbol === heroToken) ?? heroTokens[0] ?? null
+  const heroAmount = heroChain === 'all' ? totalStable : (heroSelectedToken?.amount ?? 0)
+  const heroTokenSymbol = heroChain === 'all' ? (primaryBalance?.tokenSymbol ?? 'USDT') : (heroSelectedToken?.symbol ?? 'USDT')
+  // Native/gas row + copy-address target follow the selected chain (aggregate uses the active wallet).
+  const heroGasBalance = heroChain === 'all' ? primaryBalance : heroBalance
+  const heroGasWallet = heroChain === 'all' ? primaryWallet : (wallets.find(w => w.network === heroChain) ?? null)
+  const heroGasSymbol = heroGasBalance?.nativeSymbol ?? heroChainMeta?.native_symbol ?? primaryBalance?.nativeSymbol ?? 'TRX'
+  // The low-gas threshold (10) is TRON-specific; don't false-alarm on ETH/SOL/POL/BNB scales.
+  const heroLowGas = heroGasSymbol === 'TRX' && !!heroGasBalance && heroGasBalance.native < 10
 
   const copyAddress = (addr?: string) => { const a = addr ?? primaryWallet?.deposit_address; if (!a) return; navigator.clipboard.writeText(a); setCopied(true); setTimeout(() => setCopied(false), 2000) }
 
@@ -778,17 +829,46 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   </div>
-                  <span className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>
-                    {wallets.length > 1 ? t('wallet.acrossChains', { count: wallets.length }) : (primaryBalance?.tokenSymbol ?? 'USDT')}
-                  </span>
+                  {wallets.length > 1 ? (
+                    <select value={heroChain} onChange={e => setHeroChain(e.target.value)}
+                      className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0"
+                      style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff', cursor: 'pointer', maxWidth: 180 }}>
+                      <option value="all" style={{ color: '#1C3F2A' }}>{t('wallet.acrossChains', { count: wallets.length })}</option>
+                      {wallets.map(w => {
+                        const meta = chains.find(c => c.code === w.network)
+                        return <option key={w.network} value={w.network} style={{ color: '#1C3F2A' }}>{meta?.display_name ?? w.network}</option>
+                      })}
+                    </select>
+                  ) : (
+                    <span className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>
+                      {primaryBalance?.tokenSymbol ?? 'USDT'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-end gap-2 mb-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/usdt.png" alt="" width={30} height={30} style={{ display: 'block', marginBottom: 7 }} />
-                  <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{balancesLoaded ? totalStable.toFixed(2) : '—'}</span>
-                  <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>{primaryBalance?.tokenSymbol ?? 'USDT'}</span>
+                  <div style={{ marginBottom: 7 }}><CoinBadge symbol={heroTokenSymbol} size={30} /></div>
+                  <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{balancesLoaded ? heroAmount.toFixed(2) : '—'}</span>
+                  <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>{heroTokenSymbol}</span>
                 </div>
+                {/* USDT/USDC selector — only when the chosen chain settles in more than one stablecoin. */}
+                {heroChain !== 'all' && heroTokens.length > 1 && (
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    {heroTokens.map(tk => {
+                      const on = heroSelectedToken?.symbol === tk.symbol
+                      return (
+                        <button key={tk.symbol} onClick={() => setHeroToken(tk.symbol)}
+                          className="text-[11px] px-2.5 py-1 rounded-full font-semibold"
+                          style={{ cursor: 'pointer',
+                            background: on ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.08)',
+                            color: on ? '#1C3F2A' : 'rgba(255,255,255,0.8)',
+                            border: '1px solid rgba(255,255,255,0.18)' }}>
+                          {tk.symbol}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
                 <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>{t('wallet.available')}</p>
 
                 <div className="h-px my-5" style={{ background: 'rgba(255,255,255,0.12)' }} />
@@ -797,29 +877,31 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 38, height: 38, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)' }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/icons/tron.png" alt="TRX" width={22} height={22} style={{ display: 'block' }} />
+                        <CoinBadge symbol={heroGasSymbol} size={22} />
                       </span>
                       <div>
                         <p className="text-sm font-semibold tabular-nums" style={{ color: '#fff' }}>
-                          {primaryBalance ? primaryBalance.native.toFixed(2) : '0.00'}
-                          <span className="text-xs font-normal ml-1" style={{ color: 'rgba(255,255,255,0.55)' }}>{primaryBalance?.nativeSymbol ?? 'TRX'}</span>
+                          {heroGasBalance ? heroGasBalance.native.toFixed(2) : '0.00'}
+                          <span className="text-xs font-normal ml-1" style={{ color: 'rgba(255,255,255,0.55)' }}>{heroGasSymbol}</span>
                         </p>
-                        <p className="text-[11px]" style={{ color: primaryBalance && primaryBalance.native < 10 ? '#ffc2b8' : 'rgba(255,255,255,0.5)' }}>
-                          {primaryBalance && primaryBalance.native < 10 ? t('wallet.lowGas') : t('wallet.gasFor')}
+                        <p className="text-[11px]" style={{ color: heroLowGas ? '#ffc2b8' : 'rgba(255,255,255,0.5)' }}>
+                          {heroLowGas ? t('wallet.lowGas') : t('wallet.gasFor')}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <button onClick={() => copyAddress(primaryWallet.deposit_address)} className="px-3.5 py-2 rounded-xl text-xs font-semibold"
-                        style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', color: '#fff', cursor: 'pointer' }}>
+                      <button onClick={() => copyAddress(heroGasWallet?.deposit_address)} disabled={!heroGasWallet} className="px-3.5 py-2 rounded-xl text-xs font-semibold"
+                        style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', color: '#fff', cursor: heroGasWallet ? 'pointer' : 'not-allowed', opacity: heroGasWallet ? 1 : 0.5 }}>
                         {copied ? t('wallet.copied') : t('wallet.copyAddress')}
                       </button>
-                      <button onClick={() => setWithdrawOpen(true)}
-                        className="px-4 py-2 rounded-xl text-xs font-bold"
-                        style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', border: '1px solid rgba(232,197,120,0.5)', color: '#1C3F2A', cursor: 'pointer' }}>
-                        {t('wallet.withdraw')}
-                      </button>
+                      {/* Withdraw is TRON-only for v1 (WithdrawModal reads the TRON wallet), so only offer it there. */}
+                      {heroGasSymbol === 'TRX' && (
+                        <button onClick={() => setWithdrawOpen(true)}
+                          className="px-4 py-2 rounded-xl text-xs font-bold"
+                          style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', border: '1px solid rgba(232,197,120,0.5)', color: '#1C3F2A', cursor: 'pointer' }}>
+                          {t('wallet.withdraw')}
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
