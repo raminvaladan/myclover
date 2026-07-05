@@ -43,10 +43,70 @@ second chain is active).
   `finalized` → native SOL transfer. Tune the `ChainGas` `solana` constants after measuring real CU on devnet.
 
 **Also still open:** Ramin owes a **Phase-2 testnet E2E on nile** (create→publish→buyTicket→draw) — should
-behave exactly as before (all `tron_nile`). And the pre-existing pre-launch items (rate-limiter, KMS) are
-Phase 6.
+behave exactly as before (all `tron_nile`). And the pre-existing pre-launch items (KMS) are Phase 6
+(rate-limiter is DONE).
 
-## Phase 5 — execution plan (start here next session)
+## Testnet activation runbook (➡️ NEXT SESSION — Ramin is bringing RPC keys)
+
+**Context:** all multichain CODE is done (Phase 5 UX + Phase 6 rate-limiter, committed+pushed). EVM+Solana
+are code-complete but DORMANT. Ramin is registering for RPC providers and will bring the API keys in a fresh
+session; then we seed testnet chains + activate + run live E2E (create → deposit → buyTicket → draw → withdraw)
+on each chain's testnet. Mirror in memory `multichain-testnet-activation`.
+
+**RPC providers Ramin is registering with (testnet):**
+- **Alchemy** (https://www.alchemy.com) — one account covers base-sepolia, arbitrum-sepolia, polygon-amoy,
+  solana-devnet (per-network URLs). No BSC.
+- **BSC testnet** — public (no key) `https://data-seed-prebsc-1-s1.bnbchain.org:8545`, or **QuickNode**
+  (https://www.quicknode.com) / **Ankr** (https://www.ankr.com/rpc).
+- **Helius** (https://www.helius.dev) — optional, best for Solana devnet.
+- QuickNode alone can cover all five if he prefers one dashboard.
+
+**Faucets (funds):** USDC (settlement) — Circle https://faucet.circle.com (all four testnets + Solana devnet).
+Native gas — tBNB https://www.bnbchain.org/en/testnet-faucet · Base Sepolia ETH https://www.alchemy.com/faucets/base-sepolia
+· Arbitrum Sepolia ETH https://www.alchemy.com/faucets/arbitrum-sepolia · Amoy POL https://faucet.polygon.technology
+· devnet SOL https://faucet.solana.com.
+
+**Env var names** (Go wallet service, `EVM_RPC_<CODE>` / `SOLANA_RPC_<CODE>`, CODE = chain code uppercased):
+`EVM_RPC_BSC_TESTNET`, `EVM_RPC_BASE_SEPOLIA`, `EVM_RPC_ARBITRUM_SEPOLIA`, `EVM_RPC_POLYGON_AMOY`,
+`SOLANA_RPC_SOLANA_DEVNET`. The `main.go` dual gate needs BOTH `chains.is_active=true` AND the env → so the
+Go service must be **rebuilt + restarted** after setting them.
+
+**⚠️ Prerequisite — SEED the testnet chains (not seeded yet).** The registry only has mainnet EVM +
+solana_mainnet/devnet. Add a migration (ADD rows like the tron_nile/tron_mainnet split, don't mutate mainnet):
+
+| code | chain_id | native (dp) | address_format | explorer_base | confirmations |
+|---|---|---|---|---|---|
+| `bsc_testnet` | 97 | BNB (18) | evm | https://testnet.bscscan.com | 1–3 |
+| `base_sepolia` | 84532 | ETH (18) | evm | https://sepolia.basescan.org | 1–3 |
+| `arbitrum_sepolia` | 421614 | ETH (18) | evm | https://sepolia.arbiscan.io | 1–3 |
+| `polygon_amoy` | 80002 | POL (18) | evm | https://amoy.polygonscan.com | 1–3 |
+| `solana_devnet` | — | SOL (9) | solana | (already seeded) | finalized |
+
+Settlement token = **USDC (6 dp)**. ⚠️ **VERIFY each contract on Circle's official page
+(https://developers.circle.com/stablecoins/usdc-on-test-networks) + the explorer BEFORE seeding** — recalled
+candidates: base_sepolia `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, arbitrum_sepolia
+`0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d`, polygon_amoy `0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582`,
+solana_devnet `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` (seeded). **BSC testnet has NO canonical Circle
+USDC** → use a verified BSC-testnet mock/faucet token (check its decimals!) or defer BSC. USDT testnet is not
+standardized → USDC-first.
+
+**🐞 REQUIRED code fix before activation (TRON-safe, do anytime):** `webapp/lib/chains.ts`
+`creatorChainOptions` collapses by `family` — fine for TRON but WRONG for EVM (BSC/Base/Arbitrum/Polygon all
+`family='evm'` → they'd merge into ONE "EVM" option in the CREATE picker + deposit coming-soon list). Fix:
+collapse by **brand = chain code before the last underscore** (`bsc_testnet`→`bsc`, `base_sepolia`→`base`,
+`tron_nile`→`tron`), so each chain shows once and only testnet/mainnet variants of the same brand collapse.
+Dedup the deposit coming-soon list by code afterward. TRON is unchanged (tron brand == tron family).
+
+**Sequence (per chain):** set RPC env → apply verified seed migration (MCP + save file) → do the brand fix +
+`next build`/`tsc` green → `is_active=true` (admin `/admin/network` or SQL) → **rebuild Go**
+(`GOPROXY=https://proxy.golang.org,direct GOSUMDB=off go build`) + restart `clover-wallet` (PM2), confirm the
+adapter registers in the startup log → fund gas + USDC from faucets + generate/fund the chain's platform_fee +
+gas treasury via `/admin/finance` (per-chain treasury WRITE-path may need the `network` param threaded — the
+DB + service are already `(role,network)`-scoped) → **E2E:** create → eager wallet → deposit USDC (QR) →
+buyTicket → draw + payout → withdraw. Solana: eyeball ATA/transfer on Solscan (devnet). Tune `ChainGas.cs`
+per-chain after measuring real gas/CU.
+
+## Phase 5 — execution plan (shipped — kept for reference)
 
 **Goal:** make the multi-chain rails *usable* from the UI. Creators pick a (chain, token) at lottery
 creation; buyers/depositors see per-chain deposit addresses + QR + warnings and a unified balance; admins
