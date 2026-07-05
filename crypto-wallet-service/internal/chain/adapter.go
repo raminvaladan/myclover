@@ -45,12 +45,13 @@ type Adapter interface {
 
 	// Balance returns the stablecoin + native balance for an address.
 	Balance(ctx context.Context, address, tokenSymbol string) (Balance, error)
-	// CheckBalance reports whether an address has enough stablecoin (+ gas) for a transfer.
-	CheckBalance(ctx context.Context, address string, requiredToken float64) (*service.BalanceCheckResult, error)
+	// CheckBalance reports whether an address has enough of the stablecoin (+ gas) for a transfer.
+	CheckBalance(ctx context.Context, address string, requiredToken float64, tokenSymbol string) (*service.BalanceCheckResult, error)
 
 	// TransferToken / TransferNative sign+broadcast a transfer from a wallet, returning the tx hash. The
-	// adapter loads the wallet by id and derives its key with this network's coin type.
-	TransferToken(ctx context.Context, fromWalletID, fromAddress, toAddress string, amount float64) (string, error)
+	// adapter loads the wallet by id and derives its key with this network's coin type. tokenSymbol picks
+	// the stablecoin (USDT/USDC); TRON ignores it (always USDT).
+	TransferToken(ctx context.Context, fromWalletID, fromAddress, toAddress string, amount float64, tokenSymbol string) (string, error)
 	TransferNative(ctx context.Context, fromWalletID, fromAddress, toAddress string, amountSmallest int64) (string, error)
 
 	// Confirmations returns how many confirmations a tx currently has on this network.

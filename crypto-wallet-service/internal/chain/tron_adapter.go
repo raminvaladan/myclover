@@ -63,11 +63,11 @@ func (a *TronAdapter) Balance(ctx context.Context, address, _ string) (Balance, 
 	}, nil
 }
 
-func (a *TronAdapter) CheckBalance(ctx context.Context, address string, requiredToken float64) (*service.BalanceCheckResult, error) {
+func (a *TronAdapter) CheckBalance(ctx context.Context, address string, requiredToken float64, _ string) (*service.BalanceCheckResult, error) {
 	return a.transfers.CheckBalance(ctx, address, requiredToken)
 }
 
-func (a *TronAdapter) TransferToken(ctx context.Context, fromWalletID, fromAddress, toAddress string, amount float64) (string, error) {
+func (a *TronAdapter) TransferToken(ctx context.Context, fromWalletID, fromAddress, toAddress string, amount float64, _ string) (string, error) {
 	res, err := a.transfers.TransferUSDT(ctx, &service.TransferRequest{
 		FromWalletID:      fromWalletID,
 		FromWalletAddress: fromAddress,

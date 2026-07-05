@@ -1,0 +1,386 @@
+package chain
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"encoding/hex"
+	"fmt"
+	"math/big"
+	"strings"
+	"time"
+
+	"github.com/btcsuite/btcd/btcutil/hdkeychain"
+	"github.com/btcsuite/btcd/chaincfg"
+	ethereum "github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
+	ethcrypto "github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/ethclient"
+	"github.com/google/uuid"
+
+	"github.com/yourusername/crypto-wallet-service/internal/domain"
+	"github.com/yourusername/crypto-wallet-service/internal/service"
+	pkgcrypto "github.com/yourusername/crypto-wallet-service/pkg/crypto"
+	"github.com/yourusername/crypto-wallet-service/pkg/tron"
+	"go.uber.org/zap"
+)
+
+// coinTypeEVM is the BIP44 coin type shared by all EVM chains (Ethereum). Derivation path is
+// m/44'/60'/0'/0/{index}.
+const coinTypeEVM uint32 = 60
+
+// erc20 method selectors (first 4 bytes of keccak256 of the signature).
+var (
+	selBalanceOf = []byte{0x70, 0xa0, 0x82, 0x31} // balanceOf(address)
+	selTransfer  = []byte{0xa9, 0x05, 0x9c, 0xbb} // transfer(address,uint256)
+)
+
+// EVMToken is one token on an EVM chain — a stablecoin (contract + decimals) or the native gas coin.
+type EVMToken struct {
+	Contract common.Address
+	Decimals int
+	IsNative bool
+}
+
+// EVMChain is the metadata an EvmAdapter needs to drive one EVM network. RPC URL is passed separately
+// (from env, kept out of git); everything else comes from the chains/tokens registry.
+type EVMChain struct {
+	Network        string // chains.code (e.g. "bsc_mainnet")
+	ChainID        *big.Int
+	NativeSymbol   string
+	NativeDecimals int
+	Confirmations  int
+	Tokens         map[string]EVMToken // upper-case symbol -> token (USDT/USDC + native)
+}
+
+// walletStore is the persistence EvmAdapter needs (satisfied by postgres.WalletRepository).
+type walletStore interface {
+	Create(ctx context.Context, w *domain.Wallet) error
+	GetByID(ctx context.Context, id string) (*domain.Wallet, error)
+	NextHDIndex(ctx context.Context) (int, error)
+}
+
+// EvmAdapter drives one EVM network (BSC/Base/Arbitrum/Polygon) via go-ethereum. It reuses the shared
+// BIP39 mnemonic + AES-GCM encryption + wallet store; only derivation (coin type 60), address format
+// (0x/keccak), and on-chain calls (JSON-RPC) are EVM-specific.
+type EvmAdapter struct {
+	chain      EVMChain
+	client     *ethclient.Client
+	store      walletStore
+	encKey     string
+	passphrase string
+	logger     *zap.Logger
+}
+
+// NewEvmAdapter dials the RPC endpoint and returns a ready adapter. Dial only validates the URL for HTTP
+// transports (the connection is lazy), so a temporarily-unreachable node still yields an adapter whose
+// per-call errors are handled by callers.
+func NewEvmAdapter(c EVMChain, rpcURL string, store walletStore, encKey, passphrase string, logger *zap.Logger) (*EvmAdapter, error) {
+	client, err := ethclient.Dial(rpcURL)
+	if err != nil {
+		return nil, fmt.Errorf("dial %s (%s): %w", c.Network, rpcURL, err)
+	}
+	return &EvmAdapter{chain: c, client: client, store: store, encKey: encKey, passphrase: passphrase, logger: logger}, nil
+}
+
+func (a *EvmAdapter) Network() string        { return a.chain.Network }
+func (a *EvmAdapter) Family() Family          { return FamilyEVM }
+func (a *EvmAdapter) ConfirmationTarget() int { return a.chain.Confirmations }
+
+// ── wallet creation ─────────────────────────────────────────────────────────
+
+func (a *EvmAdapter) CreateWallet(ctx context.Context, userID string) (*domain.Wallet, error) {
+	return a.mint(ctx, userID)
+}
+
+func (a *EvmAdapter) GenerateLotteryWallet(ctx context.Context, lotteryID string) (*domain.Wallet, error) {
+	// Platform/lottery wallets carry user_id = "" (NULL in DB). lotteryID is only for logging.
+	_ = lotteryID
+	return a.mint(ctx, "")
+}
+
+func (a *EvmAdapter) mint(ctx context.Context, userID string) (*domain.Wallet, error) {
+	if a.store == nil {
+		return nil, fmt.Errorf("database not connected — refusing to create an unsaveable wallet")
+	}
+	mnemonic, err := tron.GenerateMnemonic()
+	if err != nil {
+		return nil, fmt.Errorf("generate mnemonic: %w", err)
+	}
+	idx, err := a.store.NextHDIndex(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("next hd index: %w", err)
+	}
+	seed := tron.MnemonicToSeed(mnemonic, a.passphrase)
+	address, _, err := deriveEVMAddress(seed, uint32(idx))
+	if err != nil {
+		return nil, fmt.Errorf("derive address: %w", err)
+	}
+	enc, err := pkgcrypto.Encrypt(mnemonic, a.encKey)
+	if err != nil {
+		return nil, fmt.Errorf("encrypt mnemonic: %w", err)
+	}
+	now := time.Now().UTC()
+	w := &domain.Wallet{
+		ID:              uuid.New(),
+		UserID:          userID,
+		Network:         a.chain.Network,
+		EncryptedSeed:   enc,
+		HDIndex:         idx,
+		MasterPublicKey: address,
+		CoinType:        coinTypeEVM,
+		IsActive:        true,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}
+	if err := a.store.Create(ctx, w); err != nil {
+		return nil, fmt.Errorf("persist wallet: %w", err)
+	}
+	a.logger.Info("EVM wallet created", zap.String("network", a.chain.Network),
+		zap.String("address", address), zap.Int("hd_index", idx))
+	return w, nil
+}
+
+// ── balances ────────────────────────────────────────────────────────────────
+
+func (a *EvmAdapter) Balance(ctx context.Context, address, tokenSymbol string) (Balance, error) {
+	holder := common.HexToAddress(address)
+
+	nativeWei, err := a.client.BalanceAt(ctx, holder, nil)
+	if err != nil || nativeWei == nil {
+		nativeWei = big.NewInt(0)
+	}
+	nativeSmallest := int64(0)
+	if nativeWei.IsInt64() {
+		nativeSmallest = nativeWei.Int64()
+	}
+
+	sym := a.resolveSymbol(tokenSymbol)
+	tokenFloat := 0.0
+	if tok, ok := a.chain.Tokens[sym]; ok && !tok.IsNative {
+		if raw, err := a.erc20BalanceOf(ctx, tok.Contract, holder); err == nil {
+			tokenFloat = fromSmallest(raw, tok.Decimals)
+		}
+	}
+
+	return Balance{
+		Token:          tokenFloat,
+		TokenSymbol:    sym,
+		Native:         fromSmallest(nativeWei, a.chain.NativeDecimals),
+		NativeSymbol:   a.chain.NativeSymbol,
+		NativeSmallest: nativeSmallest,
+	}, nil
+}
+
+func (a *EvmAdapter) CheckBalance(ctx context.Context, address string, requiredToken float64, tokenSymbol string) (*service.BalanceCheckResult, error) {
+	bal, err := a.Balance(ctx, address, tokenSymbol)
+	if err != nil {
+		return nil, err
+	}
+	minNative := a.minGasNative(ctx)
+	res := &service.BalanceCheckResult{
+		USDTBalance:   bal.Token,
+		TRXBalance:    bal.Native,
+		RequiredUSDT:  requiredToken,
+		RequiredTRX:   minNative,
+		HasEnoughUSDT: bal.Token >= requiredToken,
+		HasEnoughTRX:  bal.Native >= minNative,
+	}
+	if !res.HasEnoughUSDT {
+		res.ShortUSDT = requiredToken - bal.Token
+	}
+	if !res.HasEnoughTRX {
+		res.ShortTRX = minNative - bal.Native
+	}
+	return res, nil
+}
+
+// ── transfers ───────────────────────────────────────────────────────────────
+
+func (a *EvmAdapter) TransferToken(ctx context.Context, fromWalletID, fromAddress, toAddress string, amount float64, tokenSymbol string) (string, error) {
+	sym := a.resolveSymbol(tokenSymbol)
+	tok, ok := a.chain.Tokens[sym]
+	if !ok || tok.IsNative {
+		return "", fmt.Errorf("token %q not configured on %s", sym, a.chain.Network)
+	}
+	priv, err := a.privateKey(ctx, fromWalletID)
+	if err != nil {
+		return "", err
+	}
+	amt := toSmallest(amount, tok.Decimals)
+	data := make([]byte, 0, 4+32+32)
+	data = append(data, selTransfer...)
+	data = append(data, common.LeftPadBytes(common.HexToAddress(toAddress).Bytes(), 32)...)
+	data = append(data, common.LeftPadBytes(amt.Bytes(), 32)...)
+	return a.sendTx(ctx, priv, tok.Contract, big.NewInt(0), data)
+}
+
+func (a *EvmAdapter) TransferNative(ctx context.Context, fromWalletID, fromAddress, toAddress string, amountSmallest int64) (string, error) {
+	priv, err := a.privateKey(ctx, fromWalletID)
+	if err != nil {
+		return "", err
+	}
+	return a.sendTx(ctx, priv, common.HexToAddress(toAddress), big.NewInt(amountSmallest), nil)
+}
+
+func (a *EvmAdapter) Confirmations(ctx context.Context, txHash string) (int64, error) {
+	receipt, err := a.client.TransactionReceipt(ctx, common.HexToHash(txHash))
+	if err != nil || receipt == nil {
+		return 0, nil // pending / not yet mined
+	}
+	latest, err := a.client.BlockNumber(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("block number: %w", err)
+	}
+	conf := int64(latest) - receipt.BlockNumber.Int64()
+	if conf < 0 {
+		conf = 0
+	}
+	return conf, nil
+}
+
+// ── internals ───────────────────────────────────────────────────────────────
+
+// resolveSymbol upper-cases the requested token, defaulting to USDT (then any configured stablecoin).
+func (a *EvmAdapter) resolveSymbol(tokenSymbol string) string {
+	if s := strings.ToUpper(strings.TrimSpace(tokenSymbol)); s != "" {
+		return s
+	}
+	if _, ok := a.chain.Tokens["USDT"]; ok {
+		return "USDT"
+	}
+	for s, tok := range a.chain.Tokens {
+		if !tok.IsNative {
+			return s
+		}
+	}
+	return "USDT"
+}
+
+func (a *EvmAdapter) erc20BalanceOf(ctx context.Context, contract, holder common.Address) (*big.Int, error) {
+	data := make([]byte, 0, 4+32)
+	data = append(data, selBalanceOf...)
+	data = append(data, common.LeftPadBytes(holder.Bytes(), 32)...)
+	out, err := a.client.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: data}, nil)
+	if err != nil {
+		return nil, err
+	}
+	return new(big.Int).SetBytes(out), nil
+}
+
+// minGasNative estimates the native gas needed for one ERC-20 transfer (~65k gas at the current price),
+// with a 2x buffer, so CheckBalance can flag a wallet that can't cover fees. Best-effort.
+func (a *EvmAdapter) minGasNative(ctx context.Context) float64 {
+	gp, err := a.client.SuggestGasPrice(ctx)
+	if err != nil || gp == nil {
+		return 0.005
+	}
+	cost := new(big.Int).Mul(gp, big.NewInt(65000))
+	return fromSmallest(cost, a.chain.NativeDecimals) * 2
+}
+
+func (a *EvmAdapter) privateKey(ctx context.Context, walletID string) (*ecdsa.PrivateKey, error) {
+	w, err := a.store.GetByID(ctx, walletID)
+	if err != nil {
+		return nil, fmt.Errorf("get wallet: %w", err)
+	}
+	mnemonic, err := pkgcrypto.Decrypt(w.EncryptedSeed, a.encKey)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt mnemonic: %w", err)
+	}
+	seed := tron.MnemonicToSeed(mnemonic, a.passphrase)
+	_, privHex, err := deriveEVMAddress(seed, uint32(w.HDIndex))
+	if err != nil {
+		return nil, fmt.Errorf("derive key: %w", err)
+	}
+	privBytes, err := hex.DecodeString(privHex)
+	if err != nil {
+		return nil, fmt.Errorf("decode key: %w", err)
+	}
+	return ethcrypto.ToECDSA(privBytes)
+}
+
+func (a *EvmAdapter) sendTx(ctx context.Context, priv *ecdsa.PrivateKey, to common.Address, value *big.Int, data []byte) (string, error) {
+	from := ethcrypto.PubkeyToAddress(priv.PublicKey)
+	nonce, err := a.client.PendingNonceAt(ctx, from)
+	if err != nil {
+		return "", fmt.Errorf("nonce: %w", err)
+	}
+	gasPrice, err := a.client.SuggestGasPrice(ctx)
+	if err != nil {
+		return "", fmt.Errorf("gas price: %w", err)
+	}
+	gasLimit := uint64(21000)
+	if len(data) > 0 {
+		if est, err := a.client.EstimateGas(ctx, ethereum.CallMsg{From: from, To: &to, Value: value, Data: data}); err == nil {
+			gasLimit = est + est/5 // +20% buffer
+		} else {
+			gasLimit = 120000 // conservative ERC-20 fallback
+		}
+	}
+	tx := types.NewTransaction(nonce, to, value, gasLimit, gasPrice, data)
+	signed, err := types.SignTx(tx, types.LatestSignerForChainID(a.chain.ChainID), priv)
+	if err != nil {
+		return "", fmt.Errorf("sign: %w", err)
+	}
+	if err := a.client.SendTransaction(ctx, signed); err != nil {
+		return "", fmt.Errorf("send: %w", err)
+	}
+	return signed.Hash().Hex(), nil
+}
+
+// deriveEVMAddress derives an EVM (0x) address + hex private key at m/44'/60'/0'/0/{index}.
+func deriveEVMAddress(seed []byte, index uint32) (address, privateKeyHex string, err error) {
+	master, err := hdkeychain.NewMaster(seed, &chaincfg.MainNetParams)
+	if err != nil {
+		return "", "", err
+	}
+	path := []uint32{
+		hdkeychain.HardenedKeyStart + 44,
+		hdkeychain.HardenedKeyStart + coinTypeEVM,
+		hdkeychain.HardenedKeyStart, // account 0'
+		0,                           // change 0
+		index,
+	}
+	key := master
+	for _, step := range path {
+		if key, err = key.Derive(step); err != nil {
+			return "", "", err
+		}
+	}
+	ecPriv, err := key.ECPrivKey()
+	if err != nil {
+		return "", "", err
+	}
+	privBytes := ecPriv.Serialize()
+	ecdsaKey, err := ethcrypto.ToECDSA(privBytes)
+	if err != nil {
+		return "", "", err
+	}
+	return ethcrypto.PubkeyToAddress(ecdsaKey.PublicKey).Hex(), hex.EncodeToString(privBytes), nil
+}
+
+// toSmallest converts a token-unit float to its smallest-unit big.Int given decimals (precision via big.Float).
+func toSmallest(amount float64, decimals int) *big.Int {
+	f := new(big.Float).SetPrec(256).SetFloat64(amount)
+	mult := new(big.Float).SetPrec(256).SetInt(pow10(decimals))
+	f.Mul(f, mult)
+	out, _ := f.Int(nil)
+	return out
+}
+
+// fromSmallest converts a smallest-unit big.Int back to a token-unit float given decimals.
+func fromSmallest(v *big.Int, decimals int) float64 {
+	if v == nil {
+		return 0
+	}
+	f := new(big.Float).SetPrec(256).SetInt(v)
+	div := new(big.Float).SetPrec(256).SetInt(pow10(decimals))
+	f.Quo(f, div)
+	out, _ := f.Float64()
+	return out
+}
+
+func pow10(n int) *big.Int {
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(n)), nil)
+}

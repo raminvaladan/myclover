@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -130,8 +131,9 @@ func main() {
 	workerMgr := service.NewWorkerManager(blockchainService, txService, logger)
 	workerMgr.WithNotificationService(notifSvc)
 
+	var walletRepo *postgres.WalletRepository
 	if db != nil {
-		walletRepo := postgres.NewWalletRepository(db, logger)
+		walletRepo = postgres.NewWalletRepository(db, logger)
 		txRepo := postgres.NewTransactionRepository(db, logger)
 		walletService.WithRepositories(walletRepo, txRepo)
 		txService.WithTxRepository(txRepo)
@@ -150,6 +152,35 @@ func main() {
 	}
 	chainRegistry := chain.NewRegistry()
 	chainRegistry.Register(chain.NewTronAdapter(boundNet, cfg, walletService, blockchainService, logger), true)
+
+	// EVM adapters (Phase 3b): one per ACTIVE EVM chain that also has an RPC endpoint in env
+	// (EVM_RPC_<CODE_UPPER>, e.g. EVM_RPC_BSC_MAINNET). BOTH gates are required — a chain's is_active in
+	// the registry AND its RPC in env — so this loop is a no-op (EVM dormant) until Ramin enables one.
+	if db != nil && walletRepo != nil {
+		evmCtx, evmCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		evmChains, eerr := chain.LoadEVMChains(evmCtx, db)
+		evmCancel()
+		if eerr != nil {
+			logger.Warn("could not load EVM chains", zap.Error(eerr))
+		}
+		for _, ec := range evmChains {
+			envKey := "EVM_RPC_" + strings.ToUpper(ec.Network)
+			rpc := os.Getenv(envKey)
+			if rpc == "" {
+				logger.Warn("EVM chain is active but no RPC configured — skipping (set env to enable)",
+					zap.String("network", ec.Network), zap.String("env", envKey))
+				continue
+			}
+			adapter, aerr := chain.NewEvmAdapter(ec, rpc, walletRepo, cfg.Security.EncryptionKey, cfg.Security.MnemonicPassphrase, logger)
+			if aerr != nil {
+				logger.Error("failed to init EVM adapter", zap.String("network", ec.Network), zap.Error(aerr))
+				continue
+			}
+			chainRegistry.Register(adapter, false)
+			logger.Info("EVM adapter registered", zap.String("network", ec.Network), zap.Int64("chain_id", ec.ChainID.Int64()))
+		}
+	}
+
 	handler.WithChainRegistry(chainRegistry)
 	logger.Info("chain registry initialized", zap.Strings("networks", chainRegistry.Networks()))
 

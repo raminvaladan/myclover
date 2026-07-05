@@ -36,7 +36,7 @@
 |---|-------|--------|
 | 1 | **Foundation** — chain/token registries + backward-compatible schema (TRON-only, zero behavior change) | ✅ **DONE (2026-07-05)** |
 | 2 | **Per-chain plumbing (.NET/DB orchestration)** — every lottery stamped with settlement network+token at creation; per-lottery wallet minted on the lottery's network; `.NET↔Go` network handshake on every wallet-create (Go validates requested vs its bound network); reads expose network+token. | ✅ **DONE (2026-07-05)** |
-| 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | 🔨 in progress — **3a (Go core seam) DONE** |
+| 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | 🔨 in progress — **3a + 3b DONE (Go core + EvmAdapter, dormant)**; 3c (.NET routing) + activation remain |
 | 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | — |
 | 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | — |
 | 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — |
@@ -123,6 +123,35 @@ seed those chains+tokens (is_active=false, USDT/USDC contracts + decimals incl. 
 then **3c** — generalize the Go balance/transfer contract + wire it through .NET (WalletServiceClient network
 params, network-scoped treasury, handler transfer routing). EVM stays dormant (is_active=false, no RPC) until
 Ramin picks testnets/RPC, funds gas wallets, and runs a testnet E2E.
+
+## Phase 3b — what shipped (2026-07-05)
+The **EVM adapter + registry seed**, all EVM DORMANT (is_active=false, no RPC), Go build/vet/test green:
+- Migration `20260705160000_multichain_p3_seed_evm_chains.sql`: seeded **BSC / Base / Arbitrum / Polygon**
+  (mainnet) + their USDT/USDC + native (BNB/ETH/POL) into `chains`/`tokens`, **is_active=false** on the
+  chains. ⚠️ Contract addresses are best-known MAINNET values — **verify each before activation**; decimals
+  are per-chain (BSC USDT/USDC = **18**, others = 6). Base has USDC only (no canonical USDT yet).
+- `internal/chain/evm_adapter.go`: `EvmAdapter` via **go-ethereum** (already a dep) — HD derive at
+  m/44'/60'/0'/0/{index} → 0x address; ERC-20 `balanceOf`/`transfer` (raw selectors); native balance/transfer;
+  legacy tx signed with `LatestSignerForChainID`; nonce/gas via `PendingNonceAt`/`SuggestGasPrice`/
+  `EstimateGas`; `Confirmations` via receipt vs head. Reuses the shared BIP39 mnemonic + AES-GCM encryption
+  + wallet store. Decimals-aware amount conversion via `big.Float` (handles BSC-18).
+- `internal/chain/evm_config.go`: `LoadEVMChains(db)` reads the ACTIVE evm chains + tokens from the registry.
+- `main.go`: for each active EVM chain with an RPC in env (`EVM_RPC_<CODE>`, e.g. `EVM_RPC_BSC_MAINNET`),
+  builds + registers an `EvmAdapter`. **Both gates** (DB is_active AND env RPC) required → dormant until Ramin
+  enables one. Interface + `TronAdapter` gained a `tokenSymbol` arg on `TransferToken`/`CheckBalance` (TRON
+  ignores it, always USDT; EVM uses it to pick USDT/USDC).
+
+**Build gotcha:** go-ethereum's ethclient/core-types pull deps this env's Go proxy 403'd; built with
+`GOPROXY=direct GOSUMDB=off go build -mod=mod` once to populate the cache + go.sum. Plain `go build` works
+after. **A fresh machine may need `GOPROXY=direct` for the first build.**
+
+**Remaining = Phase 3c (.NET routing) + activation:** generalize the Go balance/transfer HTTP contract
+(network + token params, generalized balance shape); wire it through `WalletServiceClient`
+(balance/transfer/check-balance carry network+token); network-scoped treasury (`AdminFinanceService`
+`GetActive(role, network)` + demote by (role,network)); ticket/subscription/draw handlers route transfers by
+the lottery's network; per-network gas strategy. Then Ramin: flip a chain's is_active, set its `EVM_RPC_*`
+env (provider key), fund gas + platform wallets on that chain, run a testnet E2E — **untestable here, so this
+MUST pass a testnet E2E before any mainnet use.**
 
 ## Reference
 Memory `multichain-initiative`. Recon output: workflow `wrjc3kp9p`. Related: `docs/perf-reliability-plan.md`
