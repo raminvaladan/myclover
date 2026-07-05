@@ -361,10 +361,16 @@ func deriveEVMAddress(seed []byte, index uint32) (address, privateKeyHex string,
 }
 
 // toSmallest converts a token-unit float to its smallest-unit big.Int given decimals (precision via big.Float).
+// SetPrec(256).SetFloat64 loads the EXACT binary value of the float64 (e.g. 1.23 is really 1.229999…), so a
+// plain truncation would floor that representation error and UNDERPAY by one unit on non-terminating-binary
+// amounts (1.23 → 1229999 instead of 1230000). Round half-up (amounts are always positive, validated > 0
+// upstream) so the result is the nearest smallest unit — which also matches the TRON money path
+// (pkg/tron/usdt.go rounds via 53-bit big.Float before truncating).
 func toSmallest(amount float64, decimals int) *big.Int {
 	f := new(big.Float).SetPrec(256).SetFloat64(amount)
 	mult := new(big.Float).SetPrec(256).SetInt(pow10(decimals))
 	f.Mul(f, mult)
+	f.Add(f, big.NewFloat(0.5)) // round half-up before truncating
 	out, _ := f.Int(nil)
 	return out
 }

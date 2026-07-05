@@ -181,6 +181,31 @@ func main() {
 		}
 	}
 
+	// Solana adapters (Phase 4): one per ACTIVE Solana cluster that also has an RPC endpoint in env
+	// (SOLANA_RPC_<CODE_UPPER>, e.g. SOLANA_RPC_SOLANA_MAINNET). Same two-gate pattern as EVM — a chain's
+	// is_active in the registry AND its RPC in env — so this loop is a no-op (Solana dormant) until Ramin
+	// enables one, funds the SOL gas + platform wallets on it, and runs a devnet E2E.
+	if db != nil && walletRepo != nil {
+		solCtx, solCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		solChains, serr := chain.LoadSolanaChains(solCtx, db)
+		solCancel()
+		if serr != nil {
+			logger.Warn("could not load Solana chains", zap.Error(serr))
+		}
+		for _, sc := range solChains {
+			envKey := "SOLANA_RPC_" + strings.ToUpper(sc.Network)
+			rpcURL := os.Getenv(envKey)
+			if rpcURL == "" {
+				logger.Warn("Solana chain is active but no RPC configured — skipping (set env to enable)",
+					zap.String("network", sc.Network), zap.String("env", envKey))
+				continue
+			}
+			adapter := chain.NewSolanaAdapter(sc, rpcURL, walletRepo, cfg.Security.EncryptionKey, cfg.Security.MnemonicPassphrase, logger)
+			chainRegistry.Register(adapter, false)
+			logger.Info("Solana adapter registered", zap.String("network", sc.Network))
+		}
+	}
+
 	handler.WithChainRegistry(chainRegistry)
 	logger.Info("chain registry initialized", zap.Strings("networks", chainRegistry.Networks()))
 

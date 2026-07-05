@@ -16,8 +16,9 @@ import (
 type Family string
 
 const (
-	FamilyTron Family = "tron"
-	FamilyEVM  Family = "evm"
+	FamilyTron   Family = "tron"
+	FamilyEVM    Family = "evm"
+	FamilySolana Family = "solana"
 )
 
 // Balance is a wallet's holdings on one network: the stablecoin (in token units) plus the native gas

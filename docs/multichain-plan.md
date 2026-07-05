@@ -5,29 +5,32 @@
 
 ## ▶️ RESUME — next session (start here)
 
-**Where we are (2026-07-05, session 66):** Phases 1, 2, 3a, 3b **and 3c** are **done, committed, and
-pushed**. Working tree clean. All EVM is **dormant** (chains `is_active=false`, no RPC env) — TRON is
-unaffected and everything still runs exactly as before (both builds green). Commits: `38d8cfb` (P1 schema) ·
-`8aab155` (P2 .NET orchestration) · `d25aeca` (P3a Go core) · `db23b15` (P3b EVM adapter) · **`<this>` (P3c
-.NET routing)**.
+**Where we are (2026-07-05, session 67):** Phases 1, 2, 3 (a/b/c) **and 4 (Solana)** are **done, committed,
+and pushed**. Working tree clean. All EVM **and Solana** are **dormant** (chains `is_active=false`, no RPC
+env) — TRON is unaffected and everything still runs exactly as before (both builds green; Go tests incl. the
+Solana derivation vector pass; .NET 0/0). Commits: `38d8cfb` (P1 schema) · `8aab155` (P2 .NET orchestration) ·
+`d25aeca` (P3a Go core) · `db23b15` (P3b EVM adapter) · `87f1ed0` (P3c .NET routing) · **`<this>` (P4 Solana)**.
 
-**Phase 3c is DONE — the whole .NET↔Go money path is now network+token aware (TRON byte-identical).** What
-shipped (see "Phase 3c — what shipped" below): the Go balance/transfer handlers route through the chain
-registry by a `network` field (back-compat TRON JSON keys kept); `WalletServiceClient` threads
-`network`+`token`; `AdminFinanceService` treasury is scoped by `(role, network)`; `DrawService` /
-`TicketPaymentHandler` / `SubscriptionPaymentHandler` resolve treasury by the **lottery's** network, pass
-`network`+`token` to every Go transfer, and use a per-network gas profile (`ChainGas` — TRON keeps its exact
-constants; EVM uses native). The one **optional leftover** is task 5: the EVM **deposit monitor** in Go
-(TRON `AddressMonitor` is TRON-only; EVM deposits need a `FilterLogs` watcher) — needed for users to *fund*
-EVM wallets; can follow activation.
+**Phase 4 is DONE — the Solana rail exists (dormant).** What shipped (see "Phase 4 — what shipped" below): a
+`SolanaAdapter` (ed25519 SLIP-0010 derivation via `solana-go` v1.22.0, SPL `TransferChecked` + idempotent
+recipient-ATA create, native SOL, `finalized`-commitment reads/confirmations) + `LoadSolanaChains` +
+both-gates `main.go` wiring + a `.NET ChainGas` `solana` branch + a dormant seed migration
+(`solana_mainnet`/`solana_devnet`, USDC/USDT mainnet + USDC devnet, `is_active=false`). The derivation is
+unit-proven against the Phantom/solana-keygen vector. **What's left in the whole initiative:** Phase 5 (UX +
+i18n + admin chain pickers) and Phase 6 (hardening: per-chain gas alerts, oracle, rate-limiter, KMS) — plus
+the **optional EVM/Solana deposit monitors** (Go `AddressMonitor` is TRON-only; EVM needs `FilterLogs`,
+Solana needs an SPL-transfer/`getSignaturesForAddress` watcher) so users can *fund* those wallets.
 
-**Next = ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet E2E is mandatory before mainnet:**
-- ⚠️ **Verify each seeded contract address** against the official source (explorer / Circle / Tether).
-- Add a testnet chain row if E2E'ing on testnet (e.g. BSC Testnet) with its testnet USDT/USDC contracts.
-- Set the chain's `is_active=true` in `chains`.
-- Set the RPC env for the wallet service: `EVM_RPC_<CODE>` (e.g. `EVM_RPC_BSC_MAINNET=https://…provider…/<key>`).
-- Fund the platform **gas** + **platform_fee** wallets on that chain; generate a lottery on it; E2E
-  create→publish→buyTicket→draw.
+**Next = ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet/devnet E2E is mandatory before mainnet:**
+- ⚠️ **Verify each seeded contract/mint address** against the official source (explorer / Circle / Tether).
+  For Solana: eyeball USDT mint `Es9v…` on Solscan; there is **no canonical devnet USDT** (test USDC-only on
+  devnet, or mint a synthetic 6-dp SPL token and seed it clearly-labeled).
+- **EVM:** set `is_active=true`, `EVM_RPC_<CODE>` env, fund gas + platform_fee wallets on the chain.
+- **Solana:** set `is_active=true`, `SOLANA_RPC_<CODE>` env (e.g. `SOLANA_RPC_SOLANA_DEVNET`), fund the SOL
+  gas + platform_fee wallets, and ensure the source (treasury/lottery) wallet has an existing, funded token
+  ATA for the mint. Confirm `cfg.Security.MnemonicPassphrase` (affects the Phantom import escape-hatch), then
+  E2E: mint wallet → fund gas → fund USDC → SPL payout to a fresh recipient (creates its ATA) → poll to
+  `finalized` → native SOL transfer. Tune the `ChainGas` `solana` constants after measuring real CU on devnet.
 
 **Also still open:** Ramin owes a **Phase-2 testnet E2E on nile** (create→publish→buyTicket→draw) — should
 behave exactly as before (all `tron_nile`). And the pre-existing pre-launch items (rate-limiter, KMS) are
@@ -71,7 +74,7 @@ build, run once: `GOPROXY=direct GOSUMDB=off go build -mod=mod ./...` in `crypto
 | 1 | **Foundation** — chain/token registries + backward-compatible schema (TRON-only, zero behavior change) | ✅ **DONE (2026-07-05)** |
 | 2 | **Per-chain plumbing (.NET/DB orchestration)** — every lottery stamped with settlement network+token at creation; per-lottery wallet minted on the lottery's network; `.NET↔Go` network handshake on every wallet-create (Go validates requested vs its bound network); reads expose network+token. | ✅ **DONE (2026-07-05)** |
 | 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | ✅ **DONE (2026-07-05)** — 3a (Go core) + 3b (EvmAdapter) + **3c (.NET routing)**; EVM dormant; only optional EVM deposit-monitor + Ramin's activation/testnet-E2E remain |
-| 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | — |
+| 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | ✅ **DONE (2026-07-05)** — SolanaAdapter (ed25519 SLIP-0010, SPL TransferChecked + idempotent ATA, native SOL) via `solana-go` v1.22.0; seed migration (solana_mainnet+devnet, `is_active=false`); .NET ChainGas solana branch; DORMANT; derivation unit-proven; builds green — only Ramin's activation + devnet E2E remain |
 | 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | — |
 | 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — |
 
@@ -224,6 +227,55 @@ treats every non-`tron_*` code as EVM, so **Solana (Phase 4) will need its own `
 platform wallets on that chain (generate them via the admin panel — now stamped with the chain), run a
 create→publish→buyTicket→draw testnet E2E — **untestable here, so this MUST pass a testnet E2E before any
 mainnet use.**
+
+## Phase 4 — what shipped (2026-07-05)
+The **Solana rail**, DORMANT (chains `is_active=false`, no `SOLANA_RPC_*` env), TRON/EVM unaffected (Go
+build/vet/test green incl. a known-vector derivation test; .NET 0/0). Researched + adversarially verified
+via workflows before + after coding (derivation path, `solana-go` API from the vendored source, mint
+addresses, SPL/ATA/rent mechanics; then a 5-dimension correctness review → 2 findings fixed).
+
+- **`internal/chain/solana_adapter.go`** — `SolanaAdapter` via **`github.com/gagliardetto/solana-go` v1.22.0**.
+  Derivation uses solana-go's `PrivateKeyFromMnemonicAtPath(mnemonic, passphrase, m/44'/501'/{hd_index}'/0')`
+  (SLIP-0010 ed25519, the Phantom/solana-keygen standard) over the **same** BIP39 mnemonic + AES-GCM
+  encryption + `walletStore` the EVM adapter uses; address = base58 pubkey. `TransferToken` derives both
+  sides' ATAs, prepends an **idempotent** recipient-ATA create (sender pays rent, no-ops if it exists), and
+  uses `TransferChecked` (mint + decimals verified on-chain); rejects self-transfers. `TransferNative` sends
+  SOL (lamports). `Balance`/`CheckBalance` read SPL via the owner's ATA (missing ATA → 0) + native lamports,
+  all at **`finalized`** commitment. `Confirmations` is commitment-based (only `finalized` → target; reverted
+  `Err` → error; not-yet-seen incl. `rpc.ErrNotFound` → 0, pending). `mint`/`privateKey` derive the SAME
+  address for the same (mnemonic, index) — proven by `solana_adapter_test.go` (canonical vector
+  `abandon…about` → `HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk` at account 0).
+- **`internal/chain/solana_config.go`** — `LoadSolanaChains(db)` (clone of `LoadEVMChains`, `family='solana'`,
+  mint parsed via `PublicKeyFromBase58`, native token = null mint).
+- **`cmd/server/main.go`** — a Solana **both-gates** block after the EVM loop: an adapter per active Solana
+  chain that also has `SOLANA_RPC_<CODE>` in env → no-op until Ramin enables one.
+- **`adapter.go`** — added `FamilySolana`. `SolanaAdapter` satisfies the existing `Adapter` interface (no
+  signature change; native lamports fit the `amountSmallest int64` contract).
+- **`.NET Services/ChainGas.cs`** — a `solana` branch (lamports; `NativePerTransferSmallest`/`BuyerTopupSmallest`
+  = 2_200_000 to cover the ~2_039_280-lamport ATA rent + fee; `MinNativeForPayout = 0`). **Also corrected the
+  EVM branch's `MinNativeForPayout` 0.0005 → 0**: `DrawService` gates on the **RECIPIENT's** native balance,
+  and an EVM/Solana recipient needs no native gas to *receive* a token (the sender pays fees + ATA rent), so a
+  non-zero value would have spuriously deferred every payout to a zero-native winner to a pending claim.
+- **Migration `20260705170000_multichain_p4_seed_solana_chains.sql`** (applied via MCP + saved): `solana_mainnet`
+  + `solana_devnet` (family solana, chain_id null, SOL 9-dp, `is_active=false`); tokens USDC (`EPjF…`) + USDT
+  (`Es9v…`) mainnet, USDC (`4zMM…`) devnet (**no canonical devnet USDT** — omitted on purpose), native SOL.
+  All mints adversarially verified against Circle/Tether + on-chain. Advisors: no new warnings.
+- **go.mod** — `solana-go v1.22.0` added (build needs `GOPROXY=https://proxy.golang.org,direct GOSUMDB=off` in
+  this env; `go mod tidy` can't run because geth's *test* deps 403, but build/vet/test are green). solana-go
+  forces minor upgrades of shared deps (viper 1.18→1.21, `go-bip39` 1.0→1.1) — **verified safe**: go-bip39
+  `NewSeed` is the unchanged spec PBKDF2, so TRON/EVM seed derivation is byte-identical.
+
+**Review findings fixed (this phase):** (1) MEDIUM — the shared `toSmallest` (evm_adapter.go) loaded the exact
+float64 binary error at 256-bit precision then truncated, underpaying non-terminating-binary amounts by one
+smallest unit (1.23 USDT → 1229999) and diverging from TRON → now **rounds half-up** (→ 1230000, TRON-equal;
+locked by `TestToSmallestRounding`). (2) LOW — Solana `Confirmations` propagated `rpc.ErrNotFound` (a
+`value:null` pending response) as a hard error → now maps it to `(0, nil)` like the EVM/TRON siblings.
+
+**Solana specifics to remember:** ed25519 (coin_type 501), base58 addresses, SPL via ATAs (sender creates +
+pays ~0.00204 SOL rent for a missing recipient ATA), USDT/USDC = **6** decimals, SOL = **9** (lamports), no
+linear confirmation count (finality = `finalized` commitment). Solana is a **new `ChainGas` family** — when a
+non-`tron_*`/non-`solana` code appears it still falls to the EVM branch, so any future chain (or Solana tuning)
+needs its own branch.
 
 ## Reference
 Memory `multichain-initiative`. Recon output: workflow `wrjc3kp9p`. Related: `docs/perf-reliability-plan.md`
