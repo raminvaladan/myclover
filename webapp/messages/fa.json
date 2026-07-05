@@ -434,6 +434,10 @@
       "descPlaceholder": "قرعه‌کشی خود را توضیح دهید...",
       "categoryLabel": "دسته",
       "categoryPlaceholder": "انتخاب دسته...",
+      "networkLabel": "شبکه",
+      "tokenLabel": "توکن",
+      "comingSoon": "به‌زودی",
+      "chainLockedNote": "بلیت‌ها و جوایز روی همین شبکه و توکن تسویه می‌شوند. بعد از انتشار قرعه‌کشی قابل تغییر نیست.",
       "next": "ادامه: پیکربندی ←"
     },
     "step2": {

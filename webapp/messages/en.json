@@ -434,6 +434,10 @@
       "descPlaceholder": "Describe your lottery...",
       "categoryLabel": "Category",
       "categoryPlaceholder": "Select category...",
+      "networkLabel": "Network",
+      "tokenLabel": "Token",
+      "comingSoon": "coming soon",
+      "chainLockedNote": "Entries and prizes settle on this network & token. It can't be changed after the lottery is published.",
       "next": "Next: Configure →"
     },
     "step2": {

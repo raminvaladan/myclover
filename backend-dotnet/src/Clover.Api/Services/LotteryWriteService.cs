@@ -28,6 +28,9 @@ public sealed class LotteryWriteService(
     public async Task<string> CreateStep1JsonAsync(string creatorId, CreateLotteryStep1Dto dto, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
+        // Resolve + validate the creator's (network, token) choice against the chains/tokens
+        // registry BEFORE the insert. Omitted → active network + USDT (pre-multichain behavior).
+        var (network, token) = await ResolveNetworkTokenAsync(conn, dto.Network, dto.Token, ct);
         try
         {
             return await conn.ExecuteScalarAsync<string>(new CommandDefinition(
@@ -43,7 +46,7 @@ public sealed class LotteryWriteService(
                     array(select json_array_elements_text(@tagsJson::json))::text[],
                     'draft'::lottery_status, 1, 'time_based'::lottery_type, 0, 1, '[]'::jsonb,
                     10, 10, 80, 10,
-                    active_network_dbvalue(), 'USDT'
+                    @network, @token
                   )
                   returning *
                 )
@@ -57,12 +60,72 @@ public sealed class LotteryWriteService(
                     coverImage = dto.CoverImage,
                     categoryId = dto.CategoryId,
                     tagsJson = JsonSerializer.Serialize(dto.Tags ?? []),
+                    network,
+                    token,
                 }, cancellationToken: ct)) ?? "null";
         }
         catch (PostgresException e)
         {
             throw new BadRequestException(e.MessageText);
         }
+    }
+
+    private sealed record NetTok(string Network, string ActiveNetwork, bool ChainFound, string? Family, bool ChainActive, string? Token);
+
+    /// <summary>
+    /// Resolve + validate a creator-supplied (network, token) against the chains/tokens registry.
+    /// Blank network → the platform's active network; blank token → the network's USDT (else its
+    /// first active stablecoin). Throws <see cref="BadRequestException"/> when the choice can't be
+    /// settled on right now. TRON is single-network by construction (the Go service binds exactly one
+    /// of nile/mainnet = active_network_dbvalue()), so a TRON chain that isn't the active one is
+    /// rejected up front — otherwise the publish-time mint would fail. EVM/Solana are gated purely by
+    /// chains.is_active here (their Go adapter/RPC is the final gate at publish).
+    /// </summary>
+    private static async Task<(string network, string token)> ResolveNetworkTokenAsync(
+        NpgsqlConnection conn, string? reqNetwork, string? reqToken, CancellationToken ct)
+    {
+        var r = await conn.QuerySingleAsync<NetTok>(new CommandDefinition(
+            """
+            with req as (
+              select
+                coalesce(nullif(@network, ''), active_network_dbvalue()) as network,
+                nullif(@token, '') as token_in
+            ),
+            ch as (
+              select c.code, c.family, c.is_active
+              from chains c, req
+              where c.code = req.network
+            ),
+            tok as (
+              select t.symbol
+              from tokens t, req
+              where t.chain_code = req.network
+                and t.is_active and not t.is_native
+                and (req.token_in is null or t.symbol = req.token_in)
+              order by (t.symbol = 'USDT') desc, t.symbol
+              limit 1
+            )
+            select
+              (select network from req)                     as network,
+              active_network_dbvalue()                      as activenetwork,
+              ((select count(*) from ch) > 0)               as chainfound,
+              (select family from ch)                       as family,
+              coalesce((select is_active from ch), false)   as chainactive,
+              (select symbol from tok)                      as token
+            """,
+            new { network = reqNetwork, token = reqToken }, cancellationToken: ct));
+
+        if (!r.ChainFound) throw new BadRequestException($"Unsupported network '{r.Network}'.");
+        if (!r.ChainActive) throw new BadRequestException($"Network '{r.Network}' is not currently available.");
+        // TRON: only the platform's active network is mintable right now.
+        if (r.Family == "tron" && !string.Equals(r.Network, r.ActiveNetwork, StringComparison.Ordinal))
+            throw new BadRequestException($"Network '{r.Network}' is not currently available.");
+        if (string.IsNullOrEmpty(r.Token))
+            throw new BadRequestException(
+                reqToken is { Length: > 0 }
+                    ? $"Token '{reqToken}' is not available on network '{r.Network}'."
+                    : $"No settlement token is available on network '{r.Network}'.");
+        return (r.Network, r.Token);
     }
 
     // PATCH /lottery/creator/:id/step2 → the updated lottery row. Owner-only; validates + normalizes

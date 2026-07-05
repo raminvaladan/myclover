@@ -1,0 +1,193 @@
+/**
+ * MY CLOVER — multi-chain registry (client-safe, no secrets).
+ *
+ * Reads the DB `public.chains` / `public.tokens` registries (public-read RLS + anon grant),
+ * so the SAME rows drive the creator picker, the deposit picker and the admin network page.
+ * This is the multi-chain counterpart to the TRON-only `lib/network.ts` (which stays the
+ * source of truth for the single ACTIVE TRON network + its receipts). Nothing here is
+ * hardcoded per chain — activation is a `chains.is_active` flag flip in the DB.
+ *
+ * KEY VOCABULARY: `chains.code` (e.g. 'tron_nile','bsc_mainnet') is the value stored on
+ * wallets.network / lotteries.network / transactions.network. It is NOT the short
+ * 'nile'/'mainnet' NetworkCode from lib/network.ts — don't conflate the two.
+ */
+
+export type ChainFamily = 'tron' | 'evm' | 'solana'
+export type AddressFormat = 'tron' | 'evm' | 'solana'
+
+export interface Chain {
+  code: string
+  family: ChainFamily
+  display_name: string
+  is_testnet: boolean
+  native_symbol: string
+  native_decimals: number
+  address_format: AddressFormat
+  is_active: boolean
+  sort_order: number
+  explorer_base: string | null
+}
+
+export interface Token {
+  chain_code: string
+  symbol: string
+  contract_address: string | null
+  decimals: number
+  is_native: boolean
+  is_active: boolean
+}
+
+/** The columns a client picker needs — keep in sync with the Supabase select() strings. */
+export const CHAIN_COLUMNS =
+  'code,family,display_name,is_testnet,native_symbol,native_decimals,address_format,is_active,sort_order,explorer_base'
+export const TOKEN_COLUMNS = 'chain_code,symbol,contract_address,decimals,is_native,is_active'
+
+// ── Address-format validation (money-critical: a wrong-network paste loses funds) ──────────
+
+/** base58 alphabet (Bitcoin/TRON/Solana) — no 0 O I l. */
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]+$/
+
+/** Validate a deposit/withdraw address against a chain's address_format. */
+export function isValidAddress(format: AddressFormat, addr: string): boolean {
+  const a = (addr || '').trim()
+  if (!a) return false
+  switch (format) {
+    // TRON base58check, always starts 'T', 34 chars.
+    case 'tron':
+      return a.length === 34 && a.startsWith('T') && BASE58.test(a)
+    // EVM hex, '0x' + 40 hex chars.
+    case 'evm':
+      return /^0x[0-9a-fA-F]{40}$/.test(a)
+    // Solana base58 pubkey, 32–44 chars (no checksum prefix).
+    case 'solana':
+      return a.length >= 32 && a.length <= 44 && BASE58.test(a)
+    default:
+      return false
+  }
+}
+
+/** A short, non-translated technical example of a chain's address shape (for UI hints). */
+export function addressFormatExample(format: AddressFormat): string {
+  switch (format) {
+    case 'tron':
+      return 'T… (34 chars)'
+    case 'evm':
+      return '0x… (42 chars)'
+    case 'solana':
+      return '… (base58, 32–44)'
+    default:
+      return ''
+  }
+}
+
+// ── Explorer URLs (generalized off chains.explorer_base + address_format) ──────────────────
+
+/** Split an explorer_base that may carry a query (Solana devnet: '…/?cluster=devnet'). */
+function splitBase(base: string): { path: string; query: string } {
+  const i = base.indexOf('?')
+  if (i === -1) return { path: base.replace(/\/$/, ''), query: '' }
+  return { path: base.slice(0, i).replace(/\/$/, ''), query: base.slice(i) }
+}
+
+function explorerUrl(chain: Chain | null | undefined, kind: 'tx' | 'address', value: string): string {
+  if (!chain?.explorer_base) return ''
+  const { path, query } = splitBase(chain.explorer_base)
+  switch (chain.address_format) {
+    // Tronscan is a hash-router SPA: https://tronscan.org/#/transaction/<h>
+    case 'tron':
+      return `${path}/#/${kind === 'tx' ? 'transaction' : 'address'}/${value}`
+    // Etherscan-family + Solana explorer both use /tx and /address.
+    case 'evm':
+    case 'solana':
+      return `${path}/${kind}/${value}${query}`
+    default:
+      return ''
+  }
+}
+
+export function explorerTxUrlFor(chain: Chain | null | undefined, hash: string): string {
+  return explorerUrl(chain, 'tx', hash)
+}
+
+export function explorerAddressUrlFor(chain: Chain | null | undefined, address: string): string {
+  return explorerUrl(chain, 'address', address)
+}
+
+// ── Family collapsing (creator picker shows one entry per chain "brand") ────────────────────
+
+/**
+ * One selectable option in the creator picker. The creator picks a chain BRAND (TRON, BSC, …);
+ * the platform's active network within that family is what actually settles. testnet↔mainnet is
+ * a platform-wide switch (see lib/network.ts / /admin/network), NOT a per-lottery creator choice.
+ */
+export interface ChainOption {
+  /** the chains.code that will be sent as `network` (the servable one for the family). */
+  code: string
+  family: ChainFamily
+  displayName: string
+  nativeSymbol: string
+  addressFormat: AddressFormat
+  isTestnet: boolean
+  /** true when a lottery can be created + minted on this chain RIGHT NOW. */
+  selectable: boolean
+}
+
+/**
+ * Is a chain servable *today* — i.e. can the Go wallet service mint on it right now?
+ * TRON is single-network by construction (bound to exactly one of nile/mainnet =
+ * active_network_dbvalue()); the other TRON network is is_active in the registry but NOT
+ * mintable while the service is bound elsewhere. EVM/Solana become servable once Ramin flips
+ * is_active AND sets the RPC env AND restarts Go (the .NET is_active flag is the first gate;
+ * Go's registry is the final one). So: active + (non-TRON, or the active TRON network).
+ */
+export function isServable(chain: Chain, activeNetworkDbValue: string | null | undefined): boolean {
+  if (!chain.is_active) return false
+  if (chain.family === 'tron') return chain.code === activeNetworkDbValue
+  return true
+}
+
+/**
+ * Collapse the raw chain rows into one creator option per family — the servable chain if the
+ * family has one, else the family's mainnet row shown as "coming soon". Sorted by sort_order.
+ */
+export function creatorChainOptions(
+  chains: Chain[],
+  activeNetworkDbValue: string | null | undefined,
+): ChainOption[] {
+  const byFamily = new Map<ChainFamily, Chain[]>()
+  for (const c of [...chains].sort((a, b) => a.sort_order - b.sort_order)) {
+    const arr = byFamily.get(c.family) ?? []
+    arr.push(c)
+    byFamily.set(c.family, arr)
+  }
+
+  const options: ChainOption[] = []
+  for (const [family, rows] of byFamily) {
+    const servable = rows.find(c => isServable(c, activeNetworkDbValue))
+    // Representative for display: the servable chain, else the family's mainnet (non-testnet)
+    // row, else the first row. This keeps two TRON rows (nile/mainnet) as ONE "TRON" option.
+    const rep = servable ?? rows.find(c => !c.is_testnet) ?? rows[0]
+    if (!rep) continue
+    options.push({
+      code: rep.code,
+      family,
+      displayName: rep.display_name,
+      nativeSymbol: rep.native_symbol,
+      addressFormat: rep.address_format,
+      isTestnet: rep.is_testnet,
+      selectable: !!servable,
+    })
+  }
+  return options.sort((a, b) => {
+    // selectable first, then by the representative chain's sort_order via family anchor.
+    if (a.selectable !== b.selectable) return a.selectable ? -1 : 1
+    return 0
+  })
+}
+
+/** Active, non-native (stablecoin) tokens on a chain — what a lottery can settle in. */
+export function settlementTokens(tokens: Token[], chainCode: string): Token[] {
+  return tokens
+    .filter(t => t.chain_code === chainCode && t.is_active && !t.is_native)
+    .sort((a, b) => (a.symbol === 'USDT' ? -1 : b.symbol === 'USDT' ? 1 : a.symbol.localeCompare(b.symbol)))
+}

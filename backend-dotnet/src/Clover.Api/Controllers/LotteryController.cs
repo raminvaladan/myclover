@@ -246,6 +246,12 @@ public sealed class CreateLotteryStep1Dto
     [JsonPropertyName("cover_image")] public string? CoverImage { get; set; }
     [JsonPropertyName("category_id")] public string? CategoryId { get; set; }
     public string[]? Tags { get; set; }
+
+    // Multi-chain: the settlement (network, token) chosen by the creator. Both optional — when
+    // omitted the service falls back to the active network + USDT (byte-identical to pre-multichain
+    // behavior). Validated against the chains/tokens registry in CreateStep1JsonAsync.
+    [JsonPropertyName("network")] public string? Network { get; set; }
+    [JsonPropertyName("token")] public string? Token { get; set; }
 }
 
 /// <summary>PATCH /lottery/creator/:id/step2 body — time-based config.</summary>

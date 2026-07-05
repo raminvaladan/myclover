@@ -4,6 +4,10 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import {
+  type Chain, type Token, CHAIN_COLUMNS, TOKEN_COLUMNS,
+  creatorChainOptions, settlementTokens,
+} from '@/lib/chains'
 import DateTimePicker from './DateTimePicker'
 import LottieIcon from '@/components/LottieIcon'
 
@@ -22,6 +26,11 @@ export default function CreateLotteryPage() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('')
+  const [chains, setChains] = useState<Chain[]>([])
+  const [tokens, setTokens] = useState<Token[]>([])
+  const [activeNet, setActiveNet] = useState<string | null>(null)
+  const [network, setNetwork] = useState('')
+  const [token, setToken] = useState('')
   const [ticketPrice, setTicketPrice] = useState('')
   const [maxTickets, setMaxTickets] = useState('')
   const [endsAt, setEndsAt] = useState('')
@@ -53,7 +62,33 @@ export default function CreateLotteryPage() {
     const supabase = createClient()
     supabase.from('lottery_categories').select('id,name,slug,icon').eq('is_active', true).order('name')
       .then(({ data }) => { if (data) setCategories(data) })
+    // Registry-driven chain + token pickers (public-read RLS). We read ALL chains (not just
+    // is_active) so dormant ones can render as "coming soon"; the active network flag tells us
+    // which TRON network is actually servable right now.
+    supabase.from('chains').select(CHAIN_COLUMNS).order('sort_order')
+      .then(({ data }) => { if (data) setChains(data as Chain[]) })
+    supabase.from('tokens').select(TOKEN_COLUMNS)
+      .then(({ data }) => { if (data) setTokens(data as Token[]) })
+    fetch('/api/active-network').then(r => r.ok ? r.json() : null)
+      .then(j => { if (j?.dbValue) setActiveNet(j.dbValue) })
+      .catch(() => {})
   }, [])
+
+  // Collapse chains into one selectable "brand" per family; default to the first servable one.
+  const chainOptions = creatorChainOptions(chains, activeNet)
+  const tokenOptions = settlementTokens(tokens, network)
+  useEffect(() => {
+    if (network) return
+    const firstSelectable = chainOptions.find(o => o.selectable)
+    if (firstSelectable) setNetwork(firstSelectable.code)
+  }, [chainOptions, network])
+  useEffect(() => {
+    // Keep the token valid for the chosen network; prefer USDT, else the first stablecoin.
+    if (!network) return
+    if (tokenOptions.length && !tokenOptions.some(t => t.symbol === token)) {
+      setToken(tokenOptions[0].symbol)
+    }
+  }, [network, tokenOptions, token])
 
   const apiCall = async (method: string, url: string, body?: object) => {
     const proxyUrl = url.replace('/lottery/', '/api/lottery/')
@@ -79,6 +114,8 @@ export default function CreateLotteryPage() {
         title: title.trim(),
         description: description.trim() || undefined,
         category_id: categoryId || undefined,
+        network: network || undefined,
+        token: token || undefined,
       })
       setLotteryId(data.id)
       setStep(2)
@@ -236,6 +273,33 @@ export default function CreateLotteryPage() {
                 {categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
               </select>
             </div>
+
+            {/* ── Settlement chain + token (registry-driven; one option per chain "brand") ── */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label style={labelStyle}>{t('step1.networkLabel')}</label>
+                <select value={network} onChange={e => setNetwork(e.target.value)}
+                  style={{ ...inputStyle, cursor: 'pointer' }}>
+                  {chainOptions.map(o => (
+                    <option key={o.code} value={o.code} disabled={!o.selectable}>
+                      {o.displayName}{o.selectable ? '' : ` — ${t('step1.comingSoon')}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>{t('step1.tokenLabel')}</label>
+                <select value={token} onChange={e => setToken(e.target.value)}
+                  disabled={tokenOptions.length <= 1}
+                  style={{ ...inputStyle, cursor: tokenOptions.length <= 1 ? 'default' : 'pointer', opacity: tokenOptions.length ? 1 : 0.6 }}>
+                  {tokenOptions.map(t => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
+                </select>
+              </div>
+            </div>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)', marginTop: -8 }}>
+              {t('step1.chainLockedNote')}
+            </p>
+
             <button onClick={handleStep1} disabled={loading} className="w-full py-3 rounded-xl text-sm font-semibold"
               style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
               {loading ? t('saving') : t('step1.next')}
