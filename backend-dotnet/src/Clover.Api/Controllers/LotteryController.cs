@@ -7,6 +7,7 @@ using Clover.Core.Data;
 using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Clover.Api.Controllers;
 
@@ -90,6 +91,8 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     // ── Write / money (guards run before the handler, matching NestJS guard→pipe→handler order) ──
 
     // POST /lottery/:id/tickets (201) — buy a ticket (JWT only). Atomic reserve → pre-check → enqueue.
+    // Rate-limited per user (abuse/DoS guard on the money path).
+    [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
     [HttpPost("{id}/tickets")]
     public async Task<IActionResult> BuyTicket(string id, [FromBody] BuyTicketDto? dto, CancellationToken ct)
         => StatusCode(201, await write.BuyTicketAsync(User.RequireUserId(), id, dto?.ReferralCode, ct));

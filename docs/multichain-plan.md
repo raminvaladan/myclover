@@ -19,9 +19,13 @@ balance + per-chain breakdown; `/admin/network` is a grouped-by-family command c
 All strings localized across 22 locales. Registry-driven off `chains.is_active`, so it lights up automatically
 on activation with zero code change; fully backward-compatible on TRON (single option, unchanged UX).
 
-**➡️ NEXT CODE PHASE = Phase 6 (hardening).** What's left in the whole initiative: Phase 6 — per-chain gas
-alerts + native-token price oracle, reconciliation, optional TRON energy-rental, the **rate-limiter**
-(already pre-launch-pending), KMS — plus the **optional EVM/Solana deposit monitors** (Go `AddressMonitor` is
+**➡️ CURRENT CODE PHASE = Phase 6 (hardening) — IN PROGRESS.** ✅ **Item 1 DONE (session 68): the pre-launch
+rate-limiter** — ASP.NET built-in `RateLimiter` in `Clover.Api` (GlobalLimiter per user-or-IP 60/min + named
+buckets register 5 / login 10 / forgot 3 [per IP] + buyTicket 10 [per user]; NestJS 429 body + Retry-After;
+`Throttle.*` config; `UseRateLimiter` after `UseAuthentication`; 3 in-process tests pass; build 0/0; per-process,
+Garnet-backable via `RedisUrl` if the api scales past fork×1). See memory `launch-throttler-rate-limit`.
+What's left in Phase 6: per-chain gas alerts + native-token price oracle, reconciliation, optional TRON
+energy-rental, KMS — plus the **optional EVM/Solana deposit monitors** (Go `AddressMonitor` is
 TRON-only; EVM needs `FilterLogs`, Solana needs an SPL-transfer/`getSignaturesForAddress` watcher) so users
 can *fund* those wallets, and the **deferred per-chain treasury WRITE-path** (generate/sweep on a chosen
 non-active chain — the DB + `AdminFinanceService` are already `(role,network)`-scoped; only exercisable once a
@@ -157,7 +161,7 @@ build, run once: `GOPROXY=direct GOSUMDB=off go build -mod=mod ./...` in `crypto
 | 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | ✅ **DONE (2026-07-05)** — 3a (Go core) + 3b (EvmAdapter) + **3c (.NET routing)**; EVM dormant; only optional EVM deposit-monitor + Ramin's activation/testnet-E2E remain |
 | 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | ✅ **DONE (2026-07-05)** — SolanaAdapter (ed25519 SLIP-0010, SPL TransferChecked + idempotent ATA, native SOL) via `solana-go` v1.22.0; seed migration (solana_mainnet+devnet, `is_active=false`); .NET ChainGas solana branch; DORMANT; derivation unit-proven; builds green — only Ramin's activation + devnet E2E remain |
 | 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | ✅ **DONE (2026-07-05, session 68)** — creator (chain,token) picker + backend accept/validate; multichain deposit UI (picker+QR+wrong-network warning+format) + eager wallets + unified balance; admin/network grouped-by-family + activate/deactivate; i18n 22 locales; builds green; 4 adversarial-review findings fixed. Per-chain treasury WRITE-path deferred to activation. Registry-driven → lights up on activation |
-| 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — **← NEXT CODE PHASE** |
+| 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | 🚧 **IN PROGRESS** — ✅ rate-limiter DONE (session 68, ASP.NET RateLimiter on auth+buyTicket, tests pass); remaining: gas alerts+oracle, reconciliation, energy-rental, KMS, EVM/Solana deposit monitors |
 
 > **Scope note:** the Go `ChainAdapter`/multi-client refactor moved to **Phase 3** (with EVM). Reading the Go
 > code confirmed the wallet service is **single-network by construction** (binds one `cfg.Tron` at startup), so

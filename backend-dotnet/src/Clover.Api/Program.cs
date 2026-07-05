@@ -107,6 +107,11 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
         policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
 }));
 
+// ── Rate limiting (pre-launch hardening — restores the NestJS throttler on auth + buyTicket) ──
+// Policies are always registered so the [EnableRateLimiting] attributes resolve; enforcement is
+// gated on Throttle.Enabled below (UseRateLimiter).
+builder.Services.AddCloverRateLimiting(clover);
+
 // ── YARP strangler: un-migrated /api/v1/* → live NestJS backend ──────────────
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 
@@ -118,6 +123,9 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseRouting();
 app.UseCors();
 app.UseAuthentication();
+// Rate limiting runs AFTER authentication (so buckets can key by the authenticated user) and before
+// authorization/endpoints (reject over-limit requests early). Off entirely when Throttle.Enabled=false.
+if (clover.Throttle.Enabled) app.UseRateLimiter();
 app.UseAuthorization();
 
 // Liveness probe (not under /api/v1; mirrors the Go service /health).

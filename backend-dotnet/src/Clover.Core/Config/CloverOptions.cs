@@ -64,10 +64,32 @@ public sealed class CloverOptions
         public string ConnectionString { get; set; } = "";
     }
 
+    /// <summary>
+    /// Rate-limit buckets (per <see cref="TtlMs"/> window). Mirrors the limits the NestJS
+    /// <c>@nestjs/throttler</c> enforced before the .NET cutover. <see cref="Enabled"/>=false turns the
+    /// middleware off entirely (dev/tests). Sensitive endpoints get their own tighter buckets on top of
+    /// the global one; auth (anonymous) buckets key by client IP, the rest by the authenticated user.
+    /// </summary>
     public sealed class ThrottleOptions
     {
+        public bool Enabled { get; set; } = true;
+        /// <summary>Global default — max requests per window per user (or per IP when anonymous).</summary>
         public int Limit { get; set; } = 60;
+        /// <summary>Window length in ms, shared by every bucket.</summary>
         public int TtlMs { get; set; } = 60_000;
+        /// <summary>POST /auth/register — per client IP, per window.</summary>
+        public int Register { get; set; } = 5;
+        /// <summary>POST /auth/login — per client IP, per window.</summary>
+        public int Login { get; set; } = 10;
+        /// <summary>POST /auth/forgot-password — per client IP, per window.</summary>
+        public int Forgot { get; set; } = 3;
+        /// <summary>POST /lottery/:id/tickets — per authenticated user, per window.</summary>
+        public int BuyTicket { get; set; } = 10;
+        /// <summary>
+        /// Trust the leftmost X-Forwarded-For hop for the per-IP buckets. Enable ONLY behind a trusted
+        /// reverse proxy / CDN (otherwise a client can spoof the header to dodge per-IP limits).
+        /// </summary>
+        public bool TrustForwardedFor { get; set; } = false;
     }
 
     public sealed class NestOptions
