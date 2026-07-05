@@ -310,6 +310,12 @@
       "depositReceive": "DEPUNERE · PRIMIRE",
       "copy": "Copiați",
       "sendOnly": "Trimiteți doar <b>USDT (TRC-20)</b> sau <b>TRX</b> pe rețeaua <b>TRON</b> la această adresă. Alte active sau rețele pot fi pierdute definitiv.",
+      "comingSoon": "în curând",
+      "acrossChains": "{count} rețele",
+      "addressFormat": "Format adresă: {format}",
+      "wrongNetworkWarning": "Trimiteți doar <b>{token}</b> pe <b>{network}</b> la această adresă. Activele trimise pe orice altă rețea sunt <b>pierdute definitiv</b>.",
+      "preparingAddress": "Se pregătește adresa dumneavoastră…",
+      "balanceBreakdown": "SOLDURI PE REȚEA",
       "activity": "ACTIVITATE",
       "realtime": "timp real",
       "noTransactions": "Încă nicio tranzacție",
@@ -434,6 +440,10 @@
       "descPlaceholder": "Descrieți-vă loteria...",
       "categoryLabel": "Categorie",
       "categoryPlaceholder": "Selectați o categorie...",
+      "networkLabel": "Rețea",
+      "tokenLabel": "Token",
+      "comingSoon": "în curând",
+      "chainLockedNote": "Înscrierile și premiile se decontează pe această rețea și acest token. Nu poate fi modificat după publicarea loteriei.",
       "next": "Înainte: Configurați →"
     },
     "step2": {

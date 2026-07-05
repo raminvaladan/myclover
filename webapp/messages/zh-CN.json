@@ -310,6 +310,12 @@
       "depositReceive": "充值 · 接收",
       "copy": "复制",
       "sendOnly": "仅向此地址发送 <b>TRON</b> 网络上的 <b>USDT (TRC-20)</b> 或 <b>TRX</b>。其他资产或网络可能永久丢失。",
+      "comingSoon": "即将推出",
+      "acrossChains": "{count} 条链",
+      "addressFormat": "地址格式：{format}",
+      "wrongNetworkWarning": "仅向此地址发送 <b>{network}</b> 网络上的 <b>{token}</b>。通过任何其他网络发送的资产将<b>永久丢失</b>。",
+      "preparingAddress": "正在准备您的地址…",
+      "balanceBreakdown": "按链划分的余额",
       "activity": "动态",
       "realtime": "实时",
       "noTransactions": "暂无交易",
@@ -434,6 +440,10 @@
       "descPlaceholder": "描述您的抽奖...",
       "categoryLabel": "类别",
       "categoryPlaceholder": "选择类别...",
+      "networkLabel": "网络",
+      "tokenLabel": "代币",
+      "comingSoon": "即将推出",
+      "chainLockedNote": "参与和奖金将在此网络与代币上结算。抽奖发布后无法更改。",
       "next": "下一步：配置 →"
     },
     "step2": {

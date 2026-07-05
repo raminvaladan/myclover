@@ -310,6 +310,12 @@
       "depositReceive": "PARA YATIR · AL",
       "copy": "Kopyala",
       "sendOnly": "Bu adrese yalnızca <b>TRON</b> ağı üzerinden <b>USDT (TRC-20)</b> veya <b>TRX</b> gönder. Diğer varlıklar veya ağlar kalıcı olarak kaybolabilir.",
+      "comingSoon": "yakında",
+      "acrossChains": "{count} zincir",
+      "addressFormat": "Adres biçimi: {format}",
+      "wrongNetworkWarning": "Bu adrese yalnızca <b>{network}</b> ağı üzerinden <b>{token}</b> gönder. Başka bir ağ üzerinden gönderilen varlıklar <b>kalıcı olarak kaybolur</b>.",
+      "preparingAddress": "Adresin hazırlanıyor…",
+      "balanceBreakdown": "ZİNCİRE GÖRE BAKİYELER",
       "activity": "HAREKETLER",
       "realtime": "gerçek zamanlı",
       "noTransactions": "Henüz işlem yok",
@@ -434,6 +440,10 @@
       "descPlaceholder": "Çekilişini anlat...",
       "categoryLabel": "Kategori",
       "categoryPlaceholder": "Kategori seç...",
+      "networkLabel": "Ağ",
+      "tokenLabel": "Token",
+      "comingSoon": "yakında",
+      "chainLockedNote": "Katılımlar ve ödüller bu ağ ve token üzerinden gerçekleşir. Çekiliş yayınlandıktan sonra değiştirilemez.",
       "next": "İleri: Yapılandır →"
     },
     "step2": {

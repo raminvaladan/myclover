@@ -310,6 +310,12 @@
       "depositReceive": "EINZAHLEN · EMPFANGEN",
       "copy": "Kopieren",
       "sendOnly": "Sende nur <b>USDT (TRC-20)</b> oder <b>TRX</b> im <b>TRON</b>-Netzwerk an diese Adresse. Andere Assets oder Netzwerke gehen möglicherweise dauerhaft verloren.",
+      "comingSoon": "bald verfügbar",
+      "acrossChains": "{count} Chains",
+      "addressFormat": "Adressformat: {format}",
+      "wrongNetworkWarning": "Sende nur <b>{token}</b> im <b>{network}</b>-Netzwerk an diese Adresse. Assets, die über ein anderes Netzwerk gesendet werden, gehen <b>dauerhaft verloren</b>.",
+      "preparingAddress": "Deine Adresse wird vorbereitet…",
+      "balanceBreakdown": "GUTHABEN NACH CHAIN",
       "activity": "AKTIVITÄT",
       "realtime": "Echtzeit",
       "noTransactions": "Noch keine Transaktionen",
@@ -434,6 +440,10 @@
       "descPlaceholder": "Beschreibe deine Lotterie...",
       "categoryLabel": "Kategorie",
       "categoryPlaceholder": "Kategorie wählen...",
+      "networkLabel": "Netzwerk",
+      "tokenLabel": "Token",
+      "comingSoon": "bald verfügbar",
+      "chainLockedNote": "Teilnahmen und Gewinne werden auf diesem Netzwerk & Token abgewickelt. Nach der Veröffentlichung der Lotterie ist eine Änderung nicht mehr möglich.",
       "next": "Weiter: Konfigurieren →"
     },
     "step2": {

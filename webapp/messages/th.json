@@ -310,6 +310,12 @@
       "depositReceive": "ฝาก · รับ",
       "copy": "คัดลอก",
       "sendOnly": "ส่งเฉพาะ <b>USDT (TRC-20)</b> หรือ <b>TRX</b> บนเครือข่าย <b>TRON</b> มายังที่อยู่นี้เท่านั้น สินทรัพย์หรือเครือข่ายอื่นอาจสูญหายอย่างถาวร",
+      "comingSoon": "เร็ว ๆ นี้",
+      "acrossChains": "{count} เชน",
+      "addressFormat": "รูปแบบที่อยู่: {format}",
+      "wrongNetworkWarning": "ส่งเฉพาะ <b>{token}</b> บน <b>{network}</b> มายังที่อยู่นี้เท่านั้น สินทรัพย์ที่ส่งบนเครือข่ายอื่นจะ<b>สูญหายอย่างถาวร</b>",
+      "preparingAddress": "กำลังเตรียมที่อยู่ของคุณ…",
+      "balanceBreakdown": "ยอดคงเหลือแยกตามเชน",
       "activity": "กิจกรรม",
       "realtime": "เรียลไทม์",
       "noTransactions": "ยังไม่มีธุรกรรม",
@@ -434,6 +440,10 @@
       "descPlaceholder": "อธิบายลอตเตอรีของคุณ...",
       "categoryLabel": "หมวดหมู่",
       "categoryPlaceholder": "เลือกหมวดหมู่...",
+      "networkLabel": "เครือข่าย",
+      "tokenLabel": "โทเคน",
+      "comingSoon": "เร็ว ๆ นี้",
+      "chainLockedNote": "การเข้าร่วมและรางวัลจะชำระบนเครือข่ายและโทเคนนี้ ไม่สามารถเปลี่ยนได้หลังจากเผยแพร่ลอตเตอรีแล้ว",
       "next": "ถัดไป: ตั้งค่า →"
     },
     "step2": {

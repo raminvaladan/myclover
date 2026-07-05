@@ -310,6 +310,12 @@
       "depositReceive": "إيداع · استلام",
       "copy": "نسخ",
       "sendOnly": "أرسل فقط <b>USDT (TRC-20)</b> أو <b>TRX</b> على شبكة <b>TRON</b> إلى هذا العنوان. قد تُفقد الأصول أو الشبكات الأخرى نهائيًا.",
+      "comingSoon": "قريبًا",
+      "acrossChains": "{count} شبكات",
+      "addressFormat": "تنسيق العنوان: {format}",
+      "wrongNetworkWarning": "أرسل <b>{token}</b> فقط على شبكة <b>{network}</b> إلى هذا العنوان. الأصول المُرسَلة على أي شبكة أخرى <b>تُفقد نهائيًا</b>.",
+      "preparingAddress": "جارٍ تحضير عنوانك…",
+      "balanceBreakdown": "الأرصدة حسب الشبكة",
       "activity": "النشاط",
       "realtime": "لحظي",
       "noTransactions": "لا توجد معاملات بعد",
@@ -434,6 +440,10 @@
       "descPlaceholder": "صِف يانصيبك...",
       "categoryLabel": "الفئة",
       "categoryPlaceholder": "اختر الفئة...",
+      "networkLabel": "الشبكة",
+      "tokenLabel": "الرمز",
+      "comingSoon": "قريبًا",
+      "chainLockedNote": "تتم تسوية المشاركات والجوائز على هذه الشبكة وهذا الرمز. لا يمكن تغييرهما بعد نشر اليانصيب.",
       "next": "التالي: الإعداد →"
     },
     "step2": {

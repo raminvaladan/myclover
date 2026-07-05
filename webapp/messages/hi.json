@@ -310,6 +310,12 @@
       "depositReceive": "जमा · प्राप्त करें",
       "copy": "कॉपी करें",
       "sendOnly": "इस पते पर केवल <b>TRON</b> नेटवर्क पर <b>USDT (TRC-20)</b> या <b>TRX</b> भेजें। अन्य संपत्तियां या नेटवर्क स्थायी रूप से खो सकते हैं।",
+      "comingSoon": "जल्द आ रहा है",
+      "acrossChains": "{count} चेन",
+      "addressFormat": "पता प्रारूप: {format}",
+      "wrongNetworkWarning": "इस पते पर केवल <b>{token}</b> को <b>{network}</b> पर भेजें। किसी भी अन्य नेटवर्क पर भेजी गई संपत्तियां <b>स्थायी रूप से खो जाती हैं</b>।",
+      "preparingAddress": "आपका पता तैयार किया जा रहा है…",
+      "balanceBreakdown": "चेन के अनुसार बैलेंस",
       "activity": "गतिविधि",
       "realtime": "वास्तविक समय",
       "noTransactions": "अभी तक कोई लेनदेन नहीं",
@@ -434,6 +440,10 @@
       "descPlaceholder": "अपनी लॉटरी का वर्णन करें...",
       "categoryLabel": "श्रेणी",
       "categoryPlaceholder": "श्रेणी चुनें...",
+      "networkLabel": "नेटवर्क",
+      "tokenLabel": "टोकन",
+      "comingSoon": "जल्द आ रहा है",
+      "chainLockedNote": "प्रविष्टियां और इनाम इसी नेटवर्क और टोकन पर निपटाए जाते हैं। लॉटरी प्रकाशित होने के बाद इसे बदला नहीं जा सकता।",
       "next": "आगे: कॉन्फ़िगर करें →"
     },
     "step2": {

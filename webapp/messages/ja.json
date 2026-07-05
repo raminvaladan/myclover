@@ -310,6 +310,12 @@
       "depositReceive": "入金 · 受け取り",
       "copy": "コピー",
       "sendOnly": "このアドレスには <b>TRON</b> ネットワーク上の <b>USDT (TRC-20)</b> または <b>TRX</b> のみを送信してください。他の資産やネットワークは永久に失われる可能性があります。",
+      "comingSoon": "近日公開",
+      "acrossChains": "{count} チェーン",
+      "addressFormat": "アドレス形式：{format}",
+      "wrongNetworkWarning": "このアドレスには <b>{network}</b> 上の <b>{token}</b> のみを送信してください。他のネットワークで送信された資産は<b>永久に失われます</b>。",
+      "preparingAddress": "アドレスを準備しています…",
+      "balanceBreakdown": "チェーン別の残高",
       "activity": "アクティビティ",
       "realtime": "リアルタイム",
       "noTransactions": "取引はまだありません",
@@ -434,6 +440,10 @@
       "descPlaceholder": "抽選について説明してください...",
       "categoryLabel": "カテゴリ",
       "categoryPlaceholder": "カテゴリを選択...",
+      "networkLabel": "ネットワーク",
+      "tokenLabel": "トークン",
+      "comingSoon": "近日公開",
+      "chainLockedNote": "参加と賞金はこのネットワークとトークンで決済されます。抽選の公開後は変更できません。",
       "next": "次へ：設定 →"
     },
     "step2": {

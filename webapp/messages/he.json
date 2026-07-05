@@ -310,6 +310,12 @@
       "depositReceive": "הפקדה · קבלה",
       "copy": "העתקה",
       "sendOnly": "שלחו רק <b>USDT (TRC-20)</b> או <b>TRX</b> ברשת <b>TRON</b> לכתובת זו. נכסים או רשתות אחרים עלולים לאבד לצמיתות.",
+      "comingSoon": "בקרוב",
+      "acrossChains": "{count} רשתות",
+      "addressFormat": "פורמט הכתובת: {format}",
+      "wrongNetworkWarning": "שלחו רק <b>{token}</b> ברשת <b>{network}</b> לכתובת זו. נכסים שנשלחו בכל רשת אחרת <b>יאבדו לצמיתות</b>.",
+      "preparingAddress": "מכינים את הכתובת שלכם…",
+      "balanceBreakdown": "יתרות לפי רשת",
       "activity": "פעילות",
       "realtime": "בזמן אמת",
       "noTransactions": "אין עסקאות עדיין",
@@ -434,6 +440,10 @@
       "descPlaceholder": "תארו את ההגרלה שלכם...",
       "categoryLabel": "קטגוריה",
       "categoryPlaceholder": "בחרו קטגוריה...",
+      "networkLabel": "רשת",
+      "tokenLabel": "מטבע",
+      "comingSoon": "בקרוב",
+      "chainLockedNote": "ההשתתפויות והפרסים מסולקים ברשת ובמטבע אלה. לא ניתן לשנות זאת לאחר פרסום ההגרלה.",
       "next": "הבא: הגדרה →"
     },
     "step2": {
