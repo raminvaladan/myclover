@@ -36,7 +36,7 @@
 |---|-------|--------|
 | 1 | **Foundation** — chain/token registries + backward-compatible schema (TRON-only, zero behavior change) | ✅ **DONE (2026-07-05)** |
 | 2 | **Per-chain plumbing (.NET/DB orchestration)** — every lottery stamped with settlement network+token at creation; per-lottery wallet minted on the lottery's network; `.NET↔Go` network handshake on every wallet-create (Go validates requested vs its bound network); reads expose network+token. | ✅ **DONE (2026-07-05)** |
-| 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | — |
+| 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | 🔨 in progress — **3a (Go core seam) DONE** |
 | 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | — |
 | 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | — |
 | 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — |
@@ -107,6 +107,22 @@ The out-of-sync network flag was fixed: `platform_settings.current_network` flip
 `active_network_dbvalue()` now returns `tron_nile` — matching all 92 wallets + data. The Go service will bind to
 nile on next restart. (Phase-1 backfill had already used each row's real wallet network, not the flag, so no data
 was mislabeled.)
+
+## Phase 3a — what shipped (2026-07-05)
+The Go multi-chain **core seam**, TRON-only, zero behavior change (Go build/vet/test green):
+- New `internal/chain` package: `Adapter` interface (Network/Family/CreateWallet/GenerateLotteryWallet/
+  Balance/CheckBalance/TransferToken/TransferNative/Confirmations/ConfirmationTarget) + `Registry`
+  (network code → adapter, one default = bound network) + `TronAdapter` that **delegates to the existing
+  TRON services** (so the battle-tested money path is untouched — the adapter adds no on-chain logic).
+- `main.go` builds the registry with the TRON adapter for the bound network; `CreateWallet` handler now
+  resolves the adapter by `req.Network` (empty → default) and mints through it (with a fallback to the
+  direct TRON path if the registry isn't wired).
+
+**Remaining in Phase 3:** `EvmAdapter` (go-ethereum — already a dependency) for BSC/Base/Arbitrum/Polygon;
+seed those chains+tokens (is_active=false, USDT/USDC contracts + decimals incl. BSC-18); EVM deposit monitor;
+then **3c** — generalize the Go balance/transfer contract + wire it through .NET (WalletServiceClient network
+params, network-scoped treasury, handler transfer routing). EVM stays dormant (is_active=false, no RPC) until
+Ramin picks testnets/RPC, funds gas wallets, and runs a testnet E2E.
 
 ## Reference
 Memory `multichain-initiative`. Recon output: workflow `wrjc3kp9p`. Related: `docs/perf-reliability-plan.md`

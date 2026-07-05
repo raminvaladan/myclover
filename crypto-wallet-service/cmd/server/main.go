@@ -15,6 +15,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/yourusername/crypto-wallet-service/internal/api/handlers"
 	"github.com/yourusername/crypto-wallet-service/internal/api/router"
+	"github.com/yourusername/crypto-wallet-service/internal/chain"
 	"github.com/yourusername/crypto-wallet-service/internal/config"
 	"github.com/yourusername/crypto-wallet-service/internal/repository/postgres"
 	"github.com/yourusername/crypto-wallet-service/internal/service"
@@ -140,6 +141,17 @@ func main() {
 
 	handler := handlers.NewAuthHandler(cfg, walletService, txService, blockchainService, logger)
 	handler.WithNotificationService(notifSvc)
+
+	// Multi-chain registry (Phase 3 seam): register the TRON adapter for the bound network. Handlers
+	// resolve the adapter by the request's network; EVM/Solana adapters register here as they come online.
+	boundNet := "tron_nile"
+	if cfg.Tron.Network == "mainnet" {
+		boundNet = "tron_mainnet"
+	}
+	chainRegistry := chain.NewRegistry()
+	chainRegistry.Register(chain.NewTronAdapter(boundNet, cfg, walletService, blockchainService, logger), true)
+	handler.WithChainRegistry(chainRegistry)
+	logger.Info("chain registry initialized", zap.Strings("networks", chainRegistry.Networks()))
 
 	// Fail-safe network guard (network switcher): the service binds to cfg.Tron.Network at
 	// startup; if an admin flips the active network while it runs, the guard detects the

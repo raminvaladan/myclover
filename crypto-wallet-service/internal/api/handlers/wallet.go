@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/yourusername/crypto-wallet-service/internal/chain"
 	"github.com/yourusername/crypto-wallet-service/internal/config"
 	"github.com/yourusername/crypto-wallet-service/internal/service"
 	"go.uber.org/zap"
@@ -18,6 +19,7 @@ type AuthHandler struct {
 	blockchain      *service.BlockchainService
 	transferService *service.TransferService
 	notifSvc        *service.NotificationService
+	registry        *chain.Registry
 	logger          *zap.Logger
 }
 
@@ -40,6 +42,13 @@ func NewAuthHandler(
 
 func (h *AuthHandler) WithNotificationService(notifSvc *service.NotificationService) *AuthHandler {
 	h.notifSvc = notifSvc
+	return h
+}
+
+// WithChainRegistry wires the multi-chain adapter registry used to route wallet creation (and, as more
+// networks come online, balance/transfer) by the request's network.
+func (h *AuthHandler) WithChainRegistry(reg *chain.Registry) *AuthHandler {
+	h.registry = reg
 	return h
 }
 
@@ -75,7 +84,20 @@ func (h *AuthHandler) CreateWallet(c *gin.Context) {
 	var wallet interface{}
 	var err error
 
-	if entityType == "lottery" {
+	// Route to the chain adapter for the requested network (empty → the bound/default network). Falls
+	// back to the TRON services directly if the registry isn't wired.
+	if h.registry != nil {
+		adapter, ok := h.registry.Get(req.Network)
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "network not supported: " + req.Network})
+			return
+		}
+		if entityType == "lottery" {
+			wallet, err = adapter.GenerateLotteryWallet(c.Request.Context(), entityID)
+		} else {
+			wallet, err = adapter.CreateWallet(c.Request.Context(), entityID)
+		}
+	} else if entityType == "lottery" {
 		// lottery wallet — بدون ذخیره در wallets table (foreign key مشکل داره)
 		wallet, err = h.walletService.GenerateLotteryWallet(c.Request.Context(), entityID, req.Network)
 	} else {
