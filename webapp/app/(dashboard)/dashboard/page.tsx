@@ -12,13 +12,18 @@ import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
 import { networkFromDbValue } from '@/lib/network'
+import {
+  type Chain, type Token, CHAIN_COLUMNS, TOKEN_COLUMNS,
+  isServable, creatorChainOptions, settlementTokens, addressFormatExample,
+} from '@/lib/chains'
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
 
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number; display_name: string | null; bio: string | null; avatar_url: string | null; username_changed_at: string | null; created_at: string; followers_count: number; following_count: number; creator_verified_at: string | null }
 interface Wallet { deposit_address: string; network: string }
-interface OnChainBalance { usdt_balance: number; trx_balance: number }
+// Per-chain balance: the settlement stablecoin (token) + the native gas coin on one network.
+interface ChainBalance { network: string; token: number; tokenSymbol: string; native: number; nativeSymbol: string }
 interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
@@ -150,10 +155,18 @@ export default function DashboardPage() {
     if (t && ['overview', 'wallet', 'lotteries', 'tickets', 'account', 'manage', 'create'].includes(t)) setTab(t)
   }, [])
   const [profile, setProfile] = useState<UserProfile | null>(null)
-  const [wallet, setWallet] = useState<Wallet | null>(null)
-  // latest wallet address for the realtime handler closure (avoids re-subscribing)
-  const walletAddrRef = useRef<string | null>(null)
-  const [onChainBalance, setOnChainBalance] = useState<OnChainBalance | null>(null)
+  // Multi-chain: a user can hold one wallet per network (eager-minted on every servable chain).
+  const [wallets, setWallets] = useState<Wallet[]>([])
+  const [chains, setChains] = useState<Chain[]>([])
+  const [tokens, setTokens] = useState<Token[]>([])
+  const [activeNet, setActiveNet] = useState<string | null>(null)
+  const [depositChain, setDepositChain] = useState('')
+  // per-network balances (settlement token + native gas), keyed by chains.code
+  const [balances, setBalances] = useState<Record<string, ChainBalance>>({})
+  // latest wallets/registry for the realtime handler closure (avoids re-subscribing)
+  const walletsRef = useRef<Wallet[]>([])
+  const chainsRef = useRef<Chain[]>([])
+  const tokensRef = useRef<Token[]>([])
   const [trxTransactions, setTrxTransactions] = useState<TRXTransaction[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
@@ -183,6 +196,28 @@ export default function DashboardPage() {
   // Pro/subscription status for the Overview membership card
   const [subStatus, setSubStatus] = useState<{ is_pro: boolean; subscription: { expires_at: string } | null; lottery_count_this_month: number; lottery_limit: number | null; lotteries_remaining: number | null } | null>(null)
 
+  // Fetch each wallet's on-chain balance (settlement token + native gas) from the Go service.
+  // network+token are passed so the Go registry routes to the right chain adapter; the TRON
+  // path is byte-identical to before (defaults to USDT/TRX).
+  const loadBalances = useCallback(async (ws: Wallet[], chainList: Chain[], tokenList: Token[], fresh = false) => {
+    const entries = await Promise.all(ws.map(async (w) => {
+      const chain = chainList.find(c => c.code === w.network)
+      const sym = settlementTokens(tokenList, w.network)[0]?.symbol ?? 'USDT'
+      const qs = new URLSearchParams({ address: w.deposit_address, network: w.network, token: sym })
+      if (fresh) qs.set('refresh', '1')
+      const d = await fetch(`/api/balance?${qs}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      const cb: ChainBalance = {
+        network: w.network,
+        token: Number(d?.token_balance ?? d?.usdt_balance ?? 0),
+        tokenSymbol: (d?.token_symbol as string) ?? sym,
+        native: Number(d?.native_balance ?? d?.trx_balance ?? 0),
+        nativeSymbol: (d?.native_symbol as string) ?? chain?.native_symbol ?? 'TRX',
+      }
+      return [w.network, cb] as const
+    }))
+    setBalances(Object.fromEntries(entries))
+  }, [])
+
   const loadData = useCallback(async () => {
     const supabase = createClient()
     const { data: { user: authUser } } = await supabase.auth.getUser()
@@ -194,29 +229,55 @@ export default function DashboardPage() {
     // the flag can't be read, so a glitch never hides the user's history.
     const activeNetDb: string | null = await fetch('/api/active-network')
       .then(r => r.json()).then(d => (d?.dbValue as string) ?? null).catch(() => null)
+    setActiveNet(activeNetDb)
     let txQuery = supabase
       .from('transactions')
       .select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network')
       .eq('user_id', authUser.id)
     if (activeNetDb) txQuery = txQuery.eq('network', activeNetDb)
-    const [{ data: userData }, { data: walletData }, { data: txData }, { data: ticketRows }] = await Promise.all([
+    const [{ data: userData }, { data: walletRows }, { data: txData }, { data: ticketRows }, { data: chainRows }, { data: tokenRows }] = await Promise.all([
       supabase.from('users').select('username,email,referral_code,role,points,total_referrals,display_name,bio,avatar_url,username_changed_at,created_at,followers_count,following_count,creator_verified_at').eq('id', authUser.id).single(),
-      supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true).maybeSingle(),
+      supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true),
       txQuery.order('created_at', { ascending: false }).limit(20),
       supabase.from('lottery_tickets').select('lottery_id').eq('user_id', authUser.id),
+      supabase.from('chains').select(CHAIN_COLUMNS).order('sort_order'),
+      supabase.from('tokens').select(TOKEN_COLUMNS),
     ])
     setProfile(userData)
-    setWallet(walletData)
-    walletAddrRef.current = walletData?.deposit_address ?? null
+    const chainList = (chainRows ?? []) as Chain[]
+    const tokenList = (tokenRows ?? []) as Token[]
+    setChains(chainList); chainsRef.current = chainList
+    setTokens(tokenList); tokensRef.current = tokenList
     setTransactions(txData ?? [])
     setOwnedLotteryIds(new Set((ticketRows ?? []).map((t: { lottery_id: string }) => t.lottery_id)))
-    if (walletData?.deposit_address) {
-      const addr = walletData.deposit_address
-      fetch(`/api/balance?address=${addr}`).then(r => r.json()).then(setOnChainBalance).catch(() => {})
-      fetch(`/api/trx-transactions?address=${addr}`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
+
+    // Eager multi-chain wallets: ensure the user holds a wallet on every SERVABLE chain
+    // (idempotent, best-effort). Today only the active TRON network is servable, so existing
+    // users get a no-op; when Ramin activates a chain it fills in on the next load.
+    let ws = (walletRows ?? []) as Wallet[]
+    const have = new Set(ws.map(w => w.network))
+    const missing = chainList.filter(c => isServable(c, activeNetDb) && !have.has(c.code))
+    if (missing.length) {
+      await Promise.all(missing.map(c =>
+        fetch('/api/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ network: c.code }) }).catch(() => {})
+      ))
+      const { data: reload } = await supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true)
+      ws = (reload ?? ws) as Wallet[]
+    }
+    setWallets(ws); walletsRef.current = ws
+    // Default the deposit picker to the active-network wallet; never override a live selection.
+    setDepositChain(prev => prev || (ws.find(w => w.network === activeNetDb)?.network ?? ws[0]?.network ?? activeNetDb ?? ''))
+
+    loadBalances(ws, chainList, tokenList)
+    // Gas history is a TRON deposit-monitor feature — show it for the active TRON wallet.
+    const tronW = ws.find(w => w.network === activeNetDb) ?? ws.find(w => chainList.find(c => c.code === w.network)?.family === 'tron')
+    if (tronW) {
+      fetch(`/api/trx-transactions?address=${tronW.deposit_address}`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
+    } else {
+      setTrxTransactions([])
     }
     setLoading(false)
-  }, [router])
+  }, [router, loadBalances])
 
   useEffect(() => { loadData() }, [loadData])
 
@@ -229,15 +290,17 @@ export default function DashboardPage() {
         setTransactions(prev => [p.new as Transaction, ...prev].slice(0, 20))
         // A new tx (deposit / prize / purchase / withdrawal) changes the balance — pull a
         // FRESH on-chain balance immediately (bypassing the cache) so a user waiting for
-        // e.g. a deposit to land never sees a stale number.
-        const addr = walletAddrRef.current
-        if (addr) {
-          fetch(`/api/balance?address=${addr}&refresh=1`).then(r => r.json()).then(setOnChainBalance).catch(() => {})
-          fetch(`/api/trx-transactions?address=${addr}&refresh=1`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
+        // e.g. a deposit to land never sees a stale number. Refresh every chain wallet's
+        // balance (cheap — one per network) + the TRON gas feed.
+        const ws = walletsRef.current
+        if (ws.length) {
+          loadBalances(ws, chainsRef.current, tokensRef.current, true)
+          const tronW = ws.find(w => chainsRef.current.find(c => c.code === w.network)?.family === 'tron')
+          if (tronW) fetch(`/api/trx-transactions?address=${tronW.deposit_address}&refresh=1`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
         }
       }).subscribe()
     return () => { supabase.removeChannel(ch2) }
-  }, [authUserId])
+  }, [authUserId, loadBalances])
 
   // tickets feed the Overview KPIs/claims too, so load on overview as well as the tickets tab
   useEffect(() => {
@@ -320,7 +383,21 @@ export default function DashboardPage() {
     setBuyingId(lotteryId); setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
     try { const res = await fetch(`/api/lottery/${lotteryId}/tickets`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const data = await res.json(); if (!res.ok) throw new Error(data.message || t('buy.failed')); setBuySuccess(prev => ({ ...prev, [lotteryId]: true })); setOwnedLotteryIds(prev => new Set(prev).add(lotteryId)); setTimeout(() => setBuySuccess(prev => ({ ...prev, [lotteryId]: false })), 3000); loadData() } catch (e: unknown) { setBuyErrors(prev => ({ ...prev, [lotteryId]: (e as Error).message })) } finally { setBuyingId(null); setConfirmBuy(null) }
   }
-  const copyAddress = () => { if (!wallet?.deposit_address) return; navigator.clipboard.writeText(wallet.deposit_address); setCopied(true); setTimeout(() => setCopied(false), 2000) }
+  // ── Multi-chain derived wallet/balance values ──────────────────────────────
+  // primary = the active-network (TRON) wallet: drives the gas row + withdraw (TRON-only for v1).
+  const primaryWallet = wallets.find(w => w.network === activeNet) ?? wallets[0] ?? null
+  const primaryBalance = primaryWallet ? balances[primaryWallet.network] : undefined
+  // deposit picker state (one option per chain "brand"; inactive render "coming soon").
+  const depositOptions = creatorChainOptions(chains, activeNet)
+  const depositWallet = wallets.find(w => w.network === depositChain) ?? null
+  const depositMeta = chains.find(c => c.code === depositChain) ?? null
+  const depositTokens = settlementTokens(tokens, depositChain)
+  const depositTokenLabel = depositTokens.map(t => t.symbol).join(' / ') || 'USDT'
+  // unified balance across every chain (stablecoins are $-pegged, so summing is a real total).
+  const balancesLoaded = Object.keys(balances).length > 0
+  const totalStable = Object.values(balances).reduce((s, b) => s + b.token, 0)
+
+  const copyAddress = (addr?: string) => { const a = addr ?? primaryWallet?.deposit_address; if (!a) return; navigator.clipboard.writeText(a); setCopied(true); setTimeout(() => setCopied(false), 2000) }
 
   const fmt = (sun: number) => sun === 0 ? '0.00' : (sun / 1_000_000).toFixed(2)
   const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
@@ -438,7 +515,7 @@ export default function DashboardPage() {
             {/* ── KPI row ── */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {[
-                { label: t('kpi.balance'), value: onChainBalance ? onChainBalance.usdt_balance.toFixed(2) : '—', sub: t('kpi.balanceSub'), icon: 'usdt.png', lottie: '', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('wallet') },
+                { label: t('kpi.balance'), value: balancesLoaded ? totalStable.toFixed(2) : '—', sub: t('kpi.balanceSub'), icon: 'usdt.png', lottie: '', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('wallet') },
                 { label: t('kpi.inPlay'), value: String(liveCount), sub: liveCount === 1 ? t('kpi.inPlayOne') : t('kpi.inPlayOther'), icon: 'ticket.png', lottie: '/lottie/buy_ticket.json', tint: 'rgba(46,107,80,0.1)', gold: false, go: () => setTab('tickets') },
                 { label: t('kpi.totalWon'), value: fmt(wonSun), sub: t('kpi.totalWonSub', { count: wonCount }), icon: 'trophy.png', lottie: '/lottie/premium1.json', tint: 'rgba(199,146,38,0.12)', gold: true, go: () => setTab('tickets') },
                 { label: t('kpi.points'), value: String(profile?.points ?? 0), sub: overviewTier.cur.name, icon: 'gem.png', lottie: '/lottie/Star.json', tint: 'rgba(199,146,38,0.12)', gold: false, go: () => setTab('account') },
@@ -677,20 +754,22 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   </div>
-                  <span className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>USDT · TRC-20</span>
+                  <span className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>
+                    {wallets.length > 1 ? t('wallet.acrossChains', { count: wallets.length }) : (primaryBalance?.tokenSymbol ?? 'USDT')}
+                  </span>
                 </div>
 
                 <div className="flex items-end gap-2 mb-1">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/icons/usdt.png" alt="" width={30} height={30} style={{ display: 'block', marginBottom: 7 }} />
-                  <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{onChainBalance !== null ? onChainBalance.usdt_balance.toFixed(2) : '—'}</span>
-                  <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>USDT</span>
+                  <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{balancesLoaded ? totalStable.toFixed(2) : '—'}</span>
+                  <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>{primaryBalance?.tokenSymbol ?? 'USDT'}</span>
                 </div>
                 <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>{t('wallet.available')}</p>
 
                 <div className="h-px my-5" style={{ background: 'rgba(255,255,255,0.12)' }} />
 
-                {wallet ? (
+                {primaryWallet ? (
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 38, height: 38, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)' }}>
@@ -699,16 +778,16 @@ export default function DashboardPage() {
                       </span>
                       <div>
                         <p className="text-sm font-semibold tabular-nums" style={{ color: '#fff' }}>
-                          {onChainBalance ? onChainBalance.trx_balance.toFixed(2) : '0.00'}
-                          <span className="text-xs font-normal ml-1" style={{ color: 'rgba(255,255,255,0.55)' }}>TRX</span>
+                          {primaryBalance ? primaryBalance.native.toFixed(2) : '0.00'}
+                          <span className="text-xs font-normal ml-1" style={{ color: 'rgba(255,255,255,0.55)' }}>{primaryBalance?.nativeSymbol ?? 'TRX'}</span>
                         </p>
-                        <p className="text-[11px]" style={{ color: onChainBalance && onChainBalance.trx_balance < 10 ? '#ffc2b8' : 'rgba(255,255,255,0.5)' }}>
-                          {onChainBalance && onChainBalance.trx_balance < 10 ? t('wallet.lowGas') : t('wallet.gasFor')}
+                        <p className="text-[11px]" style={{ color: primaryBalance && primaryBalance.native < 10 ? '#ffc2b8' : 'rgba(255,255,255,0.5)' }}>
+                          {primaryBalance && primaryBalance.native < 10 ? t('wallet.lowGas') : t('wallet.gasFor')}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <button onClick={copyAddress} className="px-3.5 py-2 rounded-xl text-xs font-semibold"
+                      <button onClick={() => copyAddress(primaryWallet.deposit_address)} className="px-3.5 py-2 rounded-xl text-xs font-semibold"
                         style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', color: '#fff', cursor: 'pointer' }}>
                         {copied ? t('wallet.copied') : t('wallet.copyAddress')}
                       </button>
@@ -728,32 +807,77 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {wallet && (
+            {primaryWallet && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                {/* ── LEFT: receive + withdraw ── */}
+                {/* ── LEFT: receive + per-chain balances ── */}
                 <div className="lg:col-span-5 space-y-5">
                   <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                    <div className="flex items-center justify-between mb-4">
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.depositReceive')}</p>
-                      <span className="text-[11px] px-2 py-0.5 rounded-md" style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.18)' }}>TRON Nile</span>
+                    <div className="flex items-center justify-between mb-4 gap-3">
+                      <p className="text-xs font-semibold flex-shrink-0" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.depositReceive')}</p>
+                      {/* Chain picker — one option per chain "brand"; dormant chains show "coming soon". */}
+                      <select value={depositChain} onChange={e => setDepositChain(e.target.value)}
+                        className="text-[11px] rounded-md px-2 py-1"
+                        style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer', maxWidth: 200 }}>
+                        {depositOptions.map(o => (
+                          <option key={o.code} value={o.code} disabled={!o.selectable}>
+                            {o.displayName}{o.selectable ? '' : ` — ${t('wallet.comingSoon')}`}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <div className="flex justify-center mb-4">
-                      <div style={{ background: '#fff', padding: 14, borderRadius: 18, border: '1px solid var(--border)', boxShadow: '0 10px 26px -16px rgba(0,0,0,0.3)' }}>
-                        <QRCodeSVG value={wallet.deposit_address} size={150} level="M" fgColor="#1C3F2A" bgColor="#ffffff" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-                      <span className="text-xs font-mono flex-1 truncate" title={wallet.deposit_address}>{wallet.deposit_address}</span>
-                      <button onClick={copyAddress} className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0 font-medium"
-                        style={{ background: copied ? 'rgba(46,107,80,0.15)' : 'var(--accent)', color: copied ? 'var(--success)' : '#fff', border: `1px solid ${copied ? 'rgba(46,107,80,0.3)' : 'var(--accent)'}`, cursor: 'pointer' }}>
-                        {copied ? '✓' : t('wallet.copy')}
-                      </button>
-                    </div>
-                    <div className="flex items-start gap-2 mt-3 rounded-xl px-3 py-2.5" style={{ background: 'rgba(199,146,38,0.06)', border: '1px solid rgba(199,146,38,0.18)' }}>
-                      <span className="text-sm leading-none mt-0.5">🛡️</span>
-                      <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                        {t.rich('wallet.sendOnly', { b: (c) => <b style={{ color: 'var(--text-primary)' }}>{c}</b> })}
-                      </p>
+                    {depositWallet ? (
+                      <>
+                        <div className="flex justify-center mb-4">
+                          <div style={{ background: '#fff', padding: 14, borderRadius: 18, border: '1px solid var(--border)', boxShadow: '0 10px 26px -16px rgba(0,0,0,0.3)' }}>
+                            <QRCodeSVG value={depositWallet.deposit_address} size={150} level="M" fgColor="#1C3F2A" bgColor="#ffffff" />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                          <span className="text-xs font-mono flex-1 truncate" title={depositWallet.deposit_address}>{depositWallet.deposit_address}</span>
+                          <button onClick={() => copyAddress(depositWallet.deposit_address)} className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0 font-medium"
+                            style={{ background: copied ? 'rgba(46,107,80,0.15)' : 'var(--accent)', color: copied ? 'var(--success)' : '#fff', border: `1px solid ${copied ? 'rgba(46,107,80,0.3)' : 'var(--accent)'}`, cursor: 'pointer' }}>
+                            {copied ? '✓' : t('wallet.copy')}
+                          </button>
+                        </div>
+                        {depositMeta && (
+                          <p className="text-[10px] font-mono mt-1.5 px-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                            {t('wallet.addressFormat', { format: addressFormatExample(depositMeta.address_format) })}
+                          </p>
+                        )}
+                        {/* MONEY-CRITICAL: a deposit on the wrong network is unrecoverable. */}
+                        <div className="flex items-start gap-2 mt-3 rounded-xl px-3 py-2.5" style={{ background: 'rgba(192,73,47,0.07)', border: '1px solid rgba(192,73,47,0.22)' }}>
+                          <span className="text-sm leading-none mt-0.5">⚠️</span>
+                          <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                            {t.rich('wallet.wrongNetworkWarning', {
+                              token: depositTokenLabel,
+                              network: depositMeta?.display_name ?? '',
+                              b: (c) => <b style={{ color: 'var(--error)' }}>{c}</b>,
+                            })}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-center py-8" style={{ color: 'var(--text-secondary)' }}>{t('wallet.preparingAddress')}</p>
+                    )}
+                  </div>
+
+                  {/* Unified balance breakdown — one row per chain wallet (token + native gas). */}
+                  <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.balanceBreakdown')}</p>
+                    <div className="space-y-2">
+                      {wallets.map(w => {
+                        const b = balances[w.network]
+                        const meta = chains.find(c => c.code === w.network)
+                        return (
+                          <div key={w.network} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                            <span className="text-xs font-medium truncate">{meta?.display_name ?? w.network}</span>
+                            <div className="text-right flex-shrink-0">
+                              <p className="text-sm font-semibold tabular-nums">{b ? b.token.toFixed(2) : '—'} <span className="text-[11px] font-normal" style={{ color: 'var(--text-secondary)' }}>{b?.tokenSymbol ?? 'USDT'}</span></p>
+                              <p className="text-[10px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>{b ? b.native.toFixed(2) : '0.00'} {b?.nativeSymbol ?? meta?.native_symbol ?? 'TRX'}</p>
+                            </div>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1049,7 +1173,7 @@ export default function DashboardPage() {
         )}
 
         {tab === 'account' && profile && (
-          <AccountTab profile={profile} hasWallet={!!wallet} onUpdated={loadData} isPro={!!subStatus?.is_pro} />
+          <AccountTab profile={profile} hasWallet={wallets.length > 0} onUpdated={loadData} isPro={!!subStatus?.is_pro} />
         )}
 
         {tab === 'create' && isCreator && (
@@ -1130,9 +1254,9 @@ export default function DashboardPage() {
       {withdrawOpen && (
         <WithdrawModal
           onClose={() => setWithdrawOpen(false)}
-          walletAddress={wallet?.deposit_address ?? ''}
-          usdtBalance={onChainBalance?.usdt_balance ?? 0}
-          trxBalance={onChainBalance?.trx_balance ?? 0}
+          walletAddress={primaryWallet?.deposit_address ?? ''}
+          usdtBalance={primaryBalance?.token ?? 0}
+          trxBalance={primaryBalance?.native ?? 0}
           onResult={handleWithdrawResult}
         />
       )}

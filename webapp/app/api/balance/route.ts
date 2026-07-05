@@ -5,25 +5,46 @@ import { createTtlCache } from '@/lib/ttl-cache'
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
-type Balance = { usdt_balance: number; trx_balance: number }
+// Generalized multi-chain balance: the settlement token + native gas coin, PLUS the legacy TRON
+// keys (usdt_balance/trx_balance) so older callers keep working. The Go endpoint routes by the
+// optional network+token query (registry adapter); omitted => the bound TRON network + USDT.
+type Balance = {
+  usdt_balance: number; trx_balance: number
+  token_balance: number; token_symbol: string
+  native_balance: number; native_symbol: string
+}
 
-// Balances are per-address, so the cache is shared across every user who looks at the
-// same wallet. A short TTL keeps idle/polling reads cheap; the dashboard passes
-// ?refresh=1 the instant a balance-changing tx is detected so a waiting user never sees
-// a stale number (see dashboard realtime handler).
+// Balances are per-(address, network, token), so the cache key includes all three. A short TTL
+// keeps idle/polling reads cheap; the dashboard passes ?refresh=1 the instant a balance-changing
+// tx is detected so a waiting user never sees a stale number (see dashboard realtime handler).
 const cache = createTtlCache<Balance>(10_000)
 
-async function fetchBalance(address: string): Promise<Balance> {
+const EMPTY = (token = 'USDT', native = 'TRX'): Balance => ({
+  usdt_balance: 0, trx_balance: 0, token_balance: 0, token_symbol: token, native_balance: 0, native_symbol: native,
+})
+
+async function fetchBalance(address: string, network: string | null, token: string | null): Promise<Balance> {
   try {
+    const qs = new URLSearchParams()
+    if (network) qs.set('network', network)
+    if (token) qs.set('token', token)
+    const suffix = qs.toString() ? `?${qs}` : ''
     const res = await fetch(
-      `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`,
+      `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance${suffix}`,
       { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(6000) }
     )
-    if (!res.ok) return { usdt_balance: 0, trx_balance: 0 }
-    const data = await res.json()
-    return { usdt_balance: Number(data?.usdt_balance ?? 0), trx_balance: Number(data?.trx_balance ?? 0) }
+    if (!res.ok) return EMPTY(token ?? 'USDT')
+    const d = await res.json()
+    return {
+      usdt_balance: Number(d?.usdt_balance ?? 0),
+      trx_balance: Number(d?.trx_balance ?? 0),
+      token_balance: Number(d?.token_balance ?? d?.usdt_balance ?? 0),
+      token_symbol: String(d?.token_symbol ?? token ?? 'USDT'),
+      native_balance: Number(d?.native_balance ?? d?.trx_balance ?? 0),
+      native_symbol: String(d?.native_symbol ?? 'TRX'),
+    }
   } catch {
-    return { usdt_balance: 0, trx_balance: 0 }
+    return EMPTY(token ?? 'USDT')
   }
 }
 
@@ -34,9 +55,12 @@ export async function GET(req: NextRequest) {
 
   const address = req.nextUrl.searchParams.get('address')
   if (!address) return NextResponse.json({ error: 'address required' }, { status: 400 })
+  const network = req.nextUrl.searchParams.get('network')
+  const token = req.nextUrl.searchParams.get('token')
 
   const fresh = req.nextUrl.searchParams.get('refresh') === '1'
-  const data = await cache.get(address, () => fetchBalance(address), fresh)
+  const key = `${address}|${network ?? ''}|${token ?? ''}`
+  const data = await cache.get(key, () => fetchBalance(address, network, token), fresh)
   // no-store: the browser always asks us, and the server-side cache above does the
   // real work — so ?refresh=1 is honoured immediately and never served a stale CDN copy.
   return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } })

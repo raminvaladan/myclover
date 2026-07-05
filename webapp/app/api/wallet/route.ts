@@ -1,23 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
-export async function POST(_req: NextRequest) {
+export async function POST(req: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  // چک کن wallet قبلاً هست
-  const { data: existing } = await supabase
+  // Multi-chain: mint the user's wallet on a specific network (chains.code). When omitted the Go
+  // service uses its bound network (TRON) — back-compatible with the pre-multichain single wallet.
+  const body = await req.json().catch(() => ({}))
+  const network = typeof body?.network === 'string' && body.network.trim() ? body.network.trim() : null
+
+  // Idempotent: return the existing wallet on this (user, network) if present. The Go handler has
+  // no ON CONFLICT, so pre-checking here avoids hitting the wallets (user_id, network) unique index.
+  let q = supabase
     .from('wallets')
     .select('id, deposit_address, network')
     .eq('user_id', user.id)
     .eq('is_active', true)
-    .maybeSingle()
+  if (network) q = q.eq('network', network)
+  const { data: existing } = await q.maybeSingle()
 
   if (existing) return NextResponse.json(existing)
 
-  // از Go wallet service بساز
+  // از Go wallet service بساز (adapter routes by network; coin_type is TRON-legacy and ignored by
+  // the EVM/Solana adapters, which derive with their own coin type 60 / 501).
   const walletUrl = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
   try {
     const res = await fetch(`${walletUrl}/api/v1/wallets`, {
@@ -27,7 +35,7 @@ export async function POST(_req: NextRequest) {
         'X-User-ID': user.id,
         'X-Internal-Key': process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026',
       },
-      body: JSON.stringify({ coin_type: 195 }),
+      body: JSON.stringify({ coin_type: 195, network: network ?? '' }),
     })
 
     if (!res.ok) {
