@@ -31,7 +31,6 @@ public sealed class DrawService(
     ILogger<DrawService> logger,
     DrawLock drawLock)
 {
-    private const long TrxPerTransfer = 5_000_000; // 5 TRX in sun
     private const string SystemUserId = "00000000-0000-0000-0000-000000000001";
     private readonly CloverOptions _cfg = options.Value;
 
@@ -105,7 +104,8 @@ public sealed class DrawService(
                    lottery_wallet_id as LotteryWalletId, winner_count as WinnerCount,
                    winners_config::text as WinnersConfigJson, total_collected as TotalCollected,
                    winners_percent as WinnersPercent, platform_fee_percent as PlatformFeePercent,
-                   creator_fee_percent as CreatorFeePercent, creator_id as CreatorId
+                   creator_fee_percent as CreatorFeePercent, creator_id as CreatorId,
+                   network as Network, token as Token
             from lotteries where id = @id::uuid
             """,
             new { id = lotteryId }, cancellationToken: ct));
@@ -200,21 +200,25 @@ public sealed class DrawService(
             }
         }
 
-        // Resolve treasury wallets from the registry; fall back to env for back-compat.
-        var gasWallet = await GetActiveWalletAsync("gas", ct);
-        var feeWallet = await GetActiveWalletAsync("platform_fee", ct);
-        var gasWalletId = gasWallet?.WalletId ?? _cfg.PlatformFeeWalletId;
-        var gasWalletAddress = gasWallet?.Address ?? _cfg.PlatformFeeWalletAddress;
-        var feeWalletId = feeWallet?.WalletId ?? _cfg.PlatformFeeWalletId;
-        var feeWalletAddress = feeWallet?.Address ?? _cfg.PlatformFeeWalletAddress;
-        logger.LogInformation("Treasury → gas: {Gas} | fee: {Fee}", gasWalletAddress, feeWalletAddress);
+        // Resolve treasury wallets scoped to the LOTTERY's settlement network + its per-network gas
+        // strategy. The env fallback wallet is a TRON wallet, so it only applies to TRON-family networks.
+        var gas = ChainGas.For(lottery.Network);
+        var gasWallet = await GetActiveWalletAsync("gas", lottery.Network, ct);
+        var feeWallet = await GetActiveWalletAsync("platform_fee", lottery.Network, ct);
+        var envGasId = gas.IsTron ? _cfg.PlatformFeeWalletId : null;
+        var envGasAddr = gas.IsTron ? _cfg.PlatformFeeWalletAddress : null;
+        var gasWalletId = gasWallet?.WalletId ?? envGasId;
+        var gasWalletAddress = gasWallet?.Address ?? envGasAddr;
+        var feeWalletId = feeWallet?.WalletId ?? envGasId;
+        var feeWalletAddress = feeWallet?.Address ?? envGasAddr;
+        logger.LogInformation("Treasury ({Network}) → gas: {Gas} | fee: {Fee}", lottery.Network, gasWalletAddress, feeWalletAddress);
 
         var lotteryWalletId = lottery.LotteryWalletId!.Value.ToString();
         var lotteryWalletAddress = lottery.LotteryWalletAddress!;
 
-        // TRX gas to fund the lottery wallet's outgoing transfers.
+        // Native gas to fund the lottery wallet's outgoing transfers (TRX on TRON, native coin on EVM).
         var totalTransfers = drawResult.Winners.Count + 2;
-        var trxNeeded = TrxPerTransfer * totalTransfers;
+        var trxNeeded = gas.NativePerTransferSmallest * totalTransfers;
         try
         {
             await wallet.TreasuryPostAsync("/transfer/trx", new
@@ -223,13 +227,14 @@ public sealed class DrawService(
                 from_wallet_address = gasWalletAddress,
                 to_address = lotteryWalletAddress,
                 amount_sun = trxNeeded,
+                network = lottery.Network,
             }, ct);
-            logger.LogInformation("TRX fee transfer ✓");
+            logger.LogInformation("Native gas transfer ✓");
             await Task.Delay(3000, ct);
         }
         catch (Exception e)
         {
-            logger.LogError("TRX fee transfer failed: {Message}", e.Message);
+            logger.LogError("Native gas transfer failed: {Message}", e.Message);
             await conn.ExecuteAsync(new CommandDefinition(
                 "update lotteries set status = 'active'::lottery_status where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
             throw new BadRequestException($"Cannot fund lottery wallet with TRX: {e.Message}");
@@ -271,6 +276,7 @@ public sealed class DrawService(
                     PrizeSun: prizeSun, TxType: "prize",
                     Note: $"🏆 Prize #{winner.Place} ({percent}%) — {lottery.Title}",
                     LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
+                    Network: lottery.Network, Token: lottery.Token,
                     WinnerPlace: winner.Place, WinnerPool: winner.Pool, WinnerPercent: percent,
                     TicketId: winner.TicketId, DrawSeed: drawResult.Seed), ct);
 
@@ -295,19 +301,27 @@ public sealed class DrawService(
             }
         }
 
-        // ── platform fee ──
-        try
+        // ── platform fee ── (skip if no fee wallet on this network — e.g. an EVM chain not yet funded)
+        if (!string.IsNullOrEmpty(feeWalletAddress))
         {
-            var pfWalletId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
-                "select id from wallets where deposit_address = @addr", new { addr = feeWalletAddress }, cancellationToken: ct));
-            await PayRecipientAsync(conn, new PayOpts(
-                UserId: SystemUserId, WalletId: pfWalletId?.ToString() ?? feeWalletId, WalletAddress: feeWalletAddress,
-                PrizeSun: platformFeeSun, TxType: "platform_fee",
-                Note: $"Platform fee ({lottery.PlatformFeePercent}%) — {lottery.Title}",
-                LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress), ct);
-            logger.LogInformation("Platform fee: {Usdt} USDT ✓", platformFeeSun / 1e6);
+            try
+            {
+                var pfWalletId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+                    "select id from wallets where deposit_address = @addr", new { addr = feeWalletAddress }, cancellationToken: ct));
+                await PayRecipientAsync(conn, new PayOpts(
+                    UserId: SystemUserId, WalletId: pfWalletId?.ToString() ?? feeWalletId!, WalletAddress: feeWalletAddress,
+                    PrizeSun: platformFeeSun, TxType: "platform_fee",
+                    Note: $"Platform fee ({lottery.PlatformFeePercent}%) — {lottery.Title}",
+                    LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
+                    Network: lottery.Network, Token: lottery.Token), ct);
+                logger.LogInformation("Platform fee: {Usdt} USDT ✓", platformFeeSun / 1e6);
+            }
+            catch (Exception e) { logger.LogError("Platform fee failed: {Message}", e.Message); }
         }
-        catch (Exception e) { logger.LogError("Platform fee failed: {Message}", e.Message); }
+        else
+        {
+            logger.LogWarning("Platform fee skipped — no active platform_fee wallet on {Network}", lottery.Network);
+        }
 
         // ── creator fee ──
         try
@@ -321,7 +335,8 @@ public sealed class DrawService(
                     UserId: lottery.CreatorId.ToString(), WalletId: cw.Value.Id.ToString(), WalletAddress: cw.Value.DepositAddress,
                     PrizeSun: creatorFeeSun, TxType: "creator_fee",
                     Note: $"Creator fee ({lottery.CreatorFeePercent}%) — {lottery.Title}",
-                    LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress), ct);
+                    LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
+                    Network: lottery.Network, Token: lottery.Token), ct);
                 logger.LogInformation("Creator fee: {Usdt} USDT ✓", creatorFeeSun / 1e6);
                 await notifications.NotifyCreatorEarningsAsync(lottery.CreatorId.ToString(), lottery.Title, lotteryId, creatorFeeSun / 1e6, ct);
             }
@@ -390,12 +405,13 @@ public sealed class DrawService(
             if (feeTx is not null) return new PayResult("already_paid", TxHash: feeTx.Value.TxHash);
         }
 
-        const int minTrx = 3;
-        var trxBalance = await GetTrxBalanceAsync(o.WalletAddress, ct);
+        // Per-network minimum native-gas balance before we attempt a payout (TRON: 3 TRX, unchanged).
+        var minTrx = ChainGas.For(o.Network).MinNativeForPayout;
+        var trxBalance = await GetTrxBalanceAsync(o.WalletAddress, o.Network, ct);
 
         if (trxBalance < minTrx && o.TxType == "prize")
         {
-            logger.LogInformation("{Note} — insufficient TRX ({Trx}), creating pending claim", o.Note, trxBalance);
+            logger.LogInformation("{Note} — insufficient gas ({Trx}), creating pending claim", o.Note, trxBalance);
             // Prize-only branch → TicketId is always set (the winner loop passes winner.ticket_id).
             var winnerId = await UpsertWinnerReturningIdAsync(conn, o.LotteryId, o.UserId, o.TicketId!, o.WinnerPlace!.Value,
                 o.PrizeSun, o.WinnerPercent ?? 0, o.WinnerPool, o.DrawSeed, ct);
@@ -419,6 +435,8 @@ public sealed class DrawService(
             from_wallet_address = o.LotteryWalletAddress,
             to_address = o.WalletAddress,
             amount_usdt = o.PrizeSun / 1e6,
+            network = o.Network,
+            token = o.Token,
         }, ct);
 
         if (o.TxType == "prize")
@@ -445,7 +463,7 @@ public sealed class DrawService(
             cancellationToken: ct));
 
         await Task.Delay(2000, ct);
-        var trxAfter = await GetTrxBalanceAsync(o.WalletAddress, ct);
+        var trxAfter = await GetTrxBalanceAsync(o.WalletAddress, o.Network, ct);
         var trxFee = trxBefore - trxAfter;
         if (trxFee > 0.01 && trxFee < 50)
         {
@@ -544,19 +562,19 @@ public sealed class DrawService(
         catch { /* best-effort (NestJS ignores the RPC error) */ }
     }
 
-    private async Task<(string WalletId, string Address)?> GetActiveWalletAsync(string role, CancellationToken ct)
+    private async Task<(string WalletId, string Address)?> GetActiveWalletAsync(string role, string network, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
         var row = await conn.QuerySingleOrDefaultAsync<(Guid? WalletId, string? Address)?>(new CommandDefinition(
-            "select wallet_id, address from platform_wallets where role = @role and is_active = true",
-            new { role }, cancellationToken: ct));
+            "select wallet_id, address from platform_wallets where role = @role and network = @network and is_active = true",
+            new { role, network }, cancellationToken: ct));
         if (row is null || row.Value.WalletId is null || string.IsNullOrEmpty(row.Value.Address)) return null;
         return (row.Value.WalletId.Value.ToString(), row.Value.Address!);
     }
 
-    /// <summary>TRX balance of an address (degrades to 0 on any wallet-service failure).</summary>
-    private async Task<double> GetTrxBalanceAsync(string address, CancellationToken ct)
-        => (await wallet.GetTreasuryBalanceAsync(address, ct)).Trx;
+    /// <summary>Native-gas balance of an address on a network (degrades to 0 on any wallet-service failure).</summary>
+    private async Task<double> GetTrxBalanceAsync(string address, string network, CancellationToken ct)
+        => (await wallet.GetTreasuryBalanceAsync(address, network, ct)).Trx;
 
     // ── provably-fair draw (crypto) ──
 
@@ -656,7 +674,8 @@ public sealed class DrawService(
     private sealed record LotteryRow(
         string Status, string Title, string? LotteryWalletAddress, Guid? LotteryWalletId,
         int WinnerCount, string? WinnersConfigJson, long TotalCollected,
-        int WinnersPercent, int PlatformFeePercent, int CreatorFeePercent, Guid CreatorId);
+        int WinnersPercent, int PlatformFeePercent, int CreatorFeePercent, Guid CreatorId,
+        string Network, string Token);
 
     private sealed record Participant(string UserId, string TicketId, int Points);
     private sealed record DrawWinner(string UserId, string TicketId, int Place, string Pool);
@@ -665,6 +684,7 @@ public sealed class DrawService(
     private sealed record PayOpts(
         string UserId, string WalletId, string WalletAddress, long PrizeSun, string TxType,
         string Note, string LotteryId, string LotteryWalletId, string LotteryWalletAddress,
+        string Network, string Token,
         int? WinnerPlace = null, string? WinnerPool = null, int? WinnerPercent = null,
         string? TicketId = null, string? DrawSeed = null);
 

@@ -30,22 +30,28 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     // ── generate a new platform-owned wallet, registered active for `role` ─────
     public async Task<object> GenerateWalletAsync(string role, string? label, string adminId, CancellationToken ct = default)
     {
+        await using var conn = await db.OpenAsync(ct);
+        // Generate on the platform's active network. platform_wallets are scoped by (role, network) — the
+        // unique index is on (role, network) WHERE is_active — so each chain owns its own gas /
+        // platform_fee wallet. For TRON-only operation this is always tron_nile (unchanged behavior).
+        var network = await ActiveNetworkAsync(conn, ct);
+
         // Minted as a "lottery-type" wallet so Go stores it with user_id = NULL (the system user already
         // owns the gas wallet, and `wallets` is UNIQUE on (user_id, network)). The encrypted seed stays
-        // inside the Go service; the platform wallet is tracked by this registry, not by user_id.
-        var minted = await wallet.GeneratePlatformWalletAsync(role, null, ct);
+        // inside the Go service; the platform wallet is tracked by this registry, not by user_id. The
+        // network is sent to Go's mint (its resolveNetwork guard requires it to equal the bound network).
+        var minted = await wallet.GeneratePlatformWalletAsync(role, network, ct);
 
-        await using var conn = await db.OpenAsync(ct);
-        // demote the current active wallet for this role, then register the new one active.
+        // demote the current active wallet for this (role, network), then register the new one active.
         await conn.ExecuteAsync(new CommandDefinition(
-            "update platform_wallets set is_active = false where role = @role and is_active = true",
-            new { role }, cancellationToken: ct));
+            "update platform_wallets set is_active = false where role = @role and network = @network and is_active = true",
+            new { role, network }, cancellationToken: ct));
         try
         {
             await conn.ExecuteAsync(new CommandDefinition(
                 """
-                insert into platform_wallets (role, wallet_id, address, label, is_active, created_by, notes)
-                values (@role, @walletId::uuid, @address, @label, true, @adminId::uuid, @notes)
+                insert into platform_wallets (role, wallet_id, address, label, network, is_active, created_by, notes)
+                values (@role, @walletId::uuid, @address, @label, @network, true, @adminId::uuid, @notes)
                 """,
                 new
                 {
@@ -55,6 +61,7 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
                     label = string.IsNullOrWhiteSpace(label)
                         ? (role == "platform_fee" ? "Platform fee wallet" : "Gas wallet")
                         : label.Trim(),
+                    network,
                     adminId,
                     notes = $"Generated via admin panel on {DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)}",
                 }, cancellationToken: ct));
@@ -72,14 +79,16 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     public async Task<object> SetActiveWalletAsync(string id, string role, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
-        var target = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Role)?>(new CommandDefinition(
-            "select id, role from platform_wallets where id = @id::uuid", new { id }, cancellationToken: ct));
+        var target = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Role, string Network)?>(new CommandDefinition(
+            "select id, role, network from platform_wallets where id = @id::uuid", new { id }, cancellationToken: ct));
         if (target is null) throw new BadRequestException("Wallet not found in registry");
         if (target.Value.Role != role) throw new BadRequestException("Role mismatch for that wallet");
 
+        // Demote the currently-active wallet for this (role, network) only, so activating a wallet on one
+        // chain never disturbs another chain's active wallet.
         await conn.ExecuteAsync(new CommandDefinition(
-            "update platform_wallets set is_active = false where role = @role and is_active = true",
-            new { role }, cancellationToken: ct));
+            "update platform_wallets set is_active = false where role = @role and network = @network and is_active = true",
+            new { role, network = target.Value.Network }, cancellationToken: ct));
         try
         {
             await conn.ExecuteAsync(new CommandDefinition(
@@ -99,16 +108,16 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     public async Task<object> DeleteWalletAsync(string id, string role, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
-        var target = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Role, string Address, bool IsActive)?>(new CommandDefinition(
-            "select id, role, address, is_active from platform_wallets where id = @id::uuid", new { id }, cancellationToken: ct));
+        var target = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Role, string Address, string Network, bool IsActive)?>(new CommandDefinition(
+            "select id, role, address, network, is_active from platform_wallets where id = @id::uuid", new { id }, cancellationToken: ct));
         if (target is null) throw new BadRequestException("Wallet not found in registry");
         var t = target.Value;
         if (t.Role != role) throw new BadRequestException("Role mismatch for that wallet");
         if (t.IsActive) throw new BadRequestException("Cannot delete the active wallet — set another wallet active first");
 
-        // never orphan funds: confirm the wallet is empty AND that we could actually reach the chain to
-        // confirm it, before removing the row.
-        var bal = await wallet.GetTreasuryBalanceStrictAsync(t.Address, ct);
+        // never orphan funds: confirm the wallet is empty on ITS network AND that we could actually reach
+        // the chain to confirm it, before removing the row.
+        var bal = await wallet.GetTreasuryBalanceStrictAsync(t.Address, t.Network, ct);
         if (bal.Usdt >= 0.01 || bal.Trx >= 1)
             throw new BadRequestException(
                 $"Wallet still holds funds ({bal.Usdt.ToString("F2", CultureInfo.InvariantCulture)} USDT · {bal.Trx.ToString("F1", CultureInfo.InvariantCulture)} TRX). Move them out before deleting.");
@@ -142,11 +151,11 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         var cold = cfg.Cold;
         var reserve = cfg.Reserve;
 
-        var fee = await GetActiveAsync("platform_fee", ct);
+        var fee = await GetActiveAsync("platform_fee", null, ct);
         if (fee is null || fee.Value.WalletId is null) throw new BadRequestException("No active platform-fee wallet — generate one first");
         var (_, feeWalletId, feeAddress, _) = fee.Value;
 
-        var bal = await wallet.GetTreasuryBalanceAsync(feeAddress, ct);
+        var bal = await wallet.GetTreasuryBalanceAsync(feeAddress, ct: ct);
         var available = bal.Usdt - reserve;
         var amount = amountOverride ?? available;
         if (amount <= 0)
@@ -157,7 +166,7 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         // a USDT transfer burns TRX gas — make sure the fee wallet has some, topping up from the gas wallet.
         if (bal.Trx < SweepMinGasTrx)
         {
-            var gas = await GetActiveAsync("gas", ct);
+            var gas = await GetActiveAsync("gas", null, ct);
             if (gas is null || gas.Value.WalletId is null)
                 throw new BadRequestException("Fee wallet is low on gas and there is no active gas wallet to top it up");
             var (_, gasWalletId, gasAddress, _) = gas.Value;
@@ -191,7 +200,7 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     // ── manual TRX top-up from the gas wallet to any address (e.g. a stuck lottery wallet) ──
     public async Task<object> GasTopupAsync(string toAddress, double amountTrx, CancellationToken ct = default)
     {
-        var gas = await GetActiveAsync("gas", ct);
+        var gas = await GetActiveAsync("gas", null, ct);
         if (gas is null || gas.Value.WalletId is null) throw new BadRequestException("No active gas wallet");
         var (_, gasWalletId, gasAddress, _) = gas.Value;
 
@@ -210,14 +219,26 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    /// <summary>The active wallet for a role, or null. Tuple = (id, wallet_id, address, label).</summary>
-    private async Task<(Guid Id, Guid? WalletId, string Address, string? Label)?> GetActiveAsync(string role, CancellationToken ct)
+    /// <summary>
+    /// The active wallet for a role on a network, or null. Tuple = (id, wallet_id, address, label). When
+    /// <paramref name="network"/> is null it resolves to the platform's active network — so with a chain
+    /// activated there is exactly one active wallet per (role, network) and this never returns >1 row.
+    /// TRON-only: always tron_nile, so the result is unchanged.
+    /// </summary>
+    private async Task<(Guid Id, Guid? WalletId, string Address, string? Label)?> GetActiveAsync(string role, string? network, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
+        var net = network ?? await ActiveNetworkAsync(conn, ct);
         return await conn.QuerySingleOrDefaultAsync<(Guid, Guid?, string, string?)?>(new CommandDefinition(
-            "select id, wallet_id, address, label from platform_wallets where role = @role and is_active = true",
-            new { role }, cancellationToken: ct));
+            "select id, wallet_id, address, label from platform_wallets where role = @role and network = @net and is_active = true",
+            new { role, net }, cancellationToken: ct));
     }
+
+    /// <summary>The platform's active network (chains.code, e.g. "tron_nile") — the same value the webapp
+    /// and the rest of the backend read via <c>active_network_dbvalue()</c>.</summary>
+    private static async Task<string> ActiveNetworkAsync(NpgsqlConnection conn, CancellationToken ct)
+        => await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select active_network_dbvalue()", cancellationToken: ct)) ?? "tron_nile";
 
     /// <summary>
     /// Treasury settings used by sweep + the automations: cold wallet, USDT reserve, sweep threshold,
@@ -277,10 +298,10 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
 
         if (s.AutoSweep && !string.IsNullOrEmpty(s.Cold))
         {
-            var fee = await GetActiveAsync("platform_fee", ct);
+            var fee = await GetActiveAsync("platform_fee", null, ct);
             if (fee is not null)
             {
-                var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct);
+                var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct: ct);
                 if (bal is not null && bal.Usdt >= s.SweepThreshold && bal.Usdt - s.Reserve > 0)
                 {
                     try
@@ -313,9 +334,9 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     /// <summary>Gas wallet health → <c>gas_low</c> (warn/crit) + <c>wallet_service_down</c> (crit), auto-resolved.</summary>
     private async Task CheckGasAlertAsync(SettingsMap s, CancellationToken ct)
     {
-        var gas = await GetActiveAsync("gas", ct);
+        var gas = await GetActiveAsync("gas", null, ct);
         if (gas is null) return;
-        var bal = await wallet.GetTreasuryBalanceOrNullAsync(gas.Value.Address, ct);
+        var bal = await wallet.GetTreasuryBalanceOrNullAsync(gas.Value.Address, ct: ct);
         if (bal is null)
         {
             await alerts.RaiseAsync(new RaiseAlert
@@ -347,9 +368,9 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     private async Task CheckTreasuryAlertAsync(SettingsMap s, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(s.Cold)) return; // treasury not configured yet — don't nag
-        var fee = await GetActiveAsync("platform_fee", ct);
+        var fee = await GetActiveAsync("platform_fee", null, ct);
         if (fee is null) return;
-        var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct);
+        var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct: ct);
         if (bal is null) return; // outage already surfaced by CheckGasAlert
         if (!s.AutoSweep && bal.Usdt >= s.SweepThreshold && bal.Usdt - s.Reserve > 0)
         {

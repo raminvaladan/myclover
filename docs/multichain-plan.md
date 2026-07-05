@@ -5,32 +5,23 @@
 
 ## ▶️ RESUME — next session (start here)
 
-**Where we are (2026-07-05, session 65):** Phases 1, 2, 3a, 3b are **done, committed, and pushed**. Working
-tree clean. All EVM is **dormant** (chains `is_active=false`, no RPC env) — TRON is unaffected and everything
-still runs exactly as before. Commits: `38d8cfb` (P1 schema) · `8aab155` (P2 .NET orchestration) ·
-`d25aeca` (P3a Go core) · `db23b15` (P3b EVM adapter).
+**Where we are (2026-07-05, session 66):** Phases 1, 2, 3a, 3b **and 3c** are **done, committed, and
+pushed**. Working tree clean. All EVM is **dormant** (chains `is_active=false`, no RPC env) — TRON is
+unaffected and everything still runs exactly as before (both builds green). Commits: `38d8cfb` (P1 schema) ·
+`8aab155` (P2 .NET orchestration) · `d25aeca` (P3a Go core) · `db23b15` (P3b EVM adapter) · **`<this>` (P3c
+.NET routing)**.
 
-**Next up = Phase 3c (.NET routing).** Concrete tasks (all in `backend-dotnet/src/Clover.Api`):
-1. **Generalize the Go balance/transfer HTTP contract** so it carries `network` + `token`:
-   - Go handlers `GetAddressBalance` / `HandleCheckBalance` / `HandleTransferUSDT` / `HandleTransferTRX`
-     (in `crypto-wallet-service/internal/api/handlers`) should resolve the adapter from the registry by a
-     `network` field and return a generalized balance shape (token + native), keeping the current TRON JSON
-     keys working. Today only `CreateWallet` routes through the registry; balance/transfer still call the
-     TRON services directly.
-2. **`WalletServiceClient`** (`Services/WalletServiceClient.cs`): add `network` + `token` args to
-   `GetAddressBalanceAsync` / `CheckBalanceAsync` / `TreasuryPostAsync` / `WalletCallAsync`; parse a
-   generalized balance (`GoBalance`/`GoBalanceCheck` are TRON-named — `usdt_balance`/`trx_balance`).
-3. **Network-scoped treasury** (`Services/AdminFinanceService.cs`): `GetActiveAsync(role)` →
-   `GetActiveAsync(role, network)` (filter `platform_wallets` by network); demote in generate/set-active
-   scoped to `(role, network)`; `GenerateWalletAsync` stamps `platform_wallets.network` + passes network to
-   the Go mint.
-4. **Handler transfer routing** (`Services/TicketPaymentHandler.cs`, `SubscriptionPaymentHandler.cs`,
-   `DrawService.cs`): resolve the fee/gas wallet by the **lottery's** network; pass `network` + the lottery's
-   `token` to the Go transfer calls; per-network gas strategy (TRON=TRX consts; EVM=native, small).
-5. Optional: EVM **deposit monitor** in Go (the TRON `AddressMonitor` is TRON-only; EVM deposits need a
-   `FilterLogs` watcher) — needed for users to fund EVM wallets. Can follow activation.
+**Phase 3c is DONE — the whole .NET↔Go money path is now network+token aware (TRON byte-identical).** What
+shipped (see "Phase 3c — what shipped" below): the Go balance/transfer handlers route through the chain
+registry by a `network` field (back-compat TRON JSON keys kept); `WalletServiceClient` threads
+`network`+`token`; `AdminFinanceService` treasury is scoped by `(role, network)`; `DrawService` /
+`TicketPaymentHandler` / `SubscriptionPaymentHandler` resolve treasury by the **lottery's** network, pass
+`network`+`token` to every Go transfer, and use a per-network gas profile (`ChainGas` — TRON keeps its exact
+constants; EVM uses native). The one **optional leftover** is task 5: the EVM **deposit monitor** in Go
+(TRON `AddressMonitor` is TRON-only; EVM deposits need a `FilterLogs` watcher) — needed for users to *fund*
+EVM wallets; can follow activation.
 
-**Then ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet E2E is mandatory before mainnet:**
+**Next = ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet E2E is mandatory before mainnet:**
 - ⚠️ **Verify each seeded contract address** against the official source (explorer / Circle / Tether).
 - Add a testnet chain row if E2E'ing on testnet (e.g. BSC Testnet) with its testnet USDT/USDC contracts.
 - Set the chain's `is_active=true` in `chains`.
@@ -79,7 +70,7 @@ build, run once: `GOPROXY=direct GOSUMDB=off go build -mod=mod ./...` in `crypto
 |---|-------|--------|
 | 1 | **Foundation** — chain/token registries + backward-compatible schema (TRON-only, zero behavior change) | ✅ **DONE (2026-07-05)** |
 | 2 | **Per-chain plumbing (.NET/DB orchestration)** — every lottery stamped with settlement network+token at creation; per-lottery wallet minted on the lottery's network; `.NET↔Go` network handshake on every wallet-create (Go validates requested vs its bound network); reads expose network+token. | ✅ **DONE (2026-07-05)** |
-| 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | 🔨 in progress — **3a + 3b DONE (Go core + EvmAdapter, dormant)**; 3c (.NET routing) + activation remain |
+| 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | ✅ **DONE (2026-07-05)** — 3a (Go core) + 3b (EvmAdapter) + **3c (.NET routing)**; EVM dormant; only optional EVM deposit-monitor + Ramin's activation/testnet-E2E remain |
 | 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | — |
 | 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | — |
 | 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — |
@@ -188,13 +179,51 @@ The **EVM adapter + registry seed**, all EVM DORMANT (is_active=false, no RPC), 
 `GOPROXY=direct GOSUMDB=off go build -mod=mod` once to populate the cache + go.sum. Plain `go build` works
 after. **A fresh machine may need `GOPROXY=direct` for the first build.**
 
-**Remaining = Phase 3c (.NET routing) + activation:** generalize the Go balance/transfer HTTP contract
-(network + token params, generalized balance shape); wire it through `WalletServiceClient`
-(balance/transfer/check-balance carry network+token); network-scoped treasury (`AdminFinanceService`
-`GetActive(role, network)` + demote by (role,network)); ticket/subscription/draw handlers route transfers by
-the lottery's network; per-network gas strategy. Then Ramin: flip a chain's is_active, set its `EVM_RPC_*`
-env (provider key), fund gas + platform wallets on that chain, run a testnet E2E — **untestable here, so this
-MUST pass a testnet E2E before any mainnet use.**
+## Phase 3c — what shipped (2026-07-05)
+The **.NET↔Go money path is now network + token aware**, all EVM still DORMANT, **TRON byte-identical** (Go
+build/vet/test green; .NET build 0 warn / 0 err). Nothing runs differently until a chain is activated.
+
+1. **Go contract generalized (registry routing).** `internal/api/handlers`:
+   - `GetAddressBalance` reads `?network=&token=` (both optional) and routes through the registry adapter's
+     `Balance()`. Response gains a **generalized shape** (`token_balance`/`token_symbol`/`native_balance`/
+     `native_symbol`/`native_smallest`) **plus** the original TRON keys (`usdt_balance`/`trx_balance`/
+     `trx_sun`, mapped token→usdt, native→trx) so existing callers are unchanged.
+   - `HandleCheckBalance` / `HandleTransferUSDT` / `HandleTransferTRX` take optional `network`/`token` in the
+     body and route via a shared `resolveAdapter(network)` helper (empty → the bound/default network → TRON
+     adapter, which delegates to the same services → identical). Non-empty-but-unregistered network → 400.
+     Response shapes preserved. `/transfer/trx` now sends the network's **native** coin (TRX/BNB/ETH/POL;
+     `amount_sun` = the chain's smallest unit).
+2. **`WalletServiceClient`** (`Services/WalletServiceClient.cs`): `GetAddressBalanceAsync` /
+   `CheckBalanceAsync` gained optional `network`+`token` (query for GETs, body for the POST);
+   `GetTreasuryBalance*` gained optional `network`. `TreasuryPostAsync` / `WalletCallAsync` stay
+   body-passthrough, so callers add `network`/`token` to the transfer JSON directly. Empty → TRON-identical.
+3. **Network-scoped treasury** (`Services/AdminFinanceService.cs`): `GetActiveAsync(role, network)` filters
+   `platform_wallets` by network (null → the active network via `active_network_dbvalue()`, so it never
+   returns >1 row once a chain is live); generate/set-active **demote scoped to `(role, network)`**;
+   `GenerateWalletAsync` stamps `platform_wallets.network` + passes the network to the Go mint; delete
+   verifies emptiness on the wallet's own network.
+4. **Handler transfer routing** (`DrawService.cs`, `TicketPaymentHandler.cs`, `SubscriptionPaymentHandler.cs`
+   + the `ticket_payment` enqueue in `LotteryWriteService.cs`): each resolves the fee/gas wallet by the
+   **lottery's** network, passes `network`+the lottery's `token` to every Go balance/transfer, and uses a
+   **per-network gas profile** (new `Services/ChainGas.cs`). `ChainGas.For(network)` returns TRON's **exact**
+   constants for `tron_*` (5 TRX/transfer funding, 3 TRX buyer top-up @<10 TRX, 3 TRX payout floor) and
+   conservative native amounts for EVM. The env-fallback treasury wallet is TRON-only now, so an unfunded EVM
+   chain safely skips (platform fee skipped + logged) rather than paying from a TRON wallet.
+
+**Still open in Phase 3:** the optional **EVM deposit monitor** (task 5) — the Go `AddressMonitor` polls
+TronGrid and is TRON-only; EVM deposits need a `FilterLogs`/`eth_getLogs` watcher so users can *fund* EVM
+wallets. Not required to draw/pay on EVM; can land with activation.
+
+**Deferred (known, unchanged from before):** `transactions.network` is still stamped from
+`active_network_dbvalue()` (not the lottery's `network`) in the draw/treasury tx inserts — correct today
+(active == the lottery's network == the Go bound network at draw time) but should stamp the lottery's own
+network for full multi-network volume-stat segregation (the network-switcher P4 scope-limit). And `ChainGas`
+treats every non-`tron_*` code as EVM, so **Solana (Phase 4) will need its own `ChainGas` branch**.
+
+**Then ACTIVATION (Ramin):** flip a chain's `is_active`, set its `EVM_RPC_*` env (provider key), fund gas +
+platform wallets on that chain (generate them via the admin panel — now stamped with the chain), run a
+create→publish→buyTicket→draw testnet E2E — **untestable here, so this MUST pass a testnet E2E before any
+mainnet use.**
 
 ## Reference
 Memory `multichain-initiative`. Recon output: workflow `wrjc3kp9p`. Related: `docs/perf-reliability-plan.md`

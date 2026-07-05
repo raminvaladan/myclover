@@ -39,9 +39,19 @@ public sealed class TicketPaymentHandler(
         var userWalletId = msg.Str("user_wallet_id")!;
         var userWalletAddress = msg.Str("user_wallet_address")!;
         var referralCode = msg.Str("referral_code");
+        var network = msg.Str("network");
+        var token = msg.Str("token");
         var ticketPriceUsdt = ticketPriceSun / 1_000_000.0;
 
         await using var conn = await db.OpenAsync(ct);
+
+        // Effective settlement network + per-network gas strategy. A legacy message without a network
+        // (drained right after deploy) falls back to the platform's active network — TRON today, so the
+        // whole flow is unchanged.
+        var net = string.IsNullOrWhiteSpace(network)
+            ? (await conn.ExecuteScalarAsync<string?>(new CommandDefinition("select active_network_dbvalue()", cancellationToken: ct)) ?? "tron_nile")
+            : network!;
+        var chainGas = ChainGas.For(net);
 
         // ── Idempotency gate ──
         var ticket = await conn.QuerySingleOrDefaultAsync<(string Status, DateTimeOffset? PaymentAttemptedAt)?>(new CommandDefinition(
@@ -60,7 +70,7 @@ public sealed class TicketPaymentHandler(
         try
         {
             // Re-check balance at execution (it may have changed since reserve).
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, ticketPriceUsdt, ct);
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, ticketPriceUsdt, net, token, ct);
             if (!balance.HasEnoughUsdt)
             {
                 await ReleaseAsync(conn, ticketId, ct);
@@ -69,23 +79,25 @@ public sealed class TicketPaymentHandler(
             }
             var balanceBeforePurchase = (long)Math.Round((balance.UsdtBalance ?? 0) * 1_000_000, MidpointRounding.AwayFromZero);
 
-            // Gas top-up for the buyer (active gas wallet → env fallback). Worker path — sleeping is fine.
+            // Native-gas top-up for the buyer, scoped to the lottery's network (active gas wallet → env
+            // fallback, which is a TRON wallet so it only applies to TRON). Worker path — sleeping is fine.
             var gas = await conn.QuerySingleOrDefaultAsync<(Guid? WalletId, string? Address)?>(new CommandDefinition(
-                "select wallet_id, address from platform_wallets where role = 'gas' and is_active = true", cancellationToken: ct));
-            var gasWalletId = gas?.WalletId?.ToString() ?? _cfg.PlatformFeeWalletId;
-            var gasWalletAddress = gas?.Address ?? _cfg.PlatformFeeWalletAddress;
-            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < 10)
+                "select wallet_id, address from platform_wallets where role = 'gas' and network = @net and is_active = true",
+                new { net }, cancellationToken: ct));
+            var gasWalletId = gas?.WalletId?.ToString() ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletId : null);
+            var gasWalletAddress = gas?.Address ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
+            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < chainGas.BuyerTopupTriggerNative)
             {
                 try
                 {
                     await wallet.WalletCallAsync("/transfer/trx", new
                     {
                         from_wallet_id = gasWalletId, from_wallet_address = gasWalletAddress,
-                        to_address = userWalletAddress, amount_sun = 3_000_000,
+                        to_address = userWalletAddress, amount_sun = chainGas.BuyerTopupSmallest, network = net,
                     }, ct);
                     await Task.Delay(2000, ct);
                 }
-                catch (Exception e) { logger.LogWarning("Failed to send TRX fee: {Message}", e.Message); }
+                catch (Exception e) { logger.LogWarning("Failed to send gas fee: {Message}", e.Message); }
             }
 
             // Mark BEFORE paying so a crash in the transfer↔finalize gap is detected on retry (→ reconcile).
@@ -95,7 +107,7 @@ public sealed class TicketPaymentHandler(
             var txHash = await wallet.WalletCallAsync("/transfer/usdt", new
             {
                 from_wallet_id = userWalletId, from_wallet_address = userWalletAddress,
-                to_address = lotteryWalletAddress, amount_usdt = ticketPriceUsdt,
+                to_address = lotteryWalletAddress, amount_usdt = ticketPriceUsdt, network = net, token = token ?? "",
             }, ct);
             paid = true; // from here a failure must NOT release the slot — money has moved
 

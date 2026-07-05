@@ -50,12 +50,19 @@ public sealed class SubscriptionPaymentHandler(
             return;
         }
 
-        // Resolve platform wallets fresh (income → active platform_fee; gas → active gas; env fallback).
-        var feeReg = await GetActiveWalletAsync(conn, "platform_fee", ct);
-        var gasReg = await GetActiveWalletAsync(conn, "gas", ct);
-        var feeWalletAddress = feeReg?.Address ?? _cfg.PlatformFeeWalletAddress;
-        var gasWalletId = gasReg?.WalletId ?? _cfg.PlatformFeeWalletId;
-        var gasWalletAddress = gasReg?.Address ?? _cfg.PlatformFeeWalletAddress;
+        // Pro settles on the platform's active network (the user pays from their active wallet to the
+        // platform-fee treasury). Resolve it + its gas strategy; TRON today, so the flow is unchanged.
+        var net = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select active_network_dbvalue()", cancellationToken: ct)) ?? "tron_nile";
+        var chainGas = ChainGas.For(net);
+
+        // Resolve platform wallets fresh, scoped to that network (income → active platform_fee; gas →
+        // active gas; env fallback is a TRON wallet, so only for TRON).
+        var feeReg = await GetActiveWalletAsync(conn, "platform_fee", net, ct);
+        var gasReg = await GetActiveWalletAsync(conn, "gas", net, ct);
+        var feeWalletAddress = feeReg?.Address ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
+        var gasWalletId = gasReg?.WalletId ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletId : null);
+        var gasWalletAddress = gasReg?.Address ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
         if (string.IsNullOrEmpty(feeWalletAddress))
         {
             await DeleteAsync(conn, subscriptionId, ct);
@@ -66,7 +73,7 @@ public sealed class SubscriptionPaymentHandler(
         var paid = false;
         try
         {
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, 20, ct);
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, 20, net, "USDT", ct);
             if (!balance.HasEnoughUsdt)
             {
                 await DeleteAsync(conn, subscriptionId, ct);
@@ -75,18 +82,18 @@ public sealed class SubscriptionPaymentHandler(
             }
             var balanceBefore = (long)Math.Round((balance.UsdtBalance ?? 0) * 1_000_000, MidpointRounding.AwayFromZero);
 
-            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < 10)
+            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < chainGas.BuyerTopupTriggerNative)
             {
                 try
                 {
                     await wallet.WalletCallAsync("/transfer/trx", new
                     {
                         from_wallet_id = gasWalletId, from_wallet_address = gasWalletAddress,
-                        to_address = userWalletAddress, amount_sun = 3_000_000,
+                        to_address = userWalletAddress, amount_sun = chainGas.BuyerTopupSmallest, network = net,
                     }, ct);
                     await Task.Delay(2000, ct);
                 }
-                catch (Exception e) { logger.LogWarning("TRX fee send failed for subscription: {Message}", e.Message); }
+                catch (Exception e) { logger.LogWarning("gas fee send failed for subscription: {Message}", e.Message); }
             }
 
             // Mark BEFORE paying so a crash in the transfer↔finalize gap is detected on retry (→ reconcile).
@@ -96,7 +103,7 @@ public sealed class SubscriptionPaymentHandler(
             var txHash = await wallet.WalletCallAsync("/transfer/usdt", new
             {
                 from_wallet_id = userWalletId, from_wallet_address = userWalletAddress,
-                to_address = feeWalletAddress, amount_usdt = 20,
+                to_address = feeWalletAddress, amount_usdt = 20, network = net, token = "USDT",
             }, ct);
             paid = true; // from here a failure must NOT release the reservation — money has moved
 
@@ -151,11 +158,11 @@ public sealed class SubscriptionPaymentHandler(
         }
     }
 
-    private static async Task<(string? WalletId, string? Address)?> GetActiveWalletAsync(NpgsqlConnection conn, string role, CancellationToken ct)
+    private static async Task<(string? WalletId, string? Address)?> GetActiveWalletAsync(NpgsqlConnection conn, string role, string network, CancellationToken ct)
     {
         var row = await conn.QuerySingleOrDefaultAsync<(Guid? WalletId, string? Address)?>(new CommandDefinition(
-            "select wallet_id, address from platform_wallets where role = @role and is_active = true",
-            new { role }, cancellationToken: ct));
+            "select wallet_id, address from platform_wallets where role = @role and network = @network and is_active = true",
+            new { role, network }, cancellationToken: ct));
         if (row is null || row.Value.WalletId is null || string.IsNullOrEmpty(row.Value.Address)) return null;
         return (row.Value.WalletId.Value.ToString(), row.Value.Address);
     }

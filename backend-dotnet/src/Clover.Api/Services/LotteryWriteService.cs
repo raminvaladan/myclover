@@ -236,17 +236,25 @@ public sealed class LotteryWriteService(
         {
             // 2) Fast in-request pre-checks (instant common failures; the slow on-chain work is queued).
             (Guid Id, string DepositAddress)? userWallet;
+            string lotteryNetwork;
+            string lotteryToken;
             await using (var conn = await db.OpenAsync(ct))
             {
                 userWallet = await conn.QuerySingleOrDefaultAsync<(Guid, string)?>(new CommandDefinition(
                     "select id, deposit_address from wallets where user_id = @uid::uuid and is_active = true",
                     new { uid = userId }, cancellationToken: ct));
+                // The lottery's settlement network + token — carried through to the on-chain payment so it
+                // routes to the right chain. Defaults resolve to the bound network + USDT (TRON-identical).
+                var nt = await conn.QuerySingleOrDefaultAsync<(string Network, string Token)?>(new CommandDefinition(
+                    "select network, token from lotteries where id = @lid::uuid", new { lid = lotteryId }, cancellationToken: ct));
+                lotteryNetwork = nt?.Network ?? "";
+                lotteryToken = nt?.Token ?? "";
             }
             if (userWallet is null)
                 throw new BadRequestException("User wallet not found");
             var (userWalletId, userWalletAddress) = userWallet.Value;
 
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, ticketPriceUsdt, ct);
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, ticketPriceUsdt, lotteryNetwork, lotteryToken, ct);
             if (!balance.HasEnoughUsdt)
             {
                 var have = (balance.UsdtBalance ?? 0d).ToString("F2", CultureInfo.InvariantCulture);
@@ -268,6 +276,8 @@ public sealed class LotteryWriteService(
                 user_wallet_id = userWalletId.ToString(),
                 user_wallet_address = userWalletAddress,
                 referral_code = referralCode,
+                network = lotteryNetwork,
+                token = lotteryToken,
             }, 0, ct);
 
             return new

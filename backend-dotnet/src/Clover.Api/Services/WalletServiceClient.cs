@@ -14,12 +14,25 @@ namespace Clover.Api.Services;
 /// </summary>
 public sealed class WalletServiceClient(HttpClient http)
 {
+    /// <summary>
+    /// Builds the optional <c>?network=&amp;token=</c> query for the multi-chain balance endpoints. Empty
+    /// network → the Go service's bound/default network; empty token → the network's default stablecoin.
+    /// For TRON-only operation both are omitted, so the request URL is byte-identical to before.
+    /// </summary>
+    private static string BalanceQuery(string? network, string? token)
+    {
+        var parts = new List<string>(2);
+        if (!string.IsNullOrWhiteSpace(network)) parts.Add("network=" + Uri.EscapeDataString(network));
+        if (!string.IsNullOrWhiteSpace(token)) parts.Add("token=" + Uri.EscapeDataString(token));
+        return parts.Count == 0 ? "" : "?" + string.Join("&", parts);
+    }
+
     /// <summary>Go: GET /api/v1/wallets/address/{address}/balance. Returns null on ANY failure.</summary>
-    public async Task<GoBalance?> GetAddressBalanceAsync(string address, string userId, CancellationToken ct = default)
+    public async Task<GoBalance?> GetAddressBalanceAsync(string address, string userId, string? network = null, string? token = null, CancellationToken ct = default)
     {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"api/v1/wallets/address/{address}/balance");
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"api/v1/wallets/address/{address}/balance{BalanceQuery(network, token)}");
             req.Headers.TryAddWithoutValidation("X-User-ID", userId);
             using var resp = await http.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode) return null;
@@ -79,11 +92,12 @@ public sealed class WalletServiceClient(HttpClient http)
     /// Mirrors the NestJS <c>walletCall</c>: THROWS <see cref="BadRequestException"/> on any non-2xx with
     /// the body text (<c>Wallet service error: …</c>) so the caller surfaces it as a 400, not a degrade.
     /// </summary>
-    public async Task<GoBalanceCheck> CheckBalanceAsync(string walletAddress, double requiredUsdt, CancellationToken ct = default)
+    public async Task<GoBalanceCheck> CheckBalanceAsync(string walletAddress, double requiredUsdt, string? network = null, string? token = null, CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/transfer/check-balance")
         {
-            Content = JsonContent.Create(new { wallet_address = walletAddress, required_usdt = requiredUsdt }),
+            // network/token empty → Go uses its bound network + default stablecoin (TRON-identical).
+            Content = JsonContent.Create(new { wallet_address = walletAddress, required_usdt = requiredUsdt, network = network ?? "", token = token ?? "" }),
         };
         using var resp = await http.SendAsync(req, ct);
         if (!resp.IsSuccessStatusCode)
@@ -102,11 +116,11 @@ public sealed class WalletServiceClient(HttpClient http)
     /// mirrors AdminFinanceService.walletBalance, used only where a transient outage looking like zero
     /// is safe (sweep availability). Use <see cref="GetTreasuryBalanceStrictAsync"/> to gate deletes.
     /// </summary>
-    public async Task<GoTreasuryBalance> GetTreasuryBalanceAsync(string address, CancellationToken ct = default)
+    public async Task<GoTreasuryBalance> GetTreasuryBalanceAsync(string address, string? network = null, CancellationToken ct = default)
     {
         try
         {
-            using var resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance", ct);
+            using var resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance{BalanceQuery(network, null)}", ct);
             if (!resp.IsSuccessStatusCode) return GoTreasuryBalance.Zero;
             return await resp.Content.ReadFromJsonAsync<GoTreasuryBalance>(ct) ?? GoTreasuryBalance.Zero;
         }
@@ -122,11 +136,11 @@ public sealed class WalletServiceClient(HttpClient http)
     /// balance (false "gas low"). Mirrors the NestJS <c>walletBalanceOrNull</c> — used by the treasury
     /// automations (alerting/auto-sweep).
     /// </summary>
-    public async Task<GoTreasuryBalance?> GetTreasuryBalanceOrNullAsync(string address, CancellationToken ct = default)
+    public async Task<GoTreasuryBalance?> GetTreasuryBalanceOrNullAsync(string address, string? network = null, CancellationToken ct = default)
     {
         try
         {
-            using var resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance", ct);
+            using var resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance{BalanceQuery(network, null)}", ct);
             if (!resp.IsSuccessStatusCode) return null;
             return await resp.Content.ReadFromJsonAsync<GoTreasuryBalance>(ct);
         }
@@ -141,12 +155,12 @@ public sealed class WalletServiceClient(HttpClient http)
     /// chain can't be reached — so a delete is never allowed against an unverifiable (maybe-funded)
     /// wallet. Mirrors the NestJS <c>walletBalanceStrict</c> (distinct unreachable vs error messages).
     /// </summary>
-    public async Task<GoTreasuryBalance> GetTreasuryBalanceStrictAsync(string address, CancellationToken ct = default)
+    public async Task<GoTreasuryBalance> GetTreasuryBalanceStrictAsync(string address, string? network = null, CancellationToken ct = default)
     {
         HttpResponseMessage resp;
         try
         {
-            resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance", ct);
+            resp = await http.GetAsync($"api/v1/wallets/address/{address}/balance{BalanceQuery(network, null)}", ct);
         }
         catch (Exception)
         {

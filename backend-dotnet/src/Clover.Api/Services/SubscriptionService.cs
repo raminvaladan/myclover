@@ -101,7 +101,7 @@ public sealed class SubscriptionService(Db db, WalletServiceClient wallet, Queue
         var (walletId, depositAddress) = userWallet.Value;
 
         // 3) Fast USDT pre-check so "not enough" fails instantly (no processing→delayed-failure).
-        var balance = await wallet.CheckBalanceAsync(depositAddress, 20, ct);
+        var balance = await wallet.CheckBalanceAsync(depositAddress, 20, ct: ct);
         if (!balance.HasEnoughUsdt)
         {
             var current = balance.UsdtBalance?.ToString("F2", CultureInfo.InvariantCulture) ?? "0";

@@ -160,6 +160,42 @@ func (h *AuthHandler) GetAddressBalance(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "address required"})
 		return
 	}
+	// network/token via query string (both optional): empty network → the bound/default network,
+	// empty token → the network's default stablecoin (USDT). Multi-chain callers pass ?network=&token=.
+	network := c.Query("network")
+	tokenSym := c.Query("token")
+
+	// Route through the chain adapter for the requested network. TRON's adapter degrades to zeros on
+	// error exactly like the direct path below, so the TRON response is byte-identical.
+	if h.registry != nil {
+		adapter, ok := h.registry.Get(network)
+		if !ok {
+			if network != "" {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "network not supported: " + network})
+				return
+			}
+		} else if bal, err := adapter.Balance(c.Request.Context(), address, tokenSym); err == nil {
+			c.JSON(http.StatusOK, gin.H{
+				"address": address,
+				// Generalized (multi-chain / multi-token) shape.
+				"token_balance":   bal.Token,
+				"token_symbol":    bal.TokenSymbol,
+				"native_balance":  bal.Native,
+				"native_symbol":   bal.NativeSymbol,
+				"native_smallest": bal.NativeSmallest,
+				// Back-compat TRON keys (token→usdt, native→trx) — existing callers still read these.
+				"usdt_balance": bal.Token,
+				"trx_balance":  bal.Native,
+				"trx_sun":      bal.NativeSmallest,
+			})
+			return
+		} else {
+			h.logger.Warn("adapter balance failed — falling back to direct TRON path",
+				zap.String("network", network), zap.Error(err))
+		}
+	}
+
+	// Fallback: direct TRON path (registry not wired).
 	usdtBalance, err := h.blockchain.GetUSDTBalance(c.Request.Context(), address)
 	if err != nil {
 		usdtBalance = 0

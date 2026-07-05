@@ -49,7 +49,7 @@ public sealed class WalletService(Db db, WalletServiceClient walletClient)
         if (address is null)
             return new { usdt_balance = 0d, trx_balance = 0d, address = (string?)null };
 
-        var go = await walletClient.GetAddressBalanceAsync(address, userId, ct);
+        var go = await walletClient.GetAddressBalanceAsync(address, userId, ct: ct);
         if (go is null)
             return new { usdt_balance = 0d, trx_balance = 0d, address };
 

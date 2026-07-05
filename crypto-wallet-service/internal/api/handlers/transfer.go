@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/yourusername/crypto-wallet-service/internal/chain"
 	"github.com/yourusername/crypto-wallet-service/internal/service"
 	"go.uber.org/zap"
 )
@@ -12,6 +13,8 @@ import (
 type CheckBalanceRequest struct {
 	WalletAddress string  `json:"wallet_address" binding:"required"`
 	RequiredUSDT  float64 `json:"required_usdt" binding:"required,gt=0"`
+	Network       string  `json:"network"` // chains.code; "" → the bound/default network
+	Token         string  `json:"token"`   // stablecoin symbol (USDT/USDC); "" → the network default
 }
 
 type TransferUSDTRequest struct {
@@ -19,6 +22,26 @@ type TransferUSDTRequest struct {
 	FromWalletAddress string  `json:"from_wallet_address" binding:"required"`
 	ToAddress         string  `json:"to_address" binding:"required"`
 	AmountUSDT        float64 `json:"amount_usdt" binding:"required,gt=0"`
+	Network           string  `json:"network"` // chains.code; "" → the bound/default network
+	Token             string  `json:"token"`   // stablecoin symbol; "" → the network default (USDT)
+}
+
+// resolveAdapter picks the chain adapter for a network code. An empty code → the bound/default network.
+// Returns (nil, false) when the registry isn't wired (caller falls back to the direct TRON path) and an
+// error only when a NON-empty network is not supported. For TRON the adapter delegates to the same
+// services the direct path uses, so behavior is unchanged.
+func (h *AuthHandler) resolveAdapter(network string) (chain.Adapter, bool, error) {
+	if h.registry == nil {
+		return nil, false, nil
+	}
+	adapter, ok := h.registry.Get(network)
+	if !ok {
+		if network != "" {
+			return nil, false, fmt.Errorf("network not supported: %s", network)
+		}
+		return nil, false, nil
+	}
+	return adapter, true, nil
 }
 
 // HandleCheckBalance POST /api/v1/transfer/check-balance
@@ -28,7 +51,19 @@ func (h *AuthHandler) HandleCheckBalance(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	result, err := h.transferService.CheckBalance(c.Request.Context(), req.WalletAddress, req.RequiredUSDT)
+	adapter, routed, aerr := h.resolveAdapter(req.Network)
+	if aerr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": aerr.Error()})
+		return
+	}
+
+	var result *service.BalanceCheckResult
+	var err error
+	if routed {
+		result, err = adapter.CheckBalance(c.Request.Context(), req.WalletAddress, req.RequiredUSDT, req.Token)
+	} else {
+		result, err = h.transferService.CheckBalance(c.Request.Context(), req.WalletAddress, req.RequiredUSDT)
+	}
 	if err != nil {
 		h.logger.Error("check balance failed", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -37,24 +72,45 @@ func (h *AuthHandler) HandleCheckBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// HandleTransferTRX POST /api/v1/transfer/trx
+// HandleTransferTRX POST /api/v1/transfer/trx — sends the network's NATIVE gas coin (TRX on TRON,
+// BNB/ETH/POL on EVM). amount_sun is the native amount in the chain's smallest unit (sun / wei).
 func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 	var req struct {
 		FromWalletID      string `json:"from_wallet_id" binding:"required"`
 		FromWalletAddress string `json:"from_wallet_address" binding:"required"`
 		ToAddress         string `json:"to_address" binding:"required"`
 		AmountSun         int64  `json:"amount_sun" binding:"required,gt=0"`
+		Network           string `json:"network"` // chains.code; "" → the bound/default network
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	result, err := h.transferService.TransferTRX(c.Request.Context(), &service.TransferTRXRequest{
-		FromWalletID:      req.FromWalletID,
-		FromWalletAddress: req.FromWalletAddress,
-		ToAddress:         req.ToAddress,
-		AmountSun:         req.AmountSun,
-	})
+	adapter, routed, aerr := h.resolveAdapter(req.Network)
+	if aerr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": aerr.Error()})
+		return
+	}
+
+	var result *service.TransferTRXResult
+	var err error
+	if routed {
+		var txHash string
+		txHash, err = adapter.TransferNative(c.Request.Context(), req.FromWalletID, req.FromWalletAddress, req.ToAddress, req.AmountSun)
+		if err == nil {
+			result = &service.TransferTRXResult{
+				TxHash: txHash, AmountSun: req.AmountSun, AmountTRX: float64(req.AmountSun) / 1_000_000,
+				From: req.FromWalletAddress, To: req.ToAddress,
+			}
+		}
+	} else {
+		result, err = h.transferService.TransferTRX(c.Request.Context(), &service.TransferTRXRequest{
+			FromWalletID:      req.FromWalletID,
+			FromWalletAddress: req.FromWalletAddress,
+			ToAddress:         req.ToAddress,
+			AmountSun:         req.AmountSun,
+		})
+	}
 	if err != nil {
 		h.logger.Error("TRX transfer failed", zap.Error(err))
 		if h.notifSvc != nil {
@@ -79,13 +135,30 @@ func (h *AuthHandler) HandleTransferUSDT(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	adapter, routed, aerr := h.resolveAdapter(req.Network)
+	if aerr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": aerr.Error()})
+		return
+	}
 
-	result, err := h.transferService.TransferUSDT(c.Request.Context(), &service.TransferRequest{
-		FromWalletID:      req.FromWalletID,
-		FromWalletAddress: req.FromWalletAddress,
-		ToAddress:         req.ToAddress,
-		AmountUSDT:        req.AmountUSDT,
-	})
+	var result *service.TransferResult
+	var err error
+	if routed {
+		var txHash string
+		txHash, err = adapter.TransferToken(c.Request.Context(), req.FromWalletID, req.FromWalletAddress, req.ToAddress, req.AmountUSDT, req.Token)
+		if err == nil {
+			result = &service.TransferResult{
+				TxHash: txHash, AmountUSDT: req.AmountUSDT, From: req.FromWalletAddress, To: req.ToAddress,
+			}
+		}
+	} else {
+		result, err = h.transferService.TransferUSDT(c.Request.Context(), &service.TransferRequest{
+			FromWalletID:      req.FromWalletID,
+			FromWalletAddress: req.FromWalletAddress,
+			ToAddress:         req.ToAddress,
+			AmountUSDT:        req.AmountUSDT,
+		})
+	}
 	if err != nil {
 		h.logger.Error("transfer failed",
 			zap.String("from", req.FromWalletAddress),
