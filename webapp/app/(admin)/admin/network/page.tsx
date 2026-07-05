@@ -1,19 +1,21 @@
 import { getActiveNetwork } from '@/lib/admin/network'
 import { requireCapability } from '@/lib/admin/guard'
+import { getChainRegistry } from '@/lib/admin/chains'
 import NetworkClient from './NetworkClient'
+import ChainRegistryClient from './ChainRegistryClient'
 
 export const dynamic = 'force-dynamic'
 
 export default async function NetworkPage() {
   await requireCapability('system.network') // owner-only (ownerOnly capability → only the owner passes)
-  const net = await getActiveNetwork(true)
+  const [net, groups] = await Promise.all([getActiveNetwork(true), getChainRegistry()])
 
   return (
     <>
       <header className="adm-head">
         <div>
           <h1>Network</h1>
-          <p>Choose which TRON network the entire platform runs on.</p>
+          <p>Choose which TRON network the platform runs on, and manage the multi-chain registry.</p>
         </div>
         <span className={`net-pill ${net.isTestnet ? 'testnet' : 'mainnet'}`}>
           {net.isTestnet ? '🧪' : '🌐'} {net.short}
@@ -33,6 +35,11 @@ export default async function NetworkPage() {
         Stored in <code>platform_settings.current_network</code> · web &amp; stats follow instantly · the wallet
         service applies the change on its next restart.
       </p>
+
+      {/* Multi-chain registry — activate/deactivate chains (non-destructive). Treasury for each
+          active chain lives under Finance › Settings (AdminFinanceService is already
+          (role, network)-scoped, so it manages whichever network the platform is bound to). */}
+      <ChainRegistryClient groups={groups} activeNetwork={net.dbValue} />
     </>
   )
 }
