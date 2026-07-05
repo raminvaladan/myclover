@@ -21,7 +21,15 @@ i18n + admin chain pickers) and Phase 6 (hardening: per-chain gas alerts, oracle
 the **optional EVM/Solana deposit monitors** (Go `AddressMonitor` is TRON-only; EVM needs `FilterLogs`,
 Solana needs an SPL-transfer/`getSignaturesForAddress` watcher) so users can *fund* those wallets.
 
-**Next = ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet/devnet E2E is mandatory before mainnet:**
+**➡️ NEXT CODE PHASE = Phase 5 (UX + i18n + admin) — the new session starts here.** See the full
+"## Phase 5 — execution plan" section below for the grounded subtask list + real file paths + the decisions
+Ramin must make first. Phase 5 is front-end-heavy (webapp + admin + i18n across 22 locales) and, unlike the
+dormant backend rails, it is **directly runnable/verifiable here** (dev server + preview). It does NOT
+require any chain to be activated — it can be built + demoed on TRON while EVM/Solana stay dormant, and it
+lights up automatically as chains are switched on. Phases 1–4 gave it everything it needs (chains/tokens
+registry, per-lottery network+token stamping, (role,network)-scoped treasury, three live rails).
+
+**Parallel track = ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet/devnet E2E is mandatory before mainnet:**
 - ⚠️ **Verify each seeded contract/mint address** against the official source (explorer / Circle / Tether).
   For Solana: eyeball USDT mint `Es9v…` on Solscan; there is **no canonical devnet USDT** (test USDC-only on
   devnet, or mint a synthetic 6-dp SPL token and seed it clearly-labeled).
@@ -35,6 +43,81 @@ Solana needs an SPL-transfer/`getSignaturesForAddress` watcher) so users can *fu
 **Also still open:** Ramin owes a **Phase-2 testnet E2E on nile** (create→publish→buyTicket→draw) — should
 behave exactly as before (all `tron_nile`). And the pre-existing pre-launch items (rate-limiter, KMS) are
 Phase 6.
+
+## Phase 5 — execution plan (start here next session)
+
+**Goal:** make the multi-chain rails *usable* from the UI. Creators pick a (chain, token) at lottery
+creation; buyers/depositors see per-chain deposit addresses + QR + warnings and a unified balance; admins
+manage per-chain treasury. All strings localized across the 22 live locales. **Backward-compatible:** with
+only TRON active, every picker shows a single option and the UX is effectively unchanged.
+
+**Runnable here:** unlike Phases 1–4 (dormant chains), Phase 5 is front-end and CAN be built + verified with
+the dev server + preview tools on the live TRON path. Rebuild rules: webapp is served via `next start` on
+:3001, so source changes need `next build` (see memory `webapp-run-via-prod-build`); fonts via Fontsource,
+never `next/font/google` (memory `webapp-fonts-fontsource`).
+
+**What Phases 1–4 already provide (Phase 5 consumes, doesn't rebuild):** `chains`+`tokens` registry
+(public read via RLS); `lotteries.network/token` + `platform_wallets.network` columns; per-lottery wallet
+minted on the lottery's network on publish; `.NET↔Go` network+token routing on every balance/transfer;
+`AdminFinanceService` treasury already scoped by `(role, network)` (generate/set-active/delete stamp +
+filter by network). So Phase 5 is mostly UI + a few thin backend accept-the-choice edits.
+
+### ⚠️ Decisions to get from Ramin BEFORE coding (this session deferred them)
+1. **Which chains to surface in the creator/deposit pickers while dormant?** Options: (a) only
+   `is_active=true` chains (today = TRON only → pickers are single-option/no-op until he activates one);
+   (b) show all seeded chains but disable/"coming soon" the inactive ones. Recommend (a) — pickers are
+   registry-driven off `chains.is_active`, so they light up automatically on activation with zero code change.
+2. **Per-user multi-chain wallet model.** Today a user has ONE active wallet (on the active network,
+   `wallets` UNIQUE on `(user_id, network)`). To deposit/receive on chain X a user needs a wallet on X.
+   Decide: mint a user's chain-X wallet **lazily on first need** (first time they open the deposit picker
+   for X, or join/win a lottery on X) vs. eagerly. Recommend lazy mint via a new
+   `POST /wallet` (network param) that calls the existing Go `CreateWallet` (which already routes by
+   network through the registry). The Go/DB already support multiple wallets per user across networks.
+3. **Creator token choice** — expose both USDT+USDC where a chain has both, or start USDT-only? (registry
+   already has per-chain token lists; Base is USDC-only, Solana devnet is USDC-only.)
+
+### Subtasks (each: build + verify on TRON, then commit + push)
+1. **Creator (chain, token) picker.** `webapp/app/(dashboard)/create/page.tsx` step 1 currently POSTs
+   `/lottery/creator/step1` with `{title, description, category_id, cover_image, tags}` and the backend
+   **hardcodes** `network = active_network_dbvalue(), token = 'USDT'` (`LotteryWriteService.CreateStep1JsonAsync`,
+   ~line 46). Add a chain+token selector (fed by `GET`ing active `chains`/`tokens`), send `network`+`token`,
+   and change the backend to **accept + validate** them (must be an `is_active` chain + an active token on
+   it; fall back to the active network default when omitted). This is the ONE place the settlement chain is
+   chosen — everything downstream (publish mint, buy, draw) already honors `lotteries.network/token`.
+2. **Deposit UI: chain/token picker + address + QR + warnings + validation.**
+   `webapp/components/dashboard/AccountTab.tsx` (currently TRON-only). Add a chain picker → show that
+   chain's deposit address (minting the user's wallet on that chain on demand — decision #2), a
+   `qrcode.react` QR (dep already present), a **prominent "only send {TOKEN} on {CHAIN} — wrong-network
+   sends are lost" warning**, and per-chain **address-format** display. Related surfaces: `dashboard/page.tsx`,
+   `components/wallet/ReceiptModal.tsx`, `app/api/wallet/route.ts`, `app/api/withdraw/route.ts` (withdrawal
+   currently TRON — make network-aware or keep TRON-only for v1 and note it).
+3. **Unified balance + per-chain/token breakdown.** Aggregate the user's balances across their chain
+   wallets (Go balance endpoint already carries `network`+`token`) into one "total" + a per-chain/token
+   list. Surfaces: `AccountTab.tsx`, `dashboard/page.tsx`, `app/api/wallet/route.ts`.
+4. **Admin network page grouped by chain + per-chain treasury.**
+   `webapp/app/(admin)/admin/network/{page.tsx,NetworkClient.tsx}` (today = the testnet/mainnet switcher,
+   see memory `network-switcher`). Extend to: list chains grouped by family with is_active + activate/
+   deactivate; per-chain treasury (generate/set-active/delete **gas** + **platform_fee** wallets **per
+   chain** — the backend `AdminFinanceService` is ALREADY `(role,network)`-scoped, so this is mostly UI +
+   passing the chosen network); per-chain balances/alerts. Keep the existing NON-DESTRUCTIVE rule (testnet
+   + its stats never lost).
+5. **i18n across all 22 locales.** New keys for every string above (chain display names, token names,
+   deposit warnings, picker labels, admin chain-management labels) in `webapp/messages/*.json` (22 files:
+   en, fa, ar, he, de, fr, it, ro, tr, es, pt-BR, pt-PT, ru, uk, bg, el, zh-CN, zh-SG, ja, ko, th, hi).
+   Follow the established conventions in memory `i18n-initiative` + `docs/i18n-status.md`/`i18n-glossary.md`
+   (per-locale formality, blockchain-term handling, plural forms). Chain/token proper nouns (TRON, Solana,
+   USDT, BNB…) generally stay Latin except where the glossary localizes blockchain/on-chain.
+
+### Constraints / gotchas for the next session
+- **TRON stays default + unchanged** when only TRON is active; every picker degrades to a single option.
+- Pickers are **registry-driven** off `chains.is_active` / `tokens.is_active` — no hardcoded chain lists in
+  the UI, so activation is a DB flag flip, not a code change.
+- Deposit **wrong-network warning is money-critical** — a user sending USDT to their Solana address (or
+  TRON USDT to a BSC address) loses funds. Make it unmissable + per-chain-specific.
+- Address-format validation per chain: TRON `T…` (34, base58check), EVM `0x…` (42, hex), Solana base58
+  (32–44, no checksum). `chains.address_format` (`tron`|`evm`|`solana`) is the switch.
+- Follow the webapp build/run + fonts memories; commit + push at the end of each subtask (or the phase),
+  update `.lotto_context.md` + this tracker.
 
 **Build note (Go):** geth's ethclient/core-types deps 403 on this env's Go proxy. If a fresh checkout won't
 build, run once: `GOPROXY=direct GOSUMDB=off go build -mod=mod ./...` in `crypto-wallet-service`, then plain
