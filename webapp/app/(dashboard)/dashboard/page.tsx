@@ -14,7 +14,7 @@ import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal
 import { networkFromDbValue } from '@/lib/network'
 import {
   type Chain, type Token, CHAIN_COLUMNS, TOKEN_COLUMNS,
-  isServable, creatorChainOptions, settlementTokens, addressFormatExample,
+  isServable, creatorChainOptions, settlementTokens, addressFormatExample, chainBrand,
 } from '@/lib/chains'
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
 import Avatar from '@/components/ui/Avatar'
@@ -397,9 +397,12 @@ export default function DashboardPage() {
   const primaryWallet = wallets.find(w => w.network === activeNet) ?? wallets[0] ?? null
   const primaryBalance = primaryWallet ? balances[primaryWallet.network] : undefined
   // Deposit picker: one selectable option per wallet the user actually HOLDS (keyed by its exact
-  // chains.code, so the address/QR/warning always match), plus dormant families as "coming soon".
-  // NOT the family-collapsed creator options — those would merge BSC/Base/Arbitrum/Polygon into a
-  // single "EVM" entry and mislabel a user's per-chain deposit address.
+  // chains.code, so the address/QR/warning always match), plus dormant brands as "coming soon".
+  // The selectable half is per-held-wallet (not the collapsed creator options) so each per-chain
+  // deposit address is labelled by its own exact code, never a brand representative's.
+  // Brands the user already holds a wallet for — so a coming-soon entry for the same brand (e.g.
+  // polygon_mainnet while the user holds a polygon_amoy wallet) isn't shown twice.
+  const heldBrands = new Set(wallets.map(w => chainBrand(w.network)))
   const depositOptions = [
     ...wallets
       .map(w => chains.find(c => c.code === w.network))
@@ -407,7 +410,7 @@ export default function DashboardPage() {
       .sort((a, b) => a.sort_order - b.sort_order)
       .map(c => ({ code: c.code, displayName: c.display_name, selectable: true })),
     ...creatorChainOptions(chains, activeNet)
-      .filter(o => !o.selectable)
+      .filter(o => !o.selectable && !heldBrands.has(chainBrand(o.code)))
       .map(o => ({ code: o.code, displayName: o.displayName, selectable: false })),
   ]
   const depositWallet = wallets.find(w => w.network === depositChain) ?? null

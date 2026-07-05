@@ -46,7 +46,22 @@ second chain is active).
 behave exactly as before (all `tron_nile`). And the pre-existing pre-launch items (KMS) are Phase 6
 (rate-limiter is DONE).
 
-## Testnet activation runbook (➡️ NEXT SESSION — Ramin is bringing RPC keys)
+## Testnet activation runbook (🟡 CODE+DB PREP DONE session 69 — Ramin owes restart+fund+E2E)
+
+> **✅ EXECUTED (session 69, 2026-07-05):** RPC keys received + all endpoints live-tested (chain IDs
+> correct). **Provider mapping: Alchemy = Base/Arbitrum/Polygon + Solana; QuickNode = BSC (Alchemy
+> has no BSC); Helius = Solana rail (Ramin's pick).** Scope chosen = Base Sepolia + Arbitrum Sepolia
+> + Polygon Amoy + Solana devnet (BSC deferred — no canonical testnet USDC). Done: the 3 EVM testnet
+> USDC contracts verified on-chain (symbol=USDC, decimals=6); seed migration `20260705180000`
+> applied (3 EVM testnet chains + USDC + native, is_active later flipped true); the `creatorChainOptions`
+> brand-collapse fix + `chainBrand()` helper + deposit dedup (tsc green); `chains.is_active=true` for
+> the 4 chains; `EVM_RPC_*` (Alchemy) + `SOLANA_RPC_SOLANA_DEVNET` (Helius) set in
+> `crypto-wallet-service/.env`. **Remaining (Ramin, untestable here):** `next build` + `pm2 reload
+> clover-web`; **`pm2 restart clover-wallet`** (Go binary already has the adapters — restart re-reads
+> env + is_active; look for "EVM adapter registered"×3 + "Solana adapter registered" in the log); fund
+> gas + platform_fee wallets per chain from faucets; then the create→deposit→buyTicket→draw→withdraw
+> E2E per chain (Solana on Solscan). The rest of this section is the original grounded runbook.
+
 
 **Context:** all multichain CODE is done (Phase 5 UX + Phase 6 rate-limiter, committed+pushed). EVM+Solana
 are code-complete but DORMANT. Ramin is registering for RPC providers and will bring the API keys in a fresh

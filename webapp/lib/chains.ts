@@ -113,7 +113,21 @@ export function explorerAddressUrlFor(chain: Chain | null | undefined, address: 
   return explorerUrl(chain, 'address', address)
 }
 
-// ── Family collapsing (creator picker shows one entry per chain "brand") ────────────────────
+// ── Chain "brand" (family-agnostic) ─────────────────────────────────────────────────────────
+
+/**
+ * A chain's BRAND = its code minus the trailing network segment (everything before the last '_').
+ * base_sepolia→'base', base_mainnet→'base', bsc_testnet→'bsc', arbitrum_sepolia→'arbitrum',
+ * tron_nile→'tron', solana_devnet→'solana'. This is what collapses the testnet/mainnet variants of
+ * the SAME chain into one picker option — unlike `family`, which would WRONGLY merge the four EVM
+ * chains (BSC/Base/Arbitrum/Polygon are all family='evm') into a single entry.
+ */
+export function chainBrand(code: string): string {
+  const i = code.lastIndexOf('_')
+  return i === -1 ? code : code.slice(0, i)
+}
+
+// ── Brand collapsing (creator picker shows one entry per chain "brand") ──────────────────────
 
 /**
  * One selectable option in the creator picker. The creator picks a chain BRAND (TRON, BSC, …);
@@ -147,42 +161,45 @@ export function isServable(chain: Chain, activeNetworkDbValue: string | null | u
 }
 
 /**
- * Collapse the raw chain rows into one creator option per family — the servable chain if the
- * family has one, else the family's mainnet row shown as "coming soon". Sorted by sort_order.
+ * Collapse the raw chain rows into one creator option per BRAND — the servable chain if the brand
+ * has one, else the brand's mainnet row shown as "coming soon". Grouping by brand (not family) keeps
+ * the two TRON rows (nile/mainnet) as ONE "TRON" option AND, critically, keeps the four EVM chains
+ * (BSC/Base/Arbitrum/Polygon) as FOUR distinct options instead of collapsing them into one "EVM".
+ * Sorted selectable-first, then by the representative chain's sort_order.
  */
 export function creatorChainOptions(
   chains: Chain[],
   activeNetworkDbValue: string | null | undefined,
 ): ChainOption[] {
-  const byFamily = new Map<ChainFamily, Chain[]>()
+  const byBrand = new Map<string, Chain[]>()
   for (const c of [...chains].sort((a, b) => a.sort_order - b.sort_order)) {
-    const arr = byFamily.get(c.family) ?? []
+    const brand = chainBrand(c.code)
+    const arr = byBrand.get(brand) ?? []
     arr.push(c)
-    byFamily.set(c.family, arr)
+    byBrand.set(brand, arr)
   }
 
-  const options: ChainOption[] = []
-  for (const [family, rows] of byFamily) {
+  const options: (ChainOption & { _sort: number })[] = []
+  for (const rows of byBrand.values()) {
     const servable = rows.find(c => isServable(c, activeNetworkDbValue))
-    // Representative for display: the servable chain, else the family's mainnet (non-testnet)
-    // row, else the first row. This keeps two TRON rows (nile/mainnet) as ONE "TRON" option.
+    // Representative for display: the servable chain, else the brand's mainnet (non-testnet)
+    // row, else the first row. Collapses e.g. base_sepolia + base_mainnet into ONE "Base".
     const rep = servable ?? rows.find(c => !c.is_testnet) ?? rows[0]
     if (!rep) continue
     options.push({
       code: rep.code,
-      family,
+      family: rep.family,
       displayName: rep.display_name,
       nativeSymbol: rep.native_symbol,
       addressFormat: rep.address_format,
       isTestnet: rep.is_testnet,
       selectable: !!servable,
+      _sort: rep.sort_order,
     })
   }
-  return options.sort((a, b) => {
-    // selectable first, then by the representative chain's sort_order via family anchor.
-    if (a.selectable !== b.selectable) return a.selectable ? -1 : 1
-    return 0
-  })
+  return options
+    .sort((a, b) => (a.selectable !== b.selectable ? (a.selectable ? -1 : 1) : a._sort - b._sort))
+    .map(({ _sort, ...o }) => o)
 }
 
 /** Active, non-native (stablecoin) tokens on a chain — what a lottery can settle in. */
