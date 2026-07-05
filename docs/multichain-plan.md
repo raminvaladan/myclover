@@ -3,6 +3,49 @@
 **Goal:** cut the user's felt network-fee (TRON USDT ticket ≈ $10 + ~$4 energy) by supporting
 **cheaper chains** and **two stablecoins**, so a user can transact wherever fees are lowest.
 
+## ▶️ RESUME — next session (start here)
+
+**Where we are (2026-07-05, session 65):** Phases 1, 2, 3a, 3b are **done, committed, and pushed**. Working
+tree clean. All EVM is **dormant** (chains `is_active=false`, no RPC env) — TRON is unaffected and everything
+still runs exactly as before. Commits: `38d8cfb` (P1 schema) · `8aab155` (P2 .NET orchestration) ·
+`d25aeca` (P3a Go core) · `db23b15` (P3b EVM adapter).
+
+**Next up = Phase 3c (.NET routing).** Concrete tasks (all in `backend-dotnet/src/Clover.Api`):
+1. **Generalize the Go balance/transfer HTTP contract** so it carries `network` + `token`:
+   - Go handlers `GetAddressBalance` / `HandleCheckBalance` / `HandleTransferUSDT` / `HandleTransferTRX`
+     (in `crypto-wallet-service/internal/api/handlers`) should resolve the adapter from the registry by a
+     `network` field and return a generalized balance shape (token + native), keeping the current TRON JSON
+     keys working. Today only `CreateWallet` routes through the registry; balance/transfer still call the
+     TRON services directly.
+2. **`WalletServiceClient`** (`Services/WalletServiceClient.cs`): add `network` + `token` args to
+   `GetAddressBalanceAsync` / `CheckBalanceAsync` / `TreasuryPostAsync` / `WalletCallAsync`; parse a
+   generalized balance (`GoBalance`/`GoBalanceCheck` are TRON-named — `usdt_balance`/`trx_balance`).
+3. **Network-scoped treasury** (`Services/AdminFinanceService.cs`): `GetActiveAsync(role)` →
+   `GetActiveAsync(role, network)` (filter `platform_wallets` by network); demote in generate/set-active
+   scoped to `(role, network)`; `GenerateWalletAsync` stamps `platform_wallets.network` + passes network to
+   the Go mint.
+4. **Handler transfer routing** (`Services/TicketPaymentHandler.cs`, `SubscriptionPaymentHandler.cs`,
+   `DrawService.cs`): resolve the fee/gas wallet by the **lottery's** network; pass `network` + the lottery's
+   `token` to the Go transfer calls; per-network gas strategy (TRON=TRX consts; EVM=native, small).
+5. Optional: EVM **deposit monitor** in Go (the TRON `AddressMonitor` is TRON-only; EVM deposits need a
+   `FilterLogs` watcher) — needed for users to fund EVM wallets. Can follow activation.
+
+**Then ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet E2E is mandatory before mainnet:**
+- ⚠️ **Verify each seeded contract address** against the official source (explorer / Circle / Tether).
+- Add a testnet chain row if E2E'ing on testnet (e.g. BSC Testnet) with its testnet USDT/USDC contracts.
+- Set the chain's `is_active=true` in `chains`.
+- Set the RPC env for the wallet service: `EVM_RPC_<CODE>` (e.g. `EVM_RPC_BSC_MAINNET=https://…provider…/<key>`).
+- Fund the platform **gas** + **platform_fee** wallets on that chain; generate a lottery on it; E2E
+  create→publish→buyTicket→draw.
+
+**Also still open:** Ramin owes a **Phase-2 testnet E2E on nile** (create→publish→buyTicket→draw) — should
+behave exactly as before (all `tron_nile`). And the pre-existing pre-launch items (rate-limiter, KMS) are
+Phase 6.
+
+**Build note (Go):** geth's ethclient/core-types deps 403 on this env's Go proxy. If a fresh checkout won't
+build, run once: `GOPROXY=direct GOSUMDB=off go build -mod=mod ./...` in `crypto-wallet-service`, then plain
+`go build` works (cache + go.sum populated).
+
 ## Decision (Ramin, 2026-07-05)
 - **Chains:** `TRON` (live) + **EVM family** = BSC / Base / Arbitrum / Polygon + **Solana**. (TON considered, then dropped.)
 - **Tokens:** **USDT + USDC**.
