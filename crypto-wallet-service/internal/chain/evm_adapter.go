@@ -3,9 +3,11 @@ package chain
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/tls"
 	"encoding/hex"
 	"fmt"
 	"math/big"
+	"net/http"
 	"strings"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 	ethcrypto "github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/google/uuid"
 
 	"github.com/yourusername/crypto-wallet-service/internal/domain"
@@ -76,10 +79,28 @@ type EvmAdapter struct {
 // transports (the connection is lazy), so a temporarily-unreachable node still yields an adapter whose
 // per-call errors are handled by callers.
 func NewEvmAdapter(c EVMChain, rpcURL string, store walletStore, encKey, passphrase string, logger *zap.Logger) (*EvmAdapter, error) {
-	client, err := ethclient.Dial(rpcURL)
+	// Force HTTP/1.1 + a hard client timeout. On restricted networks (DPI/censorship, e.g. this host)
+	// HTTP/2 to the RPC endpoint HANGS while HTTP/1.1 works — verified live: HTTP/1.1 ~1.6s vs HTTP/2
+	// ~20s error. go-ethereum's default transport negotiates HTTP/2, and it has NO client timeout, so a
+	// stuck POST blocks until the caller's context cancels and silently reports a zero balance. Disabling
+	// HTTP/2 (ForceAttemptHTTP2=false + ALPN pinned to http/1.1) and adding a timeout fixes both.
+	httpClient := &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{
+			Proxy:               http.ProxyFromEnvironment,
+			ForceAttemptHTTP2:   false,
+			TLSClientConfig:     &tls.Config{NextProtos: []string{"http/1.1"}},
+			TLSHandshakeTimeout: 12 * time.Second,
+			IdleConnTimeout:     90 * time.Second,
+			MaxIdleConns:        20,
+			MaxConnsPerHost:     20,
+		},
+	}
+	rpcClient, err := rpc.DialHTTPWithClient(rpcURL, httpClient)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s (%s): %w", c.Network, rpcURL, err)
 	}
+	client := ethclient.NewClient(rpcClient)
 	return &EvmAdapter{chain: c, client: client, store: store, encKey: encKey, passphrase: passphrase, logger: logger}, nil
 }
 
@@ -148,6 +169,12 @@ func (a *EvmAdapter) Balance(ctx context.Context, address, tokenSymbol string) (
 
 	nativeWei, err := a.client.BalanceAt(ctx, holder, nil)
 	if err != nil || nativeWei == nil {
+		// Don't let an RPC failure masquerade as a real zero balance — log it (e.g. a geoblocked or
+		// down node returns an error here, and a silent 0 would look like "wallet is empty").
+		if err != nil {
+			a.logger.Warn("EVM native balance read failed — reporting 0",
+				zap.String("network", a.chain.Network), zap.String("address", address), zap.Error(err))
+		}
 		nativeWei = big.NewInt(0)
 	}
 	nativeSmallest := int64(0)
@@ -160,7 +187,14 @@ func (a *EvmAdapter) Balance(ctx context.Context, address, tokenSymbol string) (
 	if tok, ok := a.chain.Tokens[sym]; ok && !tok.IsNative {
 		if raw, err := a.erc20BalanceOf(ctx, tok.Contract, holder); err == nil {
 			tokenFloat = fromSmallest(raw, tok.Decimals)
+		} else {
+			a.logger.Warn("EVM token balance read failed — reporting 0",
+				zap.String("network", a.chain.Network), zap.String("token", sym),
+				zap.String("address", address), zap.Error(err))
 		}
+	} else if !ok {
+		a.logger.Warn("EVM token not configured on chain — reporting 0",
+			zap.String("network", a.chain.Network), zap.String("token", sym))
 	}
 
 	return Balance{
