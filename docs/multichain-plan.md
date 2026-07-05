@@ -5,29 +5,27 @@
 
 ## ▶️ RESUME — next session (start here)
 
-**Where we are (2026-07-05, session 67):** Phases 1, 2, 3 (a/b/c) **and 4 (Solana)** are **done, committed,
-and pushed**. Working tree clean. All EVM **and Solana** are **dormant** (chains `is_active=false`, no RPC
-env) — TRON is unaffected and everything still runs exactly as before (both builds green; Go tests incl. the
-Solana derivation vector pass; .NET 0/0). Commits: `38d8cfb` (P1 schema) · `8aab155` (P2 .NET orchestration) ·
-`d25aeca` (P3a Go core) · `db23b15` (P3b EVM adapter) · `87f1ed0` (P3c .NET routing) · **`<this>` (P4 Solana)**.
+**Where we are (2026-07-05, session 68):** Phases 1, 2, 3 (a/b/c), 4 (Solana) **and 5 (UX+i18n+admin)** are
+**done, committed, pushed**. Working tree clean. All EVM **and Solana** are still **dormant** (chains
+`is_active=false`, no RPC env) — TRON is unaffected and everything runs exactly as before (webapp `next build`
++ `tsc` green, `i18n:check` green across 22 locales, .NET 0/0, Go tests incl. the Solana derivation vector pass).
+Commits: `38d8cfb` (P1) · `8aab155` (P2) · `d25aeca` (P3a) · `db23b15` (P3b) · `87f1ed0` (P3c) · `9ad5c61` (P4) ·
+**`dda9f1b`+`5a6caf9`+`5762d1d`+`2ac6e67`+`<this>` (P5 a–d + review fixes)**.
 
-**Phase 4 is DONE — the Solana rail exists (dormant).** What shipped (see "Phase 4 — what shipped" below): a
-`SolanaAdapter` (ed25519 SLIP-0010 derivation via `solana-go` v1.22.0, SPL `TransferChecked` + idempotent
-recipient-ATA create, native SOL, `finalized`-commitment reads/confirmations) + `LoadSolanaChains` +
-both-gates `main.go` wiring + a `.NET ChainGas` `solana` branch + a dormant seed migration
-(`solana_mainnet`/`solana_devnet`, USDC/USDT mainnet + USDC devnet, `is_active=false`). The derivation is
-unit-proven against the Phantom/solana-keygen vector. **What's left in the whole initiative:** Phase 5 (UX +
-i18n + admin chain pickers) and Phase 6 (hardening: per-chain gas alerts, oracle, rate-limiter, KMS) — plus
-the **optional EVM/Solana deposit monitors** (Go `AddressMonitor` is TRON-only; EVM needs `FilterLogs`,
-Solana needs an SPL-transfer/`getSignaturesForAddress` watcher) so users can *fund* those wallets.
+**Phase 5 is DONE — the rails are USABLE from the UI (see "Phase 5 — what shipped" below).** Creator picks a
+(chain, token) at create (backend validates against the registry); the deposit tab has a per-chain picker +
+QR + a money-critical wrong-network warning + address-format hint, eager multi-chain wallets, and a unified
+balance + per-chain breakdown; `/admin/network` is a grouped-by-family command center with activate/deactivate.
+All strings localized across 22 locales. Registry-driven off `chains.is_active`, so it lights up automatically
+on activation with zero code change; fully backward-compatible on TRON (single option, unchanged UX).
 
-**➡️ NEXT CODE PHASE = Phase 5 (UX + i18n + admin) — the new session starts here.** See the full
-"## Phase 5 — execution plan" section below for the grounded subtask list + real file paths + the decisions
-Ramin must make first. Phase 5 is front-end-heavy (webapp + admin + i18n across 22 locales) and, unlike the
-dormant backend rails, it is **directly runnable/verifiable here** (dev server + preview). It does NOT
-require any chain to be activated — it can be built + demoed on TRON while EVM/Solana stay dormant, and it
-lights up automatically as chains are switched on. Phases 1–4 gave it everything it needs (chains/tokens
-registry, per-lottery network+token stamping, (role,network)-scoped treasury, three live rails).
+**➡️ NEXT CODE PHASE = Phase 6 (hardening).** What's left in the whole initiative: Phase 6 — per-chain gas
+alerts + native-token price oracle, reconciliation, optional TRON energy-rental, the **rate-limiter**
+(already pre-launch-pending), KMS — plus the **optional EVM/Solana deposit monitors** (Go `AddressMonitor` is
+TRON-only; EVM needs `FilterLogs`, Solana needs an SPL-transfer/`getSignaturesForAddress` watcher) so users
+can *fund* those wallets, and the **deferred per-chain treasury WRITE-path** (generate/sweep on a chosen
+non-active chain — the DB + `AdminFinanceService` are already `(role,network)`-scoped; only exercisable once a
+second chain is active).
 
 **Parallel track = ACTIVATION (Ramin's part), per chain — UNTESTABLE here, so testnet/devnet E2E is mandatory before mainnet:**
 - ⚠️ **Verify each seeded contract/mint address** against the official source (explorer / Circle / Tether).
@@ -158,8 +156,8 @@ build, run once: `GOPROXY=direct GOSUMDB=off go build -mod=mod ./...` in `crypto
 | 2 | **Per-chain plumbing (.NET/DB orchestration)** — every lottery stamped with settlement network+token at creation; per-lottery wallet minted on the lottery's network; `.NET↔Go` network handshake on every wallet-create (Go validates requested vs its bound network); reads expose network+token. | ✅ **DONE (2026-07-05)** |
 | 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | ✅ **DONE (2026-07-05)** — 3a (Go core) + 3b (EvmAdapter) + **3c (.NET routing)**; EVM dormant; only optional EVM deposit-monitor + Ramin's activation/testnet-E2E remain |
 | 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | ✅ **DONE (2026-07-05)** — SolanaAdapter (ed25519 SLIP-0010, SPL TransferChecked + idempotent ATA, native SOL) via `solana-go` v1.22.0; seed migration (solana_mainnet+devnet, `is_active=false`); .NET ChainGas solana branch; DORMANT; derivation unit-proven; builds green — only Ramin's activation + devnet E2E remain |
-| 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | — |
-| 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — |
+| 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | ✅ **DONE (2026-07-05, session 68)** — creator (chain,token) picker + backend accept/validate; multichain deposit UI (picker+QR+wrong-network warning+format) + eager wallets + unified balance; admin/network grouped-by-family + activate/deactivate; i18n 22 locales; builds green; 4 adversarial-review findings fixed. Per-chain treasury WRITE-path deferred to activation. Registry-driven → lights up on activation |
+| 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — **← NEXT CODE PHASE** |
 
 > **Scope note:** the Go `ChainAdapter`/multi-client refactor moved to **Phase 3** (with EVM). Reading the Go
 > code confirmed the wallet service is **single-network by construction** (binds one `cfg.Tron` at startup), so
@@ -360,6 +358,62 @@ linear confirmation count (finality = `finalized` commitment). Solana is a **new
 non-`tron_*`/non-`solana` code appears it still falls to the EVM branch, so any future chain (or Solana tuning)
 needs its own branch.
 
+## Phase 5 — what shipped (2026-07-05, session 68)
+The multi-chain rails are now **usable from the UI**, registry-driven off `chains.is_active`, fully
+backward-compatible on TRON (single option → unchanged UX), EVM/Solana still dormant. Built + verified here
+(webapp `next build` + `tsc` green; `npm run i18n:check` green across 22 locales; .NET 0/0). Ramin's decisions
+(session 68): **show ALL chains + "coming soon" for inactive** · **eager mint** · **USDT+USDC where available**.
+
+- **Shared client registry `webapp/lib/chains.ts`** — `Chain`/`Token` types + `CHAIN_COLUMNS`/`TOKEN_COLUMNS`,
+  per-format address validation (`isValidAddress` tron/evm/solana, money-critical) + `addressFormatExample`,
+  per-family explorer URL builders (handles the Solana devnet `?cluster=` query), `creatorChainOptions`
+  (collapses to one servable "brand" per family; TRON single-network → only the active net is servable),
+  `isServable`, `settlementTokens`. Read via the anon Supabase client (public-read RLS) exactly like categories.
+- **Subtask 1 (`dda9f1b`) — creator (chain, token) picker.** `create/page.tsx` reads chains+tokens+active-network,
+  adds Network + Token `<select>`s to step 1 (dormant chains disabled "coming soon"), sends `network`+`token`.
+  Backend `CreateLotteryStep1Dto` gained optional `network`+`token`; `CreateStep1JsonAsync` calls the new
+  `ResolveNetworkTokenAsync` (blank → active network + USDT; chain must be active; a **TRON chain must equal the
+  active network** — else the publish-time Go mint would fail; token must be an active **non-native** stablecoin
+  on the chain; else 400) and binds the validated values into the INSERT instead of the hardcoded
+  `active_network_dbvalue(),'USDT'`.
+- **Subtask 2+3 (`5a6caf9`) — deposit UI + eager wallets + unified balance.** `dashboard/page.tsx` wallet tab:
+  moved from a single wallet (`.maybeSingle`, which errored on >1 wallet) to a per-network wallet **array**;
+  eager-ensures a wallet on every servable chain (idempotent, best-effort, **per-session dead-network set** so
+  it stops retrying a DB-active-but-Go-unwired chain); deposit card has a **per-held-wallet** chain picker (+
+  coming-soon dormant families) → QR + copy + address-format hint + a **money-critical wrong-network warning**
+  parameterized by `{token}`/`{network}`; hero shows the **total stablecoin across chains** + a per-chain
+  breakdown card; primary (active-TRON) wallet drives the gas row + withdraw (TRON-only for v1). `/api/wallet`
+  accepts an optional `network`, idempotent per `(user_id, network)`, forwards to Go (coin_type is TRON-legacy,
+  ignored by the EVM/Solana adapters). `/api/balance` generalized (network+token pass-through, generalized +
+  legacy keys, cache key includes all three; blank native symbol on error → caller resolves from the registry).
+- **Subtask 4 (`5762d1d`) — admin/network command center.** `lib/admin/chains.ts` (service-role reader, shows
+  dormant chains, grouped by family) + `lib/admin/chains-actions.ts` `setChainActive` (owner-only via
+  `system.network`, **non-destructive**, audit-logged, **fails CLOSED** if the active-network read errors so a
+  live mainnet chain can't be deactivated on a blip, and refuses deactivating the bound network) +
+  `ChainRegistryClient.tsx` (family-grouped cards + activate/deactivate with an activation-readiness warning).
+  **Per-chain treasury WRITE-path deferred to activation** — `AdminFinanceService` is already `(role,network)`-scoped;
+  generating on a dormant chain fails at the Go adapter and is only testable with a 2nd active chain.
+- **Subtask 5 (`2ac6e67`) — i18n.** 10 new keys (`createLottery.step1.{networkLabel,tokenLabel,comingSoon,chainLockedNote}`
+  + `dashboard.wallet.{comingSoon,acrossChains,addressFormat,wrongNetworkWarning,preparingAddress,balanceBreakdown}`)
+  across all 22 locales (en/fa by hand; the other 20 via a 20-agent workflow, each following its locale's
+  formality + glossary). The money-critical `wrongNetworkWarning` keeps exactly 3 `<b>` spans + `{token}`/`{network}`
+  in every locale. `i18n:check` green. Admin stays English-only/inline (unchanged convention).
+
+**Adversarial review (5-dimension workflow → 18 agents) → 4 confirmed findings, all fixed this phase:**
+(1) eager-mint spam during the activation window → per-session dead-network set; (2) deposit picker collapsed
+per-family and would mislabel a multi-EVM user's deposit network → rebuilt from the user's actual held wallets;
+(3) `/api/balance` hardcoded `TRX` on a Go error → blank + registry fallback so a Solana/BSC wallet isn't
+mislabeled; (4) **chain-deactivation guard failed OPEN** on a transient `platform_settings` read (mainnet +
+blip → the live bound chain could be deactivated, breaking all lottery creation) → now **fails CLOSED**. Several
+plausible findings (Dapper order-dependence, `/api/wallet` TOCTOU, `isValidAddress` shape-only) were verified as
+**not real defects** and left as-is.
+
+**Deferred (documented, not blocking):** per-chain treasury WRITE-path UI (activation-gated); `isValidAddress` is
+staged for a future deposit-side/withdraw multichain validator (currently unused — withdraw stays TRON-only v1);
+step-2 ticket-price still assumes 6-dp (`* 1_000_000`) — correct for every currently-selectable token, but BSC's
+18-dp USDT + the `int32 ticket_price` column need addressing at EVM activation.
+
 ## Reference
-Memory `multichain-initiative`. Recon output: workflow `wrjc3kp9p`. Related: `docs/perf-reliability-plan.md`
-(the pgmq queue the ticket/draw jobs ride on), `docs/scale-topology-plan.md`, `docs/backend-migration-status.md`.
+Memory `multichain-initiative`. Recon output: workflow `wrjc3kp9p`; Phase 5 recon `wu8wj0cj0`, i18n `waammnfh8`,
+review `wlbgaq10c`. Related: `docs/perf-reliability-plan.md` (the pgmq queue the ticket/draw jobs ride on),
+`docs/scale-topology-plan.md`, `docs/backend-migration-status.md`.

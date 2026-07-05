@@ -31,9 +31,12 @@ export async function setChainActive(code: string, active: boolean): Promise<Cha
   const db = createAdminClient()
 
   // Guard: never deactivate the TRON network the platform is currently bound to — that would strip
-  // active_network_dbvalue() of a valid target and break lottery creation / minting.
+  // active_network_dbvalue() of a valid target and break lottery creation / minting. Fail CLOSED:
+  // if the active-network read errors (pooler blip, RLS hiccup) we must REFUSE the destructive
+  // toggle rather than silently defaulting to tron_nile and letting a live mainnet chain be turned off.
   if (!active) {
-    const { data: cur } = await db.from('platform_settings').select('value').eq('key', 'current_network').single()
+    const { data: cur, error: curErr } = await db.from('platform_settings').select('value').eq('key', 'current_network').single()
+    if (curErr) return { ok: false, error: 'Cannot verify the active network right now — please try again.' }
     if (code === activeTronDbValue(cur?.value)) {
       return { ok: false, error: 'Cannot deactivate the platform’s active network. Switch networks first.' }
     }

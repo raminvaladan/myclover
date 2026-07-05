@@ -167,6 +167,9 @@ export default function DashboardPage() {
   const walletsRef = useRef<Wallet[]>([])
   const chainsRef = useRef<Chain[]>([])
   const tokensRef = useRef<Token[]>([])
+  // networks whose eager-mint failed this session (chain is_active in the DB but the Go rail isn't
+  // wired yet) — skip them so we don't re-POST /api/wallet on every dashboard load.
+  const deadNetworksRef = useRef<Set<string>>(new Set())
   const [trxTransactions, setTrxTransactions] = useState<TRXTransaction[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
@@ -209,9 +212,10 @@ export default function DashboardPage() {
       const cb: ChainBalance = {
         network: w.network,
         token: Number(d?.token_balance ?? d?.usdt_balance ?? 0),
-        tokenSymbol: (d?.token_symbol as string) ?? sym,
+        // || (not ??) so a blank symbol from an errored balance read falls back to the registry.
+        tokenSymbol: (d?.token_symbol as string) || sym,
         native: Number(d?.native_balance ?? d?.trx_balance ?? 0),
-        nativeSymbol: (d?.native_symbol as string) ?? chain?.native_symbol ?? 'TRX',
+        nativeSymbol: (d?.native_symbol as string) || chain?.native_symbol || 'TRX',
       }
       return [w.network, cb] as const
     }))
@@ -256,11 +260,16 @@ export default function DashboardPage() {
     // users get a no-op; when Ramin activates a chain it fills in on the next load.
     let ws = (walletRows ?? []) as Wallet[]
     const have = new Set(ws.map(w => w.network))
-    const missing = chainList.filter(c => isServable(c, activeNetDb) && !have.has(c.code))
+    const missing = chainList.filter(c => isServable(c, activeNetDb) && !have.has(c.code) && !deadNetworksRef.current.has(c.code))
     if (missing.length) {
-      await Promise.all(missing.map(c =>
-        fetch('/api/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ network: c.code }) }).catch(() => {})
-      ))
+      await Promise.all(missing.map(async c => {
+        try {
+          // A failure here means the chain is DB-active but the Go rail isn't serving it yet
+          // (activation window). Mark it dead for the session so we stop hammering /api/wallet.
+          const r = await fetch('/api/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ network: c.code }) })
+          if (!r.ok) deadNetworksRef.current.add(c.code)
+        } catch { deadNetworksRef.current.add(c.code) }
+      }))
       const { data: reload } = await supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true)
       ws = (reload ?? ws) as Wallet[]
     }
@@ -387,8 +396,20 @@ export default function DashboardPage() {
   // primary = the active-network (TRON) wallet: drives the gas row + withdraw (TRON-only for v1).
   const primaryWallet = wallets.find(w => w.network === activeNet) ?? wallets[0] ?? null
   const primaryBalance = primaryWallet ? balances[primaryWallet.network] : undefined
-  // deposit picker state (one option per chain "brand"; inactive render "coming soon").
-  const depositOptions = creatorChainOptions(chains, activeNet)
+  // Deposit picker: one selectable option per wallet the user actually HOLDS (keyed by its exact
+  // chains.code, so the address/QR/warning always match), plus dormant families as "coming soon".
+  // NOT the family-collapsed creator options — those would merge BSC/Base/Arbitrum/Polygon into a
+  // single "EVM" entry and mislabel a user's per-chain deposit address.
+  const depositOptions = [
+    ...wallets
+      .map(w => chains.find(c => c.code === w.network))
+      .filter((c): c is Chain => !!c)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(c => ({ code: c.code, displayName: c.display_name, selectable: true })),
+    ...creatorChainOptions(chains, activeNet)
+      .filter(o => !o.selectable)
+      .map(o => ({ code: o.code, displayName: o.displayName, selectable: false })),
+  ]
   const depositWallet = wallets.find(w => w.network === depositChain) ?? null
   const depositMeta = chains.find(c => c.code === depositChain) ?? null
   const depositTokens = settlementTokens(tokens, depositChain)

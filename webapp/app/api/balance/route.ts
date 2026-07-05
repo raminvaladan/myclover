@@ -19,8 +19,11 @@ type Balance = {
 // tx is detected so a waiting user never sees a stale number (see dashboard realtime handler).
 const cache = createTtlCache<Balance>(10_000)
 
-const EMPTY = (token = 'USDT', native = 'TRX'): Balance => ({
-  usdt_balance: 0, trx_balance: 0, token_balance: 0, token_symbol: token, native_balance: 0, native_symbol: native,
+// On an error/timeout we know the requested token but NOT the chain's native symbol, so leave
+// native_symbol blank and let the caller fall back to its chains-registry value (never hardcode
+// 'TRX', which would mislabel a Solana/BSC wallet's gas coin during a transient Go hiccup).
+const EMPTY = (token = 'USDT'): Balance => ({
+  usdt_balance: 0, trx_balance: 0, token_balance: 0, token_symbol: token, native_balance: 0, native_symbol: '',
 })
 
 async function fetchBalance(address: string, network: string | null, token: string | null): Promise<Balance> {
@@ -41,7 +44,8 @@ async function fetchBalance(address: string, network: string | null, token: stri
       token_balance: Number(d?.token_balance ?? d?.usdt_balance ?? 0),
       token_symbol: String(d?.token_symbol ?? token ?? 'USDT'),
       native_balance: Number(d?.native_balance ?? d?.trx_balance ?? 0),
-      native_symbol: String(d?.native_symbol ?? 'TRX'),
+      // blank when Go omits it → caller resolves the gas symbol from the chains registry.
+      native_symbol: String(d?.native_symbol ?? ''),
     }
   } catch {
     return EMPTY(token ?? 'USDT')
