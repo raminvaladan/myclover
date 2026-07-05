@@ -33,7 +33,7 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         // Minted as a "lottery-type" wallet so Go stores it with user_id = NULL (the system user already
         // owns the gas wallet, and `wallets` is UNIQUE on (user_id, network)). The encrypted seed stays
         // inside the Go service; the platform wallet is tracked by this registry, not by user_id.
-        var minted = await wallet.GeneratePlatformWalletAsync(role, ct);
+        var minted = await wallet.GeneratePlatformWalletAsync(role, null, ct);
 
         await using var conn = await db.OpenAsync(ct);
         // demote the current active wallet for this role, then register the new one active.

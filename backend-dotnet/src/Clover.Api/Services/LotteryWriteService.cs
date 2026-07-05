@@ -36,12 +36,14 @@ public sealed class LotteryWriteService(
                   insert into lotteries (
                     creator_id, title, description, cover_image, category_id, tags,
                     status, draft_step, type, ticket_price, winner_count, winners_config,
-                    platform_fee_percent, creator_fee_percent, winners_percent, referral_boost_percent
+                    platform_fee_percent, creator_fee_percent, winners_percent, referral_boost_percent,
+                    network, token
                   ) values (
                     @creatorId::uuid, @title, @description, @coverImage, @categoryId::uuid,
                     array(select json_array_elements_text(@tagsJson::json))::text[],
                     'draft'::lottery_status, 1, 'time_based'::lottery_type, 0, 1, '[]'::jsonb,
-                    10, 10, 80, 10
+                    10, 10, 80, 10,
+                    active_network_dbvalue(), 'USDT'
                   )
                   returning *
                 )
@@ -124,8 +126,9 @@ public sealed class LotteryWriteService(
         if (lottery.EndsAt is null) throw new BadRequestException("End date must be set");
         if (lottery.EndsAt.Value <= DateTimeOffset.UtcNow) throw new BadRequestException("End date must be in the future");
 
-        // Mint the per-lottery deposit wallet (throws "Failed to create lottery wallet: …" on failure).
-        var minted = await wallet.CreateLotteryWalletAsync(lotteryId, ct);
+        // Mint the per-lottery deposit wallet on the lottery's settlement network
+        // (throws "Failed to create lottery wallet: …" on failure).
+        var minted = await wallet.CreateLotteryWalletAsync(lotteryId, lottery.Network, ct);
 
         // Go live, but only if this is still the first publish (status='draft'). A truly-concurrent
         // double-submit mints once each, but only the first draft→active transition wins, so the live
@@ -322,17 +325,17 @@ public sealed class LotteryWriteService(
     // assertOwner: the lottery must exist AND belong to the creator, else 403 (NestJS: .single() error
     // → data null → ForbiddenException). Bad uuid → 403 too. Returns the full row JSON + the fields
     // publish/cancel need. status is cast to text so Npgsql returns the enum label.
-    private async Task<(string Json, string Status, Guid? WalletId, string? WalletAddress, int DraftStep, long TicketPrice, DateTimeOffset? EndsAt, string Title)>
+    private async Task<(string Json, string Status, Guid? WalletId, string? WalletAddress, int DraftStep, long TicketPrice, DateTimeOffset? EndsAt, string Title, string Network)>
         AssertOwnerAsync(string creatorId, string lotteryId, CancellationToken ct)
     {
         if (!Guid.TryParse(lotteryId, out _))
             throw new ForbiddenException("Lottery not found or access denied");
 
         await using var conn = await db.OpenAsync(ct);
-        var row = await conn.QuerySingleOrDefaultAsync<(string, string, Guid?, string?, int, long, DateTimeOffset?, string)?>(new CommandDefinition(
+        var row = await conn.QuerySingleOrDefaultAsync<(string, string, Guid?, string?, int, long, DateTimeOffset?, string, string)?>(new CommandDefinition(
             """
             select row_to_json(l)::text, l.status::text, l.lottery_wallet_id, l.lottery_wallet_address,
-                   coalesce(l.draft_step, 1), l.ticket_price, l.ends_at, l.title
+                   coalesce(l.draft_step, 1), l.ticket_price, l.ends_at, l.title, l.network
             from lotteries l
             where l.id = @lid::uuid and l.creator_id = @cid::uuid
             """,

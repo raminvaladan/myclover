@@ -23,7 +23,7 @@ func TestCreateWallet(t *testing.T) {
 	svc := NewWalletService(newTestConfig(), l)
 	ctx := context.Background()
 
-	wallet, err := svc.CreateWallet(ctx, "test-user", CoinTypeTRON)
+	wallet, err := svc.CreateWallet(ctx, "test-user", CoinTypeTRON, "")
 	if err != nil {
 		t.Fatalf("CreateWallet failed: %v", err)
 	}

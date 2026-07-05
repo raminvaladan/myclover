@@ -38,6 +38,18 @@ func networkEnum(network string) string {
 	}
 }
 
+// resolveNetwork validates a requested network code (chains.code, e.g. "tron_nile") against the network
+// this service is bound to at startup. The wallet service is single-network by design (Phase 2): an empty
+// request → the bound network; a non-empty request MUST equal it, otherwise the caller asked for a chain
+// this instance does not serve (multi-network routing lands with the EVM/Solana adapters in Phase 3+).
+func (s *WalletService) resolveNetwork(requested string) (string, error) {
+	bound := networkEnum(s.cfg.Tron.Network)
+	if requested == "" || requested == bound {
+		return bound, nil
+	}
+	return "", fmt.Errorf("network %q not served by this instance (active: %s)", requested, bound)
+}
+
 type WalletService struct {
 	cfg        *config.Config
 	walletRepo WalletRepository
@@ -56,7 +68,12 @@ func (s *WalletService) WithRepositories(walletRepo WalletRepository, txRepo Tra
 }
 
 // CreateWallet — برای user wallet (با foreign key به users)
-func (s *WalletService) CreateWallet(ctx context.Context, userID string, coinType uint32) (*domain.Wallet, error) {
+func (s *WalletService) CreateWallet(ctx context.Context, userID string, coinType uint32, network string) (*domain.Wallet, error) {
+	net, err := s.resolveNetwork(network)
+	if err != nil {
+		return nil, err
+	}
+
 	mnemonic, err := tron.GenerateMnemonic()
 	if err != nil {
 		return nil, fmt.Errorf("generate mnemonic: %w", err)
@@ -88,7 +105,7 @@ func (s *WalletService) CreateWallet(ctx context.Context, userID string, coinTyp
 	wallet := &domain.Wallet{
 		ID:              uuid.New(),
 		UserID:          userID,
-		Network:         networkEnum(s.cfg.Tron.Network),
+		Network:         net,
 		EncryptedSeed:   encryptedSeed,
 		HDIndex:         hdIndex,
 		MasterPublicKey: depositAddress,
@@ -115,7 +132,12 @@ func (s *WalletService) CreateWallet(ctx context.Context, userID string, coinTyp
 
 // GenerateLotteryWallet — lottery wallet رو میسازه و در DB ذخیره میکنه
 // user_id = "" → NULL در DB (wallet_repository.go این رو handle میکنه)
-func (s *WalletService) GenerateLotteryWallet(ctx context.Context, lotteryID string) (*domain.Wallet, error) {
+func (s *WalletService) GenerateLotteryWallet(ctx context.Context, lotteryID string, network string) (*domain.Wallet, error) {
+	net, err := s.resolveNetwork(network)
+	if err != nil {
+		return nil, err
+	}
+
 	mnemonic, err := tron.GenerateMnemonic()
 	if err != nil {
 		return nil, fmt.Errorf("generate mnemonic: %w", err)
@@ -146,7 +168,7 @@ func (s *WalletService) GenerateLotteryWallet(ctx context.Context, lotteryID str
 	wallet := &domain.Wallet{
 		ID:              uuid.New(),
 		UserID:          "", // ← NULL در DB (wallet_repository NULL insert میکنه)
-		Network:         networkEnum(s.cfg.Tron.Network),
+		Network:         net,
 		EncryptedSeed:   encryptedSeed,
 		HDIndex:         hdIndex,
 		MasterPublicKey: depositAddress,

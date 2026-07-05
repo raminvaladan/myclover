@@ -37,11 +37,12 @@ public sealed class WalletServiceClient(HttpClient http)
     /// THROWS on any failure so the caller can log-and-continue exactly like the NestJS try/catch that
     /// "defers" wallet creation (register still succeeds; the wallet is created later on demand).
     /// </summary>
-    public async Task CreateWalletAsync(string userId, CancellationToken ct = default)
+    public async Task CreateWalletAsync(string userId, string? network, CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
         {
-            Content = JsonContent.Create(new { coin_type = 195 }),
+            // network: "" → the Go service uses its bound (active) network. Non-empty must match it.
+            Content = JsonContent.Create(new { coin_type = 195, network = network ?? "" }),
         };
         req.Headers.TryAddWithoutValidation("X-User-ID", userId);
         using var resp = await http.SendAsync(req, ct);
@@ -53,11 +54,12 @@ public sealed class WalletServiceClient(HttpClient http)
     /// deposit wallet on publish. THROWS <see cref="BadRequestException"/> on non-2xx with the body text
     /// (<c>Failed to create lottery wallet: …</c>), matching the NestJS inline fetch in publish().
     /// </summary>
-    public async Task<GoLotteryWallet> CreateLotteryWalletAsync(string lotteryId, CancellationToken ct = default)
+    public async Task<GoLotteryWallet> CreateLotteryWalletAsync(string lotteryId, string? network, CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
         {
-            Content = JsonContent.Create(new { coin_type = 195 }),
+            // Mint the per-lottery deposit wallet on the lottery's settlement network.
+            Content = JsonContent.Create(new { coin_type = 195, network = network ?? "" }),
         };
         req.Headers.TryAddWithoutValidation("X-User-ID", lotteryId);
         req.Headers.TryAddWithoutValidation("X-Entity-Type", "lottery");
@@ -196,11 +198,11 @@ public sealed class WalletServiceClient(HttpClient http)
     /// (<c>Wallet service: …</c>) on non-2xx, or <c>Wallet service returned no wallet</c> when the
     /// id/deposit_address are missing. Mirrors the raw fetch in NestJS <c>generateWallet</c>.
     /// </summary>
-    public async Task<GoLotteryWallet> GeneratePlatformWalletAsync(string role, CancellationToken ct = default)
+    public async Task<GoLotteryWallet> GeneratePlatformWalletAsync(string role, string? network, CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
         {
-            Content = JsonContent.Create(new { }),
+            Content = JsonContent.Create(new { network = network ?? "" }),
         };
         req.Headers.TryAddWithoutValidation("X-User-ID", $"platform-{role}");
         req.Headers.TryAddWithoutValidation("X-Entity-Type", "lottery");

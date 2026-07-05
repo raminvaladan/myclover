@@ -35,16 +35,17 @@
 | # | Phase | Status |
 |---|-------|--------|
 | 1 | **Foundation** — chain/token registries + backward-compatible schema (TRON-only, zero behavior change) | ✅ **DONE (2026-07-05)** |
-| 2 | **Per-chain plumbing** — introduce `ChainAdapter` interface, refactor TRON behind it, network-parameterize the whole .NET path (WalletServiceClient / Ticket+Subscription handlers / DrawService / gas strategy / platform_wallets by (role,network)); lottery creation gains chain+token pick (default TRON). Still TRON-only but fully routed by network. | ⏳ next |
-| 3 | **EVM rail** — `EvmAdapter` → BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18) | — |
+| 2 | **Per-chain plumbing (.NET/DB orchestration)** — every lottery stamped with settlement network+token at creation; per-lottery wallet minted on the lottery's network; `.NET↔Go` network handshake on every wallet-create (Go validates requested vs its bound network); reads expose network+token. | ✅ **DONE (2026-07-05)** |
+| 3 | **Go multi-chain core + EVM rail** — `ChainAdapter`/`Registry`/`TronAdapter` + `EvmAdapter` (multi-client), BSC/Base/Arbitrum/Polygon live, USDT+USDC (decimals-aware incl. BSC-18); network-scoped treasury (platform_wallets by (role,network)) + handler transfer routing + per-network gas strategy | — |
 | 4 | **Solana rail** — `SolanaAdapter` (SPL + ATA + rent), USDT+USDC | — |
 | 5 | **UX + i18n + admin** — deposit chain/token pickers, per-chain address validation + QR, unified balance + breakdown, admin network page grouped by chain; i18n across 22 locales | — |
 | 6 | **Hardening** — per-chain gas alerts + native-token price oracle, reconciliation, optional TRON energy-rental, rate-limiter (already pending), KMS | — |
 
-> **Scope note (Phase 1→2):** the `ChainAdapter`/`TronAdapter` code seam was folded into **Phase 2**, where it
-> is wired end-to-end and stays verifiable on TRON. Extracting the adapter interface is better done with the
-> Phase-2 network-parameterization (and a second impl in Phase 3) than as unexercised scaffolding in Phase 1.
-> Phase 1 delivered the **registry as data** (the `chains`/`tokens` tables) + all schema readiness.
+> **Scope note:** the Go `ChainAdapter`/multi-client refactor moved to **Phase 3** (with EVM). Reading the Go
+> code confirmed the wallet service is **single-network by construction** (binds one `cfg.Tron` at startup), so
+> extracting the adapter interface from TRON alone would be speculative + risky on money code — it's co-designed
+> with the EVM adapter (a real second implementation) in Phase 3. So: Phase 1 = registry-as-data + schema;
+> Phase 2 = the .NET/DB orchestration made network-aware for wallet/lottery creation; Phase 3 = Go multi-chain core + EVM.
 
 ## Phase 1 — what shipped (2026-07-05)
 Four migrations, applied to Supabase `hqgpmgdfwzajmsgdoxab` via MCP and saved in `supabase/migrations/`:
@@ -76,13 +77,36 @@ Four migrations, applied to Supabase `hqgpmgdfwzajmsgdoxab` via MCP and saved in
 new unique index present. Security advisors: **no new warnings** (chains/tokens RLS is correct). Zero behavior
 change — TRON path untouched.
 
-## ⚠️ Open finding (pre-existing, NOT from this work)
-`platform_settings.current_network = "mainnet"` and `active_network_dbvalue()` returns `tron_mainnet`, **but
-all 92 wallets and all real data are `tron_nile`.** The network flag is out of sync with reality (likely a
-leftover from a mainnet test flip; mainnet go-live has not happened). When the Go wallet service restarts it
-would bind to mainnet and query mainnet for nile addresses. **Recommend flipping `current_network` back to
-`nile` before bringing the stack back up.** (This is why Phase-1 backfill used each row's real wallet network,
-not the flag.)
+## Phase 2 — what shipped (2026-07-05)
+The .NET/DB orchestration layer is now network-aware for everything that CREATES a wallet or lottery. TRON-only,
+zero behavior change (all values resolve to `tron_nile`/USDT), both builds green (Go build/vet/test; .NET 0/0).
+
+- **Lottery stamping** — `LotteryWriteService.CreateStep1JsonAsync` now inserts `network = active_network_dbvalue()`
+  and `token = 'USDT'` explicitly (instead of relying on the static column default), so every new lottery records
+  the network it actually settles on — correct even after a future mainnet flip. Reads already expose network+token
+  via `row_to_json(l)`.
+- **Publish mints on the lottery's network** — `AssertOwnerAsync` now returns `l.network`; `PublishJsonAsync`
+  passes it to `wallet.CreateLotteryWalletAsync(lotteryId, network)`.
+- **`.NET↔Go` network handshake** — `WalletServiceClient.CreateWalletAsync` / `CreateLotteryWalletAsync` /
+  `GeneratePlatformWalletAsync` gained a `network` argument, sent in the Go create body. Callers: publish passes
+  the lottery's network; register + platform-wallet mint pass `null` (→ Go uses its bound network).
+- **Go side** — `CreateWalletRequest` gained a `network` field; `WalletService.CreateWallet` /
+  `GenerateLotteryWallet` gained a `network` param + a `resolveNetwork()` guard: empty → the bound network;
+  non-empty MUST equal the bound network, else it errors (fail-loud on a chain this single-network instance
+  doesn't serve). The minted wallet's `wallets.network` is stamped with the resolved value.
+
+**Deferred to Phase 3** (need real multi-network to be meaningful/testable): the `ChainAdapter` interface +
+multi-client Go, network-scoped treasury (`platform_wallets` demote/lookup by `(role,network)`), per-transfer
+handler routing (ticket/subscription/draw pass network), and the creator-facing chain picker (Phase 5 UX).
+
+Files: `.NET` WalletServiceClient / AuthService / AdminFinanceService / LotteryWriteService; `Go`
+handlers/wallet.go, service/wallet_service.go (+ test).
+
+## ✅ Resolved (2026-07-05)
+The out-of-sync network flag was fixed: `platform_settings.current_network` flipped `"mainnet"` → `"nile"`, so
+`active_network_dbvalue()` now returns `tron_nile` — matching all 92 wallets + data. The Go service will bind to
+nile on next restart. (Phase-1 backfill had already used each row's real wallet network, not the flag, so no data
+was mislabeled.)
 
 ## Reference
 Memory `multichain-initiative`. Recon output: workflow `wrjc3kp9p`. Related: `docs/perf-reliability-plan.md`

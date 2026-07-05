@@ -54,6 +54,7 @@ func getUserID(c *gin.Context) string {
 
 type CreateWalletRequest struct {
 	CoinType uint32 `json:"coin_type"`
+	Network  string `json:"network"` // chains.code (e.g. "tron_nile"); "" → the service's bound network
 }
 
 func (h *AuthHandler) CreateWallet(c *gin.Context) {
@@ -76,10 +77,10 @@ func (h *AuthHandler) CreateWallet(c *gin.Context) {
 
 	if entityType == "lottery" {
 		// lottery wallet — بدون ذخیره در wallets table (foreign key مشکل داره)
-		wallet, err = h.walletService.GenerateLotteryWallet(c.Request.Context(), entityID)
+		wallet, err = h.walletService.GenerateLotteryWallet(c.Request.Context(), entityID, req.Network)
 	} else {
 		// user wallet — معمولی
-		wallet, err = h.walletService.CreateWallet(c.Request.Context(), entityID, req.CoinType)
+		wallet, err = h.walletService.CreateWallet(c.Request.Context(), entityID, req.CoinType, req.Network)
 	}
 
 	if err != nil {

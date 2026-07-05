@@ -46,7 +46,7 @@ public sealed class AuthService(
 
         try
         {
-            await wallet.CreateWalletAsync(userId, ct);
+            await wallet.CreateWalletAsync(userId, null, ct);
         }
         catch (Exception err)
         {
