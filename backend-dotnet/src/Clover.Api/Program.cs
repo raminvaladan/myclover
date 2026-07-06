@@ -57,6 +57,14 @@ builder.Services.AddHttpClient<GoTrueClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 });
 
+// USD → native-coin price oracle (native-coin-only settlement). CoinGecko public API; short timeout so a
+// hung oracle fails closed (the buy is rejected) rather than hanging the purchase path.
+builder.Services.AddHttpClient<PriceOracleService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.coingecko.com/");
+    client.Timeout = TimeSpan.FromSeconds(8);
+});
+
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services
     .AddControllers(options => options.Conventions.Add(new GlobalRoutePrefixConvention("api/v1")))

@@ -23,6 +23,14 @@ public static class WorkerServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(60);
         });
 
+        // USD → native-coin price oracle — the worker's ticket-payment handler converts the lottery's USD
+        // ticket price to the live native amount at purchase time.
+        services.AddHttpClient<PriceOracleService>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.coingecko.com/");
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+
         services.AddSingleton<DrawLock>();
         services.AddScoped<NotificationService>();
         services.AddScoped<QueueClient>();
