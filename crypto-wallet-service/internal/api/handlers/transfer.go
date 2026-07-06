@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"math/big"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -72,20 +73,50 @@ func (h *AuthHandler) HandleCheckBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// HandleTransferTRX POST /api/v1/transfer/trx — sends the network's NATIVE gas coin (TRX on TRON,
-// BNB/ETH/POL on EVM). amount_sun is the native amount in the chain's smallest unit (sun / wei).
+// HandleTransferTRX POST /api/v1/transfer/trx — sends the network's NATIVE coin (TRX on TRON, BNB/ETH/POL
+// on EVM). Under native-coin-only this is BOTH the gas-funding leg and the value-settlement leg. The amount
+// is the native amount in the chain's smallest unit (sun / wei), taken from `amount_smallest` (a base-10
+// big-integer string, preferred + overflow-safe) or the legacy int64 `amount_sun`.
 func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 	var req struct {
 		FromWalletID      string `json:"from_wallet_id" binding:"required"`
 		FromWalletAddress string `json:"from_wallet_address" binding:"required"`
 		ToAddress         string `json:"to_address" binding:"required"`
-		AmountSun         int64  `json:"amount_sun" binding:"required,gt=0"`
-		Network           string `json:"network"` // chains.code; "" → the bound/default network
+		AmountSun         int64  `json:"amount_sun"`      // legacy native amount (smallest-unit int64)
+		AmountSmallest    string `json:"amount_smallest"` // preferred native amount (smallest-unit big-int string)
+		Network           string `json:"network"`         // chains.code; "" → the bound/default network
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+
+	// Resolve the native amount. amount_smallest wins when present; it is overflow-safe on the wire.
+	// TransferNative/TransferTRX sign an int64 amount today (TRON = 6dp, always fits int64), so a value
+	// that exceeds int64 is rejected FAIL-CLOSED rather than silently truncated — that guards an
+	// 18-decimal chain from mis-scaling if one is enabled before the int64→big.Int signing rework.
+	amount := req.AmountSun
+	if req.AmountSmallest != "" {
+		bi, ok := new(big.Int).SetString(req.AmountSmallest, 10)
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid amount_smallest"})
+			return
+		}
+		if bi.Sign() <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "amount_smallest must be positive"})
+			return
+		}
+		if !bi.IsInt64() {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "amount_smallest exceeds int64 (18-decimal chains are not yet supported)"})
+			return
+		}
+		amount = bi.Int64()
+	}
+	if amount <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "amount required (amount_smallest or amount_sun)"})
+		return
+	}
+
 	adapter, routed, aerr := h.resolveAdapter(req.Network)
 	if aerr != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": aerr.Error()})
@@ -96,10 +127,10 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 	var err error
 	if routed {
 		var txHash string
-		txHash, err = adapter.TransferNative(c.Request.Context(), req.FromWalletID, req.FromWalletAddress, req.ToAddress, req.AmountSun)
+		txHash, err = adapter.TransferNative(c.Request.Context(), req.FromWalletID, req.FromWalletAddress, req.ToAddress, amount)
 		if err == nil {
 			result = &service.TransferTRXResult{
-				TxHash: txHash, AmountSun: req.AmountSun, AmountTRX: float64(req.AmountSun) / 1_000_000,
+				TxHash: txHash, AmountSun: amount, AmountTRX: float64(amount) / 1_000_000,
 				From: req.FromWalletAddress, To: req.ToAddress,
 			}
 		}
@@ -108,17 +139,17 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 			FromWalletID:      req.FromWalletID,
 			FromWalletAddress: req.FromWalletAddress,
 			ToAddress:         req.ToAddress,
-			AmountSun:         req.AmountSun,
+			AmountSun:         amount,
 		})
 	}
 	if err != nil {
-		h.logger.Error("TRX transfer failed", zap.Error(err))
+		h.logger.Error("native transfer failed", zap.Error(err))
 		if h.notifSvc != nil {
 			h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
-				"On-chain TRX transfer failed",
-				fmt.Sprintf("A TRX (gas) transfer to %s could not be sent: %v", req.ToAddress, err),
+				"On-chain native transfer failed",
+				fmt.Sprintf("A native transfer to %s could not be sent: %v", req.ToAddress, err),
 				"onchain_trx_transfer_failed",
-				map[string]any{"to": req.ToAddress, "amount_sun": req.AmountSun, "error": err.Error()})
+				map[string]any{"to": req.ToAddress, "amount_smallest": amount, "error": err.Error()})
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

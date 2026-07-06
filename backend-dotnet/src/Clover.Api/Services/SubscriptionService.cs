@@ -76,6 +76,14 @@ public sealed class SubscriptionService(Db db, WalletServiceClient wallet, Queue
     // Fast gate + reservation + enqueue; the on-chain payment runs on the queue (NestJS worker for now).
     public async Task<object> PurchaseProAsync(string userId, CancellationToken ct = default)
     {
+        // ⛔ Pro purchases are disabled while the plan is reworked for native-coin-only settlement (the old
+        // flow charged a fixed 20 USDT). The free monthly lottery limit still applies. The original flow is
+        // retained below (behind this guard) for when Pro returns with a native pricing model. The guard uses
+        // a non-constant local so the retained body stays reachable to the compiler (no dead-code warning).
+        var proPurchaseEnabled = false;
+        if (!proPurchaseEnabled)
+            throw new BadRequestException("Pro subscriptions are temporarily unavailable.");
+
         // 1) Pro income → active platform_fee wallet (env fallback for back-compat).
         string? feeAddress;
         await using (var conn = await db.OpenAsync(ct))

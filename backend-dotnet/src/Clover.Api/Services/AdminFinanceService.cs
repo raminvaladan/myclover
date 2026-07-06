@@ -23,9 +23,7 @@ namespace Clover.Api.Services;
 public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, AlertsService alerts, ILogger<AdminFinanceService> logger)
 {
     private const string SystemUserId = "00000000-0000-0000-0000-000000000001";
-    private const long Sun = 1_000_000;
-    private const int SweepMinGasTrx = 20;   // a fee wallet needs gas to send USDT out
-    private const int SweepGasTopupTrx = 25; // how much TRX to inject when the fee wallet is low
+    private const long Sun = 1_000_000; // TRON native smallest-unit scale (used by the manual gas top-up)
 
     // ── generate a new platform-owned wallet, registered active for `role` ─────
     public async Task<object> GenerateWalletAsync(string role, string? label, string adminId, CancellationToken ct = default)
@@ -151,47 +149,39 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         var cold = cfg.Cold;
         var reserve = cfg.Reserve;
 
-        var fee = await GetActiveAsync("platform_fee", null, ct);
+        // Sweep runs on the platform's active network; resolve its native settlement coin (native-coin-only).
+        var (network, nativeSymbol, nativeDecimals) = await ActiveNativeAsync(ct);
+
+        var fee = await GetActiveAsync("platform_fee", network, ct);
         if (fee is null || fee.Value.WalletId is null) throw new BadRequestException("No active platform-fee wallet — generate one first");
         var (_, feeWalletId, feeAddress, _) = fee.Value;
 
-        var bal = await wallet.GetTreasuryBalanceAsync(feeAddress, ct: ct);
-        var available = bal.Usdt - reserve;
+        // Native-coin-only: fees accrue in the native coin, and a native transfer pays its own gas from the
+        // same balance — there is no separate gas coin to top up. Keep a native burn-headroom behind (ON TOP
+        // of the admin reserve) so the sweep never drains the wallet to exactly 0 and is then unable to pay
+        // its own on-chain burn. The admin reserve defaults to 0, so it alone is not a safe guarantee; the
+        // headroom = the per-transfer native gas budget (TRON: 5 native, covers bandwidth burn + a cold
+        // wallet's one-time account-creation cost).
+        var burnHeadroom = ChainGas.For(network).NativePerTransferSmallest / Math.Pow(10, nativeDecimals);
+        var bal = await wallet.GetTreasuryBalanceAsync(feeAddress, network, ct);
+        var available = bal.Trx - reserve - burnHeadroom;
         var amount = amountOverride ?? available;
         if (amount <= 0)
-            throw new BadRequestException($"Nothing to sweep (balance {bal.Usdt.ToString(CultureInfo.InvariantCulture)} USDT, reserve {reserve.ToString(CultureInfo.InvariantCulture)})");
+            throw new BadRequestException($"Nothing to sweep (balance {bal.Trx.ToString(CultureInfo.InvariantCulture)} {nativeSymbol}, reserve {reserve.ToString(CultureInfo.InvariantCulture)} + {burnHeadroom.ToString(CultureInfo.InvariantCulture)} gas headroom)");
         if (amount > available + 1e-9)
-            throw new BadRequestException($"Amount {amount.ToString(CultureInfo.InvariantCulture)} exceeds available {available.ToString("F6", CultureInfo.InvariantCulture)} USDT");
+            throw new BadRequestException($"Amount {amount.ToString(CultureInfo.InvariantCulture)} exceeds available {available.ToString("F6", CultureInfo.InvariantCulture)} {nativeSymbol}");
 
-        // a USDT transfer burns TRX gas — make sure the fee wallet has some, topping up from the gas wallet.
-        if (bal.Trx < SweepMinGasTrx)
-        {
-            var gas = await GetActiveAsync("gas", null, ct);
-            if (gas is null || gas.Value.WalletId is null)
-                throw new BadRequestException("Fee wallet is low on gas and there is no active gas wallet to top it up");
-            var (_, gasWalletId, gasAddress, _) = gas.Value;
-            var topupSun = SweepGasTopupTrx * Sun;
-            var trxHash = await wallet.TreasuryPostAsync("/transfer/trx", new
-            {
-                from_wallet_id = gasWalletId!.Value,
-                from_wallet_address = gasAddress,
-                to_address = feeAddress,
-                amount_sun = topupSun,
-            }, ct);
-            await RecordTxAsync("gas_topup", gasWalletId.Value, topupSun, "TRX", gasAddress, feeAddress, trxHash, "Gas top-up for sweep", ct);
-            await Task.Delay(3000, ct);
-        }
-
-        var transferHash = await wallet.TreasuryPostAsync("/transfer/usdt", new
+        var amountSmallest = (long)Math.Round(amount * Math.Pow(10, nativeDecimals), MidpointRounding.AwayFromZero);
+        var transferHash = await wallet.TreasuryPostAsync("/transfer/trx", new
         {
             from_wallet_id = feeWalletId!.Value,
             from_wallet_address = feeAddress,
             to_address = cold,
-            amount_usdt = amount,
+            amount_smallest = amountSmallest.ToString(CultureInfo.InvariantCulture),
+            network,
         }, ct);
-        var amountSun = (long)Math.Round(amount * Sun, MidpointRounding.AwayFromZero);
-        await RecordTxAsync("sweep", feeWalletId.Value, amountSun, "USDT", feeAddress, cold, transferHash, "Sweep platform fees to cold storage", ct);
-        logger.LogInformation("Swept {Amount} USDT → {Cold} ({Tx})", amount, cold, transferHash);
+        await RecordTxAsync("sweep", feeWalletId.Value, amountSmallest, nativeSymbol, feeAddress, cold, transferHash, "Sweep platform fees to cold storage", ct);
+        logger.LogInformation("Swept {Amount} {Sym} → {Cold} ({Tx})", amount, nativeSymbol, cold, transferHash);
         return new SweepOutcome(transferHash, amount, cold);
     }
 
@@ -239,6 +229,19 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     private static async Task<string> ActiveNetworkAsync(NpgsqlConnection conn, CancellationToken ct)
         => await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
             "select active_network_dbvalue()", cancellationToken: ct)) ?? "tron_nile";
+
+    /// <summary>The active network + its NATIVE settlement coin (symbol + decimals) for native-coin-only
+    /// treasury flows. Falls back to TRON's 6-decimal TRX.</summary>
+    private async Task<(string Network, string NativeSymbol, int NativeDecimals)> ActiveNativeAsync(CancellationToken ct)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<(string? Network, string? Symbol, int? Decimals)?>(new CommandDefinition(
+            """
+            select active_network_dbvalue() as network, c.native_symbol, c.native_decimals
+            from chains c where c.code = active_network_dbvalue()
+            """, cancellationToken: ct));
+        return (row?.Network ?? "tron_nile", row?.Symbol ?? "TRX", row?.Decimals ?? 6);
+    }
 
     /// <summary>
     /// Treasury settings used by sweep + the automations: cold wallet, USDT reserve, sweep threshold,
@@ -292,9 +295,10 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     public async Task RunAutomationsAsync(CancellationToken ct = default)
     {
         var s = await GetSettingsMapAsync(ct);
+        var (_, nativeSymbol, _) = await ActiveNativeAsync(ct);
 
-        await CheckGasAlertAsync(s, ct);
-        await CheckTreasuryAlertAsync(s, ct);
+        await CheckGasAlertAsync(s, nativeSymbol, ct);
+        await CheckTreasuryAlertAsync(s, nativeSymbol, ct);
 
         if (s.AutoSweep && !string.IsNullOrEmpty(s.Cold))
         {
@@ -302,7 +306,7 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
             if (fee is not null)
             {
                 var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct: ct);
-                if (bal is not null && bal.Usdt >= s.SweepThreshold && bal.Usdt - s.Reserve > 0)
+                if (bal is not null && bal.Trx >= s.SweepThreshold && bal.Trx - s.Reserve > 0)
                 {
                     try
                     {
@@ -310,7 +314,7 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
                         await alerts.RaiseAsync(new RaiseAlert
                         {
                             Level = "info", Category = "treasury", Title = "✅ Auto-sweep complete",
-                            Detail = $"Swept {r.Amount.ToString(CultureInfo.InvariantCulture)} USDT to cold storage.",
+                            Detail = $"Swept {r.Amount.ToString(CultureInfo.InvariantCulture)} {nativeSymbol} to cold storage.",
                             Data = new { tx = r.TxHash, amount = r.Amount }, Source = "treasury",
                         }, ct);
                         await alerts.ResolveAsync("sweep_failed", ct);
@@ -331,8 +335,10 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         }
     }
 
-    /// <summary>Gas wallet health → <c>gas_low</c> (warn/crit) + <c>wallet_service_down</c> (crit), auto-resolved.</summary>
-    private async Task CheckGasAlertAsync(SettingsMap s, CancellationToken ct)
+    /// <summary>Gas wallet health → <c>gas_low</c> (warn/crit) + <c>wallet_service_down</c> (crit), auto-resolved.
+    /// The gas wallet funds native gas into buyer + lottery wallets, so its low-balance gate stays on the
+    /// native (TRX) balance under native-coin-only.</summary>
+    private async Task CheckGasAlertAsync(SettingsMap s, string nativeSymbol, CancellationToken ct)
     {
         var gas = await GetActiveAsync("gas", null, ct);
         if (gas is null) return;
@@ -354,7 +360,7 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
             await alerts.RaiseAsync(new RaiseAlert
             {
                 Level = bal.Trx < s.GasLow / 2 ? "crit" : "warn", Category = "gas", Title = "⚠️ Gas wallet low",
-                Detail = $"The gas wallet is at {bal.Trx.ToString("F1", CultureInfo.InvariantCulture)} TRX (threshold {s.GasLow.ToString(CultureInfo.InvariantCulture)}). Top it up so prizes and withdrawals keep settling on time.",
+                Detail = $"The gas wallet is at {bal.Trx.ToString("F1", CultureInfo.InvariantCulture)} {nativeSymbol} (threshold {s.GasLow.ToString(CultureInfo.InvariantCulture)}). Top it up so prizes and withdrawals keep settling on time.",
                 Data = new { trx = bal.Trx, threshold = s.GasLow }, DedupKey = "gas_low", Source = "treasury",
             }, ct);
         }
@@ -364,21 +370,22 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         }
     }
 
-    /// <summary>Fee treasury → <c>sweep_needed</c> info nudge when auto-sweep is OFF and fees have piled up.</summary>
-    private async Task CheckTreasuryAlertAsync(SettingsMap s, CancellationToken ct)
+    /// <summary>Fee treasury → <c>sweep_needed</c> info nudge when auto-sweep is OFF and fees have piled up.
+    /// Native-coin-only: fees accrue in the native coin, so the pile-up gate is on the native balance.</summary>
+    private async Task CheckTreasuryAlertAsync(SettingsMap s, string nativeSymbol, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(s.Cold)) return; // treasury not configured yet — don't nag
         var fee = await GetActiveAsync("platform_fee", null, ct);
         if (fee is null) return;
         var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct: ct);
         if (bal is null) return; // outage already surfaced by CheckGasAlert
-        if (!s.AutoSweep && bal.Usdt >= s.SweepThreshold && bal.Usdt - s.Reserve > 0)
+        if (!s.AutoSweep && bal.Trx >= s.SweepThreshold && bal.Trx - s.Reserve > 0)
         {
             await alerts.RaiseAsync(new RaiseAlert
             {
                 Level = "info", Category = "treasury", Title = "💰 Platform fees ready to sweep",
-                Detail = $"{bal.Usdt.ToString("F2", CultureInfo.InvariantCulture)} USDT in the fee wallet (threshold {s.SweepThreshold.ToString(CultureInfo.InvariantCulture)}). Sweep it to cold storage from Wallets & Fees.",
-                Data = new { usdt = bal.Usdt, threshold = s.SweepThreshold }, DedupKey = "sweep_needed", Source = "treasury",
+                Detail = $"{bal.Trx.ToString("F2", CultureInfo.InvariantCulture)} {nativeSymbol} in the fee wallet (threshold {s.SweepThreshold.ToString(CultureInfo.InvariantCulture)}). Sweep it to cold storage from Wallets & Fees.",
+                Data = new { native = bal.Trx, threshold = s.SweepThreshold }, DedupKey = "sweep_needed", Source = "treasury",
             }, ct);
         }
         else

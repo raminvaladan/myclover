@@ -226,7 +226,7 @@ public sealed class DrawService(
                 from_wallet_id = gasWalletId,
                 from_wallet_address = gasWalletAddress,
                 to_address = lotteryWalletAddress,
-                amount_sun = trxNeeded,
+                amount_smallest = trxNeeded.ToString(CultureInfo.InvariantCulture),
                 network = lottery.Network,
             }, ct);
             logger.LogInformation("Native gas transfer ✓");
@@ -405,21 +405,9 @@ public sealed class DrawService(
             if (feeTx is not null) return new PayResult("already_paid", TxHash: feeTx.Value.TxHash);
         }
 
-        // Per-network minimum native-gas balance before we attempt a payout (TRON: 3 TRX, unchanged).
-        var minTrx = ChainGas.For(o.Network).MinNativeForPayout;
-        var trxBalance = await GetTrxBalanceAsync(o.WalletAddress, o.Network, ct);
-
-        if (trxBalance < minTrx && o.TxType == "prize")
-        {
-            logger.LogInformation("{Note} — insufficient gas ({Trx}), creating pending claim", o.Note, trxBalance);
-            // Prize-only branch → TicketId is always set (the winner loop passes winner.ticket_id).
-            var winnerId = await UpsertWinnerReturningIdAsync(conn, o.LotteryId, o.UserId, o.TicketId!, o.WinnerPlace!.Value,
-                o.PrizeSun, o.WinnerPercent ?? 0, o.WinnerPool, o.DrawSeed, ct);
-            await UpsertPrizeClaimAsync(conn, o.LotteryId, o.UserId, winnerId, o.PrizeSun, ct);
-            return new PayResult("pending_claim", Reason: $"Need {minTrx} TRX (have {trxBalance.ToString("F2", CultureInfo.InvariantCulture)})");
-        }
-
-        var trxBefore = trxBalance;
+        // Native-coin-only: a recipient needs NO native gas to RECEIVE the native prize/fee (the sending
+        // lottery wallet — funded with gas up front — pays the burn), so there is no recipient-balance gate.
+        // If the lottery wallet is short on gas the transfer throws and the caller records a pending claim.
 
         // Mark BEFORE transferring so a crash in the transfer↔record gap is detected on retry (→ reconcile).
         if (o.TxType == "prize" && o.WinnerPlace is not null)
@@ -429,14 +417,15 @@ public sealed class DrawService(
                 new { lid = o.LotteryId, place = o.WinnerPlace }, cancellationToken: ct));
         }
 
-        var txHash = await wallet.TreasuryPostAsync("/transfer/usdt", new
+        // Send the NATIVE prize/fee. amount_smallest is the native smallest-unit integer as a string
+        // (overflow-safe); the Go native endpoint parses it as a big integer.
+        var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
         {
             from_wallet_id = o.LotteryWalletId,
             from_wallet_address = o.LotteryWalletAddress,
             to_address = o.WalletAddress,
-            amount_usdt = o.PrizeSun / 1e6,
+            amount_smallest = o.PrizeSun.ToString(CultureInfo.InvariantCulture),
             network = o.Network,
-            token = o.Token,
         }, ct);
 
         if (o.TxType == "prize")
@@ -454,33 +443,24 @@ public sealed class DrawService(
                 cancellationToken: ct));
         }
 
+        // Ledger row stamped with the lottery's OWN settlement coin + network (native-coin-only). This also
+        // fixes the prior latent bug that stamped every value tx with active_network_dbvalue() (the
+        // platform's globally-active network) instead of the lottery's own network.
         await conn.ExecuteAsync(new CommandDefinition(
             """
             insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
-            values (@uid::uuid, @wid::uuid, @type::tx_type, 'completed'::tx_status, @amount, 'USDT', active_network_dbvalue(), @from, @to, @tx, @lid::uuid, @note, now())
+            values (@uid::uuid, @wid::uuid, @type::tx_type, 'completed'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, now())
             """,
-            new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = o.PrizeSun, from = o.LotteryWalletAddress, to = o.WalletAddress, tx = txHash, lid = o.LotteryId, note = o.Note },
+            new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = o.PrizeSun, currency = o.Token, network = o.Network, from = o.LotteryWalletAddress, to = o.WalletAddress, tx = txHash, lid = o.LotteryId, note = o.Note },
             cancellationToken: ct));
 
+        // Pace successive on-chain transfers from the lottery wallet. (No separate network-fee row: a native
+        // transfer burns its gas from the very coin being sent, so — unlike a token transfer whose TRX gas
+        // was isolable by a recipient balance diff — the gas cost is implicit in the lottery wallet's funded
+        // buffer and cannot be attributed to the recipient.)
         await Task.Delay(2000, ct);
-        var trxAfter = await GetTrxBalanceAsync(o.WalletAddress, o.Network, ct);
-        var trxFee = trxBefore - trxAfter;
-        if (trxFee > 0.01 && trxFee < 50)
-        {
-            await conn.ExecuteAsync(new CommandDefinition(
-                """
-                insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
-                values (@uid::uuid, @wid::uuid, 'network_fee'::tx_type, 'completed'::tx_status, @amount, 'TRX', active_network_dbvalue(), @from, 'network', @tx, @lid::uuid, @note, now())
-                """,
-                new
-                {
-                    uid = o.UserId, wid = o.WalletId, amount = (long)Math.Round(trxFee * 1_000_000, MidpointRounding.AwayFromZero),
-                    from = o.WalletAddress, tx = txHash, lid = o.LotteryId,
-                    note = $"⚡ Network fee: {trxFee.ToString("F4", CultureInfo.InvariantCulture)} TRX — for {o.TxType} transfer",
-                }, cancellationToken: ct));
-        }
 
-        return new PayResult("paid", TxHash: txHash, TrxFee: trxFee);
+        return new PayResult("paid", TxHash: txHash);
     }
 
     // A winner whose payout can't complete is never lost: persist the winner + a pending prize_claim
@@ -571,10 +551,6 @@ public sealed class DrawService(
         if (row is null || row.Value.WalletId is null || string.IsNullOrEmpty(row.Value.Address)) return null;
         return (row.Value.WalletId.Value.ToString(), row.Value.Address!);
     }
-
-    /// <summary>Native-gas balance of an address on a network (degrades to 0 on any wallet-service failure).</summary>
-    private async Task<double> GetTrxBalanceAsync(string address, string network, CancellationToken ct)
-        => (await wallet.GetTreasuryBalanceAsync(address, network, ct)).Trx;
 
     // ── provably-fair draw (crypto) ──
 

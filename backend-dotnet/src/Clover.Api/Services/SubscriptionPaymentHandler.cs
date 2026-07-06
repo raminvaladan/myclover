@@ -37,6 +37,23 @@ public sealed class SubscriptionPaymentHandler(
 
         await using var conn = await db.OpenAsync(ct);
 
+        // ⛔ Pro is disabled (native-coin-only rework — the old flow charged a fixed 20 USDT). Defensively
+        // neutralize any in-flight/stale job so it NEVER pays. Clear a still-'pending' reservation (never
+        // touch an already-active, paid subscription). The original flow is retained below (behind this
+        // guard, kept reachable via a non-constant local) for when Pro returns with a native pricing model.
+        var proPaymentEnabled = false;
+        if (!proPaymentEnabled)
+        {
+            var status = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+                "select status::text from subscriptions where id = @id::uuid", new { id = subscriptionId }, cancellationToken: ct));
+            if (status == "pending")
+            {
+                await DeleteAsync(conn, subscriptionId, ct);
+                logger.LogWarning("subscription_payment: {Id} — Pro disabled; pending reservation cleared, not paid", subscriptionId);
+            }
+            return;
+        }
+
         // ── Idempotency gate ──
         var sub = await conn.QuerySingleOrDefaultAsync<(string Status, DateTimeOffset? PaymentAttemptedAt)?>(new CommandDefinition(
             "select status::text, payment_attempted_at from subscriptions where id = @id::uuid",

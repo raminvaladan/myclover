@@ -27,6 +27,22 @@ public sealed class WalletServiceClient(HttpClient http)
         return parts.Count == 0 ? "" : "?" + string.Join("&", parts);
     }
 
+    /// <summary>
+    /// SLIP-0044 coin type for a network's key derivation, resolved by family from the <c>chains.code</c>
+    /// prefix (mirrors <see cref="ChainGas.For"/>): TRON=195, Solana=501, everything else (EVM: ETH/BNB/
+    /// Base/Arbitrum/Polygon)=60. When the Go chain registry is wired the adapter derives with its own
+    /// family coin type and this value is ignored; sending the correct one still protects the
+    /// registry-not-wired fallback (deriving ETH under coin type 195 would put funds on an UNRECOVERABLE
+    /// key). Empty network → TRON (the bound/default network).
+    /// </summary>
+    private static int CoinTypeFor(string? network)
+    {
+        var net = (network ?? "").Trim().ToLowerInvariant();
+        if (net.Length == 0 || net.StartsWith("tron")) return 195;
+        if (net.StartsWith("solana")) return 501;
+        return 60; // EVM
+    }
+
     /// <summary>Go: GET /api/v1/wallets/address/{address}/balance. Returns null on ANY failure.</summary>
     public async Task<GoBalance?> GetAddressBalanceAsync(string address, string userId, string? network = null, string? token = null, CancellationToken ct = default)
     {
@@ -55,7 +71,7 @@ public sealed class WalletServiceClient(HttpClient http)
         using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
         {
             // network: "" → the Go service uses its bound (active) network. Non-empty must match it.
-            Content = JsonContent.Create(new { coin_type = 195, network = network ?? "" }),
+            Content = JsonContent.Create(new { coin_type = CoinTypeFor(network), network = network ?? "" }),
         };
         req.Headers.TryAddWithoutValidation("X-User-ID", userId);
         using var resp = await http.SendAsync(req, ct);
@@ -72,7 +88,7 @@ public sealed class WalletServiceClient(HttpClient http)
         using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
         {
             // Mint the per-lottery deposit wallet on the lottery's settlement network.
-            Content = JsonContent.Create(new { coin_type = 195, network = network ?? "" }),
+            Content = JsonContent.Create(new { coin_type = CoinTypeFor(network), network = network ?? "" }),
         };
         req.Headers.TryAddWithoutValidation("X-User-ID", lotteryId);
         req.Headers.TryAddWithoutValidation("X-Entity-Type", "lottery");
@@ -216,7 +232,7 @@ public sealed class WalletServiceClient(HttpClient http)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/wallets")
         {
-            Content = JsonContent.Create(new { network = network ?? "" }),
+            Content = JsonContent.Create(new { coin_type = CoinTypeFor(network), network = network ?? "" }),
         };
         req.Headers.TryAddWithoutValidation("X-User-ID", $"platform-{role}");
         req.Headers.TryAddWithoutValidation("X-Entity-Type", "lottery");

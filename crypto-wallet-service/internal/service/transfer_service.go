@@ -48,37 +48,31 @@ type BalanceCheckResult struct {
 	ShortTRX      float64 `json:"short_trx,omitempty"`
 }
 
-// CheckBalance موجودی USDT و TRX کاربر رو چک میکنه
-func (s *TransferService) CheckBalance(ctx context.Context, walletAddress string, requiredUSDT float64) (*BalanceCheckResult, error) {
-	// USDT balance از blockchain
-	usdtBalance, err := s.blockchain.GetUSDTBalance(ctx, walletAddress)
-	if err != nil {
-		return nil, fmt.Errorf("get USDT balance: %w", err)
-	}
-
-	// TRX balance از blockchain
+// CheckBalance reports whether an address holds enough of the chain's NATIVE coin for a purchase
+// (native-coin-only). The buyer pays the ticket in native coin and burns a little native as the transfer
+// fee (topped up separately by the platform), so the gate is purely on the native value amount. Response
+// fields keep their historical names for wire compatibility: under native-coin-only the "usdt" and "trx"
+// balances are the SAME native balance (value coin and gas coin are one coin), and requiredUSDT carries the
+// required NATIVE amount.
+func (s *TransferService) CheckBalance(ctx context.Context, walletAddress string, requiredNative float64) (*BalanceCheckResult, error) {
 	trxSun, err := s.blockchain.GetTRXBalance(ctx, walletAddress)
 	if err != nil {
-		return nil, fmt.Errorf("get TRX balance: %w", err)
+		return nil, fmt.Errorf("get native balance: %w", err)
 	}
-	trxBalance := float64(trxSun) / TRXPerSun
-	requiredTRX := float64(MinTRXForFee) / TRXPerSun
+	nativeBalance := float64(trxSun) / TRXPerSun
 
 	result := &BalanceCheckResult{
-		USDTBalance:  usdtBalance,
-		TRXBalance:   trxBalance,
-		RequiredUSDT: requiredUSDT,
-		RequiredTRX:  requiredTRX,
+		USDTBalance:  nativeBalance, // value coin = native
+		TRXBalance:   nativeBalance, // gas coin = native (same coin)
+		RequiredUSDT: requiredNative,
+		RequiredTRX:  0, // no separate gas requirement — a native transfer pays its own gas
 	}
 
-	result.HasEnoughUSDT = usdtBalance >= requiredUSDT
-	result.HasEnoughTRX = trxSun >= MinTRXForFee
+	result.HasEnoughUSDT = nativeBalance >= requiredNative
+	result.HasEnoughTRX = true // gas is the same coin; the platform tops up the burn separately
 
 	if !result.HasEnoughUSDT {
-		result.ShortUSDT = requiredUSDT - usdtBalance
-	}
-	if !result.HasEnoughTRX {
-		result.ShortTRX = requiredTRX - trxBalance
+		result.ShortUSDT = requiredNative - nativeBalance
 	}
 
 	return result, nil

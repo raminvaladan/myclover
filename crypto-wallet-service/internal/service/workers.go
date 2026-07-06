@@ -259,12 +259,134 @@ func (s *AddressMonitor) processTransfer(ctx context.Context, addr string, tr tr
 	// notification از Supabase trigger handle میشه
 }
 
+// ─── NativeDepositMonitor ─────────────────────────────────────────────────────
+// Native-coin-only: users deposit the chain's NATIVE coin (TRX) directly, so incoming native transfers to a
+// user's deposit address must be credited as deposits. Internal inflows — prizes/fees paid from lottery
+// wallets, and gas subsidies from the gas wallet — are ALREADY recorded in `transactions` with their
+// on-chain hash by the backend, so the (tx_hash + user) dedup skips them; only genuine external deposits
+// are recorded here. Runs alongside the (now-dormant) USDT AddressMonitor.
+
+type NativeDepositMonitor struct {
+	blockchain  *BlockchainService
+	walletRepo  ExtendedWalletRepository
+	txRepo      ExtendedTxRepository
+	logger      *zap.Logger
+	stopChan    chan struct{}
+	lastChecked int64
+}
+
+func NewNativeDepositMonitor(blockchain *BlockchainService, logger *zap.Logger) *NativeDepositMonitor {
+	return &NativeDepositMonitor{
+		blockchain:  blockchain,
+		logger:      logger,
+		stopChan:    make(chan struct{}),
+		lastChecked: time.Now().UnixMilli() - 3_600_000,
+	}
+}
+
+func (s *NativeDepositMonitor) WithRepositories(walletRepo ExtendedWalletRepository, txRepo ExtendedTxRepository) *NativeDepositMonitor {
+	s.walletRepo = walletRepo
+	s.txRepo = txRepo
+	return s
+}
+
+func (s *NativeDepositMonitor) Start(ctx context.Context) {
+	s.logger.Info("native deposit monitor started")
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.stopChan:
+			return
+		case <-ticker.C:
+			if s.walletRepo != nil && s.txRepo != nil {
+				s.scan(ctx)
+			}
+		}
+	}
+}
+
+func (s *NativeDepositMonitor) Stop() { close(s.stopChan) }
+
+func (s *NativeDepositMonitor) scan(ctx context.Context) {
+	addresses, err := s.walletRepo.ListActiveDepositAddresses(ctx)
+	if err != nil || len(addresses) == 0 {
+		return
+	}
+	since := s.lastChecked
+	now := time.Now().UnixMilli()
+	for _, addr := range addresses {
+		txs, err := s.blockchain.GetTRXTransactions(ctx, addr)
+		if err != nil {
+			s.logger.Warn("native deposit scan failed", zap.String("address", addr), zap.Error(err))
+			continue
+		}
+		for _, tx := range txs {
+			// Only incoming native transfers newer than the last scan; the TransferContract 'in' rows
+			// GetTRXTransactions already filters to.
+			if tx.Type != "in" || tx.Timestamp <= since || tx.AmountSun <= 0 {
+				continue
+			}
+			s.record(ctx, addr, tx)
+		}
+	}
+	s.lastChecked = now
+}
+
+func (s *NativeDepositMonitor) record(ctx context.Context, addr string, tx TRXTransaction) {
+	wallet, err := s.walletRepo.GetByDepositAddress(ctx, addr)
+	if err != nil || wallet == nil || wallet.ID == (uuid.UUID{}) || wallet.UserID == "" {
+		return
+	}
+	// Dedup by (tx_hash + user): an external deposit already recorded on an earlier scan, OR an internal
+	// inflow (prize/fee/gas-subsidy) the backend already wrote with this hash → skip. Only a first-seen
+	// external deposit falls through and is credited.
+	existing, _ := s.txRepo.GetByTxHash(ctx, tx.TxHash)
+	if existing != nil && existing.UserID == wallet.UserID {
+		return
+	}
+
+	const nativeSymbol = "TRX" // this monitor is bound to the TRON blockchain service
+	newTx := &domain.Transaction{
+		ID:            uuid.New(),
+		UserID:        wallet.UserID,
+		WalletID:      wallet.ID,
+		TxType:        "deposit",
+		Status:        "completed",
+		Amount:        tx.AmountSun,
+		Fee:           0,
+		Currency:      nativeSymbol,
+		Network:       networkEnum(s.blockchain.cfg.Tron.Network),
+		FromAddress:   tx.From,
+		ToAddress:     addr,
+		TxHash:        tx.TxHash,
+		BlockNumber:   0,
+		Confirmations: 1,
+		Note:          fmt.Sprintf("%s deposit %.6f", nativeSymbol, float64(tx.AmountSun)/1_000_000),
+	}
+	if err := s.txRepo.Create(ctx, newTx); err != nil {
+		s.logger.Error("create native deposit tx failed",
+			zap.Error(err), zap.String("tx_hash", tx.TxHash), zap.String("address", addr))
+		return
+	}
+	s.logger.Info("native deposit recorded",
+		zap.String("address", addr),
+		zap.String("tx_hash", tx.TxHash),
+		zap.Int64("amount_sun", tx.AmountSun),
+		zap.String("user_id", wallet.UserID),
+	)
+	// notification handled by the Supabase trigger
+}
+
 // ─── WorkerManager ────────────────────────────────────────────────────────────
 
 type WorkerManager struct {
 	scanner        *BlockchainScanner
 	pendingChecker *PendingTXChecker
 	addressMonitor *AddressMonitor
+	nativeMonitor  *NativeDepositMonitor
 	logger         *zap.Logger
 }
 
@@ -273,12 +395,14 @@ func NewWorkerManager(blockchain *BlockchainService, txService *TransactionServi
 		scanner:        NewBlockchainScanner(blockchain, logger),
 		pendingChecker: NewPendingTXChecker(txService, blockchain, logger),
 		addressMonitor: NewAddressMonitor(blockchain, logger),
+		nativeMonitor:  NewNativeDepositMonitor(blockchain, logger),
 		logger:         logger,
 	}
 }
 
 func (m *WorkerManager) WithAddressMonitorRepos(walletRepo ExtendedWalletRepository, txRepo ExtendedTxRepository) *WorkerManager {
 	m.addressMonitor.WithRepositories(walletRepo, txRepo)
+	m.nativeMonitor.WithRepositories(walletRepo, txRepo)
 	m.pendingChecker.WithTxRepo(txRepo)
 	return m
 }
@@ -293,10 +417,12 @@ func (m *WorkerManager) Start(ctx context.Context) {
 	go m.scanner.Start(ctx)
 	go m.pendingChecker.Start(ctx)
 	go m.addressMonitor.Start(ctx)
+	go m.nativeMonitor.Start(ctx)
 }
 
 func (m *WorkerManager) Stop() {
 	m.scanner.Stop()
 	m.pendingChecker.Stop()
 	m.addressMonitor.Stop()
+	m.nativeMonitor.Stop()
 }

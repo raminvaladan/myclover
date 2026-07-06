@@ -35,13 +35,22 @@ internal static class ChainGas
         var isTron = net.Length == 0 || net.StartsWith("tron");
         if (isTron)
         {
-            // EXACT current TRON constants (sun). Do not change without re-validating the TRON money path.
+            // TRON gas/top-up constants (sun). Do not change the funding amounts without re-validating the
+            // TRON money path.
             return new Profile(
                 IsTron: true,
-                NativePerTransferSmallest: 5_000_000, // 5 TRX — DrawService.TrxPerTransfer
-                BuyerTopupSmallest: 3_000_000,        // 3 TRX — ticket/subscription buyer top-up
-                BuyerTopupTriggerNative: 10,          // top up buyer when < 10 TRX
-                MinNativeForPayout: 3);               // 3 TRX — DrawService prize-payout gate
+                NativePerTransferSmallest: 5_000_000, // 5 TRX — native gas funded into the lottery wallet
+                                                      // per outgoing transfer (the wallet now sends the
+                                                      // native prize/fee itself, so it needs its own gas)
+                BuyerTopupSmallest: 3_000_000,        // 3 TRX — native gas subsidy so a buyer who deposited
+                                                      // ~exactly the ticket price can still pay the burn
+                BuyerTopupTriggerNative: 10,          // ensure the buyer keeps ≥10 TRX of gas headroom after
+                                                      // paying (else top up) — see the handler
+                MinNativeForPayout: 0);               // native-coin-only: a recipient needs NO native gas to
+                                                      // RECEIVE the native prize (the sending lottery wallet
+                                                      // pays the burn). A non-zero value would gate on the
+                                                      // WINNER's balance and defer every fresh (0-native)
+                                                      // winner to a pending claim — same reasoning as EVM/Solana.
         }
 
         if (net.StartsWith("solana"))

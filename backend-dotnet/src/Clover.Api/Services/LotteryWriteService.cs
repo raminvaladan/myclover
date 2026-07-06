@@ -22,7 +22,8 @@ public sealed class LotteryWriteService(
     WalletServiceClient wallet,
     QueueClient queue,
     SubscriptionService subscriptions,
-    NotificationService notifications)
+    NotificationService notifications,
+    PriceOracleService oracle)
 {
     // POST /lottery/creator/step1 (201) → the created draft lottery row.
     public async Task<string> CreateStep1JsonAsync(string creatorId, CreateLotteryStep1Dto dto, CancellationToken ct = default)
@@ -73,13 +74,15 @@ public sealed class LotteryWriteService(
     private sealed record NetTok(string Network, string ActiveNetwork, bool ChainFound, string? Family, bool ChainActive, string? Token);
 
     /// <summary>
-    /// Resolve + validate a creator-supplied (network, token) against the chains/tokens registry.
-    /// Blank network → the platform's active network; blank token → the network's USDT (else its
-    /// first active stablecoin). Throws <see cref="BadRequestException"/> when the choice can't be
-    /// settled on right now. TRON is single-network by construction (the Go service binds exactly one
-    /// of nile/mainnet = active_network_dbvalue()), so a TRON chain that isn't the active one is
-    /// rejected up front — otherwise the publish-time mint would fail. EVM/Solana are gated purely by
-    /// chains.is_active here (their Go adapter/RPC is the final gate at publish).
+    /// Resolve + validate a creator-supplied network against the chains registry and stamp the lottery
+    /// with that network's NATIVE settlement coin (native-coin-only: there is no token choice — each chain
+    /// settles in exactly its own native coin, e.g. TRON→TRX). Blank network → the platform's active
+    /// network; <paramref name="reqToken"/> is ignored (kept only for signature stability). Throws
+    /// <see cref="BadRequestException"/> when the choice can't be settled on right now. TRON is
+    /// single-network by construction (the Go service binds exactly one of nile/mainnet =
+    /// active_network_dbvalue()), so a TRON chain that isn't the active one is rejected up front —
+    /// otherwise the publish-time mint would fail. EVM/Solana are gated purely by chains.is_active here
+    /// (their Go adapter/RPC is the final gate at publish).
     /// </summary>
     private static async Task<(string network, string token)> ResolveNetworkTokenAsync(
         NpgsqlConnection conn, string? reqNetwork, string? reqToken, CancellationToken ct)
@@ -87,9 +90,7 @@ public sealed class LotteryWriteService(
         var r = await conn.QuerySingleAsync<NetTok>(new CommandDefinition(
             """
             with req as (
-              select
-                coalesce(nullif(@network, ''), active_network_dbvalue()) as network,
-                nullif(@token, '') as token_in
+              select coalesce(nullif(@network, ''), active_network_dbvalue()) as network
             ),
             ch as (
               select c.code, c.family, c.is_active
@@ -97,12 +98,11 @@ public sealed class LotteryWriteService(
               where c.code = req.network
             ),
             tok as (
+              -- native-coin-only: the single native settlement coin for this chain
               select t.symbol
               from tokens t, req
               where t.chain_code = req.network
-                and t.is_active and not t.is_native
-                and (req.token_in is null or t.symbol = req.token_in)
-              order by (t.symbol = 'USDT') desc, t.symbol
+                and t.is_active and t.is_native
               limit 1
             )
             select
@@ -113,7 +113,7 @@ public sealed class LotteryWriteService(
               coalesce((select is_active from ch), false)   as chainactive,
               (select symbol from tok)                      as token
             """,
-            new { network = reqNetwork, token = reqToken }, cancellationToken: ct));
+            new { network = reqNetwork }, cancellationToken: ct));
 
         if (!r.ChainFound) throw new BadRequestException($"Unsupported network '{r.Network}'.");
         if (!r.ChainActive) throw new BadRequestException($"Network '{r.Network}' is not currently available.");
@@ -121,10 +121,7 @@ public sealed class LotteryWriteService(
         if (r.Family == "tron" && !string.Equals(r.Network, r.ActiveNetwork, StringComparison.Ordinal))
             throw new BadRequestException($"Network '{r.Network}' is not currently available.");
         if (string.IsNullOrEmpty(r.Token))
-            throw new BadRequestException(
-                reqToken is { Length: > 0 }
-                    ? $"Token '{reqToken}' is not available on network '{r.Network}'."
-                    : $"No settlement token is available on network '{r.Network}'.");
+            throw new BadRequestException($"No native settlement coin is configured on network '{r.Network}'.");
         return (r.Network, r.Token);
     }
 
@@ -293,36 +290,50 @@ public sealed class LotteryWriteService(
             throw new BadRequestException("Could not reserve a ticket — please try again");
 
         var (ticketId, ticketNumber, ticketPriceSun, lotteryTitle, lotteryWalletAddress, _) = reserved.Value;
-        var ticketPriceUsdt = ticketPriceSun / 1_000_000.0;
+        // ticket_price is defined in micro-USD (USDT≈USD, 6dp) and REUSED as the USD price; the buyer pays
+        // the live-rate NATIVE equivalent at purchase (native-coin-only).
+        var ticketPriceUsd = ticketPriceSun / 1_000_000m;
 
         try
         {
             // 2) Fast in-request pre-checks (instant common failures; the slow on-chain work is queued).
             (Guid Id, string DepositAddress)? userWallet;
             string lotteryNetwork;
-            string lotteryToken;
+            string nativeSymbol;
+            int nativeDecimals;
             await using (var conn = await db.OpenAsync(ct))
             {
                 userWallet = await conn.QuerySingleOrDefaultAsync<(Guid, string)?>(new CommandDefinition(
                     "select id, deposit_address from wallets where user_id = @uid::uuid and is_active = true",
                     new { uid = userId }, cancellationToken: ct));
-                // The lottery's settlement network + token — carried through to the on-chain payment so it
-                // routes to the right chain. Defaults resolve to the bound network + USDT (TRON-identical).
-                var nt = await conn.QuerySingleOrDefaultAsync<(string Network, string Token)?>(new CommandDefinition(
-                    "select network, token from lotteries where id = @lid::uuid", new { lid = lotteryId }, cancellationToken: ct));
+                // The lottery's settlement network + that chain's NATIVE coin/decimals — carried through to
+                // the on-chain payment so it routes to the right chain and prices in the right coin.
+                var nt = await conn.QuerySingleOrDefaultAsync<(string Network, string Symbol, int Decimals)?>(new CommandDefinition(
+                    """
+                    select l.network, coalesce(c.native_symbol, l.token), coalesce(c.native_decimals, 6)
+                    from lotteries l left join chains c on c.code = l.network
+                    where l.id = @lid::uuid
+                    """, new { lid = lotteryId }, cancellationToken: ct));
                 lotteryNetwork = nt?.Network ?? "";
-                lotteryToken = nt?.Token ?? "";
+                nativeSymbol = nt?.Symbol ?? "";
+                nativeDecimals = nt?.Decimals ?? 6;
             }
             if (userWallet is null)
                 throw new BadRequestException("User wallet not found");
             var (userWalletId, userWalletAddress) = userWallet.Value;
 
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, ticketPriceUsdt, lotteryNetwork, lotteryToken, ct);
+            // Live USD→native conversion for a fast "insufficient funds" pre-check. The authoritative amount
+            // is recomputed at settlement time in the worker (the rate may drift a little in between — that
+            // is expected). Fail-closed: an oracle outage rejects the buy with a clear error.
+            var requiredNativeSmallest = await oracle.UsdToNativeSmallestAsync(ticketPriceUsd, nativeSymbol, nativeDecimals, ct);
+            var requiredNative = (double)requiredNativeSmallest / Math.Pow(10, nativeDecimals);
+
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, requiredNative, lotteryNetwork, nativeSymbol, ct);
             if (!balance.HasEnoughUsdt)
             {
-                var have = (balance.UsdtBalance ?? 0d).ToString("F2", CultureInfo.InvariantCulture);
-                var need = ticketPriceUsdt.ToString("F2", CultureInfo.InvariantCulture);
-                throw new BadRequestException($"Insufficient USDT: you have {have}, need {need} USDT");
+                var have = (balance.UsdtBalance ?? 0d).ToString("F4", CultureInfo.InvariantCulture);
+                var need = requiredNative.ToString("F4", CultureInfo.InvariantCulture);
+                throw new BadRequestException($"Insufficient {nativeSymbol}: you have {have}, need {need} {nativeSymbol}");
             }
 
             // 3) Enqueue the on-chain payment (settled by the NestJS worker) and return immediately.
@@ -340,7 +351,7 @@ public sealed class LotteryWriteService(
                 user_wallet_address = userWalletAddress,
                 referral_code = referralCode,
                 network = lotteryNetwork,
-                token = lotteryToken,
+                token = nativeSymbol,
             }, 0, ct);
 
             return new
