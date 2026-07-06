@@ -229,17 +229,17 @@
     "ticketLabel": "تذكرة رقم {number}",
     "claims": {
       "ready": "{count, plural, zero {لا جوائز للمطالبة} one {جائزة واحدة جاهزة للمطالبة} two {جائزتان جاهزتان للمطالبة} few {# جوائز جاهزة للمطالبة} many {# جائزة جاهزة للمطالبة} other {# جائزة جاهزة للمطالبة}}",
-      "waiting": "{amount} USDT بانتظارك — اضغط للمطالبة الآن.",
+      "waiting": "{amount} {symbol} بانتظارك — اضغط للمطالبة الآن.",
       "claim": "المطالبة →"
     },
     "kpi": {
       "balance": "الرصيد",
-      "balanceSub": "USDT متاح",
+      "balanceSub": "{symbol} متاح",
       "inPlay": "قيد اللعب",
       "inPlayOne": "مشاركة نشطة",
       "inPlayOther": "مشاركات نشطة",
       "totalWon": "إجمالي الأرباح",
-      "totalWonSub": "{count, plural, zero {لا فوز} one {فوز واحد} two {فوزان} few {# مرات فوز} many {# مرة فوز} other {# مرة فوز}} · USDT",
+      "totalWonSub": "{count, plural, zero {لا فوز} one {فوز واحد} two {فوزان} few {# مرات فوز} many {# مرة فوز} other {# مرة فوز}} · {symbol}",
       "points": "النقاط"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "إدارة →",
       "noHosted": "لم تستضِف يانصيبًا بعد",
       "createFirst": "أنشئ أول يانصيب لك →",
-      "soldCollected": "{sold} مُباعة · {amount} USDT مُحصّلة",
+      "soldCollected": "{sold} مُباعة · {amount} {symbol} مُحصّلة",
       "discover": "اكتشف اليانصيبات",
       "browseAll": "تصفّح الكل →"
     },
@@ -287,13 +287,13 @@
       "processing": "جارٍ المعالجة…",
       "yourLottery": "يانصيبك",
       "alreadyHave": "✓ لديك تذكرة بالفعل",
-      "buyTicket": "شراء تذكرة — {price} USDT",
+      "buyTicket": "شراء تذكرة — ${price}",
       "cannotBuyOwn": "لا يمكنك شراء تذاكر ليانصيبك الخاص",
       "failed": "فشل شراء التذكرة"
     },
     "confirmBuy": {
       "title": "تأكيد الشراء",
-      "message": "أنت تشتري <b>تذكرة واحدة</b> مقابل <accent>{price} USDT</accent>.<br></br>يتطلب نحو 10 TRX لرسوم الشبكة.",
+      "message": "أنت تشتري <b>تذكرة واحدة</b> مقابل <accent>${price}</accent>.<br></br>ستدفع ما يعادلها بعملة اليانصيب حسب السعر الحالي.",
       "confirm": "شراء تذكرة"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "عنوان اليانصيب *",
-      "titlePlaceholder": "مثال: اربح 100 USDT!",
+      "titlePlaceholder": "مثال: اربح 100 دولار!",
       "descLabel": "الوصف",
       "descPlaceholder": "صِف يانصيبك...",
       "categoryLabel": "الفئة",
       "categoryPlaceholder": "اختر الفئة...",
       "networkLabel": "الشبكة",
-      "tokenLabel": "الرمز",
+      "tokenLabel": "عملة التسوية",
       "comingSoon": "قريبًا",
-      "chainLockedNote": "تتم تسوية المشاركات والجوائز على هذه الشبكة وهذا الرمز. لا يمكن تغييرهما بعد نشر اليانصيب.",
+      "chainLockedNote": "تتم تسوية المشاركات والجوائز على هذه الشبكة بعملتها الأصلية. لا يمكن تغييرها بعد نشر اليانصيب.",
       "next": "التالي: الإعداد →"
     },
     "step2": {
-      "priceLabel": "سعر التذكرة (USDT) *",
+      "priceLabel": "سعر التذكرة (بالدولار) *",
       "pricePlaceholder": "مثال: 10",
       "maxTicketsLabel": "أقصى عدد تذاكر (اختياري)",
       "maxTicketsPlaceholder": "بلا حدود",

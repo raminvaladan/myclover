@@ -229,17 +229,17 @@
     "ticketLabel": "티켓 #{number}",
     "claims": {
       "ready": "{count, plural, other {수령 가능한 상금 #건}}",
-      "waiting": "{amount} USDT가 여러분을 기다리고 있습니다——탭하여 지금 받으세요.",
+      "waiting": "{amount} {symbol}가 여러분을 기다리고 있습니다——탭하여 지금 받으세요.",
       "claim": "받기 →"
     },
     "kpi": {
       "balance": "잔액",
-      "balanceSub": "사용 가능한 USDT",
+      "balanceSub": "사용 가능한 {symbol}",
       "inPlay": "진행 중",
       "inPlayOne": "건의 유효한 참여",
       "inPlayOther": "건의 유효한 참여",
       "totalWon": "총 획득",
-      "totalWonSub": "{count, plural, other {#회 당첨}} · USDT",
+      "totalWonSub": "{count, plural, other {#회 당첨}} · {symbol}",
       "points": "포인트"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "관리 →",
       "noHosted": "아직 추첨을 주최하지 않았습니다",
       "createFirst": "첫 추첨 만들기 →",
-      "soldCollected": "{sold}건 판매 · {amount} USDT 모금",
+      "soldCollected": "{sold}건 판매 · {amount} {symbol} 모금",
       "discover": "추첨 둘러보기",
       "browseAll": "전체 탐색 →"
     },
@@ -287,13 +287,13 @@
       "processing": "처리 중…",
       "yourLottery": "내 추첨",
       "alreadyHave": "✓ 이미 티켓이 있습니다",
-      "buyTicket": "티켓 구매 — {price} USDT",
+      "buyTicket": "티켓 구매 — ${price}",
       "cannotBuyOwn": "자신의 추첨에는 티켓을 구매할 수 없습니다",
       "failed": "티켓 구매에 실패했습니다"
     },
     "confirmBuy": {
       "title": "구매 확인",
-      "message": "<accent>{price} USDT</accent>로 <b>티켓 1장</b>을 구매합니다.<br></br>네트워크 수수료로 약 10 TRX가 필요합니다.",
+      "message": "<accent>${price}</accent>로 <b>티켓 1장</b>을 구매합니다.<br></br>현재 환율에 따라 해당 추첨의 코인으로 상응하는 금액을 결제합니다.",
       "confirm": "티켓 구매"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "추첨 제목 *",
-      "titlePlaceholder": "예: 100 USDT를 받으세요!",
+      "titlePlaceholder": "예: $100를 받으세요!",
       "descLabel": "설명",
       "descPlaceholder": "추첨을 설명하세요...",
       "categoryLabel": "카테고리",
       "categoryPlaceholder": "카테고리 선택...",
       "networkLabel": "네트워크",
-      "tokenLabel": "토큰",
+      "tokenLabel": "정산 코인",
       "comingSoon": "출시 예정",
-      "chainLockedNote": "참가와 상금은 이 네트워크 및 토큰에서 정산됩니다. 추첨이 게시된 후에는 변경할 수 없습니다.",
+      "chainLockedNote": "참가와 상금은 이 네트워크의 네이티브 코인으로 정산됩니다. 추첨이 게시된 후에는 변경할 수 없습니다.",
       "next": "다음: 구성 →"
     },
     "step2": {
-      "priceLabel": "티켓 가격 (USDT) *",
+      "priceLabel": "티켓 가격 (USD) *",
       "pricePlaceholder": "예: 10",
       "maxTicketsLabel": "최대 티켓 수 (선택 사항)",
       "maxTicketsPlaceholder": "무제한",

@@ -229,17 +229,17 @@
     "ticketLabel": "彩票 #{number}",
     "claims": {
       "ready": "{count, plural, other {# 份奖金可领取}}",
-      "waiting": "{amount} USDT 正在等您——点击立即领取。",
+      "waiting": "{amount} {symbol} 正在等您——点击立即领取。",
       "claim": "领取 →"
     },
     "kpi": {
       "balance": "余额",
-      "balanceSub": "可用 USDT",
+      "balanceSub": "可用 {symbol}",
       "inPlay": "进行中",
       "inPlayOne": "个有效参与",
       "inPlayOther": "个有效参与",
       "totalWon": "累计赢得",
-      "totalWonSub": "{count, plural, other {# 次中奖}} · USDT",
+      "totalWonSub": "{count, plural, other {# 次中奖}} · {symbol}",
       "points": "积分"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "管理 →",
       "noHosted": "您还没有举办过抽奖",
       "createFirst": "创建您的第一场 →",
-      "soldCollected": "已售 {sold} · 已收 {amount} USDT",
+      "soldCollected": "已售 {sold} · 已收 {amount} {symbol}",
       "discover": "发现抽奖",
       "browseAll": "浏览全部 →"
     },
@@ -287,13 +287,13 @@
       "processing": "处理中…",
       "yourLottery": "您的抽奖",
       "alreadyHave": "✓ 已拥有彩票",
-      "buyTicket": "购买彩票 — {price} USDT",
+      "buyTicket": "购买彩票 — ${price}",
       "cannotBuyOwn": "您不能为自己的抽奖购买彩票",
       "failed": "购买彩票失败"
     },
     "confirmBuy": {
       "title": "确认购买",
-      "message": "您正在以 <accent>{price} USDT</accent> 购买 <b>1 张彩票</b>。<br></br>需要约 10 TRX 作为网络手续费。",
+      "message": "您正在以 <accent>${price}</accent> 购买 <b>1 张彩票</b>。<br></br>您将按当前汇率支付等值的该抽奖币种。",
       "confirm": "购买彩票"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "抽奖标题 *",
-      "titlePlaceholder": "例如 赢取 100 USDT！",
+      "titlePlaceholder": "例如 赢取 $100！",
       "descLabel": "描述",
       "descPlaceholder": "描述您的抽奖...",
       "categoryLabel": "类别",
       "categoryPlaceholder": "选择类别...",
       "networkLabel": "网络",
-      "tokenLabel": "代币",
+      "tokenLabel": "结算币种",
       "comingSoon": "即将推出",
-      "chainLockedNote": "参与和奖金将在此网络与代币上结算。抽奖发布后无法更改。",
+      "chainLockedNote": "参与和奖金将以该网络的原生币在此网络上结算。抽奖发布后无法更改。",
       "next": "下一步：配置 →"
     },
     "step2": {
-      "priceLabel": "彩票价格 (USDT) *",
+      "priceLabel": "彩票价格 (USD) *",
       "pricePlaceholder": "例如 10",
       "maxTicketsLabel": "最大彩票数（可选）",
       "maxTicketsPlaceholder": "无限制",

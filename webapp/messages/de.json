@@ -229,17 +229,17 @@
     "ticketLabel": "Ticket Nr. {number}",
     "claims": {
       "ready": "{count, plural, one {# Gewinn bereit zum Einlösen} other {# Gewinne bereit zum Einlösen}}",
-      "waiting": "{amount} USDT warten auf dich — tippe zum Einlösen.",
+      "waiting": "{amount} {symbol} warten auf dich — tippe zum Einlösen.",
       "claim": "Einlösen →"
     },
     "kpi": {
       "balance": "Guthaben",
-      "balanceSub": "USDT verfügbar",
+      "balanceSub": "{symbol} verfügbar",
       "inPlay": "Im Spiel",
       "inPlayOne": "aktive Teilnahme",
       "inPlayOther": "aktive Teilnahmen",
       "totalWon": "Gesamt gewonnen",
-      "totalWonSub": "{count, plural, one {# Sieg} other {# Siege}} · USDT",
+      "totalWonSub": "{count, plural, one {# Sieg} other {# Siege}} · {symbol}",
       "points": "Punkte"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Verwalten →",
       "noHosted": "Du hast noch keine Lotterie gehostet",
       "createFirst": "Erstelle deine erste →",
-      "soldCollected": "{sold} verkauft · {amount} USDT gesammelt",
+      "soldCollected": "{sold} verkauft · {amount} {symbol} gesammelt",
       "discover": "LOTTERIEN ENTDECKEN",
       "browseAll": "Alle durchsuchen →"
     },
@@ -287,13 +287,13 @@
       "processing": "Wird verarbeitet…",
       "yourLottery": "Deine Lotterie",
       "alreadyHave": "✓ Du hast bereits ein Ticket",
-      "buyTicket": "Ticket kaufen — {price} USDT",
+      "buyTicket": "Ticket kaufen — ${price}",
       "cannotBuyOwn": "Du kannst keine Tickets für deine eigene Lotterie kaufen",
       "failed": "Ticketkauf fehlgeschlagen"
     },
     "confirmBuy": {
       "title": "Kauf bestätigen",
-      "message": "Du kaufst <b>1 Ticket</b> für <accent>{price} USDT</accent>.<br></br>Erfordert ca. 10 TRX für die Netzwerkgebühr.",
+      "message": "Du kaufst <b>1 Ticket</b> für <accent>${price}</accent>.<br></br>Du zahlst den entsprechenden Betrag in der Münze der Lotterie zum aktuellen Kurs.",
       "confirm": "Ticket kaufen"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Lotterie-Titel *",
-      "titlePlaceholder": "z. B. Gewinne 100 USDT!",
+      "titlePlaceholder": "z. B. Gewinne $100!",
       "descLabel": "Beschreibung",
       "descPlaceholder": "Beschreibe deine Lotterie...",
       "categoryLabel": "Kategorie",
       "categoryPlaceholder": "Kategorie wählen...",
       "networkLabel": "Netzwerk",
-      "tokenLabel": "Token",
+      "tokenLabel": "Abwicklungsmünze",
       "comingSoon": "bald verfügbar",
-      "chainLockedNote": "Teilnahmen und Gewinne werden auf diesem Netzwerk & Token abgewickelt. Nach der Veröffentlichung der Lotterie ist eine Änderung nicht mehr möglich.",
+      "chainLockedNote": "Teilnahmen und Gewinne werden auf diesem Netzwerk in dessen nativer Münze abgewickelt. Nach der Veröffentlichung der Lotterie ist eine Änderung nicht mehr möglich.",
       "next": "Weiter: Konfigurieren →"
     },
     "step2": {
-      "priceLabel": "Ticketpreis (USDT) *",
+      "priceLabel": "Ticketpreis (USD) *",
       "pricePlaceholder": "z. B. 10",
       "maxTicketsLabel": "Max. Tickets (optional)",
       "maxTicketsPlaceholder": "Unbegrenzt",

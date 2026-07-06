@@ -229,17 +229,17 @@
     "ticketLabel": "Ticket #{number}",
     "claims": {
       "ready": "{count, plural, one {# prize ready to claim} other {# prizes ready to claim}}",
-      "waiting": "{amount} USDT waiting for you — tap to claim now.",
+      "waiting": "{amount} {symbol} waiting for you — tap to claim now.",
       "claim": "Claim →"
     },
     "kpi": {
       "balance": "Balance",
-      "balanceSub": "USDT available",
+      "balanceSub": "{symbol} available",
       "inPlay": "In Play",
       "inPlayOne": "active entry",
       "inPlayOther": "active entries",
       "totalWon": "Total Won",
-      "totalWonSub": "{count, plural, one {# win} other {# wins}} · USDT",
+      "totalWonSub": "{count, plural, one {# win} other {# wins}} · {symbol}",
       "points": "Points"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Manage →",
       "noHosted": "You haven't hosted a lottery yet",
       "createFirst": "Create your first →",
-      "soldCollected": "{sold} sold · {amount} USDT collected",
+      "soldCollected": "{sold} sold · {amount} {symbol} collected",
       "discover": "DISCOVER LOTTERIES",
       "browseAll": "Browse all →"
     },
@@ -287,13 +287,13 @@
       "processing": "Processing…",
       "yourLottery": "Your lottery",
       "alreadyHave": "✓ Already have a ticket",
-      "buyTicket": "Buy Ticket — {price} USDT",
+      "buyTicket": "Buy Ticket — ${price}",
       "cannotBuyOwn": "You cannot buy tickets for your own lottery",
       "failed": "Failed to buy ticket"
     },
     "confirmBuy": {
       "title": "Confirm Purchase",
-      "message": "You're buying <b>1 ticket</b> for <accent>{price} USDT</accent>.<br></br>Requires ~10 TRX for the network fee.",
+      "message": "You're buying <b>1 ticket</b> for <accent>${price}</accent>.<br></br>You'll pay the equivalent in the lottery's coin at the current rate.",
       "confirm": "Buy Ticket"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Lottery Title *",
-      "titlePlaceholder": "e.g. Win 100 USDT!",
+      "titlePlaceholder": "e.g. Win $100!",
       "descLabel": "Description",
       "descPlaceholder": "Describe your lottery...",
       "categoryLabel": "Category",
       "categoryPlaceholder": "Select category...",
       "networkLabel": "Network",
-      "tokenLabel": "Token",
+      "tokenLabel": "Settlement Coin",
       "comingSoon": "coming soon",
-      "chainLockedNote": "Entries and prizes settle on this network & token. It can't be changed after the lottery is published.",
+      "chainLockedNote": "Entries and prizes settle on this network in its native coin. It can't be changed after the lottery is published.",
       "next": "Next: Configure →"
     },
     "step2": {
-      "priceLabel": "Ticket Price (USDT) *",
+      "priceLabel": "Ticket Price (USD) *",
       "pricePlaceholder": "e.g. 10",
       "maxTicketsLabel": "Max Tickets (optional)",
       "maxTicketsPlaceholder": "Unlimited",

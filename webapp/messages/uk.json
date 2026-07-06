@@ -229,17 +229,17 @@
     "ticketLabel": "Квиток №{number}",
     "claims": {
       "ready": "{count, plural, one {# приз готовий до отримання} few {# призи готові до отримання} many {# призів готові до отримання} other {# приза готові до отримання}}",
-      "waiting": "{amount} USDT чекають на вас — натисніть, щоб отримати.",
+      "waiting": "{amount} {symbol} чекають на вас — натисніть, щоб отримати зараз.",
       "claim": "Отримати →"
     },
     "kpi": {
       "balance": "Баланс",
-      "balanceSub": "USDT доступно",
+      "balanceSub": "{symbol} доступно",
       "inPlay": "У грі",
       "inPlayOne": "активна участь",
       "inPlayOther": "активних участей",
       "totalWon": "Усього виграно",
-      "totalWonSub": "{count, plural, one {# виграш} few {# виграші} many {# виграшів} other {# виграша}} · USDT",
+      "totalWonSub": "{count, plural, one {# виграш} few {# виграші} many {# виграшів} other {# виграша}} · {symbol}",
       "points": "Бали"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Керування →",
       "noHosted": "Ви ще не провели жодної лотереї",
       "createFirst": "Створіть першу →",
-      "soldCollected": "{sold} продано · зібрано {amount} USDT",
+      "soldCollected": "{sold} продано · зібрано {amount} {symbol}",
       "discover": "ВІДКРИЙТЕ ЛОТЕРЕЇ",
       "browseAll": "Дивитися всі →"
     },
@@ -287,13 +287,13 @@
       "processing": "Обробка…",
       "yourLottery": "Ваша лотерея",
       "alreadyHave": "✓ У вас уже є квиток",
-      "buyTicket": "Купити квиток — {price} USDT",
+      "buyTicket": "Купити квиток — ${price}",
       "cannotBuyOwn": "Не можна купувати квитки для власної лотереї",
       "failed": "Не вдалося купити квиток"
     },
     "confirmBuy": {
       "title": "Підтвердьте купівлю",
-      "message": "Ви купуєте <b>1 квиток</b> за <accent>{price} USDT</accent>.<br></br>Потрібно ~10 TRX на комісію мережі.",
+      "message": "Ви купуєте <b>1 квиток</b> за <accent>${price}</accent>.<br></br>Ви заплатите еквівалент у монеті лотереї за поточним курсом.",
       "confirm": "Купити квиток"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Назва лотереї *",
-      "titlePlaceholder": "напр. Виграй 100 USDT!",
+      "titlePlaceholder": "напр. Виграй $100!",
       "descLabel": "Опис",
       "descPlaceholder": "Опишіть свою лотерею...",
       "categoryLabel": "Категорія",
       "categoryPlaceholder": "Виберіть категорію...",
       "networkLabel": "Мережа",
-      "tokenLabel": "Токен",
+      "tokenLabel": "Монета розрахунку",
       "comingSoon": "незабаром",
-      "chainLockedNote": "Участь і призи розраховуються в цій мережі та токені. Це не можна змінити після публікації лотереї.",
+      "chainLockedNote": "Участь і призи розраховуються в цій мережі в її нативній монеті. Це не можна змінити після публікації лотереї.",
       "next": "Далі: Налаштування →"
     },
     "step2": {
-      "priceLabel": "Ціна квитка (USDT) *",
+      "priceLabel": "Ціна квитка (USD) *",
       "pricePlaceholder": "напр. 10",
       "maxTicketsLabel": "Макс. квитків (необов’язково)",
       "maxTicketsPlaceholder": "Без обмежень",

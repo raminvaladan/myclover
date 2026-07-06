@@ -229,17 +229,17 @@
     "ticketLabel": "チケット #{number}",
     "claims": {
       "ready": "{count, plural, other {# 件の賞金が受け取り可能}}",
-      "waiting": "{amount} USDT があなたを待っています——タップして今すぐ受け取りましょう。",
+      "waiting": "{amount} {symbol} があなたを待っています——タップして今すぐ受け取りましょう。",
       "claim": "受け取る →"
     },
     "kpi": {
       "balance": "残高",
-      "balanceSub": "利用可能な USDT",
+      "balanceSub": "利用可能な {symbol}",
       "inPlay": "参加中",
       "inPlayOne": "件の有効な参加",
       "inPlayOther": "件の有効な参加",
       "totalWon": "累計獲得",
-      "totalWonSub": "{count, plural, other {# 回の当選}} · USDT",
+      "totalWonSub": "{count, plural, other {# 回の当選}} · {symbol}",
       "points": "ポイント"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "管理 →",
       "noHosted": "まだ抽選を主催していません",
       "createFirst": "最初の抽選を作成 →",
-      "soldCollected": "{sold} 件販売 · {amount} USDT 集まりました",
+      "soldCollected": "{sold} 件販売 · {amount} {symbol} 集まりました",
       "discover": "抽選を見つける",
       "browseAll": "すべて閲覧 →"
     },
@@ -287,13 +287,13 @@
       "processing": "処理中…",
       "yourLottery": "あなたの抽選",
       "alreadyHave": "✓ すでにチケットをお持ちです",
-      "buyTicket": "チケットを購入 — {price} USDT",
+      "buyTicket": "チケットを購入 — ${price}",
       "cannotBuyOwn": "自分の抽選のチケットは購入できません",
       "failed": "チケットの購入に失敗しました"
     },
     "confirmBuy": {
       "title": "購入の確認",
-      "message": "<accent>{price} USDT</accent> で <b>チケット 1 枚</b>を購入します。<br></br>ネットワーク手数料として約 10 TRX が必要です。",
+      "message": "<accent>${price}</accent> で <b>チケット 1 枚</b>を購入します。<br></br>お支払いは、その時点のレートで抽選の使用コインの相当額になります。",
       "confirm": "チケットを購入"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "抽選タイトル *",
-      "titlePlaceholder": "例：100 USDT を当てよう！",
+      "titlePlaceholder": "例：$100 を当てよう！",
       "descLabel": "説明",
       "descPlaceholder": "抽選について説明してください...",
       "categoryLabel": "カテゴリ",
       "categoryPlaceholder": "カテゴリを選択...",
       "networkLabel": "ネットワーク",
-      "tokenLabel": "トークン",
+      "tokenLabel": "決済コイン",
       "comingSoon": "近日公開",
-      "chainLockedNote": "参加と賞金はこのネットワークとトークンで決済されます。抽選の公開後は変更できません。",
+      "chainLockedNote": "参加と賞金はこのネットワーク上でそのネイティブコインにより決済されます。抽選の公開後は変更できません。",
       "next": "次へ：設定 →"
     },
     "step2": {
-      "priceLabel": "チケット価格 (USDT) *",
+      "priceLabel": "チケット価格 (USD) *",
       "pricePlaceholder": "例：10",
       "maxTicketsLabel": "最大チケット数（任意）",
       "maxTicketsPlaceholder": "無制限",

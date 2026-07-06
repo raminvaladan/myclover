@@ -229,17 +229,17 @@
     "ticketLabel": "Λαχνός #{number}",
     "claims": {
       "ready": "{count, plural, one {# έπαθλο έτοιμο για διεκδίκηση} other {# έπαθλα έτοιμα για διεκδίκηση}}",
-      "waiting": "{amount} USDT σας περιμένουν — πατήστε για διεκδίκηση τώρα.",
+      "waiting": "{amount} {symbol} σας περιμένουν — πατήστε για διεκδίκηση τώρα.",
       "claim": "Διεκδίκηση →"
     },
     "kpi": {
       "balance": "Υπόλοιπο",
-      "balanceSub": "USDT διαθέσιμα",
+      "balanceSub": "{symbol} διαθέσιμα",
       "inPlay": "Σε παιχνίδι",
       "inPlayOne": "ενεργή συμμετοχή",
       "inPlayOther": "ενεργές συμμετοχές",
       "totalWon": "Σύνολο κερδών",
-      "totalWonSub": "{count, plural, one {# νίκη} other {# νίκες}} · USDT",
+      "totalWonSub": "{count, plural, one {# νίκη} other {# νίκες}} · {symbol}",
       "points": "Πόντοι"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Διαχείριση →",
       "noHosted": "Δεν έχετε διοργανώσει λαχείο ακόμη",
       "createFirst": "Δημιουργήστε το πρώτο σας →",
-      "soldCollected": "{sold} πουλήθηκαν · {amount} USDT συγκεντρώθηκαν",
+      "soldCollected": "{sold} πουλήθηκαν · {amount} {symbol} συγκεντρώθηκαν",
       "discover": "ΑΝΑΚΑΛΥΨΤΕ ΛΑΧΕΙΑ",
       "browseAll": "Περιήγηση σε όλα →"
     },
@@ -287,13 +287,13 @@
       "processing": "Επεξεργασία…",
       "yourLottery": "Το λαχείο σας",
       "alreadyHave": "✓ Έχετε ήδη λαχνό",
-      "buyTicket": "Αγορά λαχνού — {price} USDT",
+      "buyTicket": "Αγορά λαχνού — ${price}",
       "cannotBuyOwn": "Δεν μπορείτε να αγοράσετε λαχνούς για το δικό σας λαχείο",
       "failed": "Η αγορά λαχνού απέτυχε"
     },
     "confirmBuy": {
       "title": "Επιβεβαίωση αγοράς",
-      "message": "Αγοράζετε <b>1 λαχνό</b> για <accent>{price} USDT</accent>.<br></br>Απαιτεί ~10 TRX για την προμήθεια δικτύου.",
+      "message": "Αγοράζετε <b>1 λαχνό</b> για <accent>${price}</accent>.<br></br>Θα πληρώσετε το αντίστοιχο ποσό στο νόμισμα του λαχείου με την τρέχουσα ισοτιμία.",
       "confirm": "Αγορά λαχνού"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Τίτλος λαχείου *",
-      "titlePlaceholder": "π.χ. Κερδίστε 100 USDT!",
+      "titlePlaceholder": "π.χ. Κερδίστε $100!",
       "descLabel": "Περιγραφή",
       "descPlaceholder": "Περιγράψτε το λαχείο σας...",
       "categoryLabel": "Κατηγορία",
       "categoryPlaceholder": "Επιλέξτε κατηγορία...",
       "networkLabel": "Δίκτυο",
-      "tokenLabel": "Token",
+      "tokenLabel": "Νόμισμα διακανονισμού",
       "comingSoon": "προσεχώς",
-      "chainLockedNote": "Οι συμμετοχές και τα έπαθλα διακανονίζονται σε αυτό το δίκτυο και token. Δεν μπορεί να αλλάξει μετά τη δημοσίευση του λαχείου.",
+      "chainLockedNote": "Οι συμμετοχές και τα έπαθλα διακανονίζονται σε αυτό το δίκτυο στο εγγενές του νόμισμα. Δεν μπορεί να αλλάξει μετά τη δημοσίευση του λαχείου.",
       "next": "Επόμενο: Ρύθμιση →"
     },
     "step2": {
-      "priceLabel": "Τιμή λαχνού (USDT) *",
+      "priceLabel": "Τιμή λαχνού (USD) *",
       "pricePlaceholder": "π.χ. 10",
       "maxTicketsLabel": "Μέγ. λαχνοί (προαιρετικό)",
       "maxTicketsPlaceholder": "Απεριόριστοι",

@@ -229,17 +229,17 @@
     "ticketLabel": "Bilhete n.º {number}",
     "claims": {
       "ready": "{count, plural, one {# prémio pronto para resgatar} other {# prémios prontos para resgatar}}",
-      "waiting": "{amount} USDT à sua espera — toque para resgatar agora.",
+      "waiting": "{amount} {symbol} à sua espera — toque para resgatar agora.",
       "claim": "Resgatar →"
     },
     "kpi": {
       "balance": "Saldo",
-      "balanceSub": "USDT disponível",
+      "balanceSub": "{symbol} disponível",
       "inPlay": "Em jogo",
       "inPlayOne": "participação ativa",
       "inPlayOther": "participações ativas",
       "totalWon": "Total ganho",
-      "totalWonSub": "{count, plural, one {# vitória} other {# vitórias}} · USDT",
+      "totalWonSub": "{count, plural, one {# vitória} other {# vitórias}} · {symbol}",
       "points": "Pontos"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Gerir →",
       "noHosted": "Ainda não alojou nenhuma lotaria",
       "createFirst": "Crie a primeira →",
-      "soldCollected": "{sold} vendidos · {amount} USDT angariados",
+      "soldCollected": "{sold} vendidos · {amount} {symbol} angariados",
       "discover": "DESCUBRA LOTARIAS",
       "browseAll": "Explorar tudo →"
     },
@@ -287,13 +287,13 @@
       "processing": "A processar…",
       "yourLottery": "A sua lotaria",
       "alreadyHave": "✓ Já tem um bilhete",
-      "buyTicket": "Comprar bilhete — {price} USDT",
+      "buyTicket": "Comprar bilhete — ${price}",
       "cannotBuyOwn": "Não pode comprar bilhetes para a sua própria lotaria",
       "failed": "Falha ao comprar o bilhete"
     },
     "confirmBuy": {
       "title": "Confirmar compra",
-      "message": "Está a comprar <b>1 bilhete</b> por <accent>{price} USDT</accent>.<br></br>Requer ~10 TRX para a taxa de rede.",
+      "message": "Está a comprar <b>1 bilhete</b> por <accent>${price}</accent>.<br></br>Pagará o equivalente na moeda da lotaria à cotação atual.",
       "confirm": "Comprar bilhete"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Título da lotaria *",
-      "titlePlaceholder": "ex. Ganhe 100 USDT!",
+      "titlePlaceholder": "ex. Ganhe $100!",
       "descLabel": "Descrição",
       "descPlaceholder": "Descreva a sua lotaria...",
       "categoryLabel": "Categoria",
       "categoryPlaceholder": "Selecione uma categoria...",
       "networkLabel": "Rede",
-      "tokenLabel": "Token",
+      "tokenLabel": "Moeda de liquidação",
       "comingSoon": "brevemente",
-      "chainLockedNote": "As participações e os prémios são liquidados nesta rede e token. Não pode ser alterado depois de a lotaria ser publicada.",
+      "chainLockedNote": "As participações e os prémios são liquidados nesta rede, na sua moeda nativa. Não pode ser alterado depois de a lotaria ser publicada.",
       "next": "Seguinte: Configurar →"
     },
     "step2": {
-      "priceLabel": "Preço do bilhete (USDT) *",
+      "priceLabel": "Preço do bilhete (USD) *",
       "pricePlaceholder": "ex. 10",
       "maxTicketsLabel": "Máx. de bilhetes (opcional)",
       "maxTicketsPlaceholder": "Ilimitado",

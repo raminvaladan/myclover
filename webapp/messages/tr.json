@@ -229,17 +229,17 @@
     "ticketLabel": "Bilet #{number}",
     "claims": {
       "ready": "{count, plural, one {# ödül alınmaya hazır} other {# ödül alınmaya hazır}}",
-      "waiting": "{amount} USDT seni bekliyor — şimdi almak için dokun.",
+      "waiting": "{amount} {symbol} seni bekliyor — şimdi almak için dokun.",
       "claim": "Al →"
     },
     "kpi": {
       "balance": "Bakiye",
-      "balanceSub": "Kullanılabilir USDT",
+      "balanceSub": "Kullanılabilir {symbol}",
       "inPlay": "Oyunda",
       "inPlayOne": "aktif katılım",
       "inPlayOther": "aktif katılım",
       "totalWon": "Toplam kazanç",
-      "totalWonSub": "{count, plural, one {# galibiyet} other {# galibiyet}} · USDT",
+      "totalWonSub": "{count, plural, one {# galibiyet} other {# galibiyet}} · {symbol}",
       "points": "Puan"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Yönet →",
       "noHosted": "Henüz bir çekilişe ev sahipliği yapmadın",
       "createFirst": "İlkini oluştur →",
-      "soldCollected": "{sold} satıldı · {amount} USDT toplandı",
+      "soldCollected": "{sold} satıldı · {amount} {symbol} toplandı",
       "discover": "ÇEKİLİŞLERİ KEŞFET",
       "browseAll": "Tümüne göz at →"
     },
@@ -287,13 +287,13 @@
       "processing": "İşleniyor…",
       "yourLottery": "Senin çekilişin",
       "alreadyHave": "✓ Zaten bir biletin var",
-      "buyTicket": "Bilet al — {price} USDT",
+      "buyTicket": "Bilet al — ${price}",
       "cannotBuyOwn": "Kendi çekilişin için bilet alamazsın",
       "failed": "Bilet alınamadı"
     },
     "confirmBuy": {
       "title": "Alımı onayla",
-      "message": "<accent>{price} USDT</accent> karşılığında <b>1 bilet</b> alıyorsun.<br></br>Ağ ücreti için ~10 TRX gerekir.",
+      "message": "<accent>${price}</accent> karşılığında <b>1 bilet</b> alıyorsun.<br></br>Ödemeyi, güncel kur üzerinden çekilişin kendi coininde yaparsın.",
       "confirm": "Bilet al"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Çekiliş başlığı *",
-      "titlePlaceholder": "örn. 100 USDT kazan!",
+      "titlePlaceholder": "örn. 100 $ kazan!",
       "descLabel": "Açıklama",
       "descPlaceholder": "Çekilişini anlat...",
       "categoryLabel": "Kategori",
       "categoryPlaceholder": "Kategori seç...",
       "networkLabel": "Ağ",
-      "tokenLabel": "Token",
+      "tokenLabel": "Ödeme coini",
       "comingSoon": "yakında",
-      "chainLockedNote": "Katılımlar ve ödüller bu ağ ve token üzerinden gerçekleşir. Çekiliş yayınlandıktan sonra değiştirilemez.",
+      "chainLockedNote": "Katılımlar ve ödüller bu ağ üzerinde, ağın kendi coininde gerçekleşir. Çekiliş yayınlandıktan sonra değiştirilemez.",
       "next": "İleri: Yapılandır →"
     },
     "step2": {
-      "priceLabel": "Bilet fiyatı (USDT) *",
+      "priceLabel": "Bilet fiyatı (USD) *",
       "pricePlaceholder": "örn. 10",
       "maxTicketsLabel": "Maks. bilet (isteğe bağlı)",
       "maxTicketsPlaceholder": "Sınırsız",

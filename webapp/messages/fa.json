@@ -229,17 +229,17 @@
     "ticketLabel": "بلیت شمارهٔ {number}",
     "claims": {
       "ready": "{count, plural, one {# جایزه آمادهٔ دریافت است} other {# جایزه آمادهٔ دریافت است}}",
-      "waiting": "{amount} USDT منتظر شماست — برای دریافت بزنید.",
+      "waiting": "{amount} {symbol} منتظر شماست — برای دریافت بزنید.",
       "claim": "دریافت ←"
     },
     "kpi": {
       "balance": "موجودی",
-      "balanceSub": "USDT در دسترس",
+      "balanceSub": "{symbol} در دسترس",
       "inPlay": "در بازی",
       "inPlayOne": "بلیت فعال",
       "inPlayOther": "بلیت فعال",
       "totalWon": "مجموع برده",
-      "totalWonSub": "{count, plural, one {# برد} other {# برد}} · USDT",
+      "totalWonSub": "{count, plural, one {# برد} other {# برد}} · {symbol}",
       "points": "امتیاز"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "مدیریت ←",
       "noHosted": "هنوز قرعه‌کشی‌ای میزبانی نکرده‌اید",
       "createFirst": "اولین قرعه‌کشی‌تان را بسازید ←",
-      "soldCollected": "{sold} فروخته‌شده · {amount} USDT جمع‌آوری‌شده",
+      "soldCollected": "{sold} فروخته‌شده · {amount} {symbol} جمع‌آوری‌شده",
       "discover": "کشف قرعه‌کشی‌ها",
       "browseAll": "مشاهدهٔ همه ←"
     },
@@ -287,13 +287,13 @@
       "processing": "در حال پردازش…",
       "yourLottery": "قرعه‌کشی شما",
       "alreadyHave": "✓ از قبل بلیت دارید",
-      "buyTicket": "خرید بلیت — {price} USDT",
+      "buyTicket": "خرید بلیت — ${price}",
       "cannotBuyOwn": "نمی‌توانید برای قرعه‌کشی خودتان بلیت بخرید",
       "failed": "خرید بلیت ناموفق بود"
     },
     "confirmBuy": {
       "title": "تأیید خرید",
-      "message": "در حال خرید <b>۱ بلیت</b> به مبلغ <accent>{price} USDT</accent> هستید.<br></br>برای کارمزد شبکه حدود ۱۰ TRX لازم است.",
+      "message": "در حال خرید <b>۱ بلیت</b> به مبلغ <accent>${price}</accent> هستید.<br></br>معادل آن را به سکهٔ قرعه‌کشی و با نرخ روز پرداخت می‌کنید.",
       "confirm": "خرید بلیت"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "عنوان قرعه‌کشی *",
-      "titlePlaceholder": "مثلاً برندهٔ ۱۰۰ USDT شوید!",
+      "titlePlaceholder": "مثلاً برندهٔ ۱۰۰$ شوید!",
       "descLabel": "توضیحات",
       "descPlaceholder": "قرعه‌کشی خود را توضیح دهید...",
       "categoryLabel": "دسته",
       "categoryPlaceholder": "انتخاب دسته...",
       "networkLabel": "شبکه",
-      "tokenLabel": "توکن",
+      "tokenLabel": "سکهٔ تسویه",
       "comingSoon": "به‌زودی",
-      "chainLockedNote": "بلیت‌ها و جوایز روی همین شبکه و توکن تسویه می‌شوند. بعد از انتشار قرعه‌کشی قابل تغییر نیست.",
+      "chainLockedNote": "بلیت‌ها و جوایز روی همین شبکه و با سکهٔ بومی آن تسویه می‌شوند. بعد از انتشار قرعه‌کشی قابل تغییر نیست.",
       "next": "ادامه: پیکربندی ←"
     },
     "step2": {
-      "priceLabel": "قیمت بلیت (USDT) *",
+      "priceLabel": "قیمت بلیت (دلار) *",
       "pricePlaceholder": "مثلاً ۱۰",
       "maxTicketsLabel": "حداکثر بلیت (اختیاری)",
       "maxTicketsPlaceholder": "نامحدود",

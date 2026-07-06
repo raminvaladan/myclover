@@ -13,7 +13,7 @@ import LottieIcon from '@/components/LottieIcon'
  * no separate "Details" button.
  */
 
-const USDT_ICON = '/icons/usdt.png'
+const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to text)
 const LOTTIE_RUNNING = '/lottie/lottery_time.json'
 const LOTTIE_CLOSED = '/lottie/closed.json'
 
@@ -23,11 +23,13 @@ export interface LotteryCardProps {
   description?: string | null
   status: string
   type: string
-  /** raw on-chain integer (sun, 1 USDT = 1_000_000) */
+  /** ticket price in micro-USD (native-coin-only: the USD price; buyer pays the live-rate native equiv) */
   ticketPrice: number
   ticketsSold: number
-  /** raw on-chain integer (sun) */
+  /** total collected in the chain's NATIVE smallest units */
   totalCollected: number
+  /** the lottery chain's native settlement coin (defaults to TRON's TRX) */
+  nativeSymbol?: string
   endsAt: string
   coverImage?: string | null
   winnerCount?: number
@@ -36,9 +38,9 @@ export interface LotteryCardProps {
   footer?: ReactNode
 }
 
-const toUsdt = (sun: number) => (sun ? sun / 1_000_000 : 0)
-const fmtUsdt = (sun: number) =>
-  toUsdt(sun).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const scaled = (raw: number) => (raw ? raw / 1_000_000 : 0)
+const fmt2 = (raw: number) =>
+  scaled(raw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 interface TimeParts { d: number; h: number; m: number; s: number; ended: boolean }
 function diffToParts(target: number, now: number): TimeParts {
@@ -54,12 +56,17 @@ function diffToParts(target: number, now: number): TimeParts {
 }
 const pad = (n: number) => String(n).padStart(2, '0')
 
-function UsdtAmount({ sun, size = 13 }: { sun: number; size?: number }) {
+// Ticket price is defined in USD (native-coin-only: the buyer pays the live-rate native equivalent).
+function UsdAmount({ sun, size = 13 }: { sun: number; size?: number }) {
+  return <span className="font-semibold" style={{ fontSize: size }}>${fmt2(sun)}</span>
+}
+// Prize pool / collected are the chain's NATIVE coins.
+function NativeAmount({ sun, symbol, size = 13 }: { sun: number; symbol: string; size?: number }) {
   return (
     <span className="inline-flex items-center gap-1 font-semibold" style={{ fontSize: size }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={USDT_ICON} alt="USDT" width={size + 3} height={size + 3} style={{ display: 'block' }} />
-      {fmtUsdt(sun)}
+      <img src={NATIVE_ICON} alt="" width={size + 3} height={size + 3} style={{ display: 'block' }} />
+      {fmt2(sun)} <span style={{ fontSize: size - 3, fontWeight: 500, color: 'var(--text-secondary)' }}>{symbol}</span>
     </span>
   )
 }
@@ -94,7 +101,7 @@ function Sep() {
 export default function LotteryCard(props: LotteryCardProps) {
   const {
     title, description, status, type, ticketPrice, ticketsSold,
-    totalCollected, endsAt, coverImage, winnerCount, onClick, footer,
+    totalCollected, nativeSymbol = 'TRX', endsAt, coverImage, winnerCount, onClick, footer,
   } = props
 
   const t = useTranslations('lotteryCard')
@@ -223,7 +230,7 @@ export default function LotteryCard(props: LotteryCardProps) {
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
             <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('ticket')}</p>
-            <div className="flex justify-center"><UsdtAmount sun={ticketPrice} /></div>
+            <div className="flex justify-center"><UsdAmount sun={ticketPrice} /></div>
           </div>
           <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
             <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{winnerCount != null ? t('winners') : t('sold')}</p>
@@ -232,7 +239,7 @@ export default function LotteryCard(props: LotteryCardProps) {
           <div className="rounded-xl p-2.5 text-center"
             style={{ background: 'linear-gradient(135deg,rgba(199,146,38,0.10),rgba(232,197,120,0.12))', border: '1px solid rgba(199,146,38,0.25)' }}>
             <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('prizePool')}</p>
-            <div className="flex justify-center"><UsdtAmount sun={totalCollected} /></div>
+            <div className="flex justify-center"><NativeAmount sun={totalCollected} symbol={nativeSymbol} /></div>
           </div>
         </div>
 

@@ -229,17 +229,17 @@
     "ticketLabel": "Билет №{number}",
     "claims": {
       "ready": "{count, plural, one {# приз готов к получению} few {# приза готовы к получению} many {# призов готовы к получению} other {# приза готовы к получению}}",
-      "waiting": "{amount} USDT ждут вас — нажмите, чтобы получить.",
+      "waiting": "{amount} {symbol} ждут вас — нажмите, чтобы получить.",
       "claim": "Получить →"
     },
     "kpi": {
       "balance": "Баланс",
-      "balanceSub": "USDT доступно",
+      "balanceSub": "{symbol} доступно",
       "inPlay": "В игре",
       "inPlayOne": "активное участие",
       "inPlayOther": "активных участий",
       "totalWon": "Всего выиграно",
-      "totalWonSub": "{count, plural, one {# выигрыш} few {# выигрыша} many {# выигрышей} other {# выигрыша}} · USDT",
+      "totalWonSub": "{count, plural, one {# выигрыш} few {# выигрыша} many {# выигрышей} other {# выигрыша}} · {symbol}",
       "points": "Очки"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Управление →",
       "noHosted": "Вы ещё не провели ни одной лотереи",
       "createFirst": "Создайте первую →",
-      "soldCollected": "{sold} продано · собрано {amount} USDT",
+      "soldCollected": "{sold} продано · собрано {amount} {symbol}",
       "discover": "ОТКРОЙТЕ ЛОТЕРЕИ",
       "browseAll": "Смотреть все →"
     },
@@ -287,13 +287,13 @@
       "processing": "Обработка…",
       "yourLottery": "Ваша лотерея",
       "alreadyHave": "✓ У вас уже есть билет",
-      "buyTicket": "Купить билет — {price} USDT",
+      "buyTicket": "Купить билет — ${price}",
       "cannotBuyOwn": "Нельзя покупать билеты для своей лотереи",
       "failed": "Не удалось купить билет"
     },
     "confirmBuy": {
       "title": "Подтвердите покупку",
-      "message": "Вы покупаете <b>1 билет</b> за <accent>{price} USDT</accent>.<br></br>Требуется ~10 TRX на комиссию сети.",
+      "message": "Вы покупаете <b>1 билет</b> за <accent>${price}</accent>.<br></br>Вы заплатите эквивалент в монете лотереи по текущему курсу.",
       "confirm": "Купить билет"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Название лотереи *",
-      "titlePlaceholder": "напр. Выиграй 100 USDT!",
+      "titlePlaceholder": "напр. Выиграй $100!",
       "descLabel": "Описание",
       "descPlaceholder": "Опишите свою лотерею...",
       "categoryLabel": "Категория",
       "categoryPlaceholder": "Выберите категорию...",
       "networkLabel": "Сеть",
-      "tokenLabel": "Токен",
+      "tokenLabel": "Монета расчётов",
       "comingSoon": "скоро",
-      "chainLockedNote": "Участие и призы рассчитываются в этой сети и токене. Изменить их после публикации лотереи нельзя.",
+      "chainLockedNote": "Участие и призы рассчитываются в этой сети в её нативной монете. Изменить это после публикации лотереи нельзя.",
       "next": "Далее: Настройка →"
     },
     "step2": {
-      "priceLabel": "Цена билета (USDT) *",
+      "priceLabel": "Цена билета (USD) *",
       "pricePlaceholder": "напр. 10",
       "maxTicketsLabel": "Макс. билетов (необязательно)",
       "maxTicketsPlaceholder": "Без ограничений",

@@ -229,17 +229,17 @@
     "ticketLabel": "ตั๋ว #{number}",
     "claims": {
       "ready": "{count, plural, other {มีรางวัลพร้อมรับ # รายการ}}",
-      "waiting": "{amount} USDT กำลังรอคุณอยู่ — แตะเพื่อรับทันที",
+      "waiting": "{amount} {symbol} กำลังรอคุณอยู่ — แตะเพื่อรับทันที",
       "claim": "รับรางวัล →"
     },
     "kpi": {
       "balance": "ยอดคงเหลือ",
-      "balanceSub": "USDT ที่ใช้ได้",
+      "balanceSub": "{symbol} ที่ใช้ได้",
       "inPlay": "กำลังร่วม",
       "inPlayOne": "รายการที่ร่วม",
       "inPlayOther": "รายการที่ร่วม",
       "totalWon": "ชนะทั้งหมด",
-      "totalWonSub": "{count, plural, other {ชนะ # ครั้ง}} · USDT",
+      "totalWonSub": "{count, plural, other {ชนะ # ครั้ง}} · {symbol}",
       "points": "แต้ม"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "จัดการ →",
       "noHosted": "คุณยังไม่ได้จัดลอตเตอรี",
       "createFirst": "สร้างรายการแรกของคุณ →",
-      "soldCollected": "ขายแล้ว {sold} · เก็บได้ {amount} USDT",
+      "soldCollected": "ขายแล้ว {sold} · เก็บได้ {amount} {symbol}",
       "discover": "ค้นพบลอตเตอรี",
       "browseAll": "เรียกดูทั้งหมด →"
     },
@@ -287,13 +287,13 @@
       "processing": "กำลังดำเนินการ…",
       "yourLottery": "ลอตเตอรีของคุณ",
       "alreadyHave": "✓ มีตั๋วอยู่แล้ว",
-      "buyTicket": "ซื้อตั๋ว — {price} USDT",
+      "buyTicket": "ซื้อตั๋ว — ${price}",
       "cannotBuyOwn": "คุณไม่สามารถซื้อตั๋วสำหรับลอตเตอรีของตัวเองได้",
       "failed": "ซื้อตั๋วไม่สำเร็จ"
     },
     "confirmBuy": {
       "title": "ยืนยันการซื้อ",
-      "message": "คุณกำลังซื้อ <b>ตั๋ว 1 ใบ</b> ในราคา <accent>{price} USDT</accent><br></br>ต้องใช้ TRX ประมาณ 10 สำหรับค่าธรรมเนียมเครือข่าย",
+      "message": "คุณกำลังซื้อ <b>ตั๋ว 1 ใบ</b> ในราคา <accent>${price}</accent><br></br>คุณจะจ่ายเป็นเหรียญของลอตเตอรีในมูลค่าที่เทียบเท่าตามอัตราปัจจุบัน",
       "confirm": "ซื้อตั๋ว"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "ชื่อลอตเตอรี *",
-      "titlePlaceholder": "เช่น ลุ้นรับ 100 USDT!",
+      "titlePlaceholder": "เช่น ลุ้นรับ $100!",
       "descLabel": "คำอธิบาย",
       "descPlaceholder": "อธิบายลอตเตอรีของคุณ...",
       "categoryLabel": "หมวดหมู่",
       "categoryPlaceholder": "เลือกหมวดหมู่...",
       "networkLabel": "เครือข่าย",
-      "tokenLabel": "โทเคน",
+      "tokenLabel": "เหรียญที่ใช้ชำระ",
       "comingSoon": "เร็ว ๆ นี้",
-      "chainLockedNote": "การเข้าร่วมและรางวัลจะชำระบนเครือข่ายและโทเคนนี้ ไม่สามารถเปลี่ยนได้หลังจากเผยแพร่ลอตเตอรีแล้ว",
+      "chainLockedNote": "การเข้าร่วมและรางวัลจะชำระบนเครือข่ายนี้ด้วยเหรียญเนทีฟของมัน ไม่สามารถเปลี่ยนได้หลังจากเผยแพร่ลอตเตอรีแล้ว",
       "next": "ถัดไป: ตั้งค่า →"
     },
     "step2": {
-      "priceLabel": "ราคาตั๋ว (USDT) *",
+      "priceLabel": "ราคาตั๋ว (USD) *",
       "pricePlaceholder": "เช่น 10",
       "maxTicketsLabel": "จำนวนตั๋วสูงสุด (ไม่บังคับ)",
       "maxTicketsPlaceholder": "ไม่จำกัด",

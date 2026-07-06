@@ -229,17 +229,17 @@
     "ticketLabel": "टिकट #{number}",
     "claims": {
       "ready": "{count, plural, one {# इनाम पाने के लिए तैयार} other {# इनाम पाने के लिए तैयार}}",
-      "waiting": "{amount} USDT आपका इंतज़ार कर रहा है — अभी पाने के लिए टैप करें।",
+      "waiting": "{amount} {symbol} आपका इंतज़ार कर रहा है — अभी पाने के लिए टैप करें।",
       "claim": "पाएं →"
     },
     "kpi": {
       "balance": "बैलेंस",
-      "balanceSub": "उपलब्ध USDT",
+      "balanceSub": "उपलब्ध {symbol}",
       "inPlay": "सक्रिय",
       "inPlayOne": "सक्रिय प्रविष्टि",
       "inPlayOther": "सक्रिय प्रविष्टियां",
       "totalWon": "कुल जीत",
-      "totalWonSub": "{count, plural, one {# जीत} other {# जीत}} · USDT",
+      "totalWonSub": "{count, plural, one {# जीत} other {# जीत}} · {symbol}",
       "points": "पॉइंट"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "प्रबंधित करें →",
       "noHosted": "आपने अभी तक कोई लॉटरी आयोजित नहीं की",
       "createFirst": "अपनी पहली बनाएं →",
-      "soldCollected": "{sold} बिके · {amount} USDT एकत्रित",
+      "soldCollected": "{sold} बिके · {amount} {symbol} एकत्रित",
       "discover": "लॉटरी खोजें",
       "browseAll": "सभी ब्राउज़ करें →"
     },
@@ -287,13 +287,13 @@
       "processing": "प्रोसेस हो रहा है…",
       "yourLottery": "आपकी लॉटरी",
       "alreadyHave": "✓ पहले से टिकट है",
-      "buyTicket": "टिकट खरीदें — {price} USDT",
+      "buyTicket": "टिकट खरीदें — ${price}",
       "cannotBuyOwn": "आप अपनी ही लॉटरी के लिए टिकट नहीं खरीद सकते",
       "failed": "टिकट खरीदने में विफल"
     },
     "confirmBuy": {
       "title": "खरीद की पुष्टि करें",
-      "message": "आप <accent>{price} USDT</accent> में <b>1 टिकट</b> खरीद रहे हैं।<br></br>नेटवर्क शुल्क के लिए लगभग 10 TRX आवश्यक है।",
+      "message": "आप <accent>${price}</accent> में <b>1 टिकट</b> खरीद रहे हैं।<br></br>आप मौजूदा दर पर लॉटरी के सिक्के में इसके समतुल्य राशि का भुगतान करेंगे।",
       "confirm": "टिकट खरीदें"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "लॉटरी शीर्षक *",
-      "titlePlaceholder": "जैसे 100 USDT जीतें!",
+      "titlePlaceholder": "जैसे $100 जीतें!",
       "descLabel": "विवरण",
       "descPlaceholder": "अपनी लॉटरी का वर्णन करें...",
       "categoryLabel": "श्रेणी",
       "categoryPlaceholder": "श्रेणी चुनें...",
       "networkLabel": "नेटवर्क",
-      "tokenLabel": "टोकन",
+      "tokenLabel": "निपटान सिक्का",
       "comingSoon": "जल्द आ रहा है",
-      "chainLockedNote": "प्रविष्टियां और इनाम इसी नेटवर्क और टोकन पर निपटाए जाते हैं। लॉटरी प्रकाशित होने के बाद इसे बदला नहीं जा सकता।",
+      "chainLockedNote": "प्रविष्टियां और इनाम इसी नेटवर्क पर उसके नेटिव सिक्के में निपटाए जाते हैं। लॉटरी प्रकाशित होने के बाद इसे बदला नहीं जा सकता।",
       "next": "आगे: कॉन्फ़िगर करें →"
     },
     "step2": {
-      "priceLabel": "टिकट कीमत (USDT) *",
+      "priceLabel": "टिकट कीमत (USD) *",
       "pricePlaceholder": "जैसे 10",
       "maxTicketsLabel": "अधिकतम टिकट (वैकल्पिक)",
       "maxTicketsPlaceholder": "असीमित",

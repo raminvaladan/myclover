@@ -229,17 +229,17 @@
     "ticketLabel": "Билет №{number}",
     "claims": {
       "ready": "{count, plural, one {# награда, готова за получаване} other {# награди, готови за получаване}}",
-      "waiting": "{amount} USDT Ви очакват — натиснете, за да ги получите сега.",
+      "waiting": "{amount} {symbol} Ви очакват — натиснете, за да ги получите сега.",
       "claim": "Получете →"
     },
     "kpi": {
       "balance": "Баланс",
-      "balanceSub": "USDT налични",
+      "balanceSub": "{symbol} налични",
       "inPlay": "В игра",
       "inPlayOne": "активно участие",
       "inPlayOther": "активни участия",
       "totalWon": "Общо спечелено",
-      "totalWonSub": "{count, plural, one {# печалба} other {# печалби}} · USDT",
+      "totalWonSub": "{count, plural, one {# печалба} other {# печалби}} · {symbol}",
       "points": "Точки"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Управление →",
       "noHosted": "Все още не сте организирали лотария",
       "createFirst": "Създайте първата си →",
-      "soldCollected": "{sold} продадени · събрани {amount} USDT",
+      "soldCollected": "{sold} продадени · събрани {amount} {symbol}",
       "discover": "ОТКРИЙТЕ ЛОТАРИИ",
       "browseAll": "Разгледайте всички →"
     },
@@ -287,13 +287,13 @@
       "processing": "Обработка…",
       "yourLottery": "Вашата лотария",
       "alreadyHave": "✓ Вече имате билет",
-      "buyTicket": "Купете билет — {price} USDT",
+      "buyTicket": "Купете билет — ${price}",
       "cannotBuyOwn": "Не можете да купувате билети за собствената си лотария",
       "failed": "Неуспешна покупка на билет"
     },
     "confirmBuy": {
       "title": "Потвърдете покупката",
-      "message": "Купувате <b>1 билет</b> за <accent>{price} USDT</accent>.<br></br>Изисква ~10 TRX за мрежовата такса.",
+      "message": "Купувате <b>1 билет</b> за <accent>${price}</accent>.<br></br>Ще платите равностойността в монетата на лотарията по текущия курс.",
       "confirm": "Купете билет"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Заглавие на лотарията *",
-      "titlePlaceholder": "напр. Спечели 100 USDT!",
+      "titlePlaceholder": "напр. Спечели $100!",
       "descLabel": "Описание",
       "descPlaceholder": "Опишете своята лотария...",
       "categoryLabel": "Категория",
       "categoryPlaceholder": "Изберете категория...",
       "networkLabel": "Мрежа",
-      "tokenLabel": "Токен",
+      "tokenLabel": "Монета за уреждане",
       "comingSoon": "очаквайте скоро",
-      "chainLockedNote": "Записванията и наградите се уреждат в тази мрежа и токен. Това не може да бъде променено, след като лотарията бъде публикувана.",
+      "chainLockedNote": "Записванията и наградите се уреждат в тази мрежа в нейната нативна монета. Това не може да бъде променено, след като лотарията бъде публикувана.",
       "next": "Напред: Конфигуриране →"
     },
     "step2": {
-      "priceLabel": "Цена на билета (USDT) *",
+      "priceLabel": "Цена на билета (USD) *",
       "pricePlaceholder": "напр. 10",
       "maxTicketsLabel": "Макс. билети (по избор)",
       "maxTicketsPlaceholder": "Без ограничение",

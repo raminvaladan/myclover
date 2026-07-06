@@ -289,11 +289,10 @@ export default function CreateLotteryPage() {
               </div>
               <div>
                 <label style={labelStyle}>{t('step1.tokenLabel')}</label>
-                <select value={token} onChange={e => setToken(e.target.value)}
-                  disabled={tokenOptions.length <= 1}
-                  style={{ ...inputStyle, cursor: tokenOptions.length <= 1 ? 'default' : 'pointer', opacity: tokenOptions.length ? 1 : 0.6 }}>
-                  {tokenOptions.map(t => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
-                </select>
+                {/* Native-coin-only: the settlement coin is the selected chain's native coin (no choice). */}
+                <div style={{ ...inputStyle, cursor: 'default', display: 'flex', alignItems: 'center', opacity: 0.85 }}>
+                  {token || chains.find(c => c.code === network)?.native_symbol || '—'}
+                </div>
               </div>
             </div>
             <p className="text-xs" style={{ color: 'var(--text-secondary)', marginTop: -8 }}>

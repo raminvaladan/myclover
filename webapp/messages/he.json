@@ -229,17 +229,17 @@
     "ticketLabel": "כרטיס מס׳ {number}",
     "claims": {
       "ready": "{count, plural, one {# פרס מוכן למימוש} other {# פרסים מוכנים למימוש}}",
-      "waiting": "{amount} USDT מחכים לך — הקש למימוש עכשיו.",
+      "waiting": "{amount} {symbol} מחכים לך — הקש למימוש עכשיו.",
       "claim": "מימוש →"
     },
     "kpi": {
       "balance": "יתרה",
-      "balanceSub": "USDT זמין",
+      "balanceSub": "{symbol} זמין",
       "inPlay": "במשחק",
       "inPlayOne": "השתתפות פעילה",
       "inPlayOther": "השתתפויות פעילות",
       "totalWon": "סך הזכיות",
-      "totalWonSub": "{count, plural, one {# זכייה} other {# זכיות}} · USDT",
+      "totalWonSub": "{count, plural, one {# זכייה} other {# זכיות}} · {symbol}",
       "points": "נקודות"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "ניהול →",
       "noHosted": "עוד לא אירחת הגרלה",
       "createFirst": "צרו את הראשונה שלכם →",
-      "soldCollected": "{sold} נמכרו · {amount} USDT נאספו",
+      "soldCollected": "{sold} נמכרו · {amount} {symbol} נאספו",
       "discover": "גלו הגרלות",
       "browseAll": "עיון בהכול →"
     },
@@ -287,13 +287,13 @@
       "processing": "מעבד…",
       "yourLottery": "ההגרלה שלך",
       "alreadyHave": "✓ כבר יש לך כרטיס",
-      "buyTicket": "קניית כרטיס — {price} USDT",
+      "buyTicket": "קניית כרטיס — ${price}",
       "cannotBuyOwn": "אינך יכול לקנות כרטיסים להגרלה שלך",
       "failed": "קניית הכרטיס נכשלה"
     },
     "confirmBuy": {
       "title": "אישור רכישה",
-      "message": "אתה קונה <b>כרטיס אחד</b> תמורת <accent>{price} USDT</accent>.<br></br>נדרשים כ-10 TRX לעמלת הרשת.",
+      "message": "אתה קונה <b>כרטיס אחד</b> תמורת <accent>${price}</accent>.<br></br>תשלם את הסכום המקביל במטבע של ההגרלה לפי השער הנוכחי.",
       "confirm": "קניית כרטיס"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "כותרת ההגרלה *",
-      "titlePlaceholder": "לדוגמה: זכו ב-100 USDT!",
+      "titlePlaceholder": "לדוגמה: זכו ב-$100!",
       "descLabel": "תיאור",
       "descPlaceholder": "תארו את ההגרלה שלכם...",
       "categoryLabel": "קטגוריה",
       "categoryPlaceholder": "בחרו קטגוריה...",
       "networkLabel": "רשת",
-      "tokenLabel": "מטבע",
+      "tokenLabel": "מטבע הסליקה",
       "comingSoon": "בקרוב",
-      "chainLockedNote": "ההשתתפויות והפרסים מסולקים ברשת ובמטבע אלה. לא ניתן לשנות זאת לאחר פרסום ההגרלה.",
+      "chainLockedNote": "ההשתתפויות והפרסים מסולקים ברשת זו במטבע המקורי שלה. לא ניתן לשנות זאת לאחר פרסום ההגרלה.",
       "next": "הבא: הגדרה →"
     },
     "step2": {
-      "priceLabel": "מחיר כרטיס (USDT) *",
+      "priceLabel": "מחיר כרטיס (USD) *",
       "pricePlaceholder": "לדוגמה: 10",
       "maxTicketsLabel": "מקסימום כרטיסים (אופציונלי)",
       "maxTicketsPlaceholder": "ללא הגבלה",

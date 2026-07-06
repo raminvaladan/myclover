@@ -229,17 +229,17 @@
     "ticketLabel": "Biletul nr. {number}",
     "claims": {
       "ready": "{count, plural, one {# premiu gata de revendicat} few {# premii gata de revendicat} other {# de premii gata de revendicat}}",
-      "waiting": "{amount} USDT vă așteaptă — atingeți pentru a revendica acum.",
+      "waiting": "{amount} {symbol} vă așteaptă — atingeți pentru a revendica acum.",
       "claim": "Revendicați →"
     },
     "kpi": {
       "balance": "Sold",
-      "balanceSub": "USDT disponibili",
+      "balanceSub": "{symbol} disponibili",
       "inPlay": "În joc",
       "inPlayOne": "participare activă",
       "inPlayOther": "participări active",
       "totalWon": "Total câștigat",
-      "totalWonSub": "{count, plural, one {# victorie} few {# victorii} other {# de victorii}} · USDT",
+      "totalWonSub": "{count, plural, one {# victorie} few {# victorii} other {# de victorii}} · {symbol}",
       "points": "Puncte"
     },
     "sections": {
@@ -253,7 +253,7 @@
       "manage": "Gestionați →",
       "noHosted": "Nu ați găzduit încă nicio loterie",
       "createFirst": "Creați-o pe prima →",
-      "soldCollected": "{sold} vândute · {amount} USDT colectați",
+      "soldCollected": "{sold} vândute · {amount} {symbol} colectați",
       "discover": "DESCOPERIȚI LOTERII",
       "browseAll": "Răsfoiți tot →"
     },
@@ -287,13 +287,13 @@
       "processing": "Se procesează…",
       "yourLottery": "Loteria dvs.",
       "alreadyHave": "✓ Aveți deja un bilet",
-      "buyTicket": "Cumpărați bilet — {price} USDT",
+      "buyTicket": "Cumpărați bilet — ${price}",
       "cannotBuyOwn": "Nu puteți cumpăra bilete pentru propria loterie",
       "failed": "Cumpărarea biletului a eșuat"
     },
     "confirmBuy": {
       "title": "Confirmați achiziția",
-      "message": "Cumpărați <b>1 bilet</b> pentru <accent>{price} USDT</accent>.<br></br>Necesită ~10 TRX pentru comisionul de rețea.",
+      "message": "Cumpărați <b>1 bilet</b> pentru <accent>${price}</accent>.<br></br>Veți plăti echivalentul în moneda loteriei la cursul curent.",
       "confirm": "Cumpărați bilet"
     },
     "wallet": {
@@ -435,19 +435,19 @@
     },
     "step1": {
       "titleLabel": "Titlul loteriei *",
-      "titlePlaceholder": "ex. Câștigați 100 USDT!",
+      "titlePlaceholder": "ex. Câștigați $100!",
       "descLabel": "Descriere",
       "descPlaceholder": "Descrieți-vă loteria...",
       "categoryLabel": "Categorie",
       "categoryPlaceholder": "Selectați o categorie...",
       "networkLabel": "Rețea",
-      "tokenLabel": "Token",
+      "tokenLabel": "Moneda de decontare",
       "comingSoon": "în curând",
-      "chainLockedNote": "Înscrierile și premiile se decontează pe această rețea și acest token. Nu poate fi modificat după publicarea loteriei.",
+      "chainLockedNote": "Înscrierile și premiile se decontează pe această rețea în moneda ei nativă. Nu poate fi modificat după publicarea loteriei.",
       "next": "Înainte: Configurați →"
     },
     "step2": {
-      "priceLabel": "Prețul biletului (USDT) *",
+      "priceLabel": "Prețul biletului (USD) *",
       "pricePlaceholder": "ex. 10",
       "maxTicketsLabel": "Bilete max. (opțional)",
       "maxTicketsPlaceholder": "Nelimitat",

@@ -202,9 +202,8 @@ export function creatorChainOptions(
     .map(({ _sort, ...o }) => o)
 }
 
-/** Active, non-native (stablecoin) tokens on a chain — what a lottery can settle in. */
+/** The chain's NATIVE settlement coin (native-coin-only) as a single-element list — every lottery settles
+ * in its chain's own native coin (TRX/BNB/ETH/POL/SOL), so there is no token to choose. */
 export function settlementTokens(tokens: Token[], chainCode: string): Token[] {
-  return tokens
-    .filter(t => t.chain_code === chainCode && t.is_active && !t.is_native)
-    .sort((a, b) => (a.symbol === 'USDT' ? -1 : b.symbol === 'USDT' ? 1 : a.symbol.localeCompare(b.symbol)))
+  return tokens.filter(t => t.chain_code === chainCode && t.is_active && t.is_native)
 }
