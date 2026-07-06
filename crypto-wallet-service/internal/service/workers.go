@@ -113,7 +113,11 @@ func (s *PendingTXChecker) checkPending(ctx context.Context) {
 	}
 }
 
-// ─── AddressMonitor ───────────────────────────────────────────────────────────
+// ─── AddressMonitor (RETIRED — USDT) ──────────────────────────────────────────
+// DEPRECATED (native-coin-only, P5): this monitor polls incoming TRC-20 USDT transfers and records them as
+// currency='USDT' deposits. Under native-coin-only it is UNWIRED — WorkerManager.Start no longer launches
+// it (NativeDepositMonitor credits native TRX deposits instead). Retained as reference for the token model;
+// do not re-enable without restoring token settlement end-to-end.
 
 type AddressMonitor struct {
 	blockchain  *BlockchainService
@@ -416,7 +420,11 @@ func (m *WorkerManager) Start(ctx context.Context) {
 	m.logger.Info("starting all workers")
 	go m.scanner.Start(ctx)
 	go m.pendingChecker.Start(ctx)
-	go m.addressMonitor.Start(ctx)
+	// Native-coin-only (P5): the USDT AddressMonitor is RETIRED and intentionally NOT started. Users now
+	// deposit the chain's native coin (TRX), credited by nativeMonitor below. Running the USDT monitor would
+	// record phantom currency='USDT' deposits for any stray TRC-20 transfer — balances the native-only
+	// system can't spend. The struct is kept constructed for reference only. See docs/native-coin-plan.md.
+	// go m.addressMonitor.Start(ctx)
 	go m.nativeMonitor.Start(ctx)
 }
 

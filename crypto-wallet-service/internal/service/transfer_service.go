@@ -78,6 +78,12 @@ func (s *TransferService) CheckBalance(ctx context.Context, walletAddress string
 	return result, nil
 }
 
+// DEPRECATED (native-coin-only, P5): TransferRequest / TransferResult / TransferService.TransferUSDT are
+// UNREACHABLE. The /transfer/usdt route now returns 410 Gone; every money path (ticket purchase, prize
+// payout, fee sweep, withdrawal) settles the chain's NATIVE coin via /transfer/trx (TransferTRX with
+// amount_smallest). Retained as reference for the token model only — do not wire new callers. Remove
+// together with the pkg/tron TRC-20 primitives when the token path is dropped for good.
+
 // TransferRequest درخواست انتقال USDT
 type TransferRequest struct {
 	FromWalletID      string  `json:"from_wallet_id"`
@@ -94,7 +100,7 @@ type TransferResult struct {
 	To         string  `json:"to"`
 }
 
-// TransferUSDT انتقال واقعی USDT روی blockchain
+// TransferUSDT انتقال واقعی USDT روی blockchain — DEPRECATED / unreachable (see note above).
 func (s *TransferService) TransferUSDT(ctx context.Context, req *TransferRequest) (*TransferResult, error) {
 	// wallet رو از DB بگیر تا hd_index درست رو داشته باشی
 	wallet, err := s.walletSvc.GetWalletByID(ctx, req.FromWalletID)

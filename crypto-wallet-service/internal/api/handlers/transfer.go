@@ -18,6 +18,9 @@ type CheckBalanceRequest struct {
 	Token         string  `json:"token"`   // stablecoin symbol (USDT/USDC); "" → the network default
 }
 
+// DEPRECATED (native-coin-only, P5): the request body for the retired /transfer/usdt route.
+// HandleTransferUSDT now returns 410 Gone without binding this, so it is unused; kept as reference for the
+// token model only. Native settlement uses the /transfer/trx body (amount_smallest).
 type TransferUSDTRequest struct {
 	FromWalletID      string  `json:"from_wallet_id" binding:"required"`
 	FromWalletAddress string  `json:"from_wallet_address" binding:"required"`

@@ -3,14 +3,15 @@
 > **Host Lotteries. Build Fortune.**
 
 MY CLOVER is a crypto‑native, creator‑hosted lottery platform. Any user can launch a
-transparent, provably‑fair lottery in minutes — entries and prizes settle **on‑chain in
-USDT on the TRON network**, with the blockchain (not a database) as the source of truth.
+transparent, provably‑fair lottery in minutes — entries and prizes settle **on‑chain in each
+network's native coin** (TRX on TRON today), with the blockchain (not a database) as the source
+of truth. Ticket prices are set in USD and charged in the native coin at the live rate at purchase.
 
 ![Next.js](https://img.shields.io/badge/Web-Next.js-000?logo=nextdotjs&logoColor=white)
 ![.NET](https://img.shields.io/badge/API-ASP.NET_Core-512BD4?logo=dotnet&logoColor=white)
 ![Go](https://img.shields.io/badge/Wallet-Go-00ADD8?logo=go&logoColor=white)
 ![Supabase](https://img.shields.io/badge/DB-Supabase-3FCF8E?logo=supabase&logoColor=white)
-![TRON](https://img.shields.io/badge/Chain-TRON%20USDT-EF0027?logo=tron&logoColor=white)
+![TRON](https://img.shields.io/badge/Chain-TRON%20native-EF0027?logo=tron&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 
 > **Backend note.** The API has been migrated from NestJS to **ASP.NET Core (.NET 10)** and validated
@@ -29,8 +30,9 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 
 - **Creator‑hosted** — every user can host their own lottery. The platform provides the
   rails; it is not the operator.
-- **Crypto‑native** — deposits, entries, and payouts in USDT (TRC‑20) on TRON, through
-  internal custodial wallets with on‑chain settlement.
+- **Crypto‑native** — deposits, entries, and payouts in each network's native coin (TRX on
+  TRON), through internal custodial wallets with on‑chain settlement. A native transfer pays its
+  own gas from the same balance — no separate token to acquire or fund.
 - **Provably fair** — winners are drawn from a verifiable seed; the draw and every payout
   are recorded on‑chain and independently auditable.
 - **Transparency‑first** — public per‑lottery wallet, on‑chain transaction history, and
@@ -54,7 +56,7 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 - Unpaid winners fall back to claimable prize records, so funds are never stranded
 
 ### Wallets & payments
-- USDT (TRC‑20) on TRON, with a dedicated wallet per lottery
+- Settles in each network's native coin (TRX on TRON), with a dedicated wallet per lottery
 - Custodial HD wallets managed by an isolated Go service — **private keys never leave it**
 - Deposits, balances, and withdrawals verified directly against the chain
 
@@ -65,7 +67,7 @@ USDT on the TRON network**, with the blockchain (not a database) as the source o
 
 ### Subscriptions
 - **Free** — up to 5 lotteries per month
-- **Pro** — unlimited hosting for 20 USDT / 30 days
+- **Pro** — unlimited hosting for $20 / 30 days
 
 ### Admin control panel (`/admin`)
 - Dashboard analytics — users, volume, fees, prizes, trends
@@ -114,7 +116,7 @@ Four independent services backed by a managed Postgres database:
                                   │  internal key
                                   ▼
                    ┌───────────────────────────┐
-                   │ Wallet service — Go (:8080)│ ─────▶  TRON network (USDT TRC‑20)
+                   │ Wallet service — Go (:8080)│ ─────▶  TRON network (native TRX)
                    │   custodial HD wallets     │
                    └───────────────────────────┘
 ```
