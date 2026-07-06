@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createAdminClient } from '@/lib/supabase/admin'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 /**
  * MY CLOVER — admin audit-log data layer (phase 5, read-only).
@@ -84,7 +85,7 @@ function summarize(action: string, m: Meta): string {
       const sign = typeof d === 'number' && d > 0 ? '+' : ''
       return `${sign}${d ?? '?'} pts${x.balance != null ? ` (→ ${x.balance})` : ''}`
     }
-    case 'user.freeze_set': return Number(x.frozenUsdt) > 0 ? `freeze ${x.frozenUsdt} USDT` : 'unfreeze'
+    case 'user.freeze_set': return Number(x.frozenUsdt) > 0 ? `freeze ${x.frozenUsdt} ${PLATFORM_NATIVE_SYMBOL}` : 'unfreeze'
     case 'user.withdrawal_disable': return 'withdrawals disabled'
     case 'user.withdrawal_enable': return 'withdrawals enabled'
     case 'user.pro_grant': return `+${x.days}d Pro`
@@ -121,7 +122,7 @@ function summarize(action: string, m: Meta): string {
     case 'broadcast.send': return `→ ${x.audience ?? 'all'} (${x.count ?? '?'} users)`
     case 'finance.wallet_generate': return `${x.role} · ${short(x.address)}`
     case 'finance.wallet_set_active': return `active → ${x.role}`
-    case 'finance.sweep': return `${x.amount ?? '?'} USDT → ${short(x.to)}`
+    case 'finance.sweep': return `${x.amount ?? '?'} ${PLATFORM_NATIVE_SYMBOL} → ${short(x.to)}`
     case 'finance.gas_topup': return `${x.amountTrx ?? '?'} TRX → ${short(x.to)}`
     case 'finance.settings_update': return `keys: ${(x.keys || []).join(', ') || '—'}`
     default: {

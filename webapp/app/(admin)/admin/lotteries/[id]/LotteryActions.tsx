@@ -99,7 +99,7 @@ export default function LotteryActions(props: Props) {
               <input className="adm-input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
             <label className="adm-field"><span>Description</span>
               <textarea className="adm-input adm-textarea" rows={3} value={desc} maxLength={2000} onChange={(e) => setDesc(e.target.value)} /></label>
-            <label className="adm-field"><span>Ticket price (USDT)</span>
+            <label className="adm-field"><span>Ticket price (USD)</span>
               <input className="adm-input" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
             <label className="adm-field"><span>Draw / end time</span>
               <input className="adm-input" type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>

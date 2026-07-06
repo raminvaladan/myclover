@@ -25,7 +25,7 @@ export default async function NetworkPage() {
       {!net.isTestnet && (
         <div className="adm-alert warn adm-mb">
           <span className="ic">🔴</span>
-          <div><b>Mainnet is live.</b> — every deposit, ticket, prize and withdrawal moves real USDT.</div>
+          <div><b>Mainnet is live.</b> — every deposit, ticket, prize and withdrawal moves real funds.</div>
         </div>
       )}
 

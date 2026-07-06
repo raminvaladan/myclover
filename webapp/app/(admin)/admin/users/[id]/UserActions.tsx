@@ -8,6 +8,7 @@ import {
   adminSetStatus, adminSetWithdrawalDisabled, adminSetFrozen, adminForceLogout,
   type ActionResult,
 } from '@/lib/admin/actions'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 type Role = 'user' | 'creator' | 'admin'
 type Status = 'active' | 'suspended' | 'banned'
@@ -339,11 +340,11 @@ function FreezeForm({ userId, frozenUsdt, balanceUsdt, run, busy, err }: FormBit
   const amt = parseFloat(v)
   return (
     <>
-      <Head title="Freeze balance" sub="A logical hold (USDT): funds stay in the wallet but can't be withdrawn." />
+      <Head title="Freeze balance" sub={`A logical hold (${PLATFORM_NATIVE_SYMBOL}): funds stay in the wallet but can't be withdrawn.`} />
       <div className="adm-statusline">
-        On-chain balance: <b>{balanceUsdt == null ? '—' : balanceUsdt.toFixed(2)} USDT</b> · Currently frozen: <b>{frozenUsdt.toFixed(2)} USDT</b>
+        On-chain balance: <b>{balanceUsdt == null ? '—' : balanceUsdt.toFixed(2)} {PLATFORM_NATIVE_SYMBOL}</b> · Currently frozen: <b>{frozenUsdt.toFixed(2)} {PLATFORM_NATIVE_SYMBOL}</b>
       </div>
-      <label className="adm-field"><span>Freeze amount (USDT) — set 0 to unfreeze</span>
+      <label className="adm-field"><span>Freeze amount ({PLATFORM_NATIVE_SYMBOL}) — set 0 to unfreeze</span>
         <input className="adm-input" type="number" min={0} step="0.01" value={v} onChange={(e) => setV(e.target.value)} placeholder="0.00" /></label>
       <Err err={err} />
       <div className="adm-modal-foot">

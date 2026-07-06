@@ -10,6 +10,7 @@ import EditLottery from './EditLottery'
 import CountryTag from '@/components/CountryTag'
 import { requireCapability } from '@/lib/admin/guard'
 import { getActiveNetworkCode } from '@/lib/admin/network'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 import { explorerTxUrl } from '@/lib/network'
 
 export const dynamic = 'force-dynamic'
@@ -50,7 +51,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
               {name}
               <span className={`adm-rolepill ${u.role}`}>{u.role}</span>
               <span className={`adm-pill ${u.status}`}>{u.status}</span>
-              {u.frozenUsdt > 0 && <span className="adm-flag freeze" title={`Frozen ${usdt(u.frozenUsdt)} USDT`}>❄ frozen</span>}
+              {u.frozenUsdt > 0 && <span className="adm-flag freeze" title={`Frozen ${usdt(u.frozenUsdt)} ${PLATFORM_NATIVE_SYMBOL}`}>❄ frozen</span>}
               {u.withdrawalDisabled && <span className="adm-flag block" title="Withdrawals disabled">⊘ no-withdraw</span>}
             </div>
             <div className="adm-uhead-sub">
@@ -101,10 +102,9 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
                 <div className="adm-warn">Balance unavailable — wallet service offline</div>
               ) : (
                 <div className="adm-balgrid">
-                  <Stat label="USDT" value={usdt(wallet.balance!.usdt)} unit="USDT" gold />
-                  <Stat label="TRX" value={usdt(wallet.balance!.trx)} unit="TRX" />
-                  <Stat label="Frozen" value={usdt(u.frozenUsdt)} unit="USDT" />
-                  <Stat label="Available" value={usdt(available)} unit="USDT" />
+                  <Stat label={PLATFORM_NATIVE_SYMBOL} value={usdt(wallet.balance!.usdt)} unit={PLATFORM_NATIVE_SYMBOL} gold />
+                  <Stat label="Frozen" value={usdt(u.frozenUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
+                  <Stat label="Available" value={usdt(available)} unit={PLATFORM_NATIVE_SYMBOL} />
                 </div>
               )}
               <div className="adm-wallet-flags">
@@ -121,15 +121,15 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
           <div className="adm-panel-h"><h3>Activity</h3><span>lifetime</span></div>
           <div className="adm-ministats">
             <Stat label="Lotteries created" value={num(stats.lotteriesCreated)} />
-            <Stat label="Total raised" value={usdt(stats.totalRaisedUsdt)} unit="USDT" gold />
+            <Stat label="Total raised" value={usdt(stats.totalRaisedUsdt)} unit={PLATFORM_NATIVE_SYMBOL} gold />
             <Stat label="Participated in" value={num(stats.participations)} />
             <Stat label="Tickets bought" value={num(stats.ticketsBought)} />
-            <Stat label="Spent on tickets" value={usdt(stats.spentUsdt)} unit="USDT" />
+            <Stat label="Spent on tickets" value={usdt(stats.spentUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
             <Stat label="Wins" value={num(stats.wins)} />
-            <Stat label="Total won" value={usdt(stats.totalWonUsdt)} unit="USDT" gold />
+            <Stat label="Total won" value={usdt(stats.totalWonUsdt)} unit={PLATFORM_NATIVE_SYMBOL} gold />
             <Stat label="Points" value={num(u.points)} />
-            <Stat label="Deposited" value={usdt(stats.depositsUsdt)} unit="USDT" />
-            <Stat label="Withdrawn" value={usdt(stats.withdrawalsUsdt)} unit="USDT" />
+            <Stat label="Deposited" value={usdt(stats.depositsUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
+            <Stat label="Withdrawn" value={usdt(stats.withdrawalsUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
             <Stat label="Followers" value={num(u.followers)} />
             <Stat label="Following" value={num(u.following)} />
           </div>
@@ -150,8 +150,8 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
                 <tr key={l.id}>
                   <td><a className="adm-tlink" href={`/lottery/${l.id}`}>{l.title || 'Untitled'}</a></td>
                   <td><span className={`adm-pill ${l.status}`}>{l.status}</span></td>
-                  <td className="num">{usdt(l.ticketPriceUsdt)} <span className="muted">USDT</span></td>
-                  <td className="num">{usdt(l.collectedUsdt)} <span className="muted">USDT</span></td>
+                  <td className="num">{usdt(l.ticketPriceUsdt)} <span className="muted">USD</span></td>
+                  <td className="num">{usdt(l.collectedUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                   <td className="num">{num(l.ticketsSold)}</td>
                   <td className="muted">{fmtDate(l.endsAt)}</td>
                   <td style={{ textAlign: 'right' }}>
@@ -177,7 +177,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
                     <td><a className="adm-tlink" href={`/lottery/${p.lotteryId}`}>{p.title}</a></td>
                     <td><span className={`adm-pill ${p.status}`}>{p.status}</span></td>
                     <td className="num">{num(p.tickets)}</td>
-                    <td className="num">{usdt(p.spentUsdt)} <span className="muted">USDT</span></td>
+                    <td className="num">{usdt(p.spentUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -196,7 +196,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
                   <tr key={w.id}>
                     <td><a className="adm-tlink" href={`/lottery/${w.lotteryId}`}>{w.title}</a></td>
                     <td className="num">#{w.place}</td>
-                    <td className="num">{usdt(w.prizeUsdt)} <span className="muted">USDT</span></td>
+                    <td className="num">{usdt(w.prizeUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                     <td><span className={`adm-pill ${w.paid ? 'completed' : 'pending'}`}>{w.paid ? 'paid' : 'pending'}</span></td>
                   </tr>
                 ))}

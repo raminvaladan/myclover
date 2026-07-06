@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getActiveNetwork } from '@/lib/admin/network'
 import { toUnit, getWalletBalance, type WalletBalance } from '@/lib/admin/users'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 /**
  * MY CLOVER — admin finance / wallet-management data layer. SERVER-ONLY.
@@ -120,7 +121,11 @@ export async function getPlatformWallets(): Promise<PlatformWallet[]> {
       const isOut = t.from_address === r.address
       if (!isIn && !isOut) continue
       txCount++
-      if (t.status !== 'completed' || (t.currency || 'USDT') !== 'USDT') continue
+      // Native-coin-only: count every COMPLETED settlement tx regardless of the currency label. Native
+      // fee inflows / sweep outflows now carry currency='TRX' (currency = lottery.token), while
+      // deposits/withdrawals keep the DB default 'USDT' — all denote native movement, so the old
+      // USDT-only filter would silently drop the native rows and understate the wallet's flow.
+      if (t.status !== 'completed') continue
       const u = toUnit(t.amount)
       if (isIn) inUsdt += u
       if (isOut) outUsdt += u
@@ -210,7 +215,10 @@ export async function getWalletLedger(id: string): Promise<WalletLedger | null> 
   let inUsdt = 0, outUsdt = 0
   const ledger: LedgerTx[] = txs.map((t) => {
     const dir: 'in' | 'out' = t.to_address === reg.address ? 'in' : 'out'
-    if (t.status === 'completed' && (t.currency || 'USDT') === 'USDT') {
+    // Native-coin-only reconciliation: sum ALL completed txs. Native rows carry currency='TRX', legacy
+    // /default rows 'USDT' — both are native movement measured against the native on-chain balance, so a
+    // USDT-only filter would drop native fee/sweep rows and fabricate a false ledger↔chain discrepancy.
+    if (t.status === 'completed') {
       if (dir === 'in') inUsdt += toUnit(t.amount)
       else outUsdt += toUnit(t.amount)
     }
@@ -442,7 +450,7 @@ export function computeAlerts(wallets: PlatformWallet[], settings: PlatformSetti
   if (fee && fee.balance && fee.balance.usdt >= settings.sweepThresholdUsdt) {
     alerts.push({
       level: 'warn', kind: 'sweep_due',
-      message: `Platform-fee wallet holds ${fee.balance.usdt.toLocaleString()} USDT (≥ sweep threshold ${settings.sweepThresholdUsdt.toLocaleString()}). Consider sweeping to cold storage.`,
+      message: `Platform-fee wallet holds ${fee.balance.usdt.toLocaleString()} ${PLATFORM_NATIVE_SYMBOL} (≥ sweep threshold ${settings.sweepThresholdUsdt.toLocaleString()}). Consider sweeping to cold storage.`,
     })
   }
   if (!fee) {

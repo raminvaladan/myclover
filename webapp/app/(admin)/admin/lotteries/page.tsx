@@ -3,6 +3,7 @@ import { listLotteries, type LotteryRow } from '@/lib/admin/lotteries'
 import { requireCapability } from '@/lib/admin/guard'
 import { num, usdt, fmtDate, ago } from '../ui'
 import LotteriesToolbar from './LotteriesToolbar'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
 
@@ -77,8 +78,8 @@ export default async function AdminLotteriesPage({
                   </td>
                   <td><span className={`adm-pill ${l.status}`}>{l.status}</span></td>
                   <td className="muted">{l.creator}</td>
-                  <td className="num">{usdt(l.ticketPriceUsdt)} <span className="muted">USDT</span></td>
-                  <td className="num">{usdt(l.collectedUsdt)} <span className="muted">USDT</span></td>
+                  <td className="num">{usdt(l.ticketPriceUsdt)} <span className="muted">USD</span></td>
+                  <td className="num">{usdt(l.collectedUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                   <td className="num">{num(l.ticketsSold)}{l.maxTickets ? <span className="muted">/{num(l.maxTickets)}</span> : ''}</td>
                   <td className="muted">{fmtDate(l.endsAt)}</td>
                 </tr>

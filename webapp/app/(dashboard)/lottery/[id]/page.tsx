@@ -11,9 +11,10 @@ import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
 import { proUsernameSet } from '@/lib/pro'
 import { explorerTxUrl, networkFromDbValue } from '@/lib/network'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 import { QRCodeSVG } from 'qrcode.react'
 
-const USDT_ICON = '/icons/usdt.png'
+const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to the symbol text)
 const LOTTIE_RUNNING = '/lottie/lottery_time.json'
 const LOTTIE_CLOSED = '/lottie/closed.json'
 const LOTTIE_BUY = '/lottie/buy_ticket.json'
@@ -79,7 +80,7 @@ interface OnChainTx {
   tx_hash: string
   from: string
   to: string
-  amount_usdt: number
+  amount_native: number
   timestamp: number
   direction: 'in' | 'out'
   counterparty_address: string
@@ -92,8 +93,8 @@ interface OnChainTx {
 }
 
 interface LotteryWalletData {
-  usdt_balance: number
-  trx_balance: number
+  native_balance: number
+  native_symbol: string
   transactions: OnChainTx[]
   unique_participants: number
   network?: string
@@ -139,12 +140,23 @@ function Sep() {
   return <span className="font-bold pb-4" style={{ fontSize: 18, color: 'var(--gold)' }}>:</span>
 }
 
-function Usdt({ n, size = 14, bold = true }: { n: number; size?: number; bold?: boolean }) {
+// Ticket price is denominated in USD (native-coin-only: the buyer pays the live-rate native equivalent).
+function UsdAmount({ n, size = 14, bold = true }: { n: number; size?: number; bold?: boolean }) {
+  return (
+    <span className="inline-flex items-center tabular-nums" style={{ fontSize: size, fontWeight: bold ? 700 : 500 }}>
+      ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+    </span>
+  )
+}
+
+// Prize pool / collected / balances / on-chain amounts settle in the chain's NATIVE coin.
+function NativeAmount({ n, symbol, size = 14, bold = true }: { n: number; symbol: string; size?: number; bold?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1 tabular-nums" style={{ fontSize: size, fontWeight: bold ? 700 : 500 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={USDT_ICON} alt="USDT" width={size + 2} height={size + 2} style={{ display: 'block' }} />
+      <img src={NATIVE_ICON} alt="" width={size + 2} height={size + 2} style={{ display: 'block' }} />
       {n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+      <span style={{ fontSize: Math.max(9, size - 4), fontWeight: 500, color: 'var(--text-secondary)' }}>{symbol}</span>
     </span>
   )
 }
@@ -367,11 +379,12 @@ export default function LotteryDetailPage() {
   const isClosed = lottery ? (lottery.status !== 'active' || cd.ended) : false
   // defensive: the wallet service may be down or return an error object without
   // the expected shape — fall back to DB values rather than crashing the page.
-  const usdtBal = typeof walletData?.usdt_balance === 'number' ? walletData.usdt_balance : null
+  const nativeBal = typeof walletData?.native_balance === 'number' ? walletData.native_balance : null
+  const nativeSymbol = walletData?.native_symbol || PLATFORM_NATIVE_SYMBOL
   const txs = Array.isArray(walletData?.transactions) ? walletData.transactions : []
   const chainNet = networkFromDbValue(walletData?.network)
   const participants = typeof walletData?.unique_participants === 'number' ? walletData.unique_participants : null
-  const collected = usdtBal != null ? usdtBal : lottery ? lottery.total_collected / 1_000_000 : 0
+  const collected = nativeBal != null ? nativeBal : lottery ? lottery.total_collected / 1_000_000 : 0
   const prizePool = lottery ? collected * (lottery.winners_percent / 100) : 0
   const platformCut = lottery ? collected * (lottery.platform_fee_percent / 100) : 0
   const creatorCut = lottery ? collected * (lottery.creator_fee_percent / 100) : 0
@@ -404,7 +417,7 @@ export default function LotteryDetailPage() {
 
   // shared tile renderer for the right-rail key stats
   const tiles: { label: string; node: React.ReactNode; tint?: 'gold' | 'green' }[] = [
-    { label: t('ticketPrice'), node: <Usdt n={Number(fmt(lottery.ticket_price))} size={15} /> },
+    { label: t('ticketPrice'), node: <UsdAmount n={Number(fmt(lottery.ticket_price))} size={15} /> },
     { label: t('ticketsSold'), node: <span className="font-bold" style={{ fontSize: 15 }}>{lottery.tickets_sold}{lottery.max_tickets ? ` / ${lottery.max_tickets}` : ''}</span> },
     { label: t('participants'), node: <span className="font-bold" style={{ fontSize: 15 }}>{participants ?? '—'}</span> },
     { label: t('winners'), node: <span className="font-bold" style={{ fontSize: 15 }}>{lottery.winner_count}</span> },
@@ -533,12 +546,12 @@ export default function LotteryDetailPage() {
                         <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('prizePoolPct', { percent: lottery.winners_percent })}</p>
                       </div>
                       <div className="mt-1 flex items-center" style={{ color: 'var(--gold)' }}>
-                        <Usdt n={prizePool} size={28} />
+                        <NativeAmount n={prizePool} symbol={nativeSymbol} size={28} />
                       </div>
                     </div>
                     <div className="text-right">
                       <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('collected')}</p>
-                      <div className="mt-0.5"><Usdt n={collected} size={16} /></div>
+                      <div className="mt-0.5"><NativeAmount n={collected} symbol={nativeSymbol} size={16} /></div>
                     </div>
                   </div>
                 </div>
@@ -585,7 +598,7 @@ export default function LotteryDetailPage() {
                     </button>
                     {!isOwn && !hasTicket && (
                       <p className="text-xs text-center mt-2" style={{ color: 'var(--text-secondary)' }}>
-                        {t('requiresFee', { price: fmt(lottery.ticket_price) })}
+                        {t('requiresFee', { price: fmt(lottery.ticket_price), symbol: nativeSymbol })}
                       </p>
                     )}
                   </div>
@@ -670,7 +683,7 @@ export default function LotteryDetailPage() {
                         <RankLogo place={place} size={26} />
                         <span className="text-sm font-medium flex-1">{place === 1 ? t('place1') : place === 2 ? t('place2') : place === 3 ? t('place3') : t('placeN', { place })}</span>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-md" style={{ background: 'rgba(199,146,38,0.12)', color: 'var(--gold)' }}>{w.percent != null ? `${w.percent}%` : '—'}</span>
-                        <span style={{ color: 'var(--success)' }}><Usdt n={amount} size={13} /></span>
+                        <span style={{ color: 'var(--success)' }}><NativeAmount n={amount} symbol={nativeSymbol} size={13} /></span>
                       </div>
                     )
                   })}
@@ -714,7 +727,7 @@ export default function LotteryDetailPage() {
                 <div key={label} className="flex items-center gap-2 py-1.5">
                   <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: dot }} />
                   <span className="text-xs flex-1" style={{ color: 'var(--text-secondary)' }}>{label}</span>
-                  <span style={{ color: 'var(--text-primary)' }}><Usdt n={val} size={12} /></span>
+                  <span style={{ color: 'var(--text-primary)' }}><NativeAmount n={val} symbol={nativeSymbol} size={12} /></span>
                 </div>
               ))}
             </div>
@@ -762,7 +775,7 @@ export default function LotteryDetailPage() {
                   <div className="mb-4">
                     <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('balanceOnChain')}</p>
                     <div className="flex items-baseline gap-2">
-                      <Usdt n={usdtBal ?? 0} size={28} />
+                      <NativeAmount n={nativeBal ?? 0} symbol={nativeSymbol} size={28} />
                     </div>
                   </div>
 
@@ -783,7 +796,8 @@ export default function LotteryDetailPage() {
 
             {/* activity & stats — fills the right rail, public for transparency */}
             <LotteryStatsChart
-              deposits={txs.filter(t => t.direction === 'in').map(t => ({ timestamp: t.timestamp, amount_usdt: t.amount_usdt }))}
+              deposits={txs.filter(t => t.direction === 'in').map(t => ({ timestamp: t.timestamp, amount_native: t.amount_native }))}
+              symbol={nativeSymbol}
               views={lottery.views ?? 0}
               anchorTime={isClosed && lottery.ends_at ? new Date(lottery.ends_at).getTime() : undefined}
             />
@@ -878,7 +892,7 @@ export default function LotteryDetailPage() {
                       <p className="font-bold tabular-nums" style={{ fontSize: champ ? 18 : 16, color: 'var(--gold-lite)' }}>
                         +{(w.prize_amount / 1_000_000).toFixed(2)}
                       </p>
-                      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>USDT · {w.prize_percent}%</p>
+                      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{nativeSymbol} · {w.prize_percent}%</p>
                     </div>
                   </div>
                 )
@@ -965,12 +979,12 @@ export default function LotteryDetailPage() {
                 <div className="text-right flex-shrink-0">
                   <div className="flex items-center gap-1 justify-end">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/icons/usdt.png" alt="USDT" width={15} height={15} style={{ display: 'block' }} />
+                    <img src="/icons/tron.png" alt="" width={15} height={15} style={{ display: 'block' }} />
                     <p className="text-sm font-bold" style={{ color: tx.direction === 'in' ? 'var(--success)' : 'var(--error)' }}>
-                      {tx.direction === 'in' ? '+' : '-'}{tx.amount_usdt.toFixed(2)}
+                      {tx.direction === 'in' ? '+' : '-'}{tx.amount_native.toFixed(2)}
                     </p>
                   </div>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>USDT</p>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{nativeSymbol}</p>
                 </div>
               </a>
             ))

@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/yourusername/crypto-wallet-service/internal/config"
 	"github.com/yourusername/crypto-wallet-service/internal/domain"
@@ -46,18 +47,19 @@ func (a *TronAdapter) GenerateLotteryWallet(ctx context.Context, lotteryID strin
 }
 
 func (a *TronAdapter) Balance(ctx context.Context, address, _ string) (Balance, error) {
-	usdt, err := a.blockchain.GetUSDTBalance(ctx, address)
-	if err != nil {
-		usdt = 0
-	}
+	// Native-coin-only: the settlement coin IS the native coin (TRX). Report the native balance in BOTH
+	// the Token and Native fields so every consumer of the back-compat usdt_balance/token_* response keys
+	// (user dashboard, lottery-wallet pool, admin balances) shows the native balance, never a dead USDT
+	// figure. The token (USDT) balance is no longer read.
 	trxSun, err := a.blockchain.GetTRXBalance(ctx, address)
 	if err != nil {
 		trxSun = 0
 	}
+	native := float64(trxSun) / 1_000_000
 	return Balance{
-		Token:          usdt,
-		TokenSymbol:    "USDT",
-		Native:         float64(trxSun) / 1_000_000,
+		Token:          native,
+		TokenSymbol:    "TRX",
+		Native:         native,
 		NativeSymbol:   "TRX",
 		NativeSmallest: trxSun,
 	}, nil
@@ -67,17 +69,11 @@ func (a *TronAdapter) CheckBalance(ctx context.Context, address string, required
 	return a.transfers.CheckBalance(ctx, address, requiredToken)
 }
 
-func (a *TronAdapter) TransferToken(ctx context.Context, fromWalletID, fromAddress, toAddress string, amount float64, _ string) (string, error) {
-	res, err := a.transfers.TransferUSDT(ctx, &service.TransferRequest{
-		FromWalletID:      fromWalletID,
-		FromWalletAddress: fromAddress,
-		ToAddress:         toAddress,
-		AmountUSDT:        amount,
-	})
-	if err != nil {
-		return "", err
-	}
-	return res.TxHash, nil
+// TransferToken is RETIRED under native-coin-only. Token (USDT/USDC) settlement has been removed —
+// every money path now settles the native coin via TransferNative. The method stays to satisfy the
+// Adapter interface but must never move funds: it fails loudly if any caller still reaches it.
+func (a *TronAdapter) TransferToken(_ context.Context, _, _, _ string, _ float64, _ string) (string, error) {
+	return "", fmt.Errorf("token transfers are disabled (native-coin-only); use TransferNative")
 }
 
 func (a *TronAdapter) TransferNative(ctx context.Context, fromWalletID, fromAddress, toAddress string, amountSmallest int64) (string, error) {

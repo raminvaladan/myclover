@@ -8,7 +8,7 @@ export interface ReceiptData {
   status: 'success' | 'failed' | 'pending'
   reason?: string | null         // shown when failed
   title: string                  // 'Withdrawal', 'Deposit', 'Prize Won', …
-  asset: string                  // 'USDT' | 'TRX'
+  asset: string                  // the settlement coin symbol — native-coin-only, e.g. 'TRX'
   amount: number                 // human units
   direction: 'in' | 'out'
   feeTrx?: number | null
@@ -29,8 +29,9 @@ const fmtAmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits:
 const fmtDate = (iso?: string) => iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 const shortMid = (s?: string | null) => s ? (s.length > 20 ? `${s.slice(0, 10)}…${s.slice(-8)}` : s) : '—'
 
-// token icons shown next to the asset / network-fee
-const ASSET_ICON: Record<string, string> = { USDT: '/icons/usdt.png', TRX: '/icons/tron.png', TRON: '/icons/tron.png' }
+// coin icons shown next to the asset / network-fee. Native-coin-only settles in TRX, but the USDT icon is
+// kept so HISTORICAL (pre-pivot) receipt rows whose currency='USDT' still render their coin glyph.
+const ASSET_ICON: Record<string, string> = { TRX: '/icons/tron.png', TRON: '/icons/tron.png', USDT: '/icons/usdt.png' }
 const assetIconSrc = (a?: string | null) => a ? (ASSET_ICON[a.toUpperCase()] ?? null) : null
 
 // ─────────────────────────────────────────────────────────────────────────────

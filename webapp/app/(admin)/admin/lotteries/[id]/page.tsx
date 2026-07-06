@@ -7,6 +7,7 @@ import LotteryComments from './LotteryComments'
 import { getActiveNetworkCode } from '@/lib/admin/network'
 import { requireCapability } from '@/lib/admin/guard'
 import { explorerTxUrl } from '@/lib/network'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
 
@@ -81,13 +82,13 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
       {/* money + config */}
       <section className="adm-grid">
         <div className="adm-panel">
-          <div className="adm-panel-h"><h3>Money</h3><span>USDT</span></div>
+          <div className="adm-panel-h"><h3>Money</h3><span>{PLATFORM_NATIVE_SYMBOL}</span></div>
           <div className="adm-ministats">
-            <Stat label="Collected" value={usdt(d.money.collectedUsdt)} unit="USDT" gold />
-            <Stat label="Prize pool" value={usdt(d.money.prizePoolUsdt)} unit="USDT" />
-            <Stat label="Platform fee" value={usdt(d.money.platformFeeUsdt)} unit="USDT" />
-            <Stat label="Creator fee" value={usdt(d.money.creatorFeeUsdt)} unit="USDT" />
-            <Stat label="Paid out" value={usdt(d.money.paidOutUsdt)} unit="USDT" />
+            <Stat label="Collected" value={usdt(d.money.collectedUsdt)} unit={PLATFORM_NATIVE_SYMBOL} gold />
+            <Stat label="Prize pool" value={usdt(d.money.prizePoolUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
+            <Stat label="Platform fee" value={usdt(d.money.platformFeeUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
+            <Stat label="Creator fee" value={usdt(d.money.creatorFeeUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
+            <Stat label="Paid out" value={usdt(d.money.paidOutUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
             <Stat label="Tickets" value={num(d.participants.length)} />
           </div>
           <div className="adm-wallet-addr" style={{ marginTop: '.7rem' }}>
@@ -100,11 +101,10 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
             ) : (
               <>
                 <div className="adm-balgrid">
-                  <Stat label="On-chain USDT" value={usdt(bal!.usdt)} unit="USDT" gold />
-                  <Stat label="On-chain TRX" value={usdt(bal!.trx)} unit="TRX" />
+                  <Stat label={`On-chain ${PLATFORM_NATIVE_SYMBOL}`} value={usdt(bal!.usdt)} unit={PLATFORM_NATIVE_SYMBOL} gold />
                 </div>
                 <div className={Math.abs(mismatch) > 0.5 ? 'adm-warn' : 'adm-statusline'}>
-                  Reconciliation: wallet holds <b>{usdt(bal!.usdt)}</b> USDT · expected ≈ <b>{usdt(expectedRemaining)}</b>{' '}
+                  Reconciliation: wallet holds <b>{usdt(bal!.usdt)}</b> {PLATFORM_NATIVE_SYMBOL} · expected ≈ <b>{usdt(expectedRemaining)}</b>{' '}
                   (collected − paid out){Math.abs(mismatch) > 0.5 ? ` · ⚠ off by ${usdt(Math.abs(mismatch))}` : ' · ✓ matches'}
                 </div>
               </>
@@ -115,7 +115,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
         <div className="adm-panel">
           <div className="adm-panel-h"><h3>Configuration</h3><span>{d.type.replace('_', ' ')}</span></div>
           <div className="adm-ministats">
-            <Stat label="Ticket price" value={usdt(d.ticketPriceUsdt)} unit="USDT" />
+            <Stat label="Ticket price" value={usdt(d.ticketPriceUsdt)} unit="USD" />
             <Stat label="Max tickets" value={d.maxTickets ? num(d.maxTickets) : '∞'} />
             <Stat label="Winners" value={num(d.winnerCount)} />
             <Stat label="Winners %" value={`${d.fees.winners}%`} />
@@ -148,7 +148,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
                     <td>#{w.place}</td>
                     <td><Link className="adm-tlink" href={`/admin/users/${w.userId}`}>{w.name}</Link></td>
                     <td className="muted">{w.pool || '—'}</td>
-                    <td className="num">{usdt(w.prizeUsdt)} <span className="muted">USDT ({w.percent}%)</span></td>
+                    <td className="num">{usdt(w.prizeUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL} ({w.percent}%)</span></td>
                     <td><span className={`adm-pill ${w.paid ? 'completed' : 'pending'}`}>{w.paid ? 'paid' : 'pending'}</span></td>
                   </tr>
                 ))}
@@ -176,7 +176,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
                   <td style={{ textTransform: 'capitalize' }}>{c.kind}</td>
                   <td className="muted">{c.user}</td>
                   <td><span className="adm-pill pending">{c.status}</span></td>
-                  <td className="num">{usdt(c.amountUsdt)} <span className="muted">USDT</span></td>
+                  <td className="num">{usdt(c.amountUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                 </tr>
               ))}
             </tbody>

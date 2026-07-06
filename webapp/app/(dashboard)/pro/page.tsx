@@ -268,7 +268,7 @@ export default function ProPage() {
               </div>
               <div className="flex items-baseline gap-1.5 mb-5 relative">
                 <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 42, color: 'var(--text-primary)', lineHeight: 1 }}>20</span>
-                <span className="font-bold text-base" style={{ color: 'var(--gold)' }}>USDT</span>
+                <span className="font-bold text-base" style={{ color: 'var(--gold)' }}>USD</span>
                 <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('plans.per30days')}</span>
               </div>
               <div className="space-y-2.5 flex-1 relative">

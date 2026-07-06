@@ -9,7 +9,7 @@ export default function ExportCsv({ acct }: { acct: Accounting }) {
       ['MY CLOVER — Accounting', acct.windowLabel],
       ['Generated', new Date().toISOString()],
       [],
-      ['Section', 'Line', 'USDT'],
+      ['Section', 'Line', 'USD'],
       ['Revenue', 'Platform fees', acct.revenue.platformFees.toFixed(2)],
       ['Revenue', 'Pro subscriptions', acct.revenue.subscriptions.toFixed(2)],
       ['Revenue', 'Total', acct.revenue.total.toFixed(2)],
@@ -26,7 +26,7 @@ export default function ExportCsv({ acct }: { acct: Accounting }) {
       ['Liabilities', 'Pending withdrawals', acct.liabilities.pendingWithdrawals.toFixed(2)],
       ['Liabilities', 'Total', acct.liabilities.total.toFixed(2)],
       [],
-      ['Bucket', 'Net profit (USDT)', 'Platform fees (USDT)'],
+      ['Bucket', 'Net profit (USD)', 'Platform fees (USD)'],
       ...acct.series.map((s, i) => [s.label, s.value.toFixed(2), (acct.revenueSeries[i]?.value ?? 0).toFixed(2)]),
     ]
     const csv = rows

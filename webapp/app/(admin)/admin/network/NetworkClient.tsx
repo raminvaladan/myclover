@@ -52,7 +52,7 @@ export default function NetworkClient({ active }: { active: NetworkCode }) {
                 <div className="net-card-ic">{n.isTestnet ? ICON.flask : ICON.globe}</div>
                 <div className="net-card-h">
                   <b>{n.short}</b>
-                  <span>{n.isTestnet ? 'Sandbox — test USDT, no real value' : 'Live — real USDT moves on TRON'}</span>
+                  <span>{n.isTestnet ? 'Sandbox — test funds, no real value' : 'Live — real funds move on TRON'}</span>
                 </div>
                 {isActive && <span className="net-active-badge">● Active</span>}
               </div>
@@ -79,7 +79,7 @@ export default function NetworkClient({ active }: { active: NetworkCode }) {
             <h3>{toMainnet ? 'Switch to Mainnet — real funds' : 'Switch back to Nile testnet'}</h3>
             <p>
               {toMainnet
-                ? 'This points the entire platform at live TRON, where real USDT moves. Only do this when the wallet service is configured for mainnet and mainnet platform wallets exist.'
+                ? 'This points the entire platform at live TRON, where real funds move. Only do this when the wallet service is configured for mainnet and mainnet platform wallets exist.'
                 : 'This points the platform back at the Nile testnet. No real funds are involved.'}
             </p>
             <ul className="net-runbook">

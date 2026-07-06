@@ -2,18 +2,19 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 /**
  * Search + filter bar for lottery grids.
  * - free-text search on title
  * - creator username search (optional, public browse only)
  * - status (all / active / closed / active+closed)
- * - ticket price range (USDT)
- * - prize pool range (USDT) — matches the "Prize Pool" shown on the card (total_collected)
+ * - ticket price range (USD — the price is USD-denominated; the buyer pays the live-rate native coin)
+ * - prize pool range (native coin) — matches the "Prize Pool" shown on the card (total_collected)
  * - "ends within" time window
  *
- * Amounts on lottery rows are stored as on-chain integers (sun, 1 USDT = 1e6);
- * the user types plain USDT values, so we convert when comparing.
+ * Amounts on lottery rows are stored as on-chain integers (sun, 1 native coin = 1e6); the user types
+ * plain values (USD for ticket price, native coin for the pool), so we convert when comparing.
  */
 
 export type StatusFilter = 'all' | 'active' | 'closed'
@@ -34,7 +35,7 @@ export const emptyFilters: LotteryFilterState = {
   ticketMin: '', ticketMax: '', poolMin: '', poolMax: '', endsWithinHours: null,
 }
 
-const toUsdt = (sun: number) => (sun ? sun / 1_000_000 : 0)
+const toNative = (sun: number) => (sun ? sun / 1_000_000 : 0)
 const num = (s: string) => (s.trim() === '' ? null : Number(s))
 const CLOSED_STATUSES = ['completed', 'cancelled', 'refunded']
 
@@ -70,10 +71,10 @@ export function filterLotteries<T extends FilterableLottery>(list: T[], f: Lotte
       if (f.status === 'active' && !isActive) return false
       if (f.status === 'closed' && !isClosed) return false
     }
-    const ticket = toUsdt(l.ticket_price)
+    const ticket = toNative(l.ticket_price)
     if (tMin != null && ticket < tMin) return false
     if (tMax != null && ticket > tMax) return false
-    const pool = toUsdt(l.total_collected)
+    const pool = toNative(l.total_collected)
     if (pMin != null && pool < pMin) return false
     if (pMax != null && pool > pMax) return false
     if (f.endsWithinHours != null) {
@@ -216,7 +217,7 @@ export default function LotteryFilterBar({
               </div>
             </div>
             <div>
-              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>{t('prizePool')}</p>
+              <p className="text-xs mb-1.5 font-medium" style={{ color: 'var(--text-secondary)' }}>{t('prizePool', { symbol: PLATFORM_NATIVE_SYMBOL })}</p>
               <div className="flex items-center gap-2">
                 <NumInput value={value.poolMin} onChange={v => set({ poolMin: v })} placeholder={t('min')} />
                 <span style={{ color: 'var(--text-secondary)' }}>–</span>

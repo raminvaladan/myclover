@@ -6,6 +6,7 @@ import {
   adminGenerateWallet, adminSetActiveWallet, adminDeleteWallet, adminSweepNow, adminSaveSettings,
   type ActionResult,
 } from '@/lib/admin/finance-actions'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 type Role = 'platform_fee' | 'gas' | 'cold_external'
 interface WalletLite { id: string; role: Role; address: string; isActive: boolean; usdt: number | null; trx: number | null }
@@ -101,7 +102,7 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
           <div className="adm-wcard-addr" style={{ marginBottom: inactive.length ? '.7rem' : 0 }}>
             <b>Active:</b> {active.address}
             <div className="muted" style={{ marginTop: '.2rem' }}>
-              {active.usdt === null ? '—' : active.usdt.toFixed(2)} USDT · {active.trx === null ? '—' : active.trx.toFixed(1)} TRX
+              {active.usdt === null ? '—' : active.usdt.toFixed(2)} {PLATFORM_NATIVE_SYMBOL}
             </div>
           </div>
         ) : (
@@ -155,12 +156,12 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
         <div className="adm-panel-h"><h3>Cold storage &amp; thresholds</h3></div>
         <label className="adm-field">
           <span>Cold wallet address (sweep target)</span>
-          <input className="adm-input mono" value={cold} onChange={(e) => setCold(e.target.value)} placeholder="T… external USDT address" />
+          <input className="adm-input mono" value={cold} onChange={(e) => setCold(e.target.value)} placeholder="T… external cold address" />
         </label>
         <div className="adm-balgrid">
-          <label className="adm-field"><span>Sweep threshold (USDT)</span>
+          <label className="adm-field"><span>Sweep threshold ({PLATFORM_NATIVE_SYMBOL})</span>
             <input className="adm-input" type="number" value={sweepThreshold} onChange={(e) => setSweepThreshold(e.target.value)} /></label>
-          <label className="adm-field"><span>Sweep reserve — leave behind (USDT)</span>
+          <label className="adm-field"><span>Sweep reserve — leave behind ({PLATFORM_NATIVE_SYMBOL})</span>
             <input className="adm-input" type="number" value={reserve} onChange={(e) => setReserve(e.target.value)} /></label>
           <label className="adm-field"><span>Gas-low alert (TRX)</span>
             <input className="adm-input" type="number" value={gasLow} onChange={(e) => setGasLow(e.target.value)} /></label>
@@ -186,7 +187,7 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
         <p className="adm-statusline">When enabled, the backend acts automatically on a 5-minute timer. The manual controls above always work regardless.</p>
         <ToggleRow
           label="Auto-sweep to cold storage"
-          hint={`Sweeps fees to cold once the platform-fee wallet ≥ ${settings.sweepThresholdUsdt} USDT (needs a cold address + platform-fee wallet).`}
+          hint={`Sweeps fees to cold once the platform-fee wallet ≥ ${settings.sweepThresholdUsdt} ${PLATFORM_NATIVE_SYMBOL} (needs a cold address + platform-fee wallet).`}
           checked={autoSweep}
           disabled={pending}
           onToggle={(v) => toggle('sweep', v)}
@@ -209,14 +210,14 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
         ) : (
           <>
             <div className="adm-statusline">
-              Active fee wallet holds <b>{feeActive.usdt === null ? '—' : feeActive.usdt.toFixed(2)} USDT</b>.
-              Sweep sends the balance minus reserve (<b>{settings.sweepReserveUsdt} USDT</b>) to <b className="mono">{short(cold)}</b>.
+              Active fee wallet holds <b>{feeActive.usdt === null ? '—' : feeActive.usdt.toFixed(2)} {PLATFORM_NATIVE_SYMBOL}</b>.
+              Sweep sends the balance minus reserve (<b>{settings.sweepReserveUsdt} {PLATFORM_NATIVE_SYMBOL}</b>) to <b className="mono">{short(cold)}</b>.
               Gas is auto-topped-up from the gas wallet if the fee wallet is low.
             </div>
             <button
               type="button" className="adm-btn primary" disabled={pending || !canSweep}
               onClick={() => {
-                if (confirm(`Sweep ~${(feeUsdt - settings.sweepReserveUsdt).toFixed(2)} USDT to cold storage?\n${cold}\n\nThis moves real funds on-chain.`))
+                if (confirm(`Sweep ~${(feeUsdt - settings.sweepReserveUsdt).toFixed(2)} ${PLATFORM_NATIVE_SYMBOL} to cold storage?\n${cold}\n\nThis moves real funds on-chain.`))
                   run('sweep', () => adminSweepNow(), 'Sweep submitted.')
               }}
             >

@@ -270,7 +270,7 @@ export default function Home() {
               <div className="lp-clover-ring"></div>
               <div className="lp-clover-ring2"></div>
 
-              {/* on-chain orbit — USDT & TRON tokens circling the platform */}
+              {/* on-chain orbit — native coin & chain glyphs circling the platform */}
               <div className="lp-orbit lp-orbit-a">
                 <span className="lp-orbit-coin"><img src="/icons/usdt.png" alt="USDT" /></span>
               </div>
@@ -286,7 +286,7 @@ export default function Home() {
               <img src="/logo-green.png" alt="" className="lp-clover-svg" />
 
               <div className="lp-fb lp-fb-1">
-                <div className="lp-fb-icon"><img src="/icons/usdt.png" alt="" /></div>
+                <div className="lp-fb-icon"><img src="/icons/tron.png" alt="" /></div>
                 <div className="lp-fb-t">
                   <strong>{t('badges.usdtTitle')}</strong>
                   <small>{t('badges.usdtSub')}</small>
@@ -460,7 +460,7 @@ export default function Home() {
               <div className="lp-dl-phones">
                 <img src="/images/iPhone-14-PRO-localhost%20(2).png" alt="" className="lp-dl-phone lp-dl-phone-back" />
                 <img src="/images/iPhone-14-PRO-MAX-localhost.png" alt="MY CLOVER mobile app" className="lp-dl-phone lp-dl-phone-front" />
-                <div className="lp-dl-chip lp-dl-chip-1"><img src="/icons/usdt.png" alt="" /> +50 USDT</div>
+                <div className="lp-dl-chip lp-dl-chip-1"><img src="/icons/tron.png" alt="" /> +50 TRX</div>
                 <div className="lp-dl-chip lp-dl-chip-2"><LottieIcon src="/lottie/winners.json" loop style={{ width: 24, height: 24 }} /> {t('download.youWon')}</div>
               </div>
             </div>

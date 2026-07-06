@@ -15,6 +15,15 @@
 export type ChainFamily = 'tron' | 'evm' | 'solana'
 export type AddressFormat = 'tron' | 'evm' | 'solana'
 
+/**
+ * The active network's NATIVE settlement coin symbol, for platform-wide UI that isn't tied to one
+ * lottery (filter bar, Pro page, wallet deposit hint, marketing). The platform runs ONE active
+ * network at a time — TRON today, so its native coin is TRX. When a non-TRON network is activated
+ * this becomes the active chain's `native_symbol`; keep it a single source so those call sites don't
+ * hardcode 'TRX'. Lottery-SPECIFIC displays use that lottery's own `native_symbol` instead.
+ */
+export const PLATFORM_NATIVE_SYMBOL = 'TRX'
+
 export interface Chain {
   code: string
   family: ChainFamily

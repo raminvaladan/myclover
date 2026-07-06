@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { normalizeRules } from './comment-moderation'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 /**
  * MY CLOVER — admin action REGISTRY (server-only).
@@ -767,7 +768,7 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   },
   'user.set_frozen': {
     capability: 'users.funds',
-    describe: (p) => `Freeze ${p.amountUsdt} USDT of a user’s balance`,
+    describe: (p) => `Freeze ${p.amountUsdt} ${PLATFORM_NATIVE_SYMBOL} of a user’s balance`,
     target: (p) => ({ type: 'user', id: p.userId }),
     execute: execSetFrozen,
   },
@@ -804,7 +805,7 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   },
   'finance.sweep': {
     capability: 'finance.settings',
-    describe: (p) => `Sweep ${p.amountUsdt != null ? p.amountUsdt + ' USDT' : 'collected fees'} to cold storage`,
+    describe: (p) => `Sweep ${p.amountUsdt != null ? p.amountUsdt + ' ' + PLATFORM_NATIVE_SYMBOL : 'collected fees'} to cold storage`,
     execute: execSweepNow,
   },
   'finance.gas_topup': {

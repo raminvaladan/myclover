@@ -157,81 +157,15 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// HandleTransferUSDT POST /api/v1/transfer/usdt
-// این endpoint هم برای withdrawal کاربر هست هم برای خرید تیکت و پرداخت جوایز
-// X-User-ID header — اگه موجود بود → withdrawal notification
+// HandleTransferUSDT POST /api/v1/transfer/usdt — RETIRED under native-coin-only.
+// Token (USDT/USDC) settlement has been removed: every money path (ticket purchase, prize payout, fee
+// sweep, withdrawal) now settles the chain's NATIVE coin via /transfer/trx (amount_smallest). The route
+// is kept registered ONLY so any stale caller gets an explicit, loud failure instead of silently moving
+// USDT. When Pro returns with a native pricing model, its payment must call /transfer/trx.
 func (h *AuthHandler) HandleTransferUSDT(c *gin.Context) {
-	var req TransferUSDTRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	adapter, routed, aerr := h.resolveAdapter(req.Network)
-	if aerr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": aerr.Error()})
-		return
-	}
-
-	var result *service.TransferResult
-	var err error
-	if routed {
-		var txHash string
-		txHash, err = adapter.TransferToken(c.Request.Context(), req.FromWalletID, req.FromWalletAddress, req.ToAddress, req.AmountUSDT, req.Token)
-		if err == nil {
-			result = &service.TransferResult{
-				TxHash: txHash, AmountUSDT: req.AmountUSDT, From: req.FromWalletAddress, To: req.ToAddress,
-			}
-		}
-	} else {
-		result, err = h.transferService.TransferUSDT(c.Request.Context(), &service.TransferRequest{
-			FromWalletID:      req.FromWalletID,
-			FromWalletAddress: req.FromWalletAddress,
-			ToAddress:         req.ToAddress,
-			AmountUSDT:        req.AmountUSDT,
-		})
-	}
-	if err != nil {
-		h.logger.Error("transfer failed",
-			zap.String("from", req.FromWalletAddress),
-			zap.String("to", req.ToAddress),
-			zap.Float64("amount", req.AmountUSDT),
-			zap.Error(err),
-		)
-		// Admin alert. A USDT transfer carrying X-User-ID is a user withdrawal (a user's
-		// money did not go out → crit); without it, it is an internal transfer (prize /
-		// sweep) whose per-event alert the backend already raises, so coalesce a coarse one.
-		if h.notifSvc != nil {
-			if uid := getUserID(c); uid != "" {
-				h.notifSvc.AdminAlert(c.Request.Context(), "crit", "withdrawal",
-					"User withdrawal failed on-chain",
-					fmt.Sprintf("A withdrawal of %.2f USDT to %s could not be sent: %v", req.AmountUSDT, req.ToAddress, err),
-					"withdrawal_failed_"+uid,
-					map[string]any{"user_id": uid, "to": req.ToAddress, "amount_usdt": req.AmountUSDT, "error": err.Error()})
-			} else {
-				h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
-					"On-chain USDT transfer failed",
-					fmt.Sprintf("An internal USDT transfer to %s could not be sent: %v", req.ToAddress, err),
-					"onchain_usdt_transfer_failed",
-					map[string]any{"to": req.ToAddress, "amount_usdt": req.AmountUSDT, "error": err.Error()})
-			}
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	// ── Withdrawal notification
-	// فقط وقتی X-User-ID هست یعنی یه کاربر واقعی داره withdraw میکنه
-	// (نه internal transfers مثل prize payout یا TRX fee)
-	userID := getUserID(c)
-	if userID != "" && h.notifSvc != nil {
-		h.notifSvc.NotifyWithdrawal(
-			c.Request.Context(),
-			userID,
-			req.AmountUSDT,
-			req.ToAddress,
-			result.TxHash,
-		)
-	}
-
-	c.JSON(http.StatusOK, result)
+	h.logger.Error("blocked call to retired /transfer/usdt — native-coin-only requires /transfer/trx",
+		zap.String("path", c.FullPath()))
+	c.JSON(http.StatusGone, gin.H{
+		"error": "USDT/token transfers are disabled (native-coin-only). Use /transfer/trx with amount_smallest.",
+	})
 }

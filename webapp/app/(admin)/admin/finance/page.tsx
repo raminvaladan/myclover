@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getPlatformWallets, getSettings, computeAlerts, getAccounting, type WalletRole } from '@/lib/admin/finance'
 import { requireCapability } from '@/lib/admin/guard'
 import { usdt, num } from '../ui'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,11 +54,7 @@ export default async function FinancePage() {
             <div className="adm-wcard-bal">
               <div className="b">
                 <span className={`v ${w.offline ? 'dim' : 'gold'}`}>{w.offline ? '—' : usdt(w.balance!.usdt)}</span>
-                <span className="l">USDT</span>
-              </div>
-              <div className="b">
-                <span className={`v ${w.offline ? 'dim' : ''}`}>{w.offline ? '—' : num(Math.round(w.balance!.trx))}</span>
-                <span className="l">TRX gas</span>
+                <span className="l">{PLATFORM_NATIVE_SYMBOL}</span>
               </div>
             </div>
             <div className="adm-wcard-addr">{w.address}</div>
@@ -91,19 +88,19 @@ export default async function FinancePage() {
         <div className="adm-ministats">
           <div className="adm-ministat">
             <span className="adm-ministat-l">Revenue</span>
-            <span className="adm-ministat-v">{usdt(acct.revenue.total)}<i>USDT</i></span>
+            <span className="adm-ministat-v">{usdt(acct.revenue.total)}<i>USD</i></span>
           </div>
           <div className="adm-ministat">
             <span className="adm-ministat-l">Net profit</span>
-            <span className={`adm-ministat-v ${acct.netProfit >= 0 ? 'adm-pos' : 'adm-neg'}`}>{usdt(acct.netProfit)}<i>USDT</i></span>
+            <span className={`adm-ministat-v ${acct.netProfit >= 0 ? 'adm-pos' : 'adm-neg'}`}>{usdt(acct.netProfit)}<i>USD</i></span>
           </div>
           <div className="adm-ministat">
             <span className="adm-ministat-l">User liabilities</span>
-            <span className="adm-ministat-v">{usdt(acct.liabilities.total)}<i>USDT</i></span>
+            <span className="adm-ministat-v">{usdt(acct.liabilities.total)}<i>USD</i></span>
           </div>
         </div>
         <div className="adm-hint-line">
-          GMV <b>{usdt(acct.gmvUsdt)} USDT</b> · platform take-rate <b>{acct.takeRatePct.toFixed(1)}%</b> · gas cost <b>{usdt(acct.costs.gasUsd)} USD</b> ({acct.costs.gasTrx.toFixed(1)} TRX @ ${acct.trxUsdRate})
+          GMV <b>{usdt(acct.gmvUsdt)} USD</b> · platform take-rate <b>{acct.takeRatePct.toFixed(1)}%</b> · gas cost <b>{usdt(acct.costs.gasUsd)} USD</b> ({acct.costs.gasTrx.toFixed(1)} TRX @ ${acct.trxUsdRate})
         </div>
       </div>
     </>

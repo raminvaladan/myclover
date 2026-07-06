@@ -4,6 +4,7 @@ import { requireCapability } from '@/lib/admin/guard'
 import { num, usdt, fmtDate, ago } from '../ui'
 import UsersToolbar from './UsersToolbar'
 import CountryTag from '@/components/CountryTag'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
 
@@ -87,7 +88,7 @@ export default async function AdminUsersPage({
                         <span className="adm-ucell-txt">
                           <span className="adm-ucell-name">
                             {name}
-                            {u.frozenUsdt > 0 && <span className="adm-flag freeze" title={`Frozen ${usdt(u.frozenUsdt)} USDT`}>❄</span>}
+                            {u.frozenUsdt > 0 && <span className="adm-flag freeze" title={`Frozen ${usdt(u.frozenUsdt)} ${PLATFORM_NATIVE_SYMBOL}`}>❄</span>}
                             {u.withdrawalDisabled && <span className="adm-flag block" title="Withdrawals disabled">⊘</span>}
                           </span>
                           <span className="adm-ucell-sub">{u.username ? `@${u.username}` : u.email || u.id.slice(0, 8)}</span>

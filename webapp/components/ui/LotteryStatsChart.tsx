@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 
 /**
  * MY CLOVER — lottery activity & stats card.
- * Shows, on a brand-themed bar chart, when deposits (incoming on-chain USDT)
+ * Shows, on a brand-themed bar chart, when deposits (incoming on-chain native coin)
  * landed — so a creator can read which days/hours performed best — plus the
  * page-view count. Public, for transparency. Data is real: deposits come from
  * the lottery wallet's on-chain incoming transactions.
@@ -13,7 +13,7 @@ import { useTranslations } from 'next-intl'
 
 export interface DepositPoint {
   timestamp: number // ms
-  amount_usdt: number
+  amount_native: number
 }
 
 interface Timeframe {
@@ -41,9 +41,9 @@ const TIMEFRAMES: Timeframe[] = [
   { key: '1y', label: '1 y', ms: 365 * 24 * 60 * 60_000, buckets: 12, fmt: mo },
 ]
 
-const fmtUsdt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmtAmount = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export default function LotteryStatsChart({ deposits, views, anchorTime }: { deposits: DepositPoint[]; views: number; anchorTime?: number }) {
+export default function LotteryStatsChart({ deposits, views, symbol = 'TRX', anchorTime }: { deposits: DepositPoint[]; views: number; symbol?: string; anchorTime?: number }) {
   const t = useTranslations('statsChart')
   const [tfKey, setTfKey] = useState('1d')
   const tf = TIMEFRAMES.find(f => f.key === tfKey) ?? TIMEFRAMES[3]
@@ -60,9 +60,9 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
     for (const d of deposits) {
       if (d.timestamp < start || d.timestamp > now) continue
       const idx = Math.min(tf.buckets - 1, Math.max(0, Math.floor((d.timestamp - start) / size)))
-      bars[idx].sum += d.amount_usdt
+      bars[idx].sum += d.amount_native
       bars[idx].count += 1
-      total += d.amount_usdt
+      total += d.amount_native
       count += 1
     }
     let peakIdx = -1
@@ -95,8 +95,8 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
         <div>
           <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('depositsRange')}</p>
           <div className="flex items-baseline gap-1.5">
-            <span className="font-bold tabular-nums" style={{ fontSize: 22, color: 'var(--accent)' }}>{fmtUsdt(total)}</span>
-            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>USDT</span>
+            <span className="font-bold tabular-nums" style={{ fontSize: 22, color: 'var(--accent)' }}>{fmtAmount(total)}</span>
+            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{symbol}</span>
           </div>
         </div>
         <div className="pb-1">
@@ -121,7 +121,7 @@ export default function LotteryStatsChart({ deposits, views, anchorTime }: { dep
               const h = b.sum > 0 ? Math.max(4, (b.sum / max) * (CHART_H - 6)) : 2
               const isPeak = i === peakIdx
               return (
-                <div key={i} className="flex-1 flex items-end justify-center h-full" title={t('barTitle', { time: tf.fmt(new Date(b.start)), amount: fmtUsdt(b.sum), count: b.count })}>
+                <div key={i} className="flex-1 flex items-end justify-center h-full" title={t('barTitle', { time: tf.fmt(new Date(b.start)), amount: fmtAmount(b.sum), symbol, count: b.count })}>
                   <div className="w-full rounded-t-md transition-all" style={{
                     height: h,
                     background: b.sum > 0

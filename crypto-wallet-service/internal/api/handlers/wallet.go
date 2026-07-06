@@ -195,19 +195,18 @@ func (h *AuthHandler) GetAddressBalance(c *gin.Context) {
 		}
 	}
 
-	// Fallback: direct TRON path (registry not wired).
-	usdtBalance, err := h.blockchain.GetUSDTBalance(c.Request.Context(), address)
-	if err != nil {
-		usdtBalance = 0
-	}
+	// Fallback: direct TRON path (registry not wired). Native-coin-only — the native coin IS the
+	// balance that matters, so report it under the back-compat usdt_balance key too (never a dead
+	// USDT figure), matching TronAdapter.Balance above.
 	trxSun, err := h.blockchain.GetTRXBalance(c.Request.Context(), address)
 	if err != nil {
 		trxSun = 0
 	}
+	native := float64(trxSun) / 1_000_000
 	c.JSON(http.StatusOK, gin.H{
 		"address":      address,
-		"usdt_balance": usdtBalance,
-		"trx_balance":  float64(trxSun) / 1_000_000,
+		"usdt_balance": native,
+		"trx_balance":  native,
 		"trx_sun":      trxSun,
 	})
 }

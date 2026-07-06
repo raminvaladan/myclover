@@ -293,7 +293,7 @@ export default function UserProfilePage() {
                     <div className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>{l.title}</div>
                     <div className="flex gap-3 flex-wrap mt-1 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
                       <span>{t('ticketsCount', { count: l.tickets_sold })}</span>
-                      <span>{formatPrice(l.ticket_price)} USDT</span>
+                      <span>${formatPrice(l.ticket_price)}</span>
                       <span style={{ color: l.status === 'active' ? GREEN_MID : 'var(--text-secondary)', fontWeight: 600 }}>
                         {l.status === 'active' ? `⏱ ${timeLeft(l.ends_at)}` : t('completed')}
                       </span>

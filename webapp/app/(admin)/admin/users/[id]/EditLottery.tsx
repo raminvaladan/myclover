@@ -56,7 +56,7 @@ export default function EditLottery({ lotteryId, creatorId, title, ticketPriceUs
             <div className="adm-modal-h"><h3>Edit lottery</h3><p>Adjust the title, ticket price, or draw time.</p></div>
             <label className="adm-field"><span>Title</span>
               <input className="adm-input" value={t} onChange={(e) => setT(e.target.value)} maxLength={120} /></label>
-            <label className="adm-field"><span>Ticket price (USDT)</span>
+            <label className="adm-field"><span>Ticket price (USD)</span>
               <input className="adm-input" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
             <label className="adm-field"><span>Draw / end time (leave empty for none)</span>
               <input className="adm-input" type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>

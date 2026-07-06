@@ -15,6 +15,7 @@ import { networkFromDbValue } from '@/lib/network'
 import {
   type Chain, type Token, type AddressFormat, CHAIN_COLUMNS, TOKEN_COLUMNS,
   isServable, creatorChainOptions, settlementTokens, addressFormatExample, chainBrand,
+  PLATFORM_NATIVE_SYMBOL,
 } from '@/lib/chains'
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
 import Avatar from '@/components/ui/Avatar'
@@ -1100,7 +1101,7 @@ export default function DashboardPage() {
                       { label: t('tickets.total'), value: String(myTickets.length), sub: myTickets.length === 1 ? t('tickets.totalOne') : t('tickets.totalOther'), gold: false },
                       { label: t('tickets.inPlay'), value: String(liveCount), sub: t('tickets.liveNow'), gold: false },
                       { label: t('tickets.wins'), value: String(wonCount), sub: wonCount === 1 ? t('tickets.winsOne') : t('tickets.winsOther'), gold: false },
-                      { label: t('tickets.won'), value: fmt(wonSun), sub: 'USDT', gold: true },
+                      { label: t('tickets.won'), value: fmt(wonSun), sub: PLATFORM_NATIVE_SYMBOL, gold: true },
                     ].map(s => (
                       <div key={s.label} className="rounded-2xl px-3 py-3"
                         style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.10)' }}>

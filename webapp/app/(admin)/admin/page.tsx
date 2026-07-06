@@ -1,6 +1,7 @@
 import { getDashboardStats } from '@/lib/admin/stats'
 import { Kpi, Bars, Breakdown, usdt, num } from './ui'
 import AlertBanner from './AlertBanner'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,13 +46,13 @@ export default async function AdminDashboard() {
           sub={<><b>{num(k.activeLotteries)}</b> active now</>} />
         <Kpi label="Tickets sold" value={num(k.tickets)} icon={IC.receipt}
           sub={<><b>{num(k.winners)}</b> winners drawn</>} />
-        <Kpi label="Total volume" value={usdt(k.volumeUsdt)} unit="USDT" icon={IC.coins} gold
+        <Kpi label="Total volume" value={usdt(k.volumeUsdt)} unit={PLATFORM_NATIVE_SYMBOL} icon={IC.coins} gold
           sub="across all prize pools" />
-        <Kpi label="Platform fees" value={usdt(k.platformFeesUsdt)} unit="USDT" icon={IC.dollar} gold
+        <Kpi label="Platform fees" value={usdt(k.platformFeesUsdt)} unit={PLATFORM_NATIVE_SYMBOL} icon={IC.dollar} gold
           sub={<>creators earned <b>{usdt(k.creatorFeesUsdt)}</b></>} />
-        <Kpi label="Prizes paid" value={usdt(k.prizesPaidUsdt)} unit="USDT" icon={IC.trophy}
+        <Kpi label="Prizes paid" value={usdt(k.prizesPaidUsdt)} unit={PLATFORM_NATIVE_SYMBOL} icon={IC.trophy}
           sub={<><b>{usdt(k.prizesPendingUsdt)}</b> awaiting payout</>} />
-        <Kpi label="Deposits" value={usdt(k.depositsUsdt)} unit="USDT" icon={IC.download}
+        <Kpi label="Deposits" value={usdt(k.depositsUsdt)} unit={PLATFORM_NATIVE_SYMBOL} icon={IC.download}
           sub={<>withdrawn <b>{usdt(k.withdrawalsUsdt)}</b></>} />
         <Kpi label="Pro subscribers" value={num(k.proActive)} icon={IC.gem} gold
           sub="active subscriptions" />
@@ -71,7 +72,7 @@ export default async function AdminDashboard() {
 
       <section className="adm-grid">
         <div className="adm-panel">
-          <div className="adm-panel-h"><h3>Platform revenue</h3><span>USDT · last 30 days</span></div>
+          <div className="adm-panel-h"><h3>Platform revenue</h3><span>USD · last 30 days</span></div>
           <Bars data={s.series.revenue} gold />
         </div>
         <div className="adm-panel">
@@ -97,7 +98,7 @@ export default async function AdminDashboard() {
                   <tr key={i}>
                     <td>{c.creator}</td>
                     <td className="num">{num(c.lotteries)}</td>
-                    <td className="num">{usdt(c.volumeUsdt)} <span className="muted">USDT</span></td>
+                    <td className="num">{usdt(c.volumeUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -123,7 +124,7 @@ export default async function AdminDashboard() {
                       <div className="muted" style={{ fontSize: '.72rem' }}>{l.creator} · {shortDate(l.createdAt)}</div>
                     </td>
                     <td><span className={`adm-pill ${l.status}`}>{l.status}</span></td>
-                    <td className="num">{usdt(l.collectedUsdt)} <span className="muted">USDT</span></td>
+                    <td className="num">{usdt(l.collectedUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                   </tr>
                 ))}
               </tbody>

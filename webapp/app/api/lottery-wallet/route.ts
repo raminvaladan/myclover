@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createTtlCache } from '@/lib/ttl-cache'
 import { getActiveNetwork } from '@/lib/admin/network'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 import type { NetworkConfig } from '@/lib/network'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
@@ -15,15 +16,18 @@ const supabaseAdmin = createClient(
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-// This endpoint is heavy (Go balance + a TronGrid tx pull + username/platform DB
-// enrichment) and is polled by every viewer of a lottery page. Since the wallet address
-// is identical for all of them, one short-lived cache entry + single-flight collapses
-// that whole crowd into ~one upstream pass per TTL window. Pass ?refresh=1 to bypass.
+// This endpoint is heavy (Go balance + a native-tx pull + username/platform DB enrichment) and is polled
+// by every viewer of a lottery page. Since the wallet address is identical for all of them, one
+// short-lived cache entry + single-flight collapses that whole crowd into ~one upstream pass per TTL
+// window. Pass ?refresh=1 to bypass.
 const cache = createTtlCache<any>(15_000)
 
 async function buildLotteryWallet(address: string, net: NetworkConfig) {
-  // ── 1) Balance from the Go wallet service (best-effort).
-  let usdt_balance: number | null = null
+  // ── 1) Native balance + symbol from the Go wallet service (best-effort). Under native-coin-only the
+  //    lottery pool IS the chain's native coin; the Go /balance response carries it in native_balance
+  //    (and the back-compat usdt_balance key — both native now, see TronAdapter.Balance).
+  let native_balance: number | null = null
+  let native_symbol = ''
   try {
     const balRes = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`,
@@ -31,46 +35,51 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
     )
     if (balRes.ok) {
       const b = await balRes.json()
-      if (typeof b?.usdt_balance === 'number') usdt_balance = b.usdt_balance
+      const bal = b?.native_balance ?? b?.trx_balance ?? b?.usdt_balance
+      if (typeof bal === 'number') native_balance = bal
+      if (typeof b?.native_symbol === 'string' && b.native_symbol) native_symbol = b.native_symbol
     }
   } catch { /* wallet service down/unreachable — fall back to TronGrid below */ }
 
-  // ── 2) Transactions from TronGrid (independent of the Go service).
+  // ── 2) Native (TRX) transactions from the Go service, which parses on-chain TransferContract txs and
+  //    converts the hex addresses to base58. Under native-coin-only, deposits/prizes are NATIVE transfers
+  //    (not TRC-20), so we no longer read the trc20 endpoint. Independent of the balance read above: a
+  //    failure here just yields an empty list, so the page still renders the pool figure.
   let rawTxs: any[] = []
   try {
     const txRes = await fetch(
-      `${net.rpcUrl}/v1/accounts/${address}/transactions/trc20?contract_address=${net.usdtContract}&limit=50&order_by=block_timestamp,desc`,
-      { headers: { 'TRON-PRO-API-KEY': TRON_KEY }, signal: AbortSignal.timeout(8000) }
+      `${WALLET_SERVICE}/api/v1/wallets/address/${address}/trx-transactions`,
+      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(8000) }
     )
     if (txRes.ok) rawTxs = (await txRes.json())?.data ?? []
-  } catch { /* TronGrid hiccup — return whatever else we have */ }
+  } catch { /* wallet service hiccup — return whatever else we have */ }
 
-  // ── 3) Balance fallback: if the wallet service gave us nothing, read the
-  //    USDT TRC-20 balance straight from TronGrid so it still shows.
-  if (usdt_balance == null) {
+  // ── 3) Balance fallback: if the wallet service gave us nothing, read the native balance straight from
+  //    TronGrid (the account's top-level `balance`, in sun) so the pool still shows.
+  if (native_balance == null) {
     try {
       const accRes = await fetch(`${net.rpcUrl}/v1/accounts/${address}`,
         { headers: { 'TRON-PRO-API-KEY': TRON_KEY }, signal: AbortSignal.timeout(6000) })
       if (accRes.ok) {
         const acc = await accRes.json()
-        const trc20: any[] = acc?.data?.[0]?.trc20 ?? []
-        const entry = trc20.find((m: any) => net.usdtContract in m)
-        if (entry) usdt_balance = parseInt(entry[net.usdtContract] || '0') / 1_000_000
+        const sun = acc?.data?.[0]?.balance
+        if (typeof sun === 'number') native_balance = sun / 1_000_000
       }
     } catch { /* leave as null → 0 below */ }
   }
-  if (usdt_balance == null) usdt_balance = 0
+  if (native_balance == null) native_balance = 0
+  if (!native_symbol) native_symbol = PLATFORM_NATIVE_SYMBOL
 
   // No transactions → return early with whatever balance we resolved.
   if (rawTxs.length === 0) {
-    return { address, usdt_balance, unique_participants: 0, transactions: [], network: net.code }
+    return { address, native_balance, native_symbol, unique_participants: 0, transactions: [], network: net.code }
   }
 
   // ── username lookup for every from/to address ──
   const allAddresses = [...new Set([
     ...rawTxs.map((tx: any) => tx.from as string),
     ...rawTxs.map((tx: any) => tx.to as string),
-  ])]
+  ])].filter(Boolean)
 
   type CpUser = { username: string; display_name: string | null; avatar_url: string | null }
   let addressToUser: Record<string, CpUser> = {}
@@ -110,18 +119,19 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
     }
   } catch { /* platform label enrichment is optional */ }
 
-  // format transactions — both incoming and outgoing
+  // format transactions — both incoming and outgoing. Amounts are the chain's native coin (from the Go
+  // service: amount_trx human units, amount_sun smallest units).
   const transactions = rawTxs.map((tx: any) => {
-    const isIncoming = tx.to === address
+    const isIncoming = tx.type === 'in'
     const counterpartyAddr = isIncoming ? tx.from : tx.to
     const cp = addressToUser[counterpartyAddr] ?? null
 
     return {
-      tx_hash: tx.transaction_id,
+      tx_hash: tx.tx_hash,
       from: tx.from,
       to: tx.to,
-      amount_usdt: parseInt(tx.value || '0') / 1_000_000,
-      timestamp: tx.block_timestamp,
+      amount_native: typeof tx.amount_trx === 'number' ? tx.amount_trx : Number(tx.amount_sun ?? 0) / 1_000_000,
+      timestamp: tx.timestamp,
       direction: isIncoming ? 'in' : 'out',
       counterparty_address: counterpartyAddr,
       counterparty_username: cp?.username ?? null,
@@ -135,10 +145,10 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
 
   // unique incoming senders → participants
   const uniqueParticipants = new Set(
-    rawTxs.filter((tx: any) => tx.to === address).map((tx: any) => tx.from)
+    rawTxs.filter((tx: any) => tx.type === 'in').map((tx: any) => tx.from)
   ).size
 
-  return { address, usdt_balance, unique_participants: uniqueParticipants, transactions, network: net.code }
+  return { address, native_balance, native_symbol, unique_participants: uniqueParticipants, transactions, network: net.code }
 }
 
 export async function GET(req: NextRequest) {

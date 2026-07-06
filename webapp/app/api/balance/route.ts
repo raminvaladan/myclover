@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTtlCache } from '@/lib/ttl-cache'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
@@ -22,7 +23,7 @@ const cache = createTtlCache<Balance>(10_000)
 // On an error/timeout we know the requested token but NOT the chain's native symbol, so leave
 // native_symbol blank and let the caller fall back to its chains-registry value (never hardcode
 // 'TRX', which would mislabel a Solana/BSC wallet's gas coin during a transient Go hiccup).
-const EMPTY = (token = 'USDT'): Balance => ({
+const EMPTY = (token = PLATFORM_NATIVE_SYMBOL): Balance => ({
   usdt_balance: 0, trx_balance: 0, token_balance: 0, token_symbol: token, native_balance: 0, native_symbol: '',
 })
 
@@ -36,19 +37,19 @@ async function fetchBalance(address: string, network: string | null, token: stri
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance${suffix}`,
       { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(6000) }
     )
-    if (!res.ok) return EMPTY(token ?? 'USDT')
+    if (!res.ok) return EMPTY(token ?? PLATFORM_NATIVE_SYMBOL)
     const d = await res.json()
     return {
       usdt_balance: Number(d?.usdt_balance ?? 0),
       trx_balance: Number(d?.trx_balance ?? 0),
       token_balance: Number(d?.token_balance ?? d?.usdt_balance ?? 0),
-      token_symbol: String(d?.token_symbol ?? token ?? 'USDT'),
+      token_symbol: String(d?.token_symbol ?? token ?? PLATFORM_NATIVE_SYMBOL),
       native_balance: Number(d?.native_balance ?? d?.trx_balance ?? 0),
       // blank when Go omits it → caller resolves the gas symbol from the chains registry.
       native_symbol: String(d?.native_symbol ?? ''),
     }
   } catch {
-    return EMPTY(token ?? 'USDT')
+    return EMPTY(token ?? PLATFORM_NATIVE_SYMBOL)
   }
 }
 

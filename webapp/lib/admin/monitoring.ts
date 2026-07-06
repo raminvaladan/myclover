@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 /**
  * MY CLOVER — admin "System Health" data loader.
@@ -241,10 +242,10 @@ function buildAlerts(db: DbSnapshot, host: HostMetrics, connPct: number): Alert[
   const op = db.operational
 
   if (op.pending_withdrawals > 0)
-    a.push({ level: 'warn', title: `${op.pending_withdrawals} withdrawal${op.pending_withdrawals === 1 ? '' : 's'} awaiting processing`, detail: `${toUsdt(op.pending_withdrawals_sun).toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT queued to send` })
+    a.push({ level: 'warn', title: `${op.pending_withdrawals} withdrawal${op.pending_withdrawals === 1 ? '' : 's'} awaiting processing`, detail: `${toUsdt(op.pending_withdrawals_sun).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${PLATFORM_NATIVE_SYMBOL} queued to send` })
 
   if (op.unpaid_prizes > 0)
-    a.push({ level: 'warn', title: `${op.unpaid_prizes} prize${op.unpaid_prizes === 1 ? '' : 's'} awaiting payout`, detail: `${toUsdt(op.unpaid_prizes_sun).toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT owed to winners` })
+    a.push({ level: 'warn', title: `${op.unpaid_prizes} prize${op.unpaid_prizes === 1 ? '' : 's'} awaiting payout`, detail: `${toUsdt(op.unpaid_prizes_sun).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${PLATFORM_NATIVE_SYMBOL} owed to winners` })
 
   if (op.failed_tx_24h > 0)
     a.push({ level: 'warn', title: `${op.failed_tx_24h} failed transaction${op.failed_tx_24h === 1 ? '' : 's'} in the last 24h`, detail: 'review the transactions log for on-chain failures' })

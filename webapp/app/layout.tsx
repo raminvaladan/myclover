@@ -24,7 +24,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'MY CLOVER — Host Lotteries. Build Fortune.',
-  description: 'Create, share, and run transparent lotteries on the TRON blockchain. Instant USDT prizes, fair draws, and a community built on every ticket.',
+  description: 'Create, share, and run transparent lotteries on-chain. Instant crypto prizes, fair draws, and a community built on every ticket.',
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
