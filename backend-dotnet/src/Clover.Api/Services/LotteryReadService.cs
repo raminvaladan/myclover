@@ -94,17 +94,17 @@ public sealed class LotteryReadService(Db db)
             new { userId }, cancellationToken: ct)) ?? "[]";
     }
 
-    // GET /lottery/ticket/:ticketId/status — { status:'gone' } | { status, ticket_number, lottery_id }.
+    // GET /lottery/ticket/:ticketId/status — { status:'gone' } | { status, ticket_number, ticket_code, lottery_id }.
     public async Task<object> GetTicketStatusAsync(string userId, string ticketId, CancellationToken ct = default)
     {
         if (!Guid.TryParse(ticketId, out _)) return new { status = "gone" };
         await using var conn = await db.OpenAsync(ct);
         var row = await conn.QuerySingleOrDefaultAsync<TicketStatusRow>(new CommandDefinition(
-            "select status as Status, ticket_number as TicketNumber, lottery_id as LotteryId from lottery_tickets where id = @ticketId::uuid and user_id = @userId::uuid",
+            "select status as Status, ticket_number as TicketNumber, ticket_code as TicketCode, lottery_id as LotteryId from lottery_tickets where id = @ticketId::uuid and user_id = @userId::uuid",
             new { ticketId, userId }, cancellationToken: ct));
         if (row is null) return new { status = "gone" };
         var phase = row.Status == "active" ? "active" : "processing";
-        return new { status = phase, ticket_number = row.TicketNumber, lottery_id = row.LotteryId };
+        return new { status = phase, ticket_number = row.TicketNumber, ticket_code = row.TicketCode, lottery_id = row.LotteryId };
     }
 
     // POST /lottery/upgrade-to-creator — idempotent promotion → { id, username, role, creator_verified_at }.
@@ -196,5 +196,5 @@ public sealed class LotteryReadService(Db db)
             throw new ForbiddenException("Only creators can perform this action");
     }
 
-    private sealed record TicketStatusRow(string Status, int TicketNumber, Guid LotteryId);
+    private sealed record TicketStatusRow(string Status, int TicketNumber, string TicketCode, Guid LotteryId);
 }

@@ -51,11 +51,12 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
         => RawJson.Ok(await lottery.GetLotteryJsonAsync(id, ct));
 
     // GET /lottery/:id/quote — live USD→native ticket-price quote (public; oracle-cached ~60s). Powers the
-    // "you'll pay ≈ X TRX" line in the buy-confirm dialog. 400 if the oracle is momentarily unavailable.
+    // "you'll pay ≈ X TRX" line in the buy-confirm dialog. Optional ?quantity multiplies the total (the buy
+    // popup lets a user pick how many tickets). 400 if the oracle is momentarily unavailable.
     [HttpGet("{id}/quote")]
     [AllowAnonymous]
-    public async Task<IActionResult> QuoteTicket(string id, CancellationToken ct)
-        => Ok(await write.QuoteTicketAsync(id, ct));
+    public async Task<IActionResult> QuoteTicket(string id, [FromQuery] int? quantity, CancellationToken ct)
+        => Ok(await write.QuoteTicketAsync(id, quantity ?? 1, ct));
 
     // GET /lottery/me/tickets — the caller's tickets.
     [HttpGet("me/tickets")]
@@ -102,7 +103,7 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
     [HttpPost("{id}/tickets")]
     public async Task<IActionResult> BuyTicket(string id, [FromBody] BuyTicketDto? dto, CancellationToken ct)
-        => StatusCode(201, await write.BuyTicketAsync(User.RequireUserId(), id, dto?.ReferralCode, ct));
+        => StatusCode(201, await write.BuyTicketAsync(User.RequireUserId(), id, dto?.ReferralCode, dto?.Quantity ?? 1, ct));
 
     // POST /lottery/creator/step1 (201) — create a draft lottery (JWT + CreatorGuard).
     [HttpPost("creator/step1")]
@@ -241,10 +242,11 @@ public sealed class UpgradeToCreatorDto
     [JsonPropertyName("social_followers")] public int? SocialFollowers { get; set; }
 }
 
-/// <summary>POST /lottery/:id/tickets body — optional referral code.</summary>
+/// <summary>POST /lottery/:id/tickets body — optional referral code + how many tickets to buy (default 1).</summary>
 public sealed class BuyTicketDto
 {
     [JsonPropertyName("referral_code")] public string? ReferralCode { get; set; }
+    [JsonPropertyName("quantity")] public int? Quantity { get; set; }
 }
 
 /// <summary>POST /lottery/creator/step1 body — basic draft info (title required, rest optional).</summary>

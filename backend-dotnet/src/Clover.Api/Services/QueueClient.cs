@@ -102,4 +102,18 @@ public sealed record QueueMessage(long MsgId, int ReadCt, JsonElement Message)
     public long? Num(string key) => Message.ValueKind == JsonValueKind.Object
         && Message.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number
         && v.TryGetInt64(out var n) ? n : null;
+
+    /// <summary>Read a string-array field from the job envelope (empty list when absent/non-array).</summary>
+    public IReadOnlyList<string> StrArray(string key)
+    {
+        if (Message.ValueKind == JsonValueKind.Object
+            && Message.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Array)
+        {
+            var list = new List<string>(v.GetArrayLength());
+            foreach (var el in v.EnumerateArray())
+                if (el.ValueKind == JsonValueKind.String && el.GetString() is { } s) list.Add(s);
+            return list;
+        }
+        return [];
+    }
 }

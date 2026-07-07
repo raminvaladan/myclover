@@ -32,11 +32,18 @@ public sealed class TicketPaymentHandler(
 
     public async Task HandleAsync(QueueMessage msg, CancellationToken ct)
     {
-        var ticketId = msg.Str("ticket_id")!;
+        // Batch purchase: ONE on-chain payment settles N tickets (the buyer picked a quantity). A legacy
+        // single-ticket job (drained right after deploy) carries only `ticket_id` → treat as a batch of one.
+        var ticketIds = msg.StrArray("ticket_ids").ToList();
+        if (ticketIds.Count == 0 && msg.Str("ticket_id") is { } single) ticketIds.Add(single);
+        if (ticketIds.Count == 0) { logger.LogWarning("ticket_payment: job has no ticket ids — skipping"); return; }
+        var quantity = ticketIds.Count;
+        var firstTicketId = ticketIds[0];
+
         var userId = msg.Str("user_id")!;
         var lotteryId = msg.Str("lottery_id")!;
-        var ticketNumber = (int)(msg.Num("ticket_number") ?? 0);
-        var ticketPriceUsdMicro = msg.Num("ticket_price_sun") ?? 0; // micro-USD (the USD ticket price)
+        var ticketNumber = (int)(msg.Num("ticket_number") ?? 0);    // FIRST ticket number (anchor for logs/notes)
+        var ticketPriceUsdMicro = msg.Num("ticket_price_sun") ?? 0; // PER-TICKET micro-USD
         var lotteryTitle = msg.Str("lottery_title") ?? "";
         var lotteryWalletAddress = msg.Str("lottery_wallet_address")!;
         var userWalletId = msg.Str("user_wallet_id")!;
@@ -44,7 +51,7 @@ public sealed class TicketPaymentHandler(
         var referralCode = msg.Str("referral_code");
         var network = msg.Str("network");
         var token = msg.Str("token");
-        var ticketPriceUsd = (decimal)ticketPriceUsdMicro / 1_000_000m; // USD price to convert to native
+        var ticketPriceUsd = (decimal)ticketPriceUsdMicro / 1_000_000m; // per-ticket USD price to convert
 
         await using var conn = await db.OpenAsync(ct);
 
@@ -63,16 +70,16 @@ public sealed class TicketPaymentHandler(
         var nativeDecimals = chainRow?.Decimals ?? 6;
         var nativeScale = Math.Pow(10, nativeDecimals);
 
-        // ── Idempotency gate ──
+        // ── Idempotency gate (on the FIRST ticket — the batch is finalized all-or-nothing) ──
         var ticket = await conn.QuerySingleOrDefaultAsync<(string Status, DateTimeOffset? PaymentAttemptedAt)?>(new CommandDefinition(
             "select status::text, payment_attempted_at from lottery_tickets where id = @id::uuid",
-            new { id = ticketId }, cancellationToken: ct));
-        if (ticket is null) { logger.LogWarning("ticket_payment: {Id} gone — skipping", ticketId); return; }
-        if (ticket.Value.Status == "active") { logger.LogInformation("ticket_payment: {Id} already finalized", ticketId); return; }
-        if (ticket.Value.Status != "reserved") { logger.LogWarning("ticket_payment: {Id} is {Status} — skipping", ticketId, ticket.Value.Status); return; }
+            new { id = firstTicketId }, cancellationToken: ct));
+        if (ticket is null) { logger.LogWarning("ticket_payment: {Id} gone — skipping", firstTicketId); return; }
+        if (ticket.Value.Status == "active") { logger.LogInformation("ticket_payment: {Id} already finalized", firstTicketId); return; }
+        if (ticket.Value.Status != "reserved") { logger.LogWarning("ticket_payment: {Id} is {Status} — skipping", firstTicketId, ticket.Value.Status); return; }
         if (ticket.Value.PaymentAttemptedAt is not null)
         {
-            logger.LogError("ticket_payment: {Id} already attempted — NOT re-paying; needs reconcile", ticketId);
+            logger.LogError("ticket_payment: {Id} already attempted — NOT re-paying; needs reconcile", firstTicketId);
             return;
         }
 
@@ -80,34 +87,34 @@ public sealed class TicketPaymentHandler(
         try
         {
             // Live USD→native at settlement time (authoritative — the rate may have drifted a little since
-            // the in-request pre-check, which is expected). Fail-closed: an oracle outage throws → this is a
-            // pre-payment failure, so the slot is released and the job retries.
-            var nativeSmallestBig = await oracle.UsdToNativeSmallestAsync(ticketPriceUsd, nativeSymbol, nativeDecimals, ct);
-            if (nativeSmallestBig > long.MaxValue)
+            // the in-request pre-check, which is expected). The BATCH costs quantity × the per-ticket amount.
+            // Fail-closed: an oracle outage throws → pre-payment failure, so the batch is released and retried.
+            var perTicketBig = await oracle.UsdToNativeSmallestAsync(ticketPriceUsd, nativeSymbol, nativeDecimals, ct);
+            var totalBig = perTicketBig * quantity;
+            if (totalBig > long.MaxValue)
                 throw new InvalidOperationException($"native amount overflows int64 for {nativeSymbol} — 18-decimal chains are not yet enabled");
-            var nativeSmallest = (long)nativeSmallestBig;
-            var nativeHuman = (double)nativeSmallestBig / nativeScale;
+            var totalNativeSmallest = (long)totalBig;
+            var totalNativeHuman = (double)totalBig / nativeScale;
 
             // Re-check balance at execution (native — it may have changed since reserve).
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, nativeHuman, net, nativeSymbol, ct);
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, totalNativeHuman, net, nativeSymbol, ct);
             if (!balance.HasEnoughUsdt)
             {
-                await ReleaseAsync(conn, ticketId, ct);
-                logger.LogWarning("ticket_payment: {Id} insufficient funds at execution — released", ticketId);
+                await ReleaseAsync(conn, ticketIds, ct);
+                logger.LogWarning("ticket_payment: {Id} (×{Qty}) insufficient funds at execution — released", firstTicketId, quantity);
                 return;
             }
             var balanceBeforePurchase = (long)Math.Round((balance.UsdtBalance ?? 0) * nativeScale, MidpointRounding.AwayFromZero);
 
-            // Native-gas subsidy: the buyer pays its ticket in native coin AND burns a little native as the
-            // transfer fee, so a buyer who deposited ~exactly the ticket price needs a small top-up to cover
-            // the burn. Top up when the buyer's native headroom after paying would fall below the trigger.
+            // Native-gas subsidy: the buyer makes ONE transfer for the whole batch and burns a little native as
+            // its fee, so a buyer who deposited ~exactly the ticket cost needs a small top-up to cover the burn.
             // Scoped to the lottery's network (active gas wallet → env fallback, a TRON wallet → TRON only).
             var gas = await conn.QuerySingleOrDefaultAsync<(Guid? WalletId, string? Address)?>(new CommandDefinition(
                 "select wallet_id, address from platform_wallets where role = 'gas' and network = @net and is_active = true",
                 new { net }, cancellationToken: ct));
             var gasWalletId = gas?.WalletId?.ToString() ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletId : null);
             var gasWalletAddress = gas?.Address ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
-            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < nativeHuman + chainGas.BuyerTopupTriggerNative)
+            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < totalNativeHuman + chainGas.BuyerTopupTriggerNative)
             {
                 try
                 {
@@ -125,35 +132,41 @@ public sealed class TicketPaymentHandler(
                 catch (Exception e) { logger.LogWarning("Failed to send gas fee: {Message}", e.Message); }
             }
 
-            // Mark BEFORE paying so a crash in the transfer↔finalize gap is detected on retry (→ reconcile).
+            // Mark the WHOLE batch BEFORE paying so a crash in the transfer↔finalize gap is caught on retry.
             await conn.ExecuteAsync(new CommandDefinition(
-                "update lottery_tickets set payment_attempted_at = now() where id = @id::uuid", new { id = ticketId }, cancellationToken: ct));
+                "update lottery_tickets set payment_attempted_at = now() where id = any(@ids::uuid[])",
+                new { ids = ticketIds.ToArray() }, cancellationToken: ct));
 
+            // ONE native transfer of quantity × per-ticket price → the lottery wallet.
             var txHash = await wallet.WalletCallAsync("/transfer/trx", new
             {
                 from_wallet_id = userWalletId, from_wallet_address = userWalletAddress,
                 to_address = lotteryWalletAddress,
-                amount_smallest = nativeSmallest.ToString(CultureInfo.InvariantCulture), network = net,
+                amount_smallest = totalNativeSmallest.ToString(CultureInfo.InvariantCulture), network = net,
             }, ct);
-            paid = true; // from here a failure must NOT release the slot — money has moved
+            paid = true; // from here a failure must NOT release the batch — money has moved
+
+            var lastNumber = ticketNumber + quantity - 1;
+            var note = quantity > 1
+                ? $"{quantity} tickets (#{ticketNumber}–#{lastNumber}) — {lotteryTitle}"
+                : $"Ticket #{ticketNumber} — {lotteryTitle}";
 
             var finalized = false;
             for (var attempt = 1; attempt <= 3; attempt++)
             {
                 try
                 {
-                    // p_amount is the NATIVE smallest-unit amount actually paid — it is added to
-                    // total_collected (native) and stamped on the ticket_purchase tx.
+                    // p_amount_total is the NATIVE smallest-unit total actually paid — added once to
+                    // total_collected and stamped on the single ticket_purchase tx that covers the batch.
                     await conn.ExecuteAsync(new CommandDefinition(
                         """
-                        select finalize_lottery_ticket(@tid::uuid, @wid::uuid, @tx, @amount, @from, @to, @note, @bb, @ba)
+                        select finalize_lottery_tickets(@ids::uuid[], @wid::uuid, @tx, @amount, @from, @to, @note, @bb, @ba)
                         """,
                         new
                         {
-                            tid = ticketId, wid = userWalletId, tx = txHash, amount = nativeSmallest,
-                            from = userWalletAddress, to = lotteryWalletAddress,
-                            note = $"Ticket #{ticketNumber} — {lotteryTitle}",
-                            bb = balanceBeforePurchase, ba = balanceBeforePurchase - nativeSmallest,
+                            ids = ticketIds.ToArray(), wid = userWalletId, tx = txHash, amount = totalNativeSmallest,
+                            from = userWalletAddress, to = lotteryWalletAddress, note,
+                            bb = balanceBeforePurchase, ba = balanceBeforePurchase - totalNativeSmallest,
                         }, cancellationToken: ct));
                     finalized = true;
                     break;
@@ -161,10 +174,9 @@ public sealed class TicketPaymentHandler(
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     // Catch transient transport failures (NpgsqlException / TimeoutException), not just SQL
-                    // errors (PostgresException). NestJS's supabase.rpc() loop retries ALL finalize failures,
-                    // and because the marker gate blocks a re-finalize on a later job redelivery, this in-loop
-                    // 3× retry is the ONLY chance to record the ticket after the USDT already moved.
-                    logger.LogError("finalize attempt {Attempt} failed for ticket {Id} (tx {Tx}): {Message}", attempt, ticketId, txHash, e.Message);
+                    // errors. Because the marker gate blocks a re-finalize on a later job redelivery, this
+                    // in-loop 3× retry is the ONLY chance to record the tickets after the coin already moved.
+                    logger.LogError("finalize attempt {Attempt} failed for batch {Id} (tx {Tx}): {Message}", attempt, firstTicketId, txHash, e.Message);
                     if (attempt < 3) await Task.Delay(1000, ct);
                 }
             }
@@ -174,49 +186,47 @@ public sealed class TicketPaymentHandler(
             // best-effort extras — never block a completed purchase
             if (!string.IsNullOrEmpty(referralCode))
             {
-                try { await ProcessReferralAsync(conn, userId, lotteryId, referralCode, ct); } catch { /* best-effort */ }
+                try { await ProcessReferralAsync(conn, userId, lotteryId, referralCode, ticketIds, ct); } catch { /* best-effort */ }
             }
-            await notifications.NotifyTicketPurchasedAsync(userId, lotteryTitle, lotteryId, ticketNumber, nativeHuman, ct);
-            if (ticketNumber % 5 == 0 || ticketNumber == 1)
-            {
-                // Best-effort: NestJS uses .single() here (null on failure) so a transient error silently
-                // skips notifyTicketSold and STILL awards points below. Guard the Dapper lookup so a throw
-                // can't rethrow the whole job — which would skip award_points, and the retry would early-exit
-                // on the status='active' gate, permanently dropping the buyer's loyalty points.
-                try
-                {
-                    var lot = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, long TotalCollected)?>(new CommandDefinition(
-                        "select creator_id, total_collected from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
-                    if (lot is not null)
-                        await notifications.NotifyTicketSoldAsync(lot.Value.CreatorId.ToString(), lotteryTitle, lotteryId, ticketNumber, lot.Value.TotalCollected / nativeScale, ct);
-                }
-                catch { /* best-effort */ }
-            }
+            // Buyer's "🎫 Ticket Purchased" notification is raised by the notify_on_transaction DB trigger off
+            // the ticket_purchase tx (correct native symbol + our batch note), so no duplicate app-side notify.
             try
             {
-                await conn.ExecuteAsync(new CommandDefinition(
-                    "select award_points_for_ticket(@uid::uuid, @lid::uuid, 10)", new { uid = userId, lid = lotteryId }, cancellationToken: ct));
+                // Notify the creator once per purchase (guarded so a transient error can't rethrow the whole
+                // job — which would skip award_points, and the retry would early-exit on the 'active' gate,
+                // permanently dropping the buyer's loyalty points).
+                var lot = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, long TotalCollected)?>(new CommandDefinition(
+                    "select creator_id, total_collected from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
+                if (lot is not null)
+                    await notifications.NotifyTicketSoldAsync(lot.Value.CreatorId.ToString(), lotteryTitle, lotteryId, lastNumber, lot.Value.TotalCollected / nativeScale, ct);
             }
             catch { /* best-effort */ }
-            logger.LogInformation("✓ ticket_payment {Id} (#{Number}) tx {Tx}", ticketId, ticketNumber, txHash);
+            try
+            {
+                // +10 loyalty points PER ticket (more tickets → more points → more merit-pool weight at draw).
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "select award_points_for_ticket(@uid::uuid, @lid::uuid, @pts)", new { uid = userId, lid = lotteryId, pts = 10 * quantity }, cancellationToken: ct));
+            }
+            catch { /* best-effort */ }
+            logger.LogInformation("✓ ticket_payment batch {Id} (×{Qty}) tx {Tx}", firstTicketId, quantity, txHash);
         }
         catch (Exception e)
         {
             if (!paid)
             {
-                await ReleaseAsync(conn, ticketId, ct);
-                logger.LogError("ticket_payment {Id} failed pre-payment — released: {Message}", ticketId, e.Message);
+                await ReleaseAsync(conn, ticketIds, ct);
+                logger.LogError("ticket_payment batch {Id} failed pre-payment — released: {Message}", firstTicketId, e.Message);
             }
             throw; // retry (post-payment is reconcile-safe via the marker gate)
         }
     }
 
-    private static async Task ReleaseAsync(NpgsqlConnection conn, string ticketId, CancellationToken ct)
+    private static async Task ReleaseAsync(NpgsqlConnection conn, IReadOnlyList<string> ticketIds, CancellationToken ct)
     {
         try
         {
             await conn.ExecuteAsync(new CommandDefinition(
-                "select release_lottery_ticket(@tid::uuid)", new { tid = ticketId }, cancellationToken: ct));
+                "select release_lottery_tickets(@ids::uuid[])", new { ids = ticketIds.ToArray() }, cancellationToken: ct));
         }
         catch { /* best-effort */ }
     }
@@ -247,8 +257,9 @@ public sealed class TicketPaymentHandler(
         }
     }
 
-    // Attribute a referral (idempotency handled by the caller's best-effort try/catch).
-    private static async Task ProcessReferralAsync(NpgsqlConnection conn, string userId, string lotteryId, string referralCode, CancellationToken ct)
+    // Attribute a referral for this purchase (idempotency handled by the caller's best-effort try/catch).
+    // The whole batch counts as one referred purchase → mark every ticket in it with referral_entries = 2.
+    private static async Task ProcessReferralAsync(NpgsqlConnection conn, string userId, string lotteryId, string referralCode, IReadOnlyList<string> ticketIds, CancellationToken ct)
     {
         var referrerId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
             "select id from users where referral_code = @code", new { code = referralCode }, cancellationToken: ct));
@@ -258,13 +269,7 @@ public sealed class TicketPaymentHandler(
             "insert into lottery_referrals (lottery_id, referrer_id, referred_id) values (@lid::uuid, @rid, @uid::uuid)",
             new { lid = lotteryId, rid = referrerId.Value, uid = userId }, cancellationToken: ct));
         await conn.ExecuteAsync(new CommandDefinition(
-            """
-            update lottery_tickets set referral_entries = 2
-            where id = (
-              select id from lottery_tickets where lottery_id = @lid::uuid and user_id = @uid::uuid
-              order by purchased_at desc limit 1
-            )
-            """,
-            new { lid = lotteryId, uid = userId }, cancellationToken: ct));
+            "update lottery_tickets set referral_entries = 2 where id = any(@ids::uuid[])",
+            new { ids = ticketIds.ToArray() }, cancellationToken: ct));
     }
 }

@@ -265,34 +265,40 @@ public sealed class LotteryWriteService(
         return new { message = "Lottery cancelled" };
     }
 
-    // POST /lottery/:id/tickets (201) → { status:'processing', ticket, lottery_wallet, message }.
-    // Atomic reserve (money-safe) → fast wallet/balance pre-check → enqueue the on-chain payment.
-    // On any pre-payment failure the reserved slot is released (nothing moved on-chain).
-    public async Task<object> BuyTicketAsync(string userId, string lotteryId, string? referralCode, CancellationToken ct = default)
+    // POST /lottery/:id/tickets (201) → { status:'processing', ticket, tickets, quantity, lottery_wallet, message }.
+    // Conventional-lottery model: a user may buy MANY tickets at once (raising their odds). Atomic BATCH
+    // reserve (money-safe) → fast wallet/balance pre-check → enqueue ONE on-chain payment for the whole batch.
+    // On any pre-payment failure every reserved slot is released (nothing moved on-chain).
+    public async Task<object> BuyTicketAsync(string userId, string lotteryId, string? referralCode, int quantity, CancellationToken ct = default)
     {
-        // 1) Atomic reserve — claims a unique slot + ticket number, or RAISEs (mapped to a friendly 400).
-        (Guid TicketId, int TicketNumber, long TicketPrice, string LotteryTitle, string LotteryWalletAddress, Guid LotteryWalletId)? reserved;
+        var qty = Math.Clamp(quantity <= 0 ? 1 : quantity, 1, 100);
+
+        // 1) Atomic batch reserve — claims `qty` unique slots + 16-digit codes, or RAISEs (mapped to a 400).
+        List<(Guid TicketId, int TicketNumber, string TicketCode, long TicketPrice, string LotteryTitle, string LotteryWalletAddress, Guid LotteryWalletId)> reserved;
         try
         {
             await using var conn = await db.OpenAsync(ct);
-            reserved = await conn.QuerySingleOrDefaultAsync<(Guid, int, long, string, string, Guid)?>(new CommandDefinition(
+            reserved = (await conn.QueryAsync<(Guid, int, string, long, string, string, Guid)>(new CommandDefinition(
                 """
-                select ticket_id, ticket_number, ticket_price, lottery_title, lottery_wallet_address, lottery_wallet_id
-                from reserve_lottery_ticket(@lid::uuid, @uid::uuid)
+                select ticket_id, ticket_number, ticket_code, ticket_price, lottery_title, lottery_wallet_address, lottery_wallet_id
+                from reserve_lottery_tickets(@lid::uuid, @uid::uuid, @qty)
                 """,
-                new { lid = lotteryId, uid = userId }, cancellationToken: ct));
+                new { lid = lotteryId, uid = userId, qty }, cancellationToken: ct))).ToList();
         }
         catch (PostgresException e)
         {
             throw new BadRequestException(MapReserveError(e.MessageText));
         }
-        if (reserved is null)
+        if (reserved.Count == 0)
             throw new BadRequestException("Could not reserve a ticket — please try again");
 
-        var (ticketId, ticketNumber, ticketPriceSun, lotteryTitle, lotteryWalletAddress, _) = reserved.Value;
-        // ticket_price is defined in micro-USD (USDT≈USD, 6dp) and REUSED as the USD price; the buyer pays
-        // the live-rate NATIVE equivalent at purchase (native-coin-only).
-        var ticketPriceUsd = ticketPriceSun / 1_000_000m;
+        var ticketIds = reserved.Select(r => r.TicketId).ToArray();
+        var ticketPriceSun = reserved[0].TicketPrice;          // identical for every ticket in the batch
+        var lotteryTitle = reserved[0].LotteryTitle;
+        var lotteryWalletAddress = reserved[0].LotteryWalletAddress;
+        // ticket_price is micro-USD (USDT≈USD, 6dp) reused as the USD price; the buyer pays the live-rate
+        // NATIVE equivalent at purchase (native-coin-only). The BATCH costs qty × the per-ticket price.
+        var perTicketUsd = ticketPriceSun / 1_000_000m;
 
         try
         {
@@ -329,11 +335,12 @@ public sealed class LotteryWriteService(
                 throw new BadRequestException("User wallet not found");
             var (userWalletId, userWalletAddress) = userWallet.Value;
 
-            // Live USD→native conversion for a fast "insufficient funds" pre-check. The authoritative amount
-            // is recomputed at settlement time in the worker (the rate may drift a little in between — that
-            // is expected). Fail-closed: an oracle outage rejects the buy with a clear error.
-            var requiredNativeSmallest = await oracle.UsdToNativeSmallestAsync(ticketPriceUsd, nativeSymbol, nativeDecimals, ct);
-            var requiredNative = (double)requiredNativeSmallest / Math.Pow(10, nativeDecimals);
+            // Live USD→native conversion for a fast "insufficient funds" pre-check on the BATCH total. The
+            // authoritative amount is recomputed at settlement time in the worker (the rate may drift a little
+            // in between — that is expected). Fail-closed: an oracle outage rejects the buy with a clear error.
+            var perTicketNativeSmallest = await oracle.UsdToNativeSmallestAsync(perTicketUsd, nativeSymbol, nativeDecimals, ct);
+            var totalNativeSmallest = perTicketNativeSmallest * qty;
+            var requiredNative = (double)totalNativeSmallest / Math.Pow(10, nativeDecimals);
 
             var balance = await wallet.CheckBalanceAsync(userWalletAddress, requiredNative, lotteryNetwork, nativeSymbol, ct);
             if (!balance.HasEnoughUsdt)
@@ -343,15 +350,16 @@ public sealed class LotteryWriteService(
                 throw new BadRequestException($"Insufficient {nativeSymbol}: you have {have}, need {need} {nativeSymbol}");
             }
 
-            // 3) Enqueue the on-chain payment (settled by the NestJS worker) and return immediately.
+            // 3) Enqueue ONE on-chain payment for the whole batch and return immediately.
             await queue.EnqueueAsync(new
             {
                 type = "ticket_payment",
-                ticket_id = ticketId.ToString(),
+                ticket_ids = ticketIds.Select(id => id.ToString()).ToArray(),
+                quantity = qty,
                 user_id = userId,
                 lottery_id = lotteryId,
-                ticket_number = ticketNumber,
-                ticket_price_sun = ticketPriceSun,
+                ticket_number = reserved[0].TicketNumber,   // first — anchors logs/notifications
+                ticket_price_sun = ticketPriceSun,          // PER-TICKET micro-USD (worker multiplies by qty)
                 lottery_title = lotteryTitle,
                 lottery_wallet_address = lotteryWalletAddress,
                 user_wallet_id = userWalletId.ToString(),
@@ -364,19 +372,21 @@ public sealed class LotteryWriteService(
             return new
             {
                 status = "processing",
-                ticket = new { id = ticketId.ToString(), ticket_number = ticketNumber },
+                ticket = new { id = reserved[0].TicketId.ToString(), ticket_number = reserved[0].TicketNumber, ticket_code = reserved[0].TicketCode },
+                tickets = reserved.Select(r => new { id = r.TicketId.ToString(), ticket_number = r.TicketNumber, ticket_code = r.TicketCode }).ToArray(),
+                quantity = qty,
                 lottery_wallet = lotteryWalletAddress,
                 message = "Payment is being confirmed on-chain. Your ticket activates once it settles.",
             };
         }
         catch (Exception)
         {
-            // Pre-payment failure → free the slot (nothing moved on-chain).
+            // Pre-payment failure → free the whole reserved batch (nothing moved on-chain).
             try
             {
                 await using var conn = await db.OpenAsync(ct);
                 await conn.ExecuteAsync(new CommandDefinition(
-                    "select release_lottery_ticket(@tid::uuid)", new { tid = ticketId.ToString() }, cancellationToken: ct));
+                    "select release_lottery_tickets(@ids)", new { ids = ticketIds }, cancellationToken: ct));
             }
             catch { /* best-effort */ }
             throw;
@@ -387,9 +397,10 @@ public sealed class LotteryWriteService(
     // + read-only; the oracle caches ~60s so repeatedly opening the confirm dialog is cheap. Uses the SAME
     // conversion the buy path runs at purchase, so the "you'll pay ≈ X TRX" the user sees matches the charge
     // (the rate may drift slightly between the quote and settlement — that is expected and disclosed).
-    public async Task<object> QuoteTicketAsync(string lotteryId, CancellationToken ct = default)
+    public async Task<object> QuoteTicketAsync(string lotteryId, int quantity, CancellationToken ct = default)
     {
         if (!Guid.TryParse(lotteryId, out _)) throw new NotFoundException("Lottery not found");
+        var qty = Math.Clamp(quantity <= 0 ? 1 : quantity, 1, 100);
 
         long priceMicroUsd; string nativeSymbol; int nativeDecimals; string network;
         await using (var conn = await db.OpenAsync(ct))
@@ -408,16 +419,21 @@ public sealed class LotteryWriteService(
         // an oracle outage throws BadRequestException → 400, and the dialog falls back to a generic line).
         var priceUsd = priceMicroUsd / 1_000_000m;
         var usdPerNative = await oracle.GetUsdPerNativeAsync(nativeSymbol, ct);
-        var smallest = await oracle.UsdToNativeSmallestAsync(priceUsd, nativeSymbol, nativeDecimals, ct);
-        var nativeAmount = (double)smallest / Math.Pow(10, nativeDecimals);
+        var perTicketSmallest = await oracle.UsdToNativeSmallestAsync(priceUsd, nativeSymbol, nativeDecimals, ct);
+        var perTicketNative = (double)perTicketSmallest / Math.Pow(10, nativeDecimals);
 
         return new
         {
+            // Per-ticket fields keep their original keys (existing single-buy dialog reads these unchanged).
             ticket_price_usd = priceUsd,
-            native_amount = nativeAmount,
+            native_amount = perTicketNative,
             native_symbol = nativeSymbol,
             usd_per_native = usdPerNative,
             network,
+            // Batch totals for the quantity picker (Phase 2 buy popup).
+            quantity = qty,
+            total_price_usd = priceUsd * qty,
+            total_native_amount = perTicketNative * qty,
         };
     }
 
@@ -494,7 +510,7 @@ public sealed class LotteryWriteService(
         return JsonSerializer.Serialize(normalized);
     }
 
-    // Map a reserve_lottery_ticket RAISE token to the friendly message NestJS returns.
+    // Map a reserve_lottery_tickets RAISE token to a friendly message.
     private static string MapReserveError(string message)
     {
         var m = message ?? "";
@@ -502,9 +518,21 @@ public sealed class LotteryWriteService(
         if (m.Contains("OWN_LOTTERY")) return "You cannot buy tickets for your own lottery";
         if (m.Contains("LOTTERY_ENDED")) return "Lottery has ended";
         if (m.Contains("WALLET_NOT_READY")) return "Lottery wallet not set up yet. Please try again shortly.";
+        if (m.Contains("INVALID_QUANTITY")) return "Please choose a valid number of tickets";
+        if (m.Contains("QUANTITY_TOO_HIGH")) return "You can buy at most 100 tickets at once";
+        if (m.Contains("NOT_ENOUGH_LEFT"))
+        {
+            // token is "NOT_ENOUGH_LEFT:<remaining>"
+            var i = m.IndexOf("NOT_ENOUGH_LEFT:", StringComparison.Ordinal);
+            var rem = i >= 0 ? new string(m[(i + "NOT_ENOUGH_LEFT:".Length)..].TakeWhile(char.IsDigit).ToArray()) : "";
+            return string.IsNullOrEmpty(rem)
+                ? "Not enough tickets left — reduce the quantity"
+                : $"Only {rem} ticket(s) left — reduce the quantity";
+        }
+        if (m.Contains("SOLD_OUT")) return "Lottery is sold out";
+        // legacy singular-reserve tokens (kept for safety; the batch function no longer raises these)
         if (m.Contains("ALREADY_OWNED")) return "You have already purchased a ticket for this lottery";
         if (m.Contains("PURCHASE_IN_PROGRESS")) return "A purchase for this lottery is already in progress — please wait a moment.";
-        if (m.Contains("SOLD_OUT")) return "Lottery is sold out";
         return "Could not reserve a ticket — please try again";
     }
 }
