@@ -107,7 +107,7 @@ export default function AlertsBoard({
         <div className="alr-clear">
           <span className="alr-clear-ic">🍀</span>
           <h3>All clear</h3>
-          <p>No active alerts. Health, gas, treasury, withdrawals and on-chain ops are all nominal.</p>
+          <p>No active alerts. Health, treasury, withdrawals, payouts and on-chain ops are all nominal.</p>
         </div>
       ) : (
         <section className="alr-list">

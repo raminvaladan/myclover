@@ -246,6 +246,7 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
                 </div>
               </div>
               <p className="text-[11px] text-center" style={{ color: 'var(--text-secondary)' }}>{t('rateNote')}</p>
+              <p className="text-[11px] text-center" style={{ color: 'var(--text-secondary)' }}>💡 {t('feeNote', { symbol: quote.native_symbol })}</p>
               <div className="flex gap-2">
                 <button onClick={() => setStep('numbers')} className="px-4 py-3 rounded-xl text-sm font-medium" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>{t('back')}</button>
                 <button onClick={pay} disabled={busy} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1 }}>

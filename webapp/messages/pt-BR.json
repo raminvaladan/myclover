@@ -880,6 +880,7 @@
     "quantityRow": "Quantity",
     "total": "Total",
     "rateNote": "The coin rate may change slightly at payment.",
+    "feeNote": "Keep a little extra {symbol} for the network fee.",
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",

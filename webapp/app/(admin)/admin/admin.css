@@ -28,7 +28,8 @@
   color:var(--gold-lite); border:1px solid rgba(199,146,38,.4); border-radius:6px; padding:.15rem .4rem;
 }
 
-.adm-nav { display:flex; flex-direction:column; gap:2px; padding:1rem .7rem; flex:1; overflow-y:auto }
+.adm-nav { display:flex; flex-direction:column; gap:2px; padding:1rem .7rem; flex:1; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none }
+.adm-nav::-webkit-scrollbar { display:none }
 .adm-navlabel { font-size:.62rem; font-weight:700; letter-spacing:.13em; color:rgba(237,234,222,.4); padding:.6rem .8rem .35rem }
 .adm-item {
   position:relative; display:flex; align-items:center; gap:.75rem;
@@ -147,7 +148,7 @@
 }
 .adm-pill.active,.adm-pill.completed,.adm-pill.confirmed { background:rgba(46,107,80,.12); color:var(--gr2) }
 .adm-pill.draft,.adm-pill.pending,.adm-pill.confirming { background:rgba(154,146,134,.16); color:var(--muted) }
-.adm-pill.drawing,.adm-pill.deposit,.adm-pill.prize { background:rgba(199,146,38,.14); color:var(--gold) }
+.adm-pill.drawing,.adm-pill.refunding,.adm-pill.deposit,.adm-pill.prize { background:rgba(199,146,38,.14); color:var(--gold) }
 .adm-pill.cancelled,.adm-pill.failed,.adm-pill.banned { background:rgba(192,73,47,.12); color:var(--err) }
 .adm-pill.refunded,.adm-pill.withdrawal,.adm-pill.refund { background:rgba(46,107,80,.08); color:var(--muted) }
 

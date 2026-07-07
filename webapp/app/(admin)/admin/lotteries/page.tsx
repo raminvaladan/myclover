@@ -72,14 +72,14 @@ export default async function AdminLotteriesPage({
                           {l.title || 'Untitled'}
                           {l.hidden && <span className="adm-flag block" title="Hidden from public">🚫</span>}
                         </span>
-                        <span className="adm-ucell-sub">{l.winnerCount} winner{l.winnerCount === 1 ? '' : 's'} · {ago(l.createdAt)}</span>
+                        <span className="adm-ucell-sub">{l.type === 'target_based' ? '🎯 Target' : '⏰ Timed'} · {l.winnerCount} winner{l.winnerCount === 1 ? '' : 's'} · {ago(l.createdAt)}</span>
                       </span>
                     </Link>
                   </td>
                   <td><span className={`adm-pill ${l.status}`}>{l.status}</span></td>
                   <td className="muted">{l.creator}</td>
                   <td className="num">{usdt(l.ticketPriceUsdt)} <span className="muted">USD</span></td>
-                  <td className="num">{usdt(l.collectedUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
+                  <td className="num">{usdt(l.collectedUsdt)}{l.type === 'target_based' && l.targetNative ? <span className="muted">/{usdt(l.targetNative)}</span> : ''} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
                   <td className="num">{num(l.ticketsSold)}{l.maxTickets ? <span className="muted">/{num(l.maxTickets)}</span> : ''}</td>
                   <td className="muted">{fmtDate(l.endsAt)}</td>
                 </tr>

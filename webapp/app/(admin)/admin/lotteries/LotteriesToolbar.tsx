@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { useState, useEffect } from 'react'
 
-type Counts = { all: number; active: number; drawing: number; completed: number; draft: number; cancelled: number; pinned: number; hidden: number }
+type Counts = { all: number; active: number; drawing: number; refunds: number; completed: number; draft: number; cancelled: number; pinned: number; hidden: number }
 
 export default function LotteriesToolbar({ counts }: { counts: Counts }) {
   const router = useRouter()
@@ -32,6 +32,7 @@ export default function LotteriesToolbar({ counts }: { counts: Counts }) {
     ['all', 'All', counts.all],
     ['active', 'Active', counts.active],
     ['drawing', 'Drawing', counts.drawing],
+    ['refunds', '↩ Refunds', counts.refunds],
     ['completed', 'Completed', counts.completed],
     ['draft', 'Draft', counts.draft],
     ['cancelled', 'Cancelled', counts.cancelled],

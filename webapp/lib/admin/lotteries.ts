@@ -10,18 +10,20 @@ import { toUnit, getWalletBalance, type WalletBalance } from '@/lib/admin/users'
 
 const oneOf = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null)
 
-export type LotteryStatus = 'draft' | 'active' | 'drawing' | 'completed' | 'cancelled' | 'refunded'
+export type LotteryStatus = 'draft' | 'active' | 'drawing' | 'refunding' | 'completed' | 'cancelled' | 'refunded'
 
 export interface LotteryRow {
   id: string
   title: string
   status: LotteryStatus
+  type: string                  // 'time_based' | 'target_based'
   creator: string
   creatorId: string
   collectedUsdt: number
   ticketPriceUsdt: number
   ticketsSold: number
   maxTickets: number | null
+  targetNative: number | null   // native-coin funding target (target_based only)
   winnerCount: number
   endsAt: string | null
   createdAt: string
@@ -34,12 +36,12 @@ export interface ListLotteriesResult {
   total: number
   page: number
   perPage: number
-  counts: { all: number; active: number; drawing: number; completed: number; draft: number; cancelled: number; pinned: number; hidden: number }
+  counts: { all: number; active: number; drawing: number; refunds: number; completed: number; draft: number; cancelled: number; pinned: number; hidden: number }
 }
 
 export interface ListLotteriesParams {
   search?: string
-  status?: LotteryStatus | 'all' | 'pinned' | 'hidden'
+  status?: LotteryStatus | 'all' | 'pinned' | 'hidden' | 'refunds'
   sort?: 'recent' | 'collected' | 'ending' | 'tickets'
   page?: number
   perPage?: number
@@ -51,7 +53,7 @@ export async function listLotteries(params: ListLotteriesParams = {}): Promise<L
 
   const { data } = await db
     .from('lotteries')
-    .select('id, title, status, ticket_price, total_collected, tickets_sold, max_tickets, winner_count, ends_at, created_at, pinned, hidden, creator_id, creator:users!lotteries_creator_id_fkey(username, display_name)')
+    .select('id, title, status, type, target_amount, ticket_price, total_collected, tickets_sold, max_tickets, winner_count, ends_at, created_at, pinned, hidden, creator_id, creator:users!lotteries_creator_id_fkey(username, display_name)')
     .order('created_at', { ascending: false })
 
   const all = (data || []) as any[]
@@ -60,9 +62,10 @@ export async function listLotteries(params: ListLotteriesParams = {}): Promise<L
     all: all.length,
     active: all.filter((l) => l.status === 'active').length,
     drawing: all.filter((l) => l.status === 'drawing').length,
+    refunds: all.filter((l) => l.status === 'refunding' || l.status === 'refunded').length,
     completed: all.filter((l) => l.status === 'completed').length,
     draft: all.filter((l) => l.status === 'draft').length,
-    cancelled: all.filter((l) => l.status === 'cancelled' || l.status === 'refunded').length,
+    cancelled: all.filter((l) => l.status === 'cancelled').length,
     pinned: all.filter((l) => l.pinned).length,
     hidden: all.filter((l) => l.hidden).length,
   }
@@ -73,12 +76,14 @@ export async function listLotteries(params: ListLotteriesParams = {}): Promise<L
       id: l.id,
       title: l.title,
       status: l.status,
+      type: l.type || 'time_based',
       creator: c?.display_name || c?.username || '—',
       creatorId: l.creator_id,
       collectedUsdt: toUnit(l.total_collected),
       ticketPriceUsdt: toUnit(l.ticket_price),
       ticketsSold: Number(l.tickets_sold || 0),
       maxTickets: l.max_tickets,
+      targetNative: l.target_amount != null ? toUnit(l.target_amount) : null,
       winnerCount: Number(l.winner_count || 0),
       endsAt: l.ends_at,
       createdAt: l.created_at,
@@ -90,7 +95,8 @@ export async function listLotteries(params: ListLotteriesParams = {}): Promise<L
   // filter
   if (status === 'pinned') rows = rows.filter((r) => r.pinned)
   else if (status === 'hidden') rows = rows.filter((r) => r.hidden)
-  else if (status !== 'all') rows = rows.filter((r) => r.status === status || (status === 'cancelled' && r.status === 'refunded'))
+  else if (status === 'refunds') rows = rows.filter((r) => r.status === 'refunding' || r.status === 'refunded')
+  else if (status !== 'all') rows = rows.filter((r) => r.status === status)
   if (search.trim()) {
     const q = search.trim().toLowerCase()
     rows = rows.filter((r) =>
@@ -133,6 +139,7 @@ export interface LotteryDetail {
   hidden: boolean
   ticketPriceUsdt: number
   maxTickets: number | null
+  targetNative: number | null   // native-coin funding target (target_based only)
   winnerCount: number
   winnersConfig: { place: number; percent: number }[]
   startsAt: string | null
@@ -213,7 +220,9 @@ export async function getLotteryDetail(id: string): Promise<LotteryDetail | null
     creator: oneOf(l.creator)?.display_name || oneOf(l.creator)?.username || '—', creatorId: l.creator_id,
     coverImage: l.cover_image, category: oneOf(l.category)?.name || null, shareCode: l.share_code,
     pinned: !!l.pinned, hidden: !!l.hidden,
-    ticketPriceUsdt: toUnit(l.ticket_price), maxTickets: l.max_tickets, winnerCount: Number(l.winner_count || 0),
+    ticketPriceUsdt: toUnit(l.ticket_price), maxTickets: l.max_tickets,
+    targetNative: l.target_amount != null ? toUnit(l.target_amount) : null,
+    winnerCount: Number(l.winner_count || 0),
     winnersConfig: Array.isArray(l.winners_config) ? l.winners_config : [],
     startsAt: l.starts_at, endsAt: l.ends_at, drawnAt: l.drawn_at, createdAt: l.created_at,
     views: Number(l.views || 0), commentCount: Number(l.comment_count || 0),

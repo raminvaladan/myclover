@@ -116,6 +116,9 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
           <div className="adm-panel-h"><h3>Configuration</h3><span>{d.type.replace('_', ' ')}</span></div>
           <div className="adm-ministats">
             <Stat label="Ticket price" value={usdt(d.ticketPriceUsdt)} unit="USD" />
+            {d.type === 'target_based' && d.targetNative != null && (
+              <Stat label="Target" value={usdt(d.targetNative)} unit={PLATFORM_NATIVE_SYMBOL} gold />
+            )}
             <Stat label="Max tickets" value={d.maxTickets ? num(d.maxTickets) : '∞'} />
             <Stat label="Winners" value={num(d.winnerCount)} />
             <Stat label="Winners %" value={`${d.fees.winners}%`} />
