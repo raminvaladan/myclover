@@ -19,10 +19,15 @@ internal static class ChainGas
         long NativePerTransferSmallest, // native gas funded per outgoing transfer (draw wallet funding)
         long BuyerTopupSmallest,        // native gas injected into a buyer wallet before it pays
         double BuyerTopupTriggerNative, // top up a buyer only when its native balance is below this
-        double MinNativeForPayout);     // min native balance of the RECIPIENT before attempting a prize
+        double MinNativeForPayout,      // min native balance of the RECIPIENT before attempting a prize
                                         // payout (DrawService gates on the winner's balance). 0 for chains
                                         // where the recipient needs no native gas to RECEIVE (EVM/Solana:
                                         // the sender pays fees + any ATA rent) — see For().
+        long NativeFeeReserveSmallest); // native coin withheld from EACH outgoing prize/fee amount so the
+                                        // lottery wallet's OWN balance covers that transfer's network burn
+                                        // (native-coin-only, Phase 3 — the gas wallet is retired). The
+                                        // recipient nets (amount − reserve); the shortfall is the network
+                                        // fee. Must be ≥ the real per-transfer burn; tune per chain on testnet.
 
     /// <summary>
     /// Resolves the gas profile for a <c>chains.code</c>. TRON is matched by the <c>tron_</c> prefix (the
@@ -46,11 +51,14 @@ internal static class ChainGas
                                                       // ~exactly the ticket price can still pay the burn
                 BuyerTopupTriggerNative: 10,          // ensure the buyer keeps ≥10 TRX of gas headroom after
                                                       // paying (else top up) — see the handler
-                MinNativeForPayout: 0);               // native-coin-only: a recipient needs NO native gas to
+                MinNativeForPayout: 0,                // native-coin-only: a recipient needs NO native gas to
                                                       // RECEIVE the native prize (the sending lottery wallet
                                                       // pays the burn). A non-zero value would gate on the
                                                       // WINNER's balance and defer every fresh (0-native)
                                                       // winner to a pending claim — same reasoning as EVM/Solana.
+                NativeFeeReserveSmallest: 500_000);   // 0.5 TRX withheld per outgoing transfer — safely covers
+                                                      // a TRX transfer's ~0.27 TRX bandwidth burn; the winner
+                                                      // nets (prize − 0.5 TRX), which is the network fee.
         }
 
         if (net.StartsWith("solana"))
@@ -64,7 +72,8 @@ internal static class ChainGas
                 NativePerTransferSmallest: 2_200_000, // 0.0022 SOL — ATA rent (2_039_280) + fee + headroom
                 BuyerTopupSmallest: 2_200_000,        // 0.0022 SOL — a buyer's first SPL tx may create its own src ATA
                 BuyerTopupTriggerNative: 0.0022,      // top up a buyer when its SOL is below one full reserve
-                MinNativeForPayout: 0);               // a Solana recipient needs NO SOL to RECEIVE a token
+                MinNativeForPayout: 0,                // a Solana recipient needs NO SOL to RECEIVE a token
+                NativeFeeReserveSmallest: 10_000);    // DORMANT — ~5_000-lamport fee + headroom; tune on devnet
         }
 
         // EVM (BNB/ETH/POL, 18 decimals). Conservative defaults — tune per chain on testnet before mainnet.
@@ -77,6 +86,9 @@ internal static class ChainGas
             // non-zero value here would gate on the winner's balance and spuriously defer every payout to
             // a zero-native winner (the common case) to a pending claim. Corrected during Phase 4 after
             // tracing that DrawService gates on the RECIPIENT's balance.
-            MinNativeForPayout: 0);
+            MinNativeForPayout: 0,
+            NativeFeeReserveSmallest: 1_000_000_000_000_000); // DORMANT — 0.001 native withheld per transfer;
+                                                              // native transfer gas ≈ 21_000 × gasPrice. Tune
+                                                              // per EVM chain on testnet (18dp long-bounded).
     }
 }

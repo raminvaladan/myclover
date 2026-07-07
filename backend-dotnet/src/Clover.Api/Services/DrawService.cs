@@ -171,7 +171,23 @@ public sealed class DrawService(
         {
             var wanted = Math.Min(lottery.WinnerCount, participants.Count);
             logger.LogInformation("Participants: {P} | Winners configured: {W} | Drawing: {D}", participants.Count, lottery.WinnerCount, wanted);
-            drawResult = FairDraw(participants, wanted);
+
+            // Monthly top-3 cap: a user may not take places 1–3 more than 2× per calendar month (lower
+            // places are uncapped). Load the users who already hit that cap this month so the draw re-rolls
+            // any top-3 slot that lands on them (they stay eligible for places ≥4). won_at is stamped at
+            // draw time whether the prize was paid or left pending, so this counts being DRAWN into the top
+            // three, not merely being paid.
+            var cappedUsers = (await conn.QueryAsync<Guid>(new CommandDefinition(
+                """
+                select user_id from lottery_winners
+                where place <= 3 and won_at >= date_trunc('month', now())
+                group by user_id having count(distinct lottery_id) >= 2
+                """,
+                cancellationToken: ct))).Select(u => u.ToString()).ToHashSet();
+            if (cappedUsers.Count > 0)
+                logger.LogInformation("Monthly top-3 cap active — {N} user(s) barred from places 1–3", cappedUsers.Count);
+
+            drawResult = FairDraw(participants, wanted, cappedUsers);
             logger.LogInformation("Draw seed: {Seed}", drawResult.Seed);
         }
         var effectiveWinnerCount = drawResult.Winners.Count;
@@ -200,45 +216,24 @@ public sealed class DrawService(
             }
         }
 
-        // Resolve treasury wallets scoped to the LOTTERY's settlement network + its per-network gas
-        // strategy. The env fallback wallet is a TRON wallet, so it only applies to TRON-family networks.
+        // Resolve the platform-fee treasury wallet scoped to the LOTTERY's settlement network. The env
+        // fallback wallet is a TRON wallet, so it only applies to TRON-family networks.
+        //
+        // Phase 3 — the gas wallet is RETIRED. In the native-coin model prizes + fees pay DIRECT from the
+        // lottery wallet, and each transfer's network burn is covered by a small fee-reserve withheld from
+        // the amount sent (see PayRecipientAsync), so the lottery wallet needs NO external gas top-up. The
+        // freed gas wallet becomes the Pro wallet in Phase 6.
         var gas = ChainGas.For(lottery.Network);
-        var gasWallet = await GetActiveWalletAsync("gas", lottery.Network, ct);
         var feeWallet = await GetActiveWalletAsync("platform_fee", lottery.Network, ct);
-        var envGasId = gas.IsTron ? _cfg.PlatformFeeWalletId : null;
-        var envGasAddr = gas.IsTron ? _cfg.PlatformFeeWalletAddress : null;
-        var gasWalletId = gasWallet?.WalletId ?? envGasId;
-        var gasWalletAddress = gasWallet?.Address ?? envGasAddr;
-        var feeWalletId = feeWallet?.WalletId ?? envGasId;
-        var feeWalletAddress = feeWallet?.Address ?? envGasAddr;
-        logger.LogInformation("Treasury ({Network}) → gas: {Gas} | fee: {Fee}", lottery.Network, gasWalletAddress, feeWalletAddress);
+        var envFeeId = gas.IsTron ? _cfg.PlatformFeeWalletId : null;
+        var envFeeAddr = gas.IsTron ? _cfg.PlatformFeeWalletAddress : null;
+        var feeWalletId = feeWallet?.WalletId ?? envFeeId;
+        var feeWalletAddress = feeWallet?.Address ?? envFeeAddr;
+        logger.LogInformation("Treasury ({Network}) → fee: {Fee} | fee-reserve/transfer: {Reserve} smallest (from-amount)",
+            lottery.Network, feeWalletAddress, gas.NativeFeeReserveSmallest);
 
         var lotteryWalletId = lottery.LotteryWalletId!.Value.ToString();
         var lotteryWalletAddress = lottery.LotteryWalletAddress!;
-
-        // Native gas to fund the lottery wallet's outgoing transfers (TRX on TRON, native coin on EVM).
-        var totalTransfers = drawResult.Winners.Count + 2;
-        var trxNeeded = gas.NativePerTransferSmallest * totalTransfers;
-        try
-        {
-            await wallet.TreasuryPostAsync("/transfer/trx", new
-            {
-                from_wallet_id = gasWalletId,
-                from_wallet_address = gasWalletAddress,
-                to_address = lotteryWalletAddress,
-                amount_smallest = trxNeeded.ToString(CultureInfo.InvariantCulture),
-                network = lottery.Network,
-            }, ct);
-            logger.LogInformation("Native gas transfer ✓");
-            await Task.Delay(3000, ct);
-        }
-        catch (Exception e)
-        {
-            logger.LogError("Native gas transfer failed: {Message}", e.Message);
-            await conn.ExecuteAsync(new CommandDefinition(
-                "update lotteries set status = 'active'::lottery_status where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
-            throw new BadRequestException($"Cannot fund lottery wallet with TRX: {e.Message}");
-        }
 
         // ── pay winners (idempotent — already-paid places are skipped) ──
         var winnerResults = new List<Dictionary<string, object?>>();
@@ -284,7 +279,11 @@ public sealed class DrawService(
                 if (result.Status == "paid")
                 {
                     await AwardPointsAsync(conn, winner.UserId, lotteryId, 100 * (lottery.WinnerCount - winner.Place + 1), ct);
-                    await notifications.NotifyLotteryWonAsync(winner.UserId, lottery.Title, lotteryId, winner.Place, prizeSun / 1e6, ct);
+                    // Winner is told the gross prize they won AND the net actually received; the difference
+                    // is the blockchain network fee withheld from the amount (native-coin-only), not a cut.
+                    var grossNative = prizeSun / 1e6;
+                    var netNative = grossNative - (result.TrxFee ?? 0);
+                    await notifications.NotifyLotteryWonAsync(winner.UserId, lottery.Title, lotteryId, winner.Place, grossNative, lottery.Token, netNative, ct);
                 }
 
                 logger.LogInformation("Winner #{Place}: {Status} — {Usdt} USDT", winner.Place, result.Status, prizeSun / 1e6);
@@ -408,9 +407,17 @@ public sealed class DrawService(
             if (feeTx is not null) return new PayResult("already_paid", TxHash: feeTx.Value.TxHash);
         }
 
-        // Native-coin-only: a recipient needs NO native gas to RECEIVE the native prize/fee (the sending
-        // lottery wallet — funded with gas up front — pays the burn), so there is no recipient-balance gate.
-        // If the lottery wallet is short on gas the transfer throws and the caller records a pending claim.
+        // Native-coin-only (Phase 3): the gas wallet is retired, so the LOTTERY wallet pays this transfer's
+        // network burn from its OWN balance. Withhold a small per-transfer fee-reserve from the amount sent
+        // — the withheld native coin covers the burn, so no external gas top-up is needed. The recipient
+        // nets (amount − reserve); that shortfall is the NETWORK FEE, not a platform cut. A recipient needs
+        // no native gas to RECEIVE, so there is still no recipient-balance gate; if the lottery wallet is
+        // short the transfer throws and the caller records a pending claim.
+        var feeReserve = ChainGas.For(o.Network).NativeFeeReserveSmallest;
+        var sendAmount = o.PrizeSun - feeReserve;
+        if (sendAmount <= 0)
+            throw new BadRequestException(
+                $"{o.TxType} amount {o.PrizeSun} ≤ network fee reserve {feeReserve} on {o.Network} — too small to transfer");
 
         // Mark BEFORE transferring so a crash in the transfer↔record gap is detected on retry (→ reconcile).
         if (o.TxType == "prize" && o.WinnerPlace is not null)
@@ -420,14 +427,14 @@ public sealed class DrawService(
                 new { lid = o.LotteryId, place = o.WinnerPlace }, cancellationToken: ct));
         }
 
-        // Send the NATIVE prize/fee. amount_smallest is the native smallest-unit integer as a string
-        // (overflow-safe); the Go native endpoint parses it as a big integer.
+        // Send the NATIVE prize/fee, NET of the fee-reserve. amount_smallest is the native smallest-unit
+        // integer as a string (overflow-safe); the Go native endpoint parses it as a big integer.
         var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
         {
             from_wallet_id = o.LotteryWalletId,
             from_wallet_address = o.LotteryWalletAddress,
             to_address = o.WalletAddress,
-            amount_smallest = o.PrizeSun.ToString(CultureInfo.InvariantCulture),
+            amount_smallest = sendAmount.ToString(CultureInfo.InvariantCulture),
             network = o.Network,
         }, ct);
 
@@ -446,15 +453,17 @@ public sealed class DrawService(
                 cancellationToken: ct));
         }
 
-        // Ledger row stamped with the lottery's OWN settlement coin + network (native-coin-only). This also
-        // fixes the prior latent bug that stamped every value tx with active_network_dbvalue() (the
-        // platform's globally-active network) instead of the lottery's own network.
+        // Ledger row stamped with the lottery's OWN settlement coin + network (native-coin-only) and the NET
+        // amount actually sent on-chain (prize/fee − fee-reserve) so the ledger + the user's wallet activity
+        // match the real transfer and the on-chain tx. This also fixes the prior latent bug that stamped
+        // every value tx with active_network_dbvalue() (the globally-active network) instead of the
+        // lottery's own network.
         await conn.ExecuteAsync(new CommandDefinition(
             """
             insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
             values (@uid::uuid, @wid::uuid, @type::tx_type, 'completed'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, now())
             """,
-            new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = o.PrizeSun, currency = o.Token, network = o.Network, from = o.LotteryWalletAddress, to = o.WalletAddress, tx = txHash, lid = o.LotteryId, note = o.Note },
+            new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = sendAmount, currency = o.Token, network = o.Network, from = o.LotteryWalletAddress, to = o.WalletAddress, tx = txHash, lid = o.LotteryId, note = o.Note },
             cancellationToken: ct));
 
         // Pace successive on-chain transfers from the lottery wallet. (No separate network-fee row: a native
@@ -463,7 +472,7 @@ public sealed class DrawService(
         // buffer and cannot be attributed to the recipient.)
         await Task.Delay(2000, ct);
 
-        return new PayResult("paid", TxHash: txHash);
+        return new PayResult("paid", TxHash: txHash, TrxFee: feeReserve / 1e6);
     }
 
     // A winner whose payout can't complete is never lost: persist the winner + a pending prize_claim
@@ -565,9 +574,9 @@ public sealed class DrawService(
         return v / (double)0xFFFFFFFF;
     }
 
-    private static Participant? WeightedPick(List<Participant> participants, HashSet<string> used)
+    private static Participant? WeightedPick(List<Participant> participants, HashSet<string> used, HashSet<string>? alsoExclude = null)
     {
-        var available = participants.Where(p => !used.Contains(p.UserId)).ToList();
+        var available = participants.Where(p => !used.Contains(p.UserId) && (alsoExclude is null || !alsoExclude.Contains(p.UserId))).ToList();
         if (available.Count == 0) return null;
         var totalPoints = available.Sum(p => Math.Max(p.Points, 1));
         var roll = CryptoRandom() * totalPoints;
@@ -579,14 +588,39 @@ public sealed class DrawService(
         return available[^1];
     }
 
-    private static Participant? RandomPick(List<Participant> participants, HashSet<string> used)
+    private static Participant? RandomPick(List<Participant> participants, HashSet<string> used, HashSet<string>? alsoExclude = null)
     {
-        var available = participants.Where(p => !used.Contains(p.UserId)).ToList();
+        var available = participants.Where(p => !used.Contains(p.UserId) && (alsoExclude is null || !alsoExclude.Contains(p.UserId))).ToList();
         if (available.Count == 0) return null;
         return available[(int)Math.Floor(CryptoRandom() * available.Count)];
     }
 
-    private static DrawResult FairDraw(List<Participant> participants, int winnerCount)
+    // One place = a fair 50/50 coin flip between two pools: the POINTS pool (users with points>0, picked
+    // weighted by points → "merit") and the NO-POINTS pool (points=0, picked uniformly → "random"). If one
+    // pool is empty (after exclusions) the other is used. <paramref name="alsoExclude"/> removes the
+    // monthly-capped users from a top-3 pick. Returns null only when both pools are exhausted.
+    private static (Participant Winner, string Pool)? PickForPlace(
+        List<Participant> withPoints, List<Participant> noPoints, HashSet<string> used, HashSet<string>? alsoExclude)
+    {
+        bool Eligible(Participant p) => !used.Contains(p.UserId) && (alsoExclude is null || !alsoExclude.Contains(p.UserId));
+        var hasPoints = withPoints.Any(Eligible);
+        var hasNoPoints = noPoints.Any(Eligible);
+        if (!hasPoints && !hasNoPoints) return null;
+
+        // Fair coin only when BOTH pools can supply a candidate; otherwise fall to the non-empty pool.
+        var pickPoints = hasPoints && (!hasNoPoints || CryptoRandom() < 0.5);
+        var winner = pickPoints
+            ? WeightedPick(withPoints, used, alsoExclude)
+            : RandomPick(noPoints, used, alsoExclude);
+        return winner is null ? null : (winner, pickPoints ? "merit" : "random");
+    }
+
+    // Provably-fair draw. For EVERY place, PickForPlace runs an independent 50/50 coin flip between the
+    // points pool (weighted by points) and the no-points pool (uniform). The participants list holds one
+    // entry per ACTIVE TICKET, so a user with N tickets appears N times in whichever pool they belong to →
+    // more tickets, more chances in both. A user wins at most once (usedUsers). The monthly top-3 cap bars
+    // capped users from places 1–3 only; they stay eligible for places ≥4.
+    private static DrawResult FairDraw(List<Participant> participants, int winnerCount, HashSet<string> cappedUsers)
     {
         var seed = Sha256Hex(
             string.Join(",", participants.Select(p => p.UserId).OrderBy(x => x, StringComparer.Ordinal))
@@ -596,31 +630,25 @@ public sealed class DrawService(
         var poolBHash = Sha256Hex(
             string.Join(",", participants.Select(p => p.UserId).OrderBy(x => x, StringComparer.Ordinal)));
 
+        // Split the (one-entry-per-active-ticket) participants into the two draw pools by points.
+        var withPoints = participants.Where(p => p.Points > 0).ToList();
+        var noPoints = participants.Where(p => p.Points <= 0).ToList();
+
         var winners = new List<DrawWinner>();
         var usedUsers = new HashSet<string>();
-        var meritWinners = (int)Math.Ceiling(winnerCount / 2.0);
-        var randomWinners = winnerCount - meritWinners;
 
-        for (var i = 0; i < meritWinners && winners.Count < winnerCount; i++)
+        for (var place = 1; place <= winnerCount; place++)
         {
-            var w = WeightedPick(participants, usedUsers);
-            if (w is null) break;
-            usedUsers.Add(w.UserId);
-            winners.Add(new DrawWinner(w.UserId, w.TicketId, winners.Count + 1, "merit"));
-        }
-        for (var i = 0; i < randomWinners && winners.Count < winnerCount; i++)
-        {
-            var w = RandomPick(participants, usedUsers);
-            if (w is null) break;
-            usedUsers.Add(w.UserId);
-            winners.Add(new DrawWinner(w.UserId, w.TicketId, winners.Count + 1, "random"));
-        }
-        while (winners.Count < winnerCount)
-        {
-            var w = RandomPick(participants, usedUsers);
-            if (w is null) break;
-            usedUsers.Add(w.UserId);
-            winners.Add(new DrawWinner(w.UserId, w.TicketId, winners.Count + 1, "random"));
+            // Places 1–3 exclude the monthly-capped users; places ≥4 are uncapped.
+            var capExclude = place <= 3 ? cappedUsers : null;
+            var pick = PickForPlace(withPoints, noPoints, usedUsers, capExclude);
+            // If every remaining candidate for a top-3 slot is capped, fill it anyway (a paid place beats an
+            // empty one) by re-picking without the cap exclusion.
+            if (pick is null && capExclude is { Count: > 0 })
+                pick = PickForPlace(withPoints, noPoints, usedUsers, null);
+            if (pick is null) break; // no eligible participants remain
+            usedUsers.Add(pick.Value.Winner.UserId);
+            winners.Add(new DrawWinner(pick.Value.Winner.UserId, pick.Value.Winner.TicketId, place, pick.Value.Pool));
         }
 
         return new DrawResult(winners, seed, poolAHash, poolBHash);

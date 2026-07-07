@@ -80,15 +80,21 @@ public sealed class NotificationService(Db db)
             Body: $"Ticket #{ticketNumber} for \"{lotteryTitle}\" — {F2(priceUsdt)} USDT",
             DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, ticket_number = ticketNumber, price_usdt = priceUsdt })), ct);
 
-    /// <summary>Port of NestJS <c>notifyLotteryWon</c> — winner gets "🏆 You Won!".</summary>
+    /// <summary>
+    /// Winner gets "🏆 You Won!". The prize settles in the lottery's native coin and pays DIRECT from the
+    /// lottery wallet, so a small network fee is withheld from the amount sent (Phase 3). The body states
+    /// the gross prize won AND the net amount received, making clear the shortfall is the blockchain
+    /// network fee — not a platform cut. <paramref name="netAmount"/> is the amount actually sent on-chain.
+    /// </summary>
     public Task NotifyLotteryWonAsync(string userId, string lotteryTitle, string lotteryId,
-        int place, double prizeUsdt, CancellationToken ct = default)
+        int place, double prizeAmount, string symbol, double netAmount, CancellationToken ct = default)
         => SendAsync(new Payload(
             UserId: userId,
             Type: "lottery_won",
             Title: "🏆 You Won!",
-            Body: $"Congratulations! You placed #{place} in \"{lotteryTitle}\" and won {F2(prizeUsdt)} USDT.",
-            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, place, prize_usdt = prizeUsdt })), ct);
+            Body: $"Congratulations! You placed #{place} in \"{lotteryTitle}\" and won {F2(prizeAmount)} {symbol}. "
+                + $"After the blockchain network fee, {F2(netAmount)} {symbol} was sent to your wallet.",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, place, prize_usdt = prizeAmount, net_amount = netAmount, symbol })), ct);
 
     /// <summary>Port of NestJS <c>notifyTicketSold</c> — creator gets "🎟️ New Ticket Sold".</summary>
     public Task NotifyTicketSoldAsync(string creatorId, string lotteryTitle, string lotteryId,
