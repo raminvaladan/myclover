@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import LottieIcon from '@/components/LottieIcon'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
@@ -168,6 +169,8 @@ export default function LotteryDetailPage() {
   const tCard = useTranslations('lotteryCard')
   const tStatus = useTranslations('status')
   const tBuy = useTranslations('dashboard.buy')
+  const tConfirm = useTranslations('dashboard.confirmBuy')
+  const tCommon = useTranslations('common')
   const locale = useLocale()
   const intlLocale = locale === 'en' ? 'en-US' : locale
   const STATUS_KEYS = new Set(['active', 'drawing', 'completed', 'cancelled', 'draft', 'closed'])
@@ -184,6 +187,9 @@ export default function LotteryDetailPage() {
   const [buyError, setBuyError] = useState('')
   const [buySuccess, setBuySuccess] = useState(false)
   const [confirming, setConfirming] = useState(false) // Phase 3c: payment queued, awaiting on-chain settle
+  const [confirmOpen, setConfirmOpen] = useState(false) // buy-confirm dialog (shows the live coin amount)
+  const [buyQuote, setBuyQuote] = useState<{ amount: number; symbol: string } | null>(null)
+  const [quoteLoading, setQuoteLoading] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
@@ -279,12 +285,28 @@ export default function LotteryDetailPage() {
     return () => { alive = false }
   }, [lottery, winners, walletData])
 
+  // open the buy-confirm dialog + fetch the live coin amount ("≈ X TRX"). The purchase itself runs in
+  // handleBuy (the dialog's confirm action) — this just guards + shows what the ticket costs in coin.
+  const requestBuy = () => {
+    if (!authUserId) { router.push('/login'); return }
+    if (lottery?.creator_id === authUserId) { setBuyError(tBuy('cannotBuyOwn')); return }
+    setBuyError('')
+    setConfirmOpen(true)
+    setBuyQuote(null); setQuoteLoading(true)
+    fetch(`/api/lottery/${id}/quote`)
+      .then(r => r.ok ? r.json() : null)
+      .then(q => { if (q && typeof q.native_amount === 'number') setBuyQuote({ amount: q.native_amount, symbol: q.native_symbol }) })
+      .catch(() => {})
+      .finally(() => setQuoteLoading(false))
+  }
+
   const handleBuy = async () => {
     if (!authUserId) { router.push('/login'); return }
     if (lottery?.creator_id === authUserId) {
       setBuyError(tBuy('cannotBuyOwn'))
       return
     }
+    setConfirmOpen(false); setBuyQuote(null)
     setBuying(true)
     setBuyError('')
     try {
@@ -577,7 +599,7 @@ export default function LotteryDetailPage() {
                         {t('purchaseSuccess')}
                       </div>
                     )}
-                    <button onClick={handleBuy} disabled={buying || isOwn || hasTicket}
+                    <button onClick={requestBuy} disabled={buying || isOwn || hasTicket}
                       className="w-full py-4 rounded-2xl text-sm font-bold transition-transform hover:-translate-y-0.5"
                       style={{
                         background: isOwn || hasTicket ? 'var(--bg-input)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)',
@@ -1003,6 +1025,34 @@ export default function LotteryDetailPage() {
           />
         </div>
       )}
+
+      {/* Buy-confirm dialog — shows the $ price + the live coin amount before charging */}
+      <ConfirmDialog
+        open={confirmOpen}
+        title={tConfirm('title')}
+        message={lottery && (
+          <>
+            {tConfirm.rich('message', { price: fmt(lottery.ticket_price), b: (c) => <strong>{c}</strong>, accent: (c) => <strong style={{ color: 'var(--accent)' }}>{c}</strong>, br: () => <br /> })}
+            {/* live coin amount ("≈ X TRX") — best-effort; a spinner while it loads, nothing if the quote failed */}
+            <span style={{ display: 'block', marginTop: 10, fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {quoteLoading
+                ? <span className="inline-block w-4 h-4 rounded-full border-2 animate-spin align-middle" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+                : buyQuote
+                  ? <>≈ {buyQuote.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} {buyQuote.symbol}</>
+                  : null}
+            </span>
+          </>
+        )}
+        confirmLabel={tConfirm('confirm')}
+        cancelLabel={tCommon('cancel')}
+        loading={buying}
+        icon={
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src="/icons/ticket.png" alt="" width={40} height={40} />
+        }
+        onConfirm={handleBuy}
+        onCancel={() => { setConfirmOpen(false); setBuyQuote(null) }}
+      />
 
     </div>
   )

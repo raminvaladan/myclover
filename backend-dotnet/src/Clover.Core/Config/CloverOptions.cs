@@ -44,6 +44,14 @@ public sealed class CloverOptions
     /// <summary>Optional Redis/Garnet URL for shared rate-limit buckets (graceful in-memory fallback if unset).</summary>
     public string? RedisUrl { get; set; }
 
+    /// <summary>
+    /// Optional CoinGecko <b>Demo</b> API key for the price oracle. Sent as the <c>x-cg-demo-api-key</c>
+    /// header against the public <c>api.coingecko.com</c> base URL (a Demo key rejects the pro-api host).
+    /// A key raises the shared-IP rate limit and stabilises the buy path; without one the public endpoint
+    /// still works (just rate-limited). Secret ⇒ appsettings.Development.json / env, never a committed file.
+    /// </summary>
+    public string CoinGeckoApiKey { get; set; } = "";
+
     /// <summary>Frontend base URL (password-reset redirect target).</summary>
     public string FrontendUrl { get; set; } = "http://localhost:3001";
 

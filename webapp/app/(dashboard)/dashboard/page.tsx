@@ -246,6 +246,9 @@ export default function DashboardPage() {
   const [lotteryFilters, setLotteryFilters] = useState<LotteryFilterState>({ ...emptyFilters, status: 'active' })
   const [manageFilters, setManageFilters] = useState<LotteryFilterState>(emptyFilters)
   const [confirmBuy, setConfirmBuy] = useState<{ id: string; price: number; creatorId: string } | null>(null)
+  // live USD→coin quote shown in the buy-confirm dialog ("you'll pay ≈ X TRX"); null while loading or on failure
+  const [buyQuote, setBuyQuote] = useState<{ amount: number; symbol: string } | null>(null)
+  const [quoteLoading, setQuoteLoading] = useState(false)
   // lottery ids the current user already holds a ticket for → hides the Buy button on cards
   const [ownedLotteryIds, setOwnedLotteryIds] = useState<Set<string>>(new Set())
   const [nowTs] = useState(() => Date.now()) // captured once → keeps render pure
@@ -443,6 +446,13 @@ export default function DashboardPage() {
     if (authUserId === creatorId) { setBuyErrors(prev => ({ ...prev, [lotteryId]: t('buy.cannotBuyOwn') })); return }
     setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
     setConfirmBuy({ id: lotteryId, price, creatorId })
+    // fetch the live coin amount to show in the dialog (best-effort — the buy works either way)
+    setBuyQuote(null); setQuoteLoading(true)
+    fetch(`/api/lottery/${lotteryId}/quote`)
+      .then(r => r.ok ? r.json() : null)
+      .then(q => { if (q && typeof q.native_amount === 'number') setBuyQuote({ amount: q.native_amount, symbol: q.native_symbol }) })
+      .catch(() => {})
+      .finally(() => setQuoteLoading(false))
   }
   const handleBuyTicket = async () => {
     if (!confirmBuy) return
@@ -1358,7 +1368,19 @@ export default function DashboardPage() {
       <ConfirmDialog
         open={!!confirmBuy}
         title={t('confirmBuy.title')}
-        message={confirmBuy && t.rich('confirmBuy.message', { price: fmt(confirmBuy.price), b: (c) => <strong>{c}</strong>, accent: (c) => <strong style={{ color: 'var(--accent)' }}>{c}</strong>, br: () => <br /> })}
+        message={confirmBuy && (
+          <>
+            {t.rich('confirmBuy.message', { price: fmt(confirmBuy.price), b: (c) => <strong>{c}</strong>, accent: (c) => <strong style={{ color: 'var(--accent)' }}>{c}</strong>, br: () => <br /> })}
+            {/* live coin amount ("≈ X TRX") — best-effort; a spinner while it loads, nothing if the quote failed */}
+            <span style={{ display: 'block', marginTop: 10, fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {quoteLoading
+                ? <span className="inline-block w-4 h-4 rounded-full border-2 animate-spin align-middle" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+                : buyQuote
+                  ? <>≈ {buyQuote.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} {buyQuote.symbol}</>
+                  : null}
+            </span>
+          </>
+        )}
         confirmLabel={t('confirmBuy.confirm')}
         cancelLabel={tCommon('cancel')}
         loading={!!confirmBuy && buyingId === confirmBuy.id}
@@ -1367,7 +1389,7 @@ export default function DashboardPage() {
           <img src="/icons/ticket.png" alt="" width={40} height={40} />
         }
         onConfirm={handleBuyTicket}
-        onCancel={() => setConfirmBuy(null)}
+        onCancel={() => { setConfirmBuy(null); setBuyQuote(null) }}
       />
 
       {withdrawOpen && (

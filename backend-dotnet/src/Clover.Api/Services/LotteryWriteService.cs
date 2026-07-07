@@ -383,6 +383,44 @@ public sealed class LotteryWriteService(
         }
     }
 
+    // GET /lottery/:id/quote — live USD→native quote for the ticket price (native-coin-only display). Public
+    // + read-only; the oracle caches ~60s so repeatedly opening the confirm dialog is cheap. Uses the SAME
+    // conversion the buy path runs at purchase, so the "you'll pay ≈ X TRX" the user sees matches the charge
+    // (the rate may drift slightly between the quote and settlement — that is expected and disclosed).
+    public async Task<object> QuoteTicketAsync(string lotteryId, CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(lotteryId, out _)) throw new NotFoundException("Lottery not found");
+
+        long priceMicroUsd; string nativeSymbol; int nativeDecimals; string network;
+        await using (var conn = await db.OpenAsync(ct))
+        {
+            var row = await conn.QuerySingleOrDefaultAsync<(long Price, string Network, string Symbol, int Decimals)?>(new CommandDefinition(
+                """
+                select l.ticket_price, l.network, coalesce(c.native_symbol, l.token), coalesce(c.native_decimals, 6)
+                from lotteries l left join chains c on c.code = l.network
+                where l.id = @lid::uuid
+                """, new { lid = lotteryId }, cancellationToken: ct));
+            if (row is null) throw new NotFoundException("Lottery not found");
+            (priceMicroUsd, network, nativeSymbol, nativeDecimals) = row.Value;
+        }
+
+        // ticket_price is micro-USD (6dp), reused as the USD price. Convert at the live rate (fail-closed:
+        // an oracle outage throws BadRequestException → 400, and the dialog falls back to a generic line).
+        var priceUsd = priceMicroUsd / 1_000_000m;
+        var usdPerNative = await oracle.GetUsdPerNativeAsync(nativeSymbol, ct);
+        var smallest = await oracle.UsdToNativeSmallestAsync(priceUsd, nativeSymbol, nativeDecimals, ct);
+        var nativeAmount = (double)smallest / Math.Pow(10, nativeDecimals);
+
+        return new
+        {
+            ticket_price_usd = priceUsd,
+            native_amount = nativeAmount,
+            native_symbol = nativeSymbol,
+            usd_per_native = usdPerNative,
+            network,
+        };
+    }
+
     // POST /lottery/admin/:id/cancel (200) → { message }. Admin-gated in the controller
     // (AdminGuard + CapabilityGuard('lotteries.lifecycle')). Unlike the creator cancel, this can cancel a
     // lottery in ANY non-terminal state as long as it has zero participants — with no refund engine,

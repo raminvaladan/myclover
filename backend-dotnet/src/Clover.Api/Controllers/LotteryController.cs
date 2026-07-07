@@ -50,6 +50,13 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     public async Task<IActionResult> GetLottery(string id, CancellationToken ct)
         => RawJson.Ok(await lottery.GetLotteryJsonAsync(id, ct));
 
+    // GET /lottery/:id/quote — live USD→native ticket-price quote (public; oracle-cached ~60s). Powers the
+    // "you'll pay ≈ X TRX" line in the buy-confirm dialog. 400 if the oracle is momentarily unavailable.
+    [HttpGet("{id}/quote")]
+    [AllowAnonymous]
+    public async Task<IActionResult> QuoteTicket(string id, CancellationToken ct)
+        => Ok(await write.QuoteTicketAsync(id, ct));
+
     // GET /lottery/me/tickets — the caller's tickets.
     [HttpGet("me/tickets")]
     public async Task<IActionResult> GetMyTickets(CancellationToken ct)

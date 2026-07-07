@@ -28,6 +28,12 @@ public static class WorkerServiceCollectionExtensions
         services.AddHttpClient<PriceOracleService>(client =>
         {
             client.BaseAddress = new Uri("https://api.coingecko.com/");
+            // CoinGecko is behind Cloudflare, which 403s a request with NO User-Agent (the .NET HttpClient
+            // default). A plain product UA is enough; without it the worker's settlement conversion fails.
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MyClover/1.0 (+https://myclover.win)");
+            // Optional Demo API key → dedicated rate limit; Demo keys use the public host above + this header.
+            if (!string.IsNullOrWhiteSpace(clover.CoinGeckoApiKey))
+                client.DefaultRequestHeaders.TryAddWithoutValidation("x-cg-demo-api-key", clover.CoinGeckoApiKey);
             client.Timeout = TimeSpan.FromSeconds(8);
         });
 

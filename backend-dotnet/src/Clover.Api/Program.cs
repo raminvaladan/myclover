@@ -62,6 +62,14 @@ builder.Services.AddHttpClient<GoTrueClient>(client =>
 builder.Services.AddHttpClient<PriceOracleService>(client =>
 {
     client.BaseAddress = new Uri("https://api.coingecko.com/");
+    // CoinGecko sits behind Cloudflare, which 403s requests with NO User-Agent (the .NET HttpClient
+    // default). A plain product UA is enough to be served — without it every price lookup fails and the
+    // buy is rejected with "Price oracle unavailable".
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("MyClover/1.0 (+https://myclover.win)");
+    // Optional Demo API key → dedicated rate limit / stabler than the shared-IP public tier. Demo keys use
+    // the public host above + this header (the pro-api host rejects them).
+    if (!string.IsNullOrWhiteSpace(clover.CoinGeckoApiKey))
+        client.DefaultRequestHeaders.TryAddWithoutValidation("x-cg-demo-api-key", clover.CoinGeckoApiKey);
     client.Timeout = TimeSpan.FromSeconds(8);
 });
 
