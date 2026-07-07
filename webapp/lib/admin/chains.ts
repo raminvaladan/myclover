@@ -1,5 +1,6 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { chainBrand } from '@/lib/chains'
 
 /**
  * MY CLOVER — admin-side registry reader (service-role → shows DORMANT chains too, unlike the
@@ -53,4 +54,56 @@ export async function getChainRegistry(): Promise<ChainFamilyGroup[]> {
   return FAMILY_ORDER
     .map(family => ({ family, chains: rows.filter(c => c.family === family) }))
     .filter(g => g.chains.length > 0)
+}
+
+/**
+ * One entry per chain BRAND (TRON, BNB, Base, Arbitrum, Polygon, Ethereum, Solana) with its two
+ * environment rows (testnet + mainnet). This is what the redesigned /admin/network command center
+ * renders — a single card per network with an on/off toggle and a testnet⇄mainnet switch, instead of
+ * one card per raw row. `isCore` marks TRON: the platform's bound settlement network (always active;
+ * its environment is the money-critical current_network flip, not a plain is_active toggle).
+ */
+export interface BrandNetwork {
+  brand: string
+  family: ChainFamily
+  label: string
+  nativeSymbol: string
+  addressFormat: string
+  isCore: boolean
+  testnet: AdminChain | null
+  mainnet: AdminChain | null
+}
+
+export async function getBrandRegistry(): Promise<BrandNetwork[]> {
+  const groups = await getChainRegistry()
+  const all = groups.flatMap(g => g.chains)
+
+  const byBrand = new Map<string, AdminChain[]>()
+  for (const c of all) {
+    const brand = chainBrand(c.code)
+    const arr = byBrand.get(brand) ?? []
+    arr.push(c)
+    byBrand.set(brand, arr)
+  }
+
+  const brands: (BrandNetwork & { _sort: number })[] = []
+  for (const [brand, rows] of byBrand) {
+    const testnet = rows.find(r => r.is_testnet) ?? null
+    const mainnet = rows.find(r => !r.is_testnet) ?? null
+    const rep = mainnet ?? testnet
+    if (!rep) continue
+    brands.push({
+      brand,
+      family: rep.family,
+      // The mainnet row carries the clean brand name ("Base", "TRON", "BNB Smart Chain", …).
+      label: (mainnet ?? testnet)!.display_name,
+      nativeSymbol: rep.native_symbol,
+      addressFormat: rep.address_format,
+      isCore: rep.family === 'tron',
+      testnet,
+      mainnet,
+      _sort: Math.min(...rows.map(r => r.sort_order)),
+    })
+  }
+  return brands.sort((a, b) => a._sort - b._sort).map(({ _sort, ...b }) => b)
 }

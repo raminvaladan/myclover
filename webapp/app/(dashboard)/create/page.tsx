@@ -280,9 +280,10 @@ export default function CreateLotteryPage() {
                 <label style={labelStyle}>{t('step1.networkLabel')}</label>
                 <select value={network} onChange={e => setNetwork(e.target.value)}
                   style={{ ...inputStyle, cursor: 'pointer' }}>
-                  {chainOptions.map(o => (
-                    <option key={o.code} value={o.code} disabled={!o.selectable}>
-                      {o.displayName}{o.selectable ? '' : ` — ${t('step1.comingSoon')}`}
+                  {/* Only the networks the admin has activated — dormant chains aren't offered. */}
+                  {chainOptions.filter(o => o.selectable).map(o => (
+                    <option key={o.code} value={o.code}>
+                      {o.displayName}
                     </option>
                   ))}
                 </select>

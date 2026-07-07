@@ -691,6 +691,27 @@ select.adm-input { cursor:pointer }
 .net-confirm-field .adm-input { max-width:240px; letter-spacing:.1em; font-weight:600; text-transform:uppercase }
 .net-confirm-foot { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem }
 
+/* ── redesigned per-brand network cards ── */
+.brand-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:1rem; margin-bottom:1.3rem }
+.brand-icon { width:30px; height:30px; border-radius:50%; display:block; object-fit:cover }
+.brand-icon--fallback { display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.95rem; color:var(--nc); background:color-mix(in srgb, var(--nc) 15%, transparent) }
+.net-core-chip { font-size:.62rem; font-weight:800; letter-spacing:.08em; color:var(--gr2); background:rgba(46,107,80,.12); border:1px solid rgba(46,107,80,.3); border-radius:7px; padding:.28rem .5rem; white-space:nowrap }
+.net-seg-row { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.9rem }
+.net-seg-row > span { font-size:.68rem; color:var(--hint); text-transform:uppercase; letter-spacing:.07em; font-weight:600 }
+.net-seg { display:inline-flex; background:var(--iv); border:1px solid var(--bd); border-radius:10px; padding:3px; gap:2px }
+.net-seg button { border:none; background:transparent; font:inherit; font-size:.72rem; font-weight:600; color:var(--muted); padding:.34rem .62rem; border-radius:7px; cursor:pointer; white-space:nowrap; transition:background .15s, color .15s }
+.net-seg button.on { color:#fff; background:var(--nc) }
+.net-seg button:disabled { opacity:.4; cursor:not-allowed }
+.net-seg button:not(.on):not(:disabled):hover { color:var(--txt) }
+.net-card-actionrow { display:flex; align-items:center; justify-content:space-between; gap:.8rem; margin-top:auto; padding-top:.3rem }
+.net-card-actionrow .lbl { font-size:.82rem; font-weight:600; color:var(--txt) }
+.net-core-note { font-size:.74rem; color:var(--muted); line-height:1.4 }
+.net-toggle { position:relative; width:46px; height:26px; border-radius:999px; border:1px solid var(--bd); background:var(--iv); cursor:pointer; flex-shrink:0; transition:background .15s, border-color .15s; padding:0 }
+.net-toggle::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:left .18s }
+.net-toggle.on { background:var(--nc); border-color:var(--nc) }
+.net-toggle.on::after { left:22px }
+.net-toggle:disabled { opacity:.55; cursor:default }
+
 @media (max-width:760px) { .net-cards { grid-template-columns:1fr } }
 
 /* ════════════════════════════════════════════════════════════════

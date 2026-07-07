@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { getAdminContext } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { can } from './capabilities'
+import { chainBrand } from '@/lib/chains'
 
 /**
  * MY CLOVER — admin action to activate / deactivate a chain in the registry.
@@ -57,6 +58,54 @@ export async function setChainActive(code: string, active: boolean): Promise<Cha
       resource: 'system',
       resource_id: null,
       metadata: { chain: code, is_active: active },
+    })
+  } catch { /* never let audit failure break the toggle */ }
+
+  revalidatePath('/admin/network')
+  revalidatePath('/admin')
+  return { ok: true }
+}
+
+/**
+ * Per-BRAND availability + environment for the EVM/Solana rails (the redesigned /admin/network cards).
+ * A brand runs on at most ONE environment at a time:
+ *   • activate  → set `targetCode` (the chosen testnet/mainnet row) is_active=true and its `siblingCode`
+ *                 (the other environment) is_active=false.
+ *   • deactivate → both rows is_active=false.
+ * Owner-only, non-destructive (never deletes wallets/tx/stats), and audited. TRON is intentionally NOT
+ * routed here — its environment is the money-critical `current_network` bind (see setActiveNetwork); a
+ * TRON code is rejected so this can never strip active_network_dbvalue() of its target.
+ */
+export async function setBrandChains(
+  targetCode: string,
+  siblingCode: string | null,
+  active: boolean,
+): Promise<ChainToggleResult> {
+  const { admin, access } = await getAdminContext()
+  if (!can(access, 'system.network')) return { ok: false, error: 'Only the platform owner can change network availability.' }
+  if (!targetCode) return { ok: false, error: 'Missing network.' }
+  if (chainBrand(targetCode) === 'tron' || (siblingCode && chainBrand(siblingCode) === 'tron')) {
+    return { ok: false, error: 'Switch TRON from its own environment control.' }
+  }
+
+  const db = createAdminClient()
+
+  // Target row → desired state. Sibling row (the other environment) → always OFF, so a brand is never
+  // active on both testnet and mainnet at once (which would double-mint wallets on one brand).
+  const { error: e1 } = await db.from('chains').update({ is_active: active }).eq('code', targetCode)
+  if (e1) return { ok: false, error: e1.message }
+  if (siblingCode) {
+    const { error: e2 } = await db.from('chains').update({ is_active: false }).eq('code', siblingCode)
+    if (e2) return { ok: false, error: e2.message }
+  }
+
+  try {
+    await db.from('audit_logs').insert({
+      user_id: admin.id,
+      action: active ? 'system.chain_activate' : 'system.chain_deactivate',
+      resource: 'system',
+      resource_id: null,
+      metadata: { chain: targetCode, sibling: siblingCode, is_active: active },
     })
   } catch { /* never let audit failure break the toggle */ }
 

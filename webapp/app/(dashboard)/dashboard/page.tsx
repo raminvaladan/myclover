@@ -15,7 +15,7 @@ import ChainSelect from '@/components/wallet/ChainSelect'
 import { networkFromDbValue } from '@/lib/network'
 import {
   type Chain, type Token, type AddressFormat, CHAIN_COLUMNS, TOKEN_COLUMNS,
-  isServable, creatorChainOptions, settlementTokens, addressFormatExample, chainBrand, chainIcon,
+  isServable, settlementTokens, addressFormatExample, chainIcon,
   PLATFORM_NATIVE_SYMBOL,
 } from '@/lib/chains'
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
@@ -38,11 +38,13 @@ interface ActiveLottery { id: string; title: string; description: string | null;
 // A coin glyph for the dark wallet card. We only ship usdt.png + tron.png as art; every other
 // token/native (USDC, ETH, POL, SOL, BNB, …) falls back to a translucent circle with its symbol,
 // so new chains render correctly without needing a new image asset each time.
-function CoinBadge({ symbol, size = 28 }: { symbol: string; size?: number }) {
-  const src = symbol === 'USDT' ? '/icons/usdt.png' : symbol === 'TRX' ? '/icons/tron.png' : null
+function CoinBadge({ symbol, code, size = 28 }: { symbol: string; code?: string; size?: number }) {
+  // Prefer the chain's own logo (by code → base.png ≠ arb.png though both are ETH); fall back to the
+  // symbol art, then a lettered circle. This is what puts the real network logo on the hero card.
+  const src = (code && chainIcon(code)) || (symbol === 'USDT' ? '/icons/usdt.png' : symbol === 'TRX' ? '/icons/tron.png' : null)
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={symbol} width={size} height={size} style={{ display: 'block', flexShrink: 0 }} />
+    return <img src={src} alt={symbol} width={size} height={size} style={{ display: 'block', flexShrink: 0, borderRadius: '50%' }} />
   }
   return (
     <span aria-label={symbol} style={{
@@ -438,38 +440,18 @@ export default function DashboardPage() {
   // primary = the active-network (TRON) wallet: drives the gas row + withdraw (TRON-only for v1).
   const primaryWallet = wallets.find(w => w.network === activeNet) ?? wallets[0] ?? null
   const primaryBalance = primaryWallet ? balances[primaryWallet.network] : undefined
-  // Deposit picker: one selectable option per wallet the user actually HOLDS (keyed by its exact
-  // chains.code, so the address/QR/warning always match), plus dormant brands as "coming soon".
-  // The selectable half is per-held-wallet (not the collapsed creator options) so each per-chain
-  // deposit address is labelled by its own exact code, never a brand representative's.
-  // Brands the user already holds a wallet for — so a coming-soon entry for the same brand (e.g.
-  // polygon_mainnet while the user holds a polygon_amoy wallet) isn't shown twice.
-  const heldBrands = new Set(wallets.map(w => chainBrand(w.network)))
-  const depositOptions = [
-    ...wallets
-      .map(w => chains.find(c => c.code === w.network))
-      .filter((c): c is Chain => !!c)
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map(c => ({ code: c.code, displayName: c.display_name, selectable: true })),
-    ...creatorChainOptions(chains, activeNet)
-      .filter(o => !o.selectable && !heldBrands.has(chainBrand(o.code)))
-      .map(o => ({ code: o.code, displayName: o.displayName, selectable: false })),
-  ]
   const depositWallet = wallets.find(w => w.network === depositChain) ?? null
   const depositMeta = chains.find(c => c.code === depositChain) ?? null
   const depositTokens = settlementTokens(tokens, depositChain)
   const depositTokenLabel = depositTokens.map(t => t.symbol).join(' / ') || depositMeta?.native_symbol || ''
-  // ChainSelect option lists. `walletChainOptions` = one entry per held wallet (hero + Transactions
-  // pickers); `depositSelectOptions` adds the dormant "coming soon" brands as disabled entries.
+  // The wallet dropdowns (hero, deposit, Transactions) offer ONLY the chains the user actually holds a
+  // wallet on — which are exactly the networks the admin has activated (eager-mint runs on servable
+  // chains). No dormant "coming soon" clutter: activate a chain on /admin/network and it appears here.
   const walletChainOptions = wallets
     .map(w => chains.find(c => c.code === w.network))
     .filter((c): c is Chain => !!c)
     .sort((a, b) => a.sort_order - b.sort_order)
     .map(c => ({ code: c.code, label: c.display_name, icon: chainIcon(c.code) }))
-  const depositSelectOptions = depositOptions.map(o => ({
-    code: o.code, label: o.displayName, icon: chainIcon(o.code),
-    disabled: !o.selectable, hint: o.selectable ? undefined : t('wallet.comingSoon'),
-  }))
   // Per-network slice of the SAME activity feed for the Transactions card.
   const txByNetwork = transactions.filter(tx => tx.network === txChain)
   // native-coin-only: the "balance" is the native coin. The aggregate view sums native across held wallets
@@ -888,7 +870,7 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="flex items-end gap-2 mb-1">
-                  <div style={{ marginBottom: 7 }}><CoinBadge symbol={heroTokenSymbol} size={30} /></div>
+                  <div style={{ marginBottom: 7 }}><CoinBadge symbol={heroTokenSymbol} code={heroChain} size={30} /></div>
                   <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{balancesLoaded ? heroAmount.toFixed(2) : '—'}</span>
                   <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>{heroTokenSymbol}</span>
                 </div>
@@ -900,7 +882,7 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 38, height: 38, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)' }}>
-                        <CoinBadge symbol={heroGasSymbol} size={22} />
+                        <CoinBadge symbol={heroGasSymbol} code={heroGasWallet?.network} size={22} />
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold font-mono truncate" style={{ color: '#fff', maxWidth: 200 }}>
@@ -942,8 +924,8 @@ export default function DashboardPage() {
                   <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <div className="flex items-center justify-between mb-4 gap-3">
                       <p className="text-xs font-semibold flex-shrink-0" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.depositReceive')}</p>
-                      {/* Chain picker — one option per held wallet; dormant brands show "coming soon". */}
-                      <ChainSelect value={depositChain} options={depositSelectOptions} onChange={setDepositChain} ariaLabel={t('wallet.depositReceive')} />
+                      {/* Chain picker — only the active networks the user holds a wallet on. */}
+                      <ChainSelect value={depositChain} options={walletChainOptions} onChange={setDepositChain} ariaLabel={t('wallet.depositReceive')} />
                     </div>
                     {depositWallet ? (
                       <>
