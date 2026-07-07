@@ -13,7 +13,7 @@ namespace Clover.Api.Controllers;
 /// queue and run under an approver's session. Guards run BEFORE DTO validation (matching the NestJS
 /// guard → pipe → handler order), so a non-capable admin gets 403 rather than a body-validation 400.
 ///
-/// Wire body keys are camelCase (role/label/id/amountUsdt/toAddress/amountTrx) — the global camelCase
+/// Wire body keys are camelCase (role/label/id/amountUsdt/toAddress/amount) — the global camelCase
 /// JSON policy binds them to the PascalCase DTO properties, matching what the webapp engine sends.
 /// </summary>
 [ApiController]
@@ -69,22 +69,23 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
         return Ok(await svc.SweepAsync(d.AmountUsdt, ct));
     }
 
-    // POST /api/v1/admin/finance/gas-topup — money (TRX out).
-    [HttpPost("gas-topup")]
-    public async Task<IActionResult> GasTopup([FromBody] GasTopupDto? dto, CancellationToken ct)
+    // POST /api/v1/admin/finance/withdraw — money (native out). Moves accrued platform_fee / pro funds to
+    // an external owner-controlled address (fee-from-amount; the wallet keeps a native burn headroom).
+    [HttpPost("withdraw")]
+    public async Task<IActionResult> Withdraw([FromBody] WithdrawDto? dto, CancellationToken ct)
     {
         await GateAsync(ct);
-        var d = dto ?? new GasTopupDto();
-        ValidateGasTopup(d);
-        return Ok(await svc.GasTopupAsync(d.ToAddress!, d.AmountTrx!.Value, ct));
+        var d = dto ?? new WithdrawDto();
+        ValidateWithdraw(d);
+        return Ok(await svc.WithdrawAsync(d.Role!, d.ToAddress!.Trim(), d.Amount!.Value, ct));
     }
 
     // ── DTO validation: mirror class-validator messages (property → decorator order) ──
 
     private static void ValidateRole(string? role, List<string> errors)
     {
-        if (role is not ("platform_fee" or "gas"))
-            errors.Add("role must be one of the following values: platform_fee, gas");
+        if (role is not ("platform_fee" or "pro"))
+            errors.Add("role must be one of the following values: platform_fee, pro");
     }
 
     private static void ValidateGenerate(GenerateWalletDto dto)
@@ -109,27 +110,16 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
             throw new ValidationException("amountUsdt must not be less than 0.000001");
     }
 
-    private static void ValidateGasTopup(GasTopupDto dto)
+    private static void ValidateWithdraw(WithdrawDto dto)
     {
         var errors = new List<string>();
-        if (dto.ToAddress is null)
-        {
-            errors.Add("toAddress must be a string");
+        ValidateRole(dto.Role, errors);
+        if (dto.ToAddress is null || dto.ToAddress.Trim().Length == 0)
             errors.Add("toAddress should not be empty");
-        }
-        else if (dto.ToAddress.Length == 0)
-        {
-            errors.Add("toAddress should not be empty");
-        }
-        if (dto.AmountTrx is null)
-        {
-            errors.Add("amountTrx must be a number conforming to the specified constraints");
-            errors.Add("amountTrx must not be less than 1");
-        }
-        else if (dto.AmountTrx < 1)
-        {
-            errors.Add("amountTrx must not be less than 1");
-        }
+        if (dto.Amount is null)
+            errors.Add("amount must be a number conforming to the specified constraints");
+        else if (dto.Amount <= 0)
+            errors.Add("amount must be greater than 0");
         if (errors.Count > 0) throw new ValidationException([.. errors]);
     }
 }
@@ -161,9 +151,10 @@ public sealed class SweepDto
     public double? AmountUsdt { get; set; }
 }
 
-/// <summary>POST /admin/finance/gas-topup body — { toAddress, amountTrx }.</summary>
-public sealed class GasTopupDto
+/// <summary>POST /admin/finance/withdraw body — { role: 'platform_fee'|'pro', toAddress, amount }.</summary>
+public sealed class WithdrawDto
 {
+    public string? Role { get; set; }
     public string? ToAddress { get; set; }
-    public double? AmountTrx { get; set; }
+    public double? Amount { get; set; }
 }

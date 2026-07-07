@@ -219,10 +219,11 @@ public sealed class DrawService(
         // Resolve the platform-fee treasury wallet scoped to the LOTTERY's settlement network. The env
         // fallback wallet is a TRON wallet, so it only applies to TRON-family networks.
         //
-        // Phase 3 — the gas wallet is RETIRED. In the native-coin model prizes + fees pay DIRECT from the
-        // lottery wallet, and each transfer's network burn is covered by a small fee-reserve withheld from
-        // the amount sent (see PayRecipientAsync), so the lottery wallet needs NO external gas top-up. The
-        // freed gas wallet becomes the Pro wallet in Phase 6.
+        // The gas wallet is RETIRED (Phase 3 removed it from payouts; Phase 6 removed it entirely). In the
+        // native-coin model prizes + fees pay DIRECT from the lottery wallet, and each transfer's network
+        // burn is covered by a small fee-reserve withheld from the amount sent (see PayRecipientAsync), so
+        // the lottery wallet needs NO external gas top-up. The freed treasury slot is replaced by the Pro
+        // wallet (Pro-subscription income). `gas` below is the per-chain ChainGas STRATEGY, not a wallet.
         var gas = ChainGas.For(lottery.Network);
         var feeWallet = await GetActiveWalletAsync("platform_fee", lottery.Network, ct);
         var envFeeId = gas.IsTron ? _cfg.PlatformFeeWalletId : null;
@@ -488,7 +489,7 @@ public sealed class DrawService(
             await alerts.RaiseAsync(new RaiseAlert
             {
                 Level = "warn", Category = "payout", Title = "Prize payout could not complete",
-                Detail = $"A winner in \"{lotteryTitle}\" could not be paid ({reason}). Recorded as a pending claim — check gas / the wallet service, then retry the payout.",
+                Detail = $"A winner in \"{lotteryTitle}\" could not be paid ({reason}). Recorded as a pending claim — check the lottery wallet balance / the wallet service, then retry the payout.",
                 Data = new { lottery_id = lotteryId, place = winner.Place, prize_sun = prizeSun, reason },
                 DedupKey = $"payout_failed_{lotteryId}", Source = "draw",
             }, ct);

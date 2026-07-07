@@ -1,9 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
-using Clover.Core.Config;
 using Clover.Core.Data;
 using Dapper;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Clover.Api.Services;
@@ -20,12 +18,10 @@ public sealed class SubscriptionPaymentHandler(
     Db db,
     WalletServiceClient wallet,
     NotificationService notifications,
-    IOptions<CloverOptions> options,
     ILogger<SubscriptionPaymentHandler> logger) : IJobHandler
 {
     private const long ProPriceSun = 20_000_000; // 20 USDT (6 decimals)
     private const int ProDurationDays = 30;
-    private readonly CloverOptions _cfg = options.Value;
     public string JobType => "subscription_payment";
 
     public async Task HandleAsync(QueueMessage msg, CancellationToken ct)
@@ -68,22 +64,19 @@ public sealed class SubscriptionPaymentHandler(
         }
 
         // Pro settles on the platform's active network (the user pays from their active wallet to the
-        // platform-fee treasury). Resolve it + its gas strategy; TRON today, so the flow is unchanged.
+        // treasury). Resolve the network; TRON today, so the flow is unchanged.
         var net = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
             "select active_network_dbvalue()", cancellationToken: ct)) ?? "tron_nile";
-        var chainGas = ChainGas.For(net);
 
-        // Resolve platform wallets fresh, scoped to that network (income → active platform_fee; gas →
-        // active gas; env fallback is a TRON wallet, so only for TRON).
-        var feeReg = await GetActiveWalletAsync(conn, "platform_fee", net, ct);
-        var gasReg = await GetActiveWalletAsync(conn, "gas", net, ct);
-        var feeWalletAddress = feeReg?.Address ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
-        var gasWalletId = gasReg?.WalletId ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletId : null);
-        var gasWalletAddress = gasReg?.Address ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
-        if (string.IsNullOrEmpty(feeWalletAddress))
+        // Pro-subscription income → the active 'pro' treasury wallet (Phase 6), scoped to that network. No
+        // env fallback: the pro wallet must exist before Pro is enabled. The gas wallet is retired — the
+        // payer covers their own transfer fee out of their own balance (no gas top-up anymore).
+        var proReg = await GetActiveWalletAsync(conn, "pro", net, ct);
+        var proWalletAddress = proReg?.Address;
+        if (string.IsNullOrEmpty(proWalletAddress))
         {
             await DeleteAsync(conn, subscriptionId, ct);
-            logger.LogError("subscription_payment: {Id} — no platform fee wallet; released", subscriptionId);
+            logger.LogError("subscription_payment: {Id} — no pro wallet; released", subscriptionId);
             return;
         }
 
@@ -99,20 +92,6 @@ public sealed class SubscriptionPaymentHandler(
             }
             var balanceBefore = (long)Math.Round((balance.UsdtBalance ?? 0) * 1_000_000, MidpointRounding.AwayFromZero);
 
-            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < chainGas.BuyerTopupTriggerNative)
-            {
-                try
-                {
-                    await wallet.WalletCallAsync("/transfer/trx", new
-                    {
-                        from_wallet_id = gasWalletId, from_wallet_address = gasWalletAddress,
-                        to_address = userWalletAddress, amount_sun = chainGas.BuyerTopupSmallest, network = net,
-                    }, ct);
-                    await Task.Delay(2000, ct);
-                }
-                catch (Exception e) { logger.LogWarning("gas fee send failed for subscription: {Message}", e.Message); }
-            }
-
             // Mark BEFORE paying so a crash in the transfer↔finalize gap is detected on retry (→ reconcile).
             await conn.ExecuteAsync(new CommandDefinition(
                 "update subscriptions set payment_attempted_at = now() where id = @id::uuid", new { id = subscriptionId }, cancellationToken: ct));
@@ -120,7 +99,7 @@ public sealed class SubscriptionPaymentHandler(
             var txHash = await wallet.WalletCallAsync("/transfer/usdt", new
             {
                 from_wallet_id = userWalletId, from_wallet_address = userWalletAddress,
-                to_address = feeWalletAddress, amount_usdt = 20, network = net, token = "USDT",
+                to_address = proWalletAddress, amount_usdt = 20, network = net, token = "USDT",
             }, ct);
             paid = true; // from here a failure must NOT release the reservation — money has moved
 
@@ -136,7 +115,7 @@ public sealed class SubscriptionPaymentHandler(
                         new
                         {
                             sid = subscriptionId, uid = userId, wid = userWalletId, tx = txHash, amount = ProPriceSun,
-                            from = userWalletAddress, to = feeWalletAddress, bb = balanceBefore, days = ProDurationDays,
+                            from = userWalletAddress, to = proWalletAddress, bb = balanceBefore, days = ProDurationDays,
                         }, cancellationToken: ct));
                     break;
                 }

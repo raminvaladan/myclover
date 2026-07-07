@@ -18,15 +18,15 @@ export type { SaveSettingsInput }
 
 /* ───────────────── on-chain (delegated to NestJS) ───────────────── */
 
-export async function adminGenerateWallet(role: 'platform_fee' | 'gas', label?: string): Promise<ActionResult> {
+export async function adminGenerateWallet(role: 'platform_fee' | 'pro', label?: string): Promise<ActionResult> {
   return gateAction('finance.generate_wallet', { role, label })
 }
 
-export async function adminSetActiveWallet(id: string, role: 'platform_fee' | 'gas'): Promise<ActionResult> {
+export async function adminSetActiveWallet(id: string, role: 'platform_fee' | 'pro'): Promise<ActionResult> {
   return gateAction('finance.set_active_wallet', { id, role })
 }
 
-export async function adminDeleteWallet(id: string, role: 'platform_fee' | 'gas'): Promise<ActionResult> {
+export async function adminDeleteWallet(id: string, role: 'platform_fee' | 'pro'): Promise<ActionResult> {
   return gateAction('finance.delete_wallet', { id, role })
 }
 
@@ -34,8 +34,8 @@ export async function adminSweepNow(amountUsdt?: number): Promise<ActionResult> 
   return gateAction('finance.sweep', { amountUsdt })
 }
 
-export async function adminGasTopup(toAddress: string, amountTrx: number): Promise<ActionResult> {
-  return gateAction('finance.gas_topup', { toAddress, amountTrx })
+export async function adminWithdraw(role: 'platform_fee' | 'pro', toAddress: string, amount: number): Promise<ActionResult> {
+  return gateAction('finance.withdraw', { role, toAddress, amount })
 }
 
 /* ───────────────── settings (direct DB) ───────────────── */

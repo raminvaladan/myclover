@@ -1,9 +1,7 @@
 using System.Globalization;
 using System.Numerics;
-using Clover.Core.Config;
 using Clover.Core.Data;
 using Dapper;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Clover.Api.Services;
@@ -25,10 +23,8 @@ public sealed class TicketPaymentHandler(
     NotificationService notifications,
     PriceOracleService oracle,
     DrawService draws,
-    IOptions<CloverOptions> options,
     ILogger<TicketPaymentHandler> logger) : IJobHandler
 {
-    private readonly CloverOptions _cfg = options.Value;
     public string JobType => "ticket_payment";
 
     public async Task HandleAsync(QueueMessage msg, CancellationToken ct)
@@ -96,9 +92,14 @@ public sealed class TicketPaymentHandler(
                 throw new InvalidOperationException($"native amount overflows int64 for {nativeSymbol} — 18-decimal chains are not yet enabled");
             var totalNativeSmallest = (long)totalBig;
             var totalNativeHuman = (double)totalBig / nativeScale;
+            // The gas wallet is retired (Phase 6): the buyer pays their OWN purchase transfer's network fee
+            // out of their own balance, so they must hold the batch total PLUS a small native fee reserve for
+            // the burn — otherwise the one transfer can't settle. Mirrors the payout/refund fee-from-amount
+            // reserve and the withdrawal fee buffer. No external gas subsidy is sent anymore.
+            var feeReserveHuman = chainGas.NativeFeeReserveSmallest / nativeScale;
 
             // Re-check balance at execution (native — it may have changed since reserve).
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, totalNativeHuman, net, nativeSymbol, ct);
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, totalNativeHuman + feeReserveHuman, net, nativeSymbol, ct);
             if (!balance.HasEnoughUsdt)
             {
                 await ReleaseAsync(conn, ticketIds, ct);
@@ -106,32 +107,6 @@ public sealed class TicketPaymentHandler(
                 return;
             }
             var balanceBeforePurchase = (long)Math.Round((balance.UsdtBalance ?? 0) * nativeScale, MidpointRounding.AwayFromZero);
-
-            // Native-gas subsidy: the buyer makes ONE transfer for the whole batch and burns a little native as
-            // its fee, so a buyer who deposited ~exactly the ticket cost needs a small top-up to cover the burn.
-            // Scoped to the lottery's network (active gas wallet → env fallback, a TRON wallet → TRON only).
-            var gas = await conn.QuerySingleOrDefaultAsync<(Guid? WalletId, string? Address)?>(new CommandDefinition(
-                "select wallet_id, address from platform_wallets where role = 'gas' and network = @net and is_active = true",
-                new { net }, cancellationToken: ct));
-            var gasWalletId = gas?.WalletId?.ToString() ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletId : null);
-            var gasWalletAddress = gas?.Address ?? (chainGas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
-            if (!string.IsNullOrEmpty(gasWalletId) && (balance.TrxBalance ?? 0) < totalNativeHuman + chainGas.BuyerTopupTriggerNative)
-            {
-                try
-                {
-                    var gasTx = await wallet.WalletCallAsync("/transfer/trx", new
-                    {
-                        from_wallet_id = gasWalletId, from_wallet_address = gasWalletAddress,
-                        to_address = userWalletAddress, amount_sun = chainGas.BuyerTopupSmallest, network = net,
-                    }, ct);
-                    // Record the subsidy so the native deposit monitor won't re-credit this native inflow as
-                    // a "deposit" (its dedup is by tx_hash + user). Best-effort.
-                    await RecordGasTopupAsync(conn, userId, userWalletId, chainGas.BuyerTopupSmallest, nativeSymbol, net,
-                        gasWalletAddress, userWalletAddress, gasTx, ct);
-                    await Task.Delay(2000, ct);
-                }
-                catch (Exception e) { logger.LogWarning("Failed to send gas fee: {Message}", e.Message); }
-            }
 
             // Mark the WHOLE batch BEFORE paying so a crash in the transfer↔finalize gap is caught on retry.
             await conn.ExecuteAsync(new CommandDefinition(
@@ -245,32 +220,6 @@ public sealed class TicketPaymentHandler(
                 "select release_lottery_tickets(@ids::uuid[])", new { ids = ticketIds.ToArray() }, cancellationToken: ct));
         }
         catch { /* best-effort */ }
-    }
-
-    // Record a native-gas subsidy (gas wallet → buyer) as a 'gas_topup' tx keyed by its on-chain hash +
-    // the buyer's user_id. This is what lets the native deposit monitor's (tx_hash + user) dedup SKIP the
-    // inflow instead of crediting it as an external deposit. 'gas_topup' is not a type the
-    // notify_on_transaction trigger acts on, so no user notification is raised. Best-effort: a missing
-    // record is logged loudly (the amount is a tiny fixed gas top-up) so it can be reconciled.
-    private async Task RecordGasTopupAsync(NpgsqlConnection conn, string userId, string walletId,
-        long amountSmallest, string currency, string network, string? from, string to, string? txHash, CancellationToken ct)
-    {
-        if (string.IsNullOrEmpty(txHash)) return;
-        try
-        {
-            await conn.ExecuteAsync(new CommandDefinition(
-                """
-                insert into transactions (user_id, wallet_id, type, status, amount, currency, network,
-                                          from_address, to_address, tx_hash, note, confirmed_at)
-                values (@userId::uuid, @walletId::uuid, 'gas_topup'::tx_type, 'completed'::tx_status, @amount,
-                        @currency, @network, @from, @to, @txHash, 'Gas subsidy for ticket purchase', now())
-                """,
-                new { userId, walletId, amount = amountSmallest, currency, network, from, to, txHash }, cancellationToken: ct));
-        }
-        catch (Exception e)
-        {
-            logger.LogError("Failed to record gas subsidy tx {Tx} for user {Uid}: {Message}", txHash, userId, e.Message);
-        }
     }
 
     // Attribute a referral for this purchase (idempotency handled by the caller's best-effort try/catch).

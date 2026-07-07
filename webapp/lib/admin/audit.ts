@@ -48,8 +48,8 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
   { label: 'Comment', actions: ['comment.delete', 'comment.restore', 'comment.ban', 'comment.unban', 'comment.moderation_update'] },
   { label: 'Broadcast', actions: ['broadcast.send'] },
   { label: 'Finance', actions: [
-    'finance.wallet_generate', 'finance.wallet_set_active', 'finance.sweep',
-    'finance.gas_topup', 'finance.settings_update',
+    'finance.wallet_generate', 'finance.wallet_set_active', 'finance.wallet_delete', 'finance.sweep',
+    'finance.withdraw', 'finance.gas_topup', 'finance.settings_update',
   ] },
 ]
 
@@ -123,6 +123,7 @@ function summarize(action: string, m: Meta): string {
     case 'finance.wallet_generate': return `${x.role} · ${short(x.address)}`
     case 'finance.wallet_set_active': return `active → ${x.role}`
     case 'finance.sweep': return `${x.amount ?? '?'} ${PLATFORM_NATIVE_SYMBOL} → ${short(x.to)}`
+    case 'finance.withdraw': return `${x.amount ?? '?'} ${PLATFORM_NATIVE_SYMBOL} · ${x.role === 'pro' ? 'Pro' : 'fee'} → ${short(x.to)}`
     case 'finance.gas_topup': return `${x.amountTrx ?? '?'} TRX → ${short(x.to)}`
     case 'finance.settings_update': return `keys: ${(x.keys || []).join(', ') || '—'}`
     default: {

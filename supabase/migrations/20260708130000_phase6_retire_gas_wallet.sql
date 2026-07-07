@@ -1,0 +1,21 @@
+-- Phase 6 (Finance) — retire the gas wallet.
+--
+-- WHY the gas wallet is no longer needed (per Ramin, 2026-07-08):
+--   The gas wallet existed only for the OLD USDT model. When a prize was a USDT (TRC-20) transfer,
+--   moving it from the lottery wallet to the winner burned TRX for the network fee — and that TRX had
+--   to be supplied from a dedicated gas wallet. Now that everything settles in the NATIVE coin (TRX),
+--   the network fee is simply deducted from the native amount itself: a winner of 12 TRX receives
+--   ~11.98 direct from the lottery wallet, the ~0.02–0.5 TRX shortfall being the on-chain fee (the
+--   winner is told this in the payout notification). The same fee-from-amount rule applies to refunds
+--   and — after this phase — to ticket purchases (the buyer pays their own transfer fee from their own
+--   TRX). So no gas fund is required anywhere, and the gas wallet is retired.
+--
+-- The freed treasury slot is replaced by a new 'pro' wallet role (Pro-subscription income), which the
+-- admin generates from the finance panel. This migration only removes the gas registry rows; the
+-- backend/frontend gas logic is removed in the same Phase 6 commit.
+--
+-- SAFETY: deleting a platform_wallets row removes only the treasury REGISTRY entry. The wallet's
+-- encrypted seed remains in the Go wallet service's `wallets` table, so any residual on-chain balance
+-- stays recoverable via that seed. (On tron_nile testnet the gas wallet held only test TRX.)
+
+delete from public.platform_wallets where role = 'gas';

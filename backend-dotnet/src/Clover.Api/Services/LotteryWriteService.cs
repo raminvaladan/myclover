@@ -337,7 +337,13 @@ public sealed class LotteryWriteService(
             // authoritatively at settlement). Fail-closed: an oracle outage rejects the reserve with a clear error.
             var perTicketNativeSmallest = await oracle.UsdToNativeSmallestAsync(perTicketUsd, symbol, decimals, ct);
             var totalNativeSmallest = perTicketNativeSmallest * qty;
-            var requiredNative = (double)totalNativeSmallest / Math.Pow(10, decimals);
+            var scale = Math.Pow(10, decimals);
+            // The gas wallet is retired (Phase 6): the buyer pays their OWN purchase-transfer network fee from
+            // their own balance, so require the batch total PLUS a small native fee reserve for the burn (mirrors
+            // the payout fee-from-amount reserve + the withdrawal fee buffer). Without it, an exactly-funded buyer
+            // would pass this pre-check but the settlement transfer would fail on the fee, silently releasing.
+            var feeReserveNative = ChainGas.For(network).NativeFeeReserveSmallest / scale;
+            var requiredNative = (double)totalNativeSmallest / scale + feeReserveNative;
 
             var balance = await wallet.CheckBalanceAsync(userWalletAddress, requiredNative, network, symbol, ct);
             if (!balance.HasEnoughUsdt)

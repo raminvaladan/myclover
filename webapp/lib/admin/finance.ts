@@ -12,8 +12,9 @@ import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
  * TRON chain and are fetched live from the Go wallet service (graceful when down).
  *
  * Platform-owned wallets are tracked in `platform_wallets` (roles: platform_fee /
- * gas / cold_external). Their on-chain transactions are recorded against the
- * system user `00000000-…-001`, so they never appear in user-facing feeds.
+ * pro / cold_external — the gas wallet was retired in Phase 6). Their on-chain
+ * transactions are recorded against the system user `00000000-…-001`, so they
+ * never appear in user-facing feeds.
  *
  * Data volumes are small today, so we page through the rows and aggregate in TS
  * (same approach as stats.ts). If `transactions` grows large, move the heavy
@@ -24,7 +25,7 @@ const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001'
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
-export type WalletRole = 'platform_fee' | 'gas' | 'cold_external'
+export type WalletRole = 'platform_fee' | 'pro' | 'cold_external'
 
 /* ───────────────────────────── settings ───────────────────────────── */
 
@@ -425,7 +426,7 @@ export async function getAccounting(period: AcctPeriod = '30d'): Promise<Account
 export type AlertLevel = 'warn' | 'info'
 export interface FinanceAlert {
   level: AlertLevel
-  kind: 'gas_low' | 'sweep_due' | 'no_platform_fee_wallet' | 'cold_unset' | 'wallet_offline'
+  kind: 'sweep_due' | 'no_platform_fee_wallet' | 'cold_unset' | 'wallet_offline'
   message: string
 }
 
@@ -438,15 +439,8 @@ export async function getFinanceAlerts(): Promise<FinanceAlert[]> {
 export function computeAlerts(wallets: PlatformWallet[], settings: PlatformSettings): FinanceAlert[] {
   const alerts: FinanceAlert[] = []
 
-  const gas = wallets.find((w) => w.role === 'gas' && w.isActive)
   const fee = wallets.find((w) => w.role === 'platform_fee' && w.isActive)
 
-  if (gas && gas.balance && gas.balance.trx < settings.gasLowThresholdTrx) {
-    alerts.push({
-      level: 'warn', kind: 'gas_low',
-      message: `Gas wallet is low: ${gas.balance.trx.toFixed(1)} TRX (threshold ${settings.gasLowThresholdTrx}). Top it up so lottery prizes keep paying out on time.`,
-    })
-  }
   if (fee && fee.balance && fee.balance.usdt >= settings.sweepThresholdUsdt) {
     alerts.push({
       level: 'warn', kind: 'sweep_due',
@@ -456,7 +450,7 @@ export function computeAlerts(wallets: PlatformWallet[], settings: PlatformSetti
   if (!fee) {
     alerts.push({
       level: 'info', kind: 'no_platform_fee_wallet',
-      message: 'No dedicated platform-fee wallet yet — fees currently share the gas wallet. Generate one in Settings (Phase 2) to separate income from gas.',
+      message: 'No active platform-fee wallet yet — generate one in Settings so platform fees have a home.',
     })
   }
   if (!settings.coldWalletAddress) {

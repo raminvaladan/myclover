@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 const ROLE_LABEL: Record<WalletRole, string> = {
   platform_fee: 'Platform fee',
-  gas: 'Gas',
+  pro: 'Pro',
   cold_external: 'Cold storage',
 }
 

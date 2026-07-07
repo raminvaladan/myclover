@@ -526,21 +526,21 @@ function refreshFinance() {
 
 // audit_logs.resource_id is a uuid column → only a wallet row id is safe to pass there; tx hashes
 // and role strings go in metadata with resource_id = null (mirrors network-actions.ts).
-async function execGenerateWallet(p: { role: 'platform_fee' | 'gas'; label?: string }, actorId: string): Promise<GateResult> {
-  if (p.role !== 'platform_fee' && p.role !== 'gas') return { ok: false, error: 'Invalid role' }
+async function execGenerateWallet(p: { role: 'platform_fee' | 'pro'; label?: string }, actorId: string): Promise<GateResult> {
+  if (p.role !== 'platform_fee' && p.role !== 'pro') return { ok: false, error: 'Invalid role' }
   const r = await callEngine('admin/finance/wallets/generate', { role: p.role, label: p.label })
   if (r.ok) { await audit(actorId, 'finance.wallet_generate', 'finance', r.data?.walletId ?? null, { role: p.role, address: r.data?.address }); refreshFinance() }
   return r
 }
 
-async function execSetActiveWallet(p: { id: string; role: 'platform_fee' | 'gas' }, actorId: string): Promise<GateResult> {
+async function execSetActiveWallet(p: { id: string; role: 'platform_fee' | 'pro' }, actorId: string): Promise<GateResult> {
   const r = await callEngine('admin/finance/wallets/set-active', { id: p.id, role: p.role })
   if (r.ok) { await audit(actorId, 'finance.wallet_set_active', 'finance', p.id, { role: p.role }); refreshFinance() }
   return r
 }
 
-async function execDeleteWallet(p: { id: string; role: 'platform_fee' | 'gas' }, actorId: string): Promise<GateResult> {
-  if (p.role !== 'platform_fee' && p.role !== 'gas') return { ok: false, error: 'Invalid role' }
+async function execDeleteWallet(p: { id: string; role: 'platform_fee' | 'pro' }, actorId: string): Promise<GateResult> {
+  if (p.role !== 'platform_fee' && p.role !== 'pro') return { ok: false, error: 'Invalid role' }
   const r = await callEngine('admin/finance/wallets/delete', { id: p.id, role: p.role })
   if (r.ok) { await audit(actorId, 'finance.wallet_delete', 'finance', p.id, { role: p.role }); refreshFinance() }
   return r
@@ -553,11 +553,12 @@ async function execSweepNow(p: { amountUsdt?: number }, actorId: string): Promis
   return r
 }
 
-async function execGasTopup(p: { toAddress: string; amountTrx: number }, actorId: string): Promise<GateResult> {
+async function execWithdraw(p: { role: 'platform_fee' | 'pro'; toAddress: string; amount: number }, actorId: string): Promise<GateResult> {
+  if (p.role !== 'platform_fee' && p.role !== 'pro') return { ok: false, error: 'Invalid role' }
   if (!TRON_ADDR.test((p.toAddress || '').trim())) return { ok: false, error: 'Invalid TRON address' }
-  if (!Number.isFinite(p.amountTrx) || p.amountTrx < 1) return { ok: false, error: 'Amount must be at least 1 TRX' }
-  const r = await callEngine('admin/finance/gas-topup', { toAddress: p.toAddress.trim(), amountTrx: p.amountTrx })
-  if (r.ok) { await audit(actorId, 'finance.gas_topup', 'finance', null, { txHash: r.data?.tx_hash, amountTrx: p.amountTrx, to: p.toAddress }); refreshFinance() }
+  if (!Number.isFinite(p.amount) || p.amount <= 0) return { ok: false, error: 'Amount must be greater than 0' }
+  const r = await callEngine('admin/finance/withdraw', { role: p.role, toAddress: p.toAddress.trim(), amount: p.amount })
+  if (r.ok) { await audit(actorId, 'finance.withdraw', 'finance', null, { role: p.role, txHash: r.data?.tx_hash, amount: p.amount, to: p.toAddress }); refreshFinance() }
   return r
 }
 
@@ -790,17 +791,17 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   /* ── finance.settings ── */
   'finance.generate_wallet': {
     capability: 'finance.settings',
-    describe: (p) => `Generate a new ${p.role === 'gas' ? 'gas' : 'platform-fee'} wallet`,
+    describe: (p) => `Generate a new ${p.role === 'pro' ? 'Pro' : 'platform-fee'} wallet`,
     execute: execGenerateWallet,
   },
   'finance.set_active_wallet': {
     capability: 'finance.settings',
-    describe: (p) => `Set the active ${p.role === 'gas' ? 'gas' : 'platform-fee'} wallet`,
+    describe: (p) => `Set the active ${p.role === 'pro' ? 'Pro' : 'platform-fee'} wallet`,
     execute: execSetActiveWallet,
   },
   'finance.delete_wallet': {
     capability: 'finance.settings',
-    describe: (p) => `Delete a ${p.role === 'gas' ? 'gas' : 'platform-fee'} wallet`,
+    describe: (p) => `Delete a ${p.role === 'pro' ? 'Pro' : 'platform-fee'} wallet`,
     execute: execDeleteWallet,
   },
   'finance.sweep': {
@@ -808,10 +809,10 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     describe: (p) => `Sweep ${p.amountUsdt != null ? p.amountUsdt + ' ' + PLATFORM_NATIVE_SYMBOL : 'collected fees'} to cold storage`,
     execute: execSweepNow,
   },
-  'finance.gas_topup': {
+  'finance.withdraw': {
     capability: 'finance.settings',
-    describe: (p) => `Top up ${p.amountTrx} TRX of gas`,
-    execute: execGasTopup,
+    describe: (p) => `Withdraw ${p.amount} ${PLATFORM_NATIVE_SYMBOL} from the ${p.role === 'pro' ? 'Pro' : 'platform-fee'} wallet`,
+    execute: execWithdraw,
   },
   'finance.save_settings': {
     capability: 'finance.settings',

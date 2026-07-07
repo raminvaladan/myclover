@@ -376,7 +376,7 @@ select.adm-input { cursor:pointer }
 .adm-wcard-top h3 { font-size:.9rem; font-weight:700; color:var(--txt) }
 .adm-wbadge { font-size:.62rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:.2rem .5rem; border-radius:7px; white-space:nowrap }
 .adm-wbadge.platform_fee { background:rgba(199,146,38,.16); color:var(--gold) }
-.adm-wbadge.gas { background:rgba(46,107,80,.13); color:var(--gr2) }
+.adm-wbadge.pro { background:rgba(46,107,80,.13); color:var(--gr2) }
 .adm-wbadge.cold_external { background:rgba(116,186,149,.18); color:var(--gr2) }
 .adm-wbadge.off { background:rgba(154,146,134,.16); color:var(--muted) }
 .adm-wcard-bal { display:flex; gap:1.6rem }
