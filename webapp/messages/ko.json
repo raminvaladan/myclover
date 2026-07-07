@@ -142,7 +142,18 @@
       "hostTitle": "여러분이 주최자",
       "hostSub": "은행이 필요 없습니다"
     },
-    "marquee": ["사용자 주최", "암호화폐 네이티브", "즉시 지급", "전용 지갑", "완전 온체인", "네이티브 코인", "은행 불필요", "증명 가능한 공정성", "설계부터 투명", "어디서나 수익"],
+    "marquee": [
+      "사용자 주최",
+      "암호화폐 네이티브",
+      "즉시 지급",
+      "전용 지갑",
+      "완전 온체인",
+      "네이티브 코인",
+      "은행 불필요",
+      "증명 가능한 공정성",
+      "설계부터 투명",
+      "어디서나 수익"
+    ],
     "how": {
       "tag": "이용 방법",
       "heading": "세 단계로<br></br><em>나만의 추첨</em>을",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ 이미 티켓이 있습니다",
       "buyTicket": "티켓 구매 — ${price}",
       "cannotBuyOwn": "자신의 추첨에는 티켓을 구매할 수 없습니다",
-      "failed": "티켓 구매에 실패했습니다"
+      "failed": "티켓 구매에 실패했습니다",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "구매 확인",
@@ -361,7 +373,9 @@
       "browseLotteries": "추첨 탐색 →",
       "noActive": "진행 중인 티켓이 없습니다",
       "noEnded": "종료된 티켓이 없습니다",
-      "wonPlace": "{place}위에 입상했습니다"
+      "wonPlace": "{place}위에 입상했습니다",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ 상금을 수령했습니다! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "{count}분 전",
     "hoursAgo": "{count}시간 전",
     "daysAgo": "{count}일 전"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

@@ -142,7 +142,18 @@
       "hostTitle": "คุณคือผู้จัด",
       "hostSub": "ไม่ต้องใช้ธนาคาร"
     },
-    "marquee": ["ผู้ใช้เป็นผู้จัด", "คริปโตเนทีฟ", "จ่ายเงินทันที", "กระเป๋าเงินเฉพาะ", "ออนเชนเต็มรูปแบบ", "เหรียญเนทีฟ", "ไม่ต้องใช้ธนาคาร", "ยุติธรรมพิสูจน์ได้", "โปร่งใสตั้งแต่การออกแบบ", "หารายได้ได้ทุกที่"],
+    "marquee": [
+      "ผู้ใช้เป็นผู้จัด",
+      "คริปโตเนทีฟ",
+      "จ่ายเงินทันที",
+      "กระเป๋าเงินเฉพาะ",
+      "ออนเชนเต็มรูปแบบ",
+      "เหรียญเนทีฟ",
+      "ไม่ต้องใช้ธนาคาร",
+      "ยุติธรรมพิสูจน์ได้",
+      "โปร่งใสตั้งแต่การออกแบบ",
+      "หารายได้ได้ทุกที่"
+    ],
     "how": {
       "tag": "วิธีการทำงาน",
       "heading": "สามขั้นตอนสู่<br></br><em>ลอตเตอรีของคุณเอง</em>",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ มีตั๋วอยู่แล้ว",
       "buyTicket": "ซื้อตั๋ว — ${price}",
       "cannotBuyOwn": "คุณไม่สามารถซื้อตั๋วสำหรับลอตเตอรีของตัวเองได้",
-      "failed": "ซื้อตั๋วไม่สำเร็จ"
+      "failed": "ซื้อตั๋วไม่สำเร็จ",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "ยืนยันการซื้อ",
@@ -361,7 +373,9 @@
       "browseLotteries": "เรียกดูลอตเตอรี →",
       "noActive": "ไม่มีตั๋วที่กำลังดำเนินการ",
       "noEnded": "ไม่มีตั๋วที่สิ้นสุดแล้ว",
-      "wonPlace": "คุณชนะอันดับที่ {place}"
+      "wonPlace": "คุณชนะอันดับที่ {place}",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ รับรางวัลแล้ว! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "{count} นาทีที่แล้ว",
     "hoursAgo": "{count} ชั่วโมงที่แล้ว",
     "daysAgo": "{count} วันที่แล้ว"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

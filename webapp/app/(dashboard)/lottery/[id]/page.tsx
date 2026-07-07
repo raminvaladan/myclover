@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
-import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import BuyTicketModal from '@/components/lottery/BuyTicketModal'
 import LottieIcon from '@/components/LottieIcon'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
@@ -75,6 +75,8 @@ interface Lottery {
   category: { name: string; icon: string } | null
   cover_image: string | null
   views: number
+  network?: string
+  token?: string
 }
 
 interface OnChainTx {
@@ -169,8 +171,6 @@ export default function LotteryDetailPage() {
   const tCard = useTranslations('lotteryCard')
   const tStatus = useTranslations('status')
   const tBuy = useTranslations('dashboard.buy')
-  const tConfirm = useTranslations('dashboard.confirmBuy')
-  const tCommon = useTranslations('common')
   const locale = useLocale()
   const intlLocale = locale === 'en' ? 'en-US' : locale
   const STATUS_KEYS = new Set(['active', 'drawing', 'completed', 'cancelled', 'draft', 'closed'])
@@ -183,13 +183,8 @@ export default function LotteryDetailPage() {
   const [hasTicket, setHasTicket] = useState(false)
   const [loading, setLoading] = useState(true)
   const [walletLoading, setWalletLoading] = useState(true)
-  const [buying, setBuying] = useState(false)
   const [buyError, setBuyError] = useState('')
-  const [buySuccess, setBuySuccess] = useState(false)
-  const [confirming, setConfirming] = useState(false) // Phase 3c: payment queued, awaiting on-chain settle
-  const [confirmOpen, setConfirmOpen] = useState(false) // buy-confirm dialog (shows the live coin amount)
-  const [buyQuote, setBuyQuote] = useState<{ amount: number; symbol: string } | null>(null)
-  const [quoteLoading, setQuoteLoading] = useState(false)
+  const [buyModalOpen, setBuyModalOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
@@ -285,90 +280,13 @@ export default function LotteryDetailPage() {
     return () => { alive = false }
   }, [lottery, winners, walletData])
 
-  // open the buy-confirm dialog + fetch the live coin amount ("≈ X TRX"). The purchase itself runs in
-  // handleBuy (the dialog's confirm action) — this just guards + shows what the ticket costs in coin.
-  const requestBuy = () => {
+  // Open the 3-step buy popup (quantity → numbers → price/pay → on-chain receipt). Guards run here; the
+  // modal itself does the reserve → pay → poll and calls onComplete to refresh the lottery on success.
+  const openBuy = () => {
     if (!authUserId) { router.push('/login'); return }
     if (lottery?.creator_id === authUserId) { setBuyError(tBuy('cannotBuyOwn')); return }
     setBuyError('')
-    setConfirmOpen(true)
-    setBuyQuote(null); setQuoteLoading(true)
-    fetch(`/api/lottery/${id}/quote`)
-      .then(r => r.ok ? r.json() : null)
-      .then(q => { if (q && typeof q.native_amount === 'number') setBuyQuote({ amount: q.native_amount, symbol: q.native_symbol }) })
-      .catch(() => {})
-      .finally(() => setQuoteLoading(false))
-  }
-
-  const handleBuy = async () => {
-    if (!authUserId) { router.push('/login'); return }
-    if (lottery?.creator_id === authUserId) {
-      setBuyError(tBuy('cannotBuyOwn'))
-      return
-    }
-    setConfirmOpen(false); setBuyQuote(null)
-    setBuying(true)
-    setBuyError('')
-    try {
-      const res = await fetch(`/api/lottery/${id}/tickets`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.message || t('buyFailed'))
-
-      // Phase 3c: payment runs on the queue. The response is "processing" with a reserved
-      // ticket id — the slot is held; poll until it activates (or is released on failure).
-      const ticketId = data?.ticket?.id
-      if (data?.status === 'processing' && ticketId) {
-        setHasTicket(true)
-        setConfirming(true)
-        void pollTicketStatus(ticketId) // fire-and-forget; don't block the button
-      } else {
-        // back-compat: a fully-synchronous success
-        setBuySuccess(true)
-        setHasTicket(true)
-        setTimeout(() => { setBuySuccess(false); loadLottery() }, 4000)
-      }
-    } catch (e: unknown) {
-      setBuyError((e as Error).message)
-    } finally {
-      setBuying(false)
-    }
-  }
-
-  // Poll a queued ticket payment until it settles (Phase 3c): reserved → active (done) or
-  // gone (released after a payment failure). Times out gracefully — the worker may still
-  // finish, and loadLottery will reflect the final state.
-  const pollTicketStatus = async (ticketId: string) => {
-    const deadline = Date.now() + 90_000
-    // Check quickly at first (settlement is usually ~5–8s), then settle into a steady 2s cadence so the
-    // "Processing…" state clears as soon as the worker finalizes — instead of lagging a fixed 3s behind.
-    let wait = 1000
-    while (Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, wait))
-      wait = 2000
-      try {
-        const r = await fetch(`/api/lottery/ticket/${ticketId}/status`)
-        if (!r.ok) continue
-        const s = await r.json()
-        if (s.status === 'active') {
-          setConfirming(false)
-          setBuySuccess(true)
-          setTimeout(() => { setBuySuccess(false); loadLottery() }, 4000)
-          return
-        }
-        if (s.status === 'gone') {
-          setConfirming(false)
-          setHasTicket(false)
-          setBuyError(t('buyFailed'))
-          return
-        }
-      } catch { /* transient — keep polling */ }
-    }
-    setConfirming(false)
-    loadLottery()
+    setBuyModalOpen(true)
   }
 
   const copyAddr = () => {
@@ -582,7 +500,7 @@ export default function LotteryDetailPage() {
                   </div>
                 </div>
 
-                {/* buy */}
+                {/* buy — opens the 3-step popup (quantity → numbers → pay → receipt) */}
                 {lottery.status === 'active' && (
                   <div className="mt-4">
                     {buyError && (
@@ -591,30 +509,17 @@ export default function LotteryDetailPage() {
                         ⚠️ {buyError}
                       </div>
                     )}
-                    {confirming && (
-                      <div className="rounded-xl px-4 py-3 mb-3 text-sm"
-                        style={{ background: 'rgba(199,146,38,0.08)', border: '1px solid rgba(199,146,38,0.22)', color: '#c79226' }}>
-                        ⏳ {tBuy('processing')}
-                      </div>
-                    )}
-                    {buySuccess && (
-                      <div className="rounded-xl px-4 py-3 mb-3 text-sm"
-                        style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.22)', color: 'var(--success)' }}>
-                        {t('purchaseSuccess')}
-                      </div>
-                    )}
-                    <button onClick={requestBuy} disabled={buying || isOwn || hasTicket}
+                    <button onClick={openBuy} disabled={isOwn}
                       className="w-full py-4 rounded-2xl text-sm font-bold transition-transform hover:-translate-y-0.5"
                       style={{
-                        background: isOwn || hasTicket ? 'var(--bg-input)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)',
-                        color: isOwn || hasTicket ? 'var(--text-secondary)' : '#fff',
-                        border: isOwn || hasTicket ? '1px solid var(--border)' : 'none',
-                        boxShadow: isOwn || hasTicket ? 'none' : '0 8px 24px rgba(28,63,42,0.28)',
-                        cursor: (buying || isOwn || hasTicket) ? 'not-allowed' : 'pointer',
-                        opacity: buying ? 0.7 : 1,
+                        background: isOwn ? 'var(--bg-input)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)',
+                        color: isOwn ? 'var(--text-secondary)' : '#fff',
+                        border: isOwn ? '1px solid var(--border)' : 'none',
+                        boxShadow: isOwn ? 'none' : '0 8px 24px rgba(28,63,42,0.28)',
+                        cursor: isOwn ? 'not-allowed' : 'pointer',
                       }}>
                       <span className="flex items-center justify-center gap-2">
-                        {isOwn ? `🍀 ${tBuy('yourLottery')}` : confirming ? `⏳ ${tBuy('processing')}` : hasTicket ? tBuy('alreadyHave') : buying ? `⏳ ${tBuy('processing')}` : (
+                        {isOwn ? `🍀 ${tBuy('yourLottery')}` : (
                           <>
                             <LottieIcon src={LOTTIE_BUY} style={{ width: 28, height: 28, flexShrink: 0 }} />
                             {tBuy('buyTicket', { price: fmt(lottery.ticket_price) })}
@@ -622,9 +527,9 @@ export default function LotteryDetailPage() {
                         )}
                       </span>
                     </button>
-                    {!isOwn && !hasTicket && (
+                    {!isOwn && (
                       <p className="text-xs text-center mt-2" style={{ color: 'var(--text-secondary)' }}>
-                        {t('requiresFee', { price: fmt(lottery.ticket_price), symbol: nativeSymbol })}
+                        {hasTicket ? tBuy('buyMore') : t('requiresFee', { price: fmt(lottery.ticket_price), symbol: nativeSymbol })}
                       </p>
                     )}
                   </div>
@@ -1030,34 +935,22 @@ export default function LotteryDetailPage() {
         </div>
       )}
 
-      {/* Buy-confirm dialog — shows the $ price + the live coin amount before charging */}
-      <ConfirmDialog
-        open={confirmOpen}
-        title={tConfirm('title')}
-        message={lottery && (
-          <>
-            {tConfirm.rich('message', { price: fmt(lottery.ticket_price), b: (c) => <strong>{c}</strong>, accent: (c) => <strong style={{ color: 'var(--accent)' }}>{c}</strong>, br: () => <br /> })}
-            {/* live coin amount ("≈ X TRX") — best-effort; a spinner while it loads, nothing if the quote failed */}
-            <span style={{ display: 'block', marginTop: 10, fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-              {quoteLoading
-                ? <span className="inline-block w-4 h-4 rounded-full border-2 animate-spin align-middle" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
-                : buyQuote
-                  ? <>≈ {buyQuote.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} {buyQuote.symbol}</>
-                  : null}
-            </span>
-          </>
-        )}
-        confirmLabel={tConfirm('confirm')}
-        cancelLabel={tCommon('cancel')}
-        confirmDisabled={quoteLoading}
-        loading={buying}
-        icon={
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/icons/ticket.png" alt="" width={40} height={40} />
-        }
-        onConfirm={handleBuy}
-        onCancel={() => { setConfirmOpen(false); setBuyQuote(null) }}
-      />
+      {/* 3-step buy popup — reserve (assign numbers) → pay → on-chain ticket receipt (PDF/QR/share) */}
+      {buyModalOpen && lottery && (
+        <BuyTicketModal
+          lottery={{
+            id: lottery.id,
+            title: lottery.title,
+            ticket_price: lottery.ticket_price,
+            ends_at: lottery.ends_at,
+            network: lottery.network,
+            token: lottery.token,
+          }}
+          maxRemaining={lottery.max_tickets ? Math.max(0, lottery.max_tickets - (lottery.tickets_sold || 0)) : null}
+          onClose={() => setBuyModalOpen(false)}
+          onComplete={() => { setHasTicket(true); loadLottery() }}
+        />
+      )}
 
     </div>
   )

@@ -142,7 +142,18 @@
       "hostTitle": "Εσείς είστε ο διοργανωτής",
       "hostSub": "Δεν χρειάζεται τράπεζα"
     },
-    "marquee": ["Διοργανώνεται από χρήστες", "Κρυπτο-εγγενές", "Άμεσες πληρωμές", "Αποκλειστικό πορτοφόλι", "Πλήρως on-chain", "Εγγενές νόμισμα", "Χωρίς τράπεζα", "Αποδεδειγμένα δίκαιο", "Διαφανές εκ σχεδιασμού", "Κερδίστε από παντού"],
+    "marquee": [
+      "Διοργανώνεται από χρήστες",
+      "Κρυπτο-εγγενές",
+      "Άμεσες πληρωμές",
+      "Αποκλειστικό πορτοφόλι",
+      "Πλήρως on-chain",
+      "Εγγενές νόμισμα",
+      "Χωρίς τράπεζα",
+      "Αποδεδειγμένα δίκαιο",
+      "Διαφανές εκ σχεδιασμού",
+      "Κερδίστε από παντού"
+    ],
     "how": {
       "tag": "Πώς λειτουργεί",
       "heading": "Τρία βήματα για το<br></br><em>δικό σας λαχείο</em>",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ Έχετε ήδη λαχνό",
       "buyTicket": "Αγορά λαχνού — ${price}",
       "cannotBuyOwn": "Δεν μπορείτε να αγοράσετε λαχνούς για το δικό σας λαχείο",
-      "failed": "Η αγορά λαχνού απέτυχε"
+      "failed": "Η αγορά λαχνού απέτυχε",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "Επιβεβαίωση αγοράς",
@@ -361,7 +373,9 @@
       "browseLotteries": "Περιήγηση λαχείων →",
       "noActive": "Δεν υπάρχουν ενεργοί λαχνοί",
       "noEnded": "Δεν υπάρχουν λαχνοί που έληξαν",
-      "wonPlace": "Κερδίσατε την {place}η θέση"
+      "wonPlace": "Κερδίσατε την {place}η θέση",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ Το έπαθλο διεκδικήθηκε! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "πριν από {count} λ.",
     "hoursAgo": "πριν από {count} ώ.",
     "daysAgo": "πριν από {count} ημ."
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

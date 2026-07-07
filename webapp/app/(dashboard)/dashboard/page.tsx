@@ -11,6 +11,7 @@ import LottieIcon from '@/components/LottieIcon'
 import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
+import TicketReceiptModal, { type TicketReceiptData } from '@/components/lottery/TicketReceiptModal'
 import ChainSelect from '@/components/wallet/ChainSelect'
 import { networkFromDbValue } from '@/lib/network'
 import {
@@ -33,7 +34,9 @@ interface ChainBalance { network: string; token: number; tokenSymbol: string; to
 // deposits, which aren't always mirrored into the `transactions` ledger.
 interface NativeMovement { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
-interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
+interface TicketTx { tx_hash: string | null; amount: number | null; confirmed_at: string | null; currency: string | null; network: string | null }
+interface UserTicketData { id: string; ticket_number: string; ticket_code?: string; purchased_at: string; transaction?: TicketTx | null; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number; token?: string | null; network?: string | null } }
+const groupTicketCode = (c?: string) => (c || '').replace(/(\d{4})(?=\d)/g, '$1 ')
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
 interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null }
@@ -229,6 +232,8 @@ export default function DashboardPage() {
   const [myWins, setMyWins] = useState<Record<string, { place: number; prize_amount: number }>>({})
   const [ticketsLoaded, setTicketsLoaded] = useState(false)
   const [ticketFilter, setTicketFilter] = useState<'all' | 'active' | 'completed'>('all')
+  const [ticketSearch, setTicketSearch] = useState('')
+  const [ticketReceipt, setTicketReceipt] = useState<TicketReceiptData | null>(null)
   const [pendingClaims, setPendingClaims] = useState<PrizeClaimData[]>([])
   const [claimingId, setClaimingId] = useState<string | null>(null)
   const [myLotteries, setMyLotteries] = useState<MyLottery[]>([])
@@ -392,11 +397,11 @@ export default function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     const [{ data: tickets }, { data: claims }, { data: wins }] = await Promise.all([
-      supabase.from('lottery_tickets').select('id,ticket_number,purchased_at,lottery_id,lotteries(id,title,status,ends_at,ticket_price)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
+      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network),transactions(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
       supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
       supabase.from('lottery_winners').select('lottery_id,place,prize_amount').eq('user_id', user.id),
     ])
-    setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null })) as unknown as UserTicketData[])
+    setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), ticket_code: t.ticket_code != null ? String(t.ticket_code) : undefined, purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null, transaction: t.transactions ? (Array.isArray(t.transactions) ? t.transactions[0] : t.transactions) : null })) as unknown as UserTicketData[])
     setPendingClaims((claims ?? []).map((c: Record<string, unknown>) => ({ id: String(c.id), lottery_id: String(c.lottery_id), prize_amount: Number(c.prize_amount), status: String(c.status), created_at: String(c.created_at), lottery: c.lotteries ? (Array.isArray(c.lotteries) ? c.lotteries[0] : c.lotteries) : { title: '' } })) as unknown as PrizeClaimData[])
     setMyWins(Object.fromEntries((wins ?? []).map((w: Record<string, unknown>) => [String(w.lottery_id), { place: Number(w.place), prize_amount: Number(w.prize_amount) }])))
     setTicketsLoaded(true)
@@ -570,9 +575,39 @@ export default function DashboardPage() {
   const winEntries = Object.values(myWins)
   const wonCount = winEntries.length
   const wonSun = winEntries.reduce((s, w) => s + w.prize_amount, 0)
-  const filteredTickets = myTickets.filter(t =>
-    ticketFilter === 'all' ? true : ticketFilter === 'active' ? isLive(t.lottery?.status) : !isLive(t.lottery?.status),
-  )
+  const ticketQuery = ticketSearch.trim().toLowerCase().replace(/\s+/g, '')
+  const filteredTickets = myTickets.filter(t => {
+    const passFilter = ticketFilter === 'all' ? true : ticketFilter === 'active' ? isLive(t.lottery?.status) : !isLive(t.lottery?.status)
+    if (!passFilter) return false
+    if (!ticketQuery) return true
+    return (t.ticket_code ?? '').includes(ticketQuery)
+      || String(t.ticket_number).includes(ticketQuery)
+      || (t.transaction?.tx_hash ?? '').toLowerCase().includes(ticketQuery)
+  })
+
+  // Open the ticket receipt (PDF / QR / share). Tickets bought together share one on-chain payment, so
+  // group by tx hash → the receipt lists every number from that purchase with the total coin paid.
+  const openTicketReceipt = (tk: UserTicketData) => {
+    const hash = tk.transaction?.tx_hash || null
+    const batch = hash ? myTickets.filter(x => x.transaction?.tx_hash === hash) : [tk]
+    const codes = batch.map(x => x.ticket_code).filter(Boolean) as string[]
+    const tx = tk.transaction
+    const priceUsd = (tk.lottery?.ticket_price ?? 0) / 1_000_000
+    const coinAmount = tx?.amount != null ? tx.amount / 1_000_000 : priceUsd
+    setTicketReceipt({
+      status: hash ? 'success' : 'pending',
+      lotteryTitle: tk.lottery?.title ?? '',
+      ticketCodes: codes.length ? codes : (tk.ticket_code ? [tk.ticket_code] : []),
+      coinAmount,
+      coinSymbol: tk.lottery?.token || tx?.currency || 'TRX',
+      priceUsd,
+      totalUsd: priceUsd * (codes.length || 1),
+      drawAt: tk.lottery?.ends_at ?? null,
+      purchasedAt: tx?.confirmed_at ?? tk.purchased_at,
+      txHash: hash,
+      networkCode: networkFromDbValue(tx?.network ?? tk.lottery?.network ?? null),
+    })
+  }
 
   // ── shared "Buy ticket" footer for lottery cards (Browse + Overview · Discover) ──
   const buyFooter = (l: ActiveLottery) => {
@@ -1196,6 +1231,17 @@ export default function DashboardPage() {
               </div>
             )}
 
+            {/* ── Search (by ticket number or deposit transaction) ── */}
+            {myTickets.length > 0 && (
+              <div className="relative">
+                <input value={ticketSearch} onChange={e => setTicketSearch(e.target.value)}
+                  placeholder={t('tickets.searchPlaceholder')}
+                  className="w-full rounded-xl pl-9 pr-3 py-2.5 text-sm"
+                  style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', outline: 'none' }} />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style={{ opacity: 0.5 }}>🔍</span>
+              </div>
+            )}
+
             {/* ── Filter pills ── */}
             {myTickets.length > 0 && (
               <div className="flex items-center gap-2">
@@ -1281,6 +1327,17 @@ export default function DashboardPage() {
                           <span className="transition-transform group-hover:translate-x-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.4 }}>→</span>
                         </div>
                       </div>
+                      {/* ticket number + downloadable receipt */}
+                      {tk.ticket_code && (
+                        <div className="flex items-center justify-between gap-2 mt-3 pt-3" style={{ borderTop: '1px dashed var(--border)' }}>
+                          <span className="font-mono text-xs font-semibold truncate" style={{ color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>{groupTicketCode(tk.ticket_code)}</span>
+                          <button onClick={e => { e.stopPropagation(); openTicketReceipt(tk) }}
+                            className="text-xs font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1 flex-shrink-0"
+                            style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer' }}>
+                            🧾 {t('tickets.receipt')}
+                          </button>
+                        </div>
+                      )}
                       {/* win banner */}
                       {win && (
                         <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ marginTop: 12, background: 'linear-gradient(90deg, rgba(199,146,38,0.13), rgba(199,146,38,0.02))', border: '1px solid rgba(199,146,38,0.25)' }}>
@@ -1407,6 +1464,7 @@ export default function DashboardPage() {
       )}
 
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+      <TicketReceiptModal receipt={ticketReceipt} onClose={() => setTicketReceipt(null)} />
 
     </div>
   )

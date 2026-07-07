@@ -142,7 +142,18 @@
       "hostTitle": "आप ही आयोजक हैं",
       "hostSub": "किसी बैंक की ज़रूरत नहीं"
     },
-    "marquee": ["उपयोगकर्ता-आयोजित", "क्रिप्टो-नेटिव", "तुरंत भुगतान", "समर्पित वॉलेट", "पूर्णतः ऑन-चेन", "नेटिव सिक्का", "बैंक की ज़रूरत नहीं", "सिद्ध रूप से निष्पक्ष", "डिज़ाइन से पारदर्शी", "कहीं भी कमाएं"],
+    "marquee": [
+      "उपयोगकर्ता-आयोजित",
+      "क्रिप्टो-नेटिव",
+      "तुरंत भुगतान",
+      "समर्पित वॉलेट",
+      "पूर्णतः ऑन-चेन",
+      "नेटिव सिक्का",
+      "बैंक की ज़रूरत नहीं",
+      "सिद्ध रूप से निष्पक्ष",
+      "डिज़ाइन से पारदर्शी",
+      "कहीं भी कमाएं"
+    ],
     "how": {
       "tag": "यह कैसे काम करता है",
       "heading": "तीन चरणों में<br></br><em>आपकी अपनी लॉटरी</em>",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ पहले से टिकट है",
       "buyTicket": "टिकट खरीदें — ${price}",
       "cannotBuyOwn": "आप अपनी ही लॉटरी के लिए टिकट नहीं खरीद सकते",
-      "failed": "टिकट खरीदने में विफल"
+      "failed": "टिकट खरीदने में विफल",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "खरीद की पुष्टि करें",
@@ -361,7 +373,9 @@
       "browseLotteries": "लॉटरी ब्राउज़ करें →",
       "noActive": "कोई सक्रिय टिकट नहीं",
       "noEnded": "कोई समाप्त टिकट नहीं",
-      "wonPlace": "आपने {place} स्थान जीता"
+      "wonPlace": "आपने {place} स्थान जीता",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ इनाम प्राप्त हुआ! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "{count} मिनट पहले",
     "hoursAgo": "{count} घंटे पहले",
     "daysAgo": "{count} दिन पहले"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

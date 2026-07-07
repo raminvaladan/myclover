@@ -142,7 +142,18 @@
       "hostTitle": "Dumneavoastră sunteți gazda",
       "hostSub": "Fără bancă necesară"
     },
-    "marquee": ["Găzduită de utilizatori", "Crypto-nativă", "Plăți instantanee", "Portofel dedicat", "Complet on-chain", "Monedă nativă", "Fără bancă necesară", "Echitate demonstrabilă", "Transparentă prin design", "Câștigați oriunde"],
+    "marquee": [
+      "Găzduită de utilizatori",
+      "Crypto-nativă",
+      "Plăți instantanee",
+      "Portofel dedicat",
+      "Complet on-chain",
+      "Monedă nativă",
+      "Fără bancă necesară",
+      "Echitate demonstrabilă",
+      "Transparentă prin design",
+      "Câștigați oriunde"
+    ],
     "how": {
       "tag": "Cum funcționează",
       "heading": "Trei pași către<br></br><em>propria loterie</em>",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ Aveți deja un bilet",
       "buyTicket": "Cumpărați bilet — ${price}",
       "cannotBuyOwn": "Nu puteți cumpăra bilete pentru propria loterie",
-      "failed": "Cumpărarea biletului a eșuat"
+      "failed": "Cumpărarea biletului a eșuat",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "Confirmați achiziția",
@@ -361,7 +373,9 @@
       "browseLotteries": "Răsfoiți loteriile →",
       "noActive": "Niciun bilet activ",
       "noEnded": "Niciun bilet încheiat",
-      "wonPlace": "Ați câștigat locul {place}"
+      "wonPlace": "Ați câștigat locul {place}",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ Premiu revendicat! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "acum {count} min",
     "hoursAgo": "acum {count} h",
     "daysAgo": "acum {count} z"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

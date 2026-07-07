@@ -142,7 +142,18 @@
       "hostTitle": "Ev sahibi sensin",
       "hostSub": "Bankaya gerek yok"
     },
-    "marquee": ["Kullanıcı ev sahipliğinde", "Kripto-yerel", "Anında ödemeler", "Özel cüzdan", "Tamamen on-chain", "Yerel coin", "Bankaya gerek yok", "Kanıtlanabilir adalet", "Tasarımdan gelen şeffaflık", "Her yerden kazan"],
+    "marquee": [
+      "Kullanıcı ev sahipliğinde",
+      "Kripto-yerel",
+      "Anında ödemeler",
+      "Özel cüzdan",
+      "Tamamen on-chain",
+      "Yerel coin",
+      "Bankaya gerek yok",
+      "Kanıtlanabilir adalet",
+      "Tasarımdan gelen şeffaflık",
+      "Her yerden kazan"
+    ],
     "how": {
       "tag": "Nasıl çalışır",
       "heading": "Kendi <em>çekilişine</em><br></br>üç adım",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ Zaten bir biletin var",
       "buyTicket": "Bilet al — ${price}",
       "cannotBuyOwn": "Kendi çekilişin için bilet alamazsın",
-      "failed": "Bilet alınamadı"
+      "failed": "Bilet alınamadı",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "Alımı onayla",
@@ -361,7 +373,9 @@
       "browseLotteries": "Çekilişlere göz at →",
       "noActive": "Aktif bilet yok",
       "noEnded": "Biten bilet yok",
-      "wonPlace": "{place}. sırada kazandın"
+      "wonPlace": "{place}. sırada kazandın",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ Ödül alındı! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "{count} dk önce",
     "hoursAgo": "{count} sa önce",
     "daysAgo": "{count} g önce"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

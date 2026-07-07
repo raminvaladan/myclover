@@ -94,17 +94,37 @@ public sealed class LotteryReadService(Db db)
             new { userId }, cancellationToken: ct)) ?? "[]";
     }
 
-    // GET /lottery/ticket/:ticketId/status — { status:'gone' } | { status, ticket_number, ticket_code, lottery_id }.
+    // GET /lottery/ticket/:ticketId/status — { status:'gone' } | { status, ticket_number, ticket_code,
+    // lottery_id, + when active: tx_hash, amount (batch total, native smallest), currency, network, confirmed_at }.
+    // The tx fields let the buy popup render the on-chain receipt (QR / PDF) the moment the ticket settles.
     public async Task<object> GetTicketStatusAsync(string userId, string ticketId, CancellationToken ct = default)
     {
         if (!Guid.TryParse(ticketId, out _)) return new { status = "gone" };
         await using var conn = await db.OpenAsync(ct);
         var row = await conn.QuerySingleOrDefaultAsync<TicketStatusRow>(new CommandDefinition(
-            "select status as Status, ticket_number as TicketNumber, ticket_code as TicketCode, lottery_id as LotteryId from lottery_tickets where id = @ticketId::uuid and user_id = @userId::uuid",
+            """
+            select t.status as Status, t.ticket_number as TicketNumber, t.ticket_code as TicketCode, t.lottery_id as LotteryId,
+                   tx.tx_hash as TxHash, tx.amount as Amount, tx.currency as Currency, tx.network as Network, tx.confirmed_at as ConfirmedAt
+            from lottery_tickets t
+            left join transactions tx on tx.id = t.transaction_id
+            where t.id = @ticketId::uuid and t.user_id = @userId::uuid
+            """,
             new { ticketId, userId }, cancellationToken: ct));
         if (row is null) return new { status = "gone" };
-        var phase = row.Status == "active" ? "active" : "processing";
-        return new { status = phase, ticket_number = row.TicketNumber, ticket_code = row.TicketCode, lottery_id = row.LotteryId };
+        if (row.Status != "active")
+            return new { status = "processing", ticket_number = row.TicketNumber, ticket_code = row.TicketCode, lottery_id = row.LotteryId };
+        return new
+        {
+            status = "active",
+            ticket_number = row.TicketNumber,
+            ticket_code = row.TicketCode,
+            lottery_id = row.LotteryId,
+            tx_hash = row.TxHash,
+            amount = row.Amount,          // batch total in native smallest units
+            currency = row.Currency,
+            network = row.Network,
+            confirmed_at = row.ConfirmedAt,
+        };
     }
 
     // POST /lottery/upgrade-to-creator — idempotent promotion → { id, username, role, creator_verified_at }.
@@ -196,5 +216,7 @@ public sealed class LotteryReadService(Db db)
             throw new ForbiddenException("Only creators can perform this action");
     }
 
-    private sealed record TicketStatusRow(string Status, int TicketNumber, string TicketCode, Guid LotteryId);
+    private sealed record TicketStatusRow(
+        string Status, int TicketNumber, string TicketCode, Guid LotteryId,
+        string? TxHash, long? Amount, string? Currency, string? Network, DateTimeOffset? ConfirmedAt);
 }

@@ -265,15 +265,22 @@ public sealed class LotteryWriteService(
         return new { message = "Lottery cancelled" };
     }
 
-    // POST /lottery/:id/tickets (201) → { status:'processing', ticket, tickets, quantity, lottery_wallet, message }.
-    // Conventional-lottery model: a user may buy MANY tickets at once (raising their odds). Atomic BATCH
-    // reserve (money-safe) → fast wallet/balance pre-check → enqueue ONE on-chain payment for the whole batch.
-    // On any pre-payment failure every reserved slot is released (nothing moved on-chain).
-    public async Task<object> BuyTicketAsync(string userId, string lotteryId, string? referralCode, int quantity, CancellationToken ct = default)
+    // Everything the on-chain ticket_payment job needs, gathered once by the reserve step.
+    private sealed record ReserveContext(
+        string UserId, string LotteryId,
+        List<(Guid Id, int Number, string Code)> Tickets,
+        long TicketPriceSun, string LotteryTitle, string LotteryWalletAddress,
+        string Network, string NativeSymbol, int NativeDecimals,
+        Guid UserWalletId, string UserWalletAddress,
+        System.Numerics.BigInteger PerTicketNativeSmallest);
+
+    // Atomic BATCH reserve (money-safe) + fast wallet/balance pre-check. Leaves the tickets in 'reserved'
+    // and returns the full context the payment step needs. On ANY pre-payment failure the reserved slots are
+    // released (nothing moved on-chain) and the error propagates.
+    private async Task<ReserveContext> ReserveCoreAsync(string userId, string lotteryId, int quantity, CancellationToken ct)
     {
         var qty = Math.Clamp(quantity <= 0 ? 1 : quantity, 1, 100);
 
-        // 1) Atomic batch reserve — claims `qty` unique slots + 16-digit codes, or RAISEs (mapped to a 400).
         List<(Guid TicketId, int TicketNumber, string TicketCode, long TicketPrice, string LotteryTitle, string LotteryWalletAddress, Guid LotteryWalletId)> reserved;
         try
         {
@@ -294,90 +301,53 @@ public sealed class LotteryWriteService(
 
         var ticketIds = reserved.Select(r => r.TicketId).ToArray();
         var ticketPriceSun = reserved[0].TicketPrice;          // identical for every ticket in the batch
-        var lotteryTitle = reserved[0].LotteryTitle;
-        var lotteryWalletAddress = reserved[0].LotteryWalletAddress;
-        // ticket_price is micro-USD (USDT≈USD, 6dp) reused as the USD price; the buyer pays the live-rate
-        // NATIVE equivalent at purchase (native-coin-only). The BATCH costs qty × the per-ticket price.
         var perTicketUsd = ticketPriceSun / 1_000_000m;
 
         try
         {
-            // 2) Fast in-request pre-checks (instant common failures; the slow on-chain work is queued).
             (Guid Id, string DepositAddress)? userWallet;
-            string lotteryNetwork;
-            string nativeSymbol;
-            int nativeDecimals;
+            string network, symbol; int decimals;
             await using (var conn = await db.OpenAsync(ct))
             {
-                // The lottery's settlement network + that chain's NATIVE coin/decimals — carried through to
-                // the on-chain payment so it routes to the right chain and prices in the right coin. Resolved
-                // FIRST because the buyer's wallet is looked up ON this network (below).
+                // The lottery's settlement network + that chain's NATIVE coin/decimals. The buyer's wallet is
+                // looked up ON this network (multi-chain: wallets is UNIQUE(user_id, network) → at most one row).
                 var nt = await conn.QuerySingleOrDefaultAsync<(string Network, string Symbol, int Decimals)?>(new CommandDefinition(
                     """
                     select l.network, coalesce(c.native_symbol, l.token), coalesce(c.native_decimals, 6)
                     from lotteries l left join chains c on c.code = l.network
                     where l.id = @lid::uuid
                     """, new { lid = lotteryId }, cancellationToken: ct));
-                lotteryNetwork = nt?.Network ?? "";
-                nativeSymbol = nt?.Symbol ?? "";
-                nativeDecimals = nt?.Decimals ?? 6;
+                network = nt?.Network ?? "";
+                symbol = nt?.Symbol ?? "";
+                decimals = nt?.Decimals ?? 6;
 
-                // The buyer pays from their wallet ON THE LOTTERY'S NETWORK. Since multi-chain, each user
-                // holds one wallet PER network (wallets is UNIQUE(user_id, network)); an unscoped lookup
-                // returns multiple rows for anyone who eager-minted wallets on several chains, and
-                // QuerySingleOrDefault would THROW ("Sequence contains more than one element" → 500). Scope
-                // to the settlement network → at most one row, and it's the correct-chain wallet.
                 userWallet = await conn.QuerySingleOrDefaultAsync<(Guid, string)?>(new CommandDefinition(
                     "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
-                    new { uid = userId, net = lotteryNetwork }, cancellationToken: ct));
+                    new { uid = userId, net = network }, cancellationToken: ct));
             }
             if (userWallet is null)
                 throw new BadRequestException("User wallet not found");
             var (userWalletId, userWalletAddress) = userWallet.Value;
 
-            // Live USD→native conversion for a fast "insufficient funds" pre-check on the BATCH total. The
-            // authoritative amount is recomputed at settlement time in the worker (the rate may drift a little
-            // in between — that is expected). Fail-closed: an oracle outage rejects the buy with a clear error.
-            var perTicketNativeSmallest = await oracle.UsdToNativeSmallestAsync(perTicketUsd, nativeSymbol, nativeDecimals, ct);
+            // Live USD→native for a fast "insufficient funds" pre-check on the BATCH total (the worker recomputes
+            // authoritatively at settlement). Fail-closed: an oracle outage rejects the reserve with a clear error.
+            var perTicketNativeSmallest = await oracle.UsdToNativeSmallestAsync(perTicketUsd, symbol, decimals, ct);
             var totalNativeSmallest = perTicketNativeSmallest * qty;
-            var requiredNative = (double)totalNativeSmallest / Math.Pow(10, nativeDecimals);
+            var requiredNative = (double)totalNativeSmallest / Math.Pow(10, decimals);
 
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, requiredNative, lotteryNetwork, nativeSymbol, ct);
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, requiredNative, network, symbol, ct);
             if (!balance.HasEnoughUsdt)
             {
                 var have = (balance.UsdtBalance ?? 0d).ToString("F4", CultureInfo.InvariantCulture);
                 var need = requiredNative.ToString("F4", CultureInfo.InvariantCulture);
-                throw new BadRequestException($"Insufficient {nativeSymbol}: you have {have}, need {need} {nativeSymbol}");
+                throw new BadRequestException($"Insufficient {symbol}: you have {have}, need {need} {symbol}");
             }
 
-            // 3) Enqueue ONE on-chain payment for the whole batch and return immediately.
-            await queue.EnqueueAsync(new
-            {
-                type = "ticket_payment",
-                ticket_ids = ticketIds.Select(id => id.ToString()).ToArray(),
-                quantity = qty,
-                user_id = userId,
-                lottery_id = lotteryId,
-                ticket_number = reserved[0].TicketNumber,   // first — anchors logs/notifications
-                ticket_price_sun = ticketPriceSun,          // PER-TICKET micro-USD (worker multiplies by qty)
-                lottery_title = lotteryTitle,
-                lottery_wallet_address = lotteryWalletAddress,
-                user_wallet_id = userWalletId.ToString(),
-                user_wallet_address = userWalletAddress,
-                referral_code = referralCode,
-                network = lotteryNetwork,
-                token = nativeSymbol,
-            }, 0, ct);
-
-            return new
-            {
-                status = "processing",
-                ticket = new { id = reserved[0].TicketId.ToString(), ticket_number = reserved[0].TicketNumber, ticket_code = reserved[0].TicketCode },
-                tickets = reserved.Select(r => new { id = r.TicketId.ToString(), ticket_number = r.TicketNumber, ticket_code = r.TicketCode }).ToArray(),
-                quantity = qty,
-                lottery_wallet = lotteryWalletAddress,
-                message = "Payment is being confirmed on-chain. Your ticket activates once it settles.",
-            };
+            return new ReserveContext(
+                userId, lotteryId,
+                reserved.Select(r => (r.TicketId, r.TicketNumber, r.TicketCode)).ToList(),
+                ticketPriceSun, reserved[0].LotteryTitle, reserved[0].LotteryWalletAddress,
+                network, symbol, decimals, userWalletId, userWalletAddress, perTicketNativeSmallest);
         }
         catch (Exception)
         {
@@ -391,6 +361,131 @@ public sealed class LotteryWriteService(
             catch { /* best-effort */ }
             throw;
         }
+    }
+
+    // Enqueue ONE on-chain payment for a reserved batch and return the "processing" envelope the client polls.
+    private async Task<object> EnqueuePaymentAsync(ReserveContext c, string? referralCode, CancellationToken ct)
+    {
+        await queue.EnqueueAsync(new
+        {
+            type = "ticket_payment",
+            ticket_ids = c.Tickets.Select(t => t.Id.ToString()).ToArray(),
+            quantity = c.Tickets.Count,
+            user_id = c.UserId,
+            lottery_id = c.LotteryId,
+            ticket_number = c.Tickets[0].Number,     // first — anchors logs/notifications
+            ticket_price_sun = c.TicketPriceSun,      // PER-TICKET micro-USD (worker multiplies by qty)
+            lottery_title = c.LotteryTitle,
+            lottery_wallet_address = c.LotteryWalletAddress,
+            user_wallet_id = c.UserWalletId.ToString(),
+            user_wallet_address = c.UserWalletAddress,
+            referral_code = referralCode,
+            network = c.Network,
+            token = c.NativeSymbol,
+        }, 0, ct);
+
+        return new
+        {
+            status = "processing",
+            ticket = new { id = c.Tickets[0].Id.ToString(), ticket_number = c.Tickets[0].Number, ticket_code = c.Tickets[0].Code },
+            tickets = c.Tickets.Select(t => new { id = t.Id.ToString(), ticket_number = t.Number, ticket_code = t.Code }).ToArray(),
+            quantity = c.Tickets.Count,
+            lottery_wallet = c.LotteryWalletAddress,
+            message = "Payment is being confirmed on-chain. Your ticket activates once it settles.",
+        };
+    }
+
+    // POST /lottery/:id/tickets (201) — atomic buy (reserve + pay in one call). Kept for API back-compat
+    // (mobile / direct callers). The webapp's 3-step popup uses reserve → pay instead.
+    public async Task<object> BuyTicketAsync(string userId, string lotteryId, string? referralCode, int quantity, CancellationToken ct = default)
+    {
+        var ctx = await ReserveCoreAsync(userId, lotteryId, quantity, ct);
+        return await EnqueuePaymentAsync(ctx, referralCode, ct);
+    }
+
+    // POST /lottery/:id/reserve — STEP 1 of the popup: reserve N tickets (assign their 16-digit numbers) and
+    // return a live price quote, WITHOUT paying. The tickets are held 'reserved' until pay or release.
+    public async Task<object> ReserveTicketsAsync(string userId, string lotteryId, int quantity, CancellationToken ct = default)
+    {
+        var c = await ReserveCoreAsync(userId, lotteryId, quantity, ct);
+        var qty = c.Tickets.Count;
+        var perTicketUsd = c.TicketPriceSun / 1_000_000m;
+        var perTicketNative = (double)c.PerTicketNativeSmallest / Math.Pow(10, c.NativeDecimals);
+        var usdPerNative = await oracle.GetUsdPerNativeAsync(c.NativeSymbol, ct);
+        return new
+        {
+            tickets = c.Tickets.Select(t => new { id = t.Id.ToString(), ticket_number = t.Number, ticket_code = t.Code }).ToArray(),
+            quantity = qty,
+            lottery_wallet = c.LotteryWalletAddress,
+            quote = new
+            {
+                per_ticket_usd = perTicketUsd,
+                total_usd = perTicketUsd * qty,
+                per_ticket_native = perTicketNative,
+                total_native = perTicketNative * qty,
+                native_symbol = c.NativeSymbol,
+                usd_per_native = usdPerNative,
+                network = c.Network,
+            },
+        };
+    }
+
+    // POST /lottery/tickets/pay — STEP 2: pay for a batch of already-reserved tickets. Validates the tickets
+    // are the caller's, still 'reserved', and unpaid, then enqueues the on-chain payment.
+    public async Task<object> PayReservedTicketsAsync(string userId, IReadOnlyList<string> ticketIds, string? referralCode, CancellationToken ct = default)
+    {
+        if (ticketIds is null || ticketIds.Count == 0) throw new BadRequestException("No tickets to pay");
+        var ids = ticketIds.Where(s => Guid.TryParse(s, out _)).ToArray();
+        if (ids.Length == 0) throw new BadRequestException("No valid tickets to pay");
+
+        await using var conn = await db.OpenAsync(ct);
+        var rows = (await conn.QueryAsync<(Guid Id, int Number, string Code, string Status, DateTimeOffset? Attempted, Guid LotteryId)>(new CommandDefinition(
+            "select id, ticket_number, ticket_code, status::text, payment_attempted_at, lottery_id from lottery_tickets where id = any(@ids::uuid[]) and user_id = @uid::uuid",
+            new { ids, uid = userId }, cancellationToken: ct))).ToList();
+        if (rows.Count == 0) throw new BadRequestException("Tickets not found");
+        if (rows.Count != ids.Length) throw new BadRequestException("Some of those tickets are not yours");
+        if (rows.Any(r => r.Status != "reserved" || r.Attempted is not null))
+            throw new BadRequestException("These tickets can no longer be paid — please start over");
+        var lotteryId = rows[0].LotteryId;
+        if (rows.Any(r => r.LotteryId != lotteryId)) throw new BadRequestException("Tickets span multiple lotteries");
+
+        var lot = await conn.QuerySingleOrDefaultAsync<(long Price, string Title, string? Wallet, string Network, string Symbol, int Decimals)?>(new CommandDefinition(
+            """
+            select l.ticket_price, l.title, l.lottery_wallet_address, l.network,
+                   coalesce(c.native_symbol, l.token), coalesce(c.native_decimals, 6)
+            from lotteries l left join chains c on c.code = l.network where l.id = @lid::uuid
+            """, new { lid = lotteryId.ToString() }, cancellationToken: ct));
+        if (lot is null || string.IsNullOrEmpty(lot.Value.Wallet)) throw new BadRequestException("Lottery is not available");
+
+        var userWallet = await conn.QuerySingleOrDefaultAsync<(Guid, string)?>(new CommandDefinition(
+            "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
+            new { uid = userId, net = lot.Value.Network }, cancellationToken: ct));
+        if (userWallet is null) throw new BadRequestException("User wallet not found");
+
+        var perTicketNativeSmallest = await oracle.UsdToNativeSmallestAsync(lot.Value.Price / 1_000_000m, lot.Value.Symbol, lot.Value.Decimals, ct);
+        var ctx = new ReserveContext(
+            userId, lotteryId.ToString(),
+            rows.Select(r => (r.Id, r.Number, r.Code)).ToList(),
+            lot.Value.Price, lot.Value.Title, lot.Value.Wallet!,
+            lot.Value.Network, lot.Value.Symbol, lot.Value.Decimals,
+            userWallet.Value.Item1, userWallet.Value.Item2, perTicketNativeSmallest);
+        return await EnqueuePaymentAsync(ctx, referralCode, ct);
+    }
+
+    // POST /lottery/tickets/release — free reserved-but-unpaid tickets (the popup calls this on cancel/close so
+    // an abandoned reservation doesn't hold a slot). Only the caller's still-'reserved', unattempted rows go.
+    public async Task<object> ReleaseReservedTicketsAsync(string userId, IReadOnlyList<string> ticketIds, CancellationToken ct = default)
+    {
+        var ids = (ticketIds ?? []).Where(s => Guid.TryParse(s, out _)).Select(Guid.Parse).ToArray();
+        if (ids.Length == 0) return new { released = 0 };
+        await using var conn = await db.OpenAsync(ct);
+        var owned = (await conn.QueryAsync<Guid>(new CommandDefinition(
+            "select id from lottery_tickets where id = any(@ids) and user_id = @uid::uuid and status = 'reserved' and payment_attempted_at is null",
+            new { ids, uid = userId }, cancellationToken: ct))).ToArray();
+        if (owned.Length == 0) return new { released = 0 };
+        await conn.ExecuteAsync(new CommandDefinition(
+            "select release_lottery_tickets(@ids)", new { ids = owned }, cancellationToken: ct));
+        return new { released = owned.Length };
     }
 
     // GET /lottery/:id/quote — live USD→native quote for the ticket price (native-coin-only display). Public

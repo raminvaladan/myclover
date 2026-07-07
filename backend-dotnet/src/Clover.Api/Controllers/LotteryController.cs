@@ -105,6 +105,24 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     public async Task<IActionResult> BuyTicket(string id, [FromBody] BuyTicketDto? dto, CancellationToken ct)
         => StatusCode(201, await write.BuyTicketAsync(User.RequireUserId(), id, dto?.ReferralCode, dto?.Quantity ?? 1, ct));
 
+    // POST /lottery/:id/reserve — 3-step popup STEP 1: reserve N tickets (assign 16-digit numbers) + return a
+    // live price quote, WITHOUT paying. Held 'reserved' until pay/release. Rate-limited per user (money path).
+    [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
+    [HttpPost("{id}/reserve")]
+    public async Task<IActionResult> ReserveTickets(string id, [FromBody] ReserveTicketsDto? dto, CancellationToken ct)
+        => Ok(await write.ReserveTicketsAsync(User.RequireUserId(), id, dto?.Quantity ?? 1, ct));
+
+    // POST /lottery/tickets/pay — STEP 2: pay for already-reserved tickets → { status:'processing', tickets }.
+    [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
+    [HttpPost("tickets/pay")]
+    public async Task<IActionResult> PayReservedTickets([FromBody] PayReservedTicketsDto? dto, CancellationToken ct)
+        => Ok(await write.PayReservedTicketsAsync(User.RequireUserId(), dto?.TicketIds ?? [], dto?.ReferralCode, ct));
+
+    // POST /lottery/tickets/release — free reserved-but-unpaid tickets (popup cancel/close).
+    [HttpPost("tickets/release")]
+    public async Task<IActionResult> ReleaseReservedTickets([FromBody] PayReservedTicketsDto? dto, CancellationToken ct)
+        => Ok(await write.ReleaseReservedTicketsAsync(User.RequireUserId(), dto?.TicketIds ?? [], ct));
+
     // POST /lottery/creator/step1 (201) — create a draft lottery (JWT + CreatorGuard).
     [HttpPost("creator/step1")]
     public async Task<IActionResult> CreateStep1([FromBody] CreateLotteryStep1Dto dto, CancellationToken ct)
@@ -247,6 +265,19 @@ public sealed class BuyTicketDto
 {
     [JsonPropertyName("referral_code")] public string? ReferralCode { get; set; }
     [JsonPropertyName("quantity")] public int? Quantity { get; set; }
+}
+
+/// <summary>POST /lottery/:id/reserve body — how many tickets to reserve (default 1).</summary>
+public sealed class ReserveTicketsDto
+{
+    [JsonPropertyName("quantity")] public int? Quantity { get; set; }
+}
+
+/// <summary>POST /lottery/tickets/pay | /release body — the reserved ticket ids (+ optional referral on pay).</summary>
+public sealed class PayReservedTicketsDto
+{
+    [JsonPropertyName("ticket_ids")] public List<string>? TicketIds { get; set; }
+    [JsonPropertyName("referral_code")] public string? ReferralCode { get; set; }
 }
 
 /// <summary>POST /lottery/creator/step1 body — basic draft info (title required, rest optional).</summary>

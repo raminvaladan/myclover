@@ -142,7 +142,18 @@
       "hostTitle": "Вие сте организаторът",
       "hostSub": "Без нужда от банка"
     },
-    "marquee": ["Организирано от потребители", "Крипто-нативно", "Мигновени изплащания", "Собствен портфейл", "Изцяло on-chain", "Нативна монета", "Без нужда от банка", "Доказуемо честно", "Прозрачно по дизайн", "Печелете навсякъде"],
+    "marquee": [
+      "Организирано от потребители",
+      "Крипто-нативно",
+      "Мигновени изплащания",
+      "Собствен портфейл",
+      "Изцяло on-chain",
+      "Нативна монета",
+      "Без нужда от банка",
+      "Доказуемо честно",
+      "Прозрачно по дизайн",
+      "Печелете навсякъде"
+    ],
     "how": {
       "tag": "Как работи",
       "heading": "Три стъпки до<br></br>Вашата <em>собствена лотария</em>",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ Вече имате билет",
       "buyTicket": "Купете билет — ${price}",
       "cannotBuyOwn": "Не можете да купувате билети за собствената си лотария",
-      "failed": "Неуспешна покупка на билет"
+      "failed": "Неуспешна покупка на билет",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "Потвърдете покупката",
@@ -361,7 +373,9 @@
       "browseLotteries": "Разгледайте лотарии →",
       "noActive": "Няма активни билети",
       "noEnded": "Няма приключили билети",
-      "wonPlace": "Спечелихте {place}-то място"
+      "wonPlace": "Спечелихте {place}-то място",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ Наградата е получена! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "преди {count} мин",
     "hoursAgo": "преди {count} ч",
     "daysAgo": "преди {count} д"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

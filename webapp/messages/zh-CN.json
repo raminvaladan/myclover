@@ -142,7 +142,18 @@
       "hostTitle": "您就是主办方",
       "hostSub": "无需银行"
     },
-    "marquee": ["用户举办", "加密原生", "即时派奖", "专属钱包", "完全链上", "原生币", "无需银行", "可证明公平", "透明设计", "随处赚取"],
+    "marquee": [
+      "用户举办",
+      "加密原生",
+      "即时派奖",
+      "专属钱包",
+      "完全链上",
+      "原生币",
+      "无需银行",
+      "可证明公平",
+      "透明设计",
+      "随处赚取"
+    ],
     "how": {
       "tag": "运作方式",
       "heading": "三步打造<br></br>您的<em>专属抽奖</em>",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ 已拥有彩票",
       "buyTicket": "购买彩票 — ${price}",
       "cannotBuyOwn": "您不能为自己的抽奖购买彩票",
-      "failed": "购买彩票失败"
+      "failed": "购买彩票失败",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "确认购买",
@@ -361,7 +373,9 @@
       "browseLotteries": "浏览抽奖 →",
       "noActive": "没有进行中的彩票",
       "noEnded": "没有已结束的彩票",
-      "wonPlace": "您赢得了第 {place} 名"
+      "wonPlace": "您赢得了第 {place} 名",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ 奖金已领取！TX：{hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "{count} 分钟前",
     "hoursAgo": "{count} 小时前",
     "daysAgo": "{count} 天前"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }

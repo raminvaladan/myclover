@@ -142,7 +142,18 @@
       "hostTitle": "Você é o anfitrião",
       "hostSub": "Sem banco"
     },
-    "marquee": ["Alojada por utilizadores", "Cripto-nativa", "Pagamentos instantâneos", "Carteira dedicada", "Totalmente on-chain", "Moeda nativa", "Sem banco", "Comprovadamente justa", "Transparente por conceção", "Ganhe em qualquer lado"],
+    "marquee": [
+      "Alojada por utilizadores",
+      "Cripto-nativa",
+      "Pagamentos instantâneos",
+      "Carteira dedicada",
+      "Totalmente on-chain",
+      "Moeda nativa",
+      "Sem banco",
+      "Comprovadamente justa",
+      "Transparente por conceção",
+      "Ganhe em qualquer lado"
+    ],
     "how": {
       "tag": "Como funciona",
       "heading": "Três passos para<br></br>a sua <em>própria lotaria</em>",
@@ -289,7 +300,8 @@
       "alreadyHave": "✓ Já tem um bilhete",
       "buyTicket": "Comprar bilhete — ${price}",
       "cannotBuyOwn": "Não pode comprar bilhetes para a sua própria lotaria",
-      "failed": "Falha ao comprar o bilhete"
+      "failed": "Falha ao comprar o bilhete",
+      "buyMore": "Buy more to boost your odds"
     },
     "confirmBuy": {
       "title": "Confirmar compra",
@@ -361,7 +373,9 @@
       "browseLotteries": "Explorar lotarias →",
       "noActive": "Nenhum bilhete ativo",
       "noEnded": "Nenhum bilhete terminado",
-      "wonPlace": "Ganhou o {place} lugar"
+      "wonPlace": "Ganhou o {place} lugar",
+      "searchPlaceholder": "Search by ticket number or transaction",
+      "receipt": "Receipt"
     },
     "claim": {
       "success": "✓ Prémio resgatado! TX: {hash}…",
@@ -821,5 +835,42 @@
     "minutesAgo": "há {count} min",
     "hoursAgo": "há {count} h",
     "daysAgo": "há {count} d"
+  },
+  "buyTicket": {
+    "title": "Buy tickets",
+    "close": "Close",
+    "back": "Back",
+    "steps": {
+      "numbers": "Number",
+      "price": "Pay",
+      "receipt": "Receipt"
+    },
+    "quantityLabel": "How many tickets?",
+    "perTicket": "{price} each",
+    "moreChances": "more tickets, more chances",
+    "ticketOne": "ticket",
+    "ticketMany": "tickets",
+    "remaining": "Only {n} left",
+    "estTotal": "Estimated total",
+    "getNumbers": "Get my number(s)",
+    "reserving": "Reserving…",
+    "numbersTitleOne": "Your ticket number",
+    "numbersTitleMany": "Your {n} ticket numbers",
+    "numbersHint": "These are held for you — pay to lock them in.",
+    "continue": "Continue",
+    "priceTitle": "Price & payment",
+    "perTicketRow": "Per ticket",
+    "quantityRow": "Quantity",
+    "total": "Total",
+    "rateNote": "The coin rate may change slightly at payment.",
+    "payNow": "Pay {amount} {symbol}",
+    "paying": "Processing…",
+    "processingTitle": "Confirming on-chain…",
+    "processingHint": "This usually takes a few seconds.",
+    "errorTitle": "Something went wrong",
+    "errors": {
+      "failed": "The payment could not be completed.",
+      "timeout": "Still confirming — check your tickets in a moment."
+    }
   }
 }
