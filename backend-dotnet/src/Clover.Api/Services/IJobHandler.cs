@@ -30,6 +30,20 @@ public sealed class DrawJobHandler(DrawService draws) : IJobHandler
     }
 }
 
+/// <summary>Handles <c>refund_execute</c> — delegates to the (idempotent) <see cref="RefundService"/>.</summary>
+public sealed class RefundJobHandler(RefundService refunds) : IJobHandler
+{
+    public string JobType => "refund_execute";
+
+    public async Task HandleAsync(QueueMessage msg, CancellationToken ct)
+    {
+        var lotteryId = msg.Str("lottery_id");
+        if (string.IsNullOrEmpty(lotteryId)) throw new InvalidOperationException("refund_execute job missing lottery_id");
+        // EnqueueRefundAsync already won the atomic claim before queuing → the worker must not re-claim.
+        await refunds.ExecuteRefundAsync(lotteryId, alreadyClaimed: true, ct);
+    }
+}
+
 /// <summary>Handles <c>healthcheck</c> — a no-op liveness probe (the consumer logs the ✓).</summary>
 public sealed class HealthcheckJobHandler : IJobHandler
 {

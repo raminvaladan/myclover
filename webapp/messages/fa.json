@@ -44,6 +44,8 @@
   "status": {
     "active": "فعال",
     "drawing": "در حال قرعه‌کشی",
+    "refunding": "در حال بازپرداخت",
+    "refunded": "بازپرداخت‌شده",
     "completed": "تکمیل شده",
     "cancelled": "لغو شده",
     "draft": "پیش‌نویس",

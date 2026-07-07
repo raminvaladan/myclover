@@ -1,7 +1,7 @@
 export type UserRole = 'user' | 'creator' | 'admin'
 export type UserStatus = 'active' | 'suspended' | 'banned'
 export type LotteryType = 'time_based' | 'target_based'
-export type LotteryStatus = 'draft' | 'active' | 'drawing' | 'completed' | 'cancelled' | 'refunded'
+export type LotteryStatus = 'draft' | 'active' | 'drawing' | 'refunding' | 'completed' | 'cancelled' | 'refunded'
 export type TxType = 'deposit' | 'withdrawal' | 'ticket_purchase' | 'prize_payout' | 'refund'
 export type TxStatus = 'pending' | 'confirmed' | 'failed'
 

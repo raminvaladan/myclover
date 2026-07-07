@@ -44,6 +44,8 @@
   "status": {
     "active": "진행 중",
     "drawing": "추첨 중",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "완료됨",
     "cancelled": "취소됨",
     "draft": "초안",

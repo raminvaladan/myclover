@@ -6,11 +6,15 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Clover.Worker.Schedulers;
 
 /// <summary>
-/// Port of NestJS <c>LotteryScheduler</c> — every 60s enqueues draws for (a) active lotteries past
-/// their end time and (b) lotteries stuck in <c>drawing</c> (crash recovery). <c>EnqueueDrawAsync</c>
-/// is atomic + idempotent (it wins the claim and queues a durable pgmq job that survives restarts;
-/// <c>claim_lottery_for_draw</c> only re-claims a STALE <c>drawing</c>, so a genuinely in-flight draw is
-/// left alone — no duplicate work).
+/// Every 60s enqueues lottery SETTLEMENT — draws and (Phase 5) refunds:
+///  • time_based past its end time → draw;
+///  • target_based that hit <c>total_collected ≥ target_amount</c> → draw (safety net for the immediate
+///    draw-on-hit the ticket handler fires);
+///  • target_based past its deadline WITHOUT hitting the target → refund all buyers;
+///  • stuck <c>drawing</c> / <c>refunding</c> → re-enter that path (crash recovery).
+/// Both <c>EnqueueDrawAsync</c> and <c>EnqueueRefundAsync</c> are atomic + idempotent (they win a claim and
+/// queue a durable pgmq job that survives restarts; the claim only re-takes a STALE in-flight row, so a
+/// genuinely running settlement is left alone — no duplicate work).
 /// </summary>
 public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILogger<LotteryDrawScheduler> logger)
     : IntervalService(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(2), logger)
@@ -20,36 +24,62 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<Db>();
         var draws = scope.ServiceProvider.GetRequiredService<DrawService>();
+        var refunds = scope.ServiceProvider.GetRequiredService<RefundService>();
 
-        List<(Guid Id, string Title, string Status)> candidates;
+        List<Candidate> candidates;
         await using (var conn = await db.OpenAsync(ct))
         {
-            candidates = (await conn.QueryAsync<(Guid, string, string)>(new CommandDefinition(
+            candidates = (await conn.QueryAsync<Candidate>(new CommandDefinition(
                 """
-                select id, title, status::text from lotteries
-                where status = 'active'::lottery_status and ends_at <= now()
-                union all
-                select id, title, status::text from lotteries where status = 'drawing'::lottery_status
+                select id as Id, title as Title, status::text as Status, type::text as Type,
+                       total_collected as TotalCollected, coalesce(target_amount, 0) as TargetAmount
+                from lotteries
+                where status = 'drawing'::lottery_status
+                   or status = 'refunding'::lottery_status
+                   or (status = 'active'::lottery_status and (
+                         (type = 'time_based'::lottery_type and ends_at <= now())
+                         or (type = 'target_based'::lottery_type and (
+                               (target_amount is not null and total_collected >= target_amount)
+                               or (ends_at is not null and ends_at <= now())
+                         ))
+                   ))
                 """, cancellationToken: ct))).ToList();
         }
         if (candidates.Count == 0) return;
 
-        var queued = 0;
-        foreach (var (id, title, status) in candidates)
+        int drawsQueued = 0, refundsQueued = 0;
+        foreach (var c in candidates)
         {
             try
             {
-                if (await draws.EnqueueDrawAsync(id.ToString(), ct))
+                // Refund a target-based lottery that ran out of time WITHOUT hitting its target, or one stuck
+                // mid-refund (recovery). Everything else settles by drawing (time-based end, target hit, or a
+                // stuck draw). Hitting the target always wins over the deadline → draw, not refund.
+                var refund = c.Status == "refunding"
+                    || (c.Status == "active" && c.Type == "target_based" && c.TargetAmount > 0 && c.TotalCollected < c.TargetAmount);
+
+                if (refund)
                 {
-                    queued++;
-                    logger.LogInformation("Queued draw for \"{Title}\" (was {Status})", title, status);
+                    if (await refunds.EnqueueRefundAsync(c.Id.ToString(), ct))
+                    {
+                        refundsQueued++;
+                        logger.LogInformation("Queued refund for \"{Title}\" (target missed / recovery)", c.Title);
+                    }
+                }
+                else if (await draws.EnqueueDrawAsync(c.Id.ToString(), ct))
+                {
+                    drawsQueued++;
+                    logger.LogInformation("Queued draw for \"{Title}\" (was {Status})", c.Title, c.Status);
                 }
             }
             catch (Exception e)
             {
-                logger.LogError("Failed to enqueue draw for {Id}: {Message}", id, e.Message);
+                logger.LogError("Failed to enqueue settlement for {Id}: {Message}", c.Id, e.Message);
             }
         }
-        if (queued > 0) logger.LogInformation("Enqueued {N} draw(s) this tick", queued);
+        if (drawsQueued > 0 || refundsQueued > 0)
+            logger.LogInformation("Enqueued {D} draw(s) + {R} refund(s) this tick", drawsQueued, refundsQueued);
     }
+
+    private sealed record Candidate(Guid Id, string Title, string Status, string Type, long TotalCollected, long TargetAmount);
 }

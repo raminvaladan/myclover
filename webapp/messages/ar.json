@@ -44,6 +44,8 @@
   "status": {
     "active": "نشط",
     "drawing": "قيد السحب",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "مكتمل",
     "cancelled": "ملغى",
     "draft": "مسودة",

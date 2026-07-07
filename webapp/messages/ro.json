@@ -44,6 +44,8 @@
   "status": {
     "active": "Activă",
     "drawing": "În extragere",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Finalizată",
     "cancelled": "Anulată",
     "draft": "Ciornă",

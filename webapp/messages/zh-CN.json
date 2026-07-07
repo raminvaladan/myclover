@@ -44,6 +44,8 @@
   "status": {
     "active": "进行中",
     "drawing": "开奖中",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "已完成",
     "cancelled": "已取消",
     "draft": "草稿",

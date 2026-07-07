@@ -44,6 +44,8 @@
   "status": {
     "active": "Activa",
     "drawing": "En sorteo",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Completada",
     "cancelled": "Cancelada",
     "draft": "Borrador",

@@ -44,6 +44,8 @@
   "status": {
     "active": "Aktif",
     "drawing": "Çekiliyor",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Tamamlandı",
     "cancelled": "İptal edildi",
     "draft": "Taslak",

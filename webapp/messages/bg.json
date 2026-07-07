@@ -44,6 +44,8 @@
   "status": {
     "active": "Активна",
     "drawing": "Тегли се",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Завършена",
     "cancelled": "Отменена",
     "draft": "Чернова",

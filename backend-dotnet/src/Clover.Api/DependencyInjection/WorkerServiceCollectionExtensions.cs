@@ -42,12 +42,14 @@ public static class WorkerServiceCollectionExtensions
         services.AddScoped<QueueClient>();
         services.AddScoped<AlertsService>();
         services.AddScoped<DrawService>();
+        services.AddScoped<RefundService>();
         services.AddScoped<AdminFinanceService>();
 
         // pgmq job handlers (resolved as IEnumerable<IJobHandler> by the consumer).
         services.AddScoped<IJobHandler, TicketPaymentHandler>();
         services.AddScoped<IJobHandler, SubscriptionPaymentHandler>();
         services.AddScoped<IJobHandler, DrawJobHandler>();
+        services.AddScoped<IJobHandler, RefundJobHandler>();
         services.AddScoped<IJobHandler, HealthcheckJobHandler>();
 
         return services;

@@ -44,6 +44,8 @@
   "status": {
     "active": "進行中",
     "drawing": "抽選中",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "完了",
     "cancelled": "キャンセル済み",
     "draft": "下書き",

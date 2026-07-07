@@ -44,6 +44,8 @@
   "status": {
     "active": "Attiva",
     "drawing": "Estrazione in corso",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Completata",
     "cancelled": "Annullata",
     "draft": "Bozza",

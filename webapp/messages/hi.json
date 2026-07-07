@@ -44,6 +44,8 @@
   "status": {
     "active": "सक्रिय",
     "drawing": "ड्रॉ हो रहा है",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "पूर्ण",
     "cancelled": "रद्द",
     "draft": "ड्राफ़्ट",

@@ -44,6 +44,8 @@
   "status": {
     "active": "Ενεργό",
     "drawing": "Σε κλήρωση",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Ολοκληρώθηκε",
     "cancelled": "Ακυρώθηκε",
     "draft": "Πρόχειρο",

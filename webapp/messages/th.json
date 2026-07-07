@@ -44,6 +44,8 @@
   "status": {
     "active": "กำลังดำเนินการ",
     "drawing": "กำลังจับรางวัล",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "เสร็จสิ้น",
     "cancelled": "ยกเลิกแล้ว",
     "draft": "ฉบับร่าง",

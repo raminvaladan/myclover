@@ -44,6 +44,8 @@
   "status": {
     "active": "Active",
     "drawing": "Tirage en cours",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Terminée",
     "cancelled": "Annulée",
     "draft": "Brouillon",

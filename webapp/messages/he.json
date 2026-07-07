@@ -44,6 +44,8 @@
   "status": {
     "active": "פעיל",
     "drawing": "בהגרלה",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "הושלם",
     "cancelled": "בוטל",
     "draft": "טיוטה",

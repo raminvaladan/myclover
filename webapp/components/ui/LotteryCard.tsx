@@ -114,7 +114,8 @@ export default function LotteryCard(props: LotteryCardProps) {
 
   const target = endsAt ? new Date(endsAt).getTime() : 0
   const parts = diffToParts(target, now)
-  const isClosed = status === 'completed' || status === 'closed' || status === 'cancelled' || parts.ended
+  const isClosed = status === 'completed' || status === 'closed' || status === 'cancelled'
+    || status === 'refunding' || status === 'refunded' || parts.ended
   const isTimeBased = type === 'time_based'
 
   const statusStyle: Record<string, { bg: string; fg: string; bd: string }> = {
@@ -123,9 +124,11 @@ export default function LotteryCard(props: LotteryCardProps) {
     completed: { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)' },
     closed:    { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)' },
     cancelled: { bg: 'rgba(192,73,47,0.12)',  fg: 'var(--error)',   bd: 'rgba(192,73,47,0.3)' },
+    refunding: { bg: 'rgba(199,146,38,0.12)', fg: 'var(--gold)',    bd: 'rgba(199,146,38,0.3)' },
+    refunded:  { bg: 'rgba(106,101,88,0.12)', fg: 'var(--text-secondary)', bd: 'var(--border)' },
   }
   const st = statusStyle[status] ?? statusStyle.active
-  const statusLabel = ['active', 'draft', 'completed', 'closed', 'cancelled', 'drawing'].includes(status) ? tStatus(status) : status
+  const statusLabel = ['active', 'draft', 'completed', 'closed', 'cancelled', 'drawing', 'refunding', 'refunded'].includes(status) ? tStatus(status) : status
 
   return (
     <div

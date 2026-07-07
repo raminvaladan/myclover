@@ -44,6 +44,8 @@
   "status": {
     "active": "Активна",
     "drawing": "Розыгрыш",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Завершена",
     "cancelled": "Отменена",
     "draft": "Черновик",

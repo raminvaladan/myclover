@@ -44,6 +44,8 @@
   "status": {
     "active": "Активна",
     "drawing": "Розіграш",
+    "refunding": "Refunding",
+    "refunded": "Refunded",
     "completed": "Завершена",
     "cancelled": "Скасована",
     "draft": "Чернетка",
