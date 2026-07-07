@@ -252,14 +252,15 @@ public sealed class DrawService(
 
             winnerUserIds.Add(winner.UserId); // a drawn winner is final regardless of payout outcome
 
-            // NestJS uses .single(), which yields null on 0 OR >1 rows → the graceful "no active wallet"
-            // path. Dapper's QuerySingleOrDefault would THROW on >1 (a user with an active wallet on both
-            // networks is legal — wallets is only UNIQUE(user_id, network)) and abort the whole draw, so
-            // resolve the count ourselves and treat "not exactly one" as no wallet (a pending claim).
-            var winnerWallets = (await conn.QueryAsync<(Guid Id, string DepositAddress)>(new CommandDefinition(
-                "select id, deposit_address from wallets where user_id = @uid::uuid and is_active = true",
-                new { uid = winner.UserId }, cancellationToken: ct))).ToList();
-            (Guid Id, string DepositAddress)? winnerWallet = winnerWallets.Count == 1 ? winnerWallets[0] : null;
+            // The prize settles in the lottery's native coin, so pay the winner's wallet ON THE LOTTERY'S
+            // NETWORK. Multi-chain: a user holds one wallet per network (wallets is UNIQUE(user_id, network)),
+            // so scope by network → at most one row. An UNSCOPED lookup returns several rows for a multi-chain
+            // winner: QuerySingleOrDefault would THROW and abort the draw, and the old count==1 fallback wrongly
+            // treated such winners as "no wallet". No wallet on this chain → null → a pending claim (they can
+            // claim later, which pays the correct-chain wallet).
+            var winnerWallet = await conn.QuerySingleOrDefaultAsync<(Guid Id, string DepositAddress)?>(new CommandDefinition(
+                "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
+                new { uid = winner.UserId, net = lottery.Network }, cancellationToken: ct));
 
             if (winnerWallet is null)
             {
@@ -326,9 +327,11 @@ public sealed class DrawService(
         // ── creator fee ──
         try
         {
+            // Creator fee → the creator's wallet ON THE LOTTERY'S NETWORK (multi-chain: one wallet per
+            // network; an unscoped QuerySingleOrDefault THROWS for a creator with wallets on several chains).
             var cw = await conn.QuerySingleOrDefaultAsync<(Guid Id, string DepositAddress)?>(new CommandDefinition(
-                "select id, deposit_address from wallets where user_id = @uid::uuid and is_active = true",
-                new { uid = lottery.CreatorId.ToString() }, cancellationToken: ct));
+                "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
+                new { uid = lottery.CreatorId.ToString(), net = lottery.Network }, cancellationToken: ct));
             if (cw is not null)
             {
                 await PayRecipientAsync(conn, new PayOpts(

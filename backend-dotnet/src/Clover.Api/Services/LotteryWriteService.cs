@@ -303,11 +303,9 @@ public sealed class LotteryWriteService(
             int nativeDecimals;
             await using (var conn = await db.OpenAsync(ct))
             {
-                userWallet = await conn.QuerySingleOrDefaultAsync<(Guid, string)?>(new CommandDefinition(
-                    "select id, deposit_address from wallets where user_id = @uid::uuid and is_active = true",
-                    new { uid = userId }, cancellationToken: ct));
                 // The lottery's settlement network + that chain's NATIVE coin/decimals — carried through to
-                // the on-chain payment so it routes to the right chain and prices in the right coin.
+                // the on-chain payment so it routes to the right chain and prices in the right coin. Resolved
+                // FIRST because the buyer's wallet is looked up ON this network (below).
                 var nt = await conn.QuerySingleOrDefaultAsync<(string Network, string Symbol, int Decimals)?>(new CommandDefinition(
                     """
                     select l.network, coalesce(c.native_symbol, l.token), coalesce(c.native_decimals, 6)
@@ -317,6 +315,15 @@ public sealed class LotteryWriteService(
                 lotteryNetwork = nt?.Network ?? "";
                 nativeSymbol = nt?.Symbol ?? "";
                 nativeDecimals = nt?.Decimals ?? 6;
+
+                // The buyer pays from their wallet ON THE LOTTERY'S NETWORK. Since multi-chain, each user
+                // holds one wallet PER network (wallets is UNIQUE(user_id, network)); an unscoped lookup
+                // returns multiple rows for anyone who eager-minted wallets on several chains, and
+                // QuerySingleOrDefault would THROW ("Sequence contains more than one element" → 500). Scope
+                // to the settlement network → at most one row, and it's the correct-chain wallet.
+                userWallet = await conn.QuerySingleOrDefaultAsync<(Guid, string)?>(new CommandDefinition(
+                    "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
+                    new { uid = userId, net = lotteryNetwork }, cancellationToken: ct));
             }
             if (userWallet is null)
                 throw new BadRequestException("User wallet not found");
