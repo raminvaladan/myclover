@@ -29,6 +29,9 @@ interface Wallet { deposit_address: string; network: string }
 // mirror the primary (first) one, kept for the aggregate total, the breakdown and withdraw.
 interface TokenBalance { symbol: string; amount: number }
 interface ChainBalance { network: string; token: number; tokenSymbol: string; tokens: TokenBalance[]; native: number; nativeSymbol: string }
+// A raw on-chain native movement (from the Go deposit monitor) — the source of truth for native
+// deposits, which aren't always mirrored into the `transactions` ledger.
+interface NativeMovement { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
@@ -220,6 +223,8 @@ export default function DashboardPage() {
   // wired yet) — skip them so we don't re-POST /api/wallet on every dashboard load.
   const deadNetworksRef = useRef<Set<string>>(new Set())
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  // On-chain native movements for the active TRON wallet (deposits etc. that the DB ledger may lack).
+  const [nativeFeed, setNativeFeed] = useState<NativeMovement[]>([])
   const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
   const [myWins, setMyWins] = useState<Record<string, { place: number; prize_amount: number }>>({})
   const [ticketsLoaded, setTicketsLoaded] = useState(false)
@@ -333,6 +338,11 @@ export default function DashboardPage() {
     setTxChain(prev => prev || defaultNet)
 
     loadBalances(ws, chainList, tokenList)
+    // Native deposits aren't always written to the `transactions` ledger, so read the active TRON
+    // wallet's on-chain movements directly — these get merged into the activity feed below.
+    const tronW = ws.find(w => w.network === activeNetDb) ?? ws.find(w => chainList.find(c => c.code === w.network)?.family === 'tron')
+    if (tronW) fetch(`/api/trx-transactions?address=${tronW.deposit_address}`).then(r => r.json()).then(d => setNativeFeed(d.data ?? [])).catch(() => {})
+    else setNativeFeed([])
     setLoading(false)
   }, [router, loadBalances])
 
@@ -348,9 +358,13 @@ export default function DashboardPage() {
         // A new tx (deposit / prize / purchase / withdrawal) changes the balance — pull a
         // FRESH on-chain balance immediately (bypassing the cache) so a user waiting for
         // e.g. a deposit to land never sees a stale number. Refresh every chain wallet's
-        // balance (cheap — one per network).
+        // balance (cheap — one per network) + the TRON on-chain feed (native deposits).
         const ws = walletsRef.current
-        if (ws.length) loadBalances(ws, chainsRef.current, tokensRef.current, true)
+        if (ws.length) {
+          loadBalances(ws, chainsRef.current, tokensRef.current, true)
+          const tronW = ws.find(w => chainsRef.current.find(c => c.code === w.network)?.family === 'tron')
+          if (tronW) fetch(`/api/trx-transactions?address=${tronW.deposit_address}&refresh=1`).then(r => r.json()).then(d => setNativeFeed(d.data ?? [])).catch(() => {})
+        }
       }).subscribe()
     return () => { supabase.removeChannel(ch2) }
   }, [authUserId, loadBalances])
@@ -445,15 +459,42 @@ export default function DashboardPage() {
   const depositTokens = settlementTokens(tokens, depositChain)
   const depositTokenLabel = depositTokens.map(t => t.symbol).join(' / ') || depositMeta?.native_symbol || ''
   // The wallet dropdowns (hero, deposit, Transactions) offer ONLY the chains the user actually holds a
-  // wallet on — which are exactly the networks the admin has activated (eager-mint runs on servable
-  // chains). No dormant "coming soon" clutter: activate a chain on /admin/network and it appears here.
-  const walletChainOptions = wallets
+  // wallet on — which are exactly the networks the admin has activated. A user who minted a wallet
+  // BEFORE a chain was turned off still holds that wallet row, so filter to chains that are currently
+  // servable (admin-active), plus any chain the user still has a balance on (never hide funds).
+  const visibleWallets = wallets.filter(w => {
+    const c = chains.find(cc => cc.code === w.network)
+    return (c ? isServable(c, activeNet) : false) || (balances[w.network]?.native ?? 0) > 0
+  })
+  const walletChainOptions = visibleWallets
     .map(w => chains.find(c => c.code === w.network))
     .filter((c): c is Chain => !!c)
     .sort((a, b) => a.sort_order - b.sort_order)
     .map(c => ({ code: c.code, label: c.display_name, icon: chainIcon(c.code) }))
-  // Per-network slice of the SAME activity feed for the Transactions card.
-  const txByNetwork = transactions.filter(tx => tx.network === txChain)
+  // Unified activity = the DB ledger + on-chain native movements the ledger lacks (mostly deposits —
+  // native deposits aren't always written to `transactions`). Deduped by tx_hash so a withdrawal /
+  // ticket purchase already in the ledger isn't shown twice, then sorted newest-first.
+  const activeTronCode = activeNet ?? 'tron_nile'
+  const dbHashes = new Set(transactions.map(t => t.tx_hash).filter(Boolean))
+  const nativeAsTx: Transaction[] = nativeFeed
+    .filter(f => f.tx_hash && !dbHashes.has(f.tx_hash))
+    .map(f => ({
+      id: `chain-${f.tx_hash}`,
+      type: f.type === 'in' ? 'deposit' : 'withdrawal',
+      status: 'completed',
+      amount: f.amount_sun,
+      currency: 'TRX',
+      tx_hash: f.tx_hash,
+      note: '',
+      created_at: new Date(f.timestamp).toISOString(),
+      from_address: f.from,
+      to_address: f.to,
+      network: activeTronCode,
+    }))
+  const allTransactions = [...transactions, ...nativeAsTx]
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+  // Per-network slice of the unified feed for the Transactions card.
+  const txByNetwork = allTransactions.filter(tx => tx.network === txChain)
   // native-coin-only: the "balance" is the native coin. The aggregate view sums native across held wallets
   // (only meaningful within one chain today — TRON is the sole active network; a true cross-chain total in
   // one unit isn't possible once ETH/SOL/etc. hold different native coins).
@@ -860,7 +901,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   </div>
-                  {wallets.length > 1 ? (
+                  {visibleWallets.length > 1 ? (
                     <ChainSelect dark value={heroChain} options={walletChainOptions} onChange={setHeroChain} ariaLabel={t('wallet.totalBalance')} />
                   ) : (
                     <span className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>
@@ -967,7 +1008,7 @@ export default function DashboardPage() {
                   <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.balanceBreakdown')}</p>
                     <div className="space-y-2">
-                      {wallets.map(w => {
+                      {visibleWallets.map(w => {
                         const b = balances[w.network]
                         const meta = chains.find(c => c.code === w.network)
                         const sym = b?.nativeSymbol ?? meta?.native_symbol ?? 'TRX'
@@ -1003,12 +1044,12 @@ export default function DashboardPage() {
                         <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('wallet.realtime')}</span>
                       </div>
                     </div>
-                    {transactions.length === 0 ? (
+                    {allTransactions.length === 0 ? (
                       <div className="py-12 text-center">
                         <p className="text-2xl mb-2">🪙</p>
                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('wallet.noTransactions')}</p>
                       </div>
-                    ) : transactions.map(renderTxRow)}
+                    ) : allTransactions.map(renderTxRow)}
                   </div>
 
                   {/* Same activity, split by chain — pick a network to see only its in/out transactions. */}
