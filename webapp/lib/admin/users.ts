@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getActiveNetwork } from '@/lib/admin/network'
 
 /**
  * MY CLOVER — admin user-management data layer.
@@ -214,8 +215,11 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
     .single()
   if (!u) return null
 
+  // Users hold one wallet PER network (multi-chain), so an unscoped .maybeSingle() throws "multiple
+  // rows" and shows no wallet. Display the active-network wallet (unique per user+network).
+  const net = await getActiveNetwork()
   const [walletR, lotteriesR, ticketsR, winnersR, txR, subR, convR, auditR] = await Promise.all([
-    db.from('wallets').select('deposit_address, network').eq('user_id', id).eq('is_active', true).maybeSingle(),
+    db.from('wallets').select('deposit_address, network').eq('user_id', id).eq('network', net.dbValue).eq('is_active', true).maybeSingle(),
     db.from('lotteries').select('id, title, status, total_collected, tickets_sold, ends_at, created_at, ticket_price').eq('creator_id', id).order('created_at', { ascending: false }),
     db.from('lottery_tickets').select('lottery_id, lottery:lotteries!lottery_tickets_lottery_id_fkey(title, ticket_price, status)').eq('user_id', id),
     db.from('lottery_winners').select('id, lottery_id, place, prize_amount, paid_at, tx_hash, won_at, lottery:lotteries!lottery_winners_lottery_id_fkey(title)').eq('user_id', id).order('won_at', { ascending: false }),

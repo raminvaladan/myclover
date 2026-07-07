@@ -43,9 +43,12 @@ export async function POST(req: NextRequest) {
   if (!amount || isNaN(amount) || amount < MIN_WITHDRAWAL)
     return NextResponse.json({ error: `Minimum withdrawal is ${MIN_WITHDRAWAL} ${symbol}` }, { status: 400 })
 
+  // Scope to the ACTIVE network's wallet. Users now hold one wallet PER network (multi-chain), so an
+  // unscoped .single() throws "multiple rows" → the old "Wallet not found". Withdraw is active-network
+  // only, so target that wallet explicitly (unique per user+network).
   const { data: wallet } = await supabaseAdmin
     .from('wallets').select('id, deposit_address')
-    .eq('user_id', user.id).eq('is_active', true).single()
+    .eq('user_id', user.id).eq('network', net.dbValue).eq('is_active', true).maybeSingle()
 
   if (!wallet)
     return NextResponse.json({ error: 'Wallet not found' }, { status: 400 })

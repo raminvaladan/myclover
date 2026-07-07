@@ -46,9 +46,12 @@ export async function POST(req: NextRequest) {
     .from('lotteries').select('lottery_wallet_id, lottery_wallet_address, title, network')
     .eq('id', claimed.lottery_id).single()
 
+  // The prize settles in the LOTTERY's native coin, so pay it to the winner's wallet ON THAT CHAIN.
+  // Users hold one wallet per network (multi-chain), so scope by the lottery's network — an unscoped
+  // .single() would throw "multiple rows" and fail every claim for multi-wallet users.
   const { data: wallet } = await supabaseAdmin
     .from('wallets').select('id, deposit_address')
-    .eq('user_id', user.id).eq('is_active', true).single()
+    .eq('user_id', user.id).eq('network', lottery?.network ?? '').eq('is_active', true).maybeSingle()
 
   if (!lottery || !lottery.lottery_wallet_id || !wallet) {
     await release()
