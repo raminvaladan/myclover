@@ -241,9 +241,24 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
 
         if (dto.WinnersConfig is null) errors.Add("winners_config must be an array");
 
+        DateTimeOffset? parsedEnds = null;
         if (dto.EndsAt is null || !DateTimeOffset.TryParse(dto.EndsAt, CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind, out _))
+                DateTimeStyles.RoundtripKind, out var endsVal))
             errors.Add("ends_at must be a valid ISO 8601 date string");
+        else parsedEnds = endsVal;
+
+        // Lottery type (default time_based) + target-based requirements.
+        var type = dto.Type ?? "time_based";
+        if (type is not ("time_based" or "target_based"))
+            errors.Add("type must be 'time_based' or 'target_based'");
+        if (type == "target_based")
+        {
+            if (dto.TargetAmount is null or <= 0)
+                errors.Add("target_amount must be a positive amount for a target-based lottery");
+            // The deadline is a refund fallback, capped at 1 year out.
+            if (parsedEnds is not null && parsedEnds.Value > DateTimeOffset.UtcNow.AddYears(1))
+                errors.Add("ends_at (deadline) must be within 1 year for a target-based lottery");
+        }
 
         if (errors.Count > 0) throw new ValidationException([.. errors]);
     }
@@ -297,14 +312,19 @@ public sealed class CreateLotteryStep1Dto
     [JsonPropertyName("token")] public string? Token { get; set; }
 }
 
-/// <summary>PATCH /lottery/creator/:id/step2 body — time-based config.</summary>
+/// <summary>PATCH /lottery/creator/:id/step2 body — time-based OR target-based config.</summary>
 public sealed class CreateLotteryConfigDto
 {
+    // "time_based" (draws at ends_at) or "target_based" (draws when total_collected hits target_amount,
+    // with ends_at as a <1-year refund deadline). Null/omitted → time_based (back-compat).
+    [JsonPropertyName("type")] public string? Type { get; set; }
     [JsonPropertyName("ticket_price")] public int? TicketPrice { get; set; }
     [JsonPropertyName("max_tickets")] public int? MaxTickets { get; set; }
     [JsonPropertyName("winner_count")] public int? WinnerCount { get; set; }
     [JsonPropertyName("winners_config")] public List<WinnerConfigDto>? WinnersConfig { get; set; }
     [JsonPropertyName("ends_at")] public string? EndsAt { get; set; }
+    // Native-coin target in smallest units (e.g. sun for TRON) — required for target_based, else ignored.
+    [JsonPropertyName("target_amount")] public long? TargetAmount { get; set; }
 }
 
 /// <summary>One winners_config entry — { place, percent } (both rounded/normalized server-side).</summary>

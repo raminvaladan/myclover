@@ -139,12 +139,13 @@ public sealed class LotteryWriteService(
                 """
                 with upd as (
                   update lotteries set
-                    type = 'time_based'::lottery_type,
+                    type = @type::lottery_type,
                     ticket_price = @ticketPrice,
                     max_tickets = @maxTickets,
                     winner_count = @winnerCount,
                     winners_config = @winnersConfig::jsonb,
                     ends_at = @endsAt::timestamptz,
+                    target_amount = @targetAmount,
                     draft_step = 2,
                     updated_at = now()
                   where id = @lotteryId::uuid
@@ -155,11 +156,14 @@ public sealed class LotteryWriteService(
                 new
                 {
                     lotteryId,
+                    type = dto.Type ?? "time_based",
                     ticketPrice = dto.TicketPrice,
                     maxTickets = dto.MaxTickets,
                     winnerCount = dto.WinnerCount,
                     winnersConfig = winnersConfigJson,
                     endsAt = dto.EndsAt,
+                    // Only a target-based lottery carries a target; time-based clears it (user may have switched).
+                    targetAmount = dto.Type == "target_based" ? dto.TargetAmount : (long?)null,
                 }, cancellationToken: ct)) ?? "null";
         }
         catch (PostgresException e)
@@ -601,6 +605,14 @@ public sealed class LotteryWriteService(
         var totalPercent = normalized.Sum(c => c.percent);
         if (totalPercent != 100)
             throw new BadRequestException($"Winner percentages must sum to 100 (got {totalPercent})");
+
+        // Prize % must be monotonic non-increasing by place: place 1 ≥ place 2 ≥ … ≥ place N (a better place
+        // must never win less than a lower one). Check in place order so out-of-order input is still caught.
+        var byPlace = normalized.OrderBy(c => c.place).ToList();
+        for (var i = 1; i < byPlace.Count; i++)
+            if (byPlace[i].percent > byPlace[i - 1].percent)
+                throw new BadRequestException(
+                    $"Prize percentages must not increase with place — place {byPlace[i].place} ({byPlace[i].percent}%) cannot exceed place {byPlace[i - 1].place} ({byPlace[i - 1].percent}%)");
 
         return JsonSerializer.Serialize(normalized);
     }

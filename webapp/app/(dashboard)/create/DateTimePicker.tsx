@@ -21,10 +21,12 @@ export default function DateTimePicker({
   value,
   onChange,
   min,
+  max,
 }: {
   value: string
   onChange: (v: string) => void
   min?: Date
+  max?: Date
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -50,6 +52,7 @@ export default function DateTimePicker({
   }, [open])
 
   const minDay = min ? ymd(min) : null
+  const maxDay = max ? ymd(max) : null
 
   // current selection (or sensible defaults)
   const sel = parsed
@@ -127,7 +130,7 @@ export default function DateTimePicker({
               {cells.map((d, i) => {
                 const inMonth = d.getMonth() === view.getMonth()
                 const key = ymd(d)
-                const disabled = minDay ? key < minDay : false
+                const disabled = (minDay ? key < minDay : false) || (maxDay ? key > maxDay : false)
                 const selected = sel && key === `${sel.y}-${pad(sel.mo + 1)}-${pad(sel.d)}`
                 const isToday = key === ymd(new Date())
                 return (

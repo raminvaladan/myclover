@@ -31,8 +31,10 @@ export default function CreateLotteryPage() {
   const [activeNet, setActiveNet] = useState<string | null>(null)
   const [network, setNetwork] = useState('')
   const [token, setToken] = useState('')
+  const [lotteryType, setLotteryType] = useState<'time_based' | 'target_based'>('time_based')
   const [ticketPrice, setTicketPrice] = useState('')
   const [maxTickets, setMaxTickets] = useState('')
+  const [targetAmount, setTargetAmount] = useState('')
   const [endsAt, setEndsAt] = useState('')
   const [winners, setWinners] = useState<WinnerConfig[]>([{ place: 1, percent: '100' }])
   const [coverFile, setCoverFile] = useState<File | null>(null)
@@ -41,6 +43,12 @@ export default function CreateLotteryPage() {
   const winnerCount = winners.length
   const totalPercent = winners.reduce((s, w) => s + (Number(w.percent) || 0), 0)
   const isProLimit = error.includes('/pro')
+  // Prize % must not increase down the ranks: place 1 ≥ place 2 ≥ … (mirrors the backend guard).
+  const monotonicOk = winners.every((w, i) => i === 0 || (Number(w.percent) || 0) <= (Number(winners[i - 1].percent) || 0))
+  // Native settlement symbol of the chosen chain — a target is set in this coin.
+  const nativeSymbol = token || chains.find(c => c.code === network)?.native_symbol || 'TRX'
+  // A target-based deadline is a refund fallback, capped at 1 year out.
+  const maxDeadline = new Date(); maxDeadline.setFullYear(maxDeadline.getFullYear() + 1)
 
   const setWinnerCount = (n: number) => {
     const count = Math.max(1, Math.min(50, n))
@@ -126,8 +134,10 @@ export default function CreateLotteryPage() {
   // Step 2: save config, then move to the image step
   const handleStep2 = async () => {
     if (!ticketPrice || Number(ticketPrice) <= 0) { setError(t('errors.validPrice')); return }
-    if (!endsAt) { setError(t('errors.endDateRequired')); return }
+    if (lotteryType === 'target_based' && (!targetAmount || Number(targetAmount) <= 0)) { setError(t('errors.validTarget')); return }
+    if (!endsAt) { setError(t(lotteryType === 'target_based' ? 'errors.deadlineRequired' : 'errors.endDateRequired')); return }
     if (totalPercent !== 100) { setError(t('errors.percentSum', { total: totalPercent })); return }
+    if (!monotonicOk) { setError(t('errors.percentMonotonic')); return }
 
     setError(''); setLoading(true)
     try {
@@ -137,12 +147,15 @@ export default function CreateLotteryPage() {
       }))
 
       const body: Record<string, unknown> = {
+        type: lotteryType,
         ticket_price: Math.round(Number(ticketPrice) * 1_000_000),
         winner_count: winnerCount,
         winners_config: winnersConfig,
         ends_at: new Date(endsAt).toISOString(),
       }
       if (maxTickets) body.max_tickets = Number(maxTickets)
+      // Target is set in the chain's native coin; store it in smallest units (6dp on TRON), like ticket_price.
+      if (lotteryType === 'target_based') body.target_amount = Math.round(Number(targetAmount) * 1_000_000)
 
       await apiCall('PATCH', `/lottery/creator/${lotteryId}/step2`, body)
       setStep(3)
@@ -184,9 +197,13 @@ export default function CreateLotteryPage() {
   }
   const labelStyle = { display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }
 
-  // number fields must reject letters/exponent/sign characters
-  const blockNonNumeric = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault()
+  // Numeric fields are plain text inputs (NOT type="number") so the mouse wheel / spinner can't silently
+  // change a focused value while the user scrolls the form. Sanitize on input instead.
+  const sanitizeInt = (v: string) => v.replace(/\D/g, '')
+  const sanitizeDecimal = (v: string) => {
+    const cleaned = v.replace(/[^\d.]/g, '')
+    const parts = cleaned.split('.')
+    return parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : cleaned
   }
 
   return (
@@ -309,25 +326,65 @@ export default function CreateLotteryPage() {
 
         {step === 2 && (
           <div className="rounded-2xl p-6 space-y-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+            {/* Lottery type: time-based (draws at a date) vs target-based (draws when a funding target is hit) */}
+            <div>
+              <label style={labelStyle}>{t('step2.typeLabel')}</label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['time_based', 'target_based'] as const).map(ty => (
+                  <button key={ty} type="button" onClick={() => setLotteryType(ty)}
+                    className="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all"
+                    style={{
+                      background: lotteryType === ty ? 'linear-gradient(135deg,#1C3F2A,#2E6B50)' : 'var(--bg-input)',
+                      color: lotteryType === ty ? '#fff' : 'var(--text-secondary)',
+                      border: `1px solid ${lotteryType === ty ? 'transparent' : 'var(--border)'}`,
+                      cursor: 'pointer',
+                    }}>
+                    {ty === 'time_based' ? t('step2.typeTime') : t('step2.typeTarget')}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
+                {lotteryType === 'time_based' ? t('step2.typeTimeHint') : t('step2.typeTargetHint')}
+              </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>{t('step2.priceLabel')}</label>
-                <input type="number" value={ticketPrice} onChange={e => setTicketPrice(e.target.value)}
-                  onKeyDown={blockNonNumeric} inputMode="decimal"
-                  placeholder={t('step2.pricePlaceholder')} min="0.000001" step="0.1" style={inputStyle} />
+                <input type="text" value={ticketPrice} onChange={e => setTicketPrice(sanitizeDecimal(e.target.value))}
+                  inputMode="decimal" placeholder={t('step2.pricePlaceholder')} style={inputStyle} />
               </div>
               <div>
                 <label style={labelStyle}>{t('step2.maxTicketsLabel')}</label>
-                <input type="number" value={maxTickets} onChange={e => setMaxTickets(e.target.value)}
-                  onKeyDown={blockNonNumeric} inputMode="numeric"
-                  placeholder={t('step2.maxTicketsPlaceholder')} min="1" style={inputStyle} />
+                <input type="text" value={maxTickets} onChange={e => setMaxTickets(sanitizeInt(e.target.value))}
+                  inputMode="numeric" placeholder={t('step2.maxTicketsPlaceholder')} style={inputStyle} />
               </div>
             </div>
 
-            <div>
-              <label style={labelStyle}>{t('step2.drawLabel')}</label>
-              <DateTimePicker value={endsAt} onChange={setEndsAt} min={new Date()} />
-            </div>
+            {lotteryType === 'time_based' ? (
+              <div>
+                <label style={labelStyle}>{t('step2.drawLabel')}</label>
+                <DateTimePicker value={endsAt} onChange={setEndsAt} min={new Date()} />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label style={labelStyle}>{t('step2.targetLabel', { symbol: nativeSymbol })}</label>
+                  <input type="text" value={targetAmount} onChange={e => setTargetAmount(sanitizeDecimal(e.target.value))}
+                    inputMode="decimal" placeholder={t('step2.targetPlaceholder')} style={inputStyle} />
+                  <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>
+                    {t('step2.targetHint', { symbol: nativeSymbol })}
+                  </p>
+                </div>
+                <div>
+                  <label style={labelStyle}>{t('step2.deadlineLabel')}</label>
+                  <DateTimePicker value={endsAt} onChange={setEndsAt} min={new Date()} max={maxDeadline} />
+                  <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>
+                    {t('step2.deadlineHint')}
+                  </p>
+                </div>
+              </>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-3">
@@ -352,9 +409,8 @@ export default function CreateLotteryPage() {
                       {i === 0 ? t('step2.place1') : i === 1 ? t('step2.place2') : i === 2 ? t('step2.place3') : t('step2.placeN', { place: i + 1 })}
                     </span>
                     <div className="flex items-center gap-1">
-                      <input type="number" value={w.percent} onChange={e => updatePercent(i, e.target.value)}
-                        onKeyDown={blockNonNumeric} inputMode="numeric"
-                        min="1" max="100" placeholder="0" className="text-center"
+                      <input type="text" value={w.percent} onChange={e => updatePercent(i, e.target.value)}
+                        inputMode="numeric" placeholder="0" className="text-center"
                         style={{ ...inputStyle, width: 64, padding: '6px 8px' }} />
                       <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>%</span>
                     </div>
@@ -368,11 +424,16 @@ export default function CreateLotteryPage() {
                   {totalPercent}% {totalPercent === 100 ? '✓' : t('step2.needMore', { remaining: 100 - totalPercent })}
                 </span>
               </div>
+              {!monotonicOk && (
+                <p className="text-xs mt-1.5 px-1" style={{ color: 'var(--error)' }}>
+                  {t('step2.monotonicWarn')}
+                </p>
+              )}
             </div>
 
             <div className="rounded-xl p-3 text-xs space-y-1"
               style={{ background: 'rgba(46, 107, 80,0.04)', border: '1px solid rgba(46, 107, 80,0.1)' }}>
-              <p style={{ color: 'var(--text-secondary)' }}>{t('step2.infoDraw')}</p>
+              <p style={{ color: 'var(--text-secondary)' }}>{lotteryType === 'time_based' ? t('step2.infoDraw') : t('step2.infoDrawTarget')}</p>
               <p style={{ color: 'var(--text-secondary)' }}>{t('step2.infoFees')}</p>
             </div>
 
@@ -381,12 +442,12 @@ export default function CreateLotteryPage() {
                 style={{ background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                 {t('back')}
               </button>
-              <button onClick={handleStep2} disabled={loading || totalPercent !== 100}
+              <button onClick={handleStep2} disabled={loading || totalPercent !== 100 || !monotonicOk}
                 className="flex-1 py-3 rounded-xl text-sm font-semibold"
                 style={{
                   background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff',
-                  cursor: (loading || totalPercent !== 100) ? 'not-allowed' : 'pointer',
-                  opacity: (loading || totalPercent !== 100) ? 0.6 : 1,
+                  cursor: (loading || totalPercent !== 100 || !monotonicOk) ? 'not-allowed' : 'pointer',
+                  opacity: (loading || totalPercent !== 100 || !monotonicOk) ? 0.6 : 1,
                 }}>
                 {loading ? t('saving') : t('step2.next')}
               </button>
