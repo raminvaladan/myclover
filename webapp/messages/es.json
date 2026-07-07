@@ -319,6 +319,7 @@
       "activity": "ACTIVIDAD",
       "realtime": "tiempo real",
       "noTransactions": "Aún no hay transacciones",
+      "transactions": "TRANSACCIONES",
       "gasHistory": "TRX · HISTORIAL DE GAS",
       "receivedTrx": "TRX recibidos",
       "sentTrx": "TRX enviados",

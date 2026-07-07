@@ -319,6 +319,7 @@
       "activity": "गतिविधि",
       "realtime": "वास्तविक समय",
       "noTransactions": "अभी तक कोई लेनदेन नहीं",
+      "transactions": "लेन-देन",
       "gasHistory": "TRX · गैस इतिहास",
       "receivedTrx": "TRX प्राप्त हुआ",
       "sentTrx": "TRX भेजा गया",

@@ -319,6 +319,7 @@
       "activity": "กิจกรรม",
       "realtime": "เรียลไทม์",
       "noTransactions": "ยังไม่มีธุรกรรม",
+      "transactions": "ธุรกรรม",
       "gasHistory": "TRX · ประวัติแก๊ส",
       "receivedTrx": "รับ TRX แล้ว",
       "sentTrx": "ส่ง TRX แล้ว",

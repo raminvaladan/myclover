@@ -319,6 +319,7 @@
       "activity": "ACTIVITATE",
       "realtime": "timp real",
       "noTransactions": "Încă nicio tranzacție",
+      "transactions": "TRANZACȚII",
       "gasHistory": "TRX · ISTORIC GAZ",
       "receivedTrx": "TRX primiți",
       "sentTrx": "TRX trimiși",

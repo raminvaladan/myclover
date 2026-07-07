@@ -319,6 +319,7 @@
       "activity": "АКТИВНІСТЬ",
       "realtime": "у реальному часі",
       "noTransactions": "Транзакцій поки немає",
+      "transactions": "ТРАНЗАКЦІЇ",
       "gasHistory": "TRX · ІСТОРІЯ ГАЗУ",
       "receivedTrx": "Отримано TRX",
       "sentTrx": "Надіслано TRX",

@@ -11,10 +11,11 @@ import LottieIcon from '@/components/LottieIcon'
 import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
+import ChainSelect from '@/components/wallet/ChainSelect'
 import { networkFromDbValue } from '@/lib/network'
 import {
   type Chain, type Token, type AddressFormat, CHAIN_COLUMNS, TOKEN_COLUMNS,
-  isServable, creatorChainOptions, settlementTokens, addressFormatExample, chainBrand,
+  isServable, creatorChainOptions, settlementTokens, addressFormatExample, chainBrand, chainIcon,
   PLATFORM_NATIVE_SYMBOL,
 } from '@/lib/chains'
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
@@ -28,7 +29,6 @@ interface Wallet { deposit_address: string; network: string }
 // mirror the primary (first) one, kept for the aggregate total, the breakdown and withdraw.
 interface TokenBalance { symbol: string; amount: number }
 interface ChainBalance { network: string; token: number; tokenSymbol: string; tokens: TokenBalance[]; native: number; nativeSymbol: string }
-interface TRXTransaction { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface UserTicketData { id: string; ticket_number: string; purchased_at: string; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number } }
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
@@ -51,6 +51,24 @@ function CoinBadge({ symbol, size = 28 }: { symbol: string; size?: number }) {
       color: '#fff', fontWeight: 700, fontSize: Math.max(8, Math.round(size * 0.3)), lineHeight: 1,
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     }}>{symbol.slice(0, 4)}</span>
+  )
+}
+
+// A per-CHAIN glyph for the light cards (balances-by-chain rows). Keyed by chain code so Base vs
+// Arbitrum (both ETH) render their own art; unmapped chains fall back to a lettered circle.
+function ChainGlyph({ code, symbol, size = 26 }: { code: string; symbol: string; size?: number }) {
+  const src = chainIcon(code)
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={symbol} width={size} height={size} style={{ display: 'block', borderRadius: '50%', flexShrink: 0 }} />
+  }
+  return (
+    <span aria-label={symbol} style={{
+      width: size, height: size, borderRadius: '50%', flexShrink: 0, lineHeight: 1,
+      background: 'var(--bg-input)', border: '1px solid var(--border)',
+      color: 'var(--text-secondary)', fontWeight: 700, fontSize: Math.max(8, Math.round(size * 0.32)),
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    }}>{symbol.slice(0, 3)}</span>
   )
 }
 
@@ -186,9 +204,12 @@ export default function DashboardPage() {
   const [depositChain, setDepositChain] = useState('')
   // per-network balances (settlement token + native gas), keyed by chains.code
   const [balances, setBalances] = useState<Record<string, ChainBalance>>({})
-  // Wallet hero card selection: which chain ('all' = aggregate across held wallets, else one chain's
-  // native balance). Native-coin-only: there is no per-chain token sub-selection.
-  const [heroChain, setHeroChain] = useState<string>('all')
+  // Wallet hero card selection: which chain's native balance to show (one chain at a time — a
+  // cross-chain "total" is meaningless once chains hold different native coins). Defaults to the
+  // active network once wallets load. Native-coin-only: no per-chain token sub-selection.
+  const [heroChain, setHeroChain] = useState<string>('')
+  // Per-network filter for the Transactions card (mirrors the Activity feed, split by chain).
+  const [txChain, setTxChain] = useState<string>('')
   // latest wallets/registry for the realtime handler closure (avoids re-subscribing)
   const walletsRef = useRef<Wallet[]>([])
   const chainsRef = useRef<Chain[]>([])
@@ -196,7 +217,6 @@ export default function DashboardPage() {
   // networks whose eager-mint failed this session (chain is_active in the DB but the Go rail isn't
   // wired yet) — skip them so we don't re-POST /api/wallet on every dashboard load.
   const deadNetworksRef = useRef<Set<string>>(new Set())
-  const [trxTransactions, setTrxTransactions] = useState<TRXTransaction[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
   const [myWins, setMyWins] = useState<Record<string, { place: number; prize_amount: number }>>({})
@@ -257,22 +277,21 @@ export default function DashboardPage() {
     const { data: { user: authUser } } = await supabase.auth.getUser()
     if (!authUser) { router.push('/login'); return }
     setAuthUserId(authUser.id)
-    // Scope the activity feed to the platform's ACTIVE network so it matches the on-chain
-    // balance (which follows the active network via the wallet service). Switching back to
-    // testnet restores the testnet feed — nothing is deleted. Falls back to "no filter" if
-    // the flag can't be read, so a glitch never hides the user's history.
+    // activeNet drives the primary wallet / withdraw target / picker defaults (the platform runs one
+    // active network at a time). It NO LONGER filters the activity feed: the Activity card shows every
+    // network the user has touched (cross-chain), and the per-network Transactions card re-filters that
+    // same set by the selected chain.
     const activeNetDb: string | null = await fetch('/api/active-network')
       .then(r => r.json()).then(d => (d?.dbValue as string) ?? null).catch(() => null)
     setActiveNet(activeNetDb)
-    let txQuery = supabase
+    const txQuery = supabase
       .from('transactions')
       .select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network')
       .eq('user_id', authUser.id)
-    if (activeNetDb) txQuery = txQuery.eq('network', activeNetDb)
     const [{ data: userData }, { data: walletRows }, { data: txData }, { data: ticketRows }, { data: chainRows }, { data: tokenRows }] = await Promise.all([
       supabase.from('users').select('username,email,referral_code,role,points,total_referrals,display_name,bio,avatar_url,username_changed_at,created_at,followers_count,following_count,creator_verified_at').eq('id', authUser.id).single(),
       supabase.from('wallets').select('deposit_address,network').eq('user_id', authUser.id).eq('is_active', true),
-      txQuery.order('created_at', { ascending: false }).limit(20),
+      txQuery.order('created_at', { ascending: false }).limit(50),
       supabase.from('lottery_tickets').select('lottery_id').eq('user_id', authUser.id),
       supabase.from('chains').select(CHAIN_COLUMNS).order('sort_order'),
       supabase.from('tokens').select(TOKEN_COLUMNS),
@@ -304,17 +323,14 @@ export default function DashboardPage() {
       ws = (reload ?? ws) as Wallet[]
     }
     setWallets(ws); walletsRef.current = ws
-    // Default the deposit picker to the active-network wallet; never override a live selection.
-    setDepositChain(prev => prev || (ws.find(w => w.network === activeNetDb)?.network ?? ws[0]?.network ?? activeNetDb ?? ''))
+    // Default the chain pickers to the active-network wallet (falls back to the first held wallet);
+    // never override a live user selection.
+    const defaultNet = ws.find(w => w.network === activeNetDb)?.network ?? ws[0]?.network ?? activeNetDb ?? ''
+    setDepositChain(prev => prev || defaultNet)
+    setHeroChain(prev => prev || defaultNet)
+    setTxChain(prev => prev || defaultNet)
 
     loadBalances(ws, chainList, tokenList)
-    // Gas history is a TRON deposit-monitor feature — show it for the active TRON wallet.
-    const tronW = ws.find(w => w.network === activeNetDb) ?? ws.find(w => chainList.find(c => c.code === w.network)?.family === 'tron')
-    if (tronW) {
-      fetch(`/api/trx-transactions?address=${tronW.deposit_address}`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
-    } else {
-      setTrxTransactions([])
-    }
     setLoading(false)
   }, [router, loadBalances])
 
@@ -326,17 +342,13 @@ export default function DashboardPage() {
     const supabase = createClient()
     const ch2 = supabase.channel('txs')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions', filter: `user_id=eq.${authUserId}` }, p => {
-        setTransactions(prev => [p.new as Transaction, ...prev].slice(0, 20))
+        setTransactions(prev => [p.new as Transaction, ...prev].slice(0, 50))
         // A new tx (deposit / prize / purchase / withdrawal) changes the balance — pull a
         // FRESH on-chain balance immediately (bypassing the cache) so a user waiting for
         // e.g. a deposit to land never sees a stale number. Refresh every chain wallet's
-        // balance (cheap — one per network) + the TRON gas feed.
+        // balance (cheap — one per network).
         const ws = walletsRef.current
-        if (ws.length) {
-          loadBalances(ws, chainsRef.current, tokensRef.current, true)
-          const tronW = ws.find(w => chainsRef.current.find(c => c.code === w.network)?.family === 'tron')
-          if (tronW) fetch(`/api/trx-transactions?address=${tronW.deposit_address}&refresh=1`).then(r => r.json()).then(d => setTrxTransactions(d.data ?? [])).catch(() => {})
-        }
+        if (ws.length) loadBalances(ws, chainsRef.current, tokensRef.current, true)
       }).subscribe()
     return () => { supabase.removeChannel(ch2) }
   }, [authUserId, loadBalances])
@@ -447,6 +459,19 @@ export default function DashboardPage() {
   const depositMeta = chains.find(c => c.code === depositChain) ?? null
   const depositTokens = settlementTokens(tokens, depositChain)
   const depositTokenLabel = depositTokens.map(t => t.symbol).join(' / ') || depositMeta?.native_symbol || ''
+  // ChainSelect option lists. `walletChainOptions` = one entry per held wallet (hero + Transactions
+  // pickers); `depositSelectOptions` adds the dormant "coming soon" brands as disabled entries.
+  const walletChainOptions = wallets
+    .map(w => chains.find(c => c.code === w.network))
+    .filter((c): c is Chain => !!c)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map(c => ({ code: c.code, label: c.display_name, icon: chainIcon(c.code) }))
+  const depositSelectOptions = depositOptions.map(o => ({
+    code: o.code, label: o.displayName, icon: chainIcon(o.code),
+    disabled: !o.selectable, hint: o.selectable ? undefined : t('wallet.comingSoon'),
+  }))
+  // Per-network slice of the SAME activity feed for the Transactions card.
+  const txByNetwork = transactions.filter(tx => tx.network === txChain)
   // native-coin-only: the "balance" is the native coin. The aggregate view sums native across held wallets
   // (only meaningful within one chain today — TRON is the sole active network; a true cross-chain total in
   // one unit isn't possible once ETH/SOL/etc. hold different native coins).
@@ -477,6 +502,30 @@ export default function DashboardPage() {
   const fmt = (sun: number) => sun === 0 ? '0.00' : (sun / 1_000_000).toFixed(2)
   const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  // One activity row — shared by the all-networks Activity card and the per-network Transactions card.
+  const renderTxRow = (tx: Transaction, i: number, arr: Transaction[]) => {
+    const m = txMeta(tx.type)
+    const amtColor = m.neutral ? 'var(--text-secondary)' : m.positive ? 'var(--success)' : 'var(--error)'
+    return (
+      <div key={tx.id} onClick={() => setReceipt(txToReceipt(tx))}
+        className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+        style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
+        <TxIcon type={tx.type} m={m} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">{m.label}</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : 'var(--gold)' }}>{txStatusLabel(tx.status)}</span>
+          </div>
+          <p className="text-[11px] mt-0.5 font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : (tx.note || '—')}</p>
+          <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
+        </div>
+        <div className="text-right flex-shrink-0">
+          <p className="text-sm font-bold tabular-nums" style={{ color: amtColor }}>{m.positive ? '+' : '-'}{(tx.amount / 1_000_000).toFixed(m.neutral ? 4 : 2)}</p>
+          <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'TRX'}</p>
+        </div>
+      </div>
+    )
+  }
   const isCreator = profile?.role === 'creator' || profile?.role === 'admin'
   const filteredActive = filterLotteries(activeLotteries, lotteryFilters)
   const filteredMine = filterLotteries(myLotteries, manageFilters)
@@ -830,15 +879,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   {wallets.length > 1 ? (
-                    <select value={heroChain} onChange={e => setHeroChain(e.target.value)}
-                      className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0"
-                      style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff', cursor: 'pointer', maxWidth: 180 }}>
-                      <option value="all" style={{ color: '#1C3F2A' }}>{t('wallet.acrossChains', { count: wallets.length })}</option>
-                      {wallets.map(w => {
-                        const meta = chains.find(c => c.code === w.network)
-                        return <option key={w.network} value={w.network} style={{ color: '#1C3F2A' }}>{meta?.display_name ?? w.network}</option>
-                      })}
-                    </select>
+                    <ChainSelect dark value={heroChain} options={walletChainOptions} onChange={setHeroChain} ariaLabel={t('wallet.totalBalance')} />
                   ) : (
                     <span className="text-[11px] px-2.5 py-1 rounded-full font-medium flex-shrink-0" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff' }}>
                       {primaryBalance?.nativeSymbol ?? 'TRX'}
@@ -901,16 +942,8 @@ export default function DashboardPage() {
                   <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <div className="flex items-center justify-between mb-4 gap-3">
                       <p className="text-xs font-semibold flex-shrink-0" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.depositReceive')}</p>
-                      {/* Chain picker — one option per chain "brand"; dormant chains show "coming soon". */}
-                      <select value={depositChain} onChange={e => setDepositChain(e.target.value)}
-                        className="text-[11px] rounded-md px-2 py-1"
-                        style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer', maxWidth: 200 }}>
-                        {depositOptions.map(o => (
-                          <option key={o.code} value={o.code} disabled={!o.selectable}>
-                            {o.displayName}{o.selectable ? '' : ` — ${t('wallet.comingSoon')}`}
-                          </option>
-                        ))}
-                      </select>
+                      {/* Chain picker — one option per held wallet; dormant brands show "coming soon". */}
+                      <ChainSelect value={depositChain} options={depositSelectOptions} onChange={setDepositChain} ariaLabel={t('wallet.depositReceive')} />
                     </div>
                     {depositWallet ? (
                       <>
@@ -948,18 +981,28 @@ export default function DashboardPage() {
                     )}
                   </div>
 
-                  {/* Unified balance breakdown — one row per chain wallet (token + native gas). */}
+                  {/* Unified balance breakdown — one row per chain wallet (native coin). */}
                   <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.balanceBreakdown')}</p>
                     <div className="space-y-2">
                       {wallets.map(w => {
                         const b = balances[w.network]
                         const meta = chains.find(c => c.code === w.network)
+                        const sym = b?.nativeSymbol ?? meta?.native_symbol ?? 'TRX'
+                        const hasBalance = !!b && b.native > 0
                         return (
-                          <div key={w.network} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-                            <span className="text-xs font-medium truncate">{meta?.display_name ?? w.network}</span>
+                          <div key={w.network} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors"
+                            style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                            <ChainGlyph code={w.network} symbol={sym} size={30} />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold truncate">{meta?.display_name ?? w.network}</p>
+                              <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{sym}</p>
+                            </div>
                             <div className="text-right flex-shrink-0">
-                              <p className="text-sm font-semibold tabular-nums">{b ? b.native.toFixed(2) : '—'} <span className="text-[11px] font-normal" style={{ color: 'var(--text-secondary)' }}>{b?.nativeSymbol ?? meta?.native_symbol ?? 'TRX'}</span></p>
+                              <p className="text-sm font-bold tabular-nums" style={{ color: hasBalance ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+                                {b ? b.native.toFixed(2) : '—'}
+                              </p>
+                              <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{sym}</p>
                             </div>
                           </div>
                         )
@@ -983,59 +1026,26 @@ export default function DashboardPage() {
                         <p className="text-2xl mb-2">🪙</p>
                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('wallet.noTransactions')}</p>
                       </div>
-                    ) : transactions.map((tx, i) => {
-                      const m = txMeta(tx.type)
-                      const amtColor = m.neutral ? 'var(--text-secondary)' : m.positive ? 'var(--success)' : 'var(--error)'
-                      return (
-                        <div key={tx.id} onClick={() => setReceipt(txToReceipt(tx))}
-                          className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
-                          style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
-                          <TxIcon type={tx.type} m={m} />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium">{m.label}</span>
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : 'var(--gold)' }}>{txStatusLabel(tx.status)}</span>
-                            </div>
-                            <p className="text-[11px] mt-0.5 font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : (tx.note || '—')}</p>
-                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
-                          </div>
-                          <div className="text-right flex-shrink-0">
-                            <p className="text-sm font-bold tabular-nums" style={{ color: amtColor }}>{m.positive ? '+' : '-'}{(tx.amount / 1_000_000).toFixed(m.neutral ? 4 : 2)}</p>
-                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'TRX'}</p>
-                          </div>
-                        </div>
-                      )
-                    })}
+                    ) : transactions.map(renderTxRow)}
                   </div>
 
-                  {trxTransactions.length > 0 && (
-                    <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                      <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-                        <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.gasHistory')}</p>
-                      </div>
-                      {trxTransactions.map((tx, i) => (
-                        <div key={tx.tx_hash} onClick={() => setReceipt({
-                          status: 'success', title: tx.type === 'in' ? t('wallet.receivedTrx') : t('wallet.sentTrx'), asset: 'TRX',
-                          amount: tx.amount_trx, direction: tx.type === 'in' ? 'in' : 'out', from: tx.from, to: tx.to,
-                          txHash: tx.tx_hash, network: 'TRON (Nile)', date: new Date(tx.timestamp).toISOString(),
-                        })}
-                          className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
-                          style={{ borderBottom: i < trxTransactions.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
-                          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm"
-                            style={{ background: tx.type === 'in' ? 'rgba(199,146,38,0.12)' : 'rgba(192,73,47,0.08)' }}>{tx.type === 'in' ? '↓' : '↑'}</div>
-                          <div className="flex-1 min-w-0">
-                            <span className="text-sm font-medium">{tx.type === 'in' ? t('wallet.received') : t('wallet.sent')} TRX</span>
-                            <p className="text-[11px] font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash.slice(0, 8)}...{tx.tx_hash.slice(-6)}</p>
-                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(new Date(tx.timestamp).toISOString())}</p>
-                          </div>
-                          <div className="text-right flex-shrink-0">
-                            <p className="text-sm font-bold tabular-nums" style={{ color: tx.type === 'in' ? 'var(--gold)' : 'var(--error)' }}>{tx.type === 'in' ? '+' : '-'}{tx.amount_trx.toFixed(2)}</p>
-                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>TRX</p>
-                          </div>
-                        </div>
-                      ))}
+                  {/* Same activity, split by chain — pick a network to see only its in/out transactions. */}
+                  <div className="rounded-2xl" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <div className="flex items-center justify-between gap-3 px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
+                      <p className="text-xs font-semibold flex-shrink-0" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.transactions')}</p>
+                      {walletChainOptions.length > 0 && (
+                        <ChainSelect value={txChain} options={walletChainOptions} onChange={setTxChain} ariaLabel={t('wallet.transactions')} />
+                      )}
                     </div>
-                  )}
+                    <div className="rounded-b-2xl overflow-hidden">
+                      {txByNetwork.length === 0 ? (
+                        <div className="py-12 text-center">
+                          <p className="text-2xl mb-2">🪙</p>
+                          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('wallet.noTransactions')}</p>
+                        </div>
+                      ) : txByNetwork.map(renderTxRow)}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

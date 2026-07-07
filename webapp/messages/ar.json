@@ -319,6 +319,7 @@
       "activity": "النشاط",
       "realtime": "لحظي",
       "noTransactions": "لا توجد معاملات بعد",
+      "transactions": "المعاملات",
       "gasHistory": "TRX · سجل الغاز",
       "receivedTrx": "TRX مستلَم",
       "sentTrx": "TRX مُرسَل",

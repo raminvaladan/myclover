@@ -319,6 +319,7 @@
       "activity": "فعالیت",
       "realtime": "زنده",
       "noTransactions": "هنوز تراکنشی نیست",
+      "transactions": "تراکنش‌ها",
       "gasHistory": "TRX · تاریخچهٔ گس",
       "receivedTrx": "دریافت TRX",
       "sentTrx": "ارسال TRX",

@@ -319,6 +319,7 @@
       "activity": "ΔΡΑΣΤΗΡΙΟΤΗΤΑ",
       "realtime": "σε πραγματικό χρόνο",
       "noTransactions": "Καμία συναλλαγή ακόμη",
+      "transactions": "ΣΥΝΑΛΛΑΓΕΣ",
       "gasHistory": "TRX · ΙΣΤΟΡΙΚΟ GAS",
       "receivedTrx": "Ελήφθησαν TRX",
       "sentTrx": "Στάλθηκαν TRX",

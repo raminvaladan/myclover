@@ -319,6 +319,7 @@
       "activity": "활동",
       "realtime": "실시간",
       "noTransactions": "아직 거래가 없습니다",
+      "transactions": "거래 내역",
       "gasHistory": "TRX · 가스 내역",
       "receivedTrx": "TRX 수령",
       "sentTrx": "TRX 전송",

@@ -136,6 +136,28 @@ export function chainBrand(code: string): string {
   return i === -1 ? code : code.slice(0, i)
 }
 
+// ── Chain glyphs (brand-keyed PNG icons under /public/icons) ──────────────────────────────────
+
+/**
+ * Per-BRAND coin/chain icon. Keyed by `chainBrand(code)` so testnet/mainnet variants share one
+ * asset AND the four EVM chains stay distinct (base≠arbitrum≠polygon≠bsc even though all are ETH/…).
+ * Returns null for an unmapped brand so callers can fall back to a lettered circle.
+ */
+const BRAND_ICON: Record<string, string> = {
+  tron: '/icons/tron.png',
+  bsc: '/icons/bnb.png',
+  base: '/icons/base.png',
+  arbitrum: '/icons/arb.png',
+  polygon: '/icons/pol.png',
+  ethereum: '/icons/eth.png',
+  solana: '/icons/sol.png',
+}
+
+/** The icon path for a chain code (e.g. 'base_sepolia' → '/icons/base.png'), or null if unmapped. */
+export function chainIcon(code: string): string | null {
+  return BRAND_ICON[chainBrand(code)] ?? null
+}
+
 // ── Brand collapsing (creator picker shows one entry per chain "brand") ──────────────────────
 
 /**

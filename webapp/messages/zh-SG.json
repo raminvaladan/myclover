@@ -319,6 +319,7 @@
       "activity": "动态",
       "realtime": "实时",
       "noTransactions": "暂无交易",
+      "transactions": "交易记录",
       "gasHistory": "TRX · Gas 记录",
       "receivedTrx": "已收 TRX",
       "sentTrx": "已发 TRX",

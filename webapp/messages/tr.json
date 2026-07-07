@@ -319,6 +319,7 @@
       "activity": "HAREKETLER",
       "realtime": "gerçek zamanlı",
       "noTransactions": "Henüz işlem yok",
+      "transactions": "İŞLEMLER",
       "gasHistory": "TRX · GAS GEÇMİŞİ",
       "receivedTrx": "Alınan TRX",
       "sentTrx": "Gönderilen TRX",

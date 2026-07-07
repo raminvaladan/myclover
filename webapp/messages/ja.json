@@ -319,6 +319,7 @@
       "activity": "アクティビティ",
       "realtime": "リアルタイム",
       "noTransactions": "取引はまだありません",
+      "transactions": "取引履歴",
       "gasHistory": "TRX · ガス履歴",
       "receivedTrx": "TRX を受領",
       "sentTrx": "TRX を送信",

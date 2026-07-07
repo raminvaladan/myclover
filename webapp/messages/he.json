@@ -319,6 +319,7 @@
       "activity": "פעילות",
       "realtime": "בזמן אמת",
       "noTransactions": "אין עסקאות עדיין",
+      "transactions": "עסקאות",
       "gasHistory": "TRX · היסטוריית גז",
       "receivedTrx": "TRX שהתקבל",
       "sentTrx": "TRX שנשלח",
