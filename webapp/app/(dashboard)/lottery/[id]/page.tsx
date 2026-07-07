@@ -343,8 +343,12 @@ export default function LotteryDetailPage() {
   // finish, and loadLottery will reflect the final state.
   const pollTicketStatus = async (ticketId: string) => {
     const deadline = Date.now() + 90_000
+    // Check quickly at first (settlement is usually ~5–8s), then settle into a steady 2s cadence so the
+    // "Processing…" state clears as soon as the worker finalizes — instead of lagging a fixed 3s behind.
+    let wait = 1000
     while (Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, 3000))
+      await new Promise(r => setTimeout(r, wait))
+      wait = 2000
       try {
         const r = await fetch(`/api/lottery/ticket/${ticketId}/status`)
         if (!r.ok) continue
@@ -1045,6 +1049,7 @@ export default function LotteryDetailPage() {
         )}
         confirmLabel={tConfirm('confirm')}
         cancelLabel={tCommon('cancel')}
+        confirmDisabled={quoteLoading}
         loading={buying}
         icon={
           // eslint-disable-next-line @next/next/no-img-element

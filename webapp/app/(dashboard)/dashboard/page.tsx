@@ -1383,6 +1383,7 @@ export default function DashboardPage() {
         )}
         confirmLabel={t('confirmBuy.confirm')}
         cancelLabel={tCommon('cancel')}
+        confirmDisabled={quoteLoading}
         loading={!!confirmBuy && buyingId === confirmBuy.id}
         icon={
           // eslint-disable-next-line @next/next/no-img-element

@@ -8,7 +8,7 @@ import { useEffect, type ReactNode } from 'react'
  */
 export default function ConfirmDialog({
   open, title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
-  loading = false, icon, onConfirm, onCancel,
+  loading = false, confirmDisabled = false, icon, onConfirm, onCancel,
 }: {
   open: boolean
   title: string
@@ -16,10 +16,13 @@ export default function ConfirmDialog({
   confirmLabel?: string
   cancelLabel?: string
   loading?: boolean
+  /** Block the confirm action without the "Processing…" spinner — e.g. while a price quote loads. */
+  confirmDisabled?: boolean
   icon?: ReactNode
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const confirmBlocked = loading || confirmDisabled
   // close on Escape
   useEffect(() => {
     if (!open) return
@@ -63,9 +66,9 @@ export default function ConfirmDialog({
               style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: loading ? 'not-allowed' : 'pointer' }}>
               {cancelLabel}
             </button>
-            <button onClick={onConfirm} disabled={loading}
+            <button onClick={onConfirm} disabled={confirmBlocked}
               className="flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
-              style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', border: 'none', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.75 : 1 }}>
+              style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', border: 'none', cursor: confirmBlocked ? 'not-allowed' : 'pointer', opacity: confirmBlocked ? 0.6 : 1 }}>
               {loading && <span className="w-4 h-4 rounded-full border-2 animate-spin" style={{ borderColor: 'rgba(255,255,255,0.4)', borderTopColor: '#fff' }} />}
               {loading ? 'Processing…' : confirmLabel}
             </button>
