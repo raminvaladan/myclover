@@ -58,12 +58,18 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
   const run = (key: string, fn: () => Promise<ActionResult>, okText: string) => {
     setMsg(null); setBusy(key)
     start(async () => {
-      const r = await fn()
-      setBusy('')
-      if (!r.ok) { setMsg({ kind: 'err', text: r.error }); return }
-      // approval-level admin: queued, not applied — don't refresh (nothing changed yet)
-      if (r.pending) { setMsg({ kind: 'ok', text: PENDING_TEXT }); return }
-      setMsg({ kind: 'ok', text: okText }); router.refresh()
+      try {
+        const r = await fn()
+        setBusy('')
+        if (!r.ok) { setMsg({ kind: 'err', text: r.error }); return }
+        // approval-level admin: queued, not applied — don't refresh (nothing changed yet)
+        if (r.pending) { setMsg({ kind: 'ok', text: PENDING_TEXT }); return }
+        setMsg({ kind: 'ok', text: okText }); router.refresh()
+      } catch (e) {
+        // A thrown Server Action (e.g. a backend 500) must never blow up the whole page via the error
+        // boundary — surface it inline so the admin sees the reason and can retry.
+        setBusy(''); setMsg({ kind: 'err', text: (e as Error)?.message || 'Action failed — please try again.' })
+      }
     })
   }
 
