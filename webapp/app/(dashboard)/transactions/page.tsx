@@ -178,20 +178,14 @@ export default function TransactionsPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
-      {/* ── header ── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <button onClick={() => router.push('/dashboard?tab=wallet')} aria-label="Back"
-            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-lg"
-            style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>←</button>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold truncate" style={{ color: 'var(--text-primary)' }}>{t('title')}</h1>
-            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tFilter('results', { count: filtered.length })}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {exportBtn('CSV', exportCsv)}
-          {exportBtn('Excel', exportExcel)}
+      {/* ── header (left-aligned only — the global .db-topbar floats over the top-right corner) ── */}
+      <div className="flex items-center gap-3 min-w-0">
+        <button onClick={() => router.push('/dashboard?tab=wallet')} aria-label="Back"
+          className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-lg"
+          style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>←</button>
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold truncate" style={{ color: 'var(--text-primary)' }}>{t('title')}</h1>
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tFilter('results', { count: filtered.length })}</p>
         </div>
       </div>
 
@@ -231,11 +225,19 @@ export default function TransactionsPage() {
           </div>
         )}
 
-        {hasFilters && (
-          <button onClick={resetFilters} className="text-xs font-medium" style={{ color: 'var(--accent)', cursor: 'pointer' }}>
-            ✕ {tFilter('clearAll')}
-          </button>
-        )}
+        {/* footer: clear (left) + export the filtered set (right) — kept out of the page-top to
+            avoid the fixed .db-topbar that floats over the top-right corner. */}
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-1" style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          {hasFilters ? (
+            <button onClick={resetFilters} className="text-xs font-medium" style={{ color: 'var(--accent)', cursor: 'pointer' }}>
+              ✕ {tFilter('clearAll')}
+            </button>
+          ) : <span />}
+          <div className="flex items-center gap-2">
+            {exportBtn('CSV', exportCsv)}
+            {exportBtn('Excel', exportExcel)}
+          </div>
+        </div>
       </div>
 
       {/* ── list ── */}
