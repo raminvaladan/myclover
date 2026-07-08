@@ -338,7 +338,8 @@
       "receivedTrx": "TRX を受領",
       "sentTrx": "TRX を送信",
       "received": "受領",
-      "sent": "送信"
+      "sent": "送信",
+      "fullHistory": "全履歴を表示"
     },
     "txStatus": {
       "pending": "保留中",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "取引履歴",
+    "searchPlaceholder": "ハッシュまたはメモで検索…",
+    "all": "すべて",
+    "today": "今日",
+    "yesterday": "昨日",
+    "custom": "カスタム",
+    "noMatch": "フィルターに一致する取引はありません"
   }
 }

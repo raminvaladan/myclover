@@ -338,7 +338,8 @@
       "receivedTrx": "TRX primiți",
       "sentTrx": "TRX trimiși",
       "received": "Primit",
-      "sent": "Trimis"
+      "sent": "Trimis",
+      "fullHistory": "Vezi istoricul complet"
     },
     "txStatus": {
       "pending": "în așteptare",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "Istoric tranzacții",
+    "searchPlaceholder": "Caută după hash sau notă…",
+    "all": "Toate",
+    "today": "Azi",
+    "yesterday": "Ieri",
+    "custom": "Personalizat",
+    "noMatch": "Nicio tranzacție nu corespunde filtrelor"
   }
 }

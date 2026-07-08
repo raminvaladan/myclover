@@ -338,7 +338,8 @@
       "receivedTrx": "Alınan TRX",
       "sentTrx": "Gönderilen TRX",
       "received": "Alındı",
-      "sent": "Gönderildi"
+      "sent": "Gönderildi",
+      "fullHistory": "Tüm geçmişi görüntüle"
     },
     "txStatus": {
       "pending": "beklemede",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "İşlem geçmişi",
+    "searchPlaceholder": "Hash veya nota göre ara…",
+    "all": "Tümü",
+    "today": "Bugün",
+    "yesterday": "Dün",
+    "custom": "Özel",
+    "noMatch": "Filtrelerinize uyan işlem yok"
   }
 }

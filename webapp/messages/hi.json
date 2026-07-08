@@ -338,7 +338,8 @@
       "receivedTrx": "TRX प्राप्त हुआ",
       "sentTrx": "TRX भेजा गया",
       "received": "प्राप्त हुआ",
-      "sent": "भेजा गया"
+      "sent": "भेजा गया",
+      "fullHistory": "पूरा इतिहास देखें"
     },
     "txStatus": {
       "pending": "लंबित",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "लेन-देन इतिहास",
+    "searchPlaceholder": "हैश या नोट से खोजें…",
+    "all": "सभी",
+    "today": "आज",
+    "yesterday": "कल",
+    "custom": "कस्टम",
+    "noMatch": "आपके फ़िल्टर से मेल खाने वाला कोई लेन-देन नहीं"
   }
 }

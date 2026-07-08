@@ -338,7 +338,8 @@
       "receivedTrx": "TRX reçus",
       "sentTrx": "TRX envoyés",
       "received": "Reçu",
-      "sent": "Envoyé"
+      "sent": "Envoyé",
+      "fullHistory": "Voir l'historique complet"
     },
     "txStatus": {
       "pending": "en attente",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "Historique des transactions",
+    "searchPlaceholder": "Rechercher par hash ou note…",
+    "all": "Toutes",
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "custom": "Personnalisé",
+    "noMatch": "Aucune transaction ne correspond à vos filtres"
   }
 }

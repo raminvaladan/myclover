@@ -338,7 +338,8 @@
       "receivedTrx": "Получено TRX",
       "sentTrx": "Отправлено TRX",
       "received": "Получено",
-      "sent": "Отправлено"
+      "sent": "Отправлено",
+      "fullHistory": "Показать всю историю"
     },
     "txStatus": {
       "pending": "в ожидании",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "История транзакций",
+    "searchPlaceholder": "Поиск по хешу или примечанию…",
+    "all": "Все",
+    "today": "Сегодня",
+    "yesterday": "Вчера",
+    "custom": "Свой период",
+    "noMatch": "Нет транзакций, соответствующих фильтрам"
   }
 }

@@ -338,7 +338,8 @@
       "receivedTrx": "TRX 수령",
       "sentTrx": "TRX 전송",
       "received": "수령",
-      "sent": "전송"
+      "sent": "전송",
+      "fullHistory": "전체 내역 보기"
     },
     "txStatus": {
       "pending": "대기 중",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "거래 내역",
+    "searchPlaceholder": "해시 또는 메모로 검색…",
+    "all": "전체",
+    "today": "오늘",
+    "yesterday": "어제",
+    "custom": "사용자 지정",
+    "noMatch": "필터와 일치하는 거래가 없습니다"
   }
 }

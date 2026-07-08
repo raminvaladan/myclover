@@ -338,7 +338,8 @@
       "receivedTrx": "TRX שהתקבל",
       "sentTrx": "TRX שנשלח",
       "received": "התקבל",
-      "sent": "נשלח"
+      "sent": "נשלח",
+      "fullHistory": "הצג היסטוריה מלאה"
     },
     "txStatus": {
       "pending": "ממתין",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "היסטוריית עסקאות",
+    "searchPlaceholder": "חיפוש לפי hash או הערה…",
+    "all": "הכול",
+    "today": "היום",
+    "yesterday": "אתמול",
+    "custom": "מותאם אישית",
+    "noMatch": "אין עסקאות התואמות את הסינון שלך"
   }
 }

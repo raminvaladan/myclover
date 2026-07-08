@@ -338,7 +338,8 @@
       "receivedTrx": "已收 TRX",
       "sentTrx": "已发 TRX",
       "received": "已接收",
-      "sent": "已发送"
+      "sent": "已发送",
+      "fullHistory": "查看完整记录"
     },
     "txStatus": {
       "pending": "待处理",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "交易记录",
+    "searchPlaceholder": "按哈希或备注搜索…",
+    "all": "全部",
+    "today": "今天",
+    "yesterday": "昨天",
+    "custom": "自定义",
+    "noMatch": "没有符合筛选条件的交易"
   }
 }

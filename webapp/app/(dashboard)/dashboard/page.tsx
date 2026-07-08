@@ -1087,6 +1087,13 @@ export default function DashboardPage() {
                     ) : (
                       <div style={{ maxHeight: 720, overflowY: 'auto' }}>{allTransactions.map(renderTxRow)}</div>
                     )}
+                    {allTransactions.length > 0 && (
+                      <button onClick={() => router.push('/transactions')}
+                        className="w-full text-center text-xs font-semibold py-3 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+                        style={{ borderTop: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer', background: 'transparent' }}>
+                        {t('wallet.fullHistory')} →
+                      </button>
+                    )}
                   </div>
 
                   {/* Same activity, split by chain — pick a network to see only its in/out transactions. */}

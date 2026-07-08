@@ -338,7 +338,8 @@
       "receivedTrx": "รับ TRX แล้ว",
       "sentTrx": "ส่ง TRX แล้ว",
       "received": "รับแล้ว",
-      "sent": "ส่งแล้ว"
+      "sent": "ส่งแล้ว",
+      "fullHistory": "ดูประวัติทั้งหมด"
     },
     "txStatus": {
       "pending": "รอดำเนินการ",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "ประวัติธุรกรรม",
+    "searchPlaceholder": "ค้นหาด้วยแฮชหรือโน้ต…",
+    "all": "ทั้งหมด",
+    "today": "วันนี้",
+    "yesterday": "เมื่อวาน",
+    "custom": "กำหนดเอง",
+    "noMatch": "ไม่มีธุรกรรมที่ตรงกับตัวกรองของคุณ"
   }
 }

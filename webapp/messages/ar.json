@@ -338,7 +338,8 @@
       "receivedTrx": "TRX مستلَم",
       "sentTrx": "TRX مُرسَل",
       "received": "مستلَم",
-      "sent": "مُرسَل"
+      "sent": "مُرسَل",
+      "fullHistory": "عرض السجل الكامل"
     },
     "txStatus": {
       "pending": "قيد الانتظار",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "سجل المعاملات",
+    "searchPlaceholder": "البحث بالهاش أو الملاحظة…",
+    "all": "الكل",
+    "today": "اليوم",
+    "yesterday": "أمس",
+    "custom": "مخصص",
+    "noMatch": "لا توجد معاملات تطابق عوامل التصفية"
   }
 }

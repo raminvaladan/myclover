@@ -338,7 +338,8 @@
       "receivedTrx": "Ελήφθησαν TRX",
       "sentTrx": "Στάλθηκαν TRX",
       "received": "Ελήφθησαν",
-      "sent": "Στάλθηκαν"
+      "sent": "Στάλθηκαν",
+      "fullHistory": "Προβολή πλήρους ιστορικού"
     },
     "txStatus": {
       "pending": "σε εκκρεμότητα",
@@ -892,5 +893,14 @@
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
     }
+  },
+  "txPage": {
+    "title": "Ιστορικό συναλλαγών",
+    "searchPlaceholder": "Αναζήτηση με hash ή σημείωση…",
+    "all": "Όλα",
+    "today": "Σήμερα",
+    "yesterday": "Χθες",
+    "custom": "Προσαρμογή",
+    "noMatch": "Καμία συναλλαγή δεν ταιριάζει με τα φίλτρα σας"
   }
 }

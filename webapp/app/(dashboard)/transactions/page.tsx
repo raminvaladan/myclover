@@ -1,0 +1,306 @@
+'use client'
+
+import { useEffect, useState, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
+import { useTranslations, useLocale } from 'next-intl'
+import { createClient } from '@/lib/supabase/client'
+import { networkFromDbValue } from '@/lib/network'
+import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
+
+/**
+ * MY CLOVER — dedicated, secure transaction history.
+ * SECURE: loads ONLY the signed-in user's own rows (`.eq('user_id', me)` + RLS).
+ * Filter by type + date range (presets or custom), search by hash/note, and export
+ * the *filtered* set to CSV or Excel. Clicking a row opens the shared on-chain receipt.
+ */
+
+interface Transaction {
+  id: string; type: string; status: string; amount: number; currency: string
+  tx_hash: string; note: string; created_at: string
+  from_address?: string | null; to_address?: string | null; network?: string | null
+}
+
+// Mirrors the dashboard wallet tab so the two views read identically (kept local to stay self-contained).
+const TX_META: Record<string, { icon: string; positive: boolean; neutral?: boolean }> = {
+  deposit:         { icon: '↓',  positive: true },
+  prize:           { icon: '🏆', positive: true },
+  creator_fee:     { icon: '🎨', positive: true },
+  refund:          { icon: '↩️', positive: true },
+  ticket_purchase: { icon: '🎫', positive: false },
+  withdrawal:      { icon: '↑',  positive: false },
+  platform_fee:    { icon: '🏛️', positive: false },
+  network_fee:     { icon: '⚡', positive: false, neutral: true },
+}
+const TX_KEY: Record<string, string> = { deposit: 'deposit', prize: 'prize', creator_fee: 'creatorFee', refund: 'refund', ticket_purchase: 'ticketPurchase', withdrawal: 'withdrawal', platform_fee: 'platformFee', network_fee: 'networkFee' }
+const metaOf = (type: string) => TX_META[type] ?? { icon: '↔', positive: false, neutral: false as boolean | undefined }
+
+// Date presets. The multi-day ones (3d/1w/1mo/3mo) render as literal codes — no translation needed;
+// only all/today/yesterday/custom are worded keys.
+const DATE_PRESETS = ['all', 'today', 'yesterday', '3d', '1w', '1mo', '3mo', 'custom'] as const
+const LITERAL_PRESET = new Set(['3d', '1w', '1mo', '3mo'])
+const PRESET_DAYS: Record<string, number> = { '3d': 3, '1w': 7, '1mo': 30, '3mo': 90 }
+const PER_PAGE = 25
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button onClick={onClick} className="px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap"
+      style={active
+        ? { background: 'var(--accent)', color: '#fff', border: '1px solid var(--accent)', cursor: 'pointer' }
+        : { background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>
+      {children}
+    </button>
+  )
+}
+
+export default function TransactionsPage() {
+  const router = useRouter()
+  const locale = useLocale()
+  const t = useTranslations('txPage')
+  const tTx = useTranslations('tx')
+  const tStatus = useTranslations('dashboard.txStatus')
+  const tWallet = useTranslations('dashboard.wallet')
+  const tFilter = useTranslations('filter')
+  const intlLocale = locale === 'en' ? 'en-GB' : locale
+
+  const [loading, setLoading] = useState(true)
+  const [txs, setTxs] = useState<Transaction[]>([])
+  const [search, setSearch] = useState('')
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [preset, setPreset] = useState('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [page, setPage] = useState(1)
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null)
+  const [nowTs] = useState(() => Date.now())
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { router.push('/login'); return }
+      // SECURE: own rows only (explicit user_id filter + RLS). Cap at 1000 — plenty for a personal history.
+      const { data } = await supabase
+        .from('transactions')
+        .select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(1000)
+      if (cancelled) return
+      setTxs((data ?? []) as Transaction[])
+      setLoading(false)
+    })()
+    return () => { cancelled = true }
+  }, [router])
+
+  const txLabel = (type: string) => TX_KEY[type] ? tTx(TX_KEY[type]) : type
+  const statusLabel = (s: string) => ['pending', 'completed', 'failed', 'processing'].includes(s) ? tStatus(s) : s
+  const fmt = (sun: number, neutral?: boolean) => (sun / 1_000_000).toFixed(neutral ? 4 : 2)
+  const fmtDate = (iso: string) => new Date(iso).toLocaleString(intlLocale, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const shortHash = (h?: string | null) => h ? (h.length > 18 ? `${h.slice(0, 10)}…${h.slice(-6)}` : h) : '—'
+  const presetLabel = (p: string) => LITERAL_PRESET.has(p) ? p : t(p)
+
+  // ── date bounds from the active preset / custom range ──
+  const startOfDay = (ts: number) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime() }
+  let bounds: [number, number] | null = null
+  if (preset === 'custom') {
+    const f = from ? new Date(`${from}T00:00:00`).getTime() : -Infinity
+    const tt = to ? new Date(`${to}T23:59:59.999`).getTime() : Infinity
+    bounds = [f, tt]
+  } else if (preset === 'today') { bounds = [startOfDay(nowTs), nowTs] }
+  else if (preset === 'yesterday') { const s = startOfDay(nowTs); bounds = [s - 86_400_000, s] }
+  else if (PRESET_DAYS[preset]) { bounds = [nowTs - PRESET_DAYS[preset] * 86_400_000, nowTs] }
+
+  const query = search.trim().toLowerCase()
+  const filtered = txs.filter(tx => {
+    if (typeFilter !== 'all' && tx.type !== typeFilter) return false
+    if (bounds) { const ts = new Date(tx.created_at).getTime(); if (ts < bounds[0] || ts > bounds[1]) return false }
+    if (query) {
+      const hay = `${tx.tx_hash ?? ''} ${tx.note ?? ''} ${txLabel(tx.type)}`.toLowerCase()
+      if (!hay.includes(query)) return false
+    }
+    return true
+  })
+  const typeOptions = Array.from(new Set(txs.map(x => x.type)))
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
+  const safePage = Math.min(page, pageCount)
+  const paged = filtered.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE)
+  const hasFilters = typeFilter !== 'all' || preset !== 'all' || query !== ''
+
+  const toReceipt = (tx: Transaction): ReceiptData => {
+    const m = metaOf(tx.type)
+    return {
+      status: tx.status === 'completed' ? 'success' : tx.status === 'failed' ? 'failed' : 'pending',
+      title: txLabel(tx.type), asset: tx.currency || 'TRX', amount: tx.amount / 1_000_000,
+      direction: m.positive ? 'in' : 'out', from: tx.from_address ?? null, to: tx.to_address ?? null,
+      txHash: tx.tx_hash || null, networkCode: networkFromDbValue(tx.network), date: tx.created_at,
+    }
+  }
+
+  const resetFilters = () => { setTypeFilter('all'); setPreset('all'); setSearch(''); setFrom(''); setTo(''); setPage(1) }
+
+  // ── export (the CURRENTLY FILTERED set) ──
+  const HEADERS = ['Date (UTC)', 'Type', 'Status', 'Amount', 'Currency', 'Network', 'Tx Hash', 'Note', 'From', 'To']
+  const signed = (tx: Transaction) => { const v = tx.amount / 1_000_000; return (metaOf(tx.type).positive ? v : -v).toFixed(6) }
+  const exportRows = () => filtered.map(tx => [
+    new Date(tx.created_at).toISOString(), txLabel(tx.type), statusLabel(tx.status), signed(tx),
+    tx.currency || 'TRX', tx.network || '', tx.tx_hash || '', (tx.note || '').replace(/\s+/g, ' ').trim(),
+    tx.from_address || '', tx.to_address || '',
+  ])
+  const download = (blob: Blob, name: string) => {
+    const url = URL.createObjectURL(blob); const a = document.createElement('a')
+    a.href = url; a.download = name; document.body.appendChild(a); a.click()
+    a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000)
+  }
+  const stamp = () => new Date().toISOString().slice(0, 10)
+  const exportCsv = () => {
+    const esc = (v: string) => /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
+    const csv = '﻿' + [HEADERS, ...exportRows()].map(r => r.map(c => esc(String(c))).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `myclover-transactions-${stamp()}.csv`)
+  }
+  const exportExcel = () => {
+    // SpreadsheetML 2003 — a genuine, dependency-free spreadsheet Excel/LibreOffice/Sheets open directly.
+    const xe = (v: string) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    const cell = (v: string, i: number) => `<Cell><Data ss:Type="${i === 3 ? 'Number' : 'String'}">${xe(v)}</Data></Cell>`
+    const rowXml = (cells: string[], header = false) => `<Row>${cells.map((c, i) => header ? `<Cell><Data ss:Type="String">${xe(c)}</Data></Cell>` : cell(c, i)).join('')}</Row>`
+    const body = exportRows().map(r => rowXml(r.map(String))).join('')
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n<Worksheet ss:Name="Transactions"><Table>${rowXml(HEADERS, true)}${body}</Table></Worksheet>\n</Workbook>`
+    download(new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' }), `myclover-transactions-${stamp()}.xls`)
+  }
+
+  const exportBtn = (label: string, onClick: () => void) => (
+    <button onClick={onClick} disabled={!filtered.length}
+      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors"
+      style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: filtered.length ? 'var(--accent)' : 'var(--text-secondary)', opacity: filtered.length ? 1 : 0.5, cursor: filtered.length ? 'pointer' : 'not-allowed' }}>
+      ⤓ {label}
+    </button>
+  )
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-5">
+      {/* ── header ── */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          <button onClick={() => router.push('/dashboard?tab=wallet')} aria-label="Back"
+            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-lg"
+            style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>←</button>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold truncate" style={{ color: 'var(--text-primary)' }}>{t('title')}</h1>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tFilter('results', { count: filtered.length })}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {exportBtn('CSV', exportCsv)}
+          {exportBtn('Excel', exportExcel)}
+        </div>
+      </div>
+
+      {/* ── filters ── */}
+      <div className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+        <div className="relative">
+          <input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }}
+            placeholder={t('searchPlaceholder')}
+            className="w-full text-sm rounded-xl pl-9 pr-3 py-2.5"
+            style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', outline: 'none' }} />
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style={{ opacity: 0.5 }}>🔍</span>
+        </div>
+
+        {/* type filter */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <Chip active={typeFilter === 'all'} onClick={() => { setTypeFilter('all'); setPage(1) }}>{t('all')}</Chip>
+          {typeOptions.map(ty => (
+            <Chip key={ty} active={typeFilter === ty} onClick={() => { setTypeFilter(ty); setPage(1) }}>
+              {metaOf(ty).icon} {txLabel(ty)}
+            </Chip>
+          ))}
+        </div>
+
+        {/* date range */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          {DATE_PRESETS.map(p => (
+            <Chip key={p} active={preset === p} onClick={() => { setPreset(p); setPage(1) }}>{presetLabel(p)}</Chip>
+          ))}
+        </div>
+        {preset === 'custom' && (
+          <div className="flex items-center gap-2">
+            <input type="date" value={from} onChange={e => { setFrom(e.target.value); setPage(1) }}
+              className="text-xs rounded-lg px-2.5 py-2 flex-1 min-w-0" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', outline: 'none' }} />
+            <span style={{ color: 'var(--text-secondary)' }}>→</span>
+            <input type="date" value={to} onChange={e => { setTo(e.target.value); setPage(1) }}
+              className="text-xs rounded-lg px-2.5 py-2 flex-1 min-w-0" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', outline: 'none' }} />
+          </div>
+        )}
+
+        {hasFilters && (
+          <button onClick={resetFilters} className="text-xs font-medium" style={{ color: 'var(--accent)', cursor: 'pointer' }}>
+            ✕ {tFilter('clearAll')}
+          </button>
+        )}
+      </div>
+
+      {/* ── list ── */}
+      {loading ? (
+        <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          {[0, 1, 2, 3, 4].map(i => (
+            <div key={i} className="flex items-center gap-3 px-5 py-3.5 animate-pulse" style={{ borderBottom: '1px solid var(--border)' }}>
+              <div className="w-9 h-9 rounded-xl flex-shrink-0" style={{ background: 'var(--bg-input)' }} />
+              <div className="flex-1 space-y-2"><div className="h-3 rounded w-1/3" style={{ background: 'var(--bg-input)' }} /><div className="h-2.5 rounded w-1/2" style={{ background: 'var(--bg-input)' }} /></div>
+            </div>
+          ))}
+        </div>
+      ) : txs.length === 0 ? (
+        <div className="rounded-3xl p-12 text-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
+          <div className="text-4xl mb-3">🪙</div>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{tWallet('noTransactions')}</p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-2xl p-12 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          <p className="text-2xl mb-2">🔍</p>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('noMatch')}</p>
+        </div>
+      ) : (
+        <>
+          <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+            {paged.map((tx, i) => {
+              const m = metaOf(tx.type)
+              const amtColor = m.neutral ? 'var(--text-secondary)' : m.positive ? 'var(--success)' : 'var(--error)'
+              return (
+                <div key={tx.id} onClick={() => setReceipt(toReceipt(tx))}
+                  className="flex items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+                  style={{ borderBottom: i < paged.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'var(--bg-input)', fontSize: 16 }}>{m.icon}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">{txLabel(tx.type)}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : 'var(--gold)' }}>{statusLabel(tx.status)}</span>
+                    </div>
+                    <p className="text-[11px] mt-0.5 font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : (tx.note || '—')}</p>
+                    <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-sm font-bold tabular-nums" style={{ color: amtColor }}>{m.positive ? '+' : '-'}{fmt(tx.amount, m.neutral)}</p>
+                    <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'TRX'}</p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {pageCount > 1 && (
+            <div className="flex items-center justify-center gap-4">
+              <button onClick={() => setPage(Math.max(1, safePage - 1))} disabled={safePage <= 1} aria-label="Previous page"
+                className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: safePage <= 1 ? 'var(--text-secondary)' : 'var(--accent)', opacity: safePage <= 1 ? 0.4 : 1, cursor: safePage <= 1 ? 'default' : 'pointer' }}>←</button>
+              <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>{safePage} / {pageCount}</span>
+              <button onClick={() => setPage(Math.min(pageCount, safePage + 1))} disabled={safePage >= pageCount} aria-label="Next page"
+                className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
+                style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: safePage >= pageCount ? 'var(--text-secondary)' : 'var(--accent)', opacity: safePage >= pageCount ? 0.4 : 1, cursor: safePage >= pageCount ? 'default' : 'pointer' }}>→</button>
+            </div>
+          )}
+        </>
+      )}
+
+      <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+    </div>
+  )
+}
