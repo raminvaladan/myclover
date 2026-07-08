@@ -10,10 +10,13 @@ namespace Clover.Api.Services;
 /// equivalent amount of the chain's NATIVE coin at the live rate. This service resolves "how many USD is
 /// one unit of the native coin" so callers can compute the native amount.
 ///
-/// Source: CoinGecko public simple-price API (no key). Rates are cached in-process for a short TTL to keep
-/// the purchase hot path fast and to avoid hammering the API. FAIL-CLOSED: on any oracle failure (network,
-/// non-2xx, parse, unknown symbol, non-positive price) the call THROWS <see cref="BadRequestException"/> —
-/// the buy/whatever must be rejected with a clear error rather than settle at a wrong/guessed rate.
+/// Source: CoinGecko public simple-price API. Rates are cached in-process: a fresh hit (≤ CacheTtl) serves
+/// instantly. On a live-fetch failure (timeout, non-2xx, parse, non-positive price) the oracle serves the
+/// last GOOD rate if it is still within StaleFallbackTtl — a transient CoinGecko outage (it is periodically
+/// unreachable from some regions, e.g. sanctioned IPs) must not hard-fail every purchase. Only when there is
+/// NO usable rate does it fail-closed and THROW <see cref="BadRequestException"/> (an unknown/missing symbol
+/// still throws immediately). Prizes are decided by native-coin COUNT (not USD), so bounded price staleness
+/// only nudges how much native a buyer pays per ticket — never the prize accounting.
 ///
 /// NOTE (money): a purchase converts at the moment's rate, so the native amount varies per buyer as the
 /// price moves — that is intended. The draw/prize is decided by the COUNT of native coins collected in the
@@ -32,6 +35,11 @@ public sealed class PriceOracleService(HttpClient http, ILogger<PriceOracleServi
     };
 
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(60);
+    // Stale-fallback window: if a live fetch fails (CoinGecko is periodically unreachable from some regions),
+    // serve the last GOOD rate up to this age rather than hard-failing the purchase. Beyond it we fail-closed.
+    // NOTE: this only helps once the cache has been seeded by ≥1 successful fetch — a cold cache with the
+    // oracle fully blocked still fails-closed (there is nothing to fall back to).
+    private static readonly TimeSpan StaleFallbackTtl = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<string, (decimal Usd, DateTimeOffset At)> _cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -46,29 +54,37 @@ public sealed class PriceOracleService(HttpClient http, ILogger<PriceOracleServi
         if (!CoinGeckoId.TryGetValue(sym, out var id))
             throw new BadRequestException($"Price oracle: unsupported coin '{sym}'");
 
+        // Fresh cache hit (≤ CacheTtl) — fast path on the purchase hot path.
         if (_cache.TryGetValue(sym, out var hit) && (DateTimeOffset.UtcNow - hit.At) < CacheTtl)
             return hit.Usd;
 
-        decimal usd;
         try
         {
             using var resp = await http.GetAsync($"api/v3/simple/price?ids={id}&vs_currencies=usd", ct);
             resp.EnsureSuccessStatusCode();
             await using var stream = await resp.Content.ReadAsStreamAsync(ct);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-            usd = doc.RootElement.GetProperty(id).GetProperty("usd").GetDecimal();
+            var usd = doc.RootElement.GetProperty(id).GetProperty("usd").GetDecimal();
+            if (usd <= 0m) throw new InvalidOperationException($"non-positive price {usd}");
+            _cache[sym] = (usd, DateTimeOffset.UtcNow);
+            return usd;
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        // Gate on the CALLER's ct, NOT the exception type: an HttpClient TIMEOUT throws TaskCanceledException
+        // (a subclass of OperationCanceledException) while our ct was never signalled — the old
+        // `when (e is not OperationCanceledException)` filter let that leak out as a raw 500. Here a genuine
+        // client cancellation (ct signalled) still propagates, while a timeout / non-2xx / parse error / bad
+        // price is handled: serve the last GOOD rate if it's within StaleFallbackTtl, else fail-closed (400).
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            logger.LogError("Price oracle failed for {Symbol} ({Id}): {Message}", sym, id, e.Message);
+            if (_cache.TryGetValue(sym, out var stale) && (DateTimeOffset.UtcNow - stale.At) < StaleFallbackTtl)
+            {
+                logger.LogWarning("Price oracle: CoinGecko unavailable for {Symbol} ({Id}) — serving STALE rate {Usd} (age {Age}s): {Message}",
+                    sym, id, stale.Usd, (int)(DateTimeOffset.UtcNow - stale.At).TotalSeconds, e.Message);
+                return stale.Usd;
+            }
+            logger.LogError("Price oracle failed for {Symbol} ({Id}) with no usable fallback: {Message}", sym, id, e.Message);
             throw new BadRequestException($"Price oracle unavailable for {sym} — try again shortly.");
         }
-
-        if (usd <= 0m)
-            throw new BadRequestException($"Price oracle returned a non-positive price for {sym}.");
-
-        _cache[sym] = (usd, DateTimeOffset.UtcNow);
-        return usd;
     }
 
     /// <summary>
