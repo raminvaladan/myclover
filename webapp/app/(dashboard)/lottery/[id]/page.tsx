@@ -112,6 +112,7 @@ interface LotteryWinner {
   prize_percent: number
   tx_hash: string | null
   draw_pool: string
+  ticket?: { ticket_number: number; ticket_code?: string | null } | null
   user: { username: string; display_name?: string | null; avatar_url?: string | null } | null
 }
 
@@ -831,12 +832,23 @@ export default function LotteryDetailPage() {
                           {w.draw_pool === 'merit' ? t('merit') : t('random')}
                         </span>
                       </div>
-                      {w.tx_hash && (
-                        <a href={explorerTxUrl(w.tx_hash, chainNet)} target="_blank" rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-mono mt-1 hover:underline"
-                          style={{ color: 'rgba(255,255,255,0.42)' }}>
-                          {w.tx_hash.slice(0, 8)}...{w.tx_hash.slice(-6)} <span style={{ fontSize: 10 }}>↗</span>
-                        </a>
+                      {(w.ticket?.ticket_number != null || w.tx_hash) && (
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          {w.ticket?.ticket_number != null && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded-md"
+                              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', color: '#bfe0cf' }}
+                              title={`Winning ticket #${w.ticket.ticket_number}`}>
+                              🎫 #{w.ticket.ticket_number}
+                            </span>
+                          )}
+                          {w.tx_hash && (
+                            <a href={explorerTxUrl(w.tx_hash, chainNet)} target="_blank" rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-mono hover:underline"
+                              style={{ color: 'rgba(255,255,255,0.42)' }}>
+                              {w.tx_hash.slice(0, 8)}...{w.tx_hash.slice(-6)} <span style={{ fontSize: 10 }}>↗</span>
+                            </a>
+                          )}
+                        </div>
                       )}
                     </div>
 

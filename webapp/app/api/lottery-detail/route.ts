@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   if (data.status === 'completed' || data.status === 'drawing') {
     const { data: winnersData } = await supabaseAdmin
       .from('lottery_winners')
-      .select('place, prize_amount, prize_percent, tx_hash, draw_pool, draw_seed, user:users!user_id(username, display_name, avatar_url)')
+      .select('place, prize_amount, prize_percent, tx_hash, draw_pool, draw_seed, ticket:lottery_tickets!ticket_id(ticket_number, ticket_code), user:users!user_id(username, display_name, avatar_url)')
       .eq('lottery_id', id)
       .order('place')
     winners = winnersData ?? []
