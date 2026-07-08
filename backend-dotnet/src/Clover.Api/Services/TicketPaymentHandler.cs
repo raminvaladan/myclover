@@ -184,8 +184,9 @@ public sealed class TicketPaymentHandler(
                     "select award_points_for_ticket(@uid::uuid, @lid::uuid, @pts)", new { uid = userId, lid = lotteryId, pts = 10 * quantity }, cancellationToken: ct));
             }
             catch { /* best-effort */ }
-            // Target-based: if this purchase reached the funding target, draw NOW instead of waiting for the
-            // 60s scheduler. Best-effort + idempotent (EnqueueDrawAsync wins an atomic claim → at most one draw).
+            // Target-based: if this purchase reached the funding target, SEAL now (start the live countdown)
+            // instead of waiting for the 60s scheduler. Best-effort + idempotent (SealAsync no-ops unless the
+            // lottery is still active → at most one seal).
             try
             {
                 var tgt = await conn.QuerySingleOrDefaultAsync<(string Type, long TotalCollected, long? TargetAmount)?>(new CommandDefinition(
@@ -194,11 +195,11 @@ public sealed class TicketPaymentHandler(
                 if (tgt is not null && tgt.Value.Type == "target_based" && tgt.Value.TargetAmount is > 0
                     && tgt.Value.TotalCollected >= tgt.Value.TargetAmount.Value)
                 {
-                    if (await draws.EnqueueDrawAsync(lotteryId, ct))
-                        logger.LogInformation("target reached for {Id} — draw enqueued immediately", lotteryId);
+                    await draws.SealAsync(lotteryId, ct);
+                    logger.LogInformation("target reached for {Id} — sealed (countdown started)", lotteryId);
                 }
             }
-            catch (Exception e) { logger.LogWarning("target-hit check failed for {Id} (scheduler will retry): {Message}", lotteryId, e.Message); }
+            catch (Exception e) { logger.LogWarning("target-hit seal failed for {Id} (scheduler will retry): {Message}", lotteryId, e.Message); }
             logger.LogInformation("✓ ticket_payment batch {Id} (×{Qty}) tx {Tx}", firstTicketId, quantity, txHash);
         }
         catch (Exception e)

@@ -42,18 +42,28 @@ public sealed record DrawOutcome(
 /// </summary>
 public static class ProvablyFairDraw
 {
-    /// <summary>Run the draw. Winners are produced in place order (1..n). Never mutates <paramref name="entries"/>.</summary>
+    /// <summary>Run the whole draw end-to-end (freeze the line, then sample). Never mutates <paramref name="entries"/>.</summary>
     public static DrawOutcome Run(IReadOnlyList<DrawEntry> entries, int winnerCount, DrawSettings settings, string masterSeedHex)
     {
-        var ordered = Order(entries);
-        var participantsHash = HashCanonical(ordered, settings);
+        var (line, participantsHash, totalWeight) = ComputeLine(entries, settings);
+        var winners = Sample(line, winnerCount, masterSeedHex);
+        return new DrawOutcome(winners, participantsHash, totalWeight, line);
+    }
 
-        // 1. per-ticket weight (base + capped points boost).
+    /// <summary>
+    /// Freeze the weighted line WITHOUT drawing — resolve every ticket's final weight (base + capped points
+    /// boost + per-user cap), in canonical order, plus the participants hash. This is the snapshot taken at
+    /// SEAL time (before the beacon block exists); the reveal later feeds the returned line to <see cref="Sample"/>.
+    /// </summary>
+    public static (IReadOnlyList<WeightedTicket> Line, string ParticipantsHash, BigInteger TotalWeight) ComputeLine(
+        IReadOnlyList<DrawEntry> entries, DrawSettings settings)
+    {
+        var ordered = Order(entries);
+        var participantsHash = DrawCrypto.Sha256Hex(Canonical(ordered, settings));
+
         var ticketWeight = new long[ordered.Count];
         for (var i = 0; i < ordered.Count; i++)
             ticketWeight[i] = TicketWeight(ordered[i].Points, settings);
-
-        // 2. per-user weight cap (anti-whale) → each ticket's FINAL weight.
         var finalWeight = ApplyUserCap(ordered, ticketWeight, settings);
 
         var line = new WeightedTicket[ordered.Count];
@@ -63,41 +73,49 @@ public static class ProvablyFairDraw
             line[i] = new WeightedTicket(i, ordered[i].TicketId, ordered[i].TicketCode, ordered[i].UserId, ordered[i].Points, finalWeight[i]);
             totalWeight += finalWeight[i];
         }
+        return (line, participantsHash, totalWeight);
+    }
 
-        // 3. sequential sampling WITHOUT replacement — a winning user's every ticket leaves the line.
+    /// <summary>
+    /// Draw winners from a pre-frozen weighted line using the master seed. Sequential sampling WITHOUT
+    /// replacement — after each win ALL of that user's tickets leave the line (one user wins ≤ one place).
+    /// The line MUST already be in canonical seq order (as produced by <see cref="ComputeLine"/> and persisted
+    /// at seal). Each place records its winning number + total for the show and the public verifier.
+    /// </summary>
+    public static IReadOnlyList<DrawWinnerResult> Sample(IReadOnlyList<WeightedTicket> line, int winnerCount, string masterSeedHex)
+    {
+        var n = line.Count;
         var winners = new List<DrawWinnerResult>();
-        var removed = new bool[ordered.Count];
+        var removed = new bool[n];
         var wanted = Math.Max(0, winnerCount);
 
         for (var place = 1; place <= wanted; place++)
         {
             BigInteger total = BigInteger.Zero;
-            for (var i = 0; i < ordered.Count; i++)
-                if (!removed[i]) total += finalWeight[i];
+            for (var i = 0; i < n; i++)
+                if (!removed[i]) total += line[i].Weight;
             if (total <= BigInteger.Zero) break; // line exhausted (fewer distinct users than winnerCount)
 
             var r = DrawCrypto.UniformBelow(masterSeedHex, $"place:{place}", total);
 
             var hit = -1;
             BigInteger acc = BigInteger.Zero;
-            for (var i = 0; i < ordered.Count; i++)
+            for (var i = 0; i < n; i++)
             {
                 if (removed[i]) continue;
-                acc += finalWeight[i];
+                acc += line[i].Weight;
                 if (r < acc) { hit = i; break; }
             }
             if (hit < 0) break; // unreachable (r < total), but never index past the line
 
-            var e = ordered[hit];
+            var e = line[hit];
             var digitWidth = DecimalDigits(total - BigInteger.One);
-            winners.Add(new DrawWinnerResult(place, e.UserId, e.TicketId, e.TicketCode, finalWeight[hit], r, total, digitWidth));
+            winners.Add(new DrawWinnerResult(place, e.UserId, e.TicketId, e.TicketCode, e.Weight, r, total, digitWidth));
 
-            var winnerUser = e.UserId;
-            for (var i = 0; i < ordered.Count; i++)
-                if (ordered[i].UserId == winnerUser) removed[i] = true;
+            for (var i = 0; i < n; i++)
+                if (line[i].UserId == e.UserId) removed[i] = true;
         }
-
-        return new DrawOutcome(winners, participantsHash, totalWeight, line);
+        return winners;
     }
 
     /// <summary>SHA256 of the canonical, order-independent serialization of the frozen entries + the

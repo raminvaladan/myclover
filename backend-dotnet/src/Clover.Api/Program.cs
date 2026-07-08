@@ -49,6 +49,10 @@ builder.Services.AddHttpClient<WalletServiceClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
+// Typed client for the TRON public-randomness beacon (provably-fair draw): reads a committed future
+// block's hash to seed the reveal. No fixed base address (the node URL is per-network); short timeout.
+builder.Services.AddHttpClient<TronBeaconClient>(client => client.Timeout = TimeSpan.FromSeconds(15));
+
 // Typed outbound client for the Supabase GoTrue REST API (auth module). Base = {SupabaseUrl}/auth/v1/;
 // apikey/Authorization headers are per-request (anon vs service-role differ by call).
 builder.Services.AddHttpClient<GoTrueClient>(client =>

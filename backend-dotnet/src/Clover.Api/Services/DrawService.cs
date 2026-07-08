@@ -1,10 +1,10 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
+using System.Numerics;
 using System.Text.Json;
 using Clover.Api.Infrastructure;
 using Clover.Core.Config;
 using Clover.Core.Data;
+using Clover.Core.Draw;
 using Dapper;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -12,18 +12,27 @@ using Npgsql;
 namespace Clover.Api.Services;
 
 /// <summary>
-/// Port of NestJS <c>DrawService</c> — the provably-fair draw engine + on-chain prize/fee payout
-/// orchestration. Runs both synchronously (manual creator/admin draw routes call
-/// <see cref="ExecuteDrawAsync"/>) and via the queue (the worker's <c>draw_execute</c> handler).
-/// EVERY step is idempotent + reconcile-safe: an atomic DB claim (<c>claim_lottery_for_draw</c>) + a
-/// process-wide <see cref="DrawLock"/> stop double-draws; per-place payout markers
+/// The provably-fair "Live Glass Draw" engine + on-chain prize/fee payout. Two phases (Phase 2 of the
+/// redesign):
+///   • SEAL (<see cref="SealAsync"/>): when a lottery closes (time end / target hit) it is FROZEN — the
+///     participant line + their weights are snapshotted, a secret server seed is committed
+///     (SHA256(server_seed) published), a FUTURE beacon block height is chosen, and a countdown is set
+///     (<c>draw_scheduled_at</c>). Nothing is drawn yet.
+///   • REVEAL (<see cref="ExecuteDrawAsync"/> → <see cref="RunDrawAsync"/>): after the countdown the beacon
+///     block hash is now final; the master seed = SHA256(server_seed | block_hash | participants_hash)
+///     deterministically drives <see cref="ProvablyFairDraw"/> over the FROZEN line, and the winners are
+///     paid. Anyone can recompute the result from the published seeds — see the transcript tables.
+///
+/// EVERY step stays idempotent + reconcile-safe: an atomic DB claim (<c>claim_lottery_for_draw</c>, now
+/// sealed→drawing) + a process-wide <see cref="DrawLock"/> stop double-draws; per-place payout markers
 /// (<c>payout_attempted_at</c> / <c>tx_hash</c>) guarantee an at-most-once on-chain prize transfer even
-/// under at-least-once redelivery; a winner whose payout can't complete is never lost (recorded as a
-/// pending <c>prize_claims</c> row + an admin alert). Signing is delegated to the Go wallet service.
+/// under at-least-once redelivery; a winner whose payout can't complete is recorded as a pending
+/// <c>prize_claims</c> row + an admin alert. Signing is delegated to the Go wallet service.
 /// </summary>
 public sealed class DrawService(
     Db db,
     WalletServiceClient wallet,
+    TronBeaconClient beacon,
     NotificationService notifications,
     QueueClient queue,
     AlertsService alerts,
@@ -32,36 +41,145 @@ public sealed class DrawService(
     DrawLock drawLock)
 {
     private const string SystemUserId = "00000000-0000-0000-0000-000000000001";
+
+    // Blocks ahead the beacon commits to at seal. Unknowable at seal, yet final long before the ≥5-min
+    // countdown elapses (TRON ~3s blocks → ~60s ahead, well inside SR finality). Not a wallet — pure entropy.
+    private const int BeaconOffsetBlocks = 20;
+
     private readonly CloverOptions _cfg = options.Value;
 
     // ── public entry points ────────────────────────────────────────────────────
 
     /// <summary>
-    /// Claim the lottery for drawing and enqueue a durable <c>draw_execute</c> job (used by the
-    /// scheduler for expired + crash-stuck lotteries). Only the caller that wins the atomic claim
-    /// enqueues, so there are no duplicate jobs. Returns whether a job was queued.
+    /// Freeze a closed lottery and start its countdown: snapshot the weighted line, publish the commitment,
+    /// pick the beacon block, set <c>draw_scheduled_at = now() + countdown</c>, flip active→sealed. Atomic +
+    /// idempotent (a non-active lottery is skipped; a 0-participant lottery is cancelled). The scheduler and
+    /// the target-hit path both call this; the reveal fires later when the countdown elapses.
+    /// </summary>
+    public async Task<object> SealAsync(string lotteryId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var lot = await conn.QuerySingleOrDefaultAsync<(string Status, string? Network, string Title)?>(new CommandDefinition(
+            "select status::text as Status, network as Network, title as Title from lotteries where id = @id::uuid",
+            new { id = lotteryId }, cancellationToken: ct));
+        if (lot is null) throw new NotFoundException("Lottery not found");
+        if (lot.Value.Status != "active")
+        {
+            logger.LogInformation("seal skipped — lottery {Id} is {Status}", lotteryId, lot.Value.Status);
+            return new { lottery_id = lotteryId, skipped = lot.Value.Status };
+        }
+        var network = lot.Value.Network ?? "";
+        var settings = await LoadDrawSettingsAsync(conn, ct);
+
+        // Freeze the participant set: one entry per ACTIVE ticket (buying is closed once not active).
+        var entries = (await conn.QueryAsync<(Guid Id, Guid UserId, int Points, string? Code)>(new CommandDefinition(
+            """
+            select t.id, t.user_id, coalesce(u.points, 0) as points, t.ticket_code
+            from lottery_tickets t join users u on u.id = t.user_id
+            where t.lottery_id = @id::uuid and t.status = 'active'
+            """,
+            new { id = lotteryId }, cancellationToken: ct)))
+            .Select(t => new DrawEntry(t.Id.ToString(), t.Code ?? "", t.UserId.ToString(), t.Points))
+            .ToList();
+
+        if (entries.Count == 0)
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update lotteries set status = 'cancelled'::lottery_status, updated_at = now() where id = @id::uuid and status = 'active'::lottery_status",
+                new { id = lotteryId }, cancellationToken: ct));
+            logger.LogInformation("Lottery {Id} cancelled at seal — no participants", lotteryId);
+            return new { lottery_id = lotteryId, status = "cancelled", reason = "no participants" };
+        }
+
+        // Resolve the frozen weighted line (base + capped points boost + per-user cap) + the participants hash.
+        var (line, participantsHash, totalWeight) = ProvablyFairDraw.ComputeLine(entries, settings);
+
+        // Public-randomness beacon: commit to a FUTURE block on the lottery's chain (unknowable now).
+        var head = await beacon.GetHeadNumberAsync(network, ct);
+        if (head is null)
+            throw new BadRequestException($"Beacon head unavailable on '{network}' — seal will retry");
+        var beaconHeight = head.Value + BeaconOffsetBlocks;
+
+        var serverSeed = DrawCrypto.NewServerSeedHex();
+        var commitment = DrawCrypto.Commit(serverSeed);
+
+        // Atomic seal: flip active→sealed AND write the commitment/beacon/entries in one transaction.
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        var flipped = await conn.ExecuteAsync(new CommandDefinition(
+            """
+            update lotteries set
+              status = 'sealed'::lottery_status,
+              sealed_at = now(),
+              draw_scheduled_at = now() + make_interval(secs => @cd),
+              draw_commitment = @commit,
+              server_seed = @seed,
+              participants_hash = @ph,
+              beacon_network = @net,
+              beacon_block_height = @h,
+              updated_at = now()
+            where id = @id::uuid and status = 'active'::lottery_status
+            """,
+            new { id = lotteryId, cd = settings.CountdownSeconds, commit = commitment, seed = serverSeed, ph = participantsHash, net = network, h = beaconHeight },
+            tx, cancellationToken: ct));
+        if (flipped == 0)
+        {
+            await tx.RollbackAsync(ct); // lost the race — another worker sealed it
+            return new { lottery_id = lotteryId, skipped = "not_active" };
+        }
+        foreach (var t in line)
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into lottery_draw_entries (lottery_id, ticket_id, user_id, ticket_code, points, weight, seq)
+                values (@lid::uuid, @tid::uuid, @uid::uuid, @code, @points, @weight::numeric, @seq)
+                on conflict (lottery_id, ticket_id) do nothing
+                """,
+                new { lid = lotteryId, tid = t.TicketId, uid = t.UserId, code = t.TicketCode, points = t.Points, weight = t.Weight.ToString(), seq = t.Seq },
+                tx, cancellationToken: ct));
+        }
+        await tx.CommitAsync(ct);
+
+        logger.LogInformation("=== Sealed: {Title} — {N} entries, draw in {Cd}s (beacon block #{H} on {Net}) ===",
+            lot.Value.Title, line.Count, settings.CountdownSeconds, beaconHeight, network);
+        return new
+        {
+            lottery_id = lotteryId,
+            status = "sealed",
+            participants = line.Count,
+            commitment,
+            participants_hash = participantsHash,
+            beacon = new { network, block_height = beaconHeight },
+            countdown_seconds = settings.CountdownSeconds,
+        };
+    }
+
+    /// <summary>
+    /// Claim a lottery for the REVEAL and enqueue a durable <c>draw_execute</c> job (the scheduler uses this
+    /// once a sealed lottery's countdown elapses, and to recover a crash-stuck <c>drawing</c>). Only the
+    /// caller that wins the atomic claim (sealed→drawing) enqueues, so there are no duplicate jobs.
     /// </summary>
     public async Task<bool> EnqueueDrawAsync(string lotteryId, CancellationToken ct = default)
     {
         bool claimed;
         try { claimed = await ClaimForDrawAsync(lotteryId, ct); }
         catch (Exception e) { logger.LogError("claim_lottery_for_draw({Id}) failed: {Message}", lotteryId, e.Message); return false; }
-        if (!claimed) return false; // already drawing/queued recently, or not in a drawable state
+        if (!claimed) return false; // not sealed-and-due, already revealing, or a fresh in-flight draw
         await queue.EnqueueAsync(new { type = "draw_execute", lottery_id = lotteryId }, 0, ct);
-        logger.LogInformation("draw enqueued for lottery {Id}", lotteryId);
+        logger.LogInformation("reveal enqueued for lottery {Id}", lotteryId);
         return true;
     }
 
     /// <summary>
-    /// Run a draw. <paramref name="alreadyClaimed"/> is true on the queue path (<c>enqueueDraw</c>
-    /// already won the claim); a manual draw claims here. Guards against a concurrent in-process draw
-    /// of the same lottery, then runs the full (idempotent) payout.
+    /// Run the reveal. <paramref name="alreadyClaimed"/> is true on the queue path (<c>EnqueueDrawAsync</c>
+    /// already won the claim); a direct call claims here. Guards against a concurrent in-process reveal of the
+    /// same lottery, then runs the full (idempotent) draw + payout.
     /// </summary>
     public async Task<object> ExecuteDrawAsync(string lotteryId, bool alreadyClaimed = false, CancellationToken ct = default)
     {
         if (!drawLock.TryAcquire(lotteryId))
         {
-            logger.LogWarning("draw for {Id} already in progress — skipping duplicate", lotteryId);
+            logger.LogWarning("reveal for {Id} already in progress — skipping duplicate", lotteryId);
             return new { lottery_id = lotteryId, skipped = "already_in_progress" };
         }
         try
@@ -73,8 +191,8 @@ public sealed class DrawService(
                 catch (PostgresException e) { throw new BadRequestException($"Failed to claim draw: {e.MessageText}"); }
                 if (!claimed)
                 {
-                    logger.LogWarning("draw for {Id} not claimed (already being drawn) — skipping", lotteryId);
-                    return new { lottery_id = lotteryId, skipped = "already_being_drawn" };
+                    logger.LogWarning("reveal for {Id} not claimed (not sealed-and-due / already drawing) — skipping", lotteryId);
+                    return new { lottery_id = lotteryId, skipped = "not_claimable" };
                 }
             }
             return await RunDrawAsync(lotteryId, ct);
@@ -92,7 +210,42 @@ public sealed class DrawService(
             "select claim_lottery_for_draw(@id::uuid)", new { id = lotteryId }, cancellationToken: ct));
     }
 
-    // ── the draw itself ─────────────────────────────────────────────────────────
+    private static async Task<DrawSettings> LoadDrawSettingsAsync(NpgsqlConnection conn, CancellationToken ct)
+    {
+        var json = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select value::text from platform_settings where key = 'draw_settings'", cancellationToken: ct));
+        return DrawSettings.FromJson(json);
+    }
+
+    private static async Task<List<WeightedTicket>> LoadFrozenLineAsync(NpgsqlConnection conn, string lotteryId, CancellationToken ct)
+    {
+        var rows = await conn.QueryAsync<(int Seq, Guid TicketId, string? Code, Guid UserId, int Points, string Weight)>(new CommandDefinition(
+            "select seq, ticket_id, ticket_code, user_id, points, weight::text as weight from lottery_draw_entries where lottery_id = @id::uuid order by seq",
+            new { id = lotteryId }, cancellationToken: ct));
+        return rows
+            .Select(r => new WeightedTicket(r.Seq, r.TicketId.ToString(), r.Code ?? "", r.UserId.ToString(), r.Points, BigInteger.Parse(r.Weight)))
+            .ToList();
+    }
+
+    private static async Task PersistTranscriptAsync(NpgsqlConnection conn, string lotteryId, IReadOnlyList<DrawWinnerResult> sampled, CancellationToken ct)
+    {
+        foreach (var w in sampled)
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into lottery_draw_transcript (lottery_id, place, winning_number, total_weight, digit_width, winner_user_id, winner_ticket_id, winner_ticket_code, winner_weight)
+                values (@lid::uuid, @place, @wn::numeric, @tot::numeric, @dw, @uid::uuid, @tid::uuid, @code, @w::numeric)
+                on conflict (lottery_id, place) do update set
+                  winning_number = excluded.winning_number, total_weight = excluded.total_weight, digit_width = excluded.digit_width,
+                  winner_user_id = excluded.winner_user_id, winner_ticket_id = excluded.winner_ticket_id,
+                  winner_ticket_code = excluded.winner_ticket_code, winner_weight = excluded.winner_weight
+                """,
+                new { lid = lotteryId, place = w.Place, wn = w.WinningNumber.ToString(), tot = w.TotalAtPlace.ToString(), dw = w.DigitWidth, uid = w.UserId, tid = w.TicketId, code = w.TicketCode, w = w.Weight.ToString() },
+                cancellationToken: ct));
+        }
+    }
+
+    // ── the reveal itself ───────────────────────────────────────────────────────
 
     private async Task<object> RunDrawAsync(string lotteryId, CancellationToken ct)
     {
@@ -105,7 +258,10 @@ public sealed class DrawService(
                    winners_config::text as WinnersConfigJson, total_collected as TotalCollected,
                    winners_percent as WinnersPercent, platform_fee_percent as PlatformFeePercent,
                    creator_fee_percent as CreatorFeePercent, creator_id as CreatorId,
-                   network as Network, token as Token
+                   network as Network, token as Token,
+                   draw_commitment as DrawCommitment, server_seed as ServerSeed, master_seed as MasterSeed,
+                   participants_hash as ParticipantsHash, beacon_network as BeaconNetwork,
+                   beacon_block_height as BeaconBlockHeight, beacon_block_hash as BeaconBlockHash
             from lotteries where id = @id::uuid
             """,
             new { id = lotteryId }, cancellationToken: ct));
@@ -114,82 +270,81 @@ public sealed class DrawService(
         // Idempotent no-op if already finished — a late/duplicate job must not re-run or error.
         if (lottery.Status is "completed" or "cancelled")
         {
-            logger.LogInformation("draw skipped — lottery {Id} already {Status}", lotteryId, lottery.Status);
+            logger.LogInformation("reveal skipped — lottery {Id} already {Status}", lotteryId, lottery.Status);
             return new { lottery_id = lotteryId, skipped = lottery.Status };
         }
-        if (lottery.Status is not ("active" or "drawing"))
-            throw new BadRequestException($"Lottery status is {lottery.Status} — nothing to draw");
+        if (lottery.Status is not ("sealed" or "drawing"))
+            throw new BadRequestException($"Lottery status is {lottery.Status} — must be sealed to reveal");
         if (string.IsNullOrEmpty(lottery.LotteryWalletAddress) || lottery.LotteryWalletId is null)
             throw new BadRequestException("Lottery wallet not configured");
 
-        logger.LogInformation("=== Starting draw: {Title} ===", lottery.Title);
+        logger.LogInformation("=== Revealing draw: {Title} ===", lottery.Title);
 
-        // Lock + stamp for recovery (active→drawing normal, drawing→drawing re-entry).
-        var locked = await conn.ExecuteAsync(new CommandDefinition(
+        // Lock + stamp for recovery (sealed→drawing normal, drawing→drawing re-entry).
+        await conn.ExecuteAsync(new CommandDefinition(
             """
             update lotteries set status = 'drawing'::lottery_status, draw_enqueued_at = now(), updated_at = now()
-            where id = @id::uuid and status in ('active'::lottery_status, 'drawing'::lottery_status)
+            where id = @id::uuid and status in ('sealed'::lottery_status, 'drawing'::lottery_status)
             """,
             new { id = lotteryId }, cancellationToken: ct));
-        // NestJS treats only a DB error as a failure here; a 0-row update is not an error.
-        _ = locked;
 
-        var ticketRows = await conn.QueryAsync<(Guid Id, Guid UserId, int Points)>(new CommandDefinition(
-            """
-            select t.id, t.user_id, coalesce(u.points, 0) as points
-            from lottery_tickets t join users u on u.id = t.user_id
-            where t.lottery_id = @id::uuid and t.status = 'active'
-            """,
-            new { id = lotteryId }, cancellationToken: ct));
-        var participants = ticketRows
-            .Select(t => new Participant(t.UserId.ToString(), t.Id.ToString(), t.Points))
-            .ToList();
-
-        var priorWinners = (await conn.QueryAsync<(Guid UserId, Guid TicketId, int Place, string? DrawPool, string? DrawSeed)>(new CommandDefinition(
-            "select user_id, ticket_id, place, draw_pool, draw_seed from lottery_winners where lottery_id = @id::uuid order by place asc",
+        // The FROZEN weighted line (snapshot at seal) + any winners already recorded (idempotent resume).
+        var participants = await LoadFrozenLineAsync(conn, lotteryId, ct);
+        var priorWinners = (await conn.QueryAsync<(Guid UserId, Guid TicketId, int Place)>(new CommandDefinition(
+            "select user_id, ticket_id, place from lottery_winners where lottery_id = @id::uuid order by place asc",
             new { id = lotteryId }, cancellationToken: ct))).ToList();
 
         if (participants.Count == 0 && priorWinners.Count == 0)
         {
-            // No participants and nothing drawn → nobody paid, cancel (no refunds). No-op return.
             await conn.ExecuteAsync(new CommandDefinition(
                 "update lotteries set status = 'cancelled'::lottery_status, updated_at = now() where id = @id::uuid",
                 new { id = lotteryId }, cancellationToken: ct));
-            logger.LogInformation("Lottery {Id} cancelled — no participants", lotteryId);
+            logger.LogInformation("Lottery {Id} cancelled — no frozen participants", lotteryId);
             return new { lottery_id = lotteryId, status = "cancelled", reason = "no participants" };
         }
 
-        DrawResult drawResult;
+        // Public-randomness beacon: fetch the committed future block's hash (final by now — countdown ≫ finality).
+        var blockHash = lottery.BeaconBlockHash;
+        if (string.IsNullOrEmpty(blockHash))
+        {
+            if (string.IsNullOrEmpty(lottery.BeaconNetwork) || lottery.BeaconBlockHeight is null)
+                throw new BadRequestException("Lottery is missing its beacon — cannot reveal (was it sealed?)");
+            blockHash = await beacon.GetBlockHashAsync(lottery.BeaconNetwork, lottery.BeaconBlockHeight.Value, ct);
+            if (string.IsNullOrEmpty(blockHash))
+                throw new BadRequestException($"Beacon block #{lottery.BeaconBlockHeight} not final yet on {lottery.BeaconNetwork} — will retry");
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update lotteries set beacon_block_hash = @h, updated_at = now() where id = @id::uuid",
+                new { id = lotteryId, h = blockHash }, cancellationToken: ct));
+        }
+
+        // Deterministic master seed = SHA256(server_seed | block_hash | participants_hash). Persist for the verifier.
+        var masterSeed = lottery.MasterSeed;
+        if (string.IsNullOrEmpty(masterSeed))
+        {
+            if (string.IsNullOrEmpty(lottery.ServerSeed) || string.IsNullOrEmpty(lottery.ParticipantsHash))
+                throw new BadRequestException("Lottery is missing its seal secret — cannot reveal");
+            masterSeed = DrawCrypto.MasterSeed(lottery.ServerSeed, blockHash, lottery.ParticipantsHash);
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update lotteries set master_seed = @m, updated_at = now() where id = @id::uuid",
+                new { id = lotteryId, m = masterSeed }, cancellationToken: ct));
+        }
+
+        // Draw the winners from the frozen line (fresh) or resume the already-recorded ones (crash recovery).
+        List<DrawWinner> drawnWinners;
         if (priorWinners.Count > 0)
         {
-            logger.LogInformation("Resuming draw for {Id} — {N} winner(s) already recorded", lotteryId, priorWinners.Count);
-            drawResult = new DrawResult(
-                priorWinners.Select(w => new DrawWinner(w.UserId.ToString(), w.TicketId.ToString(), w.Place, w.DrawPool ?? "random")).ToList(),
-                priorWinners[0].DrawSeed ?? "", "", "");
+            logger.LogInformation("Resuming reveal for {Id} — {N} winner(s) already recorded", lotteryId, priorWinners.Count);
+            drawnWinners = priorWinners.Select(w => new DrawWinner(w.UserId.ToString(), w.TicketId.ToString(), w.Place, "weighted")).ToList();
         }
         else
         {
-            var wanted = Math.Min(lottery.WinnerCount, participants.Count);
-            logger.LogInformation("Participants: {P} | Winners configured: {W} | Drawing: {D}", participants.Count, lottery.WinnerCount, wanted);
-
-            // Monthly top-3 cap: a user may not take places 1–3 more than 2× per calendar month (lower
-            // places are uncapped). Load the users who already hit that cap this month so the draw re-rolls
-            // any top-3 slot that lands on them (they stay eligible for places ≥4). won_at is stamped at
-            // draw time whether the prize was paid or left pending, so this counts being DRAWN into the top
-            // three, not merely being paid.
-            var cappedUsers = (await conn.QueryAsync<Guid>(new CommandDefinition(
-                """
-                select user_id from lottery_winners
-                where place <= 3 and won_at >= date_trunc('month', now())
-                group by user_id having count(distinct lottery_id) >= 2
-                """,
-                cancellationToken: ct))).Select(u => u.ToString()).ToHashSet();
-            if (cappedUsers.Count > 0)
-                logger.LogInformation("Monthly top-3 cap active — {N} user(s) barred from places 1–3", cappedUsers.Count);
-
-            drawResult = FairDraw(participants, wanted, cappedUsers);
-            logger.LogInformation("Draw seed: {Seed}", drawResult.Seed);
+            var sampled = ProvablyFairDraw.Sample(participants, lottery.WinnerCount, masterSeed);
+            drawnWinners = sampled.Select(s => new DrawWinner(s.UserId, s.TicketId, s.Place, "weighted")).ToList();
+            await PersistTranscriptAsync(conn, lotteryId, sampled, ct);
+            logger.LogInformation("Master seed {Seed} → drew {N} winner(s) from {P} tickets", masterSeed, drawnWinners.Count, participants.Count);
         }
+
+        var drawResult = new DrawResult(drawnWinners, masterSeed, lottery.DrawCommitment ?? "", lottery.ParticipantsHash ?? "");
         var effectiveWinnerCount = drawResult.Winners.Count;
 
         var totalSun = lottery.TotalCollected;
@@ -250,9 +405,7 @@ public sealed class DrawService(
 
             // The prize settles in the lottery's native coin, so pay the winner's wallet ON THE LOTTERY'S
             // NETWORK. Multi-chain: a user holds one wallet per network (wallets is UNIQUE(user_id, network)),
-            // so scope by network → at most one row. An UNSCOPED lookup returns several rows for a multi-chain
-            // winner: QuerySingleOrDefault would THROW and abort the draw, and the old count==1 fallback wrongly
-            // treated such winners as "no wallet". No wallet on this chain → null → a pending claim (they can
+            // so scope by network → at most one row. No wallet on this chain → null → a pending claim (they can
             // claim later, which pays the correct-chain wallet).
             var winnerWallet = await conn.QuerySingleOrDefaultAsync<(Guid Id, string DepositAddress)?>(new CommandDefinition(
                 "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
@@ -377,9 +530,10 @@ public sealed class DrawService(
         {
             lottery_id = lotteryId,
             title = lottery.Title,
-            draw_seed = drawResult.Seed,
-            pool_a_hash = drawResult.PoolAHash,
-            pool_b_hash = drawResult.PoolBHash,
+            master_seed = drawResult.Seed,
+            commitment = drawResult.PoolAHash,
+            participants_hash = drawResult.PoolBHash,
+            beacon = new { network = lottery.BeaconNetwork, block_height = lottery.BeaconBlockHeight, block_hash = blockHash },
             total_participants = participants.Count,
             winners = winnerResults,
             totals = new
@@ -654,100 +808,6 @@ public sealed class DrawService(
         return (row.Value.WalletId.Value.ToString(), row.Value.Address!);
     }
 
-    // ── provably-fair draw (crypto) ──
-
-    private static double CryptoRandom()
-    {
-        Span<byte> buf = stackalloc byte[4];
-        RandomNumberGenerator.Fill(buf);
-        uint v = ((uint)buf[0] << 24) | ((uint)buf[1] << 16) | ((uint)buf[2] << 8) | buf[3];
-        return v / (double)0xFFFFFFFF;
-    }
-
-    private static Participant? WeightedPick(List<Participant> participants, HashSet<string> used, HashSet<string>? alsoExclude = null)
-    {
-        var available = participants.Where(p => !used.Contains(p.UserId) && (alsoExclude is null || !alsoExclude.Contains(p.UserId))).ToList();
-        if (available.Count == 0) return null;
-        var totalPoints = available.Sum(p => Math.Max(p.Points, 1));
-        var roll = CryptoRandom() * totalPoints;
-        foreach (var p in available)
-        {
-            roll -= Math.Max(p.Points, 1);
-            if (roll <= 0) return p;
-        }
-        return available[^1];
-    }
-
-    private static Participant? RandomPick(List<Participant> participants, HashSet<string> used, HashSet<string>? alsoExclude = null)
-    {
-        var available = participants.Where(p => !used.Contains(p.UserId) && (alsoExclude is null || !alsoExclude.Contains(p.UserId))).ToList();
-        if (available.Count == 0) return null;
-        return available[(int)Math.Floor(CryptoRandom() * available.Count)];
-    }
-
-    // One place = a fair 50/50 coin flip between two pools: the POINTS pool (users with points>0, picked
-    // weighted by points → "merit") and the NO-POINTS pool (points=0, picked uniformly → "random"). If one
-    // pool is empty (after exclusions) the other is used. <paramref name="alsoExclude"/> removes the
-    // monthly-capped users from a top-3 pick. Returns null only when both pools are exhausted.
-    private static (Participant Winner, string Pool)? PickForPlace(
-        List<Participant> withPoints, List<Participant> noPoints, HashSet<string> used, HashSet<string>? alsoExclude)
-    {
-        bool Eligible(Participant p) => !used.Contains(p.UserId) && (alsoExclude is null || !alsoExclude.Contains(p.UserId));
-        var hasPoints = withPoints.Any(Eligible);
-        var hasNoPoints = noPoints.Any(Eligible);
-        if (!hasPoints && !hasNoPoints) return null;
-
-        // Fair coin only when BOTH pools can supply a candidate; otherwise fall to the non-empty pool.
-        var pickPoints = hasPoints && (!hasNoPoints || CryptoRandom() < 0.5);
-        var winner = pickPoints
-            ? WeightedPick(withPoints, used, alsoExclude)
-            : RandomPick(noPoints, used, alsoExclude);
-        return winner is null ? null : (winner, pickPoints ? "merit" : "random");
-    }
-
-    // Provably-fair draw. For EVERY place, PickForPlace runs an independent 50/50 coin flip between the
-    // points pool (weighted by points) and the no-points pool (uniform). The participants list holds one
-    // entry per ACTIVE TICKET, so a user with N tickets appears N times in whichever pool they belong to →
-    // more tickets, more chances in both. A user wins at most once (usedUsers). The monthly top-3 cap bars
-    // capped users from places 1–3 only; they stay eligible for places ≥4.
-    private static DrawResult FairDraw(List<Participant> participants, int winnerCount, HashSet<string> cappedUsers)
-    {
-        var seed = Sha256Hex(
-            string.Join(",", participants.Select(p => p.UserId).OrderBy(x => x, StringComparer.Ordinal))
-            + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        var poolAHash = Sha256Hex(
-            string.Join(",", participants.Select(p => $"{p.UserId}:{p.Points}").OrderBy(x => x, StringComparer.Ordinal)));
-        var poolBHash = Sha256Hex(
-            string.Join(",", participants.Select(p => p.UserId).OrderBy(x => x, StringComparer.Ordinal)));
-
-        // Split the (one-entry-per-active-ticket) participants into the two draw pools by points.
-        var withPoints = participants.Where(p => p.Points > 0).ToList();
-        var noPoints = participants.Where(p => p.Points <= 0).ToList();
-
-        var winners = new List<DrawWinner>();
-        var usedUsers = new HashSet<string>();
-
-        for (var place = 1; place <= winnerCount; place++)
-        {
-            // Places 1–3 exclude the monthly-capped users; places ≥4 are uncapped.
-            var capExclude = place <= 3 ? cappedUsers : null;
-            var pick = PickForPlace(withPoints, noPoints, usedUsers, capExclude);
-            // If every remaining candidate for a top-3 slot is capped, fill it anyway (a paid place beats an
-            // empty one) by re-picking without the cap exclusion.
-            if (pick is null && capExclude is { Count: > 0 })
-                pick = PickForPlace(withPoints, noPoints, usedUsers, null);
-            if (pick is null) break; // no eligible participants remain
-            usedUsers.Add(pick.Value.Winner.UserId);
-            winners.Add(new DrawWinner(pick.Value.Winner.UserId, pick.Value.Winner.TicketId, place, pick.Value.Pool));
-        }
-
-        return new DrawResult(winners, seed, poolAHash, poolBHash);
-    }
-
-    // SHA256.HashData is static + thread-safe — safe under the worker's concurrent draws.
-    private static string Sha256Hex(string input)
-        => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)));
-
     private static Dictionary<int, int> ParseWinnersConfig(string? json)
     {
         var map = new Dictionary<int, int>();
@@ -772,9 +832,10 @@ public sealed class DrawService(
         string Status, string Title, string? LotteryWalletAddress, Guid? LotteryWalletId,
         int WinnerCount, string? WinnersConfigJson, long TotalCollected,
         int WinnersPercent, int PlatformFeePercent, int CreatorFeePercent, Guid CreatorId,
-        string Network, string Token);
+        string Network, string Token,
+        string? DrawCommitment, string? ServerSeed, string? MasterSeed, string? ParticipantsHash,
+        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash);
 
-    private sealed record Participant(string UserId, string TicketId, int Points);
     private sealed record DrawWinner(string UserId, string TicketId, int Place, string Pool);
     private sealed record DrawResult(List<DrawWinner> Winners, string Seed, string PoolAHash, string PoolBHash);
 

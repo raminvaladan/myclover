@@ -169,10 +169,11 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     {
         var uid = User.RequireUserId();
         await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
-        // The draw moves money — run it to completion (CancellationToken.None) so a client disconnect
-        // can't cancel a payout mid-flight, matching NestJS (Node doesn't cancel on disconnect). The
-        // guard above still honors the request token. Per-transfer HttpClient/command timeouts bound it.
-        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, CancellationToken.None));
+        // Provably-fair "Live Glass Draw": a manual draw SEALS the lottery and starts the live countdown
+        // (freeze participants + publish the commitment + pick the beacon block); the reveal fires
+        // automatically when the countdown elapses. Idempotent + atomic. CancellationToken.None so a client
+        // disconnect can't cancel a mid-write seal.
+        return Ok(await draws.SealAsync(id, CancellationToken.None));
     }
 
     // ── Admin (JwtAuthGuard + AdminGuard + CapabilityGuard('lotteries.lifecycle')) ──
@@ -183,8 +184,8 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     {
         await admin.EnsureAdminAsync(User.UserId(), User.Role(), ct);
         await admin.EnsureCapabilityAsync(User.UserId(), "lotteries.lifecycle", ct);
-        // Money operation — run to completion regardless of client disconnect (see CreatorDraw).
-        return Ok(await draws.ExecuteDrawAsync(id, alreadyClaimed: false, CancellationToken.None));
+        // Seals the lottery and starts the live countdown (see CreatorDraw); the reveal fires when it elapses.
+        return Ok(await draws.SealAsync(id, CancellationToken.None));
     }
 
     // POST /lottery/admin/:id/cancel (200) — cancel any non-terminal, empty lottery (admin-only).

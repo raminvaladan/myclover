@@ -37,6 +37,9 @@ public static class WorkerServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(8);
         });
 
+        // TRON public-randomness beacon reader for the provably-fair draw (per-network node URL, set per call).
+        services.AddHttpClient<TronBeaconClient>(client => client.Timeout = TimeSpan.FromSeconds(15));
+
         services.AddSingleton<DrawLock>();
         services.AddScoped<NotificationService>();
         services.AddScoped<QueueClient>();
