@@ -28,6 +28,8 @@ export interface LotteryCardProps {
   ticketsSold: number
   /** total collected in the chain's NATIVE smallest units */
   totalCollected: number
+  /** fund-raising target in the chain's NATIVE smallest units (target_based only) */
+  targetAmount?: number | null
   /** the lottery chain's native settlement coin (defaults to TRON's TRX) */
   nativeSymbol?: string
   endsAt: string
@@ -101,7 +103,7 @@ function Sep() {
 export default function LotteryCard(props: LotteryCardProps) {
   const {
     title, description, status, type, ticketPrice, ticketsSold,
-    totalCollected, nativeSymbol = 'TRX', endsAt, coverImage, winnerCount, onClick, footer,
+    totalCollected, targetAmount, nativeSymbol = 'TRX', endsAt, coverImage, winnerCount, onClick, footer,
   } = props
 
   const t = useTranslations('lotteryCard')
@@ -117,6 +119,8 @@ export default function LotteryCard(props: LotteryCardProps) {
   const isClosed = status === 'completed' || status === 'closed' || status === 'cancelled'
     || status === 'refunding' || status === 'refunded' || parts.ended
   const isTimeBased = type === 'time_based'
+  const isTargetBased = type === 'target_based'
+  const targetPct = isTargetBased && targetAmount ? Math.min(100, Math.round((totalCollected / targetAmount) * 100)) : 0
 
   const statusStyle: Record<string, { bg: string; fg: string; bd: string }> = {
     active:    { bg: 'rgba(46,107,80,0.12)',  fg: 'var(--success)', bd: 'rgba(46,107,80,0.3)' },
@@ -245,6 +249,22 @@ export default function LotteryCard(props: LotteryCardProps) {
             <div className="flex justify-center"><NativeAmount sun={totalCollected} symbol={nativeSymbol} /></div>
           </div>
         </div>
+
+        {/* target progress (target_based only) — collected vs fund-raising goal */}
+        {isTargetBased && targetAmount != null && targetAmount > 0 && (
+          <div className="mt-3">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('target')}</span>
+              <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--gold)' }}>{targetPct}%</span>
+            </div>
+            <div className="relative w-full rounded-full overflow-hidden" style={{ height: 7, background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+              <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${targetPct}%`, background: 'linear-gradient(90deg,#2E6B50,#C79226)', transition: 'width .3s' }} />
+            </div>
+            <p className="text-[11px] mt-1 text-right tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+              {fmt2(totalCollected)} / {fmt2(targetAmount)} {nativeSymbol}
+            </p>
+          </div>
+        )}
 
         {footer && <div className="mt-3">{footer}</div>}
       </div>

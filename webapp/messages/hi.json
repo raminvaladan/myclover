@@ -414,7 +414,8 @@
     "ticket": "टिकट",
     "winners": "विजेता",
     "sold": "बिके",
-    "prizePool": "इनाम पूल"
+    "prizePool": "इनाम पूल",
+    "target": "लक्ष्य"
   },
   "filter": {
     "searchPlaceholder": "नाम या रेफ़रल कोड से खोजें…",
@@ -812,7 +813,8 @@
     "unknown": "अज्ञात",
     "received": "प्राप्त हुआ",
     "sent": "भेजा गया",
-    "viewProfile": "@{username} की प्रोफ़ाइल देखें"
+    "viewProfile": "@{username} की प्रोफ़ाइल देखें",
+    "target": "लक्ष्य"
   },
   "statsChart": {
     "title": "गतिविधि और आंकड़े",

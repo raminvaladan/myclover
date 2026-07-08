@@ -414,7 +414,8 @@
     "ticket": "Λαχνός",
     "winners": "Νικητές",
     "sold": "Πουλήθηκαν",
-    "prizePool": "Σύνολο επάθλων"
+    "prizePool": "Σύνολο επάθλων",
+    "target": "Στόχος"
   },
   "filter": {
     "searchPlaceholder": "Αναζήτηση κατά όνομα ή κωδικό παραπομπής…",
@@ -812,7 +813,8 @@
     "unknown": "Άγνωστο",
     "received": "ελήφθη",
     "sent": "στάλθηκε",
-    "viewProfile": "Προβολή προφίλ του/της @{username}"
+    "viewProfile": "Προβολή προφίλ του/της @{username}",
+    "target": "Στόχος"
   },
   "statsChart": {
     "title": "ΔΡΑΣΤΗΡΙΟΤΗΤΑ ΚΑΙ ΣΤΑΤΙΣΤΙΚΑ",

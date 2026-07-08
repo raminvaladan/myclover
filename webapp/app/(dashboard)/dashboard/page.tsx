@@ -35,11 +35,11 @@ interface ChainBalance { network: string; token: number; tokenSymbol: string; to
 interface NativeMovement { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface TicketTx { tx_hash: string | null; amount: number | null; confirmed_at: string | null; currency: string | null; network: string | null }
-interface UserTicketData { id: string; ticket_number: string; ticket_code?: string; purchased_at: string; transaction?: TicketTx | null; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number; token?: string | null; network?: string | null } }
+interface UserTicketData { id: string; ticket_number: string; ticket_code?: string; purchased_at: string; transaction?: TicketTx | null; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number; token?: string | null; network?: string | null; type?: string | null; target_amount?: number | null } }
 const groupTicketCode = (c?: string) => (c || '').replace(/(\d{4})(?=\d)/g, '$1 ')
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
-interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
-interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null; network?: string | null; token?: string | null; max_tickets?: number | null }
+interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; target_amount: number | null; cover_image: string | null; share_code: string | null }
+interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; target_amount?: number | null; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null; network?: string | null; token?: string | null; max_tickets?: number | null }
 
 // A coin glyph for the dark wallet card. We only ship usdt.png + tron.png as art; every other
 // token/native (USDC, ETH, POL, SOL, BNB, …) falls back to a translucent circle with its symbol,
@@ -395,7 +395,7 @@ export default function DashboardPage() {
       // NOTE the `!lottery_tickets_transaction_id_fkey` hint: there are TWO FKs between lottery_tickets and
       // transactions (ticket.transaction_id → tx, and tx.ticket_id → ticket), so an unhinted `transactions(...)`
       // embed is AMBIGUOUS and PostgREST rejects the whole query → the tickets tab silently showed "No tickets".
-      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
+      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network,type,target_amount),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
       supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
       supabase.from('lottery_winners').select('lottery_id,place,prize_amount').eq('user_id', user.id),
     ])
@@ -417,7 +417,7 @@ export default function DashboardPage() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    const { data } = await supabase.from('lotteries').select('id,title,description,status,type,ticket_price,tickets_sold,ends_at,total_collected,cover_image,share_code').eq('creator_id', user.id).order('created_at', { ascending: false })
+    const { data } = await supabase.from('lotteries').select('id,title,description,status,type,ticket_price,tickets_sold,ends_at,total_collected,target_amount,cover_image,share_code').eq('creator_id', user.id).order('created_at', { ascending: false })
     setMyLotteries(data ?? [])
     setMyLotteriesLoaded(true)
   }
@@ -590,6 +590,8 @@ export default function DashboardPage() {
       purchasedAt: tx?.confirmed_at ?? tk.purchased_at,
       txHash: hash,
       networkCode: networkFromDbValue(tx?.network ?? tk.lottery?.network ?? null),
+      lotteryType: tk.lottery?.type ?? undefined,
+      targetNative: tk.lottery?.target_amount != null ? tk.lottery.target_amount / 1_000_000 : undefined,
     })
   }
 
@@ -899,7 +901,7 @@ export default function DashboardPage() {
                 <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
                   {discover.map(l => (
                     <LotteryCard key={l.id} id={l.id} title={l.title} description={l.description} status={l.status} type={l.type}
-                      ticketPrice={l.ticket_price} ticketsSold={l.tickets_sold} totalCollected={l.total_collected} endsAt={l.ends_at}
+                      ticketPrice={l.ticket_price} ticketsSold={l.tickets_sold} totalCollected={l.total_collected} targetAmount={l.target_amount} endsAt={l.ends_at}
                       coverImage={l.cover_image} onClick={() => router.push(`/lottery/${l.id}`)} footer={buyFooter(l)} />
                   ))}
                 </div>
@@ -1128,6 +1130,7 @@ export default function DashboardPage() {
                     ticketPrice={l.ticket_price}
                     ticketsSold={l.tickets_sold}
                     totalCollected={l.total_collected}
+                    targetAmount={l.target_amount}
                     endsAt={l.ends_at}
                     coverImage={l.cover_image}
                     onClick={() => router.push(`/lottery/${l.id}`)}
@@ -1390,6 +1393,7 @@ export default function DashboardPage() {
                         ticketPrice={l.ticket_price}
                         ticketsSold={l.tickets_sold}
                         totalCollected={l.total_collected}
+                        targetAmount={l.target_amount}
                         endsAt={l.ends_at}
                         coverImage={l.cover_image}
                         onClick={() => router.push(`/lottery/${l.id}`)}
@@ -1416,6 +1420,8 @@ export default function DashboardPage() {
             ends_at: buyModal.ends_at,
             network: buyModal.network ?? null,
             token: buyModal.token ?? null,
+            type: buyModal.type,
+            target_amount: buyModal.target_amount ?? null,
           }}
           maxRemaining={buyModal.max_tickets != null ? Math.max(0, buyModal.max_tickets - (buyModal.tickets_sold || 0)) : null}
           onClose={() => setBuyModal(null)}

@@ -414,7 +414,8 @@
     "ticket": "Biglietto",
     "winners": "Vincitori",
     "sold": "Venduti",
-    "prizePool": "Montepremi"
+    "prizePool": "Montepremi",
+    "target": "Obiettivo"
   },
   "filter": {
     "searchPlaceholder": "Cerca per nome o codice invito…",
@@ -812,7 +813,8 @@
     "unknown": "Sconosciuto",
     "received": "ricevuto",
     "sent": "inviato",
-    "viewProfile": "Vedi il profilo di @{username}"
+    "viewProfile": "Vedi il profilo di @{username}",
+    "target": "Obiettivo"
   },
   "statsChart": {
     "title": "ATTIVITÀ E STATISTICHE",

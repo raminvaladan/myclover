@@ -414,7 +414,8 @@
     "ticket": "Билет",
     "winners": "Печеливши",
     "sold": "Продадени",
-    "prizePool": "Награден фонд"
+    "prizePool": "Награден фонд",
+    "target": "Цел"
   },
   "filter": {
     "searchPlaceholder": "Търсене по име или реферален код…",
@@ -812,7 +813,8 @@
     "unknown": "Неизвестно",
     "received": "получени",
     "sent": "изпратени",
-    "viewProfile": "Вижте профила на @{username}"
+    "viewProfile": "Вижте профила на @{username}",
+    "target": "Цел"
   },
   "statsChart": {
     "title": "АКТИВНОСТ И СТАТИСТИКА",

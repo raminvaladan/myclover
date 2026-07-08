@@ -12,6 +12,8 @@ export interface BuyLottery {
   ends_at?: string | null
   network?: string | null     // e.g. 'tron_nile'
   token?: string | null       // native symbol, e.g. 'TRX'
+  type?: string | null        // 'target_based' | 'time_based'
+  target_amount?: number | null  // fund-raising target in native smallest units (target_based)
 }
 
 interface ReservedTicket { id: string; ticket_number: number; ticket_code: string }
@@ -140,6 +142,8 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
       purchasedAt: s.confirmed_at ?? new Date().toISOString(),
       txHash: s.tx_hash ?? null,
       networkCode: networkFromDbValue(s.network ?? lottery.network),
+      lotteryType: lottery.type ?? undefined,
+      targetNative: lottery.target_amount != null ? lottery.target_amount / 1_000_000 : undefined,
     })
   }
 

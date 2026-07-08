@@ -414,7 +414,8 @@
     "ticket": "티켓",
     "winners": "당첨자",
     "sold": "판매됨",
-    "prizePool": "상금 풀"
+    "prizePool": "상금 풀",
+    "target": "목표"
   },
   "filter": {
     "searchPlaceholder": "이름 또는 추천 코드로 검색…",
@@ -812,7 +813,8 @@
     "unknown": "알 수 없음",
     "received": "수령",
     "sent": "전송",
-    "viewProfile": "@{username}님의 프로필 보기"
+    "viewProfile": "@{username}님의 프로필 보기",
+    "target": "목표"
   },
   "statsChart": {
     "title": "활동 및 통계",

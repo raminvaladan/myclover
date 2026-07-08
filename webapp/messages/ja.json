@@ -414,7 +414,8 @@
     "ticket": "チケット",
     "winners": "当選者",
     "sold": "販売済み",
-    "prizePool": "賞金プール"
+    "prizePool": "賞金プール",
+    "target": "目標"
   },
   "filter": {
     "searchPlaceholder": "名前または紹介コードで検索…",
@@ -812,7 +813,8 @@
     "unknown": "不明",
     "received": "受領",
     "sent": "送信",
-    "viewProfile": "@{username} のプロフィールを見る"
+    "viewProfile": "@{username} のプロフィールを見る",
+    "target": "目標"
   },
   "statsChart": {
     "title": "アクティビティと統計",

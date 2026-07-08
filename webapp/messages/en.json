@@ -414,7 +414,8 @@
     "ticket": "Ticket",
     "winners": "Winners",
     "sold": "Sold",
-    "prizePool": "Prize Pool"
+    "prizePool": "Prize Pool",
+    "target": "Target"
   },
   "filter": {
     "searchPlaceholder": "Search by name or referral code…",
@@ -812,7 +813,8 @@
     "unknown": "Unknown",
     "received": "received",
     "sent": "sent",
-    "viewProfile": "View @{username}'s profile"
+    "viewProfile": "View @{username}'s profile",
+    "target": "Target"
   },
   "statsChart": {
     "title": "ACTIVITY & STATS",

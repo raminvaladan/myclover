@@ -414,7 +414,8 @@
     "ticket": "Квиток",
     "winners": "Переможці",
     "sold": "Продано",
-    "prizePool": "Призовий фонд"
+    "prizePool": "Призовий фонд",
+    "target": "Ціль"
   },
   "filter": {
     "searchPlaceholder": "Пошук за назвою або реферальним кодом…",
@@ -812,7 +813,8 @@
     "unknown": "Невідомо",
     "received": "отримано",
     "sent": "надіслано",
-    "viewProfile": "Відкрити профіль @{username}"
+    "viewProfile": "Відкрити профіль @{username}",
+    "target": "Ціль"
   },
   "statsChart": {
     "title": "АКТИВНІСТЬ І СТАТИСТИКА",

@@ -65,6 +65,8 @@ interface Lottery {
   winners_config: { place: number; percent: number }[]
   ends_at: string
   total_collected: number
+  target_amount?: number | null
+  min_percent?: number
   lottery_wallet_address: string
   share_code: string
   creator_id: string
@@ -332,6 +334,9 @@ export default function LotteryDetailPage() {
   const prizePool = lottery ? collected * (lottery.winners_percent / 100) : 0
   const platformCut = lottery ? collected * (lottery.platform_fee_percent / 100) : 0
   const creatorCut = lottery ? collected * (lottery.creator_fee_percent / 100) : 0
+  // target_based progress: collected vs the fund-raising goal (both native, human units)
+  const targetNativeH = lottery && lottery.type === 'target_based' && lottery.target_amount ? lottery.target_amount / 1_000_000 : 0
+  const targetPct = targetNativeH > 0 ? Math.min(100, Math.round((collected / targetNativeH) * 100)) : 0
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-primary)' }}>
@@ -499,6 +504,23 @@ export default function LotteryDetailPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* target progress (target_based only) — collected vs the fund-raising goal */}
+                {targetNativeH > 0 && (
+                  <div className="rounded-2xl mt-3 px-4 py-3.5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('target')}</span>
+                      <span className="text-sm font-bold tabular-nums" style={{ color: 'var(--gold)' }}>{targetPct}%</span>
+                    </div>
+                    <div className="relative w-full rounded-full overflow-hidden" style={{ height: 9, background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                      <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${targetPct}%`, background: 'linear-gradient(90deg,#2E6B50,#C79226)', transition: 'width .3s' }} />
+                    </div>
+                    <div className="flex items-center justify-between mt-2">
+                      <NativeAmount n={collected} symbol={nativeSymbol} size={12} bold={false} />
+                      <NativeAmount n={targetNativeH} symbol={nativeSymbol} size={12} bold={false} />
+                    </div>
+                  </div>
+                )}
 
                 {/* buy — opens the 3-step popup (quantity → numbers → pay → receipt) */}
                 {lottery.status === 'active' && (
@@ -945,6 +967,8 @@ export default function LotteryDetailPage() {
             ends_at: lottery.ends_at,
             network: lottery.network,
             token: lottery.token,
+            type: lottery.type,
+            target_amount: lottery.target_amount ?? null,
           }}
           maxRemaining={lottery.max_tickets ? Math.max(0, lottery.max_tickets - (lottery.tickets_sold || 0)) : null}
           onClose={() => setBuyModalOpen(false)}

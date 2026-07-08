@@ -414,7 +414,8 @@
     "ticket": "彩票",
     "winners": "中奖者",
     "sold": "已售",
-    "prizePool": "奖池"
+    "prizePool": "奖池",
+    "target": "目标"
   },
   "filter": {
     "searchPlaceholder": "按名称或推荐码搜寻…",
@@ -812,7 +813,8 @@
     "unknown": "未知",
     "received": "已接收",
     "sent": "已发送",
-    "viewProfile": "查看 @{username} 的资料"
+    "viewProfile": "查看 @{username} 的资料",
+    "target": "目标"
   },
   "statsChart": {
     "title": "活动与数据",

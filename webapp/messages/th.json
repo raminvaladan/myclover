@@ -414,7 +414,8 @@
     "ticket": "ตั๋ว",
     "winners": "ผู้ชนะ",
     "sold": "ขายแล้ว",
-    "prizePool": "กองรางวัล"
+    "prizePool": "กองรางวัล",
+    "target": "เป้าหมาย"
   },
   "filter": {
     "searchPlaceholder": "ค้นหาด้วยชื่อหรือรหัสแนะนำ…",
@@ -812,7 +813,8 @@
     "unknown": "ไม่ทราบ",
     "received": "รับแล้ว",
     "sent": "ส่งแล้ว",
-    "viewProfile": "ดูโปรไฟล์ของ @{username}"
+    "viewProfile": "ดูโปรไฟล์ของ @{username}",
+    "target": "เป้าหมาย"
   },
   "statsChart": {
     "title": "กิจกรรมและสถิติ",

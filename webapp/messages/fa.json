@@ -414,7 +414,8 @@
     "ticket": "بلیت",
     "winners": "برندگان",
     "sold": "فروخته‌شده",
-    "prizePool": "استخر جایزه"
+    "prizePool": "استخر جایزه",
+    "target": "هدف"
   },
   "filter": {
     "searchPlaceholder": "جستجو با نام یا کد معرف…",
@@ -812,7 +813,8 @@
     "unknown": "ناشناس",
     "received": "دریافت‌شده",
     "sent": "ارسال‌شده",
-    "viewProfile": "مشاهدهٔ پروفایل @{username}"
+    "viewProfile": "مشاهدهٔ پروفایل @{username}",
+    "target": "هدف"
   },
   "statsChart": {
     "title": "فعالیت و آمار",

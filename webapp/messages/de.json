@@ -414,7 +414,8 @@
     "ticket": "Ticket",
     "winners": "Gewinner",
     "sold": "Verkauft",
-    "prizePool": "Gewinnpool"
+    "prizePool": "Gewinnpool",
+    "target": "Ziel"
   },
   "filter": {
     "searchPlaceholder": "Nach Name oder Empfehlungscode suchen…",
@@ -812,7 +813,8 @@
     "unknown": "Unbekannt",
     "received": "empfangen",
     "sent": "gesendet",
-    "viewProfile": "Profil von @{username} ansehen"
+    "viewProfile": "Profil von @{username} ansehen",
+    "target": "Ziel"
   },
   "statsChart": {
     "title": "AKTIVITÄT & STATISTIKEN",

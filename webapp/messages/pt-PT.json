@@ -414,7 +414,8 @@
     "ticket": "Bilhete",
     "winners": "Vencedores",
     "sold": "Vendidos",
-    "prizePool": "Prémio acumulado"
+    "prizePool": "Prémio acumulado",
+    "target": "Meta"
   },
   "filter": {
     "searchPlaceholder": "Pesquise por nome ou código de referência…",
@@ -812,7 +813,8 @@
     "unknown": "Desconhecido",
     "received": "recebido",
     "sent": "enviado",
-    "viewProfile": "Ver o perfil de @{username}"
+    "viewProfile": "Ver o perfil de @{username}",
+    "target": "Meta"
   },
   "statsChart": {
     "title": "ATIVIDADE E ESTATÍSTICAS",

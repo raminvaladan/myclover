@@ -15,6 +15,8 @@ export interface TicketReceiptData {
   ticketCodes: string[]          // 16-digit codes (one per ticket in the purchase)
   coinAmount: number             // total native coin paid (human units)
   coinSymbol: string             // e.g. 'TRX'
+  lotteryType?: string           // 'target_based' | 'time_based' — drives the optional target row
+  targetNative?: number          // fund-raising target in native coin (human units), target_based only
   priceUsd: number               // per-ticket USD price
   totalUsd?: number              // per-ticket × quantity (defaults to priceUsd × count)
   drawAt?: string | null         // lottery end / draw time (ISO)
@@ -121,6 +123,7 @@ function buildTicketSVG(r: TicketReceiptData, a: Assets): { svg: string; width: 
   const rows: Array<[string, string, { mono?: boolean; icon?: string | null; small?: boolean }]> = [
     ['Coin paid', `${fmtAmt(r.coinAmount)} ${r.coinSymbol}`, { icon: a.assetIcon }],
     ['Ticket price', `$${fmtUsd(r.priceUsd)}${count > 1 ? ` × ${count} = $${fmtUsd(totalUsd)}` : ''}`, {}],
+    ...(r.lotteryType === 'target_based' && r.targetNative ? [['Fundraising target', `${fmtAmt(r.targetNative)} ${r.coinSymbol}`, {}]] as typeof rows : []),
     ['Draw date', fmtDate(r.drawAt), {}],
     ['Purchased', fmtDate(r.purchasedAt), {}],
     ['Network', netLabel(r), {}],
@@ -337,6 +340,9 @@ export default function TicketReceiptModal({ receipt, onClose }: { receipt: Tick
             </span>
           } />
           <Row k="Ticket price" v={`$${fmtUsd(r.priceUsd)}${count > 1 ? ` × ${count}` : ''}`} />
+          {r.lotteryType === 'target_based' && r.targetNative != null && (
+            <Row k="Fundraising target" v={`${fmtAmt(r.targetNative)} ${r.coinSymbol}`} />
+          )}
           <Row k="Draw date" v={fmtDate(r.drawAt)} />
           <Row k="Purchased" v={fmtDate(r.purchasedAt)} />
           <Row k="Network" v={netLabel(r)} />

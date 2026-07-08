@@ -414,7 +414,8 @@
     "ticket": "כרטיס",
     "winners": "זוכים",
     "sold": "נמכרו",
-    "prizePool": "קופת פרסים"
+    "prizePool": "קופת פרסים",
+    "target": "יעד"
   },
   "filter": {
     "searchPlaceholder": "חיפוש לפי שם או קוד הפניה…",
@@ -812,7 +813,8 @@
     "unknown": "לא ידוע",
     "received": "התקבל",
     "sent": "נשלח",
-    "viewProfile": "צפייה בפרופיל של @{username}"
+    "viewProfile": "צפייה בפרופיל של @{username}",
+    "target": "יעד"
   },
   "statsChart": {
     "title": "פעילות ונתונים",

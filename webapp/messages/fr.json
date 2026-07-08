@@ -414,7 +414,8 @@
     "ticket": "Ticket",
     "winners": "Gagnants",
     "sold": "Vendus",
-    "prizePool": "Cagnotte"
+    "prizePool": "Cagnotte",
+    "target": "Objectif"
   },
   "filter": {
     "searchPlaceholder": "Rechercher par nom ou code de parrainage…",
@@ -812,7 +813,8 @@
     "unknown": "Inconnu",
     "received": "reçu",
     "sent": "envoyé",
-    "viewProfile": "Voir le profil de @{username}"
+    "viewProfile": "Voir le profil de @{username}",
+    "target": "Objectif"
   },
   "statsChart": {
     "title": "ACTIVITÉ & STATISTIQUES",

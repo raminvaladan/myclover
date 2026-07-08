@@ -414,7 +414,8 @@
     "ticket": "Bilet",
     "winners": "Kazananlar",
     "sold": "Satıldı",
-    "prizePool": "Ödül havuzu"
+    "prizePool": "Ödül havuzu",
+    "target": "Hedef"
   },
   "filter": {
     "searchPlaceholder": "Ada veya davet koduna göre ara…",
@@ -812,7 +813,8 @@
     "unknown": "Bilinmiyor",
     "received": "alındı",
     "sent": "gönderildi",
-    "viewProfile": "@{username} profilini gör"
+    "viewProfile": "@{username} profilini gör",
+    "target": "Hedef"
   },
   "statsChart": {
     "title": "HAREKETLER VE İSTATİSTİKLER",

@@ -414,7 +414,8 @@
     "ticket": "Bilet",
     "winners": "Câștigători",
     "sold": "Vândute",
-    "prizePool": "Fond de premii"
+    "prizePool": "Fond de premii",
+    "target": "Țintă"
   },
   "filter": {
     "searchPlaceholder": "Căutați după nume sau cod de recomandare…",
@@ -812,7 +813,8 @@
     "unknown": "Necunoscut",
     "received": "primit",
     "sent": "trimis",
-    "viewProfile": "Vedeți profilul lui @{username}"
+    "viewProfile": "Vedeți profilul lui @{username}",
+    "target": "Țintă"
   },
   "statsChart": {
     "title": "ACTIVITATE ȘI STATISTICI",

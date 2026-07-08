@@ -414,7 +414,8 @@
     "ticket": "Boleto",
     "winners": "Ganadores",
     "sold": "Vendidos",
-    "prizePool": "Fondo de premios"
+    "prizePool": "Fondo de premios",
+    "target": "Objetivo"
   },
   "filter": {
     "searchPlaceholder": "Busca por nombre o código de invitación…",
@@ -812,7 +813,8 @@
     "unknown": "Desconocido",
     "received": "recibido",
     "sent": "enviado",
-    "viewProfile": "Ver el perfil de @{username}"
+    "viewProfile": "Ver el perfil de @{username}",
+    "target": "Objetivo"
   },
   "statsChart": {
     "title": "ACTIVIDAD Y ESTADÍSTICAS",
