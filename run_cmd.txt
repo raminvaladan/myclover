@@ -36,12 +36,11 @@ cd C:\Ramin\prj\lottery-app\crypto-wallet-service
 go build -o wallet_service.exe ./cmd/server
 
 # 2. Backend (NestJS)
-cd C:\Ramin\prj\lottery-app\backend
-npm run build
+dotnet build C:\Ramin\prj\lottery-app\backend-dotnet\src\Clover.Api\Clover.Api.csproj -c Debug
 
 # 3. Webapp (Next.js)
 cd C:\Ramin\prj\lottery-app\webapp
-npx next build
+npm run build
 
 ══════════════════════════════════════
   RUN COMMANDS

@@ -8,6 +8,14 @@
 **Last updated:** 2026-06-07 (session 43) · **Progress: 22 / 26 locales live (85%)** ·
 **Phase 6 language rollout WRAPPED at `th`+`hi` (batch 10) per Ramin** — the 4 remaining (`hy`, `ka`, `zh-TW`, `vi`) are deferred; resume runbook below if/when more are wanted.
 
+> **2026-07-09 — Live Glass Draw namespaces fanned out:** the `liveDraw` (36 keys) + `verify` (44 keys)
+> namespaces (added by the Live Glass Draw initiative, en+fa real / 20 en-placeholder) were translated into
+> all 20 remaining live locales (Phase 7 of that initiative). Gates green: `i18n:check` (now **821 keys** ×
+> 21 locales) + formatjs ICU-parse (1,760 strings, 0 errors) + `next build`. Per-glossary tone/terms;
+> CJK/Thai/Deva localize blockchain/on-chain, alphabetic locales keep them Latin; SHA-256/TRON/TRC-20/the
+> file path stay Latin. The **admin control room stays English** (like the rest of `/admin`). Key count grew
+> 665 → 821 (the extra 156 = other namespaces added since session 43 + liveDraw/verify).
+
 ---
 
 ## Per-locale status (all 26)

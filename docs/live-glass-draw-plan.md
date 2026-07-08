@@ -33,10 +33,12 @@ commit + push → **wait for Ramin's approval before the next phase**.
 | 3 | Realtime broadcast + paced reveal | ✅ done | `84fb0cd` |
 | 4 | Frontend live-show UI | ✅ done | `602604d` |
 | 5 | Public verify page + open-source checker | ✅ done | `63b0742` |
-| 6 | Admin control room (monitor/controls/audit/payouts/knob-config + settings snapshot) | ✅ done | this commit |
-| 7 | **i18n fan-out** (22 locales) + full E2E | ⬜ **NEXT** | — |
+| 6 | Admin control room (monitor/controls/audit/payouts/knob-config + settings snapshot) | ✅ done | `91f4f21` |
+| 7 | i18n fan-out (`liveDraw` + `verify` → 20 locales) + full E2E | ✅ done | this commit |
 
-All of P1–P6 are committed **and pushed**; `master` is in sync with `origin/master`.
+All of P1–P7 are committed **and pushed**; `master` is in sync with `origin/master`.
+**🏁 The Live Glass Draw initiative is CODE-COMPLETE** — only Ramin's live cutover (rebuild + restart) and
+the full testnet E2E remain (see "Owed by Ramin").
 
 ---
 
@@ -122,6 +124,23 @@ gated `lotteries.view`). Admin UI stays English like the rest of `/admin`.
   pre-P6 draws) — so an admin retuning the knobs never breaks an older draw's line-integrity /
   participants-hash check. New `.adm-pill.sealed` pill style. Builds green (`dotnet build` + `next build`).
 
+### P7 — i18n fan-out + validation (this commit)
+Translated the `liveDraw` (36 keys) + `verify` (44 keys) namespaces from the English source into the other
+**20 locales** (`ar bg de el es fr he hi it ja ko pt-BR pt-PT ro ru th tr uk zh-CN zh-SG`) — 80 keys × 20 =
+1,600 real strings, replacing the en placeholders left by P4/P5. Per the glossary tone + terms
+(fa شما / de du / fr vous / it tu / ro dumneavoastră / tr sen / es tú / ru+uk formal / … ; CJK/Thai/Deva
+localize blockchain/on-chain, the alphabetic locales keep them Latin; `SHA-256` / `TRON` / `TRC-20` /
+`lib/draw-verify.ts` stay Latin everywhere). Correct CLDR plurals per language (ar 6-form; ru/uk 4-form;
+ro one/few/other; hi one/other; ja/ko/zh/th other-only; the rest one/other) with every plural branch
+starting with `#`/a non-Latin word so the check's var-regex never miscounts. The admin control room (P6)
+stays English and is NOT part of the fan-out (matches the rest of `/admin`).
+
+Applied via a raw-string injector (placeholder blocks were byte-identical to en, so a targeted replace kept
+each file's 2-space formatting; `zh-SG` = `zh-CN` with the Singapore vocab fork 设置→设定 / 加载→载入).
+**Gates all green:** `npm run i18n:check` (821 keys × 21 locales in sync — key parity + placeholder/tag
+match) · formatjs ICU-parse of all 1,760 `liveDraw`+`verify` strings across 22 locales = 0 errors ·
+`next build` clean. No code changed — messages only.
+
 ---
 
 ## Remaining
@@ -149,9 +168,10 @@ pre-P6 draws). So retuning the knobs never recomputes an *older* draw's line wit
 winners-from-frozen-line) were already settings-independent, so the outcome was always provable regardless.
 
 ### Phase 7 — i18n fan-out + E2E
-- Translate the `liveDraw` + `verify` namespaces into the other 20 locales (they currently hold English
-  placeholders); keep `i18n:check` green.
-- Full P1–P7 testnet E2E once everything is live.
+- ✅ **DONE (this commit):** `liveDraw` + `verify` translated into all 20 remaining locales; `i18n:check` +
+  ICU-parse + `next build` green. See "What shipped → P7" above.
+- ⬜ **Owed by Ramin:** the full P1–P7 testnet E2E once everything is live (the only remaining item —
+  see "Owed by Ramin" below).
 
 ### Owed by Ramin (not phases — infra/ops)
 - **Make it live:** rebuild + restart. `cd webapp ; npx next build ; pm2 reload clover-web` **and**
