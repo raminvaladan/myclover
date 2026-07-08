@@ -45,6 +45,7 @@ public static class WorkerServiceCollectionExtensions
         services.AddScoped<QueueClient>();
         services.AddScoped<AlertsService>();
         services.AddScoped<DrawService>();
+        services.AddScoped<DrawShowService>();
         services.AddScoped<RefundService>();
         services.AddScoped<AdminFinanceService>();
 

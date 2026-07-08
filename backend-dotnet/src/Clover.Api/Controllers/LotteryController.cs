@@ -18,7 +18,7 @@ namespace Clover.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("lottery")]
-public sealed partial class LotteryController(Db db, LotteryReadService lottery, LotteryWriteService write, AdminAccessService admin, DrawService draws) : ControllerBase
+public sealed partial class LotteryController(Db db, LotteryReadService lottery, LotteryWriteService write, AdminAccessService admin, DrawService draws, DrawShowService show) : ControllerBase
 {
     /// <summary>GET /api/v1/lottery/categories — public (Phase 0). Bare JSON array of active categories.</summary>
     [HttpGet("categories")]
@@ -57,6 +57,13 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     [AllowAnonymous]
     public async Task<IActionResult> QuoteTicket(string id, [FromQuery] int? quantity, CancellationToken ct)
         => Ok(await write.QuoteTicketAsync(id, quantity ?? 1, ct));
+
+    // GET /lottery/:id/draw — public live-draw state: the countdown + the provably-fair panel + the show
+    // events emitted so far (the client subscribes to Realtime for new ones). Secrets stay hidden until done.
+    [HttpGet("{id}/draw")]
+    [AllowAnonymous]
+    public async Task<IActionResult> DrawState(string id, CancellationToken ct)
+        => Ok(await show.GetDrawStateAsync(id, ct));
 
     // GET /lottery/me/tickets — the caller's tickets.
     [HttpGet("me/tickets")]

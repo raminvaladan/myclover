@@ -18,6 +18,7 @@ builder.Services.AddCloverWorkerServices(clover);
 
 builder.Services.AddHostedService<QueueConsumer>();
 builder.Services.AddHostedService<LotteryDrawScheduler>();
+builder.Services.AddHostedService<DrawShowPacer>();
 builder.Services.AddHostedService<AlertsSchedulerService>();
 builder.Services.AddHostedService<TreasurySchedulerService>();
 builder.Services.AddHostedService<WorkerHeartbeat>();

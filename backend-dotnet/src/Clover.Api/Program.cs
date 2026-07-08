@@ -36,6 +36,7 @@ builder.Services.AddScoped<AdminFinanceService>();
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();
 builder.Services.AddScoped<DrawService>();
+builder.Services.AddScoped<DrawShowService>();
 
 // Watch the worker's liveness heartbeat from this (non-worker) process and alert if it goes stale.
 builder.Services.AddHostedService<WorkerHeartbeatMonitor>();
