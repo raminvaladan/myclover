@@ -232,6 +232,7 @@ export default function DashboardPage() {
   const [ticketsLoaded, setTicketsLoaded] = useState(false)
   const [ticketFilter, setTicketFilter] = useState<'all' | 'active' | 'completed'>('all')
   const [ticketSearch, setTicketSearch] = useState('')
+  const [ticketPage, setTicketPage] = useState(1)
   const [ticketReceipt, setTicketReceipt] = useState<TicketReceiptData | null>(null)
   const [pendingClaims, setPendingClaims] = useState<PrizeClaimData[]>([])
   const [claimingId, setClaimingId] = useState<string | null>(null)
@@ -568,6 +569,11 @@ export default function DashboardPage() {
       || String(t.ticket_number).includes(ticketQuery)
       || (t.transaction?.tx_hash ?? '').toLowerCase().includes(ticketQuery)
   })
+  // Phase 3: paginate My Tickets at 20/page (page auto-clamps + resets to 1 on filter/search change).
+  const TICKETS_PER_PAGE = 20
+  const ticketPageCount = Math.max(1, Math.ceil(filteredTickets.length / TICKETS_PER_PAGE))
+  const safeTicketPage = Math.min(ticketPage, ticketPageCount)
+  const pagedTickets = filteredTickets.slice((safeTicketPage - 1) * TICKETS_PER_PAGE, safeTicketPage * TICKETS_PER_PAGE)
 
   // Open the ticket receipt (PDF / QR / share). Tickets bought together share one on-chain payment, so
   // group by tx hash → the receipt lists every number from that purchase with the total coin paid.
@@ -1078,7 +1084,9 @@ export default function DashboardPage() {
                         <p className="text-2xl mb-2">🪙</p>
                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('wallet.noTransactions')}</p>
                       </div>
-                    ) : allTransactions.map(renderTxRow)}
+                    ) : (
+                      <div style={{ maxHeight: 720, overflowY: 'auto' }}>{allTransactions.map(renderTxRow)}</div>
+                    )}
                   </div>
 
                   {/* Same activity, split by chain — pick a network to see only its in/out transactions. */}
@@ -1089,7 +1097,7 @@ export default function DashboardPage() {
                         <ChainSelect value={txChain} options={walletChainOptions} onChange={setTxChain} ariaLabel={t('wallet.transactions')} />
                       )}
                     </div>
-                    <div className="rounded-b-2xl overflow-hidden">
+                    <div className="rounded-b-2xl" style={{ maxHeight: 720, overflowY: 'auto' }}>
                       {txByNetwork.length === 0 ? (
                         <div className="py-12 text-center">
                           <p className="text-2xl mb-2">🪙</p>
@@ -1219,7 +1227,7 @@ export default function DashboardPage() {
             {/* ── Search (by ticket number or deposit transaction) ── */}
             {myTickets.length > 0 && (
               <div className="relative">
-                <input value={ticketSearch} onChange={e => setTicketSearch(e.target.value)}
+                <input value={ticketSearch} onChange={e => { setTicketSearch(e.target.value); setTicketPage(1) }}
                   placeholder={t('tickets.searchPlaceholder')}
                   className="w-full rounded-xl pl-9 pr-3 py-2.5 text-sm"
                   style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', outline: 'none' }} />
@@ -1234,7 +1242,7 @@ export default function DashboardPage() {
                   const count = f === 'all' ? myTickets.length : f === 'active' ? liveCount : myTickets.length - liveCount
                   const on = ticketFilter === f
                   return (
-                    <button key={f} onClick={() => setTicketFilter(f)}
+                    <button key={f} onClick={() => { setTicketFilter(f); setTicketPage(1) }}
                       className="px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors"
                       style={on
                         ? { background: 'var(--accent)', color: '#fff', border: '1px solid var(--accent)', cursor: 'pointer' }
@@ -1274,8 +1282,9 @@ export default function DashboardPage() {
                 <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{ticketFilter === 'active' ? t('tickets.noActive') : t('tickets.noEnded')}</p>
               </div>
             ) : (
+              <>
               <div className="space-y-3">
-                {filteredTickets.map(tk => {
+                {pagedTickets.map(tk => {
                   const st = tk.lottery?.status ?? 'active'
                   const live = isLive(st)
                   const win = tk.lottery?.id ? myWins[tk.lottery.id] : undefined
@@ -1339,6 +1348,18 @@ export default function DashboardPage() {
                   )
                 })}
               </div>
+              {ticketPageCount > 1 && (
+                <div className="flex items-center justify-center gap-4 pt-3">
+                  <button onClick={() => setTicketPage(Math.max(1, safeTicketPage - 1))} disabled={safeTicketPage <= 1} aria-label="Previous page"
+                    className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
+                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: safeTicketPage <= 1 ? 'var(--text-secondary)' : 'var(--accent)', opacity: safeTicketPage <= 1 ? 0.4 : 1, cursor: safeTicketPage <= 1 ? 'default' : 'pointer' }}>←</button>
+                  <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>{safeTicketPage} / {ticketPageCount}</span>
+                  <button onClick={() => setTicketPage(Math.min(ticketPageCount, safeTicketPage + 1))} disabled={safeTicketPage >= ticketPageCount} aria-label="Next page"
+                    className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
+                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: safeTicketPage >= ticketPageCount ? 'var(--text-secondary)' : 'var(--accent)', opacity: safeTicketPage >= ticketPageCount ? 0.4 : 1, cursor: safeTicketPage >= ticketPageCount ? 'default' : 'pointer' }}>→</button>
+                </div>
+              )}
+              </>
             )}
           </div>
         )}
