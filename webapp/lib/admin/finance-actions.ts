@@ -14,7 +14,10 @@ import type { SaveSettingsInput } from './registry'
  */
 
 export type ActionResult = { ok: true; data?: any; pending?: boolean } | { ok: false; error: string }
-export type { SaveSettingsInput }
+// NOTE: do NOT `export type { SaveSettingsInput }` here. Re-exporting an imported TYPE from a
+// 'use server' module makes SWC emit a runtime reference to it in the server-reference manifest →
+// `ReferenceError: SaveSettingsInput is not defined` at module eval → every finance action 500s.
+// The type is imported below purely as an (erased) annotation; nothing imports it from this file.
 
 /* ───────────────── on-chain (delegated to NestJS) ───────────────── */
 
