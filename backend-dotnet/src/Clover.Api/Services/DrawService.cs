@@ -346,6 +346,19 @@ public sealed class DrawService(
         }
         catch (Exception e) { logger.LogError("Creator fee failed: {Message}", e.Message); }
 
+        // ── sweep the residual gas-reserve buffer back to the platform treasury ──
+        // Native-coin-only withholds a fixed fee-reserve per payout (ChainGas.NativeFeeReserveSmallest) to
+        // cover each transfer's on-chain burn; the real burn is smaller, so the unused reserve accumulates in
+        // the lottery wallet (≈ reserve × payouts). Drain it to the platform-fee treasury so a completed
+        // lottery strands no funds. Best-effort — a sweep failure never blocks completion.
+        try
+        {
+            await SweepResidualAsync(conn, lotteryId, lotteryWalletId, lotteryWalletAddress,
+                feeWalletId, feeWalletAddress, lottery.Network, lottery.Token, effectiveWinnerCount,
+                gas.NativeFeeReserveSmallest, ct);
+        }
+        catch (Exception e) { logger.LogError("Residual sweep failed for {Id}: {Message}", lotteryId, e.Message); }
+
         // ── lottery completed ──
         await conn.ExecuteAsync(new CommandDefinition(
             "update lotteries set status = 'completed'::lottery_status, drawn_at = now(), updated_at = now() where id = @id::uuid",
@@ -474,6 +487,82 @@ public sealed class DrawService(
         await Task.Delay(2000, ct);
 
         return new PayResult("paid", TxHash: txHash, TrxFee: feeReserve / 1e6);
+    }
+
+    // Drain the lottery wallet's residual (the unused per-transfer gas reserve) to the platform-fee treasury
+    // after payouts, so a completed lottery strands no funds. SAFE by construction:
+    //   • idempotent — at most one 'sweep' tx per lottery;
+    //   • NEVER sweeps money owed to unpaid winners — pending prize_claims are reserved out;
+    //   • a sanity ceiling SKIPS (never over-sweeps) if the balance looks like it still holds an
+    //     unconfirmed payout, so a genuine prize can never be swept to the treasury by mistake.
+    private async Task SweepResidualAsync(NpgsqlConnection conn, string lotteryId, string lotteryWalletId,
+        string lotteryWalletAddress, string? feeWalletId, string? feeWalletAddress, string network, string token,
+        int winnerCount, long feeReserve, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(feeWalletAddress)) return; // no treasury on this network → nowhere to send
+
+        // Idempotency — at most one residual sweep per lottery (survives an idempotent re-draw).
+        var alreadySwept = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "select exists(select 1 from transactions where lottery_id = @lid::uuid and type = 'sweep'::tx_type)",
+            new { lid = lotteryId }, cancellationToken: ct));
+        if (alreadySwept) { logger.LogInformation("Residual already swept for {Id} — skipping", lotteryId); return; }
+
+        // Let the final payout confirm on-chain before reading the balance (TRON ~3s blocks; the last payout
+        // already had its own 2s pace-delay, so this is ≥7s since it was broadcast).
+        await Task.Delay(5000, ct);
+
+        // Money owed to winners with no wallet on this chain stays in the lottery wallet as PENDING claims —
+        // never sweep it. Reserve the gross prize per pending claim (conservative: covers the later payout + gas).
+        var pendingClaimsSun = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
+            "select coalesce(sum(prize_amount), 0)::bigint from prize_claims where lottery_id = @lid::uuid and status = 'pending'",
+            new { lid = lotteryId }, cancellationToken: ct));
+
+        var bal = await wallet.GetTreasuryBalanceOrNullAsync(lotteryWalletAddress, network, ct);
+        if (bal is null) { logger.LogWarning("Residual sweep for {Id}: balance unavailable — skipping", lotteryId); return; }
+        var balanceSun = (long)Math.Round(bal.Trx * 1_000_000);
+
+        // Sweepable = balance − money reserved for pending claims − this sweep's own gas buffer.
+        var sweepable = balanceSun - pendingClaimsSun - feeReserve;
+        if (sweepable <= feeReserve)
+        {
+            logger.LogInformation("Residual sweep for {Id}: nothing to sweep (balance {B}, pending {P})", lotteryId, balanceSun, pendingClaimsSun);
+            return;
+        }
+
+        // Safety ceiling — the residual is only the unused gas reserve (≈ reserve × the outgoing transfers,
+        // ≤ winners + 2 fees). If it's far larger, a real payout is probably still unconfirmed (or there is an
+        // accounting gap): SKIP rather than risk sweeping a genuine prize. It just stays this once — no fund
+        // loss, and no regression vs. today's behaviour.
+        var ceiling = feeReserve * (winnerCount + 4);
+        if (sweepable > ceiling)
+        {
+            logger.LogWarning("Residual sweep for {Id} skipped — sweepable {S} exceeds safety ceiling {C} (unconfirmed payout?)", lotteryId, sweepable, ceiling);
+            return;
+        }
+
+        var pfWalletId = feeWalletId ?? (await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+            "select id from wallets where deposit_address = @addr", new { addr = feeWalletAddress }, cancellationToken: ct)))?.ToString();
+        if (string.IsNullOrEmpty(pfWalletId)) { logger.LogWarning("Residual sweep for {Id}: no platform-fee wallet id — skipping", lotteryId); return; }
+
+        var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+        {
+            from_wallet_id = lotteryWalletId,
+            from_wallet_address = lotteryWalletAddress,
+            to_address = feeWalletAddress,
+            amount_smallest = sweepable.ToString(CultureInfo.InvariantCulture),
+            network,
+        }, ct);
+        if (string.IsNullOrEmpty(txHash)) { logger.LogWarning("Residual sweep for {Id}: transfer returned no hash — not recording", lotteryId); return; }
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
+            values (@uid::uuid, @wid::uuid, 'sweep'::tx_type, 'completed'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, now())
+            """,
+            new { uid = SystemUserId, wid = pfWalletId, amount = sweepable, currency = token, network, from = lotteryWalletAddress, to = feeWalletAddress, tx = txHash, lid = lotteryId, note = "Residual gas-reserve swept to platform treasury" },
+            cancellationToken: ct));
+
+        logger.LogInformation("Residual swept for {Id}: {Native} {Token} → platform treasury", lotteryId, sweepable / 1e6, token);
     }
 
     // A winner whose payout can't complete is never lost: persist the winner + a pending prize_claim
