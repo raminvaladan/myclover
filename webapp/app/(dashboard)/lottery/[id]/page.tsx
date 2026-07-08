@@ -10,6 +10,7 @@ import LottieIcon from '@/components/LottieIcon'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
+import LiveDraw from '@/components/draw/LiveDraw'
 import { proUsernameSet } from '@/lib/pro'
 import { explorerTxUrl, networkFromDbValue } from '@/lib/network'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
@@ -394,6 +395,11 @@ export default function LotteryDetailPage() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 pt-5">
+        {/* Live Glass Draw — the paced, provably-fair reveal show (sealed → countdown → live → done).
+            Self-gates: renders nothing for lotteries without a live-draw (e.g. pre-engine completed ones). */}
+        {['sealed', 'drawing', 'completed'].includes(lottery.status) && (
+          <LiveDraw lotteryId={id} symbol={nativeSymbol} onComplete={loadLottery} className="mb-5" />
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
           {/* ════════ LEFT: the Ticket ════════ */}

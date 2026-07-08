@@ -73,3 +73,9 @@ export function explorerTxUrl(hash: string, code: NetworkCode): string {
 export function explorerAddressUrl(address: string, code: NetworkCode): string {
   return `${NETWORKS[code].explorerBase}/address/${address}`
 }
+
+/** Block explorer URL — powers the Live Glass Draw beacon link (the TRON block whose
+ *  hash seeds a provably-fair draw). Tronscan is a hash-router SPA: …/#/block/<num>. */
+export function explorerBlockUrl(height: number | string, code: NetworkCode): string {
+  return `${NETWORKS[code].explorerBase}/block/${height}`
+}

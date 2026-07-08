@@ -270,3 +270,63 @@ input:-webkit-autofill {
   -webkit-text-fill-color: var(--text-primary);
 }
 
+/* ════════════════════════════════════════════════════════════════════════════
+   Live Glass Draw — animation primitives (Phase 4)
+   Pure CSS so no runtime animation library is pulled in. Reel transforms use
+   calc(var(--cell) * …) so one keyframe stays pixel-exact at any responsive
+   cell height (--cell is set per-machine).
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* Slot reel: scroll up exactly one 0-9 loop (10 cells); every loop is identical
+   so the wrap is seamless. The "land" is driven by an inline transform in JS. */
+@keyframes clover-reel-spin {
+  from { transform: translateY(0); }
+  to   { transform: translateY(calc(var(--cell) * -10)); }
+}
+
+/* Confetti — falls + drifts + tumbles, then fades. Per-piece --dx/--dy/--rot. */
+@keyframes clover-confetti-fall {
+  0%   { transform: translate3d(0, -12px, 0) rotate(0deg); opacity: 0; }
+  10%  { opacity: 1; }
+  100% { transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot)); opacity: 0; }
+}
+
+/* A revealed winner card / pin springs in. */
+@keyframes clover-pop-in {
+  0%   { transform: translateY(10px) scale(0.96); opacity: 0; }
+  60%  { transform: translateY(-2px) scale(1.01); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* Beacon pin dropping onto the weighted line. */
+@keyframes clover-pin-drop {
+  0%   { transform: translate(-50%, -14px) scale(0.4); opacity: 0; }
+  55%  { transform: translate(-50%, 2px) scale(1.08); opacity: 1; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+
+/* Shimmer sweeping across the weighted line while a place is being drawn. */
+@keyframes clover-sweep {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+/* Soft pulsing glow for the LIVE badge + sealed sphere. */
+@keyframes clover-glow {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+
+/* Slow rotating conic sheen behind the stage headline. */
+@keyframes clover-spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clover-reduce-motion * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
