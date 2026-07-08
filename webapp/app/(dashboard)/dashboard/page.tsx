@@ -392,7 +392,10 @@ export default function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     const [{ data: tickets }, { data: claims }, { data: wins }] = await Promise.all([
-      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network),transactions(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
+      // NOTE the `!lottery_tickets_transaction_id_fkey` hint: there are TWO FKs between lottery_tickets and
+      // transactions (ticket.transaction_id → tx, and tx.ticket_id → ticket), so an unhinted `transactions(...)`
+      // embed is AMBIGUOUS and PostgREST rejects the whole query → the tickets tab silently showed "No tickets".
+      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
       supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
       supabase.from('lottery_winners').select('lottery_id,place,prize_amount').eq('user_id', user.id),
     ])
@@ -443,7 +446,7 @@ export default function DashboardPage() {
   }
   // open the shared 3-step buy popup for a card (owners / already-holders can't buy — the button is disabled)
   const openBuy = (l: ActiveLottery) => {
-    if (authUserId === l.creator_id || ownedLotteryIds.has(l.id)) return
+    if (authUserId === l.creator_id) return   // only the creator is blocked; anyone else may buy as many tickets as they like
     setBuyModal(l)
   }
   // ── Multi-chain derived wallet/balance values ──────────────────────────────
@@ -594,15 +597,15 @@ export default function DashboardPage() {
   // Opens the SAME 3-step <BuyTicketModal> the detail page uses (reserve → pay → on-chain receipt).
   const buyFooter = (l: ActiveLottery) => {
     if (l.status !== 'active') return undefined
+    // Multi-ticket policy: owning a ticket no longer blocks buying more — every active card stays
+    // purchasable. Only the creator can't buy into their own lottery.
     const isOwn = authUserId === l.creator_id
-    const owned = ownedLotteryIds.has(l.id)
-    const disabled = isOwn || owned
     return (
       <button onClick={e => { e.stopPropagation(); openBuy(l) }}
-        disabled={disabled}
+        disabled={isOwn}
         className="w-full py-2.5 rounded-xl text-sm font-semibold"
-        style={{ background: disabled ? 'rgba(106,101,88,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: disabled ? 'var(--text-secondary)' : '#fff', border: disabled ? '1px solid var(--border)' : 'none', cursor: disabled ? 'not-allowed' : 'pointer' }}>
-        {isOwn ? t('buy.yourLottery') : owned ? t('buy.alreadyHave') : t('buy.buyTicket', { price: fmt(l.ticket_price) })}
+        style={{ background: isOwn ? 'rgba(106,101,88,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: isOwn ? 'var(--text-secondary)' : '#fff', border: isOwn ? '1px solid var(--border)' : 'none', cursor: isOwn ? 'not-allowed' : 'pointer' }}>
+        {isOwn ? t('buy.yourLottery') : t('buy.buyTicket', { price: fmt(l.ticket_price) })}
       </button>
     )
   }
