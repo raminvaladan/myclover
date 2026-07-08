@@ -611,6 +611,73 @@ async function execSaveSettings(p: { input: SaveSettingsInput }, actorId: string
   return { ok: true }
 }
 
+/* ════════════════════ draw control room (Phase 6) ════════════════════ */
+// Force-reveal / recover / retry-payout are ON-CHAIN draw actions → delegated to the .NET engine with the
+// CALLER's JWT (the backend CapabilityGuard re-checks lotteries.lifecycle, so an approval-level admin's
+// direct API call is 403; an approved request runs under the approver, who holds `allow`). The draw KNOBS
+// are written straight to platform_settings (like finance settings), gated by lotteries.draw_config.
+
+async function execDrawForceReveal(p: { lotteryId: string }, actorId: string): Promise<GateResult> {
+  const r = await callEngine(`admin/draws/${p.lotteryId}/reveal`)
+  if (r.ok) {
+    await audit(actorId, 'draw.force_reveal', 'lottery', p.lotteryId, { result: r.data })
+    revalidatePath(`/admin/draws/${p.lotteryId}`)
+    revalidatePath('/admin/draws')
+  }
+  return r
+}
+
+async function execDrawRetryPayouts(p: { lotteryId: string }, actorId: string): Promise<GateResult> {
+  const r = await callEngine(`admin/draws/${p.lotteryId}/retry-payouts`)
+  if (r.ok) {
+    await audit(actorId, 'draw.retry_payouts', 'lottery', p.lotteryId, { paid: r.data?.paid, pending: r.data?.pending })
+    revalidatePath(`/admin/draws/${p.lotteryId}`)
+    revalidatePath('/admin/draws')
+  }
+  return r
+}
+
+export interface DrawSettingsInput {
+  pointsBoostMax?: number
+  pointsHalfBoost?: number
+  userWeightCapPercent?: number
+  countdownSeconds?: number
+}
+
+// Read-modify-write the single draw_settings jsonb blob (keeps any unknown keys). The min/max mirror the
+// backend clamps in DrawSettings.FromJson so the form can never persist an out-of-range knob.
+async function execDrawSaveSettings(p: { input: DrawSettingsInput }, actorId: string): Promise<GateResult> {
+  const input = p.input || {}
+  const db = createAdminClient()
+  const { data: cur } = await db.from('platform_settings').select('value').eq('key', 'draw_settings').maybeSingle()
+  const value: Record<string, unknown> = cur?.value && typeof cur.value === 'object' ? { ...(cur.value as Record<string, unknown>) } : {}
+
+  const setNum = (key: string, v: number | undefined, min: number, max: number, label: string): string | null => {
+    if (v === undefined) return null
+    const n = Number(v)
+    if (!Number.isFinite(n) || n < min || n > max) return `Invalid value for ${label}`
+    value[key] = n
+    return null
+  }
+  const err =
+    setNum('points_boost_max', input.pointsBoostMax, 1, 100, 'points boost (max ×)') ||
+    setNum('points_half_boost', input.pointsHalfBoost, 1, 1_000_000, 'points half-boost') ||
+    setNum('user_weight_cap_percent', input.userWeightCapPercent, 0, 100, 'whale cap %') ||
+    setNum('countdown_seconds', input.countdownSeconds, 0, 86_400, 'countdown seconds')
+  if (err) return { ok: false, error: err }
+  if (Object.keys(input).length === 0) return { ok: false, error: 'Nothing to update' }
+
+  const { error } = await db.from('platform_settings').upsert(
+    { key: 'draw_settings', value, updated_at: new Date().toISOString(), updated_by: actorId },
+    { onConflict: 'key' },
+  )
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'draw.settings_update', 'lottery', null, value)
+  revalidatePath('/admin/draws/settings')
+  revalidatePath('/admin/draws')
+  return { ok: true }
+}
+
 /* ════════════════════════════ registry ════════════════════════════ */
 
 export const REGISTRY: Record<string, RegistryEntry> = {
@@ -818,6 +885,25 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'finance.settings',
     describe: () => `Update finance settings`,
     execute: execSaveSettings,
+  },
+
+  /* ── draw control room (Phase 6) ── */
+  'draw.force_reveal': {
+    capability: 'lotteries.lifecycle',
+    describe: () => `Force the live draw reveal / recover a stuck draw`,
+    target: (p) => ({ type: 'lottery', id: p.lotteryId }),
+    execute: execDrawForceReveal,
+  },
+  'draw.retry_payouts': {
+    capability: 'lotteries.lifecycle',
+    describe: () => `Retry a draw’s pending prize payouts`,
+    target: (p) => ({ type: 'lottery', id: p.lotteryId }),
+    execute: execDrawRetryPayouts,
+  },
+  'draw.save_settings': {
+    capability: 'lotteries.draw_config',
+    describe: () => `Update the provably-fair draw settings`,
+    execute: execDrawSaveSettings,
   },
 }
 

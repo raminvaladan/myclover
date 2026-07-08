@@ -33,10 +33,10 @@ commit + push → **wait for Ramin's approval before the next phase**.
 | 3 | Realtime broadcast + paced reveal | ✅ done | `84fb0cd` |
 | 4 | Frontend live-show UI | ✅ done | `602604d` |
 | 5 | Public verify page + open-source checker | ✅ done | `63b0742` |
-| 6 | **Admin control room** (monitor/controls/audit/payouts/knob-config) | ⬜ **NEXT** | — |
-| 7 | i18n fan-out (22 locales) + full E2E | ⬜ todo | — |
+| 6 | Admin control room (monitor/controls/audit/payouts/knob-config + settings snapshot) | ✅ done | this commit |
+| 7 | **i18n fan-out** (22 locales) + full E2E | ⬜ **NEXT** | — |
 
-All of P1–P5 are committed **and pushed**; `master` is in sync with `origin/master`.
+All of P1–P6 are committed **and pushed**; `master` is in sync with `origin/master`.
 
 ---
 
@@ -95,13 +95,41 @@ Pure, dependency-free engine in `backend-dotnet/src/Clover.Core/Draw/`:
 - `tsconfig` `target` ES2017 → ES2020 (for BigInt literals; Next/SWC transpiles so runtime is unchanged).
   New `verify` i18n namespace (en+fa + 20 placeholders).
 
+### P6 — admin control room (this commit)
+A professional admin surface for the whole draw lifecycle, at `/admin/draws` (new sidebar item "Draws",
+gated `lotteries.view`). Admin UI stays English like the rest of `/admin`.
+- **Monitor** — `draws/page.tsx` + `DrawMonitorIslands.tsx` (quiet auto-refresh + a live per-row
+  countdown): in-flight draws (sealed counting down / drawing) and recent finished draws, with
+  participant / beacon-block / pending-payout columns + KPI tiles.
+- **Audit** — `draws/[id]/page.tsx`: the provably-fair inputs (commitment, participants_hash, beacon
+  block + hash + explorer link, master seed, server seed [withheld until completion]); the resolved
+  settings the draw used (flagged *pinned at seal* vs *live*); winners; pending claims; the deterministic
+  transcript; the show-event timeline; deep-link to `/verify/:id`.
+- **Controls** — `DrawControls.tsx`: **force-reveal** (a sealed draw, bypassing the countdown) /
+  **recover** (a stuck `drawing`) / **retry pending payouts**. All go through the RBAC gate → registry →
+  approval workflow; the on-chain ones re-check `lotteries.lifecycle` in the backend too.
+- **Knob config** — `draws/settings/page.tsx` + `DrawSettingsClient.tsx`: edit `draw_settings`
+  (points boost / half-boost / whale cap / countdown), behind a **new** capability `lotteries.draw_config`.
+- **Backend** — `AdminDrawController` (`POST /api/v1/admin/draws/:id/{reveal,retry-payouts}`, admin +
+  `lotteries.lifecycle`) → `DrawService.ForceRevealAsync` (sealed → pull `draw_scheduled_at` to now();
+  drawing → clear `draw_enqueued_at`; then the idempotent `ExecuteDrawAsync`) + `RetryPendingPayoutsAsync`
+  (atomic `prize_claims` pending→claiming, pays the full recorded native prize, mirrors the user claim
+  path exactly). Monitor/audit READS come straight from Supabase via the service role
+  (`webapp/lib/admin/draws.ts`), mirroring the finance/lottery admin data layers — no backend GET.
+- **Settings snapshot fix** — additive migration `20260709120000_phase6_draw_settings_snapshot`
+  (`lotteries.draw_settings_snapshot jsonb`, applied live). `SealAsync` now snapshots the resolved knobs at
+  seal; `GetVerifyBundleAsync` prefers that snapshot over the live settings (falling back to live for
+  pre-P6 draws) — so an admin retuning the knobs never breaks an older draw's line-integrity /
+  participants-hash check. New `.adm-pill.sealed` pill style. Builds green (`dotnet build` + `next build`).
+
 ---
 
 ## Remaining
 
-### Phase 6 — admin control room (NEXT)
-A professional admin view for the whole draw lifecycle. Proposed scope (confirm with Ramin, respect the
-RBAC `CapabilityGuard` + approval workflow — money/draw actions are gated; see the admin-rbac memory):
+### Phase 6 — admin control room — ✅ DONE (this commit)
+Shipped as described under "What shipped → P6" above. The original planned scope is kept below as the record.
+A professional admin view for the whole draw lifecycle, respecting the RBAC `CapabilityGuard` + approval
+workflow (money/draw actions are gated; see the admin-rbac memory):
 
 - **Monitor** — list draws by state (sealed / drawing / completed / cancelled): countdown, participant
   count, beacon block + status, seeds (post-completion), pending payouts. Realtime-updating.
@@ -113,14 +141,12 @@ RBAC `CapabilityGuard` + approval workflow — money/draw actions are gated; see
   `user_weight_cap_percent`, `countdown_seconds`) via an admin form; `DrawSettings.FromJson` already reads
   it per-draw. Needs an admin-guarded write endpoint (mirror the existing platform-settings admin pattern).
 
-⚠️ **Settings-snapshot decision (do this in P6):** knobs are read live at seal and are NOT snapshotted per
-lottery. Once P6 lets an admin retune them, the verifier's `participants_hash` + weights checks would fail
-for *older* draws (they'd be recomputed with the new knobs). Recommended fix: snapshot the resolved
-settings at seal time (e.g. a `draw_settings_snapshot` jsonb column on `lotteries`, written in
-`SealAsync`, and returned by the verify endpoint instead of the live settings). Small backend change +
-additive migration. The core checks (commitment, master seed, winners-from-frozen-line) are already
-settings-independent, so the outcome stays provable regardless — this only keeps the *line-integrity*
-checks green after a retune.
+✅ **Settings-snapshot (done in P6):** the resolved knobs are now snapshotted at seal into
+`lotteries.draw_settings_snapshot` (migration `20260709120000`) by `SealAsync`, and
+`GetVerifyBundleAsync` returns that snapshot in preference to the live settings (falling back to live for
+pre-P6 draws). So retuning the knobs never recomputes an *older* draw's line with the new values — its
+`participants_hash` + weight checks stay green. The core checks (commitment, master seed,
+winners-from-frozen-line) were already settings-independent, so the outcome was always provable regardless.
 
 ### Phase 7 — i18n fan-out + E2E
 - Translate the `liveDraw` + `verify` namespaces into the other 20 locales (they currently hold English
@@ -130,7 +156,7 @@ checks green after a retune.
 ### Owed by Ramin (not phases — infra/ops)
 - **Make it live:** rebuild + restart. `cd webapp ; npx next build ; pm2 reload clover-web` **and**
   rebuild/restart the backend — `pm2 reload clover-api` + `pm2 restart clover-worker` (Claude can't run
-  PM2 — shell EPERMs). Nothing in P1–P5 is served until this happens.
+  PM2 — shell EPERMs). Nothing in P1–P6 is served until this happens.
 - **Live E2E of the show + verify:** an active lottery that closes → seals → 5-min countdown → live reveal
   + paced events → `/verify/:id` shows all-green. Verify TronGrid (nile) is reachable from the box (VPN if
   geoblocked, like the CoinGecko oracle).
@@ -190,15 +216,13 @@ checks green after a retune.
 
 ---
 
-## Resume guide for Phase 6 (fresh session)
+## Resume guide for Phase 7 (fresh session)
 
 1. Read this file + the `live-glass-draw-initiative` memory. Do the standing session-start review
    (git status, `gh repo view myclover-win/myclover`, Supabase advisors/tables).
-2. Explore the existing admin area (`webapp/app/(admin)/admin/**`) — reuse its chrome, the RBAC
-   `CapabilityGuard` / approval-queue pattern, and the platform-settings admin write pattern.
-3. Propose the Phase 6 surface to Ramin (monitor / controls / audit / payouts / knob-config) + the
-   settings-snapshot fix; get his OK on scope before building (per the strict per-phase workflow).
-4. Build backend admin endpoints (guarded) + the admin UI; wire the `draw_settings` editor; add the
-   seal-time settings snapshot (migration + `SealAsync` + verify endpoint) so retuning never breaks old
-   verifications.
+2. Translate the `liveDraw` + `verify` i18n namespaces into the other 20 locales (they currently hold
+   English placeholders) — see `docs/i18n-status.md` (resume tracker) + the i18n memory. The admin control
+   room (P6) stays English like the rest of `/admin`, so it is NOT part of the i18n fan-out.
+3. Keep `npm run i18n:check` green (en = source; key-parity + placeholder-match).
+4. Then Ramin's live cutover + full P1–P7 testnet E2E (see "Owed by Ramin" above).
 5. Per-phase close-out: update `.lotto_context.md` + this tracker → commit + push → wait for approval.

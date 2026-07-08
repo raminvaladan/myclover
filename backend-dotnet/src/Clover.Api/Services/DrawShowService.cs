@@ -196,7 +196,8 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
             select status::text as Status, title as Title, winner_count as WinnerCount, drawn_at as DrawnAt,
                    draw_commitment as Commitment, server_seed as ServerSeed, master_seed as MasterSeed,
                    participants_hash as ParticipantsHash, beacon_network as BeaconNetwork,
-                   beacon_block_height as BeaconBlockHeight, beacon_block_hash as BeaconBlockHash
+                   beacon_block_height as BeaconBlockHeight, beacon_block_hash as BeaconBlockHash,
+                   draw_settings_snapshot::text as SettingsSnapshot
             from lotteries where id = @id::uuid
             """, new { id = lotteryId }, cancellationToken: ct));
         if (meta is null) throw new NotFoundException("Lottery not found");
@@ -205,8 +206,12 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
         if (meta.Status != "completed" || string.IsNullOrEmpty(meta.ServerSeed))
             return new { lottery_id = lotteryId, status = meta.Status, verifiable = false };
 
-        var settingsJson = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
-            "select value::text from platform_settings where key = 'draw_settings'", cancellationToken: ct));
+        // Prefer the snapshot pinned at seal (Phase 6) so retuning the live knobs never breaks THIS draw's
+        // line-integrity check. Fall back to the live settings for pre-Phase-6 draws (null snapshot).
+        var settingsJson = meta.SettingsSnapshot;
+        if (string.IsNullOrEmpty(settingsJson))
+            settingsJson = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+                "select value::text from platform_settings where key = 'draw_settings'", cancellationToken: ct));
         var s = DrawSettings.FromJson(settingsJson);
 
         var entries = (await conn.QueryAsync<(int Seq, Guid TicketId, Guid UserId, string? Code, int Points, string Weight)>(new CommandDefinition(
@@ -276,5 +281,5 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
     private sealed record VerifyMetaRow(
         string Status, string Title, int WinnerCount, DateTime? DrawnAt,
         string? Commitment, string? ServerSeed, string? MasterSeed, string? ParticipantsHash,
-        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash);
+        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash, string? SettingsSnapshot);
 }

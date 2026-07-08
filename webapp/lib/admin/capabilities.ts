@@ -62,6 +62,7 @@ export const SECTIONS: Section[] = [
       { key: 'lotteries.edit', label: 'Edit lottery', description: 'Change title, description, ticket price and end date.', approvable: true },
       { key: 'lotteries.moderate', label: 'Pin & hide', description: 'Feature or hide a lottery from the public site.', approvable: true },
       { key: 'lotteries.lifecycle', label: 'Draw & cancel (on-chain)', description: 'Force the provably-fair draw + payouts, or cancel an empty lottery.', approvable: true },
+      { key: 'lotteries.draw_config', label: 'Draw settings', description: 'Retune the provably-fair draw knobs (points boost, whale cap, countdown).', approvable: true },
     ],
   },
   {

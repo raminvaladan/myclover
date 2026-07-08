@@ -104,6 +104,19 @@ public sealed class DrawService(
         var serverSeed = DrawCrypto.NewServerSeedHex();
         var commitment = DrawCrypto.Commit(serverSeed);
 
+        // Snapshot the RESOLVED knobs that shape this draw's weighted line (Phase 6). The knobs are read
+        // live from platform_settings and are admin-retunable, so pinning the exact (clamped) values used
+        // HERE keeps the public verifier's line-integrity + participants_hash checks green for this draw
+        // forever, even after an admin later retunes the live settings. FromJson(snapshot) reproduces the
+        // same DrawSettings; the canonical rebuild mirrors exactly what the draw used (post-clamp).
+        var settingsSnapshot = JsonSerializer.Serialize(new
+        {
+            points_boost_max = settings.BoostMaxMilli / 1000.0,
+            points_half_boost = settings.HalfBoostPoints,
+            user_weight_cap_percent = settings.UserWeightCapPercent,
+            countdown_seconds = settings.CountdownSeconds,
+        });
+
         // Atomic seal: flip active→sealed AND write the commitment/beacon/entries in one transaction.
         await using var tx = await conn.BeginTransactionAsync(ct);
         var flipped = await conn.ExecuteAsync(new CommandDefinition(
@@ -117,10 +130,11 @@ public sealed class DrawService(
               participants_hash = @ph,
               beacon_network = @net,
               beacon_block_height = @h,
+              draw_settings_snapshot = @snap::jsonb,
               updated_at = now()
             where id = @id::uuid and status = 'active'::lottery_status
             """,
-            new { id = lotteryId, cd = settings.CountdownSeconds, commit = commitment, seed = serverSeed, ph = participantsHash, net = network, h = beaconHeight },
+            new { id = lotteryId, cd = settings.CountdownSeconds, commit = commitment, seed = serverSeed, ph = participantsHash, net = network, h = beaconHeight, snap = settingsSnapshot },
             tx, cancellationToken: ct));
         if (flipped == 0)
         {
@@ -201,6 +215,144 @@ public sealed class DrawService(
         {
             drawLock.Release(lotteryId);
         }
+    }
+
+    /// <summary>
+    /// Admin control (Phase 6): force the reveal NOW — bypass the countdown, or recover a stuck draw —
+    /// then run the idempotent reveal. Makes the lottery claimable first:
+    ///   • <c>sealed</c>  → pull <c>draw_scheduled_at</c> to now() so the reveal is immediately due AND the
+    ///     paced show anchors at now (events emit from t+0 instead of a past/future countdown);
+    ///   • <c>drawing</c> → clear <c>draw_enqueued_at</c> so the stale-guard in <c>claim_lottery_for_draw</c>
+    ///     re-claims without waiting out its 10-min staleness window (crash recovery).
+    /// A <c>completed</c>/<c>cancelled</c> lottery is a no-op; an <c>active</c>/<c>draft</c> one must be
+    /// SEALED first (there is nothing to reveal). Idempotency (deterministic winners from the frozen line +
+    /// per-place payout markers) makes a recover safe even if the normal scheduler races it.
+    /// </summary>
+    public async Task<object> ForceRevealAsync(string lotteryId, CancellationToken ct = default)
+    {
+        await using (var conn = await db.OpenAsync(ct))
+        {
+            var status = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+                "select status::text from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
+            if (status is null) throw new NotFoundException("Lottery not found");
+            if (status is "completed" or "cancelled")
+                return new { lottery_id = lotteryId, skipped = status };
+
+            if (status is "sealed")
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update lotteries set draw_scheduled_at = now(), updated_at = now() where id = @id::uuid and status = 'sealed'::lottery_status",
+                    new { id = lotteryId }, cancellationToken: ct));
+            else if (status is "drawing")
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update lotteries set draw_enqueued_at = null, updated_at = now() where id = @id::uuid and status = 'drawing'::lottery_status",
+                    new { id = lotteryId }, cancellationToken: ct));
+            else
+                throw new BadRequestException($"Lottery is {status} — seal it first (nothing to reveal)");
+        }
+
+        // Run synchronously (CancellationToken.None so an admin disconnect can't cancel a mid-write reveal).
+        return await ExecuteDrawAsync(lotteryId, alreadyClaimed: false, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Admin control (Phase 6): retry the lottery's PENDING prize claims — a winner who had no wallet on
+    /// the lottery's chain at draw time (recorded as a pending <c>prize_claims</c> row) can be paid once
+    /// they have one, without waiting for them to self-claim. Mirrors the user-facing claim path exactly:
+    /// atomically flip each row pending→claiming (so a concurrent retry / the user's own claim cannot
+    /// double-pay), send the FULL recorded native prize from the lottery wallet, then finalize (claim +
+    /// winner + ledger). A winner still without a wallet is released back to pending and reported. The
+    /// lottery wallet keeps this money reserved (the residual sweep excludes pending claims), so the funds
+    /// are there.
+    /// </summary>
+    public async Task<object> RetryPendingPayoutsAsync(string lotteryId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var lot = await conn.QuerySingleOrDefaultAsync<(string Title, Guid? WalletId, string? WalletAddr, string Network, string Token)?>(new CommandDefinition(
+            "select title as Title, lottery_wallet_id as WalletId, lottery_wallet_address as WalletAddr, network as Network, token as Token from lotteries where id = @id::uuid",
+            new { id = lotteryId }, cancellationToken: ct));
+        if (lot is null) throw new NotFoundException("Lottery not found");
+        if (lot.Value.WalletId is null || string.IsNullOrEmpty(lot.Value.WalletAddr))
+            throw new BadRequestException("Lottery wallet not configured");
+
+        var pending = (await conn.QueryAsync<(Guid Id, Guid UserId, long PrizeAmount)>(new CommandDefinition(
+            "select id, user_id, prize_amount from prize_claims where lottery_id = @id::uuid and status = 'pending' order by prize_amount desc",
+            new { id = lotteryId }, cancellationToken: ct))).ToList();
+
+        var results = new List<object>();
+        var paid = 0;
+        foreach (var claim in pending)
+        {
+            // Atomic pending→claiming: a concurrent retry / the user's own claim cannot also match
+            // status='pending', so a prize is paid AT MOST ONCE.
+            var won = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+                "update prize_claims set status = 'claiming', claimed_at = now() where id = @cid and status = 'pending' returning id",
+                new { cid = claim.Id }, cancellationToken: ct));
+            if (won is null) { results.Add(new { claim_id = claim.Id, status = "skipped", reason = "already being claimed" }); continue; }
+
+            async Task ReleaseAsync() => await conn.ExecuteAsync(new CommandDefinition(
+                "update prize_claims set status = 'pending', claimed_at = null where id = @cid", new { cid = claim.Id }, cancellationToken: ct));
+
+            // Winner's wallet ON THE LOTTERY'S NETWORK (multi-chain: one active wallet per network).
+            var w = await conn.QuerySingleOrDefaultAsync<(Guid Id, string DepositAddress)?>(new CommandDefinition(
+                "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
+                new { uid = claim.UserId.ToString(), net = lot.Value.Network }, cancellationToken: ct));
+            if (w is null)
+            {
+                await ReleaseAsync();
+                results.Add(new { claim_id = claim.Id, status = "pending", reason = "winner has no wallet on this network yet" });
+                continue;
+            }
+
+            try
+            {
+                // Send the FULL recorded native prize (prize_amount is native smallest-units) — same as the
+                // user-facing claim path; the lottery wallet covers the burn from its own funded buffer.
+                var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+                {
+                    from_wallet_id = lot.Value.WalletId!.Value.ToString(),
+                    from_wallet_address = lot.Value.WalletAddr,
+                    to_address = w.Value.DepositAddress,
+                    amount_smallest = claim.PrizeAmount.ToString(CultureInfo.InvariantCulture),
+                    network = lot.Value.Network,
+                }, ct);
+                if (string.IsNullOrEmpty(txHash))
+                {
+                    await ReleaseAsync();
+                    results.Add(new { claim_id = claim.Id, status = "failed", reason = "transfer returned no hash" });
+                    continue;
+                }
+
+                // Finalize — the money has moved, so from here we NEVER release (a DB blip leaving the row
+                // 'claiming' with the tx sent is a reconcile case, not a double-pay: it can't be re-claimed).
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update prize_claims set status = 'claimed', claimed_at = now(), tx_hash = @tx where id = @cid",
+                    new { cid = claim.Id, tx = txHash }, cancellationToken: ct));
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update lottery_winners set tx_hash = @tx, paid_at = now() where lottery_id = @lid::uuid and user_id = @uid::uuid",
+                    new { tx = txHash, lid = lotteryId, uid = claim.UserId.ToString() }, cancellationToken: ct));
+                await conn.ExecuteAsync(new CommandDefinition(
+                    """
+                    insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
+                    values (@uid::uuid, @wid::uuid, 'prize'::tx_type, 'completed'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, now())
+                    """,
+                    new { uid = claim.UserId.ToString(), wid = w.Value.Id.ToString(), amount = claim.PrizeAmount, currency = lot.Value.Token, network = lot.Value.Network, from = lot.Value.WalletAddr, to = w.Value.DepositAddress, tx = txHash, lid = lotteryId, note = $"🏆 Prize retry — {lot.Value.Title}" },
+                    cancellationToken: ct));
+
+                paid++;
+                results.Add(new { claim_id = claim.Id, status = "paid", tx_hash = txHash, prize_native = claim.PrizeAmount / 1e6 });
+                await Task.Delay(2000, ct); // pace successive on-chain transfers from the lottery wallet
+            }
+            catch (Exception e)
+            {
+                await ReleaseAsync();
+                logger.LogError("Retry payout for claim {Cid} failed: {Message}", claim.Id, e.Message);
+                results.Add(new { claim_id = claim.Id, status = "failed", reason = e.Message });
+            }
+        }
+
+        logger.LogInformation("Retry payouts for {Id}: {Paid}/{Total} paid", lotteryId, paid, pending.Count);
+        return new { lottery_id = lotteryId, pending = pending.Count, paid, results };
     }
 
     private async Task<bool> ClaimForDrawAsync(string lotteryId, CancellationToken ct)
