@@ -216,7 +216,13 @@ public sealed class LotteryReadService(Db db)
             throw new ForbiddenException("Only creators can perform this action");
     }
 
+    // NOTE: ConfirmedAt is DateTime? (not DateTimeOffset?). Npgsql surfaces a `timestamptz` column as
+    // System.DateTime (Kind=Utc), and Dapper's POSITIONAL-record constructor matching is strict: a
+    // DateTimeOffset? parameter does NOT match a DateTime column, so materialization threw
+    // InvalidOperationException ("a constructor matching signature … System.DateTime confirmedat … is
+    // required") on every status poll → the buy popup always showed "Something went wrong". DateTime?
+    // matches the column exactly; System.Text.Json still emits it as an ISO-8601 'Z' string.
     private sealed record TicketStatusRow(
         string Status, int TicketNumber, string TicketCode, Guid LotteryId,
-        string? TxHash, long? Amount, string? Currency, string? Network, DateTimeOffset? ConfirmedAt);
+        string? TxHash, long? Amount, string? Currency, string? Network, DateTime? ConfirmedAt);
 }

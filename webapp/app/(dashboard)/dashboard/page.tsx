@@ -6,7 +6,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
-import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import BuyTicketModal from '@/components/lottery/BuyTicketModal'
 import LottieIcon from '@/components/LottieIcon'
 import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
@@ -39,7 +39,7 @@ interface UserTicketData { id: string; ticket_number: string; ticket_code?: stri
 const groupTicketCode = (c?: string) => (c || '').replace(/(\d{4})(?=\d)/g, '$1 ')
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; cover_image: string | null; share_code: string | null }
-interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null }
+interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null; network?: string | null; token?: string | null; max_tickets?: number | null }
 
 // A coin glyph for the dark wallet card. We only ship usdt.png + tron.png as art; every other
 // token/native (USDC, ETH, POL, SOL, BNB, …) falls back to a translucent circle with its symbol,
@@ -170,7 +170,6 @@ export default function DashboardPage() {
   const t = useTranslations('dashboard')
   const tStatus = useTranslations('status')
   const tTx = useTranslations('tx')
-  const tCommon = useTranslations('common')
   const locale = useLocale()
   // labels translated here; module-level maps hold only colours/icons
   const statusStyle = (status: string): { label: string; bg: string; color: string } => {
@@ -245,15 +244,11 @@ export default function DashboardPage() {
   const [authUserId, setAuthUserId] = useState('')
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [receipt, setReceipt] = useState<ReceiptData | null>(null)
-  const [buyingId, setBuyingId] = useState<string | null>(null)
-  const [buyErrors, setBuyErrors] = useState<Record<string, string>>({})
-  const [buySuccess, setBuySuccess] = useState<Record<string, boolean>>({})
+  // the lottery whose shared 3-step buy popup (<BuyTicketModal>) is open — Browse/Overview cards now use
+  // the SAME reserve → pay → on-chain-receipt flow as the lottery detail page (no more one-shot confirm).
+  const [buyModal, setBuyModal] = useState<ActiveLottery | null>(null)
   const [lotteryFilters, setLotteryFilters] = useState<LotteryFilterState>({ ...emptyFilters, status: 'active' })
   const [manageFilters, setManageFilters] = useState<LotteryFilterState>(emptyFilters)
-  const [confirmBuy, setConfirmBuy] = useState<{ id: string; price: number; creatorId: string } | null>(null)
-  // live USD→coin quote shown in the buy-confirm dialog ("you'll pay ≈ X TRX"); null while loading or on failure
-  const [buyQuote, setBuyQuote] = useState<{ amount: number; symbol: string } | null>(null)
-  const [quoteLoading, setQuoteLoading] = useState(false)
   // lottery ids the current user already holds a ticket for → hides the Buy button on cards
   const [ownedLotteryIds, setOwnedLotteryIds] = useState<Set<string>>(new Set())
   const [nowTs] = useState(() => Date.now()) // captured once → keeps render pure
@@ -446,24 +441,10 @@ export default function DashboardPage() {
       txHash: tx.tx_hash || null, networkCode: networkFromDbValue(tx.network), date: tx.created_at,
     }
   }
-  // open the themed confirm modal (replaces native window.confirm)
-  const requestBuy = (lotteryId: string, price: number, creatorId: string) => {
-    if (authUserId === creatorId) { setBuyErrors(prev => ({ ...prev, [lotteryId]: t('buy.cannotBuyOwn') })); return }
-    setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
-    setConfirmBuy({ id: lotteryId, price, creatorId })
-    // fetch the live coin amount to show in the dialog (best-effort — the buy works either way)
-    setBuyQuote(null); setQuoteLoading(true)
-    fetch(`/api/lottery/${lotteryId}/quote`)
-      .then(r => r.ok ? r.json() : null)
-      .then(q => { if (q && typeof q.native_amount === 'number') setBuyQuote({ amount: q.native_amount, symbol: q.native_symbol }) })
-      .catch(() => {})
-      .finally(() => setQuoteLoading(false))
-  }
-  const handleBuyTicket = async () => {
-    if (!confirmBuy) return
-    const { id: lotteryId } = confirmBuy
-    setBuyingId(lotteryId); setBuyErrors(prev => ({ ...prev, [lotteryId]: '' }))
-    try { const res = await fetch(`/api/lottery/${lotteryId}/tickets`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const data = await res.json(); if (!res.ok) throw new Error(data.message || t('buy.failed')); setBuySuccess(prev => ({ ...prev, [lotteryId]: true })); setOwnedLotteryIds(prev => new Set(prev).add(lotteryId)); setTimeout(() => setBuySuccess(prev => ({ ...prev, [lotteryId]: false })), 3000); loadData() } catch (e: unknown) { setBuyErrors(prev => ({ ...prev, [lotteryId]: (e as Error).message })) } finally { setBuyingId(null); setConfirmBuy(null) }
+  // open the shared 3-step buy popup for a card (owners / already-holders can't buy — the button is disabled)
+  const openBuy = (l: ActiveLottery) => {
+    if (authUserId === l.creator_id || ownedLotteryIds.has(l.id)) return
+    setBuyModal(l)
   }
   // ── Multi-chain derived wallet/balance values ──────────────────────────────
   // primary = the active-network (TRON) wallet: drives the gas row + withdraw (TRON-only for v1).
@@ -610,21 +591,19 @@ export default function DashboardPage() {
   }
 
   // ── shared "Buy ticket" footer for lottery cards (Browse + Overview · Discover) ──
+  // Opens the SAME 3-step <BuyTicketModal> the detail page uses (reserve → pay → on-chain receipt).
   const buyFooter = (l: ActiveLottery) => {
     if (l.status !== 'active') return undefined
     const isOwn = authUserId === l.creator_id
     const owned = ownedLotteryIds.has(l.id)
-    const disabled = buyingId === l.id || isOwn || (owned && !buySuccess[l.id])
+    const disabled = isOwn || owned
     return (
-      <>
-        {buyErrors[l.id] && <p className="text-xs px-1 mb-2" style={{ color: 'var(--error)' }}>{buyErrors[l.id]}</p>}
-        <button onClick={e => { e.stopPropagation(); requestBuy(l.id, l.ticket_price, l.creator_id) }}
-          disabled={disabled}
-          className="w-full py-2.5 rounded-xl text-sm font-semibold"
-          style={{ background: buySuccess[l.id] ? 'rgba(46,107,80,0.2)' : (isOwn || owned) ? 'rgba(106,101,88,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: buySuccess[l.id] ? 'var(--success)' : (isOwn || owned) ? 'var(--text-secondary)' : '#fff', border: (isOwn || owned) ? '1px solid var(--border)' : 'none', cursor: disabled ? 'not-allowed' : 'pointer', opacity: buyingId === l.id ? 0.7 : 1 }}>
-          {buySuccess[l.id] ? t('buy.purchased') : buyingId === l.id ? t('buy.processing') : isOwn ? t('buy.yourLottery') : owned ? t('buy.alreadyHave') : t('buy.buyTicket', { price: fmt(l.ticket_price) })}
-        </button>
-      </>
+      <button onClick={e => { e.stopPropagation(); openBuy(l) }}
+        disabled={disabled}
+        className="w-full py-2.5 rounded-xl text-sm font-semibold"
+        style={{ background: disabled ? 'rgba(106,101,88,0.1)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: disabled ? 'var(--text-secondary)' : '#fff', border: disabled ? '1px solid var(--border)' : 'none', cursor: disabled ? 'not-allowed' : 'pointer' }}>
+        {isOwn ? t('buy.yourLottery') : owned ? t('buy.alreadyHave') : t('buy.buyTicket', { price: fmt(l.ticket_price) })}
+      </button>
     )
   }
 
@@ -1422,33 +1401,24 @@ export default function DashboardPage() {
 
       </div>
 
-      <ConfirmDialog
-        open={!!confirmBuy}
-        title={t('confirmBuy.title')}
-        message={confirmBuy && (
-          <>
-            {t.rich('confirmBuy.message', { price: fmt(confirmBuy.price), b: (c) => <strong>{c}</strong>, accent: (c) => <strong style={{ color: 'var(--accent)' }}>{c}</strong>, br: () => <br /> })}
-            {/* live coin amount ("≈ X TRX") — best-effort; a spinner while it loads, nothing if the quote failed */}
-            <span style={{ display: 'block', marginTop: 10, fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-              {quoteLoading
-                ? <span className="inline-block w-4 h-4 rounded-full border-2 animate-spin align-middle" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
-                : buyQuote
-                  ? <>≈ {buyQuote.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} {buyQuote.symbol}</>
-                  : null}
-            </span>
-          </>
-        )}
-        confirmLabel={t('confirmBuy.confirm')}
-        cancelLabel={tCommon('cancel')}
-        confirmDisabled={quoteLoading}
-        loading={!!confirmBuy && buyingId === confirmBuy.id}
-        icon={
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/icons/ticket.png" alt="" width={40} height={40} />
-        }
-        onConfirm={handleBuyTicket}
-        onCancel={() => { setConfirmBuy(null); setBuyQuote(null) }}
-      />
+      {/* Shared 3-step buy popup — Browse/Overview cards use the SAME reserve → pay → on-chain-receipt flow
+          as the lottery detail page. `key` remounts it per lottery so state never leaks between cards. */}
+      {buyModal && (
+        <BuyTicketModal
+          key={buyModal.id}
+          lottery={{
+            id: buyModal.id,
+            title: buyModal.title,
+            ticket_price: buyModal.ticket_price,
+            ends_at: buyModal.ends_at,
+            network: buyModal.network ?? null,
+            token: buyModal.token ?? null,
+          }}
+          maxRemaining={buyModal.max_tickets != null ? Math.max(0, buyModal.max_tickets - (buyModal.tickets_sold || 0)) : null}
+          onClose={() => setBuyModal(null)}
+          onComplete={() => { setOwnedLotteryIds(prev => new Set(prev).add(buyModal.id)); loadLotteries() }}
+        />
+      )}
 
       {withdrawOpen && (
         <WithdrawModal

@@ -197,6 +197,9 @@ public sealed class CommentService(Db db, NotificationService notifications)
 
     // Column aliases in the SQL are lowercased by Postgres and matched case-insensitively by Dapper.
     private sealed record ParentRow(Guid Id, Guid LotteryId, Guid? ParentId);
-    private sealed record CommentRow(Guid UserId, DateTimeOffset? DeletedAt, Guid LotteryId);
+    // DeletedAt is DateTime? (not DateTimeOffset?): Npgsql returns a `timestamptz` column as
+    // System.DateTime and Dapper's positional-record constructor matching is strict, so DateTimeOffset?
+    // would throw InvalidOperationException on materialization (same bug that broke ticket-status polling).
+    private sealed record CommentRow(Guid UserId, DateTime? DeletedAt, Guid LotteryId);
     private sealed record LotRow(string? Title, Guid CreatorId);
 }
