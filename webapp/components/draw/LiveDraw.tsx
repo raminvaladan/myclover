@@ -27,7 +27,7 @@ export default function LiveDraw({
   if (loading || !vm || !vm.hasShow) return null
   return (
     <div className={className}>
-      <DrawStage vm={vm} symbol={symbol} />
+      <DrawStage vm={vm} symbol={symbol} lotteryId={lotteryId} />
     </div>
   )
 }

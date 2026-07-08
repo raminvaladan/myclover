@@ -65,6 +65,14 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     public async Task<IActionResult> DrawState(string id, CancellationToken ct)
         => Ok(await show.GetDrawStateAsync(id, ct));
 
+    // GET /lottery/:id/verify — public verification bundle for a COMPLETED draw: the frozen weighted line,
+    // the transcript, the revealed seeds, the beacon block + the resolved settings, so anyone can recompute
+    // the outcome independently with the open-source checker (Phase 5). Non-completed → { verifiable:false }.
+    [HttpGet("{id}/verify")]
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyState(string id, CancellationToken ct)
+        => Ok(await show.GetVerifyBundleAsync(id, ct));
+
     // GET /lottery/me/tickets — the caller's tickets.
     [HttpGet("me/tickets")]
     public async Task<IActionResult> GetMyTickets(CancellationToken ct)

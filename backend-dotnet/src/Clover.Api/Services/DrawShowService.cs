@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Clover.Api.Infrastructure;
 using Clover.Core.Data;
+using Clover.Core.Draw;
 using Dapper;
 using Npgsql;
 
@@ -179,6 +180,81 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
         };
     }
 
+    /// <summary>
+    /// The public VERIFICATION bundle for a completed draw (Phase 5): every input a third party needs to
+    /// recompute the outcome independently — the frozen weighted line, the transcript, the revealed seeds,
+    /// the beacon block, and the (resolved) draw settings. Returned only once <c>status = 'completed'</c>
+    /// (the server seed is public only then). The DB read bypasses the entries table's row-level security by
+    /// design — full transparency is the whole point of a provably-fair draw. Consumed by the open-source
+    /// checker at <c>/verify/:id</c>, which reproduces <see cref="ProvablyFairDraw"/> byte-for-byte in JS.
+    /// </summary>
+    public async Task<object> GetVerifyBundleAsync(string lotteryId, CancellationToken ct)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var meta = await conn.QuerySingleOrDefaultAsync<VerifyMetaRow?>(new CommandDefinition(
+            """
+            select status::text as Status, title as Title, winner_count as WinnerCount, drawn_at as DrawnAt,
+                   draw_commitment as Commitment, server_seed as ServerSeed, master_seed as MasterSeed,
+                   participants_hash as ParticipantsHash, beacon_network as BeaconNetwork,
+                   beacon_block_height as BeaconBlockHeight, beacon_block_hash as BeaconBlockHash
+            from lotteries where id = @id::uuid
+            """, new { id = lotteryId }, cancellationToken: ct));
+        if (meta is null) throw new NotFoundException("Lottery not found");
+
+        // Verifiable only once completed — the secret server seed stays hidden until then.
+        if (meta.Status != "completed" || string.IsNullOrEmpty(meta.ServerSeed))
+            return new { lottery_id = lotteryId, status = meta.Status, verifiable = false };
+
+        var settingsJson = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select value::text from platform_settings where key = 'draw_settings'", cancellationToken: ct));
+        var s = DrawSettings.FromJson(settingsJson);
+
+        var entries = (await conn.QueryAsync<(int Seq, Guid TicketId, Guid UserId, string? Code, int Points, string Weight)>(new CommandDefinition(
+            "select seq, ticket_id, user_id, ticket_code, points, weight::text as weight from lottery_draw_entries where lottery_id = @id::uuid order by seq",
+            new { id = lotteryId }, cancellationToken: ct))).ToList();
+
+        var transcript = (await conn.QueryAsync<(int Place, string WinningNumber, string TotalWeight, int DigitWidth, Guid WinnerUserId, Guid WinnerTicketId, string? WinnerTicketCode, string WinnerWeight)>(new CommandDefinition(
+            """
+            select place, winning_number::text as WinningNumber, total_weight::text as TotalWeight, digit_width as DigitWidth,
+                   winner_user_id as WinnerUserId, winner_ticket_id as WinnerTicketId, winner_ticket_code as WinnerTicketCode, winner_weight::text as WinnerWeight
+            from lottery_draw_transcript where lottery_id = @id::uuid order by place
+            """, new { id = lotteryId }, cancellationToken: ct))).ToList();
+
+        return new
+        {
+            lottery_id = lotteryId,
+            status = meta.Status,
+            verifiable = true,
+            title = meta.Title,
+            winner_count = meta.WinnerCount,
+            drawn_at = meta.DrawnAt,
+            commitment = meta.Commitment,
+            server_seed = meta.ServerSeed,
+            master_seed = meta.MasterSeed,
+            participants_hash = meta.ParticipantsHash,
+            beacon = new { network = meta.BeaconNetwork, block_height = meta.BeaconBlockHeight, block_hash = meta.BeaconBlockHash },
+            // The resolved knobs that shaped the weights (needed to recompute the line + participants hash).
+            settings = new
+            {
+                base_weight_units = s.BaseWeightUnits,
+                boost_max_milli = s.BoostMaxMilli,
+                half_boost_points = s.HalfBoostPoints,
+                user_weight_cap_percent = s.UserWeightCapPercent,
+            },
+            // The FROZEN weighted line, in canonical seq order (one row per active ticket at seal).
+            entries = entries.Select(e => new
+            {
+                seq = e.Seq, ticket_id = e.TicketId, user_id = e.UserId, ticket_code = e.Code, points = e.Points, weight = e.Weight,
+            }),
+            // The deterministic outcome the checker must reproduce.
+            transcript = transcript.Select(t => new
+            {
+                place = t.Place, winning_number = t.WinningNumber, total_weight = t.TotalWeight, digit_width = t.DigitWidth,
+                winner_user_id = t.WinnerUserId, winner_ticket_id = t.WinnerTicketId, winner_ticket_code = t.WinnerTicketCode, winner_weight = t.WinnerWeight,
+            }),
+        };
+    }
+
     private static JsonElement ParseJson(string s)
     {
         using var doc = JsonDocument.Parse(s);
@@ -196,4 +272,9 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
         string Status, DateTime? DrawScheduledAt, DateTime? SealedAt, DateTime? DrawnAt, int WinnerCount,
         string? Commitment, string? ParticipantsHash, string? BeaconNetwork, long? BeaconBlockHeight,
         string? BeaconBlockHash, string? ServerSeed, string? MasterSeed);
+
+    private sealed record VerifyMetaRow(
+        string Status, string Title, int WinnerCount, DateTime? DrawnAt,
+        string? Commitment, string? ServerSeed, string? MasterSeed, string? ParticipantsHash,
+        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash);
 }

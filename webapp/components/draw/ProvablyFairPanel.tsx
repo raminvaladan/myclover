@@ -9,6 +9,7 @@
  */
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { explorerBlockUrl, networkFromDbValue } from '@/lib/network'
 import type { DrawFair } from './types'
@@ -75,8 +76,9 @@ function HashRow({
   )
 }
 
-export default function ProvablyFairPanel({ fair }: { fair: DrawFair }) {
+export default function ProvablyFairPanel({ fair, lotteryId }: { fair: DrawFair; lotteryId?: string }) {
   const t = useTranslations('liveDraw')
+  const tv = useTranslations('verify')
   const { beacon } = fair
   const netCode = networkFromDbValue(beacon.network)
   const hasBeacon = beacon.block_height != null && !!beacon.block_hash
@@ -113,6 +115,15 @@ export default function ProvablyFairPanel({ fair }: { fair: DrawFair }) {
           <p className="mt-2.5 flex items-center gap-1.5" style={{ fontSize: 11, color: 'var(--gold-lite)' }}>
             <span aria-hidden>✓</span> {t('seedsRevealed')}
           </p>
+          {lotteryId && (
+            <Link
+              href={`/verify/${lotteryId}`}
+              className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold px-3.5 py-2 rounded-full transition-colors w-full justify-center"
+              style={{ background: 'rgba(232,197,120,0.14)', border: '1px solid rgba(232,197,120,0.35)', color: 'var(--gold-lite)' }}
+            >
+              🛡️ {tv('title')} →
+            </Link>
+          )}
         </>
       ) : (
         <p className="mt-3 flex items-center gap-1.5 pt-2.5" style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', borderTop: '1px solid rgba(255,255,255,0.06)' }}>

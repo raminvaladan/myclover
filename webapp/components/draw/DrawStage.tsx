@@ -138,7 +138,7 @@ function DrawLine({ revealed, spinning }: { revealed: RevealedPlace[]; spinning:
 }
 
 // ── the stage ────────────────────────────────────────────────────────────────
-export default function DrawStage({ vm, symbol, title }: { vm: DrawViewModel; symbol: string; title?: string }) {
+export default function DrawStage({ vm, symbol, title, lotteryId }: { vm: DrawViewModel; symbol: string; title?: string; lotteryId?: string }) {
   const t = useTranslations('liveDraw')
 
   const [burst, setBurst] = useState(0)
@@ -331,7 +331,7 @@ export default function DrawStage({ vm, symbol, title }: { vm: DrawViewModel; sy
 
       {/* provably-fair */}
       <div className="relative px-4 sm:px-5 pb-5 pt-3">
-        <ProvablyFairPanel fair={vm.fair} />
+        <ProvablyFairPanel fair={vm.fair} lotteryId={lotteryId} />
       </div>
     </div>
   )
