@@ -24,12 +24,23 @@ interface CreatorApplication {
   submitted_at: string | null
   created_at: string
 }
+interface PendingInvite {
+  id: string
+  inviter_username: string | null
+  mode: 'paid'
+  price_sun: number | null
+  expires_at: string
+  created_at: string
+}
 interface AccessData {
   is_creator: boolean
   creator_source: string | null
   intake: { mode?: string; min_followers?: number; weekly_approval_cap?: number }
   config: { code_ttl_days?: number; must_stay_posted_days?: number }
   application: CreatorApplication | null
+  pending_invites: PendingInvite[]
+  native_symbol: string
+  native_decimals: number
 }
 
 const PLATFORMS = ['instagram', 'youtube', 'telegram', 'tiktok', 'x', 'other'] as const
@@ -44,6 +55,8 @@ export default function BecomeCreatorPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState<'code' | 'caption' | null>(null)
+  const [invBusy, setInvBusy] = useState<string | null>(null) // invite id being acted on
+  const [processing, setProcessing] = useState(false)          // a paid invite is settling on-chain
 
   // submission form state
   const [platform, setPlatform] = useState<Platform>('instagram')
@@ -81,6 +94,12 @@ export default function BecomeCreatorPage() {
   const intakeOpen = (data?.intake?.mode ?? 'open') === 'open'
   // A closed application (rejected / cancelled) means the user may start a fresh one.
   const hasOpenApp = app?.status === 'draft' || app?.status === 'submitted'
+
+  // Path 2 (invitee side): pending PAID invites waiting for me.
+  const invites = data?.pending_invites ?? []
+  const sym = data?.native_symbol || 'TRX'
+  const dec = data?.native_decimals ?? 6
+  const priceTrx = (sun: number | null) => (sun == null ? '' : (sun / 10 ** dec).toLocaleString(undefined, { maximumFractionDigits: 6 }))
 
   const caption = t('mediaKit.captionText', { code: app?.unique_code ?? '', site })
 
@@ -129,6 +148,47 @@ export default function BecomeCreatorPage() {
       setData(j)
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
+  }
+
+  // Poll a few times for the on-chain settlement → creator grant, then redirect to the create wizard.
+  const pollUntilCreator = () => {
+    let tries = 0
+    const tick = async () => {
+      tries++
+      try {
+        const acc = await fetchAccess()
+        if (acc.is_creator) { router.replace('/create'); return }
+        setData(acc)
+      } catch { /* transient — keep polling */ }
+      if (tries < 12) setTimeout(tick, 3000)
+      else setProcessing(false)
+    }
+    setTimeout(tick, 3000)
+  }
+
+  // Pay a pending paid invite (money path). Returns {status:'processing'}; the worker settles it and
+  // grants creator, after which the poll above redirects to /create.
+  const payInvite = async (id: string) => {
+    setError(''); setInvBusy(id)
+    try {
+      const res = await fetch(`/api/creator/invites/${id}/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j.message || t('errors.generic'))
+      setProcessing(true)
+      pollUntilCreator()
+    } catch (e) { setError((e as Error).message) }
+    finally { setInvBusy(null) }
+  }
+
+  const declineInvite = async (id: string) => {
+    setError(''); setInvBusy(id)
+    try {
+      const res = await fetch(`/api/creator/invites/${id}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j.message || t('errors.generic'))
+      setData(await fetchAccess())
+    } catch (e) { setError((e as Error).message) }
+    finally { setInvBusy(null) }
   }
 
   const resetForm = () => {
@@ -206,14 +266,52 @@ export default function BecomeCreatorPage() {
           <div className="bc-banner err"><p>{error}</p></div>
         )}
 
+        {/* a paid invite is settling on-chain */}
+        {processing && (
+          <div className="bc-card bc-status pending">
+            <div className="bc-status-ico"><LottieIcon src="/lottie/otp_Interaction.json" style={{ width: 92, height: 92 }} /></div>
+            <h3>{t('invited.processingTitle')}</h3>
+            <p>{t('invited.processingBody')}</p>
+          </div>
+        )}
+
         {/* ══ INTRO — no open application ══ */}
-        {!hasOpenApp && (
+        {!hasOpenApp && !processing && (
           <>
             <div className="bc-hero">
               <LottieIcon src="/lottie/diamond.json" style={{ width: 96, height: 96 }} />
               <h2>{t('intro.heading')}</h2>
               <p>{t('intro.body')}</p>
             </div>
+
+            {/* Path 2 (invitee side): a creator invited you — accept & pay */}
+            {invites.length > 0 && (
+              <div className="bc-card bc-invited">
+                <div className="bc-invited-head">
+                  <LottieIcon src="/lottie/approve.json" style={{ width: 54, height: 54 }} />
+                  <div>
+                    <h3>{t('invited.title')}</h3>
+                    <p>{t('invited.subtitle')}</p>
+                  </div>
+                </div>
+                {invites.map((inv) => (
+                  <div className="bc-invite" key={inv.id}>
+                    <div className="bc-invite-txt">
+                      <div className="bc-invite-from">{t('invited.from', { inviter: inv.inviter_username ? '@' + inv.inviter_username : t('invited.aCreator') })}</div>
+                      <div className="bc-invite-price">{priceTrx(inv.price_sun)} {sym}</div>
+                    </div>
+                    <div className="bc-invite-actions">
+                      <button className="bc-btn-primary sm" disabled={invBusy === inv.id} onClick={() => payInvite(inv.id)}>
+                        {invBusy === inv.id ? t('invited.paying') : t('invited.pay')}
+                      </button>
+                      <button className="bc-link-btn danger" disabled={invBusy === inv.id} onClick={() => declineInvite(inv.id)}>
+                        {t('invited.decline')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* rejected / cancelled banner from a previous try */}
             {app?.status === 'rejected' && (
@@ -231,11 +329,10 @@ export default function BecomeCreatorPage() {
                 <h4>{t('intro.path1Title')}</h4>
                 <p>{t('intro.path1Body', { count: minFollowers.toLocaleString() })}</p>
               </div>
-              <div className="bc-path soon">
+              <div className="bc-path">
                 <div className="bc-path-badge">2</div>
                 <h4>{t('intro.path2Title')}</h4>
                 <p>{t('intro.path2Body')}</p>
-                <span className="bc-soon">{t('intro.path2Soon')}</span>
               </div>
             </div>
 
@@ -524,6 +621,18 @@ export default function BecomeCreatorPage() {
         .bc-btn-primary { position: relative; overflow: hidden; width: 100%; padding: 13px; border-radius: 14px; border: none; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(28,63,42,.24); transition: transform .14s, box-shadow .18s, opacity .18s; }
         .bc-btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(28,63,42,.3); }
         .bc-btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+        .bc-btn-primary.sm { width: auto; padding: 9px 20px; font-size: 13px; }
+
+        /* invitee: pending paid invite card */
+        .bc-invited { border-color: transparent; box-shadow: 0 0 0 2px var(--accent-hover), 0 10px 26px rgba(28,63,42,.1); }
+        .bc-invited-head { display: flex; align-items: center; gap: 12px; }
+        .bc-invited-head h3 { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+        .bc-invited-head p { font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
+        .bc-invite { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px; border-radius: 14px; background: rgba(46,107,80,.05); border: 1px solid rgba(46,107,80,.12); }
+        .bc-invite-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .bc-invite-from { font-size: 13.5px; color: var(--text-secondary); }
+        .bc-invite-price { font-size: 20px; font-weight: 800; color: var(--accent); }
+        .bc-invite-actions { display: flex; align-items: center; gap: 12px; }
 
         @media (max-width: 480px) {
           .bc-paths, .bc-grid2 { grid-template-columns: 1fr; }

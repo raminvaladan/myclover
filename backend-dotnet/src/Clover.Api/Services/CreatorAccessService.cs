@@ -48,7 +48,19 @@ public sealed class CreatorAccessService(Db db, AlertsService alerts)
               'application', (
                  select to_jsonb(ca) from creator_applications ca
                  where ca.user_id = @uid::uuid
-                 order by ca.created_at desc limit 1)
+                 order by ca.created_at desc limit 1),
+              -- Path 2 (invitee side): PENDING paid invites waiting for me (free invites grant instantly,
+              -- so they never appear here). The hub shows these as an "accept & pay" card.
+              'pending_invites', coalesce((
+                 select json_agg(json_build_object(
+                    'id', ci.id, 'inviter_username', u.username, 'mode', ci.mode,
+                    'price_sun', ci.price_sun, 'expires_at', ci.expires_at, 'created_at', ci.created_at
+                 ) order by ci.created_at desc)
+                 from creator_invitations ci left join users u on u.id = ci.inviter_id
+                 where ci.invitee_id = @uid::uuid and ci.status = 'pending'
+                   and ci.mode = 'paid' and ci.expires_at > now()), '[]'::json),
+              'native_symbol', coalesce((select native_symbol from chains where code = active_network_dbvalue()), 'TRX'),
+              'native_decimals', coalesce((select native_decimals from chains where code = active_network_dbvalue()), 6)
             )::text
             """,
             new { uid = userId }, cancellationToken: ct));

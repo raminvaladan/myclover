@@ -112,7 +112,8 @@
     "price": "Ціна",
     "account": "Акаунт",
     "logout": "Вийти",
-    "more": "Ще"
+    "more": "Ще",
+    "invite": "Invite"
   },
   "header": {
     "getPremium": "Отримати Pro",
@@ -997,7 +998,6 @@
       "path1Body": "Run a channel or page with {count}+ real followers? Post a quick promo with your unique code and submit it for review.",
       "path2Title": "Get invited",
       "path2Body": "Established creators can invite you directly — for free, or via a paid invite.",
-      "path2Soon": "Soon",
       "start": "Start my application"
     },
     "steps": {
@@ -1089,6 +1089,56 @@
       "uploadFailed": "Couldn't upload your screenshot. Please try again.",
       "pickImage": "Please choose an image file.",
       "imageSize": "Image must be up to 5 MB."
+    },
+    "invites": {
+      "title": "Invite creators",
+      "formTitle": "Send an invite",
+      "formSubtitle": "Invite an existing user by their email and referral code — both must match the same account.",
+      "quotaLeft": "invites left this month",
+      "notEstablished": "You'll be able to send invites once you're an established creator — host a lottery or come back in a few days.",
+      "emailLabel": "Invitee's email",
+      "emailPlaceholder": "them@example.com",
+      "refLabel": "Their referral code",
+      "refPlaceholder": "e.g. AB12CD",
+      "refHint": "Ask them for their referral code — it proves you actually know them.",
+      "modeLabel": "Invite type",
+      "modeFree": "Free",
+      "modeFreeHint": "They become a creator instantly.",
+      "modePaid": "Paid",
+      "modePaidHint": "They pay you to unlock creator access.",
+      "paidDisabled": "Paid invites aren't available right now.",
+      "priceLabel": "Price ({symbol})",
+      "pricePlaceholder": "e.g. 100",
+      "priceHint": "The invitee pays this from their wallet — 100% goes to you.",
+      "send": "Send invite",
+      "sending": "Sending…",
+      "quotaExhausted": "No invites left this month",
+      "sentTitle": "Invites you've sent",
+      "empty": "You haven't sent any invites yet.",
+      "free": "Free",
+      "paid": "Paid",
+      "cancel": "Cancel",
+      "cancelling": "Cancelling…",
+      "successFree": "Invite sent — they're now a creator!",
+      "successPaid": "Invite sent — they'll see the invoice in their dashboard.",
+      "errFields": "Enter the invitee's email and referral code.",
+      "errPrice": "Enter a price greater than 0.",
+      "status_pending": "Pending",
+      "status_accepted": "Accepted",
+      "status_paid": "Paid",
+      "status_expired": "Expired",
+      "status_cancelled": "Cancelled"
+    },
+    "invited": {
+      "title": "You've been invited!",
+      "subtitle": "A creator invited you to join MY CLOVER. Accept to become a creator.",
+      "from": "Invited by {inviter}",
+      "aCreator": "a creator",
+      "pay": "Accept & pay",
+      "paying": "Processing…",
+      "decline": "Decline",
+      "processingTitle": "Confirming your payment…",
+      "processingBody": "Your payment is settling on-chain. You'll become a creator in a moment — hang tight."
     }
   }
 }
