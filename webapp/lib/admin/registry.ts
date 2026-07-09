@@ -766,6 +766,131 @@ async function execCreatorReject(p: { applicationId: string; userId?: string; re
   return { ok: true }
 }
 
+/* ════════════════════ creators — control room (creators.config) ════════════════════ */
+// Plan-catalog + policy edits (Creator Access P6). Plans are rows in creator_plans; policy lives in the
+// platform_settings jsonb blobs (creator_intake / creator_invites / creator_application), read-modify-
+// written so unknown keys survive. Both are pure config → no on-chain call. Clamps mirror the backend
+// fallbacks so a saved value can never fall outside the range the services already assume.
+
+const PLAN_CODE = /^[a-z0-9_]{2,32}$/
+
+async function execCreatorSavePlan(
+  p: { code: string; fields: { name?: string; monthlyCap?: number | null; priceUsdMonthly?: number; yearlyDiscountPercent?: number; sortOrder?: number; isActive?: boolean; isPurchasable?: boolean } },
+  actorId: string,
+): Promise<GateResult> {
+  const code = (p.code || '').trim()
+  if (!PLAN_CODE.test(code)) return { ok: false, error: 'Invalid plan code' }
+  const db = createAdminClient()
+  const { data: plan } = await db.from('creator_plans').select('code').eq('code', code).maybeSingle()
+  if (!plan) return { ok: false, error: 'Plan not found' }
+
+  const f = p.fields || {}
+  const patch: Record<string, unknown> = {}
+
+  if (f.name !== undefined) {
+    const n = (f.name || '').trim()
+    if (!n) return { ok: false, error: 'Plan name cannot be empty' }
+    if (n.length > 40) return { ok: false, error: 'Plan name is too long (max 40)' }
+    patch.name = n
+  }
+  if (f.monthlyCap !== undefined) {
+    if (f.monthlyCap === null) patch.monthly_lottery_cap = null // unlimited
+    else {
+      const c = Number(f.monthlyCap)
+      if (!Number.isInteger(c) || c < 1 || c > 100_000) return { ok: false, error: 'Monthly cap must be a whole number ≥ 1 (or unlimited)' }
+      patch.monthly_lottery_cap = c
+    }
+  }
+  if (f.priceUsdMonthly !== undefined) {
+    const v = Number(f.priceUsdMonthly)
+    if (!Number.isFinite(v) || v < 0 || v > 1_000_000) return { ok: false, error: 'Invalid monthly price' }
+    patch.price_usd_monthly = Math.round(v * 100) / 100
+  }
+  if (f.yearlyDiscountPercent !== undefined) {
+    const v = Number(f.yearlyDiscountPercent)
+    if (!Number.isFinite(v) || v < 0 || v > 100) return { ok: false, error: 'Yearly discount must be 0–100%' }
+    patch.yearly_discount_percent = Math.round(v * 100) / 100
+  }
+  if (f.sortOrder !== undefined) {
+    const v = Number(f.sortOrder)
+    if (!Number.isInteger(v) || v < 0 || v > 999) return { ok: false, error: 'Invalid sort order' }
+    patch.sort_order = v
+  }
+  if (f.isActive !== undefined) patch.is_active = !!f.isActive
+  if (f.isPurchasable !== undefined) patch.is_purchasable = !!f.isPurchasable
+
+  // the free base tier is never sold and is always $0 — keep those invariants no matter what the form sends
+  if (code === 'starter') {
+    patch.is_purchasable = false
+    patch.price_usd_monthly = 0
+  }
+
+  if (Object.keys(patch).length === 0) return { ok: false, error: 'Nothing to update' }
+  patch.updated_at = new Date().toISOString()
+
+  const { error } = await db.from('creator_plans').update(patch).eq('code', code)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'creator.plan_update', 'creator', null, { code, fields: Object.keys(patch).filter((k) => k !== 'updated_at') })
+  revalidatePath('/admin/creators')
+  return { ok: true }
+}
+
+async function execCreatorSaveConfig(
+  p: { key: 'creator_intake' | 'creator_invites' | 'creator_application'; input: Record<string, unknown> },
+  actorId: string,
+): Promise<GateResult> {
+  const key = p.key
+  if (key !== 'creator_intake' && key !== 'creator_invites' && key !== 'creator_application') return { ok: false, error: 'Unknown config' }
+  const input = p.input || {}
+  const db = createAdminClient()
+  const { data: cur } = await db.from('platform_settings').select('value').eq('key', key).maybeSingle()
+  const value: Record<string, unknown> = cur?.value && typeof cur.value === 'object' ? { ...(cur.value as Record<string, unknown>) } : {}
+
+  const setInt = (field: string, v: unknown, min: number, max: number, label: string): string | null => {
+    if (v === undefined) return null
+    const n = Number(v)
+    if (!Number.isInteger(n) || n < min || n > max) return `Invalid value for ${label}`
+    value[field] = n
+    return null
+  }
+  const setNum = (field: string, v: unknown, min: number, max: number, label: string): string | null => {
+    if (v === undefined) return null
+    const n = Number(v)
+    if (!Number.isFinite(n) || n < min || n > max) return `Invalid value for ${label}`
+    value[field] = Math.round(n * 100) / 100
+    return null
+  }
+
+  let err: string | null = null
+  if (key === 'creator_intake') {
+    if (input.mode !== undefined) {
+      if (input.mode !== 'open' && input.mode !== 'paused') return { ok: false, error: 'Mode must be open or paused' }
+      value.mode = input.mode
+    }
+    err = setInt('weekly_approval_cap', input.weekly_approval_cap, 0, 100_000, 'weekly approval cap')
+      || setInt('min_followers', input.min_followers, 0, 1_000_000_000, 'minimum followers')
+  } else if (key === 'creator_invites') {
+    err = setInt('monthly_quota', input.monthly_quota, 0, 1000, 'monthly invite quota')
+      || setInt('established_min_days', input.established_min_days, 0, 3650, 'established — min days')
+      || setInt('established_min_lotteries', input.established_min_lotteries, 0, 100_000, 'established — min lotteries')
+      || setNum('paid_platform_fee_percent', input.paid_platform_fee_percent, 0, 100, 'paid invite fee %')
+      || setInt('invite_expiry_days', input.invite_expiry_days, 1, 365, 'invite expiry (days)')
+  } else {
+    err = setInt('code_ttl_days', input.code_ttl_days, 1, 365, 'code TTL (days)')
+      || setInt('must_stay_posted_days', input.must_stay_posted_days, 0, 365, 'must-stay-posted (days)')
+  }
+  if (err) return { ok: false, error: err }
+
+  const { error } = await db.from('platform_settings').upsert(
+    { key, value, updated_at: new Date().toISOString(), updated_by: actorId },
+    { onConflict: 'key' },
+  )
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'creator.config_update', 'creator', null, { key })
+  revalidatePath('/admin/creators')
+  return { ok: true }
+}
+
 /* ════════════════════════════ registry ════════════════════════════ */
 
 export const REGISTRY: Record<string, RegistryEntry> = {
@@ -1006,6 +1131,18 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     describe: () => `Reject a creator application`,
     target: (p) => ({ type: 'user', id: p.userId ?? null }),
     execute: execCreatorReject,
+  },
+
+  /* ── creators control room (creators.config) ── */
+  'creator.save_plan': {
+    capability: 'creators.config',
+    describe: (p) => `Edit the “${p.code}” creator plan`,
+    execute: execCreatorSavePlan,
+  },
+  'creator.save_config': {
+    capability: 'creators.config',
+    describe: (p) => `Update creator ${p.key === 'creator_intake' ? 'intake' : p.key === 'creator_invites' ? 'invite' : 'application'} policy`,
+    execute: execCreatorSaveConfig,
   },
 }
 

@@ -68,11 +68,12 @@ export const SECTIONS: Section[] = [
   {
     key: 'creators',
     label: 'Creators',
-    blurb: 'Creator applications and onboarding.',
+    blurb: 'Creator applications, onboarding, plans and policy.',
     viewCap: 'creators.view',
     capabilities: [
-      { key: 'creators.view', label: 'View applications', description: 'Browse creator applications and their submitted proof.', approvable: false },
+      { key: 'creators.view', label: 'View creators', description: 'Browse creator applications, the plan catalog, invites and subscriptions.', approvable: false },
       { key: 'creators.review', label: 'Review applications', description: 'Approve or reject creator applications — approving grants creator access.', approvable: true },
+      { key: 'creators.config', label: 'Plans & policy', description: 'Edit the creator plan catalog, intake throttle and invite/application policy.', approvable: true },
     ],
   },
   {

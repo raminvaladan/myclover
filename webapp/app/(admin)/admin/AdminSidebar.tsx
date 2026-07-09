@@ -42,6 +42,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Draws', icon: I.dice, href: '/admin/draws', cap: 'lotteries.view' },
     { label: 'Comments', icon: I.chat, href: '/admin/comments', cap: 'comments.view' },
     { label: 'Creators', icon: I.award, href: '/admin/creator-applications', cap: 'creators.view' },
+    { label: 'Plans & policy', icon: I.cog, href: '/admin/creators', cap: 'creators.view' },
   ] },
   { title: 'Communication', items: [
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
