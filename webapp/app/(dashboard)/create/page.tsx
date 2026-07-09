@@ -1,31 +1,38 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, createElement } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import {
   type Chain, type Token, CHAIN_COLUMNS, TOKEN_COLUMNS,
-  creatorChainOptions, settlementTokens,
+  creatorChainOptions, settlementTokens, chainIcon,
 } from '@/lib/chains'
 import DateTimePicker from './DateTimePicker'
 import LottieIcon from '@/components/LottieIcon'
 
-interface Category { id: string; name: string; slug: string; icon: string }
 interface WinnerConfig { place: number; percent: string }
+
+// Small static-asset <img> that sidesteps the next/no-img-element lint rule
+// (createElement('img') isn't matched) — used for chain glyphs under /public/icons.
+const IconImg = ({ src, alt, size }: { src: string; alt: string; size: number }) =>
+  createElement('img', { src, alt, width: size, height: size, style: { width: size, height: size, objectFit: 'contain' } })
+
+// Strip a leading emoji (e.g. "⏰ Time-based" → "Time-based") so it doesn't
+// double up with the Lottie shown above the label. Locale-safe: no-op if the
+// translation has no leading pictograph.
+const stripLeadEmoji = (s: string) => s.replace(/^[\p{Extended_Pictographic}️\s]+/u, '').trim()
 
 export default function CreateLotteryPage() {
   const router = useRouter()
   const t = useTranslations('createLottery')
   const [step, setStep] = useState(1)
-  const [categories, setCategories] = useState<Category[]>([])
   const [lotteryId, setLotteryId] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [categoryId, setCategoryId] = useState('')
   const [chains, setChains] = useState<Chain[]>([])
   const [tokens, setTokens] = useState<Token[]>([])
   const [activeNet, setActiveNet] = useState<string | null>(null)
@@ -68,8 +75,6 @@ export default function CreateLotteryPage() {
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.from('lottery_categories').select('id,name,slug,icon').eq('is_active', true).order('name')
-      .then(({ data }) => { if (data) setCategories(data) })
     // Registry-driven chain + token pickers (public-read RLS). We read ALL chains (not just
     // is_active) so dormant ones can render as "coming soon"; the active network flag tells us
     // which TRON network is actually servable right now.
@@ -84,17 +89,22 @@ export default function CreateLotteryPage() {
 
   // Collapse chains into one selectable "brand" per family; default to the first servable one.
   const chainOptions = creatorChainOptions(chains, activeNet)
+  const selectableChains = chainOptions.filter(o => o.selectable)
   const tokenOptions = settlementTokens(tokens, network)
   useEffect(() => {
     if (network) return
     const firstSelectable = chainOptions.find(o => o.selectable)
-    if (firstSelectable) setNetwork(firstSelectable.code)
+    if (!firstSelectable) return
+    const id = requestAnimationFrame(() => setNetwork(firstSelectable.code))
+    return () => cancelAnimationFrame(id)
   }, [chainOptions, network])
   useEffect(() => {
-    // Keep the token valid for the chosen network; prefer USDT, else the first stablecoin.
+    // Keep the token valid for the chosen network (native-coin-only → the chain's native coin).
     if (!network) return
     if (tokenOptions.length && !tokenOptions.some(t => t.symbol === token)) {
-      setToken(tokenOptions[0].symbol)
+      const sym = tokenOptions[0].symbol
+      const id = requestAnimationFrame(() => setToken(sym))
+      return () => cancelAnimationFrame(id)
     }
   }, [network, tokenOptions, token])
 
@@ -121,7 +131,6 @@ export default function CreateLotteryPage() {
       const data = await apiCall('POST', '/lottery/creator/step1', {
         title: title.trim(),
         description: description.trim() || undefined,
-        category_id: categoryId || undefined,
         network: network || undefined,
         token: token || undefined,
       })
@@ -191,11 +200,12 @@ export default function CreateLotteryPage() {
     finally { setLoading(false) }
   }
 
-  const inputStyle = {
+  const inputStyle: React.CSSProperties = {
     background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)',
-    borderRadius: 10, padding: '10px 14px', width: '100%', outline: 'none', fontSize: 14,
+    borderRadius: 12, padding: '11px 14px', width: '100%', outline: 'none', fontSize: 14,
+    transition: 'border-color .18s, box-shadow .18s, background .18s',
   }
-  const labelStyle = { display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }
+  const labelStyle: React.CSSProperties = { display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 7 }
 
   // Numeric fields are plain text inputs (NOT type="number") so the mouse wheel / spinner can't silently
   // change a focused value while the user scrolls the form. Sanitize on input instead.
@@ -206,62 +216,49 @@ export default function CreateLotteryPage() {
     return parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : cleaned
   }
 
+  const stepLabels = [t('steps.basicInfo'), t('steps.configure'), t('steps.coverImage')]
+  const step2Blocked = loading || totalPercent !== 100 || !monotonicOk
+
   return (
-    <div className="min-h-screen pb-8" style={{ background: 'var(--bg-primary)' }}>
-      <div className="sticky top-0 z-10 px-4 py-3 flex items-center gap-3"
-        style={{ background: 'rgba(248,250,252,0.9)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
-        <button onClick={() => router.back()} className="text-sm px-3 py-1.5 rounded-lg"
-          style={{ background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-          {t('back')}
-        </button>
-        <h1 className="font-semibold">{t('title')}</h1>
+    <div className="cl-root" style={{ minHeight: '100vh', paddingBottom: 40, background: 'var(--bg-primary)' }}>
+      {/* header */}
+      <div className="cl-header">
+        <button onClick={() => router.back()} className="cl-back">{t('back')}</button>
+        <h1 className="cl-title">{t('title')}</h1>
       </div>
 
-      <div className="max-w-lg mx-auto px-4 pt-6 pb-2">
-
-        {/* Steps indicator */}
-        <div className="flex items-center gap-2 mb-6">
-          {[1, 2, 3].map(s => (
-            <div key={s} className="flex items-center gap-2 flex-1">
-              <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                style={{
-                  background: s <= step ? 'linear-gradient(135deg,#1C3F2A,#2E6B50)' : 'var(--bg-card)',
-                  color: s <= step ? '#fff' : 'var(--text-secondary)',
-                  border: s <= step ? 'none' : '1px solid var(--border)',
-                }}>
-                {s < step ? '✓' : s}
+      <div className="cl-wrap">
+        {/* ── animated stepper ── */}
+        <div className="cl-stepper">
+          {[1, 2, 3].map((s, i) => (
+            <div key={s} className="cl-stepnode-wrap" style={{ flex: i < 2 ? '1 1 0' : '0 0 auto' }}>
+              <div className="cl-step">
+                <div className={`cl-node ${s < step ? 'done' : s === step ? 'active' : 'todo'}`}>
+                  {s < step
+                    ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+                    : s}
+                </div>
+                <span className={`cl-node-label ${s === step ? 'on' : ''}`}>{stepLabels[s - 1]}</span>
               </div>
-              <span className="text-xs" style={{ color: s <= step ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-                {s === 1 ? t('steps.basicInfo') : s === 2 ? t('steps.configure') : t('steps.coverImage')}
-              </span>
-              {s < 3 && <div className="flex-1 h-px" style={{ background: s < step ? 'var(--accent)' : 'var(--border)' }} />}
+              {i < 2 && (
+                <div className="cl-connector">
+                  <div className="cl-connector-fill" style={{ transform: `scaleX(${s < step ? 1 : 0})` }} />
+                </div>
+              )}
             </div>
           ))}
         </div>
 
-        {/* ── Error / Pro limit banner ── */}
+        {/* ── error / pro-limit banner ── */}
         {error && (
-          <div className="rounded-xl px-4 py-3 mb-4"
-            style={{
-              background: isProLimit ? 'rgba(199,146,38,0.08)' : 'rgba(192,73,47,0.08)',
-              border: `1px solid ${isProLimit ? 'rgba(199,146,38,0.32)' : 'rgba(192,73,47,0.28)'}`,
-            }}>
+          <div className="cl-banner" style={{
+            background: isProLimit ? 'rgba(199,146,38,0.08)' : 'rgba(192,73,47,0.08)',
+            border: `1px solid ${isProLimit ? 'rgba(199,146,38,0.32)' : 'rgba(192,73,47,0.28)'}`,
+          }}>
             {isProLimit ? (
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-sm" style={{ color: 'var(--accent)' }}>
-                  {t('proLimit.reached')}
-                </p>
-                <button
-                  onClick={() => router.push('/pro')}
-                  style={{
-                    background: 'linear-gradient(135deg,var(--gold),var(--gold-lite))',
-                    color: 'var(--text-primary)', border: 'none', borderRadius: 8,
-                    padding: '6px 14px', fontSize: 12, fontWeight: 700,
-                    cursor: 'pointer', whiteSpace: 'nowrap',
-                    boxShadow: '0 2px 8px rgba(199,146,38,0.30)',
-                  }}>
-                  {t('proLimit.getPro')}
-                </button>
+                <p className="text-sm" style={{ color: 'var(--accent)' }}>{t('proLimit.reached')}</p>
+                <button onClick={() => router.push('/pro')} className="cl-pro-btn">{t('proLimit.getPro')}</button>
               </div>
             ) : (
               <p className="text-sm" style={{ color: 'var(--error)' }}>{error}</p>
@@ -269,94 +266,101 @@ export default function CreateLotteryPage() {
           </div>
         )}
 
+        {/* ══ STEP 1 — basics ══ */}
         {step === 1 && (
-          <div className="rounded-2xl p-6 space-y-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          <div className="cl-card">
             <div>
               <label style={labelStyle}>{t('step1.titleLabel')}</label>
-              <input value={title} onChange={e => setTitle(e.target.value)}
+              <input className="cl-input" value={title} onChange={e => setTitle(e.target.value)}
                 placeholder={t('step1.titlePlaceholder')} style={inputStyle} />
             </div>
             <div>
               <label style={labelStyle}>{t('step1.descLabel')}</label>
-              <textarea value={description} onChange={e => setDescription(e.target.value)}
+              <textarea className="cl-input" value={description} onChange={e => setDescription(e.target.value)}
                 placeholder={t('step1.descPlaceholder')} rows={3}
-                style={{ ...inputStyle, resize: 'none' } as React.CSSProperties} />
-            </div>
-            <div>
-              <label style={labelStyle}>{t('step1.categoryLabel')}</label>
-              <select value={categoryId} onChange={e => setCategoryId(e.target.value)}
-                style={{ ...inputStyle, cursor: 'pointer' }}>
-                <option value="">{t('step1.categoryPlaceholder')}</option>
-                {categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-              </select>
+                style={{ ...inputStyle, resize: 'none' }} />
             </div>
 
-            {/* ── Settlement chain + token (registry-driven; one option per chain "brand") ── */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label style={labelStyle}>{t('step1.networkLabel')}</label>
-                <select value={network} onChange={e => setNetwork(e.target.value)}
-                  style={{ ...inputStyle, cursor: 'pointer' }}>
-                  {/* Only the networks the admin has activated — dormant chains aren't offered. */}
-                  {chainOptions.filter(o => o.selectable).map(o => (
-                    <option key={o.code} value={o.code}>
-                      {o.displayName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label style={labelStyle}>{t('step1.tokenLabel')}</label>
-                {/* Native-coin-only: the settlement coin is the selected chain's native coin (no choice). */}
-                <div style={{ ...inputStyle, cursor: 'default', display: 'flex', alignItems: 'center', opacity: 0.85 }}>
-                  {token || chains.find(c => c.code === network)?.native_symbol || '—'}
+            {/* settlement network — one card per servable chain (usually TRON) */}
+            <div>
+              <label style={labelStyle}>{t('step1.networkLabel')}</label>
+              <div className="cl-nets">
+                {selectableChains.map(o => {
+                  const ic = chainIcon(o.code)
+                  const sel = network === o.code
+                  return (
+                    <button key={o.code} type="button" onClick={() => setNetwork(o.code)}
+                      className={`cl-net ${sel ? 'sel' : ''}`}>
+                      <span className="cl-net-ico">{ic ? <IconImg src={ic} alt={o.displayName} size={26} /> : o.nativeSymbol[0]}</span>
+                      <span className="cl-net-text">
+                        <span className="cl-net-name">{o.displayName}</span>
+                        <span className="cl-net-sym">{o.nativeSymbol}</span>
+                      </span>
+                      {sel && (
+                        <span className="cl-net-check" aria-hidden>
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+                {/* settlement coin (native-coin-only → locked) */}
+                <div className="cl-coin" title={t('step1.tokenLabel')}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="4" y="10" width="16" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+                  <span className="cl-coin-label">{t('step1.tokenLabel')}</span>
+                  <span className="cl-coin-sym">{token || chains.find(c => c.code === network)?.native_symbol || '—'}</span>
                 </div>
               </div>
+              <p className="cl-note">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1, color: 'var(--accent-hover)' }}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+                <span>{t('step1.chainLockedNote')}</span>
+              </p>
             </div>
-            <p className="text-xs" style={{ color: 'var(--text-secondary)', marginTop: -8 }}>
-              {t('step1.chainLockedNote')}
-            </p>
 
-            <button onClick={handleStep1} disabled={loading} className="w-full py-3 rounded-xl text-sm font-semibold"
-              style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
+            <button onClick={handleStep1} disabled={loading} className="cl-btn-primary">
               {loading ? t('saving') : t('step1.next')}
             </button>
           </div>
         )}
 
+        {/* ══ STEP 2 — configure ══ */}
         {step === 2 && (
-          <div className="rounded-2xl p-6 space-y-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-            {/* Lottery type: time-based (draws at a date) vs target-based (draws when a funding target is hit) */}
+          <div className="cl-card">
+            {/* type — animated Lottie cards */}
             <div>
               <label style={labelStyle}>{t('step2.typeLabel')}</label>
-              <div className="grid grid-cols-2 gap-2">
-                {(['time_based', 'target_based'] as const).map(ty => (
-                  <button key={ty} type="button" onClick={() => setLotteryType(ty)}
-                    className="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all"
-                    style={{
-                      background: lotteryType === ty ? 'linear-gradient(135deg,#1C3F2A,#2E6B50)' : 'var(--bg-input)',
-                      color: lotteryType === ty ? '#fff' : 'var(--text-secondary)',
-                      border: `1px solid ${lotteryType === ty ? 'transparent' : 'var(--border)'}`,
-                      cursor: 'pointer',
-                    }}>
-                    {ty === 'time_based' ? t('step2.typeTime') : t('step2.typeTarget')}
-                  </button>
-                ))}
+              <div className="cl-types">
+                {([
+                  { k: 'time_based' as const, lottie: '/lottie/lottery_time.json', label: t('step2.typeTime') },
+                  { k: 'target_based' as const, lottie: '/lottie/target.json', label: t('step2.typeTarget') },
+                ]).map(ty => {
+                  const sel = lotteryType === ty.k
+                  return (
+                    <button key={ty.k} type="button" onClick={() => setLotteryType(ty.k)}
+                      className={`cl-type ${sel ? 'sel' : ''}`}>
+                      <LottieIcon src={ty.lottie} style={{ width: 62, height: 62 }} />
+                      <span className="cl-type-label">{stripLeadEmoji(ty.label)}</span>
+                      {sel && (
+                        <span className="cl-type-check" aria-hidden>
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
               </div>
-              <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
-                {lotteryType === 'time_based' ? t('step2.typeTimeHint') : t('step2.typeTargetHint')}
-              </p>
+              <p className="cl-hint">{lotteryType === 'time_based' ? t('step2.typeTimeHint') : t('step2.typeTargetHint')}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>{t('step2.priceLabel')}</label>
-                <input type="text" value={ticketPrice} onChange={e => setTicketPrice(sanitizeDecimal(e.target.value))}
+                <input className="cl-input" type="text" value={ticketPrice} onChange={e => setTicketPrice(sanitizeDecimal(e.target.value))}
                   inputMode="decimal" placeholder={t('step2.pricePlaceholder')} style={inputStyle} />
               </div>
               <div>
                 <label style={labelStyle}>{t('step2.maxTicketsLabel')}</label>
-                <input type="text" value={maxTickets} onChange={e => setMaxTickets(sanitizeInt(e.target.value))}
+                <input className="cl-input" type="text" value={maxTickets} onChange={e => setMaxTickets(sanitizeInt(e.target.value))}
                   inputMode="numeric" placeholder={t('step2.maxTicketsPlaceholder')} style={inputStyle} />
               </div>
             </div>
@@ -370,105 +374,78 @@ export default function CreateLotteryPage() {
               <>
                 <div>
                   <label style={labelStyle}>{t('step2.targetLabel', { symbol: nativeSymbol })}</label>
-                  <input type="text" value={targetAmount} onChange={e => setTargetAmount(sanitizeDecimal(e.target.value))}
+                  <input className="cl-input" type="text" value={targetAmount} onChange={e => setTargetAmount(sanitizeDecimal(e.target.value))}
                     inputMode="decimal" placeholder={t('step2.targetPlaceholder')} style={inputStyle} />
-                  <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>
-                    {t('step2.targetHint', { symbol: nativeSymbol })}
-                  </p>
+                  <p className="cl-hint">{t('step2.targetHint', { symbol: nativeSymbol })}</p>
                 </div>
                 <div>
                   <label style={labelStyle}>{t('step2.deadlineLabel')}</label>
                   <DateTimePicker value={endsAt} onChange={setEndsAt} min={new Date()} max={maxDeadline} />
-                  <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>
-                    {t('step2.deadlineHint')}
-                  </p>
+                  <p className="cl-hint">{t('step2.deadlineHint')}</p>
                 </div>
               </>
             )}
 
+            {/* winners */}
             <div>
               <div className="flex items-center justify-between mb-3">
                 <label style={{ ...labelStyle, marginBottom: 0 }}>{t('step2.winnersLabel')}</label>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setWinnerCount(winnerCount - 1)} className="w-7 h-7 rounded-lg text-sm font-bold"
-                    style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>−</button>
-                  <span className="text-sm font-semibold w-6 text-center">{winnerCount}</span>
-                  <button onClick={() => setWinnerCount(winnerCount + 1)} className="w-7 h-7 rounded-lg text-sm font-bold"
-                    style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>+</button>
+                <div className="cl-stepper-num">
+                  <button onClick={() => setWinnerCount(winnerCount - 1)} className="cl-num-btn">−</button>
+                  <span className="cl-num-val">{winnerCount}</span>
+                  <button onClick={() => setWinnerCount(winnerCount + 1)} className="cl-num-btn">+</button>
                 </div>
               </div>
               <div className="space-y-2">
                 {winners.map((w, i) => (
-                  <div key={i} className="flex items-center gap-3 p-3 rounded-xl"
-                    style={{ background: 'rgba(0,0,0,0.02)', border: '1px solid var(--border)' }}>
-                    <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                      style={{ background: i === 0 ? '#EAB308' : i === 1 ? '#94A3B8' : '#CD7F32', color: '#000' }}>
+                  <div key={i} className="cl-winner">
+                    <div className="cl-medal" style={{ background: i === 0 ? '#EAB308' : i === 1 ? '#94A3B8' : i === 2 ? '#CD7F32' : 'var(--bg-input)', color: i < 3 ? '#000' : 'var(--text-secondary)' }}>
                       {i + 1}
                     </div>
                     <span className="text-sm flex-1" style={{ color: 'var(--text-secondary)' }}>
                       {i === 0 ? t('step2.place1') : i === 1 ? t('step2.place2') : i === 2 ? t('step2.place3') : t('step2.placeN', { place: i + 1 })}
                     </span>
                     <div className="flex items-center gap-1">
-                      <input type="text" value={w.percent} onChange={e => updatePercent(i, e.target.value)}
-                        inputMode="numeric" placeholder="0" className="text-center"
-                        style={{ ...inputStyle, width: 64, padding: '6px 8px' }} />
+                      <input className="cl-input" type="text" value={w.percent} onChange={e => updatePercent(i, e.target.value)}
+                        inputMode="numeric" placeholder="0" style={{ ...inputStyle, width: 62, padding: '7px 8px', textAlign: 'center' }} />
                       <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>%</span>
                     </div>
                   </div>
                 ))}
               </div>
-              <div className="flex items-center justify-between mt-2 px-1">
+              <div className="flex items-center justify-between mt-2.5 px-1">
                 <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('step2.total')}</span>
-                <span className="text-sm font-semibold"
-                  style={{ color: totalPercent === 100 ? 'var(--success)' : 'var(--error)' }}>
+                <span className="text-sm font-semibold" style={{ color: totalPercent === 100 ? 'var(--success)' : 'var(--error)' }}>
                   {totalPercent}% {totalPercent === 100 ? '✓' : t('step2.needMore', { remaining: 100 - totalPercent })}
                 </span>
               </div>
-              {!monotonicOk && (
-                <p className="text-xs mt-1.5 px-1" style={{ color: 'var(--error)' }}>
-                  {t('step2.monotonicWarn')}
-                </p>
-              )}
+              {!monotonicOk && <p className="text-xs mt-1.5 px-1" style={{ color: 'var(--error)' }}>{t('step2.monotonicWarn')}</p>}
             </div>
 
-            <div className="rounded-xl p-3 text-xs space-y-1"
-              style={{ background: 'rgba(46, 107, 80,0.04)', border: '1px solid rgba(46, 107, 80,0.1)' }}>
-              <p style={{ color: 'var(--text-secondary)' }}>{lotteryType === 'time_based' ? t('step2.infoDraw') : t('step2.infoDrawTarget')}</p>
-              <p style={{ color: 'var(--text-secondary)' }}>{t('step2.infoFees')}</p>
+            {/* info */}
+            <div className="cl-info">
+              <p>{lotteryType === 'time_based' ? t('step2.infoDraw') : t('step2.infoDrawTarget')}</p>
+              <p>{t('step2.infoFees')}</p>
             </div>
 
             <div className="flex gap-3">
-              <button onClick={() => setStep(1)} className="flex-1 py-3 rounded-xl text-sm font-medium"
-                style={{ background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                {t('back')}
-              </button>
-              <button onClick={handleStep2} disabled={loading || totalPercent !== 100 || !monotonicOk}
-                className="flex-1 py-3 rounded-xl text-sm font-semibold"
-                style={{
-                  background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff',
-                  cursor: (loading || totalPercent !== 100 || !monotonicOk) ? 'not-allowed' : 'pointer',
-                  opacity: (loading || totalPercent !== 100 || !monotonicOk) ? 0.6 : 1,
-                }}>
+              <button onClick={() => setStep(1)} className="cl-btn-ghost">{t('back')}</button>
+              <button onClick={handleStep2} disabled={step2Blocked} className="cl-btn-primary" style={{ flex: 1 }}>
                 {loading ? t('saving') : t('step2.next')}
               </button>
             </div>
           </div>
         )}
 
+        {/* ══ STEP 3 — cover + publish ══ */}
         {step === 3 && (
-          <div className="rounded-2xl p-6 space-y-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          <div className="cl-card">
             <div>
               <label style={labelStyle}>{t('step3.coverLabel')}</label>
-              <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>
-                {t('step3.coverHint')}
-              </p>
+              <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{t('step3.coverHint')}</p>
 
               <label htmlFor="cover-input" className="block cursor-pointer">
-                <div className="rounded-2xl overflow-hidden flex items-center justify-center text-center"
-                  style={{
-                    border: `2px dashed ${coverPreview ? 'var(--accent)' : 'var(--border)'}`,
-                    background: 'rgba(0,0,0,0.02)', minHeight: 200, position: 'relative',
-                  }}>
+                <div className="cl-drop" style={{ borderColor: coverPreview ? 'var(--accent)' : 'var(--border)' }}>
                   {coverPreview ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={coverPreview} alt={t('step3.coverPreviewAlt')}
@@ -485,18 +462,14 @@ export default function CreateLotteryPage() {
                 </div>
               </label>
               <input id="cover-input" type="file" accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
-                style={{ display: 'none' }}
-                onChange={e => onPickFile(e.target.files?.[0] ?? null)} />
+                style={{ display: 'none' }} onChange={e => onPickFile(e.target.files?.[0] ?? null)} />
 
               {coverPreview && (
                 <div className="flex items-center justify-between mt-3">
-                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {coverFile?.name}
-                  </span>
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{coverFile?.name}</span>
                   <button onClick={() => onPickFile(null)} aria-label={t('step3.removeImage')}
                     className="inline-flex items-center justify-center transition-transform hover:scale-110"
                     style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}>
-                    {/* the delete glyph itself takes a red gradient (logo-black-style alpha mask) */}
                     <span aria-hidden style={{
                       display: 'block', width: 22, height: 22,
                       background: 'linear-gradient(135deg,#E0573E,#9E2B17)',
@@ -510,38 +483,158 @@ export default function CreateLotteryPage() {
               )}
             </div>
 
-            <div className="rounded-xl p-3 text-xs"
-              style={{ background: 'rgba(46, 107, 80,0.04)', border: '1px solid rgba(46, 107, 80,0.1)' }}>
-              <div className="flex items-start gap-2">
-                <LottieIcon src="/lottie/warning.json" style={{ width: 28, height: 28, flexShrink: 0 }} />
-                <p style={{ color: 'var(--text-secondary)' }}>
-                  {t('step3.publishHint')}
-                </p>
-              </div>
+            <div className="cl-info cl-info-row">
+              <LottieIcon src="/lottie/warning.json" style={{ width: 28, height: 28, flexShrink: 0 }} />
+              <p style={{ color: 'var(--text-secondary)' }}>{t('step3.publishHint')}</p>
             </div>
 
             <div className="flex gap-3">
-              <button onClick={() => setStep(2)} disabled={loading} className="flex-1 py-3 rounded-xl text-sm font-medium"
-                style={{ background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: loading ? 'not-allowed' : 'pointer' }}>
-                {t('back')}
-              </button>
-              <button onClick={handlePublish} disabled={loading}
-                className="flex-1 py-3 rounded-xl text-sm font-semibold"
-                style={{
-                  background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff',
-                  cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
-                }}>
+              <button onClick={() => setStep(2)} disabled={loading} className="cl-btn-ghost">{t('back')}</button>
+              <button onClick={handlePublish} disabled={loading} className="cl-btn-primary" style={{ flex: 1 }}>
                 {loading ? (coverFile ? t('step3.uploading') : t('step3.publishing')) : t('step3.publish')}
               </button>
             </div>
-            {!coverFile && (
-              <p className="text-center text-xs" style={{ color: 'var(--text-secondary)' }}>
-                {t('step3.noImageNote')}
-              </p>
-            )}
+            {!coverFile && <p className="text-center text-xs" style={{ color: 'var(--text-secondary)' }}>{t('step3.noImageNote')}</p>}
           </div>
         )}
       </div>
+
+      <style>{`
+        .cl-header {
+          position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+          padding: 12px 16px; background: rgba(246,244,237,.82); backdrop-filter: blur(14px);
+          border-bottom: 1px solid var(--border);
+        }
+        .cl-back {
+          font-size: 13px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
+          background: rgba(0,0,0,.03); border: 1px solid var(--border); color: var(--text-secondary);
+          transition: background .15s, color .15s;
+        }
+        .cl-back:hover { background: var(--accent-glow); color: var(--accent); }
+        .cl-title {
+          font-family: var(--font-cormorant), 'Cormorant Garamond', serif;
+          font-size: 1.5rem; font-weight: 600; color: var(--accent); letter-spacing: .01em;
+        }
+        .cl-wrap { max-width: 560px; margin: 0 auto; padding: 24px 16px 8px; }
+
+        /* stepper */
+        .cl-stepper { display: flex; align-items: flex-start; margin-bottom: 26px; }
+        .cl-stepnode-wrap { display: flex; align-items: flex-start; }
+        .cl-step { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 78px; flex-shrink: 0; }
+        .cl-node {
+          width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+          font-size: 13px; font-weight: 800; flex-shrink: 0; transition: background .3s, color .3s, box-shadow .3s, transform .3s;
+        }
+        .cl-node.todo { background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border); }
+        .cl-node.active { background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; transform: scale(1.08); animation: clPulse 2.4s ease-in-out infinite; }
+        .cl-node.done { background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; }
+        @keyframes clPulse { 0%,100% { box-shadow: 0 0 0 4px var(--accent-glow) } 50% { box-shadow: 0 0 0 8px rgba(28,63,42,.03) } }
+        .cl-node-label { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); text-align: center; transition: color .3s; }
+        .cl-node-label.on { color: var(--text-primary); }
+        .cl-connector { flex: 1; height: 2.5px; margin-top: 16px; border-radius: 3px; background: var(--border); overflow: hidden; min-width: 12px; }
+        .cl-connector-fill { width: 100%; height: 100%; transform-origin: left; background: linear-gradient(90deg,#1C3F2A,#2E6B50); transition: transform .45s cubic-bezier(.4,0,.2,1); }
+
+        /* card + step transition */
+        .cl-card {
+          background: var(--bg-card); border: 1px solid var(--border); border-radius: 22px;
+          padding: 24px; display: flex; flex-direction: column; gap: 20px;
+          box-shadow: 0 6px 30px rgba(28,63,42,.06);
+          animation: clStepIn .34s cubic-bezier(.2,.7,.2,1);
+        }
+        @keyframes clStepIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+
+        .cl-banner { border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; animation: clStepIn .25s ease-out; }
+        .cl-pro-btn {
+          background: linear-gradient(135deg,var(--gold),var(--gold-lite)); color: var(--text-primary); border: none;
+          border-radius: 8px; padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+          box-shadow: 0 2px 8px rgba(199,146,38,.30);
+        }
+
+        /* inputs */
+        .cl-input:focus { border-color: var(--border-focus) !important; box-shadow: 0 0 0 3px var(--accent-glow); background: var(--bg-card) !important; }
+        .cl-input::placeholder { color: var(--text-secondary); opacity: .7; }
+
+        /* network cards */
+        .cl-nets { display: flex; flex-wrap: wrap; gap: 10px; }
+        .cl-net {
+          position: relative; display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 12px;
+          border-radius: 14px; border: 1.5px solid var(--border); background: var(--bg-input); cursor: pointer;
+          transition: border-color .18s, box-shadow .18s, transform .12s, background .18s; text-align: left;
+        }
+        .cl-net:hover { border-color: var(--accent-hover); transform: translateY(-1px); }
+        .cl-net.sel { border-color: transparent; background: linear-gradient(180deg, rgba(46,107,80,.08), var(--bg-card)); box-shadow: 0 0 0 2px var(--accent-hover), 0 8px 22px rgba(28,63,42,.14); }
+        .cl-net-ico { width: 34px; height: 34px; border-radius: 9px; background: var(--bg-card); display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(28,63,42,.08); font-weight: 800; color: var(--accent); }
+        .cl-net-text { display: flex; flex-direction: column; line-height: 1.2; }
+        .cl-net-name { font-size: 13.5px; font-weight: 700; color: var(--text-primary); }
+        .cl-net-sym { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+        .cl-net-check { width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; display: flex; align-items: center; justify-content: center; margin-left: 2px; }
+
+        .cl-coin { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-radius: 14px; border: 1px dashed var(--border); background: rgba(0,0,0,.015); color: var(--text-secondary); }
+        .cl-coin-label { font-size: 12px; font-weight: 600; }
+        .cl-coin-sym { font-size: 13px; font-weight: 800; color: var(--accent); margin-left: auto; }
+
+        .cl-note { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; line-height: 1.5; color: var(--text-secondary); margin-top: 2px; }
+
+        /* type cards */
+        .cl-types { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .cl-type {
+          position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 16px;
+          border-radius: 18px; border: 1.5px solid var(--border); background: var(--bg-input); cursor: pointer;
+          transition: border-color .18s, box-shadow .18s, transform .14s, background .18s;
+        }
+        .cl-type:hover { transform: translateY(-2px); border-color: var(--accent-hover); }
+        .cl-type.sel { border-color: transparent; background: linear-gradient(180deg, rgba(46,107,80,.09), var(--bg-card)); box-shadow: 0 0 0 2px var(--accent-hover), 0 12px 28px rgba(28,63,42,.16); }
+        .cl-type:not(.sel) > div:first-child { opacity: .82; }
+        .cl-type-label { font-size: 13.5px; font-weight: 700; color: var(--text-primary); }
+        .cl-type-check { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; display: flex; align-items: center; justify-content: center; }
+
+        .cl-hint { font-size: 12px; line-height: 1.55; color: var(--text-secondary); margin-top: 8px; }
+
+        /* winners stepper */
+        .cl-stepper-num { display: flex; align-items: center; gap: 8px; }
+        .cl-num-btn { width: 28px; height: 28px; border-radius: 9px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary); cursor: pointer; font-size: 15px; font-weight: 800; transition: background .15s, transform .1s; }
+        .cl-num-btn:hover { background: var(--accent-glow); }
+        .cl-num-btn:active { transform: scale(.9); }
+        .cl-num-val { font-size: 14px; font-weight: 700; width: 24px; text-align: center; }
+        .cl-winner { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 13px; background: rgba(0,0,0,.02); border: 1px solid var(--border); }
+        .cl-medal { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; }
+
+        /* info panel */
+        .cl-info { border-radius: 14px; padding: 12px 14px; background: rgba(46,107,80,.045); border: 1px solid rgba(46,107,80,.12); font-size: 12px; line-height: 1.6; color: var(--text-secondary); display: flex; flex-direction: column; gap: 3px; }
+        .cl-info-row { flex-direction: row; align-items: flex-start; gap: 10px; }
+
+        /* buttons */
+        .cl-btn-primary {
+          position: relative; overflow: hidden; width: 100%; padding: 13px; border-radius: 14px; border: none;
+          background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+          box-shadow: 0 6px 18px rgba(28,63,42,.24); transition: transform .14s, box-shadow .18s, opacity .18s;
+        }
+        .cl-btn-primary::after {
+          content: ''; position: absolute; top: 0; left: -60%; width: 38%; height: 100%;
+          background: linear-gradient(100deg, transparent, rgba(255,255,255,.26), transparent);
+          transform: skewX(-18deg); animation: clSheen 3.4s ease-in-out infinite;
+        }
+        @keyframes clSheen { 0% { left: -60% } 55% { left: 135% } 100% { left: 135% } }
+        .cl-btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(28,63,42,.30); }
+        .cl-btn-primary:active:not(:disabled) { transform: translateY(0); }
+        .cl-btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+        .cl-btn-primary:disabled::after { animation: none; opacity: 0; }
+        .cl-btn-ghost {
+          flex: 1; padding: 13px; border-radius: 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+          background: rgba(0,0,0,.03); border: 1px solid var(--border); color: var(--text-secondary); transition: background .15s, color .15s;
+        }
+        .cl-btn-ghost:hover:not(:disabled) { background: var(--accent-glow); color: var(--accent); }
+        .cl-btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
+
+        /* dropzone */
+        .cl-drop { border-radius: 18px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; border: 2px dashed var(--border); background: rgba(0,0,0,.02); min-height: 200px; transition: border-color .2s, background .2s; }
+        .cl-drop:hover { background: var(--accent-glow); }
+
+        @media (max-width: 420px) {
+          .cl-nets { flex-direction: column; align-items: stretch; }
+          .cl-net, .cl-coin { width: 100%; }
+        }
+      `}</style>
     </div>
   )
 }

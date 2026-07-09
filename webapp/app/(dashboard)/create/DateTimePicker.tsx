@@ -1,10 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useMemo } from 'react'
-
-const WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December']
+import { useLocale } from 'next-intl'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
@@ -28,17 +25,25 @@ export default function DateTimePicker({
   min?: Date
   max?: Date
 }) {
+  const locale = useLocale()
   const [open, setOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const parsed = parse(value)
+
+  useEffect(() => { const id = requestAnimationFrame(() => setMounted(true)); return () => cancelAnimationFrame(id) }, [])
 
   const [view, setView] = useState<Date>(() =>
     parsed ? new Date(parsed.y, parsed.mo, 1) : startOfMonth(min ?? new Date())
   )
 
-  // keep the visible month in sync when an external value lands on a new month
+  // keep the visible month in sync when the selected value lands on a new month
   useEffect(() => {
-    if (parsed) setView(new Date(parsed.y, parsed.mo, 1))
+    if (!parsed) return
+    const id = requestAnimationFrame(() => setView(v =>
+      v.getFullYear() === parsed.y && v.getMonth() === parsed.mo ? v : new Date(parsed.y, parsed.mo, 1)
+    ))
+    return () => cancelAnimationFrame(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
 
@@ -50,6 +55,17 @@ export default function DateTimePicker({
     document.addEventListener('mousedown', h)
     return () => document.removeEventListener('mousedown', h)
   }, [open])
+
+  // ── Intl-localized names (month header, weekday row) — respects the user's language ──
+  const weekdays = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat(locale, { weekday: 'short' })
+    // 2023-01-01 was a Sunday — build Sun…Sat in the active locale
+    return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2023, 0, 1 + i)))
+  }, [locale])
+  const monthLabel = useMemo(
+    () => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(view),
+    [locale, view],
+  )
 
   const minDay = min ? ymd(min) : null
   const maxDay = max ? ymd(max) : null
@@ -88,6 +104,26 @@ export default function DateTimePicker({
     emit({ ...d, h })
   }
 
+  // ── Quick date presets (relative to `min`/now, clamped to `max`) ──
+  const applyPreset = (offset: { days?: number; months?: number }) => {
+    const base = new Date(min ?? new Date())
+    base.setHours(0, 0, 0, 0)
+    if (offset.days) base.setDate(base.getDate() + offset.days)
+    if (offset.months) base.setMonth(base.getMonth() + offset.months)
+    const time = sel ? { h: sel.h, min: sel.min } : { h: 12, min: 0 }
+    let target = new Date(base.getFullYear(), base.getMonth(), base.getDate(), time.h, time.min)
+    if (max && target > max) target = max
+    if (min && target < min) target = new Date(min)
+    emit({ y: target.getFullYear(), mo: target.getMonth(), d: target.getDate(), h: target.getHours(), min: target.getMinutes() })
+    setView(new Date(target.getFullYear(), target.getMonth(), 1))
+  }
+  const PRESETS: { label: string; offset: { days?: number; months?: number } }[] = [
+    { label: '+1 day', offset: { days: 1 } },
+    { label: '+3 days', offset: { days: 3 } },
+    { label: '+1 week', offset: { days: 7 } },
+    { label: '+1 month', offset: { months: 1 } },
+  ]
+
   // build the 6-week grid for the visible month
   const cells = useMemo(() => {
     const first = startOfMonth(view)
@@ -100,70 +136,93 @@ export default function DateTimePicker({
     })
   }, [view])
 
-  const label = sel
-    ? new Date(sel.y, sel.mo, sel.d, sel.h, sel.min).toLocaleString('en-GB', {
+  const selectedDate = sel ? new Date(sel.y, sel.mo, sel.d, sel.h, sel.min) : null
+  const label = selectedDate
+    ? new Intl.DateTimeFormat(locale, {
         weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
         hour: '2-digit', minute: '2-digit', hour12: true,
-      })
+      }).format(selectedDate)
     : ''
+  const relative = mounted && selectedDate ? relativeLabel(selectedDate, locale) : ''
 
   return (
     <div className="dtp" ref={ref}>
-      <button type="button" className={`dtp-field ${open ? 'open' : ''}`} onClick={() => setOpen(o => !o)}>
-        <span className={label ? 'dtp-val' : 'dtp-ph'}>{label || 'Select draw date & time…'}</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" />
+      <button type="button" className={`dtp-field ${open ? 'open' : ''} ${label ? 'has-val' : ''}`} onClick={() => setOpen(o => !o)}>
+        <span className="dtp-ico" aria-hidden>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+        </span>
+        <span className="dtp-txt">
+          <span className={label ? 'dtp-val' : 'dtp-ph'}>{label || 'Select draw date & time…'}</span>
+          {relative && <span className="dtp-rel">{relative}</span>}
+        </span>
+        <svg className="dtp-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
 
       {open && (
         <div className="dtp-pop">
-          {/* calendar */}
-          <div className="dtp-cal">
-            <div className="dtp-cal-head">
-              <button type="button" className="dtp-nav" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))}>‹</button>
-              <span className="dtp-month">{MONTHS[view.getMonth()]} {view.getFullYear()}</span>
-              <button type="button" className="dtp-nav" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))}>›</button>
-            </div>
-            <div className="dtp-wd">{WD.map(w => <span key={w}>{w}</span>)}</div>
-            <div className="dtp-grid">
-              {cells.map((d, i) => {
-                const inMonth = d.getMonth() === view.getMonth()
-                const key = ymd(d)
-                const disabled = (minDay ? key < minDay : false) || (maxDay ? key > maxDay : false)
-                const selected = sel && key === `${sel.y}-${pad(sel.mo + 1)}-${pad(sel.d)}`
-                const isToday = key === ymd(new Date())
-                return (
-                  <button key={i} type="button" disabled={disabled}
-                    onClick={() => pickDay(d)}
-                    className={`dtp-day${selected ? ' sel' : ''}${!inMonth ? ' out' : ''}${isToday && !selected ? ' today' : ''}`}>
-                    {d.getDate()}
-                  </button>
-                )
-              })}
-            </div>
+          {/* quick presets */}
+          <div className="dtp-presets">
+            {PRESETS.map(p => (
+              <button key={p.label} type="button" className="dtp-chip" onClick={() => applyPreset(p.offset)}>{p.label}</button>
+            ))}
           </div>
 
-          {/* time */}
-          <div className="dtp-time">
-            <div className="dtp-time-label">Time</div>
-            <div className="dtp-time-row">
-              <select className="dtp-sel" value={hour12} onChange={e => setHour12(+e.target.value)}>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map(h => <option key={h} value={h}>{pad(h)}</option>)}
-              </select>
-              <span className="dtp-colon">:</span>
-              <select className="dtp-sel" value={minute} onChange={e => setMinute(+e.target.value)}>
-                {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{pad(m)}</option>)}
-              </select>
-              <div className="dtp-ampm">
-                {(['AM', 'PM'] as const).map(ap => (
-                  <button key={ap} type="button" className={`dtp-ampm-btn${ampm === ap ? ' on' : ''}`} onClick={() => setAmpm(ap)}>{ap}</button>
-                ))}
+          <div className="dtp-body">
+            {/* calendar */}
+            <div className="dtp-cal">
+              <div className="dtp-cal-head">
+                <button type="button" className="dtp-nav" aria-label="Previous month" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))}>‹</button>
+                <span className="dtp-month">{monthLabel}</span>
+                <button type="button" className="dtp-nav" aria-label="Next month" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))}>›</button>
+              </div>
+              <div className="dtp-wd">{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
+              <div className="dtp-grid">
+                {cells.map((d, i) => {
+                  const inMonth = d.getMonth() === view.getMonth()
+                  const key = ymd(d)
+                  const disabled = (minDay ? key < minDay : false) || (maxDay ? key > maxDay : false)
+                  const selected = sel && key === `${sel.y}-${pad(sel.mo + 1)}-${pad(sel.d)}`
+                  const isToday = mounted && key === ymd(new Date())
+                  return (
+                    <button key={i} type="button" disabled={disabled}
+                      onClick={() => pickDay(d)}
+                      className={`dtp-day${selected ? ' sel' : ''}${!inMonth ? ' out' : ''}${isToday && !selected ? ' today' : ''}`}>
+                      {d.getDate()}
+                    </button>
+                  )
+                })}
               </div>
             </div>
-            <div className="dtp-foot">
-              <button type="button" className="dtp-clear" onClick={() => { onChange(''); }}>Clear</button>
-              <button type="button" className="dtp-done" onClick={() => setOpen(false)}>Done</button>
+
+            {/* time */}
+            <div className="dtp-time">
+              <div className="dtp-time-label">Time</div>
+              <div className="dtp-time-row">
+                <div className="dtp-selwrap">
+                  <select className="dtp-sel" value={hour12} onChange={e => setHour12(+e.target.value)}>
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map(h => <option key={h} value={h}>{pad(h)}</option>)}
+                  </select>
+                </div>
+                <span className="dtp-colon">:</span>
+                <div className="dtp-selwrap">
+                  <select className="dtp-sel" value={minute} onChange={e => setMinute(+e.target.value)}>
+                    {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{pad(m)}</option>)}
+                  </select>
+                </div>
+                <div className="dtp-ampm">
+                  {(['AM', 'PM'] as const).map(ap => (
+                    <button key={ap} type="button" className={`dtp-ampm-btn${ampm === ap ? ' on' : ''}`} onClick={() => setAmpm(ap)}>{ap}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="dtp-foot">
+                <button type="button" className="dtp-clear" onClick={() => { onChange('') }}>Clear</button>
+                <button type="button" className="dtp-done" onClick={() => setOpen(false)}>Done</button>
+              </div>
             </div>
           </div>
         </div>
@@ -172,88 +231,130 @@ export default function DateTimePicker({
       <style>{`
         .dtp { position: relative; }
         .dtp-field {
-          width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+          width: 100%; display: flex; align-items: center; gap: 11px;
           background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary);
-          border-radius: 10px; padding: 10px 14px; font-size: 14px; cursor: pointer; text-align: left;
-          transition: border-color .15s, box-shadow .15s;
+          border-radius: 12px; padding: 9px 12px; font-size: 14px; cursor: pointer; text-align: left;
+          transition: border-color .18s, box-shadow .18s, background .18s;
         }
         .dtp-field:hover { border-color: var(--accent-hover); }
-        .dtp-field.open { border-color: var(--accent-hover); box-shadow: 0 0 0 3px var(--accent-glow); }
-        .dtp-field svg { color: var(--accent); flex-shrink: 0; }
-        .dtp-val { color: var(--text-primary); font-weight: 500; }
+        .dtp-field.open { border-color: var(--accent-hover); box-shadow: 0 0 0 3px var(--accent-glow); background: var(--bg-card); }
+        .dtp-ico {
+          flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+          background: linear-gradient(135deg, rgba(28,63,42,.10), rgba(46,107,80,.14)); color: var(--accent);
+          transition: transform .18s;
+        }
+        .dtp-field:hover .dtp-ico, .dtp-field.open .dtp-ico { transform: scale(1.06); }
+        .dtp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+        .dtp-val { color: var(--text-primary); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .dtp-ph { color: var(--text-secondary); }
+        .dtp-rel { font-size: 11px; color: var(--accent-hover); font-weight: 600; margin-top: 1px; }
+        .dtp-chev { color: var(--text-secondary); flex-shrink: 0; transition: transform .2s; }
+        .dtp-field.open .dtp-chev { transform: rotate(180deg); color: var(--accent); }
 
         .dtp-pop {
           position: absolute; z-index: 60; top: calc(100% + 8px); left: 0;
-          display: flex; flex-wrap: wrap; gap: 4px;
           background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
-          box-shadow: 0 20px 60px rgba(28,63,42,.20); padding: 14px; min-width: 300px;
-          animation: dtp-in .16s ease-out;
+          box-shadow: 0 24px 70px rgba(28,63,42,.22); padding: 14px; min-width: 312px;
+          animation: dtp-in .18s cubic-bezier(.2,.8,.2,1);
         }
-        @keyframes dtp-in { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
+        @keyframes dtp-in { from { opacity: 0; transform: translateY(-8px) scale(.98) } to { opacity: 1; transform: none } }
 
-        .dtp-cal { width: 272px; }
+        .dtp-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .dtp-chip {
+          flex: 1 1 auto; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--border);
+          background: var(--bg-input); color: var(--text-secondary); cursor: pointer; font-size: 12px; font-weight: 600;
+          white-space: nowrap; transition: all .15s;
+        }
+        .dtp-chip:hover { border-color: var(--accent-hover); color: var(--accent); background: var(--accent-glow); transform: translateY(-1px); }
+        .dtp-chip:active { transform: translateY(0); }
+
+        .dtp-body { display: flex; flex-wrap: wrap; gap: 6px; }
+        .dtp-cal { width: 280px; }
         .dtp-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
         .dtp-month {
           font-family: var(--font-cormorant), 'Cormorant Garamond', serif;
-          font-size: 1.15rem; font-weight: 600; color: var(--accent);
+          font-size: 1.2rem; font-weight: 600; color: var(--accent); text-transform: capitalize;
         }
         .dtp-nav {
           width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border);
           background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 17px; line-height: 1;
-          display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s;
+          display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s, transform .1s;
         }
         .dtp-nav:hover { background: var(--accent-glow); color: var(--accent); }
+        .dtp-nav:active { transform: scale(.92); }
         .dtp-wd { display: grid; grid-template-columns: repeat(7,1fr); margin-bottom: 4px; }
-        .dtp-wd span { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-secondary); padding: 4px 0; }
+        .dtp-wd span { text-align: center; font-size: 10.5px; font-weight: 700; color: var(--text-secondary); padding: 4px 0; text-transform: uppercase; letter-spacing: .02em; }
         .dtp-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 2px; }
         .dtp-day {
-          aspect-ratio: 1; border: none; background: none; border-radius: 9px; cursor: pointer;
-          font-size: 13px; color: var(--text-primary); transition: background .12s, color .12s;
+          aspect-ratio: 1; border: none; background: none; border-radius: 10px; cursor: pointer;
+          font-size: 13px; font-weight: 500; color: var(--text-primary); transition: background .12s, color .12s, transform .1s;
         }
-        .dtp-day:hover:not(:disabled):not(.sel) { background: var(--accent-glow); }
-        .dtp-day.out { color: var(--text-secondary); opacity: .45; }
-        .dtp-day.today { box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); font-weight: 700; }
+        .dtp-day:hover:not(:disabled):not(.sel) { background: var(--accent-glow); transform: scale(1.05); }
+        .dtp-day.out { color: var(--text-secondary); opacity: .4; }
+        .dtp-day.today { box-shadow: inset 0 0 0 1.5px var(--gold); color: var(--gold); font-weight: 700; }
         .dtp-day.sel {
           background: linear-gradient(135deg, #1C3F2A, #2E6B50); color: #fff; font-weight: 700;
-          box-shadow: 0 4px 12px rgba(28,63,42,.3);
+          box-shadow: 0 4px 14px rgba(28,63,42,.34);
         }
-        .dtp-day:disabled { color: var(--text-secondary); opacity: .3; cursor: not-allowed; }
+        .dtp-day:disabled { color: var(--text-secondary); opacity: .28; cursor: not-allowed; }
 
-        .dtp-time { flex: 1; min-width: 150px; display: flex; flex-direction: column; padding-left: 6px; }
-        .dtp-time-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); margin: 2px 0 8px; }
+        .dtp-time { flex: 1; min-width: 152px; display: flex; flex-direction: column; padding-left: 8px; }
+        .dtp-time-label { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); margin: 2px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
         .dtp-time-row { display: flex; align-items: center; gap: 6px; }
-        .dtp-sel {
-          appearance: none; -webkit-appearance: none; text-align: center;
-          background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary);
-          border-radius: 10px; padding: 10px 8px; font-size: 15px; font-weight: 600; cursor: pointer; outline: none;
-          font-variant-numeric: tabular-nums;
+        .dtp-selwrap { position: relative; }
+        .dtp-selwrap::after {
+          content: ''; position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; pointer-events: none;
+          border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary);
+          transform: translateY(-70%) rotate(45deg);
         }
-        .dtp-sel:focus { border-color: var(--accent-hover); }
-        .dtp-colon { font-weight: 700; color: var(--text-secondary); }
+        .dtp-sel {
+          appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center;
+          background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary);
+          border-radius: 10px; padding: 10px 20px 10px 12px; font-size: 15px; font-weight: 700; cursor: pointer; outline: none;
+          font-variant-numeric: tabular-nums; transition: border-color .15s, box-shadow .15s;
+        }
+        .dtp-sel:focus { border-color: var(--accent-hover); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .dtp-colon { font-weight: 800; color: var(--text-secondary); }
         .dtp-ampm { display: flex; flex-direction: column; gap: 4px; margin-left: 4px; }
         .dtp-ampm-btn {
-          padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border);
-          background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 12px; font-weight: 700;
+          padding: 4px 11px; border-radius: 8px; border: 1px solid var(--border);
+          background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 12px; font-weight: 800;
           transition: all .15s;
         }
-        .dtp-ampm-btn.on { background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; border-color: transparent; }
-        .dtp-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding-top: 12px; gap: 8px; }
-        .dtp-clear { background: none; border: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; padding: 6px 4px; }
+        .dtp-ampm-btn:hover { border-color: var(--accent-hover); }
+        .dtp-ampm-btn.on { background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; border-color: transparent; box-shadow: 0 3px 10px rgba(28,63,42,.28); }
+        .dtp-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding-top: 14px; gap: 8px; }
+        .dtp-clear { background: none; border: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; padding: 6px 4px; font-weight: 600; transition: color .15s; }
         .dtp-clear:hover { color: var(--error); }
         .dtp-done {
           background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; border: none; cursor: pointer;
-          border-radius: 9px; padding: 8px 18px; font-size: 13px; font-weight: 700;
+          border-radius: 10px; padding: 9px 20px; font-size: 13px; font-weight: 700; box-shadow: 0 4px 12px rgba(28,63,42,.26);
+          transition: transform .12s, box-shadow .15s;
         }
+        .dtp-done:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(28,63,42,.32); }
+        .dtp-done:active { transform: translateY(0); }
 
         @media (max-width: 520px) {
-          .dtp-pop { flex-direction: column; min-width: 286px; }
+          .dtp-body { flex-direction: column; }
           .dtp-cal { width: 100%; }
-          .dtp-time { padding-left: 0; padding-top: 8px; border-top: 1px solid var(--border); margin-top: 4px; }
+          .dtp-time { padding-left: 0; padding-top: 10px; border-top: 1px solid var(--border); margin-top: 6px; }
         }
       `}</style>
     </div>
   )
+}
+
+// A localized "in 5 days" / "in 3 hours" readout via Intl.RelativeTimeFormat (no i18n keys needed).
+function relativeLabel(target: Date, locale: string): string {
+  const diffMs = target.getTime() - Date.now()
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const mins = Math.round(diffMs / 60000)
+  if (Math.abs(mins) < 60) return rtf.format(mins, 'minute')
+  const hours = Math.round(mins / 60)
+  if (Math.abs(hours) < 48) return rtf.format(hours, 'hour')
+  const days = Math.round(hours / 24)
+  if (Math.abs(days) < 45) return rtf.format(days, 'day')
+  return rtf.format(Math.round(days / 30), 'month')
 }
 
 function defaultDateParts(min?: Date) {
