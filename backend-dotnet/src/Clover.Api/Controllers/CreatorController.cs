@@ -14,7 +14,7 @@ namespace Clover.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("creator")]
-public sealed class CreatorController(CreatorAccessService creator, CreatorInviteService invites) : ControllerBase
+public sealed class CreatorController(CreatorAccessService creator, CreatorInviteService invites, CreatorPlanService plans) : ControllerBase
 {
     // GET /creator/access — hub bootstrap: creator status + live intake/application config + my latest
     // application + any PENDING paid invites waiting for me (Path 2, invitee side).
@@ -58,6 +58,23 @@ public sealed class CreatorController(CreatorAccessService creator, CreatorInvit
     [HttpPost("invites/{id}/cancel")]
     public async Task<IActionResult> CancelInvite(string id, CancellationToken ct)
         => RawJson.Ok(await invites.CancelInviteJsonAsync(User.RequireUserId(), id, ct));
+
+    // ── Path 5: plans (raise the monthly lottery cap by buying a native-TRX plan) ──
+
+    // GET /creator/plans — pricing page bootstrap (catalog + my active plan + any pending + live rate).
+    [HttpGet("plans")]
+    public async Task<IActionResult> GetPlans(CancellationToken ct)
+        => RawJson.Ok(await plans.GetPlansJsonAsync(User.RequireUserId(), ct));
+
+    // POST /creator/plans/purchase — reserve a pending purchase + enqueue the on-chain payment job.
+    [HttpPost("plans/purchase")]
+    public async Task<IActionResult> PurchasePlan([FromBody] PurchasePlanDto? dto, CancellationToken ct)
+        => Ok(await plans.PurchaseJsonAsync(User.RequireUserId(), dto ?? new PurchasePlanDto(), ct));
+
+    // POST /creator/plans/cancel — void a stuck pending purchase so the buyer can retry.
+    [HttpPost("plans/cancel")]
+    public async Task<IActionResult> CancelPlan(CancellationToken ct)
+        => RawJson.Ok(await plans.CancelPendingJsonAsync(User.RequireUserId(), ct));
 }
 
 /// <summary>POST /creator/invites body — invite an existing user to become a creator (free or paid).</summary>
@@ -69,6 +86,15 @@ public sealed class SendInviteDto
     [JsonPropertyName("mode")] public string? Mode { get; set; }
     /// <summary>Paid only — the price the invitee pays, in whole native coin (e.g. TRX); converted to sun.</summary>
     [JsonPropertyName("price_trx")] public decimal? PriceTrx { get; set; }
+}
+
+/// <summary>POST /creator/plans/purchase body — buy a creator plan (USD-priced, charged in native TRX).</summary>
+public sealed class PurchasePlanDto
+{
+    /// <summary>Plan code from creator_plans (e.g. "p50", "p200", "p500", "unlimited").</summary>
+    [JsonPropertyName("plan_code")] public string? PlanCode { get; set; }
+    /// <summary>"monthly" (30 days) or "yearly" (365 days, discounted).</summary>
+    [JsonPropertyName("billing_period")] public string? BillingPeriod { get; set; }
 }
 
 /// <summary>POST /creator/application/submit body — social proof for a Path-1 creator application.</summary>

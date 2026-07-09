@@ -9,6 +9,7 @@ const NAV = [
   { key: 'home',      tkey: 'dashboard',     icon: 'home.png',        href: '/dashboard' },
   { key: 'create',    tkey: 'createLottery', icon: 'plus.png',        href: '/create' },
   { key: 'invite',    tkey: 'invite',        icon: 'users.png',       href: '/creator/invites' },
+  { key: 'plans',     tkey: 'plans',         icon: 'gem.png',         href: '/creator/plans' },
   { key: 'manage',    tkey: 'myLotteries',   icon: 'bubble.png',      href: '/dashboard?tab=manage' },
   { key: 'tickets',   tkey: 'tickets',       icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
   { key: 'lotteries', tkey: 'lotteries',     icon: 'voting.png',      href: '/dashboard?tab=lotteries' },

@@ -53,6 +53,8 @@ public static class WorkerServiceCollectionExtensions
         services.AddScoped<IJobHandler, TicketPaymentHandler>();
         // Creator Access Path-2: the invitee's on-chain payment for a PAID creator invite.
         services.AddScoped<IJobHandler, CreatorInvitePaymentHandler>();
+        // Creator Access P5: a creator's on-chain payment for a native-TRX PLAN purchase.
+        services.AddScoped<IJobHandler, CreatorPlanPaymentHandler>();
         // SubscriptionPaymentHandler removed under the Creator Access policy (old USDT Pro purchase gone).
         services.AddScoped<IJobHandler, DrawJobHandler>();
         services.AddScoped<IJobHandler, RefundJobHandler>();

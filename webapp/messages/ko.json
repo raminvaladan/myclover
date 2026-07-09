@@ -113,7 +113,8 @@
     "account": "계정",
     "logout": "로그아웃",
     "more": "더 보기",
-    "invite": "Invite"
+    "invite": "Invite",
+    "plans": "Plans"
   },
   "header": {
     "getPremium": "Pro 받기",
@@ -365,7 +366,8 @@
       "manage": "멤버십 관리 →",
       "unlock": "무제한 추첨 잠금 해제",
       "used": "이번 달 무료 추첨 {limit}개 중 {used}개 사용",
-      "upgrade": "Pro로 업그레이드 →"
+      "upgrade": "Pro로 업그레이드 →",
+      "viewPlans": "View plans →"
     },
     "loyalty": {
       "title": "로열티",
@@ -1139,6 +1141,35 @@
       "decline": "Decline",
       "processingTitle": "Confirming your payment…",
       "processingBody": "Your payment is settling on-chain. You'll become a creator in a moment — hang tight."
+    },
+    "plans": {
+      "title": "Creator plans",
+      "subtitle": "Raise your monthly lottery limit. Plans are priced in USD and charged in {symbol} at the live rate at purchase.",
+      "currentTitle": "Your plan",
+      "starterName": "Starter",
+      "capMonthly": "{count} lotteries / month",
+      "capUnlimited": "Unlimited lotteries",
+      "billingMonthly": "Monthly",
+      "billingYearly": "Yearly",
+      "expiresOn": "Expires {date} · {days} days left",
+      "perMonth": "/mo",
+      "perYear": "/yr",
+      "save": "Save {percent}%",
+      "estimate": "≈ {amount} {symbol}",
+      "liveRateNote": "Charged in {symbol} at the live rate.",
+      "current": "Current plan",
+      "choosePlan": "Get {plan}",
+      "purchasing": "Starting…",
+      "mostPopular": "Most popular",
+      "processingTitle": "Activating your plan…",
+      "processingBody": "Your payment is settling on-chain. Your new limit unlocks in a moment.",
+      "pendingTitle": "Purchase in progress",
+      "pendingBody": "Your {plan} purchase is being confirmed on-chain.",
+      "pendingStuck": "Taking a while?",
+      "cancel": "Cancel",
+      "cancelling": "Cancelling…",
+      "successActivated": "Your {plan} plan is active! 🎉",
+      "footnote": "A plan sets your monthly limit — it replaces your current cap rather than stacking. Renewing extends your time, and you keep your plan until it expires."
     }
   }
 }

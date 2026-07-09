@@ -21,6 +21,7 @@ builder.Services.AddHostedService<LotteryDrawScheduler>();
 builder.Services.AddHostedService<DrawShowPacer>();
 builder.Services.AddHostedService<AlertsSchedulerService>();
 builder.Services.AddHostedService<TreasurySchedulerService>();
+builder.Services.AddHostedService<CreatorSubscriptionScheduler>();
 builder.Services.AddHostedService<WorkerHeartbeat>();
 
 var host = builder.Build();

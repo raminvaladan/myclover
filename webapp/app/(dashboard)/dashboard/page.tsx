@@ -841,6 +841,9 @@ export default function DashboardPage() {
                         </div>
                       </>
                     )}
+                    <a href="/creator/plans" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold" style={{ color: '#9a6b1a' }}>
+                      {t('membership.viewPlans')}
+                    </a>
                   </div>
                 )}
 

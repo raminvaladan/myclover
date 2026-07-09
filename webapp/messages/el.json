@@ -113,7 +113,8 @@
     "account": "Λογαριασμός",
     "logout": "Αποσύνδεση",
     "more": "Περισσότερα",
-    "invite": "Invite"
+    "invite": "Invite",
+    "plans": "Plans"
   },
   "header": {
     "getPremium": "Αποκτήστε Pro",
@@ -365,7 +366,8 @@
       "manage": "Διαχείριση συνδρομής →",
       "unlock": "Ξεκλειδώστε απεριόριστα λαχεία",
       "used": "Χρησιμοποιήσατε {used} από {limit} δωρεάν λαχεία αυτόν τον μήνα",
-      "upgrade": "Αναβάθμιση σε Pro →"
+      "upgrade": "Αναβάθμιση σε Pro →",
+      "viewPlans": "View plans →"
     },
     "loyalty": {
       "title": "ΕΠΙΒΡΑΒΕΥΣΗ",
@@ -1139,6 +1141,35 @@
       "decline": "Decline",
       "processingTitle": "Confirming your payment…",
       "processingBody": "Your payment is settling on-chain. You'll become a creator in a moment — hang tight."
+    },
+    "plans": {
+      "title": "Creator plans",
+      "subtitle": "Raise your monthly lottery limit. Plans are priced in USD and charged in {symbol} at the live rate at purchase.",
+      "currentTitle": "Your plan",
+      "starterName": "Starter",
+      "capMonthly": "{count} lotteries / month",
+      "capUnlimited": "Unlimited lotteries",
+      "billingMonthly": "Monthly",
+      "billingYearly": "Yearly",
+      "expiresOn": "Expires {date} · {days} days left",
+      "perMonth": "/mo",
+      "perYear": "/yr",
+      "save": "Save {percent}%",
+      "estimate": "≈ {amount} {symbol}",
+      "liveRateNote": "Charged in {symbol} at the live rate.",
+      "current": "Current plan",
+      "choosePlan": "Get {plan}",
+      "purchasing": "Starting…",
+      "mostPopular": "Most popular",
+      "processingTitle": "Activating your plan…",
+      "processingBody": "Your payment is settling on-chain. Your new limit unlocks in a moment.",
+      "pendingTitle": "Purchase in progress",
+      "pendingBody": "Your {plan} purchase is being confirmed on-chain.",
+      "pendingStuck": "Taking a while?",
+      "cancel": "Cancel",
+      "cancelling": "Cancelling…",
+      "successActivated": "Your {plan} plan is active! 🎉",
+      "footnote": "A plan sets your monthly limit — it replaces your current cap rather than stacking. Renewing extends your time, and you keep your plan until it expires."
     }
   }
 }
