@@ -11,6 +11,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import LottieIcon from '@/components/LottieIcon'
 import { explorerBlockUrl, networkFromDbValue } from '@/lib/network'
 import type { DrawFair } from './types'
 
@@ -121,7 +122,7 @@ export default function ProvablyFairPanel({ fair, lotteryId }: { fair: DrawFair;
               className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold px-3.5 py-2 rounded-full transition-colors w-full justify-center"
               style={{ background: 'rgba(232,197,120,0.14)', border: '1px solid rgba(232,197,120,0.35)', color: 'var(--gold-lite)' }}
             >
-              🛡️ {tv('title')} →
+              <LottieIcon src="/lottie/success_status.json" style={{ width: 20, height: 20, flexShrink: 0 }} /> {tv('title')} →
             </Link>
           )}
         </>

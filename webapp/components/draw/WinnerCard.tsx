@@ -60,12 +60,13 @@ export default function WinnerCard({ data, symbol }: { data: RevealedPlace; symb
         </div>
 
         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+          {/* the drawn winning number for this place (gold = the lucky number) */}
           <span
             className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded-md"
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', color: '#bfe0cf' }}
+            style={{ background: 'rgba(232,197,120,0.14)', border: '1px solid rgba(232,197,120,0.24)', color: 'var(--gold-lite)', letterSpacing: '0.06em' }}
             title={t('winningNumber')}
           >
-            🎫 {data.winningNumber}
+            {data.winningNumber}
           </span>
           {/* weighted share meter */}
           <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: 'rgba(255,255,255,0.5)' }} title={t('weightShareHint')}>
@@ -75,6 +76,17 @@ export default function WinnerCard({ data, symbol }: { data: RevealedPlace; symb
             {share.toFixed(share < 10 ? 1 : 0)}%
           </span>
         </div>
+        {/* the winning ticket — which ticket that number landed on */}
+        {w.ticketCode && (
+          <div className="mt-1.5">
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded-md"
+              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', color: '#bfe0cf' }}
+            >
+              🎫 {w.ticketCode}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* prize */}
