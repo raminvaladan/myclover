@@ -228,7 +228,7 @@ export default function DashboardPage() {
   // On-chain native movements for the active TRON wallet (deposits etc. that the DB ledger may lack).
   const [nativeFeed, setNativeFeed] = useState<NativeMovement[]>([])
   const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
-  const [myWins, setMyWins] = useState<Record<string, { place: number; prize_amount: number }>>({})
+  const [myWins, setMyWins] = useState<Record<string, { place: number; prize_amount: number; ticket_id: string | null }>>({})
   const [ticketsLoaded, setTicketsLoaded] = useState(false)
   const [ticketFilter, setTicketFilter] = useState<'all' | 'active' | 'completed'>('all')
   const [ticketSearch, setTicketSearch] = useState('')
@@ -398,11 +398,11 @@ export default function DashboardPage() {
       // embed is AMBIGUOUS and PostgREST rejects the whole query → the tickets tab silently showed "No tickets".
       supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network,type,target_amount),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
       supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
-      supabase.from('lottery_winners').select('lottery_id,place,prize_amount').eq('user_id', user.id),
+      supabase.from('lottery_winners').select('lottery_id,ticket_id,place,prize_amount').eq('user_id', user.id),
     ])
     setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), ticket_code: t.ticket_code != null ? String(t.ticket_code) : undefined, purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null, transaction: t.transactions ? (Array.isArray(t.transactions) ? t.transactions[0] : t.transactions) : null })) as unknown as UserTicketData[])
     setPendingClaims((claims ?? []).map((c: Record<string, unknown>) => ({ id: String(c.id), lottery_id: String(c.lottery_id), prize_amount: Number(c.prize_amount), status: String(c.status), created_at: String(c.created_at), lottery: c.lotteries ? (Array.isArray(c.lotteries) ? c.lotteries[0] : c.lotteries) : { title: '' } })) as unknown as PrizeClaimData[])
-    setMyWins(Object.fromEntries((wins ?? []).map((w: Record<string, unknown>) => [String(w.lottery_id), { place: Number(w.place), prize_amount: Number(w.prize_amount) }])))
+    setMyWins(Object.fromEntries((wins ?? []).map((w: Record<string, unknown>) => [String(w.lottery_id), { place: Number(w.place), prize_amount: Number(w.prize_amount), ticket_id: w.ticket_id != null ? String(w.ticket_id) : null }])))
     setTicketsLoaded(true)
   }
   const loadLotteries = async () => {
@@ -1294,7 +1294,11 @@ export default function DashboardPage() {
                 {pagedTickets.map(tk => {
                   const st = tk.lottery?.status ?? 'active'
                   const live = isLive(st)
-                  const win = tk.lottery?.id ? myWins[tk.lottery.id] : undefined
+                  // Show the win banner only on the ACTUAL winning ticket (match by ticket_id), not on every
+                  // ticket of a won lottery — a multi-ticket buyer who won once should see the prize once. Fall
+                  // back to the lottery-level match for older wins recorded before ticket_id was captured.
+                  const lotWin = tk.lottery?.id ? myWins[tk.lottery.id] : undefined
+                  const win = lotWin && (!lotWin.ticket_id || lotWin.ticket_id === tk.id) ? lotWin : undefined
                   const sty = statusStyle(st)
                   return (
                     <div key={tk.id} onClick={() => router.push(`/lottery/${tk.lottery?.id}`)}
