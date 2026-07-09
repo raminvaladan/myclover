@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
+import LottieIcon from '@/components/LottieIcon'
 import { explorerTxUrl, type NetworkCode } from '@/lib/network'
 
 export interface ReceiptData {
@@ -28,6 +29,8 @@ const netLabel = (r: ReceiptData) => r.network || (r.networkCode === 'mainnet' ?
 const fmtAmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 const fmtDate = (iso?: string) => iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 const shortMid = (s?: string | null) => s ? (s.length > 20 ? `${s.slice(0, 10)}…${s.slice(-8)}` : s) : '—'
+// download/share filename — kept at module scope so the Date.now() fallback isn't an impure call in render
+const receiptFileName = (cleanHash: string | null) => `MYCLOVER-receipt-${cleanHash ? cleanHash.slice(0, 8) : Date.now()}.png`
 
 // coin icons shown next to the asset / network-fee. Native-coin-only settles in TRX, but the USDT icon is
 // kept so HISTORICAL (pre-pivot) receipt rows whose currency='USDT' still render their coin glyph.
@@ -297,7 +300,7 @@ export default function ReceiptModal({ receipt, onClose }: { receipt: ReceiptDat
     try {
       const { svg, width, height } = await composeReceipt(r, getQrDataUrl())
       const blob = await svgToPngBlob(svg, width, height, 2.5)
-      const fileName = `MYCLOVER-receipt-${cleanHash ? cleanHash.slice(0, 8) : Date.now()}.png`
+      const fileName = receiptFileName(cleanHash)
       const file = new File([blob], fileName, { type: 'image/png' })
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean; share?: (d: ShareData) => Promise<void> }
       if (nav.canShare && nav.canShare({ files: [file] }) && nav.share) {
@@ -323,7 +326,7 @@ export default function ReceiptModal({ receipt, onClose }: { receipt: ReceiptDat
       if (!printed) {
         // popup blocked → fall back to saving the high-res image
         const blob = await svgToPngBlob(svg, width, height, 2.5)
-        downloadBlob(blob, `MYCLOVER-receipt-${cleanHash ? cleanHash.slice(0, 8) : Date.now()}.png`)
+        downloadBlob(blob, receiptFileName(cleanHash))
         flash('✓ Saved (allow pop-ups for PDF)')
       }
     } catch (e) {
@@ -348,8 +351,7 @@ export default function ReceiptModal({ receipt, onClose }: { receipt: ReceiptDat
             style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', cursor: 'pointer' }}>×</button>
           <div className="relative">
             <div className="mx-auto mb-3 flex items-center justify-center rounded-full" style={{ width: 64, height: 64, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={failed ? '/icons/cancel.png' : '/icons/check-mark.png'} alt="" width={36} height={36} style={{ display: 'block' }} />
+              <LottieIcon src={failed ? '/lottie/error.json' : '/lottie/Success.json'} style={{ width: 46, height: 46 }} />
             </div>
             <p className="text-sm font-semibold" style={{ color: '#fff' }}>
               {ok ? `${r.title} Successful` : failed ? `${r.title} Failed` : `${r.title} Pending`}

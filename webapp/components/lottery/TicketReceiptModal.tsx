@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
+import LottieIcon from '@/components/LottieIcon'
 import { explorerTxUrl, type NetworkCode } from '@/lib/network'
 
 // A lottery TICKET receipt — the buyer's proof of entry. Rendered as a single branded SVG that is the
@@ -294,7 +295,11 @@ export default function TicketReceiptModal({ receipt, onClose }: { receipt: Tick
           <div className="absolute pointer-events-none" aria-hidden style={{ top: 0, right: 0, width: 220, height: 220, background: 'radial-gradient(circle, rgba(232,197,120,0.16) 0%, transparent 68%)', transform: 'translate(28%,-32%)' }} />
           <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', cursor: 'pointer' }}>×</button>
           <div className="relative">
-            <div className="mx-auto mb-3 flex items-center justify-center rounded-full" style={{ width: 60, height: 60, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', fontSize: 30 }}>🎫</div>
+            <div className="mx-auto mb-3 flex items-center justify-center rounded-full" style={{ width: 60, height: 60, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)' }}>
+              {ok
+                ? <LottieIcon src="/lottie/Success.json" style={{ width: 42, height: 42 }} />
+                : <span style={{ fontSize: 30 }}>🎫</span>}
+            </div>
             <p className="text-sm font-semibold" style={{ color: '#fff' }}>{ok ? (count > 1 ? `${count} Tickets Confirmed` : 'Ticket Confirmed') : 'Ticket Pending'}</p>
             <p className="text-xs mt-1 mx-auto max-w-[16rem] truncate" style={{ color: 'rgba(255,255,255,0.72)' }}>{r.lotteryTitle}</p>
             <div className="flex items-center justify-center gap-1.5 mt-2">

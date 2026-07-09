@@ -255,9 +255,9 @@ export default function DrawStage({ vm, symbol, title, lotteryId }: { vm: DrawVi
 
       {/* header */}
       <div className="relative flex items-center gap-3 px-5 sm:px-6 pt-5 pb-4">
-        {vm.phase === 'countdown'
-          ? <LottieIcon src="/lottie/premium1.json" style={{ width: 34, height: 34, flexShrink: 0 }} />
-          : <span aria-hidden style={{ fontSize: 26, lineHeight: 1 }}>{vm.phase === 'complete' ? '🏆' : '🎰'}</span>}
+        {vm.phase === 'live'
+          ? <span aria-hidden style={{ fontSize: 26, lineHeight: 1 }}>🎰</span>
+          : <LottieIcon src="/lottie/premium1.json" style={{ width: 34, height: 34, flexShrink: 0 }} />}
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold" style={{ color: 'var(--gold-lite)', letterSpacing: '0.16em' }}>{headline}</p>
           <p className="text-xs mt-0.5 truncate" style={{ color: 'rgba(255,255,255,0.5)' }}>
