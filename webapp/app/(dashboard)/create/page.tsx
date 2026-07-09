@@ -628,7 +628,7 @@ export default function CreateLotteryPage() {
 
         /* dropzone */
         .cl-drop { border-radius: 18px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; border: 2px dashed var(--border); background: rgba(0,0,0,.02); min-height: 200px; transition: border-color .2s, background .2s; }
-        .cl-drop:hover { background: var(--accent-glow); }
+        .cl-drop:hover { background: var(--accent-glow); border-color: var(--accent-hover); }
 
         @media (max-width: 420px) {
           .cl-nets { flex-direction: column; align-items: stretch; }

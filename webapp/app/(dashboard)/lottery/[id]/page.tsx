@@ -13,7 +13,7 @@ import ProBadge from '@/components/ui/ProBadge'
 import LiveDraw from '@/components/draw/LiveDraw'
 import { proUsernameSet } from '@/lib/pro'
 import { explorerTxUrl, networkFromDbValue } from '@/lib/network'
-import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
+import { PLATFORM_NATIVE_SYMBOL, chainIcon } from '@/lib/chains'
 import { QRCodeSVG } from 'qrcode.react'
 
 const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to the symbol text)
@@ -196,7 +196,7 @@ export default function LotteryDetailPage() {
   const [now, setNow] = useState(() => Date.now())
 
   // absolute origin for the shareable referral link (client only → avoids hydration mismatch)
-  useEffect(() => { setOrigin(window.location.origin) }, [])
+  useEffect(() => { const id = requestAnimationFrame(() => setOrigin(window.location.origin)); return () => cancelAnimationFrame(id) }, [])
 
   // count a page view once per browser session per lottery
   useEffect(() => {
@@ -425,7 +425,8 @@ export default function LotteryDetailPage() {
                 <div className="absolute top-3 left-3">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
                     style={{ background: 'rgba(26,24,20,0.6)', backdropFilter: 'blur(6px)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}>
-                    🗓 {fmtFull(lottery.ends_at)}
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                    {fmtFull(lottery.ends_at)}
                   </span>
                 </div>
 
@@ -436,14 +437,15 @@ export default function LotteryDetailPage() {
                     {isTimeBased ? tCard('timeBased') : tCard('targetBased')}
                   </span>
                 </div>
-                {lottery.category && (
-                  <div className="absolute bottom-3 right-3">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
-                      style={{ background: 'rgba(255,255,255,0.92)', color: 'var(--text-primary)', backdropFilter: 'blur(6px)' }}>
-                      {lottery.category.icon} {lottery.category.name}
-                    </span>
-                  </div>
-                )}
+                {/* network badge — the settlement chain glyph (mirrors the create page's network card) */}
+                <div className="absolute bottom-3 right-3">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+                    style={{ background: 'rgba(255,255,255,0.92)', color: 'var(--text-primary)', backdropFilter: 'blur(6px)' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={chainIcon(lottery.network || '') || NATIVE_ICON} alt="" width={14} height={14} style={{ display: 'block' }} />
+                    {nativeSymbol}
+                  </span>
+                </div>
               </div>
 
               {/* perforation fold — notches bite the ticket edge right at the cover/body seam
@@ -539,7 +541,7 @@ export default function LotteryDetailPage() {
                       </div>
                     )}
                     <button onClick={openBuy} disabled={isOwn}
-                      className="w-full py-4 rounded-2xl text-sm font-bold transition-transform hover:-translate-y-0.5"
+                      className="ld-buy w-full py-4 rounded-2xl text-sm font-bold transition-transform hover:-translate-y-0.5"
                       style={{
                         background: isOwn ? 'var(--bg-input)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)',
                         color: isOwn ? 'var(--text-secondary)' : '#fff',
@@ -994,6 +996,13 @@ export default function LotteryDetailPage() {
         />
       )}
 
+      {/* the primary Buy CTA gets the same periodic sheen as the create page's primary buttons */}
+      <style>{`
+        .ld-buy { position: relative; overflow: hidden; }
+        .ld-buy::after { content: ''; position: absolute; top: 0; left: -60%; width: 38%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent); transform: skewX(-18deg); animation: ldSheen 3.6s ease-in-out infinite; }
+        @keyframes ldSheen { 0% { left: -60% } 55% { left: 135% } 100% { left: 135% } }
+        .ld-buy:disabled::after { animation: none; opacity: 0; }
+      `}</style>
     </div>
   )
 }
