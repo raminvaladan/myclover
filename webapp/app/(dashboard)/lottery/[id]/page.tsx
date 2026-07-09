@@ -17,7 +17,8 @@ import { PLATFORM_NATIVE_SYMBOL, chainIcon } from '@/lib/chains'
 import { QRCodeSVG } from 'qrcode.react'
 
 const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to the symbol text)
-const LOTTIE_RUNNING = '/lottie/lottery_time.json'
+const LOTTIE_RUNNING = '/lottie/lottery_time.json' // time-based → clock/hourglass
+const LOTTIE_TARGET = '/lottie/target.json'        // target-based → bullseye
 const LOTTIE_CLOSED = '/lottie/closed.json'
 const LOTTIE_BUY = '/lottie/buy_ticket.json'
 const LOTTIE_COINS = '/lottie/coinsbox.json'
@@ -468,7 +469,7 @@ export default function LotteryDetailPage() {
                 {/* countdown */}
                 <div className="rounded-2xl mt-4 px-4 py-3 flex items-center gap-3"
                   style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-                  <LottieIcon src={isClosed ? LOTTIE_CLOSED : LOTTIE_RUNNING}
+                  <LottieIcon src={isClosed ? LOTTIE_CLOSED : isTimeBased ? LOTTIE_RUNNING : LOTTIE_TARGET}
                     style={{ width: 52, height: 52, flexShrink: 0 }} loop={!isClosed} />
                   {isClosed ? (
                     <div className="flex-1">

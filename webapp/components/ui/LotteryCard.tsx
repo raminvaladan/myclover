@@ -14,7 +14,8 @@ import LottieIcon from '@/components/LottieIcon'
  */
 
 const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to text)
-const LOTTIE_RUNNING = '/lottie/lottery_time.json'
+const LOTTIE_TIME = '/lottie/lottery_time.json'   // time-based → clock/hourglass
+const LOTTIE_TARGET = '/lottie/target.json'       // target-based → bullseye
 const LOTTIE_CLOSED = '/lottie/closed.json'
 
 export interface LotteryCardProps {
@@ -193,7 +194,7 @@ export default function LotteryCard(props: LotteryCardProps) {
             boxShadow: '0 6px 20px rgba(28,63,42,0.12)',
           }}>
           <LottieIcon
-            src={isClosed ? LOTTIE_CLOSED : LOTTIE_RUNNING}
+            src={isClosed ? LOTTIE_CLOSED : isTimeBased ? LOTTIE_TIME : LOTTIE_TARGET}
             style={{ width: isClosed ? 42 : 46, height: isClosed ? 42 : 46, flexShrink: 0 }}
             loop={!isClosed}
           />
