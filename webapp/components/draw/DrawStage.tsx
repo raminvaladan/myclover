@@ -17,6 +17,7 @@ import SlotMachine from './SlotMachine'
 import WinnerCard from './WinnerCard'
 import ProvablyFairPanel from './ProvablyFairPanel'
 import Confetti from './Confetti'
+import LottieIcon from '@/components/LottieIcon'
 import { RankLogo, rankColor } from './rank'
 import type { DrawViewModel, RevealedPlace } from './types'
 
@@ -275,7 +276,7 @@ export default function DrawStage({ vm, symbol, title, lotteryId }: { vm: DrawVi
           <>
             <div className="relative flex items-center justify-center" style={{ width: 96, height: 96 }}>
               <div aria-hidden className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle at 40% 35%, rgba(232,197,120,0.4), rgba(28,63,42,0.1) 70%)', border: '1px solid rgba(232,197,120,0.35)', animation: 'clover-glow 2.4s ease-in-out infinite' }} />
-              <span aria-hidden style={{ fontSize: 40 }}>🔒</span>
+              <LottieIcon src="/lottie/otp_Interaction.json" style={{ width: 64, height: 64 }} />
             </div>
             <p className="text-center" style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', maxWidth: 380, lineHeight: 1.5 }}>{t('sealedSubtitle')}</p>
             <p className="text-[11px] font-semibold uppercase" style={{ letterSpacing: '0.14em', color: 'var(--gold-lite)' }}>{t('countdownLabel')}</p>
