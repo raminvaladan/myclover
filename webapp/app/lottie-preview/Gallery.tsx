@@ -1,6 +1,7 @@
 'use client'
 
-import { createElement, useEffect, useMemo, useState } from 'react'
+import { createElement, useMemo, useState } from 'react'
+import LottiePlayer from './LottiePlayer'
 
 export interface AssetItem {
   name: string
@@ -25,24 +26,9 @@ const C = {
 }
 
 export default function Gallery({ groups }: { groups: AssetGroup[] }) {
-  const [ready, setReady] = useState(false)
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<string>('all')
   const [copied, setCopied] = useState('')
-
-  // load the lottie-player web component from CDN once
-  useEffect(() => {
-    const w = window as unknown as { customElements?: CustomElementRegistry }
-    if (w.customElements?.get('lottie-player')) {
-      const raf = requestAnimationFrame(() => setReady(true)) // defer: avoid sync setState in effect
-      return () => cancelAnimationFrame(raf)
-    }
-    const s = document.createElement('script')
-    s.src = 'https://unpkg.com/@lottiefiles/lottie-player@2.0.12/dist/lottie-player.js'
-    s.onload = () => setReady(true)
-    s.onerror = () => setReady(true) // still let icons render even if the player fails
-    document.body.appendChild(s)
-  }, [])
 
   const total = groups.reduce((n, g) => n + g.items.length, 0)
   const needle = q.toLowerCase().trim()
@@ -80,7 +66,7 @@ export default function Gallery({ groups }: { groups: AssetGroup[] }) {
         </div>
         <p style={{ fontSize: 13, color: C.muted, margin: '0 0 18px' }}>
           Every Lottie animation and icon in the app, auto-listed from <code>/public</code>. Drop a new file in and it shows up here.
-          Click any card to copy its path.{!ready && ' · loading player…'}
+          Click any card to copy its path.
         </p>
 
         {/* controls */}
@@ -139,9 +125,7 @@ export default function Gallery({ groups }: { groups: AssetGroup[] }) {
                         }}>
                         <div style={{ height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(28,63,42,.03)', padding: 12 }}>
                           {g.kind === 'lottie'
-                            ? (ready
-                                ? createElement('lottie-player', { src, background: 'transparent', speed: '1', loop: true, autoplay: true, style: { width: '100%', height: '100%' } })
-                                : <span style={{ fontSize: 24 }}>🎞️</span>)
+                            ? <LottiePlayer src={src} />
                             : createElement('img', { src, alt: it.name, loading: 'lazy', style: { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' } })}
                         </div>
                         <div style={{ padding: '10px 12px', borderTop: '1px solid rgba(28,63,42,.08)' }}>
