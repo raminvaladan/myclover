@@ -59,8 +59,6 @@ export default function Header() {
   const [notifLoading, setNotifLoading] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatTarget, setChatTarget] = useState<{ id: string; username: string; token: number } | null>(null)
-  const [isPro, setIsPro] = useState(false)
-  const [subChecked, setSubChecked] = useState(false)
 
   const loadNotifications = useCallback(async () => {
     setNotifLoading(true)
@@ -102,7 +100,7 @@ export default function Header() {
     return () => window.removeEventListener('myclover:open-chat', handler)
   }, [])
 
-  // who am I (for notifications realtime) + Pro subscription status (for the upgrade lottie)
+  // who am I (for notifications realtime)
   useEffect(() => {
     const load = async () => {
       try {
@@ -110,15 +108,7 @@ export default function Header() {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return
         setAuthUserId(user.id)
-        const { data: sub } = await supabase
-          .from('subscriptions')
-          .select('id')
-          .eq('user_id', user.id)
-          .eq('status', 'active')
-          .gt('expires_at', new Date().toISOString())
-          .maybeSingle()
-        setIsPro(!!sub)
-      } catch { } finally { setSubChecked(true) }
+      } catch { }
     }
     load()
   }, [])
@@ -156,13 +146,6 @@ export default function Header() {
   return (
     <>
     <div className="db-topbar">
-      {/* ── Get Premium (only for users without an active Pro plan) ── */}
-      {subChecked && !isPro && (
-        <a href="/pro" className="db-prem" aria-label={t('getPremium')} title={t('getPremium')}>
-          <LottieIcon src="/lottie/get_premium.json" style={{ width: 150, height: 26 }} />
-        </a>
-      )}
-
       {/* ── Messages (opens chat drawer) ── */}
       <button type="button" onClick={() => setChatOpen(v => !v)}
         className={`db-hbtn ${chatOpen ? 'active' : ''}`} aria-label={t('messages')}>

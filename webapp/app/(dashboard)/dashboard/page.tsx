@@ -252,8 +252,7 @@ export default function DashboardPage() {
   const [manageFilters, setManageFilters] = useState<LotteryFilterState>(emptyFilters)
   // lottery ids the current user already holds a ticket for → hides the Buy button on cards
   const [ownedLotteryIds, setOwnedLotteryIds] = useState<Set<string>>(new Set())
-  const [nowTs] = useState(() => Date.now()) // captured once → keeps render pure
-  // Pro/subscription status for the Overview membership card
+  // Creator lottery-quota status for the Overview usage card
   const [subStatus, setSubStatus] = useState<{ is_pro: boolean; subscription: { expires_at: string } | null; lottery_count_this_month: number; lottery_limit: number | null; lotteries_remaining: number | null } | null>(null)
 
   // Fetch each wallet's on-chain balance (settlement token + native gas) from the Go service.
@@ -626,8 +625,6 @@ export default function DashboardPage() {
   const hostedSnapshot = (myActiveLots.length ? myActiveLots : myLotteries).slice(0, 3)
   const discover = activeLotteries.filter(l => l.status === 'active' && l.creator_id !== authUserId && !ownedLotteryIds.has(l.id)).slice(0, 3)
   const claimsTotalSun = pendingClaims.reduce((s, c) => s + c.prize_amount, 0)
-  const subExpires = subStatus?.subscription?.expires_at ?? null
-  const subDaysLeft = subExpires ? Math.max(0, Math.ceil((new Date(subExpires).getTime() - nowTs) / 86400000)) : 0
   const subUsed = subStatus?.lottery_count_this_month ?? 0
   const subLimit = subStatus?.lottery_limit ?? 5
   const subUsagePct = Math.min(100, Math.round((subUsed / (subLimit || 5)) * 100))
@@ -827,34 +824,23 @@ export default function DashboardPage() {
               {/* ── RIGHT ── */}
               <div className="lg:col-span-4 space-y-5">
 
-                {/* membership */}
-                {subStatus?.is_pro ? (
-                  <div className="rounded-2xl p-5 relative overflow-hidden" style={{ background: 'linear-gradient(135deg,#1C3F2A 0%,#22513A 55%,#2E6B50 100%)', boxShadow: '0 18px 44px -24px rgba(28,63,42,0.7)' }}>
-                    <div aria-hidden className="absolute pointer-events-none" style={{ top: 0, right: 0, width: 200, height: 200, background: 'radial-gradient(circle, rgba(232,197,120,0.2) 0%, transparent 70%)', transform: 'translate(28%,-30%)' }} />
-                    <div className="relative">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.7)', letterSpacing: '0.08em' }}>{t('membership.title')}</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A' }}>{t('membership.pro')}</span>
-                      </div>
-                      <p className="text-base font-bold mb-1" style={{ color: '#fff' }}>{t('membership.proActive')}</p>
-                      <p className="text-xs mb-4" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                        {subExpires ? t.rich('membership.expires', { date: new Date(subExpires).toLocaleDateString(locale === 'en' ? 'en-US' : locale, { month: 'long', day: 'numeric' }), days: subDaysLeft, b: (c) => <b style={{ color: '#E8C578' }}>{c}</b> }) : t('membership.unlimited')}
-                      </p>
-                      <button onClick={() => router.push('/pro')} className="w-full py-2.5 rounded-xl text-sm font-semibold" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', cursor: 'pointer' }}>{t('membership.manage')}</button>
-                    </div>
-                  </div>
-                ) : (
+                {/* monthly lottery usage (creators only) */}
+                {isCreator && (
                   <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(160deg,#FFFDF7,#FBF2D9)', border: '1px solid rgba(199,146,38,0.35)' }}>
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('membership.title')}</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(106,101,88,0.12)', color: 'var(--text-secondary)' }}>{t('membership.free')}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(106,101,88,0.12)', color: 'var(--text-secondary)' }}>{subStatus?.lottery_limit == null ? t('membership.pro') : t('membership.free')}</span>
                     </div>
-                    <p className="text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>{t('membership.unlock')}</p>
-                    <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{t('membership.used', { used: subUsed, limit: subLimit || 5 })}</p>
-                    <div className="h-2 rounded-full overflow-hidden mb-4" style={{ background: 'rgba(199,146,38,0.14)' }}>
-                      <div className="h-full rounded-full" style={{ width: `${subUsagePct}%`, background: 'linear-gradient(90deg,#C79226,#E8C578)', transition: 'width .6s ease' }} />
-                    </div>
-                    <button onClick={() => router.push('/pro')} className="w-full py-2.5 rounded-xl text-sm font-bold" style={{ background: 'linear-gradient(135deg,#C79226,#E8C578)', color: '#1C3F2A', cursor: 'pointer' }}>{t('membership.upgrade')}</button>
+                    {subStatus?.lottery_limit == null ? (
+                      <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t('membership.unlimited')}</p>
+                    ) : (
+                      <>
+                        <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{t('membership.used', { used: subUsed, limit: subLimit || 5 })}</p>
+                        <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(199,146,38,0.14)' }}>
+                          <div className="h-full rounded-full" style={{ width: `${subUsagePct}%`, background: 'linear-gradient(90deg,#C79226,#E8C578)', transition: 'width .6s ease' }} />
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
 

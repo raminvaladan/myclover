@@ -48,10 +48,10 @@ export const followApi = {
   searchUsers: (q: string) => api.get(`/api/v1/follow/search`, { params: { q } }),
 }
 
+// Under the Creator Access policy only the read-only quota status remains — the old Pro
+// purchase/history endpoints were removed (see SubscriptionController).
 export const subscriptionApi = {
   getStatus: () => api.get('/api/v1/subscription/status'),
-  purchasePro: () => api.post('/api/v1/subscription/purchase-pro'),
-  getHistory: () => api.get('/api/v1/subscription/history'),
 }
 
 export const messageApi = {

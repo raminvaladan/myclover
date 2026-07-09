@@ -6,10 +6,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Clover.Api.Controllers;
 
 /// <summary>
-/// /api/v1/subscription/* — port of NestJS <c>SubscriptionController</c>. All JWT-authed (global
-/// fallback policy). status/purchase-status/history ship JSON built in Postgres (byte-parity);
-/// purchase-pro reserves + enqueues the Pro payment and returns { status:'processing' } (200) — the
-/// on-chain settlement runs on the queue (NestJS worker until the worker batch lands).
+/// GET /api/v1/subscription/status — the caller's creator lottery-quota status (JWT-authed). Under the
+/// Creator Access policy the old USDT "Pro" purchase/history endpoints were removed; the quota now
+/// derives from the creator's active creator_subscriptions plan. Kept at this route for webapp back-compat.
 /// </summary>
 [ApiController]
 [Route("subscription")]
@@ -19,19 +18,4 @@ public sealed class SubscriptionController(SubscriptionService subscriptions) : 
     [HttpGet("status")]
     public async Task<IActionResult> GetStatus(CancellationToken ct)
         => RawJson.Ok(await subscriptions.GetStatusJsonAsync(User.RequireUserId(), ct));
-
-    // POST /subscription/purchase-pro (200)
-    [HttpPost("purchase-pro")]
-    public async Task<IActionResult> PurchasePro(CancellationToken ct)
-        => Ok(await subscriptions.PurchaseProAsync(User.RequireUserId(), ct));
-
-    // GET /subscription/purchase-status/:id — poll a "processing" Pro purchase.
-    [HttpGet("purchase-status/{id}")]
-    public async Task<IActionResult> GetPurchaseStatus(string id, CancellationToken ct)
-        => RawJson.Ok(await subscriptions.GetPurchaseStatusJsonAsync(User.RequireUserId(), id, ct));
-
-    // GET /subscription/history
-    [HttpGet("history")]
-    public async Task<IActionResult> GetHistory(CancellationToken ct)
-        => RawJson.Ok(await subscriptions.GetHistoryJsonAsync(User.RequireUserId(), ct));
 }

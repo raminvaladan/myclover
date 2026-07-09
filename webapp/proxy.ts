@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 // (the old name is deprecated — see https://nextjs.org/docs/messages/middleware-to-proxy).
 // Behaviour is identical; only the file + function name changed.
 
-const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/pro', '/admin']
+const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin']
 const authRoutes = ['/login', '/register']
 
 export async function proxy(request: NextRequest) {

@@ -182,7 +182,7 @@ public sealed class LotteryWriteService(
         if (lottery.Status == "active" && lottery.WalletId is not null && !string.IsNullOrEmpty(lottery.WalletAddress))
             return lottery.Json;
 
-        // Subscription / monthly-limit gate (free users capped).
+        // Creator monthly-quota gate (per-plan cap; runs after the CreatorGuard at publish).
         await subscriptions.EnsureCanCreateLotteryAsync(creatorId, ct);
 
         if (lottery.DraftStep < 2) throw new BadRequestException("Complete all steps before publishing");

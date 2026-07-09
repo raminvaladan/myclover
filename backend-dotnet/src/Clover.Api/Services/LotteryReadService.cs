@@ -127,42 +127,10 @@ public sealed class LotteryReadService(Db db)
         };
     }
 
-    // POST /lottery/upgrade-to-creator — idempotent promotion → { id, username, role, creator_verified_at }.
-    public async Task<string> UpgradeToCreatorJsonAsync(string userId, string? socialPlatform, string? socialHandle, int? socialFollowers, CancellationToken ct = default)
-    {
-        await using var conn = await db.OpenAsync(ct);
-        try
-        {
-            var role = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
-                "select role::text from users where id = @userId::uuid", new { userId }, cancellationToken: ct));
-
-            if (role is "creator" or "admin")
-            {
-                return await conn.ExecuteScalarAsync<string>(new CommandDefinition(
-                    "select json_build_object('id', id, 'username', username, 'role', role, 'creator_verified_at', creator_verified_at) from users where id = @userId::uuid",
-                    new { userId }, cancellationToken: ct)) ?? throw new BadRequestException("Upgrade failed");
-            }
-
-            var updated = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
-                """
-                update users set
-                  role = 'creator'::user_role,
-                  social_platform = @socialPlatform,
-                  social_handle = @socialHandle,
-                  social_followers = coalesce(@socialFollowers, 0),
-                  creator_verified_at = now(),
-                  updated_at = now()
-                where id = @userId::uuid
-                returning json_build_object('id', id, 'username', username, 'role', role, 'creator_verified_at', creator_verified_at)
-                """,
-                new { userId, socialPlatform, socialHandle, socialFollowers }, cancellationToken: ct));
-            return updated ?? throw new BadRequestException("Upgrade failed");
-        }
-        catch (PostgresException e)
-        {
-            throw new BadRequestException(e.MessageText);
-        }
-    }
+    // NOTE: the old free UpgradeToCreatorJsonAsync (POST /lottery/upgrade-to-creator) was removed under
+    // the Creator Access policy — a regular user can no longer self-promote to creator by hosting.
+    // Creator status is granted only via an approved application (P3), an invite (P4), or an admin.
+    // EnsureCreatorAsync (below) is the enforcement point on every create endpoint.
 
     // GET /lottery/creator/my-lotteries — the creator's lotteries + category embed (NO creator embed).
     public async Task<string> GetMyLotteriesJsonAsync(string creatorId, CancellationToken ct = default)

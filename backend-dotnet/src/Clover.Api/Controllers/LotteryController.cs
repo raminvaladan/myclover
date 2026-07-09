@@ -83,15 +83,10 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     public async Task<IActionResult> GetTicketStatus(string ticketId, CancellationToken ct)
         => Ok(await lottery.GetTicketStatusAsync(User.RequireUserId(), ticketId, ct));
 
-    // POST /lottery/upgrade-to-creator — idempotent self-promotion (200).
-    [HttpPost("upgrade-to-creator")]
-    public async Task<IActionResult> UpgradeToCreator([FromBody] UpgradeToCreatorDto? dto, CancellationToken ct)
-    {
-        dto ??= new UpgradeToCreatorDto();
-        if (dto.SocialFollowers is < 0) throw new ValidationException("social_followers must not be less than 0");
-        return RawJson.Ok(await lottery.UpgradeToCreatorJsonAsync(
-            User.RequireUserId(), dto.SocialPlatform, dto.SocialHandle, dto.SocialFollowers, ct));
-    }
+    // NOTE: the free POST /lottery/upgrade-to-creator self-promotion was removed under the Creator
+    // Access policy — a regular user can no longer become a creator just by hosting. Creator status is
+    // granted only via an approved application (P3), an invite (P4), or an admin; the CreatorGuard
+    // (EnsureCreatorAsync) on every create endpoint below now blocks non-creators.
 
     // GET /lottery/creator/my-lotteries — creator-only (JWT + CreatorGuard).
     [HttpGet("creator/my-lotteries")]
@@ -282,14 +277,6 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
 
 /// <summary>Shape returned to clients: { id, name, slug, icon }.</summary>
 public sealed record LotteryCategory(Guid Id, string Name, string Slug, string? Icon);
-
-/// <summary>POST /lottery/upgrade-to-creator body — all optional, snake_case wire keys.</summary>
-public sealed class UpgradeToCreatorDto
-{
-    [JsonPropertyName("social_platform")] public string? SocialPlatform { get; set; }
-    [JsonPropertyName("social_handle")] public string? SocialHandle { get; set; }
-    [JsonPropertyName("social_followers")] public int? SocialFollowers { get; set; }
-}
 
 /// <summary>POST /lottery/:id/tickets body — optional referral code + how many tickets to buy (default 1).</summary>
 public sealed class BuyTicketDto

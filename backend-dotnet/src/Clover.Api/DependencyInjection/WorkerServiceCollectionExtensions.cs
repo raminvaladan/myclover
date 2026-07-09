@@ -51,7 +51,7 @@ public static class WorkerServiceCollectionExtensions
 
         // pgmq job handlers (resolved as IEnumerable<IJobHandler> by the consumer).
         services.AddScoped<IJobHandler, TicketPaymentHandler>();
-        services.AddScoped<IJobHandler, SubscriptionPaymentHandler>();
+        // SubscriptionPaymentHandler removed under the Creator Access policy (old USDT Pro purchase gone).
         services.AddScoped<IJobHandler, DrawJobHandler>();
         services.AddScoped<IJobHandler, RefundJobHandler>();
         services.AddScoped<IJobHandler, HealthcheckJobHandler>();

@@ -59,11 +59,10 @@ public class AuthedGetParityTests
             "/api/v1/messages/unread/count",
             // NB: GET /messages/:conversationId is excluded here — it needs a known conversation id AND
             // has a mark-as-read side effect (not idempotent across two sequential calls); cover in E2E.
-            // Phase-1 batch 4 (subscription DB-only authed reads):
-            "/api/v1/subscription/status",
-            "/api/v1/subscription/history",
-            // NB: purchase-status/:id excluded (needs a specific pending id); purchase-pro is a money
-            // mutation — both covered in Ramin's E2E, not the parity harness.
+            // NB: /subscription/* is intentionally excluded now — under the Creator Access policy the
+            // .NET /subscription/status response was reshaped for the new creator-plan quota (so it no
+            // longer matches the parked legacy NestJS shape), and the old Pro purchase/history endpoints
+            // were removed entirely.
         ];
 
         foreach (var path in paths)

@@ -49,7 +49,6 @@ export default function CreateLotteryPage() {
 
   const winnerCount = winners.length
   const totalPercent = winners.reduce((s, w) => s + (Number(w.percent) || 0), 0)
-  const isProLimit = error.includes('/pro')
   // Prize % must not increase down the ranks: place 1 ≥ place 2 ≥ … (mirrors the backend guard).
   const monotonicOk = winners.every((w, i) => i === 0 || (Number(w.percent) || 0) <= (Number(winners[i - 1].percent) || 0))
   // Native settlement symbol of the chosen chain — a target is set in this coin.
@@ -124,10 +123,8 @@ export default function CreateLotteryPage() {
     if (!title.trim()) { setError(t('errors.titleRequired')); return }
     setError(''); setLoading(true)
     try {
-      // Everyone can host — promote to creator before the first lottery.
-      // Backend is idempotent (no-op if already a creator/admin).
-      await apiCall('POST', '/lottery/upgrade-to-creator', {})
-
+      // Non-creators are blocked by the backend CreatorGuard (403). Becoming a creator now
+      // happens via an approved application (P3) or an invite (P4), not by hosting a lottery.
       const data = await apiCall('POST', '/lottery/creator/step1', {
         title: title.trim(),
         description: description.trim() || undefined,
@@ -249,20 +246,10 @@ export default function CreateLotteryPage() {
           ))}
         </div>
 
-        {/* ── error / pro-limit banner ── */}
+        {/* ── error banner ── */}
         {error && (
-          <div className="cl-banner" style={{
-            background: isProLimit ? 'rgba(199,146,38,0.08)' : 'rgba(192,73,47,0.08)',
-            border: `1px solid ${isProLimit ? 'rgba(199,146,38,0.32)' : 'rgba(192,73,47,0.28)'}`,
-          }}>
-            {isProLimit ? (
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-sm" style={{ color: 'var(--accent)' }}>{t('proLimit.reached')}</p>
-                <button onClick={() => router.push('/pro')} className="cl-pro-btn">{t('proLimit.getPro')}</button>
-              </div>
-            ) : (
-              <p className="text-sm" style={{ color: 'var(--error)' }}>{error}</p>
-            )}
+          <div className="cl-banner" style={{ background: 'rgba(192,73,47,0.08)', border: '1px solid rgba(192,73,47,0.28)' }}>
+            <p className="text-sm" style={{ color: 'var(--error)' }}>{error}</p>
           </div>
         )}
 
