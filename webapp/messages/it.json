@@ -986,5 +986,109 @@
     "yesterday": "Ieri",
     "custom": "Personalizzato",
     "noMatch": "Nessuna transazione corrisponde ai filtri"
+  },
+  "creatorAccess": {
+    "back": "Back",
+    "title": "Become a Creator",
+    "intro": {
+      "heading": "Host your own lotteries",
+      "body": "On MY CLOVER, creators host transparent, on-chain lotteries. To keep quality high, hosting is application-and-invite only — here's how to get access.",
+      "path1Title": "Apply with your audience",
+      "path1Body": "Run a channel or page with {count}+ real followers? Post a quick promo with your unique code and submit it for review.",
+      "path2Title": "Get invited",
+      "path2Body": "Established creators can invite you directly — for free, or via a paid invite.",
+      "path2Soon": "Soon",
+      "start": "Start my application"
+    },
+    "steps": {
+      "title": "How it works",
+      "s1": "Start your application to get a unique code and a ready-to-post caption.",
+      "s2": "Post the promo on your channel with the code in the caption, and keep it up for {days} days.",
+      "s3": "Submit the post link and a screenshot — an admin reviews it and grants access."
+    },
+    "paused": {
+      "title": "Applications are paused",
+      "body": "We're not taking new creator applications right now. Please check back soon."
+    },
+    "mediaKit": {
+      "title": "Your media kit",
+      "subtitle": "Post this on your channel, then come back to submit your proof.",
+      "codeLabel": "Your unique code",
+      "codeHint": "This code ties the post to your application. Keep it exactly as shown in your caption.",
+      "copy": "Copy",
+      "copied": "Copied!",
+      "captionLabel": "Ready-to-post caption",
+      "captionText": "🍀 I'm hosting lotteries on MY CLOVER — transparent, on-chain and provably fair. Come play! {site} · code: {code}",
+      "guidelinesTitle": "Before you submit",
+      "g1": "Post the promo publicly on the channel you're applying with.",
+      "g2": "Include your unique code in the caption, exactly as shown.",
+      "g3": "Keep the post up for at least {days} days.",
+      "g4": "Then submit the post link and a screenshot below.",
+      "downloadLogo": "Download logo"
+    },
+    "form": {
+      "title": "Submit your proof",
+      "platformLabel": "Where did you post?",
+      "platforms": {
+        "instagram": "Instagram",
+        "youtube": "YouTube",
+        "telegram": "Telegram",
+        "tiktok": "TikTok",
+        "x": "X (Twitter)",
+        "other": "Other"
+      },
+      "handleLabel": "Your handle",
+      "handlePlaceholder": "yourhandle",
+      "followersLabel": "Followers",
+      "followersPlaceholder": "e.g. 75000",
+      "urlLabel": "Channel or page link",
+      "urlPlaceholder": "https://…",
+      "postUrlLabel": "Promo post link",
+      "postUrlPlaceholder": "https://…",
+      "screenshotLabel": "Screenshot of your post",
+      "screenshotHint": "A clear screenshot showing the post with your code in the caption.",
+      "screenshotUploadClick": "Click to upload a screenshot",
+      "screenshotChange": "Choose a different image",
+      "avgLabel": "Average engagement (optional)",
+      "avgPlaceholder": "e.g. ~2k likes, 300 comments",
+      "descLabel": "Anything else? (optional)",
+      "descPlaceholder": "Tell us about your audience…",
+      "minFollowersNote": "Channels need at least {count} followers to qualify.",
+      "submit": "Submit application",
+      "submitting": "Submitting…",
+      "startOver": "Start over",
+      "errUrl": "Add the link to your channel or page.",
+      "errFollowers": "Enter your follower count.",
+      "errMinFollowers": "Your channel needs at least {count} followers to apply.",
+      "errPostUrl": "Add the link to your promo post.",
+      "errScreenshot": "Upload a screenshot of your post."
+    },
+    "status": {
+      "submittedTitle": "Application submitted",
+      "submittedBody": "Thanks! Your application is in the review queue. We'll notify you once it's been reviewed.",
+      "reviewNote": "Reviews are usually done within a few days. Keep your promo post up until then.",
+      "approvedTitle": "You're a Creator!",
+      "approvedBody": "Your application was approved. You can now host your own lotteries.",
+      "goCreate": "Create a lottery",
+      "rejectedTitle": "Not approved this time",
+      "rejectedBody": "Your last application wasn't approved. You're welcome to review the notes and apply again.",
+      "applyAgain": "Apply again",
+      "withdraw": "Withdraw application",
+      "withdrawing": "Withdrawing…"
+    },
+    "detail": {
+      "platform": "Platform",
+      "followers": "Followers",
+      "post": "Promo post",
+      "screenshot": "Screenshot",
+      "viewPost": "View ↗",
+      "viewScreenshot": "View ↗"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "uploadFailed": "Couldn't upload your screenshot. Please try again.",
+      "pickImage": "Please choose an image file.",
+      "imageSize": "Image must be up to 5 MB."
+    }
   }
 }

@@ -26,6 +26,7 @@ const I = {
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
   lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
   inbox: <><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
+  award: <><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></>,
 }
 
 const Svg = ({ children }: { children: React.ReactNode }) => (
@@ -40,6 +41,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Lotteries', icon: I.ticket, href: '/admin/lotteries', cap: 'lotteries.view' },
     { label: 'Draws', icon: I.dice, href: '/admin/draws', cap: 'lotteries.view' },
     { label: 'Comments', icon: I.chat, href: '/admin/comments', cap: 'comments.view' },
+    { label: 'Creators', icon: I.award, href: '/admin/creator-applications', cap: 'creators.view' },
   ] },
   { title: 'Communication', items: [
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
@@ -61,7 +63,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   ] },
 ]
 
-export default function AdminSidebar({ admin, access }: { admin: AdminUser; access: AccessSnapshot }) {
+export default function AdminSidebar({ admin, access, pendingApplications = 0 }: { admin: AdminUser; access: AccessSnapshot; pendingApplications?: number }) {
   const pathname = usePathname()
   const router = useRouter()
 
@@ -161,6 +163,9 @@ export default function AdminSidebar({ admin, access }: { admin: AdminUser; acce
                   )}
                   {it.href === '/admin/approvals' && pendingReqs > 0 && (
                     <span className="adm-badge lvl-warn">{pendingReqs}</span>
+                  )}
+                  {it.href === '/admin/creator-applications' && pendingApplications > 0 && (
+                    <span className="adm-badge lvl-info">{pendingApplications}</span>
                   )}
                 </a>
               ) : (

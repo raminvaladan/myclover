@@ -19,6 +19,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   onchain: 'On-chain',
   network: 'Network',
   security: 'Security',
+  creators: 'Creator applications',
 }
 const catLabel = (c: string) => CATEGORY_LABEL[c] ?? c
 

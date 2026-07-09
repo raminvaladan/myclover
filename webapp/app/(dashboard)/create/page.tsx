@@ -30,6 +30,9 @@ export default function CreateLotteryPage() {
   const [lotteryId, setLotteryId] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // Creator gate: only creators may host. Non-creators are sent to the Become-a-Creator hub
+  // instead of filling the wizard and hitting the backend CreatorGuard 403 at step 1.
+  const [checking, setChecking] = useState(true)
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -71,6 +74,17 @@ export default function CreateLotteryPage() {
     const digits = val.replace(/\D/g, '')
     setWinners(prev => prev.map((w, i) => i === index ? { ...w, percent: digits } : w))
   }
+
+  useEffect(() => {
+    // Gate on the caller's own role (read via RLS, like the dashboard). Not a creator → the hub.
+    const supabase = createClient()
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) { router.replace('/login'); return }
+      const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single()
+      if (profile?.role === 'creator' || profile?.role === 'admin') setChecking(false)
+      else router.replace('/become-creator')
+    })
+  }, [router])
 
   useEffect(() => {
     const supabase = createClient()
@@ -215,6 +229,15 @@ export default function CreateLotteryPage() {
 
   const stepLabels = [t('steps.basicInfo'), t('steps.configure'), t('steps.coverImage')]
   const step2Blocked = loading || totalPercent !== 100 || !monotonicOk
+
+  // Hold the wizard until the creator gate resolves (avoids a flash of the form before a redirect).
+  if (checking) {
+    return (
+      <div className="cl-root" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-primary)' }}>
+        <LottieIcon src="/lottie/loading_crypto.json" style={{ width: 84, height: 84 }} />
+      </div>
+    )
+  }
 
   return (
     <div className="cl-root" style={{ minHeight: '100vh', paddingBottom: 40, background: 'var(--bg-primary)' }}>

@@ -66,6 +66,16 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    key: 'creators',
+    label: 'Creators',
+    blurb: 'Creator applications and onboarding.',
+    viewCap: 'creators.view',
+    capabilities: [
+      { key: 'creators.view', label: 'View applications', description: 'Browse creator applications and their submitted proof.', approvable: false },
+      { key: 'creators.review', label: 'Review applications', description: 'Approve or reject creator applications — approving grants creator access.', approvable: true },
+    ],
+  },
+  {
     key: 'comments',
     label: 'Comments',
     blurb: 'Comment moderation and bans.',

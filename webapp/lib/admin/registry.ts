@@ -678,6 +678,94 @@ async function execDrawSaveSettings(p: { input: DrawSettingsInput }, actorId: st
   return { ok: true }
 }
 
+/* ════════════════════ creators — Path 1 review (creators.review) ════════════════════ */
+// Approving a creator application grants creator access (role → creator, provenance = application) and
+// notifies the applicant. The user to grant is RE-READ from the application row at run time — the queued
+// payload only carries the application id (+ the applicant id for the queue's target label). A second run
+// finds the application no longer 'submitted' and is a safe no-op with a clear message.
+
+async function execCreatorApprove(p: { applicationId: string; userId?: string; note?: string }, actorId: string): Promise<GateResult> {
+  if (!p.applicationId) return { ok: false, error: 'Missing application' }
+  const db = createAdminClient()
+  const { data: app } = await db
+    .from('creator_applications')
+    .select('id, user_id, status')
+    .eq('id', p.applicationId)
+    .single()
+  if (!app) return { ok: false, error: 'Application not found' }
+  if (app.status !== 'submitted') return { ok: false, error: `This application is already ${app.status}.` }
+
+  const now = new Date().toISOString()
+  const note = p.note?.trim() || null
+
+  // 1) mark the application approved (re-guard on 'submitted' against a concurrent decision)
+  const { error: aErr } = await db
+    .from('creator_applications')
+    .update({ status: 'approved', reviewed_by: actorId, reviewed_at: now, review_notes: note, updated_at: now })
+    .eq('id', app.id)
+    .eq('status', 'submitted')
+  if (aErr) return { ok: false, error: aErr.message }
+
+  // 2) grant creator access — never demote an admin; stamp creator_verified_at only if unset
+  const { data: cur } = await db.from('users').select('role, creator_verified_at').eq('id', app.user_id).single()
+  if (cur?.role !== 'admin') {
+    const patch: Record<string, unknown> = { role: 'creator', creator_source: 'application' }
+    if (cur && !cur.creator_verified_at) patch.creator_verified_at = now
+    const { error: uErr } = await db.from('users').update(patch).eq('id', app.user_id)
+    if (uErr) return { ok: false, error: uErr.message }
+  }
+
+  // 3) notify the applicant
+  await db.from('notifications').insert({
+    user_id: app.user_id,
+    type: 'creator_application_approved',
+    title: '🎉 You’re a Creator!',
+    body: 'Your creator application was approved. You can now host lotteries on MY CLOVER.',
+    data: { application_id: app.id },
+  })
+
+  await audit(actorId, 'creator.application_approve', 'user', app.user_id, { applicationId: app.id, note })
+  revalidatePath('/admin/creator-applications')
+  revalidatePath(`/admin/users/${app.user_id}`)
+  return { ok: true }
+}
+
+async function execCreatorReject(p: { applicationId: string; userId?: string; reason?: string }, actorId: string): Promise<GateResult> {
+  if (!p.applicationId) return { ok: false, error: 'Missing application' }
+  const reason = p.reason?.trim() || null
+  const db = createAdminClient()
+  const { data: app } = await db
+    .from('creator_applications')
+    .select('id, user_id, status')
+    .eq('id', p.applicationId)
+    .single()
+  if (!app) return { ok: false, error: 'Application not found' }
+  if (app.status !== 'submitted') return { ok: false, error: `This application is already ${app.status}.` }
+
+  const now = new Date().toISOString()
+  const { error } = await db
+    .from('creator_applications')
+    .update({ status: 'rejected', reviewed_by: actorId, reviewed_at: now, reject_reason: reason, updated_at: now })
+    .eq('id', app.id)
+    .eq('status', 'submitted')
+  if (error) return { ok: false, error: error.message }
+
+  await db.from('notifications').insert({
+    user_id: app.user_id,
+    type: 'creator_application_rejected',
+    title: 'Creator application update',
+    body: reason
+      ? `Your creator application wasn’t approved this time: ${reason}`
+      : 'Your creator application wasn’t approved this time. You’re welcome to apply again.',
+    data: { application_id: app.id },
+  })
+
+  await audit(actorId, 'creator.application_reject', 'user', app.user_id, { applicationId: app.id, reason })
+  revalidatePath('/admin/creator-applications')
+  revalidatePath(`/admin/users/${app.user_id}`)
+  return { ok: true }
+}
+
 /* ════════════════════════════ registry ════════════════════════════ */
 
 export const REGISTRY: Record<string, RegistryEntry> = {
@@ -904,6 +992,20 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'lotteries.draw_config',
     describe: () => `Update the provably-fair draw settings`,
     execute: execDrawSaveSettings,
+  },
+
+  /* ── creators (creators.review) ── */
+  'creator.approve_application': {
+    capability: 'creators.review',
+    describe: () => `Approve a creator application`,
+    target: (p) => ({ type: 'user', id: p.userId ?? null }),
+    execute: execCreatorApprove,
+  },
+  'creator.reject_application': {
+    capability: 'creators.review',
+    describe: () => `Reject a creator application`,
+    target: (p) => ({ type: 'user', id: p.userId ?? null }),
+    execute: execCreatorReject,
   },
 }
 

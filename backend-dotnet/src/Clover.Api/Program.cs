@@ -28,6 +28,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<QueueClient>();
 builder.Services.AddScoped<SubscriptionService>();
+builder.Services.AddScoped<CreatorAccessService>();
 builder.Services.AddScoped<LotteryWriteService>();
 builder.Services.AddScoped<AdminAccessService>();
 builder.Services.AddScoped<AlertsService>();

@@ -1,0 +1,534 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
+import LottieIcon from '@/components/LottieIcon'
+
+/* ── shapes returned by GET /api/creator/access ── */
+interface CreatorApplication {
+  id: string
+  status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'cancelled'
+  social_platform: string | null
+  social_handle: string | null
+  social_url: string | null
+  follower_count: number | null
+  avg_participation: string | null
+  post_url: string | null
+  screenshot_url: string | null
+  description: string | null
+  unique_code: string
+  code_expires_at: string
+  reject_reason: string | null
+  reviewed_at: string | null
+  submitted_at: string | null
+  created_at: string
+}
+interface AccessData {
+  is_creator: boolean
+  creator_source: string | null
+  intake: { mode?: string; min_followers?: number; weekly_approval_cap?: number }
+  config: { code_ttl_days?: number; must_stay_posted_days?: number }
+  application: CreatorApplication | null
+}
+
+const PLATFORMS = ['instagram', 'youtube', 'telegram', 'tiktok', 'x', 'other'] as const
+type Platform = (typeof PLATFORMS)[number]
+
+export default function BecomeCreatorPage() {
+  const router = useRouter()
+  const t = useTranslations('creatorAccess')
+
+  const [data, setData] = useState<AccessData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState<'code' | 'caption' | null>(null)
+
+  // submission form state
+  const [platform, setPlatform] = useState<Platform>('instagram')
+  const [handle, setHandle] = useState('')
+  const [socialUrl, setSocialUrl] = useState('')
+  const [followers, setFollowers] = useState('')
+  const [postUrl, setPostUrl] = useState('')
+  const [avgPart, setAvgPart] = useState('')
+  const [description, setDescription] = useState('')
+  const [shotFile, setShotFile] = useState<File | null>(null)
+  const [shotPreview, setShotPreview] = useState('')
+
+  const site = typeof window !== 'undefined' ? window.location.origin : 'https://myclover.win'
+
+  // Bootstrap fetch — returns the data (no setState) so the mount effect can drive state from a
+  // .then() callback (the pattern the create page uses; keeps setState out of the effect body).
+  const fetchAccess = useCallback(async (): Promise<AccessData> => {
+    const res = await fetch('/api/creator/access', { cache: 'no-store' })
+    const j = await res.json()
+    if (!res.ok) throw new Error((j as { message?: string }).message || t('errors.generic'))
+    return j as AccessData
+  }, [t])
+
+  useEffect(() => {
+    fetchAccess()
+      // creators don't belong here — send them to the create wizard
+      .then((j) => { if (j.is_creator) router.replace('/create'); else setData(j) })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false))
+  }, [fetchAccess, router])
+
+  const app = data?.application ?? null
+  const minFollowers = data?.intake?.min_followers ?? 50000
+  const mustStayDays = data?.config?.must_stay_posted_days ?? 7
+  const intakeOpen = (data?.intake?.mode ?? 'open') === 'open'
+  // A closed application (rejected / cancelled) means the user may start a fresh one.
+  const hasOpenApp = app?.status === 'draft' || app?.status === 'submitted'
+
+  const caption = t('mediaKit.captionText', { code: app?.unique_code ?? '', site })
+
+  const copy = async (kind: 'code' | 'caption', text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(kind)
+      setTimeout(() => setCopied(null), 1600)
+    } catch { /* clipboard blocked — no-op */ }
+  }
+
+  const api = async (path: string) => {
+    const res = await fetch(`/api/creator/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+    const j = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(j.message || t('errors.generic'))
+    return j
+  }
+
+  const startApplication = async () => {
+    setError(''); setBusy(true)
+    try {
+      const created = (await api('application/start')) as CreatorApplication
+      setData((d) => (d ? { ...d, application: created } : d))
+    } catch (e) { setError((e as Error).message) }
+    finally { setBusy(false) }
+  }
+
+  const startOver = async () => {
+    setError(''); setBusy(true)
+    try {
+      await api('application/cancel')
+      const created = (await api('application/start')) as CreatorApplication
+      resetForm()
+      setData((d) => (d ? { ...d, application: created } : d))
+    } catch (e) { setError((e as Error).message) }
+    finally { setBusy(false) }
+  }
+
+  const withdraw = async () => {
+    setError(''); setBusy(true)
+    try {
+      await api('application/cancel')
+      resetForm()
+      const j = await fetchAccess()
+      if (j.is_creator) { router.replace('/create'); return }
+      setData(j)
+    } catch (e) { setError((e as Error).message) }
+    finally { setBusy(false) }
+  }
+
+  const resetForm = () => {
+    setPlatform('instagram'); setHandle(''); setSocialUrl(''); setFollowers('')
+    setPostUrl(''); setAvgPart(''); setDescription(''); setShotFile(null); setShotPreview('')
+  }
+
+  const onPickShot = (file: File | null) => {
+    setError('')
+    if (!file) { setShotFile(null); setShotPreview(''); return }
+    if (!file.type.startsWith('image/')) { setError(t('errors.pickImage')); return }
+    if (file.size > 5 * 1024 * 1024) { setError(t('errors.imageSize')); return }
+    setShotFile(file)
+    setShotPreview(URL.createObjectURL(file))
+  }
+
+  const submit = async () => {
+    if (!socialUrl.trim()) { setError(t('form.errUrl')); return }
+    if (!followers || Number(followers) <= 0) { setError(t('form.errFollowers')); return }
+    if (Number(followers) < minFollowers) { setError(t('form.errMinFollowers', { count: minFollowers.toLocaleString() })); return }
+    if (!postUrl.trim()) { setError(t('form.errPostUrl')); return }
+    if (!shotFile) { setError(t('form.errScreenshot')); return }
+
+    setError(''); setBusy(true)
+    try {
+      // 1) upload the proof screenshot (service-role route) → public URL
+      const fd = new FormData()
+      fd.append('file', shotFile)
+      if (app?.id) fd.append('applicationId', app.id)
+      const upRes = await fetch('/api/creator-screenshot', { method: 'POST', body: fd })
+      const upJson = await upRes.json().catch(() => ({}))
+      if (!upRes.ok) throw new Error(upJson.error || t('errors.uploadFailed'))
+
+      // 2) submit the application
+      const res = await fetch('/api/creator/application/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          social_platform: platform,
+          social_handle: handle.trim() || undefined,
+          social_url: socialUrl.trim(),
+          follower_count: Number(followers),
+          avg_participation: avgPart.trim() || undefined,
+          post_url: postUrl.trim(),
+          screenshot_url: upJson.url,
+          description: description.trim() || undefined,
+        }),
+      })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j.message || t('errors.generic'))
+      setData((d) => (d ? { ...d, application: j as CreatorApplication } : d))
+    } catch (e) { setError((e as Error).message) }
+    finally { setBusy(false) }
+  }
+
+  /* ───────────────────────── render ───────────────────────── */
+
+  if (loading) {
+    return (
+      <div className="bc-root">
+        <div className="bc-loading"><LottieIcon src="/lottie/loading_crypto.json" style={{ width: 84, height: 84 }} /></div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="bc-root">
+      <div className="bc-header">
+        <button onClick={() => router.back()} className="bc-back">{t('back')}</button>
+        <h1 className="bc-title">{t('title')}</h1>
+      </div>
+
+      <div className="bc-wrap">
+        {error && (
+          <div className="bc-banner err"><p>{error}</p></div>
+        )}
+
+        {/* ══ INTRO — no open application ══ */}
+        {!hasOpenApp && (
+          <>
+            <div className="bc-hero">
+              <LottieIcon src="/lottie/diamond.json" style={{ width: 96, height: 96 }} />
+              <h2>{t('intro.heading')}</h2>
+              <p>{t('intro.body')}</p>
+            </div>
+
+            {/* rejected / cancelled banner from a previous try */}
+            {app?.status === 'rejected' && (
+              <div className="bc-card bc-status bad">
+                <h3>{t('status.rejectedTitle')}</h3>
+                <p>{t('status.rejectedBody')}</p>
+                {app.reject_reason && <div className="bc-reason">“{app.reject_reason}”</div>}
+              </div>
+            )}
+
+            {/* the two paths */}
+            <div className="bc-paths">
+              <div className="bc-path on">
+                <div className="bc-path-badge">1</div>
+                <h4>{t('intro.path1Title')}</h4>
+                <p>{t('intro.path1Body', { count: minFollowers.toLocaleString() })}</p>
+              </div>
+              <div className="bc-path soon">
+                <div className="bc-path-badge">2</div>
+                <h4>{t('intro.path2Title')}</h4>
+                <p>{t('intro.path2Body')}</p>
+                <span className="bc-soon">{t('intro.path2Soon')}</span>
+              </div>
+            </div>
+
+            {/* how it works */}
+            <div className="bc-card">
+              <h3 className="bc-card-h">{t('steps.title')}</h3>
+              <ol className="bc-steps">
+                <li><span>1</span>{t('steps.s1')}</li>
+                <li><span>2</span>{t('steps.s2', { days: mustStayDays })}</li>
+                <li><span>3</span>{t('steps.s3')}</li>
+              </ol>
+            </div>
+
+            {intakeOpen ? (
+              <button onClick={startApplication} disabled={busy} className="bc-btn-primary">
+                {busy ? t('form.submitting') : app?.status === 'rejected' ? t('status.applyAgain') : t('intro.start')}
+              </button>
+            ) : (
+              <div className="bc-card bc-status muted">
+                <h3>{t('paused.title')}</h3>
+                <p>{t('paused.body')}</p>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ══ DRAFT — media kit + submission form ══ */}
+        {app?.status === 'draft' && (
+          <>
+            {/* media kit */}
+            <div className="bc-card">
+              <div className="bc-card-head">
+                <h3 className="bc-card-h">{t('mediaKit.title')}</h3>
+                <p className="bc-card-sub">{t('mediaKit.subtitle')}</p>
+              </div>
+
+              <div className="bc-code-box">
+                <div className="bc-code-label">{t('mediaKit.codeLabel')}</div>
+                <div className="bc-code">{app.unique_code}</div>
+                <button className="bc-copy" onClick={() => copy('code', app.unique_code)}>
+                  {copied === 'code' ? t('mediaKit.copied') : t('mediaKit.copy')}
+                </button>
+              </div>
+              <p className="bc-code-hint">{t('mediaKit.codeHint')}</p>
+
+              <div className="bc-caption-box">
+                <div className="bc-caption-top">
+                  <span>{t('mediaKit.captionLabel')}</span>
+                  <button className="bc-copy sm" onClick={() => copy('caption', caption)}>
+                    {copied === 'caption' ? t('mediaKit.copied') : t('mediaKit.copy')}
+                  </button>
+                </div>
+                <p className="bc-caption-text">{caption}</p>
+              </div>
+
+              <div className="bc-guide">
+                <div className="bc-guide-h">{t('mediaKit.guidelinesTitle')}</div>
+                <ul>
+                  <li>{t('mediaKit.g1')}</li>
+                  <li>{t('mediaKit.g2')}</li>
+                  <li>{t('mediaKit.g3', { days: mustStayDays })}</li>
+                  <li>{t('mediaKit.g4')}</li>
+                </ul>
+                <a className="bc-download" href="/logo-green.png" download="myclover-logo.png">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                  {t('mediaKit.downloadLogo')}
+                </a>
+              </div>
+            </div>
+
+            {/* submission form */}
+            <div className="bc-card">
+              <h3 className="bc-card-h">{t('form.title')}</h3>
+
+              <div className="bc-field">
+                <label>{t('form.platformLabel')}</label>
+                <div className="bc-chips">
+                  {PLATFORMS.map((p) => (
+                    <button key={p} type="button" onClick={() => setPlatform(p)} className={`bc-chip ${platform === p ? 'on' : ''}`}>
+                      {t(`form.platforms.${p}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bc-grid2">
+                <div className="bc-field">
+                  <label>{t('form.handleLabel')}</label>
+                  <input className="bc-input" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder={t('form.handlePlaceholder')} />
+                </div>
+                <div className="bc-field">
+                  <label>{t('form.followersLabel')}</label>
+                  <input className="bc-input" value={followers} inputMode="numeric"
+                    onChange={(e) => setFollowers(e.target.value.replace(/\D/g, ''))} placeholder={t('form.followersPlaceholder')} />
+                </div>
+              </div>
+
+              <div className="bc-field">
+                <label>{t('form.urlLabel')}</label>
+                <input className="bc-input" value={socialUrl} onChange={(e) => setSocialUrl(e.target.value)} placeholder={t('form.urlPlaceholder')} />
+              </div>
+
+              <div className="bc-field">
+                <label>{t('form.postUrlLabel')}</label>
+                <input className="bc-input" value={postUrl} onChange={(e) => setPostUrl(e.target.value)} placeholder={t('form.postUrlPlaceholder')} />
+              </div>
+
+              {/* screenshot */}
+              <div className="bc-field">
+                <label>{t('form.screenshotLabel')}</label>
+                <p className="bc-hint">{t('form.screenshotHint')}</p>
+                <label htmlFor="bc-shot" className="bc-drop-label">
+                  <div className="bc-drop" style={{ borderColor: shotPreview ? 'var(--accent)' : 'var(--border)' }}>
+                    {shotPreview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={shotPreview} alt="" style={{ width: '100%', maxHeight: 260, objectFit: 'contain', display: 'block' }} />
+                    ) : (
+                      <div className="bc-drop-empty">
+                        <LottieIcon src="/lottie/upload_image.json" style={{ width: 76, height: 76 }} />
+                        <span>{t('form.screenshotUploadClick')}</span>
+                      </div>
+                    )}
+                  </div>
+                </label>
+                <input id="bc-shot" type="file" accept="image/png,image/jpeg,image/jpg,image/webp"
+                  style={{ display: 'none' }} onChange={(e) => onPickShot(e.target.files?.[0] ?? null)} />
+                {shotPreview && (
+                  <button className="bc-link-btn" onClick={() => onPickShot(null)}>{t('form.screenshotChange')}</button>
+                )}
+              </div>
+
+              <div className="bc-field">
+                <label>{t('form.avgLabel')}</label>
+                <input className="bc-input" value={avgPart} onChange={(e) => setAvgPart(e.target.value)} placeholder={t('form.avgPlaceholder')} />
+              </div>
+
+              <div className="bc-field">
+                <label>{t('form.descLabel')}</label>
+                <textarea className="bc-input" value={description} onChange={(e) => setDescription(e.target.value)}
+                  rows={3} placeholder={t('form.descPlaceholder')} style={{ resize: 'none' }} />
+              </div>
+
+              <p className="bc-min-note">{t('form.minFollowersNote', { count: minFollowers.toLocaleString() })}</p>
+
+              <button onClick={submit} disabled={busy} className="bc-btn-primary">
+                {busy ? t('form.submitting') : t('form.submit')}
+              </button>
+              <button onClick={startOver} disabled={busy} className="bc-link-btn center">{t('form.startOver')}</button>
+            </div>
+          </>
+        )}
+
+        {/* ══ SUBMITTED — under review ══ */}
+        {app?.status === 'submitted' && (
+          <div className="bc-card bc-status pending">
+            <div className="bc-status-ico"><LottieIcon src="/lottie/otp_Interaction.json" style={{ width: 92, height: 92 }} /></div>
+            <h3>{t('status.submittedTitle')}</h3>
+            <p>{t('status.submittedBody')}</p>
+
+            <div className="bc-summary">
+              <div><span>{t('detail.platform')}</span><b>{app.social_platform ? t(`form.platforms.${app.social_platform}`) : '—'}{app.social_handle ? ` · @${app.social_handle}` : ''}</b></div>
+              <div><span>{t('detail.followers')}</span><b>{(app.follower_count ?? 0).toLocaleString()}</b></div>
+              {app.post_url && <div><span>{t('detail.post')}</span><a href={app.post_url} target="_blank" rel="noopener noreferrer">{t('detail.viewPost')}</a></div>}
+              {app.screenshot_url && <div><span>{t('detail.screenshot')}</span><a href={app.screenshot_url} target="_blank" rel="noopener noreferrer">{t('detail.viewScreenshot')}</a></div>}
+            </div>
+
+            <div className="bc-note">{t('status.reviewNote')}</div>
+            <button onClick={withdraw} disabled={busy} className="bc-link-btn center danger">
+              {busy ? t('status.withdrawing') : t('status.withdraw')}
+            </button>
+          </div>
+        )}
+
+        {/* ══ APPROVED (brief window before the is_creator redirect) ══ */}
+        {app?.status === 'approved' && (
+          <div className="bc-card bc-status ok">
+            <div className="bc-status-ico"><LottieIcon src="/lottie/approve.json" style={{ width: 96, height: 96 }} /></div>
+            <h3>{t('status.approvedTitle')}</h3>
+            <p>{t('status.approvedBody')}</p>
+            <button onClick={() => router.push('/create')} className="bc-btn-primary">{t('status.goCreate')}</button>
+          </div>
+        )}
+      </div>
+
+      <style>{`
+        .bc-root { min-height: 100vh; background: var(--bg-primary); padding-bottom: 40px; }
+        .bc-loading { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
+        .bc-header {
+          position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+          padding: 12px 16px; background: rgba(246,244,237,.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
+        }
+        .bc-back { font-size: 13px; padding: 6px 12px; border-radius: 9px; cursor: pointer; background: rgba(0,0,0,.03); border: 1px solid var(--border); color: var(--text-secondary); transition: background .15s, color .15s; }
+        .bc-back:hover { background: var(--accent-glow); color: var(--accent); }
+        .bc-title { font-family: var(--font-cormorant), 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 600; color: var(--accent); letter-spacing: .01em; }
+        .bc-wrap { max-width: 620px; margin: 0 auto; padding: 22px 16px 8px; display: flex; flex-direction: column; gap: 18px; }
+
+        .bc-banner { border-radius: 14px; padding: 12px 16px; animation: bcIn .25s ease-out; }
+        .bc-banner.err { background: rgba(192,73,47,.08); border: 1px solid rgba(192,73,47,.28); }
+        .bc-banner.err p { color: var(--error); font-size: 13.5px; }
+
+        .bc-hero { text-align: center; padding: 8px 12px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .bc-hero h2 { font-family: var(--font-cormorant), serif; font-size: 1.7rem; font-weight: 600; color: var(--text-primary); }
+        .bc-hero p { font-size: 14px; line-height: 1.6; color: var(--text-secondary); max-width: 460px; }
+
+        .bc-paths { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .bc-path { position: relative; border-radius: 18px; border: 1.5px solid var(--border); background: var(--bg-card); padding: 18px 16px; display: flex; flex-direction: column; gap: 6px; }
+        .bc-path.on { border-color: transparent; box-shadow: 0 0 0 2px var(--accent-hover), 0 10px 26px rgba(28,63,42,.12); background: linear-gradient(180deg, rgba(46,107,80,.06), var(--bg-card)); }
+        .bc-path.soon { opacity: .82; }
+        .bc-path-badge { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .bc-path h4 { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+        .bc-path p { font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+        .bc-soon { position: absolute; top: 14px; right: 14px; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: var(--accent); background: var(--accent-glow); padding: 3px 8px; border-radius: 20px; }
+
+        .bc-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 6px 30px rgba(28,63,42,.05); animation: bcIn .3s cubic-bezier(.2,.7,.2,1); }
+        @keyframes bcIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+        .bc-card-head { display: flex; flex-direction: column; gap: 3px; }
+        .bc-card-h { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+        .bc-card-sub { font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
+
+        .bc-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+        .bc-steps li { display: flex; align-items: flex-start; gap: 12px; font-size: 13.5px; line-height: 1.55; color: var(--text-secondary); }
+        .bc-steps li span { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-glow); color: var(--accent); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+
+        /* media kit */
+        .bc-code-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(28,63,42,.05), rgba(46,107,80,.03)); border: 1px dashed var(--accent-hover); }
+        .bc-code-label { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+        .bc-code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 22px; font-weight: 800; letter-spacing: .06em; color: var(--accent); flex: 1; min-width: 140px; }
+        .bc-copy { padding: 8px 16px; border-radius: 10px; border: none; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: transform .12s, opacity .15s; }
+        .bc-copy.sm { padding: 5px 12px; font-size: 11.5px; }
+        .bc-copy:hover { transform: translateY(-1px); }
+        .bc-code-hint { font-size: 12px; line-height: 1.5; color: var(--text-secondary); margin-top: -4px; }
+
+        .bc-caption-box { border-radius: 14px; border: 1px solid var(--border); background: rgba(0,0,0,.015); overflow: hidden; }
+        .bc-caption-top { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+        .bc-caption-text { padding: 12px; font-size: 13px; line-height: 1.6; color: var(--text-primary); white-space: pre-wrap; word-break: break-word; }
+
+        .bc-guide { border-radius: 14px; padding: 14px 16px; background: rgba(46,107,80,.045); border: 1px solid rgba(46,107,80,.12); }
+        .bc-guide-h { font-size: 12.5px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+        .bc-guide ul { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+        .bc-guide li { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+        .bc-download { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--accent); text-decoration: none; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--accent-hover); background: var(--bg-card); transition: background .15s; }
+        .bc-download:hover { background: var(--accent-glow); }
+
+        /* form */
+        .bc-field { display: flex; flex-direction: column; gap: 7px; }
+        .bc-field > label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+        .bc-input { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary); border-radius: 12px; padding: 11px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color .18s, box-shadow .18s; }
+        .bc-input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .bc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .bc-hint { font-size: 11.5px; line-height: 1.5; color: var(--text-secondary); margin-top: -2px; }
+        .bc-min-note { font-size: 11.5px; color: var(--text-secondary); text-align: center; }
+
+        .bc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .bc-chip { padding: 8px 14px; border-radius: 11px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+        .bc-chip:hover { border-color: var(--accent-hover); }
+        .bc-chip.on { border-color: transparent; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; box-shadow: 0 4px 14px rgba(28,63,42,.2); }
+
+        .bc-drop-label { display: block; cursor: pointer; }
+        .bc-drop { border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; border: 2px dashed var(--border); background: rgba(0,0,0,.02); min-height: 150px; transition: border-color .2s, background .2s; }
+        .bc-drop:hover { background: var(--accent-glow); border-color: var(--accent-hover); }
+        .bc-drop-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 24px; }
+        .bc-drop-empty span { font-size: 13px; font-weight: 500; color: var(--text-primary); }
+
+        .bc-link-btn { background: none; border: none; color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 4px; align-self: flex-start; }
+        .bc-link-btn.center { align-self: center; }
+        .bc-link-btn.danger { color: var(--error); }
+        .bc-link-btn:hover { text-decoration: underline; }
+
+        /* status cards */
+        .bc-status { text-align: center; align-items: center; }
+        .bc-status h3 { font-family: var(--font-cormorant), serif; font-size: 1.5rem; font-weight: 600; color: var(--text-primary); }
+        .bc-status p { font-size: 13.5px; line-height: 1.6; color: var(--text-secondary); max-width: 440px; }
+        .bc-status.bad h3 { color: var(--error); }
+        .bc-status-ico { display: flex; justify-content: center; }
+        .bc-reason { font-size: 13px; font-style: italic; color: var(--text-primary); background: rgba(192,73,47,.06); border: 1px solid rgba(192,73,47,.2); border-radius: 12px; padding: 10px 14px; }
+        .bc-note { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); background: rgba(46,107,80,.05); border: 1px solid rgba(46,107,80,.12); border-radius: 12px; padding: 10px 14px; }
+
+        .bc-summary { width: 100%; display: flex; flex-direction: column; gap: 1px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
+        .bc-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; background: var(--bg-card); font-size: 13px; }
+        .bc-summary > div span { color: var(--text-secondary); }
+        .bc-summary > div b { color: var(--text-primary); font-weight: 700; }
+        .bc-summary > div a { color: var(--accent); font-weight: 600; text-decoration: none; }
+        .bc-summary > div a:hover { text-decoration: underline; }
+
+        /* primary button (shared with create page look) */
+        .bc-btn-primary { position: relative; overflow: hidden; width: 100%; padding: 13px; border-radius: 14px; border: none; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(28,63,42,.24); transition: transform .14s, box-shadow .18s, opacity .18s; }
+        .bc-btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(28,63,42,.3); }
+        .bc-btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+
+        @media (max-width: 480px) {
+          .bc-paths, .bc-grid2 { grid-template-columns: 1fr; }
+        }
+      `}</style>
+    </div>
+  )
+}
