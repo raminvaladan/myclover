@@ -11,6 +11,10 @@ import ProBadge from './ProBadge'
 import { proIdSet } from '@/lib/pro'
 
 const LOTTIE_MESSAGE = '/lottie/message.json'
+const LOTTIE_EMPTY = '/lottie/comments.json' // brand-recoloured; see scripts/recolor-lottie.mjs
+
+/** Mirrors the server-side body limit. */
+const MAX_LEN = 1000
 
 interface CommentUser {
   username: string
@@ -50,7 +54,7 @@ function AuthorName({ user }: { user?: CommentUser }) {
 }
 
 function CommentItem({
-  comment, currentUserId, lotteryCreatorId, lotteryId, onDelete, onReply, replyingTo, setReplyingTo, proSet,
+  comment, currentUserId, lotteryCreatorId, lotteryId, onDelete, onReply, replyingTo, setReplyingTo, proSet, isLast,
 }: {
   comment: Comment
   currentUserId: string | null
@@ -61,6 +65,7 @@ function CommentItem({
   replyingTo: string | null
   setReplyingTo: (id: string | null) => void
   proSet: Set<string>
+  isLast: boolean
 }) {
   const t = useTranslations('comments')
   const tc = useTranslations('common')
@@ -96,16 +101,24 @@ function CommentItem({
     }
   }
 
+  const isAuthor = comment.user_id === lotteryCreatorId
+
   return (
-    <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '16px', marginBottom: '16px' }}>
-      {/* کامنت اصلی */}
+    <div style={{ borderBottom: isLast ? 'none' : '1px solid var(--border)', paddingBottom: 16, marginBottom: 16 }}>
+      {/* top-level comment */}
       <div className="flex gap-3">
-        <Avatar src={comment.users?.avatar_url} name={comment.users?.username} size={32} />
+        <Avatar src={comment.users?.avatar_url} name={comment.users?.username} size={34} />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <AuthorName user={comment.users} />
             {proSet.has(comment.user_id) && <ProBadge size={13} />}
-            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+            {isAuthor && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
+                style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.22)' }}>
+                {t('host')}
+              </span>
+            )}
+            <span className="text-xs" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
               {timeAgo(comment.created_at)}
             </span>
           </div>
@@ -115,15 +128,15 @@ function CommentItem({
           <div className="flex items-center gap-3 mt-2">
             {currentUserId && (
               <button onClick={() => setReplyingTo(isReplying ? null : comment.id)}
-                className="text-xs transition-colors"
-                style={{ color: isReplying ? 'var(--accent)' : 'var(--text-secondary)' }}>
+                className="text-xs font-medium transition-colors hover:underline"
+                style={{ color: isReplying ? 'var(--accent)' : 'var(--text-secondary)', cursor: 'pointer' }}>
                 {isReplying ? tc('cancel') : t('reply')}
               </button>
             )}
             {(currentUserId === comment.user_id || currentUserId === lotteryCreatorId) && (
               <button onClick={() => onDelete(comment.id)}
-                className="text-xs transition-colors"
-                style={{ color: 'var(--error, #ef4444)' }}>
+                className="text-xs font-medium transition-colors hover:underline"
+                style={{ color: 'var(--error, #ef4444)', cursor: 'pointer' }}>
                 {tc('delete')}
               </button>
             )}
@@ -138,7 +151,7 @@ function CommentItem({
                 onChange={e => setReplyBody(e.target.value)}
                 placeholder={t('replyPlaceholder')}
                 rows={2}
-                maxLength={1000}
+                maxLength={MAX_LEN}
                 className="flex-1 text-sm rounded-xl px-3 py-2 resize-none outline-none"
                 style={{
                   background: 'var(--bg-input)',
@@ -165,17 +178,23 @@ function CommentItem({
         </div>
       </div>
 
-      {/* Replies */}
+      {/* Replies — threaded under a hairline rail so the nesting reads at a glance */}
       {comment.replies?.length > 0 && (
-        <div className="mt-3 ml-11 space-y-3">
+        <div className="mt-3 space-y-3" style={{ marginLeft: 17, paddingLeft: 24, borderLeft: '1px solid var(--border)' }}>
           {comment.replies.map(reply => (
             <div key={reply.id} className="flex gap-3">
-              <Avatar src={reply.users?.avatar_url} name={reply.users?.username} size={32} />
+              <Avatar src={reply.users?.avatar_url} name={reply.users?.username} size={28} />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
                   <AuthorName user={reply.users} />
                   {proSet.has(reply.user_id) && <ProBadge size={12} />}
-                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  {reply.user_id === lotteryCreatorId && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
+                      style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.22)' }}>
+                      {t('host')}
+                    </span>
+                  )}
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
                     {timeAgo(reply.created_at)}
                   </span>
                 </div>
@@ -184,8 +203,8 @@ function CommentItem({
                 </p>
                 {(currentUserId === reply.user_id || currentUserId === lotteryCreatorId) && (
                   <button onClick={() => onDelete(reply.id)}
-                    className="text-xs mt-1 transition-colors"
-                    style={{ color: 'var(--error, #ef4444)' }}>
+                    className="text-xs mt-1 font-medium transition-colors hover:underline"
+                    style={{ color: 'var(--error, #ef4444)', cursor: 'pointer' }}>
                     {tc('delete')}
                   </button>
                 )}
@@ -209,8 +228,10 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
   const [currentUserId, setCurrentUserId] = useState<string | null>(initialUserId || null)
   const [me, setMe] = useState<{ username: string; display_name: string | null; avatar_url: string | null } | null>(null)
   const [proSet, setProSet] = useState<Set<string>>(new Set())
+  const [composerFocused, setComposerFocused] = useState(false)
 
   const canComment = !['draft'].includes(lotteryStatus)
+  const nearLimit = newComment.length > MAX_LEN * 0.9
 
   // فقط اگه initialUserId نداشتیم از supabase بگیر
   useEffect(() => {
@@ -306,46 +327,53 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
         <div className="flex-1 h-px" style={{ background: 'linear-gradient(90deg, var(--border), transparent)' }} />
       </div>
 
-      {/* Input box */}
+      {/* Composer — the whole box takes the focus ring, not just the textarea */}
       {currentUserId && canComment ? (
         <div className="flex gap-3 mb-6">
-          <Avatar src={me?.avatar_url} name={me?.username} size={32} />
-          <div className="flex-1">
-            <textarea
-              value={newComment}
-              onChange={e => setNewComment(e.target.value)}
-              placeholder={t('placeholder')}
-              rows={3}
-              maxLength={1000}
-              className="w-full text-sm rounded-xl px-4 py-3 resize-none outline-none transition-all"
+          <Avatar src={me?.avatar_url} name={me?.username} size={34} />
+          <div className="flex-1 min-w-0">
+            <div
+              className="rounded-2xl transition-all"
               style={{
                 background: 'var(--bg-input)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
+                border: `1px solid ${composerFocused ? 'var(--border-focus)' : 'var(--border)'}`,
+                boxShadow: composerFocused ? '0 0 0 3px var(--accent-glow)' : 'none',
               }}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit() } }}
-            />
+            >
+              <textarea
+                value={newComment}
+                onChange={e => setNewComment(e.target.value)}
+                onFocus={() => setComposerFocused(true)}
+                onBlur={() => setComposerFocused(false)}
+                placeholder={t('placeholder')}
+                rows={3}
+                maxLength={MAX_LEN}
+                className="w-full text-sm px-4 pt-3 pb-1 resize-none outline-none bg-transparent"
+                style={{ color: 'var(--text-primary)' }}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit() } }}
+              />
+              <div className="flex items-center justify-between gap-3 px-3 pb-3 pt-1">
+                <span className="text-xs tabular-nums" style={{ color: nearLimit ? 'var(--gold)' : 'var(--text-secondary)', opacity: nearLimit ? 1 : 0.75 }}>
+                  {newComment.length}/{MAX_LEN}
+                </span>
+                <button
+                  onClick={handleSubmit}
+                  disabled={submitting || !newComment.trim()}
+                  className="px-5 py-2 rounded-xl text-sm font-semibold transition-all"
+                  style={{
+                    background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)',
+                    color: '#fff',
+                    opacity: submitting || !newComment.trim() ? 0.45 : 1,
+                    boxShadow: submitting || !newComment.trim() ? 'none' : '0 4px 14px rgba(28,63,42,0.25)',
+                    cursor: submitting || !newComment.trim() ? 'not-allowed' : 'pointer',
+                  }}>
+                  {submitting ? t('posting') : t('post')}
+                </button>
+              </div>
+            </div>
             {error && (
               <p className="text-xs mt-2" style={{ color: 'var(--error, #ef4444)' }}>{error}</p>
             )}
-            <div className="flex items-center justify-between mt-2">
-              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                {newComment.length}/1000
-              </span>
-              <button
-                onClick={handleSubmit}
-                disabled={submitting || !newComment.trim()}
-                className="px-5 py-2 rounded-xl text-sm font-semibold transition-all"
-                style={{
-                  background: 'linear-gradient(135deg, #1C3F2A, #2E6B50)',
-                  color: '#fff',
-                  opacity: submitting || !newComment.trim() ? 0.45 : 1,
-                  boxShadow: submitting || !newComment.trim() ? 'none' : '0 4px 14px rgba(28,63,42,0.25)',
-                  cursor: submitting || !newComment.trim() ? 'not-allowed' : 'pointer',
-                }}>
-                {submitting ? t('posting') : t('post')}
-              </button>
-            </div>
           </div>
         </div>
       ) : !currentUserId ? (
@@ -357,19 +385,27 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
 
       {/* List */}
       {loading ? (
-        <div className="text-center py-8" style={{ color: 'var(--text-secondary)' }}>
-          <div className="text-2xl mb-2">💬</div>
-          <p className="text-sm">{t('loading')}</p>
+        <div>
+          {[0, 1, 2].map(i => (
+            <div key={i} className="flex gap-3" style={{ paddingBottom: 16, marginBottom: 16, borderBottom: i < 2 ? '1px solid var(--border)' : 'none' }}>
+              <div className="rounded-full animate-pulse flex-shrink-0" style={{ width: 34, height: 34, background: 'var(--bg-input)' }} />
+              <div className="flex-1 min-w-0">
+                <div className="rounded animate-pulse" style={{ height: 11, width: '34%', background: 'var(--bg-input)' }} />
+                <div className="rounded animate-pulse mt-2.5" style={{ height: 9, width: '88%', background: 'var(--bg-input)', opacity: 0.7 }} />
+                <div className="rounded animate-pulse mt-1.5" style={{ height: 9, width: '56%', background: 'var(--bg-input)', opacity: 0.7 }} />
+              </div>
+            </div>
+          ))}
         </div>
       ) : comments.length === 0 ? (
-        <div className="text-center py-10">
-          <LottieIcon src={LOTTIE_MESSAGE} style={{ width: 84, height: 84, margin: '0 auto 10px' }} />
-          <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{t('empty')}</p>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('emptySub')}</p>
+        <div className="flex flex-col items-center text-center py-6">
+          <LottieIcon src={LOTTIE_EMPTY} style={{ width: 96, height: 96 }} />
+          <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)', marginTop: 2 }}>{t('empty')}</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{t('emptySub')}</p>
         </div>
       ) : (
         <div>
-          {comments.map(comment => (
+          {comments.map((comment, i) => (
             <CommentItem
               key={comment.id}
               comment={comment}
@@ -381,6 +417,7 @@ export default function LotteryComments({ lotteryId, lotteryStatus, lotteryCreat
               replyingTo={replyingTo}
               setReplyingTo={setReplyingTo}
               proSet={proSet}
+              isLast={i === comments.length - 1}
             />
           ))}
         </div>

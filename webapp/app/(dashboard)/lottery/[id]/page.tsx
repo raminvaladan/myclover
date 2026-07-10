@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
 import BuyTicketModal from '@/components/lottery/BuyTicketModal'
+import OnChainTransactions from '@/components/lottery/OnChainTransactions'
 import LottieIcon from '@/components/LottieIcon'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
@@ -24,7 +25,12 @@ const LOTTIE_BUY = '/lottie/buy_ticket.json'
 const LOTTIE_COINS = '/lottie/coinsbox.json'
 const LOTTIE_PREMIUM = '/lottie/Premium.json'
 const LOTTIE_PREMIUM1 = '/lottie/premium1.json'
-const LOTTIE_REWARDS = '/lottie/rewards.json'
+const LOTTIE_WALLET = '/lottie/wallet_glass.json' // brand-recoloured; see scripts/recolor-lottie.mjs
+const LOTTIE_SETTLE = '/lottie/settle.json'
+
+/** Statuses where the pool is FROZEN: the draw runs on `total_collected` as of the
+ *  seal, and the wallet drains on payout — so the live balance must not be used. */
+const SETTLED_STATUSES = new Set(['sealed', 'drawing', 'completed'])
 
 // rank medallion — the brand clover (logo-black) used as an alpha mask so it
 // takes a per-rank metallic gradient: gold · silver · copper · green (4th+).
@@ -81,6 +87,7 @@ interface Lottery {
   views: number
   network?: string
   token?: string
+  drawn_at?: string | null
 }
 
 interface OnChainTx {
@@ -158,13 +165,15 @@ function UsdAmount({ n, size = 14, bold = true }: { n: number; size?: number; bo
 }
 
 // Prize pool / collected / balances / on-chain amounts settle in the chain's NATIVE coin.
-function NativeAmount({ n, symbol, size = 14, bold = true }: { n: number; symbol: string; size?: number; bold?: boolean }) {
+// `symbolColor` exists because --text-secondary is a light-surface ink; on the dark
+// forest cards (final draw amount, winners) it drops to ~1.7:1 and vanishes.
+function NativeAmount({ n, symbol, size = 14, bold = true, symbolColor = 'var(--text-secondary)' }: { n: number; symbol: string; size?: number; bold?: boolean; symbolColor?: string }) {
   return (
     <span className="inline-flex items-center gap-1 tabular-nums" style={{ fontSize: size, fontWeight: bold ? 700 : 500 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={NATIVE_ICON} alt="" width={size + 2} height={size + 2} style={{ display: 'block' }} />
       {n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-      <span style={{ fontSize: Math.max(9, size - 4), fontWeight: 500, color: 'var(--text-secondary)' }}>{symbol}</span>
+      <span style={{ fontSize: Math.max(9, size - 4), fontWeight: 500, color: symbolColor }}>{symbol}</span>
     </span>
   )
 }
@@ -303,8 +312,6 @@ export default function LotteryDetailPage() {
 
   const fmt = (sun: number) => (sun / 1_000_000).toFixed(2)
   const shortAddr = (a: string) => a ? `${a.slice(0, 10)}...${a.slice(-8)}` : '—'
-  const shortHash = (h: string) => h ? `${h.slice(0, 8)}...${h.slice(-6)}` : '—'
-  const fmtDate = (ts: number) => new Date(ts).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
   const fmtFull = (iso: string) => iso
     ? new Date(iso).toLocaleString(intlLocale, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
     : '—'
@@ -333,7 +340,15 @@ export default function LotteryDetailPage() {
   const txs = Array.isArray(walletData?.transactions) ? walletData.transactions : []
   const chainNet = networkFromDbValue(walletData?.network)
   const participants = typeof walletData?.unique_participants === 'number' ? walletData.unique_participants : null
-  const collected = nativeBal != null ? nativeBal : lottery ? lottery.total_collected / 1_000_000 : 0
+
+  // The figure the draw runs on. While the lottery is OPEN the live on-chain balance
+  // is the honest number (it also catches coin sent straight to the wallet). Once it
+  // seals, the backend freezes `total_collected` and the draw settles on THAT — and
+  // payouts then drain the wallet to ~0. Reading the live balance after the draw is
+  // what made a finished lottery report a 0.00 pool and 0.00 prizes.
+  const isSettled = lottery ? SETTLED_STATUSES.has(lottery.status) : false
+  const dbCollected = lottery ? lottery.total_collected / 1_000_000 : 0
+  const collected = isSettled ? dbCollected : nativeBal != null ? nativeBal : dbCollected
   const prizePool = lottery ? collected * (lottery.winners_percent / 100) : 0
   const platformCut = lottery ? collected * (lottery.platform_fee_percent / 100) : 0
   const creatorCut = lottery ? collected * (lottery.creator_fee_percent / 100) : 0
@@ -493,6 +508,41 @@ export default function LotteryDetailPage() {
                     </div>
                   )}
                 </div>
+
+                {/* ── FINAL DRAW AMOUNT ──
+                    The pool the draw was settled on, frozen at seal. Shown for both
+                    lottery types (time- and target-based) the moment the lottery seals,
+                    so anyone can see the figure this draw actually ran on. */}
+                {isSettled && (
+                  <div className="rounded-2xl mt-4 px-4 py-4 relative overflow-hidden"
+                    style={{
+                      background: 'linear-gradient(140deg,#1C3F2A 0%,#16361F 60%,#102b19 100%)',
+                      border: '1px solid rgba(232,197,120,0.3)',
+                      boxShadow: '0 14px 36px -18px rgba(0,0,0,0.5)',
+                    }}>
+                    <div className="absolute pointer-events-none" aria-hidden
+                      style={{ top: 0, right: 0, width: 190, height: 190, background: 'radial-gradient(circle, rgba(232,197,120,0.16) 0%, transparent 68%)', transform: 'translate(30%,-38%)' }} />
+                    <div className="relative z-10">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <LottieIcon src={LOTTIE_SETTLE} style={{ width: 30, height: 30, flexShrink: 0 }} />
+                        <p className="text-xs font-semibold" style={{ color: 'var(--gold-lite)', letterSpacing: 1, textTransform: 'uppercase' }}>
+                          {t('finalDrawAmount')}
+                        </p>
+                        <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold uppercase flex-shrink-0"
+                          style={{ background: 'rgba(232,197,120,0.14)', border: '1px solid rgba(232,197,120,0.34)', color: 'var(--gold-lite)', letterSpacing: 0.8 }}>
+                          {t('final')}
+                        </span>
+                      </div>
+                      <div style={{ color: '#fff' }}>
+                        <NativeAmount n={collected} symbol={nativeSymbol} size={32} symbolColor="rgba(255,255,255,0.55)" />
+                      </div>
+                      <p className="text-xs mt-1.5" style={{ color: 'rgba(255,255,255,0.55)', lineHeight: 1.5 }}>
+                        {lottery.drawn_at ? `${t('drawnOn', { date: fmtFull(lottery.drawn_at) })} · ` : ''}
+                        {t('finalDrawNote')}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {/* prize pool spotlight */}
                 <div className="rounded-2xl mt-4 px-4 py-4 relative overflow-hidden"
@@ -723,7 +773,7 @@ export default function LotteryDetailPage() {
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
-                      <LottieIcon src={LOTTIE_REWARDS} style={{ width: 56, height: 56, flexShrink: 0 }} />
+                      <LottieIcon src={LOTTIE_WALLET} style={{ width: 56, height: 56, flexShrink: 0 }} />
                       <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('walletOnChain')}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -786,8 +836,16 @@ export default function LotteryDetailPage() {
               <LottieIcon src={LOTTIE_PREMIUM1} style={{ width: 46, height: 46, flexShrink: 0 }} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold" style={{ color: 'var(--gold-lite)', letterSpacing: '0.18em' }}>{t('winnersTitle')}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                <p className="text-xs mt-0.5 flex items-center gap-1.5 flex-wrap" style={{ color: 'rgba(255,255,255,0.5)' }}>
                   {t('verifiedWinners', { count: winners.length })}
+                  <span aria-hidden>·</span>
+                  {/* echo the settled figure here too — this card is where people land */}
+                  <span style={{ color: 'rgba(255,255,255,0.78)' }}>
+                    {t('drawnOnAmount')}&nbsp;
+                    <span className="font-bold tabular-nums" style={{ color: 'var(--gold-lite)' }}>
+                      {collected.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {nativeSymbol}
+                    </span>
+                  </span>
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full font-medium flex-shrink-0"
@@ -875,95 +933,15 @@ export default function LotteryDetailPage() {
           </div>
         )}
 
-        {/* On-Chain Transactions */}
-        <div className="rounded-2xl overflow-hidden mt-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-            <div className="flex items-center gap-2.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/order_history.png" alt="" width={24} height={24} style={{ display: 'block', flexShrink: 0 }} />
-              <div>
-                <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: 0.5 }}>{t('onChainTx')}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{t('onChainTxSub')}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {walletLoading
-                ? <div className="w-3 h-3 rounded-full border border-t-transparent animate-spin" style={{ borderColor: 'var(--text-secondary)', borderTopColor: 'transparent' }} />
-                : <><div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
-                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('blockchain')}</span></>
-              }
-            </div>
-          </div>
-
-          {txs.length === 0 ? (
-            <div className="py-10 text-center">
-              <p className="text-2xl mb-2">🔗</p>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                {walletLoading ? t('loadingChain') : t('noTx')}
-              </p>
-            </div>
-          ) : (
-            txs.map((tx, i) => (
-              <a key={tx.tx_hash}
-                href={explorerTxUrl(tx.tx_hash, chainNet)}
-                target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
-                style={{ borderBottom: i < txs.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
-                {tx.is_platform_user ? (
-                  <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_username} size={36} />
-                ) : tx.counterparty_label ? (
-                  <Avatar name={tx.counterparty_label} size={36} />
-                ) : (
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold"
-                    style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>?</div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    {tx.is_platform_user && tx.counterparty_username ? (
-                      <span role="link" tabIndex={0}
-                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) }}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); router.push(`/u/${tx.counterparty_username}`) } }}
-                        className="text-sm font-medium hover:underline" style={{ cursor: 'pointer' }}
-                        title={t('viewProfile', { username: tx.counterparty_username ?? '' })}>{tx.counterparty_display_name || `@${tx.counterparty_username}`}</span>
-                    ) : tx.counterparty_label ? (
-                      <span className="flex items-center gap-1.5 text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                        {tx.counterparty_label}
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
-                          style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.25)' }}>
-                          {t('platformBadge')}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('unknown')}</span>
-                    )}
-                    {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
-                    <span className="text-xs px-1.5 py-0.5 rounded-md"
-                      style={{ background: tx.direction === 'in' ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)', color: tx.direction === 'in' ? 'var(--success)' : 'var(--error)' }}>
-                      {tx.direction === 'in' ? t('received') : t('sent')}
-                    </span>
-                  </div>
-                  <p className="text-xs font-mono flex items-center gap-1" style={{ color: 'var(--accent)', opacity: 0.85 }}>
-                    {shortHash(tx.tx_hash)}
-                    <span aria-hidden style={{ fontSize: 11 }}>↗</span>
-                  </p>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    {fmtDate(tx.timestamp)}
-                  </p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <div className="flex items-center gap-1 justify-end">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/icons/tron.png" alt="" width={15} height={15} style={{ display: 'block' }} />
-                    <p className="text-sm font-bold" style={{ color: tx.direction === 'in' ? 'var(--success)' : 'var(--error)' }}>
-                      {tx.direction === 'in' ? '+' : '-'}{tx.amount_native.toFixed(2)}
-                    </p>
-                  </div>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{nativeSymbol}</p>
-                </div>
-              </a>
-            ))
-          )}
-        </div>
+        {/* On-Chain Transactions — the lottery wallet ledger, straight from the chain */}
+        <OnChainTransactions
+          className="mt-5"
+          txs={txs}
+          loading={walletLoading}
+          symbol={nativeSymbol}
+          network={chainNet}
+          proNames={proNames}
+        />
       </div>
 
       {/* Comments */}
