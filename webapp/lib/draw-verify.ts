@@ -19,6 +19,12 @@
  * its weights against the current settings. Everything is EXACT integer math (BigInt) + SHA-256 / HMAC-256
  * only — the same primitives the server used — so there is no floating-point drift.
  *
+ * These four checks prove the OUTPUT follows from the committed inputs. They cannot prove the entry set the
+ * participants hash commits to was itself honest — a server could have committed to a doctored line. That is
+ * what the bundle's `payments` are for: each entry names the on-chain transaction that bought its ticket, so
+ * the line can be reconciled against the chain. Confirming those transactions needs a chain RPC, so it is not
+ * one of the checks below; the /verify page links each one out to the block explorer instead.
+ *
  * Runs in the browser and in Node (both expose Web Crypto at globalThis.crypto.subtle).
  */
 
@@ -30,6 +36,17 @@ export interface VerifyBundleEntry {
   ticket_code: string | null
   points: number
   weight: string // integer as text
+  /** The public purchase transaction that bought this ticket. Tickets bought together share one hash. */
+  tx_hash?: string | null
+  payer_address?: string | null
+}
+/** One on-chain purchase transaction, and how many entries it paid for. */
+export interface VerifyBundlePayment {
+  tx_hash: string
+  network: string | null
+  from_address: string | null
+  amount: string // native smallest-units, as text
+  ticket_count: number
 }
 export interface VerifyBundleTranscript {
   place: number
@@ -60,6 +77,9 @@ export interface VerifyBundle {
     user_weight_cap_percent: number
   }
   entries?: VerifyBundleEntry[]
+  /** The purchase transactions behind `entries`, once each. Not part of the cryptographic checks below —
+   *  they prove the OUTPUT wasn't steered; these let a reader confirm the INPUT set against the chain. */
+  payments?: VerifyBundlePayment[]
   transcript?: VerifyBundleTranscript[]
 }
 

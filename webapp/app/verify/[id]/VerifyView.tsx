@@ -13,7 +13,7 @@ import { useTranslations } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
 import { type VerifyBundle, type VerifyReport, type CheckId } from '@/lib/draw-verify'
-import { explorerBlockUrl, networkFromDbValue } from '@/lib/network'
+import { explorerAddressUrl, explorerBlockUrl, explorerTxUrl, networkFromDbValue } from '@/lib/network'
 
 export type VerifyPhase = 'loading' | 'done' | 'notVerifiable' | 'notFound' | 'error'
 
@@ -94,6 +94,8 @@ export default function VerifyView({
   const blockHeight = bundle?.beacon?.block_height ?? null
   const passed = report ? report.checks.filter(c => c.ok).length : 0
   const total = report ? report.checks.length : 0
+  const payments = bundle?.payments ?? []
+  const ticketTotal = payments.reduce((n, p) => n + p.ticket_count, 0)
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-primary)' }}>
@@ -214,6 +216,36 @@ export default function VerifyView({
                 </HashField>
               </div>
 
+              {/* ── on-chain payments: the entry set, reconciled against the chain ── */}
+              {payments.length > 0 && (
+                <div className="vf-section">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="vf-section-title">{t('paymentsTitle')}</p>
+                    <span className="vf-pay-sum">{t('paymentsSummary', { tickets: ticketTotal, payments: payments.length })}</span>
+                  </div>
+                  <p className="vf-pay-note">{t('paymentsNote')}</p>
+                  {payments.map(p => {
+                    const code = networkFromDbValue(p.network)
+                    return (
+                      <div key={p.tx_hash} className="vf-pay">
+                        <div className="vf-pay-row">
+                          <a href={explorerTxUrl(p.tx_hash, code)} target="_blank" rel="noopener noreferrer" className="vf-pay-hash" title={t('viewTx')}>
+                            {short(p.tx_hash, 12, 10)} ↗
+                          </a>
+                          <span className="vf-pay-count">{t('paymentsTickets', { count: p.ticket_count })}</span>
+                        </div>
+                        {p.from_address && (
+                          <div className="vf-pay-payer">
+                            <span>{t('payer')}</span>
+                            <a href={explorerAddressUrl(p.from_address, code)} target="_blank" rel="noopener noreferrer">{short(p.from_address, 8, 6)} ↗</a>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
               {/* ── how it works ── */}
               <div className="vf-how">
                 <p className="vf-section-title" style={{ marginBottom: 14 }}>{t('howTitle')}</p>
@@ -282,6 +314,18 @@ export default function VerifyView({
         .vf-place-label { font-size: 12.5px; color: var(--text-secondary); }
         .vf-winnum { font-family: monospace; font-weight: 700; font-size: 15px; color: var(--text-primary); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
         .vf-dot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; flex-shrink: 0; }
+
+        /* on-chain payments */
+        .vf-pay-sum { font-size: 11.5px; font-weight: 700; color: var(--accent-hover); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .vf-pay-note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; margin: 6px 0 4px; }
+        .vf-pay { padding: 10px 0; border-top: 1px solid var(--border); }
+        .vf-pay-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .vf-pay-hash { font-family: monospace; font-size: 12px; color: var(--accent-hover); text-decoration: none; word-break: break-all; }
+        .vf-pay-hash:hover { text-decoration: underline; }
+        .vf-pay-count { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; flex-shrink: 0; white-space: nowrap; color: var(--accent); background: var(--bg-input); border: 1px solid var(--border); }
+        .vf-pay-payer { display: flex; align-items: center; gap: 7px; margin-top: 5px; font-size: 11px; color: var(--text-secondary); }
+        .vf-pay-payer a { font-family: monospace; color: var(--text-secondary); text-decoration: none; }
+        .vf-pay-payer a:hover { color: var(--accent); text-decoration: underline; }
 
         /* hashes */
         .vf-hash { padding: 11px 0; border-top: 1px solid var(--border); }

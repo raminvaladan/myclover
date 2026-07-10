@@ -187,6 +187,12 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
     /// (the server seed is public only then). The DB read bypasses the entries table's row-level security by
     /// design — full transparency is the whole point of a provably-fair draw. Consumed by the open-source
     /// checker at <c>/verify/:id</c>, which reproduces <see cref="ProvablyFairDraw"/> byte-for-byte in JS.
+    ///
+    /// The commit→reveal scheme proves the OUTPUT was not steered. It says nothing about whether the INPUT —
+    /// the entry set the participants hash commits to — was honest. So every entry also carries the on-chain
+    /// purchase transaction that bought its ticket, and <c>payments</c> lists those transactions once each
+    /// (a multi-ticket buy is a single tx shared by its tickets). A reader can now reconcile the entry set
+    /// against the chain: an invented ticket has no payment, and a dropped one leaves an orphaned payment.
     /// </summary>
     public async Task<object> GetVerifyBundleAsync(string lotteryId, CancellationToken ct)
     {
@@ -214,9 +220,33 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
                 "select value::text from platform_settings where key = 'draw_settings'", cancellationToken: ct));
         var s = DrawSettings.FromJson(settingsJson);
 
-        var entries = (await conn.QueryAsync<(int Seq, Guid TicketId, Guid UserId, string? Code, int Points, string Weight)>(new CommandDefinition(
-            "select seq, ticket_id, user_id, ticket_code, points, weight::text as weight from lottery_draw_entries where lottery_id = @id::uuid order by seq",
-            new { id = lotteryId }, cancellationToken: ct))).ToList();
+        // The frozen line, each entry joined to the on-chain payment that bought its ticket. LEFT JOIN so a
+        // pre-Phase-7 draw (or a ticket whose transaction row was pruned) still verifies, just without a hash.
+        var entries = (await conn.QueryAsync<VerifyEntryRow>(new CommandDefinition(
+            """
+            select e.seq as Seq, e.ticket_id as TicketId, e.user_id as UserId, e.ticket_code as TicketCode,
+                   e.points as Points, e.weight::text as Weight,
+                   tr.tx_hash as TxHash, tr.from_address as PayerAddress
+            from lottery_draw_entries e
+            left join lottery_tickets lt on lt.id = e.ticket_id
+            left join transactions tr on tr.id = lt.transaction_id
+            where e.lottery_id = @id::uuid
+            order by e.seq
+            """, new { id = lotteryId }, cancellationToken: ct))).ToList();
+
+        // One row per purchase transaction — `ticket_count` is how many entries that single payment bought,
+        // so `amount` can be sanity-checked against it on the explorer.
+        var payments = (await conn.QueryAsync<VerifyPaymentRow>(new CommandDefinition(
+            """
+            select tr.tx_hash as TxHash, tr.network as Network, tr.from_address as FromAddress,
+                   tr.amount::text as Amount, count(*) as TicketCount
+            from lottery_draw_entries e
+            join lottery_tickets lt on lt.id = e.ticket_id
+            join transactions tr on tr.id = lt.transaction_id
+            where e.lottery_id = @id::uuid and coalesce(tr.tx_hash, '') <> ''
+            group by tr.tx_hash, tr.network, tr.from_address, tr.amount
+            order by min(e.seq)
+            """, new { id = lotteryId }, cancellationToken: ct))).ToList();
 
         var transcript = (await conn.QueryAsync<(int Place, string WinningNumber, string TotalWeight, int DigitWidth, Guid WinnerUserId, Guid WinnerTicketId, string? WinnerTicketCode, string WinnerWeight)>(new CommandDefinition(
             """
@@ -246,10 +276,18 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
                 half_boost_points = s.HalfBoostPoints,
                 user_weight_cap_percent = s.UserWeightCapPercent,
             },
-            // The FROZEN weighted line, in canonical seq order (one row per active ticket at seal).
+            // The FROZEN weighted line, in canonical seq order (one row per active ticket at seal). `tx_hash`
+            // is the public purchase transaction — tickets bought together share one.
             entries = entries.Select(e => new
             {
-                seq = e.Seq, ticket_id = e.TicketId, user_id = e.UserId, ticket_code = e.Code, points = e.Points, weight = e.Weight,
+                seq = e.Seq, ticket_id = e.TicketId, user_id = e.UserId, ticket_code = e.TicketCode, points = e.Points, weight = e.Weight,
+                tx_hash = e.TxHash, payer_address = e.PayerAddress,
+            }),
+            // Those transactions, once each — the entry set reconciled against the chain.
+            payments = payments.Select(p => new
+            {
+                tx_hash = p.TxHash, network = p.Network, from_address = p.FromAddress,
+                amount = p.Amount, ticket_count = p.TicketCount,
             }),
             // The deterministic outcome the checker must reproduce.
             transcript = transcript.Select(t => new
@@ -277,6 +315,13 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
         string Status, DateTime? DrawScheduledAt, DateTime? SealedAt, DateTime? DrawnAt, int WinnerCount,
         string? Commitment, string? ParticipantsHash, string? BeaconNetwork, long? BeaconBlockHeight,
         string? BeaconBlockHash, string? ServerSeed, string? MasterSeed);
+
+    private sealed record VerifyEntryRow(
+        int Seq, Guid TicketId, Guid UserId, string? TicketCode, int Points, string Weight,
+        string? TxHash, string? PayerAddress);
+
+    private sealed record VerifyPaymentRow(
+        string TxHash, string? Network, string? FromAddress, string Amount, long TicketCount);
 
     private sealed record VerifyMetaRow(
         string Status, string Title, int WinnerCount, DateTime? DrawnAt,

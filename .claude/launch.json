@@ -7,6 +7,13 @@
       "runtimeArgs": ["--prefix", "webapp", "run", "dev"],
       "port": 3001,
       "autoPort": true
+    },
+    {
+      "name": "webapp-prod",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "webapp", "run", "start", "--", "-p", "3002"],
+      "port": 3002,
+      "autoPort": true
     }
   ]
 }
