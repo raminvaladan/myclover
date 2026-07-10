@@ -1172,5 +1172,16 @@
       "successActivated": "Planul {plan} este activ! 🎉",
       "footnote": "Un plan stabilește limita lunară — înlocuiește plafonul actual în loc să se adune. Reînnoirea prelungește durata, iar planul rămâne al dumneavoastră până la expirare."
     }
+  },
+  "notFound": {
+    "title": "Nu am găsit această pagină",
+    "body": "Este posibil ca linkul să fie stricat sau ca pagina să fi fost mutată. Vă ducem înapoi la ceva care funcționează.",
+    "pathLabel": "Ați cerut",
+    "home": "Înapoi la pagina principală",
+    "back": "Înapoi",
+    "quickTitle": "Linkuri rapide",
+    "dashboard": "Panou de control",
+    "lotteries": "Loterii",
+    "signIn": "Conectare"
   }
 }

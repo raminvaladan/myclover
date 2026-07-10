@@ -1172,5 +1172,16 @@
       "successActivated": "{plan} planın aktif! 🎉",
       "footnote": "Bir plan aylık limitini belirler — mevcut limitinin üstüne eklenmez, onun yerine geçer. Yenileme süreni uzatır ve plan süresi bitene kadar sende kalır."
     }
+  },
+  "notFound": {
+    "title": "Bu sayfayı bulamadık",
+    "body": "Bağlantı bozuk olabilir ya da sayfa taşınmış olabilir. Seni çalışan bir yere geri götürelim.",
+    "pathLabel": "İstediğin adres",
+    "home": "Ana sayfaya dön",
+    "back": "Geri",
+    "quickTitle": "Hızlı bağlantılar",
+    "dashboard": "Panel",
+    "lotteries": "Çekilişler",
+    "signIn": "Giriş yap"
   }
 }

@@ -1172,5 +1172,16 @@
       "successActivated": "Your {plan} plan is active! 🎉",
       "footnote": "A plan sets your monthly limit — it replaces your current cap rather than stacking. Renewing extends your time, and you keep your plan until it expires."
     }
+  },
+  "notFound": {
+    "title": "We couldn’t find that page",
+    "body": "The link may be broken, or the page may have moved. Let’s get you back to something that works.",
+    "pathLabel": "You asked for",
+    "home": "Back to home",
+    "back": "Go back",
+    "quickTitle": "Quick links",
+    "dashboard": "Dashboard",
+    "lotteries": "Lotteries",
+    "signIn": "Sign in"
   }
 }

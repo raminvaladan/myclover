@@ -1172,5 +1172,16 @@
       "successActivated": "Seu plano {plan} está ativo! 🎉",
       "footnote": "Um plano define seu limite mensal — ele substitui seu limite atual em vez de somar. Renovar estende seu tempo, e você mantém seu plano até expirar."
     }
+  },
+  "notFound": {
+    "title": "Não encontramos essa página",
+    "body": "O link pode estar quebrado ou a página pode ter sido movida. Vamos levar você de volta para algo que funciona.",
+    "pathLabel": "Você pediu",
+    "home": "Voltar ao início",
+    "back": "Voltar",
+    "quickTitle": "Links rápidos",
+    "dashboard": "Painel",
+    "lotteries": "Loterias",
+    "signIn": "Entrar"
   }
 }

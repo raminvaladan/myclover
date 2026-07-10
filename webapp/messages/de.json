@@ -1172,5 +1172,16 @@
       "successActivated": "Dein {plan}-Plan ist aktiv! 🎉",
       "footnote": "Ein Plan legt dein monatliches Limit fest — er ersetzt dein aktuelles Limit, statt es zu addieren. Eine Verlängerung erweitert deine Zeit, und dein Plan bleibt bis zum Ablauf bestehen."
     }
+  },
+  "notFound": {
+    "title": "Diese Seite haben wir nicht gefunden",
+    "body": "Vielleicht ist der Link defekt oder die Seite wurde verschoben. Wir bringen dich zurück zu etwas, das funktioniert.",
+    "pathLabel": "Du hast angefragt",
+    "home": "Zurück zur Startseite",
+    "back": "Zurück",
+    "quickTitle": "Schnellzugriff",
+    "dashboard": "Dashboard",
+    "lotteries": "Lotterien",
+    "signIn": "Anmelden"
   }
 }

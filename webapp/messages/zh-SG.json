@@ -1172,5 +1172,16 @@
       "successActivated": "你的 {plan} 套餐已激活！🎉",
       "footnote": "套餐设定你的每月上限——它替换你当前的上限，而非叠加。续订会延长你的时间，套餐会保留到到期为止。"
     }
+  },
+  "notFound": {
+    "title": "找不到该页面",
+    "body": "链接可能已失效，或页面已被移动。我们带你回到可用的页面。",
+    "pathLabel": "你请求的地址",
+    "home": "返回首页",
+    "back": "返回",
+    "quickTitle": "快捷链接",
+    "dashboard": "仪表盘",
+    "lotteries": "抽奖",
+    "signIn": "登录"
   }
 }

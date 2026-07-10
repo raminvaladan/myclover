@@ -1172,5 +1172,16 @@
       "successActivated": "¡Tu plan {plan} está activo! 🎉",
       "footnote": "Un plan fija tu límite mensual — reemplaza tu tope actual en vez de sumarse. Renovar amplía tu tiempo, y conservas tu plan hasta que caduque."
     }
+  },
+  "notFound": {
+    "title": "No encontramos esa página",
+    "body": "Puede que el enlace esté roto o que la página se haya movido. Volvamos a algo que funcione.",
+    "pathLabel": "Solicitaste",
+    "home": "Volver al inicio",
+    "back": "Atrás",
+    "quickTitle": "Enlaces rápidos",
+    "dashboard": "Panel",
+    "lotteries": "Loterías",
+    "signIn": "Iniciar sesión"
   }
 }

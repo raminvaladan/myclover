@@ -1172,5 +1172,16 @@
       "successActivated": "Votre forfait {plan} est actif ! 🎉",
       "footnote": "Un forfait fixe votre limite mensuelle — il remplace votre plafond actuel au lieu de s'y ajouter. Le renouvellement prolonge votre durée, et vous gardez votre forfait jusqu'à son expiration."
     }
+  },
+  "notFound": {
+    "title": "Nous n’avons pas trouvé cette page",
+    "body": "Le lien est peut-être rompu, ou la page a été déplacée. Revenons à quelque chose qui fonctionne.",
+    "pathLabel": "Vous avez demandé",
+    "home": "Retour à l’accueil",
+    "back": "Retour",
+    "quickTitle": "Liens rapides",
+    "dashboard": "Tableau de bord",
+    "lotteries": "Loteries",
+    "signIn": "Se connecter"
   }
 }
