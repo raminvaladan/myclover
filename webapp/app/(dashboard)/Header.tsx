@@ -12,16 +12,20 @@ interface Notification {
   is_read: boolean; created_at: string; data: Record<string, unknown>
 }
 
+// Emoji fallback, used only when notifLottie() returns null (or the Lottie fails to load).
 const NOTIF_ICON: Record<string, string> = {
   deposit: '💰', withdrawal: '↑', ticket_purchased: '🎫',
   lottery_won: '🏆', lottery_closed: '🔒', lottery_refunded: '↩️', lottery_ticket_sold: '🎟️', creator_earnings: '🎨',
   new_follower: '👤', subscription_activated: '💎', subscription_expired: '⌛',
   comment_reply: '💬', comment_posted: '🗨️', admin_announcement: '📢',
+  creator_application_approved: '🎉', creator_application_rejected: '📄',
+  creator_invited_free: '🎉', creator_invite_paid: '🎉', creator_invite_received: '✉️',
+  creator_plan_activated: '💎', creator_plan_expiring: '⌛', creator_plan_expired: '⌛',
 }
 
 // Per-notification Lottie, keyed by type. The two types that carry more than
 // one title are disambiguated by an ASCII substring of the title, so matching
-// never depends on emoji. Refund (legacy) + anything unknown → null = keep emoji.
+// never depends on emoji. Anything unknown → null = fall back to the emoji above.
 function notifLottie(n: { type: string; title: string }): string | null {
   switch (n.type) {
     case 'deposit':              return '/lottie/deposit.json'
@@ -29,6 +33,7 @@ function notifLottie(n: { type: string; title: string }): string | null {
     case 'ticket_purchased':     return '/lottie/ticket.json'
     case 'lottery_won':          return n.title.includes('Prize') ? '/lottie/gift_premium.json' : '/lottie/premium1.json'
     case 'lottery_closed':       return '/lottie/warning.json'
+    case 'lottery_refunded':     return '/lottie/refund.json'
     case 'lottery_ticket_sold':  return n.title.includes('Published') ? '/lottie/success_popup.json' : '/lottie/buy_ticket.json'
     case 'creator_earnings':     return '/lottie/Success.json'
     case 'new_follower':         return '/lottie/Star.json'
@@ -37,6 +42,20 @@ function notifLottie(n: { type: string; title: string }): string | null {
     case 'comment_posted':       return '/lottie/comments.json'
     case 'subscription_activated':
     case 'subscription_expired': return '/lottie/Premium.json'
+
+    // ── creator access ──
+    // An invitation you must act on (accept / pay).
+    case 'creator_invite_received':      return '/lottie/invite.json'
+    // The three ways "🎉 You're a Creator!" is announced: an approved application, a free invite,
+    // and a paid invite that settled on-chain. Same milestone → same celebration.
+    case 'creator_application_approved':
+    case 'creator_invited_free':
+    case 'creator_invite_paid':          return '/lottie/success_popup.json'
+    case 'creator_application_rejected': return '/lottie/warning.json'
+    case 'creator_plan_activated':
+    case 'creator_plan_expiring':
+    case 'creator_plan_expired':         return '/lottie/Premium.json'
+
     default:                     return null
   }
 }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
 
@@ -67,6 +67,7 @@ const fmtBytes = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB`
 export default function BecomeCreatorPage() {
   const router = useRouter()
   const t = useTranslations('creatorAccess')
+  const locale = useLocale()
 
   const [data, setData] = useState<AccessData | null>(null)
   const [kit, setKit] = useState<MediaKit | null>(null)
@@ -532,16 +533,59 @@ export default function BecomeCreatorPage() {
 
         {/* ══ SUBMITTED — under review ══ */}
         {app?.status === 'submitted' && (
-          <div className="bc-card bc-status pending">
-            <div className="bc-status-ico"><LottieIcon src="/lottie/otp_Interaction.json" style={{ width: 92, height: 92 }} /></div>
-            <h3>{t('status.submittedTitle')}</h3>
-            <p>{t('status.submittedBody')}</p>
+          <div className="bc-card bc-review">
+            {/* hero: the applicant, not a padlock — nothing here is locked */}
+            <div className="bc-review-hero">
+              <div className="bc-review-glow" aria-hidden />
+              <LottieIcon src="/lottie/personal.json" style={{ width: 116, height: 116 }} />
+              <span className="bc-review-pill"><i className="bc-dot" />{t('status.trackReview')}</span>
+            </div>
 
-            <div className="bc-summary">
-              <div><span>{t('detail.platform')}</span><b>{app.social_platform ? t(`form.platforms.${app.social_platform}`) : '—'}{app.social_handle ? ` · @${app.social_handle}` : ''}</b></div>
-              <div><span>{t('detail.followers')}</span><b>{(app.follower_count ?? 0).toLocaleString()}</b></div>
-              {app.post_url && <div><span>{t('detail.post')}</span><a href={app.post_url} target="_blank" rel="noopener noreferrer">{t('detail.viewPost')}</a></div>}
-              {app.screenshot_url && <div><span>{t('detail.screenshot')}</span><a href={app.screenshot_url} target="_blank" rel="noopener noreferrer">{t('detail.viewScreenshot')}</a></div>}
+            <div className="bc-review-head">
+              <h3>{t('status.submittedTitle')}</h3>
+              <p>{t('status.submittedBody')}</p>
+              {app.submitted_at && (
+                <span className="bc-review-when">
+                  {t('status.submittedOn', { date: new Date(app.submitted_at).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) })}
+                </span>
+              )}
+            </div>
+
+            {/* where the application actually is — step 2 of 3 */}
+            <ol className="bc-track">
+              <li className="done"><span className="bc-track-node" /><em>{t('status.trackSubmitted')}</em></li>
+              <li className="now"><span className="bc-track-node" /><em>{t('status.trackReview')}</em></li>
+              <li><span className="bc-track-node" /><em>{t('status.trackDecision')}</em></li>
+            </ol>
+
+            <div className="bc-review-rows">
+              <div className="bc-rrow">
+                <span>{t('detail.platform')}</span>
+                <b>
+                  {app.social_platform && PLATFORM_ICONS[app.social_platform as Platform] && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="bc-rrow-ico" src={PLATFORM_ICONS[app.social_platform as Platform]} alt="" width={16} height={16} />
+                  )}
+                  {app.social_platform ? t(`form.platforms.${app.social_platform}`) : '—'}
+                  {app.social_handle ? <span className="bc-rrow-sub">@{app.social_handle}</span> : null}
+                </b>
+              </div>
+              <div className="bc-rrow">
+                <span>{t('detail.followers')}</span>
+                <b>{(app.follower_count ?? 0).toLocaleString(locale)}</b>
+              </div>
+              {app.post_url && (
+                <div className="bc-rrow">
+                  <span>{t('detail.post')}</span>
+                  <a href={app.post_url} target="_blank" rel="noopener noreferrer">{t('detail.viewPost')}</a>
+                </div>
+              )}
+              {app.screenshot_url && (
+                <div className="bc-rrow">
+                  <span>{t('detail.screenshot')}</span>
+                  <a href={app.screenshot_url} target="_blank" rel="noopener noreferrer">{t('detail.viewScreenshot')}</a>
+                </div>
+              )}
             </div>
 
             <div className="bc-note">{t('status.reviewNote')}</div>
@@ -662,6 +706,55 @@ export default function BecomeCreatorPage() {
         .bc-status-ico { display: flex; justify-content: center; }
         .bc-reason { font-size: 13px; font-style: italic; color: var(--text-primary); background: rgba(192,73,47,.06); border: 1px solid rgba(192,73,47,.2); border-radius: 12px; padding: 10px 14px; }
         .bc-note { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); background: rgba(46,107,80,.05); border: 1px solid rgba(46,107,80,.12); border-radius: 12px; padding: 10px 14px; }
+
+        /* ── submitted / under-review card ── */
+        .bc-review { gap: 18px; padding: 26px 22px 22px; }
+        .bc-review-hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .bc-review-glow {
+          position: absolute; top: -6px; width: 150px; height: 150px; border-radius: 50%;
+          background: radial-gradient(circle, rgba(46,107,80,.12), transparent 66%);
+        }
+        .bc-review-pill {
+          display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 20px;
+          font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--accent);
+          background: var(--accent-glow); border: 1px solid rgba(46,107,80,.18);
+        }
+        .bc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-hover); animation: bcPulse 1.7s ease-in-out infinite; }
+        @keyframes bcPulse { 0%,100% { opacity: 1; transform: scale(1) } 50% { opacity: .35; transform: scale(.72) } }
+        @media (prefers-reduced-motion: reduce) { .bc-dot { animation: none } }
+
+        .bc-review-head { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
+        .bc-review-head h3 { font-family: var(--font-cormorant), serif; font-size: 1.55rem; font-weight: 600; color: var(--text-primary); }
+        .bc-review-head p { font-size: 13.5px; line-height: 1.6; color: var(--text-secondary); max-width: 420px; }
+        .bc-review-when { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); opacity: .78; }
+
+        /* 3-step tracker: submitted → in review → decision. The connector is drawn on the ::before of
+           every step but the first, so the line length always follows the flex distribution. */
+        .bc-track { display: flex; list-style: none; margin: 2px 0; padding: 0; width: 100%; }
+        .bc-track li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .bc-track li::before {
+          content: ''; position: absolute; top: 6px; right: 50%; left: -50%; height: 2px; background: var(--border);
+        }
+        .bc-track li:first-child::before { display: none; }
+        .bc-track li.done::before, .bc-track li.now::before { background: var(--accent-hover); }
+        .bc-track-node {
+          position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%;
+          background: var(--bg-card); border: 2px solid var(--border);
+        }
+        .bc-track li.done .bc-track-node { background: var(--accent-hover); border-color: var(--accent-hover); }
+        .bc-track li.now .bc-track-node { background: var(--bg-card); border-color: var(--accent-hover); box-shadow: 0 0 0 4px var(--accent-glow); }
+        .bc-track em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); text-align: center; }
+        .bc-track li.done em, .bc-track li.now em { color: var(--accent); }
+
+        .bc-review-rows { width: 100%; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
+        .bc-rrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: 13px; }
+        .bc-rrow + .bc-rrow { border-top: 1px solid var(--border); }
+        .bc-rrow > span { color: var(--text-secondary); flex-shrink: 0; }
+        .bc-rrow > b { display: inline-flex; align-items: center; gap: 7px; color: var(--text-primary); font-weight: 700; min-width: 0; }
+        .bc-rrow-ico { display: block; flex-shrink: 0; opacity: .85; }
+        .bc-rrow-sub { color: var(--text-secondary); font-weight: 500; }
+        .bc-rrow > a { color: var(--accent); font-weight: 600; text-decoration: none; }
+        .bc-rrow > a:hover { text-decoration: underline; }
 
         .bc-summary { width: 100%; display: flex; flex-direction: column; gap: 1px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
         .bc-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; background: var(--bg-card); font-size: 13px; }

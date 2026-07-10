@@ -70,15 +70,20 @@ public sealed class NotificationService(Db db)
 
     private static string F2(double n) => n.ToString("F2", CultureInfo.InvariantCulture);
 
-    /// <summary>Port of NestJS <c>notifyTicketPurchased</c> — buyer gets "🎫 Ticket Purchased".</summary>
+    /// <summary>
+    /// Buyer gets "🎫 Ticket Purchased". Native-coin-only: <paramref name="symbol"/> is the chain's
+    /// native coin (TRX on TRON), never a token — the amount is already in that coin.
+    /// NOTE: currently unused. The `ticket_purchase` transaction row triggers this notification in the
+    /// DB (notify_on_transaction), so calling this too would double-notify. Kept for parity + future use.
+    /// </summary>
     public Task NotifyTicketPurchasedAsync(string userId, string lotteryTitle, string lotteryId,
-        int ticketNumber, double priceUsdt, CancellationToken ct = default)
+        int ticketNumber, double price, string symbol, CancellationToken ct = default)
         => SendAsync(new Payload(
             UserId: userId,
             Type: "ticket_purchased",
             Title: "🎫 Ticket Purchased",
-            Body: $"Ticket #{ticketNumber} for \"{lotteryTitle}\" — {F2(priceUsdt)} USDT",
-            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, ticket_number = ticketNumber, price_usdt = priceUsdt })), ct);
+            Body: $"Ticket #{ticketNumber} for \"{lotteryTitle}\" — {F2(price)} {symbol}",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, ticket_number = ticketNumber, price, symbol })), ct);
 
     /// <summary>
     /// Winner gets "🏆 You Won!". The prize settles in the lottery's native coin and pays DIRECT from the
@@ -96,25 +101,25 @@ public sealed class NotificationService(Db db)
                 + $"After the blockchain network fee, {F2(netAmount)} {symbol} was sent to your wallet.",
             DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, place, prize_usdt = prizeAmount, net_amount = netAmount, symbol })), ct);
 
-    /// <summary>Port of NestJS <c>notifyTicketSold</c> — creator gets "🎟️ New Ticket Sold".</summary>
+    /// <summary>Creator gets "🎟️ New Ticket Sold". Totals settle in the lottery's native coin.</summary>
     public Task NotifyTicketSoldAsync(string creatorId, string lotteryTitle, string lotteryId,
-        int ticketsSold, double totalCollectedUsdt, CancellationToken ct = default)
+        int ticketsSold, double totalCollected, string symbol, CancellationToken ct = default)
         => SendAsync(new Payload(
             UserId: creatorId,
             Type: "lottery_ticket_sold",
             Title: "🎟️ New Ticket Sold",
-            Body: $"Ticket #{ticketsSold} sold for \"{lotteryTitle}\". Total: {F2(totalCollectedUsdt)} USDT",
-            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, tickets_sold = ticketsSold, total_collected_usdt = totalCollectedUsdt })), ct);
+            Body: $"Ticket #{ticketsSold} sold for \"{lotteryTitle}\". Total: {F2(totalCollected)} {symbol}",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, tickets_sold = ticketsSold, total_collected = totalCollected, symbol })), ct);
 
-    /// <summary>Port of NestJS <c>notifyCreatorEarnings</c> — creator gets "🎨 Creator Earnings".</summary>
+    /// <summary>Creator gets "🎨 Creator Earnings". The fee is paid in the lottery's native coin.</summary>
     public Task NotifyCreatorEarningsAsync(string creatorId, string lotteryTitle, string lotteryId,
-        double amountUsdt, CancellationToken ct = default)
+        double amount, string symbol, CancellationToken ct = default)
         => SendAsync(new Payload(
             UserId: creatorId,
             Type: "creator_earnings",
             Title: "🎨 Creator Earnings",
-            Body: $"You earned {F2(amountUsdt)} USDT in creator fees from \"{lotteryTitle}\".",
-            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, amount_usdt = amountUsdt })), ct);
+            Body: $"You earned {F2(amount)} {symbol} in creator fees from \"{lotteryTitle}\".",
+            DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId, amount, symbol })), ct);
 
     /// <summary>
     /// Bulk "🔒 Lottery Closed" notifications for the non-winning participants of a completed lottery

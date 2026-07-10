@@ -566,7 +566,7 @@ public sealed class DrawService(
             if (winnerWallet is null)
             {
                 logger.LogWarning("No active wallet for winner {Uid} (#{Place})", winner.UserId, winner.Place);
-                await RecordUnpaidWinnerAsync(conn, lotteryId, lottery.Title, winner, prizeSun, percent, drawResult.Seed, "no active wallet", ct);
+                await RecordUnpaidWinnerAsync(conn, lotteryId, lottery.Title, winner, prizeSun, percent, drawResult.Seed, "no active wallet", lottery.Token, ct);
                 winnerResults.Add(new() { ["place"] = winner.Place, ["pool"] = winner.Pool, ["prize_usdt"] = prizeSun / 1e6, ["status"] = "pending_claim", ["reason"] = "no active wallet" });
                 continue;
             }
@@ -592,7 +592,7 @@ public sealed class DrawService(
                     await notifications.NotifyLotteryWonAsync(winner.UserId, lottery.Title, lotteryId, winner.Place, grossNative, lottery.Token, netNative, ct);
                 }
 
-                logger.LogInformation("Winner #{Place}: {Status} — {Usdt} USDT", winner.Place, result.Status, prizeSun / 1e6);
+                logger.LogInformation("Winner #{Place}: {Status} — {Amount} {Symbol}", winner.Place, result.Status, prizeSun / 1e6, lottery.Token);
                 var row = new Dictionary<string, object?> { ["place"] = winner.Place, ["pool"] = winner.Pool, ["prize_usdt"] = prizeSun / 1e6, ["status"] = result.Status };
                 if (result.TxHash is not null) row["tx_hash"] = result.TxHash;
                 if (result.TrxFee is not null) row["trx_fee"] = result.TrxFee;
@@ -602,7 +602,7 @@ public sealed class DrawService(
             catch (Exception e)
             {
                 logger.LogError("Failed to pay winner #{Place}: {Message}", winner.Place, e.Message);
-                await RecordUnpaidWinnerAsync(conn, lotteryId, lottery.Title, winner, prizeSun, percent, drawResult.Seed, e.Message, ct);
+                await RecordUnpaidWinnerAsync(conn, lotteryId, lottery.Title, winner, prizeSun, percent, drawResult.Seed, e.Message, lottery.Token, ct);
                 winnerResults.Add(new() { ["place"] = winner.Place, ["pool"] = winner.Pool, ["prize_usdt"] = prizeSun / 1e6, ["status"] = "pending_claim", ["reason"] = e.Message });
             }
         }
@@ -620,7 +620,7 @@ public sealed class DrawService(
                     Note: $"Platform fee ({lottery.PlatformFeePercent}%) — {lottery.Title}",
                     LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
                     Network: lottery.Network, Token: lottery.Token), ct);
-                logger.LogInformation("Platform fee: {Usdt} USDT ✓", platformFeeSun / 1e6);
+                logger.LogInformation("Platform fee: {Amount} {Symbol} ✓", platformFeeSun / 1e6, lottery.Token);
             }
             catch (Exception e) { logger.LogError("Platform fee failed: {Message}", e.Message); }
         }
@@ -645,8 +645,8 @@ public sealed class DrawService(
                     Note: $"Creator fee ({lottery.CreatorFeePercent}%) — {lottery.Title}",
                     LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
                     Network: lottery.Network, Token: lottery.Token), ct);
-                logger.LogInformation("Creator fee: {Usdt} USDT ✓", creatorFeeSun / 1e6);
-                await notifications.NotifyCreatorEarningsAsync(lottery.CreatorId.ToString(), lottery.Title, lotteryId, creatorFeeSun / 1e6, ct);
+                logger.LogInformation("Creator fee: {Amount} {Symbol} ✓", creatorFeeSun / 1e6, lottery.Token);
+                await notifications.NotifyCreatorEarningsAsync(lottery.CreatorId.ToString(), lottery.Title, lotteryId, creatorFeeSun / 1e6, lottery.Token, ct);
             }
         }
         catch (Exception e) { logger.LogError("Creator fee failed: {Message}", e.Message); }
@@ -874,13 +874,13 @@ public sealed class DrawService(
     // A winner whose payout can't complete is never lost: persist the winner + a pending prize_claim
     // and surface an admin alert (coalesced per lottery).
     private async Task RecordUnpaidWinnerAsync(NpgsqlConnection conn, string lotteryId, string lotteryTitle,
-        DrawWinner winner, long prizeSun, int percent, string seed, string reason, CancellationToken ct)
+        DrawWinner winner, long prizeSun, int percent, string seed, string reason, string symbol, CancellationToken ct)
     {
         try
         {
             var winnerId = await UpsertWinnerReturningIdAsync(conn, lotteryId, winner.UserId, winner.TicketId, winner.Place, prizeSun, percent, winner.Pool, seed, ct);
             await UpsertPrizeClaimAsync(conn, lotteryId, winner.UserId, winnerId, prizeSun, ct);
-            logger.LogWarning("Winner #{Place} recorded as PENDING claim ({Usdt} USDT) — {Reason}", winner.Place, prizeSun / 1e6, reason);
+            logger.LogWarning("Winner #{Place} recorded as PENDING claim ({Amount} {Symbol}) — {Reason}", winner.Place, prizeSun / 1e6, symbol, reason);
             await alerts.RaiseAsync(new RaiseAlert
             {
                 Level = "warn", Category = "payout", Title = "Prize payout could not complete",
@@ -895,7 +895,7 @@ public sealed class DrawService(
             await alerts.RaiseAsync(new RaiseAlert
             {
                 Level = "crit", Category = "payout", Title = "Prize could not be paid or recorded",
-                Detail = $"A winner in \"{lotteryTitle}\" (#{winner.Place}, {prizeSun / 1e6} USDT) failed to pay and the pending-claim write also failed ({e.Message}). Investigate so the prize is not lost.",
+                Detail = $"A winner in \"{lotteryTitle}\" (#{winner.Place}, {prizeSun / 1e6} {symbol}) failed to pay and the pending-claim write also failed ({e.Message}). Investigate so the prize is not lost.",
                 Data = new { lottery_id = lotteryId, place = winner.Place, prize_sun = prizeSun },
                 DedupKey = $"payout_unrecorded_{lotteryId}_{winner.Place}", Source = "draw",
             }, ct);

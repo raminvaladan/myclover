@@ -174,7 +174,7 @@ public sealed class TicketPaymentHandler(
                 var lot = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, long TotalCollected)?>(new CommandDefinition(
                     "select creator_id, total_collected from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
                 if (lot is not null)
-                    await notifications.NotifyTicketSoldAsync(lot.Value.CreatorId.ToString(), lotteryTitle, lotteryId, lastNumber, lot.Value.TotalCollected / nativeScale, ct);
+                    await notifications.NotifyTicketSoldAsync(lot.Value.CreatorId.ToString(), lotteryTitle, lotteryId, lastNumber, lot.Value.TotalCollected / nativeScale, nativeSymbol, ct);
             }
             catch { /* best-effort */ }
             try
