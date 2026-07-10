@@ -12,7 +12,7 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
-import { type VerifyBundle, type VerifyReport, type CheckId } from '@/lib/draw-verify'
+import { type VerifyBundle, type VerifyReport, type CheckId, type VerifyBundlePayment } from '@/lib/draw-verify'
 import { explorerAddressUrl, explorerBlockUrl, explorerTxUrl, networkFromDbValue } from '@/lib/network'
 
 export type VerifyPhase = 'loading' | 'done' | 'notVerifiable' | 'notFound' | 'error'
@@ -94,8 +94,36 @@ export default function VerifyView({
   const blockHeight = bundle?.beacon?.block_height ?? null
   const passed = report ? report.checks.filter(c => c.ok).length : 0
   const total = report ? report.checks.length : 0
-  const payments = bundle?.payments ?? []
-  const ticketTotal = payments.reduce((n, p) => n + p.ticket_count, 0)
+
+  // On-chain payments: the bundle carries totals + a bounded first page; the rest is paged on demand so the
+  // page never renders tens of thousands of rows at once. `loaded` = preview ⧺ whatever the user pulled.
+  const [extraPayments, setExtraPayments] = useState<VerifyBundlePayment[]>([])
+  const [loadingMore, setLoadingMore] = useState(false)
+  const payments = [...(bundle?.payments ?? []), ...extraPayments]
+  const totalPayments = bundle?.payments_summary?.total_payments ?? payments.length
+  const ticketTotal = bundle?.payments_summary?.total_tickets ?? payments.reduce((n, p) => n + p.ticket_count, 0)
+  const hasMorePayments = payments.length < totalPayments
+
+  async function loadMorePayments() {
+    if (loadingMore) return
+    setLoadingMore(true)
+    try {
+      const res = await fetch(`/api/lottery/${id}/payments?offset=${payments.length}&limit=50`, { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data?.items)) {
+          // Dedupe by tx_hash on append: a stray double-invoke can't produce duplicate React keys or rows.
+          setExtraPayments(prev => {
+            const seen = new Set([...(bundle?.payments ?? []), ...prev].map(p => p.tx_hash))
+            const fresh = (data.items as VerifyBundlePayment[]).filter(p => !seen.has(p.tx_hash))
+            return fresh.length ? [...prev, ...fresh] : prev
+          })
+        }
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-primary)' }}>
@@ -216,33 +244,41 @@ export default function VerifyView({
                 </HashField>
               </div>
 
-              {/* ── on-chain payments: the entry set, reconciled against the chain ── */}
-              {payments.length > 0 && (
+              {/* ── on-chain payments: the entry set, reconciled against the chain (paged for big draws) ── */}
+              {totalPayments > 0 && (
                 <div className="vf-section">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="vf-section-title">{t('paymentsTitle')}</p>
-                    <span className="vf-pay-sum">{t('paymentsSummary', { tickets: ticketTotal, payments: payments.length })}</span>
+                    <span className="vf-pay-sum">{t('paymentsSummary', { tickets: ticketTotal, payments: totalPayments })}</span>
                   </div>
                   <p className="vf-pay-note">{t('paymentsNote')}</p>
-                  {payments.map(p => {
-                    const code = networkFromDbValue(p.network)
-                    return (
-                      <div key={p.tx_hash} className="vf-pay">
-                        <div className="vf-pay-row">
-                          <a href={explorerTxUrl(p.tx_hash, code)} target="_blank" rel="noopener noreferrer" className="vf-pay-hash" title={t('viewTx')}>
-                            {short(p.tx_hash, 12, 10)} ↗
-                          </a>
-                          <span className="vf-pay-count">{t('paymentsTickets', { count: p.ticket_count })}</span>
-                        </div>
-                        {p.from_address && (
-                          <div className="vf-pay-payer">
-                            <span>{t('payer')}</span>
-                            <a href={explorerAddressUrl(p.from_address, code)} target="_blank" rel="noopener noreferrer">{short(p.from_address, 8, 6)} ↗</a>
+                  {/* capped-height + scroll so even a bounded page can't stretch the layout */}
+                  <div className="vf-pay-scroll">
+                    {payments.map(p => {
+                      const code = networkFromDbValue(p.network)
+                      return (
+                        <div key={p.tx_hash} className="vf-pay">
+                          <div className="vf-pay-row">
+                            <a href={explorerTxUrl(p.tx_hash, code)} target="_blank" rel="noopener noreferrer" className="vf-pay-hash" title={t('viewTx')}>
+                              {short(p.tx_hash, 12, 10)} ↗
+                            </a>
+                            <span className="vf-pay-count">{t('paymentsTickets', { count: p.ticket_count })}</span>
                           </div>
-                        )}
-                      </div>
-                    )
-                  })}
+                          {p.from_address && (
+                            <div className="vf-pay-payer">
+                              <span>{t('payer')}</span>
+                              <a href={explorerAddressUrl(p.from_address, code)} target="_blank" rel="noopener noreferrer">{short(p.from_address, 8, 6)} ↗</a>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                  {hasMorePayments && (
+                    <button type="button" className="vf-pay-more" onClick={loadMorePayments} disabled={loadingMore}>
+                      {loadingMore ? t('loadingMore') : t('loadMore', { count: totalPayments - payments.length })}
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -318,6 +354,8 @@ export default function VerifyView({
         /* on-chain payments */
         .vf-pay-sum { font-size: 11.5px; font-weight: 700; color: var(--accent-hover); font-variant-numeric: tabular-nums; white-space: nowrap; }
         .vf-pay-note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; margin: 6px 0 4px; }
+        /* cap the height so a big draw's payments scroll inside the card instead of stretching the page */
+        .vf-pay-scroll { max-height: 420px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
         .vf-pay { padding: 10px 0; border-top: 1px solid var(--border); }
         .vf-pay-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .vf-pay-hash { font-family: monospace; font-size: 12px; color: var(--accent-hover); text-decoration: none; word-break: break-all; }
@@ -326,6 +364,9 @@ export default function VerifyView({
         .vf-pay-payer { display: flex; align-items: center; gap: 7px; margin-top: 5px; font-size: 11px; color: var(--text-secondary); }
         .vf-pay-payer a { font-family: monospace; color: var(--text-secondary); text-decoration: none; }
         .vf-pay-payer a:hover { color: var(--accent); text-decoration: underline; }
+        .vf-pay-more { width: 100%; margin-top: 12px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: var(--accent); background: var(--bg-input); border: 1px solid var(--border); cursor: pointer; transition: color .15s, border-color .15s; }
+        .vf-pay-more:hover:not(:disabled) { color: var(--accent-hover); border-color: var(--accent-hover); }
+        .vf-pay-more:disabled { opacity: 0.6; cursor: default; }
 
         /* hashes */
         .vf-hash { padding: 11px 0; border-top: 1px solid var(--border); }

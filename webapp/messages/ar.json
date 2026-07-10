@@ -42,6 +42,8 @@
     "paymentsTickets": "{count, plural, one {# ticket} other {# tickets}}",
     "payer": "Payer",
     "viewTx": "View transaction",
+    "loadMore": "Load {count} more",
+    "loadingMore": "Loading…",
     "copy": "نسخ",
     "copied": "تم النسخ",
     "howTitle": "كيف يعمل هذا",

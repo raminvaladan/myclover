@@ -73,6 +73,14 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     public async Task<IActionResult> VerifyState(string id, CancellationToken ct)
         => Ok(await show.GetVerifyBundleAsync(id, ct));
 
+    // GET /lottery/:id/payments?offset=&limit= — page through the on-chain purchase transactions behind a
+    // completed draw's entries (the verify bundle embeds only a bounded preview; a draw can have hundreds of
+    // thousands of entries). Returns { total, offset, limit, items }.
+    [HttpGet("{id}/payments")]
+    [AllowAnonymous]
+    public async Task<IActionResult> DrawPayments(string id, CancellationToken ct, int offset = 0, int limit = 50)
+        => Ok(await show.GetPaymentsPageAsync(id, offset, limit, ct));
+
     // GET /lottery/me/tickets — the caller's tickets.
     [HttpGet("me/tickets")]
     public async Task<IActionResult> GetMyTickets(CancellationToken ct)

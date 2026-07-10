@@ -42,6 +42,8 @@
     "paymentsTickets": "{count, plural, one {# ticket} other {# tickets}}",
     "payer": "Payer",
     "viewTx": "View transaction",
+    "loadMore": "Load {count} more",
+    "loadingMore": "Loading…",
     "copy": "복사",
     "copied": "복사됨",
     "howTitle": "작동 방식",

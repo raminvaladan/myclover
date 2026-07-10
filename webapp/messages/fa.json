@@ -42,6 +42,8 @@
     "paymentsTickets": "{count, plural, one {# بلیت} other {# بلیت}}",
     "payer": "پرداخت‌کننده",
     "viewTx": "دیدنِ تراکنش",
+    "loadMore": "{count} تای دیگر",
+    "loadingMore": "در حال بارگذاری…",
     "copy": "کپی",
     "copied": "کپی شد",
     "howTitle": "چطور کار می‌کند",

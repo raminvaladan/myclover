@@ -36,9 +36,6 @@ export interface VerifyBundleEntry {
   ticket_code: string | null
   points: number
   weight: string // integer as text
-  /** The public purchase transaction that bought this ticket. Tickets bought together share one hash. */
-  tx_hash?: string | null
-  payer_address?: string | null
 }
 /** One on-chain purchase transaction, and how many entries it paid for. */
 export interface VerifyBundlePayment {
@@ -47,6 +44,12 @@ export interface VerifyBundlePayment {
   from_address: string | null
   amount: string // native smallest-units, as text
   ticket_count: number
+}
+/** Totals for all purchase transactions behind the entries (the bundle embeds only a bounded preview). */
+export interface VerifyPaymentsSummary {
+  total_payments: number
+  total_tickets: number
+  total_amount: string // native smallest-units, as text
 }
 export interface VerifyBundleTranscript {
   place: number
@@ -77,9 +80,12 @@ export interface VerifyBundle {
     user_weight_cap_percent: number
   }
   entries?: VerifyBundleEntry[]
-  /** The purchase transactions behind `entries`, once each. Not part of the cryptographic checks below —
-   *  they prove the OUTPUT wasn't steered; these let a reader confirm the INPUT set against the chain. */
+  /** Purchase-transaction totals (always) + a bounded first page (`payments`). Not part of the cryptographic
+   *  checks below — they prove the OUTPUT wasn't steered; these let a reader reconcile the INPUT set against
+   *  the chain. When `payments_truncated`, the rest is paged from GET /lottery/:id/payments. */
+  payments_summary?: VerifyPaymentsSummary
   payments?: VerifyBundlePayment[]
+  payments_truncated?: boolean
   transcript?: VerifyBundleTranscript[]
 }
 

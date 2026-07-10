@@ -220,33 +220,30 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
                 "select value::text from platform_settings where key = 'draw_settings'", cancellationToken: ct));
         var s = DrawSettings.FromJson(settingsJson);
 
-        // The frozen line, each entry joined to the on-chain payment that bought its ticket. LEFT JOIN so a
-        // pre-Phase-7 draw (or a ticket whose transaction row was pruned) still verifies, just without a hash.
-        var entries = (await conn.QueryAsync<VerifyEntryRow>(new CommandDefinition(
-            """
-            select e.seq as Seq, e.ticket_id as TicketId, e.user_id as UserId, e.ticket_code as TicketCode,
-                   e.points as Points, e.weight::text as Weight,
-                   tr.tx_hash as TxHash, tr.from_address as PayerAddress
-            from lottery_draw_entries e
-            left join lottery_tickets lt on lt.id = e.ticket_id
-            left join transactions tr on tr.id = lt.transaction_id
-            where e.lottery_id = @id::uuid
-            order by e.seq
-            """, new { id = lotteryId }, cancellationToken: ct))).ToList();
+        // The frozen line stays LEAN — the four cryptographic checks never touch a tx hash, and a draw can
+        // hold hundreds of thousands of entries, so we do NOT bloat every row with payment columns.
+        var entries = (await conn.QueryAsync<(int Seq, Guid TicketId, Guid UserId, string? Code, int Points, string Weight)>(new CommandDefinition(
+            "select seq, ticket_id, user_id, ticket_code, points, weight::text as weight from lottery_draw_entries where lottery_id = @id::uuid order by seq",
+            new { id = lotteryId }, cancellationToken: ct))).ToList();
 
-        // One row per purchase transaction — `ticket_count` is how many entries that single payment bought,
-        // so `amount` can be sanity-checked against it on the explorer.
-        var payments = (await conn.QueryAsync<VerifyPaymentRow>(new CommandDefinition(
+        // On-chain payments — the entry set reconciled against the chain — are shown as a BROWSABLE, PAGED
+        // list, never dumped whole (a huge draw would blow up the payload and the DOM). The bundle carries a
+        // cheap summary + a bounded first page; the rest is paged from GET /lottery/:id/payments.
+        var paySummary = await conn.QuerySingleAsync<(long TotalPayments, long TotalTickets, string TotalAmount)>(new CommandDefinition(
             """
-            select tr.tx_hash as TxHash, tr.network as Network, tr.from_address as FromAddress,
-                   tr.amount::text as Amount, count(*) as TicketCount
-            from lottery_draw_entries e
-            join lottery_tickets lt on lt.id = e.ticket_id
-            join transactions tr on tr.id = lt.transaction_id
-            where e.lottery_id = @id::uuid and coalesce(tr.tx_hash, '') <> ''
-            group by tr.tx_hash, tr.network, tr.from_address, tr.amount
-            order by min(e.seq)
-            """, new { id = lotteryId }, cancellationToken: ct))).ToList();
+            with pay as (
+              select tr.amount, count(*) as tc
+              from lottery_draw_entries e
+              join lottery_tickets lt on lt.id = e.ticket_id
+              join transactions tr on tr.id = lt.transaction_id
+              where e.lottery_id = @id::uuid and coalesce(tr.tx_hash, '') <> ''
+              group by tr.tx_hash, tr.amount
+            )
+            select count(*) as TotalPayments, coalesce(sum(tc), 0) as TotalTickets, coalesce(sum(amount), 0)::text as TotalAmount
+            from pay
+            """, new { id = lotteryId }, cancellationToken: ct));
+
+        var paymentsPreview = await LoadPaymentsPageAsync(conn, lotteryId, 0, PaymentsPreview, ct);
 
         var transcript = (await conn.QueryAsync<(int Place, string WinningNumber, string TotalWeight, int DigitWidth, Guid WinnerUserId, Guid WinnerTicketId, string? WinnerTicketCode, string WinnerWeight)>(new CommandDefinition(
             """
@@ -276,19 +273,25 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
                 half_boost_points = s.HalfBoostPoints,
                 user_weight_cap_percent = s.UserWeightCapPercent,
             },
-            // The FROZEN weighted line, in canonical seq order (one row per active ticket at seal). `tx_hash`
-            // is the public purchase transaction — tickets bought together share one.
+            // The FROZEN weighted line, in canonical seq order (one row per active ticket at seal).
             entries = entries.Select(e => new
             {
-                seq = e.Seq, ticket_id = e.TicketId, user_id = e.UserId, ticket_code = e.TicketCode, points = e.Points, weight = e.Weight,
-                tx_hash = e.TxHash, payer_address = e.PayerAddress,
+                seq = e.Seq, ticket_id = e.TicketId, user_id = e.UserId, ticket_code = e.Code, points = e.Points, weight = e.Weight,
             }),
-            // Those transactions, once each — the entry set reconciled against the chain.
-            payments = payments.Select(p => new
+            // The on-chain purchase transactions behind those entries: totals always, plus a bounded first
+            // page. `payments_truncated` tells the page to offer "load more" (→ GET /lottery/:id/payments).
+            payments_summary = new
+            {
+                total_payments = paySummary.TotalPayments,
+                total_tickets = paySummary.TotalTickets,
+                total_amount = paySummary.TotalAmount,
+            },
+            payments = paymentsPreview.Select(p => new
             {
                 tx_hash = p.TxHash, network = p.Network, from_address = p.FromAddress,
                 amount = p.Amount, ticket_count = p.TicketCount,
             }),
+            payments_truncated = paySummary.TotalPayments > paymentsPreview.Count,
             // The deterministic outcome the checker must reproduce.
             transcript = transcript.Select(t => new
             {
@@ -297,6 +300,71 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
             }),
         };
     }
+
+    /// <summary>How many payments the verify bundle embeds inline. Small draws (the overwhelming majority)
+    /// fit entirely and need no extra request; larger ones set <c>payments_truncated</c> and page the rest.</summary>
+    private const int PaymentsPreview = 100;
+
+    /// <summary>
+    /// One page of the on-chain purchase transactions behind a draw's entries (one row per tx + how many
+    /// tickets it bought), for the "load more" on <c>/verify/:id</c>. A draw can hold hundreds of thousands
+    /// of entries, so the verify bundle only embeds a bounded preview and the rest is paged from here.
+    /// Completed draws only (mirrors the verify bundle's gate); the payments are public on-chain anyway.
+    /// </summary>
+    public async Task<object> GetPaymentsPageAsync(string lotteryId, int offset, int limit, CancellationToken ct)
+    {
+        limit = Math.Clamp(limit, 1, 200);
+        offset = Math.Max(0, offset);
+        await using var conn = await db.OpenAsync(ct);
+
+        var status = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select status::text from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
+        if (status is null) throw new NotFoundException("Lottery not found");
+        if (status != "completed")
+            return new { lottery_id = lotteryId, status, total = 0L, offset, limit, items = Array.Empty<object>() };
+
+        var total = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
+            """
+            select count(*) from (
+              select 1 from lottery_draw_entries e
+              join lottery_tickets lt on lt.id = e.ticket_id
+              join transactions tr on tr.id = lt.transaction_id
+              where e.lottery_id = @id::uuid and coalesce(tr.tx_hash, '') <> ''
+              group by tr.tx_hash, tr.amount
+            ) q
+            """, new { id = lotteryId }, cancellationToken: ct));
+
+        var rows = await LoadPaymentsPageAsync(conn, lotteryId, offset, limit, ct);
+        return new
+        {
+            lottery_id = lotteryId,
+            total,
+            offset,
+            limit,
+            items = rows.Select(p => new
+            {
+                tx_hash = p.TxHash, network = p.Network, from_address = p.FromAddress,
+                amount = p.Amount, ticket_count = p.TicketCount,
+            }),
+        };
+    }
+
+    /// <summary>Load one page of the deduped purchase transactions for a lottery, in canonical entry order
+    /// (by first appearance). Shared by the verify bundle's inline preview and the paged endpoint.</summary>
+    private static async Task<List<VerifyPaymentRow>> LoadPaymentsPageAsync(
+        System.Data.Common.DbConnection conn, string lotteryId, int offset, int limit, CancellationToken ct)
+        => (await conn.QueryAsync<VerifyPaymentRow>(new CommandDefinition(
+            """
+            select tr.tx_hash as TxHash, tr.network as Network, tr.from_address as FromAddress,
+                   tr.amount::text as Amount, count(*) as TicketCount
+            from lottery_draw_entries e
+            join lottery_tickets lt on lt.id = e.ticket_id
+            join transactions tr on tr.id = lt.transaction_id
+            where e.lottery_id = @id::uuid and coalesce(tr.tx_hash, '') <> ''
+            group by tr.tx_hash, tr.network, tr.from_address, tr.amount
+            order by min(e.seq)
+            offset @off limit @lim
+            """, new { id = lotteryId, off = offset, lim = limit }, cancellationToken: ct))).ToList();
 
     private static JsonElement ParseJson(string s)
     {
@@ -315,10 +383,6 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
         string Status, DateTime? DrawScheduledAt, DateTime? SealedAt, DateTime? DrawnAt, int WinnerCount,
         string? Commitment, string? ParticipantsHash, string? BeaconNetwork, long? BeaconBlockHeight,
         string? BeaconBlockHash, string? ServerSeed, string? MasterSeed);
-
-    private sealed record VerifyEntryRow(
-        int Seq, Guid TicketId, Guid UserId, string? TicketCode, int Points, string Weight,
-        string? TxHash, string? PayerAddress);
 
     private sealed record VerifyPaymentRow(
         string TxHash, string? Network, string? FromAddress, string Amount, long TicketCount);
