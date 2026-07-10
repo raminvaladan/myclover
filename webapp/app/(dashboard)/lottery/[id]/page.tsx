@@ -938,6 +938,7 @@ export default function LotteryDetailPage() {
           symbol={nativeSymbol}
           network={chainNet}
           proNames={proNames}
+          lotteryId={id}
         />
       </div>
 

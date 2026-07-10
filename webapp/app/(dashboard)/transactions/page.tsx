@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { networkFromDbValue, NETWORKS } from '@/lib/network'
 import PageLoader from '@/components/PageLoader'
 import LottieIcon from '@/components/LottieIcon'
+import { TxIcon, TX_KEY, CANONICAL_TX_TYPES, metaOf } from '@/components/wallet/TxIcon'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
 
 /**
@@ -14,6 +15,7 @@ import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal
  * SECURE: loads ONLY the signed-in user's own rows (`.eq('user_id', me)` + RLS).
  * Filter by type + date range (presets or custom), search by hash/note, and export
  * the *filtered* set to CSV or Excel. Clicking a row opens the shared on-chain receipt.
+ * Each row's glyph is the same animated Lottie the wallet cards use (shared <TxIcon>).
  */
 
 interface Transaction {
@@ -21,20 +23,6 @@ interface Transaction {
   tx_hash: string; note: string; created_at: string
   from_address?: string | null; to_address?: string | null; network?: string | null
 }
-
-// Mirrors the dashboard wallet tab so the two views read identically (kept local to stay self-contained).
-const TX_META: Record<string, { icon: string; positive: boolean; neutral?: boolean }> = {
-  deposit:         { icon: '↓',  positive: true },
-  prize:           { icon: '🏆', positive: true },
-  creator_fee:     { icon: '🎨', positive: true },
-  refund:          { icon: '↩️', positive: true },
-  ticket_purchase: { icon: '🎫', positive: false },
-  withdrawal:      { icon: '↑',  positive: false },
-  platform_fee:    { icon: '🏛️', positive: false },
-  network_fee:     { icon: '⚡', positive: false, neutral: true },
-}
-const TX_KEY: Record<string, string> = { deposit: 'deposit', prize: 'prize', creator_fee: 'creatorFee', refund: 'refund', ticket_purchase: 'ticketPurchase', withdrawal: 'withdrawal', platform_fee: 'platformFee', network_fee: 'networkFee' }
-const metaOf = (type: string) => TX_META[type] ?? { icon: '↔', positive: false, neutral: false as boolean | undefined }
 
 // Date presets. The multi-day ones (3d/1w/1mo/3mo) render as literal codes — no translation needed;
 // only all/today/yesterday/custom are worded keys.
@@ -45,13 +33,21 @@ const PER_PAGE = 25
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button onClick={onClick} className="px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap"
+    <button onClick={onClick} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap"
       style={active
         ? { background: 'var(--accent)', color: '#fff', border: '1px solid var(--accent)', cursor: 'pointer' }
         : { background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>
       {children}
     </button>
   )
+}
+
+// A tiny direction dot (in = green, out = red, fee = grey) so the type chips read as a
+// legend without a clutter of mismatched emoji.
+function TypeDot({ type, active }: { type: string; active: boolean }) {
+  const m = metaOf(type)
+  const c = active ? 'rgba(255,255,255,0.9)' : m.neutral ? 'var(--text-secondary)' : m.positive ? 'var(--success)' : 'var(--error)'
+  return <span aria-hidden style={{ width: 6, height: 6, borderRadius: '50%', background: c, flexShrink: 0 }} />
 }
 
 export default function TransactionsPage() {
@@ -142,7 +138,10 @@ export default function TransactionsPage() {
     }
     return true
   })
-  const typeOptions = Array.from(new Set(txs.map(x => x.type)))
+  // Canonical, ordered type chips so the filter bar reads the same regardless of the data: every type the
+  // user has PLUS the two core wallet actions (Deposit + Withdraw) are always offered.
+  const presentTypes = new Set(txs.map(x => x.type))
+  const typeChips = CANONICAL_TX_TYPES.filter(ty => presentTypes.has(ty) || ty === 'deposit' || ty === 'withdrawal')
   // Networks the user actually has rows on. The filter row shows only when there's a real choice
   // (2+ networks) or the page arrived pre-scoped (?network=), so it stays hidden on a single-chain history.
   const networkOptions = Array.from(new Set(txs.map(x => x.network).filter((n): n is string => !!n)))
@@ -212,8 +211,10 @@ export default function TransactionsPage() {
       {/* ── header (left-aligned only — the global .db-topbar floats over the top-right corner) ── */}
       <div className="flex items-center gap-3 min-w-0">
         <button onClick={() => router.push('/dashboard?tab=wallet')} aria-label="Back"
-          className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-lg"
-          style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>←</button>
+          className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors hover:bg-[rgba(46,107,80,0.06)]"
+          style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+        </button>
         <div className="min-w-0">
           <h1 className="text-lg font-bold truncate" style={{ color: 'var(--text-primary)' }}>{t('title')}</h1>
           <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{tFilter('results', { count: filtered.length })}</p>
@@ -225,17 +226,19 @@ export default function TransactionsPage() {
         <div className="relative">
           <input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }}
             placeholder={t('searchPlaceholder')}
-            className="w-full text-sm rounded-xl pl-9 pr-3 py-2.5"
+            className="w-full text-sm rounded-xl pl-10 pr-3 py-2.5"
             style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-primary)', outline: 'none' }} />
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style={{ opacity: 0.5 }}>🔍</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/search.png" alt="" width={18} height={18}
+            className="absolute left-3 top-1/2 -translate-y-1/2" style={{ opacity: 0.6, pointerEvents: 'none' }} />
         </div>
 
-        {/* type filter */}
+        {/* type filter — canonical order, Deposit + Withdraw always present */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <Chip active={typeFilter === 'all'} onClick={() => { setTypeFilter('all'); setPage(1) }}>{t('all')}</Chip>
-          {typeOptions.map(ty => (
+          {typeChips.map(ty => (
             <Chip key={ty} active={typeFilter === ty} onClick={() => { setTypeFilter(ty); setPage(1) }}>
-              {metaOf(ty).icon} {txLabel(ty)}
+              <TypeDot type={ty} active={typeFilter === ty} /> {txLabel(ty)}
             </Chip>
           ))}
         </div>
@@ -285,13 +288,14 @@ export default function TransactionsPage() {
 
       {/* ── list ── */}
       {txs.length === 0 ? (
-        <div className="rounded-3xl p-12 text-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
+        <div className="rounded-3xl p-12 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
           <LottieIcon src="/lottie/no_transactions.json" style={{ width: 150, height: 150, margin: '0 auto 4px' }} />
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{tWallet('noTransactions')}</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl p-12 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <p className="text-2xl mb-2">🔍</p>
+        <div className="rounded-2xl p-12 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/search.png" alt="" width={38} height={38} style={{ opacity: 0.45, marginBottom: 10 }} />
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('noMatch')}</p>
         </div>
       ) : (
@@ -302,20 +306,23 @@ export default function TransactionsPage() {
               const amtColor = m.neutral ? 'var(--text-secondary)' : m.positive ? 'var(--success)' : 'var(--error)'
               return (
                 <div key={tx.id} onClick={() => setReceipt(toReceipt(tx))}
-                  className="flex items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+                  className="group flex items-center gap-3.5 px-4 sm:px-5 py-4 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
                   style={{ borderBottom: i < paged.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}>
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'var(--bg-input)', fontSize: 16 }}>{m.icon}</div>
+                  <TxIcon type={tx.type} size={44} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{txLabel(tx.type)}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : 'var(--gold)' }}>{statusLabel(tx.status)}</span>
+                      <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{txLabel(tx.type)}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium" style={{ background: tx.status === 'completed' ? 'rgba(46,107,80,0.12)' : tx.status === 'failed' ? 'rgba(192,73,47,0.12)' : 'rgba(199,146,38,0.14)', color: tx.status === 'completed' ? 'var(--success)' : tx.status === 'failed' ? 'var(--error)' : 'var(--gold)' }}>{statusLabel(tx.status)}</span>
                     </div>
-                    <p className="text-[11px] mt-0.5 font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : (tx.note || '—')}</p>
-                    <p className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
+                    <p className="text-[11px] mt-1 font-mono truncate" style={{ color: 'var(--text-secondary)' }}>{tx.tx_hash ? shortHash(tx.tx_hash) : (tx.note || '—')}</p>
+                    <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>{fmtDate(tx.created_at)}</p>
                   </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-bold tabular-nums" style={{ color: amtColor }}>{m.positive ? '+' : '-'}{fmt(tx.amount, m.neutral)}</p>
-                    <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'TRX'}</p>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="text-right">
+                      <p className="text-[15px] font-bold tabular-nums" style={{ color: amtColor }}>{m.positive ? '+' : '−'}{fmt(tx.amount, m.neutral)}</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{tx.currency || 'TRX'}</p>
+                    </div>
+                    <span aria-hidden className="opacity-0 group-hover:opacity-100 transition-opacity text-lg" style={{ color: 'var(--text-secondary)' }}>›</span>
                   </div>
                 </div>
               )

@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
@@ -67,6 +68,107 @@ function RowSkeleton() {
   )
 }
 
+// One on-chain row — a lottery-wallet ledger entry that links out to the explorer. Extracted so the
+// lottery page's card and the dedicated "full history" page render byte-identical rows. Self-contained
+// (own router/i18n/formatters) so either caller can drop it into a list without threading helpers.
+export function OnChainTxRow({ tx, symbol, network, proNames }: {
+  tx: OnChainTx
+  symbol: string
+  network: NetworkCode
+  proNames: Set<string>
+}) {
+  const router = useRouter()
+  const t = useTranslations('lottery')
+  const locale = useLocale()
+  const shortHash = (h: string) => (h ? `${h.slice(0, 8)}…${h.slice(-6)}` : '—')
+  const fmtDate = (ts: number) =>
+    new Date(ts).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const goProfile = (username: string) => router.push(`/u/${username}`)
+  const inbound = tx.direction === 'in'
+  return (
+    <a
+      href={explorerTxUrl(tx.tx_hash, network)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group relative flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.035)]"
+      style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}
+    >
+      {/* direction rail — a 3px tint that runs the height of the row */}
+      <span aria-hidden className="absolute left-0 top-0 bottom-0"
+        style={{ width: 3, background: inbound ? 'var(--success)' : 'var(--error)', opacity: 0.5 }} />
+
+      {/* who */}
+      <div className="relative flex-shrink-0" style={{ width: 38, height: 38 }}>
+        {tx.is_platform_user ? (
+          <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_username} size={38} />
+        ) : tx.counterparty_label ? (
+          <Avatar name={tx.counterparty_label} size={38} />
+        ) : (
+          <div className="w-full h-full rounded-full flex items-center justify-center text-sm font-bold"
+            style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>?</div>
+        )}
+        <DirectionArrow dir={tx.direction} />
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {tx.is_platform_user && tx.counterparty_username ? (
+            <span
+              role="link"
+              tabIndex={0}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); goProfile(tx.counterparty_username!) }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); goProfile(tx.counterparty_username!) } }}
+              className="text-sm font-semibold hover:underline truncate"
+              style={{ cursor: 'pointer' }}
+              title={t('viewProfile', { username: tx.counterparty_username })}
+            >
+              {tx.counterparty_display_name || `@${tx.counterparty_username}`}
+            </span>
+          ) : tx.counterparty_label ? (
+            <span className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+              {tx.counterparty_label}
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
+                style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.25)' }}>
+                {t('platformBadge')}
+              </span>
+            </span>
+          ) : (
+            <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('unknown')}</span>
+          )}
+          {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
+          <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
+            style={{
+              background: inbound ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)',
+              color: inbound ? 'var(--success)' : 'var(--error)',
+            }}>
+            {inbound ? t('received') : t('sent')}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 mt-1 flex-wrap">
+          <span className="text-xs font-mono inline-flex items-center gap-1 group-hover:underline" style={{ color: 'var(--accent)', opacity: 0.85 }}>
+            {shortHash(tx.tx_hash)}
+            <span aria-hidden style={{ fontSize: 10 }}>↗</span>
+          </span>
+          <span aria-hidden style={{ color: 'var(--border)' }}>·</span>
+          <span className="text-xs" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{fmtDate(tx.timestamp)}</span>
+        </div>
+      </div>
+
+      {/* how much */}
+      <div className="text-right flex-shrink-0">
+        <div className="flex items-center gap-1 justify-end">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={NATIVE_ICON} alt="" width={15} height={15} style={{ display: 'block' }} />
+          <p className="text-sm font-bold tabular-nums" style={{ color: inbound ? 'var(--success)' : 'var(--error)' }}>
+            {inbound ? '+' : '−'}{tx.amount_native.toFixed(2)}
+          </p>
+        </div>
+        <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{symbol}</p>
+      </div>
+    </a>
+  )
+}
+
 export default function OnChainTransactions({
   txs,
   loading,
@@ -74,6 +176,8 @@ export default function OnChainTransactions({
   network,
   proNames,
   className,
+  lotteryId,
+  initialVisible = 6,
 }: {
   txs: OnChainTx[]
   loading: boolean
@@ -82,21 +186,19 @@ export default function OnChainTransactions({
   /** usernames carrying a Pro badge */
   proNames: Set<string>
   className?: string
+  /** when set, the footer links to /lottery/<id>/transactions (searchable full history) */
+  lotteryId?: string
+  /** rows shown before "Load more" (keeps a high-volume ledger from blowing up the page) */
+  initialVisible?: number
 }) {
-  const router = useRouter()
   const t = useTranslations('lottery')
-  const locale = useLocale()
-
-  const shortHash = (h: string) => (h ? `${h.slice(0, 8)}…${h.slice(-6)}` : '—')
-  const fmtDate = (ts: number) =>
-    new Date(ts).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-
-  const goProfile = (username: string) => router.push(`/u/${username}`)
+  const tCommon = useTranslations('profile')          // loadMore
+  const tWallet = useTranslations('dashboard.wallet')  // fullHistory
+  // Render only the first `visible` rows so a lottery with hundreds of on-chain payments never mounts
+  // hundreds of avatar rows at once. "Load more" reveals another batch; the list itself scrolls.
+  const [visible, setVisible] = useState(initialVisible)
+  const shown = txs.slice(0, visible)
+  const remaining = Math.max(0, txs.length - visible)
 
   return (
     <div
@@ -147,92 +249,34 @@ export default function OnChainTransactions({
           <p className="text-xs mt-1 text-center" style={{ color: 'var(--text-secondary)', maxWidth: 280 }}>{t('noTxSub')}</p>
         </div>
       ) : (
-        txs.map((tx) => {
-          const inbound = tx.direction === 'in'
-          return (
-            <a
-              key={tx.tx_hash}
-              href={explorerTxUrl(tx.tx_hash, network)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group relative flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-[rgba(46,107,80,0.035)]"
-              style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}
+        <>
+          {/* the ledger scrolls inside the card once it grows past ~a screenful */}
+          <div style={{ maxHeight: 540, overflowY: 'auto' }}>
+            {shown.map((tx) => (
+              <OnChainTxRow key={tx.tx_hash} tx={tx} symbol={symbol} network={network} proNames={proNames} />
+            ))}
+          </div>
+
+          {remaining > 0 && (
+            <button
+              onClick={() => setVisible((v) => v + 8)}
+              className="w-full text-center text-xs font-semibold py-3 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+              style={{ borderTop: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer', background: 'transparent' }}
             >
-              {/* direction rail — a 3px tint that runs the height of the row */}
-              <span aria-hidden className="absolute left-0 top-0 bottom-0"
-                style={{ width: 3, background: inbound ? 'var(--success)' : 'var(--error)', opacity: 0.5 }} />
+              {tCommon('loadMore')} · {remaining}
+            </button>
+          )}
 
-              {/* who */}
-              <div className="relative flex-shrink-0" style={{ width: 38, height: 38 }}>
-                {tx.is_platform_user ? (
-                  <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_username} size={38} />
-                ) : tx.counterparty_label ? (
-                  <Avatar name={tx.counterparty_label} size={38} />
-                ) : (
-                  <div className="w-full h-full rounded-full flex items-center justify-center text-sm font-bold"
-                    style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>?</div>
-                )}
-                <DirectionArrow dir={tx.direction} />
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {tx.is_platform_user && tx.counterparty_username ? (
-                    <span
-                      role="link"
-                      tabIndex={0}
-                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); goProfile(tx.counterparty_username!) }}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); goProfile(tx.counterparty_username!) } }}
-                      className="text-sm font-semibold hover:underline truncate"
-                      style={{ cursor: 'pointer' }}
-                      title={t('viewProfile', { username: tx.counterparty_username })}
-                    >
-                      {tx.counterparty_display_name || `@${tx.counterparty_username}`}
-                    </span>
-                  ) : tx.counterparty_label ? (
-                    <span className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      {tx.counterparty_label}
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
-                        style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.25)' }}>
-                        {t('platformBadge')}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('unknown')}</span>
-                  )}
-                  {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
-                    style={{
-                      background: inbound ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)',
-                      color: inbound ? 'var(--success)' : 'var(--error)',
-                    }}>
-                    {inbound ? t('received') : t('sent')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                  <span className="text-xs font-mono inline-flex items-center gap-1 group-hover:underline" style={{ color: 'var(--accent)', opacity: 0.85 }}>
-                    {shortHash(tx.tx_hash)}
-                    <span aria-hidden style={{ fontSize: 10 }}>↗</span>
-                  </span>
-                  <span aria-hidden style={{ color: 'var(--border)' }}>·</span>
-                  <span className="text-xs" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>{fmtDate(tx.timestamp)}</span>
-                </div>
-              </div>
-
-              {/* how much */}
-              <div className="text-right flex-shrink-0">
-                <div className="flex items-center gap-1 justify-end">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={NATIVE_ICON} alt="" width={15} height={15} style={{ display: 'block' }} />
-                  <p className="text-sm font-bold tabular-nums" style={{ color: inbound ? 'var(--success)' : 'var(--error)' }}>
-                    {inbound ? '+' : '−'}{tx.amount_native.toFixed(2)}
-                  </p>
-                </div>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{symbol}</p>
-              </div>
+          {lotteryId && txs.length > initialVisible && (
+            <a
+              href={`/lottery/${lotteryId}/transactions`}
+              className="w-full flex items-center justify-center text-xs font-semibold py-3 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+              style={{ borderTop: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+            >
+              {tWallet('fullHistory')} →
             </a>
-          )
-        })
+          )}
+        </>
       )}
     </div>
   )
