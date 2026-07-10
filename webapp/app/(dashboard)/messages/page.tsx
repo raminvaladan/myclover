@@ -7,6 +7,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { messageApi } from '@/lib/api'
 import ProBadge from '@/components/ui/ProBadge'
+import PageLoader from '@/components/PageLoader'
 import { proIdSet } from '@/lib/pro'
 
 interface Conversation {
@@ -279,9 +280,7 @@ function MessagesInner() {
         {!activeConvId && (
           <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 80 }}>
             {loadingConvs ? (
-              <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <div style={{ fontSize: 28, marginBottom: 8 }}>💬</div>{t('loading')}
-              </div>
+              <PageLoader minHeight="50vh" size={96} />
             ) : conversations.length === 0 ? (
               <div style={{ padding: 60, textAlign: 'center' }}>
                 <div style={{ fontSize: 52, marginBottom: 16 }}>💬</div>
@@ -353,7 +352,7 @@ function MessagesInner() {
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ flex: 1, overflowY: 'auto', padding: '16px 12px 8px' }}>
               {loadingMsgs ? (
-                <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>{t('loading')}</div>
+                <PageLoader minHeight="40vh" size={96} />
               ) : messages.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: 40 }}>
                   <div style={{ fontSize: 36, marginBottom: 8 }}>👋</div>
@@ -480,12 +479,7 @@ function MessagesInner() {
 }
 
 function MessagesFallback() {
-  const t = useTranslations('messages')
-  return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ color: 'var(--text-secondary)', fontSize: 16 }}>💬 {t('loading')}</div>
-    </div>
-  )
+  return <PageLoader />
 }
 
 export default function MessagesPage() {

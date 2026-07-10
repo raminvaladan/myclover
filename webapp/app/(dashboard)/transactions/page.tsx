@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { networkFromDbValue } from '@/lib/network'
+import PageLoader from '@/components/PageLoader'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
 
 /**
@@ -176,6 +177,10 @@ export default function TransactionsPage() {
     </button>
   )
 
+  // `loading` is the one-shot initial fetch (filters and paging are client-side), so the clover stands
+  // in for the whole page rather than a skeleton inside a chrome that has nothing to frame yet.
+  if (loading) return <PageLoader />
+
   return (
     <div className="max-w-5xl mx-auto space-y-5">
       {/* ── header (left-aligned only — the global .db-topbar floats over the top-right corner) ── */}
@@ -241,16 +246,7 @@ export default function TransactionsPage() {
       </div>
 
       {/* ── list ── */}
-      {loading ? (
-        <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          {[0, 1, 2, 3, 4].map(i => (
-            <div key={i} className="flex items-center gap-3 px-5 py-3.5 animate-pulse" style={{ borderBottom: '1px solid var(--border)' }}>
-              <div className="w-9 h-9 rounded-xl flex-shrink-0" style={{ background: 'var(--bg-input)' }} />
-              <div className="flex-1 space-y-2"><div className="h-3 rounded w-1/3" style={{ background: 'var(--bg-input)' }} /><div className="h-2.5 rounded w-1/2" style={{ background: 'var(--bg-input)' }} /></div>
-            </div>
-          ))}
-        </div>
-      ) : txs.length === 0 ? (
+      {txs.length === 0 ? (
         <div className="rounded-3xl p-12 text-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
           <div className="text-4xl mb-3">🪙</div>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{tWallet('noTransactions')}</p>

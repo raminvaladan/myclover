@@ -8,6 +8,7 @@ import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
 import BuyTicketModal from '@/components/lottery/BuyTicketModal'
 import LottieIcon from '@/components/LottieIcon'
+import PageLoader from '@/components/PageLoader'
 import { QRCodeSVG } from 'qrcode.react'
 import WithdrawModal from '@/components/wallet/WithdrawModal'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
@@ -635,11 +636,9 @@ export default function DashboardPage() {
     { icon: 'users.png', label: t('quickActions.invite'), go: () => setTab('account') },
   ].slice(0, 4)
 
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="w-6 h-6 rounded-full border-2 animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
-    </div>
-  )
+  // Same loader the route's loading.tsx shows, in the same slot: the clover keeps spinning across the
+  // hand-off from "next route streaming in" to "this page fetching its data".
+  if (loading) return <PageLoader />
 
 
   return (

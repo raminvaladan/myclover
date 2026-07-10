@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { followApi } from '@/lib/api'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
+import PageLoader from '@/components/PageLoader'
 import { proIdSet } from '@/lib/pro'
 
 const GREEN = '#1C3F2A', GREEN_MID = '#2E6B50', GOLD = '#C79226', GOLD_LITE = '#E8C578'
@@ -171,9 +172,7 @@ export default function UserProfilePage() {
     </div>
   )
 
-  if (loading) return (
-    <Shell><div className="flex items-center justify-center" style={{ minHeight: '50vh', color: 'var(--text-secondary)' }}>{tc('loading')}</div></Shell>
-  )
+  if (loading) return <Shell><PageLoader minHeight="50vh" /></Shell>
 
   if (notFound || !profile) return (
     <Shell>

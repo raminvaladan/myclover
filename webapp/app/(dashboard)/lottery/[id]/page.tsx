@@ -8,6 +8,7 @@ import LotteryComments from '@/components/ui/LotteryComments'
 import BuyTicketModal from '@/components/lottery/BuyTicketModal'
 import OnChainTransactions from '@/components/lottery/OnChainTransactions'
 import LottieIcon from '@/components/LottieIcon'
+import PageLoader from '@/components/PageLoader'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
@@ -356,11 +357,7 @@ export default function LotteryDetailPage() {
   const targetNativeH = lottery && lottery.type === 'target_based' && lottery.target_amount ? lottery.target_amount / 1_000_000 : 0
   const targetPct = targetNativeH > 0 ? Math.min(100, Math.round((collected / targetNativeH) * 100)) : 0
 
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-primary)' }}>
-      <div className="w-6 h-6 rounded-full border-2 animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
-    </div>
-  )
+  if (loading) return <PageLoader />
   if (!lottery) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-primary)' }}>
       <p style={{ color: 'var(--text-secondary)' }}>{t('notFound')}</p>
