@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
+import PageLoader from '@/components/PageLoader'
 
 /* ── shapes returned by GET /api/creator/access ── */
 interface CreatorApplication {
@@ -281,7 +282,7 @@ export default function BecomeCreatorPage() {
   if (loading) {
     return (
       <div className="bc-root">
-        <div className="bc-loading"><LottieIcon src="/lottie/loading_crypto.json" style={{ width: 84, height: 84 }} /></div>
+        <PageLoader />
       </div>
     )
   }
@@ -563,7 +564,6 @@ export default function BecomeCreatorPage() {
 
       <style>{`
         .bc-root { min-height: 100vh; background: var(--bg-primary); padding-bottom: 40px; }
-        .bc-loading { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
         .bc-header {
           position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
           padding: 12px 16px; background: rgba(246,244,237,.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);

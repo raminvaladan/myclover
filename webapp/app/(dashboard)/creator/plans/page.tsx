@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
+import PageLoader from '@/components/PageLoader'
 
 type Period = 'monthly' | 'yearly'
 
@@ -133,7 +134,7 @@ export default function CreatorPlansPage() {
   }
 
   if (loading) {
-    return <div className="cp-root"><div className="cp-loading"><LottieIcon src="/lottie/loading_crypto.json" style={{ width: 84, height: 84 }} /></div></div>
+    return <div className="cp-root"><PageLoader /></div>
   }
 
   const current = data?.current ?? null
@@ -243,7 +244,6 @@ export default function CreatorPlansPage() {
 
       <style>{`
         .cp-root { min-height: 100vh; background: var(--bg-primary); padding-bottom: 40px; }
-        .cp-loading { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
         .cp-header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(246,244,237,.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
         .cp-back { font-size: 13px; padding: 6px 12px; border-radius: 9px; cursor: pointer; background: rgba(0,0,0,.03); border: 1px solid var(--border); color: var(--text-secondary); transition: background .15s, color .15s; }
         .cp-back:hover { background: var(--accent-glow); color: var(--accent); }

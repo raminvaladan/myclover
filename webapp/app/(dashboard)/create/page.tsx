@@ -10,6 +10,7 @@ import {
 } from '@/lib/chains'
 import DateTimePicker from './DateTimePicker'
 import LottieIcon from '@/components/LottieIcon'
+import PageLoader from '@/components/PageLoader'
 
 interface WinnerConfig { place: number; percent: string }
 
@@ -233,8 +234,8 @@ export default function CreateLotteryPage() {
   // Hold the wizard until the creator gate resolves (avoids a flash of the form before a redirect).
   if (checking) {
     return (
-      <div className="cl-root" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-primary)' }}>
-        <LottieIcon src="/lottie/loading_crypto.json" style={{ width: 84, height: 84 }} />
+      <div className="cl-root" style={{ background: 'var(--bg-primary)' }}>
+        <PageLoader minHeight="100vh" />
       </div>
     )
   }
