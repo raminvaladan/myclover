@@ -11,6 +11,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
+import PageLoader from '@/components/PageLoader'
 import { type VerifyBundle, type VerifyReport, type CheckId } from '@/lib/draw-verify'
 import { explorerBlockUrl, networkFromDbValue } from '@/lib/network'
 
@@ -113,9 +114,9 @@ export default function VerifyView({
 
         <div className="mt-7">
           {phase === 'loading' && (
-            <div className="vf-card flex items-center gap-3" style={{ padding: '18px 20px' }}>
-              <span className="vf-spin" aria-hidden />
-              <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>{t('verifying')}</span>
+            <div className="vf-card vf-loading">
+              <PageLoader minHeight="132px" size={104} />
+              <span className="vf-loading-t">{t('verifying')}</span>
             </div>
           )}
 
@@ -239,8 +240,9 @@ export default function VerifyView({
         .vf-back:hover { text-decoration: underline; }
 
         .vf-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 2px 12px rgba(28,63,42,0.05); }
-        .vf-spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: vfSpin .8s linear infinite; flex-shrink: 0; }
-        @keyframes vfSpin { to { transform: rotate(360deg) } }
+        /* the clover keeps turning while the checker recomputes the draw — same loader as every page */
+        .vf-loading { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 20px 26px; }
+        .vf-loading-t { font-size: 14px; color: var(--text-secondary); }
 
         /* verdict hero */
         .vf-hero { position: relative; overflow: hidden; border-radius: 24px; padding: 32px 24px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; animation: vfIn .5s cubic-bezier(.2,.7,.2,1) both; }
