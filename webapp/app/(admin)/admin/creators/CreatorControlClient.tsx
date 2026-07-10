@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  adminSaveCreatorPlan, adminSaveCreatorConfig,
+  adminSaveCreatorPlan, adminSaveCreatorConfig, adminSaveCreatorMediaKit,
   type ActionResult, type PlanFields,
 } from '@/lib/admin/creator-config-actions'
 
@@ -18,10 +18,12 @@ interface Plan {
   isActive: boolean
   isPurchasable: boolean
 }
+interface MediaKitAsset { url: string; name: string; size: number; updatedAt: string | null }
 interface Config {
   intake: { mode: 'open' | 'paused'; weeklyApprovalCap: number; minFollowers: number }
   invites: { monthlyQuota: number; establishedMinDays: number; establishedMinLotteries: number; paidPlatformFeePercent: number; inviteExpiryDays: number }
   application: { codeTtlDays: number; mustStayPostedDays: number }
+  mediaKit: { captionTemplate: string; asset: MediaKitAsset | null }
 }
 interface InviteRow { id: string; inviterName: string | null; inviteeName: string | null; inviteeEmail: string; mode: 'free' | 'paid'; status: string; priceSun: number | null; createdAt: string }
 interface SubRow { id: string; userName: string | null; planCode: string; status: string; billingPeriod: string; priceSun: number; startedAt: string | null; expiresAt: string | null }
@@ -30,6 +32,10 @@ interface Monitor { counts: { creators: number; activeSubs: number; pendingInvit
 const TRX_DECIMALS = 6 // platform native (TRON); the monitor shows native amounts approximately
 const trx = (sun: number | null) => sun == null ? '—' : (sun / 10 ** TRX_DECIMALS).toLocaleString(undefined, { maximumFractionDigits: 6 }) + ' TRX'
 const fmtDate = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+const fmtBytes = (n: number) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
+
+const MAX_KIT_BYTES = 50 * 1024 * 1024 // mirrors the API route + the bucket's file_size_limit
+const CAPTION_MAX = 600                // mirrors the registry executor's clamp
 
 type Msg = { kind: 'ok' | 'err'; text: string } | null
 
@@ -251,7 +257,7 @@ function ApplicationForm({ application, canEdit }: { application: Config['applic
   } as Record<string, unknown>), 'Saved application settings.')
 
   return (
-    <Panel title="Application media kit" msg={msg}>
+    <Panel title="Application policy (Path 1 — the promo post)" msg={msg}>
       <div className="adm-balgrid">
         <label className="adm-field" style={{ margin: 0 }}>
           <span>Unique-code lifetime (days)</span>
@@ -263,6 +269,153 @@ function ApplicationForm({ application, canEdit }: { application: Config['applic
         </label>
       </div>
       <SaveBtn canEdit={canEdit} pending={pending} busy={busy} onClick={save} />
+    </Panel>
+  )
+}
+
+/* ─────────────────────────── media kit (caption + downloadable ZIP) ─────────────────────────── */
+
+/** What an applicant sees on /become-creator: the caption they copy, and the ZIP they download. */
+function MediaKitForm({ mediaKit, canEdit }: { mediaKit: Config['mediaKit']; canEdit: boolean }) {
+  const caps = useSaver()
+  const kit = useSaver()
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const [caption, setCaption] = useState(mediaKit.captionTemplate)
+  const [uploading, setUploading] = useState(false)
+  const [upErr, setUpErr] = useState('')
+
+  // window.location is client-only — resolve after mount so SSR and the first client render match.
+  const [origin, setOrigin] = useState('https://myclover.win')
+  useEffect(() => setOrigin(window.location.origin), [])
+
+  const trimmed = caption.trim()
+  const usesDefault = trimmed === ''
+  const preview = trimmed.replace(/\{\s*code\s*\}/g, 'CLVR-4ZJG2L').replace(/\{\s*site\s*\}/g, origin)
+  const missingCode = !usesDefault && !/\{\s*code\s*\}/.test(trimmed)
+  const tooLong = trimmed.length > CAPTION_MAX
+
+  const saveCaption = () => caps.run(
+    () => adminSaveCreatorMediaKit({ captionTemplate: caption }),
+    usesDefault ? 'Cleared — applicants see the translated default caption again.' : 'Saved the caption.',
+  )
+
+  /** Push the bytes to storage first, then publish the pointer through the gated action. */
+  const upload = async (file: File) => {
+    setUpErr('')
+    if (!file.name.toLowerCase().endsWith('.zip')) { setUpErr('Upload a .zip file.'); return }
+    if (file.size > MAX_KIT_BYTES) { setUpErr(`That file is ${fmtBytes(file.size)} — the limit is 50 MB.`); return }
+
+    setUploading(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await fetch('/api/admin/creator-media-kit', { method: 'POST', body: fd })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j.error || 'Upload failed')
+      kit.run(() => adminSaveCreatorMediaKit({ asset: { url: j.url, name: j.name, size: j.size } }), `Published “${j.name}”.`)
+    } catch (e) {
+      setUpErr((e as Error).message)
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = '' // let the same file be re-picked after a failure
+    }
+  }
+
+  const remove = () => kit.run(() => adminSaveCreatorMediaKit({ asset: null }), 'Removed the download.')
+  const asset = mediaKit.asset
+
+  return (
+    <Panel title="Applicant media kit" msg={caps.msg}>
+      <p className="adm-statusline" style={{ marginTop: 0 }}>
+        Shown on <b>/become-creator</b> while an application is a draft — the caption applicants copy into their
+        promo post, and an optional ZIP of assets (logos, banners, sample videos) they can download.
+      </p>
+
+      <label className="adm-field">
+        <span>
+          Ready-to-post caption · {trimmed.length}/{CAPTION_MAX}
+          {usesDefault && <b style={{ color: 'var(--gr)' }}> — using the translated default</b>}
+        </span>
+        <textarea
+          className="adm-input adm-textarea"
+          rows={4}
+          maxLength={CAPTION_MAX}
+          value={caption}
+          disabled={!canEdit}
+          placeholder="🍀 I'm hosting lotteries on MY CLOVER — transparent, on-chain and provably fair. Come play! {site} · code: {code}"
+          onChange={(e) => setCaption(e.target.value)}
+        />
+      </label>
+
+      <p className="adm-statusline" style={{ marginTop: '-.3rem' }}>
+        Use <code>{'{code}'}</code> for the applicant’s unique code and <code>{'{site}'}</code> for the site URL.
+        <b> Leave it empty</b> to fall back to the built-in caption, which is translated into all 22 languages —
+        a custom caption is one text shown to everyone.
+      </p>
+
+      {missingCode && <div className="adm-err" style={{ marginBottom: '.6rem' }}>The caption must contain {'{code}'} — it is what ties the post to the application.</div>}
+      {tooLong && <div className="adm-err" style={{ marginBottom: '.6rem' }}>The caption is {trimmed.length} characters — the limit is {CAPTION_MAX}.</div>}
+
+      {!usesDefault && !missingCode && (
+        <div style={{ border: '1px solid var(--bd)', borderRadius: '.6rem', overflow: 'hidden', marginBottom: '.9rem' }}>
+          <div style={{ padding: '.4rem .7rem', borderBottom: '1px solid var(--bd)', fontSize: '.72rem', fontWeight: 700, color: 'var(--muted)' }}>PREVIEW</div>
+          <div style={{ padding: '.7rem', fontSize: '.82rem', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{preview}</div>
+        </div>
+      )}
+
+      {canEdit && (
+        <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', marginBottom: '1.2rem' }}>
+          <button type="button" className="adm-btn primary" disabled={caps.pending || caps.busy || missingCode || tooLong} onClick={saveCaption}>
+            {caps.busy ? 'Saving…' : 'Save caption'}
+          </button>
+          {!usesDefault && (
+            <button type="button" className="adm-btn ghost" disabled={caps.pending || caps.busy} onClick={() => setCaption('')}>
+              Reset to default
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ── downloadable ZIP ── */}
+      <div className="adm-panel-h" style={{ marginTop: '.4rem' }}><h3>Download bundle (ZIP)</h3></div>
+      {kit.msg && <div className={kit.msg.kind === 'ok' ? 'adm-ok' : 'adm-err'} style={{ marginBottom: '.6rem' }}>{kit.msg.text}</div>}
+      {upErr && <div className="adm-err" style={{ marginBottom: '.6rem' }}>{upErr}</div>}
+
+      {asset ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.8rem', flexWrap: 'wrap', padding: '.7rem .9rem', border: '1px solid var(--bd)', borderRadius: '.6rem', marginBottom: '.8rem' }}>
+          <span style={{ fontSize: '1.2rem' }}>🗜️</span>
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontWeight: 700, fontSize: '.86rem', wordBreak: 'break-all' }}>{asset.name}</div>
+            <div style={{ fontSize: '.74rem', color: 'var(--muted)' }}>{fmtBytes(asset.size)} · uploaded {fmtDate(asset.updatedAt)}</div>
+          </div>
+          <a className="adm-btn ghost" href={asset.url} target="_blank" rel="noopener noreferrer"
+            style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Download</a>
+          {canEdit && (
+            <button type="button" className="adm-btn danger" disabled={kit.pending || kit.busy || uploading} onClick={remove}>
+              {kit.busy ? 'Working…' : 'Remove'}
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="adm-statusline" style={{ marginTop: 0 }}>No bundle uploaded — the download button is hidden from applicants.</p>
+      )}
+
+      {canEdit && (
+        <>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".zip,application/zip,application/x-zip-compressed"
+            style={{ display: 'none' }}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f) }}
+          />
+          <button type="button" className="adm-btn primary" disabled={uploading || kit.pending || kit.busy} onClick={() => fileRef.current?.click()}>
+            {uploading ? 'Uploading…' : asset ? 'Replace ZIP' : 'Upload ZIP'}
+          </button>
+          <p className="adm-statusline">Up to 50 MB per upload — the cap Supabase Storage enforces on this project. Uploading replaces the current bundle.</p>
+        </>
+      )}
     </Panel>
   )
 }
@@ -324,6 +477,10 @@ export default function CreatorControlClient({ plans, config, monitor, canEdit }
       <IntakeForm intake={config.intake} canEdit={canEdit} />
       <InvitesForm invites={config.invites} canEdit={canEdit} />
       <ApplicationForm application={config.application} canEdit={canEdit} />
+
+      {/* what the applicant actually copies / downloads */}
+      <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: '1.5rem 0 .8rem' }}>Media kit</h2>
+      <MediaKitForm mediaKit={config.mediaKit} canEdit={canEdit} />
 
       {/* monitor */}
       <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: '1.5rem 0 .8rem' }}>Recent activity</h2>

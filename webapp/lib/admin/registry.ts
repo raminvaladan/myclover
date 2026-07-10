@@ -891,6 +891,74 @@ async function execCreatorSaveConfig(
   return { ok: true }
 }
 
+/* ── media kit: the caption applicants copy + the ZIP they download ── */
+// The blob itself is uploaded ahead of time by POST /api/admin/creator-media-kit; this executor
+// only records/clears the pointer, so an approval-queued save publishes (or retracts) the asset at
+// approve time rather than at upload time. Clearing also deletes the object — the path is fixed, so
+// there is never more than one.
+
+const MEDIA_KIT_BUCKET = 'creator-media-kit'
+const MEDIA_KIT_PATH = 'kit/media-kit.zip'
+const CAPTION_MAX = 600
+const CAPTION_VARS = new Set(['code', 'site'])
+
+async function execCreatorSaveMediaKit(
+  p: { captionTemplate?: string; asset?: { url: string; name: string; size: number } | null },
+  actorId: string,
+): Promise<GateResult> {
+  const db = createAdminClient()
+  const { data: cur } = await db.from('platform_settings').select('value').eq('key', 'creator_media_kit').maybeSingle()
+  const value: Record<string, unknown> = cur?.value && typeof cur.value === 'object' ? { ...(cur.value as Record<string, unknown>) } : {}
+
+  if (p.captionTemplate !== undefined) {
+    const caption = (p.captionTemplate || '').trim()
+    if (caption.length > CAPTION_MAX) return { ok: false, error: `Caption is too long (max ${CAPTION_MAX} characters)` }
+    if (caption) {
+      // The client substitutes {code}/{site} by literal replace — an unknown token would ship to the
+      // applicant's channel verbatim, and a caption without {code} can't be tied to an application.
+      const vars = [...caption.matchAll(/\{\s*(\w*)\s*\}/g)].map((m) => m[1])
+      const unknown = vars.filter((v) => !CAPTION_VARS.has(v))
+      if (unknown.length) return { ok: false, error: `Unknown placeholder(s): ${unknown.map((u) => `{${u}}`).join(', ')}. Use {code} and {site} only.` }
+      if (!vars.includes('code')) return { ok: false, error: 'The caption must contain {code} — it is what ties the post to the application.' }
+    }
+    value.caption_template = caption
+  }
+
+  if (p.asset !== undefined) {
+    if (p.asset === null) {
+      await db.storage.from(MEDIA_KIT_BUCKET).remove([MEDIA_KIT_PATH]) // best-effort; the pointer is what the UI reads
+      value.asset_url = null
+      value.asset_name = null
+      value.asset_size = null
+      value.asset_updated_at = null
+    } else {
+      const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${MEDIA_KIT_BUCKET}/`
+      const url = String(p.asset.url || '')
+      if (!url.startsWith(prefix)) return { ok: false, error: 'Asset must be an uploaded media-kit file' }
+      const name = String(p.asset.name || '').trim().slice(0, 120)
+      const size = Number(p.asset.size)
+      if (!name.toLowerCase().endsWith('.zip')) return { ok: false, error: 'Asset must be a .zip file' }
+      if (!Number.isFinite(size) || size <= 0) return { ok: false, error: 'Invalid asset size' }
+      value.asset_url = url
+      value.asset_name = name
+      value.asset_size = Math.round(size)
+      value.asset_updated_at = new Date().toISOString()
+    }
+  }
+
+  const { error } = await db.from('platform_settings').upsert(
+    { key: 'creator_media_kit', value, updated_at: new Date().toISOString(), updated_by: actorId },
+    { onConflict: 'key' },
+  )
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'creator.media_kit_update', 'creator', null, {
+    caption: p.captionTemplate !== undefined,
+    asset: p.asset === undefined ? 'unchanged' : p.asset === null ? 'removed' : 'replaced',
+  })
+  revalidatePath('/admin/creators')
+  return { ok: true }
+}
+
 /* ════════════════════════════ registry ════════════════════════════ */
 
 export const REGISTRY: Record<string, RegistryEntry> = {
@@ -1143,6 +1211,11 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'creators.config',
     describe: (p) => `Update creator ${p.key === 'creator_intake' ? 'intake' : p.key === 'creator_invites' ? 'invite' : 'application'} policy`,
     execute: execCreatorSaveConfig,
+  },
+  'creator.save_media_kit': {
+    capability: 'creators.config',
+    describe: (p) => `Update the applicant media kit${p.asset === null ? ' (remove the download)' : p.asset ? ' (new download)' : ''}`,
+    execute: execCreatorSaveMediaKit,
   },
 }
 

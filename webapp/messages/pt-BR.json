@@ -1026,7 +1026,8 @@
       "g2": "Inclua seu código único na legenda, exatamente como mostrado.",
       "g3": "Mantenha a publicação por pelo menos {days} dias.",
       "g4": "Depois envie abaixo o link da publicação e uma captura de tela.",
-      "downloadLogo": "Baixar logo"
+      "downloadLogo": "Baixar logo",
+      "downloadKit": "Baixar kit de mídia"
     },
     "form": {
       "title": "Envie sua prova",

@@ -1026,7 +1026,8 @@
       "g2": "Benzersiz kodunu açıklamaya tam olarak gösterildiği gibi ekle.",
       "g3": "Gönderiyi en az {days} gün yayında tut.",
       "g4": "Sonra aşağıya gönderi bağlantısını ve bir ekran görüntüsünü gönder.",
-      "downloadLogo": "Logoyu indir"
+      "downloadLogo": "Logoyu indir",
+      "downloadKit": "Medya kitini indir"
     },
     "form": {
       "title": "Kanıtını gönder",

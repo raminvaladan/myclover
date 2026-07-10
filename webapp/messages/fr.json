@@ -1026,7 +1026,8 @@
       "g2": "Incluez votre code unique dans la légende, exactement tel qu'affiché.",
       "g3": "Gardez la publication en ligne au moins {days} jours.",
       "g4": "Puis soumettez ci-dessous le lien de la publication et une capture d'écran.",
-      "downloadLogo": "Télécharger le logo"
+      "downloadLogo": "Télécharger le logo",
+      "downloadKit": "Télécharger le kit média"
     },
     "form": {
       "title": "Soumettez votre preuve",

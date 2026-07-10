@@ -43,14 +43,32 @@ interface AccessData {
   native_decimals: number
 }
 
+/* ── shape returned by GET /api/creator-media-kit (admin-authored, see /admin/creators) ── */
+interface MediaKit {
+  captionTemplate: string // '' ⇒ keep the localized default below
+  asset: { url: string; name: string; size: number; updatedAt: string | null } | null
+}
+
 const PLATFORMS = ['instagram', 'youtube', 'telegram', 'tiktok', 'x', 'other'] as const
 type Platform = (typeof PLATFORMS)[number]
+
+const PLATFORM_ICONS: Record<Platform, string> = {
+  instagram: '/icons/instagram.png',
+  youtube: '/icons/youtube.png',
+  telegram: '/icons/telegram.png',
+  tiktok: '/icons/tiktok.png',
+  x: '/icons/x-twitter.png',
+  other: '/icons/link.png',
+}
+
+const fmtBytes = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 
 export default function BecomeCreatorPage() {
   const router = useRouter()
   const t = useTranslations('creatorAccess')
 
   const [data, setData] = useState<AccessData | null>(null)
+  const [kit, setKit] = useState<MediaKit | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -88,6 +106,15 @@ export default function BecomeCreatorPage() {
       .finally(() => setLoading(false))
   }, [fetchAccess, router])
 
+  // The admin-authored media kit is cosmetic — a failure here must not block the application flow,
+  // so it loads on its own and simply leaves the localized defaults in place if it never arrives.
+  useEffect(() => {
+    fetch('/api/creator-media-kit', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: MediaKit | null) => { if (j) setKit(j) })
+      .catch(() => { /* keep the built-in caption, hide the download */ })
+  }, [])
+
   const app = data?.application ?? null
   const minFollowers = data?.intake?.min_followers ?? 50000
   const mustStayDays = data?.config?.must_stay_posted_days ?? 7
@@ -101,7 +128,12 @@ export default function BecomeCreatorPage() {
   const dec = data?.native_decimals ?? 6
   const priceTrx = (sun: number | null) => (sun == null ? '' : (sun / 10 ** dec).toLocaleString(undefined, { maximumFractionDigits: 6 }))
 
-  const caption = t('mediaKit.captionText', { code: app?.unique_code ?? '', site })
+  // An admin-authored caption wins over the translated default (one text for every locale, by design).
+  // Substitution is a literal replace, which is why the admin form rejects any token but {code}/{site}.
+  const code = app?.unique_code ?? ''
+  const caption = kit?.captionTemplate
+    ? kit.captionTemplate.replace(/\{\s*code\s*\}/g, code).replace(/\{\s*site\s*\}/g, site)
+    : t('mediaKit.captionText', { code, site })
 
   const copy = async (kind: 'code' | 'caption', text: string) => {
     try {
@@ -396,10 +428,20 @@ export default function BecomeCreatorPage() {
                   <li>{t('mediaKit.g3', { days: mustStayDays })}</li>
                   <li>{t('mediaKit.g4')}</li>
                 </ul>
-                <a className="bc-download" href="/logo-green.png" download="myclover-logo.png">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-                  {t('mediaKit.downloadLogo')}
-                </a>
+                <div className="bc-downloads">
+                  <a className="bc-download" href="/logo-green.png" download="myclover-logo.png">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                    {t('mediaKit.downloadLogo')}
+                  </a>
+                  {/* an admin-uploaded bundle of logos / banners / clips — absent until one is uploaded */}
+                  {kit?.asset && (
+                    <a className="bc-download strong" href={kit.asset.url} download={kit.asset.name}>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                      {t('mediaKit.downloadKit')}
+                      <span className="bc-download-size">{fmtBytes(kit.asset.size)}</span>
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -412,6 +454,8 @@ export default function BecomeCreatorPage() {
                 <div className="bc-chips">
                   {PLATFORMS.map((p) => (
                     <button key={p} type="button" onClick={() => setPlatform(p)} className={`bc-chip ${platform === p ? 'on' : ''}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img className="bc-chip-ico" src={PLATFORM_ICONS[p]} alt="" width={17} height={17} />
                       {t(`form.platforms.${p}`)}
                     </button>
                   ))}
@@ -573,8 +617,12 @@ export default function BecomeCreatorPage() {
         .bc-guide-h { font-size: 12.5px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
         .bc-guide ul { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
         .bc-guide li { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
-        .bc-download { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--accent); text-decoration: none; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--accent-hover); background: var(--bg-card); transition: background .15s; }
+        .bc-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+        .bc-download { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--accent); text-decoration: none; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--accent-hover); background: var(--bg-card); transition: background .15s, transform .12s; }
         .bc-download:hover { background: var(--accent-glow); }
+        .bc-download.strong { border-color: transparent; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; box-shadow: 0 4px 14px rgba(28,63,42,.2); }
+        .bc-download.strong:hover { transform: translateY(-1px); }
+        .bc-download-size { font-size: 11px; font-weight: 600; opacity: .72; }
 
         /* form */
         .bc-field { display: flex; flex-direction: column; gap: 7px; }
@@ -586,9 +634,14 @@ export default function BecomeCreatorPage() {
         .bc-min-note { font-size: 11.5px; color: var(--text-secondary); text-align: center; }
 
         .bc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-        .bc-chip { padding: 8px 14px; border-radius: 11px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+        .bc-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 11px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
         .bc-chip:hover { border-color: var(--accent-hover); }
         .bc-chip.on { border-color: transparent; background: linear-gradient(135deg,#1C3F2A,#2E6B50); color: #fff; box-shadow: 0 4px 14px rgba(28,63,42,.2); }
+        /* The icons are black glyphs whose two tones come from ALPHA (102 / 255), not grey pixels — so
+           inverting to white on the selected chip keeps the shading instead of flattening the shape. */
+        .bc-chip-ico { display: block; flex-shrink: 0; opacity: .85; transition: filter .15s, opacity .15s; }
+        .bc-chip:hover .bc-chip-ico { opacity: 1; }
+        .bc-chip.on .bc-chip-ico { filter: brightness(0) invert(1); opacity: 1; }
 
         .bc-drop-label { display: block; cursor: pointer; }
         .bc-drop { border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; border: 2px dashed var(--border); background: rgba(0,0,0,.02); min-height: 150px; transition: border-color .2s, background .2s; }

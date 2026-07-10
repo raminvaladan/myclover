@@ -1026,7 +1026,8 @@
       "g2": "Incluye tu código único en el pie de foto, exactamente como se muestra.",
       "g3": "Mantén la publicación al menos {days} días.",
       "g4": "Luego envía abajo el enlace de la publicación y una captura.",
-      "downloadLogo": "Descargar logo"
+      "downloadLogo": "Descargar logo",
+      "downloadKit": "Descargar kit de medios"
     },
     "form": {
       "title": "Envía tu prueba",

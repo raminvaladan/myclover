@@ -1026,7 +1026,8 @@
       "g2": "Includeți codul dumneavoastră unic în descriere, exact așa cum este afișat.",
       "g3": "Păstrați publicarea cel puțin {days} zile.",
       "g4": "Apoi trimiteți mai jos linkul publicării și o captură de ecran.",
-      "downloadLogo": "Descărcați logoul"
+      "downloadLogo": "Descărcați logoul",
+      "downloadKit": "Descărcați kitul media"
     },
     "form": {
       "title": "Trimiteți dovada",

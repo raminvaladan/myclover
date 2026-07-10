@@ -1026,7 +1026,8 @@
       "g2": "Include your unique code in the caption, exactly as shown.",
       "g3": "Keep the post up for at least {days} days.",
       "g4": "Then submit the post link and a screenshot below.",
-      "downloadLogo": "Download logo"
+      "downloadLogo": "Download logo",
+      "downloadKit": "Download media kit"
     },
     "form": {
       "title": "Submit your proof",

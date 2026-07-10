@@ -1026,7 +1026,8 @@
       "g2": "Includi il tuo codice univoco nella didascalia, esattamente come mostrato.",
       "g3": "Tieni il post online per almeno {days} giorni.",
       "g4": "Poi invia qui sotto il link del post e uno screenshot.",
-      "downloadLogo": "Scarica il logo"
+      "downloadLogo": "Scarica il logo",
+      "downloadKit": "Scarica il media kit"
     },
     "form": {
       "title": "Invia la tua prova",

@@ -42,6 +42,14 @@ export async function getCreatorPlans(): Promise<CreatorPlanRow[]> {
 
 /* ── policy config (platform_settings jsonb blobs) ────────────────────── */
 
+/** The ZIP an admin uploaded for applicants to download; null until one is uploaded. */
+export interface MediaKitAsset {
+  url: string
+  name: string
+  size: number
+  updatedAt: string | null
+}
+
 export interface CreatorConfigView {
   intake: { mode: 'open' | 'paused'; weeklyApprovalCap: number; minFollowers: number }
   invites: {
@@ -52,18 +60,38 @@ export interface CreatorConfigView {
     inviteExpiryDays: number
   }
   application: { codeTtlDays: number; mustStayPostedDays: number }
+  /** `captionTemplate: ''` means /become-creator keeps using its localized default caption. */
+  mediaKit: { captionTemplate: string; asset: MediaKitAsset | null }
+}
+
+/** Shared by the admin read model and the applicant-facing GET /api/creator-media-kit route. */
+export function parseMediaKit(value: Record<string, unknown> | null | undefined): CreatorConfigView['mediaKit'] {
+  const v = value ?? {}
+  const url = (v.asset_url as string) || ''
+  return {
+    captionTemplate: (v.caption_template as string) || '',
+    asset: url
+      ? {
+          url,
+          name: (v.asset_name as string) || 'media-kit.zip',
+          size: Number(v.asset_size ?? 0),
+          updatedAt: (v.asset_updated_at as string) || null,
+        }
+      : null,
+  }
 }
 
 export async function getCreatorConfig(): Promise<CreatorConfigView> {
   const { data } = await createAdminClient()
     .from('platform_settings')
     .select('key, value')
-    .in('key', ['creator_intake', 'creator_invites', 'creator_application'])
+    .in('key', ['creator_intake', 'creator_invites', 'creator_application', 'creator_media_kit'])
   const byKey = new Map((data || []).map((r) => [r.key as string, (r.value || {}) as Record<string, unknown>]))
   const intake = byKey.get('creator_intake') ?? {}
   const invites = byKey.get('creator_invites') ?? {}
   const application = byKey.get('creator_application') ?? {}
   return {
+    mediaKit: parseMediaKit(byKey.get('creator_media_kit')),
     intake: {
       mode: intake.mode === 'paused' ? 'paused' : 'open',
       weeklyApprovalCap: Number(intake.weekly_approval_cap ?? 50),

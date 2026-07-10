@@ -37,3 +37,19 @@ export async function adminSaveCreatorPlan(code: string, fields: PlanFields): Pr
 export async function adminSaveCreatorConfig(key: CreatorConfigKey, input: Record<string, unknown>): Promise<ActionResult> {
   return gateAction('creator.save_config', { key, input })
 }
+
+export interface MediaKitInput {
+  /** Omit to leave unchanged. `''` restores the localized default caption. */
+  captionTemplate?: string
+  /** Omit to leave unchanged, `null` to remove the download, or the result of the upload route. */
+  asset?: { url: string; name: string; size: number } | null
+}
+
+/**
+ * Update the /become-creator media kit: the ready-to-post caption and the downloadable ZIP.
+ * The ZIP bytes are uploaded first via POST /api/admin/creator-media-kit — this only publishes
+ * the pointer, so an approval-gated admin's upload goes live when a senior admin approves.
+ */
+export async function adminSaveCreatorMediaKit(input: MediaKitInput): Promise<ActionResult> {
+  return gateAction('creator.save_media_kit', input)
+}

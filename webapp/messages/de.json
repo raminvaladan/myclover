@@ -1026,7 +1026,8 @@
       "g2": "Füge deinen einzigartigen Code genau wie angezeigt in die Bildunterschrift ein.",
       "g3": "Lass den Beitrag mindestens {days} Tage online.",
       "g4": "Reiche dann unten den Beitragslink und einen Screenshot ein.",
-      "downloadLogo": "Logo herunterladen"
+      "downloadLogo": "Logo herunterladen",
+      "downloadKit": "Media-Kit herunterladen"
     },
     "form": {
       "title": "Reiche deinen Nachweis ein",
