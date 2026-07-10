@@ -443,7 +443,10 @@
     "browse": {
       "title": "浏览抽奖",
       "none": "暂无抽奖",
-      "noMatch": "没有符合您筛选条件的抽奖"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "没有符合您筛选条件的抽奖",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "我的彩票",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "我的抽奖",
       "none": "暂无抽奖",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "创建您的第一场抽奖",
-      "noMatch": "没有符合您筛选条件的抽奖"
+      "noMatch": "没有符合您筛选条件的抽奖",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

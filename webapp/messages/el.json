@@ -443,7 +443,10 @@
     "browse": {
       "title": "ΠΕΡΙΗΓΗΣΗ ΛΑΧΕΙΩΝ",
       "none": "Δεν υπάρχουν λαχεία ακόμη",
-      "noMatch": "Κανένα λαχείο δεν ταιριάζει με τα φίλτρα σας"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "Κανένα λαχείο δεν ταιριάζει με τα φίλτρα σας",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "ΟΙ ΛΑΧΝΟΙ ΜΟΥ",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "ΤΑ ΛΑΧΕΙΑ ΜΟΥ",
       "none": "Δεν υπάρχουν λαχεία ακόμη",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "Δημιουργήστε το πρώτο σας λαχείο",
-      "noMatch": "Κανένα λαχείο δεν ταιριάζει με τα φίλτρα σας"
+      "noMatch": "Κανένα λαχείο δεν ταιριάζει με τα φίλτρα σας",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

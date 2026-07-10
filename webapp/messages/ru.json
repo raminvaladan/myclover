@@ -443,7 +443,10 @@
     "browse": {
       "title": "ОБЗОР ЛОТЕРЕЙ",
       "none": "Лотерей пока нет",
-      "noMatch": "Нет лотерей по вашим фильтрам"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "Нет лотерей по вашим фильтрам",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "МОИ БИЛЕТЫ",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "МОИ ЛОТЕРЕИ",
       "none": "Лотерей пока нет",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "Создайте свою первую лотерею",
-      "noMatch": "Нет лотерей по вашим фильтрам"
+      "noMatch": "Нет лотерей по вашим фильтрам",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

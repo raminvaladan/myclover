@@ -443,7 +443,10 @@
     "browse": {
       "title": "추첨 탐색",
       "none": "아직 추첨이 없습니다",
-      "noMatch": "필터와 일치하는 추첨이 없습니다"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "필터와 일치하는 추첨이 없습니다",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "내 티켓",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "내 추첨",
       "none": "아직 추첨이 없습니다",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "첫 추첨 만들기",
-      "noMatch": "필터와 일치하는 추첨이 없습니다"
+      "noMatch": "필터와 일치하는 추첨이 없습니다",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

@@ -443,7 +443,10 @@
     "browse": {
       "title": "लॉटरी ब्राउज़ करें",
       "none": "अभी तक कोई लॉटरी नहीं",
-      "noMatch": "आपके फ़िल्टर से मेल खाने वाली कोई लॉटरी नहीं"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "आपके फ़िल्टर से मेल खाने वाली कोई लॉटरी नहीं",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "मेरे टिकट",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "मेरी लॉटरी",
       "none": "अभी तक कोई लॉटरी नहीं",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "अपनी पहली लॉटरी बनाएं",
-      "noMatch": "आपके फ़िल्टर से मेल खाने वाली कोई लॉटरी नहीं"
+      "noMatch": "आपके फ़िल्टर से मेल खाने वाली कोई लॉटरी नहीं",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

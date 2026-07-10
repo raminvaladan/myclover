@@ -443,7 +443,10 @@
     "browse": {
       "title": "RĂSFOIȚI LOTERIILE",
       "none": "Încă nicio loterie",
-      "noMatch": "Nicio loterie nu corespunde filtrelor dvs."
+      "noneSub": "Be the first to host one.",
+      "noMatch": "Nicio loterie nu corespunde filtrelor dvs.",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "BILETELE MELE",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "LOTERIILE MELE",
       "none": "Încă nicio loterie",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "Creați-vă prima loterie",
-      "noMatch": "Nicio loterie nu corespunde filtrelor dvs."
+      "noMatch": "Nicio loterie nu corespunde filtrelor dvs.",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

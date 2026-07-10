@@ -443,7 +443,10 @@
     "browse": {
       "title": "抽選を閲覧",
       "none": "抽選はまだありません",
-      "noMatch": "フィルターに一致する抽選はありません"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "フィルターに一致する抽選はありません",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "マイチケット",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "マイ抽選",
       "none": "抽選はまだありません",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "最初の抽選を作成",
-      "noMatch": "フィルターに一致する抽選はありません"
+      "noMatch": "フィルターに一致する抽選はありません",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

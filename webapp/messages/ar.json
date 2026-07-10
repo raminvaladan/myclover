@@ -443,7 +443,10 @@
     "browse": {
       "title": "تصفّح اليانصيبات",
       "none": "لا توجد يانصيبات بعد",
-      "noMatch": "لا توجد يانصيبات تطابق فلاترك"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "لا توجد يانصيبات تطابق فلاترك",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "تذاكري",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "يانصيباتي",
       "none": "لا توجد يانصيبات بعد",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "أنشئ أول يانصيب لك",
-      "noMatch": "لا توجد يانصيبات تطابق فلاترك"
+      "noMatch": "لا توجد يانصيبات تطابق فلاترك",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

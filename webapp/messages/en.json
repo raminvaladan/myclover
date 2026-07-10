@@ -443,7 +443,10 @@
     "browse": {
       "title": "BROWSE LOTTERIES",
       "none": "No lotteries yet",
-      "noMatch": "No lotteries match your filters"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "No lotteries match your filters",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "MY TICKETS",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "MY LOTTERIES",
       "none": "No lotteries yet",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "Create your first lottery",
-      "noMatch": "No lotteries match your filters"
+      "noMatch": "No lotteries match your filters",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

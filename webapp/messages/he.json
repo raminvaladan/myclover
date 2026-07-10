@@ -443,7 +443,10 @@
     "browse": {
       "title": "עיון בהגרלות",
       "none": "אין הגרלות עדיין",
-      "noMatch": "אין הגרלות התואמות לסינון שלך"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "אין הגרלות התואמות לסינון שלך",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "הכרטיסים שלי",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "ההגרלות שלי",
       "none": "אין הגרלות עדיין",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "צרו את ההגרלה הראשונה שלכם",
-      "noMatch": "אין הגרלות התואמות לסינון שלך"
+      "noMatch": "אין הגרלות התואמות לסינון שלך",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

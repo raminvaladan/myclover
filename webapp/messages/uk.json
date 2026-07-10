@@ -443,7 +443,10 @@
     "browse": {
       "title": "ОГЛЯД ЛОТЕРЕЙ",
       "none": "Лотерей поки немає",
-      "noMatch": "Немає лотерей за вашими фільтрами"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "Немає лотерей за вашими фільтрами",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "МОЇ КВИТКИ",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "МОЇ ЛОТЕРЕЇ",
       "none": "Лотерей поки немає",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "Створіть свою першу лотерею",
-      "noMatch": "Немає лотерей за вашими фільтрами"
+      "noMatch": "Немає лотерей за вашими фільтрами",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

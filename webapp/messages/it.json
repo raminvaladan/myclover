@@ -443,7 +443,10 @@
     "browse": {
       "title": "SFOGLIA LE LOTTERIE",
       "none": "Ancora nessuna lotteria",
-      "noMatch": "Nessuna lotteria corrisponde ai tuoi filtri"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "Nessuna lotteria corrisponde ai tuoi filtri",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "I MIEI BIGLIETTI",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "LE MIE LOTTERIE",
       "none": "Ancora nessuna lotteria",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "Crea la tua prima lotteria",
-      "noMatch": "Nessuna lotteria corrisponde ai tuoi filtri"
+      "noMatch": "Nessuna lotteria corrisponde ai tuoi filtri",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

@@ -1112,13 +1112,23 @@ export default function DashboardPage() {
             <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>{t('browse.title')}</p>
             <LotteryFilterBar value={lotteryFilters} onChange={setLotteryFilters} resultCount={filteredActive.length} showCreator />
             {activeLotteries.length === 0 ? (
-              <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('browse.none')}</p>
+              <div className="rounded-2xl p-12 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <LottieIcon src="/lottie/non_data.json" style={{ width: 150, height: 150 }} />
+                <p className="text-base font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>{t('browse.none')}</p>
+                <p className="text-sm mt-1.5 mb-5" style={{ color: 'var(--text-secondary)' }}>{t('browse.noneSub')}</p>
+                <button onClick={() => router.push('/create')} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                  style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('browse.createCta')}</button>
               </div>
             ) : filteredActive.length === 0 ? (
-              <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <p className="text-2xl mb-2">🔍</p>
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('browse.noMatch')}</p>
+              <div className="rounded-2xl p-12 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <LottieIcon src="/lottie/non_data.json" style={{ width: 150, height: 150 }} />
+                <p className="text-base font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>{t('browse.noMatch')}</p>
+                <div className="flex items-center gap-2.5 mt-5">
+                  <button onClick={() => setLotteryFilters(emptyFilters)} className="px-4 py-2.5 rounded-xl text-sm font-semibold"
+                    style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>{t('browse.clearFilters')}</button>
+                  <button onClick={() => router.push('/create')} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                    style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('browse.createCta')}</button>
+                </div>
               </div>
             ) : (
               <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
@@ -1264,9 +1274,9 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : myTickets.length === 0 ? (
-              <div className="rounded-3xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
-                <div className="text-4xl mb-3">🎫</div>
-                <p className="font-semibold mb-1">{t('tickets.noTickets')}</p>
+              <div className="rounded-3xl p-10 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
+                <LottieIcon src="/lottie/ticket.json" style={{ width: 96, height: 96 }} />
+                <p className="font-semibold mb-1 mt-2">{t('tickets.noTickets')}</p>
                 <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>{t('tickets.noTicketsSub')}</p>
                 <button onClick={() => setTab('lotteries')} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
                   style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('tickets.browseLotteries')}</button>
@@ -1383,22 +1393,36 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {tab === 'manage' && isCreator && (
+        {tab === 'manage' && (
           <div className="space-y-4 max-w-6xl mx-auto">
             <p className="text-xs font-medium px-1" style={{ color: 'var(--text-secondary)' }}>{t('manage.title')}</p>
-            {myLotteries.length === 0 ? (
-              <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                <p className="text-2xl mb-2">📋</p>
-                <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>{t('manage.none')}</p>
-                <button onClick={() => setTab('create')} className="text-sm px-4 py-2 rounded-lg" style={{ background: 'rgba(46, 107, 80,0.15)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)', cursor: 'pointer' }}>{t('manage.createFirst')}</button>
+            {!isCreator ? (
+              // Non-creators can't host — the "My Lotteries" tab is in everyone's sidebar, so instead of a
+              // blank page send them to the Become-a-Creator hub (same gate the /create route enforces).
+              <div className="rounded-2xl p-12 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <LottieIcon src="/lottie/clover_404.json" style={{ width: 150, height: 150 }} />
+                <p className="text-base font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>{t('manage.creatorOnly')}</p>
+                <p className="text-sm mt-1.5 mb-5 max-w-sm" style={{ color: 'var(--text-secondary)' }}>{t('manage.creatorOnlySub')}</p>
+                <button onClick={() => router.push('/become-creator')} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                  style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('manage.becomeCreator')}</button>
+              </div>
+            ) : myLotteries.length === 0 ? (
+              <div className="rounded-2xl p-12 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <LottieIcon src="/lottie/clover_404.json" style={{ width: 190, height: 190 }} />
+                <p className="text-base font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>{t('manage.none')}</p>
+                <p className="text-sm mt-1.5 mb-5 max-w-sm" style={{ color: 'var(--text-secondary)' }}>{t('manage.noneSub')}</p>
+                <button onClick={() => setTab('create')} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                  style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('manage.createFirst')}</button>
               </div>
             ) : (
               <>
                 <LotteryFilterBar value={manageFilters} onChange={setManageFilters} resultCount={filteredMine.length} />
                 {filteredMine.length === 0 ? (
-                  <div className="rounded-2xl p-10 text-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-                    <p className="text-2xl mb-2">🔍</p>
-                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('manage.noMatch')}</p>
+                  <div className="rounded-2xl p-12 text-center flex flex-col items-center" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <LottieIcon src="/lottie/non_data.json" style={{ width: 140, height: 140 }} />
+                    <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>{t('manage.noMatch')}</p>
+                    <button onClick={() => setManageFilters(emptyFilters)} className="mt-4 px-4 py-2 rounded-xl text-sm font-semibold"
+                      style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>{t('manage.clearFilters')}</button>
                   </div>
                 ) : (
                   <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">

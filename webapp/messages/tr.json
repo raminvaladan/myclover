@@ -443,7 +443,10 @@
     "browse": {
       "title": "ÇEKİLİŞLERE GÖZ AT",
       "none": "Henüz çekiliş yok",
-      "noMatch": "Filtrelerine uyan çekiliş yok"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "Filtrelerine uyan çekiliş yok",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "BİLETLERİM",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "ÇEKİLİŞLERİM",
       "none": "Henüz çekiliş yok",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "İlk çekilişini oluştur",
-      "noMatch": "Filtrelerine uyan çekiliş yok"
+      "noMatch": "Filtrelerine uyan çekiliş yok",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

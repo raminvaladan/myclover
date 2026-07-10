@@ -443,7 +443,10 @@
     "browse": {
       "title": "เรียกดูลอตเตอรี",
       "none": "ยังไม่มีลอตเตอรี",
-      "noMatch": "ไม่มีลอตเตอรีที่ตรงกับตัวกรองของคุณ"
+      "noneSub": "Be the first to host one.",
+      "noMatch": "ไม่มีลอตเตอรีที่ตรงกับตัวกรองของคุณ",
+      "createCta": "Create a lottery",
+      "clearFilters": "Clear filters"
     },
     "tickets": {
       "title": "ตั๋วของฉัน",
@@ -491,8 +494,13 @@
     "manage": {
       "title": "ลอตเตอรีของฉัน",
       "none": "ยังไม่มีลอตเตอรี",
+      "noneSub": "Host your first lottery and start building your pool.",
       "createFirst": "สร้างลอตเตอรีแรกของคุณ",
-      "noMatch": "ไม่มีลอตเตอรีที่ตรงกับตัวกรองของคุณ"
+      "noMatch": "ไม่มีลอตเตอรีที่ตรงกับตัวกรองของคุณ",
+      "clearFilters": "Clear filters",
+      "creatorOnly": "Hosting is for creators",
+      "creatorOnlySub": "Become a creator to launch your own lotteries and build your pool.",
+      "becomeCreator": "Become a creator"
     }
   },
   "lotteryCard": {

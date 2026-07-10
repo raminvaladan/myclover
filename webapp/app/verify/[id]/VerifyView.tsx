@@ -132,7 +132,7 @@ export default function VerifyView({
         <div className="vf-head">
           <div className="flex items-center gap-2 mb-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="" width={22} height={22} style={{ display: 'block' }} onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} />
+            <img src="/logo-black.png" alt="" width={22} height={22} style={{ display: 'block', flexShrink: 0 }} onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} />
             <span className="vf-brand">MY CLOVER</span>
           </div>
           <h1 className="vf-title">{t('title')}</h1>
