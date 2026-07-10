@@ -24,6 +24,13 @@ export type AddressFormat = 'tron' | 'evm' | 'solana'
  */
 export const PLATFORM_NATIVE_SYMBOL = 'TRX'
 
+/**
+ * Native coin a treasury sweep leaves behind so the transfer can pay its own on-chain burn (and a
+ * fresh cold address's one-time account-creation cost). Display-only — the backend enforces the real
+ * value from `ChainGas.For(network).NativePerTransferSmallest`; keep the two in step.
+ */
+export const PLATFORM_NATIVE_SWEEP_HEADROOM = 5
+
 export interface Chain {
   code: string
   family: ChainFamily

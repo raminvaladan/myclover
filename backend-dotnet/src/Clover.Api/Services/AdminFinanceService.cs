@@ -9,16 +9,22 @@ namespace Clover.Api.Services;
 
 /// <summary>
 /// Port of the REQUEST-PATH surface of NestJS <c>AdminFinanceService</c> — admin-invoked treasury
-/// operations: generate / set-active / delete platform wallets, sweep platform fees to cold storage,
-/// and manual gas top-ups. All on-chain signing is delegated to the Go wallet service via
+/// operations: generate / set-active / delete platform wallets, and sweep an accrued treasury wallet
+/// to its cold-storage address. All on-chain signing is delegated to the Go wallet service via
 /// <see cref="WalletServiceClient"/> (private keys never leave it). Platform-owned wallets live in
 /// <c>platform_wallets</c>; their movements are recorded against the system user so they never surface
 /// in user-facing feeds. audit_logs are written by the webapp Server Actions (as elsewhere in the admin
 /// panel); this service only performs the work + records <c>transactions</c>.
 ///
-/// The treasury automations (<see cref="RunAutomationsAsync"/> + gas/treasury alert checks) are driven
-/// by the worker's TreasuryScheduler and use <see cref="AlertsService"/>; auto-sweep is opt-in
-/// (<c>auto_sweep_enabled</c>) while alerting is always on.
+/// SWEEP IS THE ONLY WAY MONEY LEAVES THE TREASURY. There is deliberately no "withdraw to an address
+/// typed at request time" endpoint: a sweep can only ever pay the cold address that was registered in
+/// <c>platform_settings</c> beforehand, so a compromised admin session cannot redirect funds in one
+/// step. Each money-holding role (<c>platform_fee</c>, <c>pro</c>) carries its own cold address,
+/// threshold, reserve and auto-sweep flag, keeping Pro income and platform fees separate on-chain.
+///
+/// The treasury automations (<see cref="RunAutomationsAsync"/> + treasury alert checks) are driven by
+/// the worker's TreasuryScheduler and use <see cref="AlertsService"/>; auto-sweep is opt-in per role
+/// while alerting is always on.
 /// </summary>
 public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, AlertsService alerts, ILogger<AdminFinanceService> logger)
 {
@@ -132,37 +138,52 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         return new { ok = true };
     }
 
-    // ── sweep platform-fee USDT to the configured cold wallet ──────────────────
-    // Public wrapper returns the NestJS response shape { ok, tx_hash, amount_usdt, to } (snake_case);
-    // the auto-sweep automation uses the typed SweepCoreAsync result directly.
-    public async Task<object> SweepAsync(double? amountOverride, CancellationToken ct = default)
+    // ── sweep an accrued treasury wallet to ITS registered cold address ────────
+    // `role` is platform_fee or pro; each has its own cold address / reserve in platform_settings. The
+    // destination is NEVER taken from the request — only from the saved settings — which is what makes
+    // this the sole outbound money path. Public wrapper returns the historical response shape
+    // { ok, tx_hash, amount_usdt, to } (snake_case); auto-sweep uses the typed SweepCoreAsync result.
+    public async Task<object> SweepAsync(string role, double? amountOverride, CancellationToken ct = default)
     {
-        var r = await SweepCoreAsync(amountOverride, ct);
-        return new { ok = true, tx_hash = r.TxHash, amount_usdt = r.Amount, to = r.Cold };
+        EnsureSweepableRole(role);
+        var r = await SweepCoreAsync(role, amountOverride, ct);
+        return new { ok = true, tx_hash = r.TxHash, amount_usdt = r.Amount, to = r.Cold, role };
     }
 
-    private async Task<SweepOutcome> SweepCoreAsync(double? amountOverride, CancellationToken ct)
+    private static void EnsureSweepableRole(string role)
     {
-        var cfg = await GetSettingsMapAsync(ct);
-        if (string.IsNullOrEmpty(cfg.Cold)) throw new BadRequestException("No cold wallet address configured (set one in Settings)");
+        if (role is not ("platform_fee" or "pro"))
+            throw new BadRequestException("Sweep is only available for the platform_fee and pro wallets");
+    }
+
+    private static string RoleLabel(string role) => role == "pro" ? "Pro" : "platform-fee";
+
+    private async Task<SweepOutcome> SweepCoreAsync(string role, double? amountOverride, CancellationToken ct)
+    {
+        var cfg = (await GetSettingsMapAsync(ct)).For(role);
+        if (string.IsNullOrEmpty(cfg.Cold))
+            throw new BadRequestException($"No cold wallet address configured for the {RoleLabel(role)} wallet (set one in Settings)");
         var cold = cfg.Cold;
         var reserve = cfg.Reserve;
 
         // Sweep runs on the platform's active network; resolve its native settlement coin (native-coin-only).
         var (network, nativeSymbol, nativeDecimals) = await ActiveNativeAsync(ct);
 
-        var fee = await GetActiveAsync("platform_fee", network, ct);
-        if (fee is null || fee.Value.WalletId is null) throw new BadRequestException("No active platform-fee wallet — generate one first");
-        var (_, feeWalletId, feeAddress, _) = fee.Value;
+        var reg = await GetActiveAsync(role, network, ct);
+        if (reg is null || reg.Value.WalletId is null)
+            throw new BadRequestException($"No active {RoleLabel(role)} wallet — generate one first");
+        var (_, walletId, address, _) = reg.Value;
+        if (string.Equals(cold, address, StringComparison.Ordinal))
+            throw new BadRequestException("The cold address is the wallet's own address — sweeping would be a no-op");
 
-        // Native-coin-only: fees accrue in the native coin, and a native transfer pays its own gas from the
+        // Native-coin-only: funds accrue in the native coin, and a native transfer pays its own gas from the
         // same balance — there is no separate gas coin to top up. Keep a native burn-headroom behind (ON TOP
         // of the admin reserve) so the sweep never drains the wallet to exactly 0 and is then unable to pay
         // its own on-chain burn. The admin reserve defaults to 0, so it alone is not a safe guarantee; the
         // headroom = the per-transfer native gas budget (TRON: 5 native, covers bandwidth burn + a cold
         // wallet's one-time account-creation cost).
         var burnHeadroom = ChainGas.For(network).NativePerTransferSmallest / Math.Pow(10, nativeDecimals);
-        var bal = await wallet.GetTreasuryBalanceAsync(feeAddress, network, ct);
+        var bal = await wallet.GetTreasuryBalanceAsync(address, network, ct);
         var available = bal.Trx - reserve - burnHeadroom;
         var amount = amountOverride ?? available;
         if (amount <= 0)
@@ -173,66 +194,19 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         var amountSmallest = (long)Math.Round(amount * Math.Pow(10, nativeDecimals), MidpointRounding.AwayFromZero);
         var transferHash = await wallet.TreasuryPostAsync("/transfer/trx", new
         {
-            from_wallet_id = feeWalletId!.Value,
-            from_wallet_address = feeAddress,
+            from_wallet_id = walletId!.Value,
+            from_wallet_address = address,
             to_address = cold,
             amount_smallest = amountSmallest.ToString(CultureInfo.InvariantCulture),
             network,
         }, ct);
-        await RecordTxAsync("sweep", feeWalletId.Value, amountSmallest, nativeSymbol, feeAddress, cold, transferHash, "Sweep platform fees to cold storage", ct);
-        logger.LogInformation("Swept {Amount} {Sym} → {Cold} ({Tx})", amount, nativeSymbol, cold, transferHash);
+        await RecordTxAsync("sweep", walletId.Value, amountSmallest, nativeSymbol, address, cold, transferHash,
+            $"Sweep {RoleLabel(role)} funds to cold storage", ct);
+        logger.LogInformation("Swept {Amount} {Sym} from {Role} → {Cold} ({Tx})", amount, nativeSymbol, role, cold, transferHash);
         return new SweepOutcome(transferHash, amount, cold);
     }
 
     private sealed record SweepOutcome(string? TxHash, double Amount, string Cold);
-
-    // ── withdraw accrued treasury funds (platform_fee OR pro) to an external address ──────────
-    // Native-coin-only, fee-from-amount: the wallet sends `amountNative` and pays the transfer's OWN burn
-    // out of its remaining balance (a native burn-headroom is kept back, exactly like the sweep). This is
-    // the treasury analogue of a user withdrawal, and the way accrued platform fees / Pro income are moved
-    // out to an owner-controlled address. Admin-gated at the controller (finance.settings capability).
-    public async Task<object> WithdrawAsync(string role, string toAddress, double amountNative, CancellationToken ct = default)
-    {
-        if (role is not ("platform_fee" or "pro"))
-            throw new BadRequestException("Withdraw is only available for the platform_fee and pro wallets");
-        if (amountNative <= 0)
-            throw new BadRequestException("Amount must be greater than 0");
-
-        // Withdraw runs on the platform's active network; resolve its native settlement coin.
-        var (network, nativeSymbol, nativeDecimals) = await ActiveNativeAsync(ct);
-
-        var reg = await GetActiveAsync(role, network, ct);
-        if (reg is null || reg.Value.WalletId is null)
-            throw new BadRequestException($"No active {role} wallet — generate one first");
-        var (_, walletId, address, _) = reg.Value;
-        if (string.Equals(toAddress, address, StringComparison.Ordinal))
-            throw new BadRequestException("Cannot withdraw to the wallet's own address");
-
-        // Keep a native burn-headroom behind so the transfer can always pay its own on-chain fee (the wallet
-        // sends the native coin itself, and a fresh external destination may cost a one-time account creation).
-        // Same headroom the sweep uses.
-        var burnHeadroom = ChainGas.For(network).NativePerTransferSmallest / Math.Pow(10, nativeDecimals);
-        var bal = await wallet.GetTreasuryBalanceAsync(address, network, ct);
-        var available = bal.Trx - burnHeadroom;
-        if (amountNative > available + 1e-9)
-            throw new BadRequestException(
-                $"Amount {amountNative.ToString(CultureInfo.InvariantCulture)} exceeds available {available.ToString("F6", CultureInfo.InvariantCulture)} {nativeSymbol} " +
-                $"(balance {bal.Trx.ToString("F6", CultureInfo.InvariantCulture)} − {burnHeadroom.ToString(CultureInfo.InvariantCulture)} {nativeSymbol} network-fee headroom)");
-
-        var amountSmallest = (long)Math.Round(amountNative * Math.Pow(10, nativeDecimals), MidpointRounding.AwayFromZero);
-        var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
-        {
-            from_wallet_id = walletId!.Value,
-            from_wallet_address = address,
-            to_address = toAddress,
-            amount_smallest = amountSmallest.ToString(CultureInfo.InvariantCulture),
-            network,
-        }, ct);
-        await RecordTxAsync("withdrawal", walletId.Value, amountSmallest, nativeSymbol, address, toAddress, txHash,
-            $"Treasury withdrawal ({role}) → {toAddress}", ct);
-        logger.LogInformation("Treasury withdrawal {Amount} {Sym} from {Role} → {To} ({Tx})", amountNative, nativeSymbol, role, toAddress, txHash);
-        return new { ok = true, tx_hash = txHash, amount = amountNative, to = toAddress, role };
-    }
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -271,10 +245,11 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     }
 
     /// <summary>
-    /// Treasury settings used by sweep + the automations: cold wallet, USDT reserve, sweep threshold,
-    /// gas-low threshold, auto-sweep toggle. Values are stored as jsonb (string / number / bool literals),
+    /// Treasury settings used by sweep + the automations, resolved PER ROLE: cold wallet, native reserve,
+    /// sweep threshold, auto-sweep toggle. Values are stored as jsonb (string / number / bool literals),
     /// so each is parsed with its JSON type checked — mirroring the NestJS <c>str()</c>/<c>num()</c>/
-    /// <c>bool()</c> typeof checks.
+    /// <c>bool()</c> typeof checks. The platform-fee role keeps the original un-prefixed keys so existing
+    /// rows keep working; the Pro role uses the same keys under a <c>pro_</c> prefix.
     /// </summary>
     private async Task<SettingsMap> GetSettingsMapAsync(CancellationToken ct)
     {
@@ -305,97 +280,115 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         bool Bool(string k) => elems.TryGetValue(k, out var e) && e.ValueKind == JsonValueKind.True;
 
         return new SettingsMap(
-            Cold: Str("cold_wallet_address"),
-            Reserve: Num("sweep_reserve_usdt", 0),
-            SweepThreshold: Num("sweep_threshold_usdt", 20000),
-            GasLow: Num("gas_low_threshold_trx", 50),
-            AutoSweep: Bool("auto_sweep_enabled"));
+            Fee: new RoleSweep(
+                Cold: Str("cold_wallet_address"),
+                Reserve: Num("sweep_reserve_usdt", 0),
+                Threshold: Num("sweep_threshold_usdt", 20000),
+                AutoSweep: Bool("auto_sweep_enabled")),
+            Pro: new RoleSweep(
+                Cold: Str("pro_cold_wallet_address"),
+                Reserve: Num("pro_sweep_reserve_usdt", 0),
+                Threshold: Num("pro_sweep_threshold_usdt", 20000),
+                AutoSweep: Bool("pro_auto_sweep_enabled")));
     }
 
     /* ───────────────── automation (driven by the worker's TreasuryScheduler) ───────────────── */
 
     /// <summary>
-    /// Periodic treasury check. ALERTING is always on (low gas, wallet-service outage, fees ready to
-    /// sweep — coalesced in <c>admin_alerts</c>); ACTIONS are opt-in (auto-sweep runs only when the admin
-    /// enabled it). Port of NestJS <c>runAutomations</c>.
+    /// Periodic treasury check, run for every sweepable role. ALERTING is always on (wallet-service outage,
+    /// funds ready to sweep — coalesced in <c>admin_alerts</c>); ACTIONS are opt-in (auto-sweep runs only
+    /// for a role whose toggle the admin enabled). Port of NestJS <c>runAutomations</c>.
     /// </summary>
     public async Task RunAutomationsAsync(CancellationToken ct = default)
     {
         var s = await GetSettingsMapAsync(ct);
         var (_, nativeSymbol, _) = await ActiveNativeAsync(ct);
 
-        await CheckTreasuryAlertAsync(s, nativeSymbol, ct);
+        // One liveness probe for the whole treasury: if the wallet service is down there is nothing to
+        // check or sweep for any role, and re-probing per role would just multiply the same failure.
+        if (!await CheckWalletServiceAsync(ct)) return;
 
-        if (s.AutoSweep && !string.IsNullOrEmpty(s.Cold))
+        foreach (var role in SweepableRoles)
         {
-            var fee = await GetActiveAsync("platform_fee", null, ct);
-            if (fee is not null)
+            var cfg = s.For(role);
+            var reg = await GetActiveAsync(role, null, ct);
+            if (reg is null) { await alerts.ResolveAsync(SweepNeededKey(role), ct); continue; }
+
+            var bal = await wallet.GetTreasuryBalanceOrNullAsync(reg.Value.Address, ct: ct);
+            var ready = bal is not null && !string.IsNullOrEmpty(cfg.Cold)
+                        && bal.Trx >= cfg.Threshold && bal.Trx - cfg.Reserve > 0;
+
+            if (!ready) { await alerts.ResolveAsync(SweepNeededKey(role), ct); continue; }
+
+            if (!cfg.AutoSweep)
             {
-                var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct: ct);
-                if (bal is not null && bal.Trx >= s.SweepThreshold && bal.Trx - s.Reserve > 0)
+                await alerts.RaiseAsync(new RaiseAlert
                 {
-                    try
-                    {
-                        var r = await SweepCoreAsync(null, ct);
-                        await alerts.RaiseAsync(new RaiseAlert
-                        {
-                            Level = "info", Category = "treasury", Title = "✅ Auto-sweep complete",
-                            Detail = $"Swept {r.Amount.ToString(CultureInfo.InvariantCulture)} {nativeSymbol} to cold storage.",
-                            Data = new { tx = r.TxHash, amount = r.Amount }, Source = "treasury",
-                        }, ct);
-                        await alerts.ResolveAsync("sweep_failed", ct);
-                        logger.LogInformation("Auto-sweep: {Amount} USDT → cold", r.Amount);
-                    }
-                    catch (Exception e)
-                    {
-                        await alerts.RaiseAsync(new RaiseAlert
-                        {
-                            Level = "crit", Category = "treasury", Title = "❌ Auto-sweep failed",
-                            Detail = $"Could not sweep platform fees to cold storage: {e.Message}",
-                            DedupKey = "sweep_failed", Source = "treasury",
-                        }, ct);
-                        logger.LogError("Auto-sweep failed: {Message}", e.Message);
-                    }
-                }
+                    Level = "info", Category = "treasury", Title = $"💰 {RoleTitle(role)} funds ready to sweep",
+                    Detail = $"{bal!.Trx.ToString("F2", CultureInfo.InvariantCulture)} {nativeSymbol} in the {RoleLabel(role)} wallet (threshold {cfg.Threshold.ToString(CultureInfo.InvariantCulture)}). Sweep it to cold storage from Finance settings.",
+                    Data = new { role, native = bal.Trx, threshold = cfg.Threshold },
+                    DedupKey = SweepNeededKey(role), Source = "treasury",
+                }, ct);
+                continue;
+            }
+
+            await alerts.ResolveAsync(SweepNeededKey(role), ct);
+            try
+            {
+                var r = await SweepCoreAsync(role, null, ct);
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "info", Category = "treasury", Title = "✅ Auto-sweep complete",
+                    Detail = $"Swept {r.Amount.ToString(CultureInfo.InvariantCulture)} {nativeSymbol} from the {RoleLabel(role)} wallet to cold storage.",
+                    Data = new { role, tx = r.TxHash, amount = r.Amount }, Source = "treasury",
+                }, ct);
+                await alerts.ResolveAsync(SweepFailedKey(role), ct);
+                logger.LogInformation("Auto-sweep: {Amount} {Sym} from {Role} → cold", r.Amount, nativeSymbol, role);
+            }
+            catch (Exception e)
+            {
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "crit", Category = "treasury", Title = "❌ Auto-sweep failed",
+                    Detail = $"Could not sweep the {RoleLabel(role)} wallet to cold storage: {e.Message}",
+                    DedupKey = SweepFailedKey(role), Source = "treasury",
+                }, ct);
+                logger.LogError("Auto-sweep failed for {Role}: {Message}", role, e.Message);
             }
         }
     }
 
-    /// <summary>Treasury health + sweep nudge. Pings the active platform-fee wallet: no answer →
-    /// <c>wallet_service_down</c> (crit, auto-resolved), since on-chain payouts/withdrawals are then paused;
-    /// otherwise, when auto-sweep is OFF and fees have piled up past the threshold, a <c>sweep_needed</c>
-    /// info nudge. Native-coin-only: fees accrue in the native coin, so the pile-up gate is on the native
-    /// balance. (The gas wallet is retired — Phase 6 — so there is no longer a gas-low alert.)</summary>
-    private async Task CheckTreasuryAlertAsync(SettingsMap s, string nativeSymbol, CancellationToken ct)
-    {
-        var fee = await GetActiveAsync("platform_fee", null, ct);
-        if (fee is null) return; // no fee wallet yet — nothing to monitor
-        var bal = await wallet.GetTreasuryBalanceOrNullAsync(fee.Value.Address, ct: ct);
-        if (bal is null)
-        {
-            await alerts.RaiseAsync(new RaiseAlert
-            {
-                Level = "crit", Category = "onchain", Title = "❌ Wallet service unreachable",
-                Detail = "The Go wallet service did not answer a balance check. On-chain payouts and withdrawals are paused until it recovers.",
-                DedupKey = "wallet_service_down", Source = "treasury",
-            }, ct);
-            return;
-        }
-        await alerts.ResolveAsync("wallet_service_down", ct);
+    private static readonly string[] SweepableRoles = ["platform_fee", "pro"];
+    private static string RoleTitle(string role) => role == "pro" ? "Pro" : "Platform fee";
+    // The platform-fee keys keep their original names so alerts raised before Pro sweeping existed
+    // (dedup_key = 'sweep_needed' / 'sweep_failed') still coalesce into — and auto-resolve — the same row.
+    private static string SweepNeededKey(string role) => role == "pro" ? "sweep_needed_pro" : "sweep_needed";
+    private static string SweepFailedKey(string role) => role == "pro" ? "sweep_failed_pro" : "sweep_failed";
 
-        if (!string.IsNullOrEmpty(s.Cold) && !s.AutoSweep && bal.Trx >= s.SweepThreshold && bal.Trx - s.Reserve > 0)
+    /// <summary>Treasury liveness. Pings whichever treasury wallet exists: no answer →
+    /// <c>wallet_service_down</c> (crit, auto-resolved), since on-chain payouts and sweeps are then paused.
+    /// Returns false when the probe failed (or there is nothing to probe yet).</summary>
+    private async Task<bool> CheckWalletServiceAsync(CancellationToken ct)
+    {
+        foreach (var role in SweepableRoles)
         {
-            await alerts.RaiseAsync(new RaiseAlert
+            var reg = await GetActiveAsync(role, null, ct);
+            if (reg is null) continue; // no wallet for this role — try the next
+            var bal = await wallet.GetTreasuryBalanceOrNullAsync(reg.Value.Address, ct: ct);
+            if (bal is null)
             {
-                Level = "info", Category = "treasury", Title = "💰 Platform fees ready to sweep",
-                Detail = $"{bal.Trx.ToString("F2", CultureInfo.InvariantCulture)} {nativeSymbol} in the fee wallet (threshold {s.SweepThreshold.ToString(CultureInfo.InvariantCulture)}). Sweep it to cold storage from Wallets & Fees.",
-                Data = new { native = bal.Trx, threshold = s.SweepThreshold }, DedupKey = "sweep_needed", Source = "treasury",
-            }, ct);
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "crit", Category = "onchain", Title = "❌ Wallet service unreachable",
+                    Detail = "The Go wallet service did not answer a balance check. On-chain payouts and withdrawals are paused until it recovers.",
+                    DedupKey = "wallet_service_down", Source = "treasury",
+                }, ct);
+                return false;
+            }
+            await alerts.ResolveAsync("wallet_service_down", ct);
+            return true;
         }
-        else
-        {
-            await alerts.ResolveAsync("sweep_needed", ct);
-        }
+        return false; // no treasury wallet generated yet — nothing to monitor
     }
 
     /// <summary>
@@ -433,5 +426,11 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
         }
     }
 
-    private sealed record SettingsMap(string? Cold, double Reserve, double SweepThreshold, double GasLow, bool AutoSweep);
+    /// <summary>Cold-storage config for one sweepable role.</summary>
+    private sealed record RoleSweep(string? Cold, double Reserve, double Threshold, bool AutoSweep);
+
+    private sealed record SettingsMap(RoleSweep Fee, RoleSweep Pro)
+    {
+        public RoleSweep For(string role) => role == "pro" ? Pro : Fee;
+    }
 }

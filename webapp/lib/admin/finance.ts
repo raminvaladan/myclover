@@ -26,33 +26,57 @@ const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
 export type WalletRole = 'platform_fee' | 'pro' | 'cold_external'
+/** The roles that hold accrued money and can therefore be swept out. */
+export type SweepRole = 'platform_fee' | 'pro'
+
+export const SWEEP_ROLES: SweepRole[] = ['platform_fee', 'pro']
+export const ROLE_TITLE: Record<SweepRole, string> = { platform_fee: 'Platform fee', pro: 'Pro' }
 
 /* ───────────────────────────── settings ───────────────────────────── */
 
-export interface PlatformSettings {
+/**
+ * Cold-storage config for ONE money-holding wallet. Sweeping is the only way funds leave the treasury,
+ * and a sweep can only ever pay `coldWalletAddress` — a destination registered ahead of time, never one
+ * supplied with the request. Each role carries its own so Pro income and platform fees stay separate
+ * on-chain.
+ */
+export interface RoleTreasurySettings {
   coldWalletAddress: string | null
-  sweepThresholdUsdt: number
-  sweepReserveUsdt: number
+  sweepThreshold: number      // native units; auto-sweep + the "ready to sweep" nudge fire at/above this
+  sweepReserve: number        // native units deliberately left behind in the hot wallet
+  autoSweepEnabled: boolean
+  coldUpdatedAt: string | null // when the cold address was last written (platform_settings.updated_at)
+}
+
+export interface PlatformSettings {
+  roles: Record<SweepRole, RoleTreasurySettings>
   gasLowThresholdTrx: number
   trxUsdRate: number
-  autoSweepEnabled: boolean
   autoAlertEnabled: boolean
 }
 
-const SETTINGS_DEFAULTS: PlatformSettings = {
-  coldWalletAddress: null,
-  sweepThresholdUsdt: 20000,
-  sweepReserveUsdt: 0,
-  gasLowThresholdTrx: 50,
-  trxUsdRate: 0.12,
-  autoSweepEnabled: false,
-  autoAlertEnabled: false,
+/** platform_settings keys per role — platform_fee keeps the original un-prefixed names. */
+const ROLE_KEYS: Record<SweepRole, { cold: string; threshold: string; reserve: string; auto: string }> = {
+  platform_fee: {
+    cold: 'cold_wallet_address', threshold: 'sweep_threshold_usdt',
+    reserve: 'sweep_reserve_usdt', auto: 'auto_sweep_enabled',
+  },
+  pro: {
+    cold: 'pro_cold_wallet_address', threshold: 'pro_sweep_threshold_usdt',
+    reserve: 'pro_sweep_reserve_usdt', auto: 'pro_auto_sweep_enabled',
+  },
 }
+
+const DEFAULT_THRESHOLD = 20000
+const DEFAULT_RESERVE = 0
 
 export async function getSettings(): Promise<PlatformSettings> {
   const db = createAdminClient()
-  const { data } = await db.from('platform_settings').select('key, value')
-  const m = new Map<string, unknown>((data || []).map((r: any) => [r.key, r.value]))
+  const { data } = await db.from('platform_settings').select('key, value, updated_at')
+  const rows = (data || []) as { key: string; value: unknown; updated_at: string | null }[]
+  const m = new Map<string, unknown>(rows.map((r) => [r.key, r.value]))
+  const at = new Map<string, string | null>(rows.map((r) => [r.key, r.updated_at]))
+
   const str = (k: string, d: string | null) => {
     const v = m.get(k)
     return typeof v === 'string' && v.trim() ? v.trim() : d
@@ -66,14 +90,23 @@ export async function getSettings(): Promise<PlatformSettings> {
     const v = m.get(k)
     return typeof v === 'boolean' ? v : d
   }
+
+  const role = (r: SweepRole): RoleTreasurySettings => {
+    const k = ROLE_KEYS[r]
+    return {
+      coldWalletAddress: str(k.cold, null),
+      sweepThreshold: numv(k.threshold, DEFAULT_THRESHOLD),
+      sweepReserve: numv(k.reserve, DEFAULT_RESERVE),
+      autoSweepEnabled: boolv(k.auto, false),
+      coldUpdatedAt: at.get(k.cold) ?? null,
+    }
+  }
+
   return {
-    coldWalletAddress: str('cold_wallet_address', SETTINGS_DEFAULTS.coldWalletAddress),
-    sweepThresholdUsdt: numv('sweep_threshold_usdt', SETTINGS_DEFAULTS.sweepThresholdUsdt),
-    sweepReserveUsdt: numv('sweep_reserve_usdt', SETTINGS_DEFAULTS.sweepReserveUsdt),
-    gasLowThresholdTrx: numv('gas_low_threshold_trx', SETTINGS_DEFAULTS.gasLowThresholdTrx),
-    trxUsdRate: numv('trx_usd_rate', SETTINGS_DEFAULTS.trxUsdRate),
-    autoSweepEnabled: boolv('auto_sweep_enabled', SETTINGS_DEFAULTS.autoSweepEnabled),
-    autoAlertEnabled: boolv('auto_alert_enabled', SETTINGS_DEFAULTS.autoAlertEnabled),
+    roles: { platform_fee: role('platform_fee'), pro: role('pro') },
+    gasLowThresholdTrx: numv('gas_low_threshold_trx', 50),
+    trxUsdRate: numv('trx_usd_rate', 0.12),
+    autoAlertEnabled: boolv('auto_alert_enabled', false),
   }
 }
 
@@ -439,26 +472,32 @@ export async function getFinanceAlerts(): Promise<FinanceAlert[]> {
 export function computeAlerts(wallets: PlatformWallet[], settings: PlatformSettings): FinanceAlert[] {
   const alerts: FinanceAlert[] = []
 
-  const fee = wallets.find((w) => w.role === 'platform_fee' && w.isActive)
+  for (const role of SWEEP_ROLES) {
+    const w = wallets.find((x) => x.role === role && x.isActive)
+    const cfg = settings.roles[role]
 
-  if (fee && fee.balance && fee.balance.usdt >= settings.sweepThresholdUsdt) {
-    alerts.push({
-      level: 'warn', kind: 'sweep_due',
-      message: `Platform-fee wallet holds ${fee.balance.usdt.toLocaleString()} ${PLATFORM_NATIVE_SYMBOL} (≥ sweep threshold ${settings.sweepThresholdUsdt.toLocaleString()}). Consider sweeping to cold storage.`,
-    })
+    if (w?.balance && w.balance.usdt >= cfg.sweepThreshold) {
+      alerts.push({
+        level: 'warn', kind: 'sweep_due',
+        message: `${ROLE_TITLE[role]} wallet holds ${w.balance.usdt.toLocaleString()} ${PLATFORM_NATIVE_SYMBOL} (≥ sweep threshold ${cfg.sweepThreshold.toLocaleString()}). Consider sweeping to cold storage.`,
+      })
+    }
+    // A missing Pro wallet is normal (Pro is off), so only the fee wallet is nagged about.
+    if (!w && role === 'platform_fee') {
+      alerts.push({
+        level: 'info', kind: 'no_platform_fee_wallet',
+        message: 'No active platform-fee wallet yet — generate one in Settings so platform fees have a home.',
+      })
+    }
+    // Only nag about an unset cold address for a role that actually has a wallet to sweep from.
+    if (w && !cfg.coldWalletAddress) {
+      alerts.push({
+        level: 'info', kind: 'cold_unset',
+        message: `No cold wallet address configured for the ${ROLE_TITLE[role].toLowerCase()} wallet. Set one in Settings — sweeping is the only way its funds can leave the treasury.`,
+      })
+    }
   }
-  if (!fee) {
-    alerts.push({
-      level: 'info', kind: 'no_platform_fee_wallet',
-      message: 'No active platform-fee wallet yet — generate one in Settings so platform fees have a home.',
-    })
-  }
-  if (!settings.coldWalletAddress) {
-    alerts.push({
-      level: 'info', kind: 'cold_unset',
-      message: 'No cold wallet address configured. Set one in Settings to enable sweeping platform fees to cold storage.',
-    })
-  }
+
   for (const w of wallets) {
     if (w.offline) {
       alerts.push({ level: 'info', kind: 'wallet_offline', message: `Live balance for the ${w.role} wallet is unavailable (wallet service offline).` })

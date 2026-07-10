@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getPlatformWallets, getSettings, computeAlerts, getAccounting, type WalletRole } from '@/lib/admin/finance'
+import { getPlatformWallets, getSettings, computeAlerts, getAccounting, SWEEP_ROLES, ROLE_TITLE, type WalletRole } from '@/lib/admin/finance'
 import { requireCapability } from '@/lib/admin/guard'
 import { usdt, num } from '../ui'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
@@ -66,18 +66,22 @@ export default async function FinancePage() {
           </Link>
         ))}
 
-        {settings.coldWalletAddress && (
-          <div className="adm-wcard static">
-            <div className="adm-wcard-top">
-              <h3>Cold storage</h3>
-              <span className="adm-wbadge cold_external">External</span>
+        {SWEEP_ROLES.map((role) => {
+          const cold = settings.roles[role].coldWalletAddress
+          if (!cold) return null
+          return (
+            <div className="adm-wcard static" key={role}>
+              <div className="adm-wcard-top">
+                <h3>Cold storage · {ROLE_TITLE[role]}</h3>
+                <span className="adm-wbadge cold_external">External</span>
+              </div>
+              <div className="adm-wcard-addr">{cold}</div>
+              <div className="adm-wcard-meta">
+                <span>Sweep target · private key held offline by you</span>
+              </div>
             </div>
-            <div className="adm-wcard-addr">{settings.coldWalletAddress}</div>
-            <div className="adm-wcard-meta">
-              <span>Sweep target · private key held offline by you</span>
-            </div>
-          </div>
-        )}
+          )
+        })}
       </div>
 
       <div className="adm-panel adm-mb">

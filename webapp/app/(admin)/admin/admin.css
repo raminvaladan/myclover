@@ -1019,3 +1019,142 @@ select.adm-input { cursor:pointer }
   .apr-card { flex-direction:column }
   .apr-actions { width:100%; justify-content:flex-end }
 }
+
+/* ══════════════ finance settings — treasury vaults, cold storage, confirmations ══════════════ */
+
+/* security preamble */
+.fs-note {
+  display:flex; gap:.85rem; align-items:flex-start; margin-bottom:1.3rem; padding:.9rem 1.1rem;
+  background:linear-gradient(180deg,rgba(46,107,80,.06),rgba(46,107,80,.02));
+  border:1px solid rgba(46,107,80,.18); border-radius:14px;
+}
+.fs-note-ic { flex-shrink:0; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:rgba(46,107,80,.12); color:var(--gr2) }
+.fs-note-ic svg { width:17px; height:17px }
+.fs-note p { font-size:.82rem; line-height:1.65; color:var(--muted); margin:.15rem 0 0 }
+.fs-note p b { color:var(--gr) }
+
+/* ── treasury wallet cards ── */
+.fs-vaults { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.3rem; align-items:start }
+.fs-vault {
+  background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:1.15rem 1.2rem;
+  display:flex; flex-direction:column; gap:.9rem;
+}
+.fs-vault-h { display:flex; align-items:center; gap:.7rem }
+.fs-vault-ic { flex-shrink:0; width:34px; height:34px; border-radius:10px; display:grid; place-items:center }
+.fs-vault-ic svg { width:18px; height:18px }
+.fs-vault-ic.platform_fee { background:rgba(46,107,80,.1); color:var(--gr2) }
+.fs-vault-ic.pro { background:rgba(199,146,38,.13); color:var(--gold) }
+.fs-vault-t { flex:1; min-width:0 }
+.fs-vault-t h3 { font-size:.92rem; font-weight:700; color:var(--txt) }
+.fs-vault-t p { font-size:.72rem; color:var(--hint); margin-top:.1rem }
+
+.fs-bal { display:flex; align-items:baseline; gap:.4rem; flex-wrap:wrap }
+.fs-bal-v { font-size:1.85rem; font-weight:700; color:var(--txt); line-height:1; font-variant-numeric:tabular-nums }
+.fs-bal-u { font-size:.78rem; font-weight:600; color:var(--muted); letter-spacing:.04em }
+.fs-bal-usd { margin-left:auto; font-size:.76rem; color:var(--hint); font-variant-numeric:tabular-nums }
+
+.fs-addr { display:flex; align-items:center; gap:.4rem; background:var(--iv); border:1px solid var(--bd); border-radius:10px; padding:.45rem .5rem .45rem .7rem }
+.fs-addr code { flex:1; min-width:0; font-family:ui-monospace,Menlo,monospace; font-size:.72rem; color:var(--muted); word-break:break-all }
+.fs-copy { flex-shrink:0; width:28px; height:28px; display:grid; place-items:center; border:none; border-radius:8px; background:none; color:var(--hint); cursor:pointer; transition:color .15s, background .15s }
+.fs-copy:hover { color:var(--gr); background:var(--iv2) }
+.fs-copy svg { width:15px; height:15px }
+
+.fs-meter-track { height:7px; border-radius:999px; background:var(--iv2); overflow:hidden }
+.fs-meter-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,var(--gr2),var(--grl)); transition:width .3s ease }
+.fs-meter-x { display:flex; justify-content:space-between; margin-top:.4rem; font-size:.68rem; color:var(--hint); font-variant-numeric:tabular-nums }
+
+.fs-facts { display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem; border-top:1px solid var(--bd); padding-top:.75rem }
+.fs-facts dt { font-size:.64rem; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--hint) }
+.fs-facts dd { font-size:.8rem; color:var(--txt); margin-top:.2rem; font-variant-numeric:tabular-nums }
+.fs-facts dd i { color:var(--hint); font-style:italic }
+.fs-facts dd b.on { color:var(--gr2); font-weight:600 }
+
+.fs-vault-act { display:flex; flex-direction:column; gap:.45rem }
+.fs-vault-act .adm-btn { width:100% }
+.fs-blocker { font-size:.72rem; color:var(--hint); text-align:center; line-height:1.5 }
+
+.fs-old { border-top:1px solid var(--bd); padding-top:.6rem }
+.fs-old summary { font-size:.74rem; font-weight:600; color:var(--muted); cursor:pointer; list-style:none; display:flex; align-items:center; gap:.35rem }
+.fs-old summary::-webkit-details-marker { display:none }
+.fs-old summary::before { content:'\25B8'; font-size:.7rem; transition:transform .15s }
+.fs-old[open] summary::before { transform:rotate(90deg) }
+.fs-old summary:hover { color:var(--gr) }
+
+/* ── cold storage & sweep policy ── */
+.adm-panel-h h3 .fs-h-ic { display:inline-grid; place-items:center; width:20px; height:20px; vertical-align:-.28rem; margin-right:.4rem; color:var(--gr2) }
+.adm-panel-h h3 .fs-h-ic svg { width:15px; height:15px }
+
+.fs-policies { display:grid; grid-template-columns:1fr 1fr; gap:1.4rem }
+.fs-policy { border:none; padding:0; margin:0; min-width:0 }
+.fs-policy:disabled { opacity:.65 }
+.fs-policy legend { display:flex; align-items:center; gap:.45rem; font-size:.8rem; font-weight:700; color:var(--txt); margin-bottom:.7rem; padding:0 }
+.fs-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0 }
+.fs-dot.platform_fee { background:var(--gr2) }
+.fs-dot.pro { background:var(--gold) }
+.fs-tag { font-size:.62rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; font-style:normal; color:var(--gold); background:rgba(199,146,38,.14); border-radius:5px; padding:.15rem .4rem }
+
+.fs-lockrow { display:flex; gap:.45rem; align-items:center }
+.fs-lockrow .adm-input { flex:1; min-width:0; font-size:.78rem }
+.fs-lockrow .adm-input[readonly] { background:var(--iv2); color:var(--muted); cursor:default }
+.fs-lockrow .adm-rowbtn { flex-shrink:0; height:42px }
+.adm-input.bad, .adm-input.bad:focus { border-color:var(--err); box-shadow:0 0 0 3px rgba(192,73,47,.08) }
+
+.fs-fieldhint { display:block; margin-top:.3rem; font-size:.7rem; color:var(--hint); line-height:1.5 }
+.fs-fielderr { display:block; margin-top:.3rem; font-size:.7rem; color:var(--err); line-height:1.5 }
+.fs-two { display:grid; grid-template-columns:1fr 1fr; gap:.8rem }
+.fs-policy .adm-toggle-row { border-bottom:none; border-top:1px solid var(--bd); margin-top:.3rem }
+
+/* ── sticky save bar ── */
+.fs-savebar {
+  position:fixed; left:calc(236px + 2rem); right:2rem; bottom:1.1rem; z-index:40;
+  display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+  padding:.75rem 1rem .75rem 1.2rem; border-radius:14px;
+  background:var(--gr); border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 14px 40px rgba(16,38,25,.28);
+  animation:fs-rise .2s ease-out;
+}
+@keyframes fs-rise { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+.fs-savebar-t { font-size:.82rem; color:rgba(237,234,222,.75) }
+.fs-savebar-t b { color:#fff; font-weight:600 }
+.fs-savebar-a { display:flex; gap:.5rem }
+.fs-savebar .adm-btn.ghost { background:rgba(255,255,255,.1); color:#fff; border-color:transparent }
+.fs-savebar .adm-btn.ghost:hover:not(:disabled) { background:rgba(255,255,255,.18) }
+.fs-savebar .adm-btn.primary { background:var(--gold); color:#16331F }
+.fs-savebar .adm-btn.primary:hover:not(:disabled) { background:var(--gold-lite) }
+
+/* ── confirmation dialogs ── */
+.fs-dlg-back {
+  position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:1.2rem;
+  background:rgba(16,26,20,.5); backdrop-filter:blur(3px); animation:fs-fade .15s ease-out;
+}
+@keyframes fs-fade { from { opacity:0 } to { opacity:1 } }
+.fs-dlg {
+  width:100%; max-width:480px; background:var(--card); border:1px solid var(--bd); border-radius:18px;
+  padding:1.35rem 1.4rem 1.2rem; box-shadow:0 24px 70px rgba(16,38,25,.28); animation:fs-rise .18s ease-out;
+}
+.fs-dlg h3 { font-family:var(--font-cormorant),serif; font-size:1.4rem; font-weight:600; color:var(--gr); margin-bottom:.7rem }
+.fs-dlg h3.danger { color:var(--err) }
+.fs-dlg-body p { font-size:.82rem; color:var(--muted); line-height:1.65; margin-bottom:.8rem }
+.fs-dlg-body p b { color:var(--txt); font-weight:600 }
+.fs-dlg-fine { font-size:.74rem !important; color:var(--hint) !important; border-top:1px solid var(--bd); padding-top:.65rem }
+.fs-dlg-addr { font-size:.74rem !important; color:var(--txt) !important; background:var(--iv); border:1px solid var(--bd); border-radius:9px; padding:.55rem .7rem; word-break:break-all }
+
+.fs-dlg-facts { display:flex; flex-direction:column; gap:.5rem; background:var(--iv); border:1px solid var(--bd); border-radius:11px; padding:.75rem .85rem; margin-bottom:.9rem }
+.fs-dlg-facts > div { display:flex; justify-content:space-between; gap:1rem; align-items:baseline }
+.fs-dlg-facts dt { font-size:.72rem; color:var(--hint); flex-shrink:0 }
+.fs-dlg-facts dd { font-size:.8rem; color:var(--txt); text-align:right; word-break:break-all }
+.fs-dlg-facts dd b { font-variant-numeric:tabular-nums }
+
+.fs-diff { display:flex; gap:.8rem; align-items:flex-start; padding:.65rem .8rem; margin-bottom:.6rem; background:var(--iv); border:1px solid var(--bd); border-radius:11px }
+.fs-diff-r { flex-shrink:0; font-size:.7rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--hint); padding-top:.15rem }
+.fs-diff > div { min-width:0; flex:1 }
+.fs-diff-old { font-size:.72rem; color:var(--hint); text-decoration:line-through; word-break:break-all }
+.fs-diff-new { font-size:.72rem; color:var(--gr2); font-weight:600; word-break:break-all; margin-top:.15rem }
+.fs-diff-new::before { content:'\2192  '; color:var(--hint); font-weight:400 }
+
+.fs-dlg-actions { display:flex; justify-content:flex-end; gap:.55rem; margin-top:1rem }
+
+@media (max-width:900px) {
+  .fs-vaults, .fs-policies { grid-template-columns:1fr }
+  .fs-savebar { left:1rem; right:1rem }
+}

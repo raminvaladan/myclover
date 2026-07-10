@@ -13,8 +13,12 @@ namespace Clover.Api.Controllers;
 /// queue and run under an approver's session. Guards run BEFORE DTO validation (matching the NestJS
 /// guard → pipe → handler order), so a non-capable admin gets 403 rather than a body-validation 400.
 ///
-/// Wire body keys are camelCase (role/label/id/amountUsdt/toAddress/amount) — the global camelCase
-/// JSON policy binds them to the PascalCase DTO properties, matching what the webapp engine sends.
+/// There is no withdraw route: money leaves the treasury only via <c>sweep</c>, to the cold address
+/// registered in <c>platform_settings</c> for that role. An admin session — even a fully compromised
+/// one — therefore cannot name its own payout destination in a single request.
+///
+/// Wire body keys are camelCase (role/label/id/amountUsdt) — the global camelCase JSON policy binds
+/// them to the PascalCase DTO properties, matching what the webapp engine sends.
 /// </summary>
 [ApiController]
 [Route("admin/finance")]
@@ -59,25 +63,17 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
         return Ok(await svc.DeleteWalletAsync(d.Id!, d.Role!, ct));
     }
 
-    // POST /api/v1/admin/finance/sweep — money (USDT out). Empty body {} = sweep all (balance − reserve).
+    // POST /api/v1/admin/finance/sweep — the ONLY money-out route. Sends the named treasury wallet's
+    // balance (minus its reserve + a native burn headroom) to the cold address SAVED IN SETTINGS for that
+    // role; the destination can never be supplied by the request. Empty body {} = sweep the platform-fee
+    // wallet in full, which is the shape queued approval requests created before Pro sweeping existed use.
     [HttpPost("sweep")]
     public async Task<IActionResult> Sweep([FromBody] SweepDto? dto, CancellationToken ct)
     {
         await GateAsync(ct);
         var d = dto ?? new SweepDto();
         ValidateSweep(d);
-        return Ok(await svc.SweepAsync(d.AmountUsdt, ct));
-    }
-
-    // POST /api/v1/admin/finance/withdraw — money (native out). Moves accrued platform_fee / pro funds to
-    // an external owner-controlled address (fee-from-amount; the wallet keeps a native burn headroom).
-    [HttpPost("withdraw")]
-    public async Task<IActionResult> Withdraw([FromBody] WithdrawDto? dto, CancellationToken ct)
-    {
-        await GateAsync(ct);
-        var d = dto ?? new WithdrawDto();
-        ValidateWithdraw(d);
-        return Ok(await svc.WithdrawAsync(d.Role!, d.ToAddress!.Trim(), d.Amount!.Value, ct));
+        return Ok(await svc.SweepAsync(d.Role ?? "platform_fee", d.AmountUsdt, ct));
     }
 
     // ── DTO validation: mirror class-validator messages (property → decorator order) ──
@@ -105,21 +101,12 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
 
     private static void ValidateSweep(SweepDto dto)
     {
-        // amountUsdt is optional; when present it must be ≥ 0.000001 (@IsOptional @IsNumber @Min).
-        if (dto.AmountUsdt is < 0.000001)
-            throw new ValidationException("amountUsdt must not be less than 0.000001");
-    }
-
-    private static void ValidateWithdraw(WithdrawDto dto)
-    {
         var errors = new List<string>();
-        ValidateRole(dto.Role, errors);
-        if (dto.ToAddress is null || dto.ToAddress.Trim().Length == 0)
-            errors.Add("toAddress should not be empty");
-        if (dto.Amount is null)
-            errors.Add("amount must be a number conforming to the specified constraints");
-        else if (dto.Amount <= 0)
-            errors.Add("amount must be greater than 0");
+        // role is optional (absent ⇒ platform_fee, the pre-Pro-sweep shape); amountUsdt is optional and,
+        // when present, must be ≥ 0.000001 (@IsOptional @IsNumber @Min).
+        if (dto.Role is not null) ValidateRole(dto.Role, errors);
+        if (dto.AmountUsdt is < 0.000001)
+            errors.Add("amountUsdt must not be less than 0.000001");
         if (errors.Count > 0) throw new ValidationException([.. errors]);
     }
 }
@@ -145,16 +132,11 @@ public sealed class DeleteWalletDto
     public string? Role { get; set; }
 }
 
-/// <summary>POST /admin/finance/sweep body — { amountUsdt? } (omit to sweep balance − reserve).</summary>
+/// <summary>POST /admin/finance/sweep body — { role?: 'platform_fee'|'pro', amountUsdt? }. Omit role for
+/// platform_fee; omit amountUsdt to sweep balance − reserve. There is no destination field by design —
+/// the cold address comes from platform_settings.</summary>
 public sealed class SweepDto
 {
-    public double? AmountUsdt { get; set; }
-}
-
-/// <summary>POST /admin/finance/withdraw body — { role: 'platform_fee'|'pro', toAddress, amount }.</summary>
-public sealed class WithdrawDto
-{
     public string? Role { get; set; }
-    public string? ToAddress { get; set; }
-    public double? Amount { get; set; }
+    public double? AmountUsdt { get; set; }
 }

@@ -1,16 +1,21 @@
 'use server'
 
 import { gateAction } from './gate'
-import type { SaveSettingsInput } from './registry'
+import type { SaveSettingsInput, SweepRole } from './registry'
 
 /**
  * MY CLOVER — admin finance write actions.
  *
  * Thin wrappers over the capability gate (registry.ts / gate.ts): the caller's `finance.settings`
  * state decides allow → run now, approval → queue for a senior admin to approve, block → denied.
- * The real work — on-chain calls to the NestJS admin-finance endpoints (signing stays in the Go
+ * The real work — on-chain calls to the .NET admin-finance endpoints (signing stays in the Go
  * wallet service) and `platform_settings` upserts — lives in the registry executors, so it runs at
  * execute time (never against a stale queued payload) and always with `actorId = the requester`.
+ *
+ * `adminSweepNow` is the only action that moves money out, and it takes no destination: the cold
+ * address is read server-side from the role's saved settings. The old `adminWithdraw` — which let an
+ * admin type any payout address and drain a treasury wallet to it in one request — has been removed
+ * along with its backend endpoint.
  */
 
 export type ActionResult = { ok: true; data?: any; pending?: boolean } | { ok: false; error: string }
@@ -33,12 +38,8 @@ export async function adminDeleteWallet(id: string, role: 'platform_fee' | 'pro'
   return gateAction('finance.delete_wallet', { id, role })
 }
 
-export async function adminSweepNow(amountUsdt?: number): Promise<ActionResult> {
-  return gateAction('finance.sweep', { amountUsdt })
-}
-
-export async function adminWithdraw(role: 'platform_fee' | 'pro', toAddress: string, amount: number): Promise<ActionResult> {
-  return gateAction('finance.withdraw', { role, toAddress, amount })
+export async function adminSweepNow(role: SweepRole, amountUsdt?: number): Promise<ActionResult> {
+  return gateAction('finance.sweep', { role, amountUsdt })
 }
 
 /* ───────────────── settings (direct DB) ───────────────── */

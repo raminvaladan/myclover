@@ -504,16 +504,44 @@ async function execLotteryCancel(p: { lotteryId: string }, actorId: string): Pro
 }
 
 /* ════════════════════════════ finance (finance.settings) ════════════════════════════ */
-// On-chain ops (generate/set-active/delete/sweep/gas) are delegated to the NestJS admin-finance
-// endpoints with the caller's JWT; settings are written straight to platform_settings.
+// On-chain ops (generate/set-active/delete/sweep) are delegated to the .NET admin-finance endpoints
+// with the caller's JWT; settings are written straight to platform_settings.
+//
+// There is deliberately NO withdraw action. Money leaves the treasury only through `finance.sweep`,
+// which pays the cold address already registered for that role — a compromised admin session can never
+// name its own destination in a single request. Changing a registered cold address is therefore the
+// action worth watching, and it raises a `crit` security alert before the write lands.
+
+export type SweepRole = 'platform_fee' | 'pro'
+
+const SWEEP_ROLES: SweepRole[] = ['platform_fee', 'pro']
+const ROLE_LABEL: Record<SweepRole, string> = { platform_fee: 'platform-fee', pro: 'Pro' }
+
+/** platform_settings keys per role — platform_fee keeps the original un-prefixed names. */
+const ROLE_KEYS: Record<SweepRole, { cold: string; threshold: string; reserve: string; auto: string }> = {
+  platform_fee: {
+    cold: 'cold_wallet_address', threshold: 'sweep_threshold_usdt',
+    reserve: 'sweep_reserve_usdt', auto: 'auto_sweep_enabled',
+  },
+  pro: {
+    cold: 'pro_cold_wallet_address', threshold: 'pro_sweep_threshold_usdt',
+    reserve: 'pro_sweep_reserve_usdt', auto: 'pro_auto_sweep_enabled',
+  },
+}
+
+/** Per-wallet cold-storage config. Every field is optional — only what's present is written. */
+export interface RoleSettingsInput {
+  coldWalletAddress?: string | null
+  sweepThreshold?: number
+  sweepReserve?: number
+  autoSweepEnabled?: boolean
+}
 
 export interface SaveSettingsInput {
-  coldWalletAddress?: string | null
-  sweepThresholdUsdt?: number
-  sweepReserveUsdt?: number
+  platform_fee?: RoleSettingsInput
+  pro?: RoleSettingsInput
   gasLowThresholdTrx?: number
   trxUsdRate?: number
-  autoSweepEnabled?: boolean
   autoAlertEnabled?: boolean
 }
 
@@ -546,20 +574,42 @@ async function execDeleteWallet(p: { id: string; role: 'platform_fee' | 'pro' },
   return r
 }
 
-async function execSweepNow(p: { amountUsdt?: number }, actorId: string): Promise<GateResult> {
+// The ONLY outbound money path. `role` selects which treasury wallet drains; the destination is read
+// server-side from that role's saved cold address and is never part of this payload. A queued request
+// created before Pro sweeping existed carries no role — it meant the platform-fee wallet.
+async function execSweepNow(p: { role?: SweepRole; amountUsdt?: number }, actorId: string): Promise<GateResult> {
+  const role = p.role ?? 'platform_fee'
+  if (!SWEEP_ROLES.includes(role)) return { ok: false, error: 'Invalid role' }
   if (p.amountUsdt != null && (!Number.isFinite(p.amountUsdt) || p.amountUsdt <= 0)) return { ok: false, error: 'Invalid amount' }
-  const r = await callEngine('admin/finance/sweep', p.amountUsdt != null ? { amountUsdt: p.amountUsdt } : {})
-  if (r.ok) { await audit(actorId, 'finance.sweep', 'finance', null, { txHash: r.data?.tx_hash, amount: r.data?.amount_usdt, to: r.data?.to }); refreshFinance() }
+  const r = await callEngine('admin/finance/sweep', p.amountUsdt != null ? { role, amountUsdt: p.amountUsdt } : { role })
+  if (r.ok) { await audit(actorId, 'finance.sweep', 'finance', null, { role, txHash: r.data?.tx_hash, amount: r.data?.amount_usdt, to: r.data?.to }); refreshFinance() }
   return r
 }
 
-async function execWithdraw(p: { role: 'platform_fee' | 'pro'; toAddress: string; amount: number }, actorId: string): Promise<GateResult> {
-  if (p.role !== 'platform_fee' && p.role !== 'pro') return { ok: false, error: 'Invalid role' }
-  if (!TRON_ADDR.test((p.toAddress || '').trim())) return { ok: false, error: 'Invalid TRON address' }
-  if (!Number.isFinite(p.amount) || p.amount <= 0) return { ok: false, error: 'Amount must be greater than 0' }
-  const r = await callEngine('admin/finance/withdraw', { role: p.role, toAddress: p.toAddress.trim(), amount: p.amount })
-  if (r.ok) { await audit(actorId, 'finance.withdraw', 'finance', null, { role: p.role, txHash: r.data?.tx_hash, amount: p.amount, to: p.toAddress }); refreshFinance() }
-  return r
+/**
+ * Re-pointing a cold address is the one settings write that can move where money ends up, so it is
+ * announced in `admin_alerts` BEFORE the new value lands. Raising first means a failure to record the
+ * alert aborts the change — a silent redirect is never possible. First-time setup is routine (`info`);
+ * replacing an address that was already registered is the shape an attacker's first move takes (`crit`).
+ */
+async function raiseColdAddressAlert(
+  db: ReturnType<typeof createAdminClient>,
+  role: SweepRole, from: string | null, to: string, actorId: string,
+): Promise<string | null> {
+  const replacing = !!from
+  const { error } = await db.from('admin_alerts').insert({
+    level: replacing ? 'crit' : 'info',
+    category: 'security',
+    source: 'manual',
+    title: replacing
+      ? `🔐 ${ROLE_LABEL[role]} cold wallet address CHANGED`
+      : `🔐 ${ROLE_LABEL[role]} cold wallet address set`,
+    detail: replacing
+      ? `The sweep destination for the ${ROLE_LABEL[role]} wallet was re-pointed from ${from} to ${to || '(cleared)'}. If you did not do this, treat the admin account as compromised: every future sweep pays the new address.`
+      : `The sweep destination for the ${ROLE_LABEL[role]} wallet is now ${to}.`,
+    data: { role, from, to, changed_by: actorId },
+  })
+  return error ? error.message : null
 }
 
 async function execSaveSettings(p: { input: SaveSettingsInput }, actorId: string): Promise<GateResult> {
@@ -567,15 +617,42 @@ async function execSaveSettings(p: { input: SaveSettingsInput }, actorId: string
   const db = createAdminClient()
   const updates: { key: string; value: string | number | boolean }[] = []
 
-  if (input.coldWalletAddress !== undefined) {
-    const addr = (input.coldWalletAddress || '').trim()
-    if (addr && !TRON_ADDR.test(addr)) return { ok: false, error: 'Invalid TRON address' }
-    updates.push({ key: 'cold_wallet_address', value: addr }) // '' clears it (getSettings treats empty as unset)
+  // ── per-role cold storage ──
+  for (const role of SWEEP_ROLES) {
+    const r = input[role]
+    if (!r) continue
+    const k = ROLE_KEYS[role]
+
+    if (r.coldWalletAddress !== undefined) {
+      const addr = (r.coldWalletAddress || '').trim()
+      if (addr && !TRON_ADDR.test(addr)) return { ok: false, error: `Invalid TRON address for the ${ROLE_LABEL[role]} cold wallet` }
+
+      const { data: cur } = await db.from('platform_settings').select('value').eq('key', k.cold).maybeSingle()
+      const prev = typeof cur?.value === 'string' && cur.value.trim() ? cur.value.trim() : null
+      if (prev !== (addr || null)) {
+        const alertErr = await raiseColdAddressAlert(db, role, prev, addr, actorId)
+        if (alertErr) return { ok: false, error: `Could not record the security alert (${alertErr}) — the cold address was NOT changed.` }
+        updates.push({ key: k.cold, value: addr }) // '' clears it (getSettings treats empty as unset)
+      }
+    }
+
+    const roleNums: [keyof RoleSettingsInput, string][] = [
+      ['sweepThreshold', k.threshold],
+      ['sweepReserve', k.reserve],
+    ]
+    for (const [field, key] of roleNums) {
+      const v = r[field]
+      if (v === undefined) continue
+      const n = Number(v)
+      if (!Number.isFinite(n) || n < 0 || n > 1e12) return { ok: false, error: `Invalid value for ${key.replace(/_/g, ' ')}` }
+      updates.push({ key, value: n })
+    }
+
+    if (r.autoSweepEnabled !== undefined) updates.push({ key: k.auto, value: !!r.autoSweepEnabled })
   }
 
+  // ── platform-wide ──
   const numFields: [keyof SaveSettingsInput, string, number, number][] = [
-    ['sweepThresholdUsdt', 'sweep_threshold_usdt', 0, 1e12],
-    ['sweepReserveUsdt', 'sweep_reserve_usdt', 0, 1e12],
     ['gasLowThresholdTrx', 'gas_low_threshold_trx', 0, 1e9],
     ['trxUsdRate', 'trx_usd_rate', 0, 1e6],
   ]
@@ -586,16 +663,7 @@ async function execSaveSettings(p: { input: SaveSettingsInput }, actorId: string
     if (!Number.isFinite(n) || n < min || n > max) return { ok: false, error: `Invalid value for ${key.replace(/_/g, ' ')}` }
     updates.push({ key, value: n })
   }
-
-  const boolFields: [keyof SaveSettingsInput, string][] = [
-    ['autoSweepEnabled', 'auto_sweep_enabled'],
-    ['autoAlertEnabled', 'auto_alert_enabled'],
-  ]
-  for (const [k, key] of boolFields) {
-    const v = input[k]
-    if (v === undefined) continue
-    updates.push({ key, value: !!v })
-  }
+  if (input.autoAlertEnabled !== undefined) updates.push({ key: 'auto_alert_enabled', value: !!input.autoAlertEnabled })
 
   if (updates.length === 0) return { ok: false, error: 'Nothing to update' }
 
@@ -1154,13 +1222,10 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   },
   'finance.sweep': {
     capability: 'finance.settings',
-    describe: (p) => `Sweep ${p.amountUsdt != null ? p.amountUsdt + ' ' + PLATFORM_NATIVE_SYMBOL : 'collected fees'} to cold storage`,
+    describe: (p) =>
+      `Sweep ${p.amountUsdt != null ? p.amountUsdt + ' ' + PLATFORM_NATIVE_SYMBOL : 'the full balance'} ` +
+      `from the ${ROLE_LABEL[(p.role ?? 'platform_fee') as SweepRole] ?? 'platform-fee'} wallet to cold storage`,
     execute: execSweepNow,
-  },
-  'finance.withdraw': {
-    capability: 'finance.settings',
-    describe: (p) => `Withdraw ${p.amount} ${PLATFORM_NATIVE_SYMBOL} from the ${p.role === 'pro' ? 'Pro' : 'platform-fee'} wallet`,
-    execute: execWithdraw,
   },
   'finance.save_settings': {
     capability: 'finance.settings',
