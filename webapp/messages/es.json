@@ -2,7 +2,6 @@
   "verify": {
     "title": "Verifica este sorteo",
     "tagline": "Recalcula el resultado tú mismo a partir de los seeds publicados — no tienes que confiar en nosotros.",
-    "verifying": "Recalculando el sorteo en tu navegador…",
     "verifiedTitle": "Equidad demostrable — verificada",
     "verifiedNote": "Cada comprobación de abajo se recalculó en tu navegador a partir de los datos públicos y coincide con el resultado registrado.",
     "failedTitle": "La verificación no coincide",
@@ -50,8 +49,7 @@
     "how1": "Antes del cierre de las participaciones, la plataforma publicó un compromiso — el SHA-256 de un seed secreto del servidor — y congeló exactamente quién participaba.",
     "how2": "También se comprometió con un bloque TRON futuro. Nadie podía conocer aún el hash de ese bloque, así que nadie podía predecir el resultado.",
     "how3": "Una vez que el bloque fue definitivo, el seed del servidor se reveló y se combinó con el hash del bloque en el seed maestro que guía cada elección.",
-    "how4": "Esta página reejecuta todo el sorteo a partir de esos valores públicos. Si los ganadores coinciden, el sorteo fue justo.",
-    "openSource": "Este verificador se ejecuta por completo en tu navegador y es de código abierto — léelo en lib/draw-verify.ts del repositorio."
+    "how4": "Esta página reejecuta todo el sorteo a partir de esos valores públicos. Si los ganadores coinciden, el sorteo fue justo."
   },
   "liveDraw": {
     "sealed": "Sellado",

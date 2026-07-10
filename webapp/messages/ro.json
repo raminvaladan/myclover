@@ -2,7 +2,6 @@
   "verify": {
     "title": "Verificați această extragere",
     "tagline": "Recalculați singur rezultatul din seed-urile publicate — nu trebuie să aveți încredere în noi.",
-    "verifying": "Se recalculează extragerea în browserul dvs…",
     "verifiedTitle": "Corectitudine demonstrabilă — verificată",
     "verifiedNote": "Fiecare verificare de mai jos a fost recalculată în browserul dvs. din datele publice și corespunde rezultatului înregistrat.",
     "failedTitle": "Verificarea nu corespunde",
@@ -50,8 +49,7 @@
     "how1": "Înainte de închiderea înscrierilor, platforma a publicat un angajament — SHA-256 al unui seed secret al serverului — și a înghețat exact cine participa.",
     "how2": "S-a angajat de asemenea la un viitor bloc TRON. Nimeni nu putea cunoaște încă hash-ul acelui bloc, așa că nimeni nu putea prezice rezultatul.",
     "how3": "După ce blocul a devenit definitiv, seed-ul serverului a fost dezvăluit și combinat cu hash-ul blocului în seed-ul principal care ghidează fiecare alegere.",
-    "how4": "Această pagină reia întreaga extragere din aceste valori publice. Dacă câștigătorii corespund, extragerea a fost corectă.",
-    "openSource": "Acest verificator rulează în întregime în browserul dvs. și este open source — citiți-l în lib/draw-verify.ts din repository."
+    "how4": "Această pagină reia întreaga extragere din aceste valori publice. Dacă câștigătorii corespund, extragerea a fost corectă."
   },
   "liveDraw": {
     "sealed": "Sigilată",

@@ -2,7 +2,6 @@
   "verify": {
     "title": "Verify this draw",
     "tagline": "Recompute the result yourself from the published seeds — you don't have to trust us.",
-    "verifying": "Recomputing the draw in your browser…",
     "verifiedTitle": "Provably fair — verified",
     "verifiedNote": "Every check below was recomputed in your browser from the public inputs and matches the recorded outcome.",
     "failedTitle": "Verification did not match",
@@ -50,8 +49,7 @@
     "how1": "Before entries closed, the platform published a commitment — the SHA-256 of a secret server seed — and froze exactly who was in.",
     "how2": "It also committed to a future TRON block. Nobody could know that block’s hash yet, so nobody could predict the outcome.",
     "how3": "After the block was final, the server seed was revealed and combined with the block hash into the master seed that drives every pick.",
-    "how4": "This page re-runs the whole draw from those public values. If the winners match, the draw was fair.",
-    "openSource": "This checker runs entirely in your browser and is open source — read it at lib/draw-verify.ts in the repository."
+    "how4": "This page re-runs the whole draw from those public values. If the winners match, the draw was fair."
   },
   "liveDraw": {
     "sealed": "Sealed",

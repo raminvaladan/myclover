@@ -143,12 +143,7 @@ export default function VerifyView({
         </div>
 
         <div className="mt-7">
-          {phase === 'loading' && (
-            <div className="vf-card vf-loading">
-              <PageLoader minHeight="132px" size={104} />
-              <span className="vf-loading-t">{t('verifying')}</span>
-            </div>
-          )}
+          {phase === 'loading' && <PageLoader minHeight="40vh" />}
 
           {phase === 'notFound' && <Notice tone="muted" text={t('notFound')} />}
           {phase === 'error' && <Notice tone="error" text={t('loadError')} onRetry={onRetry} retryLabel="↻" />}
@@ -293,7 +288,6 @@ export default function VerifyView({
                     </div>
                   ))}
                 </div>
-                <p className="vf-open">🔎 {t('openSource')}</p>
               </div>
             </>
           )}
@@ -308,9 +302,6 @@ export default function VerifyView({
         .vf-back:hover { text-decoration: underline; }
 
         .vf-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 2px 12px rgba(28,63,42,0.05); }
-        /* the clover keeps turning while the checker recomputes the draw — same loader as every page */
-        .vf-loading { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 20px 26px; }
-        .vf-loading-t { font-size: 14px; color: var(--text-secondary); }
 
         /* verdict hero */
         .vf-hero { position: relative; overflow: hidden; border-radius: 24px; padding: 32px 24px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; animation: vfIn .5s cubic-bezier(.2,.7,.2,1) both; }
@@ -381,7 +372,6 @@ export default function VerifyView({
         .vf-how-step { display: flex; gap: 12px; align-items: flex-start; }
         .vf-how-num { width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg,#1C3F2A,#2E6B50); }
         .vf-how-step p { font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; margin: 2px 0 0; }
-        .vf-open { font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin: 15px 0 0; padding-top: 13px; border-top: 1px solid var(--border); }
 
         @keyframes vfIn { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
       `}</style>

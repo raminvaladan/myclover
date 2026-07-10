@@ -2,7 +2,6 @@
   "verify": {
     "title": "Diese Ziehung überprüfen",
     "tagline": "Rechne das Ergebnis selbst aus den veröffentlichten Seeds nach — du musst uns nicht vertrauen.",
-    "verifying": "Ziehung wird in deinem Browser nachgerechnet…",
     "verifiedTitle": "Beweisbar fair — verifiziert",
     "verifiedNote": "Jede Prüfung unten wurde in deinem Browser aus den öffentlichen Eingaben nachgerechnet und stimmt mit dem festgehaltenen Ergebnis überein.",
     "failedTitle": "Überprüfung stimmt nicht überein",
@@ -50,8 +49,7 @@
     "how1": "Vor Teilnahmeschluss veröffentlichte die Plattform ein Commitment — den SHA-256 eines geheimen Server-Seeds — und fror genau fest, wer dabei war.",
     "how2": "Sie legte sich außerdem auf einen künftigen TRON-Block fest. Niemand konnte dessen Hash schon kennen, also konnte niemand das Ergebnis vorhersagen.",
     "how3": "Nachdem der Block endgültig war, wurde der Server-Seed enthüllt und mit dem Block-Hash zum Master-Seed kombiniert, der jede Auswahl steuert.",
-    "how4": "Diese Seite rechnet die gesamte Ziehung aus diesen öffentlichen Werten nach. Stimmen die Gewinner überein, war die Ziehung fair.",
-    "openSource": "Dieser Checker läuft vollständig in deinem Browser und ist Open Source — lies ihn unter lib/draw-verify.ts im Repository."
+    "how4": "Diese Seite rechnet die gesamte Ziehung aus diesen öffentlichen Werten nach. Stimmen die Gewinner überein, war die Ziehung fair."
   },
   "liveDraw": {
     "sealed": "Versiegelt",

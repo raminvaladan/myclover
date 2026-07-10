@@ -2,7 +2,6 @@
   "verify": {
     "title": "Bu çekilişi doğrula",
     "tagline": "Sonucu yayımlanan seed’lerden kendin yeniden hesapla — bize güvenmek zorunda değilsin.",
-    "verifying": "Çekiliş tarayıcında yeniden hesaplanıyor…",
     "verifiedTitle": "Kanıtlanabilir adalet — doğrulandı",
     "verifiedNote": "Aşağıdaki her kontrol tarayıcında herkese açık girdilerden yeniden hesaplandı ve kayıtlı sonuçla eşleşiyor.",
     "failedTitle": "Doğrulama eşleşmedi",
@@ -50,8 +49,7 @@
     "how1": "Katılımlar kapanmadan önce platform bir taahhüt yayımladı — gizli bir sunucu seed’inin SHA-256’sı — ve tam olarak kimlerin katıldığını dondurdu.",
     "how2": "Ayrıca gelecekteki bir TRON bloğuna taahhütte bulundu. O bloğun hash’ini henüz kimse bilemezdi, bu yüzden kimse sonucu tahmin edemezdi.",
     "how3": "Blok kesinleştikten sonra sunucu seed’i açıklandı ve blok hash’iyle birleştirilerek her seçimi yönlendiren ana seed oluşturuldu.",
-    "how4": "Bu sayfa tüm çekilişi bu herkese açık değerlerden yeniden çalıştırır. Kazananlar eşleşirse çekiliş adildi.",
-    "openSource": "Bu doğrulayıcı tamamen tarayıcında çalışır ve açık kaynaktır — depodaki lib/draw-verify.ts dosyasından okuyabilirsin."
+    "how4": "Bu sayfa tüm çekilişi bu herkese açık değerlerden yeniden çalıştırır. Kazananlar eşleşirse çekiliş adildi."
   },
   "liveDraw": {
     "sealed": "Mühürlendi",

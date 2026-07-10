@@ -2,7 +2,6 @@
   "verify": {
     "title": "Verifica questa estrazione",
     "tagline": "Ricalcola tu stesso il risultato dai seed pubblicati — non devi fidarti di noi.",
-    "verifying": "Ricalcolo dell’estrazione nel tuo browser…",
     "verifiedTitle": "Equità verificabile — verificata",
     "verifiedNote": "Ogni controllo qui sotto è stato ricalcolato nel tuo browser dai dati pubblici e corrisponde al risultato registrato.",
     "failedTitle": "La verifica non corrisponde",
@@ -50,8 +49,7 @@
     "how1": "Prima della chiusura delle partecipazioni, la piattaforma ha pubblicato un impegno — lo SHA-256 di un seed segreto del server — e ha congelato esattamente chi partecipava.",
     "how2": "Si è inoltre impegnata su un futuro blocco TRON. Nessuno poteva ancora conoscere l’hash di quel blocco, quindi nessuno poteva prevedere il risultato.",
     "how3": "Dopo che il blocco è diventato definitivo, il seed del server è stato rivelato e combinato con l’hash del blocco nel seed principale che guida ogni estrazione.",
-    "how4": "Questa pagina riesegue l’intera estrazione da questi valori pubblici. Se i vincitori corrispondono, l’estrazione è stata equa.",
-    "openSource": "Questo verificatore viene eseguito interamente nel tuo browser ed è open source — leggilo in lib/draw-verify.ts nel repository."
+    "how4": "Questa pagina riesegue l’intera estrazione da questi valori pubblici. Se i vincitori corrispondono, l’estrazione è stata equa."
   },
   "liveDraw": {
     "sealed": "Sigillata",

@@ -2,7 +2,6 @@
   "verify": {
     "title": "Vérifier ce tirage",
     "tagline": "Recalculez le résultat vous-même à partir des seeds publiés — vous n’avez pas à nous faire confiance.",
-    "verifying": "Recalcul du tirage dans votre navigateur…",
     "verifiedTitle": "Équité prouvable — vérifiée",
     "verifiedNote": "Chaque contrôle ci-dessous a été recalculé dans votre navigateur à partir des données publiques et correspond au résultat enregistré.",
     "failedTitle": "La vérification ne correspond pas",
@@ -50,8 +49,7 @@
     "how1": "Avant la clôture des participations, la plateforme a publié un engagement — le SHA-256 d’un seed serveur secret — et a figé exactement qui participait.",
     "how2": "Elle s’est aussi engagée sur un futur bloc TRON. Personne ne pouvait encore connaître le hash de ce bloc, donc personne ne pouvait prédire le résultat.",
     "how3": "Une fois le bloc définitif, le seed serveur a été révélé et combiné au hash du bloc pour former le seed maître qui pilote chaque tirage.",
-    "how4": "Cette page rejoue tout le tirage à partir de ces valeurs publiques. Si les gagnants correspondent, le tirage était équitable.",
-    "openSource": "Ce vérificateur s’exécute entièrement dans votre navigateur et est open source — lisez-le dans lib/draw-verify.ts du dépôt."
+    "how4": "Cette page rejoue tout le tirage à partir de ces valeurs publiques. Si les gagnants correspondent, le tirage était équitable."
   },
   "liveDraw": {
     "sealed": "Scellé",
