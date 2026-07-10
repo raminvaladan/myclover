@@ -4,8 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
-import { networkFromDbValue } from '@/lib/network'
+import { networkFromDbValue, NETWORKS } from '@/lib/network'
 import PageLoader from '@/components/PageLoader'
+import LottieIcon from '@/components/LottieIcon'
 import ReceiptModal, { type ReceiptData } from '@/components/wallet/ReceiptModal'
 
 /**
@@ -65,14 +66,26 @@ export default function TransactionsPage() {
 
   const [loading, setLoading] = useState(true)
   const [txs, setTxs] = useState<Transaction[]>([])
+  // Chain registry (code → display name) so the network filter labels read like the wallet's chain picker.
+  const [chains, setChains] = useState<{ code: string; display_name: string }[]>([])
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
+  // Optional per-network scope. Defaults to 'all' (this page's ACTIVITY entry-point); the wallet's
+  // TRANSACTIONS "View full history" arrives with ?network=<code> to pre-scope to one chain.
+  const [netFilter, setNetFilter] = useState('all')
   const [preset, setPreset] = useState('all')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
   const [receipt, setReceipt] = useState<ReceiptData | null>(null)
   const [nowTs] = useState(() => Date.now())
+
+  // Read ?network= from the URL on mount (client-only, so no Suspense boundary needed — mirrors the
+  // dashboard's ?tab= handling). Absent → stays 'all', identical to the ACTIVITY full-history view.
+  useEffect(() => {
+    const n = new URLSearchParams(window.location.search).get('network')
+    if (n) setNetFilter(n)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -81,14 +94,18 @@ export default function TransactionsPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/login'); return }
       // SECURE: own rows only (explicit user_id filter + RLS). Cap at 1000 — plenty for a personal history.
-      const { data } = await supabase
-        .from('transactions')
-        .select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(1000)
+      const [{ data }, { data: chainRows }] = await Promise.all([
+        supabase
+          .from('transactions')
+          .select('id,type,status,amount,currency,tx_hash,note,created_at,from_address,to_address,network')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(1000),
+        supabase.from('chains').select('code,display_name').order('sort_order'),
+      ])
       if (cancelled) return
       setTxs((data ?? []) as Transaction[])
+      setChains((chainRows ?? []) as { code: string; display_name: string }[])
       setLoading(false)
     })()
     return () => { cancelled = true }
@@ -100,6 +117,8 @@ export default function TransactionsPage() {
   const fmtDate = (iso: string) => new Date(iso).toLocaleString(intlLocale, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   const shortHash = (h?: string | null) => h ? (h.length > 18 ? `${h.slice(0, 10)}…${h.slice(-6)}` : h) : '—'
   const presetLabel = (p: string) => LITERAL_PRESET.has(p) ? p : t(p)
+  // Chain display name for a stored network value (falls back to the registry's short label, then the raw code).
+  const networkLabel = (code: string) => chains.find(c => c.code === code)?.display_name ?? NETWORKS[networkFromDbValue(code)]?.short ?? code
 
   // ── date bounds from the active preset / custom range ──
   const startOfDay = (ts: number) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -115,6 +134,7 @@ export default function TransactionsPage() {
   const query = search.trim().toLowerCase()
   const filtered = txs.filter(tx => {
     if (typeFilter !== 'all' && tx.type !== typeFilter) return false
+    if (netFilter !== 'all' && tx.network !== netFilter) return false
     if (bounds) { const ts = new Date(tx.created_at).getTime(); if (ts < bounds[0] || ts > bounds[1]) return false }
     if (query) {
       const hay = `${tx.tx_hash ?? ''} ${tx.note ?? ''} ${txLabel(tx.type)}`.toLowerCase()
@@ -123,10 +143,16 @@ export default function TransactionsPage() {
     return true
   })
   const typeOptions = Array.from(new Set(txs.map(x => x.type)))
+  // Networks the user actually has rows on. The filter row shows only when there's a real choice
+  // (2+ networks) or the page arrived pre-scoped (?network=), so it stays hidden on a single-chain history.
+  const networkOptions = Array.from(new Set(txs.map(x => x.network).filter((n): n is string => !!n)))
+  // Always include the active scope so a ?network= that has no rows yet still renders (and is clearable).
+  const netChips = Array.from(new Set(netFilter !== 'all' ? [netFilter, ...networkOptions] : networkOptions))
+  const showNetRow = networkOptions.length >= 2 || netFilter !== 'all'
   const pageCount = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
   const safePage = Math.min(page, pageCount)
   const paged = filtered.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE)
-  const hasFilters = typeFilter !== 'all' || preset !== 'all' || query !== ''
+  const hasFilters = typeFilter !== 'all' || preset !== 'all' || query !== '' || netFilter !== 'all'
 
   const toReceipt = (tx: Transaction): ReceiptData => {
     const m = metaOf(tx.type)
@@ -138,7 +164,7 @@ export default function TransactionsPage() {
     }
   }
 
-  const resetFilters = () => { setTypeFilter('all'); setPreset('all'); setSearch(''); setFrom(''); setTo(''); setPage(1) }
+  const resetFilters = () => { setTypeFilter('all'); setNetFilter('all'); setPreset('all'); setSearch(''); setFrom(''); setTo(''); setPage(1) }
 
   // ── export (the CURRENTLY FILTERED set) ──
   const HEADERS = ['Date (UTC)', 'Type', 'Status', 'Amount', 'Currency', 'Network', 'Tx Hash', 'Note', 'From', 'To']
@@ -214,6 +240,18 @@ export default function TransactionsPage() {
           ))}
         </div>
 
+        {/* network filter — surfaces only when there are 2+ networks or the page arrived pre-scoped (?network=) */}
+        {showNetRow && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <Chip active={netFilter === 'all'} onClick={() => { setNetFilter('all'); setPage(1) }}>{t('all')}</Chip>
+            {netChips.map(nc => (
+              <Chip key={nc} active={netFilter === nc} onClick={() => { setNetFilter(nc); setPage(1) }}>
+                {networkLabel(nc)}
+              </Chip>
+            ))}
+          </div>
+        )}
+
         {/* date range */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {DATE_PRESETS.map(p => (
@@ -248,7 +286,7 @@ export default function TransactionsPage() {
       {/* ── list ── */}
       {txs.length === 0 ? (
         <div className="rounded-3xl p-12 text-center" style={{ background: 'var(--bg-card)', border: '1px dashed var(--border)' }}>
-          <div className="text-4xl mb-3">🪙</div>
+          <LottieIcon src="/lottie/no_transactions.json" style={{ width: 150, height: 150, margin: '0 auto 4px' }} />
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{tWallet('noTransactions')}</p>
         </div>
       ) : filtered.length === 0 ? (

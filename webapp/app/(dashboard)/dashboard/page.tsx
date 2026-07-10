@@ -734,7 +734,7 @@ export default function DashboardPage() {
                   </div>
                   {recentTx.length === 0 ? (
                     <div className="px-5 py-10 text-center">
-                      <p className="text-2xl mb-2">🪙</p>
+                      <LottieIcon src="/lottie/no_transactions.json" style={{ width: 128, height: 128, margin: '0 auto 4px' }} />
                       <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>{t('sections.noActivity')}</p>
                       <button onClick={() => setTab('wallet')} className="text-xs font-semibold px-4 py-2 rounded-lg" style={{ background: 'rgba(46,107,80,0.1)', color: 'var(--accent)', border: '1px solid rgba(46,107,80,0.2)', cursor: 'pointer' }}>{t('sections.depositToStart')}</button>
                     </div>
@@ -1069,7 +1069,7 @@ export default function DashboardPage() {
                     </div>
                     {allTransactions.length === 0 ? (
                       <div className="py-12 text-center">
-                        <p className="text-2xl mb-2">🪙</p>
+                        <LottieIcon src="/lottie/no_transactions.json" style={{ width: 128, height: 128, margin: '0 auto 4px' }} />
                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('wallet.noTransactions')}</p>
                       </div>
                     ) : (
@@ -1085,21 +1085,29 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Same activity, split by chain — pick a network to see only its in/out transactions. */}
-                  <div className="rounded-2xl" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                  <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                     <div className="flex items-center justify-between gap-3 px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
                       <p className="text-xs font-semibold flex-shrink-0" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('wallet.transactions')}</p>
                       {walletChainOptions.length > 0 && (
                         <ChainSelect value={txChain} options={walletChainOptions} onChange={setTxChain} ariaLabel={t('wallet.transactions')} />
                       )}
                     </div>
-                    <div className="rounded-b-2xl" style={{ maxHeight: 720, overflowY: 'auto' }}>
+                    <div style={{ maxHeight: 720, overflowY: 'auto' }}>
                       {txByNetwork.length === 0 ? (
                         <div className="py-12 text-center">
-                          <p className="text-2xl mb-2">🪙</p>
+                          <LottieIcon src="/lottie/no_transactions.json" style={{ width: 128, height: 128, margin: '0 auto 4px' }} />
                           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t('wallet.noTransactions')}</p>
                         </div>
                       ) : txByNetwork.map(renderTxRow)}
                     </div>
+                    {/* View all → full history scoped to the selected network (mirrors the ACTIVITY card). */}
+                    {txByNetwork.length > 0 && (
+                      <button onClick={() => router.push(`/transactions?network=${encodeURIComponent(txChain)}`)}
+                        className="w-full text-center text-xs font-semibold py-3 transition-colors hover:bg-[rgba(46,107,80,0.04)]"
+                        style={{ borderTop: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer', background: 'transparent' }}>
+                        {t('wallet.fullHistory')} →
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
