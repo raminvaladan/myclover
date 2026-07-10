@@ -9,11 +9,15 @@ namespace Clover.ContractTests;
 /// these run without the contract-parity backends up:
 ///   dotnet test --filter "FullyQualifiedName~ProvablyFairDrawTests"
 /// They pin the fairness guarantees Ramin locked: determinism, everyone-has-a-chance, the 2× points
-/// boost ceiling, one-user-one-prize, and the ~10% anti-whale cap (with graceful low-participation relax).
+/// boost ceiling, one-user-one-prize, linear (uncapped) weight by default, and — for older draws whose
+/// snapshot opted in — the ~10% anti-whale cap math (with graceful low-participation relax).
 /// </summary>
 public class ProvablyFairDrawTests
 {
-    private static readonly DrawSettings S = DrawSettings.Default; // boost 2×, half 200, cap 10%, base 1e6
+    private static readonly DrawSettings S = DrawSettings.Default; // boost 2×, half 200, cap 0 (linear), base 1e6
+    // The anti-whale cap is no longer the default (weight is linear since 2026-07-10). These tests still pin
+    // that the cap MATH works, for older draws whose sealed snapshot set a non-zero cap — so they opt in.
+    private static readonly DrawSettings Capped = S with { UserWeightCapPercent = 10 };
     private static string Seed(string s) => DrawCrypto.Sha256Hex(s);
 
     private static DrawEntry T(string code, string user, int points)
@@ -130,13 +134,28 @@ public class ProvablyFairDrawTests
         pool.AddRange(Pool(1, 100, 0));                 // whale: 100 tickets
         for (var u = 1; u <= 10; u++) pool.Add(T($"small-{u:D2}", $"user-{u:D4}", 0));
 
-        var outcome = ProvablyFairDraw.Run(pool, 1, S, Seed("whale"));
+        var outcome = ProvablyFairDraw.Run(pool, 1, Capped, Seed("whale"));
         var total = outcome.TotalWeight;
         var whale = outcome.Line.Where(t => t.UserId == "user-0000").Aggregate(BigInteger.Zero, (a, t) => a + t.Weight);
 
         // share ≈ 10% (floor slack), and definitely far below its uncapped ~91%.
         Assert.True(whale * 100 <= total * 11, "whale share must be ≤ ~11% after the cap");
         Assert.True(whale * 100 >= total * 9, "whale should still sit near the cap, not be zeroed");
+    }
+
+    [Fact]
+    public void Default_weight_is_linear_no_cap()
+    {
+        // With the default settings (cap disabled), a whale's share of the line stays proportional to spend —
+        // no clipping. 1 whale with 100 tickets + 10 singles ⇒ whale holds 100/110 ≈ 91% of the weight.
+        var pool = new List<DrawEntry>();
+        pool.AddRange(Pool(1, 100, 0));
+        for (var u = 1; u <= 10; u++) pool.Add(T($"small-{u:D2}", $"user-{u:D4}", 0));
+
+        var outcome = ProvablyFairDraw.Run(pool, 1, S, Seed("linear"));
+        var whale = outcome.Line.Where(t => t.UserId == "user-0000").Aggregate(BigInteger.Zero, (a, t) => a + t.Weight);
+        // 100 of 110 equal-weight tickets ⇒ ~90.9%, nowhere near a 10% cap.
+        Assert.True(whale * 100 >= outcome.TotalWeight * 89, "linear weight: whale keeps its proportional share");
     }
 
     [Fact]
@@ -147,7 +166,7 @@ public class ProvablyFairDrawTests
         {
             T("a", "user-A", 0), T("b", "user-B", 0), T("c", "user-C", 0),
         };
-        var line = ProvablyFairDraw.Run(pool, 1, S, Seed("three")).Line;
+        var line = ProvablyFairDraw.Run(pool, 1, Capped, Seed("three")).Line;
         Assert.True(line.Select(t => t.Weight).Distinct().Count() == 1, "equal users stay equal when the cap can't bind");
     }
 

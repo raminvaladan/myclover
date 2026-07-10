@@ -16,8 +16,11 @@ public sealed record DrawSettings
     /// <summary>Points at which HALF the boost is reached (the saturating curve's midpoint). Higher ⇒ points matter less.</summary>
     public int HalfBoostPoints { get; init; } = 200;
 
-    /// <summary>Anti-whale: no single user may hold more than this % of the whole line (0 disables; auto-relaxes when infeasible).</summary>
-    public int UserWeightCapPercent { get; init; } = 10;
+    /// <summary>Anti-whale: no single user may hold more than this % of the whole line (0 disables; auto-relaxes when infeasible).
+    /// Default 0 (disabled) since 2026-07-10 — the cap made weight concave-in-spend, which pays for account-splitting
+    /// and can't be verified publicly (a checker can't tell N user_ids apart from one person). Weight is linear now.
+    /// The cap MATH stays for older draws that sealed a non-zero snapshot; it just isn't the default any more.</summary>
+    public int UserWeightCapPercent { get; init; } = 0;
 
     /// <summary>The live pre-draw countdown, in seconds, after a lottery seals (used by the Phase 2 lifecycle).</summary>
     public int CountdownSeconds { get; init; } = 300;

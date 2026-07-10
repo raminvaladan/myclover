@@ -73,9 +73,11 @@ public sealed class DrawService(
         var settings = await LoadDrawSettingsAsync(conn, ct);
 
         // Freeze the participant set: one entry per ACTIVE ticket (buying is closed once not active).
+        // Points drive the boost and are LOCKED at purchase (points_at_purchase) so they can't be inflated
+        // between buy and seal; tickets bought before that column existed fall back to the user's live points.
         var entries = (await conn.QueryAsync<(Guid Id, Guid UserId, int Points, string? Code)>(new CommandDefinition(
             """
-            select t.id, t.user_id, coalesce(u.points, 0) as points, t.ticket_code
+            select t.id, t.user_id, coalesce(t.points_at_purchase, u.points, 0) as points, t.ticket_code
             from lottery_tickets t join users u on u.id = t.user_id
             where t.lottery_id = @id::uuid and t.status = 'active'
             """,
