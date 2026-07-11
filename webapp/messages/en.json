@@ -217,11 +217,11 @@
       "dashboard": "Dashboard"
     },
     "hero": {
-      "eyebrow": "The first user-hosted crypto lottery",
-      "title1": "Host",
-      "title2": "Lotteries.",
-      "title3": "Build Fortune.",
-      "sub": "MY CLOVER is the first platform where <b>you</b> host the lottery — not us. Launch your own crypto lottery in minutes, give it a dedicated on-chain wallet, and let anyone join in seconds. Deposits and prizes settle <b>instantly</b> on the blockchain — no bank, no middleman, just verifiable transparency.",
+      "eyebrow": "The first all-in-one crypto lottery platform",
+      "title1": "Host to earn.",
+      "title2": "Play to win.",
+      "title3": "Build fortune.",
+      "sub": "MY CLOVER is the first all-in-one platform for on-chain lotteries. Launch your own in minutes and <b>earn</b> as tickets sell — or join anyone else's in seconds and <b>test your luck</b>. Every entry and prize settles instantly on-chain — no bank, no middleman, just verifiable transparency.",
       "ctaCreate": "Create a Lottery",
       "ctaStartFree": "Start for Free",
       "howItWorks": "How it works",
