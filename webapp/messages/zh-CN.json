@@ -230,12 +230,12 @@
       "statPrizes": "已派发奖金"
     },
     "badges": {
-      "usdtTitle": "即时派奖",
-      "usdtSub": "链上 · 数秒到账",
       "tronTitle": "基于 TRON 构建",
       "tronSub": "每次开奖均在链上",
-      "hostTitle": "您就是主办方",
-      "hostSub": "无需银行"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "用户举办",
@@ -292,6 +292,13 @@
       "cryptoBody": "首个完全基于加密货币构建的抽奖平台。每一笔充值和派奖都在链上以该网络的原生币即时结算。无需银行账户、没有国界——任何人、在任何地方都能赚取。",
       "transparentTitle": "默认透明",
       "transparentBody": "彩票、奖池和派奖均完全代币化，可在链上验证。没有任何东西在暗处汇集。在这里，透明不是承诺——它写入每一笔交易。"
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "手机应用 · 即将推出",

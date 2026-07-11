@@ -230,12 +230,12 @@
       "statPrizes": "Prizes Paid"
     },
     "badges": {
-      "usdtTitle": "Instant Payouts",
-      "usdtSub": "On-chain · Paid in seconds",
       "tronTitle": "Built on TRON",
       "tronSub": "Every draw on-chain",
-      "hostTitle": "You're the Host",
-      "hostSub": "No bank needed"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "User-Hosted",
@@ -292,6 +292,13 @@
       "cryptoBody": "The first lottery platform built entirely on crypto. Every deposit and payout settles instantly on-chain in the network's native coin. No bank account, no borders — anyone, anywhere can earn.",
       "transparentTitle": "Transparent by default",
       "transparentBody": "Tickets, prize pools, and payouts are fully tokenized and verifiable on-chain. Nothing is pooled in the dark. Transparency isn't a promise here — it's written into every transaction."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "Mobile App · Coming Soon",

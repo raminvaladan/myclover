@@ -230,12 +230,12 @@
       "statPrizes": "Premii plătite"
     },
     "badges": {
-      "usdtTitle": "Plăți instantanee",
-      "usdtSub": "On-chain · plătit în câteva secunde",
       "tronTitle": "Construit pe TRON",
       "tronSub": "Fiecare extragere on-chain",
-      "hostTitle": "Dumneavoastră sunteți gazda",
-      "hostSub": "Fără bancă necesară"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "Găzduită de utilizatori",
@@ -292,6 +292,13 @@
       "cryptoBody": "Prima platformă de loterii construită în întregime pe crypto. Fiecare depunere și plată se decontează instantaneu on-chain în moneda nativă a rețelei. Fără cont bancar, fără granițe — oricine, oriunde, poate câștiga.",
       "transparentTitle": "Transparentă implicit",
       "transparentBody": "Biletele, fondurile de premii și plățile sunt complet tokenizate și verificabile on-chain. Nimic nu este comasat în întuneric. Aici, transparența nu este o promisiune — este înscrisă în fiecare tranzacție."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "Aplicație mobilă · În curând",

@@ -36,7 +36,8 @@ const fmtUsd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits:
 const fmtDate = (iso?: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 const shortMid = (s?: string | null) => s ? (s.length > 20 ? `${s.slice(0, 10)}…${s.slice(-8)}` : s) : '—'
 
-const ASSET_ICON: Record<string, string> = { TRX: '/icons/tron.png', TRON: '/icons/tron.png', USDT: '/icons/usdt.png' }
+// usdt.png was removed with the USDT retirement — legacy USDT rows just render without a glyph
+const ASSET_ICON: Record<string, string> = { TRX: '/icons/tron.png', TRON: '/icons/tron.png' }
 const assetIconSrc = (a?: string | null) => a ? (ASSET_ICON[a.toUpperCase()] ?? null) : null
 
 // ── SVG receipt pipeline (self-contained copy of the wallet-receipt helpers, kept isolated so the two

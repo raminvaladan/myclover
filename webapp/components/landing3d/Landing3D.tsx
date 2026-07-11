@@ -49,12 +49,24 @@ const IconBolt = () => <svg viewBox="0 0 24 24" {...sp}><polygon points="13 2 3 
 const IconWallet = () => <svg viewBox="0 0 24 24" {...sp}><path d="M3 7a2 2 0 012-2h12a2 2 0 012 2v0H5a2 2 0 00-2 2v6a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2" /><circle cx="16" cy="12" r="1.4" fill="currentColor" stroke="none" /></svg>
 const IconEye = () => <svg viewBox="0 0 24 24" {...sp}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
 const IconCheck = () => <svg viewBox="0 0 24 24" {...sp}><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
-const IconCube = () => <svg viewBox="0 0 24 24" {...sp}><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></svg>
 const IconCrown = () => <svg viewBox="0 0 24 24" {...sp}><path d="M2 18h20M4 18l-1-9 5.5 4L12 5l3.5 8L21 9l-1 9" /></svg>
 const IconArrow = () => <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 7.5h11M9 3l4 4.5-4 4.5" /></svg>
 const IconSmallArrow = () => <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M1.5 6.5h10M7 2l4.5 4.5L7 11" /></svg>
 const AppleLogo = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" /></svg>
 const GooglePlayLogo = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198l2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.39 12l2.308-2.491zM5.864 2.658L16.802 8.99l-2.303 2.303-8.635-8.635z" /></svg>
+
+// ─── supported chains (network belt + hero badges) ──────────────────────────
+// Names are brand names — not translated. TRON is live today; the rest are
+// built in and switch on later (Solana next, then Polygon — see the roadmap).
+const CHAINS: { name: string; icon: string; live?: boolean }[] = [
+  { name: 'TRON', icon: '/icons/tron.png', live: true },
+  { name: 'Solana', icon: '/icons/sol.png' },
+  { name: 'Polygon', icon: '/icons/pol.png' },
+  { name: 'Ethereum', icon: '/icons/eth.png' },
+  { name: 'BNB Chain', icon: '/icons/bnb.png' },
+  { name: 'Base', icon: '/icons/base.png' },
+  { name: 'Arbitrum', icon: '/icons/arb.png' },
+]
 
 // ─── live stats ──────────────────────────────────────────────────────────────
 interface Stats { creators: number; lotteries: number; tickets: number; winners: number; prizesPaid: number; volume: number }
@@ -235,10 +247,23 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
             </div>
           </div>
 
-          {/* floating glass badges near the globe */}
-          <div className="l3-badge l3-badge-1"><span className="l3-badge-ico"><IconBolt /></span><span><strong>{t.hero.badge1Title}</strong><small>{t.hero.badge1Sub}</small></span></div>
-          <div className="l3-badge l3-badge-2"><span className="l3-badge-ico"><IconCube /></span><span><strong>{t.hero.badge2Title}</strong><small>{t.hero.badge2Sub}</small></span></div>
-          <div className="l3-badge l3-badge-3"><span className="l3-badge-ico gold"><IconCrown /></span><span><strong>{t.hero.badge3Title}</strong><small>{t.hero.badge3Sub}</small></span></div>
+          {/* floating glass badges near the globe — the network roadmap:
+              TRON live today, Solana next, Polygon right after */}
+          <div className="l3-badge l3-badge-1">
+            <span className="l3-badge-ico"><img src="/icons/tron.png" alt="" width={22} height={22} /></span>
+            <span><strong>{t.hero.badge1Title}</strong><small>{t.hero.badge1Sub}</small></span>
+            <span className="l3-badge-tag live">{t.networks.live}</span>
+          </div>
+          <div className="l3-badge l3-badge-2">
+            <span className="l3-badge-ico"><img src="/icons/sol.png" alt="" width={22} height={22} /></span>
+            <span><strong>{t.hero.badge2Title}</strong><small>{t.hero.badge2Sub}</small></span>
+            <span className="l3-badge-tag">{t.networks.soon}</span>
+          </div>
+          <div className="l3-badge l3-badge-3">
+            <span className="l3-badge-ico"><img src="/icons/pol.png" alt="" width={22} height={22} /></span>
+            <span><strong>{t.hero.badge3Title}</strong><small>{t.hero.badge3Sub}</small></span>
+            <span className="l3-badge-tag">{t.networks.soon}</span>
+          </div>
         </section>
 
         {/* ── MARQUEE ── */}
@@ -314,6 +339,39 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
                   <p>{c.body}</p>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── NETWORKS — multi-chain belt (n8n-style looping rows) ── */}
+        <section className="l3-sec" id="networks">
+          <div className="l3-wrap l3-shade">
+            <div className="l3-eyebrow l3-eyebrow-center rv"><span className="l3-dot live" />{t.networks.eyebrow}</div>
+            <h2 className="l3-center rv d1">{renderRich(t.networks.heading)}</h2>
+            <p className="l3-networks-intro rv d2">{t.networks.intro}</p>
+          </div>
+          <div className="l3-chainbelt rv d2">
+            <div className="l3-chainrow">
+              <div className="l3-chainrow-inner">
+                {[...CHAINS, ...CHAINS, ...CHAINS, ...CHAINS].map((c, i) => (
+                  <div key={i} className={`l3-chain${c.live ? ' is-live' : ''}`}>
+                    <img src={c.icon} alt="" width={28} height={28} />
+                    <span className="l3-chain-name">{c.name}</span>
+                    <span className={`l3-chain-tag${c.live ? ' live' : ''}`}>{c.live ? t.networks.live : t.networks.soon}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="l3-chainrow l3-chainrow-rev">
+              <div className="l3-chainrow-inner">
+                {[...CHAINS, ...CHAINS, ...CHAINS, ...CHAINS].reverse().map((c, i) => (
+                  <div key={i} className={`l3-chain${c.live ? ' is-live' : ''}`}>
+                    <img src={c.icon} alt="" width={28} height={28} />
+                    <span className="l3-chain-name">{c.name}</span>
+                    <span className={`l3-chain-tag${c.live ? ' live' : ''}`}>{c.live ? t.networks.live : t.networks.soon}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </section>

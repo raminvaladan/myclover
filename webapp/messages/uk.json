@@ -230,12 +230,12 @@
       "statPrizes": "Виплачено призів"
     },
     "badges": {
-      "usdtTitle": "Миттєві виплати",
-      "usdtSub": "On-chain · виплата за секунди",
       "tronTitle": "Працює на TRON",
       "tronSub": "Кожен розіграш on-chain",
-      "hostTitle": "Ви — організатор",
-      "hostSub": "Банк не потрібен"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "Проводять користувачі",
@@ -292,6 +292,13 @@
       "cryptoBody": "Перша лотерейна платформа, цілком побудована на крипті. Кожне поповнення та виплата розраховуються миттєво on-chain у нативній монеті мережі. Без банківського рахунку, без кордонів — заробляти може будь-хто й будь-де.",
       "transparentTitle": "Прозорість за замовчуванням",
       "transparentBody": "Квитки, призові фонди та виплати повністю токенізовані й перевірювані on-chain. Нічого не приховано в тіні. Тут прозорість — не обіцянка, а запис у кожній транзакції."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "Мобільний застосунок · Незабаром",

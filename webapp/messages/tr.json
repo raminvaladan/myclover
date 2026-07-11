@@ -230,12 +230,12 @@
       "statPrizes": "Ödenen ödüller"
     },
     "badges": {
-      "usdtTitle": "Anında ödemeler",
-      "usdtSub": "On-chain · saniyeler içinde ödenir",
       "tronTitle": "TRON üzerinde",
       "tronSub": "Her çekiliş on-chain",
-      "hostTitle": "Ev sahibi sensin",
-      "hostSub": "Bankaya gerek yok"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "Kullanıcı ev sahipliğinde",
@@ -292,6 +292,13 @@
       "cryptoBody": "Tamamen kripto üzerine kurulu ilk çekiliş platformu. Her para yatırma ve ödeme, ağın kendi coininde anında on-chain kesinleşir. Banka hesabı yok, sınır yok — her yerden, herkes kazanabilir.",
       "transparentTitle": "Varsayılan olarak şeffaf",
       "transparentBody": "Biletler, ödül havuzları ve ödemeler tamamen token'laştırılır ve on-chain doğrulanabilir. Hiçbir şey karanlıkta toplanmaz. Burada şeffaflık bir vaat değil — her işleme yazılıdır."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "Mobil uygulama · Çok yakında",

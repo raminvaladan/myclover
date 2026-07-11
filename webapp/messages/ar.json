@@ -230,12 +230,12 @@
       "statPrizes": "جوائز مدفوعة"
     },
     "badges": {
-      "usdtTitle": "مدفوعات فورية",
-      "usdtSub": "على السلسلة · يُدفع في ثوانٍ",
       "tronTitle": "مبني على TRON",
       "tronSub": "كل سحب على السلسلة",
-      "hostTitle": "أنت المضيف",
-      "hostSub": "لا حاجة إلى بنك"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "باستضافة المستخدمين",
@@ -292,6 +292,13 @@
       "cryptoBody": "أول منصة يانصيب مبنية بالكامل على الكريبتو. كل إيداع ودفع يُسوّى فورًا على السلسلة بالعملة الأصلية للشبكة. بلا حساب بنكي، بلا حدود — أي شخص، في أي مكان، يمكنه الكسب.",
       "transparentTitle": "شفّاف بشكل افتراضي",
       "transparentBody": "التذاكر ومجمّعات الجوائز والمدفوعات مرمَّزة بالكامل وقابلة للتحقق على السلسلة. لا شيء يُجمَّع في الظلام. الشفافية هنا ليست وعدًا — بل مكتوبة في كل معاملة."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "تطبيق الجوال · قريبًا",

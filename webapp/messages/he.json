@@ -230,12 +230,12 @@
       "statPrizes": "פרסים ששולמו"
     },
     "badges": {
-      "usdtTitle": "תשלומים מיידיים",
-      "usdtSub": "על-השרשרת · משולם בשניות",
       "tronTitle": "בנוי על TRON",
       "tronSub": "כל הגרלה על-השרשרת",
-      "hostTitle": "אתם המארחים",
-      "hostSub": "בלי צורך בבנק"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "מתארח על ידי המשתמשים",
@@ -292,6 +292,13 @@
       "cryptoBody": "פלטפורמת ההגרלות הראשונה הבנויה כולה על קריפטו. כל הפקדה ותשלום מתבצעים מיידית על-השרשרת במטבע המקורי של הרשת. בלי חשבון בנק, בלי גבולות — כל אחד, בכל מקום, יכול להרוויח.",
       "transparentTitle": "שקוף כברירת מחדל",
       "transparentBody": "כרטיסים, קופות פרסים ותשלומים מקודדים לחלוטין וניתנים לאימות על-השרשרת. שום דבר לא מאוגד בחשכה. שקיפות כאן אינה הבטחה — היא כתובה בכל עסקה."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "אפליקציה לנייד · בקרוב",

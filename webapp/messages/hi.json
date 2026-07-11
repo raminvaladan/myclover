@@ -230,12 +230,12 @@
       "statPrizes": "भुगतान किए गए इनाम"
     },
     "badges": {
-      "usdtTitle": "तुरंत भुगतान",
-      "usdtSub": "ऑन-चेन · सेकंडों में भुगतान",
       "tronTitle": "TRON पर निर्मित",
       "tronSub": "हर ड्रॉ ऑन-चेन",
-      "hostTitle": "आप ही आयोजक हैं",
-      "hostSub": "किसी बैंक की ज़रूरत नहीं"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "उपयोगकर्ता-आयोजित",
@@ -292,6 +292,13 @@
       "cryptoBody": "पूरी तरह क्रिप्टो पर बना पहला लॉटरी प्लेटफ़ॉर्म। हर जमा और भुगतान नेटवर्क के नेटिव सिक्के में ऑन-चेन तुरंत निपटाया जाता है। कोई बैंक खाता नहीं, कोई सीमा नहीं — कोई भी, कहीं भी कमा सकता है।",
       "transparentTitle": "डिफ़ॉल्ट रूप से पारदर्शी",
       "transparentBody": "टिकट, इनाम पूल और भुगतान पूरी तरह टोकनयुक्त और ऑन-चेन सत्यापन योग्य हैं। कुछ भी अंधेरे में एकत्रित नहीं किया जाता। यहां पारदर्शिता एक वादा नहीं है — यह हर लेनदेन में दर्ज है।"
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "मोबाइल ऐप · जल्द आ रहा है",

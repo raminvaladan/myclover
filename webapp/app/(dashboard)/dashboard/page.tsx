@@ -43,13 +43,13 @@ interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number;
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; target_amount: number | null; cover_image: string | null; share_code: string | null }
 interface ActiveLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; winner_count: number; total_collected: number; target_amount?: number | null; creator_id: string; creator_username: string | null; cover_image: string | null; share_code: string | null; network?: string | null; token?: string | null; max_tickets?: number | null }
 
-// A coin glyph for the dark wallet card. We only ship usdt.png + tron.png as art; every other
-// token/native (USDC, ETH, POL, SOL, BNB, …) falls back to a translucent circle with its symbol,
-// so new chains render correctly without needing a new image asset each time.
+// A coin glyph for the dark wallet card. We only ship the chain logos as art (usdt.png was
+// removed with the USDT retirement); every other token falls back to a translucent circle
+// with its symbol, so new chains render correctly without needing a new image asset each time.
 function CoinBadge({ symbol, code, size = 28 }: { symbol: string; code?: string; size?: number }) {
   // Prefer the chain's own logo (by code → base.png ≠ arb.png though both are ETH); fall back to the
   // symbol art, then a lettered circle. This is what puts the real network logo on the hero card.
-  const src = (code && chainIcon(code)) || (symbol === 'USDT' ? '/icons/usdt.png' : symbol === 'TRX' ? '/icons/tron.png' : null)
+  const src = (code && chainIcon(code)) || (symbol === 'TRX' ? '/icons/tron.png' : null)
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt={symbol} width={size} height={size} style={{ display: 'block', flexShrink: 0, borderRadius: '50%' }} />

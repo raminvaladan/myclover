@@ -230,12 +230,12 @@
       "statPrizes": "Prémios pagos"
     },
     "badges": {
-      "usdtTitle": "Pagamentos instantâneos",
-      "usdtSub": "On-chain · pago em segundos",
       "tronTitle": "Construído na TRON",
       "tronSub": "Cada sorteio on-chain",
-      "hostTitle": "Você é o anfitrião",
-      "hostSub": "Sem banco"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "Alojada por utilizadores",
@@ -292,6 +292,13 @@
       "cryptoBody": "A primeira plataforma de lotarias construída inteiramente em cripto. Cada depósito e pagamento é liquidado instantaneamente on-chain na moeda nativa da rede. Sem conta bancária, sem fronteiras — qualquer pessoa, em qualquer lado, pode ganhar.",
       "transparentTitle": "Transparente por defeito",
       "transparentBody": "Os bilhetes, os prémios acumulados e os pagamentos são totalmente tokenizados e verificáveis on-chain. Nada é agrupado às escuras. Aqui, a transparência não é uma promessa — está escrita em cada transação."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "Aplicação móvel · Em breve",

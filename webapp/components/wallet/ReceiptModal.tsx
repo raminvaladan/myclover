@@ -32,9 +32,9 @@ const shortMid = (s?: string | null) => s ? (s.length > 20 ? `${s.slice(0, 10)}�
 // download/share filename — kept at module scope so the Date.now() fallback isn't an impure call in render
 const receiptFileName = (cleanHash: string | null) => `MYCLOVER-receipt-${cleanHash ? cleanHash.slice(0, 8) : Date.now()}.png`
 
-// coin icons shown next to the asset / network-fee. Native-coin-only settles in TRX, but the USDT icon is
-// kept so HISTORICAL (pre-pivot) receipt rows whose currency='USDT' still render their coin glyph.
-const ASSET_ICON: Record<string, string> = { TRX: '/icons/tron.png', TRON: '/icons/tron.png', USDT: '/icons/usdt.png' }
+// coin icons shown next to the asset / network-fee. usdt.png was removed with the USDT
+// retirement — historical (pre-pivot) USDT receipt rows simply render without a coin glyph.
+const ASSET_ICON: Record<string, string> = { TRX: '/icons/tron.png', TRON: '/icons/tron.png' }
 const assetIconSrc = (a?: string | null) => a ? (ASSET_ICON[a.toUpperCase()] ?? null) : null
 
 // ─────────────────────────────────────────────────────────────────────────────

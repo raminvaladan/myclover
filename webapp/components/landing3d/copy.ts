@@ -58,6 +58,13 @@ export interface Landing3DCopy {
     heading: string // supports <em>
     cards: { title: string; body: string }[]
   }
+  networks: {
+    eyebrow: string
+    heading: string // supports <em>
+    intro: string
+    live: string
+    soon: string
+  }
   app: {
     eyebrow: string
     heading: string // supports <em>/<br>

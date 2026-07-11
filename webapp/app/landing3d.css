@@ -257,6 +257,20 @@ html { scroll-behavior: smooth }
 }
 .l3-badge-ico.gold { background: rgba(232, 197, 120, 0.13); color: var(--l3-gold-lite) }
 .l3-badge-ico svg { width: 18px; height: 18px }
+.l3-badge-ico img { width: 22px; height: 22px; border-radius: 50%; display: block }
+/* network status pill pinned to a badge's corner (mirrors .l3-soon on the store buttons) */
+.l3-badge-tag {
+  position: absolute; top: -9px; right: -7px;
+  font-family: var(--l3-mono); font-size: 0.56rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 0.24rem 0.5rem; border-radius: 999px;
+  background: rgba(6, 17, 13, 0.92); border: 1px solid var(--l3-line-2); color: var(--l3-hint);
+}
+.l3-badge-tag.live {
+  background: linear-gradient(135deg, var(--l3-green-mid), var(--l3-emerald));
+  border: none; color: var(--l3-ground-0); font-weight: 800;
+  box-shadow: 0 2px 14px rgba(116, 186, 149, 0.4);
+}
 @media (max-width: 1080px) { .l3-badge { display: none } }
 
 /* ── MARQUEE ─────────────────────────────────────────────────────────────── */
@@ -352,6 +366,42 @@ html { scroll-behavior: smooth }
 }
 @media (max-width: 760px) { .l3-numbers { grid-template-columns: repeat(2, 1fr); gap: 2.2rem 1rem } }
 
+/* ── multi-chain belt (n8n-style looping icon rows) ──────────────────────── */
+.l3-center { text-align: center }
+.l3-networks-intro {
+  max-width: 660px; margin: 1.2rem auto 0; text-align: center;
+  color: var(--l3-muted); line-height: 1.75; font-size: 0.97rem;
+}
+.l3-chainbelt {
+  margin-top: 3.2rem; display: grid; gap: 1rem; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.l3-chainrow { overflow: hidden }
+.l3-chainrow-inner { display: flex; gap: 1rem; width: max-content; animation: l3Belt 48s linear infinite }
+.l3-chainrow-rev .l3-chainrow-inner { animation-direction: reverse; animation-duration: 62s }
+@keyframes l3Belt { to { transform: translateX(-50%) } }
+.l3-chain {
+  display: inline-flex; align-items: center; gap: 0.7rem;
+  padding: 0.75rem 1.15rem; border-radius: 14px; white-space: nowrap;
+  background: var(--l3-glass); border: 1px solid var(--l3-line);
+}
+.l3-chain img { width: 28px; height: 28px; border-radius: 50%; display: block }
+.l3-chain-name { font-weight: 650; font-size: 0.92rem; color: var(--l3-ivory-2) }
+.l3-chain-tag {
+  font-family: var(--l3-mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 0.28rem 0.6rem; border-radius: 999px;
+  color: var(--l3-hint); border: 1px solid var(--l3-line);
+}
+.l3-chain-tag.live {
+  background: linear-gradient(135deg, var(--l3-green-mid), var(--l3-emerald));
+  border: none; color: var(--l3-ground-0); font-weight: 800;
+}
+.l3-chain.is-live {
+  border-color: var(--l3-line-2);
+  box-shadow: 0 0 26px rgba(116, 186, 149, 0.14);
+}
+
 /* ── mobile app panel ────────────────────────────────────────────────────── */
 .l3-app {
   display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 3rem; align-items: center;
@@ -435,6 +485,7 @@ html { scroll-behavior: smooth }
   .l3-hero-sub, .l3-hero-actions, .l3-hero-stats { opacity: 1; animation: none }
   .l3-badge { opacity: 1; animation: none }
   .l3-marquee-inner { animation: none; flex-wrap: wrap; width: auto }
+  .l3-chainrow-inner { animation: none }
   .l3-phone-front, .l3-chip { animation: none }
   .l3-dot.live { animation: none }
   .l3-step, .l3-card, .l3-btn-fill, .l3-btn-gold, .l3-nav-btn { transition: none }

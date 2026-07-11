@@ -230,12 +230,12 @@
       "statPrizes": "지급된 상금"
     },
     "badges": {
-      "usdtTitle": "즉시 지급",
-      "usdtSub": "온체인 · 수 초 내 지급",
       "tronTitle": "TRON 기반",
       "tronSub": "모든 추첨이 온체인",
-      "hostTitle": "여러분이 주최자",
-      "hostSub": "은행이 필요 없습니다"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "사용자 주최",
@@ -292,6 +292,13 @@
       "cryptoBody": "완전히 암호화폐로 구축된 최초의 추첨 플랫폼입니다. 모든 입금과 지급은 해당 네트워크의 네이티브 코인으로 온체인에서 즉시 정산됩니다. 은행 계좌도, 국경도 없이——누구나, 어디서나 수익을 올릴 수 있습니다.",
       "transparentTitle": "기본이 투명함",
       "transparentBody": "티켓, 상금 풀, 지급이 완전히 토큰화되어 온체인에서 검증할 수 있습니다. 어둠 속에서 한데 모이는 것은 없습니다. 이곳에서 투명성은 약속이 아니라——모든 거래에 새겨져 있습니다."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "모바일 앱 · 곧 출시",

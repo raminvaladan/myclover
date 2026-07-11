@@ -230,12 +230,12 @@
       "statPrizes": "Έπαθλα που πληρώθηκαν"
     },
     "badges": {
-      "usdtTitle": "Άμεσες πληρωμές",
-      "usdtSub": "On-chain · πληρωμή σε δευτερόλεπτα",
       "tronTitle": "Χτισμένο στο TRON",
       "tronSub": "Κάθε κλήρωση on-chain",
-      "hostTitle": "Εσείς είστε ο διοργανωτής",
-      "hostSub": "Δεν χρειάζεται τράπεζα"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "Διοργανώνεται από χρήστες",
@@ -292,6 +292,13 @@
       "cryptoBody": "Η πρώτη πλατφόρμα λαχείων χτισμένη εξ ολοκλήρου πάνω σε κρυπτονομίσματα. Κάθε κατάθεση και πληρωμή διακανονίζεται άμεσα on-chain στο εγγενές νόμισμα του δικτύου. Χωρίς τραπεζικό λογαριασμό, χωρίς σύνορα — οποιοσδήποτε, οπουδήποτε μπορεί να κερδίσει.",
       "transparentTitle": "Διαφανές εξ ορισμού",
       "transparentBody": "Οι λαχνοί, τα σύνολα επάθλων και οι πληρωμές είναι πλήρως tokenized και επαληθεύσιμα on-chain. Τίποτα δεν συγκεντρώνεται στο σκοτάδι. Εδώ η διαφάνεια δεν είναι υπόσχεση — είναι γραμμένη σε κάθε συναλλαγή."
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "Εφαρμογή για κινητά · Έρχεται σύντομα",

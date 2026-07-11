@@ -230,12 +230,12 @@
       "statPrizes": "รางวัลที่จ่ายแล้ว"
     },
     "badges": {
-      "usdtTitle": "จ่ายเงินทันที",
-      "usdtSub": "ออนเชน · จ่ายในไม่กี่วินาที",
       "tronTitle": "สร้างบน TRON",
       "tronSub": "ทุกการจับรางวัลอยู่บนเชน",
-      "hostTitle": "คุณคือผู้จัด",
-      "hostSub": "ไม่ต้องใช้ธนาคาร"
+      "solTitle": "Solana",
+      "solSub": "Arriving in the coming weeks",
+      "polTitle": "Polygon",
+      "polSub": "Right after Solana"
     },
     "marquee": [
       "ผู้ใช้เป็นผู้จัด",
@@ -292,6 +292,13 @@
       "cryptoBody": "แพลตฟอร์มลอตเตอรีแรกที่สร้างขึ้นบนคริปโตทั้งหมด ทุกการฝากและการจ่ายชำระบัญชีทันทีบนเชนด้วยเหรียญเนทีฟของเครือข่าย ไม่ต้องมีบัญชีธนาคาร ไม่มีพรมแดน — ใครก็ตาม ที่ไหนก็ได้ สามารถหารายได้ได้",
       "transparentTitle": "โปร่งใสโดยปริยาย",
       "transparentBody": "ตั๋ว กองรางวัล และการจ่ายเงินถูกแปลงเป็นโทเคนเต็มรูปแบบและตรวจสอบได้บนเชน ไม่มีสิ่งใดถูกรวมกองในที่มืด ที่นี่ความโปร่งใสไม่ใช่คำสัญญา — มันถูกบันทึกไว้ในทุกธุรกรรม"
+    },
+    "networks": {
+      "eyebrow": "Multi-chain",
+      "heading": "One platform, <em>seven chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "live": "Live now",
+      "soon": "Coming soon"
     },
     "download": {
       "eyebrow": "แอปมือถือ · เร็ว ๆ นี้",
