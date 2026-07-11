@@ -3,18 +3,24 @@
 /**
  * HowFlow — "How it works" as an n8n-style on-chain flow graph.
  *
- * Seven primary nodes (Create → Sell → Close ◇ → Seal → Draw → Pay → Verify)
- * on a dotted canvas, plus an Auto-refund branch hanging under Close and two
- * dashed crypto sub-notes under Seal & Draw. HTML cards carry the text (crisp,
- * accessible, hoverable); a single SVG layer behind them draws the bezier
- * edges, re-anchored from real DOM positions on every resize.
+ * Serpentine two-row canvas (like a real n8n workflow): the top row runs
+ * Create → Sell → Close◇ → Seal left-to-right, then the entropy edge drops
+ * down the right side into the bottom row, which runs Draw → Pay → Verify
+ * right-to-left. The Auto-refund branch hangs mid-canvas under Close, and
+ * four dashed sub-circles (n8n's model/memory look) carry the crypto
+ * formulas under Seal and Draw. Long gaps give every edge room to perform.
  *
- * Edge choreography (one shared rAF engine, transforms/opacity only):
- *   01→02 draw-in + one spark · 02→03 coin stream · 03→04 solid lock + pulse
- *   03↓refund amber dashed reverse flow · 04→05 hash shimmer + jittery block
- *   05→06 emerald→gold comet (the only gold moment) · 06→07 receipt + ripple.
- * The engine only runs while the section is on screen and never runs under
- * prefers-reduced-motion (static styled edges remain).
+ * Node shapes vary by content weight (wide cards / compact squares /
+ * circles), every edge is a multi-color userSpaceOnUse gradient (recomputed
+ * per layout — objectBoundingBox gradients vanish on straight lines), and
+ * each mono chip gets its own accent text color.
+ *
+ * HTML cards carry the text (crisp, accessible, hoverable); a single SVG
+ * layer behind them draws the bezier edges, re-anchored from transform-free
+ * offset geometry on every resize. One shared rAF engine animates the edge
+ * choreography (stream / lock / refund / entropy-jitter / gold win comet /
+ * receipt+ripple); it only runs while the section is on screen and never
+ * under prefers-reduced-motion.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -24,10 +30,8 @@ import type { Landing3DCopy } from './copy'
 type HowCopy = Landing3DCopy['how']
 type NodeId = 'create' | 'sell' | 'close' | 'seal' | 'draw' | 'pay' | 'verify' | 'refund'
 
-const SPINE: NodeId[] = ['create', 'sell', 'close', 'seal', 'draw', 'pay', 'verify']
-
 // ─── edges ───────────────────────────────────────────────────────────────────
-// kind drives both the CSS style of the path and the particles the engine runs.
+// kind drives the CSS style of the path and the particles the engine runs.
 interface EdgeDef { id: string; from: string; to: string; kind: 'init' | 'stream' | 'lock' | 'refund' | 'entropy' | 'win' | 'proof' | 'note' }
 const EDGES: EdgeDef[] = [
   { id: 'e1', from: 'create', to: 'sell', kind: 'init' },
@@ -37,11 +41,36 @@ const EDGES: EdgeDef[] = [
   { id: 'e5', from: 'seal', to: 'draw', kind: 'entropy' },
   { id: 'e6', from: 'draw', to: 'pay', kind: 'win' },
   { id: 'e7', from: 'pay', to: 'verify', kind: 'proof' },
-  { id: 'n1', from: 'seal', to: 'notes-seal', kind: 'note' },
-  { id: 'n2', from: 'draw', to: 'notes-draw', kind: 'note' },
+  { id: 'n1', from: 'seal', to: 'note-commit', kind: 'note' },
+  { id: 'n2', from: 'seal', to: 'note-beacon', kind: 'note' },
+  { id: 'n3', from: 'draw', to: 'note-seed', kind: 'note' },
+  { id: 'n4', from: 'draw', to: 'note-rule', kind: 'note' },
 ]
 // draw-in stagger for the solid edges; dashed ones (entropy/refund/note) fade in instead
 const SOLID_DELAYS: Record<string, number> = { e1: 0.15, e2: 0.3, e3: 0.45, e6: 0.6, e7: 0.75 }
+
+// multi-color edge gradients (start → end along the path, set in layout())
+const GRADS: Record<string, [string, string]> = {
+  e1: ['#74BA95', '#7DD3FC'], // a wallet comes alive: emerald → sky
+  e2: ['#2DD4BF', '#A3E635'], // money flowing in: teal → lime
+  e3: ['#93C5FD', '#74BA95'], // finality: ice blue → emerald
+  e4: ['#E8C578', '#FB7185'], // reversal: amber → rose (the somber path)
+  e5: ['#A78BFA', '#22D3EE'], // cryptographic anticipation: violet → cyan
+  e6: ['#74BA95', '#E3B959'], // the payoff: emerald → gold
+  e7: ['#60A5FA', '#74BA95'], // proof: trust blue → emerald
+}
+
+// per-chip accent text colors (background/border stay uniform)
+const CHIP_COLORS: Partial<Record<NodeId, string[]>> = {
+  create: ['#7DD3FC', '#C4B5FD'],
+  sell: ['#FBBF24', '#67E8F9'],
+  close: ['#FDE68A', '#F9A8D4'],
+  seal: ['#5EEAD4', '#FB7185', '#93C5FD'],
+  draw: ['#A5B4FC', '#F0ABFC'],
+  pay: ['#FCD34D', '#6EE7B7'],
+  verify: ['#60A5FA', '#FDE047', '#F87171'],
+  refund: ['#FBBF24', '#FDA4AF'],
+}
 
 // ─── line icons (24px, stroke 1.7, rounded — matches the landing icon set) ──
 const sp = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -57,13 +86,16 @@ const icons: Record<NodeId, ReactNode> = {
 }
 
 // ─── geometry ────────────────────────────────────────────────────────────────
+// signed control handles so edges can run right→left (bottom row) and up/down
 function bezier(fx: number, fy: number, tx: number, ty: number, mode: 'h' | 'v' | 'branch'): string {
   if (mode === 'h') {
-    const dx = Math.max(22, Math.min(60, (tx - fx) * 0.5))
+    const s = Math.sign(tx - fx) || 1
+    const dx = s * Math.max(22, Math.min(90, Math.abs(tx - fx) * 0.42))
     return `M${fx},${fy} C${fx + dx},${fy} ${tx - dx},${ty} ${tx},${ty}`
   }
   if (mode === 'v') {
-    const dy = Math.max(18, Math.min(56, (ty - fy) * 0.5))
+    const s = Math.sign(ty - fy) || 1
+    const dy = s * Math.max(18, Math.min(80, Math.abs(ty - fy) * 0.45))
     return `M${fx},${fy} C${fx},${fy + dy} ${tx},${ty - dy} ${tx},${ty}`
   }
   return `M${fx},${fy} C${fx},${fy + 36} ${tx - 36},${ty} ${tx},${ty}`
@@ -91,7 +123,6 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
   const viewportRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  const winGradRef = useRef<SVGLinearGradientElement>(null)
   const [overflowing, setOverflowing] = useState(false)
 
   useEffect(() => {
@@ -108,6 +139,8 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
     canvas.querySelectorAll<HTMLElement>('[data-elabel]').forEach(el => labelEls.set(el.dataset.elabel!, el))
     const ptEls = new Map<string, SVGGraphicsElement>()
     svg.querySelectorAll<SVGGraphicsElement>('[data-pt]').forEach(el => ptEls.set(el.dataset.pt!, el))
+    const gradEls = new Map<string, SVGLinearGradientElement>()
+    svg.querySelectorAll<SVGLinearGradientElement>('linearGradient[data-grad]').forEach(el => gradEls.set(el.dataset.grad!, el))
 
     const lens = new Map<string, number>()
     const mq = window.matchMedia('(max-width: 760px)')
@@ -138,9 +171,18 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
         const spineEdge = e.kind !== 'refund' && e.kind !== 'note'
         let d: string
         if (!vertical) {
-          d = spineEdge
-            ? bezier(from.r, from.cy, to.l, to.cy, 'h')
-            : bezier(from.cx, from.b, to.cx, to.t, 'v')
+          if (spineEdge) {
+            const dcx = to.cx - from.cx, dcy = to.cy - from.cy
+            d = Math.abs(dcx) >= Math.abs(dcy)
+              ? bezier(dcx >= 0 ? from.r : from.l, from.cy, dcx >= 0 ? to.l : to.r, to.cy, 'h')
+              : bezier(from.cx, dcy >= 0 ? from.b : from.t, to.cx, dcy >= 0 ? to.t : to.b, 'v')
+          } else if (e.kind === 'note') {
+            // fan the dashed sub-edges out of the parent's bottom, n8n-style
+            const sx = from.cx + (to.cx >= from.cx ? 26 : -26)
+            d = bezier(sx, from.b, to.cx, to.t, 'v')
+          } else {
+            d = bezier(from.cx, from.b, to.cx, to.t, 'v')
+          }
         } else {
           d = spineEdge
             ? bezier(from.l + RAIL, from.b, to.l + RAIL, to.t, 'v')
@@ -150,32 +192,29 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
         lens.set(e.id, path.getTotalLength())
       })
 
-      // edge labels: n8n-style pills. e4 (the refund drop) centers on its
-      // midpoint; e3's horizontal gap is too narrow for that, so on desktop it
-      // tags the bottom seam of the Close↔Seal junction instead of covering
-      // the cards' subtitle text.
+      // edge labels sit centered on their path's midpoint (n8n-style pills —
+      // the opaque pill background visually interrupts the line)
       ;['e3', 'e4'].forEach(id => {
         const path = pathEls.get(id)
         const label = labelEls.get(id)
         const len = lens.get(id) || 0
         if (!path || !label || !len) return
         const p = path.getPointAtLength(len / 2)
-        const seam = id === 'e3' && !vertical ? (rects.get('close')?.b ?? p.y) - 8 : p.y
         label.style.left = `${p.x}px`
-        label.style.top = `${seam}px`
+        label.style.top = `${p.y}px`
       })
 
-      // the win gradient must live in user space — a straight path has a
-      // zero-height bbox and an objectBoundingBox gradient vanishes on it
-      const winPath = pathEls.get('e6')
-      const grad = winGradRef.current
-      if (winPath && grad) {
-        const len = lens.get('e6') || 0
-        const a = winPath.getPointAtLength(0)
-        const b = winPath.getPointAtLength(len)
+      // gradients live in user space — a straight path has a zero-height bbox
+      // and an objectBoundingBox gradient vanishes on it
+      gradEls.forEach((grad, id) => {
+        const path = pathEls.get(id)
+        const len = lens.get(id) || 0
+        if (!path || !len) return
+        const a = path.getPointAtLength(0)
+        const b = path.getPointAtLength(len)
         grad.setAttribute('x1', String(a.x)); grad.setAttribute('y1', String(a.y))
         grad.setAttribute('x2', String(b.x)); grad.setAttribute('y2', String(b.y))
-      }
+      })
       const ripplePath = pathEls.get('e7')
       if (ripplePath) rippleAt = ripplePath.getPointAtLength(lens.get('e7') || 0)
 
@@ -303,8 +342,8 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
     const onVis = () => { if (document.hidden) stop(); else if (canvas.classList.contains('on')) start() }
     document.addEventListener('visibilitychange', onVis)
 
-    // n8n-style grab-to-pan when the spine is wider than the viewport (mouse only;
-    // touch already pans natively). Text stays selectable — we only pan on move.
+    // n8n-style grab-to-pan when the canvas is wider than the viewport (mouse
+    // only; touch already pans natively). Text stays selectable — we only pan on move.
     let panX = 0, panning = false
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.button !== 0) return
@@ -336,12 +375,13 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
     }
   }, [reduced])
 
-  const nodeCard = (id: NodeId, n: number | null, extra?: ReactNode) => {
+  const nodeCard = (id: NodeId, n: number | null) => {
     const c = copy.nodes[id]
+    const compact = id === 'close' || id === 'refund'
     const tipSide = id === 'refund' ? ' tip-up' : ''
-    const tipAlign = id === 'create' ? ' tip-start' : id === 'verify' ? ' tip-end' : ''
+    const tipAlign = id === 'create' || id === 'verify' ? ' tip-start' : id === 'draw' ? ' tip-end' : ''
     return (
-      <li key={id} className={`l3-fnode l3-fn-${id} rv`} data-fnode={id} tabIndex={0}
+      <li key={id} className={`l3-fnode l3-fn-${id}${compact ? ' l3-fnode-sq' : ''} rv`} data-fnode={id} tabIndex={0}
           style={{ transitionDelay: `${(n ? n - 1 : 3) * 70}ms` }}>
         <div className="l3-fnode-card">
           <div className="l3-fnode-top">
@@ -351,14 +391,26 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
           <h3>{c.title}</h3>
           <p className="l3-fnode-sub">{c.sub}</p>
           <div className="l3-fnode-chips">
-            {c.chips.map((chip, i) => <code key={i}>{chip}</code>)}
+            {c.chips.map((chip, i) => {
+              const color = CHIP_COLORS[id]?.[i]
+              return id === 'verify' && i === 0
+                ? <a key={i} href="/verify" className="l3-chip-link" style={{ color }}>{chip}</a>
+                : <code key={i} style={color ? { color } : undefined}>{chip}</code>
+            })}
           </div>
-          {extra}
         </div>
         <div className={`l3-fnode-tip${tipSide}${tipAlign}`} role="note">{c.desc}</div>
       </li>
     )
   }
+
+  // dashed sub-circles (n8n's hanging model/memory nodes) with mono captions
+  const noteCircle = (anchor: string, glyph: string, text: string) => (
+    <div className="l3-fcirc" data-fnode={anchor}>
+      <span className="l3-fcirc-dot mono" aria-hidden="true">{glyph}</span>
+      <code>{text}</code>
+    </div>
+  )
 
   return (
     <div className={`l3-flow-viewport${overflowing ? ' can-pan' : ''}`} ref={viewportRef}>
@@ -366,16 +418,22 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
       <div className="l3-flow-canvas" ref={canvasRef}>
         <svg ref={svgRef} className="l3-flow-svg" aria-hidden="true" focusable="false">
           <defs>
-            <linearGradient id="l3fg-win" gradientUnits="userSpaceOnUse" ref={winGradRef}>
-              <stop offset="0%" stopColor="#74BA95" />
-              <stop offset="78%" stopColor="#E8C578" />
-              <stop offset="100%" stopColor="#C79226" />
-            </linearGradient>
+            {Object.entries(GRADS).map(([id, [a, b]]) => (
+              <linearGradient key={id} id={`l3g-${id}`} data-grad={id} gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor={a} />
+                <stop offset="100%" stopColor={b} />
+              </linearGradient>
+            ))}
           </defs>
-          {EDGES.map(e => (
-            <path key={e.id} data-edge={e.id} className={`l3-ep l3-ep-${e.kind}${e.id in SOLID_DELAYS ? ' l3-ep-draw' : ''}`}
-                  {...(e.id in SOLID_DELAYS ? { pathLength: 1, style: { transitionDelay: `${SOLID_DELAYS[e.id]}s` } as CSSProperties } : e.kind === 'entropy' ? { pathLength: 1 } : {})} />
-          ))}
+          {EDGES.map(e => {
+            const style: CSSProperties = {}
+            if (GRADS[e.id]) style.stroke = `url(#l3g-${e.id})`
+            if (e.id in SOLID_DELAYS) style.transitionDelay = `${SOLID_DELAYS[e.id]}s`
+            return (
+              <path key={e.id} data-edge={e.id} className={`l3-ep l3-ep-${e.kind}${e.id in SOLID_DELAYS ? ' l3-ep-draw' : ''}`}
+                    {...(e.id in SOLID_DELAYS || e.kind === 'entropy' ? { pathLength: 1 } : {})} style={style} />
+            )
+          })}
           <g className="l3-flow-pts">
             <g data-pt="spark" className="l3-pt"><circle r="6" className="pt-halo" /><circle r="2.8" className="pt-spark" /></g>
             {[0, 1, 2, 3].map(i => <g key={i} data-pt={`coin${i}`} className="l3-pt"><circle r="2.5" className="pt-coin" /></g>)}
@@ -397,12 +455,14 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
           {nodeCard('close', 3)}
           {nodeCard('refund', null)}
           {nodeCard('seal', 4)}
-          <li className="l3-fnote l3-fn-notes-seal rv" data-fnode="notes-seal" style={{ transitionDelay: '260ms' }}>
-            {copy.sealNotes.map((s, i) => <code key={i}>{s}</code>)}
+          <li className="l3-fnote l3-fn-notes-seal rv" style={{ transitionDelay: '260ms' }}>
+            {noteCircle('note-commit', '#', copy.sealNotes[0])}
+            {noteCircle('note-beacon', '⬢', copy.sealNotes[1])}
           </li>
           {nodeCard('draw', 5)}
-          <li className="l3-fnote l3-fn-notes-draw rv" data-fnode="notes-draw" style={{ transitionDelay: '330ms' }}>
-            {copy.drawNotes.map((s, i) => <code key={i}>{s}</code>)}
+          <li className="l3-fnote l3-fn-notes-draw rv" style={{ transitionDelay: '330ms' }}>
+            {noteCircle('note-seed', 'ƒ', copy.drawNotes[0])}
+            {noteCircle('note-rule', '1×', copy.drawNotes[1])}
           </li>
           {nodeCard('pay', 6)}
           {nodeCard('verify', 7)}

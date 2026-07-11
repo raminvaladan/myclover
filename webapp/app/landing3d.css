@@ -337,20 +337,27 @@ html { scroll-behavior: smooth }
 }
 .l3-flow-svg { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; display: block }
 
-/* node grid: 7-node spine + hanging row (refund branch + crypto notes).
-   NB: no z-index here — the ol must not form a stacking context, or the edge
+/* node canvas: serpentine two-row n8n layout on desktop — the top row runs
+   L→R, the entropy edge drops down the right side, the bottom row runs R→L.
+   Long gaps let the animated edges perform. Free placement = absolute.
+   NB: no z-index on the ol — it must not form a stacking context, or the edge
    labels (z4, siblings on the canvas) could never slide under a hovered node */
-.l3-flow-nodes {
-  position: relative; margin: 0; padding: 0; list-style: none;
-  display: grid; grid-template-columns: repeat(7, 174px); gap: 54px 28px;
-  grid-template-areas:
-    'n1 n2 n3 n4 n5 n6 n7'
-    '.  .  rf ns nd .  .';
+.l3-flow-nodes { position: relative; margin: 0; padding: 0; list-style: none }
+@media (min-width: 761px) {
+  .l3-flow-nodes { width: 1160px; height: 910px }
+  /* .l3-flow-nodes prefix: must out-rank the base .l3-fnode { position: relative } */
+  .l3-flow-nodes .l3-fnode, .l3-flow-nodes .l3-fnote { position: absolute; margin: 0 }
+  .l3-fn-create { left: 0; top: 0; width: 190px }
+  .l3-fn-sell { left: 340px; top: 0; width: 190px }
+  .l3-fn-close { left: 690px; top: 0; width: 150px }
+  .l3-fn-seal { left: 970px; top: 0; width: 190px }
+  .l3-fn-refund { left: 560px; top: 300px; width: 175px }
+  .l3-fn-notes-seal { left: 780px; top: 310px }
+  .l3-fn-draw { left: 970px; top: 520px; width: 190px }
+  .l3-fn-pay { left: 500px; top: 520px; width: 190px }
+  .l3-fn-verify { left: 30px; top: 520px; width: 190px }
+  .l3-fn-notes-draw { left: 890px; top: 795px }
 }
-.l3-fn-create { grid-area: n1 } .l3-fn-sell { grid-area: n2 } .l3-fn-close { grid-area: n3 }
-.l3-fn-seal { grid-area: n4 } .l3-fn-draw { grid-area: n5 } .l3-fn-pay { grid-area: n6 }
-.l3-fn-verify { grid-area: n7 } .l3-fn-refund { grid-area: rf }
-.l3-fn-notes-seal { grid-area: ns } .l3-fn-notes-draw { grid-area: nd }
 
 .l3-fnode { position: relative; list-style: none }
 .l3-fnode:hover, .l3-fnode:focus-within { z-index: 8 }
@@ -382,23 +389,31 @@ html { scroll-behavior: smooth }
 .l3-fnode h3 { font-size: 0.95rem; margin-bottom: 0.25rem }
 .l3-fnode-sub { margin: 0; font-size: 0.73rem; line-height: 1.5; color: var(--l3-muted) }
 .l3-fnode-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.7rem }
-.l3-fnode-chips code {
+.l3-fnode-chips code, .l3-fnode-chips .l3-chip-link {
   font-family: var(--l3-mono); font-size: 0.56rem; letter-spacing: 0.02em; white-space: nowrap;
   padding: 0.22rem 0.42rem; border-radius: 6px;
   color: rgba(201, 224, 211, 0.85); background: rgba(116, 186, 149, 0.08);
   border: 1px solid var(--l3-line);
 }
+.l3-chip-link { text-decoration: none; cursor: pointer; transition: border-color 0.25s ease, background 0.25s ease }
+.l3-chip-link:hover { border-color: var(--l3-line-2); background: rgba(116, 186, 149, 0.16); text-decoration: underline }
+/* compact square nodes (the decision gate & the refund endpoint) */
+.l3-fnode-sq .l3-fnode-card { padding: 0.85rem 0.85rem 0.95rem }
 /* the refund branch is the only amber node — a quieter, somber accent */
 .l3-fn-refund .l3-fnode-card { border-color: rgba(199, 146, 38, 0.26) }
 .l3-fn-refund .l3-fnode-chips code { color: rgba(232, 197, 120, 0.8); background: rgba(199, 146, 38, 0.07); border-color: rgba(199, 146, 38, 0.22) }
 
-/* dashed crypto sub-notes hanging under Seal & Draw */
-.l3-fnote {
-  list-style: none; align-self: start; display: grid; gap: 0.4rem;
-  padding: 0.7rem 0.8rem; border-radius: 12px;
-  border: 1px dashed rgba(116, 186, 149, 0.3); background: rgba(6, 17, 13, 0.85);
+/* dashed crypto sub-circles hanging under Seal & Draw (n8n's model/memory
+   circles): dashed ring + glyph, mono caption beneath */
+.l3-fnote { list-style: none; display: flex; gap: 26px }
+.l3-fcirc { display: flex; flex-direction: column; align-items: center; gap: 0.55rem; width: 122px }
+.l3-fcirc-dot {
+  width: 54px; height: 54px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px dashed rgba(116, 186, 149, 0.45); background: rgba(8, 19, 14, 0.92);
+  color: var(--l3-emerald); font-size: 1rem;
 }
-.l3-fnote code { font-family: var(--l3-mono); font-size: 0.57rem; line-height: 1.55; color: var(--l3-hint); overflow-wrap: break-word }
+.l3-fcirc code { font-family: var(--l3-mono); font-size: 0.55rem; line-height: 1.55; color: rgba(246, 244, 237, 0.55); text-align: center; overflow-wrap: break-word; max-width: 100%; text-shadow: 0 1px 6px rgba(2, 7, 5, 0.9) }
 
 /* hover/focus description — an overlay tooltip so the graph never reflows */
 .l3-fnode-tip {
@@ -435,7 +450,7 @@ html { scroll-behavior: smooth }
 }
 @keyframes l3EpDash { to { stroke-dashoffset: -0.48 } }
 .l3-ep-refund { stroke: rgba(199, 146, 38, 0.5); stroke-dasharray: 5 5; opacity: 0; transition: opacity 0.8s ease 0.55s }
-.l3-ep-note { stroke: rgba(116, 186, 149, 0.24); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: 0; transition: opacity 0.8s ease 0.7s }
+.l3-ep-note { stroke: rgba(116, 186, 149, 0.32); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: 0; transition: opacity 0.8s ease 0.7s }
 .l3-flow-canvas.on .l3-ep-entropy, .l3-flow-canvas.on .l3-ep-refund, .l3-flow-canvas.on .l3-ep-note { opacity: 1 }
 /* the payoff — the only gold line on the page */
 .l3-ep-win { stroke: url(#l3fg-win); stroke-width: 1.8 }
@@ -482,7 +497,10 @@ html { scroll-behavior: smooth }
   .l3-flow-canvas::before { inset: -10px 0 } /* no sideways bleed → no phantom overflow */
   .l3-flow-nodes { display: flex; flex-direction: column; gap: 2.5rem }
   .l3-fn-refund, .l3-fnote { margin-left: 2.6rem }
-  .l3-fnote { margin-top: -1.3rem }
+  .l3-fnote { margin-top: -1.3rem; flex-direction: column; gap: 0.9rem }
+  .l3-fcirc { flex-direction: row; align-items: center; gap: 0.8rem; width: auto }
+  .l3-fcirc-dot { width: 42px; height: 42px; font-size: 0.85rem }
+  .l3-fcirc code { text-align: left }
   .l3-fnode-tip, .l3-fnode-tip.tip-up, .l3-fnode-tip.tip-start, .l3-fnode-tip.tip-end {
     position: static; width: auto; opacity: 1; transform: none; pointer-events: auto;
     margin-top: 0.7rem; padding: 0.75rem 0 0; border: 0; border-top: 1px solid var(--l3-line);
