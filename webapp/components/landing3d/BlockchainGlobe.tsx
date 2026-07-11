@@ -424,7 +424,7 @@ function buildWorld(quality: Quality): World {
   // axis the halo thickens on whichever side of the sphere sits away from the
   // screen center once the scroll choreography parks the globe off-axis. Kept
   // deliberately thin & dim so the dotted sphere itself reads as the silhouette.
-  const atmGeo = new THREE.SphereGeometry(1.09, 48, 48)
+  const atmGeo = new THREE.SphereGeometry(1.05, 48, 48)
   const atmMat = new THREE.ShaderMaterial({
     uniforms: {},
     vertexShader: /* glsl */ `
@@ -444,11 +444,13 @@ function buildWorld(quality: Quality): World {
       varying vec3 vView;
       varying float vY;
       void main() {
-        float rim = pow(clamp(0.72 + dot(normalize(vNormal), normalize(vView)), 0.0, 1.0), 4.5);
+        // tight bright edge: high exponent = thin band, gain pushes the very rim past
+        // the bloom threshold so the silhouette reads as a luminous line
+        float rim = pow(clamp(0.78 + dot(normalize(vNormal), normalize(vView)), 0.0, 1.0), 5.5);
         vec3 emerald = vec3(0.455, 0.729, 0.584);
         vec3 gold = vec3(0.910, 0.773, 0.471);
         vec3 col = mix(emerald, gold, clamp(vY * 0.6 + 0.25, 0.0, 1.0) * 0.5);
-        gl_FragColor = vec4(col * rim * 0.38, 1.0);
+        gl_FragColor = vec4(col * rim * 1.6, 1.0);
       }
     `,
     side: THREE.BackSide,
@@ -624,11 +626,11 @@ function keyframes(vw: number, vh: number, mobile: boolean): Record<KfKey, Kf> {
   const xm = mobile ? 0.22 : 1 // on small screens the globe stays near center
   const sm = mobile ? 0.82 : 1
   return {
-    hero: { x: 0, y: -0.34 * vh, s: 1.38 * sm },
-    side: { x: 0.3 * vw * xm, y: 0.08 * vh, s: 0.98 * sm },
-    dock: { x: 0.29 * vw * xm, y: 0.01 * vh, s: 0.82 * sm },
-    app: { x: -0.26 * vw * xm, y: 0, s: 0.88 * sm },
-    cta: { x: 0, y: 0.03 * vh, s: 0.6 * sm },
+    hero: { x: 0, y: -0.34 * vh, s: 1.52 * sm },
+    side: { x: 0.3 * vw * xm, y: 0.08 * vh, s: 1.08 * sm },
+    dock: { x: 0.29 * vw * xm, y: 0.01 * vh, s: 0.92 * sm },
+    app: { x: -0.26 * vw * xm, y: 0, s: 0.97 * sm },
+    cta: { x: 0, y: 0.03 * vh, s: 0.68 * sm },
   }
 }
 
@@ -694,7 +696,7 @@ function GlobeRig({ reduced, quality }: { reduced: boolean; quality: Quality }) 
     world.setStatic()
     const kf = keyframes(viewport.width, viewport.height, size.width < 760)
     rig.current.position.set(0, kf.hero.y * 0.4, 0)
-    rig.current.scale.setScalar(1.05)
+    rig.current.scale.setScalar(1.15)
     invalidate()
   }, [reduced, world, viewport.width, viewport.height, size.width, invalidate])
 
