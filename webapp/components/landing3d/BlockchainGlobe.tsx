@@ -76,7 +76,7 @@ function makeDotMaterial(depthFade: number) {
         float tw = 0.72 + 0.28 * sin(uTime * 1.25 + aPhase * 6.28318);
         vColor = aColor;
         vMul = depth * tw;
-        gl_PointSize = aSize * uPixelRatio * mix(0.55, 1.0, depth) * tw * (300.0 / max(0.001, -mv.z));
+        gl_PointSize = aSize * uPixelRatio * mix(0.55, 1.0, depth) * tw * (640.0 / max(0.001, -mv.z));
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -496,9 +496,9 @@ function buildWorld(quality: Quality): World {
         r.mesh.visible = false
         continue
       }
-      const s = 0.05 + r.t * 0.36
+      const s = 0.05 + r.t * 0.26
       r.mesh.scale.setScalar(s)
-      r.mat.opacity = Math.pow(1 - r.t, 1.9) * 0.9
+      r.mat.opacity = Math.pow(1 - r.t, 1.9) * 0.7
     }
 
     // transaction arcs
@@ -568,9 +568,11 @@ function Stars({ quality }: { quality: Quality }) {
     const c = new THREE.Color()
     const v = new THREE.Vector3()
     for (let i = 0; i < n; i++) {
+      // shell starts beyond the pulled-back camera (z≈6.9) so no star sits right on
+      // the lens and blows up into a giant bloomed dot
       v.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1)
         .normalize()
-        .multiplyScalar(5.5 + Math.random() * 4)
+        .multiplyScalar(9 + Math.random() * 7)
       pos[i * 3] = v.x
       pos[i * 3 + 1] = v.y
       pos[i * 3 + 2] = v.z
@@ -763,7 +765,10 @@ export default function BlockchainGlobe({ reduced, onFail }: BlockchainGlobeProp
     <Canvas
       frameloop={reduced ? 'demand' : hidden ? 'never' : 'always'}
       dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
-      camera={{ fov: 50, near: 0.1, far: 60, position: [0, 0, 3.4] }}
+      // Narrow fov + pulled-back camera (same framed size as fov:50 @ z:3.4): a wide
+      // fov stretches a sphere into an ellipse once the scroll choreography parks it
+      // off the view axis. At 26° the off-axis distortion is imperceptible (<5%).
+      camera={{ fov: 26, near: 0.1, far: 60, position: [0, 0, 6.9] }}
       gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', e => {
