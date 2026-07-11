@@ -265,7 +265,7 @@ function buildWorld(quality: Quality): World {
 
   // ── beacon rings (expanding pulses at nodes) ──
   const N_RING = 5
-  const ringGeo = new THREE.RingGeometry(0.86, 1, 48)
+  const ringGeo = new THREE.RingGeometry(0.93, 1, 48)
   disposables.push(ringGeo)
   interface Ring {
     mesh: THREE.Mesh
@@ -420,27 +420,35 @@ function buildWorld(quality: Quality): World {
   }
 
   // ── atmosphere: fresnel rim glow, emerald below → a whisper of gold above ──
-  const atmGeo = new THREE.SphereGeometry(1.16, 48, 48)
+  // The rim uses the TRUE per-fragment view vector (not a fixed +Z): with a fixed
+  // axis the halo thickens on whichever side of the sphere sits away from the
+  // screen center once the scroll choreography parks the globe off-axis. Kept
+  // deliberately thin & dim so the dotted sphere itself reads as the silhouette.
+  const atmGeo = new THREE.SphereGeometry(1.09, 48, 48)
   const atmMat = new THREE.ShaderMaterial({
     uniforms: {},
     vertexShader: /* glsl */ `
       varying vec3 vNormal;
+      varying vec3 vView;
       varying float vY;
       void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vNormal = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
         vY = position.y;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: /* glsl */ `
       varying vec3 vNormal;
+      varying vec3 vView;
       varying float vY;
       void main() {
-        float rim = pow(clamp(0.75 + dot(vNormal, vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 3.0);
+        float rim = pow(clamp(0.72 + dot(normalize(vNormal), normalize(vView)), 0.0, 1.0), 4.5);
         vec3 emerald = vec3(0.455, 0.729, 0.584);
         vec3 gold = vec3(0.910, 0.773, 0.471);
         vec3 col = mix(emerald, gold, clamp(vY * 0.6 + 0.25, 0.0, 1.0) * 0.5);
-        gl_FragColor = vec4(col * rim * 0.55, 1.0);
+        gl_FragColor = vec4(col * rim * 0.38, 1.0);
       }
     `,
     side: THREE.BackSide,
@@ -496,9 +504,9 @@ function buildWorld(quality: Quality): World {
         r.mesh.visible = false
         continue
       }
-      const s = 0.05 + r.t * 0.26
+      const s = 0.05 + r.t * 0.24
       r.mesh.scale.setScalar(s)
-      r.mat.opacity = Math.pow(1 - r.t, 1.9) * 0.7
+      r.mat.opacity = Math.pow(1 - r.t, 1.9) * 0.55
     }
 
     // transaction arcs
