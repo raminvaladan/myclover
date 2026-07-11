@@ -321,9 +321,14 @@ html { scroll-behavior: smooth }
 .l3-flow-viewport {
   position: relative; margin: 0 calc(50% - 50vw);
   padding: 0.5rem max(calc(50vw - 740px), 1.1rem) 0.4rem;
-  overflow-x: auto;
-  scrollbar-width: thin; scrollbar-color: rgba(116, 186, 149, 0.25) transparent;
+  /* overflow-y must be clip, not the implied auto: a few px of vertical
+     overflow would swallow wheel events (nested-scroll trap = page-scroll
+     jank over the section). Scrollbars are hidden — pan/drag + the hint
+     are the affordance. */
+  overflow-x: auto; overflow-y: clip;
+  scrollbar-width: none;
 }
+.l3-flow-viewport::-webkit-scrollbar { display: none }
 .l3-flow-viewport.can-pan { cursor: grab; user-select: none; -webkit-user-select: none }
 .l3-flow-viewport.can-pan:active { cursor: grabbing }
 .l3-flow-canvas { position: relative; width: max-content; margin: 0 auto; padding: 0.3rem 0.2rem 0.6rem }
@@ -335,7 +340,7 @@ html { scroll-behavior: smooth }
   -webkit-mask-image: radial-gradient(78% 88% at 50% 50%, #000 52%, transparent 100%);
           mask-image: radial-gradient(78% 88% at 50% 50%, #000 52%, transparent 100%);
 }
-.l3-flow-svg { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; display: block }
+.l3-flow-svg { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; display: block; will-change: transform }
 
 /* node canvas: serpentine two-row n8n layout on desktop — the top row runs
    L→R, the entropy edge drops down the right side, the bottom row runs R→L.
@@ -344,7 +349,7 @@ html { scroll-behavior: smooth }
    labels (z4, siblings on the canvas) could never slide under a hovered node */
 .l3-flow-nodes { position: relative; margin: 0; padding: 0; list-style: none }
 @media (min-width: 761px) {
-  .l3-flow-nodes { width: 1160px; height: 910px }
+  .l3-flow-nodes { width: 1160px; height: 930px } /* +buffer so the .rv reveal offset never overflows */
   /* .l3-flow-nodes prefix: must out-rank the base .l3-fnode { position: relative } */
   .l3-flow-nodes .l3-fnode, .l3-flow-nodes .l3-fnote { position: absolute; margin: 0 }
   .l3-fn-create { left: 0; top: 0; width: 190px }
@@ -445,7 +450,9 @@ html { scroll-behavior: smooth }
 /* randomness incoming: a shifting hash-pattern shimmer */
 .l3-ep-entropy {
   stroke: rgba(116, 186, 149, 0.52); stroke-dasharray: 0.028 0.02;
-  animation: l3EpDash 7s linear infinite;
+  /* steps(), not linear: the hash pattern ticks ~10×/s instead of repainting
+     the whole SVG layer every frame — digital flicker, fraction of the cost */
+  animation: l3EpDash 2.6s steps(26) infinite;
   opacity: 0; transition: opacity 0.8s ease 0.5s;
 }
 @keyframes l3EpDash { to { stroke-dashoffset: -0.48 } }
@@ -468,6 +475,7 @@ html { scroll-behavior: smooth }
 .pt-trail { fill: rgba(232, 197, 120, 0.6) }
 .pt-receipt { fill: rgba(6, 17, 13, 0.9); stroke: rgba(246, 244, 237, 0.75); stroke-width: 1.1 }
 .pt-receipt-lines { stroke: rgba(246, 244, 237, 0.55); stroke-width: 0.9; fill: none }
+.l3-pt-ripple { will-change: transform }
 .l3-pt-ripple circle { fill: none; stroke: var(--l3-emerald); stroke-width: 1.6; opacity: 0; transform-box: fill-box; transform-origin: center }
 .l3-pt-ripple.go circle { animation: l3Ripple 0.9s ease-out }
 @keyframes l3Ripple { 0% { opacity: 0.65; transform: scale(0.15) } 100% { opacity: 0; transform: scale(1.1) } }

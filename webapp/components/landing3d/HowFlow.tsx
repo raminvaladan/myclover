@@ -234,7 +234,7 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
     const ripple = ptEls.get('ripple')
     const fireRipple = () => {
       if (!ripple) return
-      ripple.setAttribute('transform', `translate(${rippleAt.x},${rippleAt.y})`)
+      ripple.style.transform = `translate(${rippleAt.x}px, ${rippleAt.y}px)`
       ripple.classList.remove('go')
       void (ripple as unknown as HTMLElement).getBoundingClientRect()
       ripple.classList.add('go')
@@ -243,9 +243,10 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
     const travelers: Traveler[] = []
     const add = (t: Traveler | null) => { if (t && t.el) travelers.push(t) }
     add({ edge: 'e1', el: get('spark'), mode: 'once', dur: 0.7, delay: 500 })
-    ;[0, 1, 2, 3].forEach(i => add({ edge: 'e2', el: get(`coin${i}`), mode: 'loop', speed: 40 + i * 5, offset: i / 4, minLen: i >= 2 ? 80 : 0 }))
+    // one shared loop speed — evenly spaced dots drifting at the same pace
+    ;[0, 1, 2, 3].forEach(i => add({ edge: 'e2', el: get(`coin${i}`), mode: 'loop', speed: 42, offset: i / 4, minLen: i >= 2 ? 80 : 0 }))
     add({ edge: 'e3', el: get('pulse'), mode: 'burst', dur: 0.55, interval: 4200 })
-    ;[0, 1, 2].forEach(i => add({ edge: 'e4', el: get(`ref${i}`), mode: 'loop', speed: 32 + i * 4, offset: i / 3, minLen: i >= 2 ? 100 : 0 }))
+    ;[0, 1, 2].forEach(i => add({ edge: 'e4', el: get(`ref${i}`), mode: 'loop', speed: 42, offset: i / 3, minLen: i >= 2 ? 100 : 0 }))
     add({ edge: 'e5', el: get('block'), mode: 'burst', dur: 1.1, interval: 3600, jitter: 1.7 })
     add({ edge: 'e6', el: get('comet'), mode: 'burst', dur: 0.5, interval: 2900, trail: [get('trail0'), get('trail1'), get('trail2')] })
     add({ edge: 'e7', el: get('receipt'), mode: 'burst', dur: 0.95, interval: 3800, onArrive: fireRipple })
@@ -270,14 +271,16 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
         x += (-dy / n) * jshift
         y += (dx / n) * jshift
       }
-      tr.el.setAttribute('transform', `translate(${x},${y})`)
+      // CSS transform (not the SVG attribute): with will-change each particle
+      // moves on its own compositor layer instead of repainting the SVG
+      tr.el.style.transform = `translate(${x}px, ${y}px)`
       // fade in/out near the ends so particles never pop at a card border
       const a = Math.min(1, dist / 14, (len - dist) / 14)
       tr.el.style.opacity = String(Math.max(0, a))
       tr.trail?.forEach((tl, k) => {
         const td = Math.max(0, dist - (k + 1) * 9)
         const tp = path.getPointAtLength(td)
-        tl.setAttribute('transform', `translate(${tp.x},${tp.y})`)
+        tl.style.transform = `translate(${tp.x}px, ${tp.y}px)`
         tl.style.opacity = String(Math.max(0, a * (0.7 - k * 0.2)))
       })
     }
