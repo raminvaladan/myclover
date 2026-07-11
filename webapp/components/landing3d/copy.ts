@@ -39,7 +39,16 @@ export interface Landing3DCopy {
     eyebrow: string
     heading: string // supports <em>/<br>
     intro: string
-    steps: { title: string; body: string }[]
+    srFlow: string // screen-reader walkthrough of the whole flow graph
+    hint: string // "drag to explore" affordance when the spine overflows
+    edgeHit: string // label on the Close→Seal edge (true branch)
+    edgeMissed: string // label on the Close→Auto-refund edge (false branch)
+    nodes: Record<
+      'create' | 'sell' | 'close' | 'seal' | 'draw' | 'pay' | 'verify' | 'refund',
+      { title: string; sub: string; desc: string; chips: string[] }
+    >
+    sealNotes: string[] // dashed crypto sub-node under Seal
+    drawNotes: string[] // dashed crypto sub-node under Draw
   }
   features: {
     eyebrow: string

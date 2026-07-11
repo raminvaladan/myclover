@@ -314,23 +314,189 @@ html { scroll-behavior: smooth }
 .rv.d2 { transition-delay: 0.16s }
 .rv.d3 { transition-delay: 0.24s }
 
-/* ── steps ───────────────────────────────────────────────────────────────── */
-.l3-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3rem }
-.l3-step {
-  position: relative; padding: 2rem 1.7rem 1.9rem; border-radius: 18px;
-  background: var(--l3-glass); border: 1px solid var(--l3-line);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+/* ── how-it-works flow graph (n8n-style node canvas) ─────────────────────── */
+.l3-card p { color: var(--l3-muted); font-size: 0.9rem; line-height: 1.7; margin: 0 }
+
+/* full-bleed scroll viewport; the canvas centers itself inside it */
+.l3-flow-viewport {
+  position: relative; margin: 0 calc(50% - 50vw);
+  padding: 0.5rem max(calc(50vw - 740px), 1.1rem) 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: thin; scrollbar-color: rgba(116, 186, 149, 0.25) transparent;
+}
+.l3-flow-viewport.can-pan { cursor: grab; user-select: none; -webkit-user-select: none }
+.l3-flow-viewport.can-pan:active { cursor: grabbing }
+.l3-flow-canvas { position: relative; width: max-content; margin: 0 auto; padding: 0.3rem 0.2rem 0.6rem }
+/* n8n signature: a whisper-faint dotted grid behind the graph */
+.l3-flow-canvas::before {
+  content: ''; position: absolute; inset: -10px -20px; pointer-events: none;
+  background-image: radial-gradient(rgba(116, 186, 149, 0.12) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(78% 88% at 50% 50%, #000 52%, transparent 100%);
+          mask-image: radial-gradient(78% 88% at 50% 50%, #000 52%, transparent 100%);
+}
+.l3-flow-svg { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; display: block }
+
+/* node grid: 7-node spine + hanging row (refund branch + crypto notes).
+   NB: no z-index here — the ol must not form a stacking context, or the edge
+   labels (z4, siblings on the canvas) could never slide under a hovered node */
+.l3-flow-nodes {
+  position: relative; margin: 0; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(7, 174px); gap: 54px 28px;
+  grid-template-areas:
+    'n1 n2 n3 n4 n5 n6 n7'
+    '.  .  rf ns nd .  .';
+}
+.l3-fn-create { grid-area: n1 } .l3-fn-sell { grid-area: n2 } .l3-fn-close { grid-area: n3 }
+.l3-fn-seal { grid-area: n4 } .l3-fn-draw { grid-area: n5 } .l3-fn-pay { grid-area: n6 }
+.l3-fn-verify { grid-area: n7 } .l3-fn-refund { grid-area: rf }
+.l3-fn-notes-seal { grid-area: ns } .l3-fn-notes-draw { grid-area: nd }
+
+.l3-fnode { position: relative; list-style: none }
+.l3-fnode:hover, .l3-fnode:focus-within { z-index: 8 }
+.l3-fnode-card {
+  position: relative; height: 100%;
+  padding: 0.95rem 1rem 1.05rem; border-radius: 15px;
+  /* opaque on purpose — these cards sit over the background globe */
+  background: linear-gradient(180deg, rgba(13, 27, 19, 0.94), rgba(8, 18, 13, 0.96));
+  border: 1px solid var(--l3-line);
   transition: transform 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
 }
-.l3-step:hover { transform: translateY(-5px); border-color: var(--l3-line-2); box-shadow: 0 18px 50px rgba(2, 7, 5, 0.5) }
-.l3-step-n {
-  position: absolute; top: 1.1rem; right: 1.3rem;
-  font-family: var(--font-cormorant), serif; font-style: italic; font-size: 2.4rem; font-weight: 560;
+.l3-fnode:hover .l3-fnode-card, .l3-fnode:focus-within .l3-fnode-card {
+  transform: translateY(-5px); border-color: var(--l3-line-2);
+  box-shadow: 0 18px 50px rgba(2, 7, 5, 0.5);
+}
+.l3-fnode-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem }
+.l3-fnode-ico {
+  width: 32px; height: 32px; border-radius: 9px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(116, 186, 149, 0.12); color: var(--l3-emerald);
+}
+.l3-fnode-ico svg { width: 18px; height: 18px }
+.l3-fnode-ico.amber { background: rgba(199, 146, 38, 0.13); color: var(--l3-gold-lite) }
+.l3-fnode-n {
+  font-family: var(--font-cormorant), serif; font-style: italic; font-size: 1.55rem; font-weight: 560; line-height: 1;
   background: linear-gradient(120deg, rgba(232, 197, 120, 0.85), rgba(199, 146, 38, 0.4));
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
 }
-.l3-step p, .l3-card p { color: var(--l3-muted); font-size: 0.9rem; line-height: 1.7; margin: 0 }
-@media (max-width: 900px) { .l3-steps { grid-template-columns: 1fr } }
+.l3-fnode h3 { font-size: 0.95rem; margin-bottom: 0.25rem }
+.l3-fnode-sub { margin: 0; font-size: 0.73rem; line-height: 1.5; color: var(--l3-muted) }
+.l3-fnode-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.7rem }
+.l3-fnode-chips code {
+  font-family: var(--l3-mono); font-size: 0.56rem; letter-spacing: 0.02em; white-space: nowrap;
+  padding: 0.22rem 0.42rem; border-radius: 6px;
+  color: rgba(201, 224, 211, 0.85); background: rgba(116, 186, 149, 0.08);
+  border: 1px solid var(--l3-line);
+}
+/* the refund branch is the only amber node — a quieter, somber accent */
+.l3-fn-refund .l3-fnode-card { border-color: rgba(199, 146, 38, 0.26) }
+.l3-fn-refund .l3-fnode-chips code { color: rgba(232, 197, 120, 0.8); background: rgba(199, 146, 38, 0.07); border-color: rgba(199, 146, 38, 0.22) }
+
+/* dashed crypto sub-notes hanging under Seal & Draw */
+.l3-fnote {
+  list-style: none; align-self: start; display: grid; gap: 0.4rem;
+  padding: 0.7rem 0.8rem; border-radius: 12px;
+  border: 1px dashed rgba(116, 186, 149, 0.3); background: rgba(6, 17, 13, 0.85);
+}
+.l3-fnote code { font-family: var(--l3-mono); font-size: 0.57rem; line-height: 1.55; color: var(--l3-hint); overflow-wrap: break-word }
+
+/* hover/focus description — an overlay tooltip so the graph never reflows */
+.l3-fnode-tip {
+  position: absolute; top: calc(100% + 12px); left: 50%; width: 250px;
+  transform: translate(-50%, 6px);
+  padding: 0.8rem 0.95rem; border-radius: 12px;
+  background: rgba(6, 17, 13, 0.97); border: 1px solid var(--l3-line-2);
+  color: var(--l3-muted); font-size: 0.77rem; line-height: 1.65;
+  box-shadow: 0 18px 44px rgba(2, 7, 5, 0.55);
+  opacity: 0; pointer-events: none; z-index: 7;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.l3-fnode-tip.tip-up { top: auto; bottom: calc(100% + 12px); transform: translate(-50%, -6px) }
+.l3-fnode-tip.tip-start { left: 0; transform: translate(0, 6px) }
+.l3-fnode-tip.tip-end { left: auto; right: 0; transform: translate(0, 6px) }
+.l3-fnode:hover .l3-fnode-tip, .l3-fnode:focus-within .l3-fnode-tip { opacity: 1; transform: translate(-50%, 0) }
+.l3-fnode:hover .l3-fnode-tip.tip-up, .l3-fnode:focus-within .l3-fnode-tip.tip-up,
+.l3-fnode:hover .l3-fnode-tip.tip-start, .l3-fnode:focus-within .l3-fnode-tip.tip-start,
+.l3-fnode:hover .l3-fnode-tip.tip-end, .l3-fnode:focus-within .l3-fnode-tip.tip-end { transform: translate(0, 0) }
+.l3-fnode:hover .l3-fnode-tip.tip-up, .l3-fnode:focus-within .l3-fnode-tip.tip-up { transform: translate(-50%, 0) }
+
+/* ── edges ── */
+.l3-ep { fill: none; stroke: rgba(116, 186, 149, 0.36); stroke-width: 1.5 }
+/* solid edges draw themselves in left→right on reveal (pathLength=1 trick) */
+.l3-ep-draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.9s cubic-bezier(0.4, 0, 0.2, 1) }
+.l3-flow-canvas.on .l3-ep-draw { stroke-dashoffset: 0 }
+.l3-ep-stream { stroke: rgba(116, 186, 149, 0.58) }
+.l3-ep-lock { stroke: rgba(116, 186, 149, 0.75); stroke-width: 2 }
+/* randomness incoming: a shifting hash-pattern shimmer */
+.l3-ep-entropy {
+  stroke: rgba(116, 186, 149, 0.52); stroke-dasharray: 0.028 0.02;
+  animation: l3EpDash 7s linear infinite;
+  opacity: 0; transition: opacity 0.8s ease 0.5s;
+}
+@keyframes l3EpDash { to { stroke-dashoffset: -0.48 } }
+.l3-ep-refund { stroke: rgba(199, 146, 38, 0.5); stroke-dasharray: 5 5; opacity: 0; transition: opacity 0.8s ease 0.55s }
+.l3-ep-note { stroke: rgba(116, 186, 149, 0.24); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: 0; transition: opacity 0.8s ease 0.7s }
+.l3-flow-canvas.on .l3-ep-entropy, .l3-flow-canvas.on .l3-ep-refund, .l3-flow-canvas.on .l3-ep-note { opacity: 1 }
+/* the payoff — the only gold line on the page */
+.l3-ep-win { stroke: url(#l3fg-win); stroke-width: 1.8 }
+
+/* ── particles (positioned by the rAF engine; transforms/opacity only) ── */
+.l3-pt { opacity: 0; will-change: transform }
+.pt-spark { fill: #DFF3E8 }
+.pt-halo { fill: rgba(116, 186, 149, 0.3) }
+.pt-coin { fill: var(--l3-emerald) }
+.pt-pulse { fill: var(--l3-green-pale) }
+.pt-refund { fill: rgba(199, 146, 38, 0.85) }
+.pt-block { fill: rgba(6, 17, 13, 0.9); stroke: var(--l3-emerald); stroke-width: 1.2 }
+.pt-comet { fill: var(--l3-gold-lite) }
+.pt-comet-halo { fill: rgba(232, 197, 120, 0.22) }
+.pt-trail { fill: rgba(232, 197, 120, 0.6) }
+.pt-receipt { fill: rgba(6, 17, 13, 0.9); stroke: rgba(246, 244, 237, 0.75); stroke-width: 1.1 }
+.pt-receipt-lines { stroke: rgba(246, 244, 237, 0.55); stroke-width: 0.9; fill: none }
+.l3-pt-ripple circle { fill: none; stroke: var(--l3-emerald); stroke-width: 1.6; opacity: 0; transform-box: fill-box; transform-origin: center }
+.l3-pt-ripple.go circle { animation: l3Ripple 0.9s ease-out }
+@keyframes l3Ripple { 0% { opacity: 0.65; transform: scale(0.15) } 100% { opacity: 0; transform: scale(1.1) } }
+
+/* branch labels riding the edges (n8n pill style) */
+.l3-elabel {
+  position: absolute; z-index: 4; transform: translate(-50%, -50%);
+  font-family: var(--l3-mono); font-size: 0.55rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  color: var(--l3-emerald); background: rgba(6, 17, 13, 0.92);
+  border: 1px solid var(--l3-line-2); border-radius: 999px; padding: 0.2rem 0.5rem;
+  pointer-events: none; opacity: 0; transition: opacity 0.6s ease 0.9s;
+}
+.l3-flow-canvas.on .l3-elabel { opacity: 1 }
+.l3-elabel.amber { color: rgba(232, 197, 120, 0.85); border-color: rgba(199, 146, 38, 0.4) }
+
+.l3-flow-hint {
+  text-align: center; margin-top: 0.7rem;
+  font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--l3-hint);
+}
+
+/* mobile: first-class vertical flow — spine runs down a left rail, the
+   refund branch and crypto notes indent under their parents */
+@media (max-width: 760px) {
+  .l3-flow-viewport { margin: 0; padding: 0.3rem 0; overflow: visible; cursor: default !important }
+  .l3-flow-canvas { width: 100%; padding: 0 }
+  .l3-flow-canvas::before { inset: -10px 0 } /* no sideways bleed → no phantom overflow */
+  .l3-flow-nodes { display: flex; flex-direction: column; gap: 2.5rem }
+  .l3-fn-refund, .l3-fnote { margin-left: 2.6rem }
+  .l3-fnote { margin-top: -1.3rem }
+  .l3-fnode-tip, .l3-fnode-tip.tip-up, .l3-fnode-tip.tip-start, .l3-fnode-tip.tip-end {
+    position: static; width: auto; opacity: 1; transform: none; pointer-events: auto;
+    margin-top: 0.7rem; padding: 0.75rem 0 0; border: 0; border-top: 1px solid var(--l3-line);
+    border-radius: 0; background: transparent; box-shadow: none;
+  }
+  .l3-fnode:hover .l3-fnode-tip, .l3-fnode:focus-within .l3-fnode-tip,
+  .l3-fnode:hover .l3-fnode-tip.tip-up, .l3-fnode:focus-within .l3-fnode-tip.tip-up,
+  .l3-fnode:hover .l3-fnode-tip.tip-start, .l3-fnode:focus-within .l3-fnode-tip.tip-start,
+  .l3-fnode:hover .l3-fnode-tip.tip-end, .l3-fnode:focus-within .l3-fnode-tip.tip-end { transform: none }
+  .l3-fnode-tip { display: block }
+  /* the indented refund card already reads as the branch on mobile */
+  .l3-elabel { display: none }
+  .l3-flow-hint { display: none }
+}
 
 /* ── cards ───────────────────────────────────────────────────────────────── */
 .l3-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3rem; margin-top: 2.8rem }
@@ -488,5 +654,10 @@ html { scroll-behavior: smooth }
   .l3-chainrow-inner { animation: none }
   .l3-phone-front, .l3-chip { animation: none }
   .l3-dot.live { animation: none }
-  .l3-step, .l3-card, .l3-btn-fill, .l3-btn-gold, .l3-nav-btn { transition: none }
+  .l3-card, .l3-btn-fill, .l3-btn-gold, .l3-nav-btn, .l3-fnode-card { transition: none }
+  /* flow graph: static styled edges, no particles, everything visible */
+  .l3-ep-draw { stroke-dashoffset: 0; transition: none }
+  .l3-ep-entropy, .l3-ep-refund, .l3-ep-note { opacity: 1; transition: none; animation: none }
+  .l3-elabel { opacity: 1; transition: none }
+  .l3-pt, .l3-pt-ripple { display: none }
 }

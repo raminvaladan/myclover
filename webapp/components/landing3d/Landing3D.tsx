@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
+import HowFlow from './HowFlow'
 import type { Landing3DCopy } from './copy'
 
 const BlockchainGlobe = dynamic(() => import('./BlockchainGlobe'), { ssr: false, loading: () => null })
@@ -40,9 +41,6 @@ function renderRich(str: string): React.ReactNode[] {
 
 // ─── line icons ──────────────────────────────────────────────────────────────
 const sp = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-const IconPlus = () => <svg viewBox="0 0 24 24" {...sp}><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M12 8v8M8 12h8" /></svg>
-const IconShare = () => <svg viewBox="0 0 24 24" {...sp}><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
-const IconTrophy = () => <svg viewBox="0 0 24 24" {...sp}><path d="M8 21h8M12 17v4M17 4H7v5a5 5 0 0010 0V4z" /><path d="M17 6h3a1 1 0 011 1c0 2.2-1.8 4-4 4M7 6H4a1 1 0 00-1 1c0 2.2 1.8 4 4 4" /></svg>
 const IconUsers = () => <svg viewBox="0 0 24 24" {...sp}><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" /></svg>
 const IconShield = () => <svg viewBox="0 0 24 24" {...sp}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12l2 2 4-4" /></svg>
 const IconBolt = () => <svg viewBox="0 0 24 24" {...sp}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
@@ -192,7 +190,6 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
 
   const featureIcons = [<IconCrown key="0" />, <IconShield key="1" />, <IconBolt key="2" />, <IconWallet key="3" />, <IconEye key="4" />, <IconCheck key="5" />]
   const whyIcons = [<IconUsers key="0" />, <IconBolt key="1" />, <IconEye key="2" />]
-  const stepIcons = [<IconPlus key="0" />, <IconShare key="1" />, <IconTrophy key="2" />]
 
   return (
     <div className="l3">
@@ -283,16 +280,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
               </div>
               <p className="l3-intro rv d2">{t.how.intro}</p>
             </div>
-            <div className="l3-steps">
-              {t.how.steps.map((s, i) => (
-                <div key={i} className={`l3-step rv d${i + 1}`}>
-                  <div className="l3-step-n">{String(i + 1).padStart(2, '0')}</div>
-                  <div className="l3-card-ico">{stepIcons[i]}</div>
-                  <h3>{s.title}</h3>
-                  <p>{s.body}</p>
-                </div>
-              ))}
-            </div>
+            <HowFlow copy={t.how} reduced={reduced} />
           </div>
         </section>
 

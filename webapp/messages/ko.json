@@ -250,15 +250,79 @@
       "어디서나 수익"
     ],
     "how": {
-      "tag": "이용 방법",
-      "heading": "세 단계로<br></br><em>나만의 추첨</em>을",
-      "intro": "코드도, 은행도, 중개자도 필요 없습니다. 몇 분 만에 추첨을 시작하고 링크를 공유하면, 나머지는 블록체인이 처리합니다——공정하게, 투명하게, 그리고 즉시.",
-      "step1Title": "추첨 만들기",
-      "step1Body": "티켓 가격, 상금, 추첨 시간을 설정하세요. 게시하는 순간, 추첨은 전용 온체인 지갑을 갖게 됩니다.",
-      "step2Title": "공유하고 티켓 판매하기",
-      "step2Body": "링크를 어디든 올리세요. 누구나 몇 초 만에 참여할 수 있으며, 온체인에서 정산됩니다. 참여 현황과 상금 풀이 늘어나는 모습을 실시간으로 확인하세요.",
-      "step3Title": "추첨하고 즉시 지급하기",
-      "step3Body": "추첨 시, 검증 가능한 온체인 알고리즘이 당첨자를 선정하고——바로 그 순간에 온체인으로 지급합니다. 지연도, 분쟁도, 은행도 없습니다."
+      "tag": "How It Works",
+      "heading": "Every draw,<br></br>end to <em>end on-chain</em>",
+      "intro": "From publish to payout to public proof — here's exactly what happens when you run a lottery on MY CLOVER. No bank, no middleman, nothing hidden.",
+      "srFlow": "How a lottery works, end to end: 1. Create and publish — the lottery gets its own dedicated on-chain wallet. 2. Sell tickets — buyers pay in native TRX at the live USD rate, straight into that wallet. 3. Close — the lottery ends at its deadline or the moment its target is hit; if a target is missed, every ticket is automatically refunded from the lottery's own wallet. 4. Seal and commit — entries freeze, the platform publishes a SHA-256 commitment of its secret seed and pins a future TRON block as the randomness beacon. 5. Live draw — the beacon block's hash and the committed seed together pick the winners, live on screen. 6. Pay on-chain — every prize is a real on-chain transaction, and fees route to their own wallets. 7. Verify — anyone can re-check the whole draw on a public verification page with an open-source checker and follow every transaction on TronScan.",
+      "hint": "drag to explore",
+      "edgeHit": "target hit · time up",
+      "edgeMissed": "target missed",
+      "createTitle": "Create & publish",
+      "createSub": "your lottery gets its own wallet",
+      "createDesc": "Set ticket price in USD, prizes and draw time. On publish, a fresh, isolated on-chain wallet is minted just for this lottery.",
+      "createChips": [
+        "USD ticket price",
+        "BIP-39 key"
+      ],
+      "sellTitle": "Sell tickets",
+      "sellSub": "buyers pay in native TRX",
+      "sellDesc": "Share your link. Each ticket is a real TRX transfer straight into the lottery's wallet, priced in USD, converted at the live oracle rate. The pool climbs on-chain in real time.",
+      "sellChips": [
+        "USD→TRX @ live rate",
+        "atomic reserve"
+      ],
+      "closeTitle": "Close",
+      "closeSub": "time ends, or target hit",
+      "closeDesc": "A lottery ends at its deadline — or the instant a target-based pool reaches its goal. Two outcomes branch from here.",
+      "closeChips": [
+        "time-based",
+        "target-based"
+      ],
+      "sealTitle": "Seal & commit",
+      "sealSub": "entrants and seed locked",
+      "sealDesc": "Entries freeze. The platform publishes SHA-256(secret seed) as a commitment before the outcome exists, pins a future TRON block as the randomness beacon, and snapshots the exact draw settings. A ≥5-minute countdown starts.",
+      "sealChips": [
+        "SHA-256 commit",
+        "TRON beacon",
+        "snapshot"
+      ],
+      "drawTitle": "Live draw",
+      "drawSub": "a future block seeds it",
+      "drawDesc": "At draw time the beacon block's hash is revealed and hashed with the committed seed to seed the winners — sampled live, on screen. Neither the platform (committed first) nor a block producer (never sees the seed) can steer it.",
+      "drawChips": [
+        "master seed",
+        "one prize / user"
+      ],
+      "payTitle": "Pay on-chain",
+      "paySub": "prizes hit winners' wallets",
+      "payDesc": "Prizes are paid from the lottery's wallet to the winners — each a real on-chain transaction. Platform and creator fees route to their own wallets.",
+      "payChips": [
+        "real tx_hash",
+        "fees routed"
+      ],
+      "verifyTitle": "Verify",
+      "verifySub": "anyone can re-check it",
+      "verifyDesc": "Every completed draw has a public verification page. Anyone recomputes the result with an open-source, dependency-free checker — no login — and follows every transaction on TronScan.",
+      "verifyChips": [
+        "public /verify",
+        "open-source JS",
+        "TronScan"
+      ],
+      "refundTitle": "Auto-refund",
+      "refundSub": "every ticket returned",
+      "refundDesc": "If a target isn't met by the deadline, an automated, reconcile-safe engine refunds every buyer from the lottery's own wallet. The host cannot keep under-target funds.",
+      "refundChips": [
+        "all-or-nothing",
+        "same wallet"
+      ],
+      "sealNotes": [
+        "commit = SHA-256(server seed)",
+        "beacon = future TRON block, unknowable at seal"
+      ],
+      "drawNotes": [
+        "seed = SHA-256(seed ‖ block ‖ entrants)",
+        "weighted · no replacement · 1 prize per user"
+      ]
     },
     "features": {
       "tag": "플랫폼 기능",
