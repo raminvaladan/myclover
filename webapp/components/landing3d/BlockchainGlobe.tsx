@@ -124,6 +124,22 @@ function buildWorld(quality: Quality): World {
   const tmpB = new THREE.Vector3()
   const tmpC = new THREE.Vector3()
 
+  // Facing factor of a spin-local point toward the camera (view-space z of its
+  // rotated direction). The dot shader fades the back hemisphere on the GPU;
+  // chain/arc/ring geometry is painted on the CPU, so without this their back-side
+  // segments shine straight through the transparent point-sphere and read as
+  // random criss-crossing lines over the globe's face.
+  let spinCos = 1
+  let spinSin = 0
+  const facingOf = (x: number, y: number, z: number) => {
+    const len = Math.sqrt(x * x + y * y + z * z) || 1
+    return (-x * spinSin + z * spinCos) / len
+  }
+  const refreshSpinTrig = () => {
+    spinCos = Math.cos(spin.rotation.y)
+    spinSin = Math.sin(spin.rotation.y)
+  }
+
   // ── ambient point-sphere ──
   const N_AMB = quality === 'high' ? 4200 : 2200
   const ambPos = fibonacciSphere(N_AMB, 1)
@@ -249,11 +265,13 @@ function buildWorld(quality: Quality): World {
       const dm = (((head - l) % N_LINK) + N_LINK) % N_LINK // distance behind the head, wrapped
       const glow = Math.exp(-dm * 0.5)
       const reveal = dm < 1 ? dm : 1 // the newest link draws in progressively
-      const base = 0.13
+      const base = 0.1
       for (let v = 0; v < vertsPerLink; v++) {
         const vi = l * vertsPerLink + v
         const on = chT[vi] <= reveal ? 1 : 0
-        const inten = (base + 1.05 * glow) * on
+        const facing = facingOf(chPos[vi * 3], chPos[vi * 3 + 1], chPos[vi * 3 + 2])
+        const fade = 0.03 + 0.97 * THREE.MathUtils.smoothstep(facing, -0.15, 0.55)
+        const inten = (base + 1.2 * glow) * on * fade
         cTmp.copy(C_EMERALD_DEEP).lerp(C_EMERALD_PALE, Math.min(1, glow * 1.3))
         chCol[vi * 3] = cTmp.r * inten
         chCol[vi * 3 + 1] = cTmp.g * inten
@@ -291,6 +309,7 @@ function buildWorld(quality: Quality): World {
   }
   const zAxis = new THREE.Vector3(0, 0, 1)
   const spawnRing = (p: THREE.Vector3, gold: boolean) => {
+    if (facingOf(p.x, p.y, p.z) < 0.3) return // only pulse on the visible face
     const r = rings.find(x => !x.active)
     if (!r) return
     r.active = true
@@ -398,7 +417,9 @@ function buildWorld(quality: Quality): World {
       let inten = 0
       if (tj <= a.t) {
         const trail = THREE.MathUtils.smoothstep(tj, Math.max(0, a.t - 0.3), a.t)
-        inten = (0.05 + 0.85 * trail * trail) * dim
+        const facing = facingOf(a.pos[j * 3], a.pos[j * 3 + 1], a.pos[j * 3 + 2])
+        const fade = 0.03 + 0.97 * THREE.MathUtils.smoothstep(facing, -0.15, 0.5)
+        inten = (0.05 + 0.85 * trail * trail) * dim * fade
       }
       cTmp.copy(C_GOLD_DEEP).lerp(C_PACKET, Math.min(1, inten * 1.2))
       a.col[j * 3] = cTmp.r * inten
@@ -416,7 +437,10 @@ function buildWorld(quality: Quality): World {
       THREE.MathUtils.lerp(a.pos[j0 * 3 + 1], a.pos[j1 * 3 + 1], ft),
       THREE.MathUtils.lerp(a.pos[j0 * 3 + 2], a.pos[j1 * 3 + 2], ft),
     )
-    ;(a.packet.material as THREE.MeshBasicMaterial).opacity = a.state === 'run' ? 1 : Math.max(0, 1 - a.fade * 2)
+    const pFacing = facingOf(a.packet.position.x, a.packet.position.y, a.packet.position.z)
+    const pFade = 0.05 + 0.95 * THREE.MathUtils.smoothstep(pFacing, -0.15, 0.5)
+    ;(a.packet.material as THREE.MeshBasicMaterial).opacity =
+      (a.state === 'run' ? 1 : Math.max(0, 1 - a.fade * 2)) * pFade
   }
 
   // ── atmosphere: fresnel rim glow, emerald below → a whisper of gold above ──
@@ -467,6 +491,7 @@ function buildWorld(quality: Quality): World {
   const update = (dt: number, elapsed: number) => {
     elapsedRef = elapsed
     for (const m of materials) m.uniforms.uTime.value = elapsed
+    refreshSpinTrig()
 
     // chain extends: a new block links in every ~3.5s
     const prevHead = head
@@ -546,8 +571,9 @@ function buildWorld(quality: Quality): World {
   const setStatic = () => {
     for (const m of materials) m.uniforms.uTime.value = 0
     head = N_LINK * 0.75
-    paintChain()
     spin.rotation.y = 0.65
+    refreshSpinTrig()
+    paintChain()
     for (const a of arcs) {
       a.line.visible = false
       a.packet.visible = false
