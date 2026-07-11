@@ -224,62 +224,12 @@ function buildWorld(quality: Quality): World {
   spin.add(bright)
   disposables.push(brGeo, brMat)
 
-  // ── the chain: line segments linking consecutive block nodes ──
-  const SEG = 12 // samples per link
+  // ── the "minting" pulse ──
+  // No drawn chain lines: persistent lines between dots read as glitches over the
+  // point-sphere (user feedback, twice). The blockchain narrative is carried by a
+  // pulse hopping block-to-block along the spiral (sequential node flares + rings).
   const N_LINK = N_BLOCK - 1
-  const vertsPerLink = (SEG - 1) * 2
-  const chPos = new Float32Array(N_LINK * vertsPerLink * 3)
-  const chCol = new Float32Array(N_LINK * vertsPerLink * 3)
-  const chT = new Float32Array(N_LINK * vertsPerLink) // 0..1 along its link
-  let w = 0
-  for (let l = 0; l < N_LINK; l++) {
-    for (let s = 0; s < SEG - 1; s++) {
-      for (const st of [s / (SEG - 1), (s + 1) / (SEG - 1)]) {
-        slerpLift(blockPos[l], blockPos[l + 1], st, 0.018, tmpA)
-        chPos[w * 3] = tmpA.x
-        chPos[w * 3 + 1] = tmpA.y
-        chPos[w * 3 + 2] = tmpA.z
-        chT[w] = st
-        w++
-      }
-    }
-  }
-  const chGeo = new THREE.BufferGeometry()
-  chGeo.setAttribute('position', new THREE.BufferAttribute(chPos, 3))
-  const chColAttr = new THREE.BufferAttribute(chCol, 3)
-  chGeo.setAttribute('color', chColAttr)
-  const chMat = new THREE.LineBasicMaterial({
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  })
-  const chain = new THREE.LineSegments(chGeo, chMat)
-  spin.add(chain)
-  disposables.push(chGeo, chMat)
-
-  let head = 2 // link index the chain has extended to (starts a little in)
-
-  const paintChain = () => {
-    for (let l = 0; l < N_LINK; l++) {
-      const dm = (((head - l) % N_LINK) + N_LINK) % N_LINK // distance behind the head, wrapped
-      const glow = Math.exp(-dm * 0.5)
-      const reveal = dm < 1 ? dm : 1 // the newest link draws in progressively
-      const base = 0.1
-      for (let v = 0; v < vertsPerLink; v++) {
-        const vi = l * vertsPerLink + v
-        const on = chT[vi] <= reveal ? 1 : 0
-        const facing = facingOf(chPos[vi * 3], chPos[vi * 3 + 1], chPos[vi * 3 + 2])
-        const fade = 0.03 + 0.97 * THREE.MathUtils.smoothstep(facing, -0.15, 0.55)
-        const inten = (base + 1.2 * glow) * on * fade
-        cTmp.copy(C_EMERALD_DEEP).lerp(C_EMERALD_PALE, Math.min(1, glow * 1.3))
-        chCol[vi * 3] = cTmp.r * inten
-        chCol[vi * 3 + 1] = cTmp.g * inten
-        chCol[vi * 3 + 2] = cTmp.b * inten
-      }
-    }
-    chColAttr.needsUpdate = true
-  }
+  let head = 2 // block index the pulse has reached
 
   // ── beacon rings (expanding pulses at nodes) ──
   const N_RING = 5
@@ -416,10 +366,12 @@ function buildWorld(quality: Quality): World {
       const tj = j / (ARC_PTS - 1)
       let inten = 0
       if (tj <= a.t) {
-        const trail = THREE.MathUtils.smoothstep(tj, Math.max(0, a.t - 0.3), a.t)
+        // short comet tail only — no base intensity, so the passed part of the
+        // path evaporates and the packet never leaves a line behind
+        const trail = THREE.MathUtils.smoothstep(tj, Math.max(0, a.t - 0.13), a.t)
         const facing = facingOf(a.pos[j * 3], a.pos[j * 3 + 1], a.pos[j * 3 + 2])
         const fade = 0.03 + 0.97 * THREE.MathUtils.smoothstep(facing, -0.15, 0.5)
-        inten = (0.05 + 0.85 * trail * trail) * dim * fade
+        inten = 0.9 * trail * trail * trail * dim * fade
       }
       cTmp.copy(C_GOLD_DEEP).lerp(C_PACKET, Math.min(1, inten * 1.2))
       a.col[j * 3] = cTmp.r * inten
@@ -502,7 +454,6 @@ function buildWorld(quality: Quality): World {
       flare[nodeIdx] = 1 // "block mined / draw sealed" flare
       if (Math.random() < 0.5) spawnRing(blockPos[nodeIdx], false)
     }
-    paintChain()
 
     // node flares decay; rewrite the (small) bright-node attribute buffers
     for (let i = 0; i < N_BRIGHT; i++) {
@@ -551,7 +502,7 @@ function buildWorld(quality: Quality): World {
           a.fade = 0
         }
       } else {
-        a.fade += dt / 0.7
+        a.fade += dt / 0.35
         if (a.fade >= 1) {
           a.state = 'idle'
           a.cooldown = 0.5 + Math.random() * 1.6
@@ -573,7 +524,6 @@ function buildWorld(quality: Quality): World {
     head = N_LINK * 0.75
     spin.rotation.y = 0.65
     refreshSpinTrig()
-    paintChain()
     for (const a of arcs) {
       a.line.visible = false
       a.packet.visible = false
@@ -805,7 +755,11 @@ export default function BlockchainGlobe({ reduced, onFail }: BlockchainGlobeProp
       // fov stretches a sphere into an ellipse once the scroll choreography parks it
       // off the view axis. At 26° the off-axis distortion is imperceptible (<5%).
       camera={{ fov: 26, near: 0.1, far: 60, position: [0, 0, 6.9] }}
-      gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
+      // Opaque canvas + in-scene background: with a transparent canvas the additive
+      // geometry writes alpha=1 into the framebuffer, so zero-intensity segments
+      // (arc paths, glow shells) composite as opaque-black strokes over the page's
+      // CSS gradient — visible as dark curves around the globe.
+      gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', e => {
           e.preventDefault()
@@ -816,6 +770,7 @@ export default function BlockchainGlobe({ reduced, onFail }: BlockchainGlobeProp
       aria-hidden
     >
       <PerformanceMonitor onDecline={() => setQuality('low')}>
+        <color attach="background" args={['#06110D']} />
         <Stars quality={quality} />
         <GlobeRig reduced={reduced} quality={quality} />
         {quality === 'high' && !reduced && (
