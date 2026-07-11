@@ -15,20 +15,23 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
+import { createClient } from '@/lib/supabase/client'
 import type { Landing3DCopy } from './copy'
 
 const BlockchainGlobe = dynamic(() => import('./BlockchainGlobe'), { ssr: false, loading: () => null })
 
-// ─── rich text: render next-intl-style <em>/<b> tags from copy strings ──────
+// ─── rich text: render next-intl-style <em>/<b>/<br></br> tags from copy ────
 function renderRich(str: string): React.ReactNode[] {
   const out: React.ReactNode[] = []
-  const re = /<(em|b)>(.*?)<\/\1>/g
+  const re = /<(em|b|br)>(.*?)<\/\1>/g
   let last = 0
   let m: RegExpExecArray | null
   let k = 0
   while ((m = re.exec(str)) !== null) {
     if (m.index > last) out.push(str.slice(last, m.index))
-    out.push(m[1] === 'em' ? <em key={k++}>{m[2]}</em> : <strong key={k++}>{m[2]}</strong>)
+    if (m[1] === 'em') out.push(<em key={k++}>{m[2]}</em>)
+    else if (m[1] === 'b') out.push(<strong key={k++}>{m[2]}</strong>)
+    else out.push(<br key={k++} />)
     last = m.index + m[0].length
   }
   if (last < str.length) out.push(str.slice(last))
@@ -76,8 +79,20 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
   const [stats, setStats] = useState<Stats | null>(null)
   const [reduced, setReduced] = useState(false)
   const [webgl, setWebgl] = useState<boolean | null>(null)
+  const [authed, setAuthed] = useState(false)
 
   const marqueeItems = useMemo(() => [...t.marquee, ...t.marquee], [t.marquee])
+
+  // auth-aware nav/CTA targets (same behaviour as the previous landing)
+  useEffect(() => {
+    let active = true
+    createClient().auth.getUser().then(({ data }) => { if (active) setAuthed(!!data.user) }).catch(() => {})
+    return () => { active = false }
+  }, [])
+  const accountLink = authed
+    ? { href: '/dashboard', label: t.nav.dashboard }
+    : { href: '/login', label: t.nav.signIn }
+  const createHref = authed ? '/create' : '/register'
 
   // feature-detect WebGL once, client-side (page must degrade gracefully without it)
   useEffect(() => {
@@ -193,8 +208,8 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href="#how">{t.nav.howItWorks}</a></li>
           <li><a href="#features">{t.nav.features}</a></li>
           <li><a href="#numbers">{t.nav.stats}</a></li>
-          <li><a href="/login">{t.nav.signIn}</a></li>
-          <li><a href="/register" className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
+          <li><a href={accountLink.href}>{accountLink.label}</a></li>
+          <li><a href={createHref} className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
         </ul>
       </nav>
 
@@ -210,7 +225,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
             </h1>
             <p className="l3-hero-sub">{renderRich(t.hero.sub)}</p>
             <div className="l3-hero-actions">
-              <a href="/register" className="l3-btn-fill mag">{t.hero.ctaPrimary} <IconArrow /></a>
+              <a href={createHref} className="l3-btn-fill mag">{authed ? t.hero.ctaPrimaryAuthed : t.hero.ctaPrimary} <IconArrow /></a>
               <a href="#how" className="l3-btn-text"><span className="l3-btn-circle"><IconSmallArrow /></span>{t.hero.ctaSecondary}</a>
             </div>
             <div className="l3-hero-stats">
@@ -315,12 +330,12 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
                   {t.app.checklist.map((c, i) => <li key={i}><span className="l3-check"><IconCheck /></span>{c}</li>)}
                 </ul>
                 <div className="l3-stores">
-                  <span className="l3-store" aria-disabled="true">
+                  <span className="l3-store" aria-disabled="true" aria-label={t.app.appStoreAria}>
                     <span className="l3-store-ico"><AppleLogo /></span>
                     <span className="l3-store-t"><small>{t.app.appStoreSmall}</small><strong>{t.app.appStoreName}</strong></span>
                     <span className="l3-soon">{t.app.soon}</span>
                   </span>
-                  <span className="l3-store" aria-disabled="true">
+                  <span className="l3-store" aria-disabled="true" aria-label={t.app.googleAria}>
                     <span className="l3-store-ico"><GooglePlayLogo /></span>
                     <span className="l3-store-t"><small>{t.app.googleSmall}</small><strong>{t.app.googleName}</strong></span>
                     <span className="l3-soon">{t.app.soon}</span>
@@ -346,7 +361,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
             <h2 className="rv">{renderRich(t.cta.heading)}</h2>
             <p className="rv d1">{t.cta.body}</p>
             <div className="rv d2">
-              <a href="/create" className="l3-btn-gold mag">{t.cta.button} <IconArrow /></a>
+              <a href={createHref} className="l3-btn-gold mag">{authed ? t.cta.buttonAuthed : t.cta.buttonGuest} <IconArrow /></a>
             </div>
           </div>
         </section>

@@ -78,40 +78,40 @@ body {
 
 /* The landing page sets its own Latin display fonts (Cormorant/DM Sans);
    force the script webfont across its whole subtree for non-Latin locales. */
-[lang="fa"] .lp,
-[lang="fa"] .lp *,
-[lang="ar"] .lp,
-[lang="ar"] .lp * {
+[lang="fa"] .l3,
+[lang="fa"] .l3 *,
+[lang="ar"] .l3,
+[lang="ar"] .l3 * {
   font-family: var(--font-vazir), 'Vazirmatn', Tahoma, sans-serif !important;
 }
-[lang="he"] .lp,
-[lang="he"] .lp * {
+[lang="he"] .l3,
+[lang="he"] .l3 * {
   font-family: var(--font-heebo), 'Heebo', Tahoma, sans-serif !important;
 }
-[lang="el"] .lp,
-[lang="el"] .lp * {
+[lang="el"] .l3,
+[lang="el"] .l3 * {
   font-family: var(--font-noto-greek), 'Noto Sans', Tahoma, sans-serif !important;
 }
-[lang="zh-CN"] .lp,
-[lang="zh-CN"] .lp *,
-[lang="zh-SG"] .lp,
-[lang="zh-SG"] .lp * {
+[lang="zh-CN"] .l3,
+[lang="zh-CN"] .l3 *,
+[lang="zh-SG"] .l3,
+[lang="zh-SG"] .l3 * {
   font-family: var(--font-noto-sc), 'Noto Sans SC', sans-serif !important;
 }
-[lang="ja"] .lp,
-[lang="ja"] .lp * {
+[lang="ja"] .l3,
+[lang="ja"] .l3 * {
   font-family: var(--font-noto-jp), 'Noto Sans JP', sans-serif !important;
 }
-[lang="ko"] .lp,
-[lang="ko"] .lp * {
+[lang="ko"] .l3,
+[lang="ko"] .l3 * {
   font-family: var(--font-noto-kr), 'Noto Sans KR', sans-serif !important;
 }
-[lang="th"] .lp,
-[lang="th"] .lp * {
+[lang="th"] .l3,
+[lang="th"] .l3 * {
   font-family: var(--font-noto-thai), 'Noto Sans Thai', sans-serif !important;
 }
-[lang="hi"] .lp,
-[lang="hi"] .lp * {
+[lang="hi"] .l3,
+[lang="hi"] .l3 * {
   font-family: var(--font-noto-deva), 'Noto Sans Devanagari', sans-serif !important;
 }
 

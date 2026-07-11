@@ -207,6 +207,7 @@
     }
   },
   "landing": {
+    "srSummary": "MY CLOVER is the first user-hosted, crypto-native lottery platform. You host the lottery — not us. Launch your own on-chain lottery in minutes with a dedicated on-chain wallet; deposits and prizes settle instantly on the TRON blockchain in TRX. The decorative background shows an animated globe of glowing points linked by a blockchain of blocks and transaction arcs.",
     "nav": {
       "howItWorks": "So funktioniert's",
       "features": "Funktionen",
@@ -273,7 +274,7 @@
       "liveTitle": "Live & transparent",
       "liveBody": "Tickets, Teilnehmer und Gewinnpools werden in Echtzeit aktualisiert und on-chain tokenisiert. Jeder kann jede Zahl jederzeit überprüfen.",
       "proTitle": "Kostenlos starten, Pro zum Wachsen",
-      "proBody": "Hoste bis zu 5 Lotterien pro Monat kostenlos. Werde Pro für 20 $/Monat und betreibe unbegrenzt — nie ein Bankkonto erforderlich."
+      "proBody": "Host up to 5 lotteries a month for free. Go Pro and run unlimited — no bank account ever required."
     },
     "numbers": {
       "eyebrow": "Echte Zahlen — live aus der Blockchain",
