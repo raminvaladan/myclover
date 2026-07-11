@@ -207,7 +207,7 @@
     }
   },
   "landing": {
-    "srSummary": "MY CLOVER is the first user-hosted, crypto-native lottery platform. You host the lottery — not us. Launch your own on-chain lottery in minutes with a dedicated on-chain wallet; deposits and prizes settle instantly on the TRON blockchain in TRX. The decorative background shows an animated globe of glowing points linked by a blockchain of blocks and transaction arcs.",
+    "srSummary": "MY CLOVER is the first user-hosted, crypto-native lottery platform. Creators host the lotteries, not the platform. Each lottery gets its own dedicated on-chain wallet, and deposits and prizes settle on the TRON blockchain in TRX. The decorative background shows an animated globe of glowing points with a luminous blockchain winding around it.",
     "nav": {
       "howItWorks": "How It Works",
       "features": "Features",
@@ -233,9 +233,9 @@
       "tronTitle": "Built on TRON",
       "tronSub": "Every draw on-chain",
       "solTitle": "Solana",
-      "solSub": "Arriving in the coming weeks",
+      "solSub": "Next on the roadmap",
       "polTitle": "Polygon",
-      "polSub": "Right after Solana"
+      "polSub": "On the roadmap"
     },
     "marquee": [
       "User-Hosted",
@@ -253,7 +253,7 @@
       "tag": "How It Works",
       "heading": "Every draw,<br></br>end to <em>end on-chain</em>",
       "intro": "From publish to payout to public proof — here's exactly what happens when you run a lottery on MY CLOVER. No bank, no middleman, nothing hidden.",
-      "srFlow": "How a lottery works, end to end: 1. Create and publish — the lottery gets its own dedicated on-chain wallet. 2. Sell tickets — buyers pay in native TRX at the live USD rate, straight into that wallet. 3. Close — the lottery ends at its deadline or the moment its target is hit; if a target is missed, every ticket is automatically refunded from the lottery's own wallet. 4. Seal and commit — entries freeze, the platform publishes a SHA-256 commitment of its secret seed and pins a future TRON block as the randomness beacon. 5. Live draw — the beacon block's hash and the committed seed together pick the winners, live on screen. 6. Pay on-chain — every prize is a real on-chain transaction, and fees route to their own wallets. 7. Verify — anyone can re-check the whole draw on a public verification page with an open-source checker and follow every transaction on TronScan.",
+      "srFlow": "How a lottery works, end to end: 1. Create and publish — the lottery gets its own dedicated on-chain wallet. 2. Sell tickets — buyers pay in native TRX at the live USD rate, straight into that wallet. 3. Close — the lottery ends at its deadline or the moment its target is hit; if a target is missed, every ticket is automatically refunded from the lottery's own wallet. 4. Seal and commit — entries freeze, the platform publishes a SHA-256 commitment of its secret seed and pins a future TRON block as the randomness beacon. 5. Live draw — the beacon block's hash and the committed seed together pick the winners, live on screen. 6. Pay on-chain — every prize is a real on-chain transaction, and fees route to their own wallets. 7. Verify — anyone can re-check the whole draw on a public verification page with a checker that runs in their own browser, and follow every transaction on TronScan.",
       "hint": "drag to explore",
       "edgeHit": "target hit · time up",
       "edgeMissed": "target missed",
@@ -302,10 +302,10 @@
       ],
       "verifyTitle": "Verify",
       "verifySub": "anyone can re-check it",
-      "verifyDesc": "Every completed draw has a public verification page. Anyone recomputes the result with an open-source, dependency-free checker — no login — and follows every transaction on TronScan.",
+      "verifyDesc": "Every completed draw has a public verification page. Anyone recomputes the result with a dependency-free checker that runs in their own browser — no login — and follows every transaction on TronScan.",
       "verifyChips": [
         "public /verify",
-        "open-source JS",
+        "runs in-browser",
         "TronScan"
       ],
       "refundTitle": "Auto-refund",
@@ -351,16 +351,16 @@
       "tag": "Why MY CLOVER",
       "heading": "A <em>first</em> of its kind",
       "peopleTitle": "The people host — not us",
-      "peopleBody": "MY CLOVER is the first platform where the community runs the lotteries. You launch them, you set the rules, you keep the rewards. We never operate a single draw — we just secure the rails.",
+      "peopleBody": "MY CLOVER is the first platform where the community — not the house — runs the lotteries. Creators launch them, set the rules, and keep the rewards; we never operate a single draw, we just secure the rails.",
       "cryptoTitle": "Crypto-native, bank-free",
       "cryptoBody": "The first lottery platform built entirely on crypto. Every deposit and payout settles instantly on-chain in the network's native coin. No bank account, no borders — anyone, anywhere can earn.",
       "transparentTitle": "Transparent by default",
-      "transparentBody": "Tickets, prize pools, and payouts are fully tokenized and verifiable on-chain. Nothing is pooled in the dark. Transparency isn't a promise here — it's written into every transaction."
+      "transparentBody": "Tickets, prize pools, and payouts are backed by real on-chain transactions and verifiable by anyone. Nothing is pooled in the dark. Transparency isn't a promise here — it's written into every transaction."
     },
     "networks": {
       "eyebrow": "Multi-chain",
-      "heading": "One platform, <em>seven chains</em>",
-      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. Six more chains are already built into the platform and will light up one by one, starting with Solana, then Polygon. Whichever network feels like home, your lottery works the same way: one wallet, instant payouts, everything out in the open.",
+      "heading": "One platform, <em>built for more chains</em>",
+      "intro": "MY CLOVER runs on TRON today — every ticket and every prize settles there, live, right now. More networks are on the roadmap, with Solana and Polygon next. Whichever network you use, your lottery works the same way: one wallet, on-chain payouts, everything out in the open.",
       "live": "Live now",
       "soon": "Coming soon"
     },
