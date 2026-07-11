@@ -221,7 +221,7 @@
       "title1": "Host to earn.",
       "title2": "Play to win.",
       "title3": "Build fortune.",
-      "sub": "MY CLOVER is the first all-in-one platform for on-chain lotteries. Launch your own in minutes and <b>earn</b> as tickets sell — or join anyone else's in seconds and <b>test your luck</b>. Every entry and prize settles instantly on-chain — no bank, no middleman, just verifiable transparency.",
+      "sub": "MY CLOVER is the first all-in-one platform for on-chain lotteries. Become a creator to host your own and <b>earn</b> as tickets sell — or simply join anyone else's in seconds and <b>test your luck</b>. Every entry and prize settles on-chain — no bank, no middleman, just verifiable transparency.",
       "ctaCreate": "Create a Lottery",
       "ctaStartFree": "Start for Free",
       "howItWorks": "How it works",
@@ -382,10 +382,10 @@
       "note": "iOS & Android · launching soon — download links land right here."
     },
     "cta": {
-      "heading": "Be one of the <em>first</em><br></br>to host your own lottery",
-      "body": "MY CLOVER puts the lottery in your hands — fully on-chain, fully yours. Start free; no bank account and no blockchain expertise required.",
+      "heading": "Turn your following<br></br>into <em>your own lottery</em>",
+      "body": "Hosting is for creators — and becoming one is free. Run a page or channel with 50,000+ followers? Apply, get approved, and host your own lotteries to earn. Not there yet? Get invited by an established creator. No bank account and no blockchain expertise required.",
       "createAuthed": "Create a Lottery",
-      "createGuest": "Create Your First Lottery"
+      "createGuest": "Become a Creator"
     },
     "footer": {
       "features": "Features",
