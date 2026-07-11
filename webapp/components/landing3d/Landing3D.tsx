@@ -424,8 +424,8 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href="#how">{t.footer.howItWorks}</a></li>
           <li><a href="#numbers">{t.footer.stats}</a></li>
           <li><a href="#app">{t.footer.getApp}</a></li>
-          <li><a href="#">{t.footer.terms}</a></li>
-          <li><a href="#">{t.footer.privacy}</a></li>
+          <li><a href="/terms">{t.footer.terms}</a></li>
+          <li><a href="/privacy">{t.footer.privacy}</a></li>
         </ul>
         <p className="l3-copy mono">{t.footer.copy}</p>
       </footer>
