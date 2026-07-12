@@ -357,6 +357,110 @@ public sealed class DrawService(
         return new { lottery_id = lotteryId, pending = pending.Count, paid, results };
     }
 
+    /// <summary>
+    /// Retry a lottery's PENDING FEE claims — a platform or creator fee whose on-chain transfer failed
+    /// during the draw (recorded as a pending <c>fee_claims</c> row instead of being stranded in the
+    /// lottery wallet). Driven by the <c>LotteryDrawScheduler</c> tick and the admin retry-payouts button.
+    /// Mirrors <see cref="RetryPendingPayoutsAsync"/>: atomically flip each row pending→claiming (so a
+    /// concurrent retry can't double-pay), re-resolve the recipient wallet fresh (the ACTIVE platform_fee
+    /// treasury wallet / the creator's current wallet on the lottery's network — a wallet rotation between
+    /// draw and retry can't misdirect funds), then pay via <see cref="PayRecipientAsync"/> — whose
+    /// transactions-row idempotency gate is the real at-most-once guarantee (a completed fee tx ⇒
+    /// already_paid, never a second send). Success → the row is marked paid and the lottery wallet drains
+    /// toward ~0; a still-missing wallet or a transient failure releases the row back to pending.
+    /// </summary>
+    public async Task<object> RetryPendingFeePayoutsAsync(string lotteryId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var lot = await conn.QuerySingleOrDefaultAsync<(string Title, Guid? WalletId, string? WalletAddr, string Network, string Token)?>(new CommandDefinition(
+            "select title as Title, lottery_wallet_id as WalletId, lottery_wallet_address as WalletAddr, network as Network, token as Token from lotteries where id = @id::uuid",
+            new { id = lotteryId }, cancellationToken: ct));
+        if (lot is null) throw new NotFoundException("Lottery not found");
+        if (lot.Value.WalletId is null || string.IsNullOrEmpty(lot.Value.WalletAddr))
+            throw new BadRequestException("Lottery wallet not configured");
+
+        var pending = (await conn.QueryAsync<(Guid Id, string FeeType, Guid RecipientUserId, long Amount)>(new CommandDefinition(
+            "select id, fee_type, recipient_user_id, amount from fee_claims where lottery_id = @id::uuid and status = 'pending' order by amount desc",
+            new { id = lotteryId }, cancellationToken: ct))).ToList();
+
+        var lotteryWalletId = lot.Value.WalletId!.Value.ToString();
+        var results = new List<object>();
+        var paid = 0;
+        foreach (var claim in pending)
+        {
+            // Atomic pending→claiming so a concurrent retry / the admin button can't also send this fee.
+            var won = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+                "update fee_claims set status = 'claiming', updated_at = now() where id = @cid and status = 'pending' returning id",
+                new { cid = claim.Id }, cancellationToken: ct));
+            if (won is null) { results.Add(new { claim_id = claim.Id, status = "skipped", reason = "already being claimed" }); continue; }
+
+            async Task ReleaseAsync(string err) => await conn.ExecuteAsync(new CommandDefinition(
+                "update fee_claims set status = 'pending', attempts = attempts + 1, last_error = @e, updated_at = now() where id = @cid",
+                new { cid = claim.Id, e = Trunc(err) }, cancellationToken: ct));
+
+            // Re-resolve the recipient wallet fresh: platform fee → the active platform_fee treasury wallet
+            // on the network; creator fee → the creator's current active wallet on the network.
+            string recipientUserId, recipientWalletId, recipientAddress;
+            if (claim.FeeType == "platform_fee")
+            {
+                var rec = await ResolvePlatformFeeRecipientAsync(conn, lot.Value.Network, ct);
+                if (rec is null)
+                {
+                    await ReleaseAsync("no active platform_fee wallet on this network");
+                    results.Add(new { claim_id = claim.Id, fee_type = claim.FeeType, status = "pending", reason = "no active platform_fee wallet yet" });
+                    continue;
+                }
+                recipientUserId = SystemUserId; recipientWalletId = rec.Value.WalletId; recipientAddress = rec.Value.Address;
+            }
+            else
+            {
+                var cw = await conn.QuerySingleOrDefaultAsync<(Guid Id, string DepositAddress)?>(new CommandDefinition(
+                    "select id, deposit_address from wallets where user_id = @uid::uuid and network = @net and is_active = true",
+                    new { uid = claim.RecipientUserId.ToString(), net = lot.Value.Network }, cancellationToken: ct));
+                if (cw is null)
+                {
+                    await ReleaseAsync("recipient has no wallet on this network yet");
+                    results.Add(new { claim_id = claim.Id, fee_type = claim.FeeType, status = "pending", reason = "recipient has no wallet on this network yet" });
+                    continue;
+                }
+                recipientUserId = claim.RecipientUserId.ToString(); recipientWalletId = cw.Value.Id.ToString(); recipientAddress = cw.Value.DepositAddress;
+            }
+
+            try
+            {
+                var label = claim.FeeType == "platform_fee" ? "Platform fee" : "Creator fee";
+                var r = await PayRecipientAsync(conn, new PayOpts(
+                    UserId: recipientUserId, WalletId: recipientWalletId, WalletAddress: recipientAddress,
+                    PrizeSun: claim.Amount, TxType: claim.FeeType,
+                    Note: $"{label} retry — {lot.Value.Title}",
+                    LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lot.Value.WalletAddr!,
+                    Network: lot.Value.Network, Token: lot.Value.Token), ct);
+
+                // paid or already_paid — the money has moved (or a prior attempt moved it) → finalize; from
+                // here we never release (PayRecipientAsync's gate makes a re-claim a no-op, not a double-pay).
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update fee_claims set status = 'paid', tx_hash = coalesce(@tx, tx_hash), updated_at = now() where id = @cid",
+                    new { cid = claim.Id, tx = r.TxHash }, cancellationToken: ct));
+                if (claim.FeeType == "creator_fee")
+                    await notifications.NotifyCreatorEarningsAsync(recipientUserId, lot.Value.Title, lotteryId, claim.Amount / 1e6, lot.Value.Token, ct);
+                paid++;
+                results.Add(new { claim_id = claim.Id, fee_type = claim.FeeType, status = r.Status, tx_hash = r.TxHash, fee_native = claim.Amount / 1e6 });
+                await Task.Delay(2000, ct); // pace successive on-chain transfers from the lottery wallet
+            }
+            catch (Exception e)
+            {
+                await ReleaseAsync(e.Message);
+                logger.LogError("Fee retry for claim {Cid} ({FeeType}) failed: {Message}", claim.Id, claim.FeeType, e.Message);
+                results.Add(new { claim_id = claim.Id, fee_type = claim.FeeType, status = "failed", reason = e.Message });
+            }
+        }
+
+        if (pending.Count > 0)
+            logger.LogInformation("Fee retry for {Id}: {Paid}/{Total} paid", lotteryId, paid, pending.Count);
+        return new { lottery_id = lotteryId, pending = pending.Count, paid, results };
+    }
+
     private async Task<bool> ClaimForDrawAsync(string lotteryId, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
@@ -609,30 +713,30 @@ public sealed class DrawService(
             }
         }
 
-        // ── platform fee ── (skip if no fee wallet on this network — e.g. an EVM chain not yet funded)
+        // ── platform fee ── (pending+retry safety net, same as prizes: a transient on-chain failure is
+        // retried in-flight, then recorded as a pending fee_claim rather than stranding the fee in the
+        // lottery wallet — the bug that stranded the Hermes-1 creator fee)
         if (!string.IsNullOrEmpty(feeWalletAddress))
         {
-            try
-            {
-                var pfWalletId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
-                    "select id from wallets where deposit_address = @addr", new { addr = feeWalletAddress }, cancellationToken: ct));
-                await PayRecipientAsync(conn, new PayOpts(
-                    UserId: SystemUserId, WalletId: pfWalletId?.ToString() ?? feeWalletId!, WalletAddress: feeWalletAddress,
-                    PrizeSun: platformFeeSun, TxType: "platform_fee",
-                    Note: $"Platform fee ({lottery.PlatformFeePercent}%) — {lottery.Title}",
-                    LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
-                    Network: lottery.Network, Token: lottery.Token), ct);
-                logger.LogInformation("Platform fee: {Amount} {Symbol} ✓", platformFeeSun / 1e6, lottery.Token);
-            }
-            catch (Exception e) { logger.LogError("Platform fee failed: {Message}", e.Message); }
+            var pfWalletId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+                "select id from wallets where deposit_address = @addr", new { addr = feeWalletAddress }, cancellationToken: ct));
+            await PayFeeWithRetryAsync(conn, new PayOpts(
+                UserId: SystemUserId, WalletId: pfWalletId?.ToString() ?? feeWalletId!, WalletAddress: feeWalletAddress,
+                PrizeSun: platformFeeSun, TxType: "platform_fee",
+                Note: $"Platform fee ({lottery.PlatformFeePercent}%) — {lottery.Title}",
+                LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
+                Network: lottery.Network, Token: lottery.Token),
+                "platform_fee", SystemUserId, lottery.Title, ct);
         }
         else
         {
-            logger.LogWarning("Platform fee skipped — no active platform_fee wallet on {Network}", lottery.Network);
+            // No active platform_fee wallet on this chain yet → record pending so it's paid once one exists
+            // (rather than dropping the fee), and the residual sweep leaves it reserved.
+            logger.LogWarning("Platform fee — no active platform_fee wallet on {Network}; recording pending fee claim", lottery.Network);
+            await RecordUnpaidFeeAsync(conn, lotteryId, lottery.Title, "platform_fee", SystemUserId, platformFeeSun, lottery.Network, lottery.Token, "no active platform_fee wallet on this network", ct);
         }
 
-        // ── creator fee ──
-        try
+        // ── creator fee ── (same pending+retry safety net)
         {
             // Creator fee → the creator's wallet ON THE LOTTERY'S NETWORK (multi-chain: one wallet per
             // network; an unscoped QuerySingleOrDefault THROWS for a creator with wallets on several chains).
@@ -641,17 +745,24 @@ public sealed class DrawService(
                 new { uid = lottery.CreatorId.ToString(), net = lottery.Network }, cancellationToken: ct));
             if (cw is not null)
             {
-                await PayRecipientAsync(conn, new PayOpts(
+                var paid = await PayFeeWithRetryAsync(conn, new PayOpts(
                     UserId: lottery.CreatorId.ToString(), WalletId: cw.Value.Id.ToString(), WalletAddress: cw.Value.DepositAddress,
                     PrizeSun: creatorFeeSun, TxType: "creator_fee",
                     Note: $"Creator fee ({lottery.CreatorFeePercent}%) — {lottery.Title}",
                     LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
-                    Network: lottery.Network, Token: lottery.Token), ct);
-                logger.LogInformation("Creator fee: {Amount} {Symbol} ✓", creatorFeeSun / 1e6, lottery.Token);
-                await notifications.NotifyCreatorEarningsAsync(lottery.CreatorId.ToString(), lottery.Title, lotteryId, creatorFeeSun / 1e6, lottery.Token, ct);
+                    Network: lottery.Network, Token: lottery.Token),
+                    "creator_fee", lottery.CreatorId.ToString(), lottery.Title, ct);
+                if (paid)
+                    await notifications.NotifyCreatorEarningsAsync(lottery.CreatorId.ToString(), lottery.Title, lotteryId, creatorFeeSun / 1e6, lottery.Token, ct);
+            }
+            else
+            {
+                // Creator has no wallet on this chain yet → record pending (paid on retry once they have one)
+                // instead of silently no-op'ing, the pre-fix behaviour that stranded the fee in the wallet.
+                logger.LogWarning("Creator fee — creator {Uid} has no wallet on {Network}; recording pending fee claim", lottery.CreatorId, lottery.Network);
+                await RecordUnpaidFeeAsync(conn, lotteryId, lottery.Title, "creator_fee", lottery.CreatorId.ToString(), creatorFeeSun, lottery.Network, lottery.Token, "creator has no wallet on this network yet", ct);
             }
         }
-        catch (Exception e) { logger.LogError("Creator fee failed: {Message}", e.Message); }
 
         // ── sweep the residual gas-reserve buffer back to the platform treasury ──
         // Native-coin-only withholds a fixed fee-reserve per payout (ChainGas.NativeFeeReserveSmallest) to
@@ -903,6 +1014,98 @@ public sealed class DrawService(
             }, ct);
         }
     }
+
+    // Pay a platform/creator FEE with a short in-flight retry, so the transient wallet-service/TronGrid
+    // hiccup that stranded the Hermes-1 creator fee (a "missing txID" rate-limit at tx-creation — pre-
+    // broadcast, so re-sending is safe) self-heals WITHIN the draw and the lottery wallet still drains to
+    // ~0. Each attempt re-runs PayRecipientAsync's idempotency gate (a completed fee tx ⇒ already_paid), so
+    // a retry never books a fee twice. On exhaustion the fee is recorded as a pending fee_claim (drained
+    // later by RetryPendingFeePayoutsAsync) rather than logged-and-forgotten. Returns true iff it was paid.
+    private async Task<bool> PayFeeWithRetryAsync(NpgsqlConnection conn, PayOpts o, string feeType,
+        string recipientUserId, string lotteryTitle, CancellationToken ct)
+    {
+        const int maxAttempts = 3;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                var r = await PayRecipientAsync(conn, o, ct);
+                logger.LogInformation("{FeeType}: {Status} — {Amount} {Symbol} ✓ (attempt {Attempt})", feeType, r.Status, o.PrizeSun / 1e6, o.Token, attempt);
+                return true; // paid / already_paid
+            }
+            catch (Exception e) when (attempt < maxAttempts)
+            {
+                logger.LogWarning("{FeeType} attempt {Attempt}/{Max} failed: {Message} — retrying", feeType, attempt, maxAttempts, e.Message);
+                await Task.Delay(2500, ct);
+            }
+            catch (Exception e)
+            {
+                logger.LogError("{FeeType} failed after {Max} attempts: {Message} — recording pending fee claim", feeType, maxAttempts, e.Message);
+                await RecordUnpaidFeeAsync(conn, o.LotteryId, lotteryTitle, feeType, recipientUserId, o.PrizeSun, o.Network, o.Token, e.Message, ct);
+                return false;
+            }
+        }
+        return false; // unreachable — the final attempt always returns; keeps the compiler happy
+    }
+
+    // A platform/creator FEE whose payout can't complete is never stranded silently: persist a pending
+    // fee_claim (idempotent per lottery+fee_type) + surface an admin alert. RetryPendingFeePayoutsAsync
+    // drains it later. Never overwrites an already-'paid' row.
+    private async Task RecordUnpaidFeeAsync(NpgsqlConnection conn, string lotteryId, string lotteryTitle,
+        string feeType, string recipientUserId, long amountSun, string network, string token, string reason, CancellationToken ct)
+    {
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into fee_claims (lottery_id, fee_type, recipient_user_id, amount, network, token, status, attempts, last_error, updated_at)
+                values (@lid::uuid, @ft, @uid::uuid, @amt, @net, @tok, 'pending', 1, @err, now())
+                on conflict (lottery_id, fee_type) do update set
+                  status = case when fee_claims.status = 'paid' then 'paid' else 'pending' end,
+                  amount = excluded.amount, network = excluded.network, token = excluded.token,
+                  attempts = fee_claims.attempts + 1, last_error = excluded.last_error, updated_at = now()
+                """,
+                new { lid = lotteryId, ft = feeType, uid = recipientUserId, amt = amountSun, net = network, tok = token, err = Trunc(reason) },
+                cancellationToken: ct));
+            logger.LogWarning("{FeeType} for \"{Title}\" recorded as PENDING ({Amount} {Symbol}) — {Reason}", feeType, lotteryTitle, amountSun / 1e6, token, reason);
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "warn", Category = "payout", Title = "Fee payout could not complete",
+                Detail = $"The {feeType.Replace('_', ' ')} for \"{lotteryTitle}\" could not be paid ({reason}). Recorded as a pending fee claim — it is retried automatically and the funds stay reserved in the lottery wallet.",
+                Data = new { lottery_id = lotteryId, fee_type = feeType, amount_sun = amountSun, reason },
+                DedupKey = $"fee_payout_failed_{lotteryId}_{feeType}", Source = "draw",
+            }, ct);
+        }
+        catch (Exception e)
+        {
+            logger.LogError("Could not record pending fee {FeeType} for {Id}: {Message}", feeType, lotteryId, e.Message);
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "crit", Category = "payout", Title = "Fee could not be paid or recorded",
+                Detail = $"The {feeType.Replace('_', ' ')} for \"{lotteryTitle}\" ({amountSun / 1e6} {token}) failed to pay and the pending-claim write also failed ({e.Message}). Investigate so the fee is not stranded.",
+                Data = new { lottery_id = lotteryId, fee_type = feeType, amount_sun = amountSun },
+                DedupKey = $"fee_unrecorded_{lotteryId}_{feeType}", Source = "draw",
+            }, ct);
+        }
+    }
+
+    // The active platform_fee treasury recipient on a network: (wallets.id, address). Prefers the
+    // platform_wallets registry, falling back to the TRON env wallet (TRON-family only), mirroring the draw
+    // path — so a retry always pays whatever platform_fee wallet is active NOW.
+    private async Task<(string WalletId, string Address)?> ResolvePlatformFeeRecipientAsync(NpgsqlConnection conn, string network, CancellationToken ct)
+    {
+        var gas = ChainGas.For(network);
+        var feeWallet = await GetActiveWalletAsync("platform_fee", network, ct);
+        var address = feeWallet?.Address ?? (gas.IsTron ? _cfg.PlatformFeeWalletAddress : null);
+        if (string.IsNullOrEmpty(address)) return null;
+        var walletId = feeWallet?.WalletId
+            ?? (await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+                  "select id from wallets where deposit_address = @addr", new { addr = address }, cancellationToken: ct)))?.ToString()
+            ?? (gas.IsTron ? _cfg.PlatformFeeWalletId : null);
+        return string.IsNullOrEmpty(walletId) ? null : (walletId, address);
+    }
+
+    private static string Trunc(string s) => string.IsNullOrEmpty(s) || s.Length <= 500 ? s : s[..500];
 
     // ── small DB helpers ──
 

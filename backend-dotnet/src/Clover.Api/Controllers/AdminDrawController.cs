@@ -42,14 +42,17 @@ public sealed class AdminDrawController(AdminAccessService access, DrawService d
     }
 
     /// <summary>
-    /// POST /api/v1/admin/draws/:id/retry-payouts — retry the lottery's PENDING prize claims (winners who had
-    /// no wallet on the lottery's chain at draw time). Pays each once the winner has a wallet; atomic
-    /// pending→claiming makes it double-pay-safe.
+    /// POST /api/v1/admin/draws/:id/retry-payouts — retry the lottery's PENDING payouts: prize claims
+    /// (winners who had no wallet on the lottery's chain at draw time) AND fee claims (a platform/creator
+    /// fee whose on-chain transfer failed during the draw). Pays each once the recipient wallet exists /
+    /// the wallet service recovers; atomic pending→claiming on both makes it double-pay-safe.
     /// </summary>
     [HttpPost("{id}/retry-payouts")]
     public async Task<IActionResult> RetryPayouts(string id, CancellationToken ct)
     {
         await GateAsync(ct);
-        return Ok(await draws.RetryPendingPayoutsAsync(id, CancellationToken.None));
+        var prizes = await draws.RetryPendingPayoutsAsync(id, CancellationToken.None);
+        var fees = await draws.RetryPendingFeePayoutsAsync(id, CancellationToken.None);
+        return Ok(new { prizes, fees });
     }
 }

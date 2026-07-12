@@ -27,6 +27,12 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
         var draws = scope.ServiceProvider.GetRequiredService<DrawService>();
         var refunds = scope.ServiceProvider.GetRequiredService<RefundService>();
 
+        // Drain any pending platform/creator FEE claims first (independent of the draw lifecycle, so it runs
+        // even on a tick with no draw candidates): a transient on-chain hiccup during a draw records the fee
+        // as pending instead of stranding it in the lottery wallet, and this retries it until it lands.
+        // Cheap index-only probe (idx_fee_claims_pending); usually 0 rows.
+        await DrainPendingFeesAsync(db, draws, ct);
+
         List<Candidate> candidates;
         await using (var conn = await db.OpenAsync(ct))
         {
@@ -90,6 +96,25 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
         }
         if (sealedCount > 0 || drawsQueued > 0 || refundsQueued > 0)
             logger.LogInformation("This tick: {S} sealed + {D} reveal(s) + {R} refund(s)", sealedCount, drawsQueued, refundsQueued);
+    }
+
+    // Retry pending platform/creator fee claims for every lottery that has one. Best-effort + isolated:
+    // one lottery's failure never blocks the others or the draw lifecycle.
+    private async Task DrainPendingFeesAsync(Db db, DrawService draws, CancellationToken ct)
+    {
+        try
+        {
+            List<Guid> feeLotteries;
+            await using (var conn = await db.OpenAsync(ct))
+                feeLotteries = (await conn.QueryAsync<Guid>(new CommandDefinition(
+                    "select distinct lottery_id from fee_claims where status = 'pending'", cancellationToken: ct))).ToList();
+            foreach (var lid in feeLotteries)
+            {
+                try { await draws.RetryPendingFeePayoutsAsync(lid.ToString(), ct); }
+                catch (Exception e) { logger.LogError("Fee retry for {Id} failed: {Message}", lid, e.Message); }
+            }
+        }
+        catch (Exception e) { logger.LogError("Pending-fee drain failed: {Message}", e.Message); }
     }
 
     private sealed record Candidate(Guid Id, string Title, string Status, string Type, long TotalCollected, long TargetAmount);
