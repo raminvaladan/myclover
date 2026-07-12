@@ -121,23 +121,5 @@ module.exports = {
       max_memory_restart: '700M',
       time: true,
     },
-
-    /*
-     * ─── LEGACY (reference / fallback): original NestJS backend ───────────────────────────────
-     * Retained in git per the 2026-07-04 decision (kept as reference/fallback, NOT deleted).
-     * NO LONGER part of the running topology — clover-api/clover-worker (.NET) above replace it.
-     * To fall back to NestJS: `cd backend && npm run build`, paste these two objects into `apps`
-     * (remove the .NET ones), repoint webapp NEXT_PUBLIC_API_URL back to http://localhost:3000,
-     * `cd webapp && npx next build`, then `pm2 restart ecosystem.config.js && pm2 save`.
-     *
-     * { name: 'clover-api', cwd: path.join(__dirname, 'backend'), script: 'dist/main.js',
-     *   exec_mode: 'cluster', instances: Number(process.env.API_INSTANCES || 4),
-     *   env: { NODE_ENV: 'production', APP_ROLE: 'api' }, wait_ready: true, listen_timeout: 15000,
-     *   kill_timeout: 10000, max_memory_restart: '600M', time: true },
-     * { name: 'clover-worker', cwd: path.join(__dirname, 'backend'), script: 'dist/main.js',
-     *   exec_mode: 'fork', instances: 1, env: { NODE_ENV: 'production', APP_ROLE: 'worker' },
-     *   kill_timeout: 30000, max_memory_restart: '600M', time: true },
-     * ──────────────────────────────────────────────────────────────────────────────────────────
-     */
   ],
 }

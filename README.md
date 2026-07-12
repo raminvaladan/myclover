@@ -17,8 +17,7 @@ of truth. Ticket prices are set in USD and charged in the native coin at the liv
 > **Backend note.** The API has been migrated from NestJS to **ASP.NET Core (.NET 10)** and validated
 > end‑to‑end on the TRON testnet — accounts, lottery creation, ticket purchases, Pro subscriptions,
 > provably‑fair draws with on‑chain payouts, treasury automation, and the full admin panel. The .NET
-> backend (`backend-dotnet/` — `Clover.Api` + `Clover.Worker`) is the going‑forward API; the original
-> NestJS backend (`backend/`) is retained in the repository as a reference/fallback.
+> backend (`backend-dotnet/` — `Clover.Api` + `Clover.Worker`) is the sole backend.
 
 > **Legal notice.** Paid‑entry lotteries and raffles are regulated in many jurisdictions.
 > Operating with real funds may require licensing and compliance review. Ensure you meet
@@ -125,7 +124,6 @@ Four independent services backed by a managed Postgres database:
 |---------|------|-------|------|
 | Web app | `webapp/` | Next.js (App Router), React, TypeScript | `3001` |
 | API | `backend-dotnet/` | ASP.NET Core (.NET 10), C# — `Clover.Api` + `Clover.Worker` | `5080` |
-| API (legacy) | `backend/` | NestJS, TypeScript — retained as reference/fallback | `3000` |
 | Wallet service | `crypto-wallet-service/` | Go, TronGrid | `8080` |
 | Mobile | `apps/mobile/` | Expo, React Native | — |
 | Database | `supabase/` | Supabase / Postgres — Auth, RLS, Storage | — |
@@ -144,7 +142,6 @@ Four independent services backed by a managed Postgres database:
 lottery-app/
 ├─ webapp/                 # Next.js web app — public site, creator dashboard, admin panel
 ├─ backend-dotnet/         # ASP.NET Core API (.NET 10) — Clover.Api (HTTP) + Clover.Worker (on-chain queue + schedulers)
-├─ backend/                # NestJS API — original backend, retained in git as a reference/fallback
 ├─ crypto-wallet-service/  # Go service — TRON custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/migrations/    # Versioned Postgres schema migrations
@@ -167,7 +164,7 @@ Each service reads its own configuration. **Never commit secrets.**
 | Service | File | Key values |
 |---------|------|-----------|
 | Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key, optional `REDIS_URL` (shared cache L2) |
-| API | `backend/.env` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, `ALLOWED_ORIGINS`, optional `REDIS_URL` (shared rate‑limit) |
+| API | `backend-dotnet/src/Clover.Api/appsettings.Development.json` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, `ALLOWED_ORIGINS`, optional `REDIS_URL` (shared rate‑limit) |
 | Wallet service | `crypto-wallet-service/config.yaml` | database (pooler) URL, TRON network, internal key |
 | Mobile | `apps/mobile/.env` | `EXPO_PUBLIC_*` (built from the web app's env) |
 
@@ -183,7 +180,6 @@ go build -o wallet_service.exe ./cmd/server
 cd backend-dotnet
 ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile --project src/Clover.Api
 DOTNET_ENVIRONMENT=Development  dotnet run --no-launch-profile --project src/Clover.Worker
-#    (Legacy NestJS API, retained for reference: cd backend && npm run start:dev)
 
 # 3) Web app (Next.js) — http://localhost:3001
 cd webapp
@@ -201,10 +197,8 @@ npm start
 # Wallet service
 cd crypto-wallet-service && go build -o wallet_service.exe ./cmd/server
 
-# API — multi-core PM2 topology. NOTE: the ecosystem currently launches the NestJS backend on :3000;
-# the cutover to the ASP.NET Core backend (backend-dotnet/) is being finalized — see
-# docs/backend-migration-status.md. N clustered HTTP instances + 1 worker (on-chain queue + schedulers).
-cd backend && npm run build
+# API — ASP.NET Core (.NET 10) under PM2: Clover.Api (HTTP :5080) + Clover.Worker (on-chain queue + schedulers).
+cd backend-dotnet && dotnet build Clover.slnx -c Debug
 pm2 start ecosystem.config.js   # from the repo root (first time)
 pm2 reload clover-api           # zero-downtime deploy of a new build
 pm2 restart clover-worker

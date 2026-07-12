@@ -19,6 +19,11 @@ backup/
 db_supabase.txt
 crypto-wallet-service/config.yaml
 
+# Local secret drops — server creds, Cloudflare token, origin SSL cert+key (NEVER commit)
+/server info.txt
+/cloudflare_api.txt
+/ssl.txt
+
 # Next.js / build output
 .next/
 out/
