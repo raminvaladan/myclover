@@ -28,7 +28,7 @@ public sealed class GoTrueClient(HttpClient http, IOptions<CloverOptions> option
             email,
             password,
             email_confirm = true,
-            user_metadata = new { username, role = "creator" },
+            user_metadata = new { username, role = "user" },
         };
         using var req = BuildRequest(HttpMethod.Post, "admin/users", _cfg.SupabaseServiceRoleKey, bearer: _cfg.SupabaseServiceRoleKey, body);
         using var resp = await http.SendAsync(req, ct);

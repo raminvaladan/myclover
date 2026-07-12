@@ -9,15 +9,17 @@ namespace Clover.Api.Services;
 /// Port of NestJS <c>UsersService</c> — the shared user-row surface (no controller of its own; the
 /// <c>auth</c> module is its only live caller). <see cref="FindByIdAsync"/> returns a typed record
 /// (callers reshape); <see cref="GetMeJsonAsync"/> ships JSON built in Postgres so timestamps stay
-/// byte-parity with the PostgREST original the shipped clients parse. New users are hard-coded to
-/// <c>role='creator'</c>/<c>status='active'</c> (enum casts required); <c>referral_code</c> is left to
-/// the DB default (a trigger), never inserted.
+/// byte-parity with the PostgREST original the shipped clients parse. The user row is created by the
+/// <c>handle_new_auth_user</c> trigger (role='user', generated referral_code); <see cref="CreateAsync"/>
+/// upserts to record <c>referred_by</c> without colliding with that trigger.
 /// </summary>
 public sealed class UsersService(Db db)
 {
-    // INSERT a new user. role/status are enums → explicit ::user_role / ::user_status casts (PostgREST
-    // did this implicitly). referral_code omitted so the DB default/trigger generates it. A failure is a
-    // plain 500 (matching NestJS `throw new Error('Create user failed: …')`, not an HttpException).
+    // UPSERT the user row. The `on_auth_user_created` trigger (handle_new_auth_user) already inserts the
+    // row (role='user', generated username/referral_code/country) the moment GoTrue creates the auth user,
+    // so a bare INSERT collides on users_pkey. `on conflict (id) do update` records referred_by — the one
+    // field the trigger can't know — and stays a no-op on role/status. role/status enums need the
+    // ::user_role / ::user_status casts. A failure is a plain 500 (matching NestJS `throw new Error(…)`).
     public async Task CreateAsync(CreateUserData data, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
@@ -26,7 +28,8 @@ public sealed class UsersService(Db db)
             await conn.ExecuteAsync(new CommandDefinition(
                 """
                 insert into users (id, email, username, referred_by, role, status)
-                values (@Id::uuid, @Email, @Username, @ReferredBy::uuid, 'creator'::user_role, 'active'::user_status)
+                values (@Id::uuid, @Email, @Username, @ReferredBy::uuid, 'user'::user_role, 'active'::user_status)
+                on conflict (id) do update set referred_by = excluded.referred_by
                 """,
                 new { data.Id, data.Email, data.Username, data.ReferredBy }, cancellationToken: ct));
         }
