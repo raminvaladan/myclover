@@ -233,7 +233,9 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Addr:         fmt.Sprintf(":%d", port),
+		// Bind loopback only: this custodial wallet service is internal — the API reaches it
+		// over localhost and nothing else should. Never expose it on a public interface.
+		Addr:         fmt.Sprintf("127.0.0.1:%d", port),
 		Handler:      r,
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 30 * time.Second,
