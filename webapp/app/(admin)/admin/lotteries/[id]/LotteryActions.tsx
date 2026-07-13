@@ -109,7 +109,10 @@ export default function LotteryActions(props: Props) {
               <button className="adm-btn primary" disabled={!!busy}
                 onClick={() => run('edit',
                   () => adminUpdateLottery(props.lotteryId, props.creatorId, {
-                    title, description: desc, ticketPriceUsdt: parseFloat(price), endsAt: ends || null,
+                    title, description: desc, ticketPriceUsdt: parseFloat(price),
+                    // UTC instant computed in the admin's browser (see EditLottery) so it round-trips
+                    // correctly — never the naked wall-clock, which the France host would reparse in its own zone.
+                    endsAt: ends ? new Date(ends).toISOString() : null,
                   }),
                   () => setEdit(false))}>
                 {busy === 'edit' ? 'Saving…' : 'Save'}

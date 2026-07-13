@@ -155,8 +155,13 @@ async function execLotteryEdit(
   if (f.endsAt !== undefined) {
     if (f.endsAt === null || f.endsAt === '') patch.ends_at = null
     else {
+      // Require a fully-qualified instant (…Z or ±HH:MM). A naked wall-clock like
+      // '2026-07-15T20:00' would be parsed in THIS server's timezone (the host is in France) —
+      // the exact bug this guards against. The admin UI converts to a UTC ISO string client-side,
+      // so anything reaching here without a zone designator is rejected rather than silently shifted.
+      const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(f.endsAt.trim())
       const d = new Date(f.endsAt)
-      if (isNaN(d.getTime())) return { ok: false, error: 'Invalid date' }
+      if (!hasZone || isNaN(d.getTime())) return { ok: false, error: 'Invalid date — must include a timezone offset' }
       patch.ends_at = d.toISOString()
     }
   }

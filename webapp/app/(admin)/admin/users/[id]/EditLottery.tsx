@@ -37,7 +37,11 @@ export default function EditLottery({ lotteryId, creatorId, title, ticketPriceUs
       const r = await adminUpdateLottery(lotteryId, creatorId, {
         title: t,
         ticketPriceUsdt: parseFloat(price),
-        endsAt: ends ? ends : null,
+        // Convert the naked datetime-local value to a UTC instant HERE, in the admin's own
+        // browser — the same zone toLocalInput() used to pre-fill the field — so it round-trips
+        // correctly. Never send the raw wall-clock: the server would reinterpret it in its own
+        // timezone (the host is in France), shifting the draw time by the admin↔Paris offset.
+        endsAt: ends ? new Date(ends).toISOString() : null,
       })
       if (!r.ok) { setErr(r.error); return }
       if (r.pending) { setOk('Submitted for approval — a senior admin will review it.'); return }
