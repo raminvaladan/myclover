@@ -32,8 +32,8 @@ export const TX_KEY: Record<string, string> = {
   ticket_purchase: 'ticketPurchase', withdrawal: 'withdrawal', platform_fee: 'platformFee', network_fee: 'networkFee',
 }
 
-// A themed Lottie per type (reuses the notification / receipt animation set). Types
-// without a mapping (network_fee) fall back to the tinted emoji glyph.
+// A themed Lottie per type (reuses the notification / receipt animation set). Every canonical
+// type maps to one; an unknown type falls back to the tinted emoji glyph from TX_META.
 export const TX_LOTTIE: Record<string, string> = {
   deposit:         '/lottie/deposit.json',
   withdrawal:      '/lottie/withdraw.json',
@@ -42,6 +42,7 @@ export const TX_LOTTIE: Record<string, string> = {
   creator_fee:     '/lottie/Success.json',
   refund:          '/lottie/refund.json',
   platform_fee:    '/lottie/bank.json',
+  network_fee:     '/lottie/energizing.json',
 }
 
 // Canonical display order — drives the type-filter chips so the filter bar reads the
