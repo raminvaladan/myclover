@@ -87,6 +87,19 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    key: 'support',
+    label: 'Support',
+    blurb: 'Support tickets, the triage queue and hidden internal notes.',
+    viewCap: 'support.view',
+    capabilities: [
+      { key: 'support.view', label: 'View tickets', description: 'Browse the support queue and open any ticket.', approvable: false },
+      { key: 'support.reply', label: 'Reply & resolve', description: 'Post replies to users and change a ticket’s status.', approvable: false },
+      { key: 'support.assign', label: 'Assign & triage', description: 'Assign a ticket to an admin and set its priority and category.', approvable: false },
+      { key: 'support.notes', label: 'Internal notes', description: 'Write hidden admin-only notes on a ticket for other admins.', approvable: false },
+      { key: 'support.categories', label: 'Manage categories', description: 'Create, rename, reorder and enable or disable support categories.', approvable: true },
+    ],
+  },
+  {
     key: 'broadcast',
     label: 'Broadcast',
     blurb: 'Platform-wide announcements.',

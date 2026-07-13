@@ -1034,6 +1034,136 @@ async function execCreatorSaveMediaKit(
 
 /* ════════════════════════════ registry ════════════════════════════ */
 
+/* ── support (support.*) ── */
+
+const SUPPORT_STATUSES = ['open', 'in_progress', 'waiting_user', 'resolved', 'closed']
+const SUPPORT_PRIOS = ['low', 'normal', 'high', 'urgent']
+
+function supportStatusPatch(status: string): Record<string, unknown> {
+  const now = new Date().toISOString()
+  return { status, resolved_at: status === 'resolved' ? now : null, closed_at: status === 'closed' ? now : null }
+}
+
+async function execSupportReply(p: { ticketId: string; body: string; status?: string }, actorId: string): Promise<GateResult> {
+  const body = (p.body || '').trim().slice(0, 8000)
+  if (!body) return { ok: false, error: 'Reply is empty' }
+  const db = createAdminClient()
+  const { data: t } = await db.from('support_tickets').select('id, first_response_at').eq('id', p.ticketId).maybeSingle()
+  if (!t) return { ok: false, error: 'Ticket not found' }
+  const { error } = await db.from('support_messages').insert({ ticket_id: p.ticketId, author_id: actorId, author_role: 'admin', body })
+  if (error) return { ok: false, error: error.message }
+  const nextStatus = p.status && SUPPORT_STATUSES.includes(p.status) ? p.status : 'waiting_user'
+  await db.from('support_tickets').update({
+    last_message_at: new Date().toISOString(),
+    last_message_by: 'admin',
+    first_response_at: t.first_response_at ?? new Date().toISOString(),
+    ...supportStatusPatch(nextStatus),
+  }).eq('id', p.ticketId)
+  await audit(actorId, 'support.reply', 'ticket', p.ticketId, { status: nextStatus })
+  revalidatePath(`/admin/support/${p.ticketId}`); revalidatePath('/admin/support')
+  return { ok: true }
+}
+
+async function execSupportSetStatus(p: { ticketId: string; status: string }, actorId: string): Promise<GateResult> {
+  if (!SUPPORT_STATUSES.includes(p.status)) return { ok: false, error: 'Invalid status' }
+  const { error } = await createAdminClient().from('support_tickets').update(supportStatusPatch(p.status)).eq('id', p.ticketId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'support.set_status', 'ticket', p.ticketId, { status: p.status })
+  revalidatePath(`/admin/support/${p.ticketId}`); revalidatePath('/admin/support')
+  return { ok: true }
+}
+
+async function execSupportAssign(p: { ticketId: string; assigneeId: string | null }, actorId: string): Promise<GateResult> {
+  const db = createAdminClient()
+  let assignee: string | null = null
+  if (p.assigneeId) {
+    const { data: u } = await db.from('users').select('id, role').eq('id', p.assigneeId).maybeSingle()
+    if (!u || u.role !== 'admin') return { ok: false, error: 'Assignee must be an admin' }
+    assignee = u.id
+  }
+  const { error } = await db.from('support_tickets').update({
+    assigned_to: assignee, assigned_at: assignee ? new Date().toISOString() : null,
+  }).eq('id', p.ticketId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'support.assign', 'ticket', p.ticketId, { assignee })
+  revalidatePath(`/admin/support/${p.ticketId}`); revalidatePath('/admin/support')
+  return { ok: true }
+}
+
+async function execSupportSetPriority(p: { ticketId: string; priority: string }, actorId: string): Promise<GateResult> {
+  if (!SUPPORT_PRIOS.includes(p.priority)) return { ok: false, error: 'Invalid priority' }
+  const { error } = await createAdminClient().from('support_tickets').update({ priority: p.priority }).eq('id', p.ticketId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'support.set_priority', 'ticket', p.ticketId, { priority: p.priority })
+  revalidatePath(`/admin/support/${p.ticketId}`); revalidatePath('/admin/support')
+  return { ok: true }
+}
+
+async function execSupportSetCategory(p: { ticketId: string; categoryId: string | null }, actorId: string): Promise<GateResult> {
+  const db = createAdminClient()
+  let cat: string | null = null
+  if (p.categoryId) {
+    const { data: c } = await db.from('support_categories').select('id').eq('id', p.categoryId).maybeSingle()
+    if (!c) return { ok: false, error: 'Category not found' }
+    cat = c.id
+  }
+  const { error } = await db.from('support_tickets').update({ category_id: cat }).eq('id', p.ticketId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'support.set_category', 'ticket', p.ticketId, { category: cat })
+  revalidatePath(`/admin/support/${p.ticketId}`); revalidatePath('/admin/support')
+  return { ok: true }
+}
+
+async function execSupportAddNote(p: { ticketId: string; body: string }, actorId: string): Promise<GateResult> {
+  const body = (p.body || '').trim().slice(0, 8000)
+  if (!body) return { ok: false, error: 'Note is empty' }
+  const db = createAdminClient()
+  const { data: t } = await db.from('support_tickets').select('id').eq('id', p.ticketId).maybeSingle()
+  if (!t) return { ok: false, error: 'Ticket not found' }
+  const { error } = await db.from('support_internal_notes').insert({ ticket_id: p.ticketId, author_id: actorId, body })
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'support.add_note', 'ticket', p.ticketId, {})
+  revalidatePath(`/admin/support/${p.ticketId}`)
+  return { ok: true }
+}
+
+async function execSupportSaveCategory(
+  p: { id?: string; slug?: string; name?: string; description?: string; icon?: string; sortOrder?: number; isActive?: boolean },
+  actorId: string,
+): Promise<GateResult> {
+  const db = createAdminClient()
+  const name = (p.name || '').trim().slice(0, 80)
+  const description = (p.description || '').trim().slice(0, 300)
+  const icon = (p.icon || '').trim().slice(0, 8) || null
+  const sortOrder = Number.isFinite(p.sortOrder) ? Number(p.sortOrder) : 0
+  const isActive = p.isActive !== false
+
+  if (p.id) {
+    // merge the English name/description so seeded localized values survive an edit
+    const { data: existing } = await db.from('support_categories').select('name_i18n, description_i18n').eq('id', p.id).maybeSingle()
+    if (!existing) return { ok: false, error: 'Category not found' }
+    if (!name) return { ok: false, error: 'A name is required' }
+    const nameI18n = { ...((existing.name_i18n as Record<string, string>) || {}), en: name }
+    const descI18n = { ...((existing.description_i18n as Record<string, string>) || {}), en: description }
+    const { error } = await db.from('support_categories').update({
+      name_i18n: nameI18n, description_i18n: descI18n, icon, sort_order: sortOrder, is_active: isActive,
+    }).eq('id', p.id)
+    if (error) return { ok: false, error: error.message }
+    await audit(actorId, 'support.save_category', 'support_category', p.id, {})
+  } else {
+    const slug = (p.slug || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
+    if (!slug) return { ok: false, error: 'A slug is required' }
+    if (!name) return { ok: false, error: 'A name is required' }
+    const { error } = await db.from('support_categories').insert({
+      slug, name_i18n: { en: name }, description_i18n: { en: description }, icon, sort_order: sortOrder, is_active: isActive,
+    })
+    if (error) return { ok: false, error: error.code === '23505' ? 'That slug is already in use' : error.message }
+    await audit(actorId, 'support.save_category', 'support_category', null, { slug })
+  }
+  revalidatePath('/admin/support/categories'); revalidatePath('/admin/support')
+  return { ok: true }
+}
+
 export const REGISTRY: Record<string, RegistryEntry> = {
   'comment.set_deleted': {
     capability: 'comments.moderate',
@@ -1068,6 +1198,47 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'comments.moderate',
     describe: () => `Update comment moderation rules`,
     execute: execCommentSaveModeration,
+  },
+  'support.reply': {
+    capability: 'support.reply',
+    describe: () => `Reply to a support ticket`,
+    target: (p) => ({ type: 'ticket', id: p.ticketId }),
+    execute: execSupportReply,
+  },
+  'support.set_status': {
+    capability: 'support.reply',
+    describe: (p) => `Set ticket status to ${p.status}`,
+    target: (p) => ({ type: 'ticket', id: p.ticketId }),
+    execute: execSupportSetStatus,
+  },
+  'support.assign': {
+    capability: 'support.assign',
+    describe: () => `Assign a support ticket`,
+    target: (p) => ({ type: 'ticket', id: p.ticketId }),
+    execute: execSupportAssign,
+  },
+  'support.set_priority': {
+    capability: 'support.assign',
+    describe: (p) => `Set ticket priority to ${p.priority}`,
+    target: (p) => ({ type: 'ticket', id: p.ticketId }),
+    execute: execSupportSetPriority,
+  },
+  'support.set_category': {
+    capability: 'support.assign',
+    describe: () => `Change a ticket’s category`,
+    target: (p) => ({ type: 'ticket', id: p.ticketId }),
+    execute: execSupportSetCategory,
+  },
+  'support.add_note': {
+    capability: 'support.notes',
+    describe: () => `Add an internal note`,
+    target: (p) => ({ type: 'ticket', id: p.ticketId }),
+    execute: execSupportAddNote,
+  },
+  'support.save_category': {
+    capability: 'support.categories',
+    describe: (p) => (p.id ? `Update a support category` : `Create a support category`),
+    execute: execSupportSaveCategory,
   },
   'lottery.edit': {
     capability: 'lotteries.edit',

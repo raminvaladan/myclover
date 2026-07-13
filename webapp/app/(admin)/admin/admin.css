@@ -152,6 +152,19 @@
 .adm-pill.cancelled,.adm-pill.failed,.adm-pill.banned { background:rgba(192,73,47,.12); color:var(--err) }
 .adm-pill.refunded,.adm-pill.withdrawal,.adm-pill.refund { background:rgba(46,107,80,.08); color:var(--muted) }
 .adm-pill.sealed { background:rgba(90,120,180,.16); color:#6f8fc7 }
+/* support ticket status pills */
+.adm-pill.st-open { background:rgba(46,107,80,.14); color:var(--gr2) }
+.adm-pill.st-in_progress { background:rgba(199,146,38,.16); color:var(--gold) }
+.adm-pill.st-waiting_user { background:rgba(90,120,180,.16); color:#6f8fc7 }
+.adm-pill.st-resolved { background:rgba(46,107,80,.10); color:var(--gr2) }
+.adm-pill.st-closed { background:rgba(154,146,134,.16); color:var(--muted) }
+/* support priority tags */
+.adm-prio { font-size:.66rem; font-weight:800; letter-spacing:.03em; text-transform:uppercase; padding:.15rem .5rem; border-radius:20px; white-space:nowrap }
+.adm-prio.low { background:rgba(154,146,134,.14); color:var(--muted) }
+.adm-prio.normal { background:rgba(46,107,80,.12); color:var(--gr2) }
+.adm-prio.high { background:rgba(199,146,38,.16); color:var(--gold) }
+.adm-prio.urgent { background:rgba(192,73,47,.14); color:var(--err) }
+.adm-dotnew { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--gold); margin-left:.4rem; vertical-align:middle }
 
 .adm-empty { text-align:center; color:var(--muted); font-size:.84rem; padding:2rem 1rem }
 

@@ -27,6 +27,7 @@ const I = {
   lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
   inbox: <><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
   award: <><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></>,
+  lifebuoy: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" /><line x1="4.93" y1="4.93" x2="9.17" y2="9.17" /><line x1="14.83" y1="14.83" x2="19.07" y2="19.07" /><line x1="14.83" y1="9.17" x2="19.07" y2="4.93" /><line x1="4.93" y1="19.07" x2="9.17" y2="14.83" /></>,
 }
 
 const Svg = ({ children }: { children: React.ReactNode }) => (
@@ -45,6 +46,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Plans & policy', icon: I.cog, href: '/admin/creators', cap: 'creators.view' },
   ] },
   { title: 'Communication', items: [
+    { label: 'Support', icon: I.lifebuoy, href: '/admin/support', cap: 'support.view' },
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
   ] },
   { title: 'Finance', items: [
@@ -122,6 +124,29 @@ export default function AdminSidebar({ admin, access, pendingApplications = 0 }:
     }
   }, [])
 
+  // Live support badge — active tickets whose last message is from the user (awaiting an admin
+  // reply). RLS lets admins read every ticket; realtime keeps the count current across pages.
+  const [openTickets, setOpenTickets] = useState(0)
+  useEffect(() => {
+    const supabase = createClient()
+    const load = async () => {
+      const { count } = await supabase
+        .from('support_tickets')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['open', 'in_progress', 'waiting_user'])
+        .eq('last_message_by', 'user')
+      setOpenTickets(count || 0)
+    }
+    load()
+    const ch = supabase
+      .channel('side-support')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, load)
+      .subscribe()
+    return () => {
+      supabase.removeChannel(ch)
+    }
+  }, [])
+
   // Pick the single best-matching nav link: an exact match wins, otherwise the
   // longest href that is a path-prefix of the current route — so /admin/finance
   // doesn't also light up while on /admin/finance/accounting.
@@ -167,6 +192,9 @@ export default function AdminSidebar({ admin, access, pendingApplications = 0 }:
                   )}
                   {it.href === '/admin/creator-applications' && pendingApplications > 0 && (
                     <span className="adm-badge lvl-info">{pendingApplications}</span>
+                  )}
+                  {it.href === '/admin/support' && openTickets > 0 && (
+                    <span className="adm-badge lvl-warn">{openTickets}</span>
                   )}
                 </a>
               ) : (
