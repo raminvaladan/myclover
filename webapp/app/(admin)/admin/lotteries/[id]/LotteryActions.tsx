@@ -6,6 +6,7 @@ import {
   adminUpdateLottery, adminSetLotteryPinned, adminSetLotteryHidden,
   adminDrawLottery, adminCancelLottery, type ActionResult,
 } from '@/lib/admin/actions'
+import { utcIsoToZonedInput, zonedInputToUtcIso, zoneLabel, detectTimeZone } from '@/lib/tz'
 
 interface Props {
   lotteryId: string
@@ -14,21 +15,17 @@ interface Props {
   description: string | null
   ticketPriceUsdt: number
   endsAt: string | null
+  timezone: string | null
   pinned: boolean
   hidden: boolean
   status: string
 }
 
-function toLocalInput(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ''
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-}
-
 export default function LotteryActions(props: Props) {
   const router = useRouter()
+  // Draw time is edited in the creator's canonical zone (Model B), or the admin's own zone for
+  // pre-Model-B lotteries — always a KNOWN zone, never the France server zone.
+  const editZone = props.timezone || detectTimeZone()
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [ok, setOk] = useState<string | null>(null)
@@ -37,7 +34,7 @@ export default function LotteryActions(props: Props) {
   const [title, setTitle] = useState(props.title)
   const [desc, setDesc] = useState(props.description || '')
   const [price, setPrice] = useState(String(props.ticketPriceUsdt))
-  const [ends, setEnds] = useState(toLocalInput(props.endsAt))
+  const [ends, setEnds] = useState(() => utcIsoToZonedInput(props.endsAt, editZone))
 
   const run = async (key: string, fn: () => Promise<ActionResult>, onOk?: () => void) => {
     setBusy(key); setErr(null); setOk(null)
@@ -101,7 +98,7 @@ export default function LotteryActions(props: Props) {
               <textarea className="adm-input adm-textarea" rows={3} value={desc} maxLength={2000} onChange={(e) => setDesc(e.target.value)} /></label>
             <label className="adm-field"><span>Ticket price (USD)</span>
               <input className="adm-input" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
-            <label className="adm-field"><span>Draw / end time</span>
+            <label className="adm-field"><span>Draw / end time — {editZone} ({zoneLabel(editZone, props.endsAt)}){props.timezone ? ", the creator's timezone" : ""}</span>
               <input className="adm-input" type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>
             {err && <div className="adm-err">{err}</div>}
             <div className="adm-modal-foot">
@@ -110,9 +107,9 @@ export default function LotteryActions(props: Props) {
                 onClick={() => run('edit',
                   () => adminUpdateLottery(props.lotteryId, props.creatorId, {
                     title, description: desc, ticketPriceUsdt: parseFloat(price),
-                    // UTC instant computed in the admin's browser (see EditLottery) so it round-trips
-                    // correctly — never the naked wall-clock, which the France host would reparse in its own zone.
-                    endsAt: ends ? new Date(ends).toISOString() : null,
+                    // Convert the wall-clock back to UTC using the creator's zone (see EditLottery) —
+                    // a known zone, never the France server zone.
+                    endsAt: ends ? zonedInputToUtcIso(ends, editZone) : null,
                   }),
                   () => setEdit(false))}>
                 {busy === 'edit' ? 'Saving…' : 'Save'}

@@ -334,6 +334,10 @@ public sealed class CreateLotteryConfigDto
     [JsonPropertyName("winner_count")] public int? WinnerCount { get; set; }
     [JsonPropertyName("winners_config")] public List<WinnerConfigDto>? WinnersConfig { get; set; }
     [JsonPropertyName("ends_at")] public string? EndsAt { get; set; }
+    // Creator's canonical IANA timezone (e.g. "Asia/Tehran") for DISPLAYING ends_at (Model B).
+    // The stored instant is UTC (ends_at::timestamptz); this is display metadata only. Optional —
+    // null falls back to viewer-local display.
+    [JsonPropertyName("timezone")] public string? Timezone { get; set; }
     // Native-coin target in smallest units (e.g. sun for TRON) — required for target_based, else ignored.
     [JsonPropertyName("target_amount")] public long? TargetAmount { get; set; }
 }

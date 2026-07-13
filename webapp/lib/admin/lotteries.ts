@@ -145,6 +145,7 @@ export interface LotteryDetail {
   startsAt: string | null
   endsAt: string | null
   drawnAt: string | null
+  timezone: string | null   // creator's canonical IANA zone for displaying endsAt (Model B)
   createdAt: string
   views: number
   commentCount: number
@@ -224,7 +225,7 @@ export async function getLotteryDetail(id: string): Promise<LotteryDetail | null
     targetNative: l.target_amount != null ? toUnit(l.target_amount) : null,
     winnerCount: Number(l.winner_count || 0),
     winnersConfig: Array.isArray(l.winners_config) ? l.winners_config : [],
-    startsAt: l.starts_at, endsAt: l.ends_at, drawnAt: l.drawn_at, createdAt: l.created_at,
+    startsAt: l.starts_at, endsAt: l.ends_at, drawnAt: l.drawn_at, timezone: l.timezone ?? null, createdAt: l.created_at,
     views: Number(l.views || 0), commentCount: Number(l.comment_count || 0),
     fees,
     money: {

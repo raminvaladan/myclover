@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, createElement } from 'react'
+import { useState, useEffect, useMemo, createElement } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
@@ -8,6 +8,7 @@ import {
   type Chain, type Token, CHAIN_COLUMNS, TOKEN_COLUMNS,
   creatorChainOptions, settlementTokens, chainIcon,
 } from '@/lib/chains'
+import { detectTimeZone, listTimeZones, zonedInputToUtcIso, zoneLabel } from '@/lib/tz'
 import DateTimePicker from './DateTimePicker'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
@@ -47,6 +48,10 @@ export default function CreateLotteryPage() {
   const [maxTickets, setMaxTickets] = useState('')
   const [targetAmount, setTargetAmount] = useState('')
   const [endsAt, setEndsAt] = useState('')
+  // Model B: the draw time is stated in this IANA zone, defaulting to the creator's own. The whole
+  // form sits behind a `checking` gate (SSR renders only <PageLoader/>), so this client-detected
+  // value is never in the server HTML — no hydration mismatch, and no effect needed.
+  const [timezone, setTimezone] = useState(detectTimeZone)
   const [winners, setWinners] = useState<WinnerConfig[]>([{ place: 1, percent: '100' }])
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [coverPreview, setCoverPreview] = useState('')
@@ -59,6 +64,12 @@ export default function CreateLotteryPage() {
   const nativeSymbol = token || chains.find(c => c.code === network)?.native_symbol || 'TRX'
   // A target-based deadline is a refund fallback, capped at 1 year out.
   const maxDeadline = new Date(); maxDeadline.setFullYear(maxDeadline.getFullYear() + 1)
+  // Timezone options for the picker: the full IANA list, each annotated with its current offset
+  // (e.g. "Asia/Tehran · GMT+3:30"). Computed once; the offset label is stable so it's SSR-safe.
+  const tzOptions = useMemo(() => {
+    const now = new Date().toISOString()
+    return listTimeZones().map(z => ({ z, label: `${z.replace(/_/g, ' ')} · ${zoneLabel(z, now)}` }))
+  }, [])
 
   const setWinnerCount = (n: number) => {
     const count = Math.max(1, Math.min(50, n))
@@ -167,12 +178,16 @@ export default function CreateLotteryPage() {
         percent: Math.round(Number(w.percent) || 0),
       }))
 
+      const tz = timezone || detectTimeZone()
       const body: Record<string, unknown> = {
         type: lotteryType,
         ticket_price: Math.round(Number(ticketPrice) * 1_000_000),
         winner_count: winnerCount,
         winners_config: winnersConfig,
-        ends_at: new Date(endsAt).toISOString(),
+        // Convert the wall-clock the creator picked (stated in `tz`) to a UTC instant HERE, in the
+        // creator's browser — never let the server reparse a naked string in its own (France) zone.
+        ends_at: zonedInputToUtcIso(endsAt, tz),
+        timezone: tz,
       }
       if (maxTickets) body.max_tickets = Number(maxTickets)
       // Target is set in the chain's native coin; store it in smallest units (6dp on TRON), like ticket_price.
@@ -396,6 +411,20 @@ export default function CreateLotteryPage() {
                 </div>
               </>
             )}
+
+            {/* draw timezone — the zone the chosen draw time / deadline is stated in (Model B).
+                Defaults to the creator's own zone; the lottery page also shows each viewer's local time. */}
+            <div>
+              <label style={labelStyle}>{t('step2.timezoneLabel')}</label>
+              <select className="cl-input" value={timezone} onChange={e => setTimezone(e.target.value)}
+                style={{ ...inputStyle, cursor: 'pointer' }}>
+                {timezone && !tzOptions.some(o => o.z === timezone) && (
+                  <option value={timezone}>{timezone.replace(/_/g, ' ')}</option>
+                )}
+                {tzOptions.map(o => <option key={o.z} value={o.z}>{o.label}</option>)}
+              </select>
+              <p className="cl-hint">{t('step2.timezoneHint')}</p>
+            </div>
 
             {/* winners */}
             <div>

@@ -155,7 +155,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
                   <td className="num">{num(l.ticketsSold)}</td>
                   <td className="muted">{fmtDate(l.endsAt)}</td>
                   <td style={{ textAlign: 'right' }}>
-                    <EditLottery lotteryId={l.id} creatorId={u.id} title={l.title} ticketPriceUsdt={l.ticketPriceUsdt} endsAt={l.endsAt} />
+                    <EditLottery lotteryId={l.id} creatorId={u.id} title={l.title} ticketPriceUsdt={l.ticketPriceUsdt} endsAt={l.endsAt} timezone={l.timezone} />
                   </td>
                 </tr>
               ))}

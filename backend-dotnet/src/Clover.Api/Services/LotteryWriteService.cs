@@ -145,6 +145,7 @@ public sealed class LotteryWriteService(
                     winner_count = @winnerCount,
                     winners_config = @winnersConfig::jsonb,
                     ends_at = @endsAt::timestamptz,
+                    timezone = @timezone,
                     target_amount = @targetAmount,
                     draft_step = 2,
                     updated_at = now()
@@ -162,6 +163,7 @@ public sealed class LotteryWriteService(
                     winnerCount = dto.WinnerCount,
                     winnersConfig = winnersConfigJson,
                     endsAt = dto.EndsAt,
+                    timezone = dto.Timezone,
                     // Only a target-based lottery carries a target; time-based clears it (user may have switched).
                     targetAmount = dto.Type == "target_based" ? dto.TargetAmount : (long?)null,
                 }, cancellationToken: ct)) ?? "null";

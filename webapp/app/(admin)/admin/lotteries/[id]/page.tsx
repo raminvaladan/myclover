@@ -8,6 +8,7 @@ import { getActiveNetworkCode } from '@/lib/admin/network'
 import { requireCapability } from '@/lib/admin/guard'
 import { explorerTxUrl } from '@/lib/network'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
+import { formatInZone } from '@/lib/tz'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,7 +62,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
         <dl className="adm-uhead-facts">
           <div><dt>Share code</dt><dd className="mono">{d.shareCode || '—'}</dd></div>
           <div><dt>Created</dt><dd>{fmtDate(d.createdAt)}</dd></div>
-          <div><dt>Ends</dt><dd>{fmtDateTime(d.endsAt)}</dd></div>
+          <div><dt>Ends</dt><dd>{d.endsAt ? formatInZone(d.endsAt, d.timezone, 'en-GB') : '—'}</dd></div>
           {d.drawnAt && <div><dt>Drawn</dt><dd>{fmtDateTime(d.drawnAt)}</dd></div>}
           <div><dt>Views</dt><dd>{num(d.views)}</dd></div>
         </dl>
@@ -74,6 +75,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
         description={d.description}
         ticketPriceUsdt={d.ticketPriceUsdt}
         endsAt={d.endsAt}
+        timezone={d.timezone}
         pinned={d.pinned}
         hidden={d.hidden}
         status={d.status}

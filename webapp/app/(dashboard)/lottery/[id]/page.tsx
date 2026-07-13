@@ -16,6 +16,7 @@ import LiveDraw from '@/components/draw/LiveDraw'
 import { proUsernameSet } from '@/lib/pro'
 import { explorerTxUrl, networkFromDbValue } from '@/lib/network'
 import { PLATFORM_NATIVE_SYMBOL, chainIcon } from '@/lib/chains'
+import { formatInZone, detectTimeZone } from '@/lib/tz'
 import { QRCodeSVG } from 'qrcode.react'
 
 const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to the symbol text)
@@ -89,6 +90,8 @@ interface Lottery {
   network?: string
   token?: string
   drawn_at?: string | null
+  /** creator's canonical IANA timezone for displaying ends_at (Model B); null → viewer-local */
+  timezone?: string | null
 }
 
 interface OnChainTx {
@@ -334,6 +337,12 @@ export default function LotteryDetailPage() {
   const isOwn = lottery?.creator_id === authUserId
   const isTimeBased = lottery?.type === 'time_based'
   const isClosed = lottery ? (lottery.status !== 'active' || cd.ended) : false
+  // Model B: the draw instant is absolute (UTC). Show it in the creator's canonical zone, and echo
+  // the viewer's own local time when they differ. detectTimeZone() is only read inside the
+  // client-fetched lottery block below, so there's no SSR/hydration concern.
+  const viewerTz = detectTimeZone()
+  const drawTz = lottery?.timezone || null
+  const showLocalEcho = !!drawTz && drawTz !== viewerTz
   // defensive: the wallet service may be down or return an error object without
   // the expected shape — fall back to DB values rather than crashing the page.
   const nativeBal = typeof walletData?.native_balance === 'number' ? walletData.native_balance : null
@@ -439,7 +448,7 @@ export default function LotteryDetailPage() {
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
                     style={{ background: 'rgba(26,24,20,0.6)', backdropFilter: 'blur(6px)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-                    {fmtFull(lottery.ends_at)}
+                    {formatInZone(lottery.ends_at, drawTz, intlLocale, { year: undefined })}
                   </span>
                 </div>
 
@@ -505,6 +514,26 @@ export default function LotteryDetailPage() {
                     </div>
                   )}
                 </div>
+
+                {/* draw time — the official moment in the creator's timezone, plus the viewer's own
+                    local time when they differ (Model B). An absolute instant, so it stays stable. */}
+                {!isClosed && lottery.ends_at && (
+                  <div className="rounded-2xl mt-4 px-4 py-3 flex items-start gap-2.5"
+                    style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0, marginTop: 2, color: 'var(--accent-hover)' }}><rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                    <div className="flex-1 min-w-0">
+                      <p style={{ fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: 2 }}>
+                        {isTimeBased ? t('drawTime') : t('deadline')}
+                      </p>
+                      <p className="font-semibold" style={{ fontSize: 14 }}>{formatInZone(lottery.ends_at, drawTz, intlLocale)}</p>
+                      {showLocalEcho && (
+                        <p className="text-xs" style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {t('yourTime')}: {formatInZone(lottery.ends_at, viewerTz, intlLocale)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* ── FINAL DRAW AMOUNT ──
                     The pool the draw was settled on, frozen at seal. Shown for both

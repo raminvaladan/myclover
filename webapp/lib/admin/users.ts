@@ -197,7 +197,7 @@ export interface UserDetail {
     withdrawalsUsdt: number
   }
   pro: { active: boolean; expiresAt: string | null } | null
-  lotteries: { id: string; title: string; status: string; collectedUsdt: number; ticketPriceUsdt: number; ticketsSold: number; endsAt: string | null; createdAt: string }[]
+  lotteries: { id: string; title: string; status: string; collectedUsdt: number; ticketPriceUsdt: number; ticketsSold: number; endsAt: string | null; timezone: string | null; createdAt: string }[]
   participations: { lotteryId: string; title: string; tickets: number; spentUsdt: number; status: string }[]
   wins: { id: string; lotteryId: string; title: string; place: number; prizeUsdt: number; paid: boolean; wonAt: string }[]
   transactions: { id: string; type: string; status: string; amount: number; currency: string; txHash: string | null; createdAt: string }[]
@@ -220,7 +220,7 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
   const net = await getActiveNetwork()
   const [walletR, lotteriesR, ticketsR, winnersR, txR, subR, convR, auditR] = await Promise.all([
     db.from('wallets').select('deposit_address, network').eq('user_id', id).eq('network', net.dbValue).eq('is_active', true).maybeSingle(),
-    db.from('lotteries').select('id, title, status, total_collected, tickets_sold, ends_at, created_at, ticket_price').eq('creator_id', id).order('created_at', { ascending: false }),
+    db.from('lotteries').select('id, title, status, total_collected, tickets_sold, ends_at, timezone, created_at, ticket_price').eq('creator_id', id).order('created_at', { ascending: false }),
     db.from('lottery_tickets').select('lottery_id, lottery:lotteries!lottery_tickets_lottery_id_fkey(title, ticket_price, status)').eq('user_id', id),
     db.from('lottery_winners').select('id, lottery_id, place, prize_amount, paid_at, tx_hash, won_at, lottery:lotteries!lottery_winners_lottery_id_fkey(title)').eq('user_id', id).order('won_at', { ascending: false }),
     db.from('transactions').select('id, type, status, amount, currency, tx_hash, created_at').eq('user_id', id).order('created_at', { ascending: false }).limit(60),
@@ -310,7 +310,7 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
     lotteries: lotteries.map((l) => ({
       id: l.id, title: l.title, status: l.status, collectedUsdt: toUnit(l.total_collected),
       ticketPriceUsdt: toUnit(l.ticket_price),
-      ticketsSold: Number(l.tickets_sold || 0), endsAt: l.ends_at, createdAt: l.created_at,
+      ticketsSold: Number(l.tickets_sold || 0), endsAt: l.ends_at, timezone: l.timezone ?? null, createdAt: l.created_at,
     })),
     participations,
     wins,
