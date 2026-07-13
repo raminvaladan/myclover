@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import Avatar from '@/components/ui/Avatar'
 
 type Item = { key: string; tkey: string; icon: string; href: string }
 
@@ -35,11 +36,34 @@ export default function MobileNav() {
   const router = useRouter()
   const [tab, setTab] = useState<string | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [me, setMe] = useState<{ name: string; email: string; avatar: string | null } | null>(null)
 
   useEffect(() => {
     setTab(new URLSearchParams(window.location.search).get('tab'))
     setMoreOpen(false) // collapse the sheet whenever the route changes
   }, [pathname])
+
+  // Load the signed-in user so the "More" sheet shows which account is connected.
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!alive || !user) return
+      const { data } = await supabase
+        .from('users')
+        .select('display_name, username, email, avatar_url')
+        .eq('id', user.id)
+        .single()
+      if (!alive) return
+      setMe({
+        name: data?.display_name || data?.username || user.email || '',
+        email: data?.email || user.email || '',
+        avatar: data?.avatar_url ?? null,
+      })
+    })()
+    return () => { alive = false }
+  }, [])
 
   // lock background scroll while the sheet is open
   useEffect(() => {
@@ -71,6 +95,13 @@ export default function MobileNav() {
       <div className={`db-sheet-overlay ${moreOpen ? 'show' : ''}`} onClick={() => setMoreOpen(false)} />
       <div className={`db-sheet ${moreOpen ? 'open' : ''}`} role="dialog" aria-label={t('more')} aria-hidden={!moreOpen}>
         <div className="db-sheet-grab" />
+        <a href="/dashboard?tab=account" className="db-sheet-user" onClick={() => setMoreOpen(false)}>
+          <Avatar src={me?.avatar} name={me?.name} size={44} ring />
+          <div className="db-sheet-user-info">
+            <span className="db-sheet-user-name">{me?.name || ' '}</span>
+            <span className="db-sheet-user-email">{me?.email || ' '}</span>
+          </div>
+        </a>
         <div className="db-sheet-grid">
           {MORE.map(it => (
             <a key={it.key} href={it.href}

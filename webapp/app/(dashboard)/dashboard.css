@@ -51,14 +51,30 @@
 }
 .db-sidebar:hover .db-label { opacity:1; transform:none }
 
-.db-foot { padding:.7rem; border-top:1px solid var(--bd); flex-shrink:0 }
-.db-logout {
-  width:100%; display:flex; align-items:center; gap:.85rem; height:46px;
-  border-radius:13px; padding-left:13px; border:none; background:none; cursor:pointer;
-  color:var(--muted); font-family:inherit; transition:background .18s, color .18s;
+/* footer: signed-in identity card + quick logout (reveals on hover-expand) */
+.db-foot { position:relative; padding:.7rem; border-top:1px solid var(--bd); flex-shrink:0 }
+.db-user-main {
+  display:flex; align-items:center; gap:.7rem;
+  padding:6px 7px; border-radius:13px; text-decoration:none;
+  transition:background .18s;
 }
-.db-logout:hover { background:rgba(192,73,47,.1); color:#C0492F }
-.db-logout .db-ico { width:25px; height:25px }
+.db-user-main:hover { background:var(--iv2) }
+.db-user-info {
+  display:flex; flex-direction:column; min-width:0; line-height:1.25; padding-right:34px;
+  opacity:0; transform:translateX(-6px); transition:opacity .2s, transform .26s;
+}
+.db-sidebar:hover .db-user-info { opacity:1; transform:none }
+.db-user-name { font-size:.86rem; font-weight:600; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.db-user-email { font-size:.72rem; color:var(--hint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.db-user-logout {
+  position:absolute; right:.6rem; top:50%; transform:translateY(-50%);
+  width:38px; height:38px; display:grid; place-items:center;
+  border:none; background:none; border-radius:11px; cursor:pointer;
+  opacity:0; pointer-events:none; transition:opacity .2s, background .18s;
+}
+.db-sidebar:hover .db-user-logout { opacity:1; pointer-events:auto }
+.db-user-logout:hover { background:rgba(192,73,47,.1) }
+.db-user-logout img { width:22px; height:22px; object-fit:contain; opacity:.8 }
 
 /* ── main content offset ── */
 .db-main { margin-left:74px; min-height:100vh; position:relative }
@@ -453,6 +469,13 @@
   }
   .db-sheet.open { transform:none }
   .db-sheet-grab { width:40px; height:4px; border-radius:999px; background:var(--bd); margin:.45rem auto .9rem }
+  .db-sheet-user {
+    display:flex; align-items:center; gap:.7rem; text-decoration:none;
+    padding:.1rem .3rem .9rem; margin-bottom:.7rem; border-bottom:1px solid var(--bd);
+  }
+  .db-sheet-user-info { display:flex; flex-direction:column; min-width:0; line-height:1.3 }
+  .db-sheet-user-name { font-size:.92rem; font-weight:700; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .db-sheet-user-email { font-size:.76rem; color:var(--hint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .db-sheet-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem }
   .db-sheet-item {
     display:flex; flex-direction:column; align-items:center; gap:.5rem;

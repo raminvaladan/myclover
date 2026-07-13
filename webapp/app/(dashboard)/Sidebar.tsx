@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import Avatar from '@/components/ui/Avatar'
 
 const NAV = [
   { key: 'home',      tkey: 'dashboard',     icon: 'home.png',        href: '/dashboard' },
@@ -22,10 +23,33 @@ export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const [tab, setTab] = useState<string | null>(null)
+  const [me, setMe] = useState<{ name: string; email: string; avatar: string | null } | null>(null)
 
   useEffect(() => {
     setTab(new URLSearchParams(window.location.search).get('tab'))
   }, [pathname])
+
+  // Load the signed-in user so the footer shows which account is connected.
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!alive || !user) return
+      const { data } = await supabase
+        .from('users')
+        .select('display_name, username, email, avatar_url')
+        .eq('id', user.id)
+        .single()
+      if (!alive) return
+      setMe({
+        name: data?.display_name || data?.username || user.email || '',
+        email: data?.email || user.email || '',
+        avatar: data?.avatar_url ?? null,
+      })
+    })()
+    return () => { alive = false }
+  }, [])
 
   const isActive = (item: (typeof NAV)[number]) => {
     if (item.href.startsWith('/dashboard')) {
@@ -58,9 +82,15 @@ export default function Sidebar() {
       </nav>
 
       <div className="db-foot">
-        <button type="button" onClick={logout} className="db-logout">
-          <img src="/icons/logout.png" alt="" className="db-ico" />
-          <span className="db-label">{t('logout')}</span>
+        <a href="/dashboard?tab=account" className="db-user-main" title={me?.email || ''}>
+          <Avatar src={me?.avatar} name={me?.name} size={40} ring />
+          <span className="db-user-info">
+            <span className="db-user-name">{me?.name || ' '}</span>
+            <span className="db-user-email">{me?.email || ' '}</span>
+          </span>
+        </a>
+        <button type="button" onClick={logout} className="db-user-logout" title={t('logout')} aria-label={t('logout')}>
+          <img src="/icons/logout.png" alt="" />
         </button>
       </div>
     </aside>
