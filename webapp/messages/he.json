@@ -796,7 +796,13 @@
       "creator": "יוצר",
       "admin": "מנהל",
       "user": "משתמש"
-    }
+    },
+    "tabs": {
+      "active": "פעילות",
+      "closed": "הסתיימו"
+    },
+    "noActiveLotteries": "אין הגרלות פעילות",
+    "noClosedLotteries": "אין הגרלות קודמות"
   },
   "messages": {
     "title": "הודעות",

@@ -796,7 +796,13 @@
       "creator": "Criador",
       "admin": "Administrador",
       "user": "Utilizador"
-    }
+    },
+    "tabs": {
+      "active": "Ativas",
+      "closed": "Terminadas"
+    },
+    "noActiveLotteries": "Sem lotarias ativas",
+    "noClosedLotteries": "Sem lotarias anteriores"
   },
   "messages": {
     "title": "Mensagens",

@@ -796,7 +796,13 @@
       "creator": "Oluşturan",
       "admin": "Yönetici",
       "user": "Kullanıcı"
-    }
+    },
+    "tabs": {
+      "active": "Etkin",
+      "closed": "Bitti"
+    },
+    "noActiveLotteries": "Etkin çekiliş yok",
+    "noClosedLotteries": "Geçmiş çekiliş yok"
   },
   "messages": {
     "title": "Mesajlar",

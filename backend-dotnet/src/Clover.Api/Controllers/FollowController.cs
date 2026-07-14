@@ -32,7 +32,7 @@ public sealed class FollowController(FollowService follow) : ControllerBase
         return Ok(new { success = true, message = "با موفقیت unfollow شد" });
     }
 
-    // GET /follow/profile/:username — public profile + creator's active/completed lotteries.
+    // GET /follow/profile/:username — public profile + creator's hosted lotteries (all non-draft).
     [HttpGet("profile/{username}")]
     [AllowAnonymous]
     public async Task<IActionResult> GetProfile(string username, CancellationToken ct)

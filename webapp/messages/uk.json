@@ -796,7 +796,13 @@
       "creator": "Творець",
       "admin": "Адміністратор",
       "user": "Користувач"
-    }
+    },
+    "tabs": {
+      "active": "Активні",
+      "closed": "Завершені"
+    },
+    "noActiveLotteries": "Немає активних лотерей",
+    "noClosedLotteries": "Немає минулих лотерей"
   },
   "messages": {
     "title": "Повідомлення",

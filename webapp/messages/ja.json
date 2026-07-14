@@ -796,7 +796,13 @@
       "creator": "主催者",
       "admin": "管理者",
       "user": "ユーザー"
-    }
+    },
+    "tabs": {
+      "active": "開催中",
+      "closed": "終了"
+    },
+    "noActiveLotteries": "開催中の抽選はありません",
+    "noClosedLotteries": "過去の抽選はありません"
   },
   "messages": {
     "title": "メッセージ",

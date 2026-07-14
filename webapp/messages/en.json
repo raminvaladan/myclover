@@ -796,7 +796,13 @@
       "creator": "Creator",
       "admin": "Admin",
       "user": "User"
-    }
+    },
+    "tabs": {
+      "active": "Active",
+      "closed": "Closed"
+    },
+    "noActiveLotteries": "No active lotteries",
+    "noClosedLotteries": "No past lotteries"
   },
   "messages": {
     "title": "Messages",

@@ -796,7 +796,13 @@
       "creator": "Създател",
       "admin": "Администратор",
       "user": "Потребител"
-    }
+    },
+    "tabs": {
+      "active": "Активни",
+      "closed": "Приключени"
+    },
+    "noActiveLotteries": "Няма активни лотарии",
+    "noClosedLotteries": "Няма минали лотарии"
   },
   "messages": {
     "title": "Съобщения",

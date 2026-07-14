@@ -796,7 +796,13 @@
       "creator": "Creator",
       "admin": "Admin",
       "user": "Utilizator"
-    }
+    },
+    "tabs": {
+      "active": "Active",
+      "closed": "Încheiate"
+    },
+    "noActiveLotteries": "Nicio loterie activă",
+    "noClosedLotteries": "Nicio loterie anterioară"
   },
   "messages": {
     "title": "Mesaje",

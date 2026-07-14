@@ -796,7 +796,13 @@
       "creator": "आयोजक",
       "admin": "एडमिन",
       "user": "उपयोगकर्ता"
-    }
+    },
+    "tabs": {
+      "active": "सक्रिय",
+      "closed": "समाप्त"
+    },
+    "noActiveLotteries": "कोई सक्रिय लॉटरी नहीं",
+    "noClosedLotteries": "कोई पिछली लॉटरी नहीं"
   },
   "messages": {
     "title": "संदेश",

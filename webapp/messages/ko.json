@@ -796,7 +796,13 @@
       "creator": "주최자",
       "admin": "관리자",
       "user": "사용자"
-    }
+    },
+    "tabs": {
+      "active": "진행 중",
+      "closed": "종료"
+    },
+    "noActiveLotteries": "진행 중인 추첨이 없습니다",
+    "noClosedLotteries": "지난 추첨이 없습니다"
   },
   "messages": {
     "title": "메시지",

@@ -796,7 +796,13 @@
       "creator": "منشئ",
       "admin": "مدير",
       "user": "مستخدم"
-    }
+    },
+    "tabs": {
+      "active": "نشطة",
+      "closed": "منتهية"
+    },
+    "noActiveLotteries": "لا توجد يانصيبات نشطة",
+    "noClosedLotteries": "لا توجد يانصيبات سابقة"
   },
   "messages": {
     "title": "الرسائل",

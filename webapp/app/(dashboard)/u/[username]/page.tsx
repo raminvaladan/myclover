@@ -8,6 +8,7 @@ import { followApi } from '@/lib/api'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
 import PageLoader from '@/components/PageLoader'
+import LotteryCard from '@/components/ui/LotteryCard'
 import { proIdSet } from '@/lib/pro'
 
 const GREEN = '#1C3F2A', GREEN_MID = '#2E6B50', GOLD = '#C79226', GOLD_LITE = '#E8C578'
@@ -30,18 +31,23 @@ interface PublicProfile {
   is_following: boolean
   is_self: boolean
   is_pro: boolean
-  active_lotteries: ActiveLottery[]
+  hosted_lotteries: HostedLottery[]
 }
 
-interface ActiveLottery {
+interface HostedLottery {
   id: string
   title: string
+  description: string | null
   status: string
+  type: string
   ticket_price: number
   tickets_sold: number
-  ends_at: string
+  total_collected: number
+  target_amount: number | null
   winner_count: number
   cover_image: string | null
+  ends_at: string
+  native_symbol: string | null
 }
 
 interface FollowUser {
@@ -83,6 +89,7 @@ export default function UserProfilePage() {
   const [modalTotal, setModalTotal] = useState(0)
   const [modalPage, setModalPage] = useState(1)
   const [proIds, setProIds] = useState<Set<string>>(new Set())
+  const [lotteryTab, setLotteryTab] = useState<'active' | 'closed' | null>(null)
 
   const loadProfile = useCallback(async () => {
     setLoading(true)
@@ -149,16 +156,6 @@ export default function UserProfilePage() {
   const formatDate = (d: string) =>
     new Date(d).toLocaleDateString(locale === 'en' ? 'en-US' : locale, { year: 'numeric', month: 'long' })
 
-  const formatPrice = (sun: number) => (sun / 1_000_000).toFixed(2)
-
-  const timeLeft = (ends: string) => {
-    const diff = new Date(ends).getTime() - Date.now()
-    if (diff <= 0) return t('ended')
-    const h = Math.floor(diff / 3600000)
-    const d = Math.floor(h / 24)
-    return d > 0 ? t('daysLeft', { days: d }) : t('hoursLeft', { hours: h })
-  }
-
   const Shell = ({ children }: { children: React.ReactNode }) => (
     <div className="min-h-screen pb-24" style={{ background: 'var(--bg-primary)' }}>
       <div className="sticky top-0 z-30 px-4 py-3 flex items-center gap-3"
@@ -195,6 +192,14 @@ export default function UserProfilePage() {
     { label: t('stats.lotteries'), value: profile.lotteries_hosted, onClick: undefined },
     { label: t('stats.tickets'), value: profile.tickets_bought, onClick: undefined },
   ]
+
+  // hosted lotteries split into Active (live / drawing) and Closed (everything else).
+  // Default to whichever tab has entries; a user click (lotteryTab) then wins.
+  const activeLots = profile.hosted_lotteries.filter(l => l.status === 'active' || l.status === 'drawing')
+  const closedLots = profile.hosted_lotteries.filter(l => l.status !== 'active' && l.status !== 'drawing')
+  const tab: 'active' | 'closed' = lotteryTab ?? (activeLots.length > 0 ? 'active' : closedLots.length > 0 ? 'closed' : 'active')
+  const shownLots = tab === 'active' ? activeLots : closedLots
+  const isClosedStatus = (s: string) => s !== 'active' && s !== 'drawing'
 
   return (
     <Shell>
@@ -279,29 +284,46 @@ export default function UserProfilePage() {
           ))}
         </div>
 
-        {/* ── Lotteries ── */}
-        {profile.active_lotteries.length > 0 ? (
+        {/* ── Lotteries (Active / Closed tabs) ── */}
+        {profile.hosted_lotteries.length > 0 ? (
           <div>
             <p className="text-xs font-semibold mb-2.5 px-1" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{t('lotteriesHeading')}</p>
-            <div className="space-y-2.5">
-              {profile.active_lotteries.map(l => (
-                <button key={l.id} onClick={() => router.push(`/lottery/${l.id}`)}
-                  className="w-full flex items-center justify-between rounded-2xl px-4 py-3.5 text-left"
-                  style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', cursor: 'pointer' }}>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>{l.title}</div>
-                    <div className="flex gap-3 flex-wrap mt-1 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
-                      <span>{t('ticketsCount', { count: l.tickets_sold })}</span>
-                      <span>${formatPrice(l.ticket_price)}</span>
-                      <span style={{ color: l.status === 'active' ? GREEN_MID : 'var(--text-secondary)', fontWeight: 600 }}>
-                        {l.status === 'active' ? `⏱ ${timeLeft(l.ends_at)}` : t('completed')}
-                      </span>
-                    </div>
-                  </div>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: 18, marginLeft: 8 }}>›</span>
-                </button>
-              ))}
+
+            {/* tab switch */}
+            <div className="flex gap-2 mb-3.5">
+              {(['active', 'closed'] as const).map(k => {
+                const count = k === 'active' ? activeLots.length : closedLots.length
+                const on = tab === k
+                return (
+                  <button key={k} onClick={() => setLotteryTab(k)}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
+                    style={on
+                      ? { background: `linear-gradient(135deg,${GREEN},${GREEN_MID})`, color: '#fff', boxShadow: '0 6px 18px -8px rgba(28,63,42,0.5)' }
+                      : { background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                    {t(`tabs.${k}`)}
+                    <span className="tabular-nums px-1.5 py-0.5 rounded-full text-[11px]"
+                      style={{ background: on ? 'rgba(255,255,255,0.18)' : 'var(--bg-input)', color: on ? '#fff' : 'var(--text-secondary)' }}>{count}</span>
+                  </button>
+                )
+              })}
             </div>
+
+            {/* grid */}
+            {shownLots.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {shownLots.map(l => (
+                  <LotteryCard key={l.id} id={l.id} title={l.title} description={l.description} status={l.status} type={l.type}
+                    ticketPrice={l.ticket_price} ticketsSold={l.tickets_sold} totalCollected={l.total_collected} targetAmount={l.target_amount}
+                    nativeSymbol={l.native_symbol || 'TRX'} winnerCount={isClosedStatus(l.status) ? l.winner_count : undefined}
+                    endsAt={l.ends_at} coverImage={l.cover_image} onClick={() => router.push(`/lottery/${l.id}`)} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center rounded-2xl py-8" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 32, marginBottom: 6 }}>{tab === 'active' ? '🎟️' : '🏁'}</div>
+                <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>{t(tab === 'active' ? 'noActiveLotteries' : 'noClosedLotteries')}</div>
+              </div>
+            )}
           </div>
         ) : profile.role === 'creator' && (
           <div className="text-center rounded-2xl py-8" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>

@@ -102,16 +102,19 @@ public sealed class FollowService(Db db, NotificationService notifications)
                         then exists (select 1 from follows where follower_id = @viewer::uuid and following_id = p.id)
                         else false end,
                    'is_self', coalesce(@viewer::uuid = p.id, false),
-                   'active_lotteries', coalesce((
+                   'hosted_lotteries', coalesce((
                         select json_agg(json_build_object(
-                            'id', l.id, 'title', l.title, 'status', l.status, 'ticket_price', l.ticket_price,
-                            'tickets_sold', l.tickets_sold, 'ends_at', l.ends_at,
-                            'winner_count', l.winner_count, 'cover_image', l.cover_image
+                            'id', l.id, 'title', l.title, 'description', l.description,
+                            'status', l.status, 'type', l.type,
+                            'ticket_price', l.ticket_price, 'tickets_sold', l.tickets_sold,
+                            'total_collected', l.total_collected, 'target_amount', l.target_amount,
+                            'winner_count', l.winner_count, 'cover_image', l.cover_image,
+                            'ends_at', l.ends_at, 'native_symbol', public.native_symbol_for(l.network)
                           ) order by l.created_at desc)
                         from (
                             select * from lotteries
-                            where creator_id = p.id and status in ('active','completed')
-                            order by created_at desc limit 6
+                            where creator_id = p.id and status <> 'draft'
+                            order by created_at desc limit 24
                         ) l
                    ), '[]'::json)
                  )

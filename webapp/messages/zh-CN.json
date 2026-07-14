@@ -796,7 +796,13 @@
       "creator": "创建者",
       "admin": "管理员",
       "user": "用户"
-    }
+    },
+    "tabs": {
+      "active": "进行中",
+      "closed": "已结束"
+    },
+    "noActiveLotteries": "没有进行中的抽奖",
+    "noClosedLotteries": "没有往期抽奖"
   },
   "messages": {
     "title": "消息",

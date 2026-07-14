@@ -796,7 +796,13 @@
       "creator": "سازنده",
       "admin": "مدیر",
       "user": "کاربر"
-    }
+    },
+    "tabs": {
+      "active": "فعال",
+      "closed": "بسته‌شده"
+    },
+    "noActiveLotteries": "قرعه‌کشی فعالی نیست",
+    "noClosedLotteries": "قرعه‌کشی گذشته‌ای نیست"
   },
   "messages": {
     "title": "پیام‌ها",
