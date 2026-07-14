@@ -16,7 +16,7 @@ const NAV = [
   { key: 'lotteries', tkey: 'lotteries',     icon: 'voting.png',      href: '/dashboard?tab=lotteries' },
   { key: 'wallet',    tkey: 'wallet',        icon: 'wallet.png',      href: '/dashboard?tab=wallet' },
   { key: 'account',   tkey: 'account',       icon: 'user-circle.png', href: '/dashboard?tab=account' },
-  { key: 'support',   tkey: 'support',       icon: 'sms.png',         href: '/support' },
+  { key: 'support',   tkey: 'support',       icon: 'support.png',     href: '/support' },
 ] as const
 
 export default function Sidebar() {

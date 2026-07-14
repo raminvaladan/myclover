@@ -71,7 +71,7 @@ export default function SupportListPage() {
         {rows.length === 0 ? (
           <div className="sup-empty">
             <div className="sup-empty-halo">
-              <LottieIcon src="/lottie/message.json" loop style={{ width: 78, height: 78 }} />
+              <LottieIcon src="/lottie/customer_support.json" loop style={{ width: 88, height: 88 }} />
             </div>
             <p>{t('empty')}</p>
             <button className="sup-cta" onClick={() => router.push('/support/new')}>

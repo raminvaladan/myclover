@@ -354,9 +354,9 @@ html { scroll-behavior: smooth }
   .l3-flow-nodes .l3-fnode, .l3-flow-nodes .l3-fnote { position: absolute; margin: 0 }
   .l3-fn-create { left: 0; top: 0; width: 190px }
   .l3-fn-sell { left: 340px; top: 0; width: 190px }
-  .l3-fn-close { left: 690px; top: 0; width: 150px }
+  .l3-fn-close { left: 690px; top: 0; width: 190px }
   .l3-fn-seal { left: 970px; top: 0; width: 190px }
-  .l3-fn-refund { left: 560px; top: 300px; width: 175px }
+  .l3-fn-refund { left: 545px; top: 300px; width: 190px }
   .l3-fn-notes-seal { left: 780px; top: 310px }
   .l3-fn-draw { left: 970px; top: 520px; width: 190px }
   .l3-fn-pay { left: 500px; top: 520px; width: 190px }
@@ -367,7 +367,7 @@ html { scroll-behavior: smooth }
 .l3-fnode { position: relative; list-style: none }
 .l3-fnode:hover, .l3-fnode:focus-within { z-index: 8 }
 .l3-fnode-card {
-  position: relative; height: 100%;
+  position: relative; height: 100%; min-height: 190px;
   padding: 0.95rem 1rem 1.05rem; border-radius: 15px;
   /* opaque on purpose — these cards sit over the background globe */
   background: linear-gradient(180deg, rgba(13, 27, 19, 0.94), rgba(8, 18, 13, 0.96));
@@ -379,13 +379,9 @@ html { scroll-behavior: smooth }
   box-shadow: 0 18px 50px rgba(2, 7, 5, 0.5);
 }
 .l3-fnode-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem }
-.l3-fnode-ico {
-  width: 32px; height: 32px; border-radius: 9px; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: rgba(116, 186, 149, 0.12); color: var(--l3-emerald);
-}
-.l3-fnode-ico svg { width: 18px; height: 18px }
-.l3-fnode-ico.amber { background: rgba(199, 146, 38, 0.13); color: var(--l3-gold-lite) }
+/* bare brand PNG icon — no tinted chip/field behind it, a touch larger than the old glyph */
+.l3-fnode-ico { flex: none; display: inline-flex; align-items: center; justify-content: center }
+.l3-fnode-ico img { width: 26px; height: 26px; object-fit: contain; display: block }
 .l3-fnode-n {
   font-family: var(--font-cormorant), serif; font-style: italic; font-size: 1.55rem; font-weight: 560; line-height: 1;
   background: linear-gradient(120deg, rgba(232, 197, 120, 0.85), rgba(199, 146, 38, 0.4));
@@ -402,8 +398,6 @@ html { scroll-behavior: smooth }
 }
 .l3-chip-link { text-decoration: none; cursor: pointer; transition: border-color 0.25s ease, background 0.25s ease }
 .l3-chip-link:hover { border-color: var(--l3-line-2); background: rgba(116, 186, 149, 0.16); text-decoration: underline }
-/* compact square nodes (the decision gate & the refund endpoint) */
-.l3-fnode-sq .l3-fnode-card { padding: 0.85rem 0.85rem 0.95rem }
 /* the refund branch is the only amber node — a quieter, somber accent */
 .l3-fn-refund .l3-fnode-card { border-color: rgba(199, 146, 38, 0.26) }
 .l3-fn-refund .l3-fnode-chips code { color: rgba(232, 197, 120, 0.8); background: rgba(199, 146, 38, 0.07); border-color: rgba(199, 146, 38, 0.22) }

@@ -28,7 +28,7 @@ const MORE: Item[] = [
   { key: 'manage',    tkey: 'myLotteries', icon: 'bubble.png',      href: '/dashboard?tab=manage' },
   { key: 'tickets',   tkey: 'tickets',     icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
   { key: 'account',   tkey: 'account',     icon: 'user-circle.png', href: '/dashboard?tab=account' },
-  { key: 'support',   tkey: 'support',     icon: 'sms.png',         href: '/support' },
+  { key: 'support',   tkey: 'support',     icon: 'support.png',     href: '/support' },
 ]
 
 export default function MobileNav() {

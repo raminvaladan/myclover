@@ -63,6 +63,13 @@ const FILES = {
   'bar_chart_loader.json': {
     '#dedede': '#5E9179',
   },
+  // stock purple customer-support illustration → brand green. The dominant
+  // violet becomes mid-forest (matches the emerald empty-state halo), the black
+  // line art becomes deep forest; white highlights stay white.
+  'customer_support.json': {
+    '#5e29fa': ACCENT_HOVER, // headset / chat accent (dominant) → mid forest
+    '#000000': ACCENT, //      line art → deep forest
+  },
 }
 
 // ── colour helpers ─────────────────────────────────────────────────────────

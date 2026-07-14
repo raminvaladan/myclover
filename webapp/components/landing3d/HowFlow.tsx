@@ -24,7 +24,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import type { Landing3DCopy } from './copy'
 
 type HowCopy = Landing3DCopy['how']
@@ -72,17 +72,16 @@ const CHIP_COLORS: Partial<Record<NodeId, string[]>> = {
   refund: ['#FBBF24', '#FDA4AF'],
 }
 
-// ─── line icons (24px, stroke 1.7, rounded — matches the landing icon set) ──
-const sp = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-const icons: Record<NodeId, ReactNode> = {
-  create: <svg viewBox="0 0 24 24" {...sp}><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M12 8v8M8 12h8" /></svg>,
-  sell: <svg viewBox="0 0 24 24" {...sp}><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>,
-  close: <svg viewBox="0 0 24 24" {...sp}><path d="M12 3l7 9-7 9-7-9z" /><path d="M12 8.5v4M12 15.4v.1" /></svg>,
-  seal: <svg viewBox="0 0 24 24" {...sp}><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 018 0v3" /><path d="M12 14.5v2.5" /></svg>,
-  draw: <svg viewBox="0 0 24 24" {...sp}><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z" /><path d="M19 17l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" /></svg>,
-  pay: <svg viewBox="0 0 24 24" {...sp}><path d="M8 21h8M12 17v4M17 4H7v5a5 5 0 0010 0V4z" /><path d="M17 6h3a1 1 0 011 1c0 2.2-1.8 4-4 4M7 6H4a1 1 0 00-1 1c0 2.2 1.8 4 4 4" /></svg>,
-  verify: <svg viewBox="0 0 24 24" {...sp}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12l2 2 4-4" /></svg>,
-  refund: <svg viewBox="0 0 24 24" {...sp}><path d="M9 14l-4-4 4-4" /><path d="M5 10h9a5 5 0 015 5v0a5 5 0 01-5 5h-3" /></svg>,
+// ─── node icons (brand PNG set; rendered bare — no tinted chip behind them) ──
+const icons: Record<NodeId, string> = {
+  create: '/icons/create.png',
+  sell: '/icons/check.png',
+  close: '/icons/cancel.png',
+  seal: '/icons/check-mark.png',
+  draw: '/icons/live-streaming.png',
+  pay: '/icons/pay.png',
+  verify: '/icons/verify.png',
+  refund: '/icons/refund.png',
 }
 
 // ─── geometry ────────────────────────────────────────────────────────────────
@@ -380,15 +379,14 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
 
   const nodeCard = (id: NodeId, n: number | null) => {
     const c = copy.nodes[id]
-    const compact = id === 'close' || id === 'refund'
     const tipSide = id === 'refund' ? ' tip-up' : ''
     const tipAlign = id === 'create' || id === 'verify' ? ' tip-start' : id === 'draw' ? ' tip-end' : ''
     return (
-      <li key={id} className={`l3-fnode l3-fn-${id}${compact ? ' l3-fnode-sq' : ''} rv`} data-fnode={id} tabIndex={0}
+      <li key={id} className={`l3-fnode l3-fn-${id} rv`} data-fnode={id} tabIndex={0}
           style={{ transitionDelay: `${(n ? n - 1 : 3) * 70}ms` }}>
         <div className="l3-fnode-card">
           <div className="l3-fnode-top">
-            <span className={`l3-fnode-ico${id === 'refund' ? ' amber' : ''}`}>{icons[id]}</span>
+            <span className="l3-fnode-ico"><img src={icons[id]} alt="" /></span>
             {n && <span className="l3-fnode-n">{String(n).padStart(2, '0')}</span>}
           </div>
           <h3>{c.title}</h3>
