@@ -105,7 +105,9 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "share": "Compartir",
-    "search": "Buscar"
+    "search": "Buscar",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña"
   },
   "nav": {
     "dashboard": "Panel",
@@ -177,10 +179,13 @@
     "subtitle": "Únete a MY CLOVER y empieza a organizar",
     "usernameLabel": "Nombre de usuario",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Nombre completo",
+    "namePlaceholder": "Tu nombre",
     "emailLabel": "Correo electrónico",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Contraseña",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Confirmar contraseña",
     "referralLabel": "Código de invitación",
     "optional": "(opcional)",
     "referralPlaceholder": "ej. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Al menos 3 caracteres",
       "usernameChars": "Solo letras, números y guion bajo",
+      "nameMin": "Introduce tu nombre",
       "email": "Correo inválido",
       "passwordMin": "Al menos 8 caracteres",
       "passwordUpper": "Una letra mayúscula",
       "passwordLower": "Una letra minúscula",
       "passwordNumber": "Un número",
       "passwordSpecial": "Un carácter especial",
-      "country": "Por favor, selecciona tu país"
+      "country": "Por favor, selecciona tu país",
+      "passwordMatch": "Las contraseñas no coinciden"
     }
   },
   "landing": {

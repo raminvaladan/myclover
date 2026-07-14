@@ -105,7 +105,9 @@
     "copy": "Copy",
     "copied": "Copied",
     "share": "Share",
-    "search": "Search"
+    "search": "Search",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -177,10 +179,13 @@
     "subtitle": "Join MY CLOVER and start hosting",
     "usernameLabel": "Username",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Full name",
+    "namePlaceholder": "Your name",
     "emailLabel": "Email",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Password",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Confirm password",
     "referralLabel": "Referral code",
     "optional": "(optional)",
     "referralPlaceholder": "e.g. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "At least 3 characters",
       "usernameChars": "Only letters, numbers, underscore",
+      "nameMin": "Please enter your name",
       "email": "Invalid email",
       "passwordMin": "At least 8 characters",
       "passwordUpper": "One uppercase letter",
       "passwordLower": "One lowercase letter",
       "passwordNumber": "One number",
       "passwordSpecial": "One special character",
-      "country": "Please select your country"
+      "country": "Please select your country",
+      "passwordMatch": "Passwords do not match"
     }
   },
   "landing": {

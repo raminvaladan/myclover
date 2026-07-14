@@ -105,7 +105,9 @@
     "copy": "Kopyala",
     "copied": "Kopyalandı",
     "share": "Paylaş",
-    "search": "Ara"
+    "search": "Ara",
+    "showPassword": "Parolayı göster",
+    "hidePassword": "Parolayı gizle"
   },
   "nav": {
     "dashboard": "Panel",
@@ -177,10 +179,13 @@
     "subtitle": "MY CLOVER'a katıl ve ev sahipliğine başla",
     "usernameLabel": "Kullanıcı adı",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Ad soyad",
+    "namePlaceholder": "Adınız",
     "emailLabel": "E-posta",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Şifre",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Parolayı onayla",
     "referralLabel": "Davet kodu",
     "optional": "(isteğe bağlı)",
     "referralPlaceholder": "örn. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "En az 3 karakter",
       "usernameChars": "Yalnızca harf, rakam ve alt çizgi",
+      "nameMin": "Lütfen adınızı girin",
       "email": "Geçersiz e-posta",
       "passwordMin": "En az 8 karakter",
       "passwordUpper": "Bir büyük harf",
       "passwordLower": "Bir küçük harf",
       "passwordNumber": "Bir rakam",
       "passwordSpecial": "Bir özel karakter",
-      "country": "Lütfen ülkeni seç"
+      "country": "Lütfen ülkeni seç",
+      "passwordMatch": "Parolalar eşleşmiyor"
     }
   },
   "landing": {

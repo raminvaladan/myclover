@@ -105,7 +105,9 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "share": "Compartilhar",
-    "search": "Buscar"
+    "search": "Buscar",
+    "showPassword": "Mostrar senha",
+    "hidePassword": "Ocultar senha"
   },
   "nav": {
     "dashboard": "Painel",
@@ -177,10 +179,13 @@
     "subtitle": "Junte-se ao MY CLOVER e comece a hospedar",
     "usernameLabel": "Nome de usuário",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Nome completo",
+    "namePlaceholder": "Seu nome",
     "emailLabel": "E-mail",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Senha",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Confirmar senha",
     "referralLabel": "Código de indicação",
     "optional": "(opcional)",
     "referralPlaceholder": "ex. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Pelo menos 3 caracteres",
       "usernameChars": "Apenas letras, números e sublinhado",
+      "nameMin": "Digite seu nome",
       "email": "E-mail inválido",
       "passwordMin": "Pelo menos 8 caracteres",
       "passwordUpper": "Uma letra maiúscula",
       "passwordLower": "Uma letra minúscula",
       "passwordNumber": "Um número",
       "passwordSpecial": "Um caractere especial",
-      "country": "Selecione seu país"
+      "country": "Selecione seu país",
+      "passwordMatch": "As senhas não coincidem"
     }
   },
   "landing": {

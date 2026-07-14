@@ -105,7 +105,9 @@
     "copy": "Копирайте",
     "copied": "Копирано",
     "share": "Споделете",
-    "search": "Търсене"
+    "search": "Търсене",
+    "showPassword": "Покажи паролата",
+    "hidePassword": "Скрий паролата"
   },
   "nav": {
     "dashboard": "Табло",
@@ -177,10 +179,13 @@
     "subtitle": "Присъединете се към MY CLOVER и започнете да организирате",
     "usernameLabel": "Потребителско име",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Пълно име",
+    "namePlaceholder": "Вашето име",
     "emailLabel": "Имейл",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Парола",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Потвърдете паролата",
     "referralLabel": "Реферален код",
     "optional": "(по избор)",
     "referralPlaceholder": "напр. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Поне 3 символа",
       "usernameChars": "Само букви, цифри и долна черта",
+      "nameMin": "Моля, въведете името си",
       "email": "Невалиден имейл",
       "passwordMin": "Поне 8 символа",
       "passwordUpper": "Една главна буква",
       "passwordLower": "Една малка буква",
       "passwordNumber": "Една цифра",
       "passwordSpecial": "Един специален символ",
-      "country": "Моля, изберете вашата държава"
+      "country": "Моля, изберете вашата държава",
+      "passwordMatch": "Паролите не съвпадат"
     }
   },
   "landing": {

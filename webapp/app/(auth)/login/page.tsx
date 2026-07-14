@@ -10,9 +10,11 @@ import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
+import PasswordInput from '@/components/PasswordInput'
 
 export default function LoginPage() {
   const t = useTranslations('login')
+  const tc = useTranslations('common')
   const router = useRouter()
   const { setUser } = useAuthStore()
   const [serverError, setServerError] = useState('')
@@ -79,8 +81,9 @@ export default function LoginPage() {
               <label className="au-label">{t('passwordLabel')}</label>
               <Link href="/forgot-password" className="au-link-sm">{t('forgot')}</Link>
             </div>
-            <input {...register('password')} type="password" placeholder={t('passwordPlaceholder')}
-              className={`au-input ${errors.password ? 'au-input--err' : ''}`} />
+            <PasswordInput {...register('password')} placeholder={t('passwordPlaceholder')}
+              invalid={!!errors.password}
+              showLabel={tc('showPassword')} hideLabel={tc('hidePassword')} />
             {errors.password && <p className="au-err">{errors.password.message}</p>}
           </div>
 

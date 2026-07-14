@@ -105,7 +105,9 @@
     "copy": "Копировать",
     "copied": "Скопировано",
     "share": "Поделиться",
-    "search": "Поиск"
+    "search": "Поиск",
+    "showPassword": "Показать пароль",
+    "hidePassword": "Скрыть пароль"
   },
   "nav": {
     "dashboard": "Панель",
@@ -177,10 +179,13 @@
     "subtitle": "Присоединяйтесь к MY CLOVER и начните проводить лотереи",
     "usernameLabel": "Имя пользователя",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Полное имя",
+    "namePlaceholder": "Ваше имя",
     "emailLabel": "Эл. почта",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Пароль",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Подтвердите пароль",
     "referralLabel": "Реферальный код",
     "optional": "(необязательно)",
     "referralPlaceholder": "напр. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Не менее 3 символов",
       "usernameChars": "Только буквы, цифры и подчёркивание",
+      "nameMin": "Введите ваше имя",
       "email": "Неверная эл. почта",
       "passwordMin": "Не менее 8 символов",
       "passwordUpper": "Одна заглавная буква",
       "passwordLower": "Одна строчная буква",
       "passwordNumber": "Одна цифра",
       "passwordSpecial": "Один специальный символ",
-      "country": "Пожалуйста, выберите вашу страну"
+      "country": "Пожалуйста, выберите вашу страну",
+      "passwordMatch": "Пароли не совпадают"
     }
   },
   "landing": {

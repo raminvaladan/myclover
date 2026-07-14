@@ -105,7 +105,9 @@
     "copy": "העתקה",
     "copied": "הועתק",
     "share": "שיתוף",
-    "search": "חיפוש"
+    "search": "חיפוש",
+    "showPassword": "הצג סיסמה",
+    "hidePassword": "הסתר סיסמה"
   },
   "nav": {
     "dashboard": "לוח בקרה",
@@ -177,10 +179,13 @@
     "subtitle": "הצטרפו ל-MY CLOVER והתחילו לארח",
     "usernameLabel": "שם משתמש",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "שם מלא",
+    "namePlaceholder": "השם שלך",
     "emailLabel": "אימייל",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "סיסמה",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "אימות סיסמה",
     "referralLabel": "קוד הפניה",
     "optional": "(אופציונלי)",
     "referralPlaceholder": "לדוגמה ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "לפחות 3 תווים",
       "usernameChars": "אותיות, מספרים וקו תחתון בלבד",
+      "nameMin": "אנא הזינו את שמכם",
       "email": "אימייל לא תקין",
       "passwordMin": "לפחות 8 תווים",
       "passwordUpper": "אות גדולה אחת",
       "passwordLower": "אות קטנה אחת",
       "passwordNumber": "ספרה אחת",
       "passwordSpecial": "תו מיוחד אחד",
-      "country": "יש לבחור מדינה"
+      "country": "יש לבחור מדינה",
+      "passwordMatch": "הסיסמאות אינן תואמות"
     }
   },
   "landing": {

@@ -105,7 +105,9 @@
     "copy": "کپی",
     "copied": "کپی شد",
     "share": "اشتراک‌گذاری",
-    "search": "جستجو"
+    "search": "جستجو",
+    "showPassword": "نمایش رمز عبور",
+    "hidePassword": "پنهان کردن رمز عبور"
   },
   "nav": {
     "dashboard": "داشبورد",
@@ -177,10 +179,13 @@
     "subtitle": "به MY CLOVER بپیوندید و میزبانی را شروع کنید",
     "usernameLabel": "نام کاربری",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "نام کامل",
+    "namePlaceholder": "نام شما",
     "emailLabel": "ایمیل",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "گذرواژه",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "تکرار رمز عبور",
     "referralLabel": "کد معرف",
     "optional": "(اختیاری)",
     "referralPlaceholder": "مثلاً ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "حداقل ۳ کاراکتر",
       "usernameChars": "فقط حروف، اعداد و زیرخط",
+      "nameMin": "لطفاً نام خود را وارد کنید",
       "email": "ایمیل نامعتبر است",
       "passwordMin": "حداقل ۸ کاراکتر",
       "passwordUpper": "یک حرف بزرگ",
       "passwordLower": "یک حرف کوچک",
       "passwordNumber": "یک عدد",
       "passwordSpecial": "یک کاراکتر ویژه",
-      "country": "لطفاً کشور خود را انتخاب کنید"
+      "country": "لطفاً کشور خود را انتخاب کنید",
+      "passwordMatch": "رمزهای عبور یکسان نیستند"
     }
   },
   "landing": {

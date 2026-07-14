@@ -105,7 +105,9 @@
     "copy": "คัดลอก",
     "copied": "คัดลอกแล้ว",
     "share": "แชร์",
-    "search": "ค้นหา"
+    "search": "ค้นหา",
+    "showPassword": "แสดงรหัสผ่าน",
+    "hidePassword": "ซ่อนรหัสผ่าน"
   },
   "nav": {
     "dashboard": "แดชบอร์ด",
@@ -177,10 +179,13 @@
     "subtitle": "เข้าร่วม MY CLOVER แล้วเริ่มจัดลอตเตอรี",
     "usernameLabel": "ชื่อผู้ใช้",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "ชื่อ-นามสกุล",
+    "namePlaceholder": "ชื่อของคุณ",
     "emailLabel": "อีเมล",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "รหัสผ่าน",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "ยืนยันรหัสผ่าน",
     "referralLabel": "รหัสแนะนำ",
     "optional": "(ไม่บังคับ)",
     "referralPlaceholder": "เช่น ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "อย่างน้อย 3 ตัวอักษร",
       "usernameChars": "ใช้ได้เฉพาะตัวอักษร ตัวเลข และขีดล่าง",
+      "nameMin": "กรุณากรอกชื่อของคุณ",
       "email": "อีเมลไม่ถูกต้อง",
       "passwordMin": "อย่างน้อย 8 ตัวอักษร",
       "passwordUpper": "ตัวพิมพ์ใหญ่ 1 ตัว",
       "passwordLower": "ตัวพิมพ์เล็ก 1 ตัว",
       "passwordNumber": "ตัวเลข 1 ตัว",
       "passwordSpecial": "อักขระพิเศษ 1 ตัว",
-      "country": "กรุณาเลือกประเทศของคุณ"
+      "country": "กรุณาเลือกประเทศของคุณ",
+      "passwordMatch": "รหัสผ่านไม่ตรงกัน"
     }
   },
   "landing": {

@@ -105,7 +105,9 @@
     "copy": "Copiați",
     "copied": "Copiat",
     "share": "Distribuiți",
-    "search": "Căutați"
+    "search": "Căutați",
+    "showPassword": "Afișează parola",
+    "hidePassword": "Ascunde parola"
   },
   "nav": {
     "dashboard": "Panou de control",
@@ -177,10 +179,13 @@
     "subtitle": "Alăturați-vă MY CLOVER și începeți să găzduiți",
     "usernameLabel": "Nume de utilizator",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Nume complet",
+    "namePlaceholder": "Numele tău",
     "emailLabel": "E-mail",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Parolă",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Confirmă parola",
     "referralLabel": "Cod de recomandare",
     "optional": "(opțional)",
     "referralPlaceholder": "ex. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Cel puțin 3 caractere",
       "usernameChars": "Doar litere, cifre și liniuță de subliniere",
+      "nameMin": "Introdu numele tău",
       "email": "E-mail invalid",
       "passwordMin": "Cel puțin 8 caractere",
       "passwordUpper": "O literă mare",
       "passwordLower": "O literă mică",
       "passwordNumber": "O cifră",
       "passwordSpecial": "Un caracter special",
-      "country": "Vă rugăm să selectați țara dumneavoastră"
+      "country": "Vă rugăm să selectați țara dumneavoastră",
+      "passwordMatch": "Parolele nu coincid"
     }
   },
   "landing": {

@@ -105,7 +105,9 @@
     "copy": "कॉपी करें",
     "copied": "कॉपी हो गया",
     "share": "शेयर करें",
-    "search": "खोजें"
+    "search": "खोजें",
+    "showPassword": "पासवर्ड दिखाएँ",
+    "hidePassword": "पासवर्ड छिपाएँ"
   },
   "nav": {
     "dashboard": "डैशबोर्ड",
@@ -177,10 +179,13 @@
     "subtitle": "MY CLOVER से जुड़ें और आयोजन शुरू करें",
     "usernameLabel": "उपयोगकर्ता नाम",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "पूरा नाम",
+    "namePlaceholder": "आपका नाम",
     "emailLabel": "ईमेल",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "पासवर्ड",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "पासवर्ड की पुष्टि करें",
     "referralLabel": "रेफ़रल कोड",
     "optional": "(वैकल्पिक)",
     "referralPlaceholder": "जैसे ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "कम से कम 3 अक्षर",
       "usernameChars": "केवल अक्षर, संख्याएं, अंडरस्कोर",
+      "nameMin": "कृपया अपना नाम दर्ज करें",
       "email": "अमान्य ईमेल",
       "passwordMin": "कम से कम 8 अक्षर",
       "passwordUpper": "एक बड़ा अक्षर",
       "passwordLower": "एक छोटा अक्षर",
       "passwordNumber": "एक संख्या",
       "passwordSpecial": "एक विशेष वर्ण",
-      "country": "कृपया अपना देश चुनें"
+      "country": "कृपया अपना देश चुनें",
+      "passwordMatch": "पासवर्ड मेल नहीं खाते"
     }
   },
   "landing": {

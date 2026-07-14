@@ -105,7 +105,9 @@
     "copy": "Copia",
     "copied": "Copiato",
     "share": "Condividi",
-    "search": "Cerca"
+    "search": "Cerca",
+    "showPassword": "Mostra password",
+    "hidePassword": "Nascondi password"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -177,10 +179,13 @@
     "subtitle": "Unisciti a MY CLOVER e inizia a ospitare",
     "usernameLabel": "Nome utente",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Nome completo",
+    "namePlaceholder": "Il tuo nome",
     "emailLabel": "Email",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Password",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Conferma password",
     "referralLabel": "Codice invito",
     "optional": "(facoltativo)",
     "referralPlaceholder": "es. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Almeno 3 caratteri",
       "usernameChars": "Solo lettere, numeri e trattino basso",
+      "nameMin": "Inserisci il tuo nome",
       "email": "Email non valida",
       "passwordMin": "Almeno 8 caratteri",
       "passwordUpper": "Una lettera maiuscola",
       "passwordLower": "Una lettera minuscola",
       "passwordNumber": "Un numero",
       "passwordSpecial": "Un carattere speciale",
-      "country": "Seleziona il tuo paese"
+      "country": "Seleziona il tuo paese",
+      "passwordMatch": "Le password non coincidono"
     }
   },
   "landing": {

@@ -105,7 +105,9 @@
     "copy": "复制",
     "copied": "已复制",
     "share": "分享",
-    "search": "搜寻"
+    "search": "搜寻",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码"
   },
   "nav": {
     "dashboard": "仪表盘",
@@ -177,10 +179,13 @@
     "subtitle": "加入 MY CLOVER，开始举办抽奖",
     "usernameLabel": "用户名",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "姓名",
+    "namePlaceholder": "您的姓名",
     "emailLabel": "电子邮箱",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "密码",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "确认密码",
     "referralLabel": "推荐码",
     "optional": "（可选）",
     "referralPlaceholder": "例如 ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "至少 3 个字符",
       "usernameChars": "仅限字母、数字和下划线",
+      "nameMin": "请输入您的姓名",
       "email": "电子邮箱无效",
       "passwordMin": "至少 8 个字符",
       "passwordUpper": "一个大写字母",
       "passwordLower": "一个小写字母",
       "passwordNumber": "一个数字",
       "passwordSpecial": "一个特殊字符",
-      "country": "请选择您的国家/地区"
+      "country": "请选择您的国家/地区",
+      "passwordMatch": "两次输入的密码不一致"
     }
   },
   "landing": {

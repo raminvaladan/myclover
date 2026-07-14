@@ -105,7 +105,9 @@
     "copy": "Αντιγραφή",
     "copied": "Αντιγράφηκε",
     "share": "Κοινοποίηση",
-    "search": "Αναζήτηση"
+    "search": "Αναζήτηση",
+    "showPassword": "Εμφάνιση κωδικού",
+    "hidePassword": "Απόκρυψη κωδικού"
   },
   "nav": {
     "dashboard": "Πίνακας",
@@ -177,10 +179,13 @@
     "subtitle": "Γίνετε μέλος του MY CLOVER και ξεκινήστε να διοργανώνετε",
     "usernameLabel": "Όνομα χρήστη",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Πλήρες όνομα",
+    "namePlaceholder": "Το όνομά σας",
     "emailLabel": "Email",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Κωδικός",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Επιβεβαίωση κωδικού",
     "referralLabel": "Κωδικός παραπομπής",
     "optional": "(προαιρετικό)",
     "referralPlaceholder": "π.χ. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Τουλάχιστον 3 χαρακτήρες",
       "usernameChars": "Μόνο γράμματα, αριθμοί, κάτω παύλα",
+      "nameMin": "Παρακαλώ εισαγάγετε το όνομά σας",
       "email": "Μη έγκυρο email",
       "passwordMin": "Τουλάχιστον 8 χαρακτήρες",
       "passwordUpper": "Ένα κεφαλαίο γράμμα",
       "passwordLower": "Ένα πεζό γράμμα",
       "passwordNumber": "Έναν αριθμό",
       "passwordSpecial": "Έναν ειδικό χαρακτήρα",
-      "country": "Παρακαλώ επιλέξτε τη χώρα σας"
+      "country": "Παρακαλώ επιλέξτε τη χώρα σας",
+      "passwordMatch": "Οι κωδικοί δεν ταιριάζουν"
     }
   },
   "landing": {

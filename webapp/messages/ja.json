@@ -105,7 +105,9 @@
     "copy": "コピー",
     "copied": "コピーしました",
     "share": "共有",
-    "search": "検索"
+    "search": "検索",
+    "showPassword": "パスワードを表示",
+    "hidePassword": "パスワードを非表示"
   },
   "nav": {
     "dashboard": "ダッシュボード",
@@ -177,10 +179,13 @@
     "subtitle": "MY CLOVER に参加して主催を始めましょう",
     "usernameLabel": "ユーザー名",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "氏名",
+    "namePlaceholder": "お名前",
     "emailLabel": "メールアドレス",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "パスワード",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "パスワードの確認",
     "referralLabel": "紹介コード",
     "optional": "（任意）",
     "referralPlaceholder": "例：ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "3 文字以上",
       "usernameChars": "使用できるのは英字・数字・アンダースコアのみ",
+      "nameMin": "お名前を入力してください",
       "email": "メールアドレスが無効です",
       "passwordMin": "8 文字以上",
       "passwordUpper": "大文字を 1 つ",
       "passwordLower": "小文字を 1 つ",
       "passwordNumber": "数字を 1 つ",
       "passwordSpecial": "特殊文字を 1 つ",
-      "country": "国を選択してください"
+      "country": "国を選択してください",
+      "passwordMatch": "パスワードが一致しません"
     }
   },
   "landing": {

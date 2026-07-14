@@ -105,7 +105,9 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "share": "Partilhar",
-    "search": "Pesquisar"
+    "search": "Pesquisar",
+    "showPassword": "Mostrar palavra-passe",
+    "hidePassword": "Ocultar palavra-passe"
   },
   "nav": {
     "dashboard": "Painel",
@@ -177,10 +179,13 @@
     "subtitle": "Junte-se ao MY CLOVER e comece a alojar",
     "usernameLabel": "Nome de utilizador",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Nome completo",
+    "namePlaceholder": "O seu nome",
     "emailLabel": "E-mail",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Palavra-passe",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Confirmar palavra-passe",
     "referralLabel": "Código de referência",
     "optional": "(opcional)",
     "referralPlaceholder": "ex. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Pelo menos 3 caracteres",
       "usernameChars": "Apenas letras, números e sublinhado",
+      "nameMin": "Introduza o seu nome",
       "email": "E-mail inválido",
       "passwordMin": "Pelo menos 8 caracteres",
       "passwordUpper": "Uma letra maiúscula",
       "passwordLower": "Uma letra minúscula",
       "passwordNumber": "Um número",
       "passwordSpecial": "Um carácter especial",
-      "country": "Selecione o seu país"
+      "country": "Selecione o seu país",
+      "passwordMatch": "As palavras-passe não coincidem"
     }
   },
   "landing": {

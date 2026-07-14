@@ -105,7 +105,9 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "share": "Teilen",
-    "search": "Suchen"
+    "search": "Suchen",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -177,10 +179,13 @@
     "subtitle": "Tritt MY CLOVER bei und starte als Gastgeber",
     "usernameLabel": "Benutzername",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Vollständiger Name",
+    "namePlaceholder": "Ihr Name",
     "emailLabel": "E-Mail",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Passwort",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Passwort bestätigen",
     "referralLabel": "Empfehlungscode",
     "optional": "(optional)",
     "referralPlaceholder": "z. B. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Mindestens 3 Zeichen",
       "usernameChars": "Nur Buchstaben, Zahlen, Unterstrich",
+      "nameMin": "Bitte geben Sie Ihren Namen ein",
       "email": "Ungültige E-Mail",
       "passwordMin": "Mindestens 8 Zeichen",
       "passwordUpper": "Ein Großbuchstabe",
       "passwordLower": "Ein Kleinbuchstabe",
       "passwordNumber": "Eine Zahl",
       "passwordSpecial": "Ein Sonderzeichen",
-      "country": "Bitte wählen Sie Ihr Land aus"
+      "country": "Bitte wählen Sie Ihr Land aus",
+      "passwordMatch": "Die Passwörter stimmen nicht überein"
     }
   },
   "landing": {

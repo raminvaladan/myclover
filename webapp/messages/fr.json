@@ -105,7 +105,9 @@
     "copy": "Copier",
     "copied": "Copié",
     "share": "Partager",
-    "search": "Rechercher"
+    "search": "Rechercher",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe"
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -177,10 +179,13 @@
     "subtitle": "Rejoignez MY CLOVER et commencez à héberger",
     "usernameLabel": "Nom d'utilisateur",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Nom complet",
+    "namePlaceholder": "Votre nom",
     "emailLabel": "E-mail",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Mot de passe",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Confirmer le mot de passe",
     "referralLabel": "Code de parrainage",
     "optional": "(facultatif)",
     "referralPlaceholder": "ex. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Au moins 3 caractères",
       "usernameChars": "Lettres, chiffres et tiret bas uniquement",
+      "nameMin": "Veuillez saisir votre nom",
       "email": "E-mail invalide",
       "passwordMin": "Au moins 8 caractères",
       "passwordUpper": "Une majuscule",
       "passwordLower": "Une minuscule",
       "passwordNumber": "Un chiffre",
       "passwordSpecial": "Un caractère spécial",
-      "country": "Veuillez sélectionner votre pays"
+      "country": "Veuillez sélectionner votre pays",
+      "passwordMatch": "Les mots de passe ne correspondent pas"
     }
   },
   "landing": {

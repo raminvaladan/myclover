@@ -105,7 +105,9 @@
     "copy": "Копіювати",
     "copied": "Скопійовано",
     "share": "Поділитися",
-    "search": "Пошук"
+    "search": "Пошук",
+    "showPassword": "Показати пароль",
+    "hidePassword": "Сховати пароль"
   },
   "nav": {
     "dashboard": "Панель",
@@ -177,10 +179,13 @@
     "subtitle": "Приєднуйтесь до MY CLOVER і починайте проводити лотереї",
     "usernameLabel": "Ім’я користувача",
     "usernamePlaceholder": "your_username",
+    "nameLabel": "Повне ім’я",
+    "namePlaceholder": "Ваше ім’я",
     "emailLabel": "Ел. пошта",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Пароль",
     "passwordPlaceholder": "••••••••",
+    "confirmPasswordLabel": "Підтвердьте пароль",
     "referralLabel": "Реферальний код",
     "optional": "(необов’язково)",
     "referralPlaceholder": "напр. ab3f92c1",
@@ -198,13 +203,15 @@
     "validation": {
       "usernameMin": "Щонайменше 3 символи",
       "usernameChars": "Лише літери, цифри та підкреслення",
+      "nameMin": "Будь ласка, введіть ваше ім’я",
       "email": "Неправильна ел. пошта",
       "passwordMin": "Щонайменше 8 символів",
       "passwordUpper": "Одна велика літера",
       "passwordLower": "Одна мала літера",
       "passwordNumber": "Одна цифра",
       "passwordSpecial": "Один спеціальний символ",
-      "country": "Будь ласка, виберіть вашу країну"
+      "country": "Будь ласка, виберіть вашу країну",
+      "passwordMatch": "Паролі не збігаються"
     }
   },
   "landing": {

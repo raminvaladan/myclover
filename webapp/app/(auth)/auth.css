@@ -1,191 +1,301 @@
-/* MY CLOVER — Auth pages (login / register) · matches the Kinetic/Aurora landing */
+/* MY CLOVER — Auth pages (login / register) · two-column, matches the 3D
+   deep-space landing (app/landing3d.css): forest-green ground, ivory text,
+   emerald glow, gold reserved for the wordmark + "value" gradient. */
 .au {
-  --iv:#F6F4ED; --iv2:#EDEADE; --gr:#1C3F2A; --gr2:#2E6B50; --grl:#74BA95;
-  --gold:#C79226; --goldl:#E8C578; --txt:#1A1814; --muted:#6A6558; --hint:#9A9286;
-  --bd:rgba(28,63,42,.12); --bd2:rgba(28,63,42,.2); --err:#C0492F;
+  /* palette (locked to the landing tokens) */
+  --iv:#F6F4ED; --iv2:#EDEADE;
+  --gr:#1C3F2A; --gr2:#2E6B50; --grl:#74BA95; --grpale:#C9E0D3;
+  --gold:#C79226; --goldl:#E8C578;
+  --ink:#1A1814; --g0:#06110D; --g1:#0A1811;
+  --muted:rgba(246,244,237,.6); --hint:rgba(246,244,237,.4); --faint:rgba(246,244,237,.28);
+  --line:rgba(116,186,149,.14); --line2:rgba(116,186,149,.28);
+  --err:#EC8C74;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 
   position:relative; min-height:100vh; overflow:clip;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
-  padding:2.75rem 1.25rem; gap:1.6rem;
-  background:var(--iv); color:var(--txt);
+  padding:2.5rem 1.25rem; gap:1.6rem;
+  background:
+    radial-gradient(120% 90% at 50% -10%, var(--g1) 0%, var(--g0) 62%),
+    var(--g0);
+  color:var(--iv);
   font-family:var(--font-dmsans),'DM Sans',sans-serif;
   -webkit-font-smoothing:antialiased;
 }
 
 /* language switcher (top corner) */
-.au-topbar { position:absolute; top:1.1rem; inset-inline-end:1.1rem; z-index:5 }
+.au-topbar { position:absolute; top:1.1rem; inset-inline-end:1.1rem; z-index:6 }
 
-/* Script webfonts instead of the Latin display fonts (selected by language; layout stays LTR).
-   fa + ar → Vazirmatn (Arabic script); he → Heebo (Hebrew script). */
-[lang="fa"] .au,
-[lang="fa"] .au-title,
-[lang="fa"] .au-brand-name,
-[lang="ar"] .au,
-[lang="ar"] .au-title,
-[lang="ar"] .au-brand-name { font-family:var(--font-vazir),'Vazirmatn',Tahoma,sans-serif }
-[lang="he"] .au,
-[lang="he"] .au-title,
-[lang="he"] .au-brand-name { font-family:var(--font-heebo),'Heebo',Tahoma,sans-serif }
-[lang="el"] .au,
-[lang="el"] .au-title,
-[lang="el"] .au-brand-name { font-family:var(--font-noto-greek),'Noto Sans',Tahoma,sans-serif }
-[lang="zh-CN"] .au,
-[lang="zh-CN"] .au-title,
-[lang="zh-CN"] .au-brand-name,
-[lang="zh-SG"] .au,
-[lang="zh-SG"] .au-title,
-[lang="zh-SG"] .au-brand-name { font-family:var(--font-noto-sc),'Noto Sans SC',sans-serif }
-[lang="ja"] .au,
-[lang="ja"] .au-title,
-[lang="ja"] .au-brand-name { font-family:var(--font-noto-jp),'Noto Sans JP',sans-serif }
-[lang="ko"] .au,
-[lang="ko"] .au-title,
-[lang="ko"] .au-brand-name { font-family:var(--font-noto-kr),'Noto Sans KR',sans-serif }
-[lang="th"] .au,
-[lang="th"] .au-title,
-[lang="th"] .au-brand-name { font-family:var(--font-noto-thai),'Noto Sans Thai',sans-serif }
-[lang="hi"] .au,
-[lang="hi"] .au-title,
-[lang="hi"] .au-brand-name { font-family:var(--font-noto-deva),'Noto Sans Devanagari',sans-serif }
-[lang="fa"] .au-title em,
-[lang="ar"] .au-title em,
-[lang="he"] .au-title em,
-[lang="el"] .au-title em,
-[lang="zh-CN"] .au-title em,
-[lang="zh-SG"] .au-title em,
-[lang="ja"] .au-title em,
-[lang="ko"] .au-title em,
-[lang="th"] .au-title em,
-[lang="hi"] .au-title em { font-style:normal }
+/* Script webfonts per language (layout stays LTR). fa+ar → Vazirmatn; he → Heebo; etc. */
+[lang="fa"] .au, [lang="fa"] .au-title, [lang="fa"] .au-brand-name, [lang="fa"] .au-aside-title,
+[lang="ar"] .au, [lang="ar"] .au-title, [lang="ar"] .au-brand-name, [lang="ar"] .au-aside-title { font-family:var(--font-vazir),'Vazirmatn',Tahoma,sans-serif }
+[lang="he"] .au, [lang="he"] .au-title, [lang="he"] .au-brand-name, [lang="he"] .au-aside-title { font-family:var(--font-heebo),'Heebo',Tahoma,sans-serif }
+[lang="el"] .au, [lang="el"] .au-title, [lang="el"] .au-brand-name, [lang="el"] .au-aside-title { font-family:var(--font-noto-greek),'Noto Sans',Tahoma,sans-serif }
+[lang="zh-CN"] .au, [lang="zh-CN"] .au-title, [lang="zh-CN"] .au-brand-name, [lang="zh-CN"] .au-aside-title,
+[lang="zh-SG"] .au, [lang="zh-SG"] .au-title, [lang="zh-SG"] .au-brand-name, [lang="zh-SG"] .au-aside-title { font-family:var(--font-noto-sc),'Noto Sans SC',sans-serif }
+[lang="ja"] .au, [lang="ja"] .au-title, [lang="ja"] .au-brand-name, [lang="ja"] .au-aside-title { font-family:var(--font-noto-jp),'Noto Sans JP',sans-serif }
+[lang="ko"] .au, [lang="ko"] .au-title, [lang="ko"] .au-brand-name, [lang="ko"] .au-aside-title { font-family:var(--font-noto-kr),'Noto Sans KR',sans-serif }
+[lang="th"] .au, [lang="th"] .au-title, [lang="th"] .au-brand-name, [lang="th"] .au-aside-title { font-family:var(--font-noto-thai),'Noto Sans Thai',sans-serif }
+[lang="hi"] .au, [lang="hi"] .au-title, [lang="hi"] .au-brand-name, [lang="hi"] .au-aside-title { font-family:var(--font-noto-deva),'Noto Sans Devanagari',sans-serif }
+/* non-Latin scripts: drop the faux-italic on the gradient emphasis word */
+[lang="fa"] .au-title em, [lang="ar"] .au-title em, [lang="he"] .au-title em, [lang="el"] .au-title em,
+[lang="zh-CN"] .au-title em, [lang="zh-SG"] .au-title em, [lang="ja"] .au-title em, [lang="ko"] .au-title em,
+[lang="th"] .au-title em, [lang="hi"] .au-title em,
+[lang="fa"] .au-aside-title em, [lang="ar"] .au-aside-title em, [lang="he"] .au-aside-title em, [lang="el"] .au-aside-title em,
+[lang="zh-CN"] .au-aside-title em, [lang="zh-SG"] .au-aside-title em, [lang="ja"] .au-aside-title em, [lang="ko"] .au-aside-title em,
+[lang="th"] .au-aside-title em, [lang="hi"] .au-aside-title em { font-style:normal }
 
-/* ── aurora background ── */
+/* ── ambient background: drifting emerald + gold glow, grain, vignette ── */
 .au-aurora { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:clip }
-.au-blob { position:absolute; border-radius:50%; filter:blur(70px); will-change:transform }
+.au-blob { position:absolute; border-radius:50%; filter:blur(80px); will-change:transform }
 .au-blob-1 {
-  width:46vw; height:46vw; min-width:360px; min-height:360px; top:-14vh; left:-10vw; opacity:.6;
-  background:radial-gradient(circle at 40% 40%, rgba(116,186,149,.7), rgba(46,107,80,.22) 60%, transparent 72%);
-  animation:auDrift1 24s ease-in-out infinite;
+  width:48vw; height:48vw; min-width:380px; min-height:380px; top:-16vh; left:-12vw; opacity:.5;
+  background:radial-gradient(circle at 40% 40%, rgba(116,186,149,.55), rgba(46,107,80,.16) 60%, transparent 72%);
+  animation:auDrift1 26s ease-in-out infinite;
 }
 .au-blob-2 {
-  width:42vw; height:42vw; min-width:320px; min-height:320px; bottom:-16vh; right:-12vw; opacity:.55;
-  background:radial-gradient(circle at 50% 50%, rgba(232,197,120,.55), rgba(199,146,38,.18) 58%, transparent 72%);
-  animation:auDrift2 28s ease-in-out infinite;
+  width:42vw; height:42vw; min-width:340px; min-height:340px; bottom:-18vh; right:-14vw; opacity:.4;
+  background:radial-gradient(circle at 50% 50%, rgba(232,197,120,.4), rgba(199,146,38,.12) 58%, transparent 72%);
+  animation:auDrift2 30s ease-in-out infinite;
 }
-@keyframes auDrift1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(5vw,5vh) scale(1.12)} }
-@keyframes auDrift2 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-5vw,-5vh) scale(1.1)} }
+@keyframes auDrift1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(5vw,4vh) scale(1.12)} }
+@keyframes auDrift2 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-4vw,-5vh) scale(1.1)} }
 .au-grain {
-  position:absolute; inset:0; z-index:1; pointer-events:none; opacity:.04;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  position:absolute; inset:0; z-index:1; pointer-events:none; opacity:.05; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ── shell + brand ── */
-.au-shell { position:relative; z-index:2; width:100%; max-width:430px; display:flex; flex-direction:column; align-items:center; gap:1.6rem }
-.au-brand { display:inline-flex; align-items:center; gap:.6rem; text-decoration:none; opacity:0; animation:auUp .7s .05s both }
-.au-brand-mark { width:38px; height:38px; display:block; object-fit:contain; filter:drop-shadow(0 8px 20px rgba(28,63,42,.18)) }
+/* ── split shell: showcase aside | form panel ── */
+.au-split {
+  position:relative; z-index:2; width:100%; max-width:1000px;
+  display:grid; grid-template-columns:1.04fr .96fr;
+  background:rgba(10,24,17,.5);
+  border:1px solid var(--line); border-radius:28px; overflow:hidden;
+  box-shadow:0 40px 120px rgba(2,7,5,.6), 0 2px 0 rgba(246,244,237,.04) inset;
+  backdrop-filter:blur(18px) saturate(130%); -webkit-backdrop-filter:blur(18px) saturate(130%);
+  opacity:0; animation:auUp .8s .05s both;
+}
+
+/* ── left: brand showcase ── */
+.au-aside {
+  position:relative; overflow:hidden;
+  display:flex; flex-direction:column; gap:1.5rem;
+  padding:2.9rem 2.7rem;
+  background:
+    radial-gradient(120% 80% at 15% 0%, rgba(46,107,80,.32), transparent 60%),
+    linear-gradient(160deg, rgba(28,63,42,.55), rgba(6,17,13,.2));
+  border-inline-end:1px solid var(--line);
+}
+/* faint dotted orb echoing the landing globe */
+.au-orb {
+  position:absolute; right:-28%; top:44%; width:78%; aspect-ratio:1; border-radius:50%;
+  background-image:radial-gradient(rgba(116,186,149,.5) 1px, transparent 1.5px);
+  background-size:15px 15px;
+  -webkit-mask-image:radial-gradient(circle, #000 30%, transparent 66%);
+          mask-image:radial-gradient(circle, #000 30%, transparent 66%);
+  opacity:.35; pointer-events:none;
+  animation:auSpin 60s linear infinite;
+}
+.au-aside > * { position:relative; z-index:1 }
+
+.au-brand { display:inline-flex; align-items:center; gap:.62rem; text-decoration:none; width:max-content }
+.au-brand-mark { width:34px; height:34px; display:block; object-fit:contain; filter:drop-shadow(0 0 12px rgba(116,186,149,.5)) }
 .au-brand-name {
   font-family:var(--font-cormorant),'Cormorant Garamond',serif;
-  font-size:1.55rem; font-weight:600; letter-spacing:.05em; color:var(--gr);
+  font-size:1.32rem; font-weight:600; letter-spacing:.14em; color:var(--iv);
 }
 
-/* ── card column ── */
-.au-wrap { width:100%; display:flex; flex-direction:column; align-items:stretch; gap:1.4rem }
-.au-head { text-align:center; opacity:0; animation:auUp .7s .14s both }
+.au-aside-eyebrow {
+  display:inline-flex; align-items:center; gap:.55rem;
+  font-size:.68rem; font-weight:650; letter-spacing:.18em; text-transform:uppercase;
+  color:var(--grl); line-height:1.5; max-width:22ch;
+}
+.au-live-dot { width:7px; height:7px; border-radius:50%; background:var(--grl); flex:none; animation:auPulse 2.2s ease-in-out infinite }
+
+.au-aside-title {
+  font-family:var(--font-cormorant),'Cormorant Garamond',serif;
+  font-weight:560; font-size:2.7rem; line-height:1.08; letter-spacing:-.015em; color:var(--iv);
+  display:flex; flex-direction:column; margin-top:-.3rem;
+}
+.au-aside-line { display:block; overflow:hidden }
+.au-aside-line > span, .au-aside-line > em {
+  display:inline-block; font-style:normal;
+  transform:translateY(110%); animation:auRise .9s cubic-bezier(.2,.65,.2,1) both;
+}
+.au-aside-line:nth-child(1) > * { animation-delay:.24s }
+.au-aside-line:nth-child(2) > * { animation-delay:.34s }
+.au-aside-line:nth-child(3) > * { animation-delay:.44s }
+.au-aside-title em {
+  background:linear-gradient(100deg, var(--grl) 8%, var(--goldl) 88%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent;
+}
+
+.au-feats { list-style:none; margin:.2rem 0 0; padding:0; display:flex; flex-direction:column; gap:.95rem }
+.au-feat {
+  display:flex; align-items:center; gap:.75rem; font-size:.92rem; color:var(--iv);
+  opacity:0; animation:auUp .7s both;
+}
+.au-feat:nth-child(1) { animation-delay:.5s }
+.au-feat:nth-child(2) { animation-delay:.58s }
+.au-feat:nth-child(3) { animation-delay:.66s }
+.au-feat-ico {
+  width:30px; height:30px; border-radius:9px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(116,186,149,.13); color:var(--grl);
+  box-shadow:0 0 0 1px var(--line) inset;
+}
+.au-feat-ico svg { width:15px; height:15px }
+
+.au-aside-spacer { flex:1; min-height:.5rem }
+.au-tron {
+  display:inline-flex; align-items:center; gap:.7rem; width:max-content;
+  padding:.6rem .9rem; border-radius:13px;
+  background:rgba(6,17,13,.5); border:1px solid var(--line);
+  opacity:0; animation:auUp .7s .74s both;
+}
+.au-tron-ico { width:32px; height:32px; border-radius:8px; flex:none; display:flex; align-items:center; justify-content:center; background:rgba(232,197,120,.13) }
+.au-tron-ico img { width:20px; height:20px; display:block; border-radius:50% }
+.au-tron-txt b { display:block; font-size:.8rem; font-weight:700; color:var(--iv) }
+.au-tron-txt small { display:block; font-size:.68rem; color:var(--hint); font-family:var(--mono) }
+
+/* ── right: form panel ── */
+.au-main {
+  position:relative; display:flex; flex-direction:column; align-items:stretch; justify-content:center;
+  padding:2.9rem 2.7rem;
+}
+.au-brand-mobile { display:none }
+
+.au-wrap { width:100%; max-width:400px; margin:0 auto; display:flex; flex-direction:column; gap:1.4rem }
+.au-head { opacity:0; animation:auUp .7s .18s both }
 .au-title {
   font-family:var(--font-cormorant),'Cormorant Garamond',serif;
-  font-size:2.6rem; font-weight:600; line-height:1.05; letter-spacing:-.01em; color:var(--txt);
+  font-size:2.15rem; font-weight:600; line-height:1.08; letter-spacing:-.01em; color:var(--iv);
 }
-.au-title em { font-style:italic; color:var(--gr) }
-.au-sub { font-size:.92rem; color:var(--muted); font-weight:300; margin-top:.4rem }
+.au-title em {
+  font-style:italic;
+  background:linear-gradient(100deg, var(--grl) 10%, var(--goldl) 85%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent;
+}
+.au-sub { font-size:.9rem; color:var(--muted); font-weight:300; margin-top:.45rem }
 
-.au-card {
-  background:rgba(255,255,255,.72);
-  backdrop-filter:blur(22px) saturate(135%); -webkit-backdrop-filter:blur(22px) saturate(135%);
-  border:1px solid rgba(255,255,255,.65); border-radius:24px; padding:2.4rem;
-  box-shadow:0 30px 80px rgba(28,63,42,.13), 0 2px 8px rgba(28,63,42,.05);
-  opacity:0; animation:auUp .8s .22s both;
-}
+.au-card { opacity:0; animation:auUp .8s .26s both }
 
 /* ── form ── */
-.au-form { display:flex; flex-direction:column; gap:1.15rem }
-.au-field { display:flex; flex-direction:column; gap:.45rem }
-.au-label-row { display:flex; align-items:center; justify-content:space-between }
-.au-label { font-size:.8rem; font-weight:500; color:var(--muted); letter-spacing:.01em }
-.au-label .au-opt { font-weight:400; color:var(--hint) }
+.au-form { display:flex; flex-direction:column; gap:1.05rem }
+.au-field { display:flex; flex-direction:column; gap:.42rem }
+.au-label-row { display:flex; align-items:center; justify-content:space-between; gap:.6rem }
+.au-label { font-size:.78rem; font-weight:500; color:var(--muted); letter-spacing:.01em }
+.au-label .au-opt { font-weight:400; color:var(--faint) }
+
 .au-input {
-  width:100%; background:rgba(246,244,237,.65); border:1px solid var(--bd); border-radius:13px;
-  padding:.82rem 1rem; font-size:.92rem; color:var(--txt); font-family:inherit;
+  width:100%; background:rgba(246,244,237,.045); border:1px solid var(--line); border-radius:12px;
+  padding:.8rem 1rem; font-size:.92rem; color:var(--iv); font-family:inherit;
   transition:border-color .2s, box-shadow .2s, background .2s;
 }
-.au-input::placeholder { color:var(--hint) }
-.au-input:focus { outline:none; border-color:var(--gr2); background:#fff; box-shadow:0 0 0 3px rgba(46,107,80,.13) }
-.au-input--err { border-color:var(--err) }
-.au-input--err:focus { box-shadow:0 0 0 3px rgba(192,73,47,.13) }
-.au-err { font-size:.74rem; color:var(--err); margin-top:-.05rem }
+.au-input::placeholder { color:var(--faint) }
+.au-input:focus { outline:none; border-color:var(--grl); background:rgba(116,186,149,.06); box-shadow:0 0 0 3px rgba(116,186,149,.14) }
+.au-input--err { border-color:rgba(236,140,116,.6) }
+.au-input--err:focus { border-color:var(--err); box-shadow:0 0 0 3px rgba(236,140,116,.15) }
+.au-err { font-size:.73rem; color:var(--err); margin-top:-.02rem }
 
-/* country picker — the .cs-trigger button mirrors .au-input; panel styles are global (globals.css) */
+/* password field with show/hide eye */
+.au-pass { position:relative; display:flex }
+.au-input--pass { padding-inline-end:2.9rem }
+.au-eye {
+  position:absolute; inset-inline-end:.35rem; top:50%; transform:translateY(-50%);
+  width:2.1rem; height:2.1rem; display:flex; align-items:center; justify-content:center;
+  background:none; border:none; cursor:pointer; color:var(--hint); border-radius:8px;
+  transition:color .2s, background .2s;
+}
+.au-eye:hover { color:var(--grl); background:rgba(116,186,149,.1) }
+.au-eye:focus-visible { outline:2px solid var(--grl); outline-offset:1px; color:var(--grl) }
+.au-eye svg { width:18px; height:18px }
+
+/* country picker — trigger mirrors .au-input; portaled panel keeps its global (light) styling */
 .au .cs-trigger {
   width:100%; display:flex; align-items:center; gap:.6rem;
-  background:rgba(246,244,237,.65); border:1px solid var(--bd); border-radius:13px;
-  padding:.82rem 1rem; font-size:.92rem; color:var(--txt); font-family:inherit; cursor:pointer;
+  background:rgba(246,244,237,.045); border:1px solid var(--line); border-radius:12px;
+  padding:.8rem 1rem; font-size:.92rem; color:var(--iv); font-family:inherit; cursor:pointer;
   text-align:start; transition:border-color .2s, box-shadow .2s, background .2s;
 }
-.au .cs-trigger:hover { border-color:var(--bd2) }
+.au .cs-trigger:hover { border-color:var(--line2) }
 .au .cs[data-open="true"] .cs-trigger,
-.au .cs-trigger:focus-visible { outline:none; border-color:var(--gr2); background:#fff; box-shadow:0 0 0 3px rgba(46,107,80,.13) }
-.au .cs-trigger--err { border-color:var(--err) }
+.au .cs-trigger:focus-visible { outline:none; border-color:var(--grl); background:rgba(116,186,149,.06); box-shadow:0 0 0 3px rgba(116,186,149,.14) }
+.au .cs-trigger--err { border-color:rgba(236,140,116,.6) }
 .au .cs[data-open="true"] .cs-trigger--err,
-.au .cs-trigger--err:focus-visible { box-shadow:0 0 0 3px rgba(192,73,47,.13) }
+.au .cs-trigger--err:focus-visible { box-shadow:0 0 0 3px rgba(236,140,116,.15) }
 .au .cs-cur { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.au .cs-ph { flex:1; color:var(--hint) }
-.au .cs-trigger .cs-flag { flex:none; font-size:1.05rem; border-radius:3px; box-shadow:0 0 0 1px rgba(28,63,42,.1) }
-.au .cs-chev { width:14px; height:14px; color:var(--muted); flex:none; transition:transform .2s ease, color .2s ease }
-.au .cs[data-open="true"] .cs-chev { transform:rotate(180deg); color:var(--gr2) }
+.au .cs-ph { flex:1; color:var(--faint) }
+.au .cs-trigger .cs-flag { flex:none; font-size:1.05rem; border-radius:3px; box-shadow:0 0 0 1px rgba(0,0,0,.25) }
+.au .cs-chev { width:14px; height:14px; color:var(--hint); flex:none; transition:transform .2s ease, color .2s ease }
+.au .cs[data-open="true"] .cs-chev { transform:rotate(180deg); color:var(--grl) }
 
-.au-alert { border-radius:12px; padding:.7rem 1rem; font-size:.84rem; line-height:1.5 }
-.au-alert--err { background:rgba(192,73,47,.08); border:1px solid rgba(192,73,47,.25); color:var(--err) }
+.au-alert { border-radius:12px; padding:.7rem 1rem; font-size:.83rem; line-height:1.5 }
+.au-alert--err { background:rgba(236,140,116,.1); border:1px solid rgba(236,140,116,.32); color:#F1A78F }
 
-/* primary button — forest-green pill with shine (matches landing) */
+/* primary button — emerald gradient pill with shine (matches landing .l3-btn-fill) */
 .au-btn {
-  position:relative; overflow:hidden; width:100%; margin-top:.3rem;
-  background:var(--gr); color:var(--iv); border:none; border-radius:100px;
-  padding:.92rem 1.5rem; font-size:.92rem; font-weight:500; letter-spacing:.02em; cursor:pointer;
-  font-family:inherit; transition:background .25s, box-shadow .35s, transform .15s;
-  box-shadow:0 10px 30px rgba(28,63,42,.2);
+  position:relative; overflow:hidden; width:100%; margin-top:.35rem;
+  background:linear-gradient(135deg, var(--gr2), var(--grl)); color:var(--g0);
+  border:none; border-radius:100px;
+  padding:.92rem 1.5rem; font-size:.92rem; font-weight:700; letter-spacing:.01em; cursor:pointer;
+  font-family:inherit; transition:filter .25s, box-shadow .35s, transform .15s;
+  box-shadow:0 8px 34px rgba(116,186,149,.3), inset 0 1px 0 rgba(246,244,237,.25);
 }
 .au-btn::after {
   content:''; position:absolute; inset:0; border-radius:inherit;
-  background:linear-gradient(110deg, transparent 30%, rgba(232,197,120,.45) 50%, transparent 70%);
+  background:linear-gradient(110deg, transparent 30%, rgba(246,244,237,.5) 50%, transparent 70%);
   transform:translateX(-120%); transition:transform .7s;
 }
-.au-btn:hover:not(:disabled) { background:var(--gr2); box-shadow:0 16px 42px rgba(28,63,42,.28) }
+.au-btn:hover:not(:disabled) { filter:brightness(1.07); box-shadow:0 12px 44px rgba(116,186,149,.44) }
 .au-btn:hover:not(:disabled)::after { transform:translateX(120%) }
 .au-btn:active:not(:disabled) { transform:translateY(1px) }
-.au-btn:disabled { background:var(--iv2); color:var(--hint); box-shadow:none; cursor:not-allowed }
+.au-btn:disabled { filter:saturate(.35) brightness(.8); cursor:not-allowed; box-shadow:none }
 
 /* links + footer */
-.au-link { color:var(--gold); font-weight:500; text-decoration:none; transition:opacity .2s }
-.au-link:hover { opacity:.75 }
-.au-link-sm { font-size:.78rem; color:var(--gold); text-decoration:none; transition:opacity .2s }
-.au-link-sm:hover { opacity:.75 }
-.au-foot { text-align:center; font-size:.88rem; color:var(--muted); font-weight:300; opacity:0; animation:auUp .8s .3s both }
+.au-link { color:var(--grl); font-weight:600; text-decoration:none; transition:color .2s }
+.au-link:hover { color:var(--goldl) }
+.au-link-sm { font-size:.77rem; color:var(--grl); text-decoration:none; transition:color .2s }
+.au-link-sm:hover { color:var(--goldl) }
+.au-foot { text-align:center; font-size:.87rem; color:var(--muted); font-weight:300; opacity:0; animation:auUp .8s .34s both }
 
 /* register success state */
-.au-success { text-align:center; padding:.6rem 0 }
-.au-success-mark { width:64px; height:64px; margin:0 auto 1.2rem; display:block; object-fit:contain; animation:auPop .6s cubic-bezier(.16,1,.3,1) both }
-.au-success-title { font-family:var(--font-cormorant),'Cormorant Garamond',serif; font-size:1.9rem; font-weight:600; color:var(--txt); margin-bottom:.3rem }
-.au-success-sub { font-size:.9rem; color:var(--muted); font-weight:300 }
+.au-success { text-align:center; padding:2rem 1.6rem;
+  background:rgba(116,186,149,.05); border:1px solid var(--line); border-radius:20px; }
+.au-success-mark { width:60px; height:60px; margin:0 auto 1.1rem; display:block; object-fit:contain; filter:drop-shadow(0 0 16px rgba(116,186,149,.45)); animation:auPop .6s cubic-bezier(.16,1,.3,1) both }
+.au-success-title { font-family:var(--font-cormorant),'Cormorant Garamond',serif; font-size:1.7rem; font-weight:600; color:var(--iv); margin-bottom:.3rem }
+.au-success-sub { font-size:.88rem; color:var(--muted); font-weight:300 }
 
 /* loading spinner (Suspense fallback) */
-.au-spinner { width:26px; height:26px; border-radius:50%; border:2.5px solid var(--bd2); border-top-color:var(--gr); animation:auSpin .7s linear infinite }
+.au-spinner { width:26px; height:26px; border-radius:50%; border:2.5px solid var(--line2); border-top-color:var(--grl); animation:auSpin .7s linear infinite; margin:2rem auto }
 
 @keyframes auUp { from{opacity:0; transform:translateY(16px)} to{opacity:1; transform:translateY(0)} }
+@keyframes auRise { to{ transform:translateY(0) } }
 @keyframes auPop { from{opacity:0; transform:scale(.6)} to{opacity:1; transform:scale(1)} }
 @keyframes auSpin { to{ transform:rotate(360deg) } }
+@keyframes auPulse { 0%,100%{ box-shadow:0 0 0 3px rgba(116,186,149,.22) } 50%{ box-shadow:0 0 0 7px rgba(116,186,149,.05) } }
 
-@media (max-width:480px) {
-  .au-card { padding:1.8rem 1.4rem }
-  .au-title { font-size:2.2rem }
+/* ── responsive: collapse to single column ── */
+@media (max-width:880px) {
+  .au { padding:1.5rem 1rem }
+  .au-split { grid-template-columns:1fr; max-width:440px }
+  .au-aside { display:none }
+  .au-main { padding:2.4rem 1.7rem }
+  .au-brand-mobile {
+    display:inline-flex; align-items:center; gap:.55rem; text-decoration:none;
+    margin:0 auto 1.6rem; width:max-content;
+  }
+  .au-brand-mobile img { width:32px; height:32px; filter:drop-shadow(0 0 12px rgba(116,186,149,.5)) }
+  .au-brand-mobile span { font-family:var(--font-cormorant),serif; font-size:1.25rem; font-weight:600; letter-spacing:.14em; color:var(--iv) }
+  .au-wrap { max-width:none }
+  .au-head { text-align:center }
 }
+@media (max-width:420px) {
+  .au-main { padding:2rem 1.3rem }
+  .au-title { font-size:1.9rem }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .au *, .au *::before, .au *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important }
+  .au-aside-line > span, .au-aside-line > em { transform:none }
 }
