@@ -96,7 +96,10 @@
   opacity:.35; pointer-events:none;
   animation:auSpin 60s linear infinite;
 }
-.au-aside > * { position:relative; z-index:1 }
+/* lift real content above the decorative orb — but NOT the orb itself, or the
+   equal-specificity position:relative here would override its position:absolute
+   and drop it into the flow (pushing all content down). */
+.au-aside > *:not(.au-orb) { position:relative; z-index:1 }
 
 .au-brand { display:inline-flex; align-items:center; gap:.62rem; text-decoration:none; width:max-content }
 .au-brand-mark { width:34px; height:34px; display:block; object-fit:contain; filter:drop-shadow(0 0 12px rgba(116,186,149,.5)) }
