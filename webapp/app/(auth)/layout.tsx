@@ -73,9 +73,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
 
           <div className="au-tron">
             <span className="au-tron-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#E8C578" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 5l18 3-9 13L3 5z" /><path d="M21 8l-9 3-9-6M12 11v10" />
-              </svg>
+              <img src="/icons/tron.png" alt="" width={34} height={34} />
             </span>
             <span className="au-tron-txt">
               <b>{t('badges.tronTitle')}</b>
