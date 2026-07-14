@@ -77,11 +77,11 @@ function Ico({ name, size = 16, stroke = 2, style }: { name: string; size?: numb
   )
 }
 
-// ── social share glyphs (filled, currentColor) ────────────────────────────────
-const SocialGlyph: Record<string, string> = {
-  telegram: 'M21.94 4.66 2.7 12.08c-1.05.42-1.04 1.01-.19 1.27l4.94 1.54 1.91 5.86c.23.64.34.9 1.01.9.52 0 .75-.24 1.04-.52l2.4-2.33 4.99 3.69c.92.51 1.58.25 1.81-.85l3.28-15.46c.34-1.35-.51-1.96-1.96-1.36z',
-  whatsapp: 'M12 2a10 10 0 0 0-8.6 15.07L2 22l5.07-1.33A10 10 0 1 0 12 2zm4.5 12.05c-.25.7-1.46 1.34-2 1.38-.53.04-1.04.23-3.5-.73-2.93-1.16-4.78-4.18-4.92-4.37-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.02-2.42a1.07 1.07 0 0 1 .77-.36c.19 0 .39 0 .55.01.18.01.42-.07.65.5.25.6.84 2.08.91 2.23.07.14.12.31.02.5-.09.19-.14.31-.28.48-.14.16-.3.37-.42.49-.14.14-.29.29-.12.57.16.28.73 1.2 1.57 1.95 1.08.96 1.99 1.26 2.27 1.4.28.14.45.12.61-.07.16-.19.7-.82.89-1.1.18-.28.37-.23.61-.14.25.09 1.59.75 1.86.89.28.14.46.21.53.32.07.12.07.65-.18 1.35z',
-  x: 'M17.53 3H20.5l-6.47 7.4L21.75 21h-5.96l-4.67-6.1L5.76 21H2.79l6.92-7.92L2.5 3h6.11l4.22 5.58zM15.7 19.2h1.65L7.6 4.7H5.83z',
+// ── social share icons (brand PNGs) ───────────────────────────────────────────
+const SOCIAL_ICON: Record<string, string> = {
+  telegram: '/icons/telegram.png',
+  whatsapp: '/icons/whatsapp.png',
+  x: '/icons/x-twitter.png',
 }
 
 const cap = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s
@@ -645,7 +645,8 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                 <button key={kind} onClick={() => share(kind)} title={t('invite.shareOn', { name })}
                   className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
                   style={{ background: 'rgba(28,63,42,0.05)', border: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer' }}>
-                  <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={SocialGlyph[kind]} /></svg>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={SOCIAL_ICON[kind]} alt="" width={18} height={18} style={{ display: 'block' }} />
                   {name}
                 </button>
               ))}
