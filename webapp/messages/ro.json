@@ -214,6 +214,27 @@
       "passwordMatch": "Parolele nu coincid"
     }
   },
+  "passwordReset": {
+    "forgotTitle": "Resetează <em>parola</em>",
+    "forgotSubtitle": "Introdu adresa de e-mail și îți vom trimite un link de resetare",
+    "sendLink": "Trimite linkul",
+    "sending": "Se trimite…",
+    "backToLogin": "Înapoi la autentificare",
+    "sentTitle": "Verifică-ți inboxul",
+    "sentSub": "Am trimis un link de resetare către {email}",
+    "sendError": "E-mailul nu a putut fi trimis. Încearcă din nou.",
+    "newTitle": "Parolă <em>nouă</em>",
+    "newSubtitle": "Alege o parolă nouă pentru contul tău",
+    "newPasswordLabel": "Parolă nouă",
+    "updateBtn": "Actualizează parola",
+    "updating": "Se actualizează…",
+    "updatedTitle": "Parola a fost actualizată",
+    "updatedSub": "Se face autentificarea…",
+    "expiredTitle": "Link expirat",
+    "expiredSub": "Acest link de resetare este invalid sau a expirat. Solicită unul nou.",
+    "requestNew": "Solicită un link nou",
+    "updateError": "Parola nu a putut fi actualizată. Încearcă din nou."
+  },
   "landing": {
     "srSummary": "MY CLOVER is the first user-hosted, crypto-native lottery platform. You host the lottery — not us. Launch your own on-chain lottery in minutes with a dedicated on-chain wallet; deposits and prizes settle instantly on the TRON blockchain in TRX. The decorative background shows an animated globe of glowing points linked by a blockchain of blocks and transaction arcs.",
     "nav": {

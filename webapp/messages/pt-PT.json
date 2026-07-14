@@ -214,6 +214,27 @@
       "passwordMatch": "As palavras-passe não coincidem"
     }
   },
+  "passwordReset": {
+    "forgotTitle": "Repor <em>palavra-passe</em>",
+    "forgotSubtitle": "Introduza o seu e-mail e enviaremos uma ligação para repor",
+    "sendLink": "Enviar ligação",
+    "sending": "A enviar…",
+    "backToLogin": "Voltar ao início de sessão",
+    "sentTitle": "Verifique a sua caixa de entrada",
+    "sentSub": "Enviámos uma ligação de reposição para {email}",
+    "sendError": "Não foi possível enviar o e-mail. Tente novamente.",
+    "newTitle": "Nova <em>palavra-passe</em>",
+    "newSubtitle": "Escolha uma nova palavra-passe para a sua conta",
+    "newPasswordLabel": "Nova palavra-passe",
+    "updateBtn": "Atualizar palavra-passe",
+    "updating": "A atualizar…",
+    "updatedTitle": "Palavra-passe atualizada",
+    "updatedSub": "A iniciar sessão…",
+    "expiredTitle": "Ligação expirada",
+    "expiredSub": "Esta ligação de reposição é inválida ou expirou. Solicite uma nova.",
+    "requestNew": "Solicitar uma nova ligação",
+    "updateError": "Não foi possível atualizar a palavra-passe. Tente novamente."
+  },
   "landing": {
     "srSummary": "MY CLOVER is the first user-hosted, crypto-native lottery platform. You host the lottery — not us. Launch your own on-chain lottery in minutes with a dedicated on-chain wallet; deposits and prizes settle instantly on the TRON blockchain in TRX. The decorative background shows an animated globe of glowing points linked by a blockchain of blocks and transaction arcs.",
     "nav": {
