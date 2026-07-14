@@ -13,6 +13,14 @@ import PageLoader from '@/components/PageLoader'
 
 interface Category { id: string; slug: string; name_i18n: Record<string, string>; description_i18n: Record<string, string>; icon: string | null }
 
+// Brand PNG icons for the seed categories, keyed by slug. Any other (e.g.
+// admin-created) category falls back to its DB emoji.
+const CAT_ICON: Record<string, string> = {
+  wallet: '/icons/wallet.png',
+  lotteries: '/icons/ticket.png',
+  creators: '/icons/users.png',
+}
+
 function fileIcon(mime: string): string {
   if (mime.startsWith('image/')) return '🖼️'
   if (mime.startsWith('video/')) return '🎬'
@@ -139,7 +147,9 @@ export default function NewTicketPage() {
                 <button type="button" key={c.id}
                   className={`sup-catbtn ${categoryId === c.id ? 'on' : ''}`}
                   onClick={() => setCategoryId(c.id)}>
-                  <span className="sup-catbtn-ico">{c.icon || '📩'}</span>
+                  <span className="sup-catbtn-ico">
+                    {CAT_ICON[c.slug] ? <img src={CAT_ICON[c.slug]} alt="" /> : (c.icon || '📩')}
+                  </span>
                   <span className="sup-catbtn-name">{pickI18n(c.name_i18n, locale, c.slug)}</span>
                   <span className="sup-catbtn-check" aria-hidden="true">✓</span>
                 </button>

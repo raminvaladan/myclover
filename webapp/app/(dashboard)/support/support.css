@@ -215,6 +215,7 @@
 .sup-catbtn:hover { transform: translateY(-2px); border-color: rgba(46,107,80,.35); box-shadow: 0 14px 26px -18px rgba(28,63,42,.4); }
 .sup-catbtn.on { border-color: var(--accent-hover); background: linear-gradient(180deg, rgba(46,107,80,.06), var(--bg-card)); box-shadow: 0 0 0 1.5px var(--accent-hover), 0 14px 26px -18px rgba(28,63,42,.4); }
 .sup-catbtn-ico { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-size: 21px; background: radial-gradient(circle at 50% 35%, rgba(46,107,80,.14), rgba(46,107,80,.05)); }
+.sup-catbtn-ico img { width: 24px; height: 24px; object-fit: contain; display: block; }
 .sup-catbtn-name { font-size: 13.5px; font-weight: 650; color: var(--text-primary); line-height: 1.3; }
 .sup-catbtn-check { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent-hover); color: #fff; display: grid; place-items: center; font-size: 11px; opacity: 0; transform: scale(.6); transition: opacity .16s, transform .16s; }
 .sup-catbtn.on .sup-catbtn-check { opacity: 1; transform: scale(1); }
