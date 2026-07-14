@@ -86,42 +86,16 @@
     linear-gradient(160deg, rgba(28,63,42,.55), rgba(6,17,13,.2));
   border-inline-end:1px solid var(--line);
 }
-/* decorative 3D sphere — a shaded, slowly-rotating dotted planet echoing the
-   landing's WebGL globe, but pure CSS (no WebGL). Volume comes from an off-centre
-   radial gradient + inset shadows (light top-left, dark terminator bottom-right);
-   the "spin" is a horizontal scroll of the dotted surface texture; a glossy
-   highlight + fresnel rim finish the sphere. Stays absolute (see :not(.au-orb)). */
+/* faint dotted orb echoing the landing globe */
 .au-orb {
-  position:absolute; right:-18%; top:53%; width:64%; aspect-ratio:1;
-  transform:translateY(-50%); border-radius:50%; overflow:hidden;
-  pointer-events:none; opacity:.9;
-  background:radial-gradient(circle at 34% 30%,
-    rgba(150,212,178,.62) 0%, rgba(46,107,80,.5) 40%,
-    rgba(15,40,28,.86) 72%, rgba(6,17,13,.96) 100%);
-  box-shadow:
-    inset -12px -16px 44px rgba(2,7,5,.72),
-    inset 9px 11px 28px rgba(150,212,178,.24),
-    0 26px 74px rgba(2,7,5,.5),
-    0 0 72px rgba(116,186,149,.18);
+  position:absolute; right:-28%; top:44%; width:78%; aspect-ratio:1; border-radius:50%;
+  background-image:radial-gradient(rgba(116,186,149,.5) 1px, transparent 1.5px);
+  background-size:15px 15px;
+  -webkit-mask-image:radial-gradient(circle, #000 30%, transparent 66%);
+          mask-image:radial-gradient(circle, #000 30%, transparent 66%);
+  opacity:.35; pointer-events:none;
+  animation:auSpin 60s linear infinite;
 }
-/* rotating dotted surface — horizontal texture scroll fakes the spin */
-.au-orb::before {
-  content:''; position:absolute; inset:0; border-radius:50%;
-  background-image:radial-gradient(rgba(201,224,211,.9) 1.1px, transparent 1.7px);
-  background-size:16px 16px;
-  -webkit-mask-image:radial-gradient(circle at 50% 50%, #000 28%, rgba(0,0,0,.5) 64%, transparent 85%);
-          mask-image:radial-gradient(circle at 50% 50%, #000 28%, rgba(0,0,0,.5) 64%, transparent 85%);
-  opacity:.5;
-  animation:auOrbRotate 7s linear infinite;
-}
-/* glossy specular highlight (top-left) + fresnel rim glow (fixed, no spin) */
-.au-orb::after {
-  content:''; position:absolute; inset:0; border-radius:50%;
-  background:
-    radial-gradient(circle at 30% 25%, rgba(232,245,238,.45), transparent 24%),
-    radial-gradient(circle at 50% 50%, transparent 72%, rgba(116,186,149,.4) 87%, transparent 97%);
-}
-@keyframes auOrbRotate { from{ background-position:0 0 } to{ background-position:-48px 0 } }
 /* lift real content above the decorative orb — but NOT the orb itself, or the
    equal-specificity position:relative here would override its position:absolute
    and drop it into the flow (pushing all content down). */
