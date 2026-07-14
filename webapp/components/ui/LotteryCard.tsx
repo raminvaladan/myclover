@@ -42,8 +42,19 @@ export interface LotteryCardProps {
 }
 
 const scaled = (raw: number) => (raw ? raw / 1_000_000 : 0)
-const fmt2 = (raw: number) =>
-  scaled(raw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Full 2-decimals for normal magnitudes; switch to compact (K/M/B) once the
+// number would grow long enough to overflow a narrow mini-card stat tile.
+const fmt2 = (raw: number) => {
+  const n = scaled(raw)
+  if (Math.abs(n) >= 10_000)
+    return n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+// Whole-number counts (tickets sold / winners) with thousands separators + compact fallback.
+const fmtCount = (n: number) =>
+  Math.abs(n || 0) >= 100_000
+    ? (n || 0).toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+    : (n || 0).toLocaleString('en-US')
 
 interface TimeParts { d: number; h: number; m: number; s: number; ended: boolean }
 function diffToParts(target: number, now: number): TimeParts {
@@ -60,16 +71,18 @@ function diffToParts(target: number, now: number): TimeParts {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 // Ticket price is defined in USD (native-coin-only: the buyer pays the live-rate native equivalent).
-function UsdAmount({ sun, size = 13 }: { sun: number; size?: number }) {
-  return <span className="font-semibold" style={{ fontSize: size }}>${fmt2(sun)}</span>
+function UsdAmount({ sun, size = 12 }: { sun: number; size?: number }) {
+  return <span className="font-semibold tabular-nums whitespace-nowrap" style={{ fontSize: size }}>${fmt2(sun)}</span>
 }
-// Prize pool / collected are the chain's NATIVE coins.
-function NativeAmount({ sun, symbol, size = 13 }: { sun: number; symbol: string; size?: number }) {
+// Prize pool / collected are the chain's NATIVE coins. Wraps the symbol to a
+// second line rather than overflowing when the amount is wide.
+function NativeAmount({ sun, symbol, size = 12 }: { sun: number; symbol: string; size?: number }) {
   return (
-    <span className="inline-flex items-center gap-1 font-semibold" style={{ fontSize: size }}>
+    <span className="inline-flex flex-wrap items-center justify-center gap-x-1 font-semibold leading-tight" style={{ fontSize: size }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={NATIVE_ICON} alt="" width={size + 3} height={size + 3} style={{ display: 'block' }} />
-      {fmt2(sun)} <span style={{ fontSize: size - 3, fontWeight: 500, color: 'var(--text-secondary)' }}>{symbol}</span>
+      <img src={NATIVE_ICON} alt="" width={size + 1} height={size + 1} style={{ display: 'block', flexShrink: 0 }} />
+      <span className="tabular-nums whitespace-nowrap">{fmt2(sun)}</span>
+      <span className="whitespace-nowrap" style={{ fontSize: size - 3, fontWeight: 500, color: 'var(--text-secondary)' }}>{symbol}</span>
     </span>
   )
 }
@@ -235,19 +248,19 @@ export default function LotteryCard(props: LotteryCardProps) {
         {!description && <div className="mb-3" />}
 
         {/* stat tiles */}
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('ticket')}</p>
-            <div className="flex justify-center"><UsdAmount sun={ticketPrice} /></div>
+        <div className="grid grid-cols-3 gap-1.5">
+          <div className="rounded-xl px-1.5 py-2 text-center min-w-0" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+            <p className="text-xs mb-1 leading-tight" style={{ color: 'var(--text-secondary)' }}>{t('ticket')}</p>
+            <div className="flex justify-center min-w-0"><UsdAmount sun={ticketPrice} /></div>
           </div>
-          <div className="rounded-xl p-2.5 text-center" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
-            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{winnerCount != null ? t('winners') : t('sold')}</p>
-            <p className="font-semibold" style={{ fontSize: 13 }}>{winnerCount != null ? winnerCount : ticketsSold}</p>
+          <div className="rounded-xl px-1.5 py-2 text-center min-w-0" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+            <p className="text-xs mb-1 leading-tight" style={{ color: 'var(--text-secondary)' }}>{winnerCount != null ? t('winners') : t('sold')}</p>
+            <p className="font-semibold tabular-nums" style={{ fontSize: 12 }}>{fmtCount(winnerCount != null ? winnerCount : ticketsSold)}</p>
           </div>
-          <div className="rounded-xl p-2.5 text-center"
+          <div className="rounded-xl px-1.5 py-2 text-center min-w-0"
             style={{ background: 'linear-gradient(135deg,rgba(199,146,38,0.10),rgba(232,197,120,0.12))', border: '1px solid rgba(199,146,38,0.25)' }}>
-            <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{t('prizePool')}</p>
-            <div className="flex justify-center"><NativeAmount sun={totalCollected} symbol={nativeSymbol} /></div>
+            <p className="text-xs mb-1 leading-tight" style={{ color: 'var(--text-secondary)' }}>{t('prizePool')}</p>
+            <div className="flex justify-center min-w-0"><NativeAmount sun={totalCollected} symbol={nativeSymbol} /></div>
           </div>
         </div>
 
