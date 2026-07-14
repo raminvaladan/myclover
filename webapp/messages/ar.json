@@ -899,7 +899,25 @@
       "accountStatus": "حالة الحساب",
       "statusActive": "نشط",
       "role": "الدور",
-      "signOutAll": "تسجيل الخروج من كل الأجهزة"
+      "signOutAll": "تسجيل الخروج من كل الأجهزة",
+      "devices": {
+        "title": "الأجهزة النشطة",
+        "count": "{count} نشِط",
+        "loading": "جارٍ تحميل أجهزتك…",
+        "thisDevice": "هذا الجهاز",
+        "lastActive": "آخر نشاط {time}",
+        "terminate": "إنهاء",
+        "terminating": "جارٍ الإنهاء…",
+        "confirmTerminate": "تسجيل خروج هذا الجهاز؟ سيتم تسجيل خروجه عند التحديث التالي.",
+        "terminatedToast": "تم تسجيل خروج الجهاز",
+        "errLoad": "تعذّر تحميل أجهزتك",
+        "errTerminate": "تعذّر إنهاء هذه الجلسة",
+        "empty": "لا توجد أجهزة نشطة",
+        "serverSession": "جلسة خادم",
+        "unknownLocation": "موقع غير معروف",
+        "expired": "منتهية",
+        "hint": "الموقع تقديري بناءً على عنوان IP. إذا لم تتعرّف على جهاز، فأنهِ جلسته."
+      }
     },
     "privacy": {
       "title": "الخصوصية والأمان",

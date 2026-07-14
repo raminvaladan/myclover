@@ -899,7 +899,25 @@
       "accountStatus": "Starea contului",
       "statusActive": "Activ",
       "role": "Rol",
-      "signOutAll": "Deconectați-vă de pe toate dispozitivele"
+      "signOutAll": "Deconectați-vă de pe toate dispozitivele",
+      "devices": {
+        "title": "Dispozitive active",
+        "count": "{count} active",
+        "loading": "Se încarcă dispozitivele…",
+        "thisDevice": "Acest dispozitiv",
+        "lastActive": "Activ {time}",
+        "terminate": "Închide",
+        "terminating": "Se închide…",
+        "confirmTerminate": "Deconectezi acest dispozitiv? Va fi deconectat la următoarea reîmprospătare.",
+        "terminatedToast": "Dispozitiv deconectat",
+        "errLoad": "Dispozitivele nu au putut fi încărcate",
+        "errTerminate": "Sesiunea nu a putut fi închisă",
+        "empty": "Niciun dispozitiv activ",
+        "serverSession": "Sesiune server",
+        "unknownLocation": "Locație necunoscută",
+        "expired": "Expirată",
+        "hint": "Locația este o estimare bazată pe IP. Dacă nu recunoști un dispozitiv, închide-i sesiunea."
+      }
     },
     "privacy": {
       "title": "CONFIDENȚIALITATE ȘI SIGURANȚĂ",

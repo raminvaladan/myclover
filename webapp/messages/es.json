@@ -899,7 +899,25 @@
       "accountStatus": "Estado de la cuenta",
       "statusActive": "Activo",
       "role": "Rol",
-      "signOutAll": "Cerrar sesión en todos los dispositivos"
+      "signOutAll": "Cerrar sesión en todos los dispositivos",
+      "devices": {
+        "title": "Dispositivos activos",
+        "count": "{count} activos",
+        "loading": "Cargando tus dispositivos…",
+        "thisDevice": "Este dispositivo",
+        "lastActive": "Activo {time}",
+        "terminate": "Cerrar sesión",
+        "terminating": "Cerrando…",
+        "confirmTerminate": "¿Cerrar la sesión de este dispositivo? Se cerrará en la próxima actualización.",
+        "terminatedToast": "Sesión del dispositivo cerrada",
+        "errLoad": "No se pudieron cargar tus dispositivos",
+        "errTerminate": "No se pudo cerrar esa sesión",
+        "empty": "No hay dispositivos activos",
+        "serverSession": "Sesión de servidor",
+        "unknownLocation": "Ubicación desconocida",
+        "expired": "Caducada",
+        "hint": "La ubicación es una estimación por IP. Si no reconoces un dispositivo, cierra su sesión."
+      }
     },
     "privacy": {
       "title": "PRIVACIDAD Y SEGURIDAD",

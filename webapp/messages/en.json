@@ -899,7 +899,25 @@
       "accountStatus": "Account status",
       "statusActive": "Active",
       "role": "Role",
-      "signOutAll": "Sign out of all devices"
+      "signOutAll": "Sign out of all devices",
+      "devices": {
+        "title": "Active devices",
+        "count": "{count} active",
+        "loading": "Loading your devices…",
+        "thisDevice": "This device",
+        "lastActive": "Active {time}",
+        "terminate": "Terminate",
+        "terminating": "Ending…",
+        "confirmTerminate": "Sign this device out? It will be signed out on its next refresh.",
+        "terminatedToast": "Device signed out",
+        "errLoad": "Couldn’t load your devices",
+        "errTerminate": "Couldn’t end that session",
+        "empty": "No active devices",
+        "serverSession": "Server session",
+        "unknownLocation": "Unknown location",
+        "expired": "Expired",
+        "hint": "Location is an approximate IP lookup. If you don’t recognize a device, end its session."
+      }
     },
     "privacy": {
       "title": "PRIVACY & SAFETY",

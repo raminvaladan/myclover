@@ -899,7 +899,25 @@
       "accountStatus": "Hesap durumu",
       "statusActive": "Aktif",
       "role": "Rol",
-      "signOutAll": "Tüm cihazlardan çıkış yap"
+      "signOutAll": "Tüm cihazlardan çıkış yap",
+      "devices": {
+        "title": "Etkin cihazlar",
+        "count": "{count} etkin",
+        "loading": "Cihazların yükleniyor…",
+        "thisDevice": "Bu cihaz",
+        "lastActive": "Son etkin {time}",
+        "terminate": "Sonlandır",
+        "terminating": "Sonlandırılıyor…",
+        "confirmTerminate": "Bu cihazın oturumu kapatılsın mı? Bir sonraki yenilemede oturumu kapatılacak.",
+        "terminatedToast": "Cihazın oturumu kapatıldı",
+        "errLoad": "Cihazların yüklenemedi",
+        "errTerminate": "Oturum sonlandırılamadı",
+        "empty": "Etkin cihaz yok",
+        "serverSession": "Sunucu oturumu",
+        "unknownLocation": "Bilinmeyen konum",
+        "expired": "Süresi doldu",
+        "hint": "Konum, IP tabanlı yaklaşık bir tahmindir. Bir cihazı tanımıyorsan oturumunu sonlandır."
+      }
     },
     "privacy": {
       "title": "GİZLİLİK VE GÜVENLİK",

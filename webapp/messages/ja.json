@@ -899,7 +899,25 @@
       "accountStatus": "アカウントの状態",
       "statusActive": "有効",
       "role": "役割",
-      "signOutAll": "すべてのデバイスからサインアウト"
+      "signOutAll": "すべてのデバイスからサインアウト",
+      "devices": {
+        "title": "アクティブなデバイス",
+        "count": "{count} 台",
+        "loading": "デバイスを読み込み中…",
+        "thisDevice": "このデバイス",
+        "lastActive": "最終アクティブ: {time}",
+        "terminate": "終了",
+        "terminating": "終了中…",
+        "confirmTerminate": "このデバイスからサインアウトしますか？次回の更新時にサインアウトされます。",
+        "terminatedToast": "デバイスからサインアウトしました",
+        "errLoad": "デバイスを読み込めませんでした",
+        "errTerminate": "セッションを終了できませんでした",
+        "empty": "アクティブなデバイスはありません",
+        "serverSession": "サーバーセッション",
+        "unknownLocation": "不明な場所",
+        "expired": "期限切れ",
+        "hint": "場所はIPによる大まかな推定です。心当たりのないデバイスがあれば、そのセッションを終了してください。"
+      }
     },
     "privacy": {
       "title": "プライバシーと安全",

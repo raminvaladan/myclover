@@ -899,7 +899,25 @@
       "accountStatus": "סטטוס חשבון",
       "statusActive": "פעיל",
       "role": "תפקיד",
-      "signOutAll": "התנתקות מכל המכשירים"
+      "signOutAll": "התנתקות מכל המכשירים",
+      "devices": {
+        "title": "מכשירים פעילים",
+        "count": "{count} פעילים",
+        "loading": "טוען את המכשירים שלך…",
+        "thisDevice": "המכשיר הזה",
+        "lastActive": "פעיל {time}",
+        "terminate": "ניתוק",
+        "terminating": "מנתק…",
+        "confirmTerminate": "לנתק את המכשיר הזה? הוא ינותק ברענון הבא.",
+        "terminatedToast": "המכשיר נותק",
+        "errLoad": "לא ניתן לטעון את המכשירים שלך",
+        "errTerminate": "לא ניתן לסיים את ההפעלה",
+        "empty": "אין מכשירים פעילים",
+        "serverSession": "הפעלת שרת",
+        "unknownLocation": "מיקום לא ידוע",
+        "expired": "פג תוקף",
+        "hint": "המיקום הוא הערכה לפי כתובת IP. אם אינך מזהה מכשיר, סיים את ההפעלה שלו."
+      }
     },
     "privacy": {
       "title": "פרטיות ובטיחות",

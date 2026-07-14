@@ -899,7 +899,25 @@
       "accountStatus": "账户状态",
       "statusActive": "正常",
       "role": "角色",
-      "signOutAll": "退出所有设备"
+      "signOutAll": "退出所有设备",
+      "devices": {
+        "title": "活跃设备",
+        "count": "{count} 台活跃",
+        "loading": "正在加载你的设备…",
+        "thisDevice": "当前设备",
+        "lastActive": "最近活跃 {time}",
+        "terminate": "结束",
+        "terminating": "正在结束…",
+        "confirmTerminate": "退出此设备的登录？将在下次刷新时退出。",
+        "terminatedToast": "已退出该设备",
+        "errLoad": "无法加载你的设备",
+        "errTerminate": "无法结束该会话",
+        "empty": "没有活跃设备",
+        "serverSession": "服务器会话",
+        "unknownLocation": "未知位置",
+        "expired": "已过期",
+        "hint": "位置为基于 IP 的大致估算。如果你不认识某台设备，请结束其会话。"
+      }
     },
     "privacy": {
       "title": "隐私与安全",

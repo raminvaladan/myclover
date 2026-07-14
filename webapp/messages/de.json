@@ -899,7 +899,25 @@
       "accountStatus": "Kontostatus",
       "statusActive": "Aktiv",
       "role": "Rolle",
-      "signOutAll": "Von allen Geräten abmelden"
+      "signOutAll": "Von allen Geräten abmelden",
+      "devices": {
+        "title": "Aktive Geräte",
+        "count": "{count} aktiv",
+        "loading": "Geräte werden geladen…",
+        "thisDevice": "Dieses Gerät",
+        "lastActive": "Aktiv {time}",
+        "terminate": "Beenden",
+        "terminating": "Wird beendet…",
+        "confirmTerminate": "Dieses Gerät abmelden? Es wird bei der nächsten Aktualisierung abgemeldet.",
+        "terminatedToast": "Gerät abgemeldet",
+        "errLoad": "Geräte konnten nicht geladen werden",
+        "errTerminate": "Sitzung konnte nicht beendet werden",
+        "empty": "Keine aktiven Geräte",
+        "serverSession": "Serversitzung",
+        "unknownLocation": "Unbekannter Standort",
+        "expired": "Abgelaufen",
+        "hint": "Der Standort ist eine ungefähre IP-Ermittlung. Wenn du ein Gerät nicht erkennst, beende seine Sitzung."
+      }
     },
     "privacy": {
       "title": "PRIVATSPHÄRE & SICHERHEIT",

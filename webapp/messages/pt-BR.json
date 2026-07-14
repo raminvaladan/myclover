@@ -899,7 +899,25 @@
       "accountStatus": "Status da conta",
       "statusActive": "Ativa",
       "role": "Função",
-      "signOutAll": "Sair de todos os dispositivos"
+      "signOutAll": "Sair de todos os dispositivos",
+      "devices": {
+        "title": "Dispositivos ativos",
+        "count": "{count} ativos",
+        "loading": "Carregando seus dispositivos…",
+        "thisDevice": "Este dispositivo",
+        "lastActive": "Ativo {time}",
+        "terminate": "Encerrar",
+        "terminating": "Encerrando…",
+        "confirmTerminate": "Desconectar este dispositivo? Ele será desconectado na próxima atualização.",
+        "terminatedToast": "Dispositivo desconectado",
+        "errLoad": "Não foi possível carregar seus dispositivos",
+        "errTerminate": "Não foi possível encerrar essa sessão",
+        "empty": "Nenhum dispositivo ativo",
+        "serverSession": "Sessão de servidor",
+        "unknownLocation": "Local desconhecido",
+        "expired": "Expirada",
+        "hint": "A localização é uma estimativa por IP. Se você não reconhecer um dispositivo, encerre a sessão dele."
+      }
     },
     "privacy": {
       "title": "PRIVACIDADE E SEGURANÇA",

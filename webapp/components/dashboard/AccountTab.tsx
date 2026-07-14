@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { blockApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
 import ProBadge from '@/components/ui/ProBadge'
+import SecurityDevices from '@/components/dashboard/SecurityDevices'
 import { QRCodeSVG } from 'qrcode.react'
 
 // ── brand ────────────────────────────────────────────────────────────────────
@@ -518,8 +519,11 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
               </div>
             </div>
 
+            {/* active devices / login sessions */}
+            <SecurityDevices onToast={flash} />
+
             <button onClick={signOutEverywhere}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold"
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold mt-2.5"
               style={{ background: 'rgba(192,73,47,0.06)', border: '1px solid rgba(192,73,47,0.22)', color: 'var(--error)', cursor: 'pointer' }}>
               <Ico name="logout" size={15} /> {t('security.signOutAll')}
             </button>
