@@ -169,6 +169,12 @@
     "noAccount": "还没有账户？",
     "createOne": "立即注册",
     "errorInvalid": "电子邮箱或密码无效。",
+    "confirmedBanner": "您的邮箱已确认——请登录以继续。",
+    "needsConfirm": "请先确认您的邮箱。注册时我们已向您发送了一个链接。",
+    "resend": "重新发送确认邮件",
+    "resending": "发送中…",
+    "resendIn": "{s} 秒后重新发送",
+    "resent": "邮件已发送——请查看您的收件箱。",
     "validation": {
       "email": "电子邮箱无效",
       "passwordRequired": "请输入密码"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "该电子邮箱已被注册。",
     "errorCreatedSignIn": "账户已创建！请登录。",
     "errorGeneric": "注册失败，请重试。",
+    "confirmTitle": "查看您的收件箱",
+    "confirmSub": "我们已将激活账户的确认链接发送至：",
+    "confirmHint": "打开邮件并点击链接以验证您的邮箱地址，然后登录。没有收到？请检查垃圾邮件文件夹。",
+    "resend": "重新发送邮件",
+    "resending": "发送中…",
+    "resendIn": "{s} 秒后重新发送",
+    "resent": "确认邮件已发送。",
+    "haveConfirmed": "已经确认了？",
     "validation": {
       "usernameMin": "至少 3 个字符",
       "usernameChars": "仅限字母、数字和下划线",

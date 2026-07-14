@@ -169,6 +169,12 @@
     "noAccount": "Hesabın yok mu?",
     "createOne": "Bir tane oluştur",
     "errorInvalid": "Geçersiz e-posta veya şifre.",
+    "confirmedBanner": "E-postanız onaylandı — devam etmek için oturum açın.",
+    "needsConfirm": "Lütfen önce e-postanızı onaylayın. Kaydolduğunuzda size bir bağlantı gönderdik.",
+    "resend": "Onay e-postasını yeniden gönder",
+    "resending": "Gönderiliyor…",
+    "resendIn": "{s} sn içinde yeniden gönder",
+    "resent": "E-posta gönderildi — gelen kutunuzu kontrol edin.",
     "validation": {
       "email": "Geçersiz e-posta",
       "passwordRequired": "Şifre gerekli"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "Bu e-posta zaten kayıtlı.",
     "errorCreatedSignIn": "Hesap oluşturuldu! Lütfen giriş yap.",
     "errorGeneric": "Kayıt başarısız. Tekrar dene.",
+    "confirmTitle": "Gelen kutunuzu kontrol edin",
+    "confirmSub": "Hesabınızı etkinleştirmek için şu adrese bir onay bağlantısı gönderdik:",
+    "confirmHint": "E-postayı açın ve adresinizi doğrulamak için bağlantıya tıklayın, ardından oturum açın. Göremiyor musunuz? Spam klasörünüzü kontrol edin.",
+    "resend": "E-postayı yeniden gönder",
+    "resending": "Gönderiliyor…",
+    "resendIn": "{s} sn içinde yeniden gönder",
+    "resent": "Onay e-postası gönderildi.",
+    "haveConfirmed": "Zaten onayladınız mı?",
     "validation": {
       "usernameMin": "En az 3 karakter",
       "usernameChars": "Yalnızca harf, rakam ve alt çizgi",

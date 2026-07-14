@@ -169,6 +169,12 @@
     "noAccount": "Noch kein Konto?",
     "createOne": "Konto erstellen",
     "errorInvalid": "E-Mail oder Passwort ungültig.",
+    "confirmedBanner": "Ihre E-Mail ist bestätigt – melden Sie sich an, um fortzufahren.",
+    "needsConfirm": "Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse. Bei der Registrierung haben wir Ihnen einen Link gesendet.",
+    "resend": "Bestätigungs-E-Mail erneut senden",
+    "resending": "Wird gesendet…",
+    "resendIn": "Erneut senden in {s}s",
+    "resent": "E-Mail gesendet – prüfen Sie Ihren Posteingang.",
     "validation": {
       "email": "Ungültige E-Mail",
       "passwordRequired": "Passwort erforderlich"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "Diese E-Mail ist bereits registriert.",
     "errorCreatedSignIn": "Konto erstellt! Bitte melde dich an.",
     "errorGeneric": "Registrierung fehlgeschlagen. Versuche es erneut.",
+    "confirmTitle": "Prüfen Sie Ihren Posteingang",
+    "confirmSub": "Wir haben einen Bestätigungslink zur Aktivierung Ihres Kontos gesendet an:",
+    "confirmHint": "Öffnen Sie die E-Mail und klicken Sie auf den Link, um Ihre Adresse zu bestätigen, und melden Sie sich dann an. Nicht zu sehen? Sehen Sie im Spam-Ordner nach.",
+    "resend": "E-Mail erneut senden",
+    "resending": "Wird gesendet…",
+    "resendIn": "Erneut senden in {s}s",
+    "resent": "Bestätigungs-E-Mail gesendet.",
+    "haveConfirmed": "Bereits bestätigt?",
     "validation": {
       "usernameMin": "Mindestens 3 Zeichen",
       "usernameChars": "Nur Buchstaben, Zahlen, Unterstrich",

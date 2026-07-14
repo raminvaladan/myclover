@@ -169,6 +169,12 @@
     "noAccount": "Don't have an account?",
     "createOne": "Create one",
     "errorInvalid": "Invalid email or password.",
+    "confirmedBanner": "Your email is confirmed — sign in to continue.",
+    "needsConfirm": "Please confirm your email first. We sent you a link when you signed up.",
+    "resend": "Resend confirmation email",
+    "resending": "Sending…",
+    "resendIn": "Resend in {s}s",
+    "resent": "Email sent — check your inbox.",
     "validation": {
       "email": "Invalid email",
       "passwordRequired": "Password is required"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "This email is already registered.",
     "errorCreatedSignIn": "Account created! Please sign in.",
     "errorGeneric": "Registration failed. Try again.",
+    "confirmTitle": "Check your inbox",
+    "confirmSub": "We've sent a confirmation link to activate your account:",
+    "confirmHint": "Open the email and click the link to verify your address, then sign in. Don't see it? Check your spam folder.",
+    "resend": "Resend email",
+    "resending": "Sending…",
+    "resendIn": "Resend in {s}s",
+    "resent": "Confirmation email sent.",
+    "haveConfirmed": "Already confirmed?",
     "validation": {
       "usernameMin": "At least 3 characters",
       "usernameChars": "Only letters, numbers, underscore",

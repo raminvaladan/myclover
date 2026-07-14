@@ -169,6 +169,12 @@
     "noAccount": "Vous n'avez pas de compte ?",
     "createOne": "Créez-en un",
     "errorInvalid": "E-mail ou mot de passe invalide.",
+    "confirmedBanner": "Votre e-mail est confirmé — connectez-vous pour continuer.",
+    "needsConfirm": "Veuillez d’abord confirmer votre e-mail. Nous vous avons envoyé un lien lors de votre inscription.",
+    "resend": "Renvoyer l’e-mail de confirmation",
+    "resending": "Envoi…",
+    "resendIn": "Renvoyer dans {s} s",
+    "resent": "E-mail envoyé — vérifiez votre boîte de réception.",
     "validation": {
       "email": "E-mail invalide",
       "passwordRequired": "Le mot de passe est requis"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "Cet e-mail est déjà enregistré.",
     "errorCreatedSignIn": "Compte créé ! Veuillez vous connecter.",
     "errorGeneric": "Échec de l'inscription. Réessayez.",
+    "confirmTitle": "Vérifiez votre boîte de réception",
+    "confirmSub": "Nous avons envoyé un lien de confirmation pour activer votre compte à :",
+    "confirmHint": "Ouvrez l’e-mail et cliquez sur le lien pour vérifier votre adresse, puis connectez-vous. Vous ne le voyez pas ? Vérifiez votre dossier spam.",
+    "resend": "Renvoyer l’e-mail",
+    "resending": "Envoi…",
+    "resendIn": "Renvoyer dans {s} s",
+    "resent": "E-mail de confirmation envoyé.",
+    "haveConfirmed": "Déjà confirmé ?",
     "validation": {
       "usernameMin": "Au moins 3 caractères",
       "usernameChars": "Lettres, chiffres et tiret bas uniquement",

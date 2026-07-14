@@ -21,6 +21,11 @@ function RegisterForm() {
   const { setUser } = useAuthStore()
   const [serverError, setServerError] = useState('')
   const [success, setSuccess] = useState(false)
+  // Email-confirmation notice (only shown when Supabase "Confirm email" is on)
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
+  const [resent, setResent] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
 
   const schema = z.object({
     email: z.string().email(t('validation.email')),
@@ -52,6 +57,33 @@ function RegisterForm() {
     if (ref) setValue('referral_code', ref)
   }, [searchParams, setValue])
 
+  // resend cooldown ticker
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const id = setInterval(() => setCooldown((c) => (c > 0 ? c - 1 : 0)), 1000)
+    return () => clearInterval(id)
+  }, [cooldown])
+
+  // Where Supabase redirects after the user clicks the confirmation link. The
+  // account is confirmed server-side by Supabase's verify endpoint regardless, so
+  // landing on /login (rather than exchanging a PKCE code) works across devices —
+  // register on desktop, open the email on your phone.
+  const confirmRedirect = () =>
+    typeof window !== 'undefined' ? `${window.location.origin}/login?confirmed=1` : undefined
+
+  const resend = async () => {
+    if (!pendingEmail || resending || cooldown > 0) return
+    setResending(true)
+    setResent(false)
+    const { error } = await createClient().auth.resend({
+      type: 'signup',
+      email: pendingEmail,
+      options: { emailRedirectTo: confirmRedirect() },
+    })
+    setResending(false)
+    if (!error) { setResent(true); setCooldown(45) }
+  }
+
   const onSubmit = async (data: FormData) => {
     setServerError('')
     const supabase = createClient()
@@ -59,10 +91,13 @@ function RegisterForm() {
     try {
       // Step 1: Supabase signup — username/country/display_name flow into public.users
       // via the handle_new_auth_user trigger.
-      const { error: signUpError } = await supabase.auth.signUp({
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
-        options: { data: { username: data.username, role: 'user', country: data.country, display_name: data.name } },
+        options: {
+          data: { username: data.username, role: 'user', country: data.country, display_name: data.name },
+          emailRedirectTo: confirmRedirect(),
+        },
       })
 
       if (signUpError) {
@@ -74,7 +109,15 @@ function RegisterForm() {
         return
       }
 
-      // Step 2: auto-login تا session بگیریم
+      // "Confirm email" ON → Supabase returns a user but NO session. Show the
+      // "check your inbox" notice instead of auto-login (which would fail with
+      // "email not confirmed"). When it's OFF, a session exists → go to dashboard.
+      if (!signUpData.session) {
+        setPendingEmail(data.email)
+        return
+      }
+
+      // Step 2: auto-login تا session بگیریم (فقط وقتی تأیید ایمیل خاموش است)
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: data.email,
         password: data.password,
@@ -101,6 +144,35 @@ function RegisterForm() {
       const e = err as { response?: { data?: { message?: string } }; message?: string }
       setServerError(e?.response?.data?.message || e?.message || t('errorGeneric'))
     }
+  }
+
+  // Email-confirmation required → tell the user to open their inbox.
+  if (pendingEmail) {
+    return (
+      <div className="au-wrap">
+        <div className="au-card au-notice">
+          <span className="au-notice-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+              <path d="M3 6.5l9 6 9-6" />
+            </svg>
+          </span>
+          <p className="au-success-title">{t('confirmTitle')}</p>
+          <p className="au-success-sub">{t('confirmSub')}</p>
+          <span className="au-notice-email">{pendingEmail}</span>
+          <p className="au-notice-hint">{t('confirmHint')}</p>
+          {resent && <p className="au-notice-ok">{t('resent')}</p>}
+          <button type="button" className="au-btn au-btn--ghost au-notice-resend"
+            onClick={resend} disabled={resending || cooldown > 0}>
+            {resending ? t('resending') : cooldown > 0 ? t('resendIn', { s: cooldown }) : t('resend')}
+          </button>
+        </div>
+        <p className="au-foot">
+          {t('haveConfirmed')}{' '}
+          <Link href="/login" className="au-link">{t('signIn')}</Link>
+        </p>
+      </div>
+    )
   }
 
   if (success) {

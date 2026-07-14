@@ -169,6 +169,12 @@
     "noAccount": "Não tem uma conta?",
     "createOne": "Crie uma",
     "errorInvalid": "E-mail ou palavra-passe inválidos.",
+    "confirmedBanner": "O seu e-mail foi confirmado — inicie sessão para continuar.",
+    "needsConfirm": "Confirme primeiro o seu e-mail. Enviámos-lhe uma ligação quando se registou.",
+    "resend": "Reenviar e-mail de confirmação",
+    "resending": "A enviar…",
+    "resendIn": "Reenviar em {s}s",
+    "resent": "E-mail enviado — verifique a sua caixa de entrada.",
     "validation": {
       "email": "E-mail inválido",
       "passwordRequired": "A palavra-passe é obrigatória"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "Este e-mail já está registado.",
     "errorCreatedSignIn": "Conta criada! Inicie sessão.",
     "errorGeneric": "Falha no registo. Tente novamente.",
+    "confirmTitle": "Verifique a sua caixa de entrada",
+    "confirmSub": "Enviámos uma ligação de confirmação para ativar a sua conta para:",
+    "confirmHint": "Abra o e-mail e clique na ligação para verificar o seu endereço e depois inicie sessão. Não a encontra? Verifique a pasta de spam.",
+    "resend": "Reenviar e-mail",
+    "resending": "A enviar…",
+    "resendIn": "Reenviar em {s}s",
+    "resent": "E-mail de confirmação enviado.",
+    "haveConfirmed": "Já confirmou?",
     "validation": {
       "usernameMin": "Pelo menos 3 caracteres",
       "usernameChars": "Apenas letras, números e sublinhado",

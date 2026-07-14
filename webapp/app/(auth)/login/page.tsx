@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -12,12 +12,20 @@ import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
 import PasswordInput from '@/components/PasswordInput'
 
-export default function LoginPage() {
+function LoginForm() {
   const t = useTranslations('login')
   const tc = useTranslations('common')
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { setUser } = useAuthStore()
   const [serverError, setServerError] = useState('')
+  // Shown once the user lands back here after clicking the email confirmation link.
+  const confirmed = searchParams.get('confirmed') === '1'
+  // Set when a sign-in is blocked because the email isn't verified yet.
+  const [needsConfirm, setNeedsConfirm] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
+  const [resent, setResent] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
 
   const schema = z.object({
     email: z.string().email(t('validation.email')),
@@ -29,8 +37,32 @@ export default function LoginPage() {
     resolver: zodResolver(schema),
   })
 
+  // resend cooldown ticker
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const id = setInterval(() => setCooldown((c) => (c > 0 ? c - 1 : 0)), 1000)
+    return () => clearInterval(id)
+  }, [cooldown])
+
+  const resend = async () => {
+    if (!needsConfirm || resending || cooldown > 0) return
+    setResending(true)
+    setResent(false)
+    const emailRedirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/login?confirmed=1` : undefined
+    const { error } = await createClient().auth.resend({
+      type: 'signup',
+      email: needsConfirm,
+      options: { emailRedirectTo },
+    })
+    setResending(false)
+    if (!error) { setResent(true); setCooldown(45) }
+  }
+
   const onSubmit = async (data: FormData) => {
     setServerError('')
+    setNeedsConfirm(null)
+    setResent(false)
     const supabase = createClient()
 
     // Step 1: Supabase login
@@ -40,16 +72,21 @@ export default function LoginPage() {
     })
 
     if (signInError) {
+      const code = (signInError as { code?: string }).code
+      if (code === 'email_not_confirmed' || signInError.message.toLowerCase().includes('not confirmed')) {
+        setNeedsConfirm(data.email)
+        return
+      }
       setServerError(t('errorInvalid'))
       return
     }
 
-    // Step 2: profile از NestJS بگیر — اگه fail شد مهم نیست، session داریم
+    // Step 2: profile از .NET بگیر — اگه fail شد مهم نیست، session داریم
     try {
       const res = await authApi.me()
       setUser(res.data)
     } catch {
-      // NestJS در دسترس نیست یا خطا داد — session هنوز valid
+      // backend در دسترس نیست یا خطا داد — session هنوز valid
     }
 
     router.push('/dashboard')
@@ -64,6 +101,26 @@ export default function LoginPage() {
 
       <div className="au-card">
         <form onSubmit={handleSubmit(onSubmit)} className="au-form">
+
+          {confirmed && !needsConfirm && !serverError && (
+            <div className="au-alert au-alert--ok">{t('confirmedBanner')}</div>
+          )}
+
+          {needsConfirm && (
+            <div className="au-alert au-alert--warn">
+              <span>{t('needsConfirm')}</span>
+              <div className="au-alert-actions">
+                {resent
+                  ? <span className="au-notice-ok">{t('resent')}</span>
+                  : (
+                    <button type="button" className="au-inline-link"
+                      onClick={resend} disabled={resending || cooldown > 0}>
+                      {resending ? t('resending') : cooldown > 0 ? t('resendIn', { s: cooldown }) : t('resend')}
+                    </button>
+                  )}
+              </div>
+            </div>
+          )}
 
           {serverError && (
             <div className="au-alert au-alert--err">{serverError}</div>
@@ -98,5 +155,13 @@ export default function LoginPage() {
         <Link href="/register" className="au-link">{t('createOne')}</Link>
       </p>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="au-wrap" style={{ alignItems: 'center' }}><div className="au-spinner" /></div>}>
+      <LoginForm />
+    </Suspense>
   )
 }

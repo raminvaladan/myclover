@@ -169,6 +169,12 @@
     "noAccount": "Non hai un account?",
     "createOne": "Creane uno",
     "errorInvalid": "Email o password non validi.",
+    "confirmedBanner": "La tua email è confermata: accedi per continuare.",
+    "needsConfirm": "Conferma prima la tua email. Ti abbiamo inviato un link al momento della registrazione.",
+    "resend": "Invia di nuovo l'email di conferma",
+    "resending": "Invio…",
+    "resendIn": "Reinvia tra {s} s",
+    "resent": "Email inviata: controlla la tua casella di posta.",
     "validation": {
       "email": "Email non valida",
       "passwordRequired": "La password è obbligatoria"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "Questa email è già registrata.",
     "errorCreatedSignIn": "Account creato! Effettua l'accesso.",
     "errorGeneric": "Registrazione non riuscita. Riprova.",
+    "confirmTitle": "Controlla la tua casella di posta",
+    "confirmSub": "Abbiamo inviato un link di conferma per attivare il tuo account a:",
+    "confirmHint": "Apri l'email e clicca sul link per verificare il tuo indirizzo, poi accedi. Non lo vedi? Controlla la cartella spam.",
+    "resend": "Invia di nuovo l'email",
+    "resending": "Invio…",
+    "resendIn": "Reinvia tra {s} s",
+    "resent": "Email di conferma inviata.",
+    "haveConfirmed": "Già confermato?",
     "validation": {
       "usernameMin": "Almeno 3 caratteri",
       "usernameChars": "Solo lettere, numeri e trattino basso",

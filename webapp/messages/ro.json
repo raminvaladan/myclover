@@ -169,6 +169,12 @@
     "noAccount": "Nu aveți un cont?",
     "createOne": "Creați unul",
     "errorInvalid": "E-mail sau parolă invalidă.",
+    "confirmedBanner": "E-mailul tău a fost confirmat — autentifică-te pentru a continua.",
+    "needsConfirm": "Confirmă-ți mai întâi e-mailul. Ți-am trimis un link la înregistrare.",
+    "resend": "Retrimite e-mailul de confirmare",
+    "resending": "Se trimite…",
+    "resendIn": "Retrimite în {s}s",
+    "resent": "E-mailul a fost trimis — verifică-ți inboxul.",
     "validation": {
       "email": "E-mail invalid",
       "passwordRequired": "Parola este obligatorie"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "Acest e-mail este deja înregistrat.",
     "errorCreatedSignIn": "Cont creat! Vă rugăm să vă conectați.",
     "errorGeneric": "Înregistrarea a eșuat. Încercați din nou.",
+    "confirmTitle": "Verifică-ți inboxul",
+    "confirmSub": "Am trimis un link de confirmare pentru a-ți activa contul către:",
+    "confirmHint": "Deschide e-mailul și dă clic pe link pentru a-ți verifica adresa, apoi autentifică-te. Nu îl vezi? Verifică folderul de spam.",
+    "resend": "Retrimite e-mailul",
+    "resending": "Se trimite…",
+    "resendIn": "Retrimite în {s}s",
+    "resent": "E-mailul de confirmare a fost trimis.",
+    "haveConfirmed": "Ai confirmat deja?",
     "validation": {
       "usernameMin": "Cel puțin 3 caractere",
       "usernameChars": "Doar litere, cifre și liniuță de subliniere",

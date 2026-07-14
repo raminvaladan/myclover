@@ -169,6 +169,12 @@
     "noAccount": "Não tem uma conta?",
     "createOne": "Crie uma",
     "errorInvalid": "E-mail ou senha inválidos.",
+    "confirmedBanner": "Seu e-mail foi confirmado — entre para continuar.",
+    "needsConfirm": "Confirme seu e-mail primeiro. Enviamos um link quando você se cadastrou.",
+    "resend": "Reenviar e-mail de confirmação",
+    "resending": "Enviando…",
+    "resendIn": "Reenviar em {s}s",
+    "resent": "E-mail enviado — verifique sua caixa de entrada.",
     "validation": {
       "email": "E-mail inválido",
       "passwordRequired": "A senha é obrigatória"
@@ -200,6 +206,14 @@
     "errorEmailTaken": "Este e-mail já está cadastrado.",
     "errorCreatedSignIn": "Conta criada! Faça login.",
     "errorGeneric": "Falha no cadastro. Tente novamente.",
+    "confirmTitle": "Verifique sua caixa de entrada",
+    "confirmSub": "Enviamos um link de confirmação para ativar sua conta para:",
+    "confirmHint": "Abra o e-mail e clique no link para verificar seu endereço e depois entre. Não encontrou? Verifique a pasta de spam.",
+    "resend": "Reenviar e-mail",
+    "resending": "Enviando…",
+    "resendIn": "Reenviar em {s}s",
+    "resent": "E-mail de confirmação enviado.",
+    "haveConfirmed": "Já confirmou?",
     "validation": {
       "usernameMin": "Pelo menos 3 caracteres",
       "usernameChars": "Apenas letras, números e sublinhado",
