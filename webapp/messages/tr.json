@@ -178,6 +178,25 @@
     "validation": {
       "email": "Geçersiz e-posta",
       "passwordRequired": "Şifre gerekli"
+    },
+    "mfa": {
+      "title": "İki adımlı doğrulama",
+      "subtitle": "Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.",
+      "codeLabel": "Doğrulama kodu",
+      "verify": "Doğrula ve giriş yap",
+      "verifying": "Doğrulanıyor…",
+      "invalid": "Bu kod doğru değil. Güncel kodu deneyin.",
+      "useRecovery": "Bunun yerine kurtarma kodu kullan",
+      "back": "Girişe geri dön"
+    },
+    "recovery": {
+      "title": "Kurtarma kodu",
+      "subtitle": "Kurtarma kodlarınızdan birini girin. Bu, 2FA’yı kapatır; böylece giriş yapıp yeniden kurabilirsiniz.",
+      "label": "Kurtarma kodu",
+      "submit": "Giriş yap ve 2FA’yı sıfırla",
+      "invalid": "Bu kurtarma kodu geçerli değil.",
+      "useAuth": "Bunun yerine kimlik doğrulayıcı uygulamanızı kullanın",
+      "resetSignIn": "2FA sıfırlandı. Lütfen tekrar giriş yapın."
     }
   },
   "register": {
@@ -965,6 +984,37 @@
         "unknownLocation": "Bilinmeyen konum",
         "expired": "Süresi doldu",
         "hint": "Konum, IP tabanlı yaklaşık bir tahmindir. Bir cihazı tanımıyorsan oturumunu sonlandır."
+      },
+      "twoFactor": {
+        "title": "İki faktörlü kimlik doğrulama",
+        "statusOn": "Açık",
+        "offTitle": "Ekstra bir güvenlik katmanı ekleyin",
+        "offDesc": "Hesabınızı bir kimlik doğrulayıcı uygulamayla (Google Authenticator, Authy, 1Password…) koruyun.",
+        "enable": "Etkinleştir",
+        "enrollTitle": "Kimlik doğrulayıcı uygulamanızla tarayın",
+        "enrollHint": "Google Authenticator, Authy veya 1Password’ü açın ve bu kodu tarayın.",
+        "manualKey": "Ya da bu anahtarı elle girin:",
+        "codeLabel": "6 haneli kod",
+        "verify": "Doğrula ve etkinleştir",
+        "verifying": "Doğrulanıyor…",
+        "invalidCode": "Bu kod doğru değil. Güncel kodu deneyin.",
+        "errGeneric": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+        "errDisable": "2FA kapatılamadı. Lütfen tekrar giriş yapıp deneyin.",
+        "recoveryTitle": "Kurtarma kodları",
+        "recoveryIntro": "Bunları güvenli bir yerde saklayın. Uygulamanızı kaybederseniz her kod bir kez çalışır.",
+        "recoveryWarn": "Bu kodlar bir daha gösterilmeyecek.",
+        "copyCodes": "Kopyala",
+        "downloadCodes": "İndir",
+        "savedContinue": "Kaydettim — devam et",
+        "copiedToast": "Kurtarma kodları kopyalandı",
+        "enabledToast": "İki faktörlü kimlik doğrulama açık",
+        "disabledToast": "İki faktörlü kimlik doğrulama kapatıldı",
+        "confirmDisable": "İki faktörlü kimlik doğrulamayı kapatmak istiyor musunuz? Hesabınız daha az güvenli olacak.",
+        "onTitle": "Hesabınız korunuyor",
+        "onDesc": "Giriş yaparken kimlik doğrulayıcı uygulamanızdan bir kod gireceksiniz.",
+        "codesRemaining": "Kalan kurtarma kodları: {count}",
+        "regenerate": "Yeni kod oluştur",
+        "disable": "Kapat"
       }
     },
     "privacy": {

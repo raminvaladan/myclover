@@ -178,6 +178,25 @@
     "validation": {
       "email": "メールアドレスが無効です",
       "passwordRequired": "パスワードを入力してください"
+    },
+    "mfa": {
+      "title": "2段階認証",
+      "subtitle": "認証アプリの6桁のコードを入力してください。",
+      "codeLabel": "認証コード",
+      "verify": "確認してサインイン",
+      "verifying": "確認中…",
+      "invalid": "コードが正しくありません。現在のコードを入力してください。",
+      "useRecovery": "代わりにリカバリーコードを使用",
+      "back": "サインインに戻る"
+    },
+    "recovery": {
+      "title": "リカバリーコード",
+      "subtitle": "リカバリーコードのいずれかを入力してください。二段階認証がオフになり、サインインして再設定できます。",
+      "label": "リカバリーコード",
+      "submit": "サインインして2段階認証をリセット",
+      "invalid": "このリカバリーコードは無効です。",
+      "useAuth": "代わりに認証アプリを使用",
+      "resetSignIn": "二段階認証がリセットされました。もう一度サインインしてください。"
     }
   },
   "register": {
@@ -965,6 +984,37 @@
         "unknownLocation": "不明な場所",
         "expired": "期限切れ",
         "hint": "場所はIPによる大まかな推定です。心当たりのないデバイスがあれば、そのセッションを終了してください。"
+      },
+      "twoFactor": {
+        "title": "二段階認証",
+        "statusOn": "有効",
+        "offTitle": "セキュリティを強化",
+        "offDesc": "認証アプリ（Google Authenticator、Authy、1Password など）でアカウントを保護します。",
+        "enable": "有効にする",
+        "enrollTitle": "認証アプリでスキャン",
+        "enrollHint": "Google Authenticator、Authy、または 1Password を開いて、このコードをスキャンしてください。",
+        "manualKey": "または、このキーを手動で入力：",
+        "codeLabel": "6桁のコード",
+        "verify": "確認して有効化",
+        "verifying": "確認中…",
+        "invalidCode": "コードが正しくありません。現在のコードを入力してください。",
+        "errGeneric": "問題が発生しました。もう一度お試しください。",
+        "errDisable": "二段階認証を無効にできませんでした。再度サインインしてお試しください。",
+        "recoveryTitle": "リカバリーコード",
+        "recoveryIntro": "安全な場所に保管してください。認証アプリを紛失した場合、各コードは一度だけ使用できます。",
+        "recoveryWarn": "これらのコードは二度と表示されません。",
+        "copyCodes": "コピー",
+        "downloadCodes": "ダウンロード",
+        "savedContinue": "保存しました — 続行",
+        "copiedToast": "リカバリーコードをコピーしました",
+        "enabledToast": "二段階認証が有効になりました",
+        "disabledToast": "二段階認証を無効にしました",
+        "confirmDisable": "二段階認証を無効にしますか？アカウントの安全性が低下します。",
+        "onTitle": "アカウントは保護されています",
+        "onDesc": "サインイン時に認証アプリのコードを入力します。",
+        "codesRemaining": "残りのリカバリーコード：{count}",
+        "regenerate": "コードを再生成",
+        "disable": "無効にする"
       }
     },
     "privacy": {

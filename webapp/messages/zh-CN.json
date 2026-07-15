@@ -178,6 +178,25 @@
     "validation": {
       "email": "电子邮箱无效",
       "passwordRequired": "请输入密码"
+    },
+    "mfa": {
+      "title": "两步验证",
+      "subtitle": "请输入身份验证器应用中的 6 位验证码。",
+      "codeLabel": "验证码",
+      "verify": "验证并登录",
+      "verifying": "验证中…",
+      "invalid": "验证码不正确，请尝试当前的验证码。",
+      "useRecovery": "改用恢复码",
+      "back": "返回登录"
+    },
+    "recovery": {
+      "title": "恢复码",
+      "subtitle": "请输入一个恢复码。此操作会关闭两步验证，以便你登录并重新设置。",
+      "label": "恢复码",
+      "submit": "登录并重置两步验证",
+      "invalid": "该恢复码无效。",
+      "useAuth": "改用身份验证器应用",
+      "resetSignIn": "两步验证已重置，请重新登录。"
     }
   },
   "register": {
@@ -965,6 +984,37 @@
         "unknownLocation": "未知位置",
         "expired": "已过期",
         "hint": "位置为基于 IP 的大致估算。如果你不认识某台设备，请结束其会话。"
+      },
+      "twoFactor": {
+        "title": "两步验证",
+        "statusOn": "已开启",
+        "offTitle": "增加一层保护",
+        "offDesc": "使用身份验证器应用（Google Authenticator、Authy、1Password 等）保护你的账户。",
+        "enable": "开启",
+        "enrollTitle": "用身份验证器应用扫描",
+        "enrollHint": "打开 Google Authenticator、Authy 或 1Password，扫描此二维码。",
+        "manualKey": "或手动输入此密钥：",
+        "codeLabel": "6 位验证码",
+        "verify": "验证并开启",
+        "verifying": "验证中…",
+        "invalidCode": "验证码不正确，请尝试当前的验证码。",
+        "errGeneric": "出了点问题，请重试。",
+        "errDisable": "无法关闭两步验证，请重新登录后再试。",
+        "recoveryTitle": "恢复码",
+        "recoveryIntro": "请妥善保存。如果丢失身份验证器，每个恢复码可使用一次。",
+        "recoveryWarn": "这些恢复码不会再次显示。",
+        "copyCodes": "复制",
+        "downloadCodes": "下载",
+        "savedContinue": "我已保存 — 继续",
+        "copiedToast": "恢复码已复制",
+        "enabledToast": "两步验证已开启",
+        "disabledToast": "两步验证已关闭",
+        "confirmDisable": "关闭两步验证？你的账户安全性将降低。",
+        "onTitle": "你的账户已受保护",
+        "onDesc": "登录时你需要输入身份验证器应用中的验证码。",
+        "codesRemaining": "剩余恢复码：{count}",
+        "regenerate": "重新生成恢复码",
+        "disable": "关闭"
       }
     },
     "privacy": {

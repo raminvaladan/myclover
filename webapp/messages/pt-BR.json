@@ -178,6 +178,25 @@
     "validation": {
       "email": "E-mail inválido",
       "passwordRequired": "A senha é obrigatória"
+    },
+    "mfa": {
+      "title": "Verificação em duas etapas",
+      "subtitle": "Insira o código de 6 dígitos do seu app autenticador.",
+      "codeLabel": "Código de verificação",
+      "verify": "Verificar e entrar",
+      "verifying": "Verificando…",
+      "invalid": "Esse código não está certo. Tente o atual.",
+      "useRecovery": "Usar um código de recuperação",
+      "back": "Voltar para o login"
+    },
+    "recovery": {
+      "title": "Código de recuperação",
+      "subtitle": "Insira um dos seus códigos de recuperação. Isso desativa a 2FA para você entrar e configurá-la de novo.",
+      "label": "Código de recuperação",
+      "submit": "Entrar e redefinir a 2FA",
+      "invalid": "Esse código de recuperação não é válido.",
+      "useAuth": "Usar seu app autenticador",
+      "resetSignIn": "A 2FA foi redefinida. Entre novamente."
     }
   },
   "register": {
@@ -965,6 +984,37 @@
         "unknownLocation": "Local desconhecido",
         "expired": "Expirada",
         "hint": "A localização é uma estimativa por IP. Se você não reconhecer um dispositivo, encerre a sessão dele."
+      },
+      "twoFactor": {
+        "title": "Autenticação em duas etapas",
+        "statusOn": "Ativada",
+        "offTitle": "Adicione uma camada extra",
+        "offDesc": "Proteja sua conta com um app autenticador (Google Authenticator, Authy, 1Password…).",
+        "enable": "Ativar",
+        "enrollTitle": "Escaneie com seu app autenticador",
+        "enrollHint": "Abra o Google Authenticator, Authy ou 1Password e escaneie este código.",
+        "manualKey": "Ou insira esta chave manualmente:",
+        "codeLabel": "Código de 6 dígitos",
+        "verify": "Verificar e ativar",
+        "verifying": "Verificando…",
+        "invalidCode": "Esse código não está certo. Tente o atual.",
+        "errGeneric": "Algo deu errado. Tente novamente.",
+        "errDisable": "Não foi possível desativar a 2FA. Entre novamente e tente de novo.",
+        "recoveryTitle": "Códigos de recuperação",
+        "recoveryIntro": "Guarde-os em local seguro. Cada código funciona uma vez se você perder seu app.",
+        "recoveryWarn": "Estes códigos não serão exibidos novamente.",
+        "copyCodes": "Copiar",
+        "downloadCodes": "Baixar",
+        "savedContinue": "Salvei — continuar",
+        "copiedToast": "Códigos de recuperação copiados",
+        "enabledToast": "A autenticação em duas etapas está ativada",
+        "disabledToast": "Autenticação em duas etapas desativada",
+        "confirmDisable": "Desativar a autenticação em duas etapas? Sua conta ficará menos segura.",
+        "onTitle": "Sua conta está protegida",
+        "onDesc": "Você vai inserir um código do seu app autenticador ao entrar.",
+        "codesRemaining": "Códigos de recuperação restantes: {count}",
+        "regenerate": "Gerar novos códigos",
+        "disable": "Desativar"
       }
     },
     "privacy": {

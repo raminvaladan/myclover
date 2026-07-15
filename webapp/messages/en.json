@@ -1012,7 +1012,7 @@
         "confirmDisable": "Turn off two-factor authentication? Your account will be less secure.",
         "onTitle": "Your account is protected",
         "onDesc": "You’ll enter a code from your authenticator app when you sign in.",
-        "codesRemaining": "{count, plural, =0 {No recovery codes left — regenerate them} one {# recovery code left} other {# recovery codes left}}",
+        "codesRemaining": "Recovery codes remaining: {count}",
         "regenerate": "Regenerate codes",
         "disable": "Turn off"
       }

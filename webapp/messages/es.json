@@ -178,6 +178,25 @@
     "validation": {
       "email": "Correo inválido",
       "passwordRequired": "La contraseña es obligatoria"
+    },
+    "mfa": {
+      "title": "Verificación en dos pasos",
+      "subtitle": "Introduce el código de 6 dígitos de tu app de autenticación.",
+      "codeLabel": "Código de verificación",
+      "verify": "Verificar e iniciar sesión",
+      "verifying": "Verificando…",
+      "invalid": "Ese código no es correcto. Prueba con el actual.",
+      "useRecovery": "Usar un código de recuperación",
+      "back": "Volver a iniciar sesión"
+    },
+    "recovery": {
+      "title": "Código de recuperación",
+      "subtitle": "Introduce uno de tus códigos de recuperación. Esto desactiva la verificación en dos pasos para que puedas iniciar sesión y configurarla de nuevo.",
+      "label": "Código de recuperación",
+      "submit": "Iniciar sesión y restablecer 2FA",
+      "invalid": "Ese código de recuperación no es válido.",
+      "useAuth": "Usar tu app de autenticación",
+      "resetSignIn": "Se restableció la verificación en dos pasos. Inicia sesión de nuevo."
     }
   },
   "register": {
@@ -965,6 +984,37 @@
         "unknownLocation": "Ubicación desconocida",
         "expired": "Caducada",
         "hint": "La ubicación es una estimación por IP. Si no reconoces un dispositivo, cierra su sesión."
+      },
+      "twoFactor": {
+        "title": "Autenticación en dos pasos",
+        "statusOn": "Activada",
+        "offTitle": "Añade una capa extra",
+        "offDesc": "Protege tu cuenta con una app de autenticación (Google Authenticator, Authy, 1Password…).",
+        "enable": "Activar",
+        "enrollTitle": "Escanea con tu app de autenticación",
+        "enrollHint": "Abre Google Authenticator, Authy o 1Password y escanea este código.",
+        "manualKey": "O introduce esta clave manualmente:",
+        "codeLabel": "Código de 6 dígitos",
+        "verify": "Verificar y activar",
+        "verifying": "Verificando…",
+        "invalidCode": "Ese código no es correcto. Prueba con el actual.",
+        "errGeneric": "Algo salió mal. Inténtalo de nuevo.",
+        "errDisable": "No se pudo desactivar la verificación en dos pasos. Inicia sesión de nuevo e inténtalo.",
+        "recoveryTitle": "Códigos de recuperación",
+        "recoveryIntro": "Guárdalos en un lugar seguro. Cada código funciona una vez si pierdes tu app.",
+        "recoveryWarn": "Estos códigos no volverán a mostrarse.",
+        "copyCodes": "Copiar",
+        "downloadCodes": "Descargar",
+        "savedContinue": "Los he guardado — continuar",
+        "copiedToast": "Códigos de recuperación copiados",
+        "enabledToast": "La verificación en dos pasos está activada",
+        "disabledToast": "Verificación en dos pasos desactivada",
+        "confirmDisable": "¿Desactivar la verificación en dos pasos? Tu cuenta será menos segura.",
+        "onTitle": "Tu cuenta está protegida",
+        "onDesc": "Introducirás un código de tu app de autenticación al iniciar sesión.",
+        "codesRemaining": "Códigos de recuperación restantes: {count}",
+        "regenerate": "Generar nuevos códigos",
+        "disable": "Desactivar"
       }
     },
     "privacy": {

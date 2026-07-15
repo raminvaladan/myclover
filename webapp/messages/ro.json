@@ -178,6 +178,25 @@
     "validation": {
       "email": "E-mail invalid",
       "passwordRequired": "Parola este obligatorie"
+    },
+    "mfa": {
+      "title": "Verificare în doi pași",
+      "subtitle": "Introdu codul din 6 cifre din aplicația de autentificare.",
+      "codeLabel": "Cod de verificare",
+      "verify": "Verifică și conectează-te",
+      "verifying": "Se verifică…",
+      "invalid": "Codul nu este corect. Încearcă codul actual.",
+      "useRecovery": "Folosește un cod de recuperare",
+      "back": "Înapoi la conectare"
+    },
+    "recovery": {
+      "title": "Cod de recuperare",
+      "subtitle": "Introdu unul dintre codurile de recuperare. Aceasta dezactivează 2FA ca să te poți conecta și configura din nou.",
+      "label": "Cod de recuperare",
+      "submit": "Conectează-te și resetează 2FA",
+      "invalid": "Acest cod de recuperare nu este valid.",
+      "useAuth": "Folosește aplicația de autentificare",
+      "resetSignIn": "2FA a fost resetată. Conectează-te din nou."
     }
   },
   "register": {
@@ -965,6 +984,37 @@
         "unknownLocation": "Locație necunoscută",
         "expired": "Expirată",
         "hint": "Locația este o estimare bazată pe IP. Dacă nu recunoști un dispozitiv, închide-i sesiunea."
+      },
+      "twoFactor": {
+        "title": "Autentificare în doi pași",
+        "statusOn": "Activă",
+        "offTitle": "Adaugă un nivel suplimentar",
+        "offDesc": "Protejează-ți contul cu o aplicație de autentificare (Google Authenticator, Authy, 1Password…).",
+        "enable": "Activează",
+        "enrollTitle": "Scanează cu aplicația de autentificare",
+        "enrollHint": "Deschide Google Authenticator, Authy sau 1Password și scanează acest cod.",
+        "manualKey": "Sau introdu această cheie manual:",
+        "codeLabel": "Cod din 6 cifre",
+        "verify": "Verifică și activează",
+        "verifying": "Se verifică…",
+        "invalidCode": "Codul nu este corect. Încearcă codul actual.",
+        "errGeneric": "Ceva n-a mers bine. Încearcă din nou.",
+        "errDisable": "Nu s-a putut dezactiva 2FA. Autentifică-te din nou și reîncearcă.",
+        "recoveryTitle": "Coduri de recuperare",
+        "recoveryIntro": "Păstrează-le într-un loc sigur. Fiecare cod funcționează o dată dacă îți pierzi aplicația.",
+        "recoveryWarn": "Aceste coduri nu vor mai fi afișate.",
+        "copyCodes": "Copiază",
+        "downloadCodes": "Descarcă",
+        "savedContinue": "Le-am salvat — continuă",
+        "copiedToast": "Coduri de recuperare copiate",
+        "enabledToast": "Autentificarea în doi pași este activă",
+        "disabledToast": "Autentificarea în doi pași a fost dezactivată",
+        "confirmDisable": "Dezactivezi autentificarea în doi pași? Contul tău va fi mai puțin sigur.",
+        "onTitle": "Contul tău este protejat",
+        "onDesc": "Vei introduce un cod din aplicația de autentificare la conectare.",
+        "codesRemaining": "Coduri de recuperare rămase: {count}",
+        "regenerate": "Generează coduri noi",
+        "disable": "Dezactivează"
       }
     },
     "privacy": {
