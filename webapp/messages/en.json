@@ -178,6 +178,25 @@
     "validation": {
       "email": "Invalid email",
       "passwordRequired": "Password is required"
+    },
+    "mfa": {
+      "title": "Two-step verification",
+      "subtitle": "Enter the 6-digit code from your authenticator app.",
+      "codeLabel": "Verification code",
+      "verify": "Verify & sign in",
+      "verifying": "Verifying…",
+      "invalid": "That code isn’t right. Try the current one.",
+      "useRecovery": "Use a recovery code instead",
+      "back": "Back to sign in"
+    },
+    "recovery": {
+      "title": "Recovery code",
+      "subtitle": "Enter one of your recovery codes. This turns off 2FA so you can sign in and set it up again.",
+      "label": "Recovery code",
+      "submit": "Sign in & reset 2FA",
+      "invalid": "That recovery code isn’t valid.",
+      "useAuth": "Use your authenticator app instead",
+      "resetSignIn": "2FA was reset. Please sign in again."
     }
   },
   "register": {

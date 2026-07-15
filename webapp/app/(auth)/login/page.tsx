@@ -27,6 +27,17 @@ function LoginForm() {
   const [resent, setResent] = useState(false)
   const [cooldown, setCooldown] = useState(0)
 
+  // ── second-factor step ──────────────────────────────────────────────────────
+  // Shown after a correct password when the account has a verified TOTP factor.
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null)
+  const [mfaCode, setMfaCode] = useState('')
+  const [mfaErr, setMfaErr] = useState('')
+  const [mfaBusy, setMfaBusy] = useState(false)
+  const [recoveryMode, setRecoveryMode] = useState(false)
+  const [recoveryCode, setRecoveryCode] = useState('')
+  // Kept only to re-establish a clean session after a recovery-code reset.
+  const [pendingCreds, setPendingCreds] = useState<{ email: string; password: string } | null>(null)
+
   const schema = z.object({
     email: z.string().email(t('validation.email')),
     password: z.string().min(1, t('validation.passwordRequired')),
@@ -59,6 +70,17 @@ function LoginForm() {
     if (!error) { setResent(true); setCooldown(45) }
   }
 
+  // finish a fully-authenticated sign-in (profile fetch is best-effort)
+  const finishLogin = async () => {
+    try {
+      const res = await authApi.me()
+      setUser(res.data)
+    } catch {
+      // backend unreachable or errored — the Supabase session is still valid
+    }
+    router.push('/dashboard')
+  }
+
   const onSubmit = async (data: FormData) => {
     setServerError('')
     setNeedsConfirm(null)
@@ -81,17 +103,138 @@ function LoginForm() {
       return
     }
 
-    // Step 2: profile از .NET بگیر — اگه fail شد مهم نیست، session داریم
-    try {
-      const res = await authApi.me()
-      setUser(res.data)
-    } catch {
-      // backend در دسترس نیست یا خطا داد — session هنوز valid
+    // Step 2: does this account require a second factor for this session?
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+      const { data: factors } = await supabase.auth.mfa.listFactors()
+      const totp = factors?.totp?.[0]
+      if (totp) {
+        setPendingCreds({ email: data.email, password: data.password })
+        setMfaFactorId(totp.id)
+        setMfaCode(''); setMfaErr(''); setRecoveryMode(false); setRecoveryCode('')
+        return // hold here until the code is entered
+      }
     }
 
-    router.push('/dashboard')
+    // Step 3: fully authenticated
+    await finishLogin()
   }
 
+  // verify the 6-digit TOTP code (fresh challenge each attempt)
+  const submitMfaCode = async () => {
+    const clean = mfaCode.replace(/\D/g, '')
+    if (clean.length !== 6 || !mfaFactorId) { setMfaErr(t('mfa.invalid')); return }
+    setMfaBusy(true); setMfaErr('')
+    try {
+      const supabase = createClient()
+      const { data: challenge, error: cErr } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId })
+      if (cErr || !challenge) { setMfaErr(t('mfa.invalid')); return }
+      const { error: vErr } = await supabase.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.id, code: clean })
+      if (vErr) { setMfaErr(t('mfa.invalid')); return }
+      await finishLogin()
+    } finally {
+      setMfaBusy(false)
+    }
+  }
+
+  // consume a recovery code → resets 2FA → re-establish a clean session
+  const submitRecovery = async () => {
+    const code = recoveryCode.trim()
+    if (!code || !pendingCreds) { setMfaErr(t('recovery.invalid')); return }
+    setMfaBusy(true); setMfaErr('')
+    try {
+      const res = await fetch('/api/account/2fa/recovery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      })
+      if (!res.ok) { setMfaErr(t('recovery.invalid')); return }
+      // Deleting the factor invalidated the current session — sign in fresh.
+      // 2FA is now off, so this session is complete (no second factor).
+      const supabase = createClient()
+      const { error } = await supabase.auth.signInWithPassword(pendingCreds)
+      if (error) {
+        // couldn't auto re-auth — send them back to a clean password prompt
+        setMfaFactorId(null); setPendingCreds(null)
+        setServerError(t('recovery.resetSignIn'))
+        return
+      }
+      router.push('/dashboard?mfa_reset=1')
+    } finally {
+      setMfaBusy(false)
+    }
+  }
+
+  const backToPassword = () => {
+    setMfaFactorId(null); setPendingCreds(null)
+    setMfaCode(''); setMfaErr(''); setRecoveryMode(false); setRecoveryCode('')
+  }
+
+  // ── second-factor screen ────────────────────────────────────────────────────
+  if (mfaFactorId) {
+    return (
+      <div className="au-wrap">
+        <div className="au-head">
+          <h1 className="au-title">{recoveryMode ? t('recovery.title') : t('mfa.title')}</h1>
+          <p className="au-sub">{recoveryMode ? t('recovery.subtitle') : t('mfa.subtitle')}</p>
+        </div>
+
+        <div className="au-card">
+          <div className="au-form">
+            {mfaErr && <div className="au-alert au-alert--err">{mfaErr}</div>}
+
+            {!recoveryMode ? (
+              <>
+                <div className="au-field">
+                  <label className="au-label">{t('mfa.codeLabel')}</label>
+                  <input
+                    value={mfaCode}
+                    onChange={(e) => { setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setMfaErr('') }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !mfaBusy) submitMfaCode() }}
+                    inputMode="numeric" autoComplete="one-time-code" autoFocus
+                    placeholder="000000" maxLength={6}
+                    className="au-input" style={{ textAlign: 'center', letterSpacing: '0.4em', fontFamily: 'monospace', fontSize: 20 }} />
+                </div>
+                <button type="button" className="au-btn" disabled={mfaBusy || mfaCode.length !== 6} onClick={submitMfaCode}>
+                  {mfaBusy ? t('mfa.verifying') : t('mfa.verify')}
+                </button>
+                <button type="button" className="au-inline-link" style={{ marginTop: 14 }}
+                  onClick={() => { setRecoveryMode(true); setMfaErr('') }}>
+                  {t('mfa.useRecovery')}
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="au-field">
+                  <label className="au-label">{t('recovery.label')}</label>
+                  <input
+                    value={recoveryCode}
+                    onChange={(e) => { setRecoveryCode(e.target.value); setMfaErr('') }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !mfaBusy) submitRecovery() }}
+                    autoFocus autoComplete="one-time-code" placeholder="XXXXX-XXXXX"
+                    className="au-input" style={{ textAlign: 'center', letterSpacing: '0.15em', fontFamily: 'monospace' }} />
+                </div>
+                <button type="button" className="au-btn" disabled={mfaBusy || !recoveryCode.trim()} onClick={submitRecovery}>
+                  {mfaBusy ? t('mfa.verifying') : t('recovery.submit')}
+                </button>
+                <button type="button" className="au-inline-link" style={{ marginTop: 14 }}
+                  onClick={() => { setRecoveryMode(false); setMfaErr('') }}>
+                  {t('recovery.useAuth')}
+                </button>
+              </>
+            )}
+
+            <button type="button" className="au-link-sm" style={{ marginTop: 18, background: 'none', border: 'none', cursor: 'pointer' }}
+              onClick={backToPassword}>
+              ← {t('mfa.back')}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── password screen ─────────────────────────────────────────────────────────
   return (
     <div className="au-wrap">
       <div className="au-head">
