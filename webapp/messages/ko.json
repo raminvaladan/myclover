@@ -1014,7 +1014,8 @@
         "onDesc": "로그인할 때 인증 앱의 코드를 입력하게 됩니다.",
         "codesRemaining": "남은 복구 코드: {count}",
         "regenerate": "코드 다시 생성",
-        "disable": "끄기"
+        "disable": "끄기",
+        "disableHint": "확인하려면 인증 앱의 현재 코드를 입력하세요."
       }
     },
     "privacy": {

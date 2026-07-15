@@ -1014,7 +1014,8 @@
         "onDesc": "Giriş yaparken kimlik doğrulayıcı uygulamanızdan bir kod gireceksiniz.",
         "codesRemaining": "Kalan kurtarma kodları: {count}",
         "regenerate": "Yeni kod oluştur",
-        "disable": "Kapat"
+        "disable": "Kapat",
+        "disableHint": "Onaylamak için kimlik doğrulayıcı uygulamanızdan güncel bir kod girin."
       }
     },
     "privacy": {

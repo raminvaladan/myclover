@@ -40,7 +40,7 @@ function Ico({ name, size = 16, stroke = 2, style }: { name: string; size?: numb
   )
 }
 
-type Step = 'loading' | 'off' | 'enroll' | 'codes' | 'on'
+type Step = 'loading' | 'off' | 'enroll' | 'codes' | 'on' | 'disable'
 
 // group a base32 secret into 4-char blocks for readability
 const prettySecret = (s: string) => s.replace(/(.{4})/g, '$1 ').trim()
@@ -175,20 +175,38 @@ export default function TwoFactorAuth({ onToast }: { onToast?: (msg: string, ok:
   }
 
   // ── disable ─────────────────────────────────────────────────────────────────
-  async function disable() {
-    if (typeof window !== 'undefined' && !window.confirm(t('security.twoFactor.confirmDisable'))) return
-    setBusy(true)
+  // Turning 2FA off is a sensitive action, so we re-authenticate with a fresh
+  // code first — a stale open session (or a borrowed device) can't silently
+  // remove the factor.
+  function startDisable() {
+    setCode(''); setCodeErr(''); setStep('disable')
+  }
+
+  async function confirmDisable() {
+    const clean = code.replace(/\D/g, '')
+    if (clean.length !== 6) { setCodeErr(t('security.twoFactor.invalidCode')); return }
+    setBusy(true); setCodeErr('')
     try {
       const supabase = createClient()
       const { data: list } = await supabase.auth.mfa.listFactors()
+      const totp = list?.totp?.[0]
+      if (!totp) { setStep('off'); setRemaining(null); return } // nothing to disable
+
+      // step-up: verify a current code before removing anything
+      const { data: ch, error: chErr } = await supabase.auth.mfa.challenge({ factorId: totp.id })
+      if (chErr || !ch) { setCodeErr(t('security.twoFactor.errGeneric')); return }
+      const { error: vErr } = await supabase.auth.mfa.verify({ factorId: totp.id, challengeId: ch.id, code: clean })
+      if (vErr) { setCodeErr(t('security.twoFactor.invalidCode')); return }
+
+      // code verified → remove every TOTP factor + clear recovery codes
       let failed = false
-      for (const f of list?.totp ?? []) {
+      for (const f of list.totp ?? []) {
         const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id })
         if (error) failed = true
       }
       if (failed) { onToast?.(t('security.twoFactor.errDisable'), false); return }
       await fetch('/api/account/2fa/recovery-codes', { method: 'DELETE' }).catch(() => {})
-      setStep('off'); setRemaining(null)
+      setStep('off'); setRemaining(null); setCode('')
       onToast?.(t('security.twoFactor.disabledToast'), true)
     } finally {
       setBusy(false)
@@ -341,8 +359,35 @@ export default function TwoFactorAuth({ onToast }: { onToast?: (msg: string, ok:
             <button onClick={regenerate} disabled={busy} className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--accent)', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
               <Ico name="refresh" size={14} /> {t('security.twoFactor.regenerate')}
             </button>
-            <button onClick={disable} disabled={busy} className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold" style={{ background: 'rgba(192,73,47,0.07)', border: '1px solid rgba(192,73,47,0.24)', color: 'var(--error)', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+            <button onClick={startDisable} disabled={busy} className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold" style={{ background: 'rgba(192,73,47,0.07)', border: '1px solid rgba(192,73,47,0.24)', color: 'var(--error)', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
               <Ico name="x" size={14} /> {t('security.twoFactor.disable')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* DISABLE — re-authenticate with a fresh code before turning 2FA off */}
+      {step === 'disable' && (
+        <div className="rounded-xl p-4" style={box}>
+          <p className="text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>{t('security.twoFactor.confirmDisable')}</p>
+          <p className="text-[12px] mb-3" style={{ color: 'var(--text-secondary)' }}>{t('security.twoFactor.disableHint')}</p>
+          <label className="block">
+            <span className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('security.twoFactor.codeLabel')}</span>
+            <input value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setCodeErr('') }}
+              inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="000000" maxLength={6}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !busy) confirmDisable() }}
+              className="w-full rounded-lg px-3 py-2.5 text-center text-lg font-mono tracking-[0.4em] outline-none"
+              style={{ background: 'var(--bg-card)', border: `1px solid ${codeErr ? 'var(--error)' : 'var(--border)'}`, color: 'var(--text-primary)' }} />
+            {codeErr && <p className="text-[11px] mt-1.5" style={{ color: 'var(--error)' }}>{codeErr}</p>}
+          </label>
+          <div className="flex gap-2 mt-3">
+            <button onClick={confirmDisable} disabled={busy || code.length !== 6}
+              className="flex-1 py-2.5 rounded-lg text-sm font-semibold"
+              style={{ background: 'rgba(192,73,47,0.9)', color: '#fff', cursor: busy || code.length !== 6 ? 'not-allowed' : 'pointer', opacity: busy || code.length !== 6 ? 0.6 : 1 }}>
+              {busy ? t('security.twoFactor.verifying') : t('security.twoFactor.disable')}
+            </button>
+            <button onClick={() => { setStep('on'); setCode(''); setCodeErr('') }} disabled={busy} className="px-4 py-2.5 rounded-lg text-sm" style={{ color: 'var(--text-secondary)', border: '1px solid var(--border)', cursor: 'pointer' }}>
+              {tc('cancel')}
             </button>
           </div>
         </div>

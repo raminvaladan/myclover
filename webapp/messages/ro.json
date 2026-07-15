@@ -1014,7 +1014,8 @@
         "onDesc": "Vei introduce un cod din aplicația de autentificare la conectare.",
         "codesRemaining": "Coduri de recuperare rămase: {count}",
         "regenerate": "Generează coduri noi",
-        "disable": "Dezactivează"
+        "disable": "Dezactivează",
+        "disableHint": "Introdu un cod actual din aplicația de autentificare pentru a confirma."
       }
     },
     "privacy": {

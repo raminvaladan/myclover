@@ -1014,7 +1014,8 @@
         "onDesc": "Bei der Anmeldung geben Sie einen Code aus Ihrer Authenticator-App ein.",
         "codesRemaining": "Verbleibende Wiederherstellungscodes: {count}",
         "regenerate": "Codes neu erstellen",
-        "disable": "Deaktivieren"
+        "disable": "Deaktivieren",
+        "disableHint": "Geben Sie zur Bestätigung einen aktuellen Code aus Ihrer Authenticator-App ein."
       }
     },
     "privacy": {

@@ -1014,7 +1014,8 @@
         "onDesc": "Vous saisirez un code de votre application d’authentification à la connexion.",
         "codesRemaining": "Codes de récupération restants : {count}",
         "regenerate": "Générer de nouveaux codes",
-        "disable": "Désactiver"
+        "disable": "Désactiver",
+        "disableHint": "Saisissez un code actuel de votre application d’authentification pour confirmer."
       }
     },
     "privacy": {

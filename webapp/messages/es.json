@@ -1014,7 +1014,8 @@
         "onDesc": "Introducirás un código de tu app de autenticación al iniciar sesión.",
         "codesRemaining": "Códigos de recuperación restantes: {count}",
         "regenerate": "Generar nuevos códigos",
-        "disable": "Desactivar"
+        "disable": "Desactivar",
+        "disableHint": "Introduce un código actual de tu app de autenticación para confirmar."
       }
     },
     "privacy": {

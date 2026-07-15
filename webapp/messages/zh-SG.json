@@ -1014,7 +1014,8 @@
         "onDesc": "登录时你需要输入身份验证器应用中的验证码。",
         "codesRemaining": "剩余恢复码：{count}",
         "regenerate": "重新生成恢复码",
-        "disable": "关闭"
+        "disable": "关闭",
+        "disableHint": "请输入身份验证器应用中的当前验证码以确认。"
       }
     },
     "privacy": {

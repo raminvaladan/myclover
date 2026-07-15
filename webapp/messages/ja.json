@@ -1014,7 +1014,8 @@
         "onDesc": "サインイン時に認証アプリのコードを入力します。",
         "codesRemaining": "残りのリカバリーコード：{count}",
         "regenerate": "コードを再生成",
-        "disable": "無効にする"
+        "disable": "無効にする",
+        "disableHint": "確認のため、認証アプリの現在のコードを入力してください。"
       }
     },
     "privacy": {

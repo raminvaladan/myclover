@@ -1014,7 +1014,8 @@
         "onDesc": "هنگام ورود، کدی از اپلیکیشن Authenticator وارد می‌کنید.",
         "codesRemaining": "کدهای بازیابی باقی‌مانده: {count}",
         "regenerate": "تولید مجدد کدها",
-        "disable": "غیرفعال‌سازی"
+        "disable": "غیرفعال‌سازی",
+        "disableHint": "برای تأیید، کد فعلی را از اپلیکیشن Authenticator وارد کنید."
       }
     },
     "privacy": {

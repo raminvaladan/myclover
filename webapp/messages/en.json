@@ -1014,7 +1014,8 @@
         "onDesc": "You’ll enter a code from your authenticator app when you sign in.",
         "codesRemaining": "Recovery codes remaining: {count}",
         "regenerate": "Regenerate codes",
-        "disable": "Turn off"
+        "disable": "Turn off",
+        "disableHint": "Enter a current code from your authenticator app to confirm."
       }
     },
     "privacy": {

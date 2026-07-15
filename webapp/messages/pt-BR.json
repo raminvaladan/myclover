@@ -1014,7 +1014,8 @@
         "onDesc": "Você vai inserir um código do seu app autenticador ao entrar.",
         "codesRemaining": "Códigos de recuperação restantes: {count}",
         "regenerate": "Gerar novos códigos",
-        "disable": "Desativar"
+        "disable": "Desativar",
+        "disableHint": "Insira um código atual do seu app autenticador para confirmar."
       }
     },
     "privacy": {
