@@ -8,6 +8,7 @@ import { blockApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
 import ProBadge from '@/components/ui/ProBadge'
 import SecurityDevices from '@/components/dashboard/SecurityDevices'
+import TwoFactorAuth from '@/components/dashboard/TwoFactorAuth'
 import { QRCodeSVG } from 'qrcode.react'
 
 // ── brand ────────────────────────────────────────────────────────────────────
@@ -518,6 +519,9 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
                 <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{roleLabel}</p>
               </div>
             </div>
+
+            {/* two-factor authentication (TOTP / authenticator app) */}
+            <TwoFactorAuth onToast={flash} />
 
             {/* active devices / login sessions */}
             <SecurityDevices onToast={flash} />

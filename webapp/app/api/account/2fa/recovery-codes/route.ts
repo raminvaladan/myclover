@@ -56,3 +56,14 @@ export async function POST() {
   // Raw codes are returned exactly once; only hashes are persisted.
   return NextResponse.json({ codes })
 }
+
+// DELETE → drop the caller's recovery codes (used when 2FA is turned off).
+export async function DELETE() {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
+
+  const admin = createAdminClient()
+  await admin.from('mfa_recovery_codes').delete().eq('user_id', user.id)
+  return NextResponse.json({ ok: true })
+}
