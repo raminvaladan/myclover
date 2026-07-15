@@ -107,7 +107,10 @@
     "share": "Paylaş",
     "search": "Ara",
     "showPassword": "Parolayı göster",
-    "hidePassword": "Parolayı gizle"
+    "hidePassword": "Parolayı gizle",
+    "continueWithGoogle": "Google ile devam et",
+    "or": "veya",
+    "oauthError": "Google ile oturum açılamadı. Yeniden dene."
   },
   "nav": {
     "dashboard": "Panel",

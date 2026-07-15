@@ -107,7 +107,10 @@
     "share": "แชร์",
     "search": "ค้นหา",
     "showPassword": "แสดงรหัสผ่าน",
-    "hidePassword": "ซ่อนรหัสผ่าน"
+    "hidePassword": "ซ่อนรหัสผ่าน",
+    "continueWithGoogle": "ดำเนินการต่อด้วย Google",
+    "or": "หรือ",
+    "oauthError": "เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองใหม่อีกครั้ง"
   },
   "nav": {
     "dashboard": "แดชบอร์ด",

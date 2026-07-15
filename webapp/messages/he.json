@@ -107,7 +107,10 @@
     "share": "שיתוף",
     "search": "חיפוש",
     "showPassword": "הצג סיסמה",
-    "hidePassword": "הסתר סיסמה"
+    "hidePassword": "הסתר סיסמה",
+    "continueWithGoogle": "המשך עם Google",
+    "or": "או",
+    "oauthError": "ההתחברות עם Google נכשלה. נסה שוב."
   },
   "nav": {
     "dashboard": "לוח בקרה",

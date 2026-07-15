@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
 import PasswordInput from '@/components/PasswordInput'
+import GoogleSignInButton from '@/components/GoogleSignInButton'
 
 function LoginForm() {
   const t = useTranslations('login')
@@ -21,6 +22,8 @@ function LoginForm() {
   const [serverError, setServerError] = useState('')
   // Shown once the user lands back here after clicking the email confirmation link.
   const confirmed = searchParams.get('confirmed') === '1'
+  // Set when a Google sign-in bounced back from /auth/callback after failing.
+  const oauthErr = searchParams.get('oauth_error') === '1'
   // Set when a sign-in is blocked because the email isn't verified yet.
   const [needsConfirm, setNeedsConfirm] = useState<string | null>(null)
   const [resending, setResending] = useState(false)
@@ -243,6 +246,12 @@ function LoginForm() {
       </div>
 
       <div className="au-card">
+        {oauthErr && !serverError && (
+          <div className="au-alert au-alert--err" style={{ marginBottom: '1.05rem' }}>{tc('oauthError')}</div>
+        )}
+
+        <GoogleSignInButton />
+
         <form onSubmit={handleSubmit(onSubmit)} className="au-form">
 
           {confirmed && !needsConfirm && !serverError && (

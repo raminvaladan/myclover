@@ -107,7 +107,10 @@
     "share": "शेयर करें",
     "search": "खोजें",
     "showPassword": "पासवर्ड दिखाएँ",
-    "hidePassword": "पासवर्ड छिपाएँ"
+    "hidePassword": "पासवर्ड छिपाएँ",
+    "continueWithGoogle": "Google से जारी रखें",
+    "or": "या",
+    "oauthError": "Google से साइन इन नहीं हो सका। कृपया पुनः प्रयास करें।"
   },
   "nav": {
     "dashboard": "डैशबोर्ड",

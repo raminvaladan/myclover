@@ -107,7 +107,10 @@
     "share": "分享",
     "search": "搜寻",
     "showPassword": "显示密码",
-    "hidePassword": "隐藏密码"
+    "hidePassword": "隐藏密码",
+    "continueWithGoogle": "使用 Google 继续",
+    "or": "或",
+    "oauthError": "使用 Google 登录失败，请重试。"
   },
   "nav": {
     "dashboard": "仪表盘",

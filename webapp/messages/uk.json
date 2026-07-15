@@ -107,7 +107,10 @@
     "share": "Поділитися",
     "search": "Пошук",
     "showPassword": "Показати пароль",
-    "hidePassword": "Сховати пароль"
+    "hidePassword": "Сховати пароль",
+    "continueWithGoogle": "Продовжити з Google",
+    "or": "або",
+    "oauthError": "Не вдалося ввійти через Google. Спробуйте ще раз."
   },
   "nav": {
     "dashboard": "Панель",

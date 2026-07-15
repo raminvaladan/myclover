@@ -107,7 +107,10 @@
     "share": "Teilen",
     "search": "Suchen",
     "showPassword": "Passwort anzeigen",
-    "hidePassword": "Passwort verbergen"
+    "hidePassword": "Passwort verbergen",
+    "continueWithGoogle": "Mit Google fortfahren",
+    "or": "oder",
+    "oauthError": "Anmeldung mit Google fehlgeschlagen. Bitte erneut versuchen."
   },
   "nav": {
     "dashboard": "Dashboard",

@@ -107,7 +107,10 @@
     "share": "Distribuiți",
     "search": "Căutați",
     "showPassword": "Afișează parola",
-    "hidePassword": "Ascunde parola"
+    "hidePassword": "Ascunde parola",
+    "continueWithGoogle": "Continuă cu Google",
+    "or": "sau",
+    "oauthError": "Conectarea cu Google a eșuat. Încercați din nou."
   },
   "nav": {
     "dashboard": "Panou de control",

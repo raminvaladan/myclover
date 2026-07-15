@@ -107,7 +107,10 @@
     "share": "Partager",
     "search": "Rechercher",
     "showPassword": "Afficher le mot de passe",
-    "hidePassword": "Masquer le mot de passe"
+    "hidePassword": "Masquer le mot de passe",
+    "continueWithGoogle": "Continuer avec Google",
+    "or": "ou",
+    "oauthError": "La connexion avec Google a échoué. Veuillez réessayer."
   },
   "nav": {
     "dashboard": "Tableau de bord",

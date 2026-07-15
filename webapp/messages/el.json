@@ -107,7 +107,10 @@
     "share": "Κοινοποίηση",
     "search": "Αναζήτηση",
     "showPassword": "Εμφάνιση κωδικού",
-    "hidePassword": "Απόκρυψη κωδικού"
+    "hidePassword": "Απόκρυψη κωδικού",
+    "continueWithGoogle": "Συνέχεια με Google",
+    "or": "ή",
+    "oauthError": "Η σύνδεση με Google απέτυχε. Δοκιμάστε ξανά."
   },
   "nav": {
     "dashboard": "Πίνακας",

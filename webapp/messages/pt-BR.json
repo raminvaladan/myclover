@@ -107,7 +107,10 @@
     "share": "Compartilhar",
     "search": "Buscar",
     "showPassword": "Mostrar senha",
-    "hidePassword": "Ocultar senha"
+    "hidePassword": "Ocultar senha",
+    "continueWithGoogle": "Continuar com o Google",
+    "or": "ou",
+    "oauthError": "Não foi possível entrar com o Google. Tente novamente."
   },
   "nav": {
     "dashboard": "Painel",

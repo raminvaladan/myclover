@@ -12,6 +12,7 @@ import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
 import CountrySelect from '@/components/CountrySelect'
 import PasswordInput from '@/components/PasswordInput'
+import GoogleSignInButton from '@/components/GoogleSignInButton'
 
 function RegisterForm() {
   const t = useTranslations('register')
@@ -195,6 +196,8 @@ function RegisterForm() {
       </div>
 
       <div className="au-card">
+        <GoogleSignInButton />
+
         <form onSubmit={handleSubmit(onSubmit)} className="au-form">
 
           {serverError && (

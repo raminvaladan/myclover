@@ -107,7 +107,10 @@
     "share": "Споделете",
     "search": "Търсене",
     "showPassword": "Покажи паролата",
-    "hidePassword": "Скрий паролата"
+    "hidePassword": "Скрий паролата",
+    "continueWithGoogle": "Продължи с Google",
+    "or": "или",
+    "oauthError": "Влизането с Google не бе успешно. Опитайте отново."
   },
   "nav": {
     "dashboard": "Табло",

@@ -107,7 +107,10 @@
     "share": "Condividi",
     "search": "Cerca",
     "showPassword": "Mostra password",
-    "hidePassword": "Nascondi password"
+    "hidePassword": "Nascondi password",
+    "continueWithGoogle": "Continua con Google",
+    "or": "o",
+    "oauthError": "Accesso con Google non riuscito. Riprova."
   },
   "nav": {
     "dashboard": "Dashboard",

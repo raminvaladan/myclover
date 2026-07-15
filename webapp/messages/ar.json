@@ -107,7 +107,10 @@
     "share": "مشاركة",
     "search": "بحث",
     "showPassword": "إظهار كلمة المرور",
-    "hidePassword": "إخفاء كلمة المرور"
+    "hidePassword": "إخفاء كلمة المرور",
+    "continueWithGoogle": "المتابعة مع Google",
+    "or": "أو",
+    "oauthError": "تعذّر تسجيل الدخول باستخدام Google. حاول مرة أخرى."
   },
   "nav": {
     "dashboard": "لوحة التحكم",

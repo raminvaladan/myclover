@@ -107,7 +107,10 @@
     "share": "Поделиться",
     "search": "Поиск",
     "showPassword": "Показать пароль",
-    "hidePassword": "Скрыть пароль"
+    "hidePassword": "Скрыть пароль",
+    "continueWithGoogle": "Продолжить с Google",
+    "or": "или",
+    "oauthError": "Не удалось войти через Google. Попробуйте снова."
   },
   "nav": {
     "dashboard": "Панель",

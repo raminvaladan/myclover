@@ -107,7 +107,10 @@
     "share": "共有",
     "search": "検索",
     "showPassword": "パスワードを表示",
-    "hidePassword": "パスワードを非表示"
+    "hidePassword": "パスワードを非表示",
+    "continueWithGoogle": "Google で続行",
+    "or": "または",
+    "oauthError": "Google でのログインに失敗しました。もう一度お試しください。"
   },
   "nav": {
     "dashboard": "ダッシュボード",

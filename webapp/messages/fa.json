@@ -107,7 +107,10 @@
     "share": "اشتراک‌گذاری",
     "search": "جستجو",
     "showPassword": "نمایش رمز عبور",
-    "hidePassword": "پنهان کردن رمز عبور"
+    "hidePassword": "پنهان کردن رمز عبور",
+    "continueWithGoogle": "ادامه با Google",
+    "or": "یا",
+    "oauthError": "ورود با Google ناموفق بود. دوباره تلاش کنید."
   },
   "nav": {
     "dashboard": "داشبورد",

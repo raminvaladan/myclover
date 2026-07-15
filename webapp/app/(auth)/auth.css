@@ -255,6 +255,25 @@
 .au-btn:active:not(:disabled) { transform:translateY(1px) }
 .au-btn:disabled { filter:saturate(.35) brightness(.8); cursor:not-allowed; box-shadow:none }
 
+/* ── OAuth: "Continue with Google" + or-divider (above the form) ── */
+.au-oauth { display:flex; flex-direction:column; gap:1.05rem; margin-bottom:1.05rem }
+.au-gbtn {
+  display:flex; align-items:center; justify-content:center; gap:.7rem; width:100%;
+  background:var(--iv); color:var(--ink);
+  border:none; border-radius:100px;
+  padding:.85rem 1.5rem; font-size:.9rem; font-weight:600; letter-spacing:.01em; cursor:pointer;
+  font-family:inherit; transition:filter .2s, box-shadow .35s, transform .15s;
+  box-shadow:0 6px 24px rgba(2,7,5,.32), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.au-gbtn:hover:not(:disabled) { filter:brightness(1.02); box-shadow:0 11px 34px rgba(2,7,5,.46); transform:translateY(-1px) }
+.au-gbtn:active:not(:disabled) { transform:translateY(0) }
+.au-gbtn:disabled { opacity:.55; cursor:not-allowed }
+.au-gbtn svg { width:18px; height:18px; flex:none }
+
+.au-or { display:flex; align-items:center; gap:.8rem }
+.au-or::before, .au-or::after { content:''; flex:1; height:1px; background:var(--line) }
+.au-or span { font-size:.72rem; font-weight:500; letter-spacing:.12em; text-transform:uppercase; color:var(--faint) }
+
 /* links + footer */
 .au-link { color:var(--grl); font-weight:600; text-decoration:none; transition:color .2s }
 .au-link:hover { color:var(--goldl) }
