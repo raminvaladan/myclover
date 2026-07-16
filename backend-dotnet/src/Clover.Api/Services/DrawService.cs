@@ -60,8 +60,12 @@ public sealed class DrawService(
     {
         await using var conn = await db.OpenAsync(ct);
 
-        var lot = await conn.QuerySingleOrDefaultAsync<(string Status, string? Network, string Title)?>(new CommandDefinition(
-            "select status::text as Status, network as Network, title as Title from lotteries where id = @id::uuid",
+        var lot = await conn.QuerySingleOrDefaultAsync<(string Status, string? Network, string Title, int WinnerCount, string? WinnersConfigJson)?>(new CommandDefinition(
+            """
+            select status::text as Status, network as Network, title as Title,
+                   winner_count as WinnerCount, winners_config::text as WinnersConfigJson
+            from lotteries where id = @id::uuid
+            """,
             new { id = lotteryId }, cancellationToken: ct));
         if (lot is null) throw new NotFoundException("Lottery not found");
         if (lot.Value.Status != "active")
@@ -94,8 +98,12 @@ public sealed class DrawService(
             return new { lottery_id = lotteryId, status = "cancelled", reason = "no participants" };
         }
 
+        // The payout terms this draw is sealed against. They shape no weight — they are hashed in (canonical
+        // v2) purely so that restating what the places pay, after buyers have committed, is detectable.
+        var terms = DrawTerms.FromJson(lot.Value.WinnerCount, lot.Value.WinnersConfigJson);
+
         // Resolve the frozen weighted line (base + capped points boost + per-user cap) + the participants hash.
-        var (line, participantsHash, totalWeight) = ProvablyFairDraw.ComputeLine(entries, settings);
+        var (line, participantsHash, totalWeight) = ProvablyFairDraw.ComputeLine(entries, settings, terms);
 
         // Public-randomness beacon: commit to a FUTURE block on the lottery's chain (unknowable now).
         var head = await beacon.GetHeadNumberAsync(network, ct);
@@ -111,12 +119,20 @@ public sealed class DrawService(
         // HERE keeps the public verifier's line-integrity + participants_hash checks green for this draw
         // forever, even after an admin later retunes the live settings. FromJson(snapshot) reproduces the
         // same DrawSettings; the canonical rebuild mirrors exactly what the draw used (post-clamp).
+        //
+        // `canonical_version` rides along because it is the one thing a verifier cannot infer: it says which
+        // byte format participants_hash was taken over. Draws sealed before 2026-07-17 have no such key, and
+        // an absent key means v1 — which is what keeps their /verify pages green instead of failing them for
+        // a format they never used. Note what is NOT pinned here: the payout terms. Pinning is for values an
+        // admin may legitimately change; the terms may not change at all, so they are read live at verify and
+        // must still rebuild this same hash.
         var settingsSnapshot = JsonSerializer.Serialize(new
         {
             points_boost_max = settings.BoostMaxMilli / 1000.0,
             points_half_boost = settings.HalfBoostPoints,
             user_weight_cap_percent = settings.UserWeightCapPercent,
             countdown_seconds = settings.CountdownSeconds,
+            canonical_version = ProvablyFairDraw.CanonicalVersion,
         });
 
         // Atomic seal: flip active→sealed AND write the commitment/beacon/entries in one transaction.

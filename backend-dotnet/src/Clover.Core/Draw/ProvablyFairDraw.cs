@@ -1,11 +1,74 @@
 using System.Numerics;
 using System.Text;
+using System.Text.Json;
 
 namespace Clover.Core.Draw;
 
 /// <summary>One active ticket entering the draw. One <see cref="DrawEntry"/> per active ticket, so buying
 /// more tickets means more entries. <see cref="Points"/> is the owner's loyalty points (drives the boost).</summary>
 public sealed record DrawEntry(string TicketId, string TicketCode, string UserId, int Points);
+
+/// <summary>
+/// The payout terms a buyer bought against: how many places pay, and what share each one takes. Folded
+/// into the participants hash at seal so they are committed, not merely stored.
+///
+/// The distinction from <see cref="DrawSettings"/> is the whole point and must not be blurred: the
+/// settings are platform knobs an admin may legitimately retune, which is exactly why they are pinned in
+/// <c>draw_settings_snapshot</c> — pinning stops a retune from failing an older draw. Terms are the
+/// opposite. They may never move once a lottery is live, so they are deliberately NOT pinned: the
+/// verifier reads them live and rebuilds the hash, and any drift from what was committed at seal turns
+/// the check red. A snapshot would hide precisely the change we want to catch.
+/// </summary>
+public sealed record DrawTerms(int WinnerCount, IReadOnlyList<(int Place, int Percent)> WinnersConfig)
+{
+    /// <summary>
+    /// Read the terms out of the stored <c>winners_config</c> jsonb. Malformed or absent entries are
+    /// dropped rather than guessed — an unparseable config must not silently hash as something plausible.
+    /// Ordering is <see cref="Canonical"/>'s job, not this one's.
+    /// </summary>
+    public static DrawTerms FromJson(int winnerCount, string? winnersConfigJson)
+    {
+        var list = new List<(int Place, int Percent)>();
+        if (!string.IsNullOrWhiteSpace(winnersConfigJson))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(winnersConfigJson);
+                if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                    foreach (var el in doc.RootElement.EnumerateArray())
+                    {
+                        if (el.ValueKind != JsonValueKind.Object) continue;
+                        if (!el.TryGetProperty("place", out var p) || p.ValueKind != JsonValueKind.Number) continue;
+                        if (!el.TryGetProperty("percent", out var pc) || pc.ValueKind != JsonValueKind.Number) continue;
+                        list.Add(((int)Math.Round(p.GetDouble()), (int)Math.Round(pc.GetDouble())));
+                    }
+            }
+            catch (JsonException)
+            {
+                // Leave the list empty — an unreadable config hashes as "no terms", which cannot collide
+                // with any real config and so fails loudly at verification instead of quietly passing.
+            }
+        }
+        return new DrawTerms(winnerCount, list);
+    }
+
+    /// <summary>
+    /// `winnerCount=2|winnersConfig=1:70,2:30` — place:percent pairs. Both fields are integers by the time
+    /// they reach the column (step 2 rounds and validates them), so there are no number-formatting rules to
+    /// drift on and a JS verifier reproduces this exactly.
+    ///
+    /// The ordering happens HERE rather than at construction on purpose: jsonb hands the array back in
+    /// whatever order it was stored, and a hash that moved with that order would read an honest reorder as
+    /// tampering. Sorting at the point of hashing means it holds however the record was built.
+    /// </summary>
+    public string Canonical()
+    {
+        var pairs = WinnersConfig
+            .OrderBy(w => w.Place).ThenBy(w => w.Percent)
+            .Select(w => $"{w.Place}:{w.Percent}");
+        return $"winnerCount={WinnerCount}|winnersConfig={string.Join(",", pairs)}";
+    }
+}
 
 /// <summary>A ticket's resolved slice of the line (base + capped points boost + per-user cap), in canonical order.</summary>
 public sealed record WeightedTicket(int Seq, string TicketId, string TicketCode, string UserId, int Points, BigInteger Weight);
@@ -39,14 +102,27 @@ public sealed record DrawOutcome(
 ///
 /// All weight + interval math is EXACT integer arithmetic (BigInteger) with defined flooring, so a
 /// JavaScript verifier reaches the identical result with no floating-point drift.
+///
+/// The participants hash commits to the entries, the settings, and — since v2 — the payout terms
+/// (<see cref="DrawTerms"/>). The terms changed nothing about who wins; they were added because nothing
+/// committed to them, so a creator or anyone with a write to the row could restate what the places pay
+/// after the countdown had sealed and the public verifier would still read green.
 /// </summary>
 public static class ProvablyFairDraw
 {
+    /// <summary>The canonical version every NEW draw is sealed under. v2 additionally commits to the payout
+    /// terms; v1 draws (sealed before 2026-07-17) still verify under <see cref="CanonicalV1"/>.</summary>
+    public const int CanonicalVersion = 2;
+
+    /// <summary>The pre-2026-07-17 canonical, kept only so already-sealed draws keep verifying. Nothing new
+    /// should ever be written with it — v1 leaves the payout terms uncommitted, which is finding #20.</summary>
+    public const int CanonicalV1 = 1;
+
     /// <summary>Run the whole draw end-to-end (freeze the line, then sample). Never mutates <paramref name="entries"/>.</summary>
-    public static DrawOutcome Run(IReadOnlyList<DrawEntry> entries, int winnerCount, DrawSettings settings, string masterSeedHex)
+    public static DrawOutcome Run(IReadOnlyList<DrawEntry> entries, DrawTerms terms, DrawSettings settings, string masterSeedHex, int version = CanonicalVersion)
     {
-        var (line, participantsHash, totalWeight) = ComputeLine(entries, settings);
-        var winners = Sample(line, winnerCount, masterSeedHex);
+        var (line, participantsHash, totalWeight) = ComputeLine(entries, settings, terms, version);
+        var winners = Sample(line, terms.WinnerCount, masterSeedHex);
         return new DrawOutcome(winners, participantsHash, totalWeight, line);
     }
 
@@ -54,12 +130,17 @@ public static class ProvablyFairDraw
     /// Freeze the weighted line WITHOUT drawing — resolve every ticket's final weight (base + capped points
     /// boost + per-user cap), in canonical order, plus the participants hash. This is the snapshot taken at
     /// SEAL time (before the beacon block exists); the reveal later feeds the returned line to <see cref="Sample"/>.
+    ///
+    /// <paramref name="terms"/> is hashed in but does NOT touch a single weight — the payout split has no
+    /// bearing on who wins. It is committed here so that changing it after seal is detectable, nothing more.
     /// </summary>
+    // `terms` deliberately has NO default: v2 cannot be computed without it, so every call site is made to
+    // say which it means rather than compiling happily and throwing at seal time.
     public static (IReadOnlyList<WeightedTicket> Line, string ParticipantsHash, BigInteger TotalWeight) ComputeLine(
-        IReadOnlyList<DrawEntry> entries, DrawSettings settings)
+        IReadOnlyList<DrawEntry> entries, DrawSettings settings, DrawTerms? terms, int version = CanonicalVersion)
     {
         var ordered = Order(entries);
-        var participantsHash = DrawCrypto.Sha256Hex(Canonical(ordered, settings));
+        var participantsHash = DrawCrypto.Sha256Hex(Canonical(ordered, settings, terms, version));
 
         var ticketWeight = new long[ordered.Count];
         for (var i = 0; i < ordered.Count; i++)
@@ -118,10 +199,11 @@ public static class ProvablyFairDraw
         return winners;
     }
 
-    /// <summary>SHA256 of the canonical, order-independent serialization of the frozen entries + the
-    /// settings that shape their weights. Commits to exactly WHO is in and the rules — the entry-set fingerprint.</summary>
-    public static string HashCanonical(IReadOnlyList<DrawEntry> entries, DrawSettings settings)
-        => DrawCrypto.Sha256Hex(Canonical(Order(entries), settings));
+    /// <summary>SHA256 of the canonical, order-independent serialization of the frozen entries, the settings
+    /// that shape their weights, and (v2+) the payout terms. Commits to exactly WHO is in, the rules, and
+    /// what the places pay — the entry-set fingerprint.</summary>
+    public static string HashCanonical(IReadOnlyList<DrawEntry> entries, DrawSettings settings, DrawTerms? terms, int version = CanonicalVersion)
+        => DrawCrypto.Sha256Hex(Canonical(Order(entries), settings, terms, version));
 
     // ── weighting ──
 
@@ -231,10 +313,22 @@ public static class ProvablyFairDraw
             .ThenBy(e => e.TicketId, StringComparer.Ordinal)
             .ToList();
 
-    private static string Canonical(IReadOnlyList<DrawEntry> ordered, DrawSettings s)
+    /// <summary>
+    /// The exact byte string the participants hash is taken over. Both this and the JS verifier
+    /// (webapp/lib/draw-verify.ts) must produce it identically — that agreement IS the public contract, so
+    /// any edit here is a breaking change to every draw sealed under the old text.
+    ///
+    /// v1 → `v1|base=…|boostMaxMilli=…|halfBoost=…|capPercent=…`
+    /// v2 → the same, plus `|winnerCount=…|winnersConfig=1:70,2:30`
+    ///
+    /// <paramref name="terms"/> is ignored for v1 and required for v2.
+    /// </summary>
+    private static string Canonical(IReadOnlyList<DrawEntry> ordered, DrawSettings s, DrawTerms? terms, int version)
     {
         var sb = new StringBuilder();
-        sb.Append($"v1|base={s.BaseWeightUnits}|boostMaxMilli={s.BoostMaxMilli}|halfBoost={s.HalfBoostPoints}|capPercent={s.UserWeightCapPercent}");
+        sb.Append($"v{version}|base={s.BaseWeightUnits}|boostMaxMilli={s.BoostMaxMilli}|halfBoost={s.HalfBoostPoints}|capPercent={s.UserWeightCapPercent}");
+        if (version >= 2)
+            sb.Append('|').Append((terms ?? throw new ArgumentNullException(nameof(terms), "v2 commits to the payout terms")).Canonical());
         foreach (var e in ordered)
             sb.Append('\n').Append(e.TicketCode ?? "").Append('|').Append(e.UserId).Append('|').Append(e.Points);
         return sb.ToString();

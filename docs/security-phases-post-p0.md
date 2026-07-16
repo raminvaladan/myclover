@@ -1,13 +1,13 @@
 # Security phases after P0 — the remediation plan
 
 **Status as of 2026-07-17:** P0 is **code-complete, pushed, and deployed** (`6542821`, live on OVH and
-verified). **Phase 0 below is code-complete too, but NOT yet deployed** — it needs a wallet-first deploy
-plus two dashboard actions from Ramin (Aikido, Cloudflare HSTS). **Phase 1 is the next code work.**
+verified). **Phases 0 and 1 below are code-complete but NOT yet deployed** — they need one wallet-first
+deploy plus two dashboard actions from Ramin (Aikido, Cloudflare HSTS). **Phase 2 is the next code work.**
 This document phases everything the audit left open, plus the items found outside it.
 
 Source of the findings: [`security-audit-2026-07-16.md`](security-audit-2026-07-16.md) (29 findings).
-Already closed: #1–#14, #17, #21, #22, #23, #26, #27.
-Still open: **#11, #15, #16, #18, #19, #20, #24, #25**, the P1–P3 key-isolation roadmap, and 10 findings
+Already closed: #1–#14, #17, **#20**, #21, #22, #23, #26, #27.
+Still open: **#11, #15, #16, #18, #19, #24, #25**, the P1–P3 key-isolation roadmap, and 10 findings
 from the 2026-07-06 Go wallet review.
 
 **Nothing in this document blocks the testnet E2E or the mainnet test.** The audit's own words for the
@@ -232,33 +232,95 @@ the full runbook and its traps.
   dependency** (`lottie-web`), so the install step is not optional. `build.sh` already runs
   `npm ci || npm install`, so the standard path covers it — but a build that skips straight to
   `npx next build` will fail to resolve `lottie-web`.
+- **API + worker** (Phase 1 rides along) → `dotnet build Clover.slnx -c Debug` + `pm2 restart clover-api
+  clover-worker`. `/home/clover/build.sh` builds all three tiers in the right order.
 - **Verify after:** `curl -sI https://myclover.win` → four headers, no `X-Powered-By`; then load any page
   and confirm the Lottie animations still render and the Network tab shows **no cdnjs.cloudflare.com**.
+  For Phase 1: the 3 existing Nile `/verify/:id` pages must still read **green** (they are v1 draws — if
+  they go red, the v1 branch was broken), and a newly sealed draw's snapshot should carry
+  `"canonical_version": 2`.
 
 ---
 
-## Phase 1 — `#20`: bound *when*, not just *what*  ·  size **S**  ·  ~half a day
+## Phase 1 — `#20`: bound *when*, not just *what*  ·  ✅ **DONE 2026-07-17** (code; not yet deployed)
 
-**Do this first.** It is the cheapest item on the list and the only open finding that silently breaks the
-one claim the whole platform is built on.
+**Both halves shipped** — the cheap guard *and* the durable commitment. Ramin's call on the "also decide",
+made with the numbers in hand: the whole database held **3 completed testnet draws**, and the clean-slate
+relaunch wipes them, so changing the verification contract cost nothing today and would have cost a
+permanent versioned code path after mainnet. It was now or never, so it was now.
 
-#21 (shipped) bounds *what* a creator may write into `winners_config`. It does not bound *when*.
-`CreateStep2JsonAsync` calls only `AssertOwnerAsync` — ownership, no status check — and the UPDATE at
-`LotteryWriteService.cs:141-152` has **no status filter**. So a creator can rewrite `winner_count` 5 → 1 and
-`winners_config` to 100%/1 place **during the sealed countdown**, after 200 people have bought tickets
-against the advertised 5 prizes.
+### The finding, confirmed
 
-The reason it is worse than it sounds: neither field is in `draw_settings_snapshot`, so **the public
-verifier stays green**. The draw remains "provably fair" while paying out something nobody agreed to.
+#21 (shipped) bounds *what* a creator may write into `winners_config`. It did not bound *when*.
+`CreateStep2JsonAsync` called only `AssertOwnerAsync` — ownership, no status check — and its UPDATE said
+`where id = @lotteryId::uuid` and nothing else. A creator could rewrite `winner_count` 5 → 1 during the
+sealed countdown, after 200 people had bought tickets against the advertised 5 prizes.
 
-- **Fix:** add the lifecycle guard to the step-2 write (`and status = 'draft'`, or whatever the real
-  editable set is — read it, don't assume), in the same predicate as the ownership check so the two cannot
-  drift apart. Same shape as P0.6's atomic claim.
-- **Also decide:** should `winner_count` / `winners_config` join `draw_settings_snapshot`? If they had been
-  in it, the verifier would have caught this on its own. That is the durable fix; the guard is the cheap one.
-- **Check for pre-existing bad rows** before mainnet (cheap, and #21 only guards *new* writes):
-  `select id, winners_config from lotteries where winners_config::text ~ '-';`
-  Moot if the clean-slate relaunch wipes data first.
+**Worse than the audit wrote it up.** The audit framed #20 around `winner_count`/`winners_config`, but the
+same UPDATE also writes `ticket_price`, `ends_at`, `type`, `max_tickets` and `target_amount` — every one a
+term people buy against, all equally unguarded. The guard closes the lot.
+
+**Also confirmed, by reading rather than assuming:** step 2 is only ever called from the create wizard
+(`webapp/app/(dashboard)/create/page.tsx`), a linear draft→publish flow. There is no "edit a live lottery"
+UI, and the controller comment already said *"configure a draft"* — the contract was right, only the code
+disagreed. And `LotteryWriteService.cs` is the **sole writer** of those two columns anywhere in the repo,
+so the guard closes the entire API surface, not just the reported route.
+
+### 1. The guard (the cheap half)
+
+`and creator_id = … and status = 'draft'::lottery_status` now sit **inside the UPDATE's own predicate**,
+the same shape as `PublishJsonAsync`, so ownership and lifecycle can never drift apart. The status is
+pre-checked too — but only for a precise error message; the predicate is what closes the race against a
+concurrent publish. A no-match now raises a 400 instead of the old behaviour, which was to return the
+**string `"null"` with a 200**.
+
+### 2. The commitment (the durable half)
+
+The terms are now hashed into `participants_hash` — canonical **v2**. Any post-seal restatement, including
+one written straight into the database, breaks the hash and the public verifier goes red. This is the
+audit's own headline threat (*the DB was the cheapest way to rob this platform*) answered for payout terms.
+
+> **The distinction that makes this work, and that must not be blurred:** `draw_settings` are pinned in
+> `draw_settings_snapshot` **because an admin may legitimately retune them** — pinning stops a retune from
+> failing an older draw. Terms are the opposite: they may never move at all. So they are deliberately **not**
+> snapshotted. The verifier reads them **live** and rebuilds the hash; drift is exactly what we want to
+> surface. Snapshotting them would have hidden the very change we are trying to catch — the audit's
+> suggestion, taken literally, would have built a worse fix.
+
+Why it bites: `participants_hash` is published **at seal**, during the 300 s countdown (only the seeds are
+withheld until completion), so anyone watching can record it. And it chains — `master_seed = SHA256(server_seed
+| block_hash | participants_hash)` — so a tamperer cannot quietly recompute one link.
+
+### 3. Versioning — old draws stay green
+
+`canonical_version` is written into the seal snapshot; **absent ⇒ v1**, which is the honest reading of a
+draw sealed before the marker existed, not a lenient default. v1 draws verify as v1. Shipping v2
+unconditionally would have turned 3 live public `/verify` pages red — on the *transparency* feature — for a
+format they never used, and "they're getting wiped anyway" is not a reason to publish a false alarm.
+
+### Verified
+
+- **`dotnet test` — 47/47 green.**
+- 🎯 **v1 is provably untouched:** a test recomputes the real production `participants_hash` of Nile draw
+  `48c71371…` (`f77e3040…`, written by the *original* engine) and matches it. A golden generated from the
+  new code could only prove the code equals itself; this proves the refactor didn't move v1.
+- 🎯 **C# and the TypeScript verifier agree byte-for-byte**, both pinned to an **external** arbiter rather
+  than to each other: `sha256sum` over the exact 547-byte canonical → `6f7dc09d…`; the C# engine and the
+  real `draw-verify.ts` (run under `node --experimental-strip-types`) each land on it independently.
+- **A test caught a real drift while writing this**: `DrawTerms.Canonical()` sorted only in `FromJson`,
+  while the TS twin sorted inside the canonical — so a jsonb array handed back in a different order would
+  have hashed differently on the two sides. Sorting now happens at the point of hashing on both.
+- **Pre-existing bad rows: none.** Ran a stronger query than the audit's — negative percents, non-positive
+  `winner_count`, and length/`winner_count` mismatch on non-draft rows — and it returned empty.
+
+### Left open, deliberately
+
+- **21 of 22 locales** still describe the participants-hash check as covering "entries and settings". It is
+  an understatement now, not a falsehood, and `i18n:check` gates key parity rather than translation
+  freshness, so the gate stays green. Machine-translating a *security guarantee* into 21 languages
+  unreviewed is worse than a stale-but-true sentence — fold it into the next i18n pass.
+- The `/verify` page does not yet **display** the committed terms next to the other inputs. The guarantee
+  holds without it; showing it is a UI follow-up.
 
 ---
 
@@ -344,9 +406,10 @@ Mostly infrastructure, but the code half is ours.
 1. ✅ ~~**Phase 0 (headers + Go bump)**~~ — **done 2026-07-17, awaiting deploy.** The estimate held, but the
    value did not land where the checklist expected: the headers were the easy part, and the item worth the
    phase was a cdnjs `<script>` nobody had listed.
-2. 🎯 **Phase 1 (#20)** — **START HERE.** Half a day, and it defends the provably-fair claim. Cheapest real
-   code win.
-3. **Phase 2 (deposits)** — the only open item that hurts a real user on an ordinary day.
+2. ✅ ~~**Phase 1 (#20)**~~ — **done 2026-07-17, awaiting the same deploy.** Ran past "half a day" because
+   the durable half went in too — correctly, since the 3-draw database made changing the verification
+   contract free exactly once.
+3. 🎯 **Phase 2 (deposits)** — **START HERE.** The only open item that hurts a real user on an ordinary day.
 4. **Phase 3 (withdraw + `:3001`)** — closes the last HIGH and the unauthenticated OOM.
 5. **Phase 4 (signer)** — before EVM/Solana wake up.
 6. **Phase 5 (P1)** — the architectural goal; start once the platform is quiet.

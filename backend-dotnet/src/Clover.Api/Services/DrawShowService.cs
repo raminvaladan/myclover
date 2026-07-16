@@ -203,7 +203,8 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
                    draw_commitment as Commitment, server_seed as ServerSeed, master_seed as MasterSeed,
                    participants_hash as ParticipantsHash, beacon_network as BeaconNetwork,
                    beacon_block_height as BeaconBlockHeight, beacon_block_hash as BeaconBlockHash,
-                   draw_settings_snapshot::text as SettingsSnapshot
+                   draw_settings_snapshot::text as SettingsSnapshot,
+                   winners_config::text as WinnersConfigJson
             from lotteries where id = @id::uuid
             """, new { id = lotteryId }, cancellationToken: ct));
         if (meta is null) throw new NotFoundException("Lottery not found");
@@ -219,6 +220,11 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
             settingsJson = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
                 "select value::text from platform_settings where key = 'draw_settings'", cancellationToken: ct));
         var s = DrawSettings.FromJson(settingsJson);
+
+        // Which canonical this draw was sealed under. The marker only exists in snapshots written from
+        // 2026-07-17 on, so "no marker" is the honest reading of an older draw, not a fallback guess.
+        var canonicalVersion = CanonicalVersionFromSnapshot(settingsJson);
+        var terms = DrawTerms.FromJson(meta.WinnerCount, meta.WinnersConfigJson);
 
         // The frozen line stays LEAN — the four cryptographic checks never touch a tx hash, and a draw can
         // hold hundreds of thousands of entries, so we do NOT bloat every row with payment columns.
@@ -272,6 +278,17 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
                 boost_max_milli = s.BoostMaxMilli,
                 half_boost_points = s.HalfBoostPoints,
                 user_weight_cap_percent = s.UserWeightCapPercent,
+            },
+            // Which byte format participants_hash was taken over. Absent from pre-2026-07-17 snapshots,
+            // which is exactly what marks them v1 — a format that did not commit to the terms below.
+            canonical_version = canonicalVersion,
+            // The payout terms, read LIVE from the row on purpose — see DrawTerms. Under v2 these are inside
+            // participants_hash, so if anyone restated them after the seal, the verifier's recomputed hash
+            // stops matching and the check goes red. Under v1 they are shown but prove nothing.
+            terms = new
+            {
+                winner_count = meta.WinnerCount,
+                winners_config = terms.WinnersConfig.Select(w => new { place = w.Place, percent = w.Percent }),
             },
             // The FROZEN weighted line, in canonical seq order (one row per active ticket at seal).
             entries = entries.Select(e => new
@@ -384,11 +401,35 @@ public sealed class DrawShowService(Db db, DrawService draws, ILogger<DrawShowSe
         string? Commitment, string? ParticipantsHash, string? BeaconNetwork, long? BeaconBlockHeight,
         string? BeaconBlockHash, string? ServerSeed, string? MasterSeed);
 
+    /// <summary>
+    /// The canonical version a sealed draw's participants_hash was taken over, read from the seal-time
+    /// settings snapshot. Absent key ⇒ v1: every draw sealed before the terms were committed predates the
+    /// marker, so treating "missing" as v1 is what it means, and it keeps those draws verifying instead of
+    /// failing them under a format they were never sealed with.
+    /// </summary>
+    private static int CanonicalVersionFromSnapshot(string? snapshotJson)
+    {
+        if (string.IsNullOrWhiteSpace(snapshotJson)) return ProvablyFairDraw.CanonicalV1;
+        try
+        {
+            using var doc = JsonDocument.Parse(snapshotJson);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("canonical_version", out var v)
+                && v.ValueKind == JsonValueKind.Number)
+                return v.GetInt32();
+        }
+        catch (JsonException) { /* unreadable snapshot → the pre-marker reading */ }
+        return ProvablyFairDraw.CanonicalV1;
+    }
+
     private sealed record VerifyPaymentRow(
         string TxHash, string? Network, string? FromAddress, string Amount, long TicketCount);
 
+    // Positional record → Dapper matches by column ORDER, strictly. Any new field goes at the end, and the
+    // select above must list it in the same place.
     private sealed record VerifyMetaRow(
         string Status, string Title, int WinnerCount, DateTime? DrawnAt,
         string? Commitment, string? ServerSeed, string? MasterSeed, string? ParticipantsHash,
-        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash, string? SettingsSnapshot);
+        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash, string? SettingsSnapshot,
+        string? WinnersConfigJson);
 }

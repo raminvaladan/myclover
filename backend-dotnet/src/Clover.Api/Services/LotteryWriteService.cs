@@ -25,6 +25,10 @@ public sealed class LotteryWriteService(
     NotificationService notifications,
     PriceOracleService oracle)
 {
+    /// <summary>The only lifecycle state in which a lottery's terms may still be written. Once it leaves
+    /// 'draft' the terms are what people buy against, so step 2 is closed for good.</summary>
+    private const string DraftStatus = "draft";
+
     // POST /lottery/creator/step1 (201) → the created draft lottery row.
     public async Task<string> CreateStep1JsonAsync(string creatorId, CreateLotteryStep1Dto dto, CancellationToken ct = default)
     {
@@ -125,17 +129,30 @@ public sealed class LotteryWriteService(
         return (r.Network, r.Token);
     }
 
-    // PATCH /lottery/creator/:id/step2 → the updated lottery row. Owner-only; validates + normalizes
-    // winners_config (must have exactly winner_count entries summing to 100%).
+    // PATCH /lottery/creator/:id/step2 → the updated lottery row. Owner-only, DRAFT-only; validates +
+    // normalizes winners_config (must have exactly winner_count entries summing to 100%).
     public async Task<string> CreateStep2JsonAsync(string creatorId, string lotteryId, CreateLotteryConfigDto dto, CancellationToken ct = default)
     {
-        await AssertOwnerAsync(creatorId, lotteryId, ct);
+        var lottery = await AssertOwnerAsync(creatorId, lotteryId, ct);
+
+        // Step 2 is a step of the DRAFT wizard, and every column it writes is a term people buy against:
+        // winner_count, winners_config, ticket_price, ends_at, type. Ownership alone used to be the whole
+        // gate, so a creator could rewrite winner_count 5 → 1 during the sealed countdown, after 200 people
+        // had bought tickets against the 5 prizes that were advertised. Validating *what* may be written
+        // does not bound *when* it may be written.
+        //
+        // Checked here for a precise message; re-checked inside the UPDATE's own predicate below, which is
+        // what actually closes the race against a concurrent publish.
+        if (lottery.Status != DraftStatus)
+            throw new BadRequestException($"A lottery can only be configured while it is a draft — this one is '{lottery.Status}'.");
+
         var winnersConfigJson = ValidateAndNormalizeWinnersConfig(dto.WinnersConfig ?? [], dto.WinnerCount ?? 0);
 
         await using var conn = await db.OpenAsync(ct);
+        string? updated;
         try
         {
-            return await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+            updated = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
                 """
                 with upd as (
                   update lotteries set
@@ -150,6 +167,8 @@ public sealed class LotteryWriteService(
                     draft_step = 2,
                     updated_at = now()
                   where id = @lotteryId::uuid
+                    and creator_id = @creatorId::uuid
+                    and status = 'draft'::lottery_status
                   returning *
                 )
                 select row_to_json(upd)::text from upd
@@ -157,6 +176,7 @@ public sealed class LotteryWriteService(
                 new
                 {
                     lotteryId,
+                    creatorId,
                     type = dto.Type ?? "time_based",
                     ticketPrice = dto.TicketPrice,
                     maxTickets = dto.MaxTickets,
@@ -166,12 +186,20 @@ public sealed class LotteryWriteService(
                     timezone = dto.Timezone,
                     // Only a target-based lottery carries a target; time-based clears it (user may have switched).
                     targetAmount = dto.Type == "target_based" ? dto.TargetAmount : (long?)null,
-                }, cancellationToken: ct)) ?? "null";
+                }, cancellationToken: ct));
         }
         catch (PostgresException e)
         {
             throw new BadRequestException(e.MessageText);
         }
+
+        // Zero rows means the status moved between the check above and this write — a publish landed
+        // mid-edit. Ownership sits in the same predicate so the two conditions can never drift apart, but
+        // it cannot be the reason we are here: AssertOwnerAsync proved it a moment ago. (Before this,
+        // a no-match silently returned the string "null" with a 200.)
+        if (updated is null)
+            throw new BadRequestException("This lottery was published while you were editing it — its terms are now fixed.");
+        return updated;
     }
 
     // POST /lottery/creator/:id/publish (200) → the now-active lottery row (idempotent).

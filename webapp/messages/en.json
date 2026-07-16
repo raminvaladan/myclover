@@ -16,7 +16,7 @@
     "commitmentTitle": "Commitment matches the seed",
     "commitmentDesc": "SHA-256 of the revealed server seed equals the commitment that was published before entries closed — the seed could not be swapped afterwards.",
     "participantsHashTitle": "Entry line is intact",
-    "participantsHashDesc": "SHA-256 of the frozen entries and settings equals the published participants hash — nobody was added, removed, or reweighted.",
+    "participantsHashDesc": "SHA-256 of the frozen entries, the settings and the prize split equals the published participants hash — nobody was added, removed, or reweighted, and the payout terms are still the ones this draw sealed with.",
     "weightsTitle": "Weights are honest",
     "weightsDesc": "Every ticket's weight was recomputed with exact integer math (base × capped points boost × anti-whale cap) and matches the frozen line.",
     "masterSeedTitle": "Randomness bound to the blockchain",

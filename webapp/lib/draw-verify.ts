@@ -6,7 +6,8 @@
  * bundle from GET /api/v1/lottery/:id/verify, it independently recomputes the entire outcome and proves:
  *
  *   1. commitment      = SHA256(server_seed)                                  — the seed was fixed before the draw
- *   2. participants    = SHA256(canonical(frozen line, settings))            — the entry line wasn't altered
+ *   2. participants    = SHA256(canonical(frozen line, settings, terms))     — the entry line wasn't altered,
+ *                                                                              and neither were the payout terms
  *      + every stored weight = base × capped points-boost × per-user cap     — the weights are honest
  *   3. master_seed     = SHA256(server_seed | block_hash | participants_hash) — the randomness is bound to a
  *                                                                              public TRON block nobody could
@@ -18,6 +19,13 @@
  * outcome is provable even if the admin retunes the knobs later; checks 2 additionally confirm the line and
  * its weights against the current settings. Everything is EXACT integer math (BigInt) + SHA-256 / HMAC-256
  * only — the same primitives the server used — so there is no floating-point drift.
+ *
+ * `canonical_version` (2 since 2026-07-17) says which byte string check 2 hashes. Under v1 the PAYOUT TERMS —
+ * winner_count and winners_config — were committed to nothing: check 4 took winner_count straight from the
+ * served bundle, so rewriting 5 prizes down to 1 produced a transcript with 1 winner, which the verifier
+ * then happily reproduced and called green. v2 folds the terms into check 2, so a post-seal restatement
+ * breaks the hash. Draws sealed under v1 are still verified as v1 — recomputing them as v2 would fail them
+ * for a format they never used.
  *
  * These four checks prove the OUTPUT follows from the committed inputs. They cannot prove the entry set the
  * participants hash commits to was itself honest — a server could have committed to a doctored line. That is
@@ -79,6 +87,15 @@ export interface VerifyBundle {
     half_boost_points: number
     user_weight_cap_percent: number
   }
+  /** Which byte format `participants_hash` was taken over. Absent ⇒ 1 (draws sealed before the payout terms
+   *  were committed). See `canonicalString`. */
+  canonical_version?: number
+  /** The payout terms — how many places pay and what share each takes. From v2 these are INSIDE
+   *  `participants_hash`, so restating them after the seal breaks check 2. */
+  terms?: {
+    winner_count: number
+    winners_config: { place: number; percent: number }[]
+  }
   entries?: VerifyBundleEntry[]
   /** Purchase-transaction totals (always) + a bounded first page (`payments`). Not part of the cryptographic
    *  checks below — they prove the OUTPUT wasn't steered; these let a reader reconcile the INPUT set against
@@ -94,6 +111,11 @@ interface Settings {
   boostMaxMilli: number
   halfBoost: number
   capPercent: number
+}
+/** The payout terms committed at seal (v2+). == Clover.Core.Draw.DrawTerms. */
+interface Terms {
+  winnerCount: number
+  winnersConfig: { place: number; percent: number }[]
 }
 interface Entry {
   seq: number
@@ -284,8 +306,31 @@ function orderEntries(entries: Entry[]): Entry[] {
 }
 
 /** == ProvablyFairDraw.Canonical — the exact string that gets SHA-256'd into participants_hash. */
-function canonical(ordered: Entry[], s: Settings): string {
-  let str = `v1|base=${s.baseWeightUnits}|boostMaxMilli=${s.boostMaxMilli}|halfBoost=${s.halfBoost}|capPercent=${s.capPercent}`
+/** `winnerCount=2|winnersConfig=1:70,2:30` — place-ordered pairs. == DrawTerms.Canonical. Both numbers are
+ *  integers in the column (step 2 rounds and validates them), so there are no formatting rules to drift on. */
+function canonicalTerms(t: Terms): string {
+  const pairs = [...t.winnersConfig]
+    .sort((a, b) => a.place - b.place || a.percent - b.percent)
+    .map(w => `${w.place}:${w.percent}`)
+  return `winnerCount=${t.winnerCount}|winnersConfig=${pairs.join(',')}`
+}
+
+/**
+ * The exact byte string the participants hash is taken over. == ProvablyFairDraw.Canonical, and the two
+ * MUST agree byte-for-byte — that agreement is the whole contract, so neither side may be edited alone.
+ *
+ * v1 → `v1|base=…|boostMaxMilli=…|halfBoost=…|capPercent=…`
+ * v2 → the same, plus `|winnerCount=…|winnersConfig=1:70,2:30`
+ *
+ * v1 is still here because draws sealed before 2026-07-17 committed to that text; recomputing them as v2
+ * would fail them for a format they never used. New draws are always v2.
+ */
+function canonical(ordered: Entry[], s: Settings, terms: Terms | null, version: number): string {
+  let str = `v${version}|base=${s.baseWeightUnits}|boostMaxMilli=${s.boostMaxMilli}|halfBoost=${s.halfBoost}|capPercent=${s.capPercent}`
+  if (version >= 2) {
+    if (!terms) throw new Error('canonical v2 commits to the payout terms, but none were supplied')
+    str += `|${canonicalTerms(terms)}`
+  }
   for (const e of ordered) str += `\n${e.ticketCode ?? ''}|${e.userId}|${e.points}`
   return str
 }
@@ -294,10 +339,13 @@ function decimalDigits(v: bigint): number {
   return v <= 0n ? 1 : v.toString().length
 }
 
-/** Freeze the weighted line + participants hash. == ProvablyFairDraw.ComputeLine. */
-export async function computeLine(entries: Entry[], s: Settings): Promise<{ line: LineItem[]; participantsHash: string; totalWeight: bigint }> {
+/** Freeze the weighted line + participants hash. == ProvablyFairDraw.ComputeLine.
+ *  `terms` is hashed in (v2+) but touches no weight — the payout split has no bearing on who wins. */
+export async function computeLine(
+  entries: Entry[], s: Settings, terms: Terms | null = null, version = 1,
+): Promise<{ line: LineItem[]; participantsHash: string; totalWeight: bigint }> {
   const ordered = orderEntries(entries)
-  const participantsHash = await sha256Hex(canonical(ordered, s))
+  const participantsHash = await sha256Hex(canonical(ordered, s, terms, version))
   const tw = ordered.map(e => ticketWeight(e.points, s))
   const finalW = applyUserCap(ordered, tw, s)
   let total = 0n
@@ -387,14 +435,22 @@ export async function verifyDraw(bundle: VerifyBundle): Promise<VerifyReport> {
     weight: BigInt(e.weight),
   }))
 
+  // Which canonical this draw was sealed under. Absent ⇒ 1: it predates the marker, so v1 is what it is —
+  // not a lenient default. The terms come from the CURRENT row, never from a snapshot, which is the point:
+  // under v2 they are inside participants_hash, so a post-seal restatement fails check 2 instead of hiding.
+  const version = bundle.canonical_version ?? 1
+  const terms: Terms | null = bundle.terms
+    ? { winnerCount: bundle.terms.winner_count, winnersConfig: bundle.terms.winners_config ?? [] }
+    : null
+
   const checks: VerifyCheck[] = []
 
   // 1) commitment = SHA256(server_seed)
   const commitCalc = await sha256Hex(bundle.server_seed ?? '')
   checks.push({ id: 'commitment', ok: eqHex(commitCalc, bundle.commitment), expected: bundle.commitment ?? '', actual: commitCalc })
 
-  // 2a) participants_hash = SHA256(canonical(line, settings))
-  const { line: recLine, participantsHash: phCalc } = await computeLine(entries, s)
+  // 2a) participants_hash = SHA256(canonical(line, settings, terms))
+  const { line: recLine, participantsHash: phCalc } = await computeLine(entries, s, terms, version)
   checks.push({ id: 'participantsHash', ok: eqHex(phCalc, bundle.participants_hash), expected: bundle.participants_hash ?? '', actual: phCalc })
 
   // 2b) every recomputed weight matches the stored frozen weight

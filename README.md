@@ -99,7 +99,10 @@ The draw is a two‑phase commit‑reveal, presented as a live show:
 
 1. **Seal** — entries freeze, weights snapshot, and the platform publishes
    `commitment = SHA256(server_seed)` while committing to a TRON block **20 blocks in the
-   future**. Nobody — including the platform — can know that block's hash yet.
+   future**. Nobody — including the platform — can know that block's hash yet. The **prize terms**
+   (how many places pay, and each one's share) are sealed in here too: they are hashed into
+   `participants_hash`, so restating them after the countdown starts — even straight in the
+   database — breaks the hash and the public verifier turns red.
 2. **Countdown** — 5 minutes, admin‑tunable.
 3. **Reveal** — the now‑final block hash lands, and
    `master_seed = SHA256(server_seed | block_hash | participants_hash)` deterministically selects
@@ -117,6 +120,9 @@ dependency‑free port of the engine (`webapp/lib/draw-verify.ts`) and checks th
 participants hash, every weight, the master seed, and the winner selection. The bundle also ships
 the on‑chain purchase transaction behind each entry — commit‑reveal proves the *output* wasn't
 steered, but only the chain can attest the *input* set was honest.
+
+A lottery's terms are writable **only while it is a draft**. Once it is published there is no path —
+API or otherwise — that moves the ticket price, the deadline, the number of prizes or the split.
 
 ### Fees & payouts
 - Split per lottery: **80% winners · 10% creator · 10% platform** (set at creation)
