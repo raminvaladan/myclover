@@ -14,11 +14,19 @@ P0-adjacent set: *"before you advertise — not before the mainnet test."* The o
 
 ---
 
-## Phase 0 — supply chain + response headers  ·  size **S**  ·  ~half a day
+## Phase 0 — supply chain + response headers  ·  size **S**  ·  ~half a day  ·  🎯 **START HERE**
 
-Added 2026-07-16 after Ramin brought an **Aikido** scan (26 dependency CVEs, several "Critical"). I verified
-every one against the real build. **The scan's headline is inverted:** none of the 26 is reachable, and the
-only vulnerabilities our code actually calls are 3 that Aikido never reported.
+Added 2026-07-16 after Ramin brought an **Aikido** scan (~40 findings across three batches). Every one was
+checked against the real build/code rather than its label. **The result splits cleanly, and the split is the
+point:**
+
+- **Dependency CVEs (~36): ZERO reachable.** Aikido scans `go.mod`/`package-lock.json`, so it reports each
+  CVE's *inherent* severity, never *our exposure*. Three separate "Critical"s turned out to be
+  module-matched-but-package-not-in-the-build.
+- **Domain/header scan (4): 4 for 4 CORRECT.** This is the real work, and Aikido's cheapest finding
+  (`X-Powered-By`, "5 min") is genuinely a one-line fix.
+- **What Aikido could not see at all: the 3 vulnerabilities our code actually calls** — all in the Go
+  **standard library**, which is not in `go.mod`. Fixed by bumping the toolchain.
 
 ### What Aikido flagged — and what is actually true
 
@@ -88,25 +96,58 @@ the OVH box** — `vuln.go.dev` 403s from Iran, same geoblock as CoinGecko/Supab
 - ✅ **.NET is clean**: `dotnet list package --vulnerable --include-transitive` reports nothing across all
   four projects.
 
-### The work
+### Third batch — the domain scan. **Aikido is 4 for 4 here. This is the real work.**
 
-1. **Security headers on nginx** (~1h, real, highest value here). CSP, HSTS (with `preload` only once you're
-   sure), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`. ⚠️ CSP on a Next.js
-   app needs care — inline styles/scripts and the nonce story will break things if rushed; stage it with
-   `Content-Security-Policy-Report-Only` first. ⚠️ The nginx config is **server-only, not in the repo** — see
-   [[production-server-launch]]; consider versioning it while in there.
-2. **Bump the Go toolchain to ≥ 1.26.5 and rebuild** (~30m). This is the *only* change that closes a
-   vulnerability we actually call. Nothing in the code changes.
-3. **Bump `golang.org/x/net` 0.49.0 → 0.55.0 and `golang.org/x/crypto` 0.47.0 → 0.52.0** (~30m). Not because
+Verified against the live site with `curl -sI https://myclover.win` on 2026-07-16:
+
+| Finding | Rated | Verified |
+|---|---|---|
+| CSP header not set | Critical | ✅ **Correct — missing** |
+| HSTS header missing | High | ✅ **Correct — missing** |
+| Missing anti-clickjacking header (`X-Frame-Options`) | Medium | ✅ **Correct — missing** |
+| Server leaks info via `X-Powered-By` | Medium | ✅ **Correct — `X-Powered-By: Next.js` is being served** |
+
+Root cause found in the repo, not the server: **`webapp/next.config.ts` has neither `poweredByHeader: false`
+nor a `headers()` block, and `middleware.ts` sets no security headers.** `X-Content-Type-Options: nosniff` is
+missing too (Aikido didn't list it; I did).
+
+### The work — Phase 0 checklist
+
+**Do the header work in `next.config.ts`, NOT in nginx.** The nginx config is **server-only and not in the
+repo** — if the box is rebuilt it is silently lost ([[production-server-launch]]). `next.config.ts` is
+versioned, reviewable, and ships with the normal deploy.
+
+1. **`poweredByHeader: false`** in `webapp/next.config.ts` (~2 min). Closes the `X-Powered-By` finding.
+2. **Static security headers** via `next.config.ts` `async headers()` (~30 min):
+   `X-Frame-Options: DENY` (or `frame-ancestors 'none'` in CSP), `X-Content-Type-Options: nosniff`,
+   `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (deny what we don't use).
+3. **HSTS** (~10 min): `Strict-Transport-Security: max-age=31536000; includeSubDomains`. ⚠️ **Do not add
+   `preload` yet** — it is effectively irreversible (browser-baked). Cloudflare also exposes an HSTS toggle;
+   pick **one** owner so the two can't disagree. 📣 Ramin's call: origin (versioned) or Cloudflare (instant).
+4. 🔴 **CSP — the only risky item here. Budget the 1h30 Aikido quotes, and stage it.**
+   Ship `Content-Security-Policy-Report-Only` **first**, watch for violations, and only then enforce. A
+   rushed CSP on Next.js **will** break the app: inline `<style>`/`<script>`, the framework's inline
+   bootstrap, and Fontsource fonts all need explicit allowance, and a strict policy wants a **nonce set in
+   `middleware.ts`**. Note this app also renders Lottie/animations and loads images from **Supabase storage**
+   (`*.supabase.co`) — those origins must be in `img-src`/`connect-src`. `connect-src` must also cover
+   Supabase realtime (`wss:`).
+5. **Bump the Go toolchain to ≥ 1.26.5 and rebuild** (~30m). The *only* change that closes a vulnerability we
+   actually call (GO-2026-5856 / -5039 / -5037). No code changes. Box currently runs **go1.26.3**.
+6. **Bump `golang.org/x/net` 0.49.0 → 0.55.0 and `golang.org/x/crypto` 0.47.0 → 0.52.0** (~30m). Not because
    they're reachable — they aren't — but they're one-line bumps, they keep the scanner quiet, and
-   reachability is not a permanent property (activating Solana/EVM changes the graph).
-4. **Move `shadcn` to `devDependencies`** (~15m), then re-run `npm audit --omit=dev`. This alone clears the
-   whole `hono` block (8 advisories) plus `@babel/core` and `js-yaml`.
-5. **Whitelist the upload extension** (~15m) in `avatar`, `lottery-cover`, `creator-screenshot`,
+   reachability is not permanent (activating EVM/Solana changes the graph).
+7. **Move `shadcn` to `devDependencies`** (~15m), then re-run `npm audit --omit=dev`. Clears the whole `hono`
+   block (8 advisories) plus `@babel/core` and `js-yaml` in one move.
+8. **Whitelist the upload extension** (~15m) in `avatar`, `lottery-cover`, `creator-screenshot`,
    `lib/admin/actions.ts` — makes today's accidental safety intentional (see the second batch above).
-6. **Mark resolved in Aikido**, with the reason recorded: the secret finding (code clean since `94c81c6`,
-   key rotated 2026-07-16), and the false positives — otherwise every future scan re-litigates them.
-7. Re-run `govulncheck ./...` **on the box** afterwards to confirm zero reachable.
+9. **Mark the false positives resolved in Aikido, with reasons** — otherwise every future scan re-litigates
+   them. Also the secret finding (code clean since `94c81c6`, key rotated 2026-07-16).
+10. **Verify**: `curl -sI https://myclover.win` shows the new headers and **no** `X-Powered-By`; re-run
+    `govulncheck ./...` **on the box** → expect zero reachable.
+
+**Deploy note:** items 1–4, 7, 8 are webapp → `npx next build` + `pm2 reload clover-web`. Items 5–6 are the
+wallet → `gobuild.sh` + `pm2 restart clover-wallet`. Wallet first if both ship together. Full runbook and its
+traps: [[production-server-launch]].
 
 ---
 
