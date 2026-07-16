@@ -151,10 +151,18 @@ func (a *SolanaAdapter) Balance(ctx context.Context, address, tokenSymbol string
 		return Balance{}, fmt.Errorf("invalid address %q: %w", address, err)
 	}
 
-	var lamports uint64
-	if r, err := a.client.GetBalance(ctx, owner, rpc.CommitmentFinalized); err == nil && r != nil {
-		lamports = r.Value
+	// A failed RPC read is an error, not a zero balance — the caller decides what "we couldn't ask" means
+	// (degrade / null / refuse to delete an unverifiable wallet), and it cannot decide if we invent an
+	// answer. This previously discarded the error entirely and left lamports at 0. (The TOKEN read below
+	// still degrades to 0 on purpose: a never-funded token account genuinely holds nothing.)
+	bal, err := a.client.GetBalance(ctx, owner, rpc.CommitmentFinalized)
+	if err != nil {
+		return Balance{}, fmt.Errorf("read %s native balance for %s: %w", a.chain.Network, address, err)
 	}
+	if bal == nil {
+		return Balance{}, fmt.Errorf("read %s native balance for %s: rpc returned no value", a.chain.Network, address)
+	}
+	lamports := bal.Value
 
 	sym := a.resolveSymbol(tokenSymbol)
 	tokenFloat := 0.0

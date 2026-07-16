@@ -418,6 +418,9 @@ access, and the API and admin panel read them with the service role.
 - Money‑moving admin actions run through the capability gate and can require a second admin's
   approval; every administrative action is written to an append‑only audit log.
 - Treasury funds exit only via sweep to a pre‑registered cold address.
+- A prize counts as paid only once the chain confirms it — broadcasting a transfer is not payment.
+  A transfer that reverts re‑owes the prize as a claim and is retried as a new transfer, and a
+  balance the chain cannot answer for is reported as an error, never as a zero.
 
 ---
 

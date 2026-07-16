@@ -17,6 +17,13 @@ namespace Clover.Api.Services;
 public sealed class CreatorInviteService(
     Db db, WalletServiceClient wallet, QueueClient queue, NotificationService notifications)
 {
+    /// <summary>
+    /// Ceiling on a paid invite's price, in whole native coin. Deliberately far above any honest price
+    /// (the platform's own top creator plan is $85/month) — it exists to reject a mistyped or predatory
+    /// number, not to set the market rate.
+    /// </summary>
+    private const decimal MaxInvitePriceNative = 100_000m;
+
     // GET /creator/invites/context — bootstrap the inviter UI: am I an established creator, my monthly
     // quota + usage, the price currency, and my recently-sent invites.
     public async Task<string> GetInviterContextJsonAsync(string userId, CancellationToken ct = default)
@@ -168,7 +175,21 @@ public sealed class CreatorInviteService(
             "select native_symbol, native_decimals from chains where code = @net", new { net }, cancellationToken: ct));
         var decimals = chain?.Decimals ?? 6;
         var symbol = chain?.Symbol is { Length: > 0 } s ? s : "TRX";
-        var priceSun = (long)Math.Round(priceTrx * (decimal)Math.Pow(10, decimals), MidpointRounding.AwayFromZero);
+
+        // Upper bound. The invitee is shown the price and chooses, so this is a footgun/scam guard rather
+        // than a hole: it stops a fat-fingered 100000-for-100 and a price no honest invite would ever carry
+        // (the platform's own top creator plan is $85/month). It also keeps the conversion below in range —
+        // uncapped, a large price overflows the decimal multiply or the (long) cast, and BOTH of those throw,
+        // so an absurd input answered 500 instead of "that price is too high".
+        if (priceTrx > MaxInvitePriceNative)
+            throw new BadRequestException($"Price must be at most {MaxInvitePriceNative:N0} {symbol}.");
+
+        var priceSunDec = Math.Round(priceTrx * (decimal)Math.Pow(10, decimals), MidpointRounding.AwayFromZero);
+        // A chain with 18 native decimals overflows int64 well inside the cap above (100k × 1e18 ≫ 9.2e18);
+        // those chains are still gated off, and this answers 400 rather than throwing on the cast if one lands.
+        if (priceSunDec > long.MaxValue)
+            throw new BadRequestException("Price is too large for this network.");
+        var priceSun = (long)priceSunDec;
         if (priceSun <= 0) throw new BadRequestException("Price is too small.");
 
         try

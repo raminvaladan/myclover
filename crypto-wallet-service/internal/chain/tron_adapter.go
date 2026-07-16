@@ -51,9 +51,15 @@ func (a *TronAdapter) Balance(ctx context.Context, address, _ string) (Balance, 
 	// the Token and Native fields so every consumer of the back-compat usdt_balance/token_* response keys
 	// (user dashboard, lottery-wallet pool, admin balances) shows the native balance, never a dead USDT
 	// figure. The token (USDT) balance is no longer read.
+	//
+	// A read failure is an ERROR, never a zero balance. "We could not ask the chain" and "the wallet is
+	// empty" are different answers, and only the caller can decide what to do with the first — .NET's
+	// three balance readers each pick their own (degrade to zero / return null / refuse to delete an
+	// unverifiable wallet). Inventing a zero here silently made that choice for all of them, so a
+	// TronGrid blip read as a genuinely empty wallet and the delete gate never fired.
 	trxSun, err := a.blockchain.GetTRXBalance(ctx, address)
 	if err != nil {
-		trxSun = 0
+		return Balance{}, fmt.Errorf("read TRX balance for %s: %w", address, err)
 	}
 	native := float64(trxSun) / 1_000_000
 	return Balance{

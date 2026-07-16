@@ -168,15 +168,17 @@ func (a *EvmAdapter) mint(ctx context.Context, userID string) (*domain.Wallet, e
 func (a *EvmAdapter) Balance(ctx context.Context, address, tokenSymbol string) (Balance, error) {
 	holder := common.HexToAddress(address)
 
+	// Don't let an RPC failure masquerade as a real zero balance: a geoblocked or down node errors here,
+	// and a silent 0 reads as "wallet is empty" to every caller — including the gate that refuses to delete
+	// a wallet it cannot verify. Logging it was not enough; the caller was still handed the invented zero.
+	// The error is the answer. (The TOKEN read below still degrades to 0 on purpose — a never-funded token
+	// account genuinely holds nothing, and under native-coin-only it is not the settlement figure anyway.)
 	nativeWei, err := a.client.BalanceAt(ctx, holder, nil)
-	if err != nil || nativeWei == nil {
-		// Don't let an RPC failure masquerade as a real zero balance — log it (e.g. a geoblocked or
-		// down node returns an error here, and a silent 0 would look like "wallet is empty").
-		if err != nil {
-			a.logger.Warn("EVM native balance read failed — reporting 0",
-				zap.String("network", a.chain.Network), zap.String("address", address), zap.Error(err))
-		}
-		nativeWei = big.NewInt(0)
+	if err != nil {
+		return Balance{}, fmt.Errorf("read %s native balance for %s: %w", a.chain.Network, address, err)
+	}
+	if nativeWei == nil {
+		return Balance{}, fmt.Errorf("read %s native balance for %s: rpc returned no value", a.chain.Network, address)
 	}
 	nativeSmallest := int64(0)
 	if nativeWei.IsInt64() {

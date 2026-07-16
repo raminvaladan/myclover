@@ -165,8 +165,13 @@ func (h *AuthHandler) GetAddressBalance(c *gin.Context) {
 	network := c.Query("network")
 	tokenSym := c.Query("token")
 
-	// Route through the chain adapter for the requested network. TRON's adapter degrades to zeros on
-	// error exactly like the direct path below, so the TRON response is byte-identical.
+	// Route through the chain adapter for the requested network. A read failure is reported as a failure:
+	// answering 200 {balance: 0} when the chain never answered is a lie every caller believes, and the
+	// callers who care (the delete gate, the withdraw balance check) are built to handle a non-2xx.
+	//
+	// A failed adapter must NOT fall through to the direct path below: that path is the fallback for
+	// "registry not wired", not for "the chain did not answer" — using it here would answer a question
+	// about a Solana address with a TRON balance.
 	if h.registry != nil {
 		adapter, ok := h.registry.Get(network)
 		if !ok {
@@ -174,7 +179,15 @@ func (h *AuthHandler) GetAddressBalance(c *gin.Context) {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "network not supported: " + network})
 				return
 			}
-		} else if bal, err := adapter.Balance(c.Request.Context(), address, tokenSym); err == nil {
+			// network == "" and no default adapter → the direct TRON path below.
+		} else {
+			bal, err := adapter.Balance(c.Request.Context(), address, tokenSym)
+			if err != nil {
+				h.logger.Error("balance read failed — reporting the failure, not a zero",
+					zap.String("network", network), zap.String("address", address), zap.Error(err))
+				c.JSON(http.StatusBadGateway, gin.H{"error": "cannot read balance from chain"})
+				return
+			}
 			c.JSON(http.StatusOK, gin.H{
 				"address": address,
 				// Generalized (multi-chain / multi-token) shape.
@@ -189,9 +202,6 @@ func (h *AuthHandler) GetAddressBalance(c *gin.Context) {
 				"trx_sun":      bal.NativeSmallest,
 			})
 			return
-		} else {
-			h.logger.Warn("adapter balance failed — falling back to direct TRON path",
-				zap.String("network", network), zap.Error(err))
 		}
 	}
 
@@ -200,7 +210,10 @@ func (h *AuthHandler) GetAddressBalance(c *gin.Context) {
 	// USDT figure), matching TronAdapter.Balance above.
 	trxSun, err := h.blockchain.GetTRXBalance(c.Request.Context(), address)
 	if err != nil {
-		trxSun = 0
+		h.logger.Error("TRX balance read failed — reporting the failure, not a zero",
+			zap.String("address", address), zap.Error(err))
+		c.JSON(http.StatusBadGateway, gin.H{"error": "cannot read balance from chain"})
+		return
 	}
 	native := float64(trxSun) / 1_000_000
 	c.JSON(http.StatusOK, gin.H{

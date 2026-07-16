@@ -1311,7 +1311,7 @@ public sealed class DrawService(
     // Drain the lottery wallet's residual (the unused per-transfer gas reserve) to the platform-fee treasury
     // after payouts, so a completed lottery strands no funds. SAFE by construction:
     //   • idempotent — at most one 'sweep' tx per lottery;
-    //   • NEVER sweeps money owed to unpaid winners — pending prize_claims are reserved out;
+    //   • NEVER sweeps money still owed — every unsettled prize_claims AND fee_claims row is reserved out;
     //   • a sanity ceiling SKIPS (never over-sweeps) if the balance looks like it still holds an
     //     unconfirmed payout, so a genuine prize can never be swept to the treasury by mistake.
     private async Task SweepResidualAsync(NpgsqlConnection conn, string lotteryId, string lotteryWalletId,
@@ -1330,21 +1330,41 @@ public sealed class DrawService(
         // already had its own 2s pace-delay, so this is ≥7s since it was broadcast).
         await Task.Delay(5000, ct);
 
-        // Money owed to winners with no wallet on this chain stays in the lottery wallet as PENDING claims —
-        // never sweep it. Reserve the gross prize per pending claim (conservative: covers the later payout + gas).
-        var pendingClaimsSun = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
-            "select coalesce(sum(prize_amount), 0)::bigint from prize_claims where lottery_id = @lid::uuid and status = 'pending'",
+        // Money still owed out of THIS wallet is reserved, never swept. Two things were wrong here:
+        //
+        //  • fee_claims were invisible — only prize_claims were reserved. A fee whose transfer failed leaves a
+        //    retrying claim behind, and the sweep would hand the money it is owed to the platform treasury
+        //    while the retry loop chases it every 60s forever. The PLATFORM's own fee landing in the platform
+        //    treasury is an accounting no-op; the CREATOR's fee is someone else's money.
+        //  • only 'pending' counted. P0.5b/P0.6 turned 'claiming' into a long-lived state — it now means "a
+        //    transfer is in flight, waiting on the chain's verdict" where it used to be near-instant. A
+        //    'claiming' row is money still owed.
+        //
+        // So the predicate is inverted: reserve everything NOT settled, instead of enumerating the unpaid
+        // states. Settled means the chain confirmed the money moved — FinalizeConfirmedPayoutAsync writes both
+        // labels on a TxOutcome.Success, and the fee retry's 'already_paid' branch (RetryPendingFeePayoutsAsync)
+        // only writes 'paid' behind a transactions.status='completed' gate that the reconciler alone sets. So
+        // "not settled" is the honest reading, and any status added later (or a NULL, which prize_claims.status
+        // still permits) reserves by default instead of being swept by omission. The asymmetry is deliberate:
+        // over-reserving leaves dust behind, under-reserving pays the treasury with someone else's money.
+        var reservedClaimsSun = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
+            """
+            select (coalesce((select sum(prize_amount) from prize_claims
+                              where lottery_id = @lid::uuid and status is distinct from 'claimed'), 0)
+                  + coalesce((select sum(amount) from fee_claims
+                              where lottery_id = @lid::uuid and status is distinct from 'paid'), 0))::bigint
+            """,
             new { lid = lotteryId }, cancellationToken: ct));
 
         var bal = await wallet.GetTreasuryBalanceOrNullAsync(lotteryWalletAddress, network, ct);
         if (bal is null) { logger.LogWarning("Residual sweep for {Id}: balance unavailable — skipping", lotteryId); return; }
         var balanceSun = (long)Math.Round(bal.Trx * 1_000_000);
 
-        // Sweepable = balance − money reserved for pending claims − this sweep's own gas buffer.
-        var sweepable = balanceSun - pendingClaimsSun - feeReserve;
+        // Sweepable = balance − money still owed (prize + fee claims) − this sweep's own gas buffer.
+        var sweepable = balanceSun - reservedClaimsSun - feeReserve;
         if (sweepable <= feeReserve)
         {
-            logger.LogInformation("Residual sweep for {Id}: nothing to sweep (balance {B}, pending {P})", lotteryId, balanceSun, pendingClaimsSun);
+            logger.LogInformation("Residual sweep for {Id}: nothing to sweep (balance {B}, reserved {R})", lotteryId, balanceSun, reservedClaimsSun);
             return;
         }
 

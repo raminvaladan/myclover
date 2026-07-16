@@ -609,14 +609,41 @@ public sealed class LotteryWriteService(
     // exactly winner_count entries summing to 100. Returns the normalized array as a JSON string.
     private static string ValidateAndNormalizeWinnersConfig(IReadOnlyList<WinnerConfigDto> config, int winnerCount)
     {
+        if (config.Count != winnerCount)
+            throw new BadRequestException($"winners_config must have exactly {winnerCount} entries");
+
+        // Bound each entry on its own BEFORE anything below trusts it. The three checks that follow are all
+        // about the shape of the set (how many, summing to 100, non-increasing) and none of them constrains a
+        // single value, so [{1,200},{2,-100}] used to pass all three: it has 2 entries, sums to 100, and is
+        // non-increasing because -100 < 200. Place 1 then wins 200% of a pool that only holds 100% — unpayable
+        // forever, every admin retry failing, the pot stranded, and it looks exactly like an exit scam.
+        //
+        // Bound the RAW doubles, not the rounded ints: Place/Percent arrive as doubles, and the (int) cast
+        // below destroys the evidence. Out-of-range SATURATES (1e18 and +Infinity both land on int.MaxValue,
+        // -Infinity on int.MinValue) and NaN becomes 0 — each a number the caller never sent, and 0 is a
+        // perfectly ordinary-looking place/percent. Checking after the cast would be checking the cast's
+        // invention. (±Infinity is caught by the ordered comparisons; only NaN makes them all false, which is
+        // why IsNaN is tested first and first.)
+        foreach (var c in config)
+        {
+            if (c.Place is { } p && (double.IsNaN(p) || p < 1 || p > winnerCount))
+                throw new BadRequestException($"Winner place must be between 1 and {winnerCount}");
+            if (c.Percent is { } pct && (double.IsNaN(pct) || pct < 0 || pct > 100))
+                throw new BadRequestException("Each winner percentage must be between 0 and 100");
+        }
+
         var normalized = config.Select((c, i) => new
         {
             place = c.Place.HasValue ? (int)Math.Round(c.Place.Value, MidpointRounding.AwayFromZero) : i + 1,
             percent = c.Percent.HasValue ? (int)Math.Round(c.Percent.Value, MidpointRounding.AwayFromZero) : 0,
         }).ToList();
 
-        if (normalized.Count != winnerCount)
-            throw new BadRequestException($"winners_config must have exactly {winnerCount} entries");
+        // One entry per place. lottery_winners is unique(lottery_id, place) and the draw upserts with
+        // `on conflict … do update`, so a duplicate place is not an error at draw time — it silently
+        // overwrites the first winner's row. [{1,100},{1,0}] passes count, sum and monotonic alike.
+        var dupePlace = normalized.GroupBy(c => c.place).FirstOrDefault(g => g.Count() > 1);
+        if (dupePlace is not null)
+            throw new BadRequestException($"winners_config has more than one entry for place {dupePlace.Key}");
 
         var totalPercent = normalized.Sum(c => c.percent);
         if (totalPercent != 100)
