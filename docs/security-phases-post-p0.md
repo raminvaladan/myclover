@@ -41,6 +41,33 @@ the OVH box** — `vuln.go.dev` 403s from Iran, same geoblock as CoinGecko/Supab
 > exposure*. A "Critical" on a package we compile but never call is not a critical. Always answer
 > "is it in the build, and do we call it?" before scheduling work.
 
+### Second batch (2026-07-16, same scan) — also all false positives
+
+| Aikido finding | Rated | Reality |
+|---|---|---|
+| **Path traversal ×8 (SAST, Supabase Storage w/ service role)** | High | ❌ **All 8 false.** Every key is `{session-derived uid}/{validated id}.{ext}`. The load-bearing detail: `ext = file.name.split('.').pop()` returns everything after the **last** dot, so **`ext` can never contain a dot** — and `../` requires dots. Traversal is arithmetically impossible. Backing checks: `lottery-cover` resolves `lotteryId` through a **uuid-typed** lookup + ownership check (a non-uuid errors out → 404); `creator-screenshot` whitelists `safeId` with `/^[0-9a-f-]{6,64}$/`; `support/attachments` strips `ext` to `[a-z0-9]` and keys by `crypto.randomUUID()`; the `[id]` route signs a **DB-stored** path behind an admin-or-ticket-owner check. **And `apps/mobile/src/lib/storage.ts` uses the ANON client, not service role — Aikido's stated premise for that one is simply wrong.** |
+| **axios AIKIDO-2026-291630** (secret headers survive cross-origin redirect) | High | ❌ Our only two axios clients (`webapp/lib/api/index.ts`, `apps/mobile/src/lib/api.ts`) send **just `Authorization: Bearer`** — a *standard* header `follow-redirects` **already strips** cross-origin. The CVE is about **custom** headers (`X-API-Key`-style). Our custom secret, `X-Internal-Key`, is sent from 8 call sites and **every one uses `fetch()`**, never axios. |
+| **axios AIKIDO-2026-38469** (malformed `https:host` evades allowlists) | Medium | ❌ `baseURL` is a fixed env value; we run no URL allowlist/WAF logic through axios. |
+| **otel CVE-2026-29181** (baggage header DoS) | High | ❌ Never imported by our code — it arrives via `internal/chain` → **`go-ethereum/rpc`**, i.e. the **dormant** EVM adapter. Needs an otel-instrumented server doing baggage extraction. `govulncheck`: not called. |
+| **uuid CVE-2026-41907** | High | ❌ Needs `v3()/v5()/v6()` **with a caller-supplied buffer and an attacker-controlled offset**. We call none of the three. `apps/mobile` only — **which is not deployed** (0 PM2 entries). |
+| **zod AIKIDO-2026-10707 / -10706** | Medium | ❌ The prototype-pollution one needs `.catchall()` — never used anywhere. `apps/mobile` only, not deployed. The "fix" is a **major** 3→4 bump; not worth it on undeployed code. |
+| **form-data CVE-2026-12143** | High | ❌ Needs **attacker-controlled field names/filenames**; ours are fixed literals. Arrives via axios. |
+| **hono ×8** | High | ⚠️ Real advisories, but the package is only present because **`shadcn` (a CLI) sits in `dependencies`**. Never imported at runtime. **Already covered by item 4 below.** |
+
+> ⚠️ **`apps/mobile` is not deployed** — the box runs `clover-api`, `clover-worker`, `clover-web`×4 and
+> `clover-wallet`, and nothing else. Every mobile-only finding (uuid, zod, and mobile's axios/form-data) is
+> against code that runs **nowhere in production** today. Bump them when the app actually ships
+> ([[mobile-app-expo]]), not now.
+
+**Two genuine (small) hygiene items this batch did surface:**
+- **Whitelist the upload extension.** `ext` can't contain a dot, but it *can* contain `/` — `file.name = "a.b/c"`
+  yields `ext = "b/c"` and a key of `{uid}/avatar.b/c`. That stays inside the caller's own folder, so it is
+  **not** a boundary crossing — but the safety is accidental, and an allow-list (`png|jpg|jpeg|webp|gif`) is
+  a two-line change that makes it intentional. Applies to `avatar`, `lottery-cover`, `creator-screenshot`
+  and `lib/admin/actions.ts`.
+- **`apps/mobile` deps are stale** (`uuid` 7.0.3, `axios` 1.17.0, `zod` 3.25.76). Harmless while undeployed;
+  fold into the mobile release, not into Phase 0.
+
 ### What Aikido MISSED — and this is the part that matters
 
 - 🎯 **3 Go standard-library vulns our code genuinely calls** — `govulncheck` traced real call paths:
@@ -73,9 +100,13 @@ the OVH box** — `vuln.go.dev` 403s from Iran, same geoblock as CoinGecko/Supab
 3. **Bump `golang.org/x/net` 0.49.0 → 0.55.0 and `golang.org/x/crypto` 0.47.0 → 0.52.0** (~30m). Not because
    they're reachable — they aren't — but they're one-line bumps, they keep the scanner quiet, and
    reachability is not a permanent property (activating Solana/EVM changes the graph).
-4. **Move `shadcn` to `devDependencies`** (~15m), then re-run `npm audit --omit=dev`.
-5. **Mark the Aikido secret finding resolved** — code clean since `94c81c6`, value rotated 2026-07-16.
-6. Re-run `govulncheck ./...` **on the box** afterwards to confirm zero reachable.
+4. **Move `shadcn` to `devDependencies`** (~15m), then re-run `npm audit --omit=dev`. This alone clears the
+   whole `hono` block (8 advisories) plus `@babel/core` and `js-yaml`.
+5. **Whitelist the upload extension** (~15m) in `avatar`, `lottery-cover`, `creator-screenshot`,
+   `lib/admin/actions.ts` — makes today's accidental safety intentional (see the second batch above).
+6. **Mark resolved in Aikido**, with the reason recorded: the secret finding (code clean since `94c81c6`,
+   key rotated 2026-07-16), and the false positives — otherwise every future scan re-litigates them.
+7. Re-run `govulncheck ./...` **on the box** afterwards to confirm zero reachable.
 
 ---
 
