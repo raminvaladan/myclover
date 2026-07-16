@@ -108,9 +108,15 @@ steered, but only the chain can attest the *input* set was honest.
 
 ### Fees & payouts
 - Split per lottery: **80% winners · 10% creator · 10% platform** (set at creation)
-- Automatic on‑chain payouts; failures fall back to claimable records with retry, so funds are
-  never stranded
+- Automatic on‑chain payouts; a payout that *fails* falls back to a claimable record and retries
 - Native fees come out of each participant's own balance — no platform gas pool to drain
+
+> **Known gap, stated plainly:** a payout is currently recorded as paid when the node *accepts* the
+> broadcast, not when it is mined. A transfer that is dropped rather than rejected therefore books as
+> paid, and the idempotency gate then refuses to retry it — the coin stays in the lottery wallet and
+> needs manual recovery. The residual sweep will not take it (a safety ceiling skips a balance that
+> still looks like an unpaid prize), so this strands funds rather than losing them. Being fixed before
+> the mainnet test; tracked in `docs/security-audit-2026-07-16.md`.
 
 ### Wallets & payments
 - Custodial HD wallets managed by an isolated Go service — **private keys never leave it**
