@@ -1,9 +1,42 @@
 # Security phases after P0 — the remediation plan
 
-**Status as of 2026-07-17:** P0 is **code-complete, pushed, and deployed** (`6542821`, live on OVH and
-verified). **Phases 0 and 1 below are code-complete but NOT yet deployed** — they need one wallet-first
-deploy plus two dashboard actions from Ramin (Aikido, Cloudflare HSTS). **Phase 2 is the next code work.**
-This document phases everything the audit left open, plus the items found outside it.
+## 📍 Where things stand — 2026-07-17
+
+| Phase | What it is | Code | Deployed |
+|---|---|---|---|
+| **P0** (8 items) | the mainnet blockers | ✅ `6542821` | ✅ **live + verified** 2026-07-16 |
+| **Phase 0** | headers · cdnjs · Go 1.26.5 · shadcn · ext allow-list | ✅ `09b4260` | ⚠️ **no** |
+| **Phase 1** | `#20` — draft-only guard + canonical v2 | ✅ `1b1e822` | ⚠️ **no** |
+| **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | 🎯 **NEXT — start here** | — |
+| Phase 3 | withdraw race (`#11`+`#24`+ the `:3001` gap) | ⬜ | — |
+| Phase 4 | signer (`#18`+`#19`+ Go backlog) | ⬜ | — |
+| Phase 5 | P1 watch-only box — *the actual goal* | ⬜ | — |
+
+### 🚚 The deploy debt — Phases 0 and 1 ship together, **wallet first**
+
+Both are pushed and sitting undeployed. They touch **all three tiers**, so this is not a web-only deploy:
+
+| Tier | Why it's in this deploy |
+|---|---|
+| **Go wallet** (first) | toolchain → go1.26.5, `x/net`, `x/crypto` |
+| **.NET api + worker** | the step-2 guard, canonical v2, the verify bundle |
+| **webapp** | security headers, self-hosted lottie, upload allow-list, verifier |
+
+⚠️ **`npm ci` is not optional** — this adds a new dependency (`lottie-web`). `/home/clover/build.sh` runs
+all three in the right order and already does `npm ci || npm install`. Runbook + traps:
+[[production-server-launch]]. Full checklist: the **Deploy note** at the end of Phase 0 below.
+
+### 📣 Owed by Ramin (not code)
+
+1. **The deploy above**, then verify: `curl -sI https://myclover.win` → four headers, no `X-Powered-By`;
+   Lottie still renders with **no cdnjs request**; the 3 existing Nile `/verify/:id` pages still read
+   **green** (they are v1 draws — red means the v1 branch broke).
+2. **Cloudflare HSTS** on — `max-age=31536000; includeSubDomains`, **no `preload`**. Ramin's call: Cloudflare
+   owns HSTS, so `next.config.ts` deliberately does not set it.
+3. **Mark the ~36 Aikido false positives resolved, with reasons** — else every future scan re-litigates them.
+4. Still outstanding from before: the **internal-key rotation** on the box + a **testnet E2E**.
+
+---
 
 Source of the findings: [`security-audit-2026-07-16.md`](security-audit-2026-07-16.md) (29 findings).
 Already closed: #1–#14, #17, **#20**, #21, #22, #23, #26, #27.
@@ -324,27 +357,45 @@ format they never used, and "they're getting wiped anyway" is not a reason to pu
 
 ---
 
-## Phase 2 — the deposit ledger (`#15` + `#16` + `#25`)  ·  size **M**  ·  ~1–2 days
+## Phase 2 — the deposit ledger (`#15` + `#16` + `#25`)  ·  size **M**  ·  ~1–2 days  ·  🎯 **START HERE**
 
 **The only open item that hurts a real user on an ordinary day.** The audit is blunt: at ~200 users this is
 *"the steady state, not a freak event."* It costs support pain and trust, not funds — which is exactly why it
 is easy to keep postponing.
 
-One unit, three faces:
-- **#15 (HIGH)** — `workers.go:339`: the monitor advances its watermark **even for an address whose scan
-  errored**. One TronGrid 429 ⇒ that deposit is skipped **forever**. It never appears in the books or the
-  user's notifications.
-- **#16** — `trx_transactions.go:137`: the deposit filter uses the **sender's** clock
-  (`raw_data.timestamp`), not block time. It orders by one clock and filters by another, so a depositor whose
-  wallet clock is 2 minutes slow is never credited.
-- **#25** — `workers.go:287`: the watermark is **in-memory** with a fixed 1-hour lookback. Any outage longer
-  than an hour silently loses every deposit in the window.
+**Line numbers re-verified against the code 2026-07-17** (the audit's had drifted), in
+`crypto-wallet-service/internal/service/`:
 
-**Fix as one piece:** per-address watermark · persist it · use block time · make `tx_hash` the idempotency
-gate so re-scanning is free and a failed address is simply retried instead of skipped.
+- **#15 (HIGH)** — `workers.go:348` `continue`s past an address whose scan errored, then **`workers.go:357`
+  advances the watermark anyway**, unconditionally, at the end of the loop. One TronGrid 429 ⇒ that
+  address's `[since, now]` window is never re-scanned ⇒ the deposit is skipped **forever**. It never
+  appears in the books or the user's notifications.
+- **#16** — `trx_transactions.go:104` asks TronGrid for `order_by=block_timestamp,desc`, but
+  `trx_transactions.go:137` fills `Timestamp` from **`tx.RawData.Timestamp`** — the **sender's** clock —
+  and `workers.go:352` then filters `tx.Timestamp <= since` with it. **It orders by one clock and filters by
+  another**, so a depositor whose wallet clock runs 2 minutes slow is never credited.
+- **#25** — `workers.go:297` (`lastChecked int64`) + `workers.go:305`
+  (`time.Now().UnixMilli() - 3_600_000`): the watermark is **in-memory** with a fixed 1-hour lookback on
+  start. Any outage longer than an hour silently loses every deposit in the window.
 
-> Note the shared root with P0.7's #17: **an error was being treated as a result.** #15 advances past a scan
-> that never happened, the same way Go used to answer `200 {balance: 0}` for a read that never happened.
+> 🩸 **The audit missed that this is duplicated.** The identical watermark bug exists **twice** in
+> `workers.go`: `NativeDepositMonitor` (297/305/340/357) *and* the older USDT `AddressMonitor`
+> (147/155/195/207). The USDT one is dormant (TRC-20 was dropped, [[native-coin-only-pivot]]) — so **triage
+> it before fixing it**: dead code is deleted, not repaired. Check whether it is still constructed at
+> startup.
+
+**Fix as one piece:** per-address watermark · persist it (survives restarts, kills the 1-hour cliff) · use
+**block time** · make `tx_hash` the idempotency gate so re-scanning is free and a failed address is simply
+retried instead of skipped.
+
+> **The shared root with P0.7's #17 is the whole lesson: an error was being treated as a result.** #15
+> advances past a scan that never happened, exactly as Go used to answer `200 {balance: 0}` for a read that
+> never happened. Ask **"did we actually look?"**, not "did the loop finish?".
+
+⚠️ **Trap for whoever writes this:** the persisted watermark makes the record path re-runnable, so the
+`(tx_hash + user)` dedup stops being an optimisation and becomes load-bearing — it is the only thing keeping
+a re-scan from double-crediting. It is also what stops internal inflows (prizes/fees/gas, already written
+with their hash by the backend) from being credited a second time as deposits.
 
 ---
 
