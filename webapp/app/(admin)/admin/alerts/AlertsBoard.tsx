@@ -16,6 +16,9 @@ const CATEGORY_LABEL: Record<string, string> = {
   treasury: 'Treasury',
   withdrawal: 'Withdrawals',
   payout: 'Payouts',
+  // Money coming IN (a buyer paying for tickets, an invite, a plan) — distinct from 'payout', which is
+  // money going out to a winner or creator. The two need different first moves when they go wrong.
+  payment: 'Payments',
   onchain: 'On-chain',
   network: 'Network',
   security: 'Security',

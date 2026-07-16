@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Clover.Api.Infrastructure;
 using Clover.Core.Data;
 using Dapper;
 
@@ -11,9 +12,16 @@ namespace Clover.Api.Services;
 /// idempotent + at-least-once safe.
 ///  • subscription gone / not 'pending' → already handled, done.
 ///  • payment_attempted_at already set → a prior attempt may have transferred; do NOT re-pay (reconcile).
-///  • pre-payment failure (insufficient) → leave the purchase pending (the buyer can cancel &amp; retry).
+///  • insufficient funds (checked BEFORE the claim) → leave the purchase pending (buyer can cancel &amp; retry).
 ///  • post-payment finalize failure → never leave un-recorded; retry finalize, and a later redelivery
 ///    hits the attempt marker so it can't double-pay.
+///
+/// <para>
+/// ⚠️ Once the claim below wins, its marker is committed, so ANY later failure leaves the purchase pending
+/// AND unpayable — every redelivery hits the marker gate and returns. That is deliberate (it is the only
+/// thing standing between a lost reply and charging the buyer twice), but it means a human has to resolve
+/// it. The ambiguous case therefore alerts; a plain post-claim failure only logs and retries.
+/// </para>
 /// The price (sun) was locked at purchase time from the plan's USD sticker via the live oracle, so no
 /// oracle call happens here. The buyer pays 100% to the platform <c>pro</c> wallet (creator-plan income).
 /// The atomic finalize RPC renewal-stacks the new duration on any remaining active time.
@@ -22,6 +30,7 @@ public sealed class CreatorPlanPaymentHandler(
     Db db,
     WalletServiceClient wallet,
     NotificationService notifications,
+    AlertsService alerts,
     ILogger<CreatorPlanPaymentHandler> logger) : IJobHandler
 {
     public string JobType => "creator_plan_payment";
@@ -48,7 +57,8 @@ public sealed class CreatorPlanPaymentHandler(
             "select native_decimals from chains where code = @net", new { net }, cancellationToken: ct)) ?? 6;
         var scale = Math.Pow(10, decimals);
 
-        // ── Idempotency gate (for creator_subscriptions, 'active' == paid) ──
+        // ── Read-only pre-check: only to log WHY we are skipping, never to decide it ──
+        // ('active' == paid for creator_subscriptions.) The decision is the atomic claim below.
         var sub = await conn.QuerySingleOrDefaultAsync<(string Status, DateTimeOffset? Attempted)?>(new CommandDefinition(
             "select status::text, payment_attempted_at from creator_subscriptions where id = @id::uuid",
             new { id = subId }, cancellationToken: ct));
@@ -78,19 +88,62 @@ public sealed class CreatorPlanPaymentHandler(
             }
             var balanceBefore = (long)Math.Round((balance.UsdtBalance ?? 0) * scale, MidpointRounding.AwayFromZero);
 
-            // Mark BEFORE paying so a crash in the transfer↔finalize gap is caught (no double-pay) on retry.
-            await conn.ExecuteAsync(new CommandDefinition(
-                "update creator_subscriptions set payment_attempted_at = now() where id = @id::uuid",
+            // ── The atomic claim: win the right to charge, or charge nothing ──
+            // Same race, same shape as the ticket + invite handlers: a SELECT-then-UPDATE lets two
+            // concurrent jobs both pass the marker check and both charge the buyer, with the second
+            // charge leaving no ledger row (the finalize RPC is idempotent and returns the first result).
+            // The predicate is re-evaluated under the row lock, so exactly one job can flip it.
+            var won = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+                """
+                update creator_subscriptions set payment_attempted_at = now()
+                where id = @id::uuid and status = 'pending' and payment_attempted_at is null
+                returning id
+                """,
                 new { id = subId }, cancellationToken: ct));
-
-            // ONE native transfer: the buyer pays 100% of the price to the platform `pro` wallet (they
-            // cover their own transfer's network-fee burn out of the reserve above).
-            var txHash = await wallet.WalletCallAsync("/transfer/trx", new
+            if (won is null)
             {
-                from_wallet_id = buyerWalletId, from_wallet_address = buyerWalletAddress,
-                to_address = proAddress,
-                amount_smallest = priceSun.ToString(CultureInfo.InvariantCulture), network = net,
-            }, ct);
+                logger.LogWarning("creator_plan_payment: {Id} claimed by another job (or no longer pending) — NOT charging", subId);
+                return;
+            }
+            // From here the purchase is OURS and the marker is committed, so a crash in the
+            // transfer↔finalize gap is caught on retry (the pre-check reads the marker → reconcile).
+
+            // ── ONE native transfer: the buyer pays 100% to the platform `pro` wallet ──
+            // (They cover their own transfer's network-fee burn out of the reserve above.)
+            //
+            // Its OWN try: from the moment the request leaves, ANY failure — including our own shutdown
+            // mid-call (a pm2 restart, i.e. every deploy) — means it may have been signed and broadcast.
+            // "We stopped listening" is not "it failed".
+            string? txHash;
+            try
+            {
+                txHash = await wallet.WalletCallAsync("/transfer/trx", new
+                {
+                    from_wallet_id = buyerWalletId, from_wallet_address = buyerWalletAddress,
+                    to_address = proAddress,
+                    amount_smallest = priceSun.ToString(CultureInfo.InvariantCulture), network = net,
+                }, ct);
+            }
+            catch (BadRequestException e)
+            {
+                // The wallet service answered with an error → genuinely not broadcast. The claim marker is
+                // already committed though, so this purchase is now stuck pending-and-unpayable until a
+                // human clears it — say so rather than letting a retry log the same thing five times.
+                logger.LogError("creator_plan_payment {Id} rejected by the wallet service — purchase is now held: {Message}", subId, e.Message);
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "warn", Category = "payment", Title = "Plan payment failed",
+                    Detail = $"The creator plan purchase {subId} ({planCode}) was refused by the wallet service ({e.Message}). Nothing was charged, but the attempt marker is set, so the buyer cannot retry until payment_attempted_at is cleared on that subscription.",
+                    Data = new { subscription_id = subId, user_id = userId, plan_code = planCode, amount_sun = priceSun },
+                    DedupKey = $"plan_payment_failed_{subId}", Source = "payment",
+                }, CancellationToken.None);
+                return;
+            }
+            catch (Exception e)
+            {
+                await HoldUnresolvedAsync(e, subId, userId, planCode, buyerWalletAddress, proAddress, priceSun);
+                return;
+            }
             paid = true; // from here a failure must NOT undo anything — money has moved
 
             var finalStatus = "";
@@ -141,9 +194,33 @@ public sealed class CreatorPlanPaymentHandler(
         catch (Exception e)
         {
             if (!paid)
-                logger.LogError("creator_plan_payment {Id} failed pre-payment — left pending: {Message}", subId, e.Message);
+                logger.LogError("creator_plan_payment {Id} failed before the transfer — left pending: {Message}", subId, e.Message);
             throw; // retry (post-payment is reconcile-safe via the attempt marker)
         }
+    }
+
+    // The transfer left and we do not know what became of it (reply lost, or we shut down mid-request).
+    // The attempt marker is committed, so no retry can charge again — but nothing resolves this on its own
+    // (this flow has no confirming lifecycle), so it needs a human, not five silent retries.
+    private async Task HoldUnresolvedAsync(Exception e, string subId, string userId, string planCode,
+        string buyerWalletAddress, string proAddress, double priceSun)
+    {
+        var txHash = (e as WalletAmbiguousException)?.TxHash;
+        logger.LogError("creator_plan_payment {Id} — transfer outcome UNKNOWN (tx {Tx}); NOT re-charging: {Message}",
+            subId, txHash ?? "unknown", e.Message);
+
+        var howToCheck = txHash is not null
+            ? $"Check {txHash} on-chain: if it landed, finalize the subscription by hand; if it does not exist, clear payment_attempted_at so the buyer can retry."
+            : $"There is no hash to check — we never got one back. Look at the buyer's wallet {buyerWalletAddress} on-chain for an outgoing transfer to {proAddress}; clear payment_attempted_at if nothing moved.";
+
+        // CancellationToken.None: this fires on shutdown, which is exactly when it must not be dropped.
+        await alerts.RaiseAsync(new RaiseAlert
+        {
+            Level = "crit", Category = "payment", Title = "Plan payment outcome unknown",
+            Detail = $"A creator plan purchase ({planCode}, subscription {subId}) could not be resolved — the buyer's coin may or may not have reached the platform wallet, and their plan is NOT active. It will not be charged again. {howToCheck}",
+            Data = new { subscription_id = subId, user_id = userId, plan_code = planCode, tx_hash = txHash, amount_sun = priceSun, reason = e.Message },
+            DedupKey = $"plan_payment_unknown_{subId}", Source = "payment",
+        }, CancellationToken.None);
     }
 
     private static string ReadStatus(string? json)

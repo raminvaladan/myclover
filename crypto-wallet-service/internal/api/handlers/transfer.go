@@ -155,30 +155,43 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 		})
 	}
 	if err != nil {
+		var amb *tron.AmbiguousBroadcastError
+		ambiguous := errors.As(err, &amb) && amb.TxID != ""
+
 		// An AMBIGUOUS broadcast is not a failure — we simply did not hear back, and the transfer may be
 		// propagating. Reporting it as failed is what makes a caller re-pay a prize that did land. The
 		// hash is known (it is fixed at signing), so answer 202 with it: the caller records the payout as
 		// UNCONFIRMED exactly like a normal 200, and the reconciler asks the chain who was right. The
 		// only difference from 200 is the alert and the `ambiguous` flag.
 		//
-		// Only for callers that asked for it (see AcceptUnconfirmed). For everyone else this stays a 500 —
-		// today's behaviour, and still wrong in the same old way (they may re-pay), but that is a known
-		// separate problem in those flows, not one to hand them silently along with a 2xx.
-		var amb *tron.AmbiguousBroadcastError
-		if req.AcceptUnconfirmed && errors.As(err, &amb) && amb.TxID != "" {
+		// Only for callers that asked for it (see AcceptUnconfirmed) — a 2xx is an instruction to book the
+		// side effect, and most callers here would book it on coin that may not exist.
+		if ambiguous && req.AcceptUnconfirmed {
 			h.logger.Warn("native transfer broadcast ambiguous — reporting unconfirmed, NOT failed",
 				zap.String("tx_hash", amb.TxID), zap.String("to", req.ToAddress), zap.Error(err))
-			if h.notifSvc != nil {
-				h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
-					"On-chain transfer outcome unknown",
-					fmt.Sprintf("A native transfer to %s was signed as tx %s but the broadcast reply was lost, so it may or may not have been sent. It is recorded as unconfirmed and will be resolved against the chain — no money is re-sent.", req.ToAddress, amb.TxID),
-					"onchain_trx_broadcast_ambiguous",
-					map[string]any{"to": req.ToAddress, "amount_smallest": amount, "tx_hash": amb.TxID, "error": err.Error()})
-			}
+			h.alertAmbiguous(c, req.ToAddress, amb.TxID, amount, err,
+				"It is recorded as unconfirmed and will be resolved against the chain — no money is re-sent.")
 			c.JSON(http.StatusAccepted, gin.H{
 				"tx_hash": amb.TxID, "amount_sun": amount, "amount_trx": float64(amount) / 1_000_000,
 				"from": req.FromWalletAddress, "to": req.ToAddress,
 				"ambiguous": true, "error": err.Error(),
+			})
+			return
+		}
+
+		// Caller did not opt in, so this is NOT a success — but it is still not a *failure*, and the
+		// difference is what the caller does next. Say so explicitly: an ambiguous 500 carries
+		// `ambiguous: true` + the hash, so a caller that would otherwise undo its reservation (deleting the
+		// buyer's tickets while their coin sat in the lottery wallet) can hold instead and reconcile.
+		// Keeping this silent is what made "we did not hear back" and "the node refused it" the same
+		// answer at the HTTP boundary — .NET literally could not tell them apart.
+		if ambiguous {
+			h.logger.Error("native transfer broadcast ambiguous and caller did not opt in — reporting 500 WITH the hash",
+				zap.String("tx_hash", amb.TxID), zap.String("to", req.ToAddress), zap.Error(err))
+			h.alertAmbiguous(c, req.ToAddress, amb.TxID, amount, err,
+				"The caller does not accept unconfirmed transfers, so it was told the transfer is unresolved (not failed). Check this hash on-chain before assuming nothing moved.")
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(), "ambiguous": true, "tx_hash": amb.TxID,
 			})
 			return
 		}
@@ -195,6 +208,19 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+// alertAmbiguous raises the admin alert for a transfer whose outcome we could not learn. Dedup-keyed on
+// the hash: one alert per unresolved transfer, not one per retry.
+func (h *AuthHandler) alertAmbiguous(c *gin.Context, to, txID string, amount int64, err error, whatHappensNext string) {
+	if h.notifSvc == nil {
+		return
+	}
+	h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
+		"On-chain transfer outcome unknown",
+		fmt.Sprintf("A native transfer to %s was signed as tx %s but the broadcast reply was lost, so it may or may not have been sent. %s", to, txID, whatHappensNext),
+		"onchain_trx_broadcast_ambiguous_"+txID,
+		map[string]any{"to": to, "amount_smallest": amount, "tx_hash": txID, "error": err.Error()})
 }
 
 // HandleTransactionOutcome GET /api/v1/tx-outcome/:hash?network= — the CHAIN's verdict on a

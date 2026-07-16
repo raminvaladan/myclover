@@ -252,14 +252,63 @@ public sealed class WalletServiceClient(HttpClient http)
     /// the error prefix is <c>Wallet service error: …</c> — matching the NestJS <c>walletCall</c> used by
     /// processTicketPayment / processSubscriptionPayment (the ticket/subscription flows use a different
     /// prefix than the draw/admin <c>walletPost</c>). Returns tx_hash (null when absent).
+    /// <para>
+    /// THROWS <see cref="WalletAmbiguousException"/> — not <see cref="BadRequestException"/> — when the
+    /// wallet service says the broadcast outcome is unknown. That distinction is the whole point: a caller
+    /// that undoes its reservation on failure (releasing tickets, releasing a claim) must NOT undo on
+    /// "we did not hear back", because the coin may well have moved. Catch the specific type; catching
+    /// only the general one means treating maybe-sent as definitely-not-sent, which is the bug.
+    /// </para>
     /// </summary>
     public async Task<string?> WalletCallAsync(string endpoint, object body, CancellationToken ct = default)
     {
-        using var resp = await http.PostAsync($"api/v1{endpoint}", JsonContent.Create(body), ct);
-        var text = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new BadRequestException($"Wallet service error: {text}");
-        try { return JsonSerializer.Deserialize<GoTxResult>(text)?.TxHash; } catch { return null; }
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await http.PostAsync($"api/v1{endpoint}", JsonContent.Create(body), ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // We never got an answer at all — a client timeout, a connection reset, the wallet service
+            // restarting mid-call. This is the MOST ambiguous outcome there is, not the least: the request
+            // may have arrived, been signed and broadcast, and only the reply lost. The worker's timeout is
+            // 60s precisely because transfers are slow, so blowing through it is the case this was built
+            // for — and the old code let it fall through to "pre-payment failure", which releases the
+            // buyer's tickets while their coin is in flight.
+            //
+            // No hash: the wallet service never told us one. The caller must hold, not undo, and a human
+            // checks the sender's address on-chain.
+            throw new WalletAmbiguousException(
+                $"Wallet service: no answer ({e.Message}) — the transfer may or may not have been sent", txHash: null);
+        }
+
+        using (resp)
+        {
+            var text = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var amb = TryReadAmbiguous(text);
+                if (amb is not null)
+                    throw new WalletAmbiguousException($"Wallet service: transfer outcome unknown (tx {amb}) — it may or may not have been sent", amb);
+                throw new BadRequestException($"Wallet service error: {text}");
+            }
+            try { return JsonSerializer.Deserialize<GoTxResult>(text)?.TxHash; } catch { return null; }
+        }
+    }
+
+    /// <summary>
+    /// Reads Go's <c>{"ambiguous": true, "tx_hash": "…"}</c> marker off a non-2xx body. Returns the hash
+    /// when the wallet service is telling us it does not know whether the transfer landed, else null.
+    /// </summary>
+    private static string? TryReadAmbiguous(string body)
+    {
+        if (string.IsNullOrEmpty(body)) return null;
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<GoTransferError>(body);
+            return parsed?.Ambiguous == true && !string.IsNullOrEmpty(parsed.TxHash) ? parsed.TxHash : null;
+        }
+        catch { return null; } // not JSON (proxy error page, empty body) → not a verdict we can trust
     }
 
     /// <summary>
@@ -330,6 +379,37 @@ public sealed class GoTxOutcome
 {
     [JsonPropertyName("tx_hash")] public string? TxHash { get; set; }
     [JsonPropertyName("outcome")] public string? Outcome { get; set; }
+}
+
+/// <summary>A Go transfer error body. <c>ambiguous</c> means the broadcast reply was lost.</summary>
+public sealed class GoTransferError
+{
+    [JsonPropertyName("error")] public string? Error { get; set; }
+    [JsonPropertyName("ambiguous")] public bool? Ambiguous { get; set; }
+    [JsonPropertyName("tx_hash")] public string? TxHash { get; set; }
+}
+
+/// <summary>
+/// A transfer whose outcome we do not know: the coin MAY have moved. Thrown by
+/// <see cref="WalletServiceClient.WalletCallAsync"/> in the two cases where "it failed" would be a lie —
+/// the wallet service telling us the broadcast reply was lost, or us never hearing back from the wallet
+/// service at all.
+/// <para>
+/// This is deliberately NOT a <see cref="BadRequestException"/>. Every caller of
+/// <c>WalletCallAsync</c> undoes its reservation when a transfer fails — the ticket handler DELETES the
+/// buyer's reserved tickets — and undoing on a transfer that actually landed is how a buyer loses their
+/// tickets *and* their coin, with no ledger row and no refund path. On this exception: hold the
+/// reservation, never re-send, and raise it to a human.
+/// </para>
+/// </summary>
+public sealed class WalletAmbiguousException(string message, string? txHash) : Exception(message)
+{
+    /// <summary>
+    /// The transfer's hash, when the wallet service got far enough to know it (it is fixed at signing, so
+    /// it is always valid to look up on-chain). <b>Null</b> means we never got an answer at all — there is
+    /// no hash to check, and resolving it means looking at the sender's address on-chain instead.
+    /// </summary>
+    public string? TxHash { get; } = txHash;
 }
 
 /// <summary>

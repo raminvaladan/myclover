@@ -80,6 +80,18 @@ creator already had.
 - **Multi‑ticket purchase** — up to 100 per transaction, each its own draw entry
 - **16‑digit ticket codes**, collision‑checked and unique
 - **Shareable PNG + printable PDF receipts** with a QR code
+- **One click, one charge** — a batch is settled by whichever job wins a single atomic claim
+
+A purchase is one on‑chain transfer for the whole batch, and exactly one attempt may ever make it.
+Deciding that with a read followed by a write is not enough — two jobs both read "not yet paid", both
+proceed, and the buyer is charged twice — so the right to charge is won with a single conditional write
+under a row lock: the second job re‑checks under the lock, wins nothing, and sends nothing. The same
+write re‑checks that the lottery is still open, because a reservation and its settlement are minutes
+apart, and in between a lottery can fill up, seal, or refund.
+
+Failures are resolved the same way as payouts: a transfer whose outcome is unknown — the reply lost, or
+never received — is never treated as a failure. The reservation is held rather than undone, because
+undoing a transfer that actually landed would take the buyer's coin *and* their tickets.
 
 ### The Live Glass Draw
 
@@ -166,8 +178,8 @@ retried cleanly.
 - **Support** — ticket queue, triage, categories
 - **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, P&L accounting
 - **Comments** — global feed, bulk delete, timed mutes, content filter
-- **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, network
-  mismatch) with severity, de‑duplication, and acknowledge/resolve
+- **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
+  outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve
 - **Network** — switch the platform between testnet and mainnet
 - **Access** — per‑admin capabilities in three states (**allow / approval / block**). An
   `approval` capability queues the request for a senior admin instead of running it; only raw
