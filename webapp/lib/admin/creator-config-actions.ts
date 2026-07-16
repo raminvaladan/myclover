@@ -26,7 +26,7 @@ export interface PlanFields {
   isPurchasable?: boolean
 }
 
-export type CreatorConfigKey = 'creator_intake' | 'creator_invites' | 'creator_application'
+export type CreatorConfigKey = 'creator_intake' | 'creator_invites' | 'creator_application' | 'creator_welcome_bonus'
 
 /** Edit one plan row in the creator_plans catalog. */
 export async function adminSaveCreatorPlan(code: string, fields: PlanFields): Promise<ActionResult> {

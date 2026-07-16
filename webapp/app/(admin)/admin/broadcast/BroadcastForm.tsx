@@ -9,7 +9,7 @@ const OPTIONS: { key: Audience; label: string }[] = [
   { key: 'all', label: 'All users' },
   { key: 'active', label: 'Active' },
   { key: 'creators', label: 'Creators' },
-  { key: 'pro', label: 'Pro members' },
+  { key: 'plan', label: 'On a plan' },
 ]
 
 export default function BroadcastForm({ counts }: { counts: AudienceCounts }) {

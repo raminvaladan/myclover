@@ -46,7 +46,7 @@ export const SECTIONS: Section[] = [
       { key: 'users.edit', label: 'Edit profile & credentials', description: 'Change display name, username, email, password, avatar and send password resets.', approvable: true },
       { key: 'users.role', label: 'Change role', description: 'Promote or demote between user and creator.', approvable: true },
       { key: 'users.points', label: 'Adjust points', description: 'Add or remove loyalty points.', approvable: true },
-      { key: 'users.pro', label: 'Manage Pro', description: 'Grant or revoke Pro subscriptions.', approvable: true },
+      { key: 'users.creator_grants', label: 'Gift lottery packages', description: 'Gift a creator a plan or extra lotteries, and take unspent gifts back. Creators only.', approvable: true },
       { key: 'users.funds', label: 'Funds controls', description: 'Disable withdrawals and freeze balances.', approvable: true },
       { key: 'users.moderate', label: 'Moderate & sessions', description: 'Suspend, ban or reactivate accounts; force-logout and end sessions.', approvable: false },
       { key: 'users.message', label: 'Message users', description: 'Send a direct message and read a user’s conversations.', approvable: true },

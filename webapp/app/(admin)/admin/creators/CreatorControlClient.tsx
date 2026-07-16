@@ -23,6 +23,7 @@ interface Config {
   intake: { mode: 'open' | 'paused'; weeklyApprovalCap: number; minFollowers: number }
   invites: { monthlyQuota: number; establishedMinDays: number; establishedMinLotteries: number; paidPlatformFeePercent: number; inviteExpiryDays: number }
   application: { codeTtlDays: number; mustStayPostedDays: number }
+  welcomeBonus: { enabled: boolean; extraLotteries: number; windowDays: number }
   mediaKit: { captionTemplate: string; asset: MediaKitAsset | null }
 }
 interface InviteRow { id: string; inviterName: string | null; inviteeName: string | null; inviteeEmail: string; mode: 'free' | 'paid'; status: string; priceSun: number | null; createdAt: string }
@@ -273,6 +274,78 @@ function ApplicationForm({ application, canEdit }: { application: Config['applic
   )
 }
 
+/* ─────────────────────────── welcome bonus (the automatic new-creator promo) ───────────────────────────
+
+   Fires once per user, the first time they become a creator, on ALL four paths: an approved
+   application, a free invite, a paid invite, and an admin flipping their role here. The grant itself
+   lives in creator_lottery_grants and is spent only after their monthly cap runs out, so the gift is
+   never quietly absorbed by quota they already had.
+
+   The toggle is read at grant time by the SQL function, so it takes effect immediately — no redeploy,
+   and no effect on bonuses already handed out. */
+
+function WelcomeBonusForm({ welcomeBonus, starterCap, canEdit }: { welcomeBonus: Config['welcomeBonus']; starterCap: number | null; canEdit: boolean }) {
+  const { pending, busy, msg, run } = useSaver()
+  const [enabled, setEnabled] = useState(welcomeBonus.enabled)
+  const [extra, setExtra] = useState(String(welcomeBonus.extraLotteries))
+  const [days, setDays] = useState(String(welcomeBonus.windowDays))
+
+  const extraNum = num(extra)
+  const daysNum = num(days)
+  const valid = Number.isInteger(extraNum) && extraNum >= 1 && extraNum <= 10000
+    && Number.isInteger(daysNum) && daysNum >= 1 && daysNum <= 3650
+
+  const save = () => run(() => adminSaveCreatorConfig('creator_welcome_bonus', {
+    enabled, extra_lotteries: extraNum, window_days: daysNum,
+  } as Record<string, unknown>), enabled ? 'Saved — new creators will get the bonus.' : 'Saved — the welcome bonus is off.')
+
+  return (
+    <Panel title="New-creator welcome bonus" msg={msg}>
+      <div className="adm-toggle-row">
+        <div className="adm-toggle-txt">
+          <b>Give new creators a welcome bonus</b>
+          <span>Runs automatically the first time someone becomes a creator — however they got there</span>
+        </div>
+        <Toggle on={enabled} disabled={!canEdit} onClick={() => setEnabled((v) => !v)} />
+      </div>
+      <div className="adm-balgrid">
+        <label className="adm-field" style={{ margin: 0 }}>
+          <span>Bonus lotteries</span>
+          <input className="adm-input" type="number" min={1} max={10000} value={extra} disabled={!canEdit} onChange={(e) => setExtra(e.target.value)} />
+        </label>
+        <label className="adm-field" style={{ margin: 0 }}>
+          <span>Usable within (days)</span>
+          <input className="adm-input" type="number" min={1} max={3650} value={days} disabled={!canEdit} onChange={(e) => setDays(e.target.value)} />
+        </label>
+      </div>
+
+      <p className="adm-statusline" style={{ marginTop: 0 }}>
+        {enabled && valid ? (
+          <>
+            A new creator gets <b>{starterCap == null ? 'unlimited' : starterCap}</b> lotteries/month from the free base tier
+            {starterCap == null ? '' : <> plus <b>{extraNum}</b> bonus — <b>{starterCap + extraNum}</b> in their first {daysNum} days</>},
+            then back to the plan cap alone. They are notified when it lands.
+          </>
+        ) : enabled ? (
+          <>Fix the values above before saving.</>
+        ) : (
+          <>Off — new creators get only their plan cap. Existing bonuses are unaffected.</>
+        )}
+      </p>
+      <p className="adm-statusline" style={{ marginTop: '-.4rem' }}>
+        One per creator, ever — turning this off and on again does not re-gift anyone who already had it.
+        Spent only after their monthly cap runs out. To gift a specific creator, use <b>Lottery package</b> on their user page.
+      </p>
+
+      {canEdit && (
+        <button type="button" className="adm-btn primary" disabled={pending || busy || !valid} onClick={save}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+      )}
+    </Panel>
+  )
+}
+
 /* ─────────────────────────── media kit (caption + downloadable ZIP) ─────────────────────────── */
 
 /** What an applicant sees on /become-creator: the caption they copy, and the ZIP they download. */
@@ -477,6 +550,11 @@ export default function CreatorControlClient({ plans, config, monitor, canEdit }
       <IntakeForm intake={config.intake} canEdit={canEdit} />
       <InvitesForm invites={config.invites} canEdit={canEdit} />
       <ApplicationForm application={config.application} canEdit={canEdit} />
+      <WelcomeBonusForm
+        welcomeBonus={config.welcomeBonus}
+        starterCap={plans.find((p) => p.code === 'starter')?.monthlyLotteryCap ?? null}
+        canEdit={canEdit}
+      />
 
       {/* what the applicant actually copies / downloads */}
       <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: '1.5rem 0 .8rem' }}>Media kit</h2>

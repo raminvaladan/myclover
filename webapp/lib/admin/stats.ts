@@ -73,7 +73,8 @@ export interface DashboardStats {
     prizesPendingUsdt: number
     depositsUsdt: number
     withdrawalsUsdt: number
-    proActive: number
+    /** Creators on a live paid-or-gifted plan (creator_subscriptions), NOT the retired USDT "Pro". */
+    activeCreatorPlans: number
   }
   lotteryStatus: DayPoint[]
   txByType: { label: string; count: number; usdt: number }[]
@@ -114,7 +115,10 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     db.from('lottery_tickets').select('purchased_at'),
     db.from('lottery_winners').select('prize_amount, paid_at, tx_hash'),
     db.from('transactions').select('type, status, amount, created_at').eq('network', networkDbValue),
-    db.from('subscriptions').select('status'),
+    // Creator plans, NOT the parked legacy `subscriptions` table — that backed the retired USDT "Pro"
+    // purchase and has had no writer since the admin Pro tool was removed, so counting it pinned this
+    // KPI at a permanent 0.
+    db.from('creator_subscriptions').select('status, expires_at'),
     db
       .from('transactions')
       .select('id, type, status, amount, created_at, user:users!transactions_user_id_fkey(username, display_name)')
@@ -137,7 +141,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const tickets = (ticketsR.data || []) as { purchased_at: string }[]
   const winners = (winnersR.data || []) as { prize_amount: number | null; paid_at: string | null; tx_hash: string | null }[]
   const txs = (txR.data || []) as { type: string; status: string; amount: number | null; created_at: string }[]
-  const subs = (subsR.data || []) as { status: string }[]
+  const subs = (subsR.data || []) as { status: string; expires_at: string | null }[]
   const recentTx = (recentTxR.data || []) as {
     id: string
     type: string
@@ -200,7 +204,11 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     else if (t.type === 'withdrawal') withdrawalsSun += amt
   }
 
-  const proActive = subs.filter((s) => s.status === 'active').length
+  // an expired row keeps status='active' until the scheduler sweeps it, so check the clock too —
+  // this mirrors what SubscriptionService treats as the caller's live plan
+  const activeCreatorPlans = subs.filter(
+    (s) => s.status === 'active' && !!s.expires_at && new Date(s.expires_at) > new Date(),
+  ).length
 
   return {
     generatedAt: new Date().toISOString(),
@@ -221,7 +229,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       prizesPendingUsdt: toUsdt(prizesPendingSun),
       depositsUsdt: toUsdt(depositsSun),
       withdrawalsUsdt: toUsdt(withdrawalsSun),
-      proActive,
+      activeCreatorPlans,
     },
     lotteryStatus: LOTTERY_STATUSES.map((s) => ({ label: s, value: statusCounts.get(s) || 0 })),
     txByType: [...typeAgg.entries()]

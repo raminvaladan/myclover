@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getUserDetail } from '@/lib/admin/users'
+import { getUserCreatorQuota } from '@/lib/admin/creator-grants'
+import { getCreatorPlans } from '@/lib/admin/creators-config'
 import { getUserSessions } from '@/lib/admin/sessions'
 import { num, usdt, fmtDate, fmtDateTime, ago } from '../../ui'
 import UserActions from './UserActions'
@@ -27,13 +29,22 @@ function Stat({ label, value, unit, gold }: { label: string; value: string; unit
 export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
   await requireCapability('users.view')
   const { id } = await params
-  const [d, sessions] = await Promise.all([getUserDetail(id), getUserSessions(id).catch(() => [])])
+  const [d, sessions, quota, plans] = await Promise.all([
+    getUserDetail(id),
+    getUserSessions(id).catch(() => []),
+    getUserCreatorQuota(id),
+    getCreatorPlans(),
+  ])
   const net = await getActiveNetworkCode()
   if (!d) notFound()
-  const { user: u, wallet, stats, pro } = d
+  const { user: u, wallet, stats } = d
   const name = u.display_name || u.username || 'Unnamed'
   const initial = name.charAt(0).toUpperCase()
   const available = wallet.balance ? Math.max(0, wallet.balance.usdt - u.frozenUsdt) : 0
+  const capText = quota.monthlyCap == null ? '∞' : String(quota.monthlyCap)
+  const planOptions = plans
+    .filter((p) => p.isActive)
+    .map((p) => ({ code: p.code, name: p.name, monthlyCap: p.monthlyLotteryCap }))
 
   return (
     <>
@@ -79,11 +90,12 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         bio={u.bio}
         role={u.role}
         points={u.points}
-        proActive={!!pro?.active}
         status={u.status}
         withdrawalDisabled={u.withdrawalDisabled}
         frozenUsdt={u.frozenUsdt}
         balanceUsdt={wallet.balance ? wallet.balance.usdt : null}
+        quota={quota}
+        planOptions={planOptions}
       />
 
       {/* ── wallet + key stats ── */}
@@ -111,7 +123,6 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
                 <span className={`adm-pill ${u.withdrawalDisabled ? 'failed' : 'active'}`}>
                   {u.withdrawalDisabled ? 'Withdrawals OFF' : 'Withdrawals ON'}
                 </span>
-                {pro && <span className={`adm-pill ${pro.active ? 'drawing' : 'draft'}`}>{pro.active ? 'PRO' : 'PRO expired'}</span>}
               </div>
             </>
           )}
@@ -135,6 +146,40 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
           </div>
         </div>
       </section>
+
+      {/* ── lottery hosting quota ── the real numbers the publish gate enforces (plan cap + live
+           bonus gifts), replacing the old PRO pill that reflected the parked `subscriptions` table
+           and granted nothing. Only creators have hosting quota at all. ── */}
+      {quota.isCreator && (
+        <div className="adm-panel adm-mb">
+          <div className="adm-panel-h">
+            <h3>Lottery hosting</h3>
+            <span>{quota.planName}{quota.activeSub ? ` · expires ${fmtDate(quota.activeSub.expiresAt)}` : ' · free base tier'}</span>
+          </div>
+          <div className="adm-ministats">
+            <Stat label="Monthly cap" value={capText} />
+            <Stat label="Used this month" value={num(quota.usedThisMonth)} />
+            <Stat label="Bonus lotteries left" value={num(quota.bonusRemaining)} gold={quota.bonusRemaining > 0} />
+            <Stat label="Can host now" value={quota.remainingTotal == null ? '∞' : num(quota.remainingTotal)} gold />
+          </div>
+          {quota.grants.length > 0 && (
+            <table className="adm-table" style={{ marginTop: '.6rem' }}>
+              <thead><tr><th>Gift</th><th>Source</th><th style={{ textAlign: 'right' }}>Used</th><th>Expires</th><th>Status</th></tr></thead>
+              <tbody>
+                {quota.grants.map((g) => (
+                  <tr key={g.id}>
+                    <td>{num(g.extra)} {g.extra === 1 ? 'lottery' : 'lotteries'}{g.note && <div className="muted" style={{ fontSize: '.72rem' }}>{g.note}</div>}</td>
+                    <td className="muted">{g.source === 'welcome_bonus' ? 'welcome bonus' : g.grantedByName ? '@' + g.grantedByName : 'admin'}</td>
+                    <td className="num">{g.used}/{g.extra}</td>
+                    <td className="muted">{fmtDate(g.expiresAt)}</td>
+                    <td><span className={`adm-pill ${g.status === 'live' ? 'active' : g.status === 'revoked' ? 'cancelled' : 'draft'}`}>{g.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
 
       {/* ── sessions / devices ── */}
       <UserSessions userId={u.id} sessions={sessions} />

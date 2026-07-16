@@ -60,6 +60,12 @@ export interface CreatorConfigView {
     inviteExpiryDays: number
   }
   application: { codeTtlDays: number; mustStayPostedDays: number }
+  /**
+   * The automatic new-creator promo. Read at grant time by the SQL function
+   * grant_creator_welcome_bonus(), so toggling it here takes effect with no redeploy. The defaults
+   * below mirror that function's own fallbacks.
+   */
+  welcomeBonus: { enabled: boolean; extraLotteries: number; windowDays: number }
   /** `captionTemplate: ''` means /become-creator keeps using its localized default caption. */
   mediaKit: { captionTemplate: string; asset: MediaKitAsset | null }
 }
@@ -85,13 +91,19 @@ export async function getCreatorConfig(): Promise<CreatorConfigView> {
   const { data } = await createAdminClient()
     .from('platform_settings')
     .select('key, value')
-    .in('key', ['creator_intake', 'creator_invites', 'creator_application', 'creator_media_kit'])
+    .in('key', ['creator_intake', 'creator_invites', 'creator_application', 'creator_media_kit', 'creator_welcome_bonus'])
   const byKey = new Map((data || []).map((r) => [r.key as string, (r.value || {}) as Record<string, unknown>]))
   const intake = byKey.get('creator_intake') ?? {}
   const invites = byKey.get('creator_invites') ?? {}
   const application = byKey.get('creator_application') ?? {}
+  const welcome = byKey.get('creator_welcome_bonus') ?? {}
   return {
     mediaKit: parseMediaKit(byKey.get('creator_media_kit')),
+    welcomeBonus: {
+      enabled: welcome.enabled === true, // absent ⇒ off, matching the SQL function's fallback
+      extraLotteries: Number(welcome.extra_lotteries ?? 25),
+      windowDays: Number(welcome.window_days ?? 30),
+    },
     intake: {
       mode: intake.mode === 'paused' ? 'paused' : 'open',
       weeklyApprovalCap: Number(intake.weekly_approval_cap ?? 50),

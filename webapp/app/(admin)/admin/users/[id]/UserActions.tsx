@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   adminUpdateProfile, adminUpdateUsername, adminUpdateEmail, adminSetPassword,
-  adminSendPasswordReset, adminUploadAvatar, adminSetRole, adminAdjustPoints, adminSetPro,
+  adminSendPasswordReset, adminUploadAvatar, adminSetRole, adminAdjustPoints,
+  adminGrantCreatorPlan, adminGrantCreatorBonus, adminRevokeCreatorBonus,
   adminSetStatus, adminSetWithdrawalDisabled, adminSetFrozen, adminForceLogout,
   type ActionResult,
 } from '@/lib/admin/actions'
@@ -13,8 +14,35 @@ import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 type Role = 'user' | 'creator' | 'admin'
 type Status = 'active' | 'suspended' | 'banned'
 type ModalKey =
-  | null | 'profile' | 'username' | 'email' | 'password' | 'reset' | 'avatar' | 'role' | 'points' | 'pro'
+  | null | 'profile' | 'username' | 'email' | 'password' | 'reset' | 'avatar' | 'role' | 'points' | 'package'
   | 'status' | 'withdraw' | 'freeze' | 'logout'
+
+/* Local prop shapes — the server-only read model (lib/admin/creator-grants.ts) must not be imported
+   into a client component, so its rows are re-declared here structurally. */
+export interface GrantRow {
+  id: string
+  extra: number
+  used: number
+  remaining: number
+  source: 'admin_manual' | 'welcome_bonus'
+  note: string | null
+  grantedByName: string | null
+  expiresAt: string
+  createdAt: string
+  status: 'live' | 'spent' | 'expired' | 'revoked'
+}
+export interface QuotaProps {
+  isCreator: boolean
+  planCode: string
+  planName: string
+  monthlyCap: number | null
+  usedThisMonth: number
+  bonusRemaining: number
+  remainingTotal: number | null
+  activeSub: { planCode: string; planName: string; billingPeriod: string; expiresAt: string } | null
+  grants: GrantRow[]
+}
+export interface PlanOption { code: string; name: string; monthlyCap: number | null }
 
 interface Props {
   userId: string
@@ -24,11 +52,12 @@ interface Props {
   bio: string | null
   role: Role
   points: number
-  proActive: boolean
   status: Status
   withdrawalDisabled: boolean
   frozenUsdt: number
   balanceUsdt: number | null
+  quota: QuotaProps
+  planOptions: PlanOption[]
 }
 
 export default function UserActions(props: Props) {
@@ -79,7 +108,16 @@ export default function UserActions(props: Props) {
         <button className="adm-actbtn" onClick={() => { setLink(null); setOpen('reset') }}>Send reset link</button>
         <button className="adm-actbtn" onClick={() => setOpen('role')}>Role</button>
         <button className="adm-actbtn" onClick={() => setOpen('points')}>Points</button>
-        <button className="adm-actbtn" onClick={() => setOpen('pro')}>Pro</button>
+        {/* A lottery package raises hosting quota, which only a creator has. Kept visible-but-disabled
+            for a regular user so the rule is discoverable rather than a mystery missing button. */}
+        <button
+          className="adm-actbtn"
+          onClick={() => setOpen('package')}
+          disabled={!props.quota.isCreator}
+          title={props.quota.isCreator ? undefined : 'Only creators can hold a lottery package — change their role to Creator first.'}
+        >
+          Lottery package
+        </button>
       </div>
 
       <div className="adm-actbar">
@@ -102,7 +140,7 @@ export default function UserActions(props: Props) {
             {open === 'avatar' && <AvatarForm {...props} run={run} busy={busy} err={err} />}
             {open === 'role' && <RoleForm {...props} run={run} busy={busy} err={err} />}
             {open === 'points' && <PointsForm {...props} run={run} busy={busy} err={err} />}
-            {open === 'pro' && <ProForm {...props} run={run} busy={busy} err={err} />}
+            {open === 'package' && <PackageForm {...props} run={run} busy={busy} err={err} />}
             {open === 'status' && <StatusForm {...props} run={run} busy={busy} err={err} />}
             {open === 'withdraw' && <WithdrawForm {...props} run={run} busy={busy} err={err} />}
             {open === 'freeze' && <FreezeForm {...props} run={run} busy={busy} err={err} />}
@@ -277,24 +315,137 @@ function PointsForm({ userId, points, run, busy, err }: FormBits) {
   )
 }
 
-function ProForm({ userId, proActive, run, busy, err }: FormBits) {
-  const [days, setDays] = useState('30')
-  if (proActive) {
-    return (
-      <>
-        <Head title="Pro subscription" sub="This user currently has active Pro." />
-        <Err err={err} />
-        <Foot busy={busy} danger label="Revoke Pro" onSave={() => run(() => adminSetPro(userId, 'revoke'))} />
-      </>
-    )
-  }
+/* ── lottery package (users.creator_grants) ──
+   Replaces the old Pro tool. Two levers, because they behave differently:
+     Plan  — raises the MONTHLY CAP for N days. Resets and re-grants every calendar month.
+     Bonus — a one-off pile of extra lotteries spent only after the cap runs out. Never re-grants.
+   The catalog + quota are read server-side and passed down, so this stays a pure form. */
+
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+const daysLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000))
+
+function PackageForm({ userId, quota, planOptions, run, busy, err }: FormBits) {
+  const [tab, setTab] = useState<'bonus' | 'plan'>('bonus')
+
+  const [extra, setExtra] = useState('10')
+  const [bonusDays, setBonusDays] = useState('30')
+  const [bonusNote, setBonusNote] = useState('')
+
+  const giftable = planOptions.filter((p) => p.code !== 'starter')
+  const [planCode, setPlanCode] = useState(giftable[0]?.code || '')
+  const [planDays, setPlanDays] = useState('30')
+
+  const capText = quota.monthlyCap == null ? 'unlimited' : String(quota.monthlyCap)
+  const extraNum = parseInt(extra, 10)
+  const bonusDaysNum = parseInt(bonusDays, 10)
+  const planDaysNum = parseInt(planDays, 10)
+  const bonusValid = Number.isInteger(extraNum) && extraNum >= 1 && Number.isInteger(bonusDaysNum) && bonusDaysNum >= 1
+  const planValid = !!planCode && Number.isInteger(planDaysNum) && planDaysNum >= 1
+
+  const liveGrants = quota.grants.filter((g) => g.status === 'live')
+
   return (
     <>
-      <Head title="Grant Pro" sub="Activates Pro for the chosen number of days (free)." />
-      <label className="adm-field"><span>Days</span>
-        <input className="adm-input" type="number" value={days} onChange={(e) => setDays(e.target.value)} min={1} /></label>
-      <Err err={err} />
-      <Foot busy={busy} label="Grant Pro" onSave={() => run(() => adminSetPro(userId, 'grant', parseInt(days, 10) || 30))} />
+      <Head
+        title="Lottery package"
+        sub={`Current plan: ${quota.planName} · ${capText} per month · ${quota.usedThisMonth} used this month${quota.bonusRemaining > 0 ? ` · ${quota.bonusRemaining} bonus left` : ''}`}
+      />
+
+      {quota.activeSub && (
+        <div className="adm-statusline">
+          Active plan <b>{quota.activeSub.planName}</b> ({quota.activeSub.billingPeriod}) expires {fmtDay(quota.activeSub.expiresAt)} — in {daysLeft(quota.activeSub.expiresAt)} days.
+        </div>
+      )}
+
+      <div className="adm-actbar" style={{ margin: '0 0 .8rem' }}>
+        <button className="adm-actbtn" data-on={tab === 'bonus'} onClick={() => setTab('bonus')}
+          style={tab === 'bonus' ? { borderColor: 'var(--gr)', color: 'var(--gr)', fontWeight: 700 } : undefined}>
+          Extra lotteries
+        </button>
+        <button className="adm-actbtn" data-on={tab === 'plan'} onClick={() => setTab('plan')}
+          style={tab === 'plan' ? { borderColor: 'var(--gr)', color: 'var(--gr)', fontWeight: 700 } : undefined}>
+          Gift a plan
+        </button>
+      </div>
+
+      {tab === 'bonus' ? (
+        <>
+          <p className="adm-statusline" style={{ marginTop: 0 }}>
+            A one-off top-up on top of their plan. Spent only once their monthly {capText === 'unlimited' ? 'allowance' : `${capText}`} runs out,
+            so it is never quietly absorbed by quota they already had. Does not renew.
+          </p>
+          <label className="adm-field"><span>Extra lotteries</span>
+            <input className="adm-input" type="number" min={1} max={10000} value={extra} onChange={(e) => setExtra(e.target.value)} /></label>
+          <label className="adm-field"><span>Usable within (days)</span>
+            <input className="adm-input" type="number" min={1} max={3650} value={bonusDays} onChange={(e) => setBonusDays(e.target.value)} /></label>
+          <label className="adm-field"><span>Note (optional — shown to the creator)</span>
+            <input className="adm-input" value={bonusNote} maxLength={140} onChange={(e) => setBonusNote(e.target.value)} /></label>
+          <Err err={err} />
+          <Foot
+            busy={busy || !bonusValid}
+            label={bonusValid ? `Gift ${extraNum} ${extraNum === 1 ? 'lottery' : 'lotteries'}` : 'Gift lotteries'}
+            onSave={() => run(() => adminGrantCreatorBonus(userId, extraNum, bonusDaysNum, bonusNote))}
+          />
+        </>
+      ) : (
+        <>
+          <p className="adm-statusline" style={{ marginTop: 0 }}>
+            Gives them a paid package free for a while — it raises their <b>monthly cap</b>, which re-grants every
+            calendar month until it expires. Replaces any plan they already have.
+          </p>
+          {giftable.length === 0 ? (
+            <div className="adm-err">No giftable plans in the catalog.</div>
+          ) : (
+            <>
+              <label className="adm-field"><span>Plan</span>
+                <select className="adm-input" value={planCode} onChange={(e) => setPlanCode(e.target.value)}>
+                  {giftable.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.name} — {p.monthlyCap == null ? 'unlimited' : `${p.monthlyCap}/month`}
+                    </option>
+                  ))}
+                </select></label>
+              <label className="adm-field"><span>Free for (days)</span>
+                <input className="adm-input" type="number" min={1} max={3650} value={planDays} onChange={(e) => setPlanDays(e.target.value)} /></label>
+              <Err err={err} />
+              <Foot
+                busy={busy || !planValid}
+                label="Gift plan"
+                onSave={() => run(() => adminGrantCreatorPlan(userId, planCode, planDaysNum))}
+              />
+            </>
+          )}
+        </>
+      )}
+
+      {/* live gifts — revoke reclaims only what is still unspent */}
+      {liveGrants.length > 0 && (
+        <>
+          <div className="adm-panel-h" style={{ marginTop: '1.2rem' }}><h3>Live gifts</h3></div>
+          <table className="adm-table">
+            <thead><tr><th>Gift</th><th>Used</th><th>Expires</th><th></th></tr></thead>
+            <tbody>
+              {liveGrants.map((g) => (
+                <tr key={g.id}>
+                  <td>
+                    {g.extra} {g.extra === 1 ? 'lottery' : 'lotteries'}
+                    <span className="muted"> · {g.source === 'welcome_bonus' ? 'welcome bonus' : g.grantedByName ? '@' + g.grantedByName : 'admin'}</span>
+                    {g.note && <div className="muted" style={{ fontSize: '.72rem' }}>{g.note}</div>}
+                  </td>
+                  <td className="num">{g.used}/{g.extra}</td>
+                  <td className="muted">{fmtDay(g.expiresAt)}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button className="adm-btn ghost" disabled={busy}
+                      onClick={() => run(() => adminRevokeCreatorBonus(userId, g.id), { keepOpen: true })}>
+                      Revoke {g.remaining}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </>
   )
 }

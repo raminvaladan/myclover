@@ -54,8 +54,8 @@ export default async function AdminDashboard() {
           sub={<><b>{usdt(k.prizesPendingUsdt)}</b> awaiting payout</>} />
         <Kpi label="Deposits" value={usdt(k.depositsUsdt)} unit={PLATFORM_NATIVE_SYMBOL} icon={IC.download}
           sub={<>withdrawn <b>{usdt(k.withdrawalsUsdt)}</b></>} />
-        <Kpi label="Pro subscribers" value={num(k.proActive)} icon={IC.gem} gold
-          sub="active subscriptions" />
+        <Kpi label="Creator plans" value={num(k.activeCreatorPlans)} icon={IC.gem} gold
+          sub={<>of <b>{num(k.usersByRole.creator)}</b> creators</>} />
       </section>
 
       {/* time-series */}

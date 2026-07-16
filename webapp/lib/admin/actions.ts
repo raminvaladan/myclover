@@ -93,10 +93,10 @@ export async function adminUploadAvatar(formData: FormData): Promise<ActionResul
   return { ok: true }
 }
 
-/* ───────────────── role / points / pro ───────────────── */
+/* ───────────────── role / points / creator packages ───────────────── */
 
-// users.role / users.points / users.pro — approvable, wired through the gate. Promotion to 'admin'
-// is blocked in the executor (it's owner-only, done from the Admin Access hub).
+// users.role / users.points / users.creator_grants — approvable, wired through the gate. Promotion to
+// 'admin' is blocked in the executor (it's owner-only, done from the Admin Access hub).
 
 export async function adminSetRole(userId: string, role: 'user' | 'creator' | 'admin'): Promise<ActionResult> {
   return gateAction('user.set_role', { userId, role })
@@ -106,8 +106,25 @@ export async function adminAdjustPoints(userId: string, delta: number, note?: st
   return gateAction('user.adjust_points', { userId, delta, note })
 }
 
-export async function adminSetPro(userId: string, action: 'grant' | 'revoke', days = 30): Promise<ActionResult> {
-  return gateAction('user.set_pro', { userId, action, days })
+/**
+ * Gift a creator a plan package free for `days` (raises their monthly cap, which resets each calendar
+ * month). Supersedes any active plan. Creator-only — enforced in the executor at execute time.
+ */
+export async function adminGrantCreatorPlan(userId: string, planCode: string, days: number, note?: string): Promise<ActionResult> {
+  return gateAction('user.grant_plan', { userId, planCode, days, note })
+}
+
+/**
+ * Gift a creator `extra` one-off bonus lotteries, usable within `days`. Spent only once their monthly
+ * cap is exhausted, so a gift is never silently absorbed by quota they already had.
+ */
+export async function adminGrantCreatorBonus(userId: string, extra: number, days: number, note?: string): Promise<ActionResult> {
+  return gateAction('user.grant_bonus', { userId, extra, days, note })
+}
+
+/** Take back the UNSPENT remainder of a bonus gift; already-hosted lotteries are unaffected. */
+export async function adminRevokeCreatorBonus(userId: string, grantId: string): Promise<ActionResult> {
+  return gateAction('user.revoke_bonus', { userId, grantId })
 }
 
 /* ───────────────── moderation / money controls ───────────────── */
@@ -215,7 +232,7 @@ export async function adminSetCommentDeleted(commentId: string, lotteryId: strin
 export async function adminBroadcast(
   titleRaw: string,
   bodyRaw: string,
-  audience: 'all' | 'active' | 'creators' | 'pro'
+  audience: 'all' | 'active' | 'creators' | 'plan'
 ): Promise<ActionResult> {
   return gateAction('broadcast.send', { title: titleRaw, body: bodyRaw, audience })
 }

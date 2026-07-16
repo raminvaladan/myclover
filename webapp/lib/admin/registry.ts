@@ -199,7 +199,7 @@ async function execLotterySetHidden(p: { lotteryId: string; hidden: boolean }, a
 /* ── broadcast (broadcast.send) ── recipients re-resolved at run time ── */
 
 async function execBroadcast(
-  p: { title: string; body: string; audience: 'all' | 'active' | 'creators' | 'pro' },
+  p: { title: string; body: string; audience: 'all' | 'active' | 'creators' | 'plan' },
   actorId: string,
 ): Promise<GateResult> {
   const title = (p.title || '').trim()
@@ -212,9 +212,10 @@ async function execBroadcast(
   const db = createAdminClient()
   let recips: { id: string }[] | null = null
   let qErr: { message: string } | null = null
-  if (p.audience === 'pro') {
-    const r = await db.from('profiles').select('id').gt('pro_expires_at', new Date().toISOString())
-    recips = r.data; qErr = r.error
+  if (p.audience === 'plan') {
+    const r = await db.from('creator_subscriptions').select('user_id')
+      .eq('status', 'active').gt('expires_at', new Date().toISOString())
+    recips = (r.data || []).map((s) => ({ id: s.user_id as string })); qErr = r.error
   } else {
     let q = db.from('users').select('id')
     if (p.audience === 'active') q = q.eq('status', 'active')
@@ -339,22 +340,48 @@ async function execSendPasswordReset(p: { userId: string }, actorId: string): Pr
   return { ok: true, link: data.properties?.action_link }
 }
 
-/* ── users.role ── promotion to 'admin' is BLOCKED here (owner-only, via the Admin Access hub) ── */
+/* ── users.role ── promotion to 'admin' is BLOCKED here (owner-only, via the Admin Access hub) ──
+   This is a REAL grant, not a label: 'creator' is what CreatorGuard checks before /create and what
+   SubscriptionService gates publishing on, so flipping it here genuinely unlocks (or removes)
+   lottery hosting. It also stamps provenance + fires the welcome promo, exactly like the three
+   self-serve paths (application approve / free invite / paid invite). */
 async function execSetRole(p: { userId: string; role: 'user' | 'creator' | 'admin' }, actorId: string): Promise<GateResult> {
   if (p.role === 'admin') return { ok: false, error: 'Promote to admin from Admin Access, not here' }
   if (p.role !== 'user' && p.role !== 'creator') return { ok: false, error: 'Invalid role' }
   if (p.userId === actorId) return { ok: false, error: 'You cannot change your own role' }
   const db = createAdminClient()
+
+  const { data: cur } = await db.from('users').select('role, creator_verified_at').eq('id', p.userId).single()
+  if (!cur) return { ok: false, error: 'User not found' }
+  if (cur.role === 'admin') return { ok: false, error: 'Change an admin’s role from Admin Access, not here' }
+
   const patch: Record<string, unknown> = { role: p.role }
   if (p.role === 'creator') {
-    const { data: cur } = await db.from('users').select('creator_verified_at').eq('id', p.userId).single()
-    if (cur && !cur.creator_verified_at) patch.creator_verified_at = new Date().toISOString()
+    // stamp WHEN and HOW they became a creator — creator_source drives the invite-eligibility
+    // ("established creator") window, and a manual grant used to leave it NULL like a pre-policy
+    // legacy row. Only stamp on the first grant, so a demote+repromote can't reset their seniority.
+    if (!cur.creator_verified_at) {
+      patch.creator_verified_at = new Date().toISOString()
+      patch.creator_source = 'admin'
+    }
   }
+
   const { error } = await db.from('users').update(patch).eq('id', p.userId)
   if (error) return { ok: false, error: error.message }
-  await audit(actorId, 'user.role_change', 'user', p.userId, { role: p.role })
+  await audit(actorId, 'user.role_change', 'user', p.userId, { role: p.role, from: cur.role })
+
+  // promo: bonus lotteries for a brand-new creator. Best-effort and self-guarding (no-op when the
+  // promo is off, they aren't a creator, or they already had one) — the role change is already done.
+  let welcomeBonus: unknown = null
+  if (p.role === 'creator') {
+    try {
+      const { data } = await db.rpc('grant_creator_welcome_bonus', { p_user_id: p.userId })
+      welcomeBonus = data
+    } catch { /* the role grant stands regardless */ }
+  }
+
   refreshUser(p.userId)
-  return { ok: true }
+  return { ok: true, data: { welcomeBonus } }
 }
 
 /* ── users.points ── re-read the balance at run time; the payload only ever carries the delta ── */
@@ -375,25 +402,137 @@ async function execAdjustPoints(p: { userId: string; delta: number; note?: strin
   return { ok: true }
 }
 
-/* ── users.pro ── */
-async function execSetPro(p: { userId: string; action: 'grant' | 'revoke'; days?: number }, actorId: string): Promise<GateResult> {
+/* ════════════════ users.creator_grants — gift lottery hosting capacity ════════════════
+   Replaces the old `users.pro` tool, which wrote to the parked legacy `subscriptions` table that
+   nothing reads — it painted a PRO pill on this page and granted precisely nothing.
+   Two real levers, both creator-only (a regular user has no hosting quota to raise; they need the
+   role first), both re-checking the target's role at EXECUTE time so an approval-queued grant can't
+   land on someone who has since been demoted:
+
+     grant_plan  — gift a creator_plans package free for N days (an active creator_subscriptions row,
+                   price_sun = 0). Raises the MONTHLY CAP, which resets every calendar month.
+     grant_bonus — a one-off pile of extra lotteries (creator_lottery_grants), spent only once the
+                   monthly cap is gone. This is the "+10 extra lotteries" lever.
+     revoke_bonus — take back an unspent gift. */
+
+/** Both grants are for hosting capacity, which only a creator can use. */
+async function assertCreator(db: ReturnType<typeof createAdminClient>, userId: string): Promise<string | null> {
+  const { data: u } = await db.from('users').select('role').eq('id', userId).maybeSingle()
+  if (!u) return 'User not found'
+  if (u.role !== 'creator' && u.role !== 'admin')
+    return 'Only creators can hold a lottery package — change their role to Creator first.'
+  return null
+}
+
+async function execGrantPlan(
+  p: { userId: string; planCode: string; days: number; note?: string },
+  actorId: string,
+): Promise<GateResult> {
   const db = createAdminClient()
-  if (p.action === 'grant') {
-    const d = Math.max(1, Math.min(3650, Math.round(p.days ?? 30)))
-    const expires = new Date(Date.now() + d * 86_400_000).toISOString()
-    const { error } = await db.from('subscriptions').insert({
-      user_id: p.userId, plan: 'pro', status: 'active',
-      started_at: new Date().toISOString(), expires_at: expires, price_usdt: 0,
-    })
-    if (error) return { ok: false, error: error.message }
-    await audit(actorId, 'user.pro_grant', 'user', p.userId, { days: d, expires })
-  } else if (p.action === 'revoke') {
-    const { error } = await db.from('subscriptions').update({ status: 'cancelled' }).eq('user_id', p.userId).eq('status', 'active')
-    if (error) return { ok: false, error: error.message }
-    await audit(actorId, 'user.pro_revoke', 'user', p.userId, {})
-  } else {
-    return { ok: false, error: 'Invalid action' }
-  }
+  const denied = await assertCreator(db, p.userId)
+  if (denied) return { ok: false, error: denied }
+
+  const days = Math.round(Number(p.days))
+  if (!Number.isInteger(days) || days < 1 || days > 3650) return { ok: false, error: 'Days must be a whole number between 1 and 3650' }
+
+  // re-read the plan at execute time — an approval-queued gift must use today's catalog, and
+  // is_purchasable is irrelevant for a gift (only is_active decides whether a plan still exists).
+  const { data: plan } = await db.from('creator_plans')
+    .select('code, name, monthly_lottery_cap, is_active').eq('code', (p.planCode || '').trim()).maybeSingle()
+  if (!plan) return { ok: false, error: 'Plan not found' }
+  if (!plan.is_active) return { ok: false, error: `The “${plan.name}” plan is hidden — activate it first.` }
+  if (plan.code === 'starter') return { ok: false, error: 'Starter is the free base tier every creator already has — gift a paid plan or bonus lotteries instead.' }
+
+  const now = new Date()
+  const expires = new Date(now.getTime() + days * 86_400_000).toISOString()
+
+  // One active plan per user (the partial unique index enforces it), and stacking two gifted plans
+  // has no meaning — the cap read takes the latest-expiring one. Supersede instead: cancel what's
+  // there, then insert. SubscriptionService reads status='active' AND expires_at > now().
+  const { error: cancelErr } = await db.from('creator_subscriptions')
+    .update({ status: 'cancelled', updated_at: now.toISOString() })
+    .eq('user_id', p.userId).eq('status', 'active')
+  if (cancelErr) return { ok: false, error: cancelErr.message }
+
+  const { error } = await db.from('creator_subscriptions').insert({
+    user_id: p.userId, plan_code: plan.code, status: 'active',
+    billing_period: days >= 365 ? 'yearly' : 'monthly',
+    price_sun: 0, // gifted — no on-chain payment, so no tx_id
+    started_at: now.toISOString(), expires_at: expires,
+  })
+  if (error) return { ok: false, error: error.message }
+
+  const capText = plan.monthly_lottery_cap == null ? 'unlimited lotteries' : `${plan.monthly_lottery_cap} lotteries`
+  await db.from('notifications').insert({
+    user_id: p.userId,
+    type: 'creator_plan_activated',
+    title: `🎁 You've been gifted the ${plan.name} plan`,
+    body: `You can now host ${capText} per month for the next ${days} days — on us.`,
+    data: { plan_code: plan.code, days, expires_at: expires, gifted: true },
+  })
+
+  await audit(actorId, 'user.creator_plan_gift', 'user', p.userId, {
+    planCode: plan.code, days, expires, note: p.note?.trim() || null,
+  })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+async function execGrantBonus(
+  p: { userId: string; extra: number; days: number; note?: string },
+  actorId: string,
+): Promise<GateResult> {
+  const db = createAdminClient()
+  const denied = await assertCreator(db, p.userId)
+  if (denied) return { ok: false, error: denied }
+
+  const extra = Math.round(Number(p.extra))
+  const days = Math.round(Number(p.days))
+  if (!Number.isInteger(extra) || extra < 1 || extra > 10_000) return { ok: false, error: 'Extra lotteries must be a whole number between 1 and 10,000' }
+  if (!Number.isInteger(days) || days < 1 || days > 3650) return { ok: false, error: 'Days must be a whole number between 1 and 3650' }
+
+  const expires = new Date(Date.now() + days * 86_400_000).toISOString()
+  const note = p.note?.trim() || null
+
+  const { data: row, error } = await db.from('creator_lottery_grants').insert({
+    user_id: p.userId, extra_lotteries: extra, source: 'admin_manual',
+    note, granted_by: actorId, expires_at: expires,
+  }).select('id').single()
+  if (error) return { ok: false, error: error.message }
+
+  await db.from('notifications').insert({
+    user_id: p.userId,
+    type: 'creator_bonus_granted',
+    title: `🎁 ${extra} extra ${extra === 1 ? 'lottery' : 'lotteries'} for you`,
+    body: note
+      ? `An admin added ${extra} bonus ${extra === 1 ? 'lottery' : 'lotteries'} on top of your monthly plan — use them within ${days} days. Note: ${note}`
+      : `An admin added ${extra} bonus ${extra === 1 ? 'lottery' : 'lotteries'} on top of your monthly plan — use them within ${days} days.`,
+    data: { grant_id: row.id, extra_lotteries: extra, expires_at: expires, source: 'admin_manual' },
+  })
+
+  await audit(actorId, 'user.creator_bonus_grant', 'user', p.userId, { grantId: row.id, extra, days, expires, note })
+  refreshUser(p.userId)
+  return { ok: true }
+}
+
+/** Take back a gift. Only the UNSPENT remainder goes — already-hosted lotteries stay hosted. */
+async function execRevokeBonus(p: { userId: string; grantId: string }, actorId: string): Promise<GateResult> {
+  const db = createAdminClient()
+  const { data: g } = await db.from('creator_lottery_grants')
+    .select('id, user_id, extra_lotteries, used_lotteries, revoked_at')
+    .eq('id', p.grantId).maybeSingle()
+  if (!g) return { ok: false, error: 'Grant not found' }
+  if (g.user_id !== p.userId) return { ok: false, error: 'That grant belongs to a different user' }
+  if (g.revoked_at) return { ok: false, error: 'That grant is already revoked' }
+
+  const { error } = await db.from('creator_lottery_grants')
+    .update({ revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('id', g.id).is('revoked_at', null)
+  if (error) return { ok: false, error: error.message }
+
+  await audit(actorId, 'user.creator_bonus_revoke', 'user', p.userId, {
+    grantId: g.id, reclaimed: Math.max(0, g.extra_lotteries - g.used_lotteries), used: g.used_lotteries,
+  })
   refreshUser(p.userId)
   return { ok: true }
 }
@@ -908,12 +1047,15 @@ async function execCreatorSavePlan(
   return { ok: true }
 }
 
+const CREATOR_CONFIG_KEYS = ['creator_intake', 'creator_invites', 'creator_application', 'creator_welcome_bonus'] as const
+type CreatorConfigKey = (typeof CREATOR_CONFIG_KEYS)[number]
+
 async function execCreatorSaveConfig(
-  p: { key: 'creator_intake' | 'creator_invites' | 'creator_application'; input: Record<string, unknown> },
+  p: { key: CreatorConfigKey; input: Record<string, unknown> },
   actorId: string,
 ): Promise<GateResult> {
   const key = p.key
-  if (key !== 'creator_intake' && key !== 'creator_invites' && key !== 'creator_application') return { ok: false, error: 'Unknown config' }
+  if (!CREATOR_CONFIG_KEYS.includes(key)) return { ok: false, error: 'Unknown config' }
   const input = p.input || {}
   const db = createAdminClient()
   const { data: cur } = await db.from('platform_settings').select('value').eq('key', key).maybeSingle()
@@ -948,6 +1090,15 @@ async function execCreatorSaveConfig(
       || setInt('established_min_lotteries', input.established_min_lotteries, 0, 100_000, 'established — min lotteries')
       || setNum('paid_platform_fee_percent', input.paid_platform_fee_percent, 0, 100, 'paid invite fee %')
       || setInt('invite_expiry_days', input.invite_expiry_days, 1, 365, 'invite expiry (days)')
+  } else if (key === 'creator_welcome_bonus') {
+    if (input.enabled !== undefined) {
+      if (typeof input.enabled !== 'boolean') return { ok: false, error: 'Enabled must be true or false' }
+      value.enabled = input.enabled
+    }
+    // Ranges mirror creator_lottery_grants' own CHECK constraints, so a saved value can never
+    // produce a grant the table would reject at insert time.
+    err = setInt('extra_lotteries', input.extra_lotteries, 1, 10_000, 'extra lotteries')
+      || setInt('window_days', input.window_days, 1, 3650, 'usable-within (days)')
   } else {
     err = setInt('code_ttl_days', input.code_ttl_days, 1, 365, 'code TTL (days)')
       || setInt('must_stay_posted_days', input.must_stay_posted_days, 0, 365, 'must-stay-posted (days)')
@@ -1318,12 +1469,24 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     execute: execAdjustPoints,
   },
 
-  /* ── users.pro ── */
-  'user.set_pro': {
-    capability: 'users.pro',
-    describe: (p) => `${p.action === 'grant' ? 'Grant' : 'Revoke'} Pro`,
+  /* ── users.creator_grants ── */
+  'user.grant_plan': {
+    capability: 'users.creator_grants',
+    describe: (p) => `Gift the “${p.planCode}” creator plan for ${p.days} days`,
     target: (p) => ({ type: 'user', id: p.userId }),
-    execute: execSetPro,
+    execute: execGrantPlan,
+  },
+  'user.grant_bonus': {
+    capability: 'users.creator_grants',
+    describe: (p) => `Gift ${p.extra} extra ${p.extra === 1 ? 'lottery' : 'lotteries'} for ${p.days} days`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execGrantBonus,
+  },
+  'user.revoke_bonus': {
+    capability: 'users.creator_grants',
+    describe: () => `Revoke a bonus-lottery gift`,
+    target: (p) => ({ type: 'user', id: p.userId }),
+    execute: execRevokeBonus,
   },
 
   /* ── users.moderate (allow/block only) ── */

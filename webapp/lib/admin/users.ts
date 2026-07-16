@@ -196,7 +196,6 @@ export interface UserDetail {
     depositsUsdt: number
     withdrawalsUsdt: number
   }
-  pro: { active: boolean; expiresAt: string | null } | null
   lotteries: { id: string; title: string; status: string; collectedUsdt: number; ticketPriceUsdt: number; ticketsSold: number; endsAt: string | null; timezone: string | null; createdAt: string }[]
   participations: { lotteryId: string; title: string; tickets: number; spentUsdt: number; status: string }[]
   wins: { id: string; lotteryId: string; title: string; place: number; prizeUsdt: number; paid: boolean; wonAt: string }[]
@@ -218,13 +217,15 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
   // Users hold one wallet PER network (multi-chain), so an unscoped .maybeSingle() throws "multiple
   // rows" and shows no wallet. Display the active-network wallet (unique per user+network).
   const net = await getActiveNetwork()
-  const [walletR, lotteriesR, ticketsR, winnersR, txR, subR, convR, auditR] = await Promise.all([
+  // NOTE: the legacy `subscriptions` table is deliberately NOT read here. It backed the old USDT
+  // "Pro" purchase, which Creator Access replaced; nothing grants quota from it any more. Creator
+  // plan + bonus quota is read by getUserCreatorQuota() in ./creator-grants.ts.
+  const [walletR, lotteriesR, ticketsR, winnersR, txR, convR, auditR] = await Promise.all([
     db.from('wallets').select('deposit_address, network').eq('user_id', id).eq('network', net.dbValue).eq('is_active', true).maybeSingle(),
     db.from('lotteries').select('id, title, status, total_collected, tickets_sold, ends_at, timezone, created_at, ticket_price').eq('creator_id', id).order('created_at', { ascending: false }),
     db.from('lottery_tickets').select('lottery_id, lottery:lotteries!lottery_tickets_lottery_id_fkey(title, ticket_price, status)').eq('user_id', id),
     db.from('lottery_winners').select('id, lottery_id, place, prize_amount, paid_at, tx_hash, won_at, lottery:lotteries!lottery_winners_lottery_id_fkey(title)').eq('user_id', id).order('won_at', { ascending: false }),
     db.from('transactions').select('id, type, status, amount, currency, tx_hash, created_at').eq('user_id', id).order('created_at', { ascending: false }).limit(60),
-    db.from('subscriptions').select('status, expires_at').eq('user_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('conversations').select('id, participant1, participant2, last_message, last_message_at, p1:users!conversations_participant1_fkey(id, username, display_name), p2:users!conversations_participant2_fkey(id, username, display_name)').or(`participant1.eq.${id},participant2.eq.${id}`).order('last_message_at', { ascending: false, nullsFirst: false }),
     db.from('audit_logs').select('id, action, created_at, metadata').eq('resource', 'user').eq('resource_id', id).order('created_at', { ascending: false }).limit(20),
   ])
@@ -286,9 +287,6 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
     }
   })
 
-  const sub = subR.data as { status: string; expires_at: string } | null
-  const proActive = !!sub && sub.status === 'active' && new Date(sub.expires_at) > new Date()
-
   return {
     user: {
       id: u.id, username: u.username, display_name: u.display_name, email: u.email, bio: u.bio,
@@ -306,7 +304,6 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
       participations: participations.length, ticketsBought, spentUsdt,
       wins: wins.length, totalWonUsdt, depositsUsdt, withdrawalsUsdt,
     },
-    pro: sub ? { active: proActive, expiresAt: sub.expires_at } : null,
     lotteries: lotteries.map((l) => ({
       id: l.id, title: l.title, status: l.status, collectedUsdt: toUnit(l.total_collected),
       ticketPriceUsdt: toUnit(l.ticket_price),

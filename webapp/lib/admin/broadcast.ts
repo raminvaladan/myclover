@@ -9,27 +9,34 @@ import { createAdminClient } from '@/lib/supabase/admin'
  * grouped back together with delivery / read counts.
  */
 
-export type Audience = 'all' | 'active' | 'creators' | 'pro'
+// `plan` replaced the old `pro` audience, which filtered on profiles.pro_expires_at — a column the
+// retired USDT Pro purchase used to stamp and nothing has written since, so it always resolved to
+// zero recipients. Creators on a live creator_subscriptions plan are the real equivalent.
+export type Audience = 'all' | 'active' | 'creators' | 'plan'
 
 export const AUDIENCE_LABEL: Record<Audience, string> = {
   all: 'All users',
   active: 'Active users',
   creators: 'Creators',
-  pro: 'Pro members',
+  plan: 'Creators on a plan',
 }
 
-export interface AudienceCounts { all: number; active: number; creators: number; pro: number }
+/** Labels for audiences that no longer exist, so old broadcasts still render a name. */
+const LEGACY_AUDIENCE_LABEL: Record<string, string> = { pro: 'Pro members (retired)' }
+
+export interface AudienceCounts { all: number; active: number; creators: number; plan: number }
 
 export async function getAudienceCounts(): Promise<AudienceCounts> {
   const db = createAdminClient()
   const head = { count: 'exact' as const, head: true }
-  const [all, active, creators, pro] = await Promise.all([
+  const [all, active, creators, planR] = await Promise.all([
     db.from('users').select('id', head),
     db.from('users').select('id', head).eq('status', 'active'),
     db.from('users').select('id', head).eq('role', 'creator'),
-    db.from('profiles').select('id', head).gt('pro_expires_at', new Date().toISOString()),
+    // one creator can only hold one live plan (partial unique index), so rows == people
+    db.from('creator_subscriptions').select('id', head).eq('status', 'active').gt('expires_at', new Date().toISOString()),
   ])
-  return { all: all.count || 0, active: active.count || 0, creators: creators.count || 0, pro: pro.count || 0 }
+  return { all: all.count || 0, active: active.count || 0, creators: creators.count || 0, plan: planR.count || 0 }
 }
 
 export interface BroadcastSummary {
@@ -56,7 +63,9 @@ export async function listBroadcasts(limit = 15): Promise<BroadcastSummary[]> {
     const id = n.data?.broadcast_id || n.created_at
     const g = groups.get(id) || {
       id, title: n.title, body: n.body,
-      audience: AUDIENCE_LABEL[(n.data?.audience as Audience)] || n.data?.audience || 'All users',
+      audience: AUDIENCE_LABEL[(n.data?.audience as Audience)]
+        || LEGACY_AUDIENCE_LABEL[n.data?.audience as string]
+        || n.data?.audience || 'All users',
       recipients: 0, read: 0, sentAt: n.created_at,
     }
     g.recipients += 1
