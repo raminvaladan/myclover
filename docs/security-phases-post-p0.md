@@ -14,6 +14,71 @@ P0-adjacent set: *"before you advertise — not before the mainnet test."* The o
 
 ---
 
+## Phase 0 — supply chain + response headers  ·  size **S**  ·  ~half a day
+
+Added 2026-07-16 after Ramin brought an **Aikido** scan (26 dependency CVEs, several "Critical"). I verified
+every one against the real build. **The scan's headline is inverted:** none of the 26 is reachable, and the
+only vulnerabilities our code actually calls are 3 that Aikido never reported.
+
+### What Aikido flagged — and what is actually true
+
+Verified with `go list -deps` (real build graph) and `govulncheck ./...` (symbol-level reachability, run **on
+the OVH box** — `vuln.go.dev` 403s from Iran, same geoblock as CoinGecko/Supabase).
+
+| Aikido finding | Rated | Reality |
+|---|---|---|
+| `x/crypto` CVE-2026-46595 (ssh auth bypass) | Critical | ❌ **Not reachable.** The only `ssh` package in the build is `ssh/terminal` — a TTY helper pulled in by `solana-go` → `streamingfast/logging`. The CVE is in the SSH **server auth-callback** path, which we never import. |
+| `x/net` CVE-2026-39821 (idna) | Critical | ❌ Not called. `idna` arrives via `http/httpguts`; the CVE needs a program doing **hostname privilege checks** through idna. We do none. |
+| `x/net` CVE-2026-33814 (HTTP/2 DoS) | High | ❌ Not called. Also: the wallet service binds **127.0.0.1 only**, behind nginx — not externally reachable. |
+| `x/net/html` XSS ×5 + DoS ×1 | Med/Low | ❌ `html` is pulled in by `gin` → `validator` → `mimetype` → `charset`, for **charset sniffing**. The CVEs require `html.Parse()` + `html.Render()` of untrusted input. We never render HTML. |
+| `bytedance/sonic` AIKIDO-2026-10714 | High | ❌ **Zero packages in the build.** gin only uses sonic behind a build tag we don't set. It is an unused `// indirect` line in go.mod. |
+| `btcsuite/btcd` CVE-2024-38365 / CVE-2024-34478 | High/Med | ❌ **`txscript` is not in the build.** These are Bitcoin **consensus** bugs (FindAndDelete, BIP68/112). We use only `btcec` (secp256k1), `base58`, `bech32`, `hdkeychain`, `chaincfg` — for TRON key derivation. We do not validate Bitcoin blocks. |
+| Secret leaked, `lottery-wallet/route.ts` (`…14d7`) | High | ✅ **Was real — now closed.** The literal was removed in `94c81c6` (the file imports `tronGridKey()` now), and the key itself was **rotated on the box 2026-07-16**. Only git history still holds the dead value. **Mark resolved in Aikido.** |
+| CSP header not set | Critical | ✅ **REAL — confirmed against the live site.** |
+| HSTS header missing | — | ✅ **REAL** — and it is worse than reported: `X-Frame-Options` and `X-Content-Type-Options` are missing too. `curl -sI https://myclover.win` returns **no security headers at all**. |
+
+> **The lesson worth keeping:** Aikido scans `go.mod`, so it reports the CVE's *inherent* severity, not *our
+> exposure*. A "Critical" on a package we compile but never call is not a critical. Always answer
+> "is it in the build, and do we call it?" before scheduling work.
+
+### What Aikido MISSED — and this is the part that matters
+
+- 🎯 **3 Go standard-library vulns our code genuinely calls** — `govulncheck` traced real call paths:
+  - `GO-2026-5856` — `crypto/tls`, Encrypted Client Hello privacy leak (fixed in **go1.26.5**)
+  - `GO-2026-5039` — `net/textproto`, unescaped arbitrary input in errors (fixed in go1.26.4)
+  - `GO-2026-5037` — `crypto/x509`, inefficient hostname parsing → DoS (fixed in go1.26.4)
+
+  The box runs **go1.26.3**. **Aikido cannot see these at all: the standard library isn't in `go.mod`.**
+  The scanner flagged 26 things we don't call and missed the 3 we do.
+- **`shadcn` is in `dependencies`, not `devDependencies`** (`webapp/package.json`), and is never imported — it
+  is a CLI (`npx shadcn add …`). It drags **`hono`** (a whole web framework, 9 advisories),
+  `@babel/core`, `js-yaml` and an MCP SDK into the **production** install. Moving it removes 5 of the 7
+  npm findings outright.
+- `form-data` (High, via `axios`) is **not exploitable** — the CVE needs attacker-controlled multipart field
+  names; our `FormData` hits are the browser's native class, not the npm package.
+- `postcss` / `@babel/core` / `js-yaml` are **build-time** only. (npm audit's "fix: downgrade next to 9.3.3"
+  is nonsense — ignore it.)
+- ✅ **.NET is clean**: `dotnet list package --vulnerable --include-transitive` reports nothing across all
+  four projects.
+
+### The work
+
+1. **Security headers on nginx** (~1h, real, highest value here). CSP, HSTS (with `preload` only once you're
+   sure), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`. ⚠️ CSP on a Next.js
+   app needs care — inline styles/scripts and the nonce story will break things if rushed; stage it with
+   `Content-Security-Policy-Report-Only` first. ⚠️ The nginx config is **server-only, not in the repo** — see
+   [[production-server-launch]]; consider versioning it while in there.
+2. **Bump the Go toolchain to ≥ 1.26.5 and rebuild** (~30m). This is the *only* change that closes a
+   vulnerability we actually call. Nothing in the code changes.
+3. **Bump `golang.org/x/net` 0.49.0 → 0.55.0 and `golang.org/x/crypto` 0.47.0 → 0.52.0** (~30m). Not because
+   they're reachable — they aren't — but they're one-line bumps, they keep the scanner quiet, and
+   reachability is not a permanent property (activating Solana/EVM changes the graph).
+4. **Move `shadcn` to `devDependencies`** (~15m), then re-run `npm audit --omit=dev`.
+5. **Mark the Aikido secret finding resolved** — code clean since `94c81c6`, value rotated 2026-07-16.
+6. Re-run `govulncheck ./...` **on the box** afterwards to confirm zero reachable.
+
+---
+
 ## Phase 1 — `#20`: bound *when*, not just *what*  ·  size **S**  ·  ~half a day
 
 **Do this first.** It is the cheapest item on the list and the only open finding that silently breaks the
@@ -118,10 +183,21 @@ Mostly infrastructure, but the code half is ours.
 
 ## Suggested order, and why
 
-1. **Phase 1 (#20)** — half a day, and it defends the provably-fair claim. Cheapest real win on the board.
-2. **Phase 2 (deposits)** — the only open item that hurts a real user on an ordinary day.
-3. **Phase 3 (withdraw + `:3001`)** — closes the last HIGH and the unauthenticated OOM.
-4. **Phase 4 (signer)** — before EVM/Solana wake up.
-5. **Phase 5 (P1)** — the architectural goal; start once the platform is quiet.
+1. **Phase 0 (headers + Go bump)** — half a day of mostly config. Contains the only vulnerabilities our code
+   actually calls, plus the missing security headers, and it clears the whole Aikido board.
+2. **Phase 1 (#20)** — half a day, and it defends the provably-fair claim. Cheapest real code win.
+3. **Phase 2 (deposits)** — the only open item that hurts a real user on an ordinary day.
+4. **Phase 3 (withdraw + `:3001`)** — closes the last HIGH and the unauthenticated OOM.
+5. **Phase 4 (signer)** — before EVM/Solana wake up.
+6. **Phase 5 (P1)** — the architectural goal; start once the platform is quiet.
 
-Phases 1–4 are independent of each other and of the mainnet test. Phase 5 wants a quiet platform.
+Phases 0–4 are independent of each other and of the mainnet test. Phase 5 wants a quiet platform.
+
+**How to triage the next scanner report** (this cost real time, so it is written down):
+```bash
+go list -deps ./... | grep <pkg>          # is the vulnerable PACKAGE (not module) even in the build?
+go mod why <pkg>                          # what drags it in?
+govulncheck ./...                         # symbol-level: do we CALL it?  ⚠️ run on the OVH box — vuln.go.dev 403s from Iran
+dotnet list package --vulnerable --include-transitive
+npm audit --omit=dev                      # then `npm ls <pkg>` — a CLI in `dependencies` poisons the prod tree
+```
