@@ -117,6 +117,9 @@ steered, but only the chain can attest the *input* set was honest.
 - One wallet per user per network, plus a dedicated wallet per lottery
 - Deposits, balances, and withdrawals verified directly against the chain
 - Treasury exit is **sweep‑only**, to a pre‑registered cold address
+- Keys are derived on demand from a mnemonic encrypted at rest, never stored. Before signing, the
+  service re‑derives the key and checks it actually controls that wallet's recorded address, so a
+  drifted derivation input **fails closed** instead of paying out from an address nobody owns
 
 ### Accounts & auth
 - Email + password, **Sign in with Google**, and email confirmation on signup

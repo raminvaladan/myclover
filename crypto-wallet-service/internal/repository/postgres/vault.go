@@ -24,5 +24,11 @@ func LoadVaultSecret(ctx context.Context, db *sql.DB, name string) (string, erro
 	if err != nil {
 		return "", fmt.Errorf("read vault secret %q: %w", name, err)
 	}
+	// A present-but-empty secret is never legitimate for the values read through
+	// here — an encryption key or a derivation passphrase. Returning it with a nil
+	// error would let an empty string quietly stand in for the real secret.
+	if secret == "" {
+		return "", fmt.Errorf("vault secret %q is empty", name)
+	}
 	return secret, nil
 }

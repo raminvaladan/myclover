@@ -262,9 +262,24 @@ func (s *WalletService) GetPrivateKey(ctx context.Context, walletID string, inde
 		return "", fmt.Errorf("decrypt mnemonic: %w", err)
 	}
 	seed := tron.MnemonicToSeed(mnemonic, s.cfg.Security.MnemonicPassphrase)
-	_, privKeyHex, err := tron.DeriveAddress(seed, index)
+	addr, privKeyHex, err := tron.DeriveAddress(seed, index)
 	if err != nil {
 		return "", fmt.Errorf("derive key: %w", err)
+	}
+	// The derived key must actually control this wallet's recorded address. Callers
+	// sign with the wallet's own hd_index, so a mismatch at that index means the
+	// derivation inputs drifted — a changed BIP39 passphrase being the realistic
+	// cause — and the key belongs to some unrelated address. Signing with it would
+	// broadcast a transfer from an address holding nothing, so fail loudly here
+	// rather than hand back a plausible, wrong key.
+	if index == uint32(wallet.HDIndex) && addr != wallet.MasterPublicKey {
+		s.logger.Error("derived address does not match the wallet's stored address — refusing to sign",
+			zap.String("wallet_id", walletID),
+			zap.String("stored_address", wallet.MasterPublicKey),
+			zap.String("derived_address", addr),
+			zap.Int("hd_index", wallet.HDIndex),
+		)
+		return "", fmt.Errorf("derived address does not match wallet %s — refusing to sign (check the mnemonic passphrase)", walletID)
 	}
 	return privKeyHex, nil
 }

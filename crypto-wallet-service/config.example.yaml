@@ -38,10 +38,18 @@ jwt:
 # source: "vault" → load `key` and `mnemonic_passphrase` from Supabase Vault at
 #   startup (secrets: wallet_encryption_key / wallet_mnemonic_passphrase) so they
 #   never sit in this file. Leave empty to read them from here.
+#   In vault mode BOTH secrets must be present and non-empty in Vault — the service
+#   exits rather than falling back to the values below.
+#
+# ⚠️ mnemonic_passphrase is NOT just a secret at rest: it is an input to address
+#    derivation. Emptying or changing it derives a DIFFERENT, valid-looking address
+#    for every wallet — deposits would land on addresses nobody can sign for. Set it
+#    once, back it up offline, and never change it while live wallets exist.
+#    The service refuses to start if it is empty.
 encryption:
   source: ""                                   # set to "vault" to use Supabase Vault
   key: "<32_BYTE_RANDOM_KEY>"                  # ignored when source=vault
-  mnemonic_passphrase: "<MNEMONIC_PASSPHRASE>"
+  mnemonic_passphrase: "<MNEMONIC_PASSPHRASE>" # required; never change once wallets exist
 
 # TRON / TronGrid
 tron:

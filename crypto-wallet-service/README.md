@@ -81,17 +81,28 @@ go run ./cmd/server/
 
 ### Encryption key storage
 
-The wallet encryption key (`encryption.key`) and optional BIP39 passphrase can be
-kept out of `config.yaml` and loaded from **Supabase Vault** at startup:
+The wallet encryption key (`encryption.key`) and the BIP39 passphrase
+(`encryption.mnemonic_passphrase`) can be kept out of `config.yaml` and loaded from
+**Supabase Vault** at startup:
 
 - Set `encryption.source: vault` in `config.yaml`.
-- Store the values in Vault as secrets named `wallet_encryption_key` and
-  (optionally) `wallet_mnemonic_passphrase`.
+- Store both values in Vault as secrets named `wallet_encryption_key` and
+  `wallet_mnemonic_passphrase`.
 
-The key value is identical either way, so switching the source needs **no wallet
-re-encryption**. The service refuses to start if no encryption key is available.
-Keep a secure offline backup of the key — if it is lost, existing wallets cannot
-be decrypted.
+The values are identical either way, so switching the source needs **no wallet
+re-encryption**. In `vault` mode Vault is the source of truth: if either secret is
+missing, empty, or unreadable the service **exits** rather than falling back to
+`config.yaml`, because running on a different value is worse than not running.
+
+Keep a secure offline backup of **both**. They fail in different ways:
+
+- **`encryption.key`** decrypts the stored mnemonics. Lose it and existing wallets
+  cannot be decrypted at all — a loud, obvious failure.
+- **`mnemonic_passphrase`** feeds seed derivation (`bip39.NewSeed(mnemonic, pass)`).
+  Change it and every wallet derives a *different, perfectly valid* address — a
+  silent failure. The service therefore refuses to start with an empty passphrase,
+  and `GetPrivateKey` re-checks that the key it derived actually controls the
+  wallet's stored `deposit_address` before any signing.
 
 ## Project Rules
 

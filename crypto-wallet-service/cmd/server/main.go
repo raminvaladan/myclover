@@ -54,10 +54,12 @@ func main() {
 	}
 
 	// ── Encryption keys from Supabase Vault ───────────────────────────────────
-	// When encryption.source=vault, the wallet encryption key (and optional BIP39
-	// passphrase) live in Supabase Vault instead of config.yaml, so they never sit
+	// When encryption.source=vault, the wallet encryption key and the BIP39
+	// passphrase live in Supabase Vault instead of config.yaml, so they never sit
 	// in a plaintext file on the server. The key VALUE is unchanged — this only
-	// moves where it is stored, so no wallet re-encryption is needed.
+	// moves where it is stored, so no wallet re-encryption is needed. Both secrets
+	// are required in this mode: Vault is the source of truth, so a missing one is
+	// a misconfiguration, never a cue to fall back to whatever config.yaml holds.
 	if cfg.Security.Source == "vault" {
 		if db == nil {
 			logger.Fatal("encryption.source=vault but database not connected — cannot load keys")
@@ -69,19 +71,30 @@ func main() {
 			logger.Fatal("failed to load wallet_encryption_key from Vault", zap.Error(kerr))
 		}
 		cfg.Security.EncryptionKey = encKey
-		if pass, perr := postgres.LoadVaultSecret(vctx, db, "wallet_mnemonic_passphrase"); perr == nil {
-			cfg.Security.MnemonicPassphrase = pass
-		} else {
-			logger.Warn("wallet_mnemonic_passphrase not in Vault — keeping config value", zap.Error(perr))
+		pass, perr := postgres.LoadVaultSecret(vctx, db, "wallet_mnemonic_passphrase")
+		if perr != nil {
+			vcancel()
+			logger.Fatal("failed to load wallet_mnemonic_passphrase from Vault", zap.Error(perr))
 		}
+		cfg.Security.MnemonicPassphrase = pass
 		vcancel()
-		logger.Info("encryption key loaded from Supabase Vault")
+		logger.Info("encryption key and mnemonic passphrase loaded from Supabase Vault")
 	}
 
 	// Refuse to run without an encryption key: encrypting with an empty key would
 	// produce predictable ciphertext, and existing wallets could not be decrypted.
 	if cfg.Security.EncryptionKey == "" {
 		logger.Fatal("encryption key is empty — refusing to start")
+	}
+
+	// The BIP39 passphrase gets the same guard, for a sharper reason: it is an input
+	// to seed derivation, not just a secret at rest. bip39.NewSeed(mnemonic, "")
+	// yields a different — and perfectly valid-looking — address set, so starting
+	// with an empty passphrase would hand out deposit addresses whose keys can never
+	// be re-derived once the real value is restored, stranding every coin sent there.
+	// An empty value is therefore always a config bug, never an intended setup.
+	if cfg.Security.MnemonicPassphrase == "" {
+		logger.Fatal("mnemonic passphrase is empty — refusing to start")
 	}
 
 	// ── Notification Service ──────────────────────────────────────────────────
