@@ -213,7 +213,10 @@ steered, but only the chain can attest the *input* set was honest.
   buy‑ticket (10). Buckets are **per‑process**, which is only correct because the API runs fork ×1 —
   scaling it out requires backing them with Garnet via `Clover:RedisUrl`.
 - **Security** — Row‑Level Security on every table; admin routes are guarded server‑side and
-  service‑role access is strictly server‑only.
+  service‑role access is strictly server‑only. RLS scopes *rows*, never *columns*, so the money tables
+  (`users`, `wallets`, `lotteries`, `transactions`, `withdrawal_requests`) additionally grant the
+  browser roles **no write privilege at all** — every write goes through a server route, the API, or
+  the wallet service. `wallets.encrypted_seed` is not readable by any client role.
 
 ### Chain support
 

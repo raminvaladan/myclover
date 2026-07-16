@@ -574,6 +574,14 @@ public sealed class LotteryWriteService(
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Ownership gate for callers outside this service, with the same 403 semantics as publish/cancel.
+    /// The CreatorGuard only proves the caller is <i>a</i> creator — it says nothing about <i>this</i>
+    /// lottery — so any action that mutates someone's lottery needs this on top of it.
+    /// </summary>
+    public async Task AssertOwnsLotteryAsync(string creatorId, string lotteryId, CancellationToken ct = default)
+        => await AssertOwnerAsync(creatorId, lotteryId, ct);
+
     // assertOwner: the lottery must exist AND belong to the creator, else 403 (NestJS: .single() error
     // → data null → ForbiddenException). Bad uuid → 403 too. Returns the full row JSON + the fields
     // publish/cancel need. status is cast to text so Npgsql returns the enum label.

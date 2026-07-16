@@ -180,13 +180,18 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     }
 
     // POST /lottery/creator/:id/draw (200) — creator triggers the draw (JWT + CreatorGuard; runs the
-    // idempotent DrawService synchronously, exactly like NestJS creatorDraw — note NestJS does NOT
-    // assert ownership here, only the CreatorGuard).
+    // idempotent DrawService synchronously, exactly like NestJS creatorDraw).
     [HttpPost("creator/{id}/draw")]
     public async Task<IActionResult> CreatorDraw(string id, CancellationToken ct)
     {
         var uid = User.RequireUserId();
         await lottery.EnsureCreatorAsync(uid, User.Role(), ct);
+        // EnsureCreatorAsync only proves the caller is *a* creator, so it must not stand alone here:
+        // sealing is irreversible, and without an ownership check one POST per id let any creator seal
+        // every other creator's lottery — force-drawing target-based ones on a fraction of their pool and
+        // destroying their buyers' refund right. NestJS omitted this too; the omission came across in the
+        // port and is corrected here rather than preserved for parity.
+        await write.AssertOwnsLotteryAsync(uid, id, ct);
         // Provably-fair "Live Glass Draw": a manual draw SEALS the lottery and starts the live countdown
         // (freeze participants + publish the commitment + pick the beacon block); the reveal fires
         // automatically when the countdown elapses. Idempotent + atomic. CancellationToken.None so a client
