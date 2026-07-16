@@ -136,9 +136,6 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
 // gated on Throttle.Enabled below (UseRateLimiter).
 builder.Services.AddCloverRateLimiting(clover);
 
-// ── YARP strangler: un-migrated /api/v1/* → live NestJS backend ──────────────
-builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
-
 var app = builder.Build();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -155,10 +152,10 @@ app.UseAuthorization();
 // Liveness probe (not under /api/v1; mirrors the Go service /health).
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "clover-api" })).AllowAnonymous();
 
-// Migrated controllers (specific routes win over the YARP catch-all).
+// Every /api/v1/* route is served from here. The NestJS migration is complete, so the YARP
+// strangler that used to forward un-migrated routes to it is gone. An unknown route now falls to
+// the FallbackPolicy above (401 anonymous, 404 authenticated) instead of being proxied to a port
+// nothing has listened on since the NestJS backend was deleted — which returned a 502.
 app.MapControllers();
-
-// Everything else under /api/v1/* is proxied to NestJS; upstream enforces its own auth.
-app.MapReverseProxy().AllowAnonymous();
 
 app.Run();

@@ -1,20 +1,35 @@
+# ═══════════════════════════════════════════════════════════════════════════
+#   MY CLOVER — دستورهای روزمره (local dev host)
+#   توپولوژی واقعی: ۶ پروسه · API روی :5080 (.NET) · وب روی :3001
+#   ⚠️ backend/ (NestJS) حذف شده — تنها بک‌اند backend-dotnet/ است.
+# ═══════════════════════════════════════════════════════════════════════════
+
 # ▶️ استارت کامل (بار اول، یا بعد از pm2 kill):
 cd C:\Ramin\prj\lottery-app
 pm2 start ecosystem.config.js
 
 # ▶️ بعد از ریبوت ویندوز:
-pm2 resurrect          # کل ۹ پروسه برمی‌گرده (ذخیره شده با pm2 save)
+pm2 resurrect          # هر ۶ پروسه برمی‌گرده (ذخیره‌شده با pm2 save)
+# AUTOSTART: بعد از لاگین ویندوز خودکار بالا میاد
+#   (HKCU Run → wscript C:\Users\RAMIN\.pm2\pm2-resurrect.vbs → pm2 resurrect)
+# ⚠️ بعد از هر تغییرِ توپولوژی حتماً `pm2 save` بزن وگرنه resurrect قدیمی می‌مونه.
 
 ----------------------------------------------------------
-# بک‌اند:
-cd backend ; npm run build
-pm2 reload clover-api ; pm2 restart clover-worker
+# 🔁 دیپلویِ یک بیلد جدید
 
-# وب:
-cd webapp ; npx next build
-pm2 reload clover-web
+# API + Worker (.NET):
+cd C:\Ramin\prj\lottery-app\backend-dotnet ; dotnet build Clover.slnx -c Debug
+pm2 restart clover-api clover-worker
+# ⚠️ clover-api روی fork است (نه cluster) — پس reload = restart، داون‌تایمِ کوتاه دارد.
+# ⚠️ اگر build سرِ کپیِ Clover.Core.dll خطا داد یعنی پروسهٔ درحال‌اجرا فایل را قفل کرده:
+#    یا اول `pm2 stop clover-api clover-worker` بعد build، یا با `-o <scratch>` بیلد کن.
 
-# سرویس Go (بعد از go build):
+# وب (Next.js):
+cd C:\Ramin\prj\lottery-app\webapp ; npx next build
+pm2 reload clover-web       # cluster ×2 → zero-downtime واقعی
+
+# سرویس Go:
+cd C:\Ramin\prj\lottery-app\crypto-wallet-service ; go build -o wallet_service.exe ./cmd/server
 pm2 restart clover-wallet
 ------------------------------------------------------------
 pm2 ls          # وضعیت همه
@@ -22,9 +37,13 @@ pm2 logs        # لاگ زنده (یا pm2 logs clover-api)
 pm2 stop all    # خاموش‌کردن همه
 -------------------------------------------------------------
 
-
-
-
+# 🧪 چک‌های قبل از کامیت
+cd C:\Ramin\prj\lottery-app\webapp
+npx tsc --noEmit          # تایپ‌ها
+npm run i18n:check        # هم‌ترازیِ کلیدها — ۲۲ زبان
+npx next build            # گیتِ واقعی (Next 16 موقعِ build اسلینت نمی‌زند)
+cd C:\Ramin\prj\lottery-app\backend-dotnet
+dotnet test Clover.slnx   # xUnit — contract + موتورِ دراو
 
 
 ══════════════════════════════════════
@@ -35,103 +54,100 @@ pm2 stop all    # خاموش‌کردن همه
 cd C:\Ramin\prj\lottery-app\crypto-wallet-service
 go build -o wallet_service.exe ./cmd/server
 
-# 2. Backend (NestJS)
-dotnet build C:\Ramin\prj\lottery-app\backend-dotnet\src\Clover.Api\Clover.Api.csproj -c Debug
+# 2. API + Worker (ASP.NET Core · .NET 10)
+cd C:\Ramin\prj\lottery-app\backend-dotnet
+dotnet build Clover.slnx -c Debug          # کلِ سلوشن (Api + Core + Worker + tests)
 
 # 3. Webapp (Next.js)
 cd C:\Ramin\prj\lottery-app\webapp
-npm run build
+npx next build
 
 ══════════════════════════════════════
-  RUN COMMANDS
+  RUN COMMANDS (dev — بدون PM2)
 ══════════════════════════════════════
 
-# Wallet Service
+# Wallet Service (:8080)
 cd C:\Ramin\prj\lottery-app\crypto-wallet-service
 .\wallet_service.exe
 
-# Backend (dev)
-cd C:\Ramin\prj\lottery-app\backend
-npm run start:dev
+# API (:5080)
+cd C:\Ramin\prj\lottery-app\backend-dotnet
+$env:ASPNETCORE_ENVIRONMENT="Development"; dotnet run --no-launch-profile --project src\Clover.Api
 
-# Backend (prod) — PM2 topology: 4× clustered API on :3000 + 1× worker (queue+schedulers)
-# + clover-wallet (Go, :8080) + clover-redis (Garnet, 127.0.0.1:6379 — rate-limit + cache L2)
-cd C:\Ramin\prj\lottery-app
-pm2 start ecosystem.config.js     # first time (or after `pm2 kill` / reboot: pm2 resurrect)
-# AUTOSTART: after Windows logon the whole topology auto-resurrects (HKCU Run →
-#   wscript C:\Users\RAMIN\.pm2\pm2-resurrect.vbs → pm2 resurrect). After changing
-#   the topology always run `pm2 save` so the resurrect dump stays current.
-pm2 reload clover-api             # deploy a NEW BUILD with zero downtime
-pm2 restart clover-worker         # restart worker after a new build
-pm2 ls                            # status   |   pm2 logs = tail logs
-# (old single-process way still works for quick tests: npm run start:prod)
-# Redis layer = Microsoft Garnet at .runtime\garnet (needs .NET 10 runtime, installed).
-# REDIS_URL in backend\.env + webapp\.env.local — remove it to fall back to per-process.
+# Worker — ⚠️ متغیرش فرق دارد: DOTNET_ENVIRONMENT، نه ASPNETCORE_
+cd C:\Ramin\prj\lottery-app\backend-dotnet
+$env:DOTNET_ENVIRONMENT="Development"; dotnet run --no-launch-profile --project src\Clover.Worker
 
-# Webapp (prod) — PM2: 2× clustered Next.js on :3001
-cd C:\Ramin\prj\lottery-app
-pm2 start ecosystem.config.js     # first time (brings web up too)
-pm2 reload clover-web             # deploy a NEW `npx next build` with zero downtime
-# (old single-process way still works: cd webapp ; npx next start -p 3001)
+# Webapp (:3001)
+cd C:\Ramin\prj\lottery-app\webapp
+npm run dev
+# ⚠️ :3001 در پروداکشنِ لوکال `next start` را سرو می‌کند — تغییرِ سورس تا `next build` نزنی دیده نمی‌شود.
+
+══════════════════════════════════════
+  توپولوژیِ PM2 (ecosystem.config.js) — ۶ پروسه
+══════════════════════════════════════
+#   clover-api     → Clover.Api.dll     (.NET 10, Kestrel)  fork ×1  :5080
+#   clover-worker  → Clover.Worker.dll  (صفِ pgmq + زمان‌بندها) fork ×1
+#   clover-web     → next start          cluster ×2 (WEB_INSTANCES)  :3001
+#   clover-wallet  → wallet_service.exe  (Go, کلیدهای کاستودیال)  fork ×1  :8080
+#   clover-redis   → GarnetServer.exe    (Redis-compatible)  fork ×1  127.0.0.1:6379
+#
+# ⚠️ api و worker و wallet عمداً تک‌نسخه‌اند:
+#     worker = تنها مصرف‌کنندهٔ صف · api = مانیتورِ heartbeat + سطلِ ریت‌لیمیتِ per-process
+#     wallet = تنها نگه‌دارندهٔ کلیدِ خصوصی — هرگز اسکیلش نکن.
+# Garnet = لایهٔ Redis در .runtime\garnet (نیازمندِ رانتایمِ .NET 10، نصب است).
 
 ══════════════════════════════════════
   MOBILE APP (Expo) — apps/mobile
 ══════════════════════════════════════
 
-# A) Same Wi-Fi (LAN) — simplest. API auto-detects <host>:3000.
+# A) همان Wi-Fi (LAN) — ساده‌ترین
 cd C:\Ramin\prj\lottery-app\apps\mobile
 npm start
-# → scan the QR with Expo Go (phone + PC on the SAME Wi-Fi).
+# → QR را با Expo Go اسکن کن (گوشی و PC روی یک Wi-Fi).
 
-# B) TUNNEL — Expo Go from ANY network (no same-Wi-Fi needed)
+# B) TUNNEL — Expo Go از هر شبکه‌ای
 cd C:\Ramin\prj\lottery-app\apps\mobile
 npx expo start --tunnel
-# → scan the QR with Expo Go from anywhere (@expo/ngrok already installed).
-# Works WITHOUT the backend (data straight from Supabase cloud):
-#   login/register, dashboard Points & Total Won, profile, notifications (realtime).
-# Needs the backend: live lottery list, wallet (balance/QR), buy ticket, create.
+# بدونِ بک‌اند هم کار می‌کند (داده مستقیم از Supabase):
+#   لاگین/ثبت‌نام، Points و Total Won داشبورد، پروفایل، نوتیفیکیشن (realtime).
+# نیازمندِ بک‌اند: لیستِ زندهٔ لاتاری، کیف‌پول (موجودی/QR)، خریدِ بلیت، ساخت.
 
-# C) FULL data on your phone — pick ONE path:
+# C) دادهٔ کامل روی گوشی:
+#   ── بهترین: گوشی روی همان Wi-Fi → اصلاً tunnel لازم نیست ──
+#     1) API:     cd backend-dotnet ; $env:ASPNETCORE_ENVIRONMENT="Development"; dotnet run --project src\Clover.Api
+#     2) Wallet:  cd crypto-wallet-service ; .\wallet_service.exe
+#     3) App:     cd apps\mobile ; npm start
+#     اگر داده نیامد: Node.js/dotnet را روی پورتِ 5080 از فایروالِ ویندوز اجازه بده.
 #
-#   ── BEST: phone on the SAME Wi-Fi as the PC → NO tunnel needed at all ──
-#     1) Backend:  cd C:\Ramin\prj\lottery-app\backend ; npm run start:dev
-#     2) Wallet:   cd C:\Ramin\prj\lottery-app\crypto-wallet-service ; .\wallet_service.exe
-#     3) App:      cd C:\Ramin\prj\lottery-app\apps\mobile ; npm start
-#        (app auto-detects http://<PC-LAN-IP>:3000)
-#     If data still won't load: allow Node.js through Windows Firewall on port 3000.
-#
-#   ── Phone on a DIFFERENT network → expose the backend too ──
-#     1) Backend + Wallet running (as above)
-#     2) Tunnel the backend. ngrok now needs a FREE authtoken (one-time):
-#          sign up:  https://dashboard.ngrok.com/signup
-#          token:    https://dashboard.ngrok.com/get-started/your-authtoken
-#          set it:   npx ngrok config add-authtoken <YOUR_TOKEN>
-#          run:      npx ngrok http 3000
-#        No-account alternative:  npx localtunnel --port 3000   (gives https://xxx.loca.lt)
-#     3) Put the https URL into apps\mobile\.env :
-#          EXPO_PUBLIC_API_URL=https://xxxx.ngrok-free.app
-#     4) App:  cd C:\Ramin\prj\lottery-app\apps\mobile ; npx expo start --tunnel
-#        (restart Metro after editing .env so the new URL is picked up)
+#   ── گوشی روی شبکهٔ دیگر → بک‌اند را هم expose کن ──
+#     ngrok نیاز به authtoken رایگان دارد (یک‌بار):
+#        https://dashboard.ngrok.com/get-started/your-authtoken
+#        npx ngrok config add-authtoken <YOUR_TOKEN>
+#        npx ngrok http 5080
+#     جایگزینِ بدون‌حساب:  npx localtunnel --port 5080
+#     سپس در apps\mobile\.env :  EXPO_PUBLIC_API_URL=https://xxxx.ngrok-free.app
+#     (بعد از ویرایشِ .env، Metro را ری‌استارت کن)
 
-# ── NOTE on the Wallet Service ───────────────────────────────────────────────
-# The Go wallet service (:8080) does NOT need a tunnel. It is only called by the
-# backend over localhost. The phone never talks to it directly. So:
-#   • LAN mode  → run wallet service locally (no tunnel).
-#   • Tunnel    → run wallet service locally; only the BACKEND needs exposing.
+# ── نکته دربارهٔ Wallet Service ──────────────────────────────────────────────
+# سرویسِ Go (:8080) tunnel نمی‌خواهد — فقط API از روی localhost صدایش می‌زند.
+# گوشی هیچ‌وقت مستقیم با آن حرف نمی‌زند. فقط API باید expose شود.
 
-# Verify (no device needed):
+# Verify (بدون دستگاه):
 cd C:\Ramin\prj\lottery-app\apps\mobile
 npx tsc --noEmit
 npx expo export -p android
 
-
+# اگر Metro روی LAN باز نشد:
 cd C:\Ramin\prj\lottery-app\apps\mobile
 $env:REACT_NATIVE_PACKAGER_HOSTNAME = "192.168.0.103"
 npm start
 
-اگر باز نشد اینو باید بزنم 
-New-NetFirewallRule -DisplayName "Backend 3000" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow
+# و اگر باز هم نشد، فایروال:
+New-NetFirewallRule -DisplayName "Clover API 5080" -Direction Inbound -LocalPort 5080 -Protocol TCP -Action Allow
 New-NetFirewallRule -DisplayName "Expo Metro 8081" -Direction Inbound -LocalPort 8081 -Protocol TCP -Action Allow
 
-
 -------------------------------------------------------------------------------------------------------
+
+# 🚀 پروداکشن = سرورِ OVH (myclover.win) — این فایل فقط برای هاستِ لوکال است.
+#    دیپلوی آنجا دستی با SSH انجام می‌شود (scp سورس → build روی باکس → pm2).

@@ -256,7 +256,7 @@ lottery-app/
 │  ├─ src/Clover.Api/      #   HTTP API
 │  ├─ src/Clover.Core/     #   pure domain (incl. the provably-fair draw engine)
 │  ├─ src/Clover.Worker/   #   pgmq consumer + schedulers
-│  └─ tests/               #   xUnit contract + draw-engine tests
+│  └─ tests/               #   xUnit — draw-engine + rate-limit tests
 ├─ crypto-wallet-service/  # Go service — custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/
@@ -322,7 +322,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # xUnit contract + draw-engine tests
+dotnet test Clover.slnx # xUnit — draw-engine + rate-limit tests
 ```
 
 ### Production build
