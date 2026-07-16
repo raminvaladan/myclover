@@ -6,85 +6,138 @@ namespace Clover.Api.Services;
 
 /// <summary>
 /// Creator lottery-quota status + the monthly create gate. Under the Creator Access policy the old
-/// USDT "Pro" purchase is gone; a creator's monthly lottery cap now comes from their active
-/// <c>creator_subscriptions</c> plan (falling back to the free "starter" cap in <c>creator_plans</c>;
-/// a NULL cap = unlimited). Reads build their JSON in Postgres.
+/// USDT "Pro" purchase is gone; a creator's allowance is:
+///
+///   plan cap   — the active <c>creator_subscriptions</c> plan's <c>monthly_lottery_cap</c>, else the
+///                free "starter" tier in <c>creator_plans</c>. NULL = unlimited. Resets each calendar
+///                month (<c>lottery_count_this_month</c>).
+///   + bonus    — live rows in <c>creator_lottery_grants</c>: an admin gift, or the automatic
+///                new-creator welcome bonus. Each carries its own expiry and used-counter.
+///
+/// The plan cap is always spent FIRST; a bonus unit is only consumed once the cap is gone, which is
+/// what keeps a rolling-window gift from being re-spendable at every month boundary. Reads build
+/// their JSON in Postgres.
 /// </summary>
 public sealed class SubscriptionService(Db db)
 {
+    /// <summary>
+    /// The caller's effective plan cap, month-to-date count and live bonus balance.
+    /// <para>
+    /// <c>creator_subscriptions.plan_code</c> is FK-bound to <c>creator_plans(code)</c>, so an active
+    /// subscription always resolves to a real plan row and a NULL cap unambiguously means unlimited —
+    /// including for the starter tier. The previous <c>coalesce(active_cap, starter_cap)</c> shape
+    /// could not tell "unlimited" from "missing" and returned SQL NULL when an admin flipped starter
+    /// to unlimited, which <c>ExecuteScalarAsync&lt;bool&gt;</c> reads as false — the dashboard
+    /// advertised "Unlimited" while publish refused every free creator.
+    /// </para>
+    /// </summary>
+    private const string QuotaCte =
+        """
+        with sub as (
+          select cs.plan_code
+            from creator_subscriptions cs
+           where cs.user_id = @uid::uuid and cs.status = 'active' and cs.expires_at > @now::timestamptz
+           order by cs.expires_at desc
+           limit 1
+        ),
+        q as (
+          select
+            coalesce((select role::text in ('creator','admin') from users where id = @uid::uuid), false) as is_creator,
+            exists (select 1 from sub) as has_active,
+            coalesce((select plan_code from sub), 'starter') as plan_code,
+            (select cp.monthly_lottery_cap from creator_plans cp
+              where cp.code = coalesce((select plan_code from sub), 'starter')) as cap,
+            coalesce(lottery_count_this_month(@uid::uuid), 0) as cnt,
+            coalesce((select sum(g.extra_lotteries - g.used_lotteries)::int
+                        from creator_lottery_grants g
+                       where g.user_id = @uid::uuid
+                         and g.revoked_at is null
+                         and g.expires_at > @now::timestamptz), 0) as bonus
+        )
+        """;
+
     // GET /subscription/status → the caller's creator/quota status. Kept at this route for webapp
     // back-compat (dashboard/create read it). `is_pro` is retained as a deprecated always-false field
     // so any legacy reader keeps working while the old Pro badge fades out.
+    //
+    // lottery_limit stays == cnt + lotteries_remaining at all times, so the dashboard's used/limit bar
+    // doesn't lurch as bonus units are spent: a 5-cap creator holding a 25-lottery gift reads 30 at
+    // 0 used, and still 30 at 6 used (5 cap + 1 bonus, 24 bonus left). Both are null when unlimited.
     public async Task<string> GetStatusJsonAsync(string userId, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
         var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
-            """
+            $"""
+            {QuotaCte}
             select json_build_object(
-              'is_creator', a.is_creator,
+              'is_creator', q.is_creator,
               'is_pro', false,
-              'plan', case when a.has_active then a.active_plan_code when a.is_creator then 'starter' else 'none' end,
-              'subscription', a.active_sub,
-              'lottery_count_this_month', a.cnt,
-              'lottery_limit', case when not a.is_creator then 0 when a.has_active then a.active_cap else a.starter_cap end,
-              'can_create_lottery', a.is_creator and (
-                  case when a.has_active and a.active_cap is null then true
-                       else a.cnt < coalesce(case when a.has_active then a.active_cap else a.starter_cap end, a.starter_cap) end),
+              'plan', case when q.is_creator then q.plan_code else 'none' end,
+              'subscription', (select to_jsonb(cs) from creator_subscriptions cs
+                                where cs.user_id = @uid::uuid and cs.status = 'active'
+                                  and cs.expires_at > @now::timestamptz
+                                order by cs.expires_at desc limit 1),
+              'lottery_count_this_month', q.cnt,
+              'bonus_lotteries', case when q.is_creator then q.bonus else 0 end,
+              'lottery_limit', case
+                  when not q.is_creator then 0
+                  when q.cap is null then null
+                  else q.cnt + greatest(0, q.cap - q.cnt) + q.bonus end,
+              'can_create_lottery', q.is_creator and (q.cap is null or q.cnt < q.cap or q.bonus > 0),
               'lotteries_remaining', case
-                  when not a.is_creator then 0
-                  when a.has_active and a.active_cap is null then null
-                  else greatest(0, coalesce(case when a.has_active then a.active_cap else a.starter_cap end, a.starter_cap) - a.cnt) end
+                  when not q.is_creator then 0
+                  when q.cap is null then null
+                  else greatest(0, q.cap - q.cnt) + q.bonus end
             )::text
-            from (
-              select
-                coalesce((select role::text in ('creator','admin') from users where id = @uid::uuid), false) as is_creator,
-                coalesce(lottery_count_this_month(@uid::uuid), 0) as cnt,
-                (select to_jsonb(cs) from creator_subscriptions cs
-                   where cs.user_id = @uid::uuid and cs.status = 'active' and cs.expires_at > @now::timestamptz
-                   order by cs.expires_at desc limit 1) as active_sub,
-                (select cs.plan_code from creator_subscriptions cs
-                   where cs.user_id = @uid::uuid and cs.status = 'active' and cs.expires_at > @now::timestamptz
-                   order by cs.expires_at desc limit 1) as active_plan_code,
-                (select cp.monthly_lottery_cap from creator_subscriptions cs
-                   join creator_plans cp on cp.code = cs.plan_code
-                   where cs.user_id = @uid::uuid and cs.status = 'active' and cs.expires_at > @now::timestamptz
-                   order by cs.expires_at desc limit 1) as active_cap,
-                exists(select 1 from creator_subscriptions cs
-                   where cs.user_id = @uid::uuid and cs.status = 'active' and cs.expires_at > @now::timestamptz) as has_active,
-                (select monthly_lottery_cap from creator_plans where code = 'starter') as starter_cap
-            ) a
+            from q
             """,
             new { uid = userId, now = DateTimeOffset.UtcNow }, cancellationToken: ct));
-        return json ?? """{"is_creator":false,"is_pro":false,"plan":"none","subscription":null,"lottery_count_this_month":0,"lottery_limit":0,"can_create_lottery":false,"lotteries_remaining":0}""";
+        return json ?? """{"is_creator":false,"is_pro":false,"plan":"none","subscription":null,"lottery_count_this_month":0,"bonus_lotteries":0,"lottery_limit":0,"can_create_lottery":false,"lotteries_remaining":0}""";
     }
 
-    // Creator monthly-quota gate — called at publish, AFTER the CreatorGuard (EnsureCreatorAsync). The
-    // cap is the active creator_subscriptions plan's monthly_lottery_cap, else the free "starter" cap;
-    // a NULL cap = unlimited. Throws 400 when a creator has used up their monthly allowance.
+    // Creator monthly-quota gate — called at publish, AFTER the CreatorGuard (EnsureCreatorAsync).
+    // Allows when the plan is unlimited or the monthly cap still has room; otherwise SPENDS one bonus
+    // lottery and allows on that. Throws 400 when neither is available.
+    //
+    // One statement so the check and the spend can't interleave. `pick` carries the cap-is-spent
+    // condition in its own WHERE because a data-modifying CTE runs whether or not its result is read.
+    // FOR UPDATE (not SKIP LOCKED) is deliberate: contention here is one creator publishing to
+    // themselves, and a blocking lock re-checks the row afterwards so a concurrent publish still gets
+    // the next unit, where SKIP LOCKED would refuse it outright. Oldest-expiring grant is spent first.
     public async Task EnsureCanCreateLotteryAsync(string userId, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
-        var canCreate = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
-            """
-            select case
-              when has_active and active_cap is null then true
-              else coalesce(lottery_count_this_month(@uid::uuid), 0)
-                   < coalesce(case when has_active then active_cap else starter_cap end, starter_cap)
-            end
-            from (
-              select
-                exists(select 1 from creator_subscriptions
-                       where user_id = @uid::uuid and status = 'active' and expires_at > @now::timestamptz) as has_active,
-                (select cp.monthly_lottery_cap from creator_subscriptions cs
-                   join creator_plans cp on cp.code = cs.plan_code
-                   where cs.user_id = @uid::uuid and cs.status = 'active' and cs.expires_at > @now::timestamptz
-                   order by cs.expires_at desc limit 1) as active_cap,
-                (select monthly_lottery_cap from creator_plans where code = 'starter') as starter_cap
-            ) q
+        var allowed = await conn.ExecuteScalarAsync<bool?>(new CommandDefinition(
+            $"""
+            {QuotaCte},
+            pick as (
+              select g.id
+                from creator_lottery_grants g, q
+               where q.is_creator
+                 and q.cap is not null
+                 and q.cnt >= q.cap
+                 and g.user_id = @uid::uuid
+                 and g.revoked_at is null
+                 and g.expires_at > @now::timestamptz
+                 and g.used_lotteries < g.extra_lotteries
+               order by g.expires_at
+               limit 1
+               for update of g
+            ),
+            spent as (
+              update creator_lottery_grants g
+                 set used_lotteries = g.used_lotteries + 1, updated_at = now()
+                from pick
+               where g.id = pick.id
+              returning g.id
+            )
+            select q.is_creator
+               and (q.cap is null or q.cnt < q.cap or exists (select 1 from spent))
+              from q
             """,
             new { uid = userId, now = DateTimeOffset.UtcNow }, cancellationToken: ct));
-        if (!canCreate)
+        if (allowed != true)
             throw new BadRequestException(
-                "You've reached your monthly lottery limit. Upgrade your creator plan for a higher limit.");
+                "You've reached your monthly lottery limit. Upgrade your creator plan or ask an admin for extra lotteries.");
     }
 }

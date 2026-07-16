@@ -144,6 +144,15 @@ public sealed class CreatorInviteService(
                 Title: "🎉 You're a Creator!",
                 Body: $"{inviterHandle} invited you to MY CLOVER — you can now host your own lotteries.",
                 DataJson: """{"source":"invite_free"}"""), ct);
+
+            // Promo: bonus lotteries for a brand-new creator (no-op when disabled or already gifted).
+            // Has to be its own statement — a data-modifying CTE's effects aren't visible to the rest
+            // of the statement that runs it, so the function would still see the pre-grant role.
+            // Best-effort: the invite is already accepted and the role already granted, so a promo
+            // failure must not fail the request. The paid branch fires it inside
+            // finalize_creator_invite_payment instead, where it shares the payment's transaction.
+            await TryGrantWelcomeBonusAsync(conn, target.Value.Id, ct);
+
             return res ?? """{"mode":"free","status":"accepted","granted":true}""";
         }
 
@@ -299,4 +308,18 @@ public sealed class CreatorInviteService(
         => await conn.ExecuteScalarAsync<decimal?>(new CommandDefinition(
                $"select (value->>'{key}')::numeric from platform_settings where key = 'creator_invites'",
                cancellationToken: ct)) ?? fallback;
+
+    // Fire the automatic new-creator welcome bonus. The function reads its own on/off + amounts from
+    // platform_settings.creator_welcome_bonus and enforces one-per-user itself, so there is nothing to
+    // check here. Swallowing is deliberate: the caller has already granted creator access, and a promo
+    // must never be the reason a creator grant reports failure.
+    private static async Task TryGrantWelcomeBonusAsync(NpgsqlConnection conn, Guid userId, CancellationToken ct)
+    {
+        try
+        {
+            await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+                "select grant_creator_welcome_bonus(@uid)::text", new { uid = userId }, cancellationToken: ct));
+        }
+        catch { /* promo is best-effort — the creator grant itself already succeeded */ }
+    }
 }
