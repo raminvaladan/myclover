@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { walletInternalKey } from '@/lib/internal-key'
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
       headers: {
         'Content-Type': 'application/json',
         'X-User-ID': user.id,
-        'X-Internal-Key': process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026',
+        'X-Internal-Key': walletInternalKey(),
       },
       body: JSON.stringify({ coin_type: 195, network: network ?? '' }),
     })

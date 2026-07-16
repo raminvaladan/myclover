@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getActiveNetwork } from '@/lib/admin/network'
 import { toUnit, getWalletBalance, type WalletBalance } from '@/lib/admin/users'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
+import { walletInternalKey } from '@/lib/internal-key'
 
 /**
  * MY CLOVER — admin finance / wallet-management data layer. SERVER-ONLY.
@@ -23,7 +24,6 @@ import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001'
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
-const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
 export type WalletRole = 'platform_fee' | 'pro' | 'cold_external'
 /** The roles that hold accrued money and can therefore be swept out. */
@@ -215,7 +215,7 @@ async function getOnchainTrxTxs(address: string): Promise<OnchainTrxTx[]> {
   try {
     const res = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/trx-transactions`,
-      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': SYSTEM_USER_ID }, cache: 'no-store' }
+      { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': SYSTEM_USER_ID }, cache: 'no-store' }
     )
     if (!res.ok) return []
     const d = await res.json()

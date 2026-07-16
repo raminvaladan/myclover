@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient } from '@supabase/supabase-js'
+import { walletInternalKey } from '@/lib/internal-key'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
-const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   // 2) Send the NATIVE prize (amount_smallest = native smallest-unit integer) from the lottery wallet.
   const transferRes = await fetch(`${WALLET_SERVICE}/api/v1/transfer/trx`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Internal-Key': WALLET_KEY },
+    headers: { 'Content-Type': 'application/json', 'X-Internal-Key': walletInternalKey() },
     body: JSON.stringify({
       from_wallet_id: lottery.lottery_wallet_id,
       from_wallet_address: lottery.lottery_wallet_address,

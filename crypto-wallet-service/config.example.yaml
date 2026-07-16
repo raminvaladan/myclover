@@ -60,4 +60,17 @@ tron:
   confirmations: 19
 
 # Internal Auth
-internal_api_key: "<INTERNAL_API_KEY>"
+#
+# ⚠️ NOT read from this file. config.Load() never binds it — the only reader is
+#    os.Getenv("INTERNAL_API_KEY") in internal/api/middleware/auth.go, fed by the gitignored
+#    crypto-wallet-service/.env (godotenv) or the process environment. Setting it here does nothing.
+#    It was listed here anyway, which is how a deploy could end up with no key at all while looking
+#    correctly configured; the service now refuses to start rather than fall back to a default.
+#
+#    Put it in .env instead:   INTERNAL_API_KEY=<a long random value>
+#
+#    It must match what the callers send as X-Internal-Key:
+#      • webapp        → WALLET_INTERNAL_KEY   (.env.local)
+#      • Clover.Api    → Clover:WalletInternalKey  (appsettings.Production.json)
+#      • Clover.Worker → Clover:WalletInternalKey  (its own appsettings)
+#    Rotating it means changing all four together and restarting all four processes.

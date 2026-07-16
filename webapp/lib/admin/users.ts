@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getActiveNetwork } from '@/lib/admin/network'
+import { walletInternalKey } from '@/lib/internal-key'
 
 /**
  * MY CLOVER — admin user-management data layer.
@@ -14,7 +15,6 @@ const SUN = 1_000_000
 export const toUnit = (sun: number | null | undefined) => Number(sun || 0) / SUN
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
-const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
 const oneOf = <T,>(v: T | T[] | null): T | null =>
   Array.isArray(v) ? v[0] ?? null : v ?? null
@@ -27,7 +27,7 @@ export async function getWalletBalance(address: string | null | undefined, userI
   try {
     const res = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`,
-      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': userId }, cache: 'no-store' }
+      { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': userId }, cache: 'no-store' }
     )
     if (!res.ok) return null
     const d = await res.json()

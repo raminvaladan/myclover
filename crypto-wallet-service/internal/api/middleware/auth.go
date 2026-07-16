@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"os"
 	"time"
@@ -10,17 +11,25 @@ import (
 )
 
 // InternalAuthMiddleware validates requests from backend service via X-Internal-Key header.
+//
+// This one header is the entire authorization for "move funds from any wallet to any address", so it
+// gets the same treatment as the encryption key and the mnemonic passphrase in main.go: no value means
+// no start. It used to fall back to a literal published in this repo, which meant a deploy that forgot
+// INTERNAL_API_KEY came up serving custody endpoints behind a password anyone could read off GitHub —
+// and came up looking healthy. Refusing to boot is loud, and loud is the only safe failure here.
 func InternalAuthMiddleware(logger *zap.Logger) gin.HandlerFunc {
 	internalKey := os.Getenv("INTERNAL_API_KEY")
 	if internalKey == "" {
-		internalKey = "dev-internal-key-change-in-production"
+		logger.Fatal("INTERNAL_API_KEY is not set — refusing to start (it authorizes every fund transfer)")
 	}
+	expected := []byte(internalKey)
 
 	return func(c *gin.Context) {
 		key := c.GetHeader("X-Internal-Key")
 		userID := c.GetHeader("X-User-ID")
 
-		if key == "" || key != internalKey {
+		// Constant-time: a plain != leaks the key a byte at a time to anyone who can time the loopback.
+		if subtle.ConstantTimeCompare([]byte(key), expected) != 1 {
 			logger.Warn("invalid internal key",
 				zap.String("path", c.Request.URL.Path),
 				zap.String("ip", c.ClientIP()),

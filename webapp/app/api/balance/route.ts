@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTtlCache } from '@/lib/ttl-cache'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
+import { walletInternalKey } from '@/lib/internal-key'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
-const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
 // Generalized multi-chain balance: the settlement token + native gas coin, PLUS the legacy TRON
 // keys (usdt_balance/trx_balance) so older callers keep working. The Go endpoint routes by the
@@ -35,7 +35,7 @@ async function fetchBalance(address: string, network: string | null, token: stri
     const suffix = qs.toString() ? `?${qs}` : ''
     const res = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance${suffix}`,
-      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(6000) }
+      { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': 'system' }, signal: AbortSignal.timeout(6000) }
     )
     if (!res.ok) return EMPTY(token ?? PLATFORM_NATIVE_SYMBOL)
     const d = await res.json()

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTtlCache } from '@/lib/ttl-cache'
+import { walletInternalKey } from '@/lib/internal-key'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
-const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 
 type TrxResp = { data: unknown[] }
 
@@ -16,7 +16,7 @@ async function fetchTrx(address: string): Promise<TrxResp> {
   try {
     const res = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/trx-transactions`,
-      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(8000) }
+      { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': 'system' }, signal: AbortSignal.timeout(8000) }
     )
     if (!res.ok) return { data: [] }
     const data = await res.json()

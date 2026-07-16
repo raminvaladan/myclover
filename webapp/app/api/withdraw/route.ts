@@ -3,9 +3,9 @@ import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient } from '@supabase/supabase-js'
 import { getActiveNetwork } from '@/lib/admin/network'
 import { isValidAddress, type AddressFormat } from '@/lib/chains'
+import { walletInternalKey } from '@/lib/internal-key'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
-const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
 const MIN_WITHDRAWAL = 1
 const FEE_BUFFER_NATIVE = 2 // keep this much native aside for the transfer's own on-chain fee
 
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
   const balRes = await fetch(
     `${WALLET_SERVICE}/api/v1/wallets/address/${wallet.deposit_address}/balance?network=${encodeURIComponent(net.dbValue)}`,
-    { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': user.id } }
+    { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': user.id } }
   )
   if (!balRes.ok)
     return NextResponse.json({ error: 'Failed to check balance' }, { status: 500 })
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
   const amountSmallest = Math.round(amount * scale)
   const transferRes = await fetch(`${WALLET_SERVICE}/api/v1/transfer/trx`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Internal-Key': WALLET_KEY },
+    headers: { 'Content-Type': 'application/json', 'X-Internal-Key': walletInternalKey() },
     body: JSON.stringify({
       from_wallet_id: wallet.id,
       from_wallet_address: wallet.deposit_address,
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
   await new Promise(r => setTimeout(r, 2000))
   const balAfterRes = await fetch(
     `${WALLET_SERVICE}/api/v1/wallets/address/${wallet.deposit_address}/balance?network=${encodeURIComponent(net.dbValue)}`,
-    { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': user.id } }
+    { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': user.id } }
   )
   if (balAfterRes.ok) {
     const balAfter = await balAfterRes.json()

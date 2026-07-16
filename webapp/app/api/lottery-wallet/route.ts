@@ -4,10 +4,9 @@ import { createTtlCache } from '@/lib/ttl-cache'
 import { getActiveNetwork } from '@/lib/admin/network'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 import type { NetworkConfig } from '@/lib/network'
+import { walletInternalKey, tronGridKey } from '@/lib/internal-key'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
-const WALLET_KEY = process.env.WALLET_INTERNAL_KEY || 'lottery-internal-secret-2026'
-const TRON_KEY = process.env.TRON_PRO_API_KEY || '035e88c1-ff8c-4f77-a858-2dc1382314d7'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,7 +30,7 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
   try {
     const balRes = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/balance`,
-      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(5000) }
+      { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': 'system' }, signal: AbortSignal.timeout(5000) }
     )
     if (balRes.ok) {
       const b = await balRes.json()
@@ -49,7 +48,7 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
   try {
     const txRes = await fetch(
       `${WALLET_SERVICE}/api/v1/wallets/address/${address}/trx-transactions`,
-      { headers: { 'X-Internal-Key': WALLET_KEY, 'X-User-ID': 'system' }, signal: AbortSignal.timeout(8000) }
+      { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': 'system' }, signal: AbortSignal.timeout(8000) }
     )
     if (txRes.ok) rawTxs = (await txRes.json())?.data ?? []
   } catch { /* wallet service hiccup — return whatever else we have */ }
@@ -58,8 +57,11 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
   //    TronGrid (the account's top-level `balance`, in sun) so the pool still shows.
   if (native_balance == null) {
     try {
+      // TronGrid serves anonymous traffic at a lower quota, so a missing key costs rate limit, not the
+      // feature — send the header only when there is a key rather than an empty one it would reject.
+      const tgKey = tronGridKey()
       const accRes = await fetch(`${net.rpcUrl}/v1/accounts/${address}`,
-        { headers: { 'TRON-PRO-API-KEY': TRON_KEY }, signal: AbortSignal.timeout(6000) })
+        { headers: tgKey ? { 'TRON-PRO-API-KEY': tgKey } : {}, signal: AbortSignal.timeout(6000) })
       if (accRes.ok) {
         const acc = await accRes.json()
         const sun = acc?.data?.[0]?.balance
