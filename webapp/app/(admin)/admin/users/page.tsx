@@ -91,7 +91,15 @@ export default async function AdminUsersPage({
                             {u.frozenUsdt > 0 && <span className="adm-flag freeze" title={`Frozen ${usdt(u.frozenUsdt)} ${PLATFORM_NATIVE_SYMBOL}`}>❄</span>}
                             {u.withdrawalDisabled && <span className="adm-flag block" title="Withdrawals disabled">⊘</span>}
                           </span>
-                          <span className="adm-ucell-sub">{u.username ? `@${u.username}` : u.email || u.id.slice(0, 8)}</span>
+                          {/* Email is the line that identifies a user to an admin — it's what
+                              support tickets, payment disputes and password resets are keyed by,
+                              and it's unique where a display name isn't. Falls back to the handle,
+                              then a short id, so a row is never left with a blank subtitle.
+                              The title carries what the cell can't: the full address when it's
+                              clamped, plus the @handle this line used to show. */}
+                          <span className="adm-ucell-sub" title={[u.email, u.username && `@${u.username}`].filter(Boolean).join(' · ') || undefined}>
+                            {u.email || (u.username ? `@${u.username}` : u.id.slice(0, 8))}
+                          </span>
                         </span>
                       </Link>
                     </td>

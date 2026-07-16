@@ -227,7 +227,9 @@
 .adm-ucell-txt { display:flex; flex-direction:column; min-width:0 }
 .adm-ucell-name { font-weight:600; color:var(--txt); display:flex; align-items:center; white-space:nowrap }
 .adm-ucell:hover .adm-ucell-name { color:var(--gr) }
-.adm-ucell-sub { font-size:.72rem; color:var(--hint) }
+/* Holds an email now, not a short @handle — clamp it so a long address widens the
+   subtitle instead of the whole USER column. The full value is in the title attr. */
+.adm-ucell-sub { font-size:.72rem; color:var(--hint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:26ch }
 
 /* ── pager ── */
 .adm-pager { display:flex; align-items:center; justify-content:space-between; margin-top:1rem; font-size:.82rem }
