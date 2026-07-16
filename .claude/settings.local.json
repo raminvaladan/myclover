@@ -36,7 +36,7 @@
           {
             "type": "command",
             "statusMessage": "Loading lottery-app post-change workflow",
-            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Standing post-change workflow for the lottery-app project: AFTER making ANY change to the project, before treating the task as done, perform these steps IN ORDER: (1) update .lotto_context.md to reflect what changed; (2) check README.txt and update it only if the change affects it, otherwise skip; (3) ALWAYS as the FINAL step, git add the changed files and git commit with a clear, descriptive message. Step 3 (commit) is mandatory and must come last. Commit only -- do NOT push unless the user explicitly asks.\"}}'"
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Standing post-change workflow for the lottery-app project: AFTER making ANY change to the project, before treating the task as done, perform these steps IN ORDER: (1) update .lotto_context.md to reflect what changed; (2) update README.md -- UNCONDITIONALLY and unprompted, it is the projects public identity. Do NOT ask the narrow question does my diff mention a string that appears in the README; ask does the README still tell the truth about this project, and re-read the affected sections against reality. Verify every claim against CODE, not memory -- a README full of confident guesses is worse than a stale one. (3) ALWAYS as the FINAL step, git add the changed files and git commit with a clear, descriptive message. Step 3 (commit) is mandatory and must come last. Commit only -- do NOT push unless the user explicitly asks.\"}}'"
           }
         ]
       }

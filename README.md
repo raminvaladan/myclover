@@ -2,22 +2,20 @@
 
 > **Host Lotteries. Build Fortune.**
 
-MY CLOVER is a crypto‑native, creator‑hosted lottery platform. Any user can launch a
-transparent, provably‑fair lottery in minutes — entries and prizes settle **on‑chain in each
-network's native coin** (TRX on TRON today), with the blockchain (not a database) as the source
-of truth. Ticket prices are set in USD and charged in the native coin at the live rate at purchase.
+MY CLOVER is a crypto‑native, creator‑hosted lottery platform. Verified creators launch
+transparent, provably‑fair lotteries; entries and prizes settle **on‑chain in the network's native
+coin** (TRX on TRON today), with the blockchain — not a database — as the source of truth. Ticket
+prices are set in USD and charged in the native coin at the live rate at purchase.
 
-![Next.js](https://img.shields.io/badge/Web-Next.js-000?logo=nextdotjs&logoColor=white)
-![.NET](https://img.shields.io/badge/API-ASP.NET_Core-512BD4?logo=dotnet&logoColor=white)
+Live at **[myclover.win](https://myclover.win)**.
+
+![Next.js](https://img.shields.io/badge/Web-Next.js_16-000?logo=nextdotjs&logoColor=white)
+![.NET](https://img.shields.io/badge/API-ASP.NET_Core_10-512BD4?logo=dotnet&logoColor=white)
 ![Go](https://img.shields.io/badge/Wallet-Go-00ADD8?logo=go&logoColor=white)
 ![Supabase](https://img.shields.io/badge/DB-Supabase-3FCF8E?logo=supabase&logoColor=white)
 ![TRON](https://img.shields.io/badge/Chain-TRON%20native-EF0027?logo=tron&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-
-> **Backend note.** The API has been migrated from NestJS to **ASP.NET Core (.NET 10)** and validated
-> end‑to‑end on the TRON testnet — accounts, lottery creation, ticket purchases, Pro subscriptions,
-> provably‑fair draws with on‑chain payouts, treasury automation, and the full admin panel. The .NET
-> backend (`backend-dotnet/` — `Clover.Api` + `Clover.Worker`) is the sole backend.
+![i18n](https://img.shields.io/badge/i18n-22_languages-6A5ACD)
 
 > **Legal notice.** Paid‑entry lotteries and raffles are regulated in many jurisdictions.
 > Operating with real funds may require licensing and compliance review. Ensure you meet
@@ -27,80 +25,152 @@ of truth. Ticket prices are set in USD and charged in the native coin at the liv
 
 ## Why MY CLOVER
 
-- **Creator‑hosted** — every user can host their own lottery. The platform provides the
-  rails; it is not the operator.
-- **Crypto‑native** — deposits, entries, and payouts in each network's native coin (TRX on
-  TRON), through internal custodial wallets with on‑chain settlement. A native transfer pays its
-  own gas from the same balance — no separate token to acquire or fund.
-- **Provably fair** — winners are drawn from a verifiable seed; the draw and every payout
-  are recorded on‑chain and independently auditable.
-- **Transparency‑first** — public per‑lottery wallet, on‑chain transaction history, and
-  live platform statistics. No hidden mechanics, no fabricated numbers.
+- **Creator‑hosted** — the platform provides the rails; it is not the operator. Hosting is a
+  **verified privilege**, not a default: see [Creator Access](#creator-access).
+- **Crypto‑native** — deposits, entries, and payouts in each network's native coin, through
+  internal custodial wallets with on‑chain settlement. A native transfer pays its own gas from
+  the same balance — no separate token to acquire or fund.
+- **Provably fair, and watchable** — a commit‑reveal draw anchored to a **future** blockchain
+  block, revealed as a live show, and independently re‑checkable in the browser by anyone.
+- **Transparency‑first** — public per‑lottery wallet, on‑chain transaction history, and live
+  platform statistics at `/api/stats`. No hidden mechanics, no fabricated numbers.
 
 ---
 
 ## Features
 
+### Creator Access
+
+Regular users **cannot** host lotteries. There are two doors in, and both are audited:
+
+| Path | How it works |
+|---|---|
+| **Application** | A public channel with a real following applies, posts a promo carrying a unique `CLVR-XXXXXX` code, submits the post link + screenshot, and an admin approves or rejects with a reason. |
+| **Invitation** | An *established* creator invites an existing user — **free** (instant grant) or **paid in native TRX** (an invoice the invitee pays from their own wallet; 100% goes to the inviter). The target must match on **both** email and their own referral code (anti‑spam). |
+
+Once a creator, monthly hosting capacity comes from a plan:
+
+| Plan | Lotteries / month | Price (USD) |
+|---|---|---|
+| **Starter** | 5 | free — every creator has it |
+| **Growth** | 50 | $20 |
+| **Pro** | 200 | $35 |
+| **Elite** | 500 | $50 |
+| **Unlimited** | ∞ | $85 |
+
+Prices are USD stickers charged in native TRX at the live rate; yearly billing discounts 20%
+(30% on Unlimited). Plans, prices, and caps are admin‑editable at `/admin/creators`.
+
+**Bonus lotteries** stack on top of a plan: an admin can gift a creator extra one‑off lotteries
+(or gift a plan outright) from their user page, and an optional **welcome bonus** fires
+automatically the first time anyone becomes a creator — on all four grant paths, once per user
+ever. The plan cap is always spent first, so a gift is never quietly absorbed by quota the
+creator already had.
+
 ### Lottery hosting
 - Guided three‑step creation (basic info → prize configuration → cover image)
-- Time‑based draws executed automatically at the scheduled moment
-- Up to 50 winners with fully customizable prize‑split percentages
+- Draws execute automatically at the scheduled moment, in the **creator's own timezone**
+- **Up to 50 winners**, with a creator‑set prize split that must sum to 100% and never pay a
+  lower place more than a higher one
+- **Target‑based lotteries** — miss the target and every buyer is automatically refunded
 - Optional ticket caps, categories, cover images, and shareable referral codes
-- `draft → active → drawing → completed` lifecycle
+- `draft → active → sealed → drawing → completed` (plus `refunding` / `cancelled`)
 
-### Provably‑fair draws & payouts
-- Seed‑based winner selection (merit + random pools) stored with each lottery
-- Automatic on‑chain payouts to winners
-- Transparent fee split — **80% winners · 10% creator · 10% platform**
-- Unpaid winners fall back to claimable prize records, so funds are never stranded
+### Tickets
+- **Multi‑ticket purchase** — up to 100 per transaction, each its own draw entry
+- **16‑digit ticket codes**, collision‑checked and unique
+- **Shareable PNG + printable PDF receipts** with a QR code
+
+### The Live Glass Draw
+
+The draw is a two‑phase commit‑reveal, presented as a live show:
+
+1. **Seal** — entries freeze, weights snapshot, and the platform publishes
+   `commitment = SHA256(server_seed)` while committing to a TRON block **20 blocks in the
+   future**. Nobody — including the platform — can know that block's hash yet.
+2. **Countdown** — 5 minutes, admin‑tunable.
+3. **Reveal** — the now‑final block hash lands, and
+   `master_seed = SHA256(server_seed | block_hash | participants_hash)` deterministically selects
+   the winners. The show paces each place in turn — reels spin, then lock — with the **grand
+   prize revealed last**. Seeds stay withheld until the draw completes, so nothing is precomputable.
+
+Weighting: each ticket is one entry; **points multiply weight up to 2×** on a saturating curve
+(0 pts → 1×, ∞ → 2×), locked at purchase rather than read at seal. Weight is **linear in spend** —
+an earlier per‑user cap was deliberately removed, because a concave curve paid people to split
+into multiple accounts and a public verifier cannot tell N user IDs from one person. **One user
+can win at most one place**; on a win, all their remaining tickets leave the line.
+
+**Anyone can verify it.** `/verify/[id]` re‑runs the whole draw **in your browser** against a
+dependency‑free port of the engine (`webapp/lib/draw-verify.ts`) and checks the commitment, the
+participants hash, every weight, the master seed, and the winner selection. The bundle also ships
+the on‑chain purchase transaction behind each entry — commit‑reveal proves the *output* wasn't
+steered, but only the chain can attest the *input* set was honest.
+
+### Fees & payouts
+- Split per lottery: **80% winners · 10% creator · 10% platform** (set at creation)
+- Automatic on‑chain payouts; failures fall back to claimable records with retry, so funds are
+  never stranded
+- Native fees come out of each participant's own balance — no platform gas pool to drain
 
 ### Wallets & payments
-- Settles in each network's native coin (TRX on TRON), with a dedicated wallet per lottery
 - Custodial HD wallets managed by an isolated Go service — **private keys never leave it**
+- One wallet per user per network, plus a dedicated wallet per lottery
 - Deposits, balances, and withdrawals verified directly against the chain
+- Treasury exit is **sweep‑only**, to a pre‑registered cold address
 
-### Accounts & social
-- Profiles with avatars, bios, and follower/following graphs
-- Real‑time notifications, direct messaging (with user blocking, plus bulk message and chat deletion), and per‑lottery comments
+### Accounts & auth
+- Email + password, **Sign in with Google**, and email confirmation on signup
+- **Two‑factor auth** (TOTP / Google Authenticator) with recovery codes
+- **Device & session management** — see every signed‑in device and terminate any of them
+- Password reset, account suspension states
+
+### Social
+- Public profiles with avatars, bios, follower graphs, and Active/Closed hosted‑lottery tabs
+- Real‑time notifications, direct messaging (with blocking + bulk deletion), per‑lottery comments
 - Points and referral rewards
 
-### Subscriptions
-- **Free** — up to 5 lotteries per month
-- **Pro** — unlimited hosting for $20 / 30 days
+### Support
+- Full helpdesk: user tickets with attachments, an admin queue with triage and assignment, and
+  admin‑only internal notes hidden from the reporter
 
 ### Admin control panel (`/admin`)
-- Dashboard analytics — users, volume, fees, prizes, trends
-- User management & moderation — roles, ban/suspend, fund freeze, withdrawal locks, session control
-- Lottery management — edit, pin, hide, force‑draw, cancel
-- Comment moderation — global feed, single & bulk delete, timed comment‑mutes, content filter (links, domains, words)
-- Finance & treasury — platform wallet registry, on‑chain sweeps, gas top‑ups, P&L accounting, automation
-- Broadcast announcements
-- **Alerts** — system‑generated alert feed (system health, low gas, treasury, failed payouts/withdrawals, on‑chain & network mismatch) with severity, de‑duplication, and acknowledge/resolve
+- **Dashboard** — users, volume, fees, prizes, trends
+- **Users** — roles, moderation, fund freeze, withdrawal locks, sessions, lottery packages
+- **Lotteries** — edit, pin, hide, force‑draw, cancel
+- **Draws** — monitor in‑flight draws, audit provably‑fair inputs, force‑reveal, retry payouts,
+  retune the draw knobs
+- **Creators** — application review queue, plan catalog, intake/invite policy, welcome bonus
+- **Support** — ticket queue, triage, categories
+- **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, P&L accounting
+- **Comments** — global feed, bulk delete, timed mutes, content filter
+- **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, network
+  mismatch) with severity, de‑duplication, and acknowledge/resolve
+- **Network** — switch the platform between testnet and mainnet
+- **Access** — per‑admin capabilities in three states (**allow / approval / block**). An
+  `approval` capability queues the request for a senior admin instead of running it; only raw
+  inputs are queued, and executors re‑resolve balances and recipients at approval time so a stale
+  payload can never be replayed.
 - **Audit log** — append‑only record of every administrative action
 
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
 
 ### Languages (i18n)
-- **22 languages live**, selectable from the in‑app switcher (cookie‑based — no URL change, no reload):
-  English · فارسی (Persian) · العربية (Arabic) · עברית (Hebrew) · Deutsch · Français · Italiano ·
-  Română · Türkçe · Español · Português (BR) · Português (PT) · Русский · Українська · Български (Bulgarian) ·
-  Ελληνικά (Greek) · 简体中文 (Chinese · China) · 华语 (Chinese · Singapore) · 日本語 (Japanese) · 한국어 (Korean) ·
-  ไทย (Thai) · हिन्दी (Hindi).
-- Built on **next‑intl** with ICU MessageFormat (grammatically correct plurals per language) and a
-  frozen per‑language glossary + tone guide. Every locale carries the full **665‑key** UI, kept in
-  sync with English by an automated key‑parity gate (`npm run i18n:check`).
-- LTR layout throughout; non‑Latin scripts render in their own webfont — Vazirmatn (Persian / Arabic),
-  Heebo (Hebrew), Noto Sans (Greek), Noto Sans SC (Simplified Chinese), Noto Sans JP (Japanese),
-  Noto Sans KR (Korean), Noto Sans Thai (Thai), Noto Sans Devanagari (Hindi), with Cyrillic and
-  Latin‑Extended covered by the base typeface. Right‑to‑left languages are translated in place (no layout mirroring).
-  More locales are rolling out toward a **26‑language** target.
+- **22 languages live**, switchable in‑app (cookie‑based — no URL change, no reload):
+  English · فارسی · العربية · עברית · Deutsch · Français · Italiano · Română · Türkçe · Español ·
+  Português (BR) · Português (PT) · Русский · Українська · Български · Ελληνικά · 简体中文 ·
+  华语 (Singapore) · 日本語 · 한국어 · ไทย · हिन्दी
+- Built on **next‑intl** with ICU MessageFormat (correct plurals per language) and a frozen
+  per‑language glossary + tone guide. Every locale carries the full **1,217‑key** UI, held in sync
+  with English by an automated parity gate (`npm run i18n:check`).
+- **LTR throughout** — RTL languages are translated in place, without layout mirroring.
+- Non‑Latin scripts ship their own self‑hosted webfont (Vazirmatn, Heebo, Noto Sans SC/JP/KR/Thai/
+  Devanagari/Greek), with Cyrillic and Latin‑Extended covered by the base typeface.
+- The admin panel is intentionally **English‑only**.
 
 ---
 
 ## Architecture
-
-Four independent services backed by a managed Postgres database:
 
 ```
         Web (Next.js · :3001)          Mobile (Expo · React Native)
@@ -109,30 +179,71 @@ Four independent services backed by a managed Postgres database:
                                  │  Supabase JWT (ES256)
                                  ▼
                    ┌───────────────────────────┐        ┌──────────────────────────┐
-                   │     API — ASP.NET Core     │        │   Supabase (Postgres)    │
-                   │          /api/v1           │ ─────▶ │  Auth · RLS · Storage    │
+                   │  API — ASP.NET Core :5080 │        │   Supabase (Postgres)    │
+                   │  Clover.Api + Clover.Worker│ ─────▶ │  Auth · RLS · Storage    │
                    └──────────────┬─────────────┘        └──────────────────────────┘
                                   │  internal key
                                   ▼
                    ┌───────────────────────────┐
-                   │ Wallet service — Go (:8080)│ ─────▶  TRON network (native TRX)
-                   │   custodial HD wallets     │
+                   │ Wallet service — Go :8080 │ ─────▶  TRON (native TRX)
+                   │   custodial HD wallets    │
                    └───────────────────────────┘
 ```
 
 | Service | Path | Stack | Port |
 |---------|------|-------|------|
-| Web app | `webapp/` | Next.js (App Router), React, TypeScript | `3001` |
+| Web app | `webapp/` | Next.js 16 (App Router), React 19, TypeScript | `3001` |
 | API | `backend-dotnet/` | ASP.NET Core (.NET 10), C# — `Clover.Api` + `Clover.Worker` | `5080` |
 | Wallet service | `crypto-wallet-service/` | Go, TronGrid | `8080` |
+| Cache / rate‑limit | — | Microsoft Garnet (Redis‑compatible), loopback‑bound | `6379` |
 | Mobile | `apps/mobile/` | Expo, React Native | — |
 | Database | `supabase/` | Supabase / Postgres — Auth, RLS, Storage | — |
 
 - **Auth** — Supabase Auth issues JWTs; the API verifies them via Supabase OIDC/JWKS discovery.
-- **Money** — the Go wallet service is the only component that holds private keys; the API
-  reaches it over an internal key, and on‑chain balances are treated as the source of truth.
+- **Money** — the Go wallet service is the only component holding private keys; the API reaches it
+  over an internal key, and on‑chain balances are the source of truth.
+- **Async work** — `Clover.Worker` drains a **pgmq** queue (draws, payouts, ticket buys, plan and
+  invite payments) with idempotent handlers and crash recovery, plus interval schedulers. It runs
+  as **exactly one instance** — it is the sole consumer.
+- **Rate limiting** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 60 req/min per user (or per
+  IP when anonymous), with tighter buckets on register (5), login (10), forgot‑password (3), and
+  buy‑ticket (10). Buckets are **per‑process**, which is only correct because the API runs fork ×1 —
+  scaling it out requires backing them with Garnet via `Clover:RedisUrl`.
 - **Security** — Row‑Level Security on every table; admin routes are guarded server‑side and
   service‑role access is strictly server‑only.
+
+### Chain support
+
+The wallet service ships three adapter families — **TRON**, **EVM**, and **Solana** — and the
+registry seeds 13 chains. Only **TRON** (`tron_nile`, `tron_mainnet`) is active.
+
+The other 11 (BSC / Base / Arbitrum / Polygon / Ethereum mainnets + Base Sepolia, Arbitrum
+Sepolia, Polygon Amoy, and Solana mainnet/devnet) are **dormant behind a deliberate dual gate**:
+a chain must be `is_active` in the `chains` table **and** have its `EVM_RPC_<CODE>` /
+`SOLANA_RPC_<CODE>` env var present. Neither is set, so those adapters are compiled but never
+registered.
+
+> ⚠️ Before activating an 18‑decimal chain (ETH / BNB / POL), the `long`‑bounded smallest‑unit
+> arithmetic must move to `BigInteger` — 18 dp overflows `long`.
+
+One chain and one coin per lottery. No bridges, no cross‑chain ledger.
+
+### Currency model
+
+**Native coins only.** Lottery creation resolves the chain's single native coin and **ignores any
+token choice outright** — the parameter survives only for signature stability — so USDT and USDC
+cannot be selected no matter what a caller sends. Ticket prices are stored in **micro‑USD** and
+converted to native at the live CoinGecko rate at purchase (60 s cache, 30‑minute stale fallback,
+then fail‑closed). Prizes are decided by native **coin count**, not USD value, so the native
+amount per ticket varies with the market — that is intended.
+
+> The `tokens` registry still carries active non‑native rows: the `native_p1_deactivate_tokens`
+> cutover migration is written but **not yet applied** to the live project. Those rows are inert —
+> the code path above never reads them — but the registry is not the enforcement point, the
+> resolver is.
+
+> Note for API consumers: several draw payload keys still carry legacy `_usdt` names
+> (`prize_usdt`, `collected_usdt`, …). They carry **native** amounts. The names are historical.
 
 ---
 
@@ -141,11 +252,18 @@ Four independent services backed by a managed Postgres database:
 ```
 lottery-app/
 ├─ webapp/                 # Next.js web app — public site, creator dashboard, admin panel
-├─ backend-dotnet/         # ASP.NET Core API (.NET 10) — Clover.Api (HTTP) + Clover.Worker (on-chain queue + schedulers)
-├─ crypto-wallet-service/  # Go service — TRON custodial wallets & on-chain transfers
+├─ backend-dotnet/         # ASP.NET Core (.NET 10)
+│  ├─ src/Clover.Api/      #   HTTP API
+│  ├─ src/Clover.Core/     #   pure domain (incl. the provably-fair draw engine)
+│  ├─ src/Clover.Worker/   #   pgmq consumer + schedulers
+│  └─ tests/               #   xUnit contract + draw-engine tests
+├─ crypto-wallet-service/  # Go service — custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
-├─ supabase/migrations/    # Versioned Postgres schema migrations
-└─ tests/                  # Test suites
+├─ supabase/
+│  ├─ migrations/          #   versioned Postgres schema migrations
+│  └─ templates/           #   branded transactional email templates
+├─ docs/                   # per-initiative plans and status trackers
+└─ tests/                  # design assets + a k6 load probe (NOT a test suite)
 ```
 
 ---
@@ -153,8 +271,9 @@ lottery-app/
 ## Getting started
 
 ### Prerequisites
-- Node.js 18+ and npm
-- Go 1.21+ (wallet service)
+- **Node.js 20+** (developed on 22 LTS; not pinned in-repo)
+- **.NET 10 SDK**
+- **Go 1.21+** (wallet service)
 - A Supabase project (Postgres + Auth + Storage)
 - TRON access — Nile **testnet** for development
 
@@ -163,9 +282,10 @@ Each service reads its own configuration. **Never commit secrets.**
 
 | Service | File | Key values |
 |---------|------|-----------|
-| Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key, optional `REDIS_URL` (shared cache L2) |
-| API | `backend-dotnet/src/Clover.Api/appsettings.Development.json` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, `ALLOWED_ORIGINS`, optional `REDIS_URL` (shared rate‑limit) |
-| Wallet service | `crypto-wallet-service/config.yaml` | database (pooler) URL, TRON network, internal key |
+| Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key, optional `REDIS_URL` |
+| API | `backend-dotnet/src/Clover.Api/appsettings.Development.json` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, CoinGecko key, `ALLOWED_ORIGINS`, optional `Clover:RedisUrl` |
+| Wallet service | `crypto-wallet-service/config.yaml` | database (pooler) URL, TRON network, internal key, encryption key |
+| Wallet service | `crypto-wallet-service/.env` | `EVM_RPC_*` / `SOLANA_RPC_*` — only needed to wake a dormant chain |
 | Mobile | `apps/mobile/.env` | `EXPO_PUBLIC_*` (built from the web app's env) |
 
 ### Run (development)
@@ -175,11 +295,12 @@ cd crypto-wallet-service
 go build -o wallet_service.exe ./cmd/server
 ./wallet_service.exe
 
-# 2) API (ASP.NET Core · .NET 10) — http://localhost:5080
-#    Clover.Api serves HTTP; Clover.Worker runs the on-chain queue + schedulers (separate terminal).
+# 2) API (.NET 10) — http://localhost:5080
+#    Clover.Api serves HTTP; Clover.Worker drains the queue (separate terminal).
+#    NOTE the different env var per process — the worker reads DOTNET_ENVIRONMENT, not ASPNETCORE_.
 cd backend-dotnet
 ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile --project src/Clover.Api
-DOTNET_ENVIRONMENT=Development  dotnet run --no-launch-profile --project src/Clover.Worker
+DOTNET_ENVIRONMENT=Development     dotnet run --no-launch-profile --project src/Clover.Worker
 
 # 3) Web app (Next.js) — http://localhost:3001
 cd webapp
@@ -192,50 +313,82 @@ npm install
 npm start
 ```
 
+### Checks
+```bash
+cd webapp
+npx tsc --noEmit        # types
+npm run i18n:check      # locale key parity — 1,217 keys × 22 locales
+npx next build          # the real gate (Next 16 does NOT run eslint during build)
+npx eslint app lib      # lint is a separate, currently-non-blocking step
+
+cd backend-dotnet
+dotnet test Clover.slnx # xUnit contract + draw-engine tests
+```
+
 ### Production build
 ```bash
-# Wallet service
+cd backend-dotnet        && dotnet build Clover.slnx -c Debug
+cd webapp                && npx next build
 cd crypto-wallet-service && go build -o wallet_service.exe ./cmd/server
 
-# API — ASP.NET Core (.NET 10) under PM2: Clover.Api (HTTP :5080) + Clover.Worker (on-chain queue + schedulers).
-cd backend-dotnet && dotnet build Clover.slnx -c Debug
 pm2 start ecosystem.config.js   # from the repo root (first time)
-pm2 reload clover-api           # zero-downtime deploy of a new build
-pm2 restart clover-worker
-
-# Web app — clustered under the same PM2 topology (rebuild, then zero-downtime reload)
-cd webapp && npx next build
-pm2 reload clover-web
+pm2 reload clover-web           # zero-downtime (cluster mode)
+pm2 restart clover-api clover-worker
 ```
+
+PM2 topology: `clover-api` (fork ×1, :5080) · `clover-worker` (fork ×1) · `clover-web`
+(cluster ×2, :3001) · `clover-wallet` (Go, fork ×1, :8080) · `clover-redis` (Garnet, fork ×1,
+:6379). **The API and worker are singletons by design** — the worker is the sole queue consumer,
+and the API's rate‑limit buckets and heartbeat monitor assume one process. Run `pm2 save` after
+any topology change.
 
 ---
 
 ## Database
 
-The schema is managed through versioned SQL migrations in `supabase/migrations/`. Core
-tables include `users`, `wallets`, `transactions`, `lotteries`, `lottery_tickets`,
-`lottery_winners`, `subscriptions`, `notifications`, `follows`, `conversations`,
-`messages`, `user_blocks`, `lottery_comments`, `platform_wallets`, `platform_settings`, and `audit_logs`.
-**Row‑Level Security is enabled on every table.**
+The schema is managed through versioned SQL migrations in `supabase/migrations/`, applied to the
+remote project. **Row‑Level Security is enabled on every table.** Core groups:
+
+| Area | Tables |
+|---|---|
+| Identity | `users`, `profiles`, `user_public_profiles`, `follows`, `user_blocks` |
+| Money | `wallets`, `transactions`, `platform_wallets`, `withdrawal_requests`, `prize_claims`, `refund_claims`, `fee_claims` |
+| Lotteries | `lotteries`, `lottery_tickets`, `lottery_winners`, `lottery_categories`, `lottery_comments`, `lottery_referrals` |
+| Draw | `lottery_draw_entries`, `lottery_draw_transcript`, `lottery_draw_events` |
+| Creators | `creator_plans`, `creator_applications`, `creator_invitations`, `creator_subscriptions`, `creator_lottery_grants` |
+| Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
+| Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
+| Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
+| Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
+| Auth | `mfa_recovery_codes` |
+
+The `creator_*` family and `platform_settings` are **service‑served**: RLS denies all client
+access, and the API and admin panel read them with the service role.
+
+> `subscriptions` is a **parked legacy table** from the retired USDT "Pro" purchase. Nothing reads
+> it for quota; creator capacity comes from `creator_subscriptions` + `creator_lottery_grants`.
 
 ---
 
 ## Security & fairness
 
-- Custodial keys are isolated inside the Go wallet service and are never exposed to the API
-  or to clients.
-- Every database table enforces Row‑Level Security; privileged operations run through a
-  server‑only service role.
-- Draws are seed‑based and verifiable; payouts and fees are recorded on‑chain.
-- Every administrative action is written to an append‑only audit log.
+- Custodial keys are isolated inside the Go wallet service and never reach the API or clients.
+- Row‑Level Security on every table; privileged operations run through a server‑only service role.
+- Draws are commit‑reveal, anchored to a future block, and verifiable by anyone in‑browser.
+- Money‑moving admin actions run through the capability gate and can require a second admin's
+  approval; every administrative action is written to an append‑only audit log.
+- Treasury funds exit only via sweep to a pre‑registered cold address.
 
 ---
 
 ## Project status
 
-Active development. The web platform, API, wallet service, and admin control panel are
-implemented; the native mobile app is in progress. The system runs against the TRON
-**testnet** during development.
+**Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
+and the Go wallet service behind Cloudflare on a dedicated host. The native mobile app is in
+progress.
+
+The platform currently runs against the TRON **Nile testnet**; the mainnet cutover is gated on
+the pre‑launch checklist (secret rotation, platform wallet regeneration, and a full testnet E2E).
 
 ---
 
