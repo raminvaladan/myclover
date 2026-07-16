@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
+import { imageExtension } from '@/lib/upload'
 
 const BUCKET = 'lottery-images'
 const MAX_BYTES = 5 * 1024 * 1024
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (lot.creator_id !== user.id) return NextResponse.json({ error: 'Not your lottery' }, { status: 403 })
 
   // 4) upload via service role (bypasses storage RLS) at {uid}/{lotteryId}.ext
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+  const ext = imageExtension(file.name)
   const path = `${user.id}/${lotteryId}.${ext}`
   const buffer = Buffer.from(await file.arrayBuffer())
   const { error: upErr } = await admin.storage

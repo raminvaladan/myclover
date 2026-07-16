@@ -230,7 +230,7 @@ retried cleanly.
 | Web app | `webapp/` | Next.js 16 (App Router), React 19, TypeScript | `3001` |
 | API | `backend-dotnet/` | ASP.NET Core (.NET 10), C# — `Clover.Api` + `Clover.Worker` | `5080` |
 | Wallet service | `crypto-wallet-service/` | Go, TronGrid | `8080` |
-| Cache / rate‑limit | — | Microsoft Garnet (Redis‑compatible), loopback‑bound | `6379` |
+| Cache / rate‑limit | — | Redis, loopback‑bound (systemd, not PM2) | `6379` |
 | Mobile | `apps/mobile/` | Expo, React Native | — |
 | Database | `supabase/` | Supabase / Postgres — Auth, RLS, Storage | — |
 
@@ -245,7 +245,7 @@ retried cleanly.
 - **Rate limiting** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 60 req/min per user (or per
   IP when anonymous), with tighter buckets on register (5), login (10), forgot‑password (3), and
   buy‑ticket (10). Buckets are **per‑process**, which is only correct because the API runs fork ×1 —
-  scaling it out requires backing them with Garnet via `Clover:RedisUrl`.
+  scaling it out requires backing them with Redis via `Clover:RedisUrl`.
 - **Security** — Row‑Level Security on every table; admin routes are guarded server‑side and
   service‑role access is strictly server‑only. RLS scopes *rows*, never *columns*, so the money tables
   (`users`, `wallets`, `lotteries`, `transactions`, `withdrawal_requests`) additionally grant the
@@ -313,7 +313,10 @@ lottery-app/
 ### Prerequisites
 - **Node.js 20+** (developed on 22 LTS; not pinned in-repo)
 - **.NET 10 SDK**
-- **Go 1.21+** (wallet service)
+- **Go 1.26.5+** (wallet service) — `go.mod` pins `toolchain go1.26.5`, which closes three Go
+  standard‑library vulnerabilities the service actually calls. With the default `GOTOOLCHAIN=auto`
+  an older Go fetches it for you; `GOTOOLCHAIN=local` will silently build against your own,
+  possibly vulnerable, standard library.
 - A Supabase project (Postgres + Auth + Storage)
 - TRON access — Nile **testnet** for development
 
@@ -377,10 +380,11 @@ pm2 restart clover-api clover-worker
 ```
 
 PM2 topology: `clover-api` (fork ×1, :5080) · `clover-worker` (fork ×1) · `clover-web`
-(cluster ×2, :3001) · `clover-wallet` (Go, fork ×1, :8080) · `clover-redis` (Garnet, fork ×1,
-:6379). **The API and worker are singletons by design** — the worker is the sole queue consumer,
-and the API's rate‑limit buckets and heartbeat monitor assume one process. Run `pm2 save` after
-any topology change.
+(cluster ×4, :3001) · `clover-wallet` (Go, fork ×1, :8080). **The API and worker are singletons by
+design** — the worker is the sole queue consumer, and the API's rate‑limit buckets and heartbeat
+monitor assume one process. Run `pm2 save` after any topology change. Redis is *not* a PM2 process:
+it runs on the host under systemd (`redis-server.service`, loopback‑bound), so `pm2 list` will not
+show it.
 
 ---
 
@@ -421,6 +425,12 @@ access, and the API and admin panel read them with the service role.
 - A prize counts as paid only once the chain confirms it — broadcasting a transfer is not payment.
   A transfer that reverts re‑owes the prize as a claim and is retried as a new transfer, and a
   balance the chain cannot answer for is reported as an error, never as a zero.
+- The web tier loads **no third‑party scripts** — everything it executes is served from its own
+  origin — and sets its security response headers from `webapp/next.config.ts`, so they are
+  versioned with the app rather than living only on the server. `X-Frame-Options`,
+  `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` are enforced; the Content
+  Security Policy is currently **`Report-Only`** and is therefore not yet a control. HSTS is owned
+  by Cloudflare, not the origin.
 
 ---
 

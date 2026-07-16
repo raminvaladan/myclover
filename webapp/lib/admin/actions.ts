@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireAdmin, getAdminContext } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { imageExtension } from '@/lib/upload'
 import { can } from './capabilities'
 import { gateAction } from './gate'
 
@@ -77,7 +78,7 @@ export async function adminUploadAvatar(formData: FormData): Promise<ActionResul
   if (!AVATAR_MIME.includes(file.type)) return { ok: false, error: 'Use PNG, JPG, WEBP or GIF' }
 
   const db = createAdminClient()
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+  const ext = imageExtension(file.name)
   const path = `${userId}/avatar.${ext}`
   const buffer = Buffer.from(await file.arrayBuffer())
   const { error: upErr } = await db.storage.from(BUCKET).upload(path, buffer, {

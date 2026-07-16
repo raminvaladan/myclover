@@ -1,7 +1,9 @@
 # Security phases after P0 — the remediation plan
 
-**Status as of 2026-07-16:** P0 is **code-complete, pushed, and deployed** (`6542821`, live on OVH and
-verified). This document phases everything the audit left open, plus the items found outside it.
+**Status as of 2026-07-17:** P0 is **code-complete, pushed, and deployed** (`6542821`, live on OVH and
+verified). **Phase 0 below is code-complete too, but NOT yet deployed** — it needs a wallet-first deploy
+plus two dashboard actions from Ramin (Aikido, Cloudflare HSTS). **Phase 1 is the next code work.**
+This document phases everything the audit left open, plus the items found outside it.
 
 Source of the findings: [`security-audit-2026-07-16.md`](security-audit-2026-07-16.md) (29 findings).
 Already closed: #1–#14, #17, #21, #22, #23, #26, #27.
@@ -14,7 +16,77 @@ P0-adjacent set: *"before you advertise — not before the mainnet test."* The o
 
 ---
 
-## Phase 0 — supply chain + response headers  ·  size **S**  ·  ~half a day  ·  🎯 **START HERE**
+## Phase 0 — supply chain + response headers  ·  size **S**  ·  ✅ **DONE 2026-07-17** (code; not yet deployed)
+
+> **Outcome.** Items 1–8 are code-complete and verified. What Phase 0 could *not* close is at the
+> bottom of this section: Ramin's two dashboard actions (Aikido, Cloudflare HSTS) and the deploy.
+>
+> **The item the checklist didn't know about turned out to be the biggest one.** `LottieIcon.tsx`
+> — which renders on the wallet, dashboard, draw and receipt screens — was pulling `lottie-web`
+> from `https://cdnjs.cloudflare.com` **at runtime, with no SRI hash**. A third party could execute
+> arbitrary JavaScript on the signed-in wallet page, and no header would have stopped it. It is now
+> bundled from npm (`lottie-web@^5.12.2`, dynamic `import()`, still lazy). Verified: **0**
+> occurrences of `cdnjs.cloudflare.com` anywhere in `.next/`, and **0** cdnjs requests in the
+> browser. That is the real supply-chain finding of this phase, and Aikido never saw it — it only
+> reads manifests, and this was a string in application code.
+>
+> **The header work landed as designed** — `curl -sI` against the local prod build returns the four
+> enforced headers on pages *and* static assets, and no `X-Powered-By`. The Supabase/API origins in
+> the CSP are derived from `NEXT_PUBLIC_*` at build time, so the policy cannot drift from what the
+> app talks to (prod resolves to same-origin `https://myclover.win`; local to `localhost:5080`).
+>
+> **The Go bump did what it was supposed to do**, and this is the one measurable security win:
+> `govulncheck ./...` on the box now reports **"your code is affected by 0 vulnerabilities"**,
+> down from 3. Verified by building the *real* service on the box under go1.26.5.
+>
+> ⚠️ **Two traps found while doing it:**
+> - **`go mod tidy` cannot be run from Iran** — it walks *test* dependencies and 403s on
+>   `proxy.golang.org` (`ferranbt/fastssz`). Same geoblock as `govulncheck`/CoinGecko/Supabase.
+>   `go get` + `go build` work fine; **tidy must run on the box**. It failed *before* writing, so
+>   go.mod/go.sum were left consistent — but do not assume that next time.
+> - **Pinning `toolchain` is not fail-closed.** The box is `GOTOOLCHAIN=auto`, so it fetches
+>   go1.26.5 itself (verified). But under `GOTOOLCHAIN=local` the toolchain line is *ignored* and
+>   the build silently uses the older, vulnerable stdlib — no error. Only bumping the `go` directive
+>   itself would hard-fail, and that changes GODEBUG defaults, which is not worth it for a signer.
+>   **So `govulncheck` on the box is the check that actually proves this, not the go.mod diff.**
+
+### What Phase 0 could NOT close — 📣 Ramin
+
+| # | Item | Why it isn't code |
+|---|---|---|
+| 9 | **Mark the ~36 false positives resolved in Aikido, with reasons** | Aikido dashboard. Otherwise every future scan re-litigates them. Include the secret finding (code clean since `94c81c6`, key rotated 2026-07-16). |
+| 3 | **Turn HSTS on in Cloudflare** — `max-age=31536000; includeSubDomains`, **no `preload`** | Ramin's call, made 2026-07-17: Cloudflare owns HSTS, not the origin. `next.config.ts` deliberately does **not** set it so the two can never disagree. `preload` stays off — it is effectively irreversible. |
+| 10 | **Deploy + re-verify on the live site** | `curl -sI https://myclover.win` must show the four headers and no `X-Powered-By`. **Wallet first** if both ship together. Full runbook: [[production-server-launch]]. |
+
+### The CSP is Report-Only, so it is not yet a control
+
+It reports nothing today: **zero violations** on the landing page and the 404 page against the
+local prod build. Before it can be enforced, one question has to be answered — and it is a real
+decision, not a formality:
+
+- **`'unsafe-eval'` is deliberately absent, and it *will* report.** lottie-web compiles Lottie
+  expressions with `eval()` (`build/player/lottie.js:14422`), and **11 of the 109 files** under
+  `public/lottie` use expressions — `analytics_chart`, `clover_404`, `cybersecurity`, `eye`,
+  `gender_equality`, `halloween_sale`, `ref_steps`, `search`, `stars`, `startbtn`, `warning`.
+  Enforcing as-is degrades those 11. The choice is **allow `'unsafe-eval'`** (cheap, and gives XSS
+  most of what a CSP was meant to take away) or **re-export those 11 without expressions and switch
+  to the `lottie_light` build** (which has zero `eval` — verified), which would also shrink the
+  bundle. The light build is why the full build was chosen deliberately here, not by default.
+- **`'unsafe-inline'` in `script-src`/`style-src` cannot simply be dropped.** Next inlines its
+  hydration bootstrap; the receipt print popup (`components/wallet/ReceiptModal.tsx:244`) writes an
+  inline `<script>` into an `about:blank` window that **inherits this policy**; and the UI styles
+  through React `style={{…}}` attributes, which CSP counts as inline styles. Removing it needs a
+  per-request nonce from `proxy.ts` — which forces **every page to render dynamically** and would
+  cost the static generation the app has today. That is a Phase-3-sized trade, not a tweak.
+
+> Note for whoever writes the enforcing policy: the file is **`proxy.ts`**, not `middleware.ts` —
+> Next 16 renamed the convention. Its matcher also *excludes* static assets, which is the second
+> reason the headers live in `next.config.ts`: put them in `proxy.ts` and `/_next/static/*` and
+> every image would get nothing.
+
+---
+
+## Phase 0 — the original checklist (kept for the reasoning)
 
 Added 2026-07-16 after Ramin brought an **Aikido** scan (~40 findings across three batches). Every one was
 checked against the real build/code rather than its label. **The result splits cleanly, and the split is the
@@ -117,37 +189,51 @@ missing too (Aikido didn't list it; I did).
 repo** — if the box is rebuilt it is silently lost ([[production-server-launch]]). `next.config.ts` is
 versioned, reviewable, and ships with the normal deploy.
 
-1. **`poweredByHeader: false`** in `webapp/next.config.ts` (~2 min). Closes the `X-Powered-By` finding.
-2. **Static security headers** via `next.config.ts` `async headers()` (~30 min):
-   `X-Frame-Options: DENY` (or `frame-ancestors 'none'` in CSP), `X-Content-Type-Options: nosniff`,
+1. ✅ **`poweredByHeader: false`** in `webapp/next.config.ts`. Closes the `X-Powered-By` finding.
+2. ✅ **Static security headers** via `next.config.ts` `async headers()`:
+   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
    `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (deny what we don't use).
-3. **HSTS** (~10 min): `Strict-Transport-Security: max-age=31536000; includeSubDomains`. ⚠️ **Do not add
-   `preload` yet** — it is effectively irreversible (browser-baked). Cloudflare also exposes an HSTS toggle;
-   pick **one** owner so the two can't disagree. 📣 Ramin's call: origin (versioned) or Cloudflare (instant).
-4. 🔴 **CSP — the only risky item here. Budget the 1h30 Aikido quotes, and stage it.**
-   Ship `Content-Security-Policy-Report-Only` **first**, watch for violations, and only then enforce. A
-   rushed CSP on Next.js **will** break the app: inline `<style>`/`<script>`, the framework's inline
-   bootstrap, and Fontsource fonts all need explicit allowance, and a strict policy wants a **nonce set in
-   `middleware.ts`**. Note this app also renders Lottie/animations and loads images from **Supabase storage**
-   (`*.supabase.co`) — those origins must be in `img-src`/`connect-src`. `connect-src` must also cover
-   Supabase realtime (`wss:`).
-5. **Bump the Go toolchain to ≥ 1.26.5 and rebuild** (~30m). The *only* change that closes a vulnerability we
-   actually call (GO-2026-5856 / -5039 / -5037). No code changes. Box currently runs **go1.26.3**.
-6. **Bump `golang.org/x/net` 0.49.0 → 0.55.0 and `golang.org/x/crypto` 0.47.0 → 0.52.0** (~30m). Not because
-   they're reachable — they aren't — but they're one-line bumps, they keep the scanner quiet, and
-   reachability is not permanent (activating EVM/Solana changes the graph).
-7. **Move `shadcn` to `devDependencies`** (~15m), then re-run `npm audit --omit=dev`. Clears the whole `hono`
-   block (8 advisories) plus `@babel/core` and `js-yaml` in one move.
-8. **Whitelist the upload extension** (~15m) in `avatar`, `lottery-cover`, `creator-screenshot`,
-   `lib/admin/actions.ts` — makes today's accidental safety intentional (see the second batch above).
-9. **Mark the false positives resolved in Aikido, with reasons** — otherwise every future scan re-litigates
-   them. Also the secret finding (code clean since `94c81c6`, key rotated 2026-07-16).
-10. **Verify**: `curl -sI https://myclover.win` shows the new headers and **no** `X-Powered-By`; re-run
-    `govulncheck ./...` **on the box** → expect zero reachable.
+   `X-Frame-Options` is the one doing the anti-clickjacking work — `frame-ancestors` sits in a
+   Report-Only policy and therefore enforces nothing. No iframes exist anywhere in the app, so
+   `DENY` costs nothing.
+3. 📣 **HSTS → Cloudflare** (Ramin's call, 2026-07-17). **Not** set in `next.config.ts` — one owner.
+   ⚠️ **No `preload`** — effectively irreversible (browser-baked).
+4. ✅ **CSP shipped `Report-Only`**, as staged. Origins are derived from `NEXT_PUBLIC_SUPABASE_URL` /
+   `NEXT_PUBLIC_API_URL` at build time rather than hardcoded, so the policy tracks the app. Covers
+   Supabase storage in `img-src` and Supabase realtime (`wss:`) in `connect-src`. TronGrid is **not**
+   in `connect-src` and must not be added: `rpcUrl` is only ever called from the server route
+   (`/api/lottery-wallet`, which needs the TronGrid key), and `explorerBase` only builds `<a href>`
+   links, which CSP does not govern. The two open questions before enforcing are above.
+5. ✅ **Go toolchain pinned to 1.26.5** in `go.mod` (box was on go1.26.3). The *only* change that closes
+   a vulnerability we actually call (GO-2026-5856 / -5039 / -5037). No code changes.
+   **`govulncheck` on the box: 3 → 0.**
+6. ✅ **`golang.org/x/net` 0.49.0 → 0.55.0, `golang.org/x/crypto` 0.47.0 → 0.52.0.** Not because they're
+   reachable — they aren't — but reachability is not permanent (activating EVM/Solana changes the graph).
+   Pulled `x/sync`, `x/sys`, `x/term`, `x/text` up transitively; the service still builds.
+7. ✅ **`shadcn` moved to `devDependencies`.** `npm ls hono --omit=dev` is now **empty** and
+   `npm audit --omit=dev` went 7 → 3. The 3 left are the known-unreachable ones: `form-data` (needs
+   attacker-controlled field names; ours are literals) and `postcss` twice, inside Next's own tree,
+   build-time only.
+8. ✅ **Upload extension allow-listed** via a shared `webapp/lib/upload.ts` helper, wired into `avatar`,
+   `lottery-cover`, `creator-screenshot` and `lib/admin/actions.ts` — makes today's accidental safety
+   intentional. `support/attachments` was already hardened and takes non-images, so it keeps its own
+   character-class strip.
+9. 📣 **Ramin: mark the false positives resolved in Aikido** — see the table above.
+10. 📣 **Ramin: deploy, then verify on the live site** — see the table above.
 
-**Deploy note:** items 1–4, 7, 8 are webapp → `npx next build` + `pm2 reload clover-web`. Items 5–6 are the
-wallet → `gobuild.sh` + `pm2 restart clover-wallet`. Wallet first if both ship together. Full runbook and its
-traps: [[production-server-launch]].
+**Deploy note.** This phase touches **both** tiers, so **wallet first** — [[production-server-launch]] has
+the full runbook and its traps.
+
+- **Wallet** (items 5–6) → `/home/clover/gobuild.sh` + `pm2 restart clover-wallet`. The script is on the
+  **box**, not in the repo (`/home/clover/gobuild.sh`; `/home/clover/build.sh` does all three tiers). It
+  runs `go mod tidy` before building — which is *fine there and only there*, see the Iran 403 trap above —
+  and emits `wallet_service` (no extension), which is exactly what `ecosystem.config.js` execs.
+- **Webapp** (items 1–4, 7, 8) → `npx next build` + `pm2 reload clover-web`. ⚠️ This deploy adds a **new npm
+  dependency** (`lottie-web`), so the install step is not optional. `build.sh` already runs
+  `npm ci || npm install`, so the standard path covers it — but a build that skips straight to
+  `npx next build` will fail to resolve `lottie-web`.
+- **Verify after:** `curl -sI https://myclover.win` → four headers, no `X-Powered-By`; then load any page
+  and confirm the Lottie animations still render and the Network tab shows **no cdnjs.cloudflare.com**.
 
 ---
 
@@ -255,9 +341,11 @@ Mostly infrastructure, but the code half is ours.
 
 ## Suggested order, and why
 
-1. **Phase 0 (headers + Go bump)** — half a day of mostly config. Contains the only vulnerabilities our code
-   actually calls, plus the missing security headers, and it clears the whole Aikido board.
-2. **Phase 1 (#20)** — half a day, and it defends the provably-fair claim. Cheapest real code win.
+1. ✅ ~~**Phase 0 (headers + Go bump)**~~ — **done 2026-07-17, awaiting deploy.** The estimate held, but the
+   value did not land where the checklist expected: the headers were the easy part, and the item worth the
+   phase was a cdnjs `<script>` nobody had listed.
+2. 🎯 **Phase 1 (#20)** — **START HERE.** Half a day, and it defends the provably-fair claim. Cheapest real
+   code win.
 3. **Phase 2 (deposits)** — the only open item that hurts a real user on an ordinary day.
 4. **Phase 3 (withdraw + `:3001`)** — closes the last HIGH and the unauthenticated OOM.
 5. **Phase 4 (signer)** — before EVM/Solana wake up.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
+import { imageExtension } from '@/lib/upload'
 
 const BUCKET = 'creator-applications'
 const MAX_BYTES = 5 * 1024 * 1024
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
   const safeId = /^[0-9a-f-]{6,64}$/i.test(rawId) ? rawId : 'proof'
 
   // 3) upload via service role (bypasses storage RLS) at {uid}/{applicationId}.ext
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+  const ext = imageExtension(file.name)
   const path = `${user.id}/${safeId}.${ext}`
   const buffer = Buffer.from(await file.arrayBuffer())
   const { error: upErr } = await admin.storage

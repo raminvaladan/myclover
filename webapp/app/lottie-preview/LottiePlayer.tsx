@@ -1,33 +1,24 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import type { AnimationItem, LottiePlayer as LottieLib } from 'lottie-web'
 
 // Render via the canonical lottie-web (latest). The deprecated
 // @lottiefiles/lottie-player bundles an old lottie-web that silently fails on
 // newer/complex Lottie JSON (v5.8+ schema, precomps, embedded image assets) —
-// lottie-web latest renders them all.
-type LottieAnim = { play: () => void; pause: () => void; destroy: () => void; addEventListener: (ev: string, cb: () => void) => void }
-type LottieLib = { loadAnimation: (cfg: Record<string, unknown>) => LottieAnim }
-
+// lottie-web latest renders them all. Bundled from npm and pulled in on first
+// use; see components/LottieIcon.tsx for why it must not come from a CDN.
 let libPromise: Promise<LottieLib | null> | null = null
 function loadLottie(): Promise<LottieLib | null> {
   if (typeof window === 'undefined') return Promise.resolve(null)
-  const w = window as unknown as { lottie?: LottieLib }
-  if (w.lottie) return Promise.resolve(w.lottie)
   if (libPromise) return libPromise
-  libPromise = new Promise(resolve => {
-    const s = document.createElement('script')
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js'
-    s.onload = () => resolve((window as unknown as { lottie?: LottieLib }).lottie ?? null)
-    s.onerror = () => resolve(null)
-    document.head.appendChild(s)
-  })
+  libPromise = import('lottie-web').then(m => m.default).catch(() => null)
   return libPromise
 }
 
 export default function LottiePlayer({ src }: { src: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
-  const animRef = useRef<LottieAnim | null>(null)
+  const animRef = useRef<AnimationItem | null>(null)
   const [failed, setFailed] = useState(false)
   const [visible, setVisible] = useState(false)
 
