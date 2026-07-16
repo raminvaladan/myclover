@@ -21,6 +21,7 @@ const NOTIF_ICON: Record<string, string> = {
   creator_application_approved: '🎉', creator_application_rejected: '📄',
   creator_invited_free: '🎉', creator_invite_paid: '🎉', creator_invite_received: '✉️',
   creator_plan_activated: '💎', creator_plan_expiring: '⌛', creator_plan_expired: '⌛',
+  creator_bonus_granted: '🎁',
 }
 
 // Per-notification Lottie, keyed by type. The two types that carry more than
@@ -55,6 +56,8 @@ function notifLottie(n: { type: string; title: string }): string | null {
     case 'creator_plan_activated':
     case 'creator_plan_expiring':
     case 'creator_plan_expired':         return '/lottie/Premium.json'
+    // Bonus lotteries landing — the automatic new-creator welcome bonus, or an admin's gift.
+    case 'creator_bonus_granted':        return '/lottie/gift_premium.json'
 
     default:                     return null
   }
