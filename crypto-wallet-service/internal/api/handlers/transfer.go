@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/yourusername/crypto-wallet-service/internal/chain"
 	"github.com/yourusername/crypto-wallet-service/internal/service"
+	"github.com/yourusername/crypto-wallet-service/pkg/tron"
 	"go.uber.org/zap"
 )
 
@@ -88,6 +90,13 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 		AmountSun         int64  `json:"amount_sun"`      // legacy native amount (smallest-unit int64)
 		AmountSmallest    string `json:"amount_smallest"` // preferred native amount (smallest-unit big-int string)
 		Network           string `json:"network"`         // chains.code; "" → the bound/default network
+		// AcceptUnconfirmed opts in to the 202 "outcome unknown, here is the hash" answer. OFF by default,
+		// and that default is the safety property: /transfer/trx is shared by callers that book their side
+		// effect the moment this returns 2xx (a ticket is minted and the prize pool credited; a refund is
+		// booked paid; a plan is granted). Handing THOSE a 202 would let a transfer that never landed mint
+		// a free ticket and inflate the pool with coin that does not exist. Only a caller that records the
+		// hash as UNCONFIRMED and reconciles it against the chain may set this.
+		AcceptUnconfirmed bool `json:"accept_unconfirmed"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -146,6 +155,34 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 		})
 	}
 	if err != nil {
+		// An AMBIGUOUS broadcast is not a failure — we simply did not hear back, and the transfer may be
+		// propagating. Reporting it as failed is what makes a caller re-pay a prize that did land. The
+		// hash is known (it is fixed at signing), so answer 202 with it: the caller records the payout as
+		// UNCONFIRMED exactly like a normal 200, and the reconciler asks the chain who was right. The
+		// only difference from 200 is the alert and the `ambiguous` flag.
+		//
+		// Only for callers that asked for it (see AcceptUnconfirmed). For everyone else this stays a 500 —
+		// today's behaviour, and still wrong in the same old way (they may re-pay), but that is a known
+		// separate problem in those flows, not one to hand them silently along with a 2xx.
+		var amb *tron.AmbiguousBroadcastError
+		if req.AcceptUnconfirmed && errors.As(err, &amb) && amb.TxID != "" {
+			h.logger.Warn("native transfer broadcast ambiguous — reporting unconfirmed, NOT failed",
+				zap.String("tx_hash", amb.TxID), zap.String("to", req.ToAddress), zap.Error(err))
+			if h.notifSvc != nil {
+				h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
+					"On-chain transfer outcome unknown",
+					fmt.Sprintf("A native transfer to %s was signed as tx %s but the broadcast reply was lost, so it may or may not have been sent. It is recorded as unconfirmed and will be resolved against the chain — no money is re-sent.", req.ToAddress, amb.TxID),
+					"onchain_trx_broadcast_ambiguous",
+					map[string]any{"to": req.ToAddress, "amount_smallest": amount, "tx_hash": amb.TxID, "error": err.Error()})
+			}
+			c.JSON(http.StatusAccepted, gin.H{
+				"tx_hash": amb.TxID, "amount_sun": amount, "amount_trx": float64(amount) / 1_000_000,
+				"from": req.FromWalletAddress, "to": req.ToAddress,
+				"ambiguous": true, "error": err.Error(),
+			})
+			return
+		}
+
 		h.logger.Error("native transfer failed", zap.Error(err))
 		if h.notifSvc != nil {
 			h.notifSvc.AdminAlert(c.Request.Context(), "warn", "onchain",
@@ -158,6 +195,44 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+// HandleTransactionOutcome GET /api/v1/tx-outcome/:hash?network= — the CHAIN's verdict on a
+// broadcast transaction: "pending" (not final yet, or dropped — indistinguishable from the hash alone),
+// "success" (in a block, deep enough, no failure reported) or "reverted" (in a block and failed — the
+// money did NOT move, and this hash never will).
+//
+// This exists so .NET can resolve its own payout rows: .NET owns lottery_winners / prize_claims /
+// fee_claims, Go owns the chain. Without it, a payout could only be recorded at broadcast time — which
+// is what let a dropped transfer be booked as money delivered.
+func (h *AuthHandler) HandleTransactionOutcome(c *gin.Context) {
+	txHash := c.Param("hash")
+	if txHash == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tx hash required"})
+		return
+	}
+
+	adapter, routed, aerr := h.resolveAdapter(c.Query("network"))
+	if aerr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": aerr.Error()})
+		return
+	}
+
+	var outcome service.TxOutcome
+	var err error
+	if routed {
+		outcome, err = adapter.TransactionOutcome(c.Request.Context(), txHash)
+	} else {
+		outcome, err = h.blockchain.GetTransactionOutcome(c.Request.Context(), txHash)
+	}
+	if err != nil {
+		// The chain is unreachable — we do NOT know. Say so with a 503 rather than guessing "pending",
+		// which the caller would read as a real verdict and eventually escalate on.
+		h.logger.Warn("tx outcome unavailable", zap.String("tx_hash", txHash), zap.Error(err))
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tx_hash": txHash, "outcome": string(outcome)})
 }
 
 // HandleTransferUSDT POST /api/v1/transfer/usdt — RETIRED under native-coin-only.

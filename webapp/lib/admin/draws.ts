@@ -134,7 +134,8 @@ export interface DrawDetail {
   // outcome + money
   transcript: TranscriptRow[]
   events: DrawEventRow[]
-  winners: { userId: string; name: string; place: number; prizeNative: number; percent: number; paid: boolean; txHash: string | null }[]
+  // paid = confirmed on-chain; sending = broadcast, awaiting the reconciler's verdict. Not the same thing.
+  winners: { userId: string; name: string; place: number; prizeNative: number; percent: number; paid: boolean; sending: boolean; txHash: string | null }[]
   pendingClaims: { id: string; userId: string; user: string; amountNative: number; status: string }[]
   walletAddress: string | null
 }
@@ -200,7 +201,12 @@ export async function getDrawDetail(id: string): Promise<DrawDetail | null> {
     place: Number(w.place || 0),
     prizeNative: toUnit(w.prize_amount),
     percent: Number(w.prize_percent || 0),
-    paid: !!(w.paid_at || w.tx_hash),
+    // paid = CONFIRMED on-chain (paid_at), not merely broadcast. A payout carries its tx_hash from the
+    // moment it is sent, so `paid_at || tx_hash` would badge an unconfirmed — or reverted-and-about-to-be-
+    // re-sent — transfer as paid, which is exactly the illusion the confirming lifecycle removes.
+    paid: !!w.paid_at,
+    // sent-but-unconfirmed: the reconciler is resolving it against the chain right now.
+    sending: !w.paid_at && !!w.tx_hash,
     txHash: w.tx_hash,
   }))
 

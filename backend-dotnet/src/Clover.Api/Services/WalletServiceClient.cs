@@ -191,11 +191,51 @@ public sealed class WalletServiceClient(HttpClient http)
     }
 
     /// <summary>
+    /// Go: GET /api/v1/tx-outcome/{hash} — the CHAIN's verdict on a broadcast transaction, not merely its
+    /// depth. Returns <see cref="TxOutcome.Success"/> (in a block, deep enough, no failure reported),
+    /// <see cref="TxOutcome.Reverted"/> (in a block and failed — the money did NOT move and this hash never
+    /// will), <see cref="TxOutcome.Pending"/> (not final yet, or dropped — the chain cannot tell those
+    /// apart from a hash alone), or <b>null</b> when the wallet service / chain could not be reached.
+    /// <para>
+    /// null and Pending are NOT interchangeable. null means "we did not get an answer"; Pending means the
+    /// chain answered "not yet". A caller that reads an outage as Pending will eventually escalate a
+    /// perfectly healthy payout — so the reconciler must skip on null and only act on a real verdict.
+    /// </para>
+    /// </summary>
+    public async Task<TxOutcome?> GetTransactionOutcomeAsync(string txHash, string? network = null, CancellationToken ct = default)
+    {
+        try
+        {
+            var query = string.IsNullOrWhiteSpace(network) ? "" : "?network=" + Uri.EscapeDataString(network);
+            using var resp = await http.GetAsync($"api/v1/tx-outcome/{Uri.EscapeDataString(txHash)}{query}", ct);
+            if (!resp.IsSuccessStatusCode) return null; // incl. the 503 Go returns when the chain is unreachable
+            var body = await resp.Content.ReadFromJsonAsync<GoTxOutcome>(ct);
+            return body?.Outcome switch
+            {
+                "success" => TxOutcome.Success,
+                "reverted" => TxOutcome.Reverted,
+                "pending" => TxOutcome.Pending,
+                _ => null, // unknown/absent verdict — treat as "no answer", never as a guess
+            };
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Go: POST /api/v1/{endpoint} (internal treasury transfer, e.g. <c>/transfer/trx</c>,
     /// <c>/transfer/usdt</c>). THROWS <see cref="BadRequestException"/> (<c>Wallet service: …</c>) on
     /// non-2xx (body text, or the status code when the body is empty). Returns the tx_hash (null when the
     /// body isn't JSON) — mirroring the NestJS <c>walletPost</c> (draw + admin path) whose callers only
     /// read <c>.tx_hash</c>.
+    /// <para>
+    /// A <b>202</b> is a success status here, and deliberately so: it is Go's "the broadcast reply was
+    /// lost, but here is the hash". Under the confirming→reconcile lifecycle that needs no special
+    /// handling — 200 and 202 both mean "hash exists, outcome not yet known", and the reconciler resolves
+    /// either one against the chain. A definite rejection still arrives as a non-2xx with no hash.
+    /// </para>
     /// </summary>
     public async Task<string?> TreasuryPostAsync(string endpoint, object body, CancellationToken ct = default)
     {
@@ -283,4 +323,27 @@ public sealed class GoTreasuryBalance
 public sealed class GoTxResult
 {
     [JsonPropertyName("tx_hash")] public string? TxHash { get; set; }
+}
+
+/// <summary>The Go /tx-outcome/{hash} response.</summary>
+public sealed class GoTxOutcome
+{
+    [JsonPropertyName("tx_hash")] public string? TxHash { get; set; }
+    [JsonPropertyName("outcome")] public string? Outcome { get; set; }
+}
+
+/// <summary>
+/// The chain's verdict on a broadcast transaction (mirrors Go's <c>service.TxOutcome</c>). Depth alone is
+/// not a verdict: a transaction can sit in a block and still have moved nothing.
+/// </summary>
+public enum TxOutcome
+{
+    /// <summary>Not in a block yet. It may still land, or it may have been dropped — a hash alone cannot
+    /// tell those apart, so the caller must keep checking and never assume either way.</summary>
+    Pending,
+    /// <summary>In a block, buried deep enough, and the chain reports no failure. The money moved.</summary>
+    Success,
+    /// <summary>In a block, and the chain says it failed. The money did NOT move and this hash never will —
+    /// terminal, so a retry needs a NEW transaction.</summary>
+    Reverted,
 }

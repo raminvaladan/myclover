@@ -257,7 +257,9 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
     title: oneOf(w.lottery)?.title || '—',
     place: Number(w.place || 0),
     prizeUsdt: toUnit(w.prize_amount),
-    paid: !!(w.paid_at || w.tx_hash),
+    // paid = CONFIRMED on-chain (paid_at), not merely broadcast — a payout carries its hash from the
+    // moment it is sent, so a hash alone is "sending", not "paid".
+    paid: !!w.paid_at,
     wonAt: w.won_at,
   }))
   const totalWonUsdt = wins.reduce((s, w) => s + w.prizeUsdt, 0)

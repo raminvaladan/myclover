@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/tls"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -271,6 +272,36 @@ func (a *EvmAdapter) Confirmations(ctx context.Context, txHash string) (int64, e
 		conf = 0
 	}
 	return conf, nil
+}
+
+// TransactionOutcome asks the EVM chain what actually happened. Unlike TRON, an EVM receipt's Status is
+// authoritative and always present: 0 means the transaction was mined and REVERTED (money did not move,
+// only gas burned), 1 means it executed. No receipt at all → not mined yet (or dropped — the receipt
+// cannot tell those apart), which is "pending", not failure.
+func (a *EvmAdapter) TransactionOutcome(ctx context.Context, txHash string) (service.TxOutcome, error) {
+	receipt, err := a.client.TransactionReceipt(ctx, common.HexToHash(txHash))
+	if err != nil {
+		// ethereum.NotFound is the normal "not mined yet" answer; anything else means we could not ask.
+		if errors.Is(err, ethereum.NotFound) {
+			return service.TxPending, nil
+		}
+		return service.TxPending, fmt.Errorf("tx receipt: %w", err)
+	}
+	if receipt == nil {
+		return service.TxPending, nil
+	}
+	if receipt.Status != types.ReceiptStatusSuccessful {
+		return service.TxReverted, nil
+	}
+
+	latest, err := a.client.BlockNumber(ctx)
+	if err != nil {
+		return service.TxPending, fmt.Errorf("block number: %w", err)
+	}
+	if int64(latest)-receipt.BlockNumber.Int64() < int64(a.chain.Confirmations) {
+		return service.TxPending, nil // mined and successful, but not yet buried deep enough to be final
+	}
+	return service.TxSuccess, nil
 }
 
 // ── internals ───────────────────────────────────────────────────────────────

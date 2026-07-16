@@ -18,6 +18,9 @@ builder.Services.AddCloverWorkerServices(clover);
 
 builder.Services.AddHostedService<QueueConsumer>();
 builder.Services.AddHostedService<LotteryDrawScheduler>();
+// Completes what LotteryDrawScheduler starts: a payout is only recorded as SENT at draw time, and this is
+// what asks the chain whether it landed and stamps it paid. Without it, no prize is ever marked paid.
+builder.Services.AddHostedService<PayoutReconcilerScheduler>();
 builder.Services.AddHostedService<DrawShowPacer>();
 builder.Services.AddHostedService<AlertsSchedulerService>();
 builder.Services.AddHostedService<TreasurySchedulerService>();

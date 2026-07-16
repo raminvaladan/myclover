@@ -110,13 +110,27 @@ steered, but only the chain can attest the *input* set was honest.
 - Split per lottery: **80% winners · 10% creator · 10% platform** (set at creation)
 - Automatic on‑chain payouts; a payout that *fails* falls back to a claimable record and retries
 - Native fees come out of each participant's own balance — no platform gas pool to drain
+- A prize counts as **paid only once the chain confirms it** — never merely because it was sent
 
-> **Known gap, stated plainly:** a payout is currently recorded as paid when the node *accepts* the
-> broadcast, not when it is mined. A transfer that is dropped rather than rejected therefore books as
-> paid, and the idempotency gate then refuses to retry it — the coin stays in the lottery wallet and
-> needs manual recovery. The residual sweep will not take it (a safety ceiling skips a balance that
-> still looks like an unpaid prize), so this strands funds rather than losing them. Being fixed before
-> the mainnet test; tracked in `docs/security-audit-2026-07-16.md`.
+**A payout is recorded in two steps, not one.** "The node accepted the broadcast" and "the winner has
+the money" are different facts: a transfer can still revert in its block, or be dropped and never
+mined. So a broadcast payout is recorded as *sending* — the transaction hash is stored, but nothing is
+marked paid — and a reconciler asks the chain what actually happened. Confirmed, it is stamped paid.
+Reverted, the money provably never moved, so the record is cleared and the prize is re‑owed and paid by
+a **new** transfer. Until the chain answers, no code will send that prize again.
+
+The rule that falls out of this: **an unresolved payout is never re‑sent on a guess.** A transfer that
+has not been mined is indistinguishable, from its hash alone, from one that is merely slow — and the
+price of guessing wrong is paying a prize twice. So a payout stuck beyond half an hour raises an alert
+for a human instead of retrying itself. Nothing is at risk while it waits: the coin is still in the
+lottery wallet, and the residual sweep refuses to touch a balance that still looks like it holds a
+prize.
+
+The same reasoning governs a lost broadcast reply. The wallet service knows a transfer's hash before it
+ever broadcasts it, so when the reply goes missing it reports *"outcome unknown, here is the hash"*
+rather than *"failed"* — which is what previously caused a landed transfer to be sent again. A node
+that answers and **rejects** a transfer is a different, honest answer: nothing was broadcast, and it is
+retried cleanly.
 
 ### Wallets & payments
 - Custodial HD wallets managed by an isolated Go service — **private keys never leave it**
@@ -213,7 +227,9 @@ steered, but only the chain can attest the *input* set was honest.
   over an internal key, and on‑chain balances are the source of truth.
 - **Async work** — `Clover.Worker` drains a **pgmq** queue (draws, payouts, ticket buys, plan and
   invite payments) with idempotent handlers and crash recovery, plus interval schedulers. It runs
-  as **exactly one instance** — it is the sole consumer.
+  as **exactly one instance** — it is the sole consumer. One of those schedulers is the payout
+  reconciler, which is the **only** thing that marks a prize paid: settlement is not complete until
+  it has confirmed the transfer against the chain.
 - **Rate limiting** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 60 req/min per user (or per
   IP when anonymous), with tighter buckets on register (5), login (10), forgot‑password (3), and
   buy‑ticket (10). Buckets are **per‑process**, which is only correct because the API runs fork ×1 —

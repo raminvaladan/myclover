@@ -120,7 +120,9 @@ export default async function DrawAudit({ params }: { params: Promise<{ id: stri
                   <td>#{w.place}</td>
                   <td><Link className="adm-tlink" href={`/admin/users/${w.userId}`}>{w.name}</Link></td>
                   <td className="num">{num(w.prizeNative)} <span className="muted">{PLATFORM_NATIVE_SYMBOL} ({w.percent}%)</span></td>
-                  <td><span className={`adm-pill ${w.paid ? 'completed' : 'pending'}`}>{w.paid ? 'paid' : 'pending'}</span></td>
+                  {/* three states, not two: a broadcast payout is neither paid nor waiting — it is in
+                      flight, and the reconciler is resolving it against the chain. */}
+                  <td><span className={`adm-pill ${w.paid ? 'completed' : w.sending ? 'confirming' : 'pending'}`}>{w.paid ? 'paid' : w.sending ? 'sending' : 'pending'}</span></td>
                 </tr>
               ))}
             </tbody>

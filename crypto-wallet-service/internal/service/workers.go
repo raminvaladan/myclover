@@ -95,6 +95,13 @@ func (s *PendingTXChecker) Start(ctx context.Context) {
 
 func (s *PendingTXChecker) Stop() { close(s.stopChan) }
 
+// checkPending resolves the transactions THIS service created (status='pending').
+//
+// ⚠️ Do NOT widen ListPending to include 'confirming'. Those rows belong to .NET's payout reconciler,
+// and the split is not cosmetic: 'confirming' payouts have a paired lottery_winners / prize_claims /
+// fee_claims row that only .NET knows how to finalize. If this loop got there first it would flip
+// transactions to 'completed' while paid_at stayed null forever — the winner would read as unpaid with
+// the money already gone, which is worse than the bug the reconciler exists to fix.
 func (s *PendingTXChecker) checkPending(ctx context.Context) {
 	txs, err := s.txRepo.ListPending(ctx)
 	if err != nil {

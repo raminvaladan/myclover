@@ -75,6 +75,9 @@ export async function POST(req: NextRequest) {
       to_address: wallet.deposit_address,
       amount_smallest: String(claimed.prize_amount),
       network,
+      // Opt in to the 202 "outcome unknown, here is the hash" answer — safe here (and ONLY in the payout
+      // paths) because everything below records the hash as unconfirmed for the reconciler to resolve.
+      accept_unconfirmed: true,
     }),
   })
 
@@ -86,25 +89,37 @@ export async function POST(req: NextRequest) {
 
   const transfer = await transferRes.json()
 
-  // 3) Finalize — the money has moved, so from here we never release. (A DB blip leaving the row in
-  //    'claiming' with the tx sent is a reconcile case, not a double-pay: it can't be re-claimed.)
-  await supabaseAdmin.from('prize_claims').update({
-    status: 'claimed',
-    claimed_at: new Date().toISOString(),
-    tx_hash: transfer.tx_hash,
-  }).eq('id', claim_id)
+  // The transfer is away. From here we NEVER release the claim: 'pending' again would mean a SECOND
+  // transfer for a prize already on its way. A 2xx with no hash is the one exception — there is nothing to
+  // reconcile against, so treat it as not sent.
+  if (!transfer?.tx_hash) {
+    await release()
+    return NextResponse.json({ error: 'Transfer returned no hash — try again shortly' }, { status: 500 })
+  }
 
-  await supabaseAdmin.from('lottery_winners').update({
-    tx_hash: transfer.tx_hash,
-    paid_at: new Date().toISOString(),
-  }).eq('lottery_id', claimed.lottery_id).eq('user_id', user.id)
-
-  // ledger — stamped with the lottery's OWN native coin + network (native-coin-only)
-  await supabaseAdmin.from('transactions').insert({
+  // 3) Record it as SENT, not as PAID.
+  //
+  //    The node accepting the broadcast is not the same fact as the winner having the money: the transfer
+  //    can still revert in its block, or be dropped and never mined. Writing 'claimed' + paid_at now — as
+  //    this did — is what let a failed payout read as a delivered one, locking the winner out of a prize
+  //    that was still sitting in the lottery wallet.
+  //
+  //    So the row STAYS 'claiming' (already "in flight, hands off": it is not 'pending', so neither this
+  //    endpoint nor the admin retry will send it again) with the hash recorded, and the worker's payout
+  //    reconciler resolves it against the chain — stamping paid_at on success, or releasing the claim back
+  //    to 'pending' if it reverted so a NEW transfer can be minted. A 202 here means Go lost the broadcast
+  //    reply but knows the hash; that is the same unresolved state and needs no special handling.
+  //
+  //    ORDER MATTERS: the ledger row goes FIRST because it is the reconciler's only handle on this payout
+  //    (it queries transactions where status='confirming' and tx_hash is not null). These three writes are
+  //    not a transaction, so if this one fails the money is on-chain, the claim is stuck 'claiming', and
+  //    NOTHING would ever look at it again — the exact silent strand this whole change exists to kill. So
+  //    it is written first and its error is fatal to the response.
+  const { error: ledgerErr } = await supabaseAdmin.from('transactions').insert({
     user_id: user.id,
     wallet_id: wallet.id,
     type: 'prize',
-    status: 'completed',
+    status: 'confirming',
     amount: claimed.prize_amount,
     currency: nativeSymbol,
     network: network || null,
@@ -113,8 +128,29 @@ export async function POST(req: NextRequest) {
     tx_hash: transfer.tx_hash,
     lottery_id: claimed.lottery_id,
     note: `🏆 Prize claimed — ${lottery.title}`,
-    confirmed_at: new Date().toISOString(),
+    confirmed_at: null,
   })
+  if (ledgerErr) {
+    // Money moved but nothing can reconcile it. Do NOT release (that pays twice) — surface it loudly with
+    // the hash so it can be reconciled by hand.
+    console.error('[claim-prize] prize SENT but ledger insert failed', { claim_id, tx_hash: transfer.tx_hash, error: ledgerErr.message })
+    return NextResponse.json({
+      error: 'Your prize was sent but could not be recorded. It is being reviewed — it will not be sent twice.',
+      tx_hash: transfer.tx_hash,
+    }, { status: 500 })
+  }
 
-  return NextResponse.json({ success: true, tx_hash: transfer.tx_hash })
+  const { error: winnerErr } = await supabaseAdmin.from('lottery_winners').update({
+    tx_hash: transfer.tx_hash,
+    paid_at: null,
+  }).eq('lottery_id', claimed.lottery_id).eq('user_id', user.id)
+  if (winnerErr) console.error('[claim-prize] winner row not stamped', { claim_id, tx_hash: transfer.tx_hash, error: winnerErr.message })
+
+  const { error: claimErr2 } = await supabaseAdmin.from('prize_claims').update({
+    claimed_at: new Date().toISOString(),
+    tx_hash: transfer.tx_hash,
+  }).eq('id', claim_id)
+  if (claimErr2) console.error('[claim-prize] claim row not stamped', { claim_id, tx_hash: transfer.tx_hash, error: claimErr2.message })
+
+  return NextResponse.json({ success: true, tx_hash: transfer.tx_hash, status: 'confirming' })
 }

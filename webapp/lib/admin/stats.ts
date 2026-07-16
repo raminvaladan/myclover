@@ -180,10 +180,13 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   }
 
   // ── winners / prizes ──
+  // paid_at ONLY: a payout carries its tx_hash from the moment it is broadcast, but is only paid once the
+  // reconciler confirms it on-chain. A hash therefore means "sent, outcome unknown" — which belongs in
+  // pending, not paid. (Counting it would also book a reverted transfer as paid until reconciliation.)
   let prizesPaidSun = 0, prizesPendingSun = 0
   for (const w of winners) {
     const amt = Number(w.prize_amount || 0)
-    if (w.paid_at || w.tx_hash) prizesPaidSun += amt
+    if (w.paid_at) prizesPaidSun += amt
     else prizesPendingSun += amt
   }
 

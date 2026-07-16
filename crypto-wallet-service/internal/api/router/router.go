@@ -45,6 +45,15 @@ func Setup(cfg *config.Config, handler *handlers.AuthHandler, guard middleware.N
 			txs.GET("/:id", handler.GetTransaction)
 		}
 
+		// The chain's verdict on a broadcast tx — deliberately NOT under /transactions/, whose ":id"
+		// wildcard already owns that level: a sibling static segment there is a routing-tree conflict
+		// waiting to be a startup panic, and this service refusing to boot means no money moves at all.
+		//
+		// netGuard here blocks verdicts while this service is bound to a different network than the
+		// platform's active one (a switch pending a restart) — the same fail-safe the transfer routes get.
+		// It does NOT inspect ?network=; that is resolveAdapter's job.
+		api.GET("/tx-outcome/:hash", netGuard, handler.HandleTransactionOutcome)
+
 		// Transfer endpoints — guarded: never move funds on the wrong network.
 		transfer := api.Group("/transfer")
 		{

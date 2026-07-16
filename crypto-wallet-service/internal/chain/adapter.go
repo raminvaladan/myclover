@@ -57,4 +57,10 @@ type Adapter interface {
 
 	// Confirmations returns how many confirmations a tx currently has on this network.
 	Confirmations(ctx context.Context, txHash string) (int64, error)
+
+	// TransactionOutcome is the chain's VERDICT on a broadcast tx, not just its depth: a transaction can
+	// sit in a block and still have moved nothing. Every chain must answer this, because it is what lets
+	// a caller record a payout only once the money provably moved. Returning an error means "unknown"
+	// (chain unreachable) — never a verdict.
+	TransactionOutcome(ctx context.Context, txHash string) (service.TxOutcome, error)
 }

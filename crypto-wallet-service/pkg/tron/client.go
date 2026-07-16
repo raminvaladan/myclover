@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,6 +43,27 @@ func (c *Client) GetRaw(ctx context.Context, path string, result any) error {
 	return c.get(ctx, path, result)
 }
 
+// AmbiguousBroadcastError says: the transfer MAY have been sent, and here is the hash to check.
+//
+// A transport failure on the broadcast call (timeout, connection reset, a 5xx from the node) tells us
+// only that we did not hear back — NOT that the node refused the transaction. It may already be
+// propagating. The signed transaction's hash is fully determined before it is ever broadcast, so the
+// one thing we always know in this moment is WHICH transaction it is. Losing that hash is what turns a
+// recoverable maybe into a permanent lie: the caller reads "definitely failed", re-pays or deletes the
+// buyer's tickets, and if the transfer did land the money moved twice.
+//
+// Callers must treat this as UNRESOLVED, never as failure: record the hash, mark the payout unconfirmed,
+// and let the reconciler ask the chain what actually happened.
+type AmbiguousBroadcastError struct {
+	TxID string // the signed transaction's hash — known before broadcast, valid to poll
+	Err  error  // the underlying transport failure
+}
+
+func (e *AmbiguousBroadcastError) Error() string {
+	return fmt.Sprintf("broadcast outcome unknown for tx %s (may or may not have been sent): %v", e.TxID, e.Err)
+}
+func (e *AmbiguousBroadcastError) Unwrap() error { return e.Err }
+
 // TransferTRXNative — native TRX transfer روی TRON
 func (c *Client) TransferTRXNative(ctx context.Context, fromAddress, toAddress string, amountSun int64, privateKeyHex string) (string, error) {
 	// ساختن transaction
@@ -63,24 +85,52 @@ func (c *Client) TransferTRXNative(ctx context.Context, fromAddress, toAddress s
 		return "", fmt.Errorf("sign TRX tx: %w", err)
 	}
 
-	// broadcast
-	var result BroadcastResult
-	if err := c.post(ctx, "/wallet/broadcasttransaction", signedTx, &result); err != nil {
-		return "", fmt.Errorf("broadcast TRX tx: %w", err)
-	}
-	if !result.Result {
-		return "", fmt.Errorf("broadcast failed: %s", result.Message)
-	}
-
-	// SignTransaction above refuses to sign without unsignedTx["txID"], so by here the real hash is
-	// always present. It used to fall back to raw_data_hex — the transaction's BODY, not its hash —
-	// which would have been stored as tx_hash, matched nothing on-chain, and confirmed never.
-	// Unreachable or not, a fake hash must never be a thing this function can return.
+	// The hash is read BEFORE the broadcast, because that is the only way an ambiguous broadcast can
+	// report which transaction it was unsure about. SignTransaction refuses to sign without
+	// unsignedTx["txID"], so it is always present here. It used to fall back to raw_data_hex — the
+	// transaction's BODY, not its hash — which would have been stored as tx_hash, matched nothing
+	// on-chain, and confirmed never. Unreachable or not, a fake hash must never be a thing this
+	// function can return.
 	txID, _ := unsignedTx["txID"].(string)
 	if txID == "" {
 		return "", fmt.Errorf("signed TRX tx has no txID — refusing to report a hash we cannot verify")
 	}
+
+	// broadcast
+	var result BroadcastResult
+	if err := c.post(ctx, "/wallet/broadcasttransaction", signedTx, &result); err != nil {
+		if !broadcastMayHaveLanded(err) {
+			// The edge answered and rejected the REQUEST — a rate limit, a bad API key, a malformed body.
+			// It never reached a node, so this hash cannot exist on-chain and a retry must build a new
+			// transaction. Calling this ambiguous would strand every rate-limited transfer for 30 minutes
+			// waiting for a hash that was never broadcast.
+			return "", fmt.Errorf("broadcast rejected: %w", err)
+		}
+		// We did not hear back, or the node itself errored after possibly accepting it. The transfer may
+		// be propagating right now — say "unknown", not "failed", and hand back the hash so the caller can
+		// resolve it against the chain.
+		return "", &AmbiguousBroadcastError{TxID: txID, Err: err}
+	}
+	if !result.Result {
+		// The node answered and REFUSED it. That is a real, terminal failure: nothing was broadcast, so
+		// this hash will never exist on-chain and a retry must build a NEW transaction.
+		return "", fmt.Errorf("broadcast failed: %s", result.Message)
+	}
+
 	return txID, nil
+}
+
+// broadcastMayHaveLanded reports whether a failed broadcast call could still have reached the network.
+//
+// Only silence and server-side errors are genuinely unknown. A 4xx is the edge telling us it did not
+// forward the request — most importantly 429, which TronGrid does hand out under load, and which we must
+// keep treating as a clean, retryable failure rather than a maybe-sent transfer.
+func broadcastMayHaveLanded(err error) bool {
+	var se *HTTPStatusError
+	if errors.As(err, &se) {
+		return se.StatusCode >= 500 // 5xx: the node may have processed it before failing to answer
+	}
+	return true // transport failure / unreadable or undecodable reply → we genuinely do not know
 }
 
 func (c *Client) get(ctx context.Context, path string, result any) error {
@@ -113,7 +163,21 @@ func (c *Client) get(ctx context.Context, path string, result any) error {
 	return nil
 }
 
-// post sends a POST request to the TronGrid API.
+// HTTPStatusError is a non-200 answer FROM the endpoint. It is distinct from a transport failure, and for
+// a broadcast the distinction decides everything: an answer means a node (or its edge) processed the
+// request and said no, whereas silence means we never learned what happened.
+type HTTPStatusError struct {
+	StatusCode int
+	Path       string
+	Body       string
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("trongrid %s → %d: %s", e.Path, e.StatusCode, e.Body)
+}
+
+// post sends a POST request to the TronGrid API. A non-200 comes back as *HTTPStatusError; a transport
+// failure comes back as a wrapped net error. Callers that move money MUST tell those apart.
 func (c *Client) post(ctx context.Context, path string, payload, result any) error {
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -141,7 +205,7 @@ func (c *Client) post(ctx context.Context, path string, payload, result any) err
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("trongrid %s → %d: %s", path, resp.StatusCode, string(body))
+		return &HTTPStatusError{StatusCode: resp.StatusCode, Path: path, Body: string(body)}
 	}
 
 	if err := json.Unmarshal(body, result); err != nil {

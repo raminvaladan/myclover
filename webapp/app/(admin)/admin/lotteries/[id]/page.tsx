@@ -154,7 +154,8 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
                     <td><Link className="adm-tlink" href={`/admin/users/${w.userId}`}>{w.name}</Link></td>
                     <td className="muted">{w.pool || '—'}</td>
                     <td className="num">{usdt(w.prizeUsdt)} <span className="muted">{PLATFORM_NATIVE_SYMBOL} ({w.percent}%)</span></td>
-                    <td><span className={`adm-pill ${w.paid ? 'completed' : 'pending'}`}>{w.paid ? 'paid' : 'pending'}</span></td>
+                    {/* 'sending' = broadcast, not yet confirmed on-chain (the reconciler owns it). */}
+                    <td><span className={`adm-pill ${w.paid ? 'completed' : w.sending ? 'confirming' : 'pending'}`}>{w.paid ? 'paid' : w.sending ? 'sending' : 'pending'}</span></td>
                   </tr>
                 ))}
               </tbody>

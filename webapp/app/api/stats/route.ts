@@ -41,15 +41,19 @@ export async function GET() {
         // "launched" = everything that left draft (active / completed / refunded / …)
         supabaseAdmin.from('lotteries').select('*', { count: 'exact', head: true }).neq('status', 'draft'),
         supabaseAdmin.from('lottery_tickets').select('*', { count: 'exact', head: true }),
-        // prizes actually settled to winners (paid on-chain)
-        supabaseAdmin.from('lottery_winners').select('prize_amount, paid_at, tx_hash'),
+        // prizes actually settled to winners (confirmed on-chain — see paid_at below)
+        supabaseAdmin.from('lottery_winners').select('prize_amount, paid_at'),
         // total USDT that has flowed through every prize pool
         supabaseAdmin.from('lotteries').select('total_collected'),
       ])
 
       const winners = winnersRes.data ?? []
+      // paid_at ONLY — a tx_hash is not a payment. It used to be a fair proxy (the two were written
+      // together), but a payout now carries its hash from the moment it is broadcast and only gets paid_at
+      // once the chain confirms it. Counting the hash would put money that has not moved — and money that
+      // reverted and is about to be re-sent — into a public "prizes paid" figure.
       const prizesPaidSun = winners.reduce(
-        (sum, w) => sum + (w.paid_at || w.tx_hash ? Number(w.prize_amount || 0) : 0),
+        (sum, w) => sum + (w.paid_at ? Number(w.prize_amount || 0) : 0),
         0
       )
       const volumeSun = (poolsRes.data ?? []).reduce(

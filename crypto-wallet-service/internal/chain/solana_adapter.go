@@ -295,6 +295,35 @@ func (a *SolanaAdapter) Confirmations(ctx context.Context, txHash string) (int64
 	return 0, nil
 }
 
+// TransactionOutcome asks Solana what actually happened. A signature status carries the verdict directly:
+// a non-nil Err means the transaction ran and FAILED (money did not move), so it is terminal — unlike
+// Confirmations, which can only express that as a hard error and so cannot be told apart from "the node
+// is down". Only 'finalized' counts as success; anything shallower can still be dropped in a reorg.
+func (a *SolanaAdapter) TransactionOutcome(ctx context.Context, txHash string) (service.TxOutcome, error) {
+	sig, err := solana.SignatureFromBase58(txHash)
+	if err != nil {
+		return service.TxPending, fmt.Errorf("invalid signature %q: %w", txHash, err)
+	}
+	res, err := a.client.GetSignatureStatuses(ctx, true, sig)
+	if err != nil {
+		if errors.Is(err, rpc.ErrNotFound) {
+			return service.TxPending, nil // un-propagated signature — not seen yet, not failed
+		}
+		return service.TxPending, err
+	}
+	if res == nil || len(res.Value) == 0 || res.Value[0] == nil {
+		return service.TxPending, nil // not seen yet (nodes that return value: [null])
+	}
+	st := res.Value[0]
+	if st.Err != nil {
+		return service.TxReverted, nil
+	}
+	if st.ConfirmationStatus == rpc.ConfirmationStatusFinalized {
+		return service.TxSuccess, nil
+	}
+	return service.TxPending, nil
+}
+
 // ── internals ───────────────────────────────────────────────────────────────
 
 // resolveSymbol upper-cases the requested token, defaulting to USDT (then any configured stablecoin).

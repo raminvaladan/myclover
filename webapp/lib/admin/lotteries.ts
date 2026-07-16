@@ -160,7 +160,8 @@ export interface LotteryDetail {
   }
   drawSeed: string | null
   participants: { userId: string; name: string; ticket: number; entries: number; at: string }[]
-  winners: { userId: string; name: string; place: number; prizeUsdt: number; percent: number; pool: string | null; paid: boolean; txHash: string | null }[]
+  // paid = confirmed on-chain; sending = broadcast, awaiting the reconciler's verdict. Not the same thing.
+  winners: { userId: string; name: string; place: number; prizeUsdt: number; percent: number; pool: string | null; paid: boolean; sending: boolean; txHash: string | null }[]
   transactions: { id: string; type: string; status: string; usdt: number; currency: string; txHash: string | null; createdAt: string }[]
   pendingClaims: { id: string; user: string; amountUsdt: number; status: string; kind: 'prize' | 'refund' }[]
   comments: { id: string; user: string; body: string; deleted: boolean; createdAt: string }[]
@@ -197,7 +198,9 @@ export async function getLotteryDetail(id: string): Promise<LotteryDetail | null
     return {
       userId: w.user_id, name: u?.display_name || u?.username || '—',
       place: Number(w.place || 0), prizeUsdt: toUnit(w.prize_amount), percent: Number(w.prize_percent || 0),
-      pool: w.draw_pool, paid: !!(w.paid_at || w.tx_hash), txHash: w.tx_hash,
+      // paid = CONFIRMED on-chain (paid_at). A payout carries its tx_hash from the moment it is broadcast,
+      // so a hash alone means "sending", not "paid".
+      pool: w.draw_pool, paid: !!w.paid_at, sending: !w.paid_at && !!w.tx_hash, txHash: w.tx_hash,
     }
   })
   const drawSeed = ((winnersR.data || []) as any[]).find((w) => w.draw_seed)?.draw_seed || null

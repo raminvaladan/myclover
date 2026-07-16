@@ -306,54 +306,109 @@ public sealed class DrawService(
                 continue;
             }
 
+            // Send the FULL recorded native prize (prize_amount is native smallest-units) — same as the
+            // user-facing claim path; the lottery wallet covers the burn from its own funded buffer.
+            //
+            // The transfer gets its OWN try/catch, and the release lives only in it. Releasing is only safe
+            // while nothing has been sent: past this point the claim going back to 'pending' means a SECOND
+            // transfer for a prize already on its way.
+            string? txHash;
             try
             {
-                // Send the FULL recorded native prize (prize_amount is native smallest-units) — same as the
-                // user-facing claim path; the lottery wallet covers the burn from its own funded buffer.
-                var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+                txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
                 {
                     from_wallet_id = lot.Value.WalletId!.Value.ToString(),
                     from_wallet_address = lot.Value.WalletAddr,
                     to_address = w.Value.DepositAddress,
                     amount_smallest = claim.PrizeAmount.ToString(CultureInfo.InvariantCulture),
                     network = lot.Value.Network,
+                    accept_unconfirmed = true, // this path records the hash unconfirmed + reconciles it
                 }, ct);
-                if (string.IsNullOrEmpty(txHash))
+            }
+            catch (BadRequestException e)
+            {
+                // The wallet service ANSWERED with an error. It now reports its own uncertainty as a 202
+                // carrying the hash, so an error reply means the transfer was genuinely not broadcast —
+                // which makes releasing safe, and lets a transient fault (no gas, service restarting) heal
+                // on the next retry instead of needing a human.
+                await ReleaseAsync();
+                logger.LogError("Retry payout for claim {Cid} rejected — released for retry: {Message}", claim.Id, e.Message);
+                results.Add(new { claim_id = claim.Id, status = "failed", reason = e.Message });
+                continue;
+            }
+            catch (Exception e)
+            {
+                // We never got an answer (timeout / transport). The wallet service may have signed and
+                // broadcast before the reply was lost, so this is exactly the case where releasing pays
+                // twice. Leave it 'claiming' — no automatic path touches it again — and get a human.
+                logger.LogError("Retry payout for claim {Cid} got no answer — NOT releasing (may have been sent): {Message}", claim.Id, e.Message);
+                await alerts.RaiseAsync(new RaiseAlert
                 {
-                    await ReleaseAsync();
-                    results.Add(new { claim_id = claim.Id, status = "failed", reason = "transfer returned no hash" });
-                    continue;
-                }
+                    Level = "crit", Category = "payout", Title = "Prize retry outcome unknown",
+                    Detail = $"The retry of prize claim {claim.Id} for \"{lot.Value.Title}\" got no reply from the wallet service ({e.Message}), so the transfer may or may not have been sent. The claim is held (not released) so it cannot be paid twice. Check the lottery wallet {lot.Value.WalletAddr} on-chain: if the transfer is not there, set the claim back to status='pending' to retry it.",
+                    Data = new { lottery_id = lotteryId, claim_id = claim.Id, amount = claim.PrizeAmount },
+                    DedupKey = $"prize_retry_unknown_{claim.Id}", Source = "draw",
+                }, ct);
+                results.Add(new { claim_id = claim.Id, status = "needs_reconcile", reason = e.Message });
+                continue;
+            }
 
-                // Finalize — the money has moved, so from here we NEVER release (a DB blip leaving the row
-                // 'claiming' with the tx sent is a reconcile case, not a double-pay: it can't be re-claimed).
-                await conn.ExecuteAsync(new CommandDefinition(
-                    "update prize_claims set status = 'claimed', claimed_at = now(), tx_hash = @tx where id = @cid",
-                    new { cid = claim.Id, tx = txHash }, cancellationToken: ct));
-                await conn.ExecuteAsync(new CommandDefinition(
-                    "update lottery_winners set tx_hash = @tx, paid_at = now() where lottery_id = @lid::uuid and user_id = @uid::uuid",
-                    new { tx = txHash, lid = lotteryId, uid = claim.UserId.ToString() }, cancellationToken: ct));
+            if (string.IsNullOrEmpty(txHash))
+            {
+                // 2xx with no hash — nothing to reconcile against, so treat it as not sent and release.
+                await ReleaseAsync();
+                results.Add(new { claim_id = claim.Id, status = "failed", reason = "transfer returned no hash" });
+                continue;
+            }
+
+            // The transfer is away, so from here we NEVER release — but it is NOT paid yet, only sent.
+            // The row stays 'claiming' (which already means "in flight, hands off" and, unlike 'pending',
+            // is invisible to the user's claim button and the admin retry), the winner's tx_hash is
+            // recorded without paid_at, and the ledger row is 'confirming'.
+            // ReconcileConfirmingPayoutsAsync finalizes all three once the chain confirms — or, if the
+            // transfer reverted, releases the claim back to 'pending' so this retry can mint a NEW
+            // transfer. Writing 'claimed' + paid_at here is exactly the bug: it would lock the winner out
+            // of a prize that never arrived.
+            //
+            // The ledger row goes in FIRST: it is the reconciler's only handle on this payout (it queries
+            // transactions where status='confirming'). Written last, a failure before it would leave the
+            // money sent, the claim stuck 'claiming', and nothing that ever looks again.
+            try
+            {
                 await conn.ExecuteAsync(new CommandDefinition(
                     """
                     insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
-                    values (@uid::uuid, @wid::uuid, 'prize'::tx_type, 'completed'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, now())
+                    values (@uid::uuid, @wid::uuid, 'prize'::tx_type, 'confirming'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, null)
                     """,
                     new { uid = claim.UserId.ToString(), wid = w.Value.Id.ToString(), amount = claim.PrizeAmount, currency = lot.Value.Token, network = lot.Value.Network, from = lot.Value.WalletAddr, to = w.Value.DepositAddress, tx = txHash, lid = lotteryId, note = $"🏆 Prize retry — {lot.Value.Title}" },
                     cancellationToken: ct));
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update lottery_winners set tx_hash = @tx, paid_at = null where lottery_id = @lid::uuid and user_id = @uid::uuid",
+                    new { tx = txHash, lid = lotteryId, uid = claim.UserId.ToString() }, cancellationToken: ct));
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update prize_claims set claimed_at = now(), tx_hash = @tx where id = @cid",
+                    new { cid = claim.Id, tx = txHash }, cancellationToken: ct));
 
                 paid++;
-                results.Add(new { claim_id = claim.Id, status = "paid", tx_hash = txHash, prize_native = claim.PrizeAmount / 1e6 });
+                results.Add(new { claim_id = claim.Id, status = "confirming", tx_hash = txHash, prize_native = claim.PrizeAmount / 1e6 });
                 await Task.Delay(2000, ct); // pace successive on-chain transfers from the lottery wallet
             }
             catch (Exception e)
             {
-                await ReleaseAsync();
-                logger.LogError("Retry payout for claim {Cid} failed: {Message}", claim.Id, e.Message);
-                results.Add(new { claim_id = claim.Id, status = "failed", reason = e.Message });
+                // Money is on-chain; only the bookkeeping failed. Never release — alert instead.
+                logger.LogError("Retry payout for claim {Cid} sent (tx {Tx}) but not recorded: {Message}", claim.Id, txHash, e.Message);
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "crit", Category = "payout", Title = "Prize sent but not recorded",
+                    Detail = $"The retry of prize claim {claim.Id} for \"{lot.Value.Title}\" broadcast tx {txHash}, but recording it failed ({e.Message}). The claim is held so it cannot be paid twice; reconcile the tx by hand.",
+                    Data = new { lottery_id = lotteryId, claim_id = claim.Id, tx_hash = txHash },
+                    DedupKey = $"prize_retry_unrecorded_{claim.Id}", Source = "draw",
+                }, ct);
+                results.Add(new { claim_id = claim.Id, status = "needs_reconcile", tx_hash = txHash, reason = e.Message });
             }
         }
 
-        logger.LogInformation("Retry payouts for {Id}: {Paid}/{Total} paid", lotteryId, paid, pending.Count);
+        logger.LogInformation("Retry payouts for {Id}: {Paid}/{Total} sent (confirming)", lotteryId, paid, pending.Count);
         return new { lottery_id = lotteryId, pending = pending.Count, paid, results };
     }
 
@@ -437,13 +492,29 @@ public sealed class DrawService(
                     LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lot.Value.WalletAddr!,
                     Network: lot.Value.Network, Token: lot.Value.Token), ct);
 
-                // paid or already_paid — the money has moved (or a prior attempt moved it) → finalize; from
-                // here we never release (PayRecipientAsync's gate makes a re-claim a no-op, not a double-pay).
-                await conn.ExecuteAsync(new CommandDefinition(
-                    "update fee_claims set status = 'paid', tx_hash = coalesce(@tx, tx_hash), updated_at = now() where id = @cid",
-                    new { cid = claim.Id, tx = r.TxHash }, cancellationToken: ct));
-                if (claim.FeeType == "creator_fee")
-                    await notifications.NotifyCreatorEarningsAsync(recipientUserId, lot.Value.Title, lotteryId, claim.Amount / 1e6, lot.Value.Token, ct);
+                // The transfer is away (or a prior attempt's already is) → never release from here;
+                // PayRecipientAsync's gate makes a re-claim a no-op, not a double-pay.
+                //
+                // 'paid' is only written once the chain has confirmed it. Until then the row STAYS
+                // 'claiming' — which already means "in flight, hands off" and, unlike 'pending', is not
+                // picked up by the 60s drain. That is what keeps a broadcast-but-unconfirmed fee from
+                // being sent a second time, and it needs no new status: the reconciler moves 'claiming' →
+                // 'paid' on success, or back to 'pending' if the transfer reverted.
+                // (fee_claims.status is CHECK-constrained to pending|claiming|paid, so 'confirming' would
+                // need a migration to say what 'claiming' already says.)
+                if (r.Status == "already_paid")
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        "update fee_claims set status = 'paid', tx_hash = coalesce(@tx, tx_hash), updated_at = now() where id = @cid",
+                        new { cid = claim.Id, tx = r.TxHash }, cancellationToken: ct));
+                else
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        "update fee_claims set tx_hash = coalesce(@tx, tx_hash), updated_at = now() where id = @cid",
+                        new { cid = claim.Id, tx = r.TxHash }, cancellationToken: ct));
+
+                // No "earnings arrived" notification here, in EITHER branch. The reconciler is the single
+                // place that sends it, at the single moment it becomes true (the chain confirming the
+                // transfer) — and 'already_paid' means the reconciler has already been there and already
+                // sent it, so firing here would just tell the creator twice.
                 paid++;
                 results.Add(new { claim_id = claim.Id, fee_type = claim.FeeType, status = r.Status, tx_hash = r.TxHash, fee_native = claim.Amount / 1e6 });
                 await Task.Delay(2000, ct); // pace successive on-chain transfers from the lottery wallet
@@ -460,6 +531,273 @@ public sealed class DrawService(
             logger.LogInformation("Fee retry for {Id}: {Paid}/{Total} paid", lotteryId, paid, pending.Count);
         return new { lottery_id = lotteryId, pending = pending.Count, paid, results };
     }
+
+    /// <summary>
+    /// Resolve every payout that has been BROADCAST but not yet confirmed (<c>transactions.status =
+    /// 'confirming'</c>) against the chain's actual verdict, and finalize it. Driven every 60s by the
+    /// worker's <c>PayoutReconcilerScheduler</c>.
+    /// <para>
+    /// <b>Why this exists.</b> "TronGrid accepted the broadcast" and "the winner has the money" are
+    /// different facts, and the payout path used to treat them as one: it stamped <c>paid_at</c> +
+    /// <c>completed</c> the moment the broadcast returned. A transfer that then reverted or was dropped
+    /// left a winner marked paid, locked out by the idempotency gate forever, with their prize still
+    /// sitting in the lottery wallet — invisible, because nothing ever looked again. This is the "look
+    /// again" step, and it is the only place allowed to write <c>paid_at</c>.
+    /// </para>
+    /// <para>
+    /// <b>The three answers.</b> Success → stamp it paid. Reverted → the money provably did NOT move and
+    /// this hash never will, so the row is failed, the hash cleared, and the claim released so a retry can
+    /// mint a NEW transfer. Pending → say nothing and look again next tick.
+    /// </para>
+    /// <para>
+    /// <b>Why a stuck payout is escalated, not auto-retried.</b> A transfer that never mines is
+    /// indistinguishable — from the hash alone — from one that is simply slow: TronGrid answers "not
+    /// found" to both. Clearing the hash on a timeout would therefore be a guess, and the failure mode of
+    /// guessing wrong is paying a prize twice. Proving it dead needs the transaction's own expiration,
+    /// captured at broadcast; until then an old unconfirmed payout raises a crit alert and waits for a
+    /// human. The money is provably still in the lottery wallet either way (SweepResidualAsync's ceiling
+    /// refuses to sweep a balance that still looks like it holds a prize), so waiting costs nothing but
+    /// time — and re-paying could cost the prize twice.
+    /// </para>
+    /// </summary>
+    public async Task<object> ReconcileConfirmingPayoutsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var rows = (await conn.QueryAsync<ConfirmingTx>(new CommandDefinition(
+            """
+            select t.id as Id, t.tx_hash as TxHash, t.type::text as TxType, t.user_id as UserId,
+                   t.lottery_id as LotteryId, t.network as Network, t.amount as Amount, t.currency as Currency,
+                   t.created_at as CreatedAt, l.title as LotteryTitle
+            from transactions t
+            left join lotteries l on l.id = t.lottery_id
+            where t.status = 'confirming'::tx_status and t.tx_hash is not null
+            order by t.created_at asc
+            limit 200
+            """, cancellationToken: ct))).ToList();
+        if (rows.Count == 0) return new { checked_count = 0, confirmed = 0, reverted = 0, still_pending = 0 };
+
+        int confirmed = 0, reverted = 0, stillPending = 0, unknown = 0;
+        foreach (var tx in rows)
+        {
+            try
+            {
+                var outcome = await wallet.GetTransactionOutcomeAsync(tx.TxHash!, tx.Network, ct);
+                if (outcome is null)
+                {
+                    // No answer — the wallet service or the chain is unreachable. That is NOT a verdict, so
+                    // nothing is decided here: acting on it could clear a live transfer's hash, and calling
+                    // it Pending would start the stuck clock on a healthy payout.
+                    //
+                    // But it still gets escalated on age, because "we can never ask" is itself a way for a
+                    // payout to be stranded forever — and a silent one. The realistic cause is not a blip:
+                    // it is the wallet service running a build without /tx-outcome (the .NET and Go deploys
+                    // are separate steps), which 404s every single time. Without this, shipping them out of
+                    // order would leave every prize unpaid and unmentioned.
+                    unknown++;
+                    await EscalateIfStuckAsync(tx, "the wallet service or chain could not be reached for a verdict", ct);
+                    continue;
+                }
+
+                switch (outcome)
+                {
+                    case TxOutcome.Success:
+                        await FinalizeConfirmedPayoutAsync(conn, tx, ct);
+                        confirmed++;
+                        break;
+                    case TxOutcome.Reverted:
+                        await ReleaseRevertedPayoutAsync(conn, tx, ct);
+                        reverted++;
+                        break;
+                    default:
+                        stillPending++;
+                        await EscalateIfStuckAsync(tx, "it has not appeared on-chain", ct);
+                        break;
+                }
+            }
+            catch (Exception e)
+            {
+                // One bad row must never stop the rest — the others are money too.
+                logger.LogError("Reconcile failed for tx {Id} ({Hash}): {Message}", tx.Id, tx.TxHash, e.Message);
+            }
+        }
+
+        // Logged whenever there was anything to do — including a tick that resolved NOTHING. A silent
+        // reconciler and a broken one look identical in the logs otherwise, and "no prize is ever marked
+        // paid" is not a state to have to infer.
+        logger.LogInformation("Payout reconcile: {Confirmed} confirmed, {Reverted} reverted, {Pending} still unconfirmed, {Unknown} unanswered (of {Total})",
+            confirmed, reverted, stillPending, unknown, rows.Count);
+        return new { checked_count = rows.Count, confirmed, reverted, still_pending = stillPending, unknown };
+    }
+
+    // The chain confirmed it: the money moved. Stamp the winner + their claim, THEN retire the ledger row.
+    //
+    // Order matters, and it is the opposite of the obvious one. The 'confirming' row IS the work item: it
+    // is the only thing that brings us back here. So it must be retired LAST, once the work it represents
+    // is actually done — otherwise a failure between "completed" and "paid_at = now()" would drop the row
+    // out of the reconciler's query forever and strand the winner reading unpaid on money that did move.
+    // That is the same bug as the one this whole method exists to fix, one level down. Every step before
+    // the flip is guarded to be a no-op on re-run, so a retried tick costs nothing.
+    private async Task FinalizeConfirmedPayoutAsync(NpgsqlConnection conn, ConfirmingTx tx, CancellationToken ct)
+    {
+        var lid = tx.LotteryId?.ToString();
+
+        if (lid is not null && tx.TxType == "prize")
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update lottery_winners set paid_at = now() where tx_hash = @tx and lottery_id = @lid::uuid and paid_at is null",
+                new { tx = tx.TxHash, lid }, cancellationToken: ct));
+            // A prize paid at draw time has no claim row; one paid through the retry/self-claim path does.
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update prize_claims set status = 'claimed', claimed_at = now() where lottery_id = @lid::uuid and tx_hash = @tx and status <> 'claimed'",
+                new { lid, tx = tx.TxHash }, cancellationToken: ct));
+        }
+        else if (lid is not null && tx.TxType is "platform_fee" or "creator_fee")
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update fee_claims set status = 'paid', tx_hash = coalesce(tx_hash, @tx), updated_at = now() where lottery_id = @lid::uuid and fee_type = @ft and status <> 'paid'",
+                new { lid, ft = tx.TxType, tx = tx.TxHash }, cancellationToken: ct));
+        }
+
+        // The commit point. Guarded on 'confirming' so a concurrent tick can't double-count it, and so the
+        // one-shot side effects below happen exactly once: whoever wins this update owns them.
+        var moved = await conn.ExecuteAsync(new CommandDefinition(
+            "update transactions set status = 'completed'::tx_status, confirmed_at = now() where id = @id and status = 'confirming'::tx_status",
+            new { id = tx.Id }, cancellationToken: ct));
+        if (moved == 0) return;
+
+        // The creator hears "earnings arrived" HERE, because this is the moment it becomes true — and it is
+        // after the commit precisely because it is the one step that cannot be undone or repeated safely.
+        // (A crash in this gap loses a notification, not money; the alternative was telling the creator
+        // twice on every retried tick.)
+        if (tx.TxType == "creator_fee" && lid is not null && tx.UserId is not null)
+            await notifications.NotifyCreatorEarningsAsync(tx.UserId.Value.ToString(), tx.LotteryTitle ?? "your lottery",
+                lid, tx.Amount / 1e6, tx.Currency ?? "TRX", ct);
+
+        logger.LogInformation("Payout confirmed on-chain: {Type} {Hash} ({Amount} {Cur})", tx.TxType, tx.TxHash, tx.Amount / 1e6, tx.Currency);
+    }
+
+    // The chain says it FAILED: the money did not move, and this hash never will. Undo the in-flight
+    // markers so a retry can build a NEW transfer, and make sure something is actually going to retry.
+    //
+    // Same ordering rule as FinalizeConfirmedPayoutAsync — re-owe the money FIRST, retire the 'confirming'
+    // row LAST — with one extra twist: tx_hash is what identifies the winner row, so it can only be cleared
+    // after the claim that replaces it exists. Clearing first and then failing would leave a winner with no
+    // hash, no paid_at and no claim: silently owed nothing.
+    private async Task ReleaseRevertedPayoutAsync(NpgsqlConnection conn, ConfirmingTx tx, CancellationToken ct)
+    {
+        logger.LogError("Payout REVERTED on-chain — funds did NOT move: {Type} {Hash} ({Amount} {Cur})", tx.TxType, tx.TxHash, tx.Amount / 1e6, tx.Currency);
+
+        var lid = tx.LotteryId?.ToString();
+
+        if (lid is not null && tx.TxType == "prize")
+        {
+            // Read the winner BEFORE clearing: tx_hash is how we identify the row, and prize_amount is the
+            // GROSS prize. tx.Amount is the NET actually sent (gross − fee reserve), so re-owing that would
+            // quietly shrink the prize on every revert. A null here means a previous tick already did this
+            // work and only the status flip below is left.
+            var winner = await conn.QuerySingleOrDefaultAsync<(Guid Id, long PrizeAmount)?>(new CommandDefinition(
+                "select id, prize_amount from lottery_winners where tx_hash = @tx and lottery_id = @lid::uuid",
+                new { tx = tx.TxHash, lid }, cancellationToken: ct));
+
+            if (winner is not null)
+            {
+                // Park the debt first: a pending claim is what the winner's claim button, the admin retry
+                // and the sweep's reservation all read as "this money is still owed".
+                if (tx.UserId is not null)
+                {
+                    await UpsertPrizeClaimAsync(conn, lid, tx.UserId.Value.ToString(),
+                        winner.Value.Id, winner.Value.PrizeAmount, ct);
+                    // …and drop the dead transfer's traces, which the shared upsert leaves behind. A
+                    // 'pending' claim still carrying the hash of a transfer that failed reads as if it paid.
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        "update prize_claims set tx_hash = null, claimed_at = null where lottery_id = @lid::uuid and user_id = @uid::uuid and tx_hash = @tx",
+                        new { lid, uid = tx.UserId.Value.ToString(), tx = tx.TxHash }, cancellationToken: ct));
+                }
+
+                // Only now clear the markers. BOTH of them: tx_hash alone would leave PayRecipientAsync
+                // reading "in flight forever"; payout_attempted_at alone would leave it reading
+                // "needs_reconcile" and refusing to retry. We have the chain's word that nothing moved, so
+                // the winner is simply unpaid again.
+                await conn.ExecuteAsync(new CommandDefinition(
+                    "update lottery_winners set tx_hash = null, paid_at = null, payout_attempted_at = null where id = @wid",
+                    new { wid = winner.Value.Id }, cancellationToken: ct));
+            }
+        }
+        else if (lid is not null && tx.TxType is "platform_fee" or "creator_fee")
+        {
+            // Back to a pending fee_claim → the 60s drain re-pays it with a new transfer. The gate in
+            // PayRecipientAsync ignores 'failed' rows, so the retry is not blocked by this corpse.
+            // Idempotent per (lottery, fee_type), so a retried tick just bumps the attempt counter.
+            //
+            // Re-owe the GROSS fee. transactions.amount is the NET that went on the wire (gross − reserve),
+            // but RecordUnpaidFeeAsync's amount is what PayRecipientAsync will subtract the reserve from
+            // again — so passing the net would silently shave one reserve off the fee on every revert, and
+            // eventually shrink it under the reserve entirely (→ permanently unpayable). Same trap the
+            // prize branch above avoids by reading prize_amount instead of the ledger amount.
+            var grossFee = tx.Amount + ChainGas.For(tx.Network ?? "").NativeFeeReserveSmallest;
+            await RecordUnpaidFeeAsync(conn, lid, tx.LotteryTitle ?? "", tx.TxType,
+                (tx.UserId ?? Guid.Parse(SystemUserId)).ToString(), grossFee, tx.Network ?? "", tx.Currency ?? "",
+                $"on-chain transfer {tx.TxHash} reverted", ct);
+        }
+
+        // The commit point — last, and guarded, exactly as in FinalizeConfirmedPayoutAsync.
+        var moved = await conn.ExecuteAsync(new CommandDefinition(
+            "update transactions set status = 'failed'::tx_status, confirmed_at = null where id = @id and status = 'confirming'::tx_status",
+            new { id = tx.Id }, cancellationToken: ct));
+        if (moved == 0) return;
+
+        if (tx.TxType == "prize")
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "crit", Category = "payout", Title = "Prize transfer reverted on-chain",
+                Detail = $"The prize transfer {tx.TxHash} for \"{tx.LotteryTitle}\" was mined but FAILED, so the coin never left the lottery wallet. The winner has been returned to a pending claim and will be paid by a new transfer — no money was lost, and nothing was paid twice.",
+                Data = new { lottery_id = lid, tx_hash = tx.TxHash, amount = tx.Amount },
+                DedupKey = $"payout_reverted_{tx.TxHash}", Source = "reconcile",
+            }, ct);
+    }
+
+    // A payout still unresolved long after the chain could plausibly have settled it is either dropped,
+    // wedged, or unaskable. We cannot prove which from the hash, and guessing costs a double-pay — so raise
+    // it to a human instead. Dedup-keyed per tx, so this is one alert, not one per tick.
+    //
+    // NOTE this is the ONLY thing watching a broadcast-but-unconfirmed payout. The DB-side "prizes awaiting
+    // payout" alert cannot see one: it looks for `paid_at IS NULL AND coalesce(tx_hash,'') = ''`, and a
+    // confirming payout has a hash by definition.
+    private async Task EscalateIfStuckAsync(ConfirmingTx tx, string why, CancellationToken ct)
+    {
+        var age = DateTimeOffset.UtcNow - new DateTimeOffset(DateTime.SpecifyKind(tx.CreatedAt, DateTimeKind.Utc));
+        if (age < StuckPayoutThreshold) return;
+
+        await alerts.RaiseAsync(new RaiseAlert
+        {
+            Level = "crit", Category = "payout", Title = "Payout still unconfirmed",
+            Detail = $"The {tx.TxType.Replace('_', ' ')} transfer {tx.TxHash} for \"{tx.LotteryTitle}\" is still unconfirmed after {(int)age.TotalMinutes} minutes — {why}. It cannot be resolved automatically: re-sending a transfer that DID land would pay twice, so it is left for a human rather than guessed at. No money is lost meanwhile — the coin is still in the lottery wallet. "
+                   + $"First check the wallet service is up and serving GET /api/v1/tx-outcome/<hash> (if it is running an older build, EVERY payout will sit here — deploy it and they resolve themselves). "
+                   + $"Otherwise look the hash up on-chain. If it exists, nothing to do. If it does not exist, release it for a fresh transfer by setting transactions.status='failed' for tx {tx.TxHash}, and then — for a prize — clearing tx_hash, paid_at and payout_attempted_at on the matching lottery_winners row and setting its prize_claims row back to status='pending' (tx_hash=null); for a fee, setting its fee_claims row back to status='pending'. The automatic retries take it from there.",
+            Data = new { lottery_id = tx.LotteryId, tx_hash = tx.TxHash, tx_type = tx.TxType, amount = tx.Amount, age_minutes = (int)age.TotalMinutes, reason = why },
+            DedupKey = $"payout_stuck_{tx.TxHash}", Source = "reconcile",
+        }, ct);
+    }
+
+    // Generous on purpose: TRON blocks are ~3s and finality is ~19 blocks (~1 min), so anything past this
+    // is not "slow", it is wrong. Erring long only delays an alert; erring short cries wolf on every draw.
+    private static readonly TimeSpan StuckPayoutThreshold = TimeSpan.FromMinutes(30);
+
+    // LotteryId is nullable because transactions.lottery_id is: deposits, withdrawals and network fees carry
+    // no lottery. Nothing marks those 'confirming' today, but typing it non-null would make the day someone
+    // does a NullReferenceException inside a swallowed timer tick — i.e. reconciliation stops for EVERY
+    // payout, silently. The chain-truth half works fine without a lottery; only the lottery-specific
+    // finalization needs one.
+    //
+    // CreatedAt is DateTime, NOT DateTimeOffset: Npgsql returns a `timestamptz` as System.DateTime and
+    // Dapper's positional-record constructor matching is strict, so DateTimeOffset throws
+    // InvalidOperationException on materialization — see the same note on CommentService.CommentRow. It
+    // would throw on the very first confirming row, outside the per-row try/catch, and IntervalService
+    // would swallow it: no payout would EVER be marked paid. Npgsql returns Kind=Utc, so the age
+    // arithmetic against DateTimeOffset.UtcNow is still correct.
+    private sealed record ConfirmingTx(Guid Id, string? TxHash, string TxType, Guid? UserId, Guid? LotteryId,
+        string? Network, long Amount, string? Currency, DateTime CreatedAt, string? LotteryTitle);
 
     private async Task<bool> ClaimForDrawAsync(string lotteryId, CancellationToken ct)
     {
@@ -688,7 +1026,12 @@ public sealed class DrawService(
                     WinnerPlace: winner.Place, WinnerPool: winner.Pool, WinnerPercent: percent,
                     TicketId: winner.TicketId, DrawSeed: drawResult.Seed), ct);
 
-                if (result.Status == "paid")
+                // Points + the "you won" notification fire on BROADCAST, not on confirmation. That is
+                // deliberate: winning is settled by the draw, not by the chain — the transfer is the
+                // consequence. Holding the news back until the reconciler confirms would leave a winner
+                // staring at nothing for a minute for no reason, and if the transfer does revert the retry
+                // pays the same person the same prize. Only paid_at waits for proof.
+                if (result.Status == "confirming")
                 {
                     await AwardPointsAsync(conn, winner.UserId, lotteryId, 100 * (lottery.WinnerCount - winner.Place + 1), ct);
                     // Winner is told the gross prize they won AND the net actually received; the difference
@@ -745,15 +1088,16 @@ public sealed class DrawService(
                 new { uid = lottery.CreatorId.ToString(), net = lottery.Network }, cancellationToken: ct));
             if (cw is not null)
             {
-                var paid = await PayFeeWithRetryAsync(conn, new PayOpts(
+                // No "earnings arrived" notification here: at this point the fee has only been BROADCAST.
+                // ReconcileConfirmingPayoutsAsync sends it when the chain confirms the transfer, so the
+                // creator is never told about money that then failed to move.
+                await PayFeeWithRetryAsync(conn, new PayOpts(
                     UserId: lottery.CreatorId.ToString(), WalletId: cw.Value.Id.ToString(), WalletAddress: cw.Value.DepositAddress,
                     PrizeSun: creatorFeeSun, TxType: "creator_fee",
                     Note: $"Creator fee ({lottery.CreatorFeePercent}%) — {lottery.Title}",
                     LotteryId: lotteryId, LotteryWalletId: lotteryWalletId, LotteryWalletAddress: lotteryWalletAddress,
                     Network: lottery.Network, Token: lottery.Token),
                     "creator_fee", lottery.CreatorId.ToString(), lottery.Title, ct);
-                if (paid)
-                    await notifications.NotifyCreatorEarningsAsync(lottery.CreatorId.ToString(), lottery.Title, lotteryId, creatorFeeSun / 1e6, lottery.Token, ct);
             }
             else
             {
@@ -812,15 +1156,32 @@ public sealed class DrawService(
     }
 
     // ── one recipient payout (prize / platform_fee / creator_fee) ──
+    //
+    // A payout is recorded in TWO steps, never one: broadcast → 'confirming', then the reconciler stamps it
+    // paid once the chain confirms it. This method only ever performs the first step. See
+    // ReconcileConfirmingPayoutsAsync for why "TronGrid accepted the broadcast" is not the same fact as
+    // "the winner has the money".
     private async Task<PayResult> PayRecipientAsync(NpgsqlConnection conn, PayOpts o, CancellationToken ct)
     {
-        // Idempotency gate — never pay the same thing twice on a retry.
+        // Idempotency gate — never pay the same thing twice on a retry. Three distinct states, and the
+        // difference between them is the difference between paying a winner twice and never at all:
+        //   paid_at set                  → CONFIRMED on-chain. Terminal, done.
+        //   tx_hash set, paid_at null    → in flight. Healthy — the reconciler owns it. Do not touch.
+        //   payout_attempted_at, no hash → we sent something and lost the hash. Never re-pay; reconcile.
         if (o.TxType == "prize" && o.WinnerPlace is not null)
         {
-            var ex = await conn.QuerySingleOrDefaultAsync<(string? TxHash, DateTimeOffset? PayoutAttemptedAt)?>(new CommandDefinition(
-                "select tx_hash, payout_attempted_at from lottery_winners where lottery_id = @lid::uuid and place = @place",
+            var ex = await conn.QuerySingleOrDefaultAsync<(string? TxHash, DateTimeOffset? PaidAt, DateTimeOffset? PayoutAttemptedAt)?>(new CommandDefinition(
+                "select tx_hash, paid_at, payout_attempted_at from lottery_winners where lottery_id = @lid::uuid and place = @place",
                 new { lid = o.LotteryId, place = o.WinnerPlace }, cancellationToken: ct));
-            if (ex?.TxHash is { Length: > 0 }) return new PayResult("already_paid", TxHash: ex.Value.TxHash);
+            if (ex?.PaidAt is not null) return new PayResult("already_paid", TxHash: ex.Value.TxHash);
+            if (ex?.TxHash is { Length: > 0 })
+            {
+                // Broadcast, not yet confirmed. This is the NORMAL in-flight state, not an emergency: the
+                // reconciler is polling this exact hash. Re-sending here is precisely the double-pay the
+                // confirming state exists to prevent.
+                logger.LogInformation("Winner #{Place} payout already in flight (tx {Tx}) — leaving it to the reconciler", o.WinnerPlace, ex.Value.TxHash);
+                return new PayResult("already_confirming", TxHash: ex.Value.TxHash);
+            }
             if (ex?.PayoutAttemptedAt is not null)
             {
                 // A prior attempt may have sent the transfer but not recorded the hash → reconcile, never re-pay.
@@ -831,13 +1192,36 @@ public sealed class DrawService(
                 await UpsertPrizeClaimAsync(conn, o.LotteryId, o.UserId, wrId, o.PrizeSun, ct);
                 return new PayResult("needs_reconcile");
             }
+
+            // Does someone else already own this prize? A live prize_claims row means the claim path (the
+            // winner's own button, or the admin retry) is responsible for it, and that path guards itself
+            // with an atomic pending→claiming flip that THIS method cannot participate in. Two payers, one
+            // prize, no shared lock → pay it twice.
+            //
+            // Reachable because a claim can outlive the clean winner row it was created from: the
+            // reconciler parks a claim and clears the markers when a transfer reverts, and
+            // RecordUnpaidWinnerAsync parks one when a payout could not even be attempted. Either way a
+            // re-entered draw (crash recovery / force-reveal) would find a pristine-looking winner and send
+            // a second transfer. So: a claim exists ⇒ hands off, it is the claim path's money to move.
+            var claimStatus = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+                "select status from prize_claims where lottery_id = @lid::uuid and user_id = @uid::uuid",
+                new { lid = o.LotteryId, uid = o.UserId }, cancellationToken: ct));
+            if (claimStatus is "pending" or "claiming" or "claimed")
+            {
+                logger.LogWarning("Winner #{Place} has a {Status} prize claim — NOT paying from the draw; the claim path owns it", o.WinnerPlace, claimStatus);
+                return new PayResult("needs_reconcile", Reason: $"prize claim is {claimStatus}");
+            }
         }
         else if (o.TxType != "prize")
         {
-            var feeTx = await conn.QuerySingleOrDefaultAsync<(string? TxHash, bool Found)?>(new CommandDefinition(
-                "select tx_hash, true as found from transactions where lottery_id = @lid::uuid and type = @type::tx_type limit 1",
+            // A fee's at-most-once guarantee is its ledger row. 'failed' is EXCLUDED on purpose: the
+            // reconciler marks a reverted transfer failed precisely so it can be re-paid with a NEW
+            // transaction — counting that corpse as "already paid" would strand the fee forever.
+            var feeTx = await conn.QuerySingleOrDefaultAsync<(string? TxHash, string Status)?>(new CommandDefinition(
+                "select tx_hash, status::text as Status from transactions where lottery_id = @lid::uuid and type = @type::tx_type and status <> 'failed'::tx_status limit 1",
                 new { lid = o.LotteryId, type = o.TxType }, cancellationToken: ct));
-            if (feeTx is not null) return new PayResult("already_paid", TxHash: feeTx.Value.TxHash);
+            if (feeTx is not null)
+                return new PayResult(feeTx.Value.Status == "completed" ? "already_paid" : "already_confirming", TxHash: feeTx.Value.TxHash);
         }
 
         // Native-coin-only (Phase 3): the gas wallet is retired, so the LOTTERY wallet pays this transfer's
@@ -869,17 +1253,29 @@ public sealed class DrawService(
             to_address = o.WalletAddress,
             amount_smallest = sendAmount.ToString(CultureInfo.InvariantCulture),
             network = o.Network,
+            // Opt in to Go's "the broadcast reply was lost, but here is the hash" answer (202). Safe to ask
+            // for ONLY because everything below records the hash as unconfirmed and the reconciler resolves
+            // it — the flag is off by default precisely so the flows that book their side effect on a 2xx
+            // (ticket purchase, refunds, plans) never receive it.
+            accept_unconfirmed = true,
         }, ct);
 
+        // ── record it as SENT, not as PAID ──
+        // We are here because the node accepted the broadcast. That is not the same fact as "the money
+        // arrived": the transfer can still revert in its block, or be dropped and never mined at all.
+        // Stamping paid_at now is what made a dropped payout indistinguishable from a delivered one — the
+        // winner was booked as paid, the idempotency gate locked them out forever, and the coin was still
+        // sitting in the lottery wallet. So the hash is recorded WITHOUT paid_at, and
+        // ReconcileConfirmingPayoutsAsync stamps that only once the chain confirms it.
         if (o.TxType == "prize")
         {
             await conn.ExecuteAsync(new CommandDefinition(
                 """
                 insert into lottery_winners (lottery_id, user_id, ticket_id, place, prize_amount, prize_percent, tx_hash, paid_at, draw_pool, draw_seed)
-                values (@lid::uuid, @uid::uuid, @tid::uuid, @place, @prize, @percent, @tx, now(), @pool, @seed)
+                values (@lid::uuid, @uid::uuid, @tid::uuid, @place, @prize, @percent, @tx, null, @pool, @seed)
                 on conflict (lottery_id, place) do update set
                   user_id = excluded.user_id, ticket_id = excluded.ticket_id, prize_amount = excluded.prize_amount,
-                  prize_percent = excluded.prize_percent, tx_hash = excluded.tx_hash, paid_at = excluded.paid_at,
+                  prize_percent = excluded.prize_percent, tx_hash = excluded.tx_hash, paid_at = null,
                   draw_pool = excluded.draw_pool, draw_seed = excluded.draw_seed
                 """,
                 new { lid = o.LotteryId, uid = o.UserId, tid = o.TicketId, place = o.WinnerPlace, prize = o.PrizeSun, percent = o.WinnerPercent ?? 0, tx = txHash, pool = o.WinnerPool, seed = o.DrawSeed },
@@ -891,10 +1287,14 @@ public sealed class DrawService(
         // match the real transfer and the on-chain tx. This also fixes the prior latent bug that stamped
         // every value tx with active_network_dbvalue() (the globally-active network) instead of the
         // lottery's own network.
+        //
+        // 'confirming' + confirmed_at null: the row exists (so nothing re-sends it) but claims nothing about
+        // delivery. Accounting only counts 'completed', so an unconfirmed payout is no longer booked as
+        // revenue/cost before it has provably moved.
         await conn.ExecuteAsync(new CommandDefinition(
             """
             insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
-            values (@uid::uuid, @wid::uuid, @type::tx_type, 'completed'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, now())
+            values (@uid::uuid, @wid::uuid, @type::tx_type, 'confirming'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, null)
             """,
             new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = sendAmount, currency = o.Token, network = o.Network, from = o.LotteryWalletAddress, to = o.WalletAddress, tx = txHash, lid = o.LotteryId, note = o.Note },
             cancellationToken: ct));
@@ -905,7 +1305,7 @@ public sealed class DrawService(
         // buffer and cannot be attributed to the recipient.)
         await Task.Delay(2000, ct);
 
-        return new PayResult("paid", TxHash: txHash, TrxFee: feeReserve / 1e6);
+        return new PayResult("confirming", TxHash: txHash, TrxFee: feeReserve / 1e6);
     }
 
     // Drain the lottery wallet's residual (the unused per-transfer gas reserve) to the platform-fee treasury
@@ -973,15 +1373,20 @@ public sealed class DrawService(
         }, ct);
         if (string.IsNullOrEmpty(txHash)) { logger.LogWarning("Residual sweep for {Id}: transfer returned no hash — not recording", lotteryId); return; }
 
+        // 'confirming' like every other payout: a swept residual that reverts must not read as money that
+        // reached the treasury. The reconciler resolves it. (The sweep's own idempotency gate above counts
+        // ANY sweep row including a failed one — deliberately: a lottery gets one sweep attempt, and gas
+        // dust left behind is not worth a retry that re-reads a balance the reconciler may be mid-way
+        // through resolving.)
         await conn.ExecuteAsync(new CommandDefinition(
             """
             insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
-            values (@uid::uuid, @wid::uuid, 'sweep'::tx_type, 'completed'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, now())
+            values (@uid::uuid, @wid::uuid, 'sweep'::tx_type, 'confirming'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, null)
             """,
             new { uid = SystemUserId, wid = pfWalletId, amount = sweepable, currency = token, network, from = lotteryWalletAddress, to = feeWalletAddress, tx = txHash, lid = lotteryId, note = "Residual gas-reserve swept to platform treasury" },
             cancellationToken: ct));
 
-        logger.LogInformation("Residual swept for {Id}: {Native} {Token} → platform treasury", lotteryId, sweepable / 1e6, token);
+        logger.LogInformation("Residual sweep sent for {Id}: {Native} {Token} → platform treasury (confirming)", lotteryId, sweepable / 1e6, token);
     }
 
     // A winner whose payout can't complete is never lost: persist the winner + a pending prize_claim
@@ -1018,9 +1423,11 @@ public sealed class DrawService(
     // Pay a platform/creator FEE with a short in-flight retry, so the transient wallet-service/TronGrid
     // hiccup that stranded the Hermes-1 creator fee (a "missing txID" rate-limit at tx-creation — pre-
     // broadcast, so re-sending is safe) self-heals WITHIN the draw and the lottery wallet still drains to
-    // ~0. Each attempt re-runs PayRecipientAsync's idempotency gate (a completed fee tx ⇒ already_paid), so
-    // a retry never books a fee twice. On exhaustion the fee is recorded as a pending fee_claim (drained
-    // later by RetryPendingFeePayoutsAsync) rather than logged-and-forgotten. Returns true iff it was paid.
+    // ~0. Each attempt re-runs PayRecipientAsync's idempotency gate (an existing non-failed fee tx ⇒
+    // already_paid / already_confirming), so a retry never books a fee twice. On exhaustion the fee is
+    // recorded as a pending fee_claim (drained later by RetryPendingFeePayoutsAsync) rather than
+    // logged-and-forgotten. Returns true iff the fee is on-chain or on its way — a 'confirming' fee that
+    // later reverts is picked back up by the reconciler, not by this loop.
     private async Task<bool> PayFeeWithRetryAsync(NpgsqlConnection conn, PayOpts o, string feeType,
         string recipientUserId, string lotteryTitle, CancellationToken ct)
     {
@@ -1031,7 +1438,7 @@ public sealed class DrawService(
             {
                 var r = await PayRecipientAsync(conn, o, ct);
                 logger.LogInformation("{FeeType}: {Status} — {Amount} {Symbol} ✓ (attempt {Attempt})", feeType, r.Status, o.PrizeSun / 1e6, o.Token, attempt);
-                return true; // paid / already_paid
+                return true; // confirming / already_paid / already_confirming
             }
             catch (Exception e) when (attempt < maxAttempts)
             {

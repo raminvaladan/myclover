@@ -93,5 +93,10 @@ func (a *TronAdapter) Confirmations(ctx context.Context, txHash string) (int64, 
 	return a.blockchain.GetTransactionConfirmations(ctx, txHash)
 }
 
+// TransactionOutcome delegates to the TRON service, which reads the receipt as well as the depth.
+func (a *TronAdapter) TransactionOutcome(ctx context.Context, txHash string) (service.TxOutcome, error) {
+	return a.blockchain.GetTransactionOutcome(ctx, txHash)
+}
+
 // ValidateTronAddress is exposed for callers that want a quick format check without an adapter instance.
 func ValidateTronAddress(addr string) bool { return tron.IsTronAddress(addr) }
