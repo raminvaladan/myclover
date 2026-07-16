@@ -72,12 +72,13 @@ func (c *Client) TransferTRXNative(ctx context.Context, fromAddress, toAddress s
 		return "", fmt.Errorf("broadcast failed: %s", result.Message)
 	}
 
-	// tx_id رو بگیر
+	// SignTransaction above refuses to sign without unsignedTx["txID"], so by here the real hash is
+	// always present. It used to fall back to raw_data_hex — the transaction's BODY, not its hash —
+	// which would have been stored as tx_hash, matched nothing on-chain, and confirmed never.
+	// Unreachable or not, a fake hash must never be a thing this function can return.
 	txID, _ := unsignedTx["txID"].(string)
 	if txID == "" {
-		if rawData, ok := unsignedTx["raw_data_hex"].(string); ok {
-			txID = rawData
-		}
+		return "", fmt.Errorf("signed TRX tx has no txID — refusing to report a hash we cannot verify")
 	}
 	return txID, nil
 }

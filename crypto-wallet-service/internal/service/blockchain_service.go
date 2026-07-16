@@ -153,13 +153,66 @@ func (s *BlockchainService) GetTransactionConfirmations(ctx context.Context, txH
 	return confirmations, nil
 }
 
-// IsTransactionConfirmed checks if a tx has enough confirmations.
+// TxOutcome is the chain's verdict on a broadcast transaction. Depth alone is not a verdict: a
+// transaction can sit in a block and still have moved nothing.
+type TxOutcome string
+
+const (
+	// TxPending — not in a block yet. It may still land, or it may have been dropped; this call
+	// cannot tell those apart, so the caller must keep checking (and eventually time out).
+	TxPending TxOutcome = "pending"
+	// TxSuccess — in a block, buried deep enough, and the chain does not report a failure.
+	TxSuccess TxOutcome = "success"
+	// TxReverted — in a block, but the chain says it failed (REVERT / OUT_OF_ENERGY / …). The money did
+	// NOT move and this hash will never succeed. Terminal: retry needs a NEW transaction, not this one.
+	TxReverted TxOutcome = "reverted"
+)
+
+// GetTransactionOutcome asks the chain what actually happened to a transaction.
+//
+// The receipt matters as much as the depth. `receipt.result` is only populated for smart-contract
+// executions (TRC-20 and friends); a plain native TRX transfer has no result field at all, so an empty
+// value means "nothing to report" — NOT failure. Treating empty as a failure would reject every native
+// payout; ignoring a non-empty failure would book a reverted transfer as money delivered. Hence:
+// empty → judge on depth, non-empty → it must say SUCCESS.
+func (s *BlockchainService) GetTransactionOutcome(ctx context.Context, txHash string) (TxOutcome, error) {
+	txInfo, err := s.client.GetTransactionInfo(ctx, txHash)
+	if err != nil {
+		return TxPending, fmt.Errorf("get tx info: %w", err)
+	}
+	if txInfo.BlockNumber == 0 {
+		return TxPending, nil // not mined yet — or dropped; depth cannot distinguish them
+	}
+
+	if r := txInfo.Receipt.Result; r != "" && r != "SUCCESS" {
+		s.logger.Warn("transaction reverted on-chain — funds did NOT move",
+			zap.String("tx_hash", txHash),
+			zap.String("receipt_result", r),
+			zap.Int64("block", txInfo.BlockNumber),
+		)
+		return TxReverted, nil
+	}
+
+	latestBlock, err := s.client.GetLatestBlock(ctx)
+	if err != nil {
+		return TxPending, fmt.Errorf("get latest block: %w", err)
+	}
+	confirmations := int64(latestBlock.Number) - txInfo.BlockNumber
+	if confirmations < int64(s.cfg.Tron.Confirmations) {
+		return TxPending, nil
+	}
+	return TxSuccess, nil
+}
+
+// IsTransactionConfirmed reports whether a tx is buried deep enough AND actually succeeded.
+// A reverted transaction is not confirmed — it is finished, and false is the safe reading of it.
+// Callers that must distinguish "not yet" from "never" should use GetTransactionOutcome.
 func (s *BlockchainService) IsTransactionConfirmed(ctx context.Context, txHash string) (bool, error) {
-	confirmations, err := s.GetTransactionConfirmations(ctx, txHash)
+	outcome, err := s.GetTransactionOutcome(ctx, txHash)
 	if err != nil {
 		return false, err
 	}
-	return confirmations >= int64(s.cfg.Tron.Confirmations), nil
+	return outcome == TxSuccess, nil
 }
 
 // GetIncomingUSDTTransfers returns recent incoming USDT transfers for an address.

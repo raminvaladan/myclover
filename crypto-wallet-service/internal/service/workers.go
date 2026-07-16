@@ -102,13 +102,24 @@ func (s *PendingTXChecker) checkPending(ctx context.Context) {
 		return
 	}
 	for _, tx := range txs {
-		confirmed, err := s.blockchain.IsTransactionConfirmed(ctx, tx.TxHash)
+		outcome, err := s.blockchain.GetTransactionOutcome(ctx, tx.TxHash)
 		if err != nil {
-			continue
+			continue // chain unreachable — say nothing, try again next tick
 		}
-		if confirmed {
+		switch outcome {
+		case TxSuccess:
 			_ = s.txRepo.UpdateStatus(ctx, tx.ID.String(), "completed")
 			s.logger.Info("tx confirmed", zap.String("hash", tx.TxHash))
+		case TxReverted:
+			// Terminal, and it used to be invisible: the old check only measured block depth, so a
+			// reverted transfer sat in a block, counted as deep, and got booked 'completed' — money
+			// recorded as delivered that never left. It cannot succeed later, so close it as failed
+			// and let the retry paths mint a NEW transaction.
+			_ = s.txRepo.UpdateStatus(ctx, tx.ID.String(), "failed")
+			s.logger.Error("tx reverted on-chain — marked failed, funds did NOT move",
+				zap.String("hash", tx.TxHash), zap.String("id", tx.ID.String()))
+		case TxPending:
+			// not mined yet — leave it for the next tick
 		}
 	}
 }
