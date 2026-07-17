@@ -486,10 +486,15 @@ denies all client access, and the API, admin panel and wallet service read them 
 
 - Custodial keys are isolated inside the Go wallet service and never reach the API or clients. Each
   wallet carries its own mnemonic, encrypted at rest; the wallet service holds the key that opens
-  them. Moving that capability off the host is in progress — the derivation is now independently
-  reproduced inside Supabase and checked against every live wallet's on‑chain address, which is the
-  groundwork for signing there rather than on the server. Until that cutover lands the wallet
-  service is still what signs, and the Edge Function only verifies: it cannot sign, by design.
+  them. Moving that capability off the host is in progress: the derivation and the signer are now
+  independently reproduced inside Supabase and checked against the chain itself — every live
+  wallet's on‑chain address, and signatures that match the ones TRON already accepted. Until the
+  cutover lands the wallet service is still what signs, and the Edge Function **cannot** sign by
+  design: it is deployed deliberately inert.
+- A signer only ever signs what it can account for. It rebuilds the transaction body itself and
+  signs its own hash of it, after checking that body against the transfer that was actually
+  requested — so a node that answers with a different recipient, a second contract, an unknown
+  field, or an unexpectedly long‑lived transaction gets no signature at all.
 - Row‑Level Security on every table; privileged operations run through a server‑only service role.
 - Draws are commit‑reveal, anchored to a future block, and verifiable by anyone in‑browser.
 - Money‑moving admin actions run through the capability gate and can require a second admin's

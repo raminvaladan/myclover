@@ -41,10 +41,17 @@
 > > section before writing a line of it — and note that [[wallet-key-isolation-plan]]'s P0…P7 are
 > > written against the same wrong premise.
 > >
-> > ✅ **Step 1 is done:** the derivation is reproduced inside Supabase and **proven 16/16** against the
-> > live wallets — `supabase/functions/wallet-signer`, deployed **inert** (`verify` only, `sign` → 501).
-> > Nothing on the box changed; no money path moved. Steps 2–4 (the signer, the credential split, the
-> > cutover) are open.
+> > ✅ **Step 1 done:** the derivation is reproduced inside Supabase, **proven 16/16** against the live
+> > wallets. ✅ **Step 2's crypto core done:** the signer is ported and graded by the network — **60/60**
+> > selftest, and **our signature is byte-identical to the one TRON already accepted**, on 5
+> > transactions across 3 wallets. Signing costs **5 ms**, so the Edge Function comfortably fits the
+> > ~2 s budget — Step 1's open question is closed with a number.
+> >
+> > ⬜ Still open: the node I/O (build + broadcast — held back for Step 4, since a broadcast moves real
+> > money), the credential split (Step 3), the cutover (Step 4).
+> >
+> > All of it deployed **inert**: `sign` returns **501**, on purpose. **Nothing on the box changed; no
+> > money path moved.**
 >
 > **2. 📣 Owed by Ramin, not by code** — none of it blocks Phase 5:
 > - ~~**The deploy**~~ ✅ **done 2026-07-17** — see the table above.
@@ -88,7 +95,7 @@
 | **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
 | **Phase 3** | withdraw race (`#11`+`#24`+ the `:3001` gap) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
 | **Phase 4** | signer (`#18`+`#19`+ Go backlog) | ✅ **DONE 2026-07-17** | ⚠️ **no** (Go only — no DB half) |
-| Phase 5 | move signing off the box — *the actual goal* | 🔄 **IN PROGRESS** — Step 1 (Supabase derivation, 16/16) done + deployed inert; Steps 2–4 open | ⚠️ **no** (Edge Function only — nothing on the box changed) |
+| Phase 5 | move signing off the box — *the actual goal* | 🔄 **IN PROGRESS** — Step 1 (derivation, 16/16) ✅ · Step 2 (the signer: 60/60 + 5/5 signatures the chain accepted) ✅ **crypto core**, ⬜ node I/O · Steps 3–4 open. All deployed **inert** | ⚠️ **no** (Edge Function only — nothing on the box changed) |
 
 **Every numbered audit finding is now closed — `#1`–`#27`.** Phase 4 took the last two (`#18`, `#19`).
 (The audit's prose says *"~29 survived"* its refutation pass; they were then written up as the 27
@@ -1294,10 +1301,19 @@ is theatre, and so is anything that lets the box *ask* for a key.
   keccak → Base58Check. **Proven 16/16 against the live wallets**, deployed **inert** (`verify` only;
   `sign` returns 501). This is the step the old plan lacked: it de-risks the architecture before anything
   depends on it. Details + measurements below.
-- ⬜ **Step 2 — the signer itself.** Port Phase 4's design into Deno: build the tx, **verify the node's
-  reply against a stated intent**, re-serialise `raw_data` to protobuf, sign our own digest, broadcast.
-  ⚠️ Phase 4 is the warning here — it spent a whole phase learning the node *ignores* `txID` and
-  `raw_data_hex`, and adversarial review still found four defects afterwards. This is not a transcription.
+- 🔄 **Step 2 — the signer itself. THE CRYPTO CORE IS DONE AND PROVEN; the node I/O is not.**
+  `supabase/functions/tron_tx.ts` ports Phase 4's design: the intent yardstick, the allow-list at
+  **every** level, the 60s expiration tripwire, our own protobuf re-serialisation, our own digest,
+  recoverable secp256k1 signing. **60/60 selftest** + **15/15 sign checks**. Details below.
+  - ⬜ **Still missing, and it is I/O rather than crypto:** calling `/wallet/createtransaction` to
+    build the body, and `/wallet/broadcasttransaction` to send it. Deliberate — a broadcast moves
+    real money, so it belongs with Step 4's "prove a real payout", not with a signer nothing calls.
+  - ✅ **The live node's reply was probed anyway (2026-07-17), because the goldens are *mined*
+    transactions and the signer will be fed *build* replies.** `/wallet/createtransaction` returns
+    `raw_data` with exactly the five allowed fields (and contract/parameter/value with exactly
+    theirs) for **both** `visible:true` (base58) and `visible:false` (41-hex); windows measured
+    57398 / 58246 ms; `txID == sha256(raw_data_hex)`. **So the allow-list does not over-refuse real
+    traffic** — which is the failure mode a fail-closed allow-list actually has.
 - ⬜ **Step 3 — the box's credential must stop being able to sign-by-proxy.** ⚠️ **This is the part the
   old plan sequenced LAST (as "P3") and it is actually load-bearing for Step 2's value.** The box holds
   service-role **and** the pooler password, so it can read Vault, and it can call any Edge Function. A
@@ -1317,10 +1333,39 @@ is theatre, and so is anything that lets the box *ask* for a key.
 | **Edge Function CPU ceiling** | **~2 s.** Verifying 16 in one call → `WORKER_RESOURCE_LIMIT` after ~3 s; even `t=2` on **one** wallet dies |
 | **Headroom for Step 2** | **~1 s.** The signer must build, verify, serialise, sign and broadcast in what is left after Argon2id |
 
-🚩 **That last row is the finding that shapes Step 2, and it was invisible from here yesterday.** Every
-signature costs ~1 s of a ~2 s budget before any transaction work begins. If Step 2 does not fit, the
-options are a cheaper KDF for the at-rest key (a re-encryption migration, not a config flip), or a signer
-that is not an Edge Function. **Decide that with the measurement, not with a preference.**
+🚩 **That last row shaped Step 2 — and Step 2 then ANSWERED it. ✅ The Edge Function fits.** Measured
+2026-07-17: **signing costs 5 ms** (derive ~980 ms + sign 5 ms ≈ 1 s of the ~2 s budget), and the two
+remaining pieces are network I/O, which costs wall-clock rather than CPU. So the fallbacks the row
+warned about — a cheaper KDF (a re-encryption migration) or a signer that is not an Edge Function —
+**are not needed.** The question is closed with a number.
+
+### 🔬 What Step 2 measured — the signer, graded by the network
+
+| check | result |
+|---|---|
+| Our protobuf == the node's own `raw_data_hex`, byte-for-byte | **11/11** chain transactions |
+| sha256(our protobuf) == the **txID the chain recorded in a block** | **11/11** |
+| `verifyAndHashRawData` reproduces the chain's txID from the honest body | **11/11** |
+| Hostile bodies + address gate refused (with an honest-accept control) | **27/27** |
+| ⭐ **Our signature == the signature the network already accepted** | **5/5** goldens, 3 wallets, both recovery bits |
+| Signature recovers the owning wallet | 5/5 |
+| Cost | derive ~980 ms · **sign 5 ms** |
+
+⭐ **The signature row is the strongest evidence in this whole phase.** btcec (Go) and @noble (Deno)
+both use RFC6979 deterministic nonces, so the same digest and key must produce the same bytes — and
+they do, for transactions TRON validated into blocks. **The network has already voted on our signer's
+output.** No broadcast, no money, no fixture we authored.
+
+🔬 **The int32 hazard was measured, not asserted.** JS `>>` is int32, and every raw_data carries a
+~1.78e12 millisecond timestamp: in Node 22, `1784276455422 >> 7` is **14570527** rather than
+13939659807, and a naive transcription of Go's varint loop reproduces **0/11** of the bodies the
+network executed where the shipped BigInt version reproduces **11/11**. A transcription would have
+failed *every* transfer — fail-closed, but an outage.
+
+⚠️ **A deliberate Go/Deno divergence, stated rather than hidden:** `JSON.parse` **is** the lossy cast,
+so Go's `json.Number` trick has no equivalent. `Number.isSafeInteger` is the honest bound — sound
+(a value past 2^53 cannot round *down* into the safe range) but narrower than Go's int64: this signer
+refuses above ~9.007e15 sun (~9 billion TRX). Far above any transfer here. **Refused, never truncated.**
 
 **The goldens are real production values, which is the only reason 16/16 means anything.** Those 16
 addresses were written by the *Go* implementation and are funded on Nile — an external arbiter, not a

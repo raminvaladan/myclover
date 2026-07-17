@@ -1,19 +1,28 @@
 // wallet-signer — the Supabase half of Phase 5 (key isolation).
 //
-// ⚠️ WHAT THIS DOES TODAY: `verify` only. It re-derives wallet addresses inside Supabase and
-// checks them against what the Go service already wrote. It CANNOT sign — `sign` returns 501 on
-// purpose. That is not an oversight, it is the deploy being deliberately inert: the OVH box holds
-// the service-role key, so a function that signs on request would be a signing oracle the very
-// attacker we are defending against could call. Signing lands with the policy engine and the
-// credential split, not before. See docs/security-phases-post-p0.md § Phase 5.
+// ⚠️ THE SIGNER IS BUILT AND DELIBERATELY UNREACHABLE. `sign` returns 501. That is the deploy
+// staying inert, not work left undone: the OVH box holds the service-role key, so a reachable
+// signer would be an oracle that same attacker could call — strictly worse than today, because it
+// adds an attack path without removing one. It becomes reachable only once the box cannot call it
+// (docs/security-phases-post-p0.md § Phase 5, steps 3–4).
 //
-// WHY THE FUNCTION EXISTS AT ALL RIGHT NOW: it is the probe. Phase 5's whole architecture rests
-// on "Supabase can reproduce Go's derivation" — Argon2id at 64 MiB inside an Edge Function is the
-// part most likely to be impossible, and finding that out now costs one deploy instead of a
-// rewrite. Every phase before this one learned the same lesson the expensive way.
+// Actions:
+//   verify        — re-derive a wallet's address and check it against the stored one. No signing.
+//   selftest      — 11 chain goldens through the encoder + verifier, plus the refusal suite. Cheap.
+//   selftest-sign — re-sign a transaction the chain accepted and require identical bytes. ~1 s.
+//   sign          — 501, on purpose. See above.
+//
+// WHY A SELFTEST RATHER THAN A TEST SUITE: there is no Deno test runner in this deployment, and the
+// checks that matter cannot run locally anyway — they need Vault, the wallet rows, and the chain's
+// own transactions. So the proof runs where the code runs, against what the network executed.
+//
+// The measurement that shapes all of this: Argon2id at 64 MiB costs ~977 ms of a ~2 s CPU budget,
+// so anything touching a key gets its own invocation.
 
 import postgres from "npm:postgres@3.4.5";
 import { decryptSeed, deriveTronKey } from "./wallet_crypto.ts";
+import { encoderGoldens, refusals, signGolden, verifyGoldens, type Check } from "./selftest.ts";
+import { CHAIN_GOLDENS } from "./testdata_chain.ts";
 
 interface WalletRow {
   id: string;
@@ -138,11 +147,67 @@ async function verify(sql: postgres.Sql, walletId: string | null, limit: number)
   };
 }
 
+function summarise(checks: Check[]) {
+  const failed = checks.filter((c) => !c.pass);
+  return {
+    total: checks.length,
+    passed: checks.length - failed.length,
+    failed: failed.length,
+    failures: failed,
+  };
+}
+
+/**
+ * Re-signs a transaction the chain already accepted and requires identical bytes.
+ *
+ * Costs one Argon2id (~977 ms) and therefore gets its own invocation — sharing one with the encoder
+ * suite is what WORKER_RESOURCE_LIMIT is for.
+ */
+async function selftestSign(sql: postgres.Sql, label: string | null) {
+  const { encryptionKey, passphrase } = await loadSecrets(sql);
+  const golden = label
+    ? CHAIN_GOLDENS.find((g) => g.label === label)
+    : CHAIN_GOLDENS.find((g) => g.label === "prize");
+  if (!golden) return { error: `no golden labelled ${JSON.stringify(label)}` };
+
+  const rows = await sql<{ id: string; hd_index: number; encrypted_seed: string; deposit_address: string }[]>`
+    select id, hd_index, encrypted_seed, deposit_address
+    from wallets where deposit_address = ${golden.ownerBase58}
+  `;
+  if (rows.length !== 1) {
+    return { error: `expected exactly one wallet for ${golden.ownerBase58}, found ${rows.length}` };
+  }
+
+  const started = performance.now();
+  const mnemonic = await decryptSeed(rows[0].encrypted_seed, encryptionKey);
+  const { address, privateKey } = deriveTronKey(mnemonic, passphrase, rows[0].hd_index);
+  const deriveMs = Math.round(performance.now() - started);
+
+  try {
+    // Fail closed if the key does not control the wallet, before it is asked to sign anything —
+    // the guard commit c35b099 shipped on the Go side, kept here rather than reinvented later.
+    if (address !== rows[0].deposit_address) {
+      return { error: `derived ${address} for wallet ${rows[0].deposit_address} — refusing to sign` };
+    }
+    const signStarted = performance.now();
+    const checks = signGolden(golden, privateKey);
+    return {
+      action: "selftest-sign",
+      golden: golden.label,
+      owner: golden.ownerBase58,
+      ...summarise(checks),
+      timing: { deriveMs, signMs: Math.round(performance.now() - signStarted) },
+    };
+  } finally {
+    privateKey.fill(0);
+  }
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   if (!dbUrl) return json({ error: "SUPABASE_DB_URL is not set" }, 500);
 
-  let body: { action?: string; walletId?: string; limit?: number };
+  let body: { action?: string; walletId?: string; limit?: number; golden?: string };
   try {
     body = await req.json();
   } catch {
@@ -152,13 +217,40 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const action = body.action ?? "verify";
 
   if (action === "sign") {
+    // The signer is BUILT (tron_tx.ts) and proven against transactions the chain accepted — it is
+    // simply not reachable. That is the deploy staying inert, not work left undone: the OVH box holds
+    // service-role, so exposing this would hand the attacker a signing oracle to call, which is
+    // strictly worse than today — it adds a path without removing one. Reaching it needs the
+    // credential split first (docs/security-phases-post-p0.md § Phase 5, steps 3–4).
     return json({
       error: "not implemented",
       detail:
-        "Signing is deliberately absent. Enabling it while the OVH box still holds service-role " +
-        "would hand the attacker a signing oracle — strictly worse than today. It lands with the " +
-        "policy engine and the credential split (docs/security-phases-post-p0.md § Phase 5).",
+        "The signer exists and is selftested, but is deliberately unreachable until the box can no " +
+        "longer call it. Enabling it now would be a signing oracle for an attacker holding the box's " +
+        "service-role key. See docs/security-phases-post-p0.md § Phase 5.",
     }, 501);
+  }
+
+  // The cheap half: 11 chain goldens through the encoder and the verifier, plus the refusal suite.
+  // No key material, no database, no Argon2id — so it runs in milliseconds.
+  if (action === "selftest") {
+    const started = performance.now();
+    const checks = [...encoderGoldens(), ...verifyGoldens(), ...refusals()];
+    const result = { action: "selftest", ...summarise(checks), timing: { totalMs: Math.round(performance.now() - started) } };
+    return json(result, result.failed === 0 ? 200 : 409);
+  }
+
+  if (action === "selftest-sign") {
+    const sql = postgres(dbUrl, { prepare: false, max: 1 });
+    try {
+      const result = await selftestSign(sql, body.golden ?? null);
+      const failed = "error" in result || (result as { failed: number }).failed !== 0;
+      return json(result, failed ? 409 : 200);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 500);
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
   }
 
   if (action !== "verify") return json({ error: `unknown action: ${action}` }, 400);
