@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"strings"
 )
 
@@ -15,8 +16,48 @@ type TRXTransaction struct {
 	AmountSun int64   `json:"amount_sun"`
 	From      string  `json:"from"`
 	To        string  `json:"to"`
-	Timestamp int64   `json:"timestamp"`
+
+	// BlockTime is when the CHAIN accepted this transaction (TronGrid's `block_timestamp`, ms) — not
+	// `raw_data.timestamp`, which is the clock of whichever machine signed it.
+	//
+	// Finding #16: the deposit monitor ordered by one of these and filtered by the other, so a
+	// depositor whose wallet clock ran slow produced a transaction that looked older than the scan
+	// watermark and was never credited. Any comparison against a watermark must use this field.
+	//
+	// The reason is not that the two are usually far apart — on honest traffic the gap is just
+	// signing→inclusion latency, a few seconds (measured on live Nile: ~1–3 s typically, but 96 s has
+	// been observed, so even the honest gap is not tightly bounded). The reason is that
+	// raw_data.timestamp is a number the SENDER chooses. It is not a slow clock, it is an unverified
+	// claim, and it can be any value at all: nothing on chain checks it. Do not calibrate slack
+	// against the observed gap — there is no bound to calibrate against.
+	BlockTime   int64 `json:"timestamp"`
+	BlockNumber int64 `json:"block_number"`
+
+	// ContractRet is the chain's verdict as reported in `ret[0].contractRet` ("SUCCESS", "REVERT",
+	// …). Reported rather than acted on here: this function says what the chain says, and callers
+	// that move money decide what to do about it — the same split as GetTransactionOutcome (P0.5a).
+	// Empty means the node did not tell us.
+	ContractRet string `json:"contract_ret"`
 }
+
+// TRXPage is one response from the account-transactions endpoint, with the bookkeeping a scanner needs
+// and a plain reader does not.
+//
+// Transfers is the filtered view (TransferContract only). RawCount and MaxBlockTime describe the
+// UNFILTERED response, and the difference matters: an address can receive 200 contract calls and one
+// transfer, and a caller that measures truncation with len(Transfers) would see "1 row, plenty of
+// room" while the page was in fact full and older rows were cut off. Ask the page how much it read,
+// not how much survived the filter.
+type TRXPage struct {
+	Transfers    []TRXTransaction
+	RawCount     int   // rows in the response before filtering
+	MaxBlockTime int64 // newest block time among the RAW rows; 0 if the page was empty
+	Full         bool  // RawCount hit the page limit — there may be more beyond it
+}
+
+// trxPageLimit is TronGrid's maximum page size for /v1/accounts/{addr}/transactions. Verified against
+// Nile on 2026-07-17: limit=200 → 200 OK, limit=201 → 400 "A valid limit by parameter is required."
+const trxPageLimit = 200
 
 // base58Alphabet الفبای base58 برای TRON
 const base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -78,13 +119,54 @@ func encodeBase58(b []byte) string {
 	return string(result)
 }
 
-// GetTRXTransactions لیست تراکنش‌های TRX یه آدرس رو از blockchain میگیره
+// GetTRXTransactions returns the most recent transfers for an address, newest first — the read behind
+// the read-only history endpoint. Deposit scanning must NOT use this: see GetTRXTransfersSince.
 func (s *BlockchainService) GetTRXTransactions(ctx context.Context, address string) ([]TRXTransaction, error) {
+	page, err := s.fetchTRXPage(ctx, address, "desc", 0)
+	if err != nil {
+		return nil, err
+	}
+	return page.Transfers, nil
+}
+
+// GetTRXTransfersSince reads an address's transfers FORWARD from a block time — oldest first,
+// starting at `sinceMs` inclusive.
+//
+// The direction is the whole point, and it is what lets a scanner keep its promise. Read newest-first
+// and a full page means the OLDEST rows in the window are the ones cut off — exactly the transfers a
+// cursor is about to advance over, invisibly. Read oldest-first from the cursor and a full page simply
+// means the cursor advances as far as the page reaches and the next tick continues from there:
+// contiguous, no gap, and progress is guaranteed rather than hoped for.
+//
+// Verified against nile.trongrid.io on 2026-07-17 — `min_timestamp` IS honoured (5 rows → 2 when set),
+// it is INCLUSIVE at the boundary, and `order_by=block_timestamp,asc` is accepted and really does sort
+// ascending. An earlier draft of this file asserted the endpoint had no such parameter and built a
+// warning around that; the assertion was simply false, and this codebase was already passing
+// `min_timestamp` to the sibling TRC-20 endpoint (pkg/tron/client.go). Probe the API, don't assume it.
+//
+// Inclusivity is load-bearing: the transfer sitting exactly on the cursor comes back every time and is
+// skipped by the (tx_hash, user) dedup rather than by arithmetic. Block times are coarse enough for two
+// transfers to share a millisecond, and an exclusive boundary would drop the second one forever.
+func (s *BlockchainService) GetTRXTransfersSince(ctx context.Context, address string, sinceMs int64) (*TRXPage, error) {
+	return s.fetchTRXPage(ctx, address, "asc", sinceMs)
+}
+
+// fetchTRXPage is the shared reader. minTimestamp <= 0 means "no lower bound".
+func (s *BlockchainService) fetchTRXPage(ctx context.Context, address, order string, minTimestamp int64) (*TRXPage, error) {
 	type trxResp struct {
 		Success bool `json:"success"`
 		Data    []struct {
-			TxID    string `json:"txID"`
-			RawData struct {
+			TxID string `json:"txID"`
+			Ret  []struct {
+				ContractRet string `json:"contractRet"`
+			} `json:"ret"`
+			BlockNumber int64 `json:"blockNumber"`
+			// The chain's clock. Named block_timestamp in the response; this is the field
+			// order_by=block_timestamp,desc sorts by, and the one BlockTime carries.
+			BlockTimestamp int64 `json:"block_timestamp"`
+			RawData        struct {
+				// The SIGNER's clock. Deliberately not surfaced: it looks like a timestamp and is
+				// not one anybody can rely on. See TRXTransaction.BlockTime.
 				Timestamp int64 `json:"timestamp"`
 				Contract  []struct {
 					Parameter struct {
@@ -101,13 +183,29 @@ func (s *BlockchainService) GetTRXTransactions(ctx context.Context, address stri
 	}
 
 	var resp trxResp
-	path := "/v1/accounts/" + address + "/transactions?limit=50&order_by=block_timestamp,desc"
+	path := fmt.Sprintf("/v1/accounts/%s/transactions?limit=%d&order_by=block_timestamp,%s", address, trxPageLimit, order)
+	if minTimestamp > 0 {
+		path += fmt.Sprintf("&min_timestamp=%d", minTimestamp)
+	}
 	if err := s.client.GetRaw(ctx, path, &resp); err != nil {
 		return nil, err
 	}
 
+	page := &TRXPage{
+		RawCount: len(resp.Data),
+		Full:     len(resp.Data) >= trxPageLimit,
+	}
 	var result []TRXTransaction
 	for _, tx := range resp.Data {
+		// Measured on the RAW row, before the TransferContract filter: a row we chose not to credit is
+		// still a row we have read, and the scanner's cursor is allowed to move past it.
+		if tx.BlockTimestamp > page.MaxBlockTime {
+			page.MaxBlockTime = tx.BlockTimestamp
+		}
+		contractRet := ""
+		if len(tx.Ret) > 0 {
+			contractRet = tx.Ret[0].ContractRet
+		}
 		for _, contract := range tx.RawData.Contract {
 			if contract.Type != "TransferContract" {
 				continue
@@ -128,16 +226,19 @@ func (s *BlockchainService) GetTRXTransactions(ctx context.Context, address stri
 			}
 
 			result = append(result, TRXTransaction{
-				TxHash:    tx.TxID,
-				Type:      txType,
-				Amount:    amountTRX,
-				AmountSun: amountSun,
-				From:      fromBase58,
-				To:        toBase58,
-				Timestamp: tx.RawData.Timestamp,
+				TxHash:      tx.TxID,
+				Type:        txType,
+				Amount:      amountTRX,
+				AmountSun:   amountSun,
+				From:        fromBase58,
+				To:          toBase58,
+				BlockTime:   tx.BlockTimestamp,
+				BlockNumber: tx.BlockNumber,
+				ContractRet: contractRet,
 			})
 		}
 	}
 
-	return result, nil
+	page.Transfers = result
+	return page, nil
 }

@@ -7,24 +7,29 @@
 | **P0** (8 items) | the mainnet blockers | ✅ `6542821` | ✅ **live + verified** 2026-07-16 |
 | **Phase 0** | headers · cdnjs · Go 1.26.5 · shadcn · ext allow-list | ✅ `09b4260` | ⚠️ **no** |
 | **Phase 1** | `#20` — draft-only guard + canonical v2 | ✅ `1b1e822` | ⚠️ **no** |
-| **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | 🎯 **NEXT — start here** | — |
-| Phase 3 | withdraw race (`#11`+`#24`+ the `:3001` gap) | ⬜ | — |
+| **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
+| Phase 3 | withdraw race (`#11`+`#24`+ the `:3001` gap) | 🎯 **NEXT — start here** | — |
 | Phase 4 | signer (`#18`+`#19`+ Go backlog) | ⬜ | — |
 | Phase 5 | P1 watch-only box — *the actual goal* | ⬜ | — |
 
-### 🚚 The deploy debt — Phases 0 and 1 ship together, **wallet first**
+### 🚚 The deploy debt — Phases 0, 1 and 2 ship together, **wallet first**
 
-Both are pushed and sitting undeployed. They touch **all three tiers**, so this is not a web-only deploy:
+All three are pushed and sitting undeployed. They touch **all three tiers**, so this is not a web-only deploy:
 
 | Tier | Why it's in this deploy |
 |---|---|
-| **Go wallet** (first) | toolchain → go1.26.5, `x/net`, `x/crypto` |
+| **Go wallet** (first) | toolchain → go1.26.5, `x/net`, `x/crypto`; **all of Phase 2** |
 | **.NET api + worker** | the step-2 guard, canonical v2, the verify bundle |
 | **webapp** | security headers, self-hosted lottie, upload allow-list, verifier |
 
 ⚠️ **`npm ci` is not optional** — this adds a new dependency (`lottie-web`). `/home/clover/build.sh` runs
 all three in the right order and already does `npm ci || npm install`. Runbook + traps:
 [[production-server-launch]]. Full checklist: the **Deploy note** at the end of Phase 0 below.
+
+⚠️ **Phase 2's DB half is already live** (`deposit_scan_cursors`, applied 2026-07-17) and is
+**forward-compatible**: the table is additive and the currently-running wallet build never reads it. But
+the new code **will not scan for deposits without it** — the monitor refuses to run rather than invent a
+watermark. So the table must exist *before* the wallet binary ships. It already does; do not drop it.
 
 ### 📣 Owed by Ramin (not code)
 
@@ -39,8 +44,8 @@ all three in the right order and already does `npm ci || npm install`. Runbook +
 ---
 
 Source of the findings: [`security-audit-2026-07-16.md`](security-audit-2026-07-16.md) (29 findings).
-Already closed: #1–#14, #17, **#20**, #21, #22, #23, #26, #27.
-Still open: **#11, #15, #16, #18, #19, #24, #25**, the P1–P3 key-isolation roadmap, and 10 findings
+Already closed: #1–#14, **#15**, **#16**, #17, **#20**, #21, #22, #23, **#25**, #26, #27.
+Still open: **#11, #18, #19, #24**, the P1–P3 key-isolation roadmap, and 10 findings
 from the 2026-07-06 Go wallet review.
 
 **Nothing in this document blocks the testnet E2E or the mainnet test.** The audit's own words for the
@@ -357,7 +362,190 @@ format they never used, and "they're getting wiped anyway" is not a reason to pu
 
 ---
 
-## Phase 2 — the deposit ledger (`#15` + `#16` + `#25`)  ·  size **M**  ·  ~1–2 days  ·  🎯 **START HERE**
+## Phase 2 — the deposit ledger (`#15` + `#16` + `#25`)  ·  size **M**  ·  ✅ **DONE 2026-07-17** (code; not yet deployed)
+
+**Shipped as one piece**, as planned: per-address watermark · persisted · block time · `tx_hash` as the
+idempotency gate. What follows is the plan as written, then what actually happened — the two differ in ways
+worth keeping.
+
+### What shipped
+
+| | |
+|---|---|
+| **DB** | `supabase/migrations/20260717120000_deposit_scan_cursors.sql` — **applied live 2026-07-17**. `deposit_scan_cursors(address, network) → last_block_time`, RLS on, zero policies, browser roles revoked. |
+| **Go** | `internal/service/workers.go` (monitor rewritten, USDT `AddressMonitor` **deleted**), `trx_transactions.go` (block time + forward reads), `internal/repository/postgres/{wallet,deposit_cursor}_repository.go` (+ `GetByTxHash` **deleted**), `internal/domain/wallet.go` (`ErrDuplicateTransaction`). |
+| **Tests** | `deposit_monitor_test.go` (21) + `wallet_repository_test.go` (2, 8 with subtests), against canned TronGrid pages in the real response shape. Run: `cd crypto-wallet-service && GOTOOLCHAIN=local go test ./...` — **57 tests across 7 packages**. |
+
+**The rule the whole phase reduces to:** the cursor may only move over a transfer that has been **read**
+and is **accounted for**. Chain silent, database silent, wallet missing → the cursor is *held* and the
+address is retried next tick. Holding costs a repeated read; advancing wrongly costs a deposit nobody
+will ever look for again. That asymmetry is the design.
+
+### 🚨 Adversarial review broke the first version. Read this part.
+
+Two reviewers were run against the finished code, as P0.7 did. **They found four demonstrated defects,
+two of them HIGH — in the new code, in exactly the failure mode the phase exists to eliminate: *the
+cursor advanced over something the code never actually looked at*.** Both are fixed and both now have
+tests that fail without the fix. The lesson is not that review is useful; it is *where* the bugs were.
+
+1. **HIGH — #25 was unfixed for every address awaiting its first deposit.** The cursor row was only ever
+   written when a deposit was **credited**, and an address that has never received one therefore never
+   got a row — so `seedFloor` was recomputed from the clock on **every tick**. A persistence fix that
+   silently behaved like a permanent **rolling one-hour window**: service down 12:00→14:00, user's first
+   deposit lands 12:30, recovery scan invents a 13:00 floor and drops it forever. That is #25 verbatim,
+   landing on a user's first-ever deposit. Note the asymmetry the reviewer named: when `LoadCursors`
+   *errored* the code refused to invent a watermark ("guessing costs someone's money") — but when it
+   *succeeded with no row*, it invented one, unguarded. **Fix:** write the floor down on the first
+   successful scan, so it is consulted once and is thereafter a fact rather than a recomputation.
+2. **HIGH — a full page advanced the cursor over transfers it had just logged as invisible.** The scan
+   read **newest-first**, so a full page truncated the **oldest** rows — precisely the ones the cursor
+   was about to step over. It printed a warning and advanced anyway; the warning was decoration.
+   **The premise that made it look unavoidable was simply false:** this document and the code both
+   asserted the endpoint had no `since` parameter. **`min_timestamp` works** — verified live (5 rows → 2,
+   inclusive at the boundary) — and this repo was **already** passing it to the sibling TRC-20 endpoint.
+   **Fix:** read *forward* from the cursor (`min_timestamp=cursor` + `order_by=block_timestamp,asc`), so
+   a full page truncates the **newest** end — the part not reached yet — and the next tick continues
+   from where this one stopped. Contiguous, no gap, no pagination, progress guaranteed rather than hoped
+   for. **Probe the API; do not reason from what you assume it lacks.**
+3. **MEDIUM — the truncation detector measured the wrong collection** (`len(txs)` on the *filtered*
+   transfer list, so 199 contract calls + 1 transfer read as "plenty of room" on a full page). Now the
+   page reports its own `RawCount`/`MaxBlockTime`, and the cursor advances to the end of what was
+   **read** — including rows that were never transfers. Without that, a page of pure contract calls
+   would re-fetch itself every 15 seconds forever, never reaching the deposit behind it.
+4. **MEDIUM — every lottery wallet was being scanned, and my change made it worse.**
+   `ListActiveDepositAddresses` was `WHERE is_active = true` with no user filter: **5 of the 13 active
+   wallets on this database are lottery wallets with a NULL `user_id`** (`lottery_id` is NULL on them
+   too, so `user_id IS NULL` is the only discriminator). ~40% of the scanner's TronGrid calls fetched
+   pages it could only throw away — **burning the very quota whose exhaustion produces the 429s that
+   #15 exists to survive**. The old code silently skipped them; my `record()` treated "no user" as *we
+   could not account for this* and held the cursor, so each would have pinned a cursor and logged a
+   warning every 15 seconds forever. A regression I introduced, on the "an error is not a result" axis,
+   pointing the wrong way.
+
+**Where the bugs were hiding is the real finding: the test doubles were more permissive than the
+database.** `fakeCursorStore` kept `loaded` and `saved` as **separate maps**, so a `SaveCursor` was never
+visible to the next `LoadCursors` — and no test ran two ticks. The suite therefore **could not observe a
+cursor round-trip**, which is the entire point of Phase 2, and bug 1 lived precisely there. `Create` in
+the tx fake appended unconditionally instead of enforcing `idx_transactions_tx_hash_user`, so a double
+credit would have been invisible to every test in the file. Both now model the database, the fake
+TronGrid honours `min_timestamp`/`order_by`/`limit`, and the monitor's clock is injectable — because a
+rolling window looks identical to a fixed one unless a test can move time between two ticks.
+
+**Generalise:** a fake that is more permissive than the real thing does not test the code, it tests the
+fake — and it fails in exactly the direction that hides bugs, because the thing it forgot to model is
+usually the thing the design depends on.
+
+### What we got wrong going in — worth keeping
+
+- 🩸 **The idempotency gate already existed, and the migrations directory does not know it.** This document
+  told the next engineer that persisting the watermark would make the `(tx_hash + user)` dedup load-bearing,
+  and implied it needed building. It was already there —
+  `idx_transactions_tx_hash_user: UNIQUE (tx_hash, user_id) WHERE tx_hash IS NOT NULL` — **live, and in no
+  file in this repo.** A deposit-scoped unique index was written, applied, and then dropped again on
+  discovering it was a strict subset of an existing one. *Ask the database, never `supabase/migrations/`* —
+  the same lesson as [[rls-column-grants-critical]], now paid for twice.
+- 🎯 **That inverted the actual fix.** Because the gate exists, a re-scan never could double-credit — it gets
+  a `unique_violation`. So the real hazard was the opposite of the one predicted: reading that violation as a
+  **failure** would pin the cursor to a transaction that is fully settled and retry the same doomed insert
+  every 15 seconds forever. `domain.ErrDuplicateTransaction` exists so the scanner can read it as
+  **"already in the books" = success**. **#15 was an error misread as a result; this is a result misread as
+  an error.** Same axis, opposite direction, one line apart.
+- 🔬 **The dedup read was asking a question nobody had asked.** `GetByTxHash` is
+  `WHERE tx_hash = $1` through `QueryRowContext` — **no `LIMIT`, no `ORDER BY`** — and the caller then
+  compared the `user_id` of whatever row came back. A hash legitimately spans two users: **three already do
+  on this database**, all the same shape — one user withdrew to another user's *deposit address*, so the same
+  hash is correctly a `withdrawal` for the sender and a `deposit` for the recipient (`045ed84c…ff10`, 200 TRX
+  → `TChV6duPFB…HPtM2g`). Only the in-memory watermark's refusal to ever look twice was hiding it. Replaced
+  with `ExistsByTxHashAndUser`, which asks the exact question — and returns its error instead of discarding
+  it (`existing, _ := …` treated a failed read as "never seen", which is **#15 again, wearing a hat**).
+- ⚠️ **The USDT `AddressMonitor` was dead, and deleted rather than repaired** — as this document instructed.
+  It was constructed on every boot with its `Start` commented out, carrying its own copy of every bug this
+  phase closes. Its service-level read (`GetIncomingUSDTTransfers`) went with it. `pkg/tron`'s USDT plumbing
+  survives for Phase 4 to triage.
+- 🔬 **Mutation testing caught a vacuous test, and the tests were the thing being tested.** Nine mutations
+  were planted; eight were caught. The ninth — *ignore the cursor-load error and scan on an invented
+  watermark* — passed, because that test's fixture used `blockTime: 6000` (1970), which the one-hour seed
+  floor filters out whether the guard exists or not. **The fixture could not tell the two worlds apart, so it
+  was only testing itself.** Fixed with a realistic block time. Two other mutations (list-addresses error,
+  wallet-lookup error) are *equivalent mutants*: both paths already return the same thing, so the split buys
+  a better log line, not different behaviour — worth saying out loud rather than claiming coverage.
+- ✅ **Verified empirically against Nile, not from memory**: `block_timestamp`, `blockNumber` and
+  `ret[0].contractRet` all exist on `/v1/accounts/{addr}/transactions`; `limit=200` is exactly the
+  ceiling (**`limit=201` → `400`**); **`min_timestamp` is honoured and inclusive**; and
+  `order_by=block_timestamp,asc` is accepted and really sorts ascending.
+- ⚠️ **One of those measurements was used to argue something it does not support** — caught in review.
+  The comment cited "block time trailed `raw_data.timestamp` by 977–3140 ms" as evidence that *clock skew
+  is routine*. **It is not skew at all**: that quantity is ordinary signing→inclusion latency, and every
+  such sample is equally consistent with perfectly synchronised clocks. (The honest gap is also far wider
+  than quoted — **96 seconds** observed on live Nile, 30× the cited ceiling.) #16's real argument needs no
+  measurement: `raw_data.timestamp` is **a number the sender chooses and nothing on chain checks**. It is
+  not a slow clock, it is an unverified claim, and it has no bound to calibrate slack against. **A true
+  measurement cited for the wrong proposition is still a wrong comment.**
+
+### Decisions taken, and why
+
+- **`ContractRet` is reported, not enforced, by the reader.** `GetTRXTransactions` says what the chain says;
+  the monitor decides. Only an *explicit* non-`SUCCESS` is skipped — demanding `== "SUCCESS"` would mean a
+  node that stops populating `ret` silently halts **every deposit on the platform**. Fail-closed on money is
+  right; fail-closed on a field we merely hope is present is an outage.
+- **The seed floor stays one hour, and is a starting point, not a window.** An address with no cursor looks
+  back one hour, **and that floor is written down on the first successful scan** — which is what makes it a
+  starting point rather than a recomputation, and is the actual fix for #25 (see the review section: the
+  first version got this wrong). Reaching further back would retroactively credit history on first deploy,
+  which is a deliberate operation, not a side effect of shipping.
+- **A quiet *seeded* address does not move its cursor.** There is no block time to move it *to*, and writing
+  `time.Now()` there would be #16 rebuilt from scratch. An *unseeded* one is the opposite case and must get
+  its row written — the two together are the whole rule: **write the floor once, then only ever move on
+  block time.**
+- **`SaveCursor` is monotonic in SQL** (`WHERE last_block_time < excluded.last_block_time`), not just in Go.
+  A rewind would make the watermark's central claim false with nothing to catch it. **Probed live** (in a
+  rolled-back transaction): forward `5000 → 9000` applies; rewind `9000 → 3000` **does not raise, it simply
+  does not apply** — so the Go caller's `err == nil` is not a false success and it logs no false alarm;
+  a same-value rewrite is likewise silent; and `(address, network)` really does give two independent rows
+  for one address on two networks.
+- **Cursor key is `(address, network)`.** A TRON address is byte-identical on Nile and mainnet, and the
+  admin network switcher rebinds this service at restart; one shared cursor would let a mainnet watermark
+  hide Nile deposits.
+
+### Left open, deliberately
+
+- 🚩 **`CreateUnsignedTransaction` cannot serve a user twice — a real, pre-existing bug, and Phase 3's.**
+  It leaves `tx_hash` unset, so Go's zero value writes an **empty string**, which is NOT NULL, so
+  `idx_transactions_tx_hash_user` applies to it. **Verified on the live database: a user's second unsigned
+  withdrawal collides with their first.** `POST /transactions` is live (`router.go:44`). It has never
+  fired — the table holds zero empty-hash rows — but it is broken the first time that endpoint is used
+  twice by one person. Phase 3 owns the withdrawal path; the correct fix is to write NULL, not an empty
+  string, and that changes what every caller of `Create` writes. **Phase 2's obligation was only not to
+  lie about it:** `isDuplicateTxForUser` refuses to translate an empty-hash collision into "already
+  recorded", so the scanner's meaning stays exact and this path stays honestly broken instead of quietly
+  mislabelled.
+- **`gas_topup` has zero rows and no writer** — and the gas wallet is **retired** (Phase 3 removed it from
+  payouts, Phase 6 entirely). The monitor's comment used to name gas subsidies as an inflow the dedup
+  covers; that sentence survived a rewrite by being copied, and is now deleted. Nothing writes the type, so
+  if gas top-ups ever return **unrecorded**, they would be credited as user deposits. Not reachable today —
+  but a comment promising coverage nothing provides is how it *becomes* reachable.
+- **Deposits are still credited at 1 confirmation** (`only_confirmed` is not set). Pre-existing; changing it
+  is a product decision about how fast a deposit appears, not a security fix.
+- **The dedup keys on `(tx_hash, user)`, so one hash carrying *two* transfers to the *same* user would
+  credit only the first.** The reader loops over `raw_data.contract` and can in principle emit two `in`
+  entries sharing a hash; the second would find `exists = true`, read as "accounted for", and the cursor
+  would pass it. **Unreachable on TRON** — java-tron validates one contract per transaction, and a
+  200-transaction sample from a live mainnet high-traffic address is **200/200 single-contract**. Also
+  pre-existing: the old dedup keyed the same way. Recorded because the *database's* unique index keys the
+  same way too, so this would have to be solved at both layers if a chain that allows it ever lands
+  (**a real consideration for the dormant EVM/Solana adapters**, where batched transfers are ordinary).
+  Independently reproduced by review: 1 TRX + 5000 TRX under one txID credited **1 TRX**.
+- **A full page is now routine, not a hazard** — reading forward from the cursor means it truncates the
+  end we have not reached, so it is logged at INFO ("more history to read") and the next tick continues.
+  Pagination via `meta.fingerprint` exists and stays unused: it buys nothing once the read is contiguous.
+- **The `contractRet` check is defensive, not load-bearing.** The same 200-transaction sample is
+  **200/200 `SUCCESS`**, and a `TransferContract` that fails is rejected at broadcast rather than mined. It
+  is kept because it is nearly free and it is the right shape (P0.5a: read the receipt), not because it
+  fires.
+
+---
+
+### The finding, as originally written
 
 **The only open item that hurts a real user on an ordinary day.** The audit is blunt: at ~200 users this is
 *"the steady state, not a freak event."* It costs support pain and trust, not funds — which is exactly why it
@@ -396,6 +584,12 @@ retried instead of skipped.
 `(tx_hash + user)` dedup stops being an optimisation and becomes load-bearing — it is the only thing keeping
 a re-scan from double-crediting. It is also what stops internal inflows (prizes/fees/gas, already written
 with their hash by the backend) from being credited a second time as deposits.
+
+> ✅ **The trap was real, and half wrong — see "What we got wrong going in" above.** The dedup did become
+> load-bearing, and its *read* was indeed broken (an arbitrary row for a hash that spans two users). But the
+> **database gate already existed** (`idx_transactions_tx_hash_user`, live, absent from this repo), so a
+> re-scan could never have double-credited. It would have hit a `unique_violation` — which made
+> *misreading that violation as a failure* the real hazard, and the cursor livelock the bug to avoid.
 
 ---
 
@@ -460,8 +654,14 @@ Mostly infrastructure, but the code half is ours.
 2. ✅ ~~**Phase 1 (#20)**~~ — **done 2026-07-17, awaiting the same deploy.** Ran past "half a day" because
    the durable half went in too — correctly, since the 3-draw database made changing the verification
    contract free exactly once.
-3. 🎯 **Phase 2 (deposits)** — **START HERE.** The only open item that hurts a real user on an ordinary day.
-4. **Phase 3 (withdraw + `:3001`)** — closes the last HIGH and the unauthenticated OOM.
+3. ✅ ~~**Phase 2 (deposits)**~~ — **done 2026-07-17, awaiting the same deploy.** Landed inside its estimate.
+   The plan's shape held exactly — watermark, persisted, block time, hash as the gate — but its *reasoning*
+   was wrong in one load-bearing place: the gate already existed in the database, which inverted the hazard
+   from "a re-scan double-credits" to "a settled deposit livelocks the cursor". The half-day that would have
+   gone into building a second unique index went into asking the database first.
+4. 🎯 **Phase 3 (withdraw + `:3001`)** — **START HERE.** Closes the last HIGH and the unauthenticated OOM.
+   Note #11's fix is the same shape as P0.6 (*claim before you move money*), which is already written and
+   proven — this is a port, not an invention.
 5. **Phase 4 (signer)** — before EVM/Solana wake up.
 6. **Phase 5 (P1)** — the architectural goal; start once the platform is quiet.
 

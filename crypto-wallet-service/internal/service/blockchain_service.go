@@ -215,22 +215,10 @@ func (s *BlockchainService) IsTransactionConfirmed(ctx context.Context, txHash s
 	return outcome == TxSuccess, nil
 }
 
-// GetIncomingUSDTTransfers returns recent incoming USDT transfers for an address.
-func (s *BlockchainService) GetIncomingUSDTTransfers(ctx context.Context, address string, sinceTimestamp int64) ([]tron.TRC20Transfer, error) {
-	transfers, err := s.client.GetIncomingUSDTTransfers(ctx, address, s.cfg.Tron.USDTContract, sinceTimestamp)
-	if err != nil {
-		s.logger.Error("GetIncomingUSDTTransfers failed",
-			zap.String("address", address),
-			zap.Error(err),
-		)
-		return nil, fmt.Errorf("get incoming transfers: %w", err)
-	}
-	s.logger.Debug("incoming transfers fetched",
-		zap.String("address", address),
-		zap.Int("count", len(transfers)),
-	)
-	return transfers, nil
-}
+// GetIncomingUSDTTransfers was the USDT AddressMonitor's only read, and is deleted with it (Phase 2).
+// Nothing credits TRC-20 balances any more — the native-coin-only pivot ended token settlement — so a
+// live reader for incoming USDT is a path to a deposit this platform could not spend. pkg/tron still
+// carries the underlying client method; Phase 4 triages that layer.
 
 // EstimateFee returns TRON fee estimates (fixed for USDT TRC-20).
 func (s *BlockchainService) EstimateFee(_ context.Context) (*GasPrice, error) {

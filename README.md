@@ -159,6 +159,26 @@ retried cleanly.
   service re‑derives the key and checks it actually controls that wallet's recorded address, so a
   drifted derivation input **fails closed** instead of paying out from an address nobody owns
 
+**A deposit is never skipped because the scanner had a bad moment.** Incoming coin is credited by a
+scanner that polls each deposit address, and the interesting question is not what it does when things
+work — it is what it does when they don't. The rule is that its bookmark only ever moves past a transfer
+it has actually read and settled. If the chain rate‑limits it, or the database is briefly unreachable,
+the bookmark stays where it is and that address is simply read again on the next pass. Rereading is
+free, because a deposit is identified by its transaction hash and the database refuses to record the
+same one twice; skipping is not, because a window that goes unread once would never be looked at again.
+The bookmark is written down rather than held in memory, so an outage — of a minute or of a day — does
+not quietly swallow the deposits that arrived during it.
+
+Each pass reads **forward** from the bookmark, oldest first. That sounds like a detail and is the whole
+safety argument: an address with a long backlog returns as much as fits in one response, and reading
+forward means the part left out is the newest — the part the scanner has not reached yet — rather than
+the oldest, which is exactly the part it is about to move past. The bookmark stops where the reading
+stopped and the next pass continues from there.
+
+The window is measured by **block time** — when the network accepted the transfer — never by the
+timestamp inside the transaction, which is a number the sender chooses and nothing on the chain checks.
+A depositor whose device clock is wrong still gets their coin.
+
 ### Accounts & auth
 - Email + password, **Sign in with Google**, and email confirmation on signup
 - **Two‑factor auth** (TOTP / Google Authenticator) with recovery codes
@@ -372,6 +392,9 @@ npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
 dotnet test Clover.slnx # xUnit — draw-engine + rate-limit tests
+
+cd crypto-wallet-service
+go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters
 ```
 
 ### Production build
@@ -402,7 +425,7 @@ remote project. **Row‑Level Security is enabled on every table.** Core groups:
 | Area | Tables |
 |---|---|
 | Identity | `users`, `profiles`, `user_public_profiles`, `follows`, `user_blocks` |
-| Money | `wallets`, `transactions`, `platform_wallets`, `withdrawal_requests`, `prize_claims`, `refund_claims`, `fee_claims` |
+| Money | `wallets`, `transactions`, `platform_wallets`, `withdrawal_requests`, `prize_claims`, `refund_claims`, `fee_claims`, `deposit_scan_cursors` |
 | Lotteries | `lotteries`, `lottery_tickets`, `lottery_winners`, `lottery_categories`, `lottery_comments`, `lottery_referrals` |
 | Draw | `lottery_draw_entries`, `lottery_draw_transcript`, `lottery_draw_events` |
 | Creators | `creator_plans`, `creator_applications`, `creator_invitations`, `creator_subscriptions`, `creator_lottery_grants` |
@@ -412,8 +435,8 @@ remote project. **Row‑Level Security is enabled on every table.** Core groups:
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family and `platform_settings` are **service‑served**: RLS denies all client
-access, and the API and admin panel read them with the service role.
+The `creator_*` family, `platform_settings` and `deposit_scan_cursors` are **service‑served**: RLS
+denies all client access, and the API, admin panel and wallet service read them with the service role.
 
 > `subscriptions` is a **parked legacy table** from the retired USDT "Pro" purchase. Nothing reads
 > it for quota; creator capacity comes from `creator_subscriptions` + `creator_lottery_grants`.

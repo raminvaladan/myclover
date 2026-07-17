@@ -3,13 +3,14 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/yourusername/crypto-wallet-service/internal/config"
 	"github.com/yourusername/crypto-wallet-service/internal/domain"
-	_ "github.com/lib/pq"
 	"go.uber.org/zap"
 )
 
@@ -197,7 +198,18 @@ func (r *WalletRepository) NextHDIndex(ctx context.Context) (int, error) {
 
 // ListActiveDepositAddresses returns all active deposit addresses (for monitoring).
 func (r *WalletRepository) ListActiveDepositAddresses(ctx context.Context) ([]string, error) {
-	const q = `SELECT deposit_address FROM wallets WHERE is_active=true`
+	// `user_id IS NOT NULL` is not a tidy-up: without it this returns the per-LOTTERY wallets too, and
+	// those have no user to credit. On this database 5 of the 13 active wallets are lottery wallets, so
+	// nearly 40% of the deposit scanner's TronGrid calls were spent fetching transactions it can only
+	// throw away — and TronGrid rate limits are exactly what produce the 429s that finding #15 exists to
+	// survive. Worse, the scanner now treats "this address has no user" as *we could not account for
+	// this transfer* and holds the cursor, so every lottery wallet would pin a cursor and log a warning
+	// every 15 seconds, for the life of the process.
+	//
+	// Lottery wallets are identified by a NULL user_id, not by lottery_id: lottery_id is NULL on all of
+	// them today. This is the deposit scanner's only caller, so the narrower question is the right one
+	// to ask here rather than at the call site.
+	const q = `SELECT deposit_address FROM wallets WHERE is_active = true AND user_id IS NOT NULL`
 	rows, err := r.db.QueryContext(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("list deposit addresses: %w", err)
@@ -254,10 +266,72 @@ func (r *TransactionRepository) Create(ctx context.Context, tx *domain.Transacti
 		tx.CreatedAt, tx.UpdatedAt,
 	)
 	if err != nil {
+		// A (tx_hash, user_id) collision on a REAL hash is the database telling us this transaction is
+		// already in the books, not that anything went wrong — idx_transactions_tx_hash_user is what
+		// makes an idempotent writer like the deposit scanner safe to re-run. Translate that one case
+		// and stay quiet about it: the caller decides whether it is routine (a re-scan) or a real bug,
+		// and it is the only one that can tell. Logging it here would fill the log with alarms on the
+		// scanner's normal path.
+		if isDuplicateTxForUser(err, tx.TxHash) {
+			return fmt.Errorf("%w: tx_hash=%s user=%s", domain.ErrDuplicateTransaction, tx.TxHash, tx.UserID)
+		}
 		r.logger.Error("create transaction failed", zap.Error(err))
 		return fmt.Errorf("create transaction: %w", err)
 	}
 	return nil
+}
+
+// isDuplicateTxForUser reports whether err is the database rejecting a transaction it already holds
+// for this (tx_hash, user_id) — and nothing else.
+//
+// Both extra conditions are load-bearing, and a plain "is it SQLSTATE 23505?" would be wrong twice:
+//
+//   - `transactions` has TWO unique indexes. A collision on transactions_pkey(id) is a UUID clash, not
+//     a duplicate deposit, and must never be reported as "already in the books".
+//   - An empty tx_hash is not a hash. CreateUnsignedTransaction (transaction_service.go) builds its
+//     row without one, so Go's zero value writes an empty string — and an empty string is NOT NULL, so
+//     the partial index applies to it. Verified against the live database: a user's second unsigned
+//     withdrawal collides with their first, both keyed on an empty hash. That collision is two
+//     DIFFERENT withdrawals, not a repeat of one, so calling it "already recorded" would be a lie told
+//     to the one caller least able to check it. It stays an ordinary error — loud and unhelpful, which
+//     is at least honest.
+//
+// (That empty-hash write is a pre-existing bug: the endpoint has been unable to serve a user twice
+// since long before this change, and the live table holds zero such rows, so it has never been
+// exercised. Recorded for Phase 3, which owns the withdrawal path. Fixing it here would mean changing
+// what every caller of Create writes.)
+//
+// Kept in the repository layer on purpose: the driver is an implementation detail, so the service
+// layer sees domain.ErrDuplicateTransaction and never imports pq.
+func isDuplicateTxForUser(err error, txHash string) bool {
+	if txHash == "" {
+		return false
+	}
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) &&
+		pqErr.Code == "23505" &&
+		pqErr.Constraint == "idx_transactions_tx_hash_user"
+}
+
+// ExistsByTxHashAndUser reports whether this user already has a transaction with this hash.
+//
+// This is the deposit scanner's dedup, and it asks the exact question rather than a nearby one. It
+// replaced GetByTxHash (deleted above), which selected `WHERE tx_hash = $1` through QueryRowContext
+// with no LIMIT and no ORDER BY, so when a hash spans two users it returned whichever row Postgres
+// happened to hand back first — and a hash legitimately spans two users whenever someone withdraws to
+// another user's deposit address, which has already happened three times on this database: the same
+// hash is correctly a `withdrawal` for the sender and a `deposit` for the recipient. Comparing the
+// user_id of an arbitrary row answers a question nobody asked.
+//
+// The error is returned, never swallowed. A failed read is not "no rows": treating it as one is how
+// a scanner concludes "never seen" about a deposit it has already credited.
+func (r *TransactionRepository) ExistsByTxHashAndUser(ctx context.Context, txHash, userID string) (bool, error) {
+	const q = `SELECT EXISTS (SELECT 1 FROM transactions WHERE tx_hash=$1 AND user_id=$2)`
+	var exists bool
+	if err := r.db.QueryRowContext(ctx, q, txHash, userID).Scan(&exists); err != nil {
+		return false, fmt.Errorf("exists by tx hash and user: %w", err)
+	}
+	return exists, nil
 }
 
 // GetByID returns a transaction by primary key.
@@ -287,32 +361,12 @@ func (r *TransactionRepository) GetByID(ctx context.Context, id string) (*domain
 	return tx, nil
 }
 
-// GetByTxHash returns a transaction by blockchain hash.
-func (r *TransactionRepository) GetByTxHash(ctx context.Context, txHash string) (*domain.Transaction, error) {
-	const q = `
-		SELECT id, user_id, wallet_id, type, status, amount, fee,
-		       from_address, to_address, tx_hash, block_number,
-		       confirmations, note, created_at, updated_at
-		FROM transactions WHERE tx_hash=$1
-	`
-	tx := &domain.Transaction{}
-	err := r.db.QueryRowContext(ctx, q, txHash).Scan(
-		&tx.ID, &tx.UserID, &tx.WalletID,
-		&tx.TxType, &tx.Status,
-		&tx.Amount, &tx.Fee,
-		&tx.FromAddress, &tx.ToAddress,
-		&tx.TxHash, &tx.BlockNumber,
-		&tx.Confirmations, &tx.Note,
-		&tx.CreatedAt, &tx.UpdatedAt,
-	)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get transaction by hash: %w", err)
-	}
-	return tx, nil
-}
+// GetByTxHash is deleted (Phase 2). It selected `WHERE tx_hash = $1` through QueryRowContext — no
+// LIMIT, no ORDER BY — so for a hash that spans two users it returned whichever row Postgres handed
+// back first. Its one caller was the deposit dedup, which compared that arbitrary row's user_id and so
+// asked a question nobody wanted the answer to; ExistsByTxHashAndUser replaced it. Left in place it
+// would be a dead accessor that looks reasonable and silently answers with the wrong row, which is a
+// worse thing to leave behind than nothing.
 
 // GetByWalletID returns paginated transactions for a wallet.
 func (r *TransactionRepository) GetByWalletID(ctx context.Context, walletID string, p domain.Pagination) ([]domain.Transaction, int64, error) {

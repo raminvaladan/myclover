@@ -142,15 +142,15 @@ func main() {
 	blockchainService := service.NewBlockchainService(cfg, logger)
 
 	workerMgr := service.NewWorkerManager(blockchainService, txService, logger)
-	workerMgr.WithNotificationService(notifSvc)
 
 	var walletRepo *postgres.WalletRepository
 	if db != nil {
 		walletRepo = postgres.NewWalletRepository(db, logger)
 		txRepo := postgres.NewTransactionRepository(db, logger)
+		cursorRepo := postgres.NewDepositCursorRepository(db, logger)
 		walletService.WithRepositories(walletRepo, txRepo)
 		txService.WithTxRepository(txRepo)
-		workerMgr.WithAddressMonitorRepos(walletRepo, txRepo)
+		workerMgr.WithDepositMonitorRepos(walletRepo, txRepo, cursorRepo)
 		logger.Info("database connected — Supabase PostgreSQL")
 	}
 
