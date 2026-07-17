@@ -103,7 +103,14 @@ func (s *PendingTXChecker) Start(ctx context.Context) {
 
 func (s *PendingTXChecker) Stop() { close(s.stopChan) }
 
-// checkPending resolves the transactions THIS service created (status='pending').
+// checkPending resolves broadcast transactions still sitting at status='pending'.
+//
+// (It used to say "the transactions THIS service created". That stopped being true in Phase 3: the
+// webapp's /api/withdraw now writes its own 'pending' row — the reservation that closes #11 — before
+// it ever calls this service. Resolving those here is correct and wanted: a withdrawal whose broadcast
+// reply was lost is held as 'pending' with its hash, and this loop is what asks the chain who was
+// right. But the sentence had to go, because "we made all of these" was the premise for assuming every
+// row here has a hash.)
 //
 // ⚠️ Do NOT widen ListPending to include 'confirming'. Those rows belong to .NET's payout reconciler,
 // and the split is not cosmetic: 'confirming' payouts have a paired lottery_winners / prize_claims /
@@ -117,6 +124,12 @@ func (s *PendingTXChecker) checkPending(ctx context.Context) {
 		return
 	}
 	for _, tx := range txs {
+		// No hash means nothing has been broadcast under this row — a withdrawal that has won its
+		// reservation but not yet reached the signer. There is no question to put to the chain, and
+		// asking it with an empty id spends a call to be told "not mined", every tick, per row.
+		if tx.TxHash == "" {
+			continue
+		}
 		outcome, err := s.blockchain.GetTransactionOutcome(ctx, tx.TxHash)
 		if err != nil {
 			continue // chain unreachable — say nothing, try again next tick

@@ -18,8 +18,38 @@ const supabaseAdmin = createClient(
 // This endpoint is heavy (Go balance + a native-tx pull + username/platform DB enrichment) and is polled
 // by every viewer of a lottery page. Since the wallet address is identical for all of them, one
 // short-lived cache entry + single-flight collapses that whole crowd into ~one upstream pass per TTL
-// window. Pass ?refresh=1 to bypass.
+// window. There is deliberately no ?refresh=1 bypass — see GET.
+//
+// Finding #24: this cache is keyed by a string a STRANGER supplies, on a route with no login. It used
+// to grow forever (fixed in lib/ttl-cache.ts) and, worse, every distinct key bought the caller ~2
+// upstream calls onto the key-holding signer. Bounding the cache alone would have left that
+// amplification intact, so the key space is narrowed too — see assertLotteryWallet below.
 const cache = createTtlCache<any>(15_000)
+
+/** The address is not one this endpoint serves. Distinct from "we could not check". */
+class UnknownWallet extends Error {}
+/** We could not establish whether it is a lottery wallet — so we do not act as if it were. */
+class WalletCheckFailed extends Error {}
+
+/**
+ * The gate for #24: an address only reaches the signer if it really is some lottery's wallet.
+ *
+ * Deliberately inside the cache loader, which is what makes it cheap AND makes it stick:
+ *   * a hit (the real, polled lottery address) costs nothing — it was validated when it was stored;
+ *   * a junk key throws, so NOTHING is cached for it — junk cannot occupy a slot at all, let alone
+ *     evict the entries real viewers depend on;
+ *   * a junk key costs one indexed lookup and no upstream call, which is the whole point.
+ *
+ * `limit(1)` + an array check rather than .maybeSingle(): asking "does at least one exist?" cannot be
+ * upset by a duplicate the way a single-row expectation can. The error is returned, never swallowed —
+ * a failed check is not "not a wallet", and it is certainly not "go ahead".
+ */
+async function assertLotteryWallet(address: string): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from('lotteries').select('id').eq('lottery_wallet_address', address).limit(1)
+  if (error) throw new WalletCheckFailed(error.message)
+  if (!data || data.length === 0) throw new UnknownWallet()
+}
 
 async function buildLotteryWallet(address: string, net: NetworkConfig) {
   // ── 1) Native balance + symbol from the Go wallet service (best-effort). Under native-coin-only the
@@ -156,9 +186,34 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
 export async function GET(req: NextRequest) {
   const address = req.nextUrl.searchParams.get('address')
   if (!address) return NextResponse.json({ error: 'address required' }, { status: 400 })
+  // Free, before anything can cost us: no chain this platform supports has an address longer than 44
+  // characters, so this is a pure-CPU reject of the laziest floods — no database, no cache, no signer.
+  if (address.length > 64) return NextResponse.json({ error: 'invalid address' }, { status: 400 })
 
   const net = await getActiveNetwork()
-  const fresh = req.nextUrl.searchParams.get('refresh') === '1'
-  const data = await cache.get(`${net.code}:${address}`, () => buildLotteryWallet(address, net), fresh)
-  return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } })
+  // NO ?refresh=1 here, deliberately — it used to be honoured and nothing has ever passed it.
+  //
+  // It was the hole left over once the address is validated: `fresh` skips the cache, so a caller who
+  // supplies a REAL lottery address — every one of which is published on the lottery page — gets a
+  // guaranteed ~2 upstream calls onto the key-holding signer per request. Narrowing the key space does
+  // nothing about that, because the key is legitimate; the bypass is the problem. Without it, this
+  // endpoint costs at most one upstream pass per lottery per TTL window no matter how it is hammered,
+  // which is the property #24 actually wants.
+  //
+  // If a live refresh is ever needed here, it needs a login and its own budget, not a query string
+  // anyone can type.
+  try {
+    const data = await cache.get(`${net.code}:${address}`, async () => {
+      await assertLotteryWallet(address)
+      return buildLotteryWallet(address, net)
+    })
+    return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (e) {
+    if (e instanceof UnknownWallet)
+      return NextResponse.json({ error: 'Not a lottery wallet' }, { status: 404 })
+    // Fail closed. We could not verify the address, so we do not spend the signer on it — a 503 says
+    // "ask again", which is true, rather than 404's "this will never work", which we do not know.
+    console.error('lottery-wallet: could not verify address', e)
+    return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503 })
+  }
 }

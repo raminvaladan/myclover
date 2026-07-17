@@ -50,6 +50,13 @@ func usdtToSun(usdt float64) int64 {
 }
 
 // CreateUnsignedTransaction builds a pending transaction record.
+//
+// It deliberately leaves TxHash unset — nothing has been signed, so there is no hash. That row used to
+// be unwritable twice for one user: the zero value went to the database as '', an empty string is not
+// NULL, and so idx_transactions_tx_hash_user (UNIQUE (tx_hash, user_id) WHERE tx_hash IS NOT NULL)
+// treated '' as a real hash and rejected the second one. The repository now maps "" to NULL on the way
+// in (see nullIfEmpty) and NULL back to "" on the way out, so hashless rows are simply outside the
+// index — which is what the partial predicate was always for.
 func (s *TransactionService) CreateUnsignedTransaction(ctx context.Context, req *CreateTransactionRequest) (*domain.Transaction, error) {
 	if !isTronAddress(req.ToAddress) {
 		return nil, fmt.Errorf("invalid TRON address: %s", req.ToAddress)

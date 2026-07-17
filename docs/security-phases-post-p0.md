@@ -8,19 +8,19 @@
 | **Phase 0** | headers · cdnjs · Go 1.26.5 · shadcn · ext allow-list | ✅ `09b4260` | ⚠️ **no** |
 | **Phase 1** | `#20` — draft-only guard + canonical v2 | ✅ `1b1e822` | ⚠️ **no** |
 | **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
-| Phase 3 | withdraw race (`#11`+`#24`+ the `:3001` gap) | 🎯 **NEXT — start here** | — |
-| Phase 4 | signer (`#18`+`#19`+ Go backlog) | ⬜ | — |
+| **Phase 3** | withdraw race (`#11`+`#24`+ the `:3001` gap) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
+| Phase 4 | signer (`#18`+`#19`+ Go backlog) | 🎯 **NEXT — start here** | — |
 | Phase 5 | P1 watch-only box — *the actual goal* | ⬜ | — |
 
-### 🚚 The deploy debt — Phases 0, 1 and 2 ship together, **wallet first**
+### 🚚 The deploy debt — Phases 0, 1, 2 and 3 ship together, **wallet first**
 
-All three are pushed and sitting undeployed. They touch **all three tiers**, so this is not a web-only deploy:
+All four are pushed and sitting undeployed. They touch **all three tiers**, so this is not a web-only deploy:
 
 | Tier | Why it's in this deploy |
 |---|---|
-| **Go wallet** (first) | toolchain → go1.26.5, `x/net`, `x/crypto`; **all of Phase 2** |
+| **Go wallet** (first) | toolchain → go1.26.5, `x/net`, `x/crypto`; **all of Phase 2**; Phase 3's NULL `tx_hash` |
 | **.NET api + worker** | the step-2 guard, canonical v2, the verify bundle |
-| **webapp** | security headers, self-hosted lottie, upload allow-list, verifier |
+| **webapp** | security headers, self-hosted lottie, upload allow-list, verifier; **all of Phase 3's web half** |
 
 ⚠️ **`npm ci` is not optional** — this adds a new dependency (`lottie-web`). `/home/clover/build.sh` runs
 all three in the right order and already does `npm ci || npm install`. Runbook + traps:
@@ -30,6 +30,19 @@ all three in the right order and already does `npm ci || npm install`. Runbook +
 **forward-compatible**: the table is additive and the currently-running wallet build never reads it. But
 the new code **will not scan for deposits without it** — the monitor refuses to run rather than invent a
 watermark. So the table must exist *before* the wallet binary ships. It already does; do not drop it.
+
+⚠️ **Phase 3's DB half is already live too** (`claim_withdrawal` + the `lotteries(lottery_wallet_address)`
+index, applied 2026-07-17) and is likewise **forward-compatible** — a new function nothing calls, and an
+index. But the new `/api/withdraw` **cannot serve a single withdrawal without the function** (no claim, no
+signature — it fails closed with a 503 rather than move money unreserved), so it must exist before the
+webapp ships. It does. **Do not drop either.**
+
+🩸 **Wallet-first matters MORE now than it did for Phase 2, and this is the one ordering trap in the batch.**
+Phase 3's webapp writes `transactions` rows with `tx_hash = NULL`, and the **currently running** wallet
+binary scans `tx_hash` straight into a Go `string` in `ListPending` (`WHERE status='pending'` — exactly the
+rows the new claim creates). Ship the webapp first and `PendingTXChecker` starts failing **every tick** with
+`converting NULL to string is unsupported` until the Go binary catches up. The Go build in this batch is what
+tolerates NULL. Wallet first, as `build.sh` already does — just do not "save time" by pushing web alone.
 
 ### 📣 Owed by Ramin (not code)
 
@@ -607,21 +620,259 @@ with their hash by the backend) from being credited a second time as deposits.
 
 ---
 
-## Phase 3 — the exit path (`#11` + `#24` + the `:3001` gap)  ·  size **M**  ·  ~1 day
+## ✅ Phase 3 — the exit path (`#11` + `#24` + the `:3001` gap) — **DONE 2026-07-17**
 
 Grouped because they share one root cause: **the Next.js tier at `:3001` has no rate limit at all.** The
 ASP.NET `RateLimiter` that shipped earlier protects the .NET API — it does not cover these routes.
 
-- **#11 (HIGH)** — `/api/withdraw` is check-then-act with no lock (`withdraw/route.ts:80`). Ten parallel
-  requests all read the same chain balance, all pass, all sign ⇒ an admin's freeze is bypassed, and the
-  ledger records a balance history that never happened.
-  **Fix: reserve before signing** — the identical lesson to P0.6 (*claim first, then move money*), and
-  reusable shape.
-- **#24** — unauthenticated `/api/lottery-wallet?address=` accepts **any string** as a key into a `Map` that
-  is never pruned (`lib/ttl-cache.ts:24`) ⇒ web-tier OOM, plus ~2 amplified upstream calls per request onto
-  **the key-holding signer** — the one process that must stay responsive during a draw.
-  **Fix:** bound the cache, and never let an anonymous caller choose the upstream key.
-- Add a rate limit at the `:3001` tier (or nginx) while in here.
+### `#11` (HIGH) — reserve before signing  ·  **closed**
+
+`/api/withdraw` was check-then-act, and the act moved money: read the chain balance over HTTP, compare,
+ask the signer to send. Ten parallel requests read the **same** balance — the chain cannot catch up in
+milliseconds — so all ten passed and all ten were signed.
+
+**The fix is a port of P0.6 (`331949e`), not an invention:** win the right to move the money with one
+conditional write, *before* moving it. `claim_withdrawal` (migration `20260717130000`) locks the user
+row `FOR UPDATE`, re-reads status / `withdrawal_disabled` / `frozen_amount` from the **committed** row,
+subtracts in-flight withdrawals from the chain balance, and inserts the `transactions` row
+(`status='pending'`, `tx_hash=NULL`) — atomically. A racing twin blocks on that lock and then evaluates
+against a balance that already includes its sibling's claim.
+
+Two things are worth knowing before touching it:
+
+- 🎯 **A lock alone would NOT have fixed this, and that is the whole point.** The loser blocks, wakes up,
+  and re-reads *the same stale chain balance* — a TRON transfer needs ~3s to reach a block and longer to
+  surface in TronGrid's account view — so it would pass on identical evidence and sign too. What changed
+  is not the *order* of the reads but the *question*: spendable = chain balance MINUS what we have already
+  signed for and not yet seen deducted. That number only exists in our database, which is why the check
+  and the reservation had to become one statement.
+- 🚨 **The reservation is TRON-only, and the function now enforces that itself.** The whole timer argument
+  is TRON's expiration rule, and it does not survive a change of chain: **EVM has no expiration**, so a
+  signed transfer sits in the mempool indefinitely and "older than 180s ⇒ mined or dead" is simply false —
+  the reservation would lapse while the transfer is still perfectly able to land, reopening #11's freeze
+  bypass *through the timer*. The ambiguity contract is TRON-only too (`tron.AmbiguousBroadcastError` lives
+  only in `pkg/tron`), so a lost EVM broadcast arrives as a plain 500, which the route reads as *"answered
+  and refused"* and releases for. **Both halves fail together and both fail silently** — nothing in the
+  route or the schema mentions a chain family. TRON is the only active family today (EVM ×9, Solana ×2 sit
+  behind the `is_active` + RPC-env dual gate), but activation is one UPDATE and this function would have
+  gone on answering `ok`. It refuses non-TRON outright (`unsupported_network`), using `is distinct from` so
+  an *unknown* network — NULL family — is refused too, since `NULL <> 'tron'` is NULL, i.e. not true, i.e.
+  exactly the unrecognised chains sailing through the gate meant to stop them. Same shape as the 18-decimal
+  gate: the correct failure mode, not a fix.
+- 🎯 **The reservation is released by TIME, not by status — and the clock comes from the chain's own
+  rules.** A TRON transaction carries an `expiration` and cannot be included after it passes; probed on
+  Nile rather than recalled (`wallet/createtransaction`, 2026-07-17): `expiration - timestamp = 59.3s`.
+  So past ~(signer timeout) + 60s + inclusion, a withdrawal is either already deducted from the balance we
+  just read or can never be mined — either way, reserving it again is wrong. `p_settle_seconds` = **180s**
+  and the route now sets an explicit 60s timeout on the transfer **because that arithmetic is only valid if
+  the time to reach the signer is bounded**. ⚠️ 180s is a **budget, not a budget with headroom** — 60 to
+  reach the signer + 60 of expiration + 60 for inclusion and TronGrid catching up, three terms for three
+  jobs. (The real slack is elsewhere and is large: `pkg/tron` caps createtransaction and broadcast at 15s
+  each, so in practice the tx expires by ~T+75, under half the window.) Inside the window we over-reserve,
+  which self-corrects; the asymmetry is P0.7's (over-reserving delays a user's own next withdrawal,
+  under-reserving pays it with someone else's money).
+- The in-flight filter is `status <> 'failed'`, **not** `status in ('pending','confirming')`. Status is the
+  ledger's truth and a withdrawal is still written `'completed'` on broadcast — unchanged by this phase, and
+  worth stating precisely, because it is **not** the platform's convention: the PAYOUT paths deliberately do
+  the opposite (`'confirming'` first, reconciled against the chain later — *"a payout is recorded in TWO
+  steps, never one"*). This matches the ticket-purchase and refund paths. Either way, a broadcast is
+  *exactly* the state where the coin has left and the balance does not show it, so keying the reservation on
+  a non-terminal status would release it at the precise moment it is needed. `'failed'` means the signer
+  **answered and refused**: our best evidence that no coin moved — evidence, not proof, since an unparseable
+  error body lands there too — and the only outcome that releases early.
+- After the claim, everything follows P0.6's other rule — ask **"did we ever START the transfer?"**, not
+  "did it succeed?". An explicit non-2xx *without* `{ambiguous:true, tx_hash}` → `'failed'` (release). Go's
+  ambiguous-500, or never hearing back at all → **hold** (row stays `pending`, hash recorded if known, crit
+  alert, `withdrawal` category). The user gets a **202** and the receipt renders **PENDING**, never "Failed"
+  — telling someone nothing moved when it may have is how they withdraw twice.
+
+### `#24` — the unbounded cache and the borrowed key  ·  **closed**
+
+Both halves were needed, and neither is sufficient alone:
+
+- `lib/ttl-cache.ts` — the L1 `Map` is bounded (`maxEntries`, default 500) with **LRU** eviction. LRU, not
+  FIFO, because with FIFO a flood of junk keys simply pushes the real entries out: the cache stops being a
+  cache exactly when it is under attack. This is the shared root — `/api/balance` keys on
+  `address|network|token` where the **caller invents `token`**, and `/api/trx-transactions` keys on any
+  address it is handed, so fixing the routes one at a time would have left the next one to reintroduce it.
+- `/api/lottery-wallet` — the key space is narrowed to addresses that really are some lottery's wallet
+  (`assertLotteryWallet`, inside the cache loader so a hit costs nothing and junk is **never cached at
+  all**). A DB error fails **closed** (503), because "we could not check" is not "go ahead".
+- 🚩 **The `?refresh=1` bypass was the hole the guard did not close, and it was found while writing this.**
+  Validating the address does nothing when the caller can skip the cache with a query string — and every
+  lottery's address is *published on its own page*, so a real key is free. It is removed; nothing had ever
+  passed it. Now this endpoint costs at most one upstream pass per lottery per TTL window however hard it
+  is hammered.
+- `20260717130100` indexes `lotteries(lottery_wallet_address)`. The guard runs before the expensive work on
+  an endpoint a stranger can call, so without an index it would be a **seq scan per request** — a cheaper
+  DoS than the one it closes, aimed at the database. *A guard on an unindexed column is not a guard.*
+
+### The `:3001` gap  ·  **closed (best-effort)**
+
+`webapp/proxy.ts` (Next.js 16's renamed middleware) now rate-limits `/api/*`: 120/min per IP, **5/min for
+`/api/withdraw`**, 429 + `Retry-After` to match the .NET tier's convention. It is **per-instance** and the
+box runs 4 `clover-web` forks (verified with `pm2 list`, not recalled), so the real ceiling is ~4×. That
+fits rather than fails: the resource it most needs to protect — this process's heap — is per-instance too.
+Its own bucket `Map` is bounded, for the obvious reason.
+
+🚨 **The key must be `x-real-ip`, and getting this wrong was worse than having no limiter.** The first
+version keyed on `x-forwarded-for[0]` behind a comment asserting *"it is only trustworthy because nginx
+sets it"* — a guess, and false. The box says (read, not assumed):
+
+```nginx
+proxy_set_header X-Real-IP $remote_addr;                        # overwrites the client's → unforgeable
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;    # = "$http_x_forwarded_for, $remote_addr"
+```
+`$proxy_add_x_forwarded_for` **appends**, so the leftmost entry is a string the caller typed. Two bugs, and
+the second is the one that matters: (1) a fresh XFF per request = a fresh bucket = nothing is ever limited;
+(2) **putting a VICTIM's IP in XFF fills the victim's bucket — 6 requests a minute and that user cannot
+withdraw.** A limiter keyed on attacker-controlled input is a remote off-switch for anyone whose IP you can
+guess. `real_ip_header CF-Connecting-IP` + `set_real_ip_from` (Cloudflare fronts the origin) means
+`$remote_addr` is already the true client IP, so `X-Real-IP` carries it. **Not** `cf-connecting-ip`: nginx
+does not re-set that one, so a caller reaching the origin directly could invent it.
+
+🎯 **This repo had already answered the question, and I did not look:** `Clover.Api`'s `TrustForwardedFor`
+defaults to **false**, commented *"Enable ONLY behind a trusted reverse proxy / CDN (otherwise a client can
+spoof the header to dodge per-IP limits)"*. The other tier had written down the exact hazard.
+
+Also: eviction does **one** delete per insert, not a full sweep. The tempting "purge dead windows first"
+is O(n) per request precisely when you are under load, and frees nothing when all n windows are live —
+5,000 tracked keys would turn every later request into a 5,000-step walk, in middleware, ahead of all route
+work, for legitimate callers too.
+
+### Also folded in: the empty `tx_hash` collision Phase 2 found
+
+`CreateUnsignedTransaction` wrote `tx_hash` as `''`, and `''` is not NULL, so
+`idx_transactions_tx_hash_user` treated it as a real hash and a user's second unsigned withdrawal collided
+with their first. Go now writes **NULL** (`nullIfEmpty`) and maps NULL back to `""` on every read.
+
+⚠️ **Both halves were mandatory, and the read half is the one that would have bitten:** `#11`'s claim rows
+are `status='pending'` with a NULL hash, and `ListPending` selects exactly `status='pending'` and scanned
+`tx_hash` straight into a `string`. The live table holds **zero** NULL-hash rows, so no read had ever met
+one — the fix for #11 would have made `converting NULL to string is unsupported` a **per-tick** failure of
+`PendingTXChecker`. `checkPending` also now skips hashless rows: there is no question to put to the chain
+about a transfer that was never broadcast.
+
+🚨 **And then it happened AGAIN, one column over — this is the lesson of the phase.** Adversarial review
+found that fixing `tx_hash` and stopping there ships a **worse instance of the very bug being fixed**, in
+the adjacent column of the same SELECT: `block_number` is nullable **with no default**, `claim_withdrawal`'s
+insert does not mention it, and `ListPending` scanned it straight into an `int64`. Reproduced against the
+real database through real lib/pq: `Scan error on column index 10, name "block_number": converting NULL to
+int64 is unsupported`. It had never fired because Go's `Create` binds its int64 zero (writes `0`) while
+.NET omits the column (writes NULL) — and every .NET row is `confirming`/`completed` while `ListPending`
+reads `status='pending'`, **of which the live table had zero**. `claim_withdrawal` is the first writer of
+`pending` + NULL. Transiently that kills one tick per in-flight withdrawal; **permanently** once any
+withdrawal is *held*, because a held row stays `pending` forever. And it is self-sealing: the scan fails →
+zero rows → the new `tx.TxHash == ""` guard is **unreachable**, so the very code written to handle the
+hashless row can never run. All three reads now go through `sql.NullString` / `sql.NullInt64` (which also
+fixes `GetByID`, reachable at `GET /api/v1/transactions/:id` and **already broken today** for the 32 live
+rows .NET wrote).
+
+🔬 **The tests stayed green the whole time, and could not have done otherwise:** every fake in that package
+hands back Go values, and a Go value is never NULL — so the fakes agreed with each other while disagreeing
+with Postgres. `null_scan_test.go` now exists to be the one thing they were not: a source of NULLs. It is
+mutation-tested (revert either column → both tests fail with the real error). **Generalise: when a new
+writer starts producing rows a query has never seen, the column you noticed is not the question — the whole
+SELECT list is.**
+
+🎯 Consequence worth keeping: `checkPending`'s comment used to say it resolves *"the transactions THIS
+service created"*. That is no longer true — the webapp writes `pending` rows now — and resolving them there
+is **wanted**: a held, ambiguous withdrawal carrying its hash is exactly what that loop can settle against
+the chain. But "we made all of these" had been the unstated premise for assuming every row has a hash.
+
+### Verified (Ramin's own E2E is still the last line — [[final-testing-policy]])
+
+- **A real two-connection race, not a simulated one.** Session A holds an uncommitted claim; session B
+  claims concurrently → B blocks on `while locking tuple in relation "users"` and hits its `lock_timeout`.
+- 🔬 **Mutation-tested, because the first probe proved nothing.** A single-connection probe passes
+  *identically with `FOR UPDATE` deleted*. Against a `claim_withdrawal_nolock` mutant, B sails through with
+  `in_flight=0` and **both** sessions claim 10 TRX from the same 100 TRX balance — #11 reproduced in
+  miniature. The lock is load-bearing and now demonstrably so. (Mutant dropped.)
+- **Rolled-back live-DB probe** of the arithmetic: 3 racers on one stale 100 TRX read → 10 ✅, 10 ✅
+  (`in_flight=10`), then **89 refused** (`in_flight=20`). Ledger chain 100→90→80, so each row's
+  `balance_after` is the next row's `balance_before` — the property #11 broke. Frozen / disabled / banned /
+  no-account all rejected. Zero probe rows left behind.
+- **ACL proven per role:** `service_role` ✅ callable, `anon` ❌ *permission denied*, `authenticated` ❌.
+  `CREATE FUNCTION` grants EXECUTE to **PUBLIC** by default — the same hole that had to be closed
+  retroactively on `claim_lottery_for_refund` (`da41fcf`).
+- **NULL-vs-`''` proven on the live index:** `''` twice → `unique_violation` (**the bug, reproduced**);
+  NULL twice → both insert (**the fix**); a real hash twice → still `unique_violation` (**Phase 2's deposit
+  dedup intact, not weakened**).
+- **The cache bound tested against the real module and mutation-tested too:** 10k distinct keys → bounded at
+  100; a polled key survives a 500-key flood; a recency touch does **not** extend TTL. Both mutants caught
+  (touch removed → the hot key is evicted; eviction removed → `size=10000`, i.e. #24 itself).
+- **The `unsupported_network` gate proven per family** (rolled back): `tron_nile` → `ok` · `polygon_amoy`,
+  `solana_devnet`, and an unknown code → all `unsupported_network`, nothing claimed.
+- **The nginx premise read off the box, not assumed** — `X-Real-IP $remote_addr` + `X-Forwarded-For
+  $proxy_add_x_forwarded_for` + `real_ip_header CF-Connecting-IP`; `pm2 list` confirms **web ×4**, api ×1,
+  worker ×1, wallet ×1.
+- Go builds/vets/tests clean (`GOTOOLCHAIN=local` — the pinned toolchain 403s from Iran); webapp `tsc` +
+  `eslint` clean.
+
+### 🚨 What adversarial review did to this phase (4 reviewers — read this before skipping the pass)
+
+**It broke the finished, green-tested code again — exactly as it did in Phase 2 — and both HIGHs were in
+the parts I was most confident about.**
+
+| | Found | Outcome |
+|---|---|---|
+| **HIGH** | `block_number` NULL kills `ListPending` — the same bug I was fixing, one column over | fixed + mutation-tested |
+| **HIGH** | the rate limiter keyed on a **forgeable** header ⇒ bypass **and** a remote withdrawal-lockout for any victim IP | fixed (`x-real-ip`), premise read off the box |
+| **HIGH (latent)** | the 180s window + the ambiguity contract are **TRON-only**, silently inherited by any activated chain | function now refuses non-TRON |
+| MED | `settle()`'s error never inspected ⇒ coin moved, ledger says `pending`, nothing reconciles it | checked + crit alert |
+| MED | eviction sweep O(n) per request under load | one delete per insert |
+| LOW | "we always leave `p_fee_buffer` behind" is false for N ≥ 2 concurrent claims | comment corrected |
+| **×8** | **false / unsupported claims in my own new comments** (a dedicated fact-checking pass) | all corrected |
+
+🩸 **The fact-checking pass found eight, and P0.7's lesson repeats: reviewers who cannot break the code
+still find real defects in what it says about itself.** Several were contradicted by the code sitting
+beside them. The instructive ones:
+
+- *"Booked on the broadcast, matching the other money paths"* — **backwards.** The payout paths do the
+  opposite on purpose (`'confirming'` + reconcile; *"a payout is recorded in TWO steps, never one"*). It
+  matches ticket-purchase and refund only. I generalised from two paths to "the platform".
+- *"ioredis cannot run here"* — **false twice.** `proxy.ts` runs in the **Node** runtime (Next 16's
+  default; the build manifest says so), Redis is live on the box and `REDIS_URL` is set. Per-instance is a
+  *choice* (the heap argument stands), not a constraint. I invented a limitation to justify a decision that
+  did not need one.
+- *"Go writes 0, .NET writes NULL"* — the 32 is right, the split is not: **8 of those NULLs are the
+  webapp's own withdraw route** (5 withdrawal + 3 network_fee). There is a third writer, and it sat inside
+  the very count I cited to argue the webapp was a *new* writer.
+- *"Go only hands a 202 to callers that reconcile"* — Go cannot check that; it is a contract, not
+  enforcement. And this route *is* reconciled — by `PendingTXChecker`, as this same diff says. The real
+  reason not to opt in is duller and correct: **202 is 2xx**, and the success branch books `'completed'` on
+  any 2xx.
+- *"the only outcome that **proves** no coin moved"* — contradicted 17 lines up by my own `catch`, which
+  routes an unparseable body into that branch right after saying such a body is not a verdict to trust.
+- *"a polled key **survives** a flood"* — LRU dies the moment `maxEntries` distinct junk keys land between
+  two touches, which is what a flood *is*. My own test interleaved a touch per junk key, flattering it.
+- *"One alert per unresolved withdrawal, not one per retry"* — the key is unique per claim, so it can never
+  coalesce; a retry mints a new claim anyway.
+- *"60s of margin"* — there is none. The third 60s is the inclusion budget; one term was doing two jobs.
+
+Reviewers also **confirmed** the parts worth confirming: the `FOR UPDATE` genuinely serialises (the loser's
+`sum` is a separate statement, so READ COMMITTED gives it a fresh snapshot); the 180s bound holds for TRON
+with real margin (`pkg/tron` caps createtransaction/broadcast at 15s each, and the route's abort cancels
+Go's *request context*, so the tx cannot be built later than ~T0+60 ⇒ expiration ≤ ~T0+120); `%w` survives
+so `errors.As` still sees an ambiguous broadcast; every non-ambiguous error genuinely precedes the
+broadcast, so `'failed'` never releases coin that moved; `search_path=''` is safe through all three
+triggers on `transactions`, and `notify_on_transaction` returns early unless `status='completed'`, so a
+pending claim raises no premature "Withdrawal Sent"; `peek()` does not extend TTL; the guard cannot be
+evaded by case/whitespace (`lottery_wallet_address` is `varchar(64)`, not `bpchar`, so `=` is exact).
+
+### ⬜ Known and deliberately NOT closed here (scope boundary, stated rather than implied)
+
+- **Cross-path staleness.** The reservation makes withdrawal safe against *withdrawal*. A ticket purchase
+  also debits the user's own wallet on-chain, and its `transactions` row is written **after** the transfer,
+  so it cannot act as a reservation — a withdrawal racing a ticket buy can still both read one stale
+  balance. Pre-existing, not worsened, and no coin is stolen (one transfer simply fails on-chain). Closing
+  it properly means giving the ticket path a real reservation, which is the same work as the
+  **confirming-lifecycle** item below and is **Ramin's product call**.
+- **A crash between claim and settle** leaves a `pending` row that reserves for 180s and then stops. Nothing
+  moved, but nothing can prove that either — the safe direction, and it is visible (`pending_tx` already
+  renders as an info alert: *"normal unless it stays stuck"*).
+- **The webapp has no test runner** (only `lint` + `i18n:check`), so the cache bound has no committed
+  regression guard. The Go and DB halves do. Adding one is a real decision, not a drive-by.
 
 ---
 

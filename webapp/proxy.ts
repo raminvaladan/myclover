@@ -8,6 +8,105 @@ import { NextResponse, type NextRequest } from 'next/server'
 const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin']
 const authRoutes = ['/login', '/register']
 
+// ── Rate limiting for the :3001 tier (Phase 3) ──────────────────────────────────────────
+// The ASP.NET RateLimiter shipped earlier guards the .NET API. It has never covered these routes,
+// which are a different process on a different port — so every Next.js route handler, including the
+// unauthenticated ones that reach the wallet service, has been answering as fast as it is asked.
+//
+// Scope + honesty about what this is:
+//   * PER INSTANCE, in memory. The box runs 4 clover-web forks behind PM2 (`pm2 list`), so the real
+//     ceiling is ~4× these numbers. That is a choice, not a limitation: proxy.ts runs in the NODE
+//     runtime here (Next 16 defaults it; the build's functions-config-manifest says `nodejs`), Redis
+//     is live on the box and REDIS_URL is set, so the same ioredis client lib/ttl-cache.ts already
+//     uses would work — a shared counter is available whenever it is wanted. It is not taken because
+//     the resource most in need of protection, this process's heap (#24), is itself per-instance, and
+//     a per-instance bound fits it exactly; and because putting a network hop in front of every
+//     request buys a new failure mode for a defence that is already the second line. The reservation
+//     in claim_withdrawal is what closes #11, not this.
+//   * /api only. Rate-limiting page navigation would punish ordinary browsing (and RSC payloads) for
+//     no gain; the expensive, abusable surface is the route handlers.
+//   * A best-effort speed bump in front of the real fixes, never a substitute for them. #11 is closed
+//     by the reservation in claim_withdrawal, not by this.
+type Bucket = { count: number; resetAt: number }
+const buckets = new Map<string, Bucket>()
+
+// Bound the limiter's OWN memory. A rate limiter keyed on a header the caller controls, storing one
+// entry per distinct value forever, is precisely the bug #24 is about — it would be a fine joke to
+// reintroduce it inside the thing meant to stop it.
+const MAX_TRACKED = 5_000
+
+const WINDOW_MS = 60_000
+const LIMIT_DEFAULT = 120  // ordinary polling: a dashboard with a few tabs sits well under this
+const LIMIT_WITHDRAW = 5   // the money path — a real person withdraws far less often than this
+
+/**
+ * The caller's IP, from the one header on this box that a caller cannot forge.
+ *
+ * ⚠️ NOT `x-forwarded-for[0]`, which is the obvious choice and is exactly wrong here. The origin's
+ * nginx sets `X-Forwarded-For $proxy_add_x_forwarded_for`, and that expands to
+ * `$http_x_forwarded_for, $remote_addr` — the client's OWN header with the real IP APPENDED, not
+ * replacing it. So the leftmost entry is a string the attacker typed. Keying on it gives two bugs at
+ * once, and the second is worse than no limiter at all:
+ *
+ *   1. a fresh XFF per request = a fresh bucket per request, so nothing is ever limited; and
+ *   2. sending a VICTIM's IP in XFF fills the victim's bucket — six requests a minute and that user
+ *      cannot withdraw. A rate limiter keyed on attacker-controlled input is a remote off-switch for
+ *      anyone whose IP you can guess.
+ *
+ * `X-Real-IP` is set unconditionally from `$remote_addr` via proxy_set_header, which OVERWRITES
+ * anything the client sent, so it cannot be forged. Cloudflare fronts the origin and nginx runs
+ * `real_ip_header CF-Connecting-IP`, so `$remote_addr` is already the true client IP rather than
+ * Cloudflare's — which also rules out `cf-connecting-ip` as the source here: nginx does not re-set
+ * that one, so a caller reaching the origin directly could simply invent it.
+ *
+ * This repo had already made the same call in the other tier and written down why: Clover.Api's
+ * `TrustForwardedFor` defaults to FALSE — "Enable ONLY behind a trusted reverse proxy / CDN
+ * (otherwise a client can spoof the header to dodge per-IP limits)".
+ *
+ * A caller we cannot key shares one bucket rather than bypassing the limit: being unidentifiable must
+ * not be the privileged case.
+ */
+function clientIp(request: NextRequest): string {
+  const real = request.headers.get('x-real-ip')?.trim()
+  if (real) return real
+  // Fallback for a topology without X-Real-IP: the LAST XFF entry is the hop nginx itself appended,
+  // i.e. the only one in that list the client did not write.
+  const xff = request.headers.get('x-forwarded-for')
+  const last = xff?.split(',').pop()?.trim()
+  return last || 'unknown'
+}
+
+/**
+ * Fixed-window counter. Returns null when the caller may proceed, or the seconds to wait.
+ */
+function rateLimit(key: string, limit: number): number | null {
+  const now = Date.now()
+  const b = buckets.get(key)
+
+  if (b && now < b.resetAt) {
+    b.count++
+    return b.count > limit ? Math.max(1, Math.ceil((b.resetAt - now) / 1000)) : null
+  }
+
+  // delete-then-set, so a renewed window moves to the young end of the insertion order. Without the
+  // delete, Map.set on an existing key keeps its ORIGINAL position, and the eviction below would pick
+  // off the buckets of the most persistent callers first — resetting exactly the counts that matter.
+  buckets.delete(key)
+  buckets.set(key, { count: 1, resetAt: now + WINDOW_MS })
+
+  // Evict oldest-first, and do at most ONE eviction per insert. Insertion order is also roughly
+  // expiry order (every window is the same length), so the oldest entry is the one nearest death
+  // anyway. The tempting version — sweep the whole map for dead windows first — is O(n) per request
+  // at exactly the moment you are under load, and it frees nothing when all n windows are live: 5,000
+  // tracked keys turn every subsequent request into a 5,000-step walk, in middleware, ahead of all
+  // route work, for legitimate callers too. Bounded beats thorough here.
+  if (buckets.size > MAX_TRACKED) {
+    const oldest = buckets.keys().next()
+    if (!oldest.done) buckets.delete(oldest.value)
+  }
+  return null
+}
+
 // Read the `aal` claim (aal1 | aal2) straight from the access-token JWT — no
 // network call. Used to tell whether a session still owes a second factor.
 function aalFromJwt(accessToken: string | undefined | null): string | null {
@@ -25,6 +124,21 @@ function aalFromJwt(accessToken: string | undefined | null): string | null {
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
   const { pathname } = request.nextUrl
+
+  // Cheapest possible gate, before any Supabase call or route work.
+  if (pathname.startsWith('/api/')) {
+    const ip = clientIp(request)
+    const isWithdraw = pathname.startsWith('/api/withdraw')
+    const retryAfter = rateLimit(`${isWithdraw ? 'w' : 'a'}:${ip}`, isWithdraw ? LIMIT_WITHDRAW : LIMIT_DEFAULT)
+    if (retryAfter !== null) {
+      // 429 + Retry-After, matching what the ASP.NET RateLimiter already returns on the .NET tier, so
+      // a client sees one convention across both.
+      return NextResponse.json(
+        { error: 'Too many requests. Please slow down and try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(retryAfter) } },
+      )
+    }
+  }
 
   const isProtected = protectedRoutes.some(r => pathname.startsWith(r))
   const isAuthRoute = authRoutes.some(r => pathname.startsWith(r))

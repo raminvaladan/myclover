@@ -7,7 +7,7 @@ import { explorerTxUrl, type NetworkCode } from '@/lib/network'
 
 export interface ReceiptData {
   status: 'success' | 'failed' | 'pending'
-  reason?: string | null         // shown when failed
+  reason?: string | null         // shown when failed ('Reason') or pending ('Note')
   title: string                  // 'Withdrawal', 'Deposit', 'Prize Won', …
   asset: string                  // the settlement coin symbol — native-coin-only, e.g. 'TRX'
   amount: number                 // human units
@@ -103,7 +103,9 @@ function buildReceiptSVG(r: ReceiptData, a: ReceiptAssets): { svg: string; width
     ...(r.to ? [['To', r.to, { mono: true }]] as typeof rows : []),
     ...(r.feeTrx != null ? [['Network fee', `${fmtAmt(r.feeTrx)} TRX`, { icon: a.feeIcon }]] as typeof rows : []),
     ...(cleanHash ? [['Transaction', cleanHash, { mono: true, small: true }]] as typeof rows : []),
-    ...(failed && r.reason ? [['Reason', r.reason, { color: C.red }]] as typeof rows : []),
+    // A pending receipt carries an explanation too ("may or may not have been sent") — it is the one
+    // status the user can do nothing about, so withholding the why would be the worst place to.
+    ...(!ok && r.reason ? [[failed ? 'Reason' : 'Note', r.reason, { color: failed ? C.red : C.gold }]] as typeof rows : []),
   ]
 
   const body: string[] = []
@@ -364,8 +366,8 @@ export default function ReceiptModal({ receipt, onClose }: { receipt: ReceiptDat
                 {r.asset}
               </span>
             </div>
-            {failed && r.reason && (
-              <p className="text-xs mt-2 mx-auto max-w-xs" style={{ color: '#ffc2b8' }}>{r.reason}</p>
+            {!ok && r.reason && (
+              <p className="text-xs mt-2 mx-auto max-w-xs" style={{ color: failed ? '#ffc2b8' : '#f5d98b' }}>{r.reason}</p>
             )}
           </div>
         </div>

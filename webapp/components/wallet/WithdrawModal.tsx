@@ -63,6 +63,10 @@ export default function WithdrawModal({
       })
       const data = await res.json()
       if (!res.ok) onResult({ ...base, status: 'failed', reason: data.error || 'Withdrawal failed' })
+      // 202 = the coin may or may not have left: the wallet service lost the broadcast reply, or never
+      // answered. Calling that 'failed' would tell the user nothing moved when it may well have, and
+      // invite them to withdraw again. It is held and a human is already looking at it.
+      else if (res.status === 202) onResult({ ...base, status: 'pending', reason: data.error || null, txHash: data.tx_hash ?? undefined, networkCode: data.network })
       else onResult({ ...base, status: 'success', txHash: data.tx_hash, feeTrx: data.fee_trx ?? null, networkCode: data.network })
     } catch (e) {
       onResult({ ...base, status: 'failed', reason: (e as Error).message || 'Network error' })

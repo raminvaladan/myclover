@@ -261,7 +261,7 @@ func (r *TransactionRepository) Create(ctx context.Context, tx *domain.Transacti
 		tx.TxType, tx.Status,
 		tx.Amount, tx.Fee,
 		tx.FromAddress, tx.ToAddress,
-		tx.TxHash, tx.BlockNumber,
+		nullIfEmpty(tx.TxHash), tx.BlockNumber,
 		tx.Confirmations, tx.Note,
 		tx.CreatedAt, tx.UpdatedAt,
 	)
@@ -281,6 +281,53 @@ func (r *TransactionRepository) Create(ctx context.Context, tx *domain.Transacti
 	return nil
 }
 
+// ─── The nullable-column contract for `transactions` ─────────────────────────────────────────────
+//
+// nullableReads. `domain.Transaction` uses plain Go scalars (`TxHash string`, `BlockNumber int64`),
+// but three of this table's columns are NULLable and two of them are routinely NULL. Go's zero value
+// and SQL NULL are the same thing to us and different things to Postgres, so every read of tx_hash /
+// block_number goes through sql.NullString / sql.NullInt64 and maps NULL → the zero value. A straight
+// scan does not return a zero — it fails the whole statement ("converting NULL to string/int64 is
+// unsupported"), so ONE such row makes a query return NOTHING.
+//
+// This is not hypothetical, and the reason it never bit before is the reason it bites now:
+//
+//   * tx_hash — Go's Create used to write '' for an unsigned withdrawal. '' is not NULL, so
+//     idx_transactions_tx_hash_user (UNIQUE (tx_hash, user_id) WHERE tx_hash IS NOT NULL) treated it
+//     as a real hash and a user's SECOND hashless withdrawal collided with their first. Verified on
+//     the live database. nullIfEmpty below fixes the write; the reads pair with it.
+//
+//     * block_number — nullable with NO default, so any INSERT that omits it writes NULL. Go is the
+//       only writer that never does: its Create binds the int64 zero, so Go's rows say 0 while every
+//       other writer's say NULL. Live count: 4 rows at 0 (Go's deposits) and 32 NULL — 24 from .NET
+//       (ticket_purchase, prize, fees, sweep) and 8 from the WEBAPP's own withdraw route (5
+//       withdrawal + 3 network_fee), which has been omitting the column all along. So NULL is
+//       ordinary here and always has been. What has never existed is a NULL that ListPending could
+//       SEE: it selects `status='pending'`, and every one of those 36 rows is
+//       'confirming'/'completed'. Zero pending rows, so no read had ever met one.
+//
+// Phase 3 is what ends that: claim_withdrawal writes the first-ever `status='pending'` row, with BOTH
+// columns NULL. A withdrawal held as unresolved stays pending forever, which would have made
+// checkPending fail on EVERY tick, for the whole platform, permanently. Note the change is not that
+// NULLs appeared — they were already the majority — but that a NULL finally landed in a row this
+// query selects.
+//
+// 🎯 The lesson worth keeping: fixing tx_hash and stopping one column short would have shipped a
+// worse instance of the exact bug being fixed, in the adjacent column of the same SELECT — and the
+// tests stayed green throughout, because the fakes never produce a NULL. When a new writer starts
+// producing rows a query has never seen, the column you noticed is not the question; the whole SELECT
+// list is.
+
+// nullIfEmpty maps Go's zero value for a hash to SQL NULL, so a hashless row falls OUTSIDE
+// idx_transactions_tx_hash_user rather than colliding with the next hashless row for the same user.
+// NULL is the only correct way to say "not known yet". Pairs with nullableReads above.
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
 // isDuplicateTxForUser reports whether err is the database rejecting a transaction it already holds
 // for this (tx_hash, user_id) — and nothing else.
 //
@@ -288,18 +335,10 @@ func (r *TransactionRepository) Create(ctx context.Context, tx *domain.Transacti
 //
 //   - `transactions` has TWO unique indexes. A collision on transactions_pkey(id) is a UUID clash, not
 //     a duplicate deposit, and must never be reported as "already in the books".
-//   - An empty tx_hash is not a hash. CreateUnsignedTransaction (transaction_service.go) builds its
-//     row without one, so Go's zero value writes an empty string — and an empty string is NOT NULL, so
-//     the partial index applies to it. Verified against the live database: a user's second unsigned
-//     withdrawal collides with their first, both keyed on an empty hash. That collision is two
-//     DIFFERENT withdrawals, not a repeat of one, so calling it "already recorded" would be a lie told
-//     to the one caller least able to check it. It stays an ordinary error — loud and unhelpful, which
-//     is at least honest.
-//
-// (That empty-hash write is a pre-existing bug: the endpoint has been unable to serve a user twice
-// since long before this change, and the live table holds zero such rows, so it has never been
-// exercised. Recorded for Phase 3, which owns the withdrawal path. Fixing it here would mean changing
-// what every caller of Create writes.)
+//   - An empty tx_hash is not a hash, and must never be reported as a duplicate of another hashless
+//     row. Since nullIfEmpty above, Create writes NULL for those and the partial index no longer
+//     covers them, so this can no longer fire that way — the guard stays because it is the property
+//     we want, not because of how the row happens to be written today.
 //
 // Kept in the repository layer on purpose: the driver is an implementation detail, so the service
 // layer sees domain.ErrDuplicateTransaction and never imports pq.
@@ -343,15 +382,19 @@ func (r *TransactionRepository) GetByID(ctx context.Context, id string) (*domain
 		FROM transactions WHERE id=$1
 	`
 	tx := &domain.Transaction{}
+	var hash sql.NullString
+	var block sql.NullInt64
 	err := r.db.QueryRowContext(ctx, q, id).Scan(
 		&tx.ID, &tx.UserID, &tx.WalletID,
 		&tx.TxType, &tx.Status,
 		&tx.Amount, &tx.Fee,
 		&tx.FromAddress, &tx.ToAddress,
-		&tx.TxHash, &tx.BlockNumber,
+		&hash, &block,
 		&tx.Confirmations, &tx.Note,
 		&tx.CreatedAt, &tx.UpdatedAt,
 	)
+	tx.TxHash = hash.String       // NULL → "" — the mirror of nullIfEmpty on the way in
+	tx.BlockNumber = block.Int64  // NULL → 0; see nullableReads
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("transaction not found")
 	}
@@ -387,17 +430,21 @@ func (r *TransactionRepository) GetByWalletID(ctx context.Context, walletID stri
 	var txs []domain.Transaction
 	for rows.Next() {
 		var tx domain.Transaction
+		var hash sql.NullString
+		var block sql.NullInt64
 		if err := rows.Scan(
 			&tx.ID, &tx.UserID, &tx.WalletID,
 			&tx.TxType, &tx.Status,
 			&tx.Amount, &tx.Fee,
 			&tx.FromAddress, &tx.ToAddress,
-			&tx.TxHash, &tx.BlockNumber,
+			&hash, &block,
 			&tx.Confirmations, &tx.Note,
 			&tx.CreatedAt, &tx.UpdatedAt,
 		); err != nil {
 			return nil, 0, fmt.Errorf("scan transaction: %w", err)
 		}
+		tx.TxHash = hash.String      // NULL → ""
+		tx.BlockNumber = block.Int64 // NULL → 0; see nullableReads
 		txs = append(txs, tx)
 	}
 
@@ -448,17 +495,26 @@ func (r *TransactionRepository) ListPending(ctx context.Context) ([]domain.Trans
 	var txs []domain.Transaction
 	for rows.Next() {
 		var tx domain.Transaction
+		var hash sql.NullString
+		var block sql.NullInt64
 		if err := rows.Scan(
 			&tx.ID, &tx.UserID, &tx.WalletID,
 			&tx.TxType, &tx.Status,
 			&tx.Amount, &tx.Fee,
 			&tx.FromAddress, &tx.ToAddress,
-			&tx.TxHash, &tx.BlockNumber,
+			&hash, &block,
 			&tx.Confirmations, &tx.Note,
 			&tx.CreatedAt, &tx.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan tx: %w", err)
 		}
+		// This is the query that made nullableReads non-optional: withdrawals now RESERVE before they
+		// are signed (Phase 3, #11), so `status='pending'` with a NULL tx_hash AND a NULL block_number
+		// is a normal, frequently-occurring row — and this query selects exactly status='pending'.
+		// A straight scan fails the whole statement, so ONE such row returns zero rows and takes every
+		// checkPending tick down with it, forever, for the entire platform.
+		tx.TxHash = hash.String
+		tx.BlockNumber = block.Int64
 		txs = append(txs, tx)
 	}
 	return txs, rows.Err()

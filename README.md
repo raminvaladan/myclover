@@ -179,6 +179,21 @@ The window is measured by **block time** — when the network accepted the trans
 timestamp inside the transaction, which is a number the sender chooses and nothing on the chain checks.
 A depositor whose device clock is wrong still gets their coin.
 
+**A withdrawal cannot be signed twice against the same balance.** Coin leaves only after the request has
+*won the right to send it*: one statement locks the account, re‑reads its admin controls, subtracts every
+withdrawal already signed for but not yet visible on the chain, and writes the ledger row — before the
+signer is called at all. This matters because a blockchain balance is always slightly out of date: ten
+requests fired at once all read the same figure, and a lock alone would not help, since the loser would
+simply wake up and read that same figure again. So the question itself changed — not *"what does the chain
+say?"* but *"what does the chain say, minus what we have already committed to send?"* The reservation
+lapses on the chain's own terms: a TRON transfer expires if it is not mined within about a minute, after
+which it is either already deducted or can never happen, and holding it back any longer would only strand
+the owner's money.
+
+And when a transfer's outcome is genuinely unknown — the wallet service signed it but the reply was lost —
+you are told it is **pending**, not that it failed. Money that may be in flight is never described as money
+that stayed put, because the natural response to "failed" is to try again.
+
 ### Accounts & auth
 - Email + password, **Sign in with Google**, and email confirmation on signup
 - **Two‑factor auth** (TOTP / Google Authenticator) with recovery codes
@@ -268,10 +283,15 @@ A depositor whose device clock is wrong still gets their coin.
   as **exactly one instance** — it is the sole consumer. One of those schedulers is the payout
   reconciler, which is the **only** thing that marks a prize paid: settlement is not complete until
   it has confirmed the transfer against the chain.
-- **Rate limiting** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 60 req/min per user (or per
-  IP when anonymous), with tighter buckets on register (5), login (10), forgot‑password (3), and
-  buy‑ticket (10). Buckets are **per‑process**, which is only correct because the API runs fork ×1 —
-  scaling it out requires backing them with Redis via `Clover:RedisUrl`.
+- **Rate limiting** — two tiers, because they are two processes on two ports:
+  - **API (`:5080`)** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 60 req/min per user (or per
+    IP when anonymous), with tighter buckets on register (5), login (10), forgot‑password (3), and
+    buy‑ticket (10). Buckets are **per‑process**, which is only correct because the API runs fork ×1 —
+    scaling it out requires backing them with Redis via `Clover:RedisUrl`.
+  - **Web (`:3001`)** — `webapp/proxy.ts` limits `/api/*` to 120 req/min per IP, and `/api/withdraw`
+    to **5**. Both answer **429 + `Retry-After`**. These buckets are per‑process too, and the web tier
+    runs fork ×4, so the real ceiling is ~4× — deliberate, since the thing it chiefly protects (each
+    instance's own heap) is per‑process as well.
 - **Security** — Row‑Level Security on every table; admin routes are guarded server‑side and
   service‑role access is strictly server‑only. RLS scopes *rows*, never *columns*, so the money tables
   (`users`, `wallets`, `lotteries`, `transactions`, `withdrawal_requests`) additionally grant the
