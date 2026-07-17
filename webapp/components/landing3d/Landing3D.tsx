@@ -391,8 +391,8 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
               </div>
               <div className="l3-app-visual" aria-hidden="true">
                 <div className="l3-phones">
-                  <img src="/images/iPhone-14-PRO-localhost%20(2).png" alt="" className="l3-phone l3-phone-back" />
-                  <img src="/images/iPhone-14-PRO-MAX-localhost.png" alt="" className="l3-phone l3-phone-front" />
+                  <img src="/images/app_mob_1.png" alt="" className="l3-phone l3-phone-back" />
+                  <img src="/images/app_mob_2.png" alt="" className="l3-phone l3-phone-front" />
                   <div className="l3-chip l3-chip-1"><img src="/icons/tron.png" alt="" /> <span className="mono">+50 TRX</span></div>
                   <div className="l3-chip l3-chip-2">🍀 {t.app.chipWon}</div>
                 </div>
