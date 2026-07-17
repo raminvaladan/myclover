@@ -365,6 +365,7 @@ lottery-app/
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/
 │  ├─ migrations/          #   versioned Postgres schema migrations
+│  ├─ functions/           #   Deno Edge Functions (wallet-signer: address verification)
 │  └─ templates/           #   branded transactional email templates
 ├─ docs/                   # per-initiative plans and status trackers
 └─ tests/                  # design assets + a k6 load probe (NOT a test suite)
@@ -483,7 +484,12 @@ denies all client access, and the API, admin panel and wallet service read them 
 
 ## Security & fairness
 
-- Custodial keys are isolated inside the Go wallet service and never reach the API or clients.
+- Custodial keys are isolated inside the Go wallet service and never reach the API or clients. Each
+  wallet carries its own mnemonic, encrypted at rest; the wallet service holds the key that opens
+  them. Moving that capability off the host is in progress — the derivation is now independently
+  reproduced inside Supabase and checked against every live wallet's on‑chain address, which is the
+  groundwork for signing there rather than on the server. Until that cutover lands the wallet
+  service is still what signs, and the Edge Function only verifies: it cannot sign, by design.
 - Row‑Level Security on every table; privileged operations run through a server‑only service role.
 - Draws are commit‑reveal, anchored to a future block, and verifiable by anyone in‑browser.
 - Money‑moving admin actions run through the capability gate and can require a second admin's

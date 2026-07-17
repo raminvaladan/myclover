@@ -30,15 +30,21 @@
 >
 > ### What REMAINS
 >
-> **1. 🎯 Phase 5 — the watch-only box. The only phase left, and the actual goal.**
+> **1. 🔄 Phase 5 — move signing off the box. The only phase left, and the actual goal. IN PROGRESS.**
 > Everything above is hygiene. **P0–P4 never touched key isolation: root on the OVH box still drains
-> every wallet.** That is Ramin's #1 security objective, in his own words. Details: Phase 5 below +
-> [[wallet-key-isolation-plan]].
+> every wallet.** That is Ramin's #1 security objective, in his own words. Details: Phase 5 below.
 >
-> > ⚠️ **NAMING TRAP — this has two numbering schemes and they collide.**
-> > **"Phase 5" here == "P1" in [[wallet-key-isolation-plan]]**, which has its own P0…P7. Opening that
-> > note and starting at *its* "P0" is the wrong work — its P0 is already done (`c35b099`). **Phase 5 =
-> > that note's P1, the watch-only box, and nothing else.** Its P2–P7 are later phases, not this one.
+> > 🚨 **ITS PREMISE WAS WRONG, AND WAS CORRECTED 2026-07-17.** There is **no master mnemonic and no
+> > single xpub**: each of the 16 wallets carries its own mnemonic, encrypted in the database under one
+> > key that sits on the box. So the "watch-only box" this phase was named after **cannot exist**, and
+> > the "P1a" it called independently shippable was a **no-op**. Read the correction box in the Phase 5
+> > section before writing a line of it — and note that [[wallet-key-isolation-plan]]'s P0…P7 are
+> > written against the same wrong premise.
+> >
+> > ✅ **Step 1 is done:** the derivation is reproduced inside Supabase and **proven 16/16** against the
+> > live wallets — `supabase/functions/wallet-signer`, deployed **inert** (`verify` only, `sign` → 501).
+> > Nothing on the box changed; no money path moved. Steps 2–4 (the signer, the credential split, the
+> > cutover) are open.
 >
 > **2. 📣 Owed by Ramin, not by code** — none of it blocks Phase 5:
 > - ~~**The deploy**~~ ✅ **done 2026-07-17** — see the table above.
@@ -82,7 +88,7 @@
 | **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
 | **Phase 3** | withdraw race (`#11`+`#24`+ the `:3001` gap) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
 | **Phase 4** | signer (`#18`+`#19`+ Go backlog) | ✅ **DONE 2026-07-17** | ⚠️ **no** (Go only — no DB half) |
-| Phase 5 | P1 watch-only box — *the actual goal* | 🎯 **NEXT — start here** | — |
+| Phase 5 | move signing off the box — *the actual goal* | 🔄 **IN PROGRESS** — Step 1 (Supabase derivation, 16/16) done + deployed inert; Steps 2–4 open | ⚠️ **no** (Edge Function only — nothing on the box changed) |
 
 **Every numbered audit finding is now closed — `#1`–`#27`.** Phase 4 took the last two (`#18`, `#19`).
 (The audit's prose says *"~29 survived"* its refutation pass; they were then written up as the 27
@@ -1175,7 +1181,10 @@ product decision, or work that is properly scoped elsewhere.
 
 ---
 
-## 🎯 Phase 5 — the watch-only box  ·  size **L**  ·  **START HERE — the last phase, and the actual goal**
+## 🎯 Phase 5 — move signing off the box  ·  size **L**  ·  **IN PROGRESS — the last phase, and the actual goal**
+
+> ⚠️ **Renamed 2026-07-17, from "the watch-only box".** The old name described a design that cannot exist
+> here — see the correction box below. Step 1 of the corrected phase is **done and deployed inert**.
 
 Everything above is hygiene. **P0 through P4 did not touch the key-isolation goal at all: root on the box
 still drains everything.** This is Ramin's #1 security objective, in his own words:
@@ -1184,8 +1193,43 @@ still drains everything.** This is Ramin's #1 security objective, in his own wor
 > سوپابیس رو خودم تضمین میکنم ولی سرور رو نمیتونم."*
 
 Threat model: **the attacker has root on the OVH box.** Supabase is trusted; anything reachable *from* the
-box is in scope. The box should hold only an **xpub**, derive deposit addresses from it (public math, so
-deposits and address display keep working), and **be physically unable to produce a signature**.
+box is in scope.
+
+> ## 🚨 2026-07-17 — THE PREMISE BELOW WAS WRONG. Read this before anything else in this section.
+>
+> Everything this section used to say about an **xpub** and a **watch-only box** described an
+> architecture **this project does not have**. Verified two ways before touching code:
+>
+> - **On the box:** `crypto-wallet-service/config.yaml` has exactly three keys under `encryption:` —
+>   `source`, `key`, `mnemonic_passphrase`. **There is no `mnemonic:`.** And there is no field to read
+>   one into: `config.SecurityConfig` has no such member (`internal/config/config.go`).
+> - **On the live database:** 16 wallets, **16 distinct `encrypted_seed` values**.
+>
+> **The real architecture: every wallet generates its own 12-word mnemonic** at creation
+> (`tron.GenerateMnemonic()` in all three paths — `CreateWallet`, `GenerateLotteryWallet`,
+> `ImportWallet`), AES-256-GCM-encrypts it under one shared `encryption.key`, and stores it in
+> `wallets.encrypted_seed`. **The mnemonics live in Supabase. What the box holds is the key that
+> opens them.** `hd_index` is a global counter, so each of the 16 trees uses exactly one index — it
+> is vestigial, not a shared tree.
+>
+> **What that invalidates:**
+> 1. **"Give the box the xpub only" is incoherent.** There are 16 independent trees; there is no
+>    single xpub, and one xpub per wallet would live in the same table the box already reads.
+> 2. **P1a — "derive deposit addresses from the xpub so deposits keep working" — is a NO-OP.**
+>    `wallets.deposit_address` is a plain `varchar NOT NULL` column. Nothing derives an address at
+>    read time. **Deposits already work with zero key material**, and did before this phase existed.
+>    The one piece the old plan called "genuinely independent and shippable" had nothing to ship.
+> 3. **The threat is unchanged and real**, only the mechanism differs: root reads `encryption.key`
+>    from a file, reads the 16 `encrypted_seed` rows with the DB credentials sitting beside it,
+>    decrypts all 16, drains everything.
+>
+> 🎯 **And the correction was already in the repo.** `.lotto_context.md` has said *"هر ولت
+> mnemonicِ خودش را دارد"* — each wallet has its own mnemonic — since the `c35b099` session. The plan
+> for the final phase of the project's #1 security goal contradicted a fact its own context file had
+> already written down, and three memory notes repeated the wrong version until someone read the
+> config. **A premise inherited across sessions is not evidence. `grep` the struct.**
+>
+> **What follows is the corrected phase.**
 
 > ### ⚠️ Read this before opening [[wallet-key-isolation-plan]] — the numbering collides
 >
@@ -1215,9 +1259,10 @@ re-verify them before acting, since the code has moved twice since they were pin
 
 ### 🩸 Phase 5 is NOT independently shippable — read this before writing any of it
 
-**P1 as written says "remove the mnemonic + encryption key from the box entirely", and the box is what
-signs every payment this platform makes.** Ship that alone and the platform can still take deposits (an
-xpub derives addresses — public math) and cannot pay a single prize, fee, refund or withdrawal.
+**The one thing the old plan got right, and it survives the correction:** the box is what signs every
+payment this platform makes. Take `encryption.key` away with nowhere else to sign and the platform still
+takes deposits (`deposit_address` is a stored column — no key needed) and **cannot pay a single prize,
+fee, refund or withdrawal**.
 
 Verified by grep, 2026-07-17 — seven callers reach `/transfer/trx`, and it needs `GetPrivateKey`:
 
@@ -1231,22 +1276,61 @@ Verified by grep, 2026-07-17 — seven callers reach `/transfer/trx`, and it nee
 | `webapp/app/api/withdraw/route.ts` | user withdrawals |
 
 [[wallet-key-isolation-plan]] calls P1 *"highest value-to-effort in the whole plan — do it before
-anything else architectural"*. That is true about its **value** and it hides the sequencing: **P1 takes
-the ability to sign away, and P2 is what gives it back somewhere Ramin trusts.** They are one deployable
-unit, not two phases you can land a week apart.
+anything else architectural"*. That hides the sequencing: **P1 takes the ability to sign away, and P2 is
+what gives it back somewhere Ramin trusts.** They are one deployable unit, not two phases you can land a
+week apart. ⚠️ That note's P0–P7 are **also written against the xpub premise** and are wrong wherever they
+lean on it — read the 2026-07-17 box above before following any of it.
 
-🎯 **The decomposition that IS shippable in steps** — and this is the useful part:
+🎯 **The corrected decomposition** — ⚠️ the "P1a / P1b" split below the fold is superseded; P1a was a
+no-op (see the 2026-07-17 box above). What is actually true:
 
-- **P1a — derive deposit addresses from the xpub.** No behaviour change, the key stays where it is. This
-  is the half that is genuinely independent, and it is the half that proves the derivation is right
-  *before* anything depends on it being the only copy. Ship it, watch deposits keep working, then move on.
-- **P1b + P2 together — the signer moves, and only then does the key leave the box.** The order inside
-  this step is not negotiable: stand the off-box signer up, route all seven callers through it, prove a
-  payout works, *then* delete the mnemonic from `config.yaml`. Deleting first is a self-inflicted outage
-  on every money path at once.
+**There is no partial credit, and that is the whole difficulty.** The box must not be able to decrypt
+seeds ⇒ it must not hold `encryption.key` ⇒ **signing must move off the box entirely**: the signer reads
+`encrypted_seed` itself, decrypts, derives, signs, broadcasts. Anything that hands a key *back* to the box
+is theatre, and so is anything that lets the box *ask* for a key.
 
-⚠️ The temptation to avoid: doing P1b first "because it is the security win". It is — and it is also the
-platform not paying anybody until P2 lands. The win only counts once the money still moves without the key.
+- ✅ **Step 1 — reproduce the derivation inside Supabase, and prove it. DONE 2026-07-17.**
+  `supabase/functions/wallet-signer` (Deno) re-implements Argon2id → AES-256-GCM → BIP39 → BIP32 →
+  keccak → Base58Check. **Proven 16/16 against the live wallets**, deployed **inert** (`verify` only;
+  `sign` returns 501). This is the step the old plan lacked: it de-risks the architecture before anything
+  depends on it. Details + measurements below.
+- ⬜ **Step 2 — the signer itself.** Port Phase 4's design into Deno: build the tx, **verify the node's
+  reply against a stated intent**, re-serialise `raw_data` to protobuf, sign our own digest, broadcast.
+  ⚠️ Phase 4 is the warning here — it spent a whole phase learning the node *ignores* `txID` and
+  `raw_data_hex`, and adversarial review still found four defects afterwards. This is not a transcription.
+- ⬜ **Step 3 — the box's credential must stop being able to sign-by-proxy.** ⚠️ **This is the part the
+  old plan sequenced LAST (as "P3") and it is actually load-bearing for Step 2's value.** The box holds
+  service-role **and** the pooler password, so it can read Vault, and it can call any Edge Function. A
+  signer that signs whatever it is asked, reachable with a credential the box holds, is **a signing
+  oracle — strictly worse than today**, because it adds an attack path without removing one. Step 2 and
+  Step 3 land together or the win is negative.
+- ⬜ **Step 4 — route the seven callers, prove a real payout on Nile, and only THEN remove
+  `encryption.key` from the box.** The order is not negotiable. Removing it first is a self-inflicted
+  outage on every money path at once.
+
+### 🔬 What Step 1 measured — numbers, not estimates
+
+| | |
+|---|---|
+| **Derivation correctness** | **16/16** live wallets re-derived byte-identically inside Supabase |
+| **Argon2id (t=1, m=64 MiB, p=4) cost** | **~977 ms of CPU per wallet** in a Deno Edge Function |
+| **Edge Function CPU ceiling** | **~2 s.** Verifying 16 in one call → `WORKER_RESOURCE_LIMIT` after ~3 s; even `t=2` on **one** wallet dies |
+| **Headroom for Step 2** | **~1 s.** The signer must build, verify, serialise, sign and broadcast in what is left after Argon2id |
+
+🚩 **That last row is the finding that shapes Step 2, and it was invisible from here yesterday.** Every
+signature costs ~1 s of a ~2 s budget before any transaction work begins. If Step 2 does not fit, the
+options are a cheaper KDF for the at-rest key (a re-encryption migration, not a config flip), or a signer
+that is not an Edge Function. **Decide that with the measurement, not with a preference.**
+
+**The goldens are real production values, which is the only reason 16/16 means anything.** Those 16
+addresses were written by the *Go* implementation and are funded on Nile — an external arbiter, not a
+fixture generated from the code under test (the Phase 1 lesson, applied). And the check was
+**mutation-tested before being believed**: a build deriving at `index + 1` produced
+`TMdWcYBGsHCTGPeDA1KabEqN581mtUHcXP` for a wallet stored as `TTxhHuvZSHWqmAxmimeLbCYJ1nMhk952E9` and was
+caught (409); a build hex-decoding the encryption key was caught via the error branch. ⚠️ A third mutation
+(`t=2`) was **void** — it died on `WORKER_RESOURCE_LIMIT` rather than reporting a decrypt failure, which
+is the "did not compile is not a caught mutation" trap wearing a new costume. It is recorded as void, not
+counted as a catch.
 
 ### Prerequisites, honestly
 
