@@ -1,5 +1,64 @@
 # Security phases after P0 — the remediation plan
 
+> ## 🤝 THE HANDOFF — read this first (2026-07-17)
+>
+> **🏁 The audit is closed — all 27 numbered findings, `#1`–`#27`.** Five phases of code are written, pushed,
+> and **none of them are deployed**. One phase remains, and it is the only one Ramin actually asked for.
+>
+> ### What is DONE — code written, pushed to `origin/master`, ⚠️ NOT deployed
+>
+> | | commit | what it closed |
+> |---|---|---|
+> | **P0** (8 items) | `6542821` | the mainnet blockers — ✅ **deployed + verified 2026-07-16** |
+> | **Phase 0** | `09b4260` | headers, the cdnjs `<script>` no scanner could see, Go 1.26.5, upload allow-list |
+> | **Phase 1** | `1b1e822` | `#20` — draft-only guard + payout terms hashed into the draw (canonical **v2**) |
+> | **Phase 2** | `a86739a` | `#15`/`#16`/`#25` — the deposit ledger: a persisted per-address cursor |
+> | **Phase 3** | `db93503` | `#11`/`#24`/`:3001` — win the right to move the money, before moving it |
+> | **Phase 4** | `486f730` | `#18`/`#19` + the 2026-07-06 Go backlog — the signer verifies what it signs |
+>
+> ### What REMAINS
+>
+> **1. 🎯 Phase 5 — the watch-only box. The only phase left, and the actual goal.**
+> Everything above is hygiene. **P0–P4 never touched key isolation: root on the OVH box still drains
+> every wallet.** That is Ramin's #1 security objective, in his own words. Details: Phase 5 below +
+> [[wallet-key-isolation-plan]].
+>
+> > ⚠️ **NAMING TRAP — this has two numbering schemes and they collide.**
+> > **"Phase 5" here == "P1" in [[wallet-key-isolation-plan]]**, which has its own P0…P7. Opening that
+> > note and starting at *its* "P0" is the wrong work — its P0 is already done (`c35b099`). **Phase 5 =
+> > that note's P1, the watch-only box, and nothing else.** Its P2–P7 are later phases, not this one.
+>
+> **2. 📣 Owed by Ramin, not by code** — none of it blocks Phase 5:
+> - **The deploy.** All five phases ship as **ONE wallet-first deploy** (see the deploy-debt section
+>   below — wallet-first is load-bearing, not an optimisation).
+> - **The internal-key rotation on the box** — `node scripts/rotate-internal-key.mjs`, then restart all
+>   four. A partial restart IS a partial rotation.
+> - **Two dashboard rotations** for the key-isolation P0: the DB pooler password and the service-role key
+>   ([[wallet-key-isolation-plan]]).
+> - **The wallet-service restart** that the key-isolation P0 has been waiting on since `c35b099`.
+> - **Cloudflare HSTS**, and marking the ~36 Aikido false positives resolved with reasons.
+> - 🧪 **ONE end-to-end test, himself, after every phase is deployed** — [[final-testing-policy]]. Not
+>   per-phase. **Do not end a phase by asking him to test it.**
+>
+> **3. ⬜ The deferred backlog** — everything knowingly open on the money paths, in one table at the end
+> of Phase 4 below. It is not anyone's phase; it is written down so it does not survive only in a commit
+> message. The two that gate a chain activation: the **`long`→`BigInteger` 18dp rework** and Phase 3's
+> **`unsupported_network`** tripwire.
+>
+> **4. 🔴 At launch, hours before** — rotate the secrets leaked in git history `e08999e` (including the
+> wallet `encryption.key`) **and the still-live `internal_api_key`**: [[pre-launch-security-todo]].
+> ⚠️ Key rotation orphans wallets — [[clean-slate-relaunch-plan]] wipes first. **Never after mainnet.**
+>
+> ### The one thing to carry into Phase 5
+>
+> Three phases in a row, **adversarial review broke code that was finished, green, and mutation-tested** —
+> two HIGHs in Phase 3, four defects plus five false comment-claims in Phase 4. The tests being green has
+> never once been evidence. Every phase's real bugs were found by **probing reality**: the live DB, the
+> live node, a real two-connection race. Phase 5 is infrastructure, where that habit matters more, not
+> less — its whole claim ("root cannot reach a key") is worthless unverified, which is exactly why
+> [[wallet-key-isolation-plan]] ends at **P7: prove it by simulating root on the box.**
+
+
 ## 📍 Where things stand — 2026-07-17
 
 | Phase | What it is | Code | Deployed |
@@ -12,7 +71,9 @@
 | **Phase 4** | signer (`#18`+`#19`+ Go backlog) | ✅ **DONE 2026-07-17** | ⚠️ **no** (Go only — no DB half) |
 | Phase 5 | P1 watch-only box — *the actual goal* | 🎯 **NEXT — start here** | — |
 
-**All 29 audit findings are now closed.** Phase 4 took the last two (`#18`, `#19`).
+**Every numbered audit finding is now closed — `#1`–`#27`.** Phase 4 took the last two (`#18`, `#19`).
+(The audit's prose says *"~29 survived"* its refutation pass; they were then written up as the 27
+numbered rows that everything since has tracked. 27 is the countable number.)
 
 ### 🚚 The deploy debt — Phases 0, 1, 2 and 3 ship together, **wallet first**
 
@@ -71,7 +132,7 @@ adversarial review pass. **His test is the last line of defence, not the first.*
 
 ---
 
-Source of the findings: [`security-audit-2026-07-16.md`](security-audit-2026-07-16.md) (29 findings).
+Source of the findings: [`security-audit-2026-07-16.md`](security-audit-2026-07-16.md) (27 numbered findings).
 Already closed: #1–#14, **#15**, **#16**, #17, **#20**, #21, #22, #23, **#25**, #26, #27.
 Still open: **#11, #18, #19, #24**, the P1–P3 key-isolation roadmap, and 10 findings
 from the 2026-07-06 Go wallet review.
@@ -880,7 +941,7 @@ evaded by case/whitespace (`lottery_wallet_address` is `varchar(64)`, not `bpcha
 
 ## ✅ Phase 4 — signer hardening (`#18` + `#19` + the Go review backlog) — **DONE 2026-07-17**
 
-**This closes the audit.** `#18` and `#19` were the last two of the 29 findings still open. Neither was
+**This closes the audit.** `#18` and `#19` were the last two of the 27 numbered findings open. Neither was
 user-reachable — that is why the phase sat here rather than higher — and both had to land before
 EVM/Solana wake up.
 
@@ -1076,8 +1137,10 @@ five false claims in my own comments. Third phase in a row.**
 
 ### 📋 The deferred backlog — everything knowingly left open, in one place
 
-Not Phase 4's by definition; listed here so none of it survives only in a commit message. Each was a
-deliberate call, not an oversight.
+**The audit is closed, so this table is now the whole of what is knowingly open on the money paths.**
+None of it belongs to a phase; it is here so none of it survives only in a commit message. Each was a
+deliberate call, not an oversight. Nothing below is a regression — every item is either pre-existing, a
+product decision, or work that is properly scoped elsewhere.
 
 | Item | Why it was left | Whose |
 |---|---|---|
@@ -1089,22 +1152,61 @@ deliberate call, not an oversight.
 | **A sub-~3 TRX in-flight prize can still be swept** (1-winner lottery) — a broadcast-but-unmined prize has no claim row, so reservation=0 and only the ceiling protects it. | Pre-existing; P0.7 neither introduced nor worsened it. So "never sweeps money owed" means "never, above a few TRX". | code |
 | **Auto-clear a DROPPED payout** (P0.5b left it a 30-min crit alert) — needs the tx's own `expiration` captured at broadcast. | From a hash alone, "never mined" ≡ "not mined yet". 🎯 **Phase 3 found the missing primitive**: TRON's `expiration` is exactly that clock, and `wallet/createtransaction` returns it. | code |
 | **Free hygiene:** `anon`/`authenticated` still hold **TRUNCATE** on `lotteries` (Supabase `GRANT ALL` residue the P0.1 revoke missed). RLS does not gate TRUNCATE; only PostgREST having no TRUNCATE verb saves us. | `REVOKE TRUNCATE, TRIGGER, REFERENCES` is free — just never got folded into a phase. | code |
+| 🆕 **The `long` → `BigInteger` rework for 18-decimal chains** (ETH/BNB/POL). The **gate** is fail-closed and shipped: `/transfer/trx` refuses an `amount_smallest` past int64 rather than truncating, and `chains.chain_id` is checked at load. | The rework itself spans .NET (`long`→`numeric`/BigInteger, plus `total_collected`) and is the **separately scoped GATE before EVM/Solana activation**. Starting it inside a signer-hardening phase is how a phase stops ending. ⚠️ It is a **prerequisite for waking any 18dp chain**, together with Phase 3's `unsupported_network` gate. | code |
+| 🆕 **EVM per-wallet nonce serialisation** — concurrent sends from one wallet call `PendingNonceAt` with no lock and collide. | Dormant (EVM double-gated off), and it belongs with the activation work rather than with the signer. | code |
+| 🆕 **`Confirmations()` ignores `receipt.Status`** on EVM — a reverted tx reads as confirmed. | Dormant **and uncalled**: it is on the `Adapter` interface with zero call sites, and `TransactionOutcome` — which `/tx-outcome` actually uses — already checks Status. **Deleting it from the interface is probably better than fixing it.** | code |
+| 🆕 **Secrets zeroisation beyond the signer** (2026-07-06 review #10) — `SignTransaction` wipes the key bytes it handles, but the decrypted mnemonic/seed/private-key hex linger as immutable Go strings. | Needs a `[]byte` rewrite of `GetPrivateKey` and its callers, and it belongs to the key-isolation goal (**Phase 5**), where the right answer may be "the box never holds the key at all" rather than "wipe it faster". | code |
+| 🆕 **`native_smallest` is a lie on 18-decimal EVM chains** — int64 tops out at 9.22 **ETH**, so a larger balance reports **0**. Now logged loudly and honestly documented rather than silently invented. | Nothing reads the field (grepped: no reader in the webapp or .NET) and EVM is dormant. The real fix is the `BigInteger` rework above. It is finding **#17's shape** — a lower layer inventing a number — which P0.7 spent a phase removing from .NET. | code |
 
 ---
 
-## Phase 5 — P1: the watch-only box  ·  size **L**  ·  the actual goal
+## 🎯 Phase 5 — the watch-only box  ·  size **L**  ·  **START HERE — the last phase, and the actual goal**
 
-Everything above is hygiene. **P0 did not touch the key-isolation goal at all: root on the box still drains
-everything.** This is Ramin's #1 security objective.
+Everything above is hygiene. **P0 through P4 did not touch the key-isolation goal at all: root on the box
+still drains everything.** This is Ramin's #1 security objective, in his own words:
 
-The box holds only an **xpub**, derives deposit addresses from it, and **physically cannot produce a
-signature**. Then P2 moves the signer off the box behind a policy engine, and P3 bounds the loss.
+> *"اگر هکر تونست به سرور نفوذ کنه به هیچ عنوان نتونه به کلید خصوصی ولت‌ها دسترسی داشته باشه… امنیت
+> سوپابیس رو خودم تضمین میکنم ولی سرور رو نمیتونم."*
 
-⚠️ The trap already recorded in [[wallet-key-isolation-plan]]: **moving the key into Supabase Vault achieves
-nothing** — the box holds the service-role key in three files plus the pooler password, so it can simply read
-the Vault itself, and it must hold the key in RAM to sign regardless. The watch-only split is the real fix.
+Threat model: **the attacker has root on the OVH box.** Supabase is trusted; anything reachable *from* the
+box is in scope. The box should hold only an **xpub**, derive deposit addresses from it (public math, so
+deposits and address display keep working), and **be physically unable to produce a signature**.
 
-Mostly infrastructure, but the code half is ours.
+> ### ⚠️ Read this before opening [[wallet-key-isolation-plan]] — the numbering collides
+>
+> **"Phase 5" here is that note's "P1", and nothing else.** The key-isolation plan has its own P0…P7:
+>
+> | this file | that note | state |
+> |---|---|---|
+> | — | **P0** emergency hygiene | ✅ code done (`c35b099`) · 📣 Ramin owes the restart + 2 dashboard rotations |
+> | **Phase 5** | **P1** watch-only box | 🎯 **this** |
+> | — | P2 signer off the box · P3 least-privilege DB · P4 policy engine · P5 hot/cold · P6 detection · P7 prove it | later |
+>
+> A fresh session that opens that note and starts at *its* P0 is doing already-finished work.
+
+**⚠️ The trap, already paid for once:** moving the key into **Supabase Vault achieves nothing**. The box
+holds the service-role key in three files plus the pooler password, so it reads the Vault itself — and it
+must hold the key in RAM to sign regardless. Verified live in session 138. The **watch-only split is the
+real fix**; everything short of "the box possesses neither a key that signs nor a credential that makes
+something else sign arbitrarily" is theatre.
+
+**The honest ceiling, worth saying out loud before starting:** while a hot wallet exists, a root attacker
+can always *initiate policy-legal* moves. Zero is not reachable. **Bounded** is: cap the hot float, make
+every signature attributable, alert. That is what P2–P5 of that note are for; Phase 5 is the step that
+kills the two paths worth the most (a key on disk, and a key in RAM).
+
+**Mostly infrastructure, but the code half is ours.** [[wallet-key-isolation-plan]] holds the live facts —
+re-verify them before acting, since the code has moved twice since they were pinned.
+
+### Prerequisites, honestly
+
+- **Nothing in Phases 0–4 blocks it.** Phase 5 does not need the deploy to land first, though the plan
+  wants a quiet platform, so pairing it with the deploy is natural.
+- ⚠️ **[[clean-slate-relaunch-plan]] must come first if wallets are being regenerated at all** — key
+  rotation orphans wallets, and that plan wipes dev data *before* rotating. **Never after mainnet.**
+- 📣 **Ramin's two dashboard rotations** (pooler password, service-role key) belong to the key-isolation
+  P0 and are still owed. They do not block the code, but P3 of that note (taking service-role away from
+  the box) is meaningless until the service-role key is one he trusts.
 
 ---
 
