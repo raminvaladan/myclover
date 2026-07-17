@@ -180,9 +180,18 @@ func (a *EvmAdapter) Balance(ctx context.Context, address, tokenSymbol string) (
 	if nativeWei == nil {
 		return Balance{}, fmt.Errorf("read %s native balance for %s: rpc returned no value", a.chain.Network, address)
 	}
+	// A wei balance past int64 is ~9.22 ETH — an ordinary amount, not an edge case. int64 cannot hold
+	// it, so this reports 0, which is the safe direction for a balance (it can only refuse a transfer,
+	// never authorise one) but is still a number we invented. Say so out loud rather than let a future
+	// reader take the 0 at face value: nothing reads NativeSmallest today, and the day something does,
+	// this line is the bug. See the note on chain.Balance and the int64→big.Int rework that gates EVM.
 	nativeSmallest := int64(0)
 	if nativeWei.IsInt64() {
 		nativeSmallest = nativeWei.Int64()
+	} else {
+		a.logger.Warn("native balance does not fit int64 — reporting native_smallest as 0, which is a lie this field cannot avoid on an 18-decimal chain; use native_balance",
+			zap.String("network", a.chain.Network), zap.String("address", address),
+			zap.String("wei", nativeWei.String()))
 	}
 
 	sym := a.resolveSymbol(tokenSymbol)
@@ -252,7 +261,49 @@ func (a *EvmAdapter) TransferToken(ctx context.Context, fromWalletID, fromAddres
 	return a.sendTx(ctx, priv, tok.Contract, big.NewInt(0), data)
 }
 
+// ValidateAddress rejects anything common.HexToAddress would quietly turn into an address (#19).
+//
+// HexToAddress does not parse — it decodes what hex it can find and left-pads the result to 20 bytes.
+// "hello", "0x", "" and "0xZZ…" all come back as 0x0000…0000, which is a real, spendable-to address
+// that nobody holds the key to. That is how a treasury sweep burns at the zero address and still
+// produces a genuine transaction hash and a "successful sweep" in the ledger. Nothing downstream can
+// recover from it, so the string has to be refused here.
+func (a *EvmAdapter) ValidateAddress(addr string) error {
+	if !common.IsHexAddress(addr) {
+		return fmt.Errorf("not a valid EVM address: %q", addr)
+	}
+	// EIP-55: mixed case IS a checksum, and it is the only thing standing between a typo and a
+	// permanent loss on this chain. An all-lowercase or all-uppercase address carries no checksum to
+	// verify, which is legal — so only check the ones that claim one, and check those strictly.
+	//
+	// Compare the HEX PARTS, not the raw strings. `common.HexToAddress(addr).Hex()` always returns a
+	// lowercase "0x" prefix, while IsHexAddress happily accepts a bare 40-hex address and a "0X"
+	// prefix — so `.Hex() != addr` called those correct addresses typos, printed a "correction"
+	// identical to the input, and produced the tell-tale asymmetry that a bare LOWERCASE address passed
+	// while a bare CHECKSUMMED one was refused. Supplying the checksum was the only way to fail.
+	hexPart := strings.TrimPrefix(strings.TrimPrefix(addr, "0x"), "0X")
+	if hexPart != strings.ToLower(hexPart) && hexPart != strings.ToUpper(hexPart) {
+		canonical := common.HexToAddress(addr).Hex() // "0x" + EIP-55
+		if hexPart != strings.TrimPrefix(canonical, "0x") {
+			return fmt.Errorf("EVM address %q fails its EIP-55 checksum (mistyped?); the checksummed form is %s",
+				addr, canonical)
+		}
+	}
+	if common.HexToAddress(addr) == (common.Address{}) {
+		return fmt.Errorf("refusing the zero address: coin sent there is burned")
+	}
+	return nil
+}
+
 func (a *EvmAdapter) TransferNative(ctx context.Context, fromWalletID, fromAddress, toAddress string, amountSmallest int64) (string, error) {
+	// Checked here as well as at the handler, because this is the last point at which the string is
+	// still a string: one line further on it becomes 20 bytes and every trace of what went wrong is gone.
+	if err := a.ValidateAddress(toAddress); err != nil {
+		return "", fmt.Errorf("recipient address: %w", err)
+	}
+	if amountSmallest <= 0 {
+		return "", fmt.Errorf("amount must be positive, got %d", amountSmallest)
+	}
 	priv, err := a.privateKey(ctx, fromWalletID)
 	if err != nil {
 		return "", err
@@ -431,8 +482,16 @@ func deriveEVMAddress(seed []byte, index uint32) (address, privateKeyHex string,
 // SetPrec(256).SetFloat64 loads the EXACT binary value of the float64 (e.g. 1.23 is really 1.229999…), so a
 // plain truncation would floor that representation error and UNDERPAY by one unit on non-terminating-binary
 // amounts (1.23 → 1229999 instead of 1230000). Round half-up (amounts are always positive, validated > 0
-// upstream) so the result is the nearest smallest unit — which also matches the TRON money path
-// (pkg/tron/usdt.go rounds via 53-bit big.Float before truncating).
+// upstream) so the result is the nearest smallest unit.
+//
+// ⚠️ This comment used to end "…which also matches the TRON money path (pkg/tron/usdt.go rounds via
+// 53-bit big.Float before truncating)". Both halves were wrong. The claim was false when written — the
+// two functions diverge (8.11 → 8109999 there, 8110000 here), because 53-bit rounding rescues some
+// amounts and not others — and the file it cited no longer exists: the TRC-20 primitives were deleted
+// in Phase 4. Under native-coin-only nothing converts a float here at all; TRON takes `amount_smallest`
+// as a base-10 integer string and never sees a float64. There is no parity to claim, in either
+// direction. (Kept as a note because a wrong comment in money code outlives the code it described:
+// the next reader simplifies against it.)
 func toSmallest(amount float64, decimals int) *big.Int {
 	f := new(big.Float).SetPrec(256).SetFloat64(amount)
 	mult := new(big.Float).SetPrec(256).SetInt(pow10(decimals))

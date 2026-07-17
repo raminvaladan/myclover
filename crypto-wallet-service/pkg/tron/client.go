@@ -66,6 +66,19 @@ func (e *AmbiguousBroadcastError) Unwrap() error { return e.Err }
 
 // TransferTRXNative — native TRX transfer روی TRON
 func (c *Client) TransferTRXNative(ctx context.Context, fromAddress, toAddress string, amountSun int64, privateKeyHex string) (string, error) {
+	// Both addresses are checked before we spend a call on the node, so a typo costs a 400 rather than a
+	// round trip — and, for the recipient, so that it is checked at all (#19). The signer checks them
+	// again against the transaction it is handed; this is the early, cheap half.
+	if _, err := DecodeTronAddress(fromAddress); err != nil {
+		return "", fmt.Errorf("sender address: %w", err)
+	}
+	if _, err := DecodeTronAddress(toAddress); err != nil {
+		return "", fmt.Errorf("recipient address: %w", err)
+	}
+	if amountSun <= 0 {
+		return "", fmt.Errorf("amount must be positive, got %d sun", amountSun)
+	}
+
 	// ساختن transaction
 	payload := map[string]any{
 		"owner_address": fromAddress,
@@ -79,21 +92,19 @@ func (c *Client) TransferTRXNative(ctx context.Context, fromAddress, toAddress s
 		return "", fmt.Errorf("build TRX tx: %w", err)
 	}
 
-	// sign
-	signedTx, err := SignTransaction(unsignedTx, privateKeyHex)
+	// Sign — but only what we asked for. The intent is the yardstick: without it the signer has nothing
+	// to hold the node's answer against but the node's own claims about it (#18, see rawdata.go).
+	//
+	// txID comes back from the signer, not from the node's reply. It is our own hash of the body we
+	// verified, and it is read BEFORE the broadcast because that is the only way an ambiguous broadcast
+	// can report which transaction it was unsure about.
+	signedTx, txID, err := SignTransaction(unsignedTx, privateKeyHex, &TransferIntent{
+		OwnerAddress: fromAddress,
+		ToAddress:    toAddress,
+		AmountSun:    amountSun,
+	})
 	if err != nil {
 		return "", fmt.Errorf("sign TRX tx: %w", err)
-	}
-
-	// The hash is read BEFORE the broadcast, because that is the only way an ambiguous broadcast can
-	// report which transaction it was unsure about. SignTransaction refuses to sign without
-	// unsignedTx["txID"], so it is always present here. It used to fall back to raw_data_hex — the
-	// transaction's BODY, not its hash — which would have been stored as tx_hash, matched nothing
-	// on-chain, and confirmed never. Unreachable or not, a fake hash must never be a thing this
-	// function can return.
-	txID, _ := unsignedTx["txID"].(string)
-	if txID == "" {
-		return "", fmt.Errorf("signed TRX tx has no txID — refusing to report a hash we cannot verify")
 	}
 
 	// broadcast
@@ -208,7 +219,18 @@ func (c *Client) post(ctx context.Context, path string, payload, result any) err
 		return &HTTPStatusError{StatusCode: resp.StatusCode, Path: path, Body: string(body)}
 	}
 
-	if err := json.Unmarshal(body, result); err != nil {
+	// UseNumber, so that a number decoded into an `any` arrives as the digits the node actually sent
+	// rather than as a float64. It matters in exactly one place and that place is the signer: raw_data's
+	// amount and expiration land in a map[string]any, and a float64 carries only 53 bits.
+	//
+	// Typed struct FIELDS are unaffected. `any` fields are not, and there is one among post's callers —
+	// blockResponse.Transactions is []any, so its elements now hold json.Number where they held float64.
+	// Harmless: GetLatestBlock reads nothing from it but len(). Worth naming rather than waving at,
+	// because "this changes nothing for other callers" was the first draft of this sentence and it was
+	// not true.
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	if err := dec.Decode(result); err != nil {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil

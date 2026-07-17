@@ -194,6 +194,24 @@ And when a transfer's outcome is genuinely unknown — the wallet service signed
 you are told it is **pending**, not that it failed. Money that may be in flight is never described as money
 that stayed put, because the natural response to "failed" is to try again.
 
+**The signer will not sign a transaction it cannot read.** A transfer is assembled with the help of a
+blockchain node, and the easy mistake is to let that node describe its own work: it hands back a
+transaction and a hash, and signing the hash is one line. But then nothing connects the two, and a node
+that lied — because it was compromised, or something in between was — would be holding a valid signature
+over a transaction nobody here ever saw. So the signer is told, separately, what the transfer is *meant*
+to be, and it checks: exactly one payment, from this wallet, to this recipient, for this amount. Then it
+rebuilds the transaction's bytes itself and signs the hash of **those** — never the hash it was given.
+Anything it does not recognise, at any level, stops the signature rather than riding along inside it. The
+node's only remaining job is to say which block to reference.
+
+**A recipient address is checked against the chain's own arithmetic, not its shape.** Each chain here has
+its own way to tell a real address from a mistyped one — TRON's base58 carries a checksum, EVM addresses
+have EIP‑55, and a Solana key has to be a point on the curve it claims to come from. Each is a question
+the chain answers, not a pattern a string matches. This matters because a well‑formed address that nobody
+holds the key to accepts coin exactly like a real one: the transfer succeeds, and the money is gone. There
+is no support ticket for that, so the check runs before a key is touched — and every chain answers for its
+own format, since one chain's rule says nothing about another's.
+
 ### Accounts & auth
 - Email + password, **Sign in with Google**, and email confirmation on signup
 - **Two‑factor auth** (TOTP / Google Authenticator) with recovery codes

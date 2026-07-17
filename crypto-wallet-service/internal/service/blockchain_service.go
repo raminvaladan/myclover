@@ -72,40 +72,9 @@ func (s *BlockchainService) TransferTRX(ctx context.Context, fromAddress, toAddr
 	return txHash, nil
 }
 
-// TransferUSDT signs and broadcasts a USDT transfer.
-func (s *BlockchainService) TransferUSDT(ctx context.Context, fromAddress, toAddress string, amount float64, privateKeyHex string) (string, error) {
-	if !tron.IsTronAddress(toAddress) {
-		return "", fmt.Errorf("invalid TRON address: %s", toAddress)
-	}
-
-	req := &tron.TransferRequest{
-		FromAddress:     fromAddress,
-		ToAddress:       toAddress,
-		AmountUSDT:      amount,
-		ContractAddress: s.cfg.Tron.USDTContract,
-		PrivateKeyHex:   privateKeyHex,
-		FeeLimit:        15_000_000, // 15 TRX
-	}
-
-	result, err := s.client.TransferUSDT(ctx, req)
-	if err != nil {
-		s.logger.Error("TransferUSDT failed",
-			zap.String("from", fromAddress),
-			zap.String("to", toAddress),
-			zap.Float64("amount", amount),
-			zap.Error(err),
-		)
-		return "", fmt.Errorf("transfer USDT: %w", err)
-	}
-
-	s.logger.Info("USDT transferred",
-		zap.String("tx_hash", result.TxHash),
-		zap.String("from", fromAddress),
-		zap.String("to", toAddress),
-		zap.Float64("amount", amount),
-	)
-	return result.TxHash, nil
-}
+// TransferUSDT is DELETED (Phase 4) along with the TRC-20 primitives it called — see the note in
+// transfer_service.go. Its only caller was TransferService.TransferUSDT, itself unreachable since
+// /transfer/usdt started answering 410 Gone. Native settlement goes through TransferTRX above.
 
 // GetLatestBlock returns the latest TRON block info.
 func (s *BlockchainService) GetLatestBlock(ctx context.Context) (*tron.BlockInfo, error) {

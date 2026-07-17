@@ -78,59 +78,16 @@ func (s *TransferService) CheckBalance(ctx context.Context, walletAddress string
 	return result, nil
 }
 
-// DEPRECATED (native-coin-only, P5): TransferRequest / TransferResult / TransferService.TransferUSDT are
-// UNREACHABLE. The /transfer/usdt route now returns 410 Gone; every money path (ticket purchase, prize
-// payout, fee sweep, withdrawal) settles the chain's NATIVE coin via /transfer/trx (TransferTRX with
-// amount_smallest). Retained as reference for the token model only — do not wire new callers. Remove
-// together with the pkg/tron TRC-20 primitives when the token path is dropped for good.
-
-// TransferRequest درخواست انتقال USDT
-type TransferRequest struct {
-	FromWalletID      string  `json:"from_wallet_id"`
-	FromWalletAddress string  `json:"from_wallet_address"`
-	ToAddress         string  `json:"to_address"`
-	AmountUSDT        float64 `json:"amount_usdt"`
-}
-
-// TransferResult نتیجه انتقال
-type TransferResult struct {
-	TxHash     string  `json:"tx_hash"`
-	AmountUSDT float64 `json:"amount_usdt"`
-	From       string  `json:"from"`
-	To         string  `json:"to"`
-}
-
-// TransferUSDT انتقال واقعی USDT روی blockchain — DEPRECATED / unreachable (see note above).
-func (s *TransferService) TransferUSDT(ctx context.Context, req *TransferRequest) (*TransferResult, error) {
-	// wallet رو از DB بگیر تا hd_index درست رو داشته باشی
-	wallet, err := s.walletSvc.GetWalletByID(ctx, req.FromWalletID)
-	if err != nil {
-		return nil, fmt.Errorf("get wallet: %w", err)
-	}
-
-	// private key با hd_index درست
-	privKey, err := s.walletSvc.GetPrivateKey(ctx, req.FromWalletID, uint32(wallet.HDIndex))
-	if err != nil {
-		return nil, fmt.Errorf("get private key: %w", err)
-	}
-
-	// انتقال on-chain
-	txHash, err := s.blockchain.TransferUSDT(ctx, req.FromWalletAddress, req.ToAddress, req.AmountUSDT, privKey)
-	if err != nil {
-		return nil, fmt.Errorf("on-chain transfer: %w", err)
-	}
-
-	s.logger.Info("USDT transfer completed",
-		zap.String("tx_hash", txHash),
-		zap.String("from", req.FromWalletAddress),
-		zap.String("to", req.ToAddress),
-		zap.Float64("amount", req.AmountUSDT),
-	)
-
-	return &TransferResult{
-		TxHash:     txHash,
-		AmountUSDT: req.AmountUSDT,
-		From:       req.FromWalletAddress,
-		To:         req.ToAddress,
-	}, nil
-}
+// DELETED (Phase 4): TransferRequest / TransferResult / TransferService.TransferUSDT, and the pkg/tron
+// TRC-20 primitives underneath them (BuildTRC20TransferTx, buildTRC20TransferData, TransferUSDT,
+// USDTToSun, tronAddressToBytes). Unreachable since the native-coin-only pivot — /transfer/usdt has
+// returned 410 Gone and every money path settles native coin via /transfer/trx — and the deprecation
+// note here already said to remove them "when the token path is dropped for good". It was.
+//
+// Deleted rather than left as reference, for two reasons beyond tidiness. Three of the 2026-07-06 Go
+// review's findings lived in that code and are now closed by its absence: the discarded Base58Check
+// checksum, the TxHash read from the broadcast echo instead of the signed txID, and USDTToSun's
+// truncation. And the #18 signer can only verify what it can name — holding a transaction against a
+// stated intent means the signer signs ONE kind of transaction, so a second, unreachable caller that
+// signs TriggerSmartContract is not something to keep warm. Token settlement, if it ever returns, gets
+// a signer built to check itself rather than one that was left able to skip the check.

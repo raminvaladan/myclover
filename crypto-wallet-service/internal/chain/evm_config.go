@@ -32,6 +32,25 @@ func LoadEVMChains(ctx context.Context, db *sql.DB) ([]EVMChain, error) {
 		if err := rows.Scan(&code, &chainID, &nativeSym, &nativeDec, &conf); err != nil {
 			return nil, fmt.Errorf("scan evm chain: %w", err)
 		}
+		// A chain with no chain_id must not be built. `chains.chain_id` is nullable — TRON and Solana
+		// rows have none — so an EVM row activated without one reaches here as sql.NullInt64{Valid:
+		// false}, and `big.NewInt(chainID.Int64)` reads that as a confident ZERO.
+		//
+		// The chain id is what binds a signature to one network; on this version of go-ethereum
+		// (v1.17.3) a zero one is not merely wrong, it PANICS inside LatestSignerForChainID → every
+		// transfer on that chain dies as a recovered 500 with nothing in it that names the cause.
+		// Refusing at load time turns that into one startup error naming the row.
+		//
+		// ⚠️ The 2026-07-06 review recorded this as "replay-able non-EIP-155 signing" — true of older
+		// go-ethereum, where EIP155Signer.SignatureValues skipped the chain id when it was 0 and fell
+		// back to Homestead's V=27/28, valid on every chain at once. Measured on v1.17.3: it panics
+		// instead. The finding was real and its stated impact was not; the guard is worth having either
+		// way, and the note is here because the next person to read that backlog will believe it.
+		if !chainID.Valid || chainID.Int64 <= 0 {
+			return nil, fmt.Errorf(
+				"evm chain %q is active with chain_id=%v: a chain id is what binds a signature to one network, and this service will not sign without it — set chains.chain_id for %q or deactivate it",
+				code, chainID.Int64, code)
+		}
 		byCode[code] = &EVMChain{
 			Network:        code,
 			ChainID:        big.NewInt(chainID.Int64),

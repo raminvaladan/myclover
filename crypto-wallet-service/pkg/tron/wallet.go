@@ -118,9 +118,19 @@ func keccak256(data []byte) []byte {
 }
 
 // base58Check encodes data with a 4-byte checksum.
+//
+// 🩸 It used to say `full := append(data, checksum...)`, which writes INTO THE CALLER'S ARRAY whenever
+// that array has spare capacity — four bytes past the address, in a buffer this function does not own.
+// It was caught by an adversarial reviewer whose own test data it silently corrupted, four bytes at a
+// time, while every test here stayed green: our only callers hand it a slice from DecodeTronAddress,
+// where the four bytes it clobbers are the checksum it is about to write back unchanged. Saved by
+// coincidence, in a path that returns immediately. An exported function that scribbles past its
+// argument is a trap for the caller who arrives without that coincidence.
 func base58Check(data []byte) string {
 	checksum := doubleSHA256(data)[:4]
-	full := append(data, checksum...)
+	full := make([]byte, 0, len(data)+len(checksum))
+	full = append(full, data...)
+	full = append(full, checksum...)
 	return base58Encode(full)
 }
 
@@ -176,26 +186,6 @@ func hash160(data []byte) []byte {
 	return r.Sum(nil)
 }
 
-// IsTronAddress validates a TRON address format.
-func IsTronAddress(addr string) bool {
-	if len(addr) != 34 {
-		return false
-	}
-	if addr[0] != 'T' {
-		return false
-	}
-	// Check all characters are in base58 alphabet
-	for _, c := range addr {
-		found := false
-		for _, a := range base58Alphabet {
-			if c == a {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	return true
-}
+// IsTronAddress lives in address.go now, and answers a different question: it verifies the
+// Base58Check checksum instead of only inspecting the string's shape. The version that used to sit
+// here checked length, leading 'T' and the alphabet — all three of which a mistyped address passes.

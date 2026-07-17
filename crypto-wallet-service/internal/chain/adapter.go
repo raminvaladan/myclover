@@ -22,7 +22,18 @@ const (
 )
 
 // Balance is a wallet's holdings on one network: the stablecoin (in token units) plus the native gas
-// token. NativeSmallest is best-effort (sun for TRON; capped for EVM wei — use Native for thresholds).
+// token.
+//
+// ⚠️ NativeSmallest is EXACT on TRON and Solana, and cannot be trusted on an 18-decimal EVM chain. An
+// int64 tops out at ~9.22e18, which is 9.22 ETH — an ordinary balance, not an exotic one — so wei
+// simply does not fit. Use Native for anything that decides something.
+//
+// The comment here used to say "capped for EVM wei", which was false in the direction that matters: the
+// value was not capped, it was replaced by ZERO. That is finding #17's shape exactly — a lower layer
+// inventing a number when the honest answer is "I cannot express this" — and P0.7 spent a phase
+// removing it from the .NET side. It survives here only because nothing reads the field yet (grep:
+// no reader in the webapp or .NET) and EVM is dormant. It is now at least loud (see EvmAdapter.Balance).
+// The real fix is the int64→big.Int rework that gates EVM activation.
 type Balance struct {
 	Token          float64 `json:"token_balance"`
 	TokenSymbol    string  `json:"token_symbol"`
@@ -43,6 +54,16 @@ type Adapter interface {
 	// CreateWallet / GenerateLotteryWallet mint (derive + encrypt + persist) a wallet on this network.
 	CreateWallet(ctx context.Context, userID string) (*domain.Wallet, error)
 	GenerateLotteryWallet(ctx context.Context, lotteryID string) (*domain.Wallet, error)
+
+	// ValidateAddress reports whether addr is a real address on this network, returning an error that
+	// names the problem. "Real" means the chain's own integrity check passes — TRON's Base58Check
+	// checksum, EVM's EIP-55 when the caller supplied one — not merely that the string looks the part.
+	//
+	// This sits on the interface rather than in each TransferNative because a coin sent to a
+	// well-formed address nobody holds the key to is gone, with a real transaction hash and a
+	// successful-looking row in the ledger to remember it by (finding #19). Every chain must answer for
+	// its own address format; the answer cannot be inherited from TRON's.
+	ValidateAddress(addr string) error
 
 	// Balance returns the stablecoin + native balance for an address.
 	Balance(ctx context.Context, address, tokenSymbol string) (Balance, error)

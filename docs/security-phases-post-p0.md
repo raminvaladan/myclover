@@ -9,8 +9,10 @@
 | **Phase 1** | `#20` — draft-only guard + canonical v2 | ✅ `1b1e822` | ⚠️ **no** |
 | **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
 | **Phase 3** | withdraw race (`#11`+`#24`+ the `:3001` gap) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
-| Phase 4 | signer (`#18`+`#19`+ Go backlog) | 🎯 **NEXT — start here** | — |
-| Phase 5 | P1 watch-only box — *the actual goal* | ⬜ | — |
+| **Phase 4** | signer (`#18`+`#19`+ Go backlog) | ✅ **DONE 2026-07-17** | ⚠️ **no** (Go only — no DB half) |
+| Phase 5 | P1 watch-only box — *the actual goal* | 🎯 **NEXT — start here** | — |
+
+**All 29 audit findings are now closed.** Phase 4 took the last two (`#18`, `#19`).
 
 ### 🚚 The deploy debt — Phases 0, 1, 2 and 3 ship together, **wallet first**
 
@@ -18,7 +20,7 @@ All four are pushed and sitting undeployed. They touch **all three tiers**, so t
 
 | Tier | Why it's in this deploy |
 |---|---|
-| **Go wallet** (first) | toolchain → go1.26.5, `x/net`, `x/crypto`; **all of Phase 2**; Phase 3's NULL `tx_hash` |
+| **Go wallet** (first) | toolchain → go1.26.5, `x/net`, `x/crypto`; **all of Phase 2**; Phase 3's NULL `tx_hash`; **all of Phase 4** |
 | **.NET api + worker** | the step-2 guard, canonical v2, the verify bundle |
 | **webapp** | security headers, self-hosted lottie, upload allow-list, verifier; **all of Phase 3's web half** |
 
@@ -876,49 +878,201 @@ evaded by case/whitespace (`lottery_wallet_address` is `varchar(64)`, not `bpcha
 
 ---
 
-## 🎯 Phase 4 — signer hardening (`#18` + `#19` + the Go review backlog)  ·  size **M**  ·  ~1–2 days  ·  **START HERE**
+## ✅ Phase 4 — signer hardening (`#18` + `#19` + the Go review backlog) — **DONE 2026-07-17**
 
-**#11 was the last HIGH and it is closed, so nothing in this phase is user-reachable today.** That is the
-whole reason it sits here: it is the work that must land *before* EVM/Solana wake up, not work that is
-bleeding now.
+**This closes the audit.** `#18` and `#19` were the last two of the 29 findings still open. Neither was
+user-reachable — that is why the phase sat here rather than higher — and both had to land before
+EVM/Solana wake up.
 
-> ### Read first (state as of 2026-07-17, so a fresh session need not reconstruct it)
-> - **Findings #18 and #19 are the ONLY two still open** out of the audit's 29.
-> - **Phases 0–3 are code-complete, pushed, and UNDEPLOYED.** Phase 4 adds to that same batch. Do not
->   deploy to "test" Phase 4 — see [[final-testing-policy]]: Ramin runs ONE end-to-end test himself, after
->   every phase is done **and** deployed.
-> - 🩸 **The deploy is wallet-FIRST and that is now load-bearing** (Phase 3's webapp writes NULL
->   `tx_hash`/`block_number`; the running Go binary cannot scan them). See the deploy-debt section at the
->   top of this file.
-> - 🚩 **Phase 3 left you a tripwire, and it is the first thing to understand before touching EVM:**
->   `claim_withdrawal` **refuses any non-TRON chain** (`unsupported_network`). Its 180s reservation is an
->   argument about TRON's ~60s transaction `expiration`; **EVM has no expiration**, so a signed transfer
->   sits in the mempool indefinitely and the reservation would lapse while it can still land — reopening
->   #11's freeze bypass *through the timer*. The ambiguity contract is TRON-only too
->   (`tron.AmbiguousBroadcastError` exists only in `pkg/tron`), so a lost EVM broadcast reads as
->   "answered and refused" and **releases the reservation**. **Waking any chain means solving both first.**
->   The gate exists so that cannot happen quietly.
-> - **The verification bar this phase is held to:** unit tests + a rolled-back live-DB probe + a real API
->   probe + an adversarial-review pass. Adversarial review broke the finished, green-tested code in **both**
->   Phase 2 and Phase 3 (two HIGHs in Phase 3 alone) — it is not optional, and the tests being green is not
->   evidence. Techniques: [[live-db-probe-techniques]].
-> - `govulncheck` and `go mod tidy` **403 from Iran** — run them on the OVH box. `go build`/`go vet`/`go test`
->   need `GOTOOLCHAIN=local` locally (the pinned toolchain 403s too, and that silently uses the older stdlib).
+### `#18` — the signer verifies what it signs  ·  **closed**
 
-Neither #18 nor #19 is user-reachable today, which is why they sit here and not higher.
+**The finding said: it signs the txID the node hands back without checking that it hashes the raw_data
+being broadcast. The fix is not the check the finding asks for**, and the difference is the whole phase.
 
-- **#18** — `pkg/tron/usdt.go:155`: the signer signs the **txID the node hands back**, without checking that
-  it hashes the `raw_data` being broadcast. Verified empirically in the audit: it signed *"pay 5000 to
-  attacker"* while `raw_data` said *"pay 5 to winner"*. This breaks the core custodial rule. Requires a
-  TronGrid/TLS/config compromise to exploit — but it is the difference between "we were robbed" and "we
-  signed the robbery ourselves."
-- **#19** — `/transfer/trx` never validates `to_address`; on EVM `common.HexToAddress` silently coerces
-  garbage ⇒ a treasury sweep burned at `0x0` with a real tx hash and a "successful sweep" in the ledger.
-  **Dormant** (EVM double-gated off) — but activation is one DB update plus one env var.
-- Fold in the **10 findings from the 2026-07-06 Go wallet review (4 HIGH)**, still only flagged, never
-  fixed — see [[go-wallet-review-findings]]. Several are already obsolete (the TRC-20 items are dead code and
-  `/transfer/usdt` is 410); triage first, then fix what survives.
-- Do this **before** EVM/Solana activate, together with the **18dp `long` → BigInteger gate**.
+🔬 **Probed on Nile first, because the fix depends on it:** `/wallet/broadcasttransaction` **ignores both
+`txID` and `raw_data_hex`** in the request. It rebuilds the transaction from the `raw_data` JSON and
+hashes that. (Sent `raw_data` from tx1 with `raw_data_hex` + `txID` from tx2: the node reported tx1's
+hash, and recovered the same signer address as the control that sent tx1's own `raw_data_hex` — changing
+`raw_data_hex` had **no effect at all**.) So checking `txID` against `raw_data_hex` would have compared
+two fields the network never reads.
+
+`raw_data` **is** the transaction. Two things had to become true, and neither is sufficient alone:
+
+1. **the body says what we asked for** — one TransferContract, our owner, our recipient, our amount,
+   checked against a `TransferIntent` the caller now passes in. Without it, a hostile node hands us a
+   self-consistent *"pay everything to me"* and any hash check passes.
+2. **the digest we sign is the digest of exactly that body** — we re-serialise `raw_data` to protobuf
+   **ourselves** (~40 hand-rolled lines, no new dependency) and sign our own bytes' hash. Without it, the
+   node hands us an honest-looking body beside a txID that hashes a different transaction; we sign, it
+   drops our broadcast and sends the other one carrying our signature.
+
+Nothing the node says about the transaction's identity is trusted any more. `TransferTRXNative` reports
+**our** hash, not the node's — and `SignTransaction` refuses when the two disagree, which is also the
+canary if TRON ever changes how raw_data is serialised.
+
+**Verified against the live network, not just the tests.** The node itself was asked who signed:
+java-tron recovered **exactly our key's address** over our own digest ⇒ our serialisation *is* the
+network's. The control — a signature over a different digest — recovered a **different** address, so that
+is a measurement rather than a tautology. And the attack was reproduced end to end: a real,
+internally-perfect *"pay the attacker instead"* built by the real node, proven well-formed (it verifies
+against the **attacker's** own intent), then refused.
+
+### `#19` — the recipient is an address that exists  ·  **closed**
+
+`to_address` carried `binding:"required"` and nothing else, and "required" only asks whether the field is
+present. `ValidateAddress` is now on the **`Adapter` interface**, so a chain waking up cannot inherit
+TRON's answer, and it is called in `HandleTransferTRX` before a node call or a key is touched — including
+on the unrouted fallback path, which would otherwise have been the hole.
+
+| chain | what it did | what it does |
+|---|---|---|
+| **TRON** (live) | checked length, leading `T`, alphabet — all three about how the string *looks* | Base58Check, checksum enforced; **zero address refused** |
+| **EVM** (dormant) | `common.HexToAddress` **coerces**: `"hello"` → `0x000…0`, sweep burns, real hash, "successful sweep" in the ledger | `IsHexAddress` + EIP-55 when the caller supplies one + zero address refused |
+| **Solana** (dormant) | refused a *malformed* recipient — and nothing else | + **`IsOnCurve`**: base58 has no checksum here, and 1202 of 2466 single-char typos (48.7%) are provably keyless |
+
+### The 2026-07-06 Go review backlog — triaged, 7 of 10 already dead
+
+Re-verified against current code rather than the 10-day-old note: **7 of the 10 file:line citations were
+stale.** #1 (revert unchecked) was closed by P0.5a, #2 (deposit watermark) by Phase 2, #3 (internal-key
+auth) by P0.3. #5, #6 and #9's *code* lived in the TRC-20 transfer chain — **deleted here** (below) —
+which closes them by absence. What survived, and was fixed:
+
+- **#4 — no request body limit.** Mounted, but **not** `SecureRequestMiddleware`, which was written for
+  this, has sat unmounted since, and would have been worth little: it tests `c.Request.ContentLength`,
+  *a number the sender writes*. A chunked request declares `-1` and streams whatever it likes. That is
+  Phase 3's `x-forwarded-for` lesson in a new costume. `http.MaxBytesReader` bounds the **read** instead.
+  (Proven: the ContentLength approach fails the chunked test; MaxBytesReader passes it.)
+- **#8 — negative amounts** on `POST /transactions`: `binding:"required"` rejects `0` and nothing else,
+  so `-1000` became a `-1,000,000,000` sun withdrawal row.
+- **The weakest address check in the repo** — `transaction_service.go`'s `len(addr)==34 && HasPrefix("T")`,
+  weaker even than the one #5 complained about — now delegates to the checksum-verifying one.
+- **The fake signing stubs are deleted.** `crypto.Sign` took a private key, **ignored it**, and returned
+  `sha256(message)`; `crypto.GenerateAddress` returned sha256 of the private-key *string* dressed as an
+  0x address; `HDWallet.SignBitcoin` signed Keccak256 with go-ethereum's Sign. Zero callers, all
+  exported, all correctly shaped for the job they did not do. Deleted rather than annotated: the next
+  person reaching for "sign a message" in that package must not find one that compiles.
+- 🆕 **Admin alerts were being cancelled by the request that raised them** (in the backlog's "also noted"
+  list; **live**, and worse than it reads). `AdminAlert` spawns `go rpcCall(c.Request.Context(), …)`, and
+  net/http cancels that context the instant the handler returns — microseconds later. **This silently
+  defeated Phase 3's whole ambiguous-broadcast design**: the single most important alert this service
+  raises, *"a transfer was signed and we never learned whether it landed"*, is raised immediately before
+  the handler answers, so it was the most reliably lost of all. Measured: **0/30 delivered before, 30/30
+  after**.
+- **EVM `chain_id` NULL** → `big.NewInt(0)` → now refused at config load, naming the row. ⚠️ The backlog
+  called this "replay-able non-EIP-155 signing", which was true of older go-ethereum; **measured on
+  v1.17.3: it panics** (`invalid chainID 0`). Real finding, wrong stated impact — the correction is in
+  the code because the next person to read that backlog will believe it.
+- **`native_smallest` on EVM** was a lower layer **inventing a zero** — finding #17's exact shape, which
+  P0.7 spent a phase removing from .NET. int64 tops out at 9.22 **ETH**, an ordinary balance. Nothing
+  reads the field and EVM is dormant, so it is now loud and honestly described rather than rewritten; the
+  real fix is the int64→big.Int rework that gates EVM.
+
+### The TRC-20 transfer chain is deleted
+
+`pkg/tron/usdt.go` in full, plus `BlockchainService.TransferUSDT`, `TransferService.TransferUSDT` and its
+request/result types. Unreachable since the native-coin-only pivot — `/transfer/usdt` has answered **410
+Gone** without touching any of it — and the deprecation note in `transfer_service.go` already said to
+remove them "when the token path is dropped for good". Grepped across the whole monorepo (Go, .NET, TS,
+SQL): every caller posts `/transfer/trx`. Three backlog findings die with it, and the signer becomes
+single-purpose, which #18 requires — a signer that holds a transaction against a stated intent signs ONE
+kind of transaction, so a second, unreachable caller that signs TriggerSmartContract is not something to
+keep warm.
+
+### 🚨 What adversarial review did to this phase — read this before skipping the pass
+
+**Four reviewers. Three broke code that was finished, green, and already mutation-tested; the fourth found
+five false claims in my own comments. Third phase in a row.**
+
+- 🩸 **The expiration tripwire was calibrated to permit exactly what it exists to catch.** I set the
+  ceiling at 120s "because 60 + 120 = the full 180s reservation". The migration that *defines* that
+  reservation says, in as many words, that 180 is **three** 60s terms — reach the signer, expiration,
+  inclusion — and adds *"it is a budget, not a budget with headroom; be honest about that before shaving
+  it."* My arithmetic spent the inclusion term. The ceiling is **60s**. 🎯 *The number I needed was
+  written down, in the file I was citing, in a sentence warning me not to do what I did.*
+- 🩸 **And the check could not fail for its largest inputs.** `time.Duration(expiration-timestamp) *
+  time.Millisecond` — Duration counts **nanoseconds**, so the multiply overflows and a window of 2^58 ms
+  computes as **exactly 0s**. A reviewer got a real signature for a transaction broadcastable for ~9.1
+  million years. The subtraction wraps on its own too (MaxInt64 − MinInt64 = −1). Unreachable through a
+  real node — and the only guard on Phase 3's budget was unable to fail at its extremes.
+- 🩸 **The allow-list checked only the top level while claiming to account for the whole transaction.**
+  `Permission_id` — TRON's multisig selector, precisely "a field we do not encode that changes what the
+  network executes" — walked into `contract[0]` and got a signature, digest unchanged.
+- 🩸 **The checksum was an OPT-IN, not a gate.** `DecodeTronAddress` also took 41-hex, behind my comment
+  *"hex has no room to hide a typo, so there is nothing to verify"* — which is backwards; hex has exactly
+  as much room, which is **why** base58 carries a checksum. Measured: **0 of 1938 base58 typos accepted,
+  600 of 600 hex typos accepted.** *Validating the key is worthless if the caller can opt out* — the
+  `?refresh=1` lesson in a new place. Two callers wanted different things: node replies legitimately
+  speak hex, a caller's recipient does not. Split them.
+- 🩸 **`EncodeTronAddress` scribbled four bytes past its argument.** `base58Check` said
+  `append(data, checksum...)`, which writes **in place** when the caller's slice has spare capacity. A
+  reviewer found it because it corrupted their own test data — **and I dismissed that as their bug**, ran
+  an isolated test, watched it pass, and concluded my code was fine. It passed because our callers hand
+  it a slice whose next four bytes are the checksum it writes back unchanged. **Saved by coincidence, and
+  my "verification" only measured the coincidence.**
+- 🩸 **My probe measured the validation ORDER and read acceptance into it.** I concluded java-tron
+  "accepts an expiration 25 hours out" from a SIGERROR. A SIGERROR proves the signature was checked, not
+  that the expiration was allowed — and java-tron caps expiration at head+24h. *A true measurement cited
+  for the wrong proposition is still a wrong claim*: the conclusion survived, the evidence never
+  supported it.
+- 🩸 **"1 in 4 billion" was inverted.** I wrote that the old shape-only check let "roughly 1 in 4 billion
+  mistyped addresses through". 2⁻³² is the residual false-accept rate **of the checksum I was adding** —
+  the old check let through essentially **all** of them. I quoted the new code's strength as the old
+  code's weakness, in the comment explaining why the change was needed.
+- ⚠️ Also false, each contradicted by code beside it: *"each of these silently becomes the zero address"*
+  (`0x123` becomes `0x…0123` — and it is the one case the zero-check would **not** have caught); *"this
+  changes nothing for every other caller"* about `UseNumber` (`blockResponse.Transactions` is `[]any`);
+  the detached alert's *"bounds the whole call"* (the client's own 5s timeout always fires first).
+  **P0.7's lesson for the third time: reviewers who cannot break the code still find real defects in what
+  it says about itself.**
+- 🎯 **What they could NOT break is worth as much as what they could.** No path signs anything but
+  `H(our_encoding(owner, to, amount))` with all three checked against the intent; no type confusion across
+  15 fields × 8 hostile types; no validation bypass to any signer; `appendVarint` byte-identical to
+  `protobuf/encoding/protowire` including 10-byte varints; `DecodeTronAddress` panic-free over 272,902
+  fuzz executions; the goldens externally anchored rather than circular.
+
+### Verified
+
+- `go build`, `go vet` clean; the whole suite green (`pkg/tron`, chain, handlers, middleware, service).
+- 🔬 **The goldens are real Nile transactions**, not fixtures our encoder produced — that would only prove
+  the encoder equals itself (Phase 0's lesson). `TestEncoderReproducesRealNodeBodies` holds our
+  serialisation against bodies java-tron built, byte for byte, in both address spellings.
+- 🔬 **Mutation-tested twice: 14/14 then 10/10 caught, zero survivors.** The second pass restored every
+  defect the reviewers proved and confirmed the new tests see it. Three mutations survived its first run —
+  each a real test gap (TRON's burn address untested in `pkg/tron`, the `base58Check` aliasing untested at
+  all, EIP-55's bare form uncovered) — and "did not compile" was **never** counted as caught.
+- 🩸 **The fake node was more permissive than any real one** — it answered a fabricated txID beside
+  `raw_data: {"expiration": …}`: no contract, no addresses, no relationship between hash and body, and
+  the old signer signed it happily. Phase 2's lesson exactly. It now builds coherent transactions.
+- 🩸 **The live probe caught what no unit test could:** the first `maxExpirationWindow` was measured
+  against **our own clock**, and this machine is **154 seconds behind the chain** (the head block, ≤3s
+  old, read 152.2s ahead of `time.Now()`). It refused every honest transfer on the first real run. A
+  control that depends on the signer's clock being right fails on any box with drifting NTP — and it
+  fails closed on **honest** traffic. The goldens could never have shown it; they froze a 57s window.
+- 🎯 **The node builds `expiration` from the REFERENCE BLOCK**, not from `timestamp`: two builds 1.5s
+  apart returned the *same* expiration, and consecutive ones stepped by exactly 3000 ms — the block clock,
+  visible in the data. So the window is `60_000 −` the head block's age, landing in (57_000, 60_000].
+  That is why 60s is a ceiling an honest node cannot exceed, rather than a number chosen by taste.
+- ⚠️ **Two of my own probes were void, and said so:** one control hit `DUP_TRANSACTION_ERROR` because the
+  node had cached the transaction from the previous probe; one "✅ refused" was the signer rejecting a
+  reply with **no raw_data at all**, because the node had declined to build the hostile transaction — a
+  green tick for the wrong reason, proving only that the probe could not tell the two worlds apart.
+
+### ⬜ Deliberately NOT closed here
+
+- **The int64→big.Int rework for 18dp chains.** The *gate* is fail-closed and stays: `/transfer/trx`
+  refuses an `amount_smallest` past int64 rather than truncating, and `chains.chain_id` is now checked at
+  load. The rework itself (`long`→`numeric`/BigInteger across .NET, plus `total_collected`) is the
+  separately scoped GATE before EVM/Solana activation — starting it inside a signer-hardening phase is how
+  a phase stops ending.
+- **EVM per-wallet nonce serialisation** (`evm_adapter.go`) — dormant, and it belongs with the activation
+  work rather than with the signer.
+- **`Confirmations()` ignoring `receipt.Status`** — dormant AND uncalled; `TransactionOutcome`, which
+  `/tx-outcome` actually uses, already checks Status. Deleting it from the `Adapter` interface is probably
+  better than fixing it.
+- **Secrets zeroisation beyond the signer** (backlog #10) — `SignTransaction` wipes the key bytes it
+  handles; the mnemonic/seed/hex strings live on as immutable Go strings and need a `[]byte` rewrite. That
+  belongs to the key-isolation goal (Phase 5), not here.
+
 
 ### 📋 The deferred backlog — everything knowingly left open, in one place
 
@@ -975,10 +1129,14 @@ Mostly infrastructure, but the code half is ours.
    *bound*; the bound was the easy half, while the item that actually protected the signer was deleting a
    `?refresh=1` bypass no plan mentioned and nothing had ever called. **Both halves of the phase were
    larger than "add the thing that is missing" and smaller than a redesign.**
-5. 🎯 **Phase 4 (signer)** — **START HERE.** Before EVM/Solana wake up, together with the 18dp gate — and
-   note Phase 3's `unsupported_network` gate is now the thing standing between a chain activation and a
-   reopened #11.
-6. **Phase 5 (P1)** — the architectural goal; start once the platform is quiet.
+5. ✅ ~~**Phase 4 (signer)**~~ — **done 2026-07-17, awaiting the same deploy. The audit is closed.** The
+   estimate held, and the plan's framing was wrong in the most useful way yet: it asked for a hash check
+   (*does txID hash raw_data_hex*) against two fields the network turns out not to read. Probing the node
+   before writing the fix is what turned this from a checksum into a signer that verifies what it signs.
+   The 18dp gate stayed a gate — the `long`→BigInteger rework is still ahead of EVM/Solana, and Phase 3's
+   `unsupported_network` gate is still what stands between a chain activation and a reopened #11.
+6. 🎯 **Phase 5 (P1 watch-only)** — **START HERE.** The architectural goal, and now the only phase left.
+   Everything before it was hygiene; this is the one Ramin actually asked for.
 
 Phases 0–4 are independent of each other and of the mainnet test. Phase 5 wants a quiet platform.
 

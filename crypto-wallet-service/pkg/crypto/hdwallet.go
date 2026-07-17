@@ -170,22 +170,18 @@ func (hw *HDWallet) GetBitcoinPrivateKey(seed []byte, index uint32) (*ecdsa.Priv
 	return ecPrivKey.ToECDSA(), nil
 }
 
-// SignBitcoin signs a message with the Bitcoin private key at the given index.
-func (hw *HDWallet) SignBitcoin(seed []byte, index uint32, message []byte) ([]byte, error) {
-	privateKey, err := hw.GetBitcoinPrivateKey(seed, index)
-	if err != nil {
-		return nil, err
-	}
-
-	hash := ethcrypto.Keccak256(message)
-
-	signature, err := ethcrypto.Sign(hash, privateKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to sign: %w", err)
-	}
-
-	return signature, nil
-}
+// SignBitcoin is DELETED (Phase 4), with the fake signing stubs in the old crypto.go.
+//
+// It had no callers, and would have been wrong if it ever got one: it hashed the message with
+// Keccak256 and signed that with go-ethereum's Sign — Ethereum's scheme under a Bitcoin name, over a
+// key derived on Bitcoin's path. Its neighbours were worse. `crypto.Sign(privateKey, message)` took a
+// private key, IGNORED IT, and returned sha256(message) as the "signature"; `crypto.GenerateAddress`
+// returned sha256 of the private-key STRING dressed up as an 0x address.
+//
+// All three were exported, plausibly named, and correctly shaped for the job they did not do — which is
+// the whole hazard. Nothing calls them, so nothing breaks; the reason to delete rather than annotate is
+// that the next person reaching for "sign a message" in this package must not find one that compiles.
+// The signer this service actually uses is pkg/tron, and it verifies what it signs (#18).
 
 // deriveFromSeed creates a master key from seed and derives the given path.
 func (hw *HDWallet) deriveFromSeed(seed []byte, path []uint32) (*hdkeychain.ExtendedKey, error) {

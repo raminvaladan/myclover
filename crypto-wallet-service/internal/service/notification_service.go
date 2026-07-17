@@ -42,6 +42,10 @@ func (n *NotificationService) send(ctx context.Context, p notifPayload) {
 	if n.supabaseURL == "" || n.serviceKey == "" {
 		return
 	}
+	// Same detachment as rpcCall — every Notify* method spawns this on a goroutine. These are dead code
+	// today (no callers), but they are wired the same way and would inherit the same silent loss.
+	ctx, cancel := detachedAlertCtx(ctx)
+	defer cancel()
 
 	body, err := json.Marshal(p)
 	if err != nil {
@@ -112,11 +116,35 @@ func (n *NotificationService) NotifyPrize(ctx context.Context, userID string, am
    notifications table. Written via the raise_admin_alert() / resolve_admin_alert()
    RPCs with the service-role key. Best-effort + async — never blocks an on-chain op. */
 
+// detachedAlertCtx turns a request's context into one an alert can actually be delivered on.
+//
+// 🩸 The alerts here are fired from an HTTP handler as `go n.rpcCall(c.Request.Context(), …)`, and
+// net/http cancels a request's context the moment ServeHTTP returns. The handler returns microseconds
+// later — so the goroutine was racing a cancellation it almost always lost, and the POST to Supabase
+// died with "context canceled" before it left the box. The alert existed, was logged as failed at Warn,
+// and never arrived.
+//
+// That silently defeated Phase 3's whole ambiguous-broadcast design. The single most important alert
+// this service raises is "a transfer was signed and we never learned whether it landed" — the one that
+// tells a human to go look at a hash on-chain before assuming nothing moved. It was the least likely
+// to be delivered, because it is raised immediately before the handler answers.
+//
+// WithoutCancel keeps the context's values while dropping its cancellation. The deadline is a backstop,
+// not the bound: `n.httpClient` already carries a 5s Timeout (see NewNotificationService), and that is
+// a TOTAL deadline covering connect, redirects and body read — so in practice it always fires first and
+// this 10s never does. It is here so that a detached goroutine cannot outlive the process if someone
+// later hands this service a client without one.
+func detachedAlertCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+}
+
 // rpcCall posts a JSON body to a PostgREST RPC with the service-role key.
 func (n *NotificationService) rpcCall(ctx context.Context, fn string, payload map[string]any) {
 	if n.supabaseURL == "" || n.serviceKey == "" {
 		return
 	}
+	ctx, cancel := detachedAlertCtx(ctx)
+	defer cancel()
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return

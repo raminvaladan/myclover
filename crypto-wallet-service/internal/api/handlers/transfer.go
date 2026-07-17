@@ -135,6 +135,21 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 		return
 	}
 
+	// ── the recipient is a real address on THIS chain (#19) ──
+	// `binding:"required"` was the only thing this string ever had to pass, and it only asks whether the
+	// field is non-empty. What happens next is per-family and none of it is recoverable: TRON's
+	// Base58Check checksum went unread, so a mistyped-but-well-shaped address was a real address nobody
+	// holds the key to; EVM's common.HexToAddress does not parse at all — it coerces "hello" to
+	// 0x000…000 and sends the coin there, leaving a genuine hash and a successful-looking ledger row.
+	// The adapters check again at the point of signing; this is the cheap refusal, before we spend a
+	// node call or touch a key.
+	if err := h.validateRecipient(adapter, routed, req.ToAddress); err != nil {
+		h.logger.Warn("refused a transfer to an address that is not valid on this network",
+			zap.String("to", req.ToAddress), zap.String("network", req.Network), zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	var result *service.TransferTRXResult
 	var err error
 	if routed {
@@ -208,6 +223,22 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+// validateRecipient asks the network's own adapter whether an address is real (#19).
+//
+// When the registry is not wired the handler falls back to the direct TRON path, so the check falls
+// back with it — the fallback must not be the hole. Fail-closed either way: an unroutable network never
+// reaches here (resolveAdapter has already answered 400), so the only two worlds are "an adapter to
+// ask" and "TRON".
+func (h *AuthHandler) validateRecipient(adapter chain.Adapter, routed bool, toAddress string) error {
+	if routed {
+		return adapter.ValidateAddress(toAddress)
+	}
+	if _, err := tron.DecodeTronAddress(toAddress); err != nil {
+		return fmt.Errorf("not a valid TRON address: %w", err)
+	}
+	return nil
 }
 
 // alertAmbiguous raises the admin alert for a transfer whose outcome we could not learn. Dedup-keyed on

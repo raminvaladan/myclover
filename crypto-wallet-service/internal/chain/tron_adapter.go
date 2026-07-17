@@ -104,5 +104,12 @@ func (a *TronAdapter) TransactionOutcome(ctx context.Context, txHash string) (se
 	return a.blockchain.GetTransactionOutcome(ctx, txHash)
 }
 
-// ValidateTronAddress is exposed for callers that want a quick format check without an adapter instance.
-func ValidateTronAddress(addr string) bool { return tron.IsTronAddress(addr) }
+// ValidateAddress checks the Base58Check checksum, so a mistyped address is a 400 rather than a
+// permanent donation to nobody. (It replaces ValidateTronAddress, which returned a bare bool, had no
+// callers, and — like the IsTronAddress it wrapped — only looked at the string's shape.)
+func (a *TronAdapter) ValidateAddress(addr string) error {
+	if _, err := tron.DecodeTronAddress(addr); err != nil {
+		return fmt.Errorf("not a valid TRON address: %w", err)
+	}
+	return nil
+}

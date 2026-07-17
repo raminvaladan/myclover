@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/yourusername/crypto-wallet-service/internal/config"
 	"github.com/yourusername/crypto-wallet-service/internal/domain"
+	"github.com/yourusername/crypto-wallet-service/pkg/tron"
 	"go.uber.org/zap"
 )
 
@@ -38,9 +38,12 @@ type CreateTransactionRequest struct {
 	Note        string    `json:"note"`
 }
 
-// isTronAddress validates a TRON address.
+// isTronAddress was `len(addr) == 34 && strings.HasPrefix(addr, "T")` — the weakest of the three
+// address checks this repository grew, weaker even than the shape check finding #5 complained about
+// (it did not look at the alphabet, let alone the checksum). "TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+// passed. There is one answer to this question now, in pkg/tron, and it verifies Base58Check.
 func isTronAddress(addr string) bool {
-	return len(addr) == 34 && strings.HasPrefix(addr, "T")
+	return tron.IsTronAddress(addr)
 }
 
 // usdtToSun converts USDT float to sun integer.
@@ -60,6 +63,15 @@ func usdtToSun(usdt float64) int64 {
 func (s *TransactionService) CreateUnsignedTransaction(ctx context.Context, req *CreateTransactionRequest) (*domain.Transaction, error) {
 	if !isTronAddress(req.ToAddress) {
 		return nil, fmt.Errorf("invalid TRON address: %s", req.ToAddress)
+	}
+	// `binding:"required"` on a float64 rejects 0 and nothing else, so -1000 sailed through and
+	// usdtToSun turned it into a withdrawal row for -1,000,000,000 sun (2026-07-06 Go review, #8). The
+	// fee has the same shape and no binding tag at all.
+	if req.AmountUSDT <= 0 {
+		return nil, fmt.Errorf("amount must be positive, got %v", req.AmountUSDT)
+	}
+	if req.FeeUSDT < 0 {
+		return nil, fmt.Errorf("fee cannot be negative, got %v", req.FeeUSDT)
 	}
 
 	tx := &domain.Transaction{

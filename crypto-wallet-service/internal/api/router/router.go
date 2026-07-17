@@ -17,6 +17,10 @@ func Setup(cfg *config.Config, handler *handlers.AuthHandler, guard middleware.N
 	r.Use(middleware.LoggerMiddleware(logger))
 	r.Use(middleware.CORSMiddleware())
 	r.Use(gin.Recovery())
+	// Before anything reads a body. Every handler binds JSON by reading to EOF, and this is the process
+	// that holds the wallet keys — see BodyLimitMiddleware for why it is not the SecureRequestMiddleware
+	// that has been sitting in this package unmounted since the review that asked for it.
+	r.Use(middleware.BodyLimitMiddleware())
 
 	// Health — public
 	r.GET("/health", handler.Health)
