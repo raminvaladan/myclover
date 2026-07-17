@@ -57,7 +57,8 @@ function hexToBytes(hex: string): Uint8Array {
  *
  * ⚠️ `key` is the 64-char hex STRING, hashed as its ASCII bytes — Go passes []byte(keyString)
  * without hex-decoding it. Decoding it here would derive a different AES key and every wallet
- * would fail to decrypt.
+ * would fail to decrypt. Verified by mutation rather than asserted: a build calling
+ * hexToBytes(key) here returned "Decryption failed" for a wallet the real build matches.
  */
 export async function decryptSeed(encryptedHex: string, key: string): Promise<string> {
   const data = hexToBytes(encryptedHex);
