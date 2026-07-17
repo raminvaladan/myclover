@@ -39,7 +39,20 @@ watermark. So the table must exist *before* the wallet binary ships. It already 
 2. **Cloudflare HSTS** on — `max-age=31536000; includeSubDomains`, **no `preload`**. Ramin's call: Cloudflare
    owns HSTS, so `next.config.ts` deliberately does not set it.
 3. **Mark the ~36 Aikido false positives resolved, with reasons** — else every future scan re-litigates them.
-4. Still outstanding from before: the **internal-key rotation** on the box + a **testnet E2E**.
+4. Still outstanding from before: the **internal-key rotation** on the box (`node scripts/rotate-internal-key.mjs`,
+   then restart all four — a partial restart IS a partial rotation).
+
+### 🧪 The end-to-end test is Ramin's, once, at the end
+
+📣 **Decided by Ramin 2026-07-17: he runs ONE end-to-end test himself, after ALL phases are complete and
+deployed — not per-phase.** So no phase in this document is gated on it, and no phase should end by asking
+for it. The phases share a single deploy; testing each one alone would mean deploying each one alone,
+which is exactly what the deploy debt exists to avoid. It is still the only thing that proves the payout
+lifecycle end-to-end — what changed is *when*, not whether.
+
+This does not lower the bar on the code: each phase is still verified as far as it can be without him —
+unit and integration tests, live-DB probes inside rolled-back transactions, real API probes, and an
+adversarial review pass. **His test is the last line of defence, not the first.**
 
 ---
 
@@ -48,9 +61,10 @@ Already closed: #1–#14, **#15**, **#16**, #17, **#20**, #21, #22, #23, **#25**
 Still open: **#11, #18, #19, #24**, the P1–P3 key-isolation roadmap, and 10 findings
 from the 2026-07-06 Go wallet review.
 
-**Nothing in this document blocks the testnet E2E or the mainnet test.** The audit's own words for the
-P0-adjacent set: *"before you advertise — not before the mainnet test."* The order below is therefore by
-**who gets hurt, how often**, not by severity label.
+**Nothing in this document blocks the mainnet test.** The audit's own words for the P0-adjacent set:
+*"before you advertise — not before the mainnet test."* The order below is therefore by **who gets hurt,
+how often**, not by severity label. (The testnet E2E is no longer pending *against* these phases — it is
+scheduled after all of them, above.)
 
 ---
 
