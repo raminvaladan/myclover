@@ -64,6 +64,9 @@ func Setup(cfg *config.Config, handler *handlers.AuthHandler, guard middleware.N
 			transfer.POST("/check-balance", netGuard, handler.HandleCheckBalance)
 			transfer.POST("/usdt", netGuard, handler.HandleTransferUSDT)
 			transfer.POST("/trx", netGuard, handler.HandleTransferTRX)
+			// Read-only: quotes the chain's own fee, moves nothing. netGuard anyway — a quote from the
+			// wrong network is a wrong quote.
+			transfer.GET("/estimate-fee", netGuard, handler.HandleEstimateFee)
 		}
 	}
 

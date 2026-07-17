@@ -225,6 +225,52 @@ func (h *AuthHandler) HandleTransferTRX(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
+// HandleEstimateFee GET /api/v1/transfer/estimate-fee?from=&to=&network= — what a transfer will
+// actually cost the sender, and why.
+//
+// The withdraw dialog used to print a hardcoded "≈ 1.5 TRX". Measured on Nile, the real answer is 0,
+// 0.268 or 1.1 TRX depending on two facts only the chain knows: has the sender any bandwidth left, and
+// does the recipient already exist. See pkg/tron/fee.go for the measurements each branch is pinned to.
+//
+// TRON only. The arithmetic is TRON's bandwidth model, and it does not carry to EVM's gas or Solana's
+// lamports-per-signature — so this refuses another family rather than quoting it a number from the
+// wrong chain. Dormant chains never reach it (resolveAdapter answers 400 first), and this is the guard
+// for the day one wakes up.
+func (h *AuthHandler) HandleEstimateFee(c *gin.Context) {
+	from, to := c.Query("from"), c.Query("to")
+	if from == "" || to == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "from and to are required"})
+		return
+	}
+
+	adapter, routed, aerr := h.resolveAdapter(c.Query("network"))
+	if aerr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": aerr.Error()})
+		return
+	}
+	if routed && adapter.Family() != chain.FamilyTron {
+		c.JSON(http.StatusNotImplemented, gin.H{
+			"error": fmt.Sprintf("fee estimation is TRON-only; %s is a %s chain and its fees are not bandwidth", adapter.Network(), adapter.Family()),
+		})
+		return
+	}
+	if err := h.validateRecipient(adapter, routed, to); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	est, err := h.blockchain.EstimateTransferFee(c.Request.Context(), from, to)
+	if err != nil {
+		// We could not ask, so we do not know — and a quote we cannot stand behind is worse than none.
+		// The caller shows its own conservative ceiling rather than a number we invented (P0.7: "we
+		// couldn't ask" is not an answer).
+		h.logger.Warn("fee estimate unavailable", zap.String("from", from), zap.String("to", to), zap.Error(err))
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, est)
+}
+
 // validateRecipient asks the network's own adapter whether an address is real (#19).
 //
 // When the registry is not wired the handler falls back to the direct TRON path, so the check falls

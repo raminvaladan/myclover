@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,10 @@ type Client struct {
 	rpcURL     string
 	apiKey     string
 	httpClient *http.Client
+
+	// The chain's governance-set fee prices, read once and kept (see fee.go).
+	feeParamsOnce sync.Mutex
+	feeParams     *chainFeeParams
 }
 
 // NewClient creates a new TronGrid client.

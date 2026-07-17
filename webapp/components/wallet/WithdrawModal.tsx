@@ -8,7 +8,27 @@ type Step = 'details' | 'review'
 const STEPS: Step[] = ['details', 'review']
 const STEP_LABEL: Record<Step, string> = { details: 'Details', review: 'Review' }
 const FEE_BUFFER = 2 // native kept aside for the transfer's own on-chain fee
-const EST_FEE = 1.5  // rough estimate shown on review; the real fee is on the receipt
+
+/**
+ * The ceiling, shown only when the chain cannot be asked.
+ *
+ * This used to be `EST_FEE = 1.5`, printed on every review as "≈ 1.5 TRX". It is never 1.5 — measured on
+ * Nile across three real transfers, the fee is 0 (the sender has free bandwidth), 0.268 (bandwidth is
+ * burned at 1000 sun/byte) or 1.1 (the recipient does not exist yet, and the chain charges 1 TRX to
+ * create it). 1.5 was a safe over-estimate wearing an estimate's clothes: high enough never to
+ * under-promise, and wrong every single time.
+ *
+ * The real number now comes from /api/withdraw/estimate-fee, which asks the chain. This survives as the
+ * fallback for when that call fails, because the honest direction for a fee we could not look up is UP —
+ * quoting 0 would be the reassuring lie.
+ */
+const FEE_CEILING = 1.5
+
+type FeeEstimate = {
+  fee_sun: number
+  creates_account: boolean
+  burns_bandwidth: boolean
+}
 
 const fmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 
@@ -31,12 +51,40 @@ export default function WithdrawModal({
   const [amount, setAmount] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [err, setErr] = useState('')
+  const [fee, setFee] = useState<FeeEstimate | null>(null)
+  const [feeLoading, setFeeLoading] = useState(false)
 
   const spendable = Math.max(0, nativeBalance - FEE_BUFFER)
   const stepIndex = STEPS.indexOf(step)
 
-  const next = () => { setErr(''); setStep(STEPS[Math.min(stepIndex + 1, STEPS.length - 1)]) }
+  // Asked once, when the review step opens — not on every keystroke. Each call costs an upstream round
+  // trip on the key-holding wallet service, and the answer only depends on the recipient.
+  const loadFee = async (recipient: string) => {
+    setFeeLoading(true); setFee(null)
+    try {
+      const res = await fetch(`/api/withdraw/estimate-fee?to=${encodeURIComponent(recipient)}`)
+      setFee(res.ok ? await res.json() : null)
+    } catch {
+      setFee(null) // the ceiling is shown instead; see FEE_CEILING
+    } finally {
+      setFeeLoading(false)
+    }
+  }
+
+  const next = () => {
+    setErr('')
+    const nextStep = STEPS[Math.min(stepIndex + 1, STEPS.length - 1)]
+    if (nextStep === 'review') void loadFee(to.trim())
+    setStep(nextStep)
+  }
   const back = () => { setErr(''); setStep(STEPS[Math.max(stepIndex - 1, 0)]) }
+
+  // Exact when we could ask, an explicit ceiling when we could not. Never a number we made up.
+  const feeLabel = feeLoading
+    ? 'Checking…'
+    : fee
+      ? (fee.fee_sun === 0 ? `Free (covered by your bandwidth)` : `${fmt(fee.fee_sun / 1e6)} ${nativeSymbol}`)
+      : `up to ~${FEE_CEILING} ${nativeSymbol}`
 
   const validateDetails = (): boolean => {
     const addr = to.trim()
@@ -156,7 +204,7 @@ export default function WithdrawModal({
               <div className="rounded-2xl px-4" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
                 {([
                   ['Network', networkLabel],
-                  ['Est. network fee', `≈ ${EST_FEE} ${nativeSymbol}`],
+                  ['Network fee', feeLabel],
                 ] as [string, string][]).map(([k, v]) => (
                   <div key={k} className="flex items-center justify-between py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
                     <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{k}</span>
@@ -168,6 +216,17 @@ export default function WithdrawModal({
                   <p className="text-xs font-mono break-all" style={{ color: 'var(--text-primary)' }}>{to.trim()}</p>
                 </div>
               </div>
+              {/* The one fee worth a sentence: most of it is not ours and not avoidable, and a user who
+                  sees 1.1 instead of 0.268 deserves to know it is the chain charging to bring a brand-new
+                  address into existence — a one-off, not a rate. */}
+              {fee?.creates_account && (
+                <div className="flex items-start gap-2 rounded-xl px-3 py-2.5" style={{ background: 'rgba(46,107,80,0.06)', border: '1px solid rgba(46,107,80,0.18)' }}>
+                  <span className="text-sm leading-none mt-0.5">ℹ️</span>
+                  <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    This address has never been used on {networkLabel}, so the network charges a one-time fee to create it. Later transfers to it cost less.
+                  </p>
+                </div>
+              )}
               <div className="flex items-start gap-2 rounded-xl px-3 py-2.5" style={{ background: 'rgba(199,146,38,0.06)', border: '1px solid rgba(199,146,38,0.18)' }}>
                 <span className="text-sm leading-none mt-0.5">🔒</span>
                 <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>On-chain transfers are <b style={{ color: 'var(--error)' }}>irreversible</b>. If the address is wrong, funds cannot be recovered.</p>

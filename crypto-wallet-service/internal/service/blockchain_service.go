@@ -76,6 +76,12 @@ func (s *BlockchainService) TransferTRX(ctx context.Context, fromAddress, toAddr
 // transfer_service.go. Its only caller was TransferService.TransferUSDT, itself unreachable since
 // /transfer/usdt started answering 410 Gone. Native settlement goes through TransferTRX above.
 
+// EstimateTransferFee reports what a native TRX transfer will cost the sender — 0, ~0.268 or ~1.1 TRX
+// depending on the sender's bandwidth and whether the recipient exists. See pkg/tron/fee.go.
+func (s *BlockchainService) EstimateTransferFee(ctx context.Context, from, to string) (*tron.FeeEstimate, error) {
+	return s.client.EstimateTransferFee(ctx, from, to, 0)
+}
+
 // GetLatestBlock returns the latest TRON block info.
 func (s *BlockchainService) GetLatestBlock(ctx context.Context) (*tron.BlockInfo, error) {
 	block, err := s.client.GetLatestBlock(ctx)
@@ -189,15 +195,11 @@ func (s *BlockchainService) IsTransactionConfirmed(ctx context.Context, txHash s
 // live reader for incoming USDT is a path to a deposit this platform could not spend. pkg/tron still
 // carries the underlying client method; Phase 4 triages that layer.
 
-// EstimateFee returns TRON fee estimates (fixed for USDT TRC-20).
-func (s *BlockchainService) EstimateFee(_ context.Context) (*GasPrice, error) {
-	return &GasPrice{
-		Standard: 5_000_000,
-		Fast:     8_000_000,
-		Instant:  15_000_000,
-		BaseFee:  5_000_000,
-	}, nil
-}
+// EstimateFee is DELETED. It returned invented constants — 5 / 8 / 15 TRX, "fixed for USDT TRC-20" —
+// for a token path that no longer exists, and it had zero callers. Same trap as the fake signing stubs
+// Phase 4 removed: exported, plausibly named, and wrong by an order of magnitude, so the next person
+// reaching for "estimate a fee" would have found it and believed it. The real answer is
+// EstimateTransferFee above, which asks the chain (0 / ~0.268 / ~1.1 TRX — measured, see pkg/tron/fee.go).
 
 // ─── Value objects ────────────────────────────────────────────────────────────
 
@@ -212,13 +214,10 @@ type TransactionReceipt struct {
 	IsPending   bool   `json:"is_pending"`
 }
 
-// GasPrice contains fee estimates in sun (TRON smallest unit).
-type GasPrice struct {
-	Standard uint64 `json:"standard"`
-	Fast     uint64 `json:"fast"`
-	Instant  uint64 `json:"instant"`
-	BaseFee  uint64 `json:"base_fee"`
-}
+// GasPrice is DELETED with EstimateFee, its only producer. It also described a model TRON does not
+// have: standard/fast/instant tiers are an EVM idea, and TRON has no fee market to bid into — a
+// transfer costs bandwidth, and bandwidth is either free or burned at a governance-set price. A type
+// that cannot be right is worse than no type. tron.FeeEstimate is the shape that matches the chain.
 
 // BlockInfo contains high-level metadata for a block.
 type BlockInfo struct {
