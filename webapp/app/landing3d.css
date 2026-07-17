@@ -624,10 +624,15 @@ html { scroll-behavior: smooth }
 }
 .l3-app-note { margin: 1.1rem 0 0; font-size: 0.75rem; color: var(--l3-hint); font-family: var(--l3-mono) }
 .l3-app-visual { display: flex; justify-content: center }
-.l3-phones { position: relative; width: min(330px, 74vw); aspect-ratio: 3 / 5 }
+.l3-phones { position: relative; width: min(380px, 100%); aspect-ratio: 3 / 5 }
 .l3-phone { position: absolute; max-width: 100%; filter: drop-shadow(0 30px 60px rgba(2, 7, 5, 0.6)) }
-.l3-phone-front { width: 78%; left: 0; top: 4%; z-index: 2; animation: l3Float 9s ease-in-out infinite }
-.l3-phone-back { width: 66%; right: 0; top: 0; opacity: 0.55; transform: rotate(7deg); z-index: 1 }
+.l3-phone-front { width: 66%; left: 0; top: 11%; z-index: 2; animation: l3Float 9s ease-in-out infinite }
+.l3-phone-back {
+  width: 60%; right: 0; top: 0; opacity: 0.9; rotate: 6deg; z-index: 1;
+  filter: drop-shadow(0 22px 48px rgba(2, 7, 5, 0.55));
+  animation: l3FloatBack 10.5s ease-in-out infinite 0.4s;
+}
+@keyframes l3FloatBack { 0%, 100% { translate: 0 0; rotate: 6deg } 50% { translate: 0 -13px; rotate: 4.4deg } }
 .l3-chip {
   position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 0.45rem;
   padding: 0.5rem 0.85rem; border-radius: 12px; font-size: 0.8rem; font-weight: 700;
@@ -672,7 +677,7 @@ html { scroll-behavior: smooth }
   .l3-badge { opacity: 1; animation: none }
   .l3-marquee-inner { animation: none; flex-wrap: wrap; width: auto }
   .l3-chainrow-inner { animation: none }
-  .l3-phone-front, .l3-chip { animation: none }
+  .l3-phone-front, .l3-phone-back, .l3-chip { animation: none }
   .l3-dot.live { animation: none }
   .l3-card, .l3-btn-fill, .l3-btn-gold, .l3-nav-btn, .l3-fnode-card { transition: none }
   /* flow graph: static styled edges, no particles, everything visible */
