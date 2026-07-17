@@ -876,7 +876,34 @@ evaded by case/whitespace (`lottery_wallet_address` is `varchar(64)`, not `bpcha
 
 ---
 
-## Phase 4 — signer hardening (`#18` + `#19` + the Go review backlog)  ·  size **M**  ·  ~1–2 days
+## 🎯 Phase 4 — signer hardening (`#18` + `#19` + the Go review backlog)  ·  size **M**  ·  ~1–2 days  ·  **START HERE**
+
+**#11 was the last HIGH and it is closed, so nothing in this phase is user-reachable today.** That is the
+whole reason it sits here: it is the work that must land *before* EVM/Solana wake up, not work that is
+bleeding now.
+
+> ### Read first (state as of 2026-07-17, so a fresh session need not reconstruct it)
+> - **Findings #18 and #19 are the ONLY two still open** out of the audit's 29.
+> - **Phases 0–3 are code-complete, pushed, and UNDEPLOYED.** Phase 4 adds to that same batch. Do not
+>   deploy to "test" Phase 4 — see [[final-testing-policy]]: Ramin runs ONE end-to-end test himself, after
+>   every phase is done **and** deployed.
+> - 🩸 **The deploy is wallet-FIRST and that is now load-bearing** (Phase 3's webapp writes NULL
+>   `tx_hash`/`block_number`; the running Go binary cannot scan them). See the deploy-debt section at the
+>   top of this file.
+> - 🚩 **Phase 3 left you a tripwire, and it is the first thing to understand before touching EVM:**
+>   `claim_withdrawal` **refuses any non-TRON chain** (`unsupported_network`). Its 180s reservation is an
+>   argument about TRON's ~60s transaction `expiration`; **EVM has no expiration**, so a signed transfer
+>   sits in the mempool indefinitely and the reservation would lapse while it can still land — reopening
+>   #11's freeze bypass *through the timer*. The ambiguity contract is TRON-only too
+>   (`tron.AmbiguousBroadcastError` exists only in `pkg/tron`), so a lost EVM broadcast reads as
+>   "answered and refused" and **releases the reservation**. **Waking any chain means solving both first.**
+>   The gate exists so that cannot happen quietly.
+> - **The verification bar this phase is held to:** unit tests + a rolled-back live-DB probe + a real API
+>   probe + an adversarial-review pass. Adversarial review broke the finished, green-tested code in **both**
+>   Phase 2 and Phase 3 (two HIGHs in Phase 3 alone) — it is not optional, and the tests being green is not
+>   evidence. Techniques: [[live-db-probe-techniques]].
+> - `govulncheck` and `go mod tidy` **403 from Iran** — run them on the OVH box. `go build`/`go vet`/`go test`
+>   need `GOTOOLCHAIN=local` locally (the pinned toolchain 403s too, and that silently uses the older stdlib).
 
 Neither #18 nor #19 is user-reachable today, which is why they sit here and not higher.
 
@@ -892,6 +919,22 @@ Neither #18 nor #19 is user-reachable today, which is why they sit here and not 
   fixed — see [[go-wallet-review-findings]]. Several are already obsolete (the TRC-20 items are dead code and
   `/transfer/usdt` is 410); triage first, then fix what survives.
 - Do this **before** EVM/Solana activate, together with the **18dp `long` → BigInteger gate**.
+
+### 📋 The deferred backlog — everything knowingly left open, in one place
+
+Not Phase 4's by definition; listed here so none of it survives only in a commit message. Each was a
+deliberate call, not an oversight.
+
+| Item | Why it was left | Whose |
+|---|---|---|
+| **Cross-path staleness** — a withdrawal racing a **ticket purchase** can still both read one stale balance. The ticket path debits the same wallet and writes its `transactions` row *after* the transfer, so it cannot act as a reservation. | Pre-existing, not worsened, nothing stolen (one transfer just fails on-chain). Fixing it = a real reservation for the ticket path = the confirming-lifecycle item below. | 📣 **Ramin (product)** |
+| **Confirming lifecycle for the remaining money paths** — ticket purchase and refund (and withdrawal) book on a plain 2xx. A **reverted withdrawal therefore stays `'completed'` forever** with a `balance_after` that never happened, because `ListPending` only revisits `'pending'`. | A ticket would appear ~1 min after payment and the README/landing sell **"Instant"**. That is a product trade, not an engineering one. | 📣 **Ramin (product)** |
+| **`?refresh=1` amplification on `/api/balance` + `/api/trx-transactions`** — both skip the cache on an **unvalidated** address (and `/api/balance` lets the caller invent `token`), so each request buys an upstream call to the signer. | Both are login-gated and now rate-limited at the proxy, so the cost is bounded. Fixing properly = validate the address belongs to the caller, which changes behaviour for any caller passing someone else's address. Not to be done blind. | code |
+| **Orphaned claims** — a crash/deploy between claim and settle leaves a `'pending'` row with a NULL hash. The *reservation* self-releases at 180s (correct), but the row lingers in the user's history and raises no alert. | Safe direction, and visible: `pending_tx` already renders as an info alert (*"normal unless it stays stuck"*). A reaper is its own small piece of work. | code |
+| **The webapp has no test runner** (only `lint` + `i18n:check`), so the `#24` cache bound has **no committed regression guard**. The Go and DB halves do. | Adding a test framework to the webapp is a real decision with deploy weight (`npm ci` installs devDeps), not a drive-by inside a security phase. | 📣 **Ramin** |
+| **A sub-~3 TRX in-flight prize can still be swept** (1-winner lottery) — a broadcast-but-unmined prize has no claim row, so reservation=0 and only the ceiling protects it. | Pre-existing; P0.7 neither introduced nor worsened it. So "never sweeps money owed" means "never, above a few TRX". | code |
+| **Auto-clear a DROPPED payout** (P0.5b left it a 30-min crit alert) — needs the tx's own `expiration` captured at broadcast. | From a hash alone, "never mined" ≡ "not mined yet". 🎯 **Phase 3 found the missing primitive**: TRON's `expiration` is exactly that clock, and `wallet/createtransaction` returns it. | code |
+| **Free hygiene:** `anon`/`authenticated` still hold **TRUNCATE** on `lotteries` (Supabase `GRANT ALL` residue the P0.1 revoke missed). RLS does not gate TRUNCATE; only PostgREST having no TRUNCATE verb saves us. | `REVOKE TRUNCATE, TRIGGER, REFERENCES` is free — just never got folded into a phase. | code |
 
 ---
 
@@ -924,10 +967,17 @@ Mostly infrastructure, but the code half is ours.
    was wrong in one load-bearing place: the gate already existed in the database, which inverted the hazard
    from "a re-scan double-credits" to "a settled deposit livelocks the cursor". The half-day that would have
    gone into building a second unique index went into asking the database first.
-4. 🎯 **Phase 3 (withdraw + `:3001`)** — **START HERE.** Closes the last HIGH and the unauthenticated OOM.
-   Note #11's fix is the same shape as P0.6 (*claim before you move money*), which is already written and
-   proven — this is a port, not an invention.
-5. **Phase 4 (signer)** — before EVM/Solana wake up.
+4. ✅ ~~**Phase 3 (withdraw + `:3001`)**~~ — **done 2026-07-17, awaiting the same deploy.** Closed the **last
+   HIGH** and the unauthenticated OOM. #11's fix was indeed a port of P0.6 rather than an invention, and the
+   estimate held — but the plan's framing was too small in two ways worth carrying forward. It called #11 a
+   missing *lock*; a lock alone would not have fixed anything (the loser wakes and re-reads the same stale
+   balance), because what had to change was the **question**, not the ordering. And it scoped #24 to a
+   *bound*; the bound was the easy half, while the item that actually protected the signer was deleting a
+   `?refresh=1` bypass no plan mentioned and nothing had ever called. **Both halves of the phase were
+   larger than "add the thing that is missing" and smaller than a redesign.**
+5. 🎯 **Phase 4 (signer)** — **START HERE.** Before EVM/Solana wake up, together with the 18dp gate — and
+   note Phase 3's `unsupported_network` gate is now the thing standing between a chain activation and a
+   reopened #11.
 6. **Phase 5 (P1)** — the architectural goal; start once the platform is quiet.
 
 Phases 0–4 are independent of each other and of the mainnet test. Phase 5 wants a quiet platform.
