@@ -159,7 +159,7 @@ scheduled after all of them, above.)
 
 ---
 
-## Phase 0 — supply chain + response headers  ·  size **S**  ·  ✅ **DONE 2026-07-17** (code; not yet deployed)
+## Phase 0 — supply chain + response headers  ·  size **S**  ·  ✅ **DONE + DEPLOYED 2026-07-17**
 
 > **Outcome.** Items 1–8 are code-complete and verified. What Phase 0 could *not* close is at the
 > bottom of this section: Ramin's two dashboard actions (Aikido, Cloudflare HSTS) and the deploy.
@@ -385,7 +385,7 @@ the full runbook and its traps.
 
 ---
 
-## Phase 1 — `#20`: bound *when*, not just *what*  ·  ✅ **DONE 2026-07-17** (code; not yet deployed)
+## Phase 1 — `#20`: bound *when*, not just *what*  ·  ✅ **DONE + DEPLOYED 2026-07-17**
 
 **Both halves shipped** — the cheap guard *and* the durable commitment. Ramin's call on the "also decide",
 made with the numbers in hand: the whole database held **3 completed testnet draws**, and the clean-slate
@@ -467,7 +467,7 @@ format they never used, and "they're getting wiped anyway" is not a reason to pu
 
 ---
 
-## Phase 2 — the deposit ledger (`#15` + `#16` + `#25`)  ·  size **M**  ·  ✅ **DONE 2026-07-17** (code; not yet deployed)
+## Phase 2 — the deposit ledger (`#15` + `#16` + `#25`)  ·  size **M**  ·  ✅ **DONE + DEPLOYED 2026-07-17**
 
 **Shipped as one piece**, as planned: per-address watermark · persisted · block time · `tx_hash` as the
 idempotency gate. What follows is the plan as written, then what actually happened — the two differ in ways
@@ -1212,6 +1212,41 @@ kills the two paths worth the most (a key on disk, and a key in RAM).
 
 **Mostly infrastructure, but the code half is ours.** [[wallet-key-isolation-plan]] holds the live facts —
 re-verify them before acting, since the code has moved twice since they were pinned.
+
+### 🩸 Phase 5 is NOT independently shippable — read this before writing any of it
+
+**P1 as written says "remove the mnemonic + encryption key from the box entirely", and the box is what
+signs every payment this platform makes.** Ship that alone and the platform can still take deposits (an
+xpub derives addresses — public math) and cannot pay a single prize, fee, refund or withdrawal.
+
+Verified by grep, 2026-07-17 — seven callers reach `/transfer/trx`, and it needs `GetPrivateKey`:
+
+| caller | what stops |
+|---|---|
+| `DrawService.cs` (×3) | prize payouts, platform fee, creator fee |
+| `RefundService.cs` | refunds |
+| `AdminFinanceService.cs` | treasury sweeps |
+| `TicketPaymentHandler.cs` | ticket purchases |
+| `CreatorPlanPaymentHandler.cs` · `CreatorInvitePaymentHandler.cs` | creator plans + paid invites |
+| `webapp/app/api/withdraw/route.ts` | user withdrawals |
+
+[[wallet-key-isolation-plan]] calls P1 *"highest value-to-effort in the whole plan — do it before
+anything else architectural"*. That is true about its **value** and it hides the sequencing: **P1 takes
+the ability to sign away, and P2 is what gives it back somewhere Ramin trusts.** They are one deployable
+unit, not two phases you can land a week apart.
+
+🎯 **The decomposition that IS shippable in steps** — and this is the useful part:
+
+- **P1a — derive deposit addresses from the xpub.** No behaviour change, the key stays where it is. This
+  is the half that is genuinely independent, and it is the half that proves the derivation is right
+  *before* anything depends on it being the only copy. Ship it, watch deposits keep working, then move on.
+- **P1b + P2 together — the signer moves, and only then does the key leave the box.** The order inside
+  this step is not negotiable: stand the off-box signer up, route all seven callers through it, prove a
+  payout works, *then* delete the mnemonic from `config.yaml`. Deleting first is a self-inflicted outage
+  on every money path at once.
+
+⚠️ The temptation to avoid: doing P1b first "because it is the security win". It is — and it is also the
+platform not paying anybody until P2 lands. The win only counts once the money still moves without the key.
 
 ### Prerequisites, honestly
 
