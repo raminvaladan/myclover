@@ -2,19 +2,31 @@
 
 > ## 🤝 THE HANDOFF — read this first (2026-07-17)
 >
-> **🏁 The audit is closed — all 27 numbered findings, `#1`–`#27`.** Five phases of code are written, pushed,
-> and **none of them are deployed**. One phase remains, and it is the only one Ramin actually asked for.
+> **🏁 The audit is closed — all 27 numbered findings, `#1`–`#27` — and 🚀 EVERY PHASE IS NOW LIVE**
+> (deployed 2026-07-17 07:31 UTC, verified green). One phase remains, and it is the only one Ramin
+> actually asked for.
 >
-> ### What is DONE — code written, pushed to `origin/master`, ⚠️ NOT deployed
+> ### What is DONE — pushed **and deployed**
 >
-> | | commit | what it closed |
-> |---|---|---|
-> | **P0** (8 items) | `6542821` | the mainnet blockers — ✅ **deployed + verified 2026-07-16** |
-> | **Phase 0** | `09b4260` | headers, the cdnjs `<script>` no scanner could see, Go 1.26.5, upload allow-list |
-> | **Phase 1** | `1b1e822` | `#20` — draft-only guard + payout terms hashed into the draw (canonical **v2**) |
-> | **Phase 2** | `a86739a` | `#15`/`#16`/`#25` — the deposit ledger: a persisted per-address cursor |
-> | **Phase 3** | `db93503` | `#11`/`#24`/`:3001` — win the right to move the money, before moving it |
-> | **Phase 4** | `486f730` | `#18`/`#19` + the 2026-07-06 Go backlog — the signer verifies what it signs |
+> | | commit | what it closed | live proof |
+> |---|---|---|---|
+> | **P0** (8 items) | `6542821` | the mainnet blockers | ✅ 2026-07-16 · `/api/v1/tx-outcome/…` → 401 |
+> | **Phase 0** | `09b4260` | headers, the cdnjs `<script>` no scanner could see, Go 1.26.5, upload allow-list | ✅ 5 headers, no `X-Powered-By`; **0 external requests** on the homepage; `govulncheck` on the box: **0 vulnerabilities** (was 3) |
+> | **Phase 1** | `1b1e822` | `#20` — draft-only guard + payout terms hashed into the draw (canonical **v2**) | ✅ all **3** Nile `/verify` pages **5/5 green**, and `48c71371` still reproduces `f77e3040…` — the v1 regression golden |
+> | **Phase 2** | `a86739a` | `#15`/`#16`/`#25` — the deposit ledger: a persisted per-address cursor | ✅ `deposit_scan_cursors` has **8 rows** written 17s after restart — and 8 == 13 wallets − 5 lottery wallets, so the user filter works too |
+> | **Phase 3** | `db93503` | `#11`/`#24`/`:3001` — win the right to move the money, before moving it | ✅ `claim_withdrawal` + `x-real-ip` + `unsupported_network` all in the built webapp |
+> | **Phase 4** | `486f730` | `#18`/`#19` + the 2026-07-06 Go backlog — the signer verifies what it signs | ✅ 7/7 markers in the **running** binary (sha matches the build); `buildTRC20TransferData` **gone** |
+>
+> **Deploy record:** wallet → .NET → web, in that order. Rollback backup:
+> `/home/clover/deploy-backup-20260717-072354` (old `wallet_service`, `config.yaml`, `.env`, `.env.local`,
+> `ecosystem.config.js`, both `appsettings`, `dump.pm2`). All 8 PM2 processes online, `pm2 save`d, **zero**
+> `tick failed` in the worker, **zero** panics/fatals across all four tiers, no console errors.
+>
+> 🩸 **NEW TRAP, found during this deploy — `git archive | tar -x` NEVER DELETES.** Phase 4 was the first
+> phase to delete whole files, and the box kept the old `pkg/tron/usdt.go` + `pkg/crypto/crypto.go`, which
+> would have collided with the new code. **Always diff the archive's file list against the box's and remove
+> the strays** — and do it with `LC_ALL=C sort`, because a locale mismatch made `comm` report live pages as
+> stale, which would have deleted the site. See [[production-server-launch]].
 >
 > ### What REMAINS
 >
@@ -29,8 +41,9 @@
 > > that note's P1, the watch-only box, and nothing else.** Its P2–P7 are later phases, not this one.
 >
 > **2. 📣 Owed by Ramin, not by code** — none of it blocks Phase 5:
-> - **The deploy.** All five phases ship as **ONE wallet-first deploy** (see the deploy-debt section
->   below — wallet-first is load-bearing, not an optimisation).
+> - ~~**The deploy**~~ ✅ **done 2026-07-17** — see the table above.
+> - 🧪 **His end-to-end test on the live testnet is now UNBLOCKED and is the next thing.** Everything the
+>   money paths depend on is live: create → buy → draw → payout → withdraw.
 > - **The internal-key rotation on the box** — `node scripts/rotate-internal-key.mjs`, then restart all
 >   four. A partial restart IS a partial rotation.
 > - **Two dashboard rotations** for the key-isolation P0: the DB pooler password and the service-role key
@@ -75,9 +88,11 @@
 (The audit's prose says *"~29 survived"* its refutation pass; they were then written up as the 27
 numbered rows that everything since has tracked. 27 is the countable number.)
 
-### 🚚 The deploy debt — Phases 0, 1, 2 and 3 ship together, **wallet first**
+### ✅ The deploy debt — CLEARED 2026-07-17 (kept: the ordering argument is still true, and reusable)
 
-All four are pushed and sitting undeployed. They touch **all three tiers**, so this is not a web-only deploy:
+✅ **Shipped 2026-07-17 in exactly this order, and the ordering held.** Kept because the argument is
+reusable: any future wallet-touching deploy has the same shape. All five touched **all three tiers**,
+so it was never a web-only deploy:
 
 | Tier | Why it's in this deploy |
 |---|---|
