@@ -30,7 +30,8 @@
 >
 > ### What REMAINS
 >
-> **1. 🔄 Phase 5 — move signing off the box. The only phase left, and the actual goal. IN PROGRESS.**
+> **1. ⏸️ Phase 5 — move signing off the box. The only phase left, and the actual goal. PAUSED mid-phase
+> by Ramin (2026-07-17), after the Step 3 audit showed what it really costs.**
 > Everything above is hygiene. **P0–P4 never touched key isolation: root on the OVH box still drains
 > every wallet.** That is Ramin's #1 security objective, in his own words. Details: Phase 5 below.
 >
@@ -47,8 +48,13 @@
 > > transactions across 3 wallets. Signing costs **5 ms**, so the Edge Function comfortably fits the
 > > ~2 s budget — Step 1's open question is closed with a number.
 > >
-> > ⬜ Still open: the node I/O (build + broadcast — held back for Step 4, since a broadcast moves real
-> > money), the credential split (Step 3), the cutover (Step 4).
+> > ⏸️ **PAUSED HERE.** The Step 3 audit found that **`postgres` owns every table**, so a REVOKE against
+> > the box is theatre — Step 3 must start with a four-process credential migration, and Steps 3+4 are
+> > entangled into one cutover. Ramin paused rather than start that. **Read the Step 3 audit in the
+> > Phase 5 section before picking this up.**
+> >
+> > ⬜ Still open: the node I/O (build + broadcast — held for Step 4, a broadcast moves real money), the
+> > credential split (Step 3), the cutover (Step 4).
 > >
 > > All of it deployed **inert**: `sign` returns **501**, on purpose. **Nothing on the box changed; no
 > > money path moved.**
@@ -95,7 +101,7 @@
 | **Phase 2** | deposit ledger (`#15`+`#16`+`#25`) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
 | **Phase 3** | withdraw race (`#11`+`#24`+ the `:3001` gap) | ✅ **DONE 2026-07-17** | ⚠️ **no** (DB half ✅ live) |
 | **Phase 4** | signer (`#18`+`#19`+ Go backlog) | ✅ **DONE 2026-07-17** | ⚠️ **no** (Go only — no DB half) |
-| Phase 5 | move signing off the box — *the actual goal* | 🔄 **IN PROGRESS** — Step 1 (derivation, 16/16) ✅ · Step 2 (the signer: 60/60 + 5/5 signatures the chain accepted) ✅ **crypto core**, ⬜ node I/O · Steps 3–4 open. All deployed **inert** | ⚠️ **no** (Edge Function only — nothing on the box changed) |
+| Phase 5 | move signing off the box — *the actual goal* | ⏸️ **PAUSED by Ramin 2026-07-17, mid-phase.** Step 1 (derivation, 16/16) ✅ · Step 2 (the signer: 60/60 + 5/5 signatures the chain accepted) ✅ **crypto core** · Steps 3–4 ⬜ — **audited and stalled on `postgres` owning every table** (see the Step 3 audit). All deployed **inert** | ⚠️ **no** (Edge Function only — nothing on the box changed) |
 
 **Every numbered audit finding is now closed — `#1`–`#27`.** Phase 4 took the last two (`#18`, `#19`).
 (The audit's prose says *"~29 survived"* its refutation pass; they were then written up as the 27
@@ -1314,12 +1320,13 @@ is theatre, and so is anything that lets the box *ask* for a key.
     theirs) for **both** `visible:true` (base58) and `visible:false` (41-hex); windows measured
     57398 / 58246 ms; `txID == sha256(raw_data_hex)`. **So the allow-list does not over-refuse real
     traffic** — which is the failure mode a fail-closed allow-list actually has.
-- ⬜ **Step 3 — the box's credential must stop being able to sign-by-proxy.** ⚠️ **This is the part the
-  old plan sequenced LAST (as "P3") and it is actually load-bearing for Step 2's value.** The box holds
-  service-role **and** the pooler password, so it can read Vault, and it can call any Edge Function. A
-  signer that signs whatever it is asked, reachable with a credential the box holds, is **a signing
-  oracle — strictly worse than today**, because it adds an attack path without removing one. Step 2 and
-  Step 3 land together or the win is negative.
+- ⬜ **Step 3 — the box's credential must stop being able to sign-by-proxy.** ⚠️ **The old plan
+  sequenced this LAST (as "P3"); it is load-bearing for Step 2's value.** A signer that signs whatever
+  it is asked, reachable with a credential the box holds, is **a signing oracle — strictly worse than
+  today**, because it adds an attack path without removing one.
+  🚨 **AUDITED 2026-07-17 (Ramin then paused Phase 5). It is far bigger than "revoke a grant" — see
+  the Step 3 audit below before planning it.** The headline: **`postgres` OWNS every table, so a
+  REVOKE against the box is theatre.**
 - ⬜ **Step 4 — route the seven callers, prove a real payout on Nile, and only THEN remove
   `encryption.key` from the box.** The order is not negotiable. Removing it first is a self-inflicted
   outage on every money path at once.
@@ -1376,6 +1383,60 @@ caught (409); a build hex-decoding the encryption key was caught via the error b
 (`t=2`) was **void** — it died on `WORKER_RESOURCE_LIMIT` rather than reporting a decrypt failure, which
 is the "did not compile is not a caught mutation" trap wearing a new costume. It is recorded as void, not
 counted as a catch.
+
+### 🚨 The Step 3 audit — why it stalled, and what it costs (2026-07-17)
+
+**Ramin paused Phase 5 here.** Steps 1–2 are done, proven and inert; this is what Step 3 turned out to
+be, measured against the live database so the next session does not re-derive it.
+
+**1. All three tiers connect as `postgres`, and `postgres` OWNS every table.**
+
+| | |
+|---|---|
+| Go wallet · .NET api · .NET worker | `Username=postgres.hqgpmgdfwzajmsgdoxab` — one pooler password, in files on the box |
+| webapp | service-role (PostgREST) |
+| `postgres` | `rolsuper=false` but **`rolbypassrls=true`**, `rolcreaterole=true`, and a **member of `service_role`** |
+| owner of `platform_settings`, `platform_wallets`, `withdrawal_requests`, `wallets`, `transactions`, `lotteries` | **`postgres`** |
+| `service_role` → `vault.decrypted_secrets` | **SELECT = true** (so Vault is not a boundary from either credential) |
+
+🩸 **THE BLOCKER: revoking anything from `postgres` is theatre.** An owner holds implicit rights and can
+re-grant itself in one statement. So **Step 3 cannot begin with a REVOKE** — it must begin by giving each
+tier a role that is *neither* `postgres` *nor* an owner. That is a migration across four processes (Go,
+api, worker, webapp), and until it lands, every grant-level control in this phase is decorative.
+
+**2. A concrete drain that survives Steps 1, 2 AND 4 — verified, not theorised.**
+
+`cold_wallet_address` (`TC3qzZZdiBtZ4XHH3va8BE663nCmaEVF4G`) lives in **`platform_settings`**, which the
+box can UPDATE, and `auto_sweep_enabled` is **`true`**. So:
+
+> root reads the pooler password → `UPDATE platform_settings SET value = '"<attacker>"' WHERE key =
+> 'cold_wallet_address'` → auto-sweep runs → **the treasury pays the attacker, and every signature is
+> valid.** A perfect signer signs it happily.
+
+⚠️ **Not a new hole, and worth stating plainly rather than inflating** (the audit's recurring sin): today
+root already holds `encryption.key` and can sign anything, so this path buys an attacker nothing extra.
+It matters because it is the path that **remains after the key leaves the box** — i.e. it is a finding
+about *the fix*, not about production. 🎯 **[[treasury-exit-is-sweep-only]] is only a control if the
+registered address is somewhere the box cannot write.** Today it is not.
+
+**3. The policy engine's inputs are all the box's to write.** `withdrawal_requests`, `lotteries`,
+`wallets`, `transactions`, `platform_settings` — INSERT and UPDATE, all true. A policy engine that
+re-derives "the truth" from these tables is checking the attacker's own writing. The only inputs a
+compromised box cannot forge are **the chain itself**, **an Edge Function secret** (env, unreachable from
+the DB), and **a second factor**. Anything else is decoration.
+
+**4. Steps 3 and 4 are mutually entangled, which is why neither is "next".**
+- Step 3 only *matters* after Step 4: while `encryption.key` is in `config.yaml`, root skips the signer
+  and signs directly, so no policy binds it.
+- Step 4 without Step 3 is the **signing oracle**.
+⇒ They land as **one cutover**: policy engine + de-privileged roles + cold address out of reach + callers
+routed + key removed. Stageable, but not landable in pieces.
+
+**5. The honest ceiling, restated with evidence behind it.** Even done perfectly, the box orchestrates
+payouts, so root can always initiate **policy-legal** moves. Phase 5's real wins are therefore: the key
+is no longer *on* the box (root cannot drain instantly, or offline), the treasury destination is out of
+the box's reach, per-hour/day caps bound the loss, and every signature is attributable and alertable.
+**Zero is not reachable. Bounded is.** That was true in the original plan and the audit confirms it.
 
 ### Prerequisites, honestly
 
