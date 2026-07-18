@@ -1,13 +1,13 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
 **Status:** IN PROGRESS. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
-next. **Phases 0 (audit), 1 (CHECK migration), 2 (exclude `'confirming'`), 3 (finalize-split DB functions,
-DR1+DR2), and 4 (reconciler branch for confirming `ticket_purchase` rows — DR3 buyer notify + DR1 orphan
-alert, folded into `ReconcileConfirmingPayoutsAsync`) COMPLETE 2026-07-18.** Everything so far is **inert**
-(nothing writes a `confirming` ticket yet). A new session should start at **Phase 5** — the behaviour flip:
-`TicketPaymentHandler` calls `record_confirming_ticket_purchase` instead of `finalize_lottery_tickets`,
-removes the now-reconciler-owned side effects, and opts into `accept_unconfirmed`. **Phase 5 is the first
-phase Ramin must E2E-test on a deployed build.**
+next. **Phases 0–4 COMPLETE + inert (2026-07-18); Phase 5 CODE COMPLETE (2026-07-19) — the behaviour flip
+is live in code and being deployed for Ramin's E2E (the ship gate).** With Phase 5, `TicketPaymentHandler`
+records a purchase `confirming` and the Phase-4 reconciler finalizes it on 19-conf, so a ticket shows
+"processing" for ~1 min before it is active + counts toward the pool. A new session should start at
+**Phase 6** (the frontend "processing" ticket state) once Ramin's Phase-5 E2E passes — Phase 6 is the
+holistic UI treatment (`dashboard/page.tsx:373` fetch, the "My Tickets" badges, `BuyTicketModal` poll, the
+mobile buy bar).
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -320,6 +320,22 @@ deployed testnet E2E**: buy a ticket → it shows "processing" → ~1 min later 
 (target-based) seals. Force a revert path if feasible and confirm no charge.
 
 **Ship gate:** Ramin's E2E passes on the deployed build.
+
+> ✅ **CODE DONE 2026-07-19** (`TicketPaymentHandler.cs` only). The flip:
+> - the finalize loop now calls **`record_confirming_ticket_purchase`** (batch → `confirming`, a `confirming`
+>   ticket_purchase tx, no `total_collected` credit, no active tickets);
+> - the post-broadcast side effects (creator/buyer notify, +10 points, target seal) are **removed** — the
+>   Phase-4 reconciler owns them now. **Referral stays** (best-effort, at record time — it needs the code);
+> - **`accept_unconfirmed = true`** on the transfer, plus a `catch (WalletAmbiguousException) when TxHash != null`
+>   that records `confirming` (self-heal). A hashless ambiguous / shutdown still `HoldUnresolvedAsync`;
+> - the pre-check gains an explicit `confirming` skip (a redelivery whose batch is already recorded is the
+>   reconciler's, not re-charged — the atomic claim marker is unchanged, so at-most-once charging holds);
+> - dead deps removed (`NotificationService`, `DrawService`) now their side effects live in the reconciler.
+>
+> **Verify:** `dotnet build` green (0/0), **47/47** contract tests. The DB functions this path calls were
+> proven by the Phase 3 rollback probes; the reconciler that finalizes these rows was verified in Phase 4.
+> README updated (ticket purchase is now described as two-step confirmed). **⏳ Ship gate NOT yet met —
+> awaiting Ramin's deployed E2E** (buy → "processing" → ~1 min → active + pool grows + target-seal).
 
 ---
 

@@ -89,9 +89,15 @@ under a row lock: the second job re‑checks under the lock, wins nothing, and s
 write re‑checks that the lottery is still open, because a reservation and its settlement are minutes
 apart, and in between a lottery can fill up, seal, or refund.
 
-Failures are resolved the same way as payouts: a transfer whose outcome is unknown — the reply lost, or
-never received — is never treated as a failure. The reservation is held rather than undone, because
-undoing a transfer that actually landed would take the buyer's coin *and* their tickets.
+Like a deposit or a withdrawal, a purchase settles in **two steps, not one**. The batch is recorded
+*confirming* the instant the transfer is broadcast — the ticket shows "processing" for about a minute —
+and only once the chain buries it ~19 blocks deep does a reconciler activate the tickets, grow the prize
+pool, and (for a target‑based lottery) seal the draw. So the pool only ever counts coin that has actually
+landed, and a ticket that shows as bought is one the chain has confirmed. A transfer whose outcome is
+unknown is never treated as a failure: if its hash is known it is recorded confirming and the chain
+settles it; only a hashless "no reply" is held for a human, because undoing a transfer that actually
+landed would take the buyer's coin *and* their tickets. A purchase that reverts on‑chain charges nobody —
+the coin never left the buyer's wallet.
 
 ### The Live Glass Draw
 

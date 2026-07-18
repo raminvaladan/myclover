@@ -25,26 +25,28 @@ namespace Clover.Api.Services;
 /// QueueConsumer runs up to 4 jobs fire-and-forget, so a double-clicked Pay really does race itself.
 /// </para>
 /// <para>
-/// <b>Not yet confirming-aware.</b> Unlike the payout paths, this handler still books its side effect —
-/// ticket valid, <c>total_collected</c> credited — on a plain 2xx, so it is deliberately NOT opted in to
-/// the wallet service's 202 ("outcome unknown, here is the hash"): a 202 here would mint a valid ticket
-/// and inflate the prize pool with coin that may not exist. It handles the ambiguous case the only safe
-/// way available to it — hold and alert (see the <see cref="WalletAmbiguousException"/> catch). Giving
-/// the purchase a real confirming lifecycle is its own phase, and a product decision: it means a ticket
-/// appears a minute after payment rather than instantly.
+/// <b>Confirming lifecycle (Phase 5).</b> Like the payout paths, this handler no longer books the purchase
+/// on the broadcast. After the transfer it calls <c>record_confirming_ticket_purchase</c>: the batch goes
+/// reserved→<c>confirming</c> and a <c>confirming</c> ticket_purchase tx is written, but the tickets are NOT
+/// yet active and <c>total_collected</c> is NOT yet credited. The reconciler
+/// (<see cref="DrawService.ReconcileConfirmingPayoutsAsync"/>) asks the chain and, on a 19-confirmation
+/// success, activates the batch + credits the pool + fires the side effects (points, creator/buyer notify,
+/// target seal); on a revert it frees the batch and charges nobody. So a ticket shows "processing" for ~1
+/// minute rather than appearing instantly. Only the referral attribution stays here — it needs the referral
+/// code, and it is cosmetic (<c>referral_entries</c> is never read by the draw).
 /// </para>
 /// <para>
-/// <b>A held batch does not heal.</b> Post-claim, every failure path leaves the tickets reserved with the
-/// marker set and every redelivery returns at the marker gate — deliberate (it is what stops a second
-/// charge) but terminal, so the ambiguous case alerts rather than retrying quietly.
+/// <b>Ambiguity now self-heals — with a hash.</b> Because the side effect is booked at confirmation, the
+/// handler opts into <c>accept_unconfirmed</c>: an ambiguous broadcast that still yields a hash is recorded
+/// <c>confirming</c> and resolved by the reconciler, not held. A HASHLESS ambiguous outcome (we never heard
+/// back at all) still holds + alerts — there is no work item without a hash. The atomic claim marker is
+/// unchanged: it still guarantees at-most-once charging under redelivery.
 /// </para>
 /// </summary>
 public sealed class TicketPaymentHandler(
     Db db,
     WalletServiceClient wallet,
-    NotificationService notifications,
     PriceOracleService oracle,
-    DrawService draws,
     AlertsService alerts,
     ILogger<TicketPaymentHandler> logger) : IJobHandler
 {
@@ -98,6 +100,7 @@ public sealed class TicketPaymentHandler(
             new { id = firstTicketId }, cancellationToken: ct));
         if (ticket is null) { logger.LogWarning("ticket_payment: {Id} gone — skipping", firstTicketId); return; }
         if (ticket.Value.Status == "active") { logger.LogInformation("ticket_payment: {Id} already finalized", firstTicketId); return; }
+        if (ticket.Value.Status == "confirming") { logger.LogInformation("ticket_payment: {Id} already recorded confirming — the reconciler owns it now", firstTicketId); return; }
         if (ticket.Value.Status != "reserved") { logger.LogWarning("ticket_payment: {Id} is {Status} — skipping", firstTicketId, ticket.Value.Status); return; }
         if (ticket.Value.PaymentAttemptedAt is not null)
         {
@@ -206,53 +209,64 @@ public sealed class TicketPaymentHandler(
             string? txHash;
             try
             {
+                // accept_unconfirmed: now that the purchase has a confirming lifecycle, an ambiguous broadcast
+                // that still yields a hash comes back 2xx and is recorded 'confirming' for the reconciler to
+                // resolve — instead of held. A definite reject still arrives as a non-2xx with no hash, and a
+                // hashless ambiguous outcome still holds (there is no work item without a hash).
                 txHash = await wallet.WalletCallAsync("/transfer/trx", new
                 {
                     from_wallet_id = userWalletId, from_wallet_address = userWalletAddress,
                     to_address = lotteryWalletAddress,
                     amount_smallest = totalNativeSmallest.ToString(CultureInfo.InvariantCulture), network = net,
+                    accept_unconfirmed = true,
                 }, ct);
             }
             catch (BadRequestException e)
             {
-                // The wallet service ANSWERED with an error. It reports its own uncertainty separately
-                // (as WalletAmbiguousException), so an error reply means the transfer was genuinely not
-                // broadcast — nothing moved, and the slots can go back.
+                // The wallet service ANSWERED with an error and NO ambiguous marker → the transfer was
+                // genuinely not broadcast, so nothing moved and the slots can go back.
                 await ReleaseAsync(conn, ticketIds, CancellationToken.None);
                 logger.LogError("ticket_payment batch {Id} rejected by the wallet service — released: {Message}", firstTicketId, e.Message);
                 return;
             }
+            catch (WalletAmbiguousException amb) when (amb.TxHash is not null)
+            {
+                // The broadcast reply was ambiguous BUT the wallet service knows the hash (it is fixed at
+                // signing). accept_unconfirmed already turns this into a 2xx on the happy path; this catch is
+                // the belt-and-suspenders for the marker form. Record it 'confirming' — the reconciler asks the
+                // chain and finalizes or frees it. This is exactly the case the confirming lifecycle was built
+                // for, so it self-heals instead of holding.
+                txHash = amb.TxHash;
+                logger.LogWarning("ticket_payment batch {Id} — ambiguous broadcast with a known hash, recording confirming (tx {Tx})", firstTicketId, txHash);
+            }
             catch (Exception e)
             {
-                // Everything else the transfer can throw is UNRESOLVED, not failed:
-                //  • WalletAmbiguousException — the reply was lost (hash known, or none if we never heard back);
-                //  • OperationCanceledException — WE shut down mid-request (a pm2 restart, i.e. every
-                //    deploy). The request may already be at the node. This one used to fall through to the
-                //    general catch and RELEASE, which is finding #3(b) in the one branch that looks like
-                //    routine housekeeping.
-                // Hold the reservation either way: the committed marker stops any retry from charging
-                // again, and a human resolves it.
+                // Hashless ambiguous (we never heard back at all) or our own shutdown mid-request: there is NO
+                // hash, so no work item the reconciler could resolve. Hold the reservation — the committed
+                // marker stops any retry from charging again — and a human checks the sender on-chain.
                 await HoldUnresolvedAsync(e, firstTicketId, ticketIds, lotteryId, lotteryTitle, userId,
                     userWalletAddress, lotteryWalletAddress, quantity);
                 return;
             }
-            paid = true; // from here a failure must NOT release the batch — money has moved
+            paid = true; // from here a failure must NOT release the batch — the coin may have moved
 
             var lastNumber = ticketNumber + quantity - 1;
             var note = quantity > 1
                 ? $"{quantity} tickets (#{ticketNumber}–#{lastNumber}) — {lotteryTitle}"
                 : $"Ticket #{ticketNumber} — {lotteryTitle}";
 
-            var finalized = false;
+            var recorded = false;
             for (var attempt = 1; attempt <= 3; attempt++)
             {
                 try
                 {
-                    // p_amount_total is the NATIVE smallest-unit total actually paid — added once to
-                    // total_collected and stamped on the single ticket_purchase tx that covers the batch.
+                    // record_confirming_ticket_purchase marks the batch 'confirming' and inserts a 'confirming'
+                    // ticket_purchase tx (confirmed_at null). It does NOT activate the tickets or credit
+                    // total_collected — the reconciler does that once the chain confirms the transfer (Phase 4).
+                    // p_amount_total is the NATIVE smallest-unit total actually paid, stamped on the single tx.
                     await conn.ExecuteAsync(new CommandDefinition(
                         """
-                        select finalize_lottery_tickets(@ids::uuid[], @wid::uuid, @tx, @amount, @from, @to, @note, @bb, @ba)
+                        select record_confirming_ticket_purchase(@ids::uuid[], @wid::uuid, @tx, @amount, @from, @to, @note, @bb, @ba)
                         """,
                         new
                         {
@@ -260,63 +274,36 @@ public sealed class TicketPaymentHandler(
                             from = userWalletAddress, to = lotteryWalletAddress, note,
                             bb = balanceBeforePurchase, ba = balanceBeforePurchase - totalNativeSmallest,
                         }, cancellationToken: ct));
-                    finalized = true;
+                    recorded = true;
                     break;
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     // Catch transient transport failures (NpgsqlException / TimeoutException), not just SQL
-                    // errors. Because the marker gate blocks a re-finalize on a later job redelivery, this
-                    // in-loop 3× retry is the ONLY chance to record the tickets after the coin already moved.
-                    logger.LogError("finalize attempt {Attempt} failed for batch {Id} (tx {Tx}): {Message}", attempt, firstTicketId, txHash, e.Message);
+                    // errors. The coin has moved and the marker gate blocks a re-record on a later redelivery
+                    // (the pre-check reads 'reserved' + attempted → skip), so this in-loop 3× retry is the ONLY
+                    // chance to write the confirming row — the reconciler's work item — after the transfer.
+                    logger.LogError("record-confirming attempt {Attempt} failed for batch {Id} (tx {Tx}): {Message}", attempt, firstTicketId, txHash, e.Message);
                     if (attempt < 3) await Task.Delay(1000, ct);
                 }
             }
-            if (!finalized)
-                throw new InvalidOperationException($"finalize failed after payment (tx {txHash})");
+            if (!recorded)
+                throw new InvalidOperationException($"record-confirming failed after payment (tx {txHash})");
 
-            // best-effort extras — never block a completed purchase
+            // best-effort: attribute the referral now, at record time — this is where the referral code lives,
+            // and it stays OUT of the reconciler on purpose. referral_entries is cosmetic (never read by the
+            // draw), so a rare revert leaving a stale lottery_referrals row is harmless, and the ticket-side
+            // referral_entries is deleted along with the tickets if the transfer reverts.
             if (!string.IsNullOrEmpty(referralCode))
             {
                 try { await ProcessReferralAsync(conn, userId, lotteryId, referralCode, ticketIds, ct); } catch { /* best-effort */ }
             }
-            // Buyer's "🎫 Ticket Purchased" notification is raised by the notify_on_transaction DB trigger off
-            // the ticket_purchase tx (correct native symbol + our batch note), so no duplicate app-side notify.
-            try
-            {
-                // Notify the creator once per purchase (guarded so a transient error can't rethrow the whole
-                // job — which would skip award_points, and the retry would early-exit on the 'active' gate,
-                // permanently dropping the buyer's loyalty points).
-                var lot = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, long TotalCollected)?>(new CommandDefinition(
-                    "select creator_id, total_collected from lotteries where id = @id::uuid", new { id = lotteryId }, cancellationToken: ct));
-                if (lot is not null)
-                    await notifications.NotifyTicketSoldAsync(lot.Value.CreatorId.ToString(), lotteryTitle, lotteryId, lastNumber, lot.Value.TotalCollected / nativeScale, nativeSymbol, ct);
-            }
-            catch { /* best-effort */ }
-            try
-            {
-                // +10 loyalty points PER ticket (more tickets → more points → more merit-pool weight at draw).
-                await conn.ExecuteAsync(new CommandDefinition(
-                    "select award_points_for_ticket(@uid::uuid, @lid::uuid, @pts)", new { uid = userId, lid = lotteryId, pts = 10 * quantity }, cancellationToken: ct));
-            }
-            catch { /* best-effort */ }
-            // Target-based: if this purchase reached the funding target, SEAL now (start the live countdown)
-            // instead of waiting for the 60s scheduler. Best-effort + idempotent (SealAsync no-ops unless the
-            // lottery is still active → at most one seal).
-            try
-            {
-                var tgt = await conn.QuerySingleOrDefaultAsync<(string Type, long TotalCollected, long? TargetAmount)?>(new CommandDefinition(
-                    "select type::text as type, total_collected, target_amount from lotteries where id = @id::uuid",
-                    new { id = lotteryId }, cancellationToken: ct));
-                if (tgt is not null && tgt.Value.Type == "target_based" && tgt.Value.TargetAmount is > 0
-                    && tgt.Value.TotalCollected >= tgt.Value.TargetAmount.Value)
-                {
-                    await draws.SealAsync(lotteryId, ct);
-                    logger.LogInformation("target reached for {Id} — sealed (countdown started)", lotteryId);
-                }
-            }
-            catch (Exception e) { logger.LogWarning("target-hit seal failed for {Id} (scheduler will retry): {Message}", lotteryId, e.Message); }
-            logger.LogInformation("✓ ticket_payment batch {Id} (×{Qty}) tx {Tx}", firstTicketId, quantity, txHash);
+            // Everything else that used to fire here — the buyer "🎫 Ticket Purchased" notify, the creator
+            // "🎟️ New Ticket Sold" notify, +10 loyalty points, and the target-based seal — now fires in the
+            // reconciler (DrawService.FinalizeConfirmedTicketPurchaseAsync) the moment the chain confirms the
+            // transfer, so none of it is booked against coin that has not yet settled. (notify_on_transaction
+            // stays silent too: it is INSERT-when-completed, and this row is 'confirming'.)
+            logger.LogInformation("✓ ticket_payment batch {Id} (×{Qty}) recorded confirming — tx {Tx} (reconciler finalizes on 19-conf)", firstTicketId, quantity, txHash);
         }
         catch (Exception e)
         {
@@ -333,12 +320,13 @@ public sealed class TicketPaymentHandler(
         }
     }
 
-    // The transfer left and we do not know what became of it: the reply was lost, or we shut down
-    // mid-request. Hold everything — the tickets stay reserved with the marker set, so every retry reads
-    // "already attempted" and refuses to charge again. Nothing is lost, but nothing resolves itself
-    // either (this batch has no confirming lifecycle — see the class note), so it is an alert, not a
-    // self-heal. Never releases: releasing a transfer that landed takes the buyer's coin AND their
-    // tickets, with no ledger row and no refund path.
+    // Reached now ONLY for a HASHLESS ambiguous outcome — we never heard back at all (a lost reply with no
+    // hash, or our own shutdown mid-request). An ambiguous broadcast WITH a hash is recorded 'confirming'
+    // before this and self-heals via the reconciler; without a hash there is no work item to hand it, so we
+    // hold. Hold everything — the tickets stay reserved with the marker set, so every retry reads "already
+    // attempted" and refuses to charge again. Nothing is lost, but nothing resolves itself either, so it is
+    // an alert, not a self-heal. Never releases: releasing a transfer that landed takes the buyer's coin AND
+    // their tickets, with no ledger row and no refund path.
     private async Task HoldUnresolvedAsync(Exception e, string firstTicketId, IReadOnlyList<string> ticketIds,
         string lotteryId, string lotteryTitle, string userId, string userWalletAddress,
         string lotteryWalletAddress, int quantity)
