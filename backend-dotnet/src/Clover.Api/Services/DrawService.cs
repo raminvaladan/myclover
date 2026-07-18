@@ -593,7 +593,7 @@ public sealed class DrawService(
             """, cancellationToken: ct))).ToList();
         if (rows.Count == 0) return new { checked_count = 0, confirmed = 0, reverted = 0, still_pending = 0 };
 
-        int confirmed = 0, reverted = 0, stillPending = 0, unknown = 0;
+        int confirmed = 0, reverted = 0, stillPending = 0, unknown = 0, orphaned = 0;
         foreach (var tx in rows)
         {
             try
@@ -617,9 +617,22 @@ public sealed class DrawService(
 
                 switch (outcome)
                 {
+                    case TxOutcome.Success when tx.TxType == "ticket_purchase":
+                        // Ticket confirming-lifecycle: the buyer's payment settled → activate the batch,
+                        // credit the pool, and fire the side effects the handler used to run at broadcast.
+                        // DR1: if the lottery sealed/drew/refunded meanwhile, this holds the orphan for a human.
+                        if (await FinalizeConfirmedTicketPurchaseAsync(conn, tx, ct) == "orphaned") orphaned++;
+                        else confirmed++;
+                        break;
                     case TxOutcome.Success:
                         await FinalizeConfirmedPayoutAsync(conn, tx, ct);
                         confirmed++;
+                        break;
+                    case TxOutcome.Reverted when tx.TxType == "ticket_purchase":
+                        // The buyer's transfer reverted — the coin never left their wallet, so free the batch
+                        // and charge nobody (release_reverted_ also gives back the held tickets_sold slots).
+                        await ReleaseRevertedTicketPurchaseAsync(conn, tx, ct);
+                        reverted++;
                         break;
                     case TxOutcome.Reverted:
                         await ReleaseRevertedPayoutAsync(conn, tx, ct);
@@ -641,9 +654,9 @@ public sealed class DrawService(
         // Logged whenever there was anything to do — including a tick that resolved NOTHING. A silent
         // reconciler and a broken one look identical in the logs otherwise, and "no prize is ever marked
         // paid" is not a state to have to infer.
-        logger.LogInformation("Payout reconcile: {Confirmed} confirmed, {Reverted} reverted, {Pending} still unconfirmed, {Unknown} unanswered (of {Total})",
-            confirmed, reverted, stillPending, unknown, rows.Count);
-        return new { checked_count = rows.Count, confirmed, reverted, still_pending = stillPending, unknown };
+        logger.LogInformation("Payout reconcile: {Confirmed} confirmed, {Reverted} reverted, {Pending} still unconfirmed, {Unknown} unanswered, {Orphaned} orphaned (of {Total})",
+            confirmed, reverted, stillPending, unknown, orphaned, rows.Count);
+        return new { checked_count = rows.Count, confirmed, reverted, still_pending = stillPending, unknown, orphaned };
     }
 
     // The chain confirmed it: the money moved. Stamp the winner + their claim, THEN retire the ledger row.
@@ -773,6 +786,154 @@ public sealed class DrawService(
             }, ct);
     }
 
+    // ── ticket confirming-lifecycle (Phase 4) ──────────────────────────────────
+    //
+    // The reconciler branch for a broadcast-but-unconfirmed TICKET purchase, mirroring the payout branch
+    // above. It is the ONLY writer that turns a 'confirming' ticket into a real, counted one — the handler
+    // (Phase 5) only ever records the purchase as SENT. Inert until Phase 5 creates the first confirming
+    // ticket_purchase row.
+
+    // Chain says the buyer's payment landed. Flip the batch active + credit the pool via
+    // finalize_confirmed_ticket_purchase (exactly-once, guarded), then fire the side effects the handler used
+    // to run at broadcast. Returns "orphaned" when DR1 fires (lottery no longer active), else "finalized".
+    private async Task<string> FinalizeConfirmedTicketPurchaseAsync(NpgsqlConnection conn, ConfirmingTx tx, CancellationToken ct)
+    {
+        var result = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select finalize_confirmed_ticket_purchase(@id::uuid)", new { id = tx.Id.ToString() }, cancellationToken: ct));
+
+        switch (result)
+        {
+            case "finalized":
+                // The commit happened on THIS tick → fire the one-shot side effects exactly once. Each is
+                // best-effort: the purchase is already real, so a failed notify/point-award must never undo it
+                // or block the others (mirrors the old handler's guarded extras).
+                await FireTicketConfirmationSideEffectsAsync(conn, tx, ct);
+                logger.LogInformation("Ticket purchase confirmed on-chain: {Hash} ({Amount} {Cur})", tx.TxHash, tx.Amount / 1e6, tx.Currency);
+                return "finalized";
+
+            case "already_finalized":
+                // A concurrent tick won the finalize and already fired the side effects — nothing to do.
+                return "finalized";
+
+            case not null when result.StartsWith("lottery_not_active", StringComparison.Ordinal):
+                // DR1: the lottery sealed/drew/refunded while this purchase was confirming. The buyer's coin
+                // DID move into the lottery wallet, but there is no draw entry to give them — crediting it now
+                // would inflate a settled pool. Hold it and raise a human: the money is safe in the lottery
+                // wallet, and both re-crediting it and refunding it wrong are worse than waiting.
+                await AlertOrphanedTicketAsync(tx, result, ct);
+                return "orphaned";
+
+            default:
+                logger.LogWarning("finalize_confirmed_ticket_purchase({Id}) returned '{Result}' — left for next tick", tx.Id, result ?? "null");
+                return "noop";
+        }
+    }
+
+    // The confirmation side effects that used to live in TicketPaymentHandler at broadcast. They fire HERE
+    // now, once, at the moment the purchase becomes real. All best-effort + isolated. (Referral attribution
+    // is NOT here — referral_entries is cosmetic, never read by the draw, so Phase 5's handler still marks it
+    // at record time where it has the referral_code, rather than plumbing the code through the confirming tx.)
+    private async Task FireTicketConfirmationSideEffectsAsync(NpgsqlConnection conn, ConfirmingTx tx, CancellationToken ct)
+    {
+        var lotteryId = tx.LotteryId?.ToString();
+        if (lotteryId is null || tx.UserId is null) return;
+
+        // One read for everything the side effects need (the tickets are 'active' now, linked by transaction_id).
+        var info = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, string Type, long TotalCollected, long? TargetAmount, string Symbol, int Decimals, string? Note, int Qty, int? LastNum)?>(new CommandDefinition(
+            """
+            select l.creator_id as CreatorId, l.type::text as Type, l.total_collected as TotalCollected,
+                   l.target_amount as TargetAmount, coalesce(c.native_symbol, l.token) as Symbol,
+                   coalesce(c.native_decimals, 6) as Decimals, t.note as Note,
+                   (select count(*) from lottery_tickets where transaction_id = t.id)::int as Qty,
+                   (select max(ticket_number) from lottery_tickets where transaction_id = t.id) as LastNum
+            from transactions t join lotteries l on l.id = t.lottery_id
+            left join chains c on c.code = t.network
+            where t.id = @id::uuid
+            """, new { id = tx.Id.ToString() }, cancellationToken: ct));
+        if (info is null) return;
+        var scale = Math.Pow(10, info.Value.Decimals);
+        var qty = Math.Max(info.Value.Qty, 1);
+
+        // +10 loyalty points PER ticket (more tickets → more merit-pool weight at draw).
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "select award_points_for_ticket(@uid::uuid, @lid::uuid, @pts)",
+                new { uid = tx.UserId.Value.ToString(), lid = lotteryId, pts = 10 * qty }, cancellationToken: ct));
+        }
+        catch (Exception e) { logger.LogWarning("award_points for ticket tx {Id} failed: {Message}", tx.Id, e.Message); }
+
+        // Target-based seal: this purchase's now-credited amount may have reached the funding target. SealAsync
+        // is idempotent (no-op unless still active), so it races the 60s scheduler harmlessly.
+        try
+        {
+            if (info.Value.Type == "target_based" && info.Value.TargetAmount is > 0
+                && info.Value.TotalCollected >= info.Value.TargetAmount.Value)
+            {
+                await SealAsync(lotteryId, ct);
+                logger.LogInformation("target reached for {Id} at confirmation — sealed", lotteryId);
+            }
+        }
+        catch (Exception e) { logger.LogWarning("target-hit seal for {Id} failed (scheduler will retry): {Message}", lotteryId, e.Message); }
+
+        // Creator "🎟️ New Ticket Sold".
+        try
+        {
+            await notifications.NotifyTicketSoldAsync(info.Value.CreatorId.ToString(), tx.LotteryTitle ?? "your lottery",
+                lotteryId, info.Value.LastNum ?? 0, info.Value.TotalCollected / scale, info.Value.Symbol, ct);
+        }
+        catch (Exception e) { logger.LogWarning("creator ticket-sold notify for tx {Id} failed: {Message}", tx.Id, e.Message); }
+
+        // Buyer "🎫 Ticket Purchased" — DR3: notify_on_transaction fires only on INSERT-when-completed, so it
+        // never sees the confirming→completed UPDATE. Send it here, matching the trigger's content (body = the
+        // batch note; same data shape) so the buyer's notification is identical to the old immediate flow.
+        try
+        {
+            await notifications.SendAsync(new NotificationService.Payload(
+                UserId: tx.UserId.Value.ToString(),
+                Type: "ticket_purchased",
+                Title: "🎫 Ticket Purchased",
+                Body: info.Value.Note ?? $"You purchased {qty} lottery ticket(s).",
+                DataJson: JsonSerializer.Serialize(new { amount = tx.Amount / scale, symbol = info.Value.Symbol, tx_hash = tx.TxHash ?? "", transaction_id = tx.Id.ToString() })), ct);
+        }
+        catch (Exception e) { logger.LogWarning("buyer purchase notify for tx {Id} failed: {Message}", tx.Id, e.Message); }
+    }
+
+    // Chain says the buyer's transfer reverted: the coin never left their custodial wallet. Delete the
+    // confirming batch, give back the held slots (DR2, inside the fn), and fail the ledger row — charging
+    // nobody. Then a best-effort "didn't go through" nudge so the buyer isn't left staring at a vanished ticket.
+    private async Task ReleaseRevertedTicketPurchaseAsync(NpgsqlConnection conn, ConfirmingTx tx, CancellationToken ct)
+    {
+        var result = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select release_reverted_ticket_purchase(@id::uuid)", new { id = tx.Id.ToString() }, cancellationToken: ct));
+        logger.LogWarning("Ticket purchase REVERTED on-chain — buyer not charged: {Hash} → {Result}", tx.TxHash, result ?? "null");
+
+        if (tx.UserId is null) return;
+        try
+        {
+            await notifications.SendAsync(new NotificationService.Payload(
+                UserId: tx.UserId.Value.ToString(),
+                Type: "ticket_purchased",
+                Title: "⚠️ Purchase didn't go through",
+                Body: $"Your ticket purchase for \"{tx.LotteryTitle}\" didn't confirm on-chain, so you were not charged. Please try again.",
+                DataJson: JsonSerializer.Serialize(new { lottery_id = tx.LotteryId, tx_hash = tx.TxHash ?? "", reverted = true })), ct);
+        }
+        catch (Exception e) { logger.LogWarning("reverted-purchase notify for tx {Id} failed: {Message}", tx.Id, e.Message); }
+    }
+
+    // DR1 alert — an orphaned confirming purchase (paid into a lottery that has since closed). Dedup per tx so
+    // it is one alert, not one per 60s tick. The money is safe in the lottery wallet until a human resolves it.
+    private async Task AlertOrphanedTicketAsync(ConfirmingTx tx, string result, CancellationToken ct)
+    {
+        await alerts.RaiseAsync(new RaiseAlert
+        {
+            Level = "crit", Category = "payment", Title = "Ticket paid into a closed lottery",
+            Detail = $"A ticket purchase ({tx.TxHash}) for \"{tx.LotteryTitle}\" confirmed on-chain AFTER the lottery left 'active' ({result}). The buyer's coin is in the lottery wallet but there is no draw entry for them, so it was NOT credited to the pool. Refund the buyer their {tx.Amount / 1e6} {tx.Currency} from the lottery wallet, then free the batch with release_reverted_ticket_purchase('{tx.Id}'). Left as 'confirming' — the money is safe in the lottery wallet until then.",
+            Data = new { lottery_id = tx.LotteryId, tx_hash = tx.TxHash, tx_id = tx.Id, amount = tx.Amount, reason = result },
+            DedupKey = $"ticket_orphaned_{tx.TxHash}", Source = "reconcile",
+        }, ct);
+    }
+
     // A payout still unresolved long after the chain could plausibly have settled it is either dropped,
     // wedged, or unaskable. We cannot prove which from the hash, and guessing costs a double-pay — so raise
     // it to a human instead. Dedup-keyed per tx, so this is one alert, not one per tick.
@@ -785,14 +946,23 @@ public sealed class DrawService(
         var age = DateTimeOffset.UtcNow - new DateTimeOffset(DateTime.SpecifyKind(tx.CreatedAt, DateTimeKind.Utc));
         if (age < StuckPayoutThreshold) return;
 
+        var mins = (int)age.TotalMinutes;
+        var isTicket = tx.TxType == "ticket_purchase";
+        // A stuck ticket purchase reads the opposite of a stuck payout: the money is coming IN (buyer → lottery
+        // wallet), and the safe undo is to free the batch, not to reissue a transfer. So it gets its own text.
+        var detail = isTicket
+            ? $"The ticket purchase {tx.TxHash} for \"{tx.LotteryTitle}\" is still unconfirmed after {mins} minutes — {why}. The buyer's ticket is held 'processing': their coin left their wallet but has not settled into the lottery wallet, and finalizing a transfer that never landed would inflate the pool, so it is left for a human. Check the wallet service is serving GET /api/v1/tx-outcome/<hash>, then look the hash up on-chain. If it landed, the reconciler finalizes it next tick. If it does not exist, free the batch (the buyer keeps their coin, the held slots come back) with release_reverted_ticket_purchase('{tx.Id}')."
+            : $"The {tx.TxType.Replace('_', ' ')} transfer {tx.TxHash} for \"{tx.LotteryTitle}\" is still unconfirmed after {mins} minutes — {why}. It cannot be resolved automatically: re-sending a transfer that DID land would pay twice, so it is left for a human rather than guessed at. No money is lost meanwhile — the coin is still in the lottery wallet. "
+              + $"First check the wallet service is up and serving GET /api/v1/tx-outcome/<hash> (if it is running an older build, EVERY payout will sit here — deploy it and they resolve themselves). "
+              + $"Otherwise look the hash up on-chain. If it exists, nothing to do. If it does not exist, release it for a fresh transfer by setting transactions.status='failed' for tx {tx.TxHash}, and then — for a prize — clearing tx_hash, paid_at and payout_attempted_at on the matching lottery_winners row and setting its prize_claims row back to status='pending' (tx_hash=null); for a fee, setting its fee_claims row back to status='pending'. The automatic retries take it from there.";
+
         await alerts.RaiseAsync(new RaiseAlert
         {
-            Level = "crit", Category = "payout", Title = "Payout still unconfirmed",
-            Detail = $"The {tx.TxType.Replace('_', ' ')} transfer {tx.TxHash} for \"{tx.LotteryTitle}\" is still unconfirmed after {(int)age.TotalMinutes} minutes — {why}. It cannot be resolved automatically: re-sending a transfer that DID land would pay twice, so it is left for a human rather than guessed at. No money is lost meanwhile — the coin is still in the lottery wallet. "
-                   + $"First check the wallet service is up and serving GET /api/v1/tx-outcome/<hash> (if it is running an older build, EVERY payout will sit here — deploy it and they resolve themselves). "
-                   + $"Otherwise look the hash up on-chain. If it exists, nothing to do. If it does not exist, release it for a fresh transfer by setting transactions.status='failed' for tx {tx.TxHash}, and then — for a prize — clearing tx_hash, paid_at and payout_attempted_at on the matching lottery_winners row and setting its prize_claims row back to status='pending' (tx_hash=null); for a fee, setting its fee_claims row back to status='pending'. The automatic retries take it from there.",
-            Data = new { lottery_id = tx.LotteryId, tx_hash = tx.TxHash, tx_type = tx.TxType, amount = tx.Amount, age_minutes = (int)age.TotalMinutes, reason = why },
-            DedupKey = $"payout_stuck_{tx.TxHash}", Source = "reconcile",
+            Level = "crit", Category = isTicket ? "payment" : "payout",
+            Title = isTicket ? "Ticket purchase still unconfirmed" : "Payout still unconfirmed",
+            Detail = detail,
+            Data = new { lottery_id = tx.LotteryId, tx_hash = tx.TxHash, tx_type = tx.TxType, amount = tx.Amount, age_minutes = mins, reason = why },
+            DedupKey = $"{(isTicket ? "ticket_stuck" : "payout_stuck")}_{tx.TxHash}", Source = "reconcile",
         }, ct);
     }
 

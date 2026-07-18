@@ -1,10 +1,13 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
 **Status:** IN PROGRESS. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
-next. **Phases 0 (audit), 1 (inert CHECK migration), 2 (exclude `'confirming'` — one notify-query fix), and
-3 (the finalize-split DB functions — `record`/`finalize`/`release_reverted`, inert with DR1+DR2 built in)
-COMPLETE 2026-07-18, all applied to the live DB.** A new session should start at **Phase 4** (the reconciler
-branch that resolves confirming `ticket_purchase` rows — inert until Phase 5).
+next. **Phases 0 (audit), 1 (CHECK migration), 2 (exclude `'confirming'`), 3 (finalize-split DB functions,
+DR1+DR2), and 4 (reconciler branch for confirming `ticket_purchase` rows — DR3 buyer notify + DR1 orphan
+alert, folded into `ReconcileConfirmingPayoutsAsync`) COMPLETE 2026-07-18.** Everything so far is **inert**
+(nothing writes a `confirming` ticket yet). A new session should start at **Phase 5** — the behaviour flip:
+`TicketPaymentHandler` calls `record_confirming_ticket_purchase` instead of `finalize_lottery_tickets`,
+removes the now-reconciler-owned side effects, and opts into `accept_unconfirmed`. **Phase 5 is the first
+phase Ramin must E2E-test on a deployed build.**
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -268,6 +271,32 @@ no-op against production data. Guard it so it never touches the old-style `compl
 against a fake `/tx-outcome`. `dotnet test` green.
 
 **Ship gate:** deployed; no-op confirmed against live data (nothing to reconcile yet).
+
+> ✅ **DONE 2026-07-18** (committed; `DrawService.cs` only — no migration). **Folded into
+> `ReconcileConfirmingPayoutsAsync`, not a sibling** — its query has no type filter, so it already selects
+> confirming `ticket_purchase` rows (and `FinalizeConfirmedPayoutAsync` would have mis-marked them
+> `completed` without crediting); routing by `tx.TxType == "ticket_purchase"` at the outcome switch was the
+> one safe change, reusing the loop + outcome-fetch + `PayoutReconcilerScheduler`.
+> - **success →** `FinalizeConfirmedTicketPurchaseAsync`: calls `finalize_confirmed_ticket_purchase`; on
+>   `finalized` fires the side effects **once** (best-effort, isolated): +10 points/ticket, target-seal
+>   (`SealAsync` if credited `total_collected ≥ target`), creator "🎟️ New Ticket Sold", and the buyer
+>   "🎫 Ticket Purchased" (**DR3** — sent in C# matching the trigger's content, because making
+>   `notify_on_transaction` fire on UPDATE would non-inertly change withdrawal/deposit notifies).
+> - **`lottery_not_active` (DR1) →** the buyer paid into a now-closed lottery: raise a **crit alert** (dedup
+>   per tx) with refund remediation and hold it (money safe in the lottery wallet). A bespoke on-chain
+>   auto-refund was judged too risky/duplicative for a rare edge in an inert phase — deferred; the alert is
+>   consistent with every other "can't auto-resolve" money case.
+> - **reverted →** `ReleaseRevertedTicketPurchaseAsync` (release + a "didn't go through" buyer nudge).
+> - **stuck →** `EscalateIfStuckAsync` made ticket-aware (free the batch, don't reissue).
+> - **Referral stays in the handler (Phase 5), NOT the reconciler** — `referral_entries` is written but
+>   **never read by the backend draw** (grep-verified; only admin display), so it's cosmetic and doing it at
+>   record time avoids plumbing `referral_code` through the confirming tx.
+>
+> **Verify:** `dotnet build` green (0/0), **47/47** contract tests. Live-DB rollback probe: after
+> `record_`+`finalize_`, the reconciler's exact side-effect data query returns `qty=2, last=6, tc=500000,
+> creator ✓, type=time_based, symbol=TRX`, and `award_points_for_ticket` runs — `ok=t`. The finalize/release
+> DB calls themselves were proven in Phase 3. Inert (no confirming `ticket_purchase` rows until Phase 5) —
+> not deployed.
 
 ---
 
