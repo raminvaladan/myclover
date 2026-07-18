@@ -64,7 +64,11 @@ public sealed class TronBeaconClient(HttpClient http, ILogger<TronBeaconClient> 
         if (!n.StartsWith("tron")) return null;              // only TRON is live
         if (n.Contains("mainnet")) return "https://api.trongrid.io";
         if (n.Contains("shasta")) return "https://api.shasta.trongrid.io";
-        return "https://nile.trongrid.io";                   // nile (the default TRON testnet)
+        if (n.Contains("nile")) return "https://nile.trongrid.io";
+        // Unknown TRON network → fail CLOSED (null ⇒ caller retries/skips) instead of silently
+        // reading a TESTNET (nile) block for what could be a mainnet draw — a provably-fair
+        // integrity hazard. tron_mainnet / tron_nile (the only live codes) are unchanged above.
+        return null;
     }
 
     private sealed record TronBlock(string BlockId, long Number);

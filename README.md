@@ -521,8 +521,10 @@ denies all client access, and the API, admin panel and wallet service read them 
 and the Go wallet service behind Cloudflare on a dedicated host. The native mobile app is in
 progress.
 
-The platform currently runs against the TRON **Nile testnet**; the mainnet cutover is gated on
-the pre‑launch checklist (secret rotation, platform wallet regeneration, and a full testnet E2E).
+TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
+**mainnet** from `/admin/network` — a restart‑based switch, so the wallet / API / worker services
+rebind to the active network on their next restart. The pre‑launch secret rotation is complete;
+mainnet sign‑off rests on the owner's live create→draw / deposit / withdrawal E2E.
 
 ---
 
