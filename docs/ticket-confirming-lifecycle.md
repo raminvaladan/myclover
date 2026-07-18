@@ -1,9 +1,10 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
 **Status:** IN PROGRESS. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
-next. **Phases 0 (audit), 1 (inert CHECK migration — applied to the live DB), and 2 (exclude `'confirming'`
-everywhere — one notify-query fix; the rest was already safe) COMPLETE 2026-07-18.** A new session should
-start at **Phase 3** (create the three DB functions of the finalize split, inert — no callers yet).
+next. **Phases 0 (audit), 1 (inert CHECK migration), 2 (exclude `'confirming'` — one notify-query fix), and
+3 (the finalize-split DB functions — `record`/`finalize`/`release_reverted`, inert with DR1+DR2 built in)
+COMPLETE 2026-07-18, all applied to the live DB.** A new session should start at **Phase 4** (the reconciler
+branch that resolves confirming `ticket_purchase` rows — inert until Phase 5).
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -221,6 +222,27 @@ then roll back). Mutation-test the probes. Prove: `total_collected` unchanged by
 exactly once by `finalize_*`, and `release_*` charges nobody.
 
 **Ship gate:** functions in the live DB + migration committed; probes green.
+
+> ✅ **DONE 2026-07-18** — `20260718180000_ticket_confirming_finalize_split.sql`, applied to the live DB;
+> all three functions `SECURITY DEFINER`, ACL `postgres | service_role` (identical to
+> `finalize_lottery_tickets`). **Inert — no callers** (Phase 4 wires the reconciler, Phase 5 the handler).
+> The Phase-0 design requirements are built in: `finalize_confirmed_ticket_purchase` carries **DR1** (returns
+> `lottery_not_active:<status>` and mutates nothing unless the lottery is still `active`, so the Phase-4
+> reconciler refunds an orphaned confirming ticket instead of finalizing it into a dead lottery), and
+> `release_reverted_ticket_purchase` carries **DR2** (decrements `lotteries.tickets_sold` itself, since
+> `release_lottery_tickets` only decrements for `reserved` rows). Returns are string signals the reconciler
+> branches on (`finalized` / `already_finalized` / `lottery_not_active:*` / `released:<n>` /
+> `already_released` / …).
+>
+> **Verify (rolled-back live-DB probes, all `ok=t`):** ① `record_` leaves `total_collected` at 0 and the tx
+> `confirming`; `finalize_` then credits it **exactly once** (500000, and a 2nd call → `already_finalized`)
+> and stamps points. ② **DR1**: `finalize_` on a lottery flipped to `completed` → `lottery_not_active:completed`,
+> nothing mutated. ③ **DR2 + revert**: `release_` deletes the batch, drops `tickets_sold` 2→0, fails the tx,
+> `total_collected` untouched, 2nd call → `already_released`. A probe **caught a real bug** first —
+> `transactions.ticket_id` FK-blocks deleting the anchor ticket, so `release_` now nulls `ticket_id` before
+> the DELETE (a confirming-flow hazard the reserved-only `release_lottery_tickets` never hit). Advisors back
+> to baseline (the ACL fix: `revoke … from public` does NOT drop Supabase's default anon/authenticated
+> EXECUTE grant — must revoke those roles explicitly). Nothing persisted (all rolled back).
 
 ---
 
