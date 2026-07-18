@@ -250,6 +250,18 @@
       "passwordMatch": "كلمتا المرور غير متطابقتين"
     }
   },
+  "onboarding": {
+    "profileTitle": "أكمل ملفك الشخصي",
+    "profileSubtitle": "هكذا ستظهر للآخرين على MY CLOVER.",
+    "continue": "متابعة",
+    "saving": "جارٍ الحفظ…",
+    "usernameTaken": "اسم المستخدم هذا مستخدم بالفعل.",
+    "errGeneric": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+    "securityTitle": "أمّن حسابك",
+    "securitySubtitle": "فعّل المصادقة الثنائية لحماية إضافية. يمكنك دائمًا القيام بذلك لاحقًا.",
+    "recommended": "موصى به",
+    "finish": "الذهاب إلى لوحة التحكم"
+  },
   "passwordReset": {
     "forgotTitle": "إعادة تعيين <em>كلمة المرور</em>",
     "forgotSubtitle": "أدخل بريدك الإلكتروني وسنرسل إليك رابط إعادة التعيين",

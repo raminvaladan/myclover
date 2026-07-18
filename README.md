@@ -215,6 +215,9 @@ own format, since one chain's rule says nothing about another's.
 ### Accounts & auth
 - Email + password, **Sign in with Google**, and email confirmation on signup
 - **Two‑factor auth** (TOTP / Google Authenticator) with recovery codes
+- **Guided onboarding for new Google sign‑ups** — Google gives us no username, name, or
+  country, so first‑time Google users complete a one‑time step to choose them, plus an
+  optional nudge to turn on two‑factor auth (skippable, set up anytime later)
 - **Device & session management** — see every signed‑in device and terminate any of them
 - Password reset, account suspension states
 

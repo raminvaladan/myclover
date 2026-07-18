@@ -250,6 +250,18 @@
       "passwordMatch": "パスワードが一致しません"
     }
   },
+  "onboarding": {
+    "profileTitle": "プロフィールを完成させましょう",
+    "profileSubtitle": "MY CLOVER で他のユーザーにこのように表示されます。",
+    "continue": "続ける",
+    "saving": "保存中…",
+    "usernameTaken": "そのユーザー名はすでに使われています。",
+    "errGeneric": "問題が発生しました。もう一度お試しください。",
+    "securityTitle": "アカウントを保護しましょう",
+    "securitySubtitle": "追加の保護のために二段階認証を有効にしましょう。あとで設定することもできます。",
+    "recommended": "おすすめ",
+    "finish": "ダッシュボードへ"
+  },
   "passwordReset": {
     "forgotTitle": "<em>パスワード</em>をリセット",
     "forgotSubtitle": "メールアドレスを入力すると、リセット用リンクをお送りします",

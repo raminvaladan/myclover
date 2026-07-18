@@ -250,6 +250,18 @@
       "passwordMatch": "Passwords do not match"
     }
   },
+  "onboarding": {
+    "profileTitle": "Complete your profile",
+    "profileSubtitle": "This is how you'll appear to others on MY CLOVER.",
+    "continue": "Continue",
+    "saving": "Saving…",
+    "usernameTaken": "That username is already taken.",
+    "errGeneric": "Something went wrong. Please try again.",
+    "securityTitle": "Secure your account",
+    "securitySubtitle": "Turn on two-factor authentication for extra protection. You can always do this later.",
+    "recommended": "Recommended",
+    "finish": "Go to my dashboard"
+  },
   "passwordReset": {
     "forgotTitle": "Reset <em>password</em>",
     "forgotSubtitle": "Enter your email and we will send you a reset link",

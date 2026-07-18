@@ -250,6 +250,18 @@
       "passwordMatch": "两次输入的密码不一致"
     }
   },
+  "onboarding": {
+    "profileTitle": "完善您的资料",
+    "profileSubtitle": "这是您在 MY CLOVER 上向他人显示的方式。",
+    "continue": "继续",
+    "saving": "保存中…",
+    "usernameTaken": "该用户名已被使用。",
+    "errGeneric": "出了点问题，请重试。",
+    "securityTitle": "保护您的账户",
+    "securitySubtitle": "开启两步验证以获得额外保护。您随时可以稍后设置。",
+    "recommended": "推荐",
+    "finish": "前往仪表板"
+  },
   "passwordReset": {
     "forgotTitle": "重置<em>密码</em>",
     "forgotSubtitle": "输入您的邮箱，我们将向您发送重置链接",

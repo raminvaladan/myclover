@@ -250,6 +250,18 @@
       "passwordMatch": "Les mots de passe ne correspondent pas"
     }
   },
+  "onboarding": {
+    "profileTitle": "Complète ton profil",
+    "profileSubtitle": "C'est ainsi que les autres te verront sur MY CLOVER.",
+    "continue": "Continuer",
+    "saving": "Enregistrement…",
+    "usernameTaken": "Ce nom d'utilisateur est déjà pris.",
+    "errGeneric": "Une erreur s'est produite. Réessaie.",
+    "securityTitle": "Sécurise ton compte",
+    "securitySubtitle": "Active l'authentification à deux facteurs pour une protection renforcée. Tu pourras toujours le faire plus tard.",
+    "recommended": "Recommandé",
+    "finish": "Aller au tableau de bord"
+  },
   "passwordReset": {
     "forgotTitle": "Réinitialiser le <em>mot de passe</em>",
     "forgotSubtitle": "Saisissez votre e-mail et nous vous enverrons un lien de réinitialisation",

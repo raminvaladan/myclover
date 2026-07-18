@@ -250,6 +250,18 @@
       "passwordMatch": "Parolele nu coincid"
     }
   },
+  "onboarding": {
+    "profileTitle": "Completează-ți profilul",
+    "profileSubtitle": "Așa vei apărea celorlalți pe MY CLOVER.",
+    "continue": "Continuă",
+    "saving": "Se salvează…",
+    "usernameTaken": "Acest nume de utilizator este deja folosit.",
+    "errGeneric": "Ceva n-a mers bine. Încearcă din nou.",
+    "securityTitle": "Securizează-ți contul",
+    "securitySubtitle": "Activează autentificarea în doi pași pentru protecție suplimentară. Poți face asta oricând mai târziu.",
+    "recommended": "Recomandat",
+    "finish": "Mergi la panou"
+  },
   "passwordReset": {
     "forgotTitle": "Resetează <em>parola</em>",
     "forgotSubtitle": "Introdu adresa de e-mail și îți vom trimite un link de resetare",

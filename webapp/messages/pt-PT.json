@@ -250,6 +250,18 @@
       "passwordMatch": "As palavras-passe não coincidem"
     }
   },
+  "onboarding": {
+    "profileTitle": "Complete o seu perfil",
+    "profileSubtitle": "É assim que aparecerá aos outros no MY CLOVER.",
+    "continue": "Continuar",
+    "saving": "A guardar…",
+    "usernameTaken": "Esse nome de utilizador já está em uso.",
+    "errGeneric": "Algo correu mal. Tente novamente.",
+    "securityTitle": "Proteja a sua conta",
+    "securitySubtitle": "Ative a autenticação de dois fatores para proteção adicional. Pode sempre fazê-lo mais tarde.",
+    "recommended": "Recomendado",
+    "finish": "Ir para o painel"
+  },
   "passwordReset": {
     "forgotTitle": "Repor <em>palavra-passe</em>",
     "forgotSubtitle": "Introduza o seu e-mail e enviaremos uma ligação para repor",

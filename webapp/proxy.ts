@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 // (the old name is deprecated — see https://nextjs.org/docs/messages/middleware-to-proxy).
 // Behaviour is identical; only the file + function name changed.
 
-const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin']
+const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding']
 const authRoutes = ['/login', '/register']
 
 // ── Rate limiting for the :3001 tier (Phase 3) ──────────────────────────────────────────
@@ -193,13 +193,20 @@ export async function proxy(request: NextRequest) {
 
     if (isProtected && user) {
       // Banned accounts are blocked from the whole app (own-row read allowed by RLS).
-      const { data: me } = await supabase.from('users').select('status').eq('id', user.id).single()
+      const { data: me } = await supabase.from('users').select('status, onboarded_at').eq('id', user.id).single()
       if (me?.status === 'banned') {
         return NextResponse.redirect(new URL('/suspended', request.url))
       }
       // 2FA enabled but not yet satisfied this session → finish it on /login.
       if (mfaPending) {
         return NextResponse.redirect(new URL('/login', request.url))
+      }
+      // OAuth (Google) signups arrive with no chosen username/name/country and
+      // onboarded_at NULL — hold them on /onboarding until they complete it.
+      // Guard on `=== null` (not falsy) so a failed/absent read never traps a
+      // legitimate user in a redirect loop.
+      if (me && me.onboarded_at === null && !pathname.startsWith('/onboarding')) {
+        return NextResponse.redirect(new URL('/onboarding', request.url))
       }
     }
 

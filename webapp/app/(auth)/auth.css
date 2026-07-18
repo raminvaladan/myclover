@@ -338,6 +338,42 @@
 @keyframes auSpin { to{ transform:rotate(360deg) } }
 @keyframes auPulse { 0%,100%{ box-shadow:0 0 0 3px rgba(116,186,149,.22) } 50%{ box-shadow:0 0 0 7px rgba(116,186,149,.05) } }
 
+/* ── onboarding wizard (post-signup) ── */
+/* two-segment progress bar above the title */
+.au-steps { display:flex; gap:.4rem; margin-bottom:1rem }
+.au-step { width:30px; height:4px; border-radius:2px; background:var(--line2); transition:background .3s ease }
+.au-step.is-active { background:linear-gradient(90deg,var(--grl),var(--goldl)) }
+.au-step.is-done { background:var(--grl) }
+/* Embed the account <TwoFactorAuth> control on the dark auth theme: it reads the
+   app's light theme tokens (--bg-input, --accent, …), so remap them here to the
+   auth palette. Custom properties inherit, so the whole control adopts them —
+   no changes to the shared component. */
+.au-2fa {
+  --bg-input: rgba(246,244,237,.045);
+  --bg-card: rgba(6,17,13,.45);
+  --border: rgba(116,186,149,.28);
+  --text-primary: var(--iv);
+  --text-secondary: var(--muted);
+  --accent: var(--grl);
+  --success: var(--grl);
+  --error: var(--err);
+}
+/* "Recommended" pill above the 2FA control on step 2 */
+.au-2fa-badge { display:flex; justify-content:flex-end; margin-bottom:.2rem }
+.au-reco {
+  display:inline-flex; align-items:center; padding:.2rem .6rem; border-radius:999px;
+  font-size:.66rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
+  color:var(--goldl); background:rgba(199,146,38,.12); border:1px solid rgba(232,197,120,.32);
+}
+/* toast (2FA enable/copy feedback) */
+.au-toast {
+  position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:50;
+  padding:.65rem 1.05rem; border-radius:12px; font-size:.85rem; font-weight:500; color:var(--iv);
+  box-shadow:0 14px 36px -12px rgba(0,0,0,.5); animation:auPop .3s ease both;
+}
+.au-toast--ok { background:var(--gr2) }
+.au-toast--err { background:var(--err); color:var(--g0) }
+
 /* ── responsive: collapse to single column ── */
 @media (max-width:880px) {
   .au { padding:1.5rem 1rem }
@@ -352,6 +388,8 @@
   .au-brand-mobile span { font-family:var(--font-cormorant),serif; font-size:1.25rem; font-weight:600; letter-spacing:.14em; color:var(--iv) }
   .au-wrap { max-width:none }
   .au-head { text-align:center }
+  .au-steps { justify-content:center }
+  .au-2fa-badge { justify-content:center }
 }
 @media (max-width:420px) {
   .au-main { padding:2rem 1.3rem }

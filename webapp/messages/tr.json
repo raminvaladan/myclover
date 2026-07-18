@@ -250,6 +250,18 @@
       "passwordMatch": "Parolalar eşleşmiyor"
     }
   },
+  "onboarding": {
+    "profileTitle": "Profilini tamamla",
+    "profileSubtitle": "MY CLOVER'da başkalarına böyle görüneceksin.",
+    "continue": "Devam et",
+    "saving": "Kaydediliyor…",
+    "usernameTaken": "Bu kullanıcı adı zaten alınmış.",
+    "errGeneric": "Bir şeyler ters gitti. Lütfen tekrar dene.",
+    "securityTitle": "Hesabını güvene al",
+    "securitySubtitle": "Ekstra koruma için iki adımlı doğrulamayı aç. Bunu istediğin zaman daha sonra da yapabilirsin.",
+    "recommended": "Önerilen",
+    "finish": "Panele git"
+  },
   "passwordReset": {
     "forgotTitle": "<em>Parolayı</em> sıfırla",
     "forgotSubtitle": "E-postanızı girin, size bir sıfırlama bağlantısı gönderelim",

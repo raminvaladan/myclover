@@ -250,6 +250,18 @@
       "passwordMatch": "הסיסמאות אינן תואמות"
     }
   },
+  "onboarding": {
+    "profileTitle": "השלימו את הפרופיל שלכם",
+    "profileSubtitle": "כך תיראו לאחרים ב-MY CLOVER.",
+    "continue": "המשך",
+    "saving": "שומר…",
+    "usernameTaken": "שם המשתמש הזה כבר תפוס.",
+    "errGeneric": "משהו השתבש. נסו שוב.",
+    "securityTitle": "אבטחו את החשבון שלכם",
+    "securitySubtitle": "הפעילו אימות דו-שלבי להגנה נוספת. תמיד אפשר לעשות זאת מאוחר יותר.",
+    "recommended": "מומלץ",
+    "finish": "מעבר ללוח הבקרה"
+  },
   "passwordReset": {
     "forgotTitle": "איפוס <em>סיסמה</em>",
     "forgotSubtitle": "הזינו את האימייל שלכם ונשלח לכם קישור לאיפוס",
