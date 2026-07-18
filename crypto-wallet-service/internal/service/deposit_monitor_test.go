@@ -901,6 +901,44 @@ func TestScan_IgnoresZeroValue(t *testing.T) {
 	}
 }
 
+// Dust below minCreditSun (TRON address-poisoning spray) is not booked — it adds nothing spendable and
+// litters the feed with "+0.00" rows. But it is still READ, so the cursor moves past it; otherwise a
+// single 1-sun poison transfer would pin the address forever. A transfer AT the threshold is real money.
+func TestScan_DustBelowThresholdIsNotCredited(t *testing.T) {
+	cases := []struct {
+		name       string
+		amountSun  int64
+		wantCredit bool
+	}{
+		{"1 sun poison", 1, false},
+		{"6 sun poison", 6, false},
+		{"just below threshold", minCreditSun - 1, false},
+		{"exactly at threshold", minCreditSun, true},
+		{"real deposit", 2_000_000, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cursors := newCursorStore(map[string]int64{})
+			txRepo := newDepositTxRepo()
+			h := newHarness(t, []tgTx{
+				{hash: "d", blockTime: 6_000, rawTime: 6_000, amountSun: tc.amountSun, contractRet: "SUCCESS", blockNumber: 100},
+			}, http.StatusOK, cursors, txRepo)
+			h.cursors.seed(h.addr, 1_000)
+
+			h.mon.scan(context.Background())
+
+			credited := len(h.txRepo.createdHashes()) == 1
+			if credited != tc.wantCredit {
+				t.Fatalf("amount %d sun credited=%v, want %v", tc.amountSun, credited, tc.wantCredit)
+			}
+			// Read either way → the cursor must advance past it (dust must never pin the address).
+			if got, ok := h.cursors.savedFor(h.addr); !ok || got != 6_000 {
+				t.Errorf("cursor = %d (saved=%v), want 6000: a read row must advance the cursor", got, ok)
+			}
+		})
+	}
+}
+
 // ─── the page boundary ────────────────────────────────────────────────────────
 
 // The bug this locks down (found by adversarial review, HIGH): the scan read NEWEST-first, so a full

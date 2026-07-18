@@ -187,6 +187,10 @@ a user their coin arrived when the transfer that carried it never finally landed
 tell us the current chain height, the scan fails closed and waits — an unknown depth is never treated as
 a deep one.
 
+Sub-dust transfers — the 1–6 sun sprays that TRON address-poisoning is built on — are read but never
+booked, so a scammer cannot litter a user's ledger with phantom "+0.00" deposits to bait a future
+copy-paste mistake.
+
 **A withdrawal cannot be signed twice against the same balance.** Coin leaves only after the request has
 *won the right to send it*: one statement locks the account, re‑reads its admin controls, subtracts every
 withdrawal already signed for but not yet visible on the chain, and writes the ledger row — before the

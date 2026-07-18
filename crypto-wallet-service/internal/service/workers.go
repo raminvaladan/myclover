@@ -197,6 +197,15 @@ const (
 	// one-hour cliff. It is deliberately not a "catch up" window: retroactively crediting old
 	// deposits is a deliberate operation, not a side effect of a deploy.
 	depositInitialLookback = time.Hour
+
+	// minCreditSun is the floor below which an incoming transfer is treated as dust and NOT credited.
+	// TRON address-poisoning sprays 1–6 sun "deposits" to a victim's address purely to plant a
+	// scammer's address in their transaction history, hoping for a future copy-paste mistake. Crediting
+	// them adds nothing spendable (0.001 TRX) and litters the ledger + activity feed with "+0.00" rows.
+	// 1000 sun = 0.001 TRX is far below any real deposit (a TRON transfer's own network fee dwarfs it),
+	// so nothing genuine is rejected. Like a zero-value transfer, a dust row is still READ — the cursor
+	// advances past it — it is simply not booked.
+	minCreditSun int64 = 1000
 )
 
 type NativeDepositMonitor struct {
@@ -382,7 +391,10 @@ func (s *NativeDepositMonitor) scanAddress(ctx context.Context, addr, network st
 	next := cursor
 	oldestUnaccounted := int64(math.MaxInt64)
 	for _, tx := range page.Transfers {
-		if tx.Type != "in" || tx.AmountSun <= 0 {
+		// Skip non-incoming, and skip dust below minCreditSun (address-poisoning spray). A dust row is
+		// still READ, so the cursor is allowed past it — it is just never booked. This is deliberately
+		// BEFORE the finality gate: dust is not credited at any depth, so there is nothing to wait for.
+		if tx.Type != "in" || tx.AmountSun < minCreditSun {
 			continue
 		}
 		// ── finality gate ──
