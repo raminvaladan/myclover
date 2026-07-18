@@ -1,8 +1,10 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
 **Status:** IN PROGRESS. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
-next. **Phase 0 (audit) is COMPLETE — see the "Phase 0 output" checklist at the bottom.** A new session
-should start at **Phase 1** (the inert CHECK-constraint migration).
+next. **Phase 0 (audit) COMPLETE** — see the "Phase 0 output" checklist at the bottom. **Phase 1 (inert
+CHECK-constraint migration) COMPLETE + applied to the live DB 2026-07-18**
+(`supabase/migrations/20260718170000_add_confirming_to_ticket_status_check.sql`). A new session should start
+at **Phase 2** (exclude `'confirming'` everywhere — still inert; apply the Phase 0 checklist).
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -155,6 +157,13 @@ live DB first. Purely additive and **inert** — nothing writes `confirming` yet
 `get_advisors` clean.
 
 **Ship gate:** migration applied to the live DB + committed to `supabase/migrations/`.
+
+> ✅ **DONE 2026-07-18** — `20260718170000_add_confirming_to_ticket_status_check.sql` applied via
+> `apply_migration`. Live constraint is now
+> `CHECK (status = ANY (ARRAY['reserved','active','confirming']))`. Verified: rolled-back probe INSERT with
+> `status='confirming'` **accepted** (`confirming_accepted=t`, nothing written); the 48 existing rows
+> untouched (still 48 `active`, 0 others); `get_advisors` unchanged from baseline. Zero behaviour change —
+> no code writes `confirming` yet.
 
 ---
 
