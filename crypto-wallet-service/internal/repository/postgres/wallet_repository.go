@@ -242,12 +242,18 @@ func NewTransactionRepository(db *sql.DB, logger *zap.Logger) *TransactionReposi
 
 // Create persists a new transaction.
 func (r *TransactionRepository) Create(ctx context.Context, tx *domain.Transaction) error {
+	// `network` is written EXPLICITLY. It used to be omitted, so every row fell to the column
+	// DEFAULT — fine on testnet, but after the mainnet switch that silently mis-tagged mainnet
+	// deposits as tron_nile (the monitor computed tx.Network correctly, then this INSERT dropped it).
+	// COALESCE(NULLIF(...),active_network_dbvalue()) keeps it robust: a caller that leaves Network
+	// blank still gets the LIVE network, never a hardcoded testnet value.
 	const q = `
 		INSERT INTO transactions
 			(id, user_id, wallet_id, type, status, amount, fee,
 			 from_address, to_address, tx_hash, block_number,
-			 confirmations, note, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+			 confirmations, note, network, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
+			 COALESCE(NULLIF($14,''), active_network_dbvalue()),$15,$16)
 	`
 	now := time.Now().UTC()
 	if tx.ID == (uuid.UUID{}) {
@@ -262,7 +268,7 @@ func (r *TransactionRepository) Create(ctx context.Context, tx *domain.Transacti
 		tx.Amount, tx.Fee,
 		tx.FromAddress, tx.ToAddress,
 		nullIfEmpty(tx.TxHash), tx.BlockNumber,
-		tx.Confirmations, tx.Note,
+		tx.Confirmations, tx.Note, tx.Network,
 		tx.CreatedAt, tx.UpdatedAt,
 	)
 	if err != nil {
