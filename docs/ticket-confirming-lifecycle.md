@@ -62,10 +62,26 @@ is entirely on the **ticket** side + a reconciler branch.
 
 ## Key facts (verified against the live DB 2026-07-18 — re-verify at execution, do not trust this note)
 
-- `lottery_tickets.status` is **`text` with a CHECK**, NOT a Postgres enum:
-  `CHECK (status = ANY (ARRAY['reserved'::text, 'active'::text]))`. So Phase 1 is a **constraint swap**
-  (`DROP CONSTRAINT` + `ADD CONSTRAINT` with `'confirming'` added) — none of the `ALTER TYPE … ADD VALUE`
-  in-transaction gotchas. Find the constraint's real name first (`\d+ lottery_tickets` / pg_constraint).
+**Readiness re-check 2026-07-18 (all green — the new session can start at Phase 0):**
+- `tx_status` enum **already contains `confirming`** (`pending, confirming, completed, failed, refunded`)
+  → **no transaction-side migration** is needed; the whole migration surface is the ticket side.
+- The ticket-status CHECK constraint's real name is **`lottery_tickets_status_check`**
+  (`CHECK (status = ANY (ARRAY['reserved'::text, 'active'::text]))`) → Phase 1 = DROP that + ADD it back
+  with `'confirming'`. It is `text`, NOT an enum, so no `ALTER TYPE … ADD VALUE` gotchas.
+- `lottery_tickets` columns: `id, lottery_id, user_id, transaction_id, ticket_number, referral_entries,
+  purchased_at, status, payment_attempted_at, ticket_code, points_at_purchase`. **No `reserved_at` /
+  `expires_at`** column.
+- 🩸 **There is NO periodic reserved-expiry sweeper** — pg_cron is not installed, no worker scheduler
+  releases stale reservations, and `reserve_lottery_tickets` has no cleanup logic. Reserved rows are
+  released ONLY by: the payment handler (`OnClaimLostAsync` / pre-payment `ReleaseAsync`) and the user's
+  own `ReleaseReservedTickets` endpoint (`LotteryWriteService.ReleaseReservedTicketsAsync`). So the
+  `confirming` guard belongs on **those release paths + the draw/counts**, not on a sweeper that doesn't
+  exist (this corrects the earlier "reserved-expiry sweeper" framing below).
+- The **singular** DB functions `finalize_lottery_ticket` / `reserve_lottery_ticket` /
+  `release_lottery_ticket` exist but have **ZERO callers in app code** (dead legacy of the pre-batch
+  single-ticket path). Phase 3 only needs the **plural** `…_tickets` versions; Phase 7 can DROP the
+  singular three. Phase 0 should still confirm they are unreferenced before dropping.
+- Live state at check time: **0 reserved, 48 active** tickets — a clean starting point.
 - `finalize_lottery_tickets(p_ticket_ids uuid[], p_wallet_id uuid, p_tx_hash text, p_amount_total bigint,
   p_from text, p_to text, p_note text, p_balance_before bigint, p_balance_after bigint) returns uuid` —
   the current one-shot: `for update` on the tickets → insert `ticket_purchase` tx `status='completed'` →
@@ -85,8 +101,10 @@ is entirely on the **ticket** side + a reconciler branch.
 
 1. **A `confirming` ticket is never counted as real.** Not in the draw, not in `tickets_sold`, not in
    weight/points, not in `total_collected`, not in "active tickets" UI. It is money not yet proven.
-2. **A `confirming` ticket is never swept.** The reserved-expiry sweeper releases `reserved` rows; it must
-   skip `confirming` (they are paid, awaiting the chain).
+2. **A `confirming` ticket is never released as if unpaid.** There is no periodic sweeper (verified
+   2026-07-18), so the guard lives on the RELEASE paths: the payment handler's
+   `OnClaimLostAsync`/`ReleaseAsync` and the user's `ReleaseReservedTickets` endpoint must refuse to
+   release/DELETE a `confirming` row — it is paid, awaiting the chain.
 3. **`total_collected` only ever includes confirmed purchases.** It is credited at confirmation, never at
    broadcast.
 4. **No double-charge, no lost ticket.** Preserve the handler's existing guarantees: the atomic claim
@@ -108,8 +126,10 @@ to confirm (not exhaustive — the audit is the point):
 
 - **Draw eligibility / weight** — `DrawService` (who is entered, points/weight), `LotteryDrawScheduler`,
   the provably-fair participant set. A `confirming` ticket must NOT be a participant.
-- **Reserved-expiry sweeper** — the routine that releases stale `reserved` tickets (find it:
-  `ReleaseReservedTickets*` / a scheduler). Must skip `confirming`.
+- **Reserved-ticket RELEASE paths** (no periodic sweeper exists — verified 2026-07-18): the payment
+  handler's `OnClaimLostAsync` / pre-payment `ReleaseAsync`, and the user-facing `ReleaseReservedTickets`
+  endpoint (`LotteryWriteService.ReleaseReservedTicketsAsync`). None may release or DELETE a `confirming`
+  row.
 - **`TicketPaymentHandler`** — `OnClaimLostAsync` / `ReleaseAsync` release `reserved` rows; must not touch
   `confirming`. The pre-check reads `status` ('active' / 'reserved') — add the `confirming` case.
 - **Counts / displays** — `tickets_sold`, "My Tickets" (`dashboard/page.tsx`, `u/[username]`,
