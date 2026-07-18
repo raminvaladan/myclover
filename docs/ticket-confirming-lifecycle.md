@@ -1,7 +1,8 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
-**Status:** PLANNED. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
-next. A new session should start by running **Phase 0**.
+**Status:** IN PROGRESS. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
+next. **Phase 0 (audit) is COMPLETE — see the "Phase 0 output" checklist at the bottom.** A new session
+should start at **Phase 1** (the inert CHECK-constraint migration).
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -284,3 +285,143 @@ relevant memory. Ramin's full deployed E2E across buy / draw / target-seal / ref
   coin that never left. Add to the Phase 0 audit.
 - **The reconciler is the single writer of `total_collected` for tickets after Phase 5** — same rule
   payouts already follow ("recorded in two steps, never one"). Don't let any other path credit it.
+
+---
+
+## Phase 0 output — audit checklist (completed 2026-07-18)
+
+Read-only audit, grounded against the **live DB** (functions/triggers/constraints/enums) and every
+`.cs`/`.ts`/`.tsx` reader of `lottery_tickets.status`, `total_collected`, and `tickets_sold`. Marker key:
+
+- **✓ already excludes/handles confirming** — no change needed; keep it this way (Phase 2 must not regress it).
+- **⚠ must change** — a phase has to touch this; the phase is named.
+- **📋 note** — product/display decision or low-severity; listed for completeness.
+
+### 0.1 Design requirements the later phases MUST honour (the non-mechanical findings)
+
+These are the ones a blind "add `and status <> 'confirming'`" sweep would MISS. They are why Phase 0 exists.
+
+- **DR1 — the orphaned confirming ticket (Phase 4, CRITICAL).** A ticket is `confirming` for ~1 min. In
+  that window its lottery can **seal** (target hit / time end) or **refund** (target missed) — both freeze/
+  pay out on the confirmed set only, because the seal query filters `status='active'`
+  (`DrawService.cs:86`) and the refund sums `ticket_purchase` txns `status='completed'`
+  (`RefundService.cs:129-136`). So a confirming ticket that resolves **after** its lottery left `active`
+  would, under a naïve reconciler, be `finalize`d into a `sealed`/`drawing`/`completed`/`refunding`/
+  `refunded`/`cancelled` lottery: buyer charged, coin in the lottery wallet, **no draw entry, never
+  refunded.** ⇒ `finalize_confirmed_ticket_purchase` (Phase 3) + the reconciler branch (Phase 4) MUST, on
+  SUCCESS, re-check `lotteries.status`: finalize ONLY if still `active`; otherwise **refund that buyer**
+  (their coin really did move). The revert path is symmetric-safe (nothing moved → delete + release). This
+  is the single most important output of this audit.
+- **DR2 — `tickets_sold` is a stored counter, and revert must decrement it (Phase 3).**
+  `lotteries.tickets_sold` (integer) is NOT derived from a status query: `reserve_lottery_tickets` does
+  `tickets_sold += qty` up front, and `release_lottery_tickets` does `tickets_sold -= n` **only for rows it
+  actually deletes, which it filters to `status='reserved'`.** A reverted confirming purchase is deleted by
+  the NEW `release_reverted_ticket_purchase` (Phase 3) — which therefore **must decrement `tickets_sold`
+  itself**, or a revert permanently inflates the count (false `SOLD_OUT`, wrong target math). Corollary
+  (good news): because the slot is counted from *reserve* and never dips through reserved→confirming→active,
+  **there is no over-sell window** and every sold-out/`max_tickets` calc stays correct with no change.
+- **DR3 — the buyer "🎫 Ticket Purchased" notify won't fire on an UPDATE (Phase 4).** Trigger
+  `trg_notify_on_transaction` is `AFTER INSERT ... WHEN status='completed'`. Phase 3 credits the ticket via
+  a `confirming → completed` **UPDATE**, which the trigger ignores. The reconciler (Phase 4) must send that
+  notification itself, or a new `AFTER UPDATE` notify path must be added. (Payouts already learned this —
+  the reconciler is their single notify point.)
+- **DR4 — trigger `trg_sync_profile_tickets` counts ALL statuses (📋).** It recomputes
+  `profiles.tickets_bought = count(*) of lottery_tickets` for the user on every INSERT/DELETE/UPDATE, with no
+  status filter → a confirming ticket transiently inflates the vanity counter (it already counts `reserved`
+  today). Self-heals on confirm/revert (the delete/update refires it). Low severity; leave as-is unless a
+  product decision says otherwise.
+
+### 0.2 DB functions & triggers (live DB, verified 2026-07-18)
+
+| Object | Status filter today | Marker | Phase |
+| --- | --- | --- | --- |
+| `finalize_lottery_tickets(uuid[],…)` | idempotent on `status='active'`; sets active, credits `total_collected`. Caller: `TicketPaymentHandler.cs:255` | ⚠ | P5 stops calling it; P3 adds the split; P7 drops |
+| `release_lottery_tickets(uuid[])` | DELETE `where status='reserved'`, then `tickets_sold -= deleted`. Callers: `LotteryWriteService.cs:399,527`, `TicketPaymentHandler.cs:414` | ✓ | can't touch a confirming row (invariant #2 holds at DB); P3 adds the revert sibling (see DR2) |
+| `reserve_lottery_tickets(…)` | inserts `status='reserved'`, `tickets_sold += qty`. Caller: `LotteryWriteService.cs:325` | 📋 | establishes tickets_sold semantics (DR2) |
+| singular `finalize/reserve/release_lottery_ticket` | **ZERO callers** (grep-confirmed) | ⚠ | P7 DROP |
+| trigger `trg_sync_profile_tickets` → `sync_profile_tickets()` | none (counts all) | 📋 | DR4 |
+| trigger `trg_notify_on_transaction` → `notify_on_transaction()` | `AFTER INSERT … status='completed'` | ⚠ | DR3 (P4) |
+
+`record_confirming_ticket_purchase` / `finalize_confirmed_ticket_purchase` / `release_reverted_ticket_purchase`
+do not exist yet (P3 creates them). No client (webapp/mobile) calls any ticket RPC directly — all go through
+the .NET API.
+
+### 0.3 Backend — draw / seal / scheduler / refund
+
+| Site | Behaviour | Marker | Phase |
+| --- | --- | --- | --- |
+| `DrawService.cs:82-88` SealAsync participant freeze | `where t.status='active'` → confirming excluded from the frozen line | ✓ | keep (do NOT widen) |
+| `DrawService.cs:162-172` writes `lottery_draw_entries`; reveal/`DrawShowService` read only the frozen entries | post-seal never touches live tickets | ✓ | — |
+| `DrawService.cs:1146-1147` draw-complete "you didn't win" notify list | `select user_id from lottery_tickets where lottery_id=@id` — **no status filter** | ⚠ (minor) | P2/P4 — add `and status='active'` |
+| `LotteryDrawScheduler.cs:47-53,66` seal/refund decision | keyed off `total_collected ≥/< target_amount` | ✓ | total_collected is confirmation-gated after P5 → only confirmed money seals/targets |
+| `RefundService.cs:129-136` RunRefundAsync buyer set | sums `ticket_purchase` txns `status='completed'` → a confirming purchase is excluded, but the lottery flips `refunded` (`:167-169`) | ⚠ CRITICAL | **DR1** (P4) |
+
+### 0.4 Backend — TicketPaymentHandler (Phase 5 flips this)
+
+| Site | Behaviour | Marker | Phase |
+| --- | --- | --- | --- |
+| `TicketPaymentHandler.cs:96-101` pre-check | `active→done`, `!=reserved→skip` | ⚠ | P5 — add the `confirming` case (redelivered job whose tickets are already `confirming` = recorded, leave for reconciler) |
+| `TicketPaymentHandler.cs:137-154` atomic claim | filters `status='reserved'` + lottery active | ✓ | reserved→confirming happens after the claim |
+| `TicketPaymentHandler.cs:255` finalize call | `finalize_lottery_tickets` | ⚠ | P5 → `record_confirming_ticket_purchase` |
+| `TicketPaymentHandler.cs:279-318` side effects | referral (`:281`), creator notify (`:290-293`), +points (`:299-300`), target-seal (`:306-318`) | ⚠ | P4 moves ALL to the reconciler (fire once, at confirmation) |
+| `TicketPaymentHandler.cs:392-395` OnClaimLost release | `status='reserved' and payment_attempted_at is null` | ✓ | — |
+
+### 0.5 Backend — read / display surfaces
+
+| Site | Behaviour | Marker |
+| --- | --- | --- |
+| `LotteryReadService.cs:114` GetTicketStatus (buy-popup poll) | `if status != "active" → {status:"processing"}` — confirming already renders as "processing" | ✓ (P6 may split a distinct sub-state) |
+| `LotteryReadService.cs:82-95` GetMyTickets · `:152-171` creator ticket view | no status filter; dump `to_jsonb(t)` incl. status | 📋 confirming tickets surface → frontend render (P6) |
+| `LotteryWriteService.cs:487` PayReservedTickets | rejects `status!='reserved' \|\| attempted` → refuses to re-pay a confirming ticket | ✓ |
+| `LotteryWriteService.cs:289-291, 592-593` Cancel / AdminCancel | `count(*) from lottery_tickets` no filter → a confirming (or reserved) ticket blocks cancel | 📋 conservative/safe |
+| `FollowService.cs:109-110` · `NotificationService.cs:112` · `DrawService.cs:870` | pass `tickets_sold`/`total_collected` from the row (feed/notify/prize-pool) | 📋 passthrough |
+
+### 0.6 Frontend & mobile (display only — nothing hard-breaks; all Phase 6)
+
+**No frontend reads a ticket's OWN status, and no TS union enumerates ticket status** (`webapp/types/index.ts`
+has no `Ticket` type; `apps/mobile/src/types/index.ts:134-144` `Ticket` has no `status` field). Every
+per-ticket UI state derives from `ticket.lottery.status`, and `tickets_sold`/`total_collected` are pure
+passthrough. So adding `'confirming'` cannot break `tsc`/`next build`. Highest-value render sites to handle it:
+
+- `webapp/app/(dashboard)/dashboard/page.tsx:373` — "My Tickets" fetch reads **directly from Supabase**
+  (`from('lottery_tickets').select(...)`, RLS-governed), with **no status filter** and it does **not select
+  the `status` column**. Confirming tickets appear in the list (`:1274-1314`), are badged by their lottery's
+  status (`:1275,:1282,:1311`), and counted in the live/all totals (`:531-539,:598,:1229`). ⚠ P6 — decide the
+  "Processing" badge + whether to count them.
+- `webapp/components/lottery/BuyTicketModal.tsx:115,122` — the poll lumps `confirming` into generic
+  "processing" (only `'active'`→receipt, `'gone'`→error). ⚠/📋 P6 — this is where a distinct "confirming ~1
+  min" state + hash/explorer link goes.
+- `apps/mobile/src/components/lottery/BuyBar.tsx:44-47,81-92` (+ `hooks/useBuyTicket.ts:16-21`) — shows an
+  instant "You're in!" without awaiting confirmation → a still-`confirming` ticket reads as fully secured. ⚠ P6.
+- Sold-out / remaining-cap math — `webapp/app/(dashboard)/lottery/[id]/page.tsx:999`,
+  `dashboard/page.tsx:1452`, `BuyTicketModal.tsx:51`. ✓ **safe** (per DR2 the slot is counted from reserve).
+- `webapp/components/lottery/TicketReceiptModal.tsx` — has its OWN `status:'success'|'pending'` from tx-hash
+  presence (`:81,:94`), independent of DB ticket status. 📋 already models pending, like withdrawals.
+- If mobile is to show ticket state, add `status` at `apps/mobile/src/types/index.ts:134-144`. 📋 P6.
+- `total_collected` display sites (all 📋 passthrough): webapp `types/index.ts:50`,
+  `lottery/[id]/page.tsx:77,360-361`, `dashboard/page.tsx:43-44,395,787,872,1127,1421`,
+  `u/[username]/page.tsx:45,316`, `components/ui/LotteryCard.tsx:31,137,263,278`,
+  `LotteryFilterBar.tsx:13,45,77`, `app/api/lotteries/route.ts:30`, `app/api/stats/route.ts:47,60`,
+  `lib/admin/{users.ts:238,310, stats.ts:133,172,177,257, lotteries.ts:82,188}`; mobile
+  `types/index.ts:80`, `app/lottery/[id].tsx:191`, `app/(app)/home.tsx:124`, `app/(app)/lotteries.tsx:49`,
+  `components/lottery/LotteryCard.tsx:21,211`.
+- `tickets_sold` display sites (all 📋 passthrough): webapp `types/index.ts:51`,
+  `lottery/[id]/page.tsx:72,394`, `dashboard/page.tsx:43-44,395,787,872,1126,1420`,
+  `u/[username]/page.tsx:44,316`, `app/api/lotteries/route.ts:30`,
+  `lib/admin/{users.ts:225,312, stats.ts:113,135,258, lotteries.ts:56,84, draws.ts:43,53,163,234}`; mobile
+  `types/index.ts:81`, `app/lottery/[id].tsx:185`, `app/(app)/home.tsx:123`, `app/(app)/lotteries.tsx:48`,
+  `components/lottery/LotteryCard.tsx:19,204,258`.
+
+### 0.7 Phase 1 facts re-verified against the live DB (2026-07-18)
+
+- Ticket-status constraint name = **`lottery_tickets_status_check`** =
+  `CHECK (status = ANY (ARRAY['reserved'::text, 'active'::text]))` — `text`, so P1 is a plain DROP + re-ADD
+  with `'confirming'` (no `ALTER TYPE`).
+- `tx_status` enum already = `pending, confirming, completed, failed, refunded` → **no transaction-side
+  migration**.
+- `lottery_status` = `draft, active, drawing, completed, cancelled, refunded, refunding, sealed` — the
+  non-`active` set DR1's reconciler must treat as "refund, don't finalize".
+- Live ticket state: **48 active, 0 reserved, 0 confirming** — clean starting point.
+
+**Phase 0 ship gate: met.** The checklist above is complete and reviewed; Phase 1 (the inert CHECK-constraint
+migration) can start in a new session.
