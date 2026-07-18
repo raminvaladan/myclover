@@ -334,8 +334,13 @@ deployed testnet E2E**: buy a ticket → it shows "processing" → ~1 min later 
 >
 > **Verify:** `dotnet build` green (0/0), **47/47** contract tests. The DB functions this path calls were
 > proven by the Phase 3 rollback probes; the reconciler that finalizes these rows was verified in Phase 4.
-> README updated (ticket purchase is now described as two-step confirmed). **⏳ Ship gate NOT yet met —
-> awaiting Ramin's deployed E2E** (buy → "processing" → ~1 min → active + pool grows + target-seal).
+> README updated (ticket purchase is now described as two-step confirmed).
+>
+> **✅ DEPLOYED to MAINNET 2026-07-18 ~21:00 UTC + verified green** (commit `92b0457`, .NET-only api+worker;
+> rebuilt `-c Debug`, process start > build, UTF-16LE dll markers present + `finalize_lottery_tickets` gone,
+> 0 `tick failed`, `/api/v1/tx-outcome`→401, site 200; rollback `/home/clover/deploy-backup-20260718-205403`).
+> **INERT until the first buy.** ⏳ **Ship gate NOT yet met — awaiting Ramin's deployed E2E** (buy →
+> "processing" → ~1 min later `active` + pool grows + target-seal; force a revert → no charge).
 
 ---
 
