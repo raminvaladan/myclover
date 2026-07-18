@@ -213,6 +213,13 @@ type NativeDepositMonitor struct {
 	// a test can move the clock between two ticks — so the clock has to be reachable from a test or
 	// that bug is untestable by construction.
 	nowMs func() int64
+
+	// headBlock reports the current chain head and whether we actually got an answer. Injectable for the
+	// same reason as nowMs: the finality gate credits a deposit only once its block is buried
+	// cfg.Tron.Confirmations deep, and "how deep is this block?" is a question about the head — which no
+	// canned transactions page can answer. The second return is load-bearing: false means "we could not
+	// read the head", and the caller must then skip the tick rather than assume a depth of zero.
+	headBlock func(context.Context) (int64, bool)
 }
 
 func NewNativeDepositMonitor(blockchain *BlockchainService, logger *zap.Logger) *NativeDepositMonitor {
@@ -221,6 +228,13 @@ func NewNativeDepositMonitor(blockchain *BlockchainService, logger *zap.Logger) 
 		logger:     logger,
 		stopChan:   make(chan struct{}),
 		nowMs:      func() int64 { return time.Now().UnixMilli() },
+		headBlock: func(ctx context.Context) (int64, bool) {
+			b, err := blockchain.GetLatestBlock(ctx)
+			if err != nil || b == nil {
+				return 0, false
+			}
+			return int64(b.Number), true
+		},
 	}
 }
 
@@ -278,13 +292,30 @@ func (s *NativeDepositMonitor) scan(ctx context.Context) {
 		return
 	}
 
+	// The chain head, read ONCE per tick and shared by every address. The finality gate in scanAddress
+	// credits a deposit only when its block is at least cfg.Tron.Confirmations deep — the same
+	// solidification bar GetTransactionOutcome applies to withdrawals and payouts (a TRON block is
+	// irreversible after ~19 SR confirmations, which is what TronScan calls "confirmed"). Crediting
+	// before that is telling the user their coin has arrived while a reorg can still take it back.
+	//
+	// Fail-closed, exactly like the cursor guard above: if we cannot read the head we do not know how
+	// deep anything is, so we skip the tick rather than credit on an unknown (effectively zero) depth. A
+	// skipped tick costs 15 seconds; a deposit credited before it finalized can cost the whole amount.
+	confirmations := int64(s.blockchain.cfg.Tron.Confirmations)
+	head, ok := s.headBlock(ctx)
+	if !ok {
+		s.logger.Error("deposit scan: cannot read chain head — skipping tick (finality undecidable)",
+			zap.String("network", network))
+		return
+	}
+
 	seedFloor := s.nowMs() - depositInitialLookback.Milliseconds()
 	for _, addr := range addresses {
 		cursor, seeded := cursors[addr]
 		if !seeded {
 			cursor = seedFloor
 		}
-		next, scanned := s.scanAddress(ctx, addr, network, cursor)
+		next, scanned := s.scanAddress(ctx, addr, network, cursor, head, confirmations)
 		if !scanned {
 			// #15: the scan did not happen, so nothing was learned and the cursor stays exactly
 			// where it was. This address is retried on the next tick instead of being skipped for
@@ -327,7 +358,12 @@ func (s *NativeDepositMonitor) scan(ctx context.Context) {
 // instead of the oldest, which is the part a cursor is about to step over. And the cursor is capped
 // below the oldest transfer this pass could not account for, so a later success cannot carry it over
 // an earlier failure and bury it.
-func (s *NativeDepositMonitor) scanAddress(ctx context.Context, addr, network string, cursor int64) (int64, bool) {
+//
+// "Accounted for" now includes a finality test: a transfer whose block is shallower than
+// `confirmations` deep (measured against `head`) is real but still reversible, so it is treated
+// exactly like one we could not credit — the cursor is held below it and it is re-examined next tick,
+// once the chain has buried it deep enough to be irreversible. `head` is read once per tick by scan().
+func (s *NativeDepositMonitor) scanAddress(ctx context.Context, addr, network string, cursor, head, confirmations int64) (int64, bool) {
 	page, err := s.blockchain.GetTRXTransfersSince(ctx, addr, cursor)
 	if err != nil {
 		s.logger.Warn("deposit scan failed — cursor held, window will be retried",
@@ -347,6 +383,22 @@ func (s *NativeDepositMonitor) scanAddress(ctx context.Context, addr, network st
 	oldestUnaccounted := int64(math.MaxInt64)
 	for _, tx := range page.Transfers {
 		if tx.Type != "in" || tx.AmountSun <= 0 {
+			continue
+		}
+		// ── finality gate ──
+		// Credit only once this transfer's block is buried at least `confirmations` deep. Until then it
+		// is real but reversible, so it is NOT accounted for: fall through to the same cursor-hold the
+		// error paths use, and re-examine it next tick. Two edge cases fail the safe way on purpose — a
+		// row the node placed in no block (BlockNumber <= 0) and a head we happen to have read as older
+		// than the transfer (negative depth) are both "not deep enough", not "credit it anyway".
+		//
+		// Oldest-first ordering makes this also pin the cursor correctly: every transfer after a
+		// too-shallow one is shallower still, so holding below the first one we reject holds below all of
+		// them, and the newest end of the page is exactly what a later, deeper tick will return again.
+		if tx.BlockNumber <= 0 || head-tx.BlockNumber < confirmations {
+			if tx.BlockTime < oldestUnaccounted {
+				oldestUnaccounted = tx.BlockTime
+			}
 			continue
 		}
 		// The chain's verdict, when it gave one. Only an explicit non-SUCCESS is skipped: demanding

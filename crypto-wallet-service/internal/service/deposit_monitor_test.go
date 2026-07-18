@@ -324,6 +324,12 @@ func newHarness(t *testing.T, txs []tgTx, httpStatus int, cursors *fakeCursorSto
 	cfg := &config.Config{}
 	cfg.Tron.RPCURL = srv.URL
 	cfg.Tron.Network = "nile"
+	// The finality gate runs at production depth. newHarness then seeds a head far above every fixture's
+	// block number (see deepHead), so by default every fixture transfer is buried deep enough to credit
+	// and behaves as it did before the gate existed — the cursor/dedup/clock tests below are about OTHER
+	// properties and must not have to reason about depth. The gate's own behaviour is exercised only by
+	// the tests that replace headBlock with a head close to a transfer's own block number.
+	cfg.Tron.Confirmations = 19
 
 	walletRepo := &fakeDepositWalletRepo{
 		addrs: []string{addr},
@@ -335,7 +341,23 @@ func newHarness(t *testing.T, txs []tgTx, httpStatus int, cursors *fakeCursorSto
 	mon := NewNativeDepositMonitor(NewBlockchainService(cfg, logger.NewTestLogger()), logger.NewTestLogger()).
 		WithRepositories(walletRepo, txRepo).
 		WithCursorStore(cursors)
+	mon.headBlock = deepHead(txs)
 	return &harness{mon: mon, txRepo: txRepo, cursors: cursors, addr: addr}
+}
+
+// deepHead returns a headBlock stand-in whose height is comfortably past every transfer in the fixture,
+// so the finality gate admits them all — the test equivalent of "the chain has long since buried these
+// blocks". Tests that exercise the gate itself replace it with a head close to a transfer's own block
+// number, so a transfer can be made shallow (held) or deep (credited) on demand.
+func deepHead(txs []tgTx) func(context.Context) (int64, bool) {
+	var maxBN int64
+	for _, tx := range txs {
+		if tx.blockNumber > maxBN {
+			maxBN = tx.blockNumber
+		}
+	}
+	head := maxBN + 1000
+	return func(context.Context) (int64, bool) { return head, true }
 }
 
 func newDepositTxRepo() *fakeDepositTxRepo {
@@ -714,6 +736,96 @@ func TestScan_ContractRet(t *testing.T) {
 	}
 }
 
+// ─── the finality gate: credit only what the chain has made irreversible ──────
+
+// The risk this closes (Ramin's mainnet finding): a native deposit was booked 'completed' the instant
+// it appeared in a block — one confirmation — so the platform told a user their coin had arrived while a
+// reorg could still take it back. A TRON block is irreversible only once it is buried ~19 SR
+// confirmations deep (what TronScan calls "confirmed"), the same bar withdrawals and payouts already
+// wait for. Below it a transfer is real but reversible, so it is held — not credited — and re-examined
+// next tick.
+//
+// Here the deposit sits in block 100. First tick: the head is only 5 blocks on, far short of 19, so
+// nothing is credited and the cursor is held below it. Second tick: the chain has reached 19 deep, and
+// the very same transfer is now credited. One transfer, two verdicts, decided purely by depth.
+func TestScan_ShallowDepositIsHeldThenCreditedOnceBuried(t *testing.T) {
+	cursors := newCursorStore(map[string]int64{})
+	txRepo := newDepositTxRepo()
+	h := newHarness(t, []tgTx{
+		{hash: "fresh", blockTime: 6_000, rawTime: 6_000, amountSun: 5_000_000, contractRet: "SUCCESS", blockNumber: 100},
+	}, http.StatusOK, cursors, txRepo)
+	h.cursors.seed(h.addr, 1_000)
+
+	// 5 confirmations — not yet irreversible.
+	h.mon.headBlock = func(context.Context) (int64, bool) { return 105, true }
+	h.mon.scan(context.Background())
+
+	if got := h.txRepo.createdHashes(); len(got) != 0 {
+		t.Fatalf("credited a deposit only 5 blocks deep: %v — the finality gate is open", got)
+	}
+	if got, _ := h.cursors.savedFor(h.addr); got >= 6_000 {
+		t.Fatalf("cursor = %d, at or past a deposit that is not yet irreversible — it will never be re-examined", got)
+	}
+
+	// 19 confirmations — irreversible. The same transfer must now be credited.
+	h.mon.headBlock = func(context.Context) (int64, bool) { return 119, true }
+	h.mon.scan(context.Background())
+
+	if got := h.txRepo.createdHashes(); len(got) != 1 || got[0] != "fresh" {
+		t.Fatalf("deposit not credited once buried 19 deep: %v", got)
+	}
+}
+
+// The confirmations bar is only as good as the head we measure against, so a head we could not read is
+// fail-closed: we do not credit on an unknown (effectively zero) depth, we skip the whole tick and try
+// again. Same rule as an unreadable cursor store — a 15-second wait beats a credit that never finalizes.
+func TestScan_UnreadableChainHeadSkipsTheTick(t *testing.T) {
+	cursors := newCursorStore(map[string]int64{})
+	txRepo := newDepositTxRepo()
+	h := newHarness(t, []tgTx{
+		{hash: "waiting", blockTime: 6_000, rawTime: 6_000, amountSun: 5_000_000, contractRet: "SUCCESS", blockNumber: 100},
+	}, http.StatusOK, cursors, txRepo)
+	h.cursors.seed(h.addr, 1_000)
+	h.mon.headBlock = func(context.Context) (int64, bool) { return 0, false } // chain unreachable
+
+	h.mon.scan(context.Background())
+
+	if got := h.txRepo.createdHashes(); len(got) != 0 {
+		t.Fatalf("credited %v with the chain head unknown — depth was assumed, not measured", got)
+	}
+	if n := h.cursors.wrote(h.addr); n != 0 {
+		t.Fatalf("cursor written %d time(s) on a tick that never learned the head", n)
+	}
+}
+
+// Depth is per-transfer and the page is oldest-first, so one pass can legitimately credit a deep
+// transfer and hold a fresher one behind it. The cursor must then land BETWEEN them: past the one that
+// finalized, below the one that has not — or the fresh deposit is buried and never credited. Here
+// 'buried' (block 100) is deep against a head of 210 and 'fresh' (block 200) is only 10 confirmations in.
+func TestScan_CreditsBuriedDepositButHoldsTheFreshOne(t *testing.T) {
+	cursors := newCursorStore(map[string]int64{})
+	txRepo := newDepositTxRepo()
+	h := newHarness(t, []tgTx{
+		{hash: "buried", blockTime: 7_000, rawTime: 7_000, amountSun: 3_000_000, contractRet: "SUCCESS", blockNumber: 100},
+		{hash: "fresh", blockTime: 9_000, rawTime: 9_000, amountSun: 4_000_000, contractRet: "SUCCESS", blockNumber: 200},
+	}, http.StatusOK, cursors, txRepo)
+	h.cursors.seed(h.addr, 1_000)
+	h.mon.headBlock = func(context.Context) (int64, bool) { return 210, true } // buried: 110 deep; fresh: 10 deep
+
+	h.mon.scan(context.Background())
+
+	if got := h.txRepo.createdHashes(); len(got) != 1 || got[0] != "buried" {
+		t.Fatalf("want only [buried] credited (fresh is not final yet), got %v", got)
+	}
+	got, ok := h.cursors.savedFor(h.addr)
+	if !ok || got < 7_000 {
+		t.Fatalf("cursor = %d (saved=%v), want it past the credited 'buried' deposit (>=7000)", got, ok)
+	}
+	if got >= 9_000 {
+		t.Fatalf("cursor = %d, at or past the not-yet-final 'fresh' deposit — it will never be re-examined", got)
+	}
+}
+
 // ─── boundaries ───────────────────────────────────────────────────────────────
 
 // Two transfers can share a block time, and block times are coarse. A transaction sitting exactly on
@@ -757,6 +869,7 @@ func TestScan_IgnoresOutgoing(t *testing.T) {
 	mon := NewNativeDepositMonitor(NewBlockchainService(cfg, logger.NewTestLogger()), logger.NewTestLogger()).
 		WithRepositories(walletRepo, txRepo).
 		WithCursorStore(cursors)
+	mon.headBlock = func(context.Context) (int64, bool) { return 1_000_000, true } // head far past these blocks — gate admits them
 	cursors.seed(addr, 1_000)
 
 	mon.scan(context.Background())
@@ -854,6 +967,7 @@ func TestScan_PageOfNonDepositsStillAdvancesTheCursor(t *testing.T) {
 	mon := NewNativeDepositMonitor(NewBlockchainService(cfg, logger.NewTestLogger()), logger.NewTestLogger()).
 		WithRepositories(walletRepo, txRepo).
 		WithCursorStore(cursors)
+	mon.headBlock = func(context.Context) (int64, bool) { return 1_000_000, true } // head far past these blocks — gate admits them
 	cursors.seed(addr, 500)
 
 	mon.scan(context.Background())
@@ -904,6 +1018,7 @@ func TestScan_WalletLookupErrorHoldsTheCursor(t *testing.T) {
 	mon := NewNativeDepositMonitor(NewBlockchainService(cfg, logger.NewTestLogger()), logger.NewTestLogger()).
 		WithRepositories(walletRepo, txRepo).
 		WithCursorStore(cursors)
+	mon.headBlock = func(context.Context) (int64, bool) { return 1_000_000, true } // head far past these blocks — gate admits them
 	cursors.seed(addr, 1_000)
 
 	mon.scan(context.Background())

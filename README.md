@@ -179,6 +179,14 @@ The window is measured by **block time** — when the network accepted the trans
 timestamp inside the transaction, which is a number the sender chooses and nothing on the chain checks.
 A depositor whose device clock is wrong still gets their coin.
 
+And a deposit is credited only once the chain has made it **irreversible** — buried roughly the same 19
+confirmations a prize payout waits for. An incoming transfer that is merely sitting in a block, which a
+short reorg could still undo, is real but not yet settled, so it is held and re‑examined each pass until
+the network has buried it deep enough. Crediting on sight is precisely how a platform ends up having told
+a user their coin arrived when the transfer that carried it never finally landed. If the node cannot even
+tell us the current chain height, the scan fails closed and waits — an unknown depth is never treated as
+a deep one.
+
 **A withdrawal cannot be signed twice against the same balance.** Coin leaves only after the request has
 *won the right to send it*: one statement locks the account, re‑reads its admin controls, subtracts every
 withdrawal already signed for but not yet visible on the chain, and writes the ledger row — before the
@@ -190,9 +198,13 @@ lapses on the chain's own terms: a TRON transfer expires if it is not mined with
 which it is either already deducted or can never happen, and holding it back any longer would only strand
 the owner's money.
 
-And when a transfer's outcome is genuinely unknown — the wallet service signed it but the reply was lost —
-you are told it is **pending**, not that it failed. Money that may be in flight is never described as money
-that stayed put, because the natural response to "failed" is to try again.
+And a withdrawal is recorded the same **two‑step** way as a payout: broadcasting it is *sending*, not
+*sent*. The hash is stored and the ledger row stays **pending** until the very reconciler that finalizes
+prizes has confirmed the transfer ~19 blocks deep — only then is it marked done, or, if it reverted,
+marked failed and its reservation freed. So you are never told a withdrawal succeeded before the chain
+made it irreversible. The genuinely‑unknown case — the wallet service signed the transfer but the reply
+was lost — is just one more reason a row sits pending rather than failed: money that may be in flight is
+never described as money that stayed put, because the natural response to "failed" is to try again.
 
 **The signer will not sign a transaction it cannot read.** A transfer is assembled with the help of a
 blockchain node, and the easy mistake is to let that node describe its own work: it hands back a

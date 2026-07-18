@@ -284,34 +284,34 @@ export async function POST(req: NextRequest) {
 
   const transfer = await transferRes.json()
 
-  // Booked on the broadcast — unchanged from before this fix, and NOT the platform-wide convention:
-  // the PAYOUT paths deliberately do the opposite (DrawService inserts 'confirming' with a null
-  // confirmed_at and only the reconciler stamps 'completed' — "a payout is recorded in TWO steps,
-  // never one"). This matches the ticket-purchase and refund paths instead, which book on the
-  // broadcast. Giving withdrawals a real confirming→reconciled lifecycle is a separate phase AND a
-  // product decision (the receipt would say Pending for ~a minute on the happy path).
+  // Confirming-aware — the PAYOUT convention, now applied here too: record the hash and LEAVE the row
+  // 'pending'. The Go wallet service's PendingTXChecker selects status='pending' rows that carry a hash,
+  // asks the chain for the outcome, and only then stamps 'completed' + confirmed_at once the transfer is
+  // buried cfg.Tron.Confirmations (19) deep — or 'failed' if it reverted. So the user is told
+  // "confirming", not "sent", until the chain has actually made the transfer irreversible.
   //
-  // It does NOT reopen #11: the reservation is released by TIME, not by this status — see the
-  // migration's header. What it does leave is a reverted withdrawal stuck at 'completed' with a
-  // balance_after that never happened, because ListPending only revisits 'pending'. Pre-existing,
-  // unchanged here, and recorded in the phase doc rather than quietly inherited.
-  const settleErr = await settle({
-    status: 'completed',
-    tx_hash: transfer.tx_hash,
-    confirmed_at: new Date().toISOString(),
-  })
+  // This closes two things at once: telling the user a withdrawal succeeded before finality, AND the
+  // latent bug the old book-on-broadcast note admitted — a reverted withdrawal stranded at 'completed'
+  // with a balance_after that never happened. A revert now lands the row at 'failed', which frees the
+  // reservation (in_flight excludes 'failed') so the coin the user still holds becomes available again.
+  // It does NOT reopen #11: the reservation is released by TIME (the 180s settle window), and the ~57s
+  // confirmation resolves comfortably inside it.
+  //
+  // Only the hash is written here — never the status — because 'pending' is already the row's state from
+  // claim_withdrawal, and the reconciler owns every transition out of it.
+  const settleErr = await settle({ tx_hash: transfer.tx_hash })
   if (settleErr) {
-    // The coin HAS moved and the ledger does not say so. This is the one settle failure that cannot be
-    // shrugged off: the row keeps a NULL tx_hash, and a hashless row is precisely what the wallet
-    // service's reconciler skips — so nothing downstream will ever notice it. The hash is in this
-    // response and in the alert, and only a human can reunite them.
-    console.error('withdraw: TRANSFER SENT BUT LEDGER NOT UPDATED', claimId, transfer.tx_hash, settleErr)
+    // The coin HAS moved and the ledger has no hash for it. This is the one settle failure that cannot
+    // be shrugged off: the row stays 'pending' with a NULL tx_hash, and a hashless pending row is
+    // exactly what the reconciler skips — so nothing downstream will ever finalize it. The hash is in
+    // this response and in the alert, and only a human can reunite them.
+    console.error('withdraw: TRANSFER SENT BUT HASH NOT RECORDED', claimId, transfer.tx_hash, settleErr)
     await supabaseAdmin.from('admin_alerts').insert({
       level: 'crit',
       category: 'withdrawal',
       source: 'webapp',
       title: '⛔ Withdrawal sent but not recorded',
-      detail: `${amount} ${symbol} left ${wallet.deposit_address} for ${to_address} as tx ${transfer.tx_hash}, but the ledger row (${claimId}) could not be updated (${settleErr}). It is still 'pending' with no hash, so nothing will reconcile it automatically. Attach the hash to that row by hand.`,
+      detail: `${amount} ${symbol} left ${wallet.deposit_address} for ${to_address} as tx ${transfer.tx_hash}, but the hash could not be written to the ledger row (${claimId}) (${settleErr}). It is still 'pending' with no hash, so the reconciler cannot pick it up. Attach the hash to that row by hand.`,
       dedup_key: `withdrawal_unrecorded_${claimId}`,
       data: { claim_id: claimId, user_id: user.id, tx_hash: transfer.tx_hash, amount_smallest: amountSmallest, to_address, network: net.dbValue },
     })
@@ -348,16 +348,22 @@ export async function POST(req: NextRequest) {
   }
 
   // ── Notification ──
+  // "Submitted", not "Sent": the transfer is broadcast but not yet confirmed. The reconciler finalizes
+  // the row ~a minute from now; this is the immediate acknowledgement, and the transactions list shows
+  // the final status (Completed / Failed) once it settles.
   void supabaseAdmin.from('notifications').insert({
     user_id: user.id,
     type: 'withdrawal',
-    title: '↑ Withdrawal Sent',
-    body: `${amount.toFixed(2)} ${symbol} sent to ${to_address.slice(0, 8)}...${to_address.slice(-6)}`,
+    title: '↑ Withdrawal Submitted',
+    body: `${amount.toFixed(2)} ${symbol} to ${to_address.slice(0, 8)}...${to_address.slice(-6)} — confirming on-chain`,
     data: { asset: symbol, amount, to_address, tx_hash: transfer.tx_hash },
   })
 
   return NextResponse.json({
-    success: true,
+    // Not 'success': the transfer is broadcast and confirming, not settled. The receipt shows a Pending
+    // state with the hash + explorer link; the row finalizes (completed/failed) via the reconciler.
+    pending: true,
+    note: `Your ${symbol} is on its way — confirming on-chain, usually about a minute.`,
     tx_hash: transfer.tx_hash,
     asset: symbol,
     amount,

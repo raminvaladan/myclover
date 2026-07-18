@@ -115,6 +115,11 @@ export default function WithdrawModal({
       // answered. Calling that 'failed' would tell the user nothing moved when it may well have, and
       // invite them to withdraw again. It is held and a human is already looking at it.
       else if (res.status === 202) onResult({ ...base, status: 'pending', reason: data.error || null, txHash: data.tx_hash ?? undefined, networkCode: data.network })
+      // 200 + pending = the normal happy path: the broadcast succeeded and the transfer is confirming
+      // on-chain (~a minute). It is NOT settled yet, so the receipt shows Pending with a friendly note,
+      // the hash and the explorer link — never a premature "Successful". The transactions list flips to
+      // Completed (or Failed) once the wallet service's reconciler resolves it against the chain.
+      else if (data.pending) onResult({ ...base, status: 'pending', reason: data.note || null, txHash: data.tx_hash, feeTrx: data.fee_trx ?? null, networkCode: data.network })
       else onResult({ ...base, status: 'success', txHash: data.tx_hash, feeTrx: data.fee_trx ?? null, networkCode: data.network })
     } catch (e) {
       onResult({ ...base, status: 'failed', reason: (e as Error).message || 'Network error' })

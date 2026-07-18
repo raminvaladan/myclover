@@ -461,7 +461,20 @@ func (r *TransactionRepository) GetByWalletID(ctx context.Context, walletID stri
 
 // UpdateStatus updates the status of a transaction.
 func (r *TransactionRepository) UpdateStatus(ctx context.Context, id, status string) error {
-	const q = `UPDATE transactions SET status=$1, updated_at=$2 WHERE id=$3`
+	// A transaction reaching 'completed' is confirmed on-chain at THIS moment, so stamp confirmed_at in
+	// the same write — the payout reconciler (DrawService) already does exactly this, and the ledger's
+	// settlement time should not depend on which path finalized the row. The CASE is deliberately
+	// conservative: it only fills confirmed_at when completing AND it is still null, so re-running the
+	// update is idempotent and a 'failed' (reverted) row keeps its null — a transfer that never moved
+	// never confirmed, and null is the truthful value. This is the write that finalizes a withdrawal
+	// held 'pending' for its confirmation window (checkPending), which used to be booked 'completed' at
+	// broadcast by the webapp.
+	const q = `
+		UPDATE transactions
+		SET status = $1,
+		    confirmed_at = CASE WHEN $1 = 'completed' AND confirmed_at IS NULL THEN now() ELSE confirmed_at END,
+		    updated_at = $2
+		WHERE id = $3`
 	_, err := r.db.ExecContext(ctx, q, status, time.Now().UTC(), id)
 	if err != nil {
 		return fmt.Errorf("update transaction status: %w", err)
