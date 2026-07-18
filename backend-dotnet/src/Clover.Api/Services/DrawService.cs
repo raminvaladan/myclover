@@ -1143,8 +1143,12 @@ public sealed class DrawService(
             new { id = lotteryId }, cancellationToken: ct));
 
         // ── notify non-winning participants (best-effort bulk) ──
+        // Only ACTIVE (confirmed) tickets are real participants: a 'reserved' ticket was never paid, and a
+        // 'confirming' one (ticket confirming-lifecycle) is a purchase still settling on-chain — neither is
+        // owed a "you didn't win" notice, and the winners were themselves drawn from the frozen active line.
+        // `distinct` because a multi-ticket buyer holds several rows and must be told once, not once per ticket.
         var allTicketUsers = (await conn.QueryAsync<Guid>(new CommandDefinition(
-            "select user_id from lottery_tickets where lottery_id = @id::uuid", new { id = lotteryId }, cancellationToken: ct)))
+            "select distinct user_id from lottery_tickets where lottery_id = @id::uuid and status = 'active'", new { id = lotteryId }, cancellationToken: ct)))
             .Select(u => u.ToString()).ToList();
         var nonWinners = allTicketUsers.Where(uid => !winnerUserIds.Contains(uid)).ToList();
         await notifications.InsertLotteryClosedBulkAsync(nonWinners, lottery.Title, lotteryId, ct);

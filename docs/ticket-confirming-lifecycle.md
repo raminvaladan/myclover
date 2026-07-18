@@ -1,10 +1,9 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
 **Status:** IN PROGRESS. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
-next. **Phase 0 (audit) COMPLETE** — see the "Phase 0 output" checklist at the bottom. **Phase 1 (inert
-CHECK-constraint migration) COMPLETE + applied to the live DB 2026-07-18**
-(`supabase/migrations/20260718170000_add_confirming_to_ticket_status_check.sql`). A new session should start
-at **Phase 2** (exclude `'confirming'` everywhere — still inert; apply the Phase 0 checklist).
+next. **Phases 0 (audit), 1 (inert CHECK migration — applied to the live DB), and 2 (exclude `'confirming'`
+everywhere — one notify-query fix; the rest was already safe) COMPLETE 2026-07-18.** A new session should
+start at **Phase 3** (create the three DB functions of the finalize split, inert — no callers yet).
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -179,6 +178,24 @@ draw/weight query and is not swept. Unit-test the changed .cs/.ts paths. Full `d
 `tsc --noEmit` green.
 
 **Ship gate:** deployed; a manually-planted confirming row (then removed) proves invisibility.
+
+> ✅ **DONE 2026-07-18** (committed; deploy is a no-op, see below). The Phase 0 audit found the codebase
+> already excludes `confirming` almost everywhere by construction — the draw freezes on `status='active'`
+> (`DrawService.cs:86`), and every release path (`release_lottery_tickets`, `OnClaimLostAsync`,
+> `ReleaseReservedTicketsAsync`) DELETEs only `status='reserved'`. The `tickets_sold` count family
+> legitimately includes `confirming` (a held slot, counted from reserve — DR2), so it is deliberately left.
+> **The one real gap fixed:** the draw-complete "you didn't win" notify (`DrawService.cs:1146`) selected
+> ticket users with **no status filter** → it is now `select distinct user_id … and status = 'active'`
+> (excludes `confirming` *and* lingering `reserved` non-participants, and dedupes a multi-ticket buyer to a
+> single notice — a latent duplicate-notification fix).
+>
+> **Verify:** rolled-back live-DB probe planting a `confirming` ticket on a real lottery →
+> `in_active_query=0` (invisible to the active/draw/notify query, invariant #1), `survives_release=t`
+> (the reserved-only release path did not delete it, invariant #2). `dotnet build` green (Core/Api/Worker,
+> 0/0); **47/47** contract tests pass. No Go/TS changed, so `go test`/`tsc` are unaffected. Because nothing
+> writes `confirming` until Phase 5, the only *observable* change today is that a losing multi-ticket buyer
+> now gets one close-notification instead of N — a fix, not a regression. Frontend "processing" rendering
+> stays **Phase 6** (holistic).
 
 ---
 
