@@ -17,7 +17,8 @@ import { coverThumb } from '@/lib/image-url'
 const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to text)
 const LOTTIE_TIME = '/lottie/lottery_time.json'   // time-based → clock/hourglass
 const LOTTIE_TARGET = '/lottie/target.json'       // target-based → bullseye
-const LOTTIE_CLOSED = '/lottie/closed.json'
+// Closed cards render a STATIC mark (ClosedGlyph below), never a Lottie — a browse grid full of closed
+// lotteries would otherwise pay one lottie-web load + SVG animation per card for no motion benefit.
 
 export interface LotteryCardProps {
   id: string
@@ -115,6 +116,23 @@ function Sep() {
   return <span className="font-bold pb-3" style={{ fontSize: 13, color: 'var(--gold)' }}>:</span>
 }
 
+/**
+ * Static "closed" mark — the closed-state stand-in for the live countdown's Lottie. Inline SVG padlock:
+ * no lottie-web load, no per-frame SVG animation, so a grid full of closed cards stays cheap. Neutral
+ * (muted) so it reads right for every terminal state (completed / cancelled / refunded / sealed / …).
+ */
+function ClosedGlyph() {
+  return (
+    <svg width={40} height={40} viewBox="0 0 24 24" fill="none" aria-hidden style={{ flexShrink: 0 }}>
+      <rect x="4.75" y="10.5" width="14.5" height="9.75" rx="2.4"
+        fill="var(--bg-input)" stroke="var(--text-secondary)" strokeWidth="1.5" />
+      <path d="M8 10.5V7.9a4 4 0 0 1 8 0v2.6" fill="none"
+        stroke="var(--text-secondary)" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M12 14.2v2.4" stroke="var(--text-secondary)" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export default function LotteryCard(props: LotteryCardProps) {
   const {
     title, description, status, type, ticketPrice, ticketsSold,
@@ -124,17 +142,23 @@ export default function LotteryCard(props: LotteryCardProps) {
   const t = useTranslations('lotteryCard')
   const tStatus = useTranslations('status')
   const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
 
   const target = endsAt ? new Date(endsAt).getTime() : 0
   const parts = diffToParts(target, now)
-  // Not open for buying → render "closed" (grayscale cover, closed lottie, no live countdown). Covers the
-  // draw-in-progress states too: `sealed` (target hit, entries frozen, draw pending) and `drawing`.
+  // Not open for buying → render "closed" (grayscale cover, static closed mark, no live countdown). Covers
+  // the draw-in-progress states too: `sealed` (target hit, entries frozen, draw pending) and `drawing`.
   const isClosed = status === 'completed' || status === 'closed' || status === 'cancelled'
     || status === 'sealed' || status === 'drawing' || status === 'refunding' || status === 'refunded' || parts.ended
+
+  // Only a live, still-counting card needs the per-second re-render. Once closed — a terminal status OR the
+  // countdown reaching zero — no countdown is shown, so a setInterval + full re-render every second is pure
+  // waste; the browse grid previously ran one ticker PER card regardless of state. When `isClosed` flips
+  // true (a live card's timer ends) the effect re-runs and clears the interval, so ticking stops on its own.
+  useEffect(() => {
+    if (isClosed) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [isClosed])
   const isTimeBased = type === 'time_based'
   const isTargetBased = type === 'target_based'
   const targetPct = isTargetBased && targetAmount ? Math.min(100, Math.round((totalCollected / targetAmount) * 100)) : 0
@@ -216,11 +240,15 @@ export default function LotteryCard(props: LotteryCardProps) {
             border: '1px solid var(--border)',
             boxShadow: '0 6px 20px rgba(28,63,42,0.12)',
           }}>
-          <LottieIcon
-            src={isClosed ? LOTTIE_CLOSED : isTimeBased ? LOTTIE_TIME : LOTTIE_TARGET}
-            style={{ width: isClosed ? 42 : 46, height: isClosed ? 42 : 46, flexShrink: 0 }}
-            loop={!isClosed}
-          />
+          {isClosed ? (
+            <ClosedGlyph />
+          ) : (
+            <LottieIcon
+              src={isTimeBased ? LOTTIE_TIME : LOTTIE_TARGET}
+              style={{ width: 46, height: 46, flexShrink: 0 }}
+              loop
+            />
+          )}
           {isClosed ? (
             <div className="flex-1">
               <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('thisLotteryIs')}</p>
