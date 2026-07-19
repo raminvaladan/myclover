@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
+import { coverThumb } from '@/lib/image-url'
 
 /**
  * MY CLOVER — premium lottery card.
@@ -166,10 +167,15 @@ export default function LotteryCard(props: LotteryCardProps) {
       {/* ── Cover ── */}
       <div className="relative" style={{ height: 168 }}>
         {coverImage ? (
+          // Serve a resized/edge-cached thumbnail, not the raw 1–5 MB upload: at 168px tall a full-res
+          // cover is ~35× larger than needed and its main-thread decode is what janks the browse grid.
+          // `loading="lazy"` + `decoding="async"` keep off-screen covers off the critical path.
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={coverImage}
+            src={coverThumb(coverImage, { width: 800, quality: 65 }) ?? coverImage}
             alt={title}
+            loading="lazy"
+            decoding="async"
             style={{
               width: '100%', height: '100%', objectFit: 'cover', display: 'block',
               filter: isClosed ? 'grayscale(0.55) brightness(0.92)' : 'none',
