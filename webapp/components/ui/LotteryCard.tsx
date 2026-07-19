@@ -172,7 +172,7 @@ export default function LotteryCard(props: LotteryCardProps) {
           // `loading="lazy"` + `decoding="async"` keep off-screen covers off the critical path.
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={coverThumb(coverImage, { width: 800, quality: 65 }) ?? coverImage}
+            src={coverThumb(coverImage, { size: 1000, quality: 65 }) ?? coverImage}
             alt={title}
             loading="lazy"
             decoding="async"
