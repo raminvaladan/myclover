@@ -25,6 +25,9 @@ import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
 
+// Browse grid reveals cards in batches of this size (infinite scroll) rather than mounting all at once.
+const BROWSE_BATCH = 9
+
 interface UserProfile { username: string; email: string; referral_code: string; role: string; points: number; total_referrals: number; display_name: string | null; bio: string | null; avatar_url: string | null; username_changed_at: string | null; created_at: string; followers_count: number; following_count: number; creator_verified_at: string | null }
 interface Wallet { deposit_address: string; network: string }
 // Per-chain balance: the settlement stablecoin(s) + the native gas coin on one network.
@@ -536,6 +539,27 @@ export default function DashboardPage() {
   const isCreator = profile?.role === 'creator' || profile?.role === 'admin'
   const filteredActive = filterLotteries(activeLotteries, lotteryFilters)
   const filteredMine = filterLotteries(myLotteries, manageFilters)
+
+  // ── browse grid: progressive reveal (infinite scroll) ──
+  // The data is already in memory (fetched from /api/lotteries), so this is purely a RENDER-cost cap:
+  // a large public grid no longer mounts up to 60 heavy cards on first paint — it starts with one batch
+  // and reveals the next as a sentinel below the grid nears the viewport. Cheap, and it converges.
+  const [browseVisible, setBrowseVisible] = useState(BROWSE_BATCH)
+  const browseSentinel = useRef<HTMLDivElement | null>(null)
+  // Any filter/search change re-slices from the top so the user isn't left deep in a stale list.
+  useEffect(() => { setBrowseVisible(BROWSE_BATCH) }, [lotteryFilters])
+  useEffect(() => {
+    const el = browseSentinel.current
+    if (!el) return
+    // No IntersectionObserver (ancient browser) → reveal everything rather than trap the user at one batch.
+    if (typeof IntersectionObserver === 'undefined') { setBrowseVisible(filteredActive.length); return }
+    const io = new IntersectionObserver(
+      (entries) => { if (entries[0].isIntersecting) setBrowseVisible((v) => v + BROWSE_BATCH) },
+      { rootMargin: '600px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [browseVisible, filteredActive.length])
 
   // ── ticket summary derived state ──
   const isLive = (s?: string) => s === 'active' || s === 'drawing'
@@ -1126,26 +1150,32 @@ export default function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-                {filteredActive.map(l => (
-                  <LotteryCard
-                    key={l.id}
-                    id={l.id}
-                    title={l.title}
-                    description={l.description}
-                    status={l.status}
-                    type={l.type}
-                    ticketPrice={l.ticket_price}
-                    ticketsSold={l.tickets_sold}
-                    totalCollected={l.total_collected}
-                    targetAmount={l.target_amount}
-                    endsAt={l.ends_at}
-                    coverImage={l.cover_image}
-                    onClick={() => router.push(`/lottery/${l.id}`)}
-                    footer={buyFooter(l)}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                  {filteredActive.slice(0, browseVisible).map(l => (
+                    <LotteryCard
+                      key={l.id}
+                      id={l.id}
+                      title={l.title}
+                      description={l.description}
+                      status={l.status}
+                      type={l.type}
+                      ticketPrice={l.ticket_price}
+                      ticketsSold={l.tickets_sold}
+                      totalCollected={l.total_collected}
+                      targetAmount={l.target_amount}
+                      endsAt={l.ends_at}
+                      coverImage={l.cover_image}
+                      onClick={() => router.push(`/lottery/${l.id}`)}
+                      footer={buyFooter(l)}
+                    />
+                  ))}
+                </div>
+                {/* reveal-more sentinel — observed by the IntersectionObserver above */}
+                {browseVisible < filteredActive.length && (
+                  <div ref={browseSentinel} aria-hidden style={{ height: 1 }} />
+                )}
+              </>
             )}
           </div>
         )}
