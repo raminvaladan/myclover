@@ -331,12 +331,22 @@ export default function DashboardPage() {
     if (!authUserId) return
     const supabase = createClient()
     const ch2 = supabase.channel('txs')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions', filter: `user_id=eq.${authUserId}` }, p => {
+      // event:'*' — INSERT for a new tx, and crucially UPDATE for a status flip. A withdrawal (or deposit)
+      // is created 'pending' and the reconciler later flips it pending → completed/failed; without the
+      // UPDATE branch the "realtime" feed showed the new row but never its resolution, so a settled
+      // withdrawal read as 'pending' forever until a full reload. (Needs REPLICA IDENTITY FULL on
+      // transactions for the user_id filter to match on UPDATE — see the 20260719140000 migration.)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions', filter: `user_id=eq.${authUserId}` }, p => {
+        if (p.eventType === 'UPDATE') {
+          const row = p.new as Transaction
+          setTransactions(prev => prev.map(t => (t.id === row.id ? { ...t, ...row } : t)))
+          return
+        }
+        // INSERT — a new tx (deposit / prize / purchase / withdrawal). Prepend it, then pull a FRESH
+        // on-chain balance immediately (bypassing the cache) so a user waiting for e.g. a deposit to land
+        // never sees a stale number. Refresh every chain wallet's balance (cheap — one per network) + the
+        // TRON on-chain feed (native deposits).
         setTransactions(prev => [p.new as Transaction, ...prev].slice(0, 50))
-        // A new tx (deposit / prize / purchase / withdrawal) changes the balance — pull a
-        // FRESH on-chain balance immediately (bypassing the cache) so a user waiting for
-        // e.g. a deposit to land never sees a stale number. Refresh every chain wallet's
-        // balance (cheap — one per network) + the TRON on-chain feed (native deposits).
         const ws = walletsRef.current
         if (ws.length) {
           loadBalances(ws, chainsRef.current, tokensRef.current, true)
