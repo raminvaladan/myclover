@@ -8,7 +8,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 
 | Phase | What | Owner | Status |
 |---|---|---|---|
-| 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | 🔄 |
+| 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | ✅ |
 | 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ⬜ |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ⬜ |
 | 3 | Public `/browse` + full crawl graph | Claude | ⬜ |
@@ -67,8 +67,16 @@ Goal: crawlers are *allowed* in, duplicate hosts are gone, and we own the measur
   - ⚠️ API note: on Free, `PATCH /zones/{id}/bot_management` returns `10405 Method not allowed for
     this authentication scheme` — use **PUT**. The "two dashboard toggles" mental model was wrong;
     one API field does it. zone `d014f3c3f71a1cd035ace814bda7cd8c`, account `14bfc44838beaeb7c95d9ce4d7fe97c6`.
-- ✅ **GSC**: `myclover.win` Domain property added + verified (keep the DNS TXT record permanently).
-- ⬜ **Bing**: "Import from GSC" — Ramin. ⬜ **Analytics**: decide Plausible/umami (wire in Phase 4).
+- ✅ **GSC**: `myclover.win` Domain property verified (keep the DNS TXT record permanently). URL
+  Inspection of `/` shows **"URL is on Google" + "Page is indexed"**, Crawl allowed / Page fetch
+  Successful / Indexing allowed = Yes, and robots.txt reads **"No robots.txt file"** (confirms the
+  unblock from Google's side). Note: the homepage was already indexed — the CF block only ever hit
+  AI bots, never Googlebot. The URL-inspection "Sitemaps: Temporary processing error" is just the
+  missing sitemap (ships Phase 1), not a fault.
+- ✅ **Bing**: imported from GSC (verified, dashboard live). Bing has native **IndexNow** — reuse in Phase 4.
+- ⬜ **Analytics**: the only open Phase-0 item — decide Plausible/umami; no work now, wired in Phase 4.
+
+**Phase 0 acceptance: MET.** All three live checks pass (robots unblocked, www→apex 301, GSC+Bing verified).
 
 ---
 
