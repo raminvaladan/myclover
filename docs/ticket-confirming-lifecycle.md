@@ -4,9 +4,10 @@
 2026-07-19 — a real purchase went `confirming` → `active` in ~69 s, pool credited). **Phase 6** (frontend
 "processing" UI + a read-only status-poll tweak) and **Phase 7** (dropped 4 dead ticket fns, refund-of-
 confirming verified safe, stale comments/docs refreshed) both CODE-COMPLETE 2026-07-19. The purchase shows
-"processing" ~1 min before it is active + counts toward the pool. **The one remaining item is Ramin's full
-deployed E2E** (buy / draw / target-seal / refund-of-a-confirming-ticket) — the last line per the
-final-testing policy.
+"processing" ~1 min before it is active + counts toward the pool. **Phases 6+7 DEPLOYED to mainnet 2026-07-19
+~10:27 UTC** (api+web, `21ee0b1`, wallet untouched; backup `/home/clover/deploy-backup-20260719-102321`;
+verified green). **The one remaining item is Ramin's full deployed E2E** (buy / draw / target-seal /
+refund-of-a-confirming-ticket) — the last line per the final-testing policy.
 - **Phase 6** — ✅ **DONE (code)**, see the block under Phase 6. Two webapp surfaces render a ticket's own
   state (`BuyTicketModal` + dashboard "My Tickets"); `lottery/[id]`/`u/[username]` are aggregate-only. The
   **mobile buy bar was intentionally left** (it's USDT-era stale — flagged for Ramin separately).
