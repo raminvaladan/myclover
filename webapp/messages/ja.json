@@ -147,7 +147,8 @@
     "completed": "完了",
     "cancelled": "キャンセル済み",
     "draft": "下書き",
-    "closed": "終了"
+    "closed": "終了",
+    "sealed": "確定済み"
   },
   "tx": {
     "deposit": "入金",

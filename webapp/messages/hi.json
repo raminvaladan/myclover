@@ -147,7 +147,8 @@
     "completed": "पूर्ण",
     "cancelled": "रद्द",
     "draft": "ड्राफ़्ट",
-    "closed": "बंद"
+    "closed": "बंद",
+    "sealed": "सील"
   },
   "tx": {
     "deposit": "जमा",

@@ -147,7 +147,8 @@
     "completed": "Finalizată",
     "cancelled": "Anulată",
     "draft": "Ciornă",
-    "closed": "Închisă"
+    "closed": "Închisă",
+    "sealed": "Sigilată"
   },
   "tx": {
     "deposit": "Depunere",

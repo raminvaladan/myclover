@@ -147,7 +147,8 @@
     "completed": "Completed",
     "cancelled": "Cancelled",
     "draft": "Draft",
-    "closed": "Closed"
+    "closed": "Closed",
+    "sealed": "Sealed"
   },
   "tx": {
     "deposit": "Deposit",

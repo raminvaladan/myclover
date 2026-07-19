@@ -147,7 +147,8 @@
     "completed": "Completata",
     "cancelled": "Annullata",
     "draft": "Bozza",
-    "closed": "Chiusa"
+    "closed": "Chiusa",
+    "sealed": "Sigillata"
   },
   "tx": {
     "deposit": "Deposito",

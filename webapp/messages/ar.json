@@ -147,7 +147,8 @@
     "completed": "مكتمل",
     "cancelled": "ملغى",
     "draft": "مسودة",
-    "closed": "مغلق"
+    "closed": "مغلق",
+    "sealed": "مقفلة"
   },
   "tx": {
     "deposit": "إيداع",

@@ -147,7 +147,8 @@
     "completed": "Abgeschlossen",
     "cancelled": "Storniert",
     "draft": "Entwurf",
-    "closed": "Geschlossen"
+    "closed": "Geschlossen",
+    "sealed": "Versiegelt"
   },
   "tx": {
     "deposit": "Einzahlung",

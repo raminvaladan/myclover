@@ -147,7 +147,8 @@
     "completed": "הושלם",
     "cancelled": "בוטל",
     "draft": "טיוטה",
-    "closed": "סגור"
+    "closed": "סגור",
+    "sealed": "נעולה"
   },
   "tx": {
     "deposit": "הפקדה",

@@ -37,7 +37,6 @@ export const emptyFilters: LotteryFilterState = {
 
 const toNative = (sun: number) => (sun ? sun / 1_000_000 : 0)
 const num = (s: string) => (s.trim() === '' ? null : Number(s))
-const CLOSED_STATUSES = ['completed', 'cancelled', 'refunded']
 
 export interface FilterableLottery {
   title: string
@@ -67,7 +66,10 @@ export function filterLotteries<T extends FilterableLottery>(list: T[], f: Lotte
     if (cq && !(l.creator_username ?? '').toLowerCase().includes(cq)) return false
     if (f.status !== 'all' && l.status) {
       const isActive = l.status === 'active'
-      const isClosed = CLOSED_STATUSES.includes(l.status)
+      // "Closed" = anything not open for buying and not a private draft — state the RULE, don't enumerate
+      // the statuses. The old completed/cancelled/refunded list went stale and dropped sealed / refunding /
+      // drawing from the "Closed" bucket; this bucket now covers every current + future non-active status.
+      const isClosed = !isActive && l.status !== 'draft'
       if (f.status === 'active' && !isActive) return false
       if (f.status === 'closed' && !isClosed) return false
     }

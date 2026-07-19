@@ -223,7 +223,7 @@ export default function DashboardPage() {
   // the lottery whose shared 3-step buy popup (<BuyTicketModal>) is open — Browse/Overview cards now use
   // the SAME reserve → pay → on-chain-receipt flow as the lottery detail page (no more one-shot confirm).
   const [buyModal, setBuyModal] = useState<ActiveLottery | null>(null)
-  const [lotteryFilters, setLotteryFilters] = useState<LotteryFilterState>({ ...emptyFilters, status: 'active' })
+  const [lotteryFilters, setLotteryFilters] = useState<LotteryFilterState>(emptyFilters) // default: All statuses
   const [manageFilters, setManageFilters] = useState<LotteryFilterState>(emptyFilters)
   // lottery ids the current user already holds a ticket for → hides the Buy button on cards
   const [ownedLotteryIds, setOwnedLotteryIds] = useState<Set<string>>(new Set())

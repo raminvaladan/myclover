@@ -147,7 +147,8 @@
     "completed": "완료됨",
     "cancelled": "취소됨",
     "draft": "초안",
-    "closed": "마감됨"
+    "closed": "마감됨",
+    "sealed": "확정됨"
   },
   "tx": {
     "deposit": "입금",

@@ -147,7 +147,8 @@
     "completed": "تکمیل شده",
     "cancelled": "لغو شده",
     "draft": "پیش‌نویس",
-    "closed": "بسته"
+    "closed": "بسته",
+    "sealed": "قفل‌شده"
   },
   "tx": {
     "deposit": "واریز",

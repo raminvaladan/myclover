@@ -147,7 +147,8 @@
     "completed": "Terminée",
     "cancelled": "Annulée",
     "draft": "Brouillon",
-    "closed": "Fermée"
+    "closed": "Fermée",
+    "sealed": "Scellée"
   },
   "tx": {
     "deposit": "Dépôt",

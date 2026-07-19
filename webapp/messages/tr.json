@@ -147,7 +147,8 @@
     "completed": "Tamamlandı",
     "cancelled": "İptal edildi",
     "draft": "Taslak",
-    "closed": "Kapandı"
+    "closed": "Kapandı",
+    "sealed": "Mühürlendi"
   },
   "tx": {
     "deposit": "Para yatırma",
