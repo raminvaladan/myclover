@@ -7,7 +7,13 @@ import { walletInternalKey } from '@/lib/internal-key'
 
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 const MIN_WITHDRAWAL = 1
-const FEE_BUFFER_NATIVE = 2 // keep this much native aside for the transfer's own on-chain fee
+// The transfer pays its own on-chain fee out of the same balance, so we hold a little aside — but only the
+// REAL fee for THIS destination (asked of the chain via estimate-fee: 0 / ~0.27 / ~1.1 TRX for free
+// bandwidth / a bandwidth burn / creating a brand-new recipient), plus a small margin for bandwidth that
+// may be spent between the quote and the send. A flat 2 TRX used to strand most of a small balance —
+// a user with 2.83 could withdraw only 0.83. If the chain can't be asked, fall back to a safe ceiling.
+const FEE_MARGIN_NATIVE = 0.5
+const FEE_FALLBACK_NATIVE = 1.5
 
 // Bound the call to the signer. Both reasons matter, but the second is load-bearing:
 //   * an unbounded fetch on the money path can hang a request — and its reservation — indefinitely;
@@ -111,6 +117,26 @@ export async function POST(req: NextRequest) {
   const amountSmallest = Math.round(amount * scale)
   const chainBalanceSmallest = Math.round(nativeBefore * scale)
 
+  // ── the fee reserve: the REAL per-destination network fee, not a flat guess ──
+  // estimate-fee asks the chain what THIS transfer costs from THIS wallet to THIS address (free bandwidth
+  // → 0, a burn → ~0.27, a brand-new recipient → ~1.1 TRX). Reserving exactly that + a margin is what lets
+  // the user empty their wallet instead of leaving 2 TRX behind. Fail SAFE: if we can't get a quote, keep
+  // the conservative fallback — never under-reserve, or the transfer could fail for want of its own fee.
+  let feeBufferNative = FEE_FALLBACK_NATIVE
+  try {
+    const feeRes = await fetch(
+      `${WALLET_SERVICE}/api/v1/transfer/estimate-fee?from=${encodeURIComponent(wallet.deposit_address)}&to=${encodeURIComponent(to_address)}&network=${encodeURIComponent(net.dbValue)}`,
+      { headers: { 'X-Internal-Key': walletInternalKey(), 'X-User-ID': user.id }, signal: AbortSignal.timeout(8000) }
+    )
+    if (feeRes.ok) {
+      const est = await feeRes.json()
+      const feeSun = Number(est?.fee_sun)
+      // Cap at the old flat reserve so a pathological quote can never reserve MORE than before (which would
+      // block withdrawals) — the real quote (≤ ~1.1) is always well under this.
+      if (isFinite(feeSun) && feeSun >= 0) feeBufferNative = Math.min(feeSun / scale + FEE_MARGIN_NATIVE, 2)
+    }
+  } catch { /* estimate unavailable — keep the conservative fallback */ }
+
   // ── the claim: win the right to sign, before signing ──
   const { data: claimRows, error: claimErr } = await supabaseAdmin.rpc('claim_withdrawal', {
     p_user_id: user.id,
@@ -122,7 +148,7 @@ export async function POST(req: NextRequest) {
     p_note: `Withdrawal to ${to_address.slice(0, 10)}...${to_address.slice(-6)}`,
     p_amount: amountSmallest,
     p_chain_balance: chainBalanceSmallest,
-    p_fee_buffer: Math.round(FEE_BUFFER_NATIVE * scale),
+    p_fee_buffer: Math.round(feeBufferNative * scale),
   })
 
   const claim = (claimRows as ClaimRow[] | null)?.[0]
@@ -159,9 +185,9 @@ export async function POST(req: NextRequest) {
     if (inFlightUnits > 0)
       error = `Insufficient available ${symbol} — ${inFlightUnits.toFixed(2)} ${symbol} from a recent withdrawal is still settling on-chain. You can withdraw up to ${availableUnits.toFixed(2)} ${symbol} now, or try again in a few minutes.`
     else if (frozenUnits > 0)
-      error = `Insufficient available ${symbol} — ${frozenUnits.toFixed(2)} ${symbol} is frozen. You can withdraw up to ${availableUnits.toFixed(2)} ${symbol} (keep ~${FEE_BUFFER_NATIVE} ${symbol} for the network fee).`
+      error = `Insufficient available ${symbol} — ${frozenUnits.toFixed(2)} ${symbol} is frozen. You can withdraw up to ${availableUnits.toFixed(2)} ${symbol} (keep ~${feeBufferNative.toFixed(2)} ${symbol} for the network fee).`
     else
-      error = `Insufficient ${symbol}. Keep ~${FEE_BUFFER_NATIVE} ${symbol} for the network fee — you have ${nativeBefore.toFixed(2)}`
+      error = `Insufficient ${symbol}. Keep ~${feeBufferNative.toFixed(2)} ${symbol} for the network fee — you have ${nativeBefore.toFixed(2)}`
     return NextResponse.json({ error }, { status: 400 })
   }
 

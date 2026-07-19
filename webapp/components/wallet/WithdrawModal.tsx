@@ -1,13 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReceiptData } from './ReceiptModal'
 import { isValidAddress, type AddressFormat } from '@/lib/chains'
 
 type Step = 'details' | 'review'
 const STEPS: Step[] = ['details', 'review']
 const STEP_LABEL: Record<Step, string> = { details: 'Details', review: 'Review' }
-const FEE_BUFFER = 2 // native kept aside for the transfer's own on-chain fee
+const FEE_MARGIN = 0.5 // headroom above the quoted fee for bandwidth spent between the quote and the send
 
 /**
  * The ceiling, shown only when the chain cannot be asked.
@@ -54,7 +54,12 @@ export default function WithdrawModal({
   const [fee, setFee] = useState<FeeEstimate | null>(null)
   const [feeLoading, setFeeLoading] = useState(false)
 
-  const spendable = Math.max(0, nativeBalance - FEE_BUFFER)
+  // Reserve the REAL fee for the entered destination (0 / ~0.27 / ~1.1 TRX) plus a small margin, so the
+  // user can withdraw almost their whole balance instead of a flat 2 TRX being stranded. Until a valid
+  // address is entered (fee unknown) fall back to the ceiling. Kept in lockstep with the backend reserve
+  // in app/api/withdraw — if the UI let you enter more than the claim allows, the claim would reject it.
+  const feeReserve = fee ? fee.fee_sun / 1e6 + FEE_MARGIN : FEE_CEILING
+  const spendable = Math.max(0, nativeBalance - feeReserve)
   const stepIndex = STEPS.indexOf(step)
 
   // Asked once, when the review step opens — not on every keystroke. Each call costs an upstream round
@@ -71,11 +76,19 @@ export default function WithdrawModal({
     }
   }
 
+  // Quote the fee as soon as a valid destination is entered (debounced — each call hits the signer), so
+  // "Available" and Max reflect the real reserve, not a flat guess. This drives spendable above.
+  useEffect(() => {
+    const addr = to.trim()
+    if (!isValidAddress(addressFormat, addr) || addr === walletAddress) { setFee(null); return }
+    const id = setTimeout(() => { void loadFee(addr) }, 500)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to, addressFormat, walletAddress])
+
   const next = () => {
     setErr('')
-    const nextStep = STEPS[Math.min(stepIndex + 1, STEPS.length - 1)]
-    if (nextStep === 'review') void loadFee(to.trim())
-    setStep(nextStep)
+    setStep(STEPS[Math.min(stepIndex + 1, STEPS.length - 1)])
   }
   const back = () => { setErr(''); setStep(STEPS[Math.max(stepIndex - 1, 0)]) }
 
@@ -189,7 +202,7 @@ export default function WithdrawModal({
                     className="px-4 py-3 rounded-xl text-xs flex-shrink-0 font-medium"
                     style={{ background: 'rgba(46,107,80,0.08)', border: '1px solid rgba(46,107,80,0.2)', color: 'var(--accent)', cursor: 'pointer' }}>Max</button>
                 </div>
-                <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>Available: {fmt(spendable)} {nativeSymbol} <span style={{ opacity: 0.7 }}>(~{FEE_BUFFER} {nativeSymbol} kept for the network fee)</span></p>
+                <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>Available: {fmt(spendable)} {nativeSymbol} <span style={{ opacity: 0.7 }}>(~{fmt(feeReserve)} {nativeSymbol} kept for the network fee)</span></p>
               </div>
             </div>
           )}
