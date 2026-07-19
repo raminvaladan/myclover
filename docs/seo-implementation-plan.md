@@ -9,7 +9,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | Phase | What | Owner | Status |
 |---|---|---|---|
 | 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | ✅ |
-| 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | 🔄 |
+| 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ✅ |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ⬜ |
 | 3 | Public `/browse` + full crawl graph | Claude | ⬜ |
 | 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ⬜ |
@@ -118,8 +118,12 @@ static + 11 lotteries + 6 verify + 1 creator — matches the DB exactly); `/open
 canonical resolves to `/terms` (confirms the root `'./'` is per-path, not inherited-to-home);
 `/login`+`/register` = `noindex, follow`. Notes: `sitemap.ts` is `force-dynamic` (build never calls
 the DB) with a try/catch fallback to the static URLs; `runtime` can't be re-exported in
-`twitter-image.tsx` (Turbopack errors) — declared inline. ⏳ **Awaiting deploy** — the ✅ gate is the
-live curls on myclover.win. Committed + pushed.
+`twitter-image.tsx` (Turbopack errors) — declared inline. ✅ **DEPLOYED to production 2026-07-19**
+(web-only, `git archive HEAD -- webapp`, `next build` on box, rolling `pm2 reload clover-web`;
+rollback `deploy-backup-20260719-194053`). Live on myclover.win: `/robots.txt` carries the `Sitemap:`
+line (replaced the old 404), `/sitemap.xml` = 22 URLs with real lottery ids, `/opengraph-image` 200
+`image/png`, `/` head has canonical+og+twitter, `/terms` self-canonical, `/login` noindex. **Phase 1
+= ✅ (deployed + live-verified).** Next: submit `sitemap.xml` in GSC + Bing.
 
 ---
 
