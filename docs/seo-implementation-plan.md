@@ -123,7 +123,11 @@ the DB) with a try/catch fallback to the static URLs; `runtime` can't be re-expo
 rollback `deploy-backup-20260719-194053`). Live on myclover.win: `/robots.txt` carries the `Sitemap:`
 line (replaced the old 404), `/sitemap.xml` = 22 URLs with real lottery ids, `/opengraph-image` 200
 `image/png`, `/` head has canonical+og+twitter, `/terms` self-canonical, `/login` noindex. **Phase 1
-= ✅ (deployed + live-verified).** Next: submit `sitemap.xml` in GSC + Bing.
+= ✅ (deployed + live-verified).** Sitemap submitted 2026-07-19: **Bing ✅** (Success, 22 URLs —
+Bing followed the www→apex 301); **GSC** apex URL (`https://myclover.win/sitemap.xml`) submitted,
+pending Google's first fetch. "Couldn't fetch" here is the delayed-first-read state, NOT a failure:
+Googlebot-UA gets **200** + valid `application/xml` + ~1.5 s + no `noindex` — re-check GSC next day.
+(First GSC/Bing attempt used the `www.` host, which 301s → resubmit as apex fixed it.)
 
 ---
 
@@ -151,6 +155,34 @@ prize/pool, creator) so crawlers get real HTML, then hydrates the client part be
 **Acceptance (live):** `curl https://myclover.win/lottery/<real-id>` contains the lottery title in
 HTML ≥2× (title tag + h1) with unique og:image; `/lottery/garbage` and `/u/nonexistent` → HTTP
 **404**; Telegram/X link-preview debugger shows the cover card.
+
+**Findings (2026-07-19 exploration — START HERE next session, no re-exploring needed):**
+- All three pages are `'use client'` today. Recipe per page: add a **server** `page.tsx` (exports
+  `generateMetadata` + default async component that fetches the snapshot, calls `notFound()` when
+  missing, renders the SSR above-the-fold block, then renders the existing UI as a child); move the
+  current file's body into a sibling `*Client.tsx` (`'use client'`) and import it.
+  - **`/lottery/[id]`** → `webapp/app/(dashboard)/lottery/[id]/page.tsx` (~1014 lines, client). Data
+    today: `GET /api/lottery-detail?id=` (public snapshot, includes `winners`); client-only extras
+    `/api/lottery-wallet` + `/api/check-ticket`. `Lottery` shape: title, description, cover_image,
+    status, total_collected, winner_count, winners_config[], creator{username,display_name,avatar_url},
+    network, drawn_at, ends_at, type, ticket_price…
+  - **`/u/[username]`** → `webapp/app/(dashboard)/u/[username]/page.tsx` (~391 lines, client). Data:
+    `followApi.getProfile(username)` → `PublicProfile` (display_name, username, bio, avatar_url,
+    followers_count, lotteries_hosted, hosted_lotteries[]). Already has a soft-404 UI that returns
+    **200** — Phase 2 turns that into a real `notFound()`.
+  - **`/verify/[id]`** → `webapp/app/verify/[id]/page.tsx` (client, **TOP-LEVEL — no dashboard
+    chrome**). Data: `GET /api/lottery/${id}/verify` → `{ verifiable, status }`. Verifiable ⇔ the
+    draw is public; the `/verify` base page keys on `status='completed'` (= row has `drawn_at`).
+- Chrome: `/lottery` + `/u` live under `(dashboard)/layout.tsx` = `<Sidebar/> <Header/> {children}
+  <MobileNav/>` — renders fine for anonymous visitors today, keep it. `/verify/[id]` has none.
+- **SSR data source**: query Supabase directly server-side with the service-role client (same pattern
+  as `app/sitemap.ts` and `app/api/lotteries/route.ts`), rule **`status <> 'draft'`**. Reuse
+  `lib/site.ts` `SITE_URL` for canonical/OG. Per-page OG image = the lottery `cover_image` (a Supabase
+  public URL — scrapers fetch it directly, CSP irrelevant); profile OG = avatar or brand fallback.
+  `/api/lottery-detail` is a proxy to the .NET API — prefer a direct Supabase read for the SSR snapshot
+  to avoid an internal HTTP hop and to keep the RLS rule explicit.
+- Deploy = web-only (same recipe as Phase 1, see `production-server-launch`): `git archive HEAD --
+  webapp | tar -x`, `chown -R clover .next`, `next build`, rolling `pm2 reload clover-web`.
 
 ---
 
