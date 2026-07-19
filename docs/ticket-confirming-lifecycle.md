@@ -1,18 +1,22 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
-**Status:** IN PROGRESS. Phases 0–7 below. **Phases 0–5 COMPLETE + DEPLOYED to mainnet (Phase 5's E2E PASSED
-2026-07-19 — a real purchase went `confirming` → `active` in ~69 s, pool credited). Phase 6 CODE COMPLETE
-2026-07-19 (frontend "processing" UI + a read-only status-poll tweak); awaiting deploy + Ramin's E2E.** The
-purchase now shows "processing" ~1 min before it is active + counts toward the pool.
-**A new session should do:**
-- **Phase 6** — ✅ **DONE (code)**, see the block under Phase 6 below. Two webapp surfaces render a ticket's
-  own state (`BuyTicketModal` + dashboard "My Tickets"); `lottery/[id]`/`u/[username]` are aggregate-only. The
+**Status:** ✅ **CODE-COMPLETE (Phases 0–7).** Phases 0–5 COMPLETE + DEPLOYED to mainnet (Phase 5's E2E PASSED
+2026-07-19 — a real purchase went `confirming` → `active` in ~69 s, pool credited). **Phase 6** (frontend
+"processing" UI + a read-only status-poll tweak) and **Phase 7** (dropped 4 dead ticket fns, refund-of-
+confirming verified safe, stale comments/docs refreshed) both CODE-COMPLETE 2026-07-19. The purchase shows
+"processing" ~1 min before it is active + counts toward the pool. **The one remaining item is Ramin's full
+deployed E2E** (buy / draw / target-seal / refund-of-a-confirming-ticket) — the last line per the
+final-testing policy.
+- **Phase 6** — ✅ **DONE (code)**, see the block under Phase 6. Two webapp surfaces render a ticket's own
+  state (`BuyTicketModal` + dashboard "My Tickets"); `lottery/[id]`/`u/[username]` are aggregate-only. The
   **mobile buy bar was intentionally left** (it's USDT-era stale — flagged for Ramin separately).
-- **Phase 7** — cleanup/docs/final E2E: retire `finalize_lottery_tickets` if now callerless (grep first —
-  `CreatorPlan`/`CreatorInvite` handlers may still book on broadcast), retire the singular `*_lottery_ticket`
-  DB functions, refund-of-a-confirming-ticket check, README/memory refresh.
+- **Phase 7** — ✅ **DONE (code)**, see the block under Phase 7. Migration
+  `20260719120000_drop_dead_ticket_finalize_functions.sql` applied; `finalize_lottery_tickets` + the singular
+  legacy trio dropped (proven callerless); `RefundService` confirmed safe for confirming tickets;
+  `CreatorPlan`/`CreatorInvite` handlers left as-is (still book on broadcast — out of scope, no bug).
 - **The dust flag** — `docs/onchain-dust-display-flag.md`: filter address-poisoning dust from the lottery
   wallet's on-chain transparency card (low severity, no money/draw impact; independent of the confirming flow).
+  Still open — a separate task.
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -405,6 +409,37 @@ as-is, since those are also internal platform payments). Update `.lotto_context.
 relevant memory. Ramin's full deployed E2E across buy / draw / target-seal / refund-of-a-confirming-ticket.
 
 **Ship gate:** committed; README tells the truth; memory updated; Ramin's E2E green.
+
+> ✅ **DONE 2026-07-19** — migration `20260719120000_drop_dead_ticket_finalize_functions.sql` applied to the
+> live DB + committed.
+> - **Dropped 4 now-dead functions**, each proven callerless first: `finalize_lottery_tickets(uuid[],…)` (the
+>   old one-shot finalize — Phase 5 replaced its only caller with `record_confirming_ticket_purchase`) and the
+>   pre-batch singular legacy `finalize_lottery_ticket` / `release_lottery_ticket` / `reserve_lottery_ticket`.
+>   **Proof of zero callers:** a grep of `.cs/.ts/.tsx/.go` found only two *comments* naming
+>   `finalize_lottery_tickets` (both updated to the current fn), and a live-DB scan of every `pg_proc` body
+>   (`prosrc ~ '<name>\('`) returned **empty** — nothing in the DB calls any of the four. Post-drop the live DB
+>   holds exactly the 5 expected: the confirming trio (`record_confirming` / `finalize_confirmed` /
+>   `release_reverted`) + the still-used **plural** `reserve_lottery_tickets` / `release_lottery_tickets`.
+>   Advisors unchanged.
+> - **Refund-of-a-confirming-ticket — checked, safe by construction, no code change.** `RefundService`
+>   (`RunRefundAsync`, `RefundService.cs:129-136`) builds the buyer set from `transactions` where
+>   `type='ticket_purchase' AND status='completed'`. A `confirming` purchase's tx is `status='confirming'`, so
+>   it is **excluded** — a refund never returns coin that may not have landed. The orphan case (a confirming
+>   ticket that resolves *after* its lottery flips to `refunding`/`refunded`) is already owned by
+>   `finalize_confirmed_ticket_purchase`'s **DR1** guard (finalizes only if the lottery is still `active`, else
+>   the Phase-4 reconciler raises a crit alert + holds for a manual refund). So the coin is caught, never
+>   double-refunded, never refunded-when-unmoved.
+> - **Stale comments fixed** — `TicketPaymentHandler.cs` had two comments still naming `finalize_lottery_tickets`
+>   (the atomic-claim idempotency + lock-order reasoning); both now name `record_confirming_ticket_purchase`,
+>   which carries the identical properties (idempotent via `transaction_id`, `… order by id for update`).
+> - **`CreatorPlanPaymentHandler` / `CreatorInvitePaymentHandler` deliberately left as-is** — they still book
+>   on broadcast (internal platform transfers, same argument as tickets). Out of scope; the same confirming
+>   treatment could be applied later if Ramin wants consistency, but there is no correctness bug today.
+> - **Verify (self):** `dotnet build` Api **0/0**; live-DB post-drop inventory correct (5 fns, 4 gone);
+>   advisors clean. **The remaining ship-gate item is Ramin's full deployed E2E** (buy / draw / target-seal /
+>   refund-of-a-confirming-ticket) — the last line per the final-testing policy.
+>
+> **The confirming-ticket lifecycle (Phases 0–7) is now code-complete.**
 
 ---
 

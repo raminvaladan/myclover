@@ -113,9 +113,10 @@ public sealed class TicketPaymentHandler(
         // FIRST, before any slow work. This one statement replaces a SELECT-then-UPDATE that a
         // double-clicked Pay walked straight through: two jobs both read `payment_attempted_at is null`,
         // both passed, both transferred, and the buyer paid twice. The second charge then vanished —
-        // finalize_lottery_tickets is idempotent, so it returned the first job's transaction and never
-        // wrote a ledger row for the second, leaving that coin in the lottery wallet with nothing pointing
-        // at it. The jobs really do run together: QueueConsumer dispatches up to 4 fire-and-forget.
+        // record_confirming_ticket_purchase is idempotent (returns the existing tx when the batch already
+        // carries a transaction_id), so it returned the first job's transaction and never wrote a ledger row
+        // for the second, leaving that coin in the lottery wallet with nothing pointing at it. The jobs
+        // really do run together: QueueConsumer dispatches up to 4 fire-and-forget.
         //
         // It must come before the oracle and balance calls, not after, and that ordering IS the safety
         // property — not a micro-optimisation. `ReleaseAsync` DELETES reserved rows with no owner check, so
@@ -128,7 +129,8 @@ public sealed class TicketPaymentHandler(
         // `FOR UPDATE` is what makes it a decision rather than a guess: a second job blocks on the locked
         // rows, then re-evaluates the predicate against the committed row (READ COMMITTED EvalPlanQual) —
         // sees the marker set, matches nothing, claims nothing. Ordering by id matches
-        // finalize_lottery_tickets' lock order, so the two can never deadlock each other.
+        // record_confirming_ticket_purchase's `... order by id for update` lock order, so the two can never
+        // deadlock each other.
         //
         // The lottery-status check rides along (#13): the old gate only ever read lottery_tickets, so a
         // payment could settle into a lottery already refunded (buyer's coin stranded, never refunded) or
