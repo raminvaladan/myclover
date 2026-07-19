@@ -1,13 +1,17 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
-**Status:** IN PROGRESS. Phases 0–7 below. Execute **one phase per session**, ship + verify each before the
-next. **Phases 0–4 COMPLETE + inert (2026-07-18); Phase 5 CODE COMPLETE (2026-07-19) — the behaviour flip
-is live in code and being deployed for Ramin's E2E (the ship gate).** With Phase 5, `TicketPaymentHandler`
-records a purchase `confirming` and the Phase-4 reconciler finalizes it on 19-conf, so a ticket shows
-"processing" for ~1 min before it is active + counts toward the pool. A new session should start at
-**Phase 6** (the frontend "processing" ticket state) once Ramin's Phase-5 E2E passes — Phase 6 is the
-holistic UI treatment (`dashboard/page.tsx:373` fetch, the "My Tickets" badges, `BuyTicketModal` poll, the
-mobile buy bar).
+**Status:** IN PROGRESS. Phases 0–7 below. **Phases 0–5 COMPLETE + DEPLOYED to mainnet; Phase 5's E2E PASSED
+2026-07-19 (the behaviour flip is live and proven — a real purchase went `confirming` → `active` in ~69 s,
+pool credited).** The purchase now shows "processing" ~1 min before it is active + counts toward the pool.
+**A new session should do, together:**
+- **Phase 6** — the frontend "processing" ticket state (holistic UI): `dashboard/page.tsx:373` fetch (select
+  + render `confirming`), the "My Tickets" badges/counts, `BuyTicketModal` poll, the mobile buy bar. Nothing
+  hard-breaks (no ticket-status TS union exists) — see the Phase-0 checklist §0.6.
+- **Phase 7** — cleanup/docs/final E2E: retire `finalize_lottery_tickets` if now callerless (grep first —
+  `CreatorPlan`/`CreatorInvite` handlers may still book on broadcast), retire the singular `*_lottery_ticket`
+  DB functions, refund-of-a-confirming-ticket check, README/memory refresh.
+- **The dust flag** — `docs/onchain-dust-display-flag.md`: filter address-poisoning dust from the lottery
+  wallet's on-chain transparency card (low severity, no money/draw impact; independent of the confirming flow).
 
 **Owner split:** Claude implements + self-verifies (unit tests, live-DB rollback probes, adversarial
 review of its own diff). Ramin runs the **deployed** E2E — never a per-phase gate, only after a batch is
@@ -339,8 +343,14 @@ deployed testnet E2E**: buy a ticket → it shows "processing" → ~1 min later 
 > **✅ DEPLOYED to MAINNET 2026-07-18 ~21:00 UTC + verified green** (commit `92b0457`, .NET-only api+worker;
 > rebuilt `-c Debug`, process start > build, UTF-16LE dll markers present + `finalize_lottery_tickets` gone,
 > 0 `tick failed`, `/api/v1/tx-outcome`→401, site 200; rollback `/home/clover/deploy-backup-20260718-205403`).
-> **INERT until the first buy.** ⏳ **Ship gate NOT yet met — awaiting Ramin's deployed E2E** (buy →
-> "processing" → ~1 min later `active` + pool grows + target-seal; force a revert → no charge).
+>
+> **✅ SHIP GATE MET — Ramin's mainnet E2E PASSED 2026-07-19.** Bought a real ticket on *Hermes 17*: it
+> showed **"processing"**, and the reconciler finalized it ~69 s later — the DB shows the `ticket_purchase`
+> tx `created_at 09:04:04` (confirming) → **`confirmed_at 09:05:13`** (≈19 confs) → `status=completed`,
+> `total_collected=3068369` credited, `tickets_sold=1`, ticket `active`. The full confirming lifecycle works
+> end-to-end on mainnet. **⚠ One unrelated issue surfaced** (NOT the confirming flow): the on-chain
+> transparency card shows a `+0.00 Unknown` **address-poisoning dust** row per purchase — flagged for a new
+> session in `docs/onchain-dust-display-flag.md` (low severity, no money/draw impact).
 
 ---
 
