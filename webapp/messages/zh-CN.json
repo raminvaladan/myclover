@@ -623,7 +623,8 @@
       "noEnded": "没有已结束的彩票",
       "wonPlace": "您赢得了第 {place} 名",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "处理中"
     },
     "claim": {
       "success": "✓ 奖金已领取！TX：{hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "通常大约需要一分钟，您可以放心关闭此窗口。",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "在区块浏览器中查看"
   },
   "txPage": {
     "title": "交易记录",

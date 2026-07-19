@@ -623,7 +623,8 @@
       "noEnded": "No ended tickets",
       "wonPlace": "You won {place} place",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "Processing"
     },
     "claim": {
       "success": "✓ Prize claimed! TX: {hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "This usually takes about a minute — you can safely close this.",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "View on explorer"
   },
   "txPage": {
     "title": "Transaction History",

@@ -623,7 +623,8 @@
       "noEnded": "종료된 티켓이 없습니다",
       "wonPlace": "{place}위에 입상했습니다",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "처리 중"
     },
     "claim": {
       "success": "✓ 상금을 수령했습니다! TX: {hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "보통 1분 정도 걸립니다. 이 창을 닫아도 안전합니다.",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "익스플로러에서 보기"
   },
   "txPage": {
     "title": "거래 내역",

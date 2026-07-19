@@ -37,7 +37,7 @@ interface ChainBalance { network: string; token: number; tokenSymbol: string; to
 interface NativeMovement { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface TicketTx { tx_hash: string | null; amount: number | null; confirmed_at: string | null; currency: string | null; network: string | null }
-interface UserTicketData { id: string; ticket_number: string; ticket_code?: string; purchased_at: string; transaction?: TicketTx | null; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number; token?: string | null; network?: string | null; type?: string | null; target_amount?: number | null } }
+interface UserTicketData { id: string; ticket_number: string; ticket_code?: string; status?: string; purchased_at: string; transaction?: TicketTx | null; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number; token?: string | null; network?: string | null; type?: string | null; target_amount?: number | null } }
 const groupTicketCode = (c?: string) => (c || '').replace(/(\d{4})(?=\d)/g, '$1 ')
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; target_amount: number | null; cover_image: string | null; share_code: string | null }
@@ -370,11 +370,11 @@ export default function DashboardPage() {
       // NOTE the `!lottery_tickets_transaction_id_fkey` hint: there are TWO FKs between lottery_tickets and
       // transactions (ticket.transaction_id → tx, and tx.ticket_id → ticket), so an unhinted `transactions(...)`
       // embed is AMBIGUOUS and PostgREST rejects the whole query → the tickets tab silently showed "No tickets".
-      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network,type,target_amount),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
+      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,status,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network,type,target_amount),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
       supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
       supabase.from('lottery_winners').select('lottery_id,ticket_id,place,prize_amount').eq('user_id', user.id),
     ])
-    setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), ticket_code: t.ticket_code != null ? String(t.ticket_code) : undefined, purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null, transaction: t.transactions ? (Array.isArray(t.transactions) ? t.transactions[0] : t.transactions) : null })) as unknown as UserTicketData[])
+    setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), ticket_code: t.ticket_code != null ? String(t.ticket_code) : undefined, status: t.status != null ? String(t.status) : undefined, purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null, transaction: t.transactions ? (Array.isArray(t.transactions) ? t.transactions[0] : t.transactions) : null })) as unknown as UserTicketData[])
     setPendingClaims((claims ?? []).map((c: Record<string, unknown>) => ({ id: String(c.id), lottery_id: String(c.lottery_id), prize_amount: Number(c.prize_amount), status: String(c.status), created_at: String(c.created_at), lottery: c.lotteries ? (Array.isArray(c.lotteries) ? c.lotteries[0] : c.lotteries) : { title: '' } })) as unknown as PrizeClaimData[])
     setMyWins(Object.fromEntries((wins ?? []).map((w: Record<string, unknown>) => [String(w.lottery_id), { place: Number(w.place), prize_amount: Number(w.prize_amount), ticket_id: w.ticket_id != null ? String(w.ticket_id) : null }])))
     setTicketsLoaded(true)
@@ -559,7 +559,8 @@ export default function DashboardPage() {
     const priceUsd = (tk.lottery?.ticket_price ?? 0) / 1_000_000
     const coinAmount = tx?.amount != null ? tx.amount / 1_000_000 : priceUsd
     setTicketReceipt({
-      status: hash ? 'success' : 'pending',
+      // a confirming ticket has a hash but hasn't settled — show it PENDING, not CONFIRMED
+      status: hash && tk.status !== 'confirming' ? 'success' : 'pending',
       lotteryTitle: tk.lottery?.title ?? '',
       ticketCodes: codes.length ? codes : (tk.ticket_code ? [tk.ticket_code] : []),
       coinAmount,
@@ -746,7 +747,9 @@ export default function DashboardPage() {
                           <p className="text-sm font-medium truncate">{tk.lottery?.title ?? t('lotteryFallback')}</p>
                           <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('ticketLabel', { number: tk.ticket_number })}</p>
                         </div>
-                        {tk.lottery?.ends_at && <Countdown endsAt={tk.lottery.ends_at} />}
+                        {tk.status === 'confirming'
+                          ? <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold flex-shrink-0" style={{ background: 'rgba(199,146,38,0.14)', color: '#C79226' }}>{t('tickets.confirming')}</span>
+                          : tk.lottery?.ends_at && <Countdown endsAt={tk.lottery.ends_at} />}
                       </div>
                     ))}
                   </div>
@@ -1274,12 +1277,15 @@ export default function DashboardPage() {
                 {pagedTickets.map(tk => {
                   const st = tk.lottery?.status ?? 'active'
                   const live = isLive(st)
+                  // A ticket whose own status is 'confirming' is paid but not yet settled on-chain (~1 min).
+                  // Badge it "Processing" over the lottery-status badge so it reads distinctly from a live entry.
+                  const confirming = tk.status === 'confirming'
                   // Show the win banner only on the ACTUAL winning ticket (match by ticket_id), not on every
                   // ticket of a won lottery — a multi-ticket buyer who won once should see the prize once. Fall
                   // back to the lottery-level match for older wins recorded before ticket_id was captured.
                   const lotWin = tk.lottery?.id ? myWins[tk.lottery.id] : undefined
                   const win = lotWin && (!lotWin.ticket_id || lotWin.ticket_id === tk.id) ? lotWin : undefined
-                  const sty = statusStyle(st)
+                  const sty = confirming ? { label: t('tickets.confirming'), bg: 'rgba(199,146,38,0.14)', color: '#C79226' } : statusStyle(st)
                   return (
                     <div key={tk.id} onClick={() => router.push(`/lottery/${tk.lottery?.id}`)}
                       className="group rounded-2xl p-4"

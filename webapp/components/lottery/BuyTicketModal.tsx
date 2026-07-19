@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { networkFromDbValue } from '@/lib/network'
+import { networkFromDbValue, explorerTxUrl } from '@/lib/network'
 import TicketReceiptModal, { type TicketReceiptData } from './TicketReceiptModal'
 
 export interface BuyLottery {
@@ -57,9 +57,11 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
   const [tickets, setTickets] = useState<ReservedTicket[]>([])
   const [quote, setQuote] = useState<Quote | null>(null)
   const [receipt, setReceipt] = useState<TicketReceiptData | null>(null)
+  const [confirm, setConfirm] = useState<{ hash: string; network: string | null } | null>(null)  // recorded on-chain, awaiting finality
 
   const paidRef = useRef(false)          // once payment is enqueued, never release
   const ticketIdsRef = useRef<string[]>([])
+  const confirmRef = useRef<{ hash: string; network: string | null } | null>(null)  // poll reads this (avoids a stale closure)
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Free an abandoned reservation (best-effort) — the popup closed before paying.
@@ -81,7 +83,12 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
     }
   }, [releaseIfNeeded])
 
-  const close = () => { if (step !== 'processing') { releaseIfNeeded(); onClose() } }
+  // While confirming on-chain the tickets are already paid (paidRef) — closing is safe: it just hands off to
+  // the reconciler. Signal onComplete so the parent refreshes and the ticket shows as "Processing".
+  const close = () => {
+    if (step === 'processing') { onComplete?.(); onClose(); return }
+    releaseIfNeeded(); onClose()
+  }
 
   const reserve = async () => {
     setBusy(true); setError('')
@@ -104,7 +111,9 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
       paidRef.current = true
       const firstId = data.ticket?.id || ids[0]
       setStep('processing')
-      pollStatus(firstId, Date.now() + 90_000)
+      // The ticket now goes reserved → confirming → active. 19-conf finality + a ≤60s reconciler tick can
+      // take ~1–2 min, so give it a generous window; a slow-but-valid purchase ends on a pending receipt.
+      pollStatus(firstId, Date.now() + 180_000)
     } catch (e) { setError((e as Error).message); setStep('error'); setBusy(false) }
   }
 
@@ -119,12 +128,45 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
           onComplete?.()
           return
         }
+        // Recorded on-chain, settling: reveal the explorer link under the spinner and keep polling.
+        if (s.status === 'confirming' && s.tx_hash && confirmRef.current?.hash !== s.tx_hash) {
+          confirmRef.current = { hash: s.tx_hash, network: s.network ?? null }
+          setConfirm(confirmRef.current)
+        }
         if (s.status === 'gone') { setError(t('errors.failed')); setStep('error'); setBusy(false); return }
       } catch { /* transient — keep polling */ }
-      if (Date.now() > deadline) { setError(t('errors.timeout')); setStep('error'); setBusy(false); return }
+      if (Date.now() > deadline) {
+        // The purchase is valid and recorded on-chain — just slow to finalise. Hand over a PENDING receipt
+        // (codes + hash + explorer) instead of an error; the reconciler will settle it shortly.
+        if (confirmRef.current) { showPendingReceipt(confirmRef.current.hash, confirmRef.current.network); return }
+        setError(t('errors.timeout')); setStep('error'); setBusy(false); return
+      }
       pollTimer.current = setTimeout(tick, 2000)
     }
     pollTimer.current = setTimeout(tick, 1500)
+  }
+
+  // A confirming purchase that outran the poll window: same receipt, PENDING pill. Amount/codes come from
+  // the quote we already have; the reconciler credits the pool once finality lands.
+  const showPendingReceipt = (hash: string, network: string | null) => {
+    setReceipt({
+      status: 'pending',
+      lotteryTitle: lottery.title,
+      ticketCodes: tickets.map(x => x.ticket_code),
+      coinAmount: quote?.total_native ?? perTicketUsd,
+      coinSymbol: quote?.native_symbol || symbol,
+      priceUsd: quote?.per_ticket_usd ?? perTicketUsd,
+      totalUsd: quote?.total_usd ?? perTicketUsd * tickets.length,
+      drawAt: lottery.ends_at ?? null,
+      purchasedAt: new Date().toISOString(),
+      txHash: hash,
+      networkCode: networkFromDbValue(network ?? lottery.network),
+      lotteryType: lottery.type ?? undefined,
+      targetNative: lottery.target_amount != null ? lottery.target_amount / 1_000_000 : undefined,
+    })
+    setBusy(false)
+    setStep('receipt')
+    onComplete?.()
   }
 
   const buildReceipt = (s: { tx_hash?: string; amount?: number; confirmed_at?: string; network?: string }) => {
@@ -162,9 +204,7 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
         {/* header */}
         <div className="relative px-6 pt-6 pb-5" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)' }}>
           <div className="absolute pointer-events-none" aria-hidden style={{ top: 0, right: 0, width: 200, height: 200, background: 'radial-gradient(circle, rgba(232,197,120,0.16) 0%, transparent 68%)', transform: 'translate(28%,-32%)' }} />
-          {step !== 'processing' && (
-            <button onClick={close} aria-label={t('close')} className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', cursor: 'pointer' }}>×</button>
-          )}
+          <button onClick={close} aria-label={t('close')} className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', cursor: 'pointer' }}>×</button>
           <p className="text-xs font-semibold tracking-wide" style={{ color: 'rgba(255,255,255,0.7)' }}>{t('title')}</p>
           <p className="text-lg font-bold truncate pr-8" style={{ color: '#fff' }}>{lottery.title}</p>
           {/* stepper */}
@@ -260,7 +300,7 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
             </div>
           )}
 
-          {/* STEP: processing */}
+          {/* STEP: processing (reserved → confirming on-chain → active) */}
           {step === 'processing' && (
             <div className="py-8 text-center space-y-4">
               <div className="mx-auto w-14 h-14 rounded-full border-4 animate-spin" style={{ borderColor: 'var(--border)', borderTopColor: 'var(--accent)' }} />
@@ -268,6 +308,12 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
                 <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{t('processingTitle')}</p>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{t('processingHint')}</p>
               </div>
+              {confirm?.hash && (
+                <a href={explorerTxUrl(confirm.hash, networkFromDbValue(confirm.network ?? lottery.network))} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
+                  🔗 {t('viewOnChain')} · <span className="font-mono">{confirm.hash.slice(0, 8)}…</span>
+                </a>
+              )}
             </div>
           )}
 

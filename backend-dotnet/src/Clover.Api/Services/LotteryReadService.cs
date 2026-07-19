@@ -94,9 +94,11 @@ public sealed class LotteryReadService(Db db)
             new { userId }, cancellationToken: ct)) ?? "[]";
     }
 
-    // GET /lottery/ticket/:ticketId/status — { status:'gone' } | { status, ticket_number, ticket_code,
-    // lottery_id, + when active: tx_hash, amount (batch total, native smallest), currency, network, confirmed_at }.
-    // The tx fields let the buy popup render the on-chain receipt (QR / PDF) the moment the ticket settles.
+    // GET /lottery/ticket/:ticketId/status — { status:'gone' } | { status:'confirming', …, tx_hash, network }
+    // (recorded on-chain, awaiting ~19-conf finality — the confirming lifecycle) | { status:'processing', … }
+    // (reserved / transient) | { status:'active', …, tx_hash, amount (batch total, native smallest), currency,
+    // network, confirmed_at }. The tx fields let the buy popup show an explorer link while confirming, then
+    // render the on-chain receipt (QR / PDF) the moment the ticket settles.
     public async Task<object> GetTicketStatusAsync(string userId, string ticketId, CancellationToken ct = default)
     {
         if (!Guid.TryParse(ticketId, out _)) return new { status = "gone" };
@@ -111,6 +113,11 @@ public sealed class LotteryReadService(Db db)
             """,
             new { ticketId, userId }, cancellationToken: ct));
         if (row is null) return new { status = "gone" };
+        // Recorded on-chain and awaiting finality (~1 min): hand the buy popup the hash so it can show a
+        // "confirming on-chain" state with an explorer link while the reconciler settles it into 'active'.
+        if (row.Status == "confirming")
+            return new { status = "confirming", ticket_number = row.TicketNumber, ticket_code = row.TicketCode,
+                         lottery_id = row.LotteryId, tx_hash = row.TxHash, network = row.Network };
         if (row.Status != "active")
             return new { status = "processing", ticket_number = row.TicketNumber, ticket_code = row.TicketCode, lottery_id = row.LotteryId };
         return new

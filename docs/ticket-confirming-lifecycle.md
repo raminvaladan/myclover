@@ -1,12 +1,13 @@
 # Ticket Purchase — Confirming Lifecycle (phased plan)
 
-**Status:** IN PROGRESS. Phases 0–7 below. **Phases 0–5 COMPLETE + DEPLOYED to mainnet; Phase 5's E2E PASSED
-2026-07-19 (the behaviour flip is live and proven — a real purchase went `confirming` → `active` in ~69 s,
-pool credited).** The purchase now shows "processing" ~1 min before it is active + counts toward the pool.
-**A new session should do, together:**
-- **Phase 6** — the frontend "processing" ticket state (holistic UI): `dashboard/page.tsx:373` fetch (select
-  + render `confirming`), the "My Tickets" badges/counts, `BuyTicketModal` poll, the mobile buy bar. Nothing
-  hard-breaks (no ticket-status TS union exists) — see the Phase-0 checklist §0.6.
+**Status:** IN PROGRESS. Phases 0–7 below. **Phases 0–5 COMPLETE + DEPLOYED to mainnet (Phase 5's E2E PASSED
+2026-07-19 — a real purchase went `confirming` → `active` in ~69 s, pool credited). Phase 6 CODE COMPLETE
+2026-07-19 (frontend "processing" UI + a read-only status-poll tweak); awaiting deploy + Ramin's E2E.** The
+purchase now shows "processing" ~1 min before it is active + counts toward the pool.
+**A new session should do:**
+- **Phase 6** — ✅ **DONE (code)**, see the block under Phase 6 below. Two webapp surfaces render a ticket's
+  own state (`BuyTicketModal` + dashboard "My Tickets"); `lottery/[id]`/`u/[username]` are aggregate-only. The
+  **mobile buy bar was intentionally left** (it's USDT-era stale — flagged for Ramin separately).
 - **Phase 7** — cleanup/docs/final E2E: retire `finalize_lottery_tickets` if now callerless (grep first —
   `CreatorPlan`/`CreatorInvite` handlers may still book on broadcast), retire the singular `*_lottery_ticket`
   DB functions, refund-of-a-confirming-ticket check, README/memory refresh.
@@ -364,6 +365,35 @@ supports it, like withdrawals now do). Confirm the funding-progress bar uses con
 **Verify:** browser-pane check of the buy flow + tickets list in both states (processing → active).
 
 **Ship gate:** deployed; Ramin confirms the UX reads well.
+
+> ✅ **CODE DONE 2026-07-19** (frontend + a read-only backend status tweak; display-only, no money path). The
+> audit found only **two** webapp surfaces actually render an individual ticket's state — `BuyTicketModal` and
+> the dashboard "My Tickets" list; `lottery/[id]` and `u/[username]` show only aggregates (`total_collected`/
+> `tickets_sold`, already confirmed-gated after Phase 5) and the target progress bar reads `total_collected`
+> directly, so both need no change.
+> - **Backend** `GetTicketStatusAsync`: the poll endpoint now returns a **distinct `confirming`** status
+>   carrying `tx_hash`+`network` (previously any non-`active` collapsed to a hashless `"processing"`), so the
+>   popup can show an explorer link during the wait. Additive; the only status-poll consumer is `BuyTicketModal`.
+> - **`BuyTicketModal`**: the processing step reveals the short hash + a "View on explorer" link once
+>   `confirming` arrives; the poll window is **90s → 180s** (19 confs + a ≤60s reconciler tick ≈ 1–2 min); on
+>   timeout with a known hash it shows a **PENDING receipt** (codes + hash + explorer) instead of an error; and
+>   the **× / backdrop now close during processing** (tickets are paid — `paidRef` makes close release-safe —
+>   and `onComplete` fires so the list refreshes), with the hint reworded to "~a minute, safe to close".
+> - **Dashboard "My Tickets"**: the direct Supabase query now selects the ticket's own `status` (verified on
+>   the live DB that `authenticated` has column-level SELECT on `lottery_tickets.status` first — the
+>   RLS-column-grants lesson); a `confirming` ticket gets a distinct gold **"Processing"** badge over the
+>   lottery-status badge, its receipt renders **pending** (not CONFIRMED), and the Overview live-entries preview
+>   gets a "Processing" chip.
+> - **Mobile (`apps/mobile`) deliberately untouched** — it is several initiatives stale (still USDT-era:
+>   `BuyBar` says "USDT from your wallet", `icons.usdt`), so a token confirming patch there would be meaningless.
+>   Flagged for Ramin as its own effort.
+> - **i18n**: 3 keys (`buyTicket.processingHint` reworded, new `buyTicket.viewOnChain`, new
+>   `dashboard.tickets.confirming`) across all 22 locales; `i18n:check` green.
+>
+> **Verify (self):** webapp `tsc --noEmit` **0**, `dotnet build` Api **0/0**, `npx next build` **green** (all
+> routes), `i18n:check` **green**. The live buy→Processing→active behaviour can't be exercised locally (Supabase
+> is geoblocked from Iran + it's a real mainnet money path), so the **deployed E2E is Ramin's** (final-testing
+> policy). **⏳ awaiting deploy + Ramin's E2E, then Phase 7.**
 
 ---
 

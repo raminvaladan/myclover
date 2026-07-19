@@ -623,7 +623,8 @@
       "noEnded": "कोई समाप्त टिकट नहीं",
       "wonPlace": "आपने {place} स्थान जीता",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "प्रोसेस हो रहा है"
     },
     "claim": {
       "success": "✓ इनाम प्राप्त हुआ! TX: {hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "इसमें आमतौर पर लगभग एक मिनट लगता है — आप इसे सुरक्षित रूप से बंद कर सकते हैं।",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "एक्सप्लोरर पर देखें"
   },
   "txPage": {
     "title": "लेन-देन इतिहास",

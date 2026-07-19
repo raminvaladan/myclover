@@ -623,7 +623,8 @@
       "noEnded": "終了したチケットはありません",
       "wonPlace": "{place} 位に入賞しました",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "処理中"
     },
     "claim": {
       "success": "✓ 賞金を受け取りました！TX：{hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "通常は1分ほどで完了します。この画面は閉じても問題ありません。",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "エクスプローラーで見る"
   },
   "txPage": {
     "title": "取引履歴",

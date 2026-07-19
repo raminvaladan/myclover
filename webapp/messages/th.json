@@ -623,7 +623,8 @@
       "noEnded": "ไม่มีตั๋วที่สิ้นสุดแล้ว",
       "wonPlace": "คุณชนะอันดับที่ {place}",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "กำลังดำเนินการ"
     },
     "claim": {
       "success": "✓ รับรางวัลแล้ว! TX: {hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "โดยปกติใช้เวลาประมาณหนึ่งนาที — คุณสามารถปิดหน้าต่างนี้ได้อย่างปลอดภัย",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "ดูบนเอ็กซ์พลอเรอร์"
   },
   "txPage": {
     "title": "ประวัติธุรกรรม",

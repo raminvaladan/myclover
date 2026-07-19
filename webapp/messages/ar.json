@@ -623,7 +623,8 @@
       "noEnded": "لا توجد تذاكر منتهية",
       "wonPlace": "فزت بالمركز {place}",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "قيد المعالجة"
     },
     "claim": {
       "success": "✓ تمت المطالبة بالجائزة! TX: {hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "يستغرق هذا عادةً حوالي دقيقة — يمكنك إغلاق هذه النافذة بأمان.",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "عرض على المستكشف"
   },
   "txPage": {
     "title": "سجل المعاملات",

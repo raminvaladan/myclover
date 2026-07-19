@@ -623,7 +623,8 @@
       "noEnded": "Няма приключили билети",
       "wonPlace": "Спечелихте {place}-то място",
       "searchPlaceholder": "Search by ticket number or transaction",
-      "receipt": "Receipt"
+      "receipt": "Receipt",
+      "confirming": "Обработва се"
     },
     "claim": {
       "success": "✓ Наградата е получена! TX: {hash}…",
@@ -1208,12 +1209,13 @@
     "payNow": "Pay {amount} {symbol}",
     "paying": "Processing…",
     "processingTitle": "Confirming on-chain…",
-    "processingHint": "This usually takes a few seconds.",
+    "processingHint": "Това обикновено отнема около минута — можете спокойно да затворите този прозорец.",
     "errorTitle": "Something went wrong",
     "errors": {
       "failed": "The payment could not be completed.",
       "timeout": "Still confirming — check your tickets in a moment."
-    }
+    },
+    "viewOnChain": "Преглед в експлоръра"
   },
   "txPage": {
     "title": "История на транзакциите",
