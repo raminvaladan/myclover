@@ -126,7 +126,20 @@ func (s *BlockchainService) GetTRXTransactions(ctx context.Context, address stri
 	if err != nil {
 		return nil, err
 	}
-	return page.Transfers, nil
+	// Hide address-poisoning dust from the read-only history. An incoming transfer below minCreditSun is
+	// the same sub-0.001-TRX spray the deposit monitor already refuses to CREDIT (workers.go) — poisoners
+	// copy an address suffix and send a few sun so their address shows up next to real payments. This is a
+	// DISPLAY threshold (poisoning hygiene), NOT a money rule: it never touches crediting, the draw, or the
+	// scanner (GetTRXTransfersSince keeps the raw page), only what the lottery transparency / wallet /
+	// activity cards render — where a "+0.00 Unknown" row is pure noise and inflates unique_participants.
+	out := make([]TRXTransaction, 0, len(page.Transfers))
+	for _, t := range page.Transfers {
+		if t.Type == "in" && t.AmountSun < minCreditSun {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out, nil
 }
 
 // GetTRXTransfersSince reads an address's transfers FORWARD from a block time — oldest first,

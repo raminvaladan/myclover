@@ -1,8 +1,15 @@
 # FLAG: address-poisoning "dust" shows on the lottery wallet's on-chain card
 
-**Status:** FLAGGED 2026-07-19 (found during the Phase-5 mainnet E2E). NOT fixed — to be done in a new
-session alongside Phases 6–7 of the ticket confirming lifecycle. **Independent of the confirming flow** —
-this is a display/read issue on the lottery wallet's on-chain ledger, not caused by Phase 5.
+**Status:** ✅ **FIXED 2026-07-19** (wallet-only). The single choke point was the display read
+`BlockchainService.GetTRXTransactions` (`crypto-wallet-service/internal/service/trx_transactions.go`): it now
+drops **incoming** transfers below `minCreditSun` (1000 sun = 0.001 TRX) — the same floor the deposit monitor
+already uses to refuse crediting dust — so the lottery transparency card, the wallet page, and the activity
+feed all inherit it (they all read this one endpoint via `/api/lottery-wallet` and `/api/trx-transactions`),
+and `unique_participants` no longer counts dust senders. The filter is deliberately placed in
+`GetTRXTransactions`, **not** the shared `fetchTRXPage`, so the scanner's read (`GetTRXTransfersSince`) and the
+crediting logic are untouched — this is a **display** threshold (poisoning hygiene), never a money rule.
+Ramin re-hit it 2026-07-19 (a fresh `c0c03b7f…d5fed2` "+0.00 Deposit" in his wallet activity), which is what
+prompted the fix. Original flag below.
 
 ## Symptom
 

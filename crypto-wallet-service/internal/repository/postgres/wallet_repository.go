@@ -469,9 +469,15 @@ func (r *TransactionRepository) UpdateStatus(ctx context.Context, id, status str
 	// never confirmed, and null is the truthful value. This is the write that finalizes a withdrawal
 	// held 'pending' for its confirmation window (checkPending), which used to be booked 'completed' at
 	// broadcast by the webapp.
+	// $1 is cast to tx_status for the column assignment and compared as text in the CASE. Without the
+	// explicit cast, Postgres deduces $1 as tx_status from `status = $1` but as text from `$1 = 'completed'`
+	// and rejects the whole statement at prepare time — `inconsistent types deduced for parameter $1` — so
+	// EVERY finalize silently failed (lib/pq returns the error; checkPending used to swallow it). Casting
+	// $1 to text everywhere (::tx_status only where the enum column needs it) makes the parameter's type
+	// unambiguous. Proven against the live DB: the un-cast form errors, this form updates the row.
 	const q = `
 		UPDATE transactions
-		SET status = $1,
+		SET status = $1::tx_status,
 		    confirmed_at = CASE WHEN $1 = 'completed' AND confirmed_at IS NULL THEN now() ELSE confirmed_at END,
 		    updated_at = $2
 		WHERE id = $3`

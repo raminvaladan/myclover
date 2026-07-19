@@ -136,14 +136,27 @@ func (s *PendingTXChecker) checkPending(ctx context.Context) {
 		}
 		switch outcome {
 		case TxSuccess:
-			_ = s.txRepo.UpdateStatus(ctx, tx.ID.String(), "completed")
+			// Do NOT swallow this error. A failed write leaves the row 'pending', so it returns here every
+			// tick — logging "tx confirmed" unconditionally then turns a broken finalize into an invisible
+			// infinite loop (exactly the `inconsistent types deduced for parameter $1` bug that left a
+			// confirmed withdrawal stuck 'pending' while the log claimed success every 30s). Surface it and
+			// let the next tick retry.
+			if err := s.txRepo.UpdateStatus(ctx, tx.ID.String(), "completed"); err != nil {
+				s.logger.Error("mark completed FAILED — tx stays pending, retrying next tick",
+					zap.String("hash", tx.TxHash), zap.String("id", tx.ID.String()), zap.Error(err))
+				continue
+			}
 			s.logger.Info("tx confirmed", zap.String("hash", tx.TxHash))
 		case TxReverted:
 			// Terminal, and it used to be invisible: the old check only measured block depth, so a
 			// reverted transfer sat in a block, counted as deep, and got booked 'completed' — money
 			// recorded as delivered that never left. It cannot succeed later, so close it as failed
 			// and let the retry paths mint a NEW transaction.
-			_ = s.txRepo.UpdateStatus(ctx, tx.ID.String(), "failed")
+			if err := s.txRepo.UpdateStatus(ctx, tx.ID.String(), "failed"); err != nil {
+				s.logger.Error("mark failed FAILED — tx stays pending, retrying next tick",
+					zap.String("hash", tx.TxHash), zap.String("id", tx.ID.String()), zap.Error(err))
+				continue
+			}
 			s.logger.Error("tx reverted on-chain — marked failed, funds did NOT move",
 				zap.String("hash", tx.TxHash), zap.String("id", tx.ID.String()))
 		case TxPending:
