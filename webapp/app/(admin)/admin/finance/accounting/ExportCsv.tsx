@@ -5,29 +5,29 @@ import type { Accounting } from '@/lib/admin/finance'
 /** Client-only CSV export of the P&L summary + per-bucket series. */
 export default function ExportCsv({ acct }: { acct: Accounting }) {
   const download = () => {
+    // Native-coin-only: every figure is TRX (the platform's settlement coin), never USD.
     const rows: (string | number)[][] = [
-      ['MY CLOVER — Accounting', acct.windowLabel],
+      ['MY CLOVER — Accounting', acct.windowLabel, acct.networkLabel],
       ['Generated', new Date().toISOString()],
       [],
-      ['Section', 'Line', 'USD'],
-      ['Revenue', 'Platform fees', acct.revenue.platformFees.toFixed(2)],
-      ['Revenue', 'Pro subscriptions', acct.revenue.subscriptions.toFixed(2)],
-      ['Revenue', 'Total', acct.revenue.total.toFixed(2)],
-      ['Costs', `Network gas (${acct.costs.gasTrx.toFixed(2)} TRX @ ${acct.trxUsdRate})`, (-acct.costs.gasUsd).toFixed(2)],
-      ['Costs', 'Total', (-acct.costs.total).toFixed(2)],
-      ['Result', 'Net profit', acct.netProfit.toFixed(2)],
+      ['Section', 'Line', 'TRX'],
+      ['Revenue', 'Platform fees', acct.revenue.platformFees.toFixed(6)],
+      ['Revenue', 'Total', acct.revenue.total.toFixed(6)],
+      ['Costs', 'Network gas', (-acct.costs.gas).toFixed(6)],
+      ['Costs', 'Total', (-acct.costs.total).toFixed(6)],
+      ['Result', 'Net profit', acct.netProfit.toFixed(6)],
       ['Result', 'Margin %', acct.marginPct.toFixed(1)],
-      ['Result', 'GMV (ticket sales)', acct.gmvUsdt.toFixed(2)],
+      ['Result', 'GMV (ticket sales)', acct.gmv.toFixed(6)],
       ['Result', 'Take-rate %', acct.takeRatePct.toFixed(1)],
-      ['Pass-through', 'Prizes paid', acct.passthrough.prizes.toFixed(2)],
-      ['Pass-through', 'Creator fees paid', acct.passthrough.creatorFees.toFixed(2)],
-      ['Liabilities', 'User wallet balances', acct.liabilities.userFloat.toFixed(2)],
-      ['Liabilities', 'Pending prize claims', acct.liabilities.pendingPrizeClaims.toFixed(2)],
-      ['Liabilities', 'Pending withdrawals', acct.liabilities.pendingWithdrawals.toFixed(2)],
-      ['Liabilities', 'Total', acct.liabilities.total.toFixed(2)],
+      ['Pass-through', 'Prizes paid', acct.passthrough.prizes.toFixed(6)],
+      ['Pass-through', 'Creator fees paid', acct.passthrough.creatorFees.toFixed(6)],
+      ['Liabilities', 'User wallet balances', acct.liabilities.userFloat.toFixed(6)],
+      ['Liabilities', 'Pending prize claims', acct.liabilities.pendingPrizeClaims.toFixed(6)],
+      ['Liabilities', 'Pending withdrawals', acct.liabilities.pendingWithdrawals.toFixed(6)],
+      ['Liabilities', 'Total', acct.liabilities.total.toFixed(6)],
       [],
-      ['Bucket', 'Net profit (USD)', 'Platform fees (USD)'],
-      ...acct.series.map((s, i) => [s.label, s.value.toFixed(2), (acct.revenueSeries[i]?.value ?? 0).toFixed(2)]),
+      ['Bucket', 'Net profit (TRX)', 'Platform fees (TRX)'],
+      ...acct.series.map((s, i) => [s.label, s.value.toFixed(6), (acct.revenueSeries[i]?.value ?? 0).toFixed(6)]),
     ]
     const csv = rows
       .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))

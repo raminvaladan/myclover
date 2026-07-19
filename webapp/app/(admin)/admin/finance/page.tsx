@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { getPlatformWallets, getSettings, computeAlerts, getAccounting, SWEEP_ROLES, ROLE_TITLE, type WalletRole } from '@/lib/admin/finance'
 import { requireCapability } from '@/lib/admin/guard'
-import { usdt, num } from '../ui'
+import { trx, num } from '../ui'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
@@ -53,14 +53,14 @@ export default async function FinancePage() {
             </div>
             <div className="adm-wcard-bal">
               <div className="b">
-                <span className={`v ${w.offline ? 'dim' : 'gold'}`}>{w.offline ? '—' : usdt(w.balance!.usdt)}</span>
+                <span className={`v ${w.offline ? 'dim' : 'gold'}`}>{w.offline ? '—' : trx(w.balance!.trx)}</span>
                 <span className="l">{PLATFORM_NATIVE_SYMBOL}</span>
               </div>
             </div>
             <div className="adm-wcard-addr">{w.address}</div>
             <div className="adm-wcard-meta">
-              <span>In <b>{usdt(w.inUsdt)}</b></span>
-              <span>Out <b>{usdt(w.outUsdt)}</b></span>
+              <span>In <b>{trx(w.inUsdt)}</b></span>
+              <span>Out <b>{trx(w.outUsdt)}</b></span>
               <span><b>{num(w.txCount)}</b> txns</span>
             </div>
           </Link>
@@ -86,25 +86,25 @@ export default async function FinancePage() {
 
       <div className="adm-panel adm-mb">
         <div className="adm-panel-h">
-          <h3>Profit &amp; Loss · {acct.windowLabel}</h3>
+          <h3>Profit &amp; Loss · {acct.windowLabel} · {acct.networkLabel}</h3>
           <Link href="/admin/finance/accounting" className="adm-tlink">Details →</Link>
         </div>
         <div className="adm-ministats">
           <div className="adm-ministat">
             <span className="adm-ministat-l">Revenue</span>
-            <span className="adm-ministat-v">{usdt(acct.revenue.total)}<i>USD</i></span>
+            <span className="adm-ministat-v">{trx(acct.revenue.total)}<i>{PLATFORM_NATIVE_SYMBOL}</i></span>
           </div>
           <div className="adm-ministat">
             <span className="adm-ministat-l">Net profit</span>
-            <span className={`adm-ministat-v ${acct.netProfit >= 0 ? 'adm-pos' : 'adm-neg'}`}>{usdt(acct.netProfit)}<i>USD</i></span>
+            <span className={`adm-ministat-v ${acct.netProfit >= 0 ? 'adm-pos' : 'adm-neg'}`}>{trx(acct.netProfit)}<i>{PLATFORM_NATIVE_SYMBOL}</i></span>
           </div>
           <div className="adm-ministat">
             <span className="adm-ministat-l">User liabilities</span>
-            <span className="adm-ministat-v">{usdt(acct.liabilities.total)}<i>USD</i></span>
+            <span className="adm-ministat-v">{trx(acct.liabilities.total)}<i>{PLATFORM_NATIVE_SYMBOL}</i></span>
           </div>
         </div>
         <div className="adm-hint-line">
-          GMV <b>{usdt(acct.gmvUsdt)} USD</b> · platform take-rate <b>{acct.takeRatePct.toFixed(1)}%</b> · gas cost <b>{usdt(acct.costs.gasUsd)} USD</b> ({acct.costs.gasTrx.toFixed(1)} TRX @ ${acct.trxUsdRate})
+          GMV <b>{trx(acct.gmv)} {PLATFORM_NATIVE_SYMBOL}</b> · platform take-rate <b>{acct.takeRatePct.toFixed(1)}%</b> · gas cost <b>{trx(acct.costs.gas)} {PLATFORM_NATIVE_SYMBOL}</b>
         </div>
       </div>
     </>

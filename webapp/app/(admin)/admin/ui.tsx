@@ -9,6 +9,16 @@ export const usdt = (n: number) => {
   if (n >= 10_000) return `${nf(n / 1000, 1)}K`
   return nf(n, n % 1 === 0 ? 0 : 2)
 }
+/**
+ * Compact NATIVE-coin (TRX) amount. Same K/M shortening as `usdt`, but named for the platform's native
+ * settlement coin and negative-safe (net profit can go red), so admin money views read in TRX, not USD.
+ */
+export const trx = (n: number) => {
+  const a = Math.abs(n)
+  if (a >= 1_000_000) return `${nf(n / 1_000_000, 2)}M`
+  if (a >= 10_000) return `${nf(n / 1000, 1)}K`
+  return nf(n, Number.isInteger(n) ? 0 : 2)
+}
 export const num = (n: number) => nf(n)
 
 /* ── shared date helpers ── */

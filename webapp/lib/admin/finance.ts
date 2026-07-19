@@ -129,9 +129,14 @@ export interface PlatformWallet {
 
 export async function getPlatformWallets(): Promise<PlatformWallet[]> {
   const db = createAdminClient()
+  // Only the ACTIVE network's wallets. Both testnet (tron_nile) and mainnet (tron_mainnet) platform
+  // wallets live in this one table, so an unfiltered read shows 2× the wallets (e.g. a stale testnet
+  // fee+pro pair alongside the live mainnet pair). Scope to the active network's dbValue.
+  const networkDbValue = (await getActiveNetwork()).dbValue
   const { data: regs } = await db
     .from('platform_wallets')
     .select('id, role, wallet_id, address, label, is_active, created_at')
+    .eq('network', networkDbValue)
     .order('is_active', { ascending: false })
     .order('created_at', { ascending: false })
 
@@ -263,7 +268,9 @@ export async function getWalletLedger(id: string): Promise<WalletLedger | null> 
   })
 
   const expectedUsdt = inUsdt - outUsdt
-  const onchainUsdt = balance?.usdt ?? null
+  // Native-coin-only: the wallet service reports the native TRX balance under both keys, so read the
+  // explicitly-native field. `*Usdt` names here are legacy — every value is native TRX (sun→units).
+  const onchainUsdt = balance?.trx ?? null
 
   return {
     wallet: {
@@ -285,20 +292,27 @@ export async function getWalletLedger(id: string): Promise<WalletLedger | null> 
 
 export type AcctPeriod = 'all' | '90d' | '30d' | '7d'
 
+/**
+ * All figures are in the platform's NATIVE settlement coin (TRX) — never USD. Native-coin-only settlement
+ * means every recorded amount (fees, prizes, gas, ticket sales, user float) is already TRX in "sun", so
+ * the P&L is denominated end-to-end in TRX with no oracle conversion. Scoped to the active network so
+ * testnet and mainnet money are never mixed.
+ */
 export interface Accounting {
   period: AcctPeriod
   windowLabel: string
-  revenue: { platformFees: number; subscriptions: number; total: number }
-  costs: { gasTrx: number; gasUsd: number; total: number }
+  networkLabel: string   // active network, e.g. "Mainnet" — the figures below are for this network only
+  isTestnet: boolean
+  revenue: { platformFees: number; total: number }
+  costs: { gas: number; total: number }
   passthrough: { prizes: number; creatorFees: number; total: number }
   liabilities: { userFloat: number; pendingPrizeClaims: number; pendingWithdrawals: number; total: number }
   netProfit: number
   marginPct: number
-  gmvUsdt: number
+  gmv: number
   takeRatePct: number
-  trxUsdRate: number
-  series: { label: string; value: number }[]        // net profit per bucket
-  revenueSeries: { label: string; value: number }[] // platform-fee revenue per bucket
+  series: { label: string; value: number }[]        // net profit per bucket (TRX)
+  revenueSeries: { label: string; value: number }[] // platform-fee revenue per bucket (TRX)
 }
 
 const WINDOW_DAYS: Record<Exclude<AcctPeriod, 'all'>, number> = { '7d': 7, '30d': 30, '90d': 90 }
@@ -351,60 +365,57 @@ function makeBuckets(period: AcctPeriod, earliestISO: string | null) {
 
 export async function getAccounting(period: AcctPeriod = '30d'): Promise<Accounting> {
   const db = createAdminClient()
-  const networkDbValue = (await getActiveNetwork()).dbValue
-  const [txs, subsR, claimsR, wdR, settings] = await Promise.all([
-    fetchAllCompletedTx(db, networkDbValue),
-    db.from('subscriptions').select('price_usdt, created_at, status'),
+  const network = await getActiveNetwork()
+  const [txs, claimsR, wdR] = await Promise.all([
+    fetchAllCompletedTx(db, network.dbValue),
     db.from('prize_claims').select('prize_amount, status'),
     db.from('withdrawal_requests').select('amount, status'),
-    getSettings(),
   ])
 
-  const subs = (subsR.data || []) as { price_usdt: number | null; created_at: string; status: string }[]
   const claims = (claimsR.data || []) as { prize_amount: number | null; status: string | null }[]
   const wds = (wdR.data || []) as { amount: number | null; status: string }[]
 
   const since = period === 'all' ? null : Date.now() - WINDOW_DAYS[period] * 86_400_000
   const inWindow = (iso: string) => since === null || new Date(iso).getTime() >= since
 
+  // Native-coin-only: every completed settlement amount is the platform's native coin (TRX), stored in
+  // "sun". `toUnit` gives whole TRX. There is no per-currency split any more — the old USDT/TRX branch
+  // silently zeroed every fee/prize/GMV row once settlement moved to native, which is what made this
+  // report read all-zeros. One native value per row, end to end.
   // ── windowed flows (revenue / cost / passthrough / GMV) ──
-  let platformFees = 0, gasTrx = 0, prizes = 0, creatorFees = 0, gmv = 0
+  let platformFees = 0, gas = 0, prizes = 0, creatorFees = 0, gmv = 0
   // ── lifetime user float (custodial liability), real users only ──
   let lifeDeposit = 0, lifeWithdraw = 0, lifeTicket = 0, lifePrize = 0, lifeCreator = 0
 
   for (const t of txs) {
-    const usd = (t.currency || 'USDT') === 'USDT' ? toUnit(t.amount) : 0
-    const trx = (t.currency || 'USDT') === 'TRX' ? toUnit(t.amount) : 0
+    const v = toUnit(t.amount) // native TRX
     if (inWindow(t.created_at)) {
       switch (t.type) {
-        case 'platform_fee': platformFees += usd; break
-        case 'prize': prizes += usd; break
-        case 'creator_fee': creatorFees += usd; break
-        case 'ticket_purchase': gmv += usd; break
-        case 'network_fee': case 'gas_topup': gasTrx += trx; break
+        case 'platform_fee': platformFees += v; break
+        case 'prize': prizes += v; break
+        case 'creator_fee': creatorFees += v; break
+        case 'ticket_purchase': gmv += v; break
+        case 'network_fee': case 'gas_topup': gas += v; break
       }
     }
-    if (t.user_id !== SYSTEM_USER_ID && usd > 0) {
+    if (t.user_id !== SYSTEM_USER_ID && v > 0) {
       switch (t.type) {
-        case 'deposit': lifeDeposit += usd; break
-        case 'withdrawal': lifeWithdraw += usd; break
-        case 'ticket_purchase': lifeTicket += usd; break
-        case 'prize': lifePrize += usd; break
-        case 'creator_fee': lifeCreator += usd; break
+        case 'deposit': lifeDeposit += v; break
+        case 'withdrawal': lifeWithdraw += v; break
+        case 'ticket_purchase': lifeTicket += v; break
+        case 'prize': lifePrize += v; break
+        case 'creator_fee': lifeCreator += v; break
       }
     }
   }
 
-  const subscriptions = subs
-    .filter((s) => Number(s.price_usdt || 0) > 0 && inWindow(s.created_at))
-    .reduce((a, s) => a + Number(s.price_usdt || 0), 0)
-
-  const gasUsd = gasTrx * settings.trxUsdRate
-  const revenueTotal = platformFees + subscriptions
-  const costsTotal = gasUsd
+  // Revenue is platform fees only. Pro subscriptions were a USDT product and are retired (native-coin-only
+  // pivot); folding a dead USD figure into a TRX total would reintroduce the currency mixing this fixes.
+  const revenueTotal = platformFees
+  const costsTotal = gas
   const netProfit = revenueTotal - costsTotal
 
-  // liabilities (point-in-time, not windowed)
+  // liabilities (point-in-time, not windowed) — all native TRX
   const userFloat = Math.max(0, lifeDeposit - lifeWithdraw - lifeTicket + lifePrize + lifeCreator)
   const pendingPrizeClaims = claims
     .filter((c) => c.status === 'pending')
@@ -414,8 +425,8 @@ export async function getAccounting(period: AcctPeriod = '30d'): Promise<Account
     .filter((w) => !PENDING_WD.has(w.status))
     .reduce((a, w) => a + toUnit(w.amount), 0)
 
-  // ── per-bucket series (net profit + platform-fee revenue) ──
-  const earliest = txs.length ? txs[0].created_at : (subs[0]?.created_at ?? null)
+  // ── per-bucket series (net profit + platform-fee revenue), native TRX ──
+  const earliest = txs.length ? txs[0].created_at : null
   const { buckets, keyOf } = makeBuckets(period, earliest)
   const revMap = new Map(buckets.map((b) => [b.key, 0]))
   const netMap = new Map(buckets.map((b) => [b.key, 0]))
@@ -423,22 +434,18 @@ export async function getAccounting(period: AcctPeriod = '30d'): Promise<Account
     if (!inWindow(t.created_at)) continue
     const k = keyOf(t.created_at)
     if (!revMap.has(k)) continue
-    const usd = (t.currency || 'USDT') === 'USDT' ? toUnit(t.amount) : 0
-    const trx = (t.currency || 'USDT') === 'TRX' ? toUnit(t.amount) : 0
-    if (t.type === 'platform_fee') { revMap.set(k, revMap.get(k)! + usd); netMap.set(k, netMap.get(k)! + usd) }
-    else if (t.type === 'network_fee' || t.type === 'gas_topup') netMap.set(k, netMap.get(k)! - trx * settings.trxUsdRate)
-  }
-  for (const s of subs) {
-    if (Number(s.price_usdt || 0) <= 0 || !inWindow(s.created_at)) continue
-    const k = keyOf(s.created_at)
-    if (netMap.has(k)) netMap.set(k, netMap.get(k)! + Number(s.price_usdt))
+    const v = toUnit(t.amount)
+    if (t.type === 'platform_fee') { revMap.set(k, revMap.get(k)! + v); netMap.set(k, netMap.get(k)! + v) }
+    else if (t.type === 'network_fee' || t.type === 'gas_topup') netMap.set(k, netMap.get(k)! - v)
   }
 
   return {
     period,
     windowLabel: WINDOW_LABEL[period],
-    revenue: { platformFees, subscriptions, total: revenueTotal },
-    costs: { gasTrx, gasUsd, total: costsTotal },
+    networkLabel: network.short,
+    isTestnet: network.isTestnet,
+    revenue: { platformFees, total: revenueTotal },
+    costs: { gas, total: costsTotal },
     passthrough: { prizes, creatorFees, total: prizes + creatorFees },
     liabilities: {
       userFloat, pendingPrizeClaims, pendingWithdrawals,
@@ -446,9 +453,8 @@ export async function getAccounting(period: AcctPeriod = '30d'): Promise<Account
     },
     netProfit,
     marginPct: revenueTotal > 0 ? (netProfit / revenueTotal) * 100 : 0,
-    gmvUsdt: gmv,
+    gmv,
     takeRatePct: gmv > 0 ? (platformFees / gmv) * 100 : 0,
-    trxUsdRate: settings.trxUsdRate,
     series: buckets.map((b) => ({ label: b.label, value: netMap.get(b.key) || 0 })),
     revenueSeries: buckets.map((b) => ({ label: b.label, value: revMap.get(b.key) || 0 })),
   }

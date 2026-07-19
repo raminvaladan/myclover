@@ -260,7 +260,7 @@ own format, since one chain's rule says nothing about another's.
   retune the draw knobs
 - **Creators** — application review queue, plan catalog, intake/invite policy, welcome bonus
 - **Support** — ticket queue, triage, categories
-- **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, P&L accounting
+- **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, and native‑coin P&L accounting (all figures in TRX, scoped to the active network)
 - **Comments** — global feed, bulk delete, timed mutes, content filter
 - **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
   outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve

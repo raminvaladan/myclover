@@ -507,7 +507,7 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
 
       {/* ── accounting ── */}
       <div className="adm-panel" style={{ marginBottom: dirty ? '5.5rem' : 0 }}>
-        <div className="adm-panel-h"><h3>Accounting</h3><span>used for the P&amp;L, not for pricing</span></div>
+        <div className="adm-panel-h"><h3>Reference rate</h3><span>only the ≈ USD balance hint · the P&amp;L is in {N}</span></div>
         <div className="fs-two" style={{ maxWidth: 420 }}>
           <label className="adm-field" style={{ marginBottom: 0 }}>
             <span>{N} price (USD)</span>

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getWalletLedger, type WalletRole } from '@/lib/admin/finance'
 import { requireCapability } from '@/lib/admin/guard'
-import { usdt, num, fmtDateTime } from '../../../ui'
+import { trx, usdt, num, fmtDateTime } from '../../../ui'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
@@ -13,8 +13,10 @@ const ROLE_LABEL: Record<WalletRole, string> = {
   cold_external: 'Cold storage',
 }
 
+// Native rows carry currency='TRX'; keep decimals — mainnet fees/prizes are fractions of a TRX and
+// rounding to whole coins (the old behaviour, fine only for big testnet amounts) erased them.
 const amt = (n: number, currency: string) =>
-  currency === 'TRX' ? `${num(Math.round(n))} TRX` : `${usdt(n)} USDT`
+  currency === 'TRX' ? `${trx(n)} TRX` : `${usdt(n)} USDT`
 
 export default async function WalletDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireCapability('finance.view')
@@ -46,7 +48,7 @@ export default async function WalletDetailPage({ params }: { params: Promise<{ i
           <div className="adm-balgrid">
             <div className="adm-ministat">
               <span className="adm-ministat-l">{PLATFORM_NATIVE_SYMBOL}</span>
-              <span className="adm-ministat-v gold">{w.offline ? '—' : usdt(w.balance!.usdt)}</span>
+              <span className="adm-ministat-v gold">{w.offline ? '—' : trx(w.balance!.trx)}</span>
             </div>
           </div>
           {w.offline && <div className="adm-warn">Wallet service offline — showing ledger from the database only.</div>}
@@ -56,10 +58,10 @@ export default async function WalletDetailPage({ params }: { params: Promise<{ i
         <div className="adm-panel">
           <div className="adm-panel-h"><h3>Reconciliation ({PLATFORM_NATIVE_SYMBOL})</h3><span>ledger vs chain</span></div>
           <div className="adm-pnl">
-            <div className="adm-pnl-row"><span className="l">Received (in)</span><span className="v adm-pos">+{usdt(rec.inUsdt)}</span></div>
-            <div className="adm-pnl-row"><span className="l">Sent (out)</span><span className="v adm-neg">−{usdt(rec.outUsdt)}</span></div>
-            <div className="adm-pnl-row total"><span className="l">Expected balance</span><span className="v">{usdt(rec.expectedUsdt)}</span></div>
-            <div className="adm-pnl-row"><span className="l">On-chain balance</span><span className="v">{rec.onchainUsdt === null ? '—' : usdt(rec.onchainUsdt)}</span></div>
+            <div className="adm-pnl-row"><span className="l">Received (in)</span><span className="v adm-pos">+{trx(rec.inUsdt)}</span></div>
+            <div className="adm-pnl-row"><span className="l">Sent (out)</span><span className="v adm-neg">−{trx(rec.outUsdt)}</span></div>
+            <div className="adm-pnl-row total"><span className="l">Expected balance</span><span className="v">{trx(rec.expectedUsdt)}</span></div>
+            <div className="adm-pnl-row"><span className="l">On-chain balance</span><span className="v">{rec.onchainUsdt === null ? '—' : trx(rec.onchainUsdt)}</span></div>
           </div>
           <div className="adm-recon">
             <span className={`dot ${reconDot}`} />
@@ -67,7 +69,7 @@ export default async function WalletDetailPage({ params }: { params: Promise<{ i
               ? 'On-chain balance unavailable (service offline).'
               : Math.abs(rec.diffUsdt) < 0.01
                 ? 'Ledger matches the chain.'
-                : `Difference of ${usdt(Math.abs(rec.diffUsdt))} ${PLATFORM_NATIVE_SYMBOL} (on-chain ${rec.diffUsdt > 0 ? 'higher' : 'lower'} than ledger).`}
+                : `Difference of ${trx(Math.abs(rec.diffUsdt))} ${PLATFORM_NATIVE_SYMBOL} (on-chain ${rec.diffUsdt > 0 ? 'higher' : 'lower'} than ledger).`}
           </div>
         </div>
       </div>

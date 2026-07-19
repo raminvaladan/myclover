@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { getAccounting, type AcctPeriod } from '@/lib/admin/finance'
 import { requireCapability } from '@/lib/admin/guard'
-import { usdt, num, Bars } from '../../ui'
+import { trx, Bars } from '../../ui'
+import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 import ExportCsv from './ExportCsv'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +14,8 @@ const PERIODS: { key: AcctPeriod; label: string }[] = [
   { key: 'all', label: 'All time' },
 ]
 
-const u = (n: number) => `${usdt(n)}`
+const NC = PLATFORM_NATIVE_SYMBOL // native settlement coin — the whole P&L is denominated in it, never USD
+const u = (n: number) => `${trx(n)}`
 
 export default async function AccountingPage({
   searchParams,
@@ -30,7 +32,7 @@ export default async function AccountingPage({
       <header className="adm-head">
         <div>
           <h1>Accounting</h1>
-          <p>Profit &amp; loss · {a.windowLabel.toLowerCase()}</p>
+          <p>Profit &amp; loss · {a.windowLabel.toLowerCase()} · {a.networkLabel} · in {NC}</p>
         </div>
         <ExportCsv acct={a} />
       </header>
@@ -50,10 +52,10 @@ export default async function AccountingPage({
 
       {/* headline KPIs */}
       <div className="adm-kpis">
-        <Kpi label="Revenue" value={u(a.revenue.total)} unit="USD" />
-        <Kpi label="Net profit" value={u(a.netProfit)} unit="USD" tone={a.netProfit >= 0 ? 'pos' : 'neg'} sub={`${a.marginPct.toFixed(1)}% margin`} />
-        <Kpi label="GMV (ticket sales)" value={u(a.gmvUsdt)} unit="USD" sub={`${a.takeRatePct.toFixed(1)}% take-rate`} />
-        <Kpi label="User liabilities" value={u(a.liabilities.total)} unit="USD" sub="held for users" />
+        <Kpi label="Revenue" value={u(a.revenue.total)} unit={NC} />
+        <Kpi label="Net profit" value={u(a.netProfit)} unit={NC} tone={a.netProfit >= 0 ? 'pos' : 'neg'} sub={`${a.marginPct.toFixed(1)}% margin`} />
+        <Kpi label="GMV (ticket sales)" value={u(a.gmv)} unit={NC} sub={`${a.takeRatePct.toFixed(1)}% take-rate`} />
+        <Kpi label="User liabilities" value={u(a.liabilities.total)} unit={NC} sub="held for users" />
       </div>
 
       <div className="adm-grid">
@@ -63,16 +65,15 @@ export default async function AccountingPage({
           <div className="adm-pnl">
             <div className="adm-pnl-sec">Revenue</div>
             <div className="adm-pnl-row sub"><span className="l">Platform fees</span><span className="v adm-pos">+{u(a.revenue.platformFees)}</span></div>
-            <div className="adm-pnl-row sub"><span className="l">Pro subscriptions</span><span className="v adm-pos">+{u(a.revenue.subscriptions)}</span></div>
             <div className="adm-pnl-row"><span className="l">Total revenue</span><span className="v adm-pos">+{u(a.revenue.total)}</span></div>
 
             <div className="adm-pnl-sec">Costs</div>
-            <div className="adm-pnl-row sub"><span className="l">Network gas ({a.costs.gasTrx.toFixed(1)} TRX @ ${a.trxUsdRate})</span><span className="v adm-neg">−{u(a.costs.gasUsd)}</span></div>
+            <div className="adm-pnl-row sub"><span className="l">Network gas</span><span className="v adm-neg">−{u(a.costs.gas)}</span></div>
             <div className="adm-pnl-row"><span className="l">Total costs</span><span className="v adm-neg">−{u(a.costs.total)}</span></div>
 
             <div className="adm-pnl-row total">
               <span className="l">Net profit</span>
-              <span className={`v ${a.netProfit >= 0 ? 'adm-pos' : 'adm-neg'}`}>{a.netProfit >= 0 ? '+' : '−'}{u(Math.abs(a.netProfit))} USD</span>
+              <span className={`v ${a.netProfit >= 0 ? 'adm-pos' : 'adm-neg'}`}>{a.netProfit >= 0 ? '+' : '−'}{u(Math.abs(a.netProfit))} {NC}</span>
             </div>
           </div>
         </div>
@@ -90,7 +91,7 @@ export default async function AccountingPage({
             <div className="adm-pnl-row sub"><span className="l">User wallet balances</span><span className="v">{u(a.liabilities.userFloat)}</span></div>
             <div className="adm-pnl-row sub"><span className="l">Pending prize claims</span><span className="v">{u(a.liabilities.pendingPrizeClaims)}</span></div>
             <div className="adm-pnl-row sub"><span className="l">Pending withdrawals</span><span className="v">{u(a.liabilities.pendingWithdrawals)}</span></div>
-            <div className="adm-pnl-row total"><span className="l">Total liabilities</span><span className="v">{u(a.liabilities.total)} USD</span></div>
+            <div className="adm-pnl-row total"><span className="l">Total liabilities</span><span className="v">{u(a.liabilities.total)} {NC}</span></div>
           </div>
         </div>
       </div>
@@ -108,9 +109,9 @@ export default async function AccountingPage({
       </div>
 
       <p className="adm-hint-line" style={{ marginTop: '1rem' }}>
-        Revenue = platform fees + Pro subscriptions. Costs = on-chain TRX gas (valued at the configured rate; editable in Phase 2 settings).
+        All figures are in {NC}, the native settlement coin — never USD. Revenue = platform fees; costs = on-chain {NC} gas.
         Prizes and creator fees pass through to users and are not platform profit. Liabilities are point-in-time totals (not period-bound).
-        Figures are derived from the recorded ledger; the TRON chain remains the source of truth.
+        Figures cover the active network ({a.networkLabel}) and are derived from the recorded ledger; the TRON chain remains the source of truth.
       </p>
     </>
   )
