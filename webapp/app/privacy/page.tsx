@@ -3,7 +3,8 @@ import LegalPage from '@/components/legal/LegalPage'
 import '../legal.css'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — MY CLOVER',
+  // Template in the root layout appends " | MY CLOVER".
+  title: 'Privacy Policy',
   description:
     'What data MY CLOVER collects, how we use it, and your choices — in plain language.',
 }

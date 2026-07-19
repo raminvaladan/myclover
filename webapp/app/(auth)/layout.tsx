@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
@@ -5,6 +6,13 @@ import './auth.css'
 // Fonts self-hosted via Fontsource, registered in app/layout.tsx; --font-* vars in globals.css.
 // The showcase aside reuses the fully-translated `landing` namespace (all 22 locales),
 // so it adds no new i18n keys.
+
+// Auth doorways (login/register/forgot/reset/onboarding) are functional pages, not
+// content. Keep them crawlable so Google can follow links inward, but out of the
+// index — this applies to every route in the (auth) group.
+export const metadata: Metadata = {
+  robots: { index: false, follow: true },
+}
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const t = await getTranslations('landing')

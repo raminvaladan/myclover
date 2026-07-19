@@ -20,11 +20,37 @@ import '@fontsource-variable/cormorant-garamond/wght-italic.css' // italic <em> 
 import 'flag-icons/css/flag-icons.min.css'                       // country flags (self-hosted SVG; works on Windows where emoji flags don't)
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
+import { SITE_URL } from '@/lib/site'
 import './globals.css'
 
+const DESCRIPTION =
+  'Create, share, and run transparent, provably-fair lotteries on-chain. Instant crypto prizes, verifiable draws, and a community built on every ticket.'
+
 export const metadata: Metadata = {
-  title: 'MY CLOVER — Host Lotteries. Build Fortune.',
-  description: 'Create, share, and run transparent lotteries on-chain. Instant crypto prizes, fair draws, and a community built on every ticket.',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: 'MY CLOVER — Host Lotteries. Build Fortune.',
+    template: '%s | MY CLOVER',
+  },
+  description: DESCRIPTION,
+  applicationName: 'MY CLOVER',
+  // Relative canonical: Next resolves './' against metadataBase + the current
+  // path, so every route gets its own self-canonical (/ → home, /terms → /terms).
+  alternates: { canonical: './' },
+  openGraph: {
+    type: 'website',
+    siteName: 'MY CLOVER',
+    title: 'MY CLOVER — Host Lotteries. Build Fortune.',
+    description: DESCRIPTION,
+    url: SITE_URL,
+    locale: 'en_US',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'MY CLOVER — Host Lotteries. Build Fortune.',
+    description: DESCRIPTION,
+  },
+  robots: { index: true, follow: true },
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

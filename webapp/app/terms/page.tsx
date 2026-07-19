@@ -3,7 +3,8 @@ import LegalPage from '@/components/legal/LegalPage'
 import '../legal.css'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service — MY CLOVER',
+  // Template in the root layout appends " | MY CLOVER".
+  title: 'Terms of Service',
   description:
     'The terms that govern your use of MY CLOVER, the user-hosted, on-chain lottery platform.',
 }

@@ -9,7 +9,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | Phase | What | Owner | Status |
 |---|---|---|---|
 | 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | ✅ |
-| 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ⬜ |
+| 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | 🔄 |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ⬜ |
 | 3 | Public `/browse` + full crawl graph | Claude | ⬜ |
 | 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ⬜ |
@@ -106,6 +106,20 @@ Goal: the site tells crawlers what exists and every page has an honest, unique h
 **Acceptance (live):** `curl` shows our robots.txt with sitemap line; `/sitemap.xml` returns real
 URLs incl. lottery ids; `view-source` of `/` has canonical + og:* + twitter:*; `/login` head has
 `noindex`; GSC "URL inspection" on `/` shows indexable.
+
+**Progress (2026-07-19):** ✅ **Code complete + locally verified** (prod `next build` to an isolated
+dist dir, then `next start` on :3099 + curl). New: `lib/site.ts`, `app/robots.ts`, `app/sitemap.ts`,
+`app/opengraph-image.tsx`, `app/twitter-image.tsx`. Edited: root `layout.tsx` (metadataBase, title
+template, `alternates.canonical:'./'`, openGraph, twitter), `(auth)/layout.tsx` (`noindex, follow`),
+`terms`/`privacy` titles (dropped the hand-written brand suffix — the template adds it). Local checks
+all green: robots.txt carries the disallow set + `Sitemap:` line; `/sitemap.xml` = **22 URLs** (4
+static + 11 lotteries + 6 verify + 1 creator — matches the DB exactly); `/opengraph-image` → 200
+`image/png` (~118 KB, rendered at build); `/` head has canonical + og:* + twitter:card; `/terms`
+canonical resolves to `/terms` (confirms the root `'./'` is per-path, not inherited-to-home);
+`/login`+`/register` = `noindex, follow`. Notes: `sitemap.ts` is `force-dynamic` (build never calls
+the DB) with a try/catch fallback to the static URLs; `runtime` can't be re-exported in
+`twitter-image.tsx` (Turbopack errors) — declared inline. ⏳ **Awaiting deploy** — the ✅ gate is the
+live curls on myclover.win. Committed + pushed.
 
 ---
 
