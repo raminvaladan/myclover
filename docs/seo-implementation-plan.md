@@ -8,7 +8,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 
 | Phase | What | Owner | Status |
 |---|---|---|---|
-| 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | ⬜ |
+| 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | 🔄 |
 | 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ⬜ |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ⬜ |
 | 3 | Public `/browse` + full crawl graph | Claude | ⬜ |
@@ -55,6 +55,20 @@ Goal: crawlers are *allowed* in, duplicate hosts are gone, and we own the measur
   but NO `User-agent: GPTBot / ClaudeBot / CCBot … Disallow` blocks and no Cloudflare banner.
 - `curl -s -o /dev/null -w "%{http_code} %{redirect_url}" https://www.myclover.win/x` → `301 https://myclover.win/x`.
 - GSC + Bing dashboards reachable, domain verified.
+
+**Progress (2026-07-19):**
+- ✅ **Cloudflare done via API** (Ramin supplied a write-capable token; done directly, not the
+  dashboard). Live-verified:
+  - `is_robots_txt_managed` → `false` on the zone ⇒ the whole "Cloudflare Managed content" block
+    (ClaudeBot/GPTBot/CCBot/Google-Extended `Disallow` + `ai-train=no` content-signal) is gone.
+    `curl https://myclover.win/robots.txt` now → **404** (allow-all; our own robots ships in Phase 1).
+  - `http_request_dynamic_redirect` ruleset created: `www.myclover.win/x?y=1` → **301** →
+    `https://myclover.win/x?y=1` (path + query preserved).
+  - ⚠️ API note: on Free, `PATCH /zones/{id}/bot_management` returns `10405 Method not allowed for
+    this authentication scheme` — use **PUT**. The "two dashboard toggles" mental model was wrong;
+    one API field does it. zone `d014f3c3f71a1cd035ace814bda7cd8c`, account `14bfc44838beaeb7c95d9ce4d7fe97c6`.
+- ✅ **GSC**: `myclover.win` Domain property added + verified (keep the DNS TXT record permanently).
+- ⬜ **Bing**: "Import from GSC" — Ramin. ⬜ **Analytics**: decide Plausible/umami (wire in Phase 4).
 
 ---
 
