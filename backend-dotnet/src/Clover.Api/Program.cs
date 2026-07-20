@@ -81,6 +81,16 @@ builder.Services.AddHttpClient<PriceOracleService>(client =>
     client.Timeout = TimeSpan.FromSeconds(8);
 });
 
+// IndexNow live-ping (SEO Phase 4): best-effort URL submission on publish/draw. Named client (used via
+// IHttpClientFactory so a fire-and-forget call survives the request scope). Short timeout — a slow/down
+// IndexNow must never hold the caller; IndexNowClient swallows the failure either way.
+builder.Services.AddHttpClient(Clover.Api.Services.IndexNowClient.HttpClientName, client =>
+{
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("MyClover/1.0 (+https://myclover.win)");
+    client.Timeout = TimeSpan.FromSeconds(8);
+});
+builder.Services.AddScoped<IndexNowClient>();
+
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services
     .AddControllers(options => options.Conventions.Add(new GlobalRoutePrefixConvention("api/v1")))

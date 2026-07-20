@@ -63,6 +63,9 @@ public sealed class CloverOptions
     /// <summary>Strangler upstream: where un-migrated /api/v1/* routes are proxied (the live NestJS backend).</summary>
     public NestOptions Nest { get; set; } = new();
 
+    /// <summary>IndexNow live-ping settings (SEO Phase 4). Empty <see cref="IndexNowOptions.Key"/> ⇒ disabled.</summary>
+    public IndexNowOptions IndexNow { get; set; } = new();
+
     /// <summary>The Supabase GoTrue issuer / JWKS authority: {SupabaseUrl}/auth/v1.</summary>
     public string SupabaseAuthAuthority => $"{SupabaseUrl.TrimEnd('/')}/auth/v1";
 
@@ -103,5 +106,23 @@ public sealed class CloverOptions
     public sealed class NestOptions
     {
         public string UpstreamUrl { get; set; } = "http://localhost:3000";
+    }
+
+    /// <summary>
+    /// IndexNow live-ping settings (SEO Phase 4). On lottery publish + draw-complete the backend POSTs the
+    /// changed URLs to the IndexNow aggregator so participating engines (Bing, Yandex, …) recrawl in minutes.
+    /// Best-effort and non-blocking. <see cref="Key"/> is empty by default so it is a NO-OP everywhere until a
+    /// key is configured — set it only in the environment whose <see cref="SiteUrl"/> hosts the matching
+    /// <c>{Key}.txt</c> file (production), so dev/test never ping. The key is public (it is served at
+    /// <c>{SiteUrl}/{Key}.txt</c>), so it is not a secret.
+    /// </summary>
+    public sealed class IndexNowOptions
+    {
+        /// <summary>The IndexNow key. Must match the file hosted at <c>{SiteUrl}/{Key}.txt</c>. Empty ⇒ pings off.</summary>
+        public string Key { get; set; } = "";
+        /// <summary>Canonical public origin used to build submitted URLs + the keyLocation. e.g. https://myclover.win</summary>
+        public string SiteUrl { get; set; } = "https://myclover.win";
+        /// <summary>IndexNow submission endpoint (the shared aggregator fans out to all participating engines).</summary>
+        public string Endpoint { get; set; } = "https://api.indexnow.org/indexnow";
     }
 }

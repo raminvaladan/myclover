@@ -396,9 +396,17 @@ IndexNow ping visible in Bing Webmaster after next lottery event; sitemap shows 
   on the box before build). Live-verified: tracker script renders with the website id, CSP includes stats,
   `stats.myclover.win/script.js` = 200, and a **POST to `/api/send` recorded an event in the DB** (probe then
   deleted). 🔸 Ramin: change the default umami admin password (admin/umami — public dashboard).
-- **Remaining to fully close Phase 4 (status stays 🔄):** only (3b) — live IndexNow ping from .NET
-  (`LotteryWriteService`/`DrawService`), a separate .NET deploy, Ramin-approved for a next session. Also still
-  Ramin's: submit the IndexNow key in Bing Webmaster.
+- **✅ (3b) IndexNow live ping from .NET — code-complete 2026-07-20.** New `Clover.Api/Services/IndexNowClient.cs`
+  (fire-and-forget POST to the IndexNow aggregator via `IHttpClientFactory`; swallows every error, no-op when no
+  key is configured — so it never disturbs the money path and dev/test stay silent). Pings on
+  `LotteryWriteService.PublishJsonAsync` (draft→active → `/lottery/{id}` + `/browse`) and `DrawService.RunDrawAsync`
+  (status→completed → `/verify/{id}` + `/lottery/{id}`), both `_ = SubmitAsync(...)` (unawaited). Config in
+  `CloverOptions.IndexNowOptions` (Key/SiteUrl/Endpoint); **Key empty by default = disabled**, set only in
+  production `appsettings.Production.json` (api + worker). DI registered in both `Program.cs` and
+  `WorkerServiceCollectionExtensions`. `dotnet build Clover.slnx -c Debug` → 0/0. ⏳ **Deploy pending** — this is
+  a .NET api+worker deploy (NOT web-only): rebuild + set `Clover:IndexNow:Key` on the box + restart api & worker.
+  The IndexNow key Ramin generated in Bing is already live at `/09bf7eba…​.txt` and verified (a manual submit
+  returned 202). **Phase 4 fully closes once this .NET deploy lands.**
 
 ---
 

@@ -38,7 +38,8 @@ public sealed class DrawService(
     AlertsService alerts,
     IOptions<CloverOptions> options,
     ILogger<DrawService> logger,
-    DrawLock drawLock)
+    DrawLock drawLock,
+    IndexNowClient indexNow)
 {
     private const string SystemUserId = "00000000-0000-0000-0000-000000000001";
 
@@ -1324,6 +1325,10 @@ public sealed class DrawService(
         await notifications.InsertLotteryClosedBulkAsync(nonWinners, lottery.Title, lotteryId, ct);
 
         logger.LogInformation("=== Lottery {Id} COMPLETED ===", lotteryId);
+
+        // A completed draw creates a permanent public /verify/{id} proof page and changes /lottery/{id} —
+        // ping IndexNow so engines pick them up fast. Fire-and-forget: never awaited, never affects the draw.
+        _ = indexNow.SubmitAsync([$"/verify/{lotteryId}", $"/lottery/{lotteryId}"]);
 
         return new
         {

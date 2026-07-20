@@ -40,6 +40,15 @@ public static class WorkerServiceCollectionExtensions
         // TRON public-randomness beacon reader for the provably-fair draw (per-network node URL, set per call).
         services.AddHttpClient<TronBeaconClient>(client => client.Timeout = TimeSpan.FromSeconds(15));
 
+        // IndexNow live-ping (SEO Phase 4): the worker's draw handler pings /verify/{id} + /lottery/{id} on
+        // completion. Named client (used via IHttpClientFactory); best-effort, non-blocking, log-only failure.
+        services.AddHttpClient(IndexNowClient.HttpClientName, client =>
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MyClover/1.0 (+https://myclover.win)");
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+        services.AddScoped<IndexNowClient>();
+
         services.AddSingleton<DrawLock>();
         services.AddScoped<NotificationService>();
         services.AddScoped<QueueClient>();

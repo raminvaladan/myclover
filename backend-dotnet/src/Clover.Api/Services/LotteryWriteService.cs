@@ -23,7 +23,8 @@ public sealed class LotteryWriteService(
     QueueClient queue,
     SubscriptionService subscriptions,
     NotificationService notifications,
-    PriceOracleService oracle)
+    PriceOracleService oracle,
+    IndexNowClient indexNow)
 {
     /// <summary>The only lifecycle state in which a lottery's terms may still be written. Once it leaves
     /// 'draft' the terms are what people buy against, so step 2 is closed for good.</summary>
@@ -272,6 +273,10 @@ public sealed class LotteryWriteService(
             Title: "🎉 Lottery Published!",
             Body: $"Your lottery \"{lottery.Title}\" is now live and accepting tickets.",
             DataJson: JsonSerializer.Serialize(new { lottery_id = lotteryId })), ct);
+
+        // A newly-published lottery adds a public /lottery/{id} page and changes the /browse list — ping
+        // IndexNow so engines recrawl in minutes. Fire-and-forget: never awaited, never affects this response.
+        _ = indexNow.SubmitAsync([$"/lottery/{lotteryId}", "/browse"]);
 
         return activated;
     }

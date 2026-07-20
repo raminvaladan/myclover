@@ -351,8 +351,9 @@ own format, since one chain's rule says nothing about another's.
   on the home page, `Event` (with an `Offer` for the ticket price and the creator as `organizer`) on
   each lottery, `ProfilePage`/`Person` on creators, and `BreadcrumbList`/`ItemList` throughout — so
   search engines and AI crawlers get machine‑readable facts. A root **`/llms.txt`** describes the
-  platform and its key URLs for LLM crawlers, and an **IndexNow** key file lets search engines be
-  notified of new and updated pages. Traffic is measured with a **self‑hosted, cookieless
+  platform and its key URLs for LLM crawlers, and the backend pings **IndexNow** on lottery publish and
+  draw‑completion (best‑effort, from the .NET API) so participating engines recrawl new and updated
+  pages within minutes. Traffic is measured with a **self‑hosted, cookieless
   [umami](https://umami.is)** instance at `stats.myclover.win` (its own Postgres, behind nginx) —
   privacy‑friendly, so no consent banner is needed; the tracker is opt‑in via a build‑time env var.
   Full roadmap: `docs/seo-implementation-plan.md`.
