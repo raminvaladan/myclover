@@ -41,3 +41,22 @@ export function coverThumb(
   // resize=contain + a square box = "shrink to fit within size px on the longest edge, keep aspect ratio".
   return `${rendered}${sep}width=${size}&height=${size}&resize=contain&quality=${quality}`
 }
+
+/**
+ * Link-preview (Open Graph / Twitter) version of an uploaded image: exactly `width`×`height`,
+ * cover-cropped and re-encoded (~55 KB). **This is not cosmetic** — full-res covers reach 6001×4001,
+ * which EXCEEDS the ~4096px cap Telegram/X/Facebook put on `og:image`; over it, the unfurler silently
+ * drops the picture and the card renders text-only. Bounding to 1200×630 (the OG standard, 1.91:1) —
+ * or 640×640 for avatars — makes every unfurler accept it. Non-Supabase-object URLs pass through.
+ */
+export function ogImageUrl(
+  url: string | null | undefined,
+  width = 1200,
+  height = 630,
+): string | null {
+  if (!url) return null
+  if (!url.includes(SUPABASE_PUBLIC_OBJECT)) return url
+  const rendered = url.replace(SUPABASE_PUBLIC_OBJECT, SUPABASE_RENDER_IMAGE)
+  const sep = rendered.includes('?') ? '&' : '?'
+  return `${rendered}${sep}width=${width}&height=${height}&resize=cover&quality=80`
+}

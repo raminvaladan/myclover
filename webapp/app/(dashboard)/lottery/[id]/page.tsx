@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { getLotterySnapshot, lotteryMeta } from '@/lib/seo/snapshots'
 import { SITE_URL } from '@/lib/site'
+import { ogImageUrl } from '@/lib/image-url'
 import LotteryDetailClient from './LotteryDetailClient'
 import SsrLotteryHero from './SsrLotteryHero'
 
@@ -20,7 +21,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     `A provably-fair ${snap.type === 'target_based' ? 'target-based' : 'timed'} lottery on MY CLOVER.`
   ).slice(0, 155)
   const canonical = `${SITE_URL}/lottery/${snap.id}`
-  const images = snap.cover_image ? [snap.cover_image] : undefined
+  // Bound the cover to 1200×630 — full-res covers (up to 6001×4001) blow past the ~4096px cap
+  // Telegram/X put on og:image and get dropped, leaving a text-only card.
+  const ogImg = ogImageUrl(snap.cover_image)
+  const images = ogImg ? [{ url: ogImg, width: 1200, height: 630 }] : undefined
 
   return {
     title,

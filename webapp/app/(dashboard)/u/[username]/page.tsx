@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { getProfileSnapshot } from '@/lib/seo/snapshots'
 import { SITE_URL } from '@/lib/site'
+import { ogImageUrl } from '@/lib/image-url'
 import UserProfileClient from './UserProfileClient'
 import SsrProfileHero from './SsrProfileHero'
 
@@ -22,7 +23,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     `${name} hosts provably-fair lotteries on MY CLOVER${hosted ? ` — ${hosted} hosted` : ''}.`
   ).slice(0, 155)
   const canonical = `${SITE_URL}/u/${snap.username}`
-  const images = snap.avatar_url ? [snap.avatar_url] : undefined
+  // Bound the avatar to 640×640 so oversized uploads aren't dropped by link unfurlers (see ogImageUrl).
+  const ogAvatar = ogImageUrl(snap.avatar_url, 640, 640)
+  const images = ogAvatar ? [{ url: ogAvatar, width: 640, height: 640 }] : undefined
 
   return {
     title,
