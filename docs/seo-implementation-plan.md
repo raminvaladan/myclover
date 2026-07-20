@@ -249,6 +249,38 @@ Goal: an anonymous crawler can walk `/` → `/browse` → every lottery → crea
 `href="/lottery/` in HTML; landing HTML contains `href="/browse"`; GSC crawl of `/` discovers
 `/browse` (check Coverage after a few days — not a gate).
 
+**Findings (2026-07-20 exploration — START HERE next session, no re-exploring needed):**
+- **Data source** — reuse `webapp/app/api/lotteries/route.ts`'s exact query, read DIRECTLY server-side
+  (like `lib/seo/snapshots.ts`), NOT via an HTTP hop: service-role, `.neq('status','draft')` +
+  `.eq('hidden', false)`, order `pinned → pinned_at(desc,nullsLast) → created_at(desc)`, `.limit(60)`,
+  select incl. `creator:users!creator_id(username)`. It's already wrapped in the shared
+  `createTtlCache(20_000, 'lotteries')` (Redis L2 across the 4 web forks) — reuse that so `/browse` and
+  the client grid share one cache. Cards' money fields are native smallest-units (`/1e6` for TRX);
+  `ticket_price` is micro-USD.
+- 🩸 **The Phase-2 hydration trap applies.** `components/ui/LotteryCard.tsx` is a **`'use client'`**
+  component (Lottie accent + live day/h/m/s countdown). A `browse/page.tsx` that `await`s the list in
+  its BODY next to client `LotteryCard`s will blank-screen — the async next-intl root layout never
+  finishes that streaming boundary. **Fix: fetch the list inside a `<Suspense>` child, page body stays
+  instant** (identical to how Phase 2's SSR heroes are structured). See the `server-page-fetch-
+  hydration-hang` write-up above/in memory.
+- **Crawlable cards** — LotteryCard takes an `onClick` prop, NOT an href. Wrap each in a real
+  `<a href="/lottery/{id}">` for the crawl graph; paginate via `?page=N` anchor links. `/browse` is
+  confirmed NOT in `proxy.ts` `protectedRoutes` — keep it public.
+- **Landing** — `components/landing3d/Landing3D.tsx` (client). `<nav id="l3-nav">` (~L211) and
+  `<footer class="l3-footer">` (~L417) ALREADY EXIST (footer already links `/terms` + `/privacy` — the
+  "footer likely needs creating" note above is stale; DELETE that worry). Today there is **no `/browse`
+  link anywhere on the landing** — that orphan is exactly what Phase 3 closes. Just add `<li><a href>`
+  entries for `/browse`, `/verify`, `/become-creator` in nav + footer, plus `landing` namespace keys
+  across all 22 `messages/*.json` (`npm run i18n:check` gate).
+- **Cross-links are ALREADY DONE by Phase 2** — `SsrLotteryHero` links `/u/{creator}` + (when completed)
+  `/verify/{id}`; `SsrProfileHero` links each hosted `/lottery/{id}`; `SsrVerifyHero` links back to
+  `/lottery/{id}`. Step 3 above is mostly verification, not new work.
+- **Sitemap** — `app/sitemap.ts` has a `// /browse ships in Phase 3 — add its entry then.` placeholder
+  in `staticEntries` marking the exact insert point.
+- Deploy = web-only, same runbook as Phase 1/2 (`git archive HEAD -- webapp | tar -x`, `chown -R clover
+  .next app lib`, `next build` on box, rolling `pm2 reload clover-web`); i18n JSON changes ship in the
+  same archive (no dep change → no `npm install`).
+
 ---
 
 ## Phase 4 — Structured data + AI visibility (code; 1 session)
