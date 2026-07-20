@@ -374,9 +374,21 @@ IndexNow ping visible in Bing Webmaster after next lottery event; sitemap shows 
   (Supabase geo-blocked from Iran) → verified with `curl` + Google Rich Results Test on production after deploy.
 - ⚠️ Tooling trap (handled): a `NEXT_DIST_DIR=.next-seo-check` build auto-injected two `.next-seo-check/**`
   lines into `tsconfig.json`'s `include` → `git checkout`ed (build artifact, must not be committed).
-- **Deploy: pending (web-only, same runbook as Phase 1–3).** Remaining for full Phase 4: (3b) live IndexNow
-  ping from .NET, and (4) analytics (Ramin's decision: Plausible vs umami + where hosted; if a separate
-  subdomain, add it to `script-src`+`connect-src` in `next.config.ts`).
+- **✅ Deployed to production 2026-07-20 (~12:25 UTC) — web-only, mainnet, green.** Commit `aa120bb` (pushed).
+  Recipe = Phase 1–3's: `git archive HEAD -- webapp | ssh … tar -x` (git-for-Windows refused `-o /tmp`, so
+  piped directly), **manually deleted the 5 stray SVGs on the box** (git archive|tar never deletes — the
+  no-delete trap; this was the first SEO-phase deploy that removes files), `chown -R clover .next app lib
+  components public`, `npx next build` (RC 0), rolling `pm2 reload clover-web`. **.NET + wallet untouched.** No
+  dep change → no `npm install`. Rollback: `/home/clover/deploy-backup-20260720-122039`.
+- **Live-verified on myclover.win (full stack via Cloudflare, JSON.parse'd with Node):** all 5 pages emit
+  **valid** JSON-LD (one block each, `<` escaping intact) — home=[Organization,WebSite], lottery=[Event(+Offer
+  $1 USD, organizer, EventScheduled, 1200×630 image),BreadcrumbList], profile=[ProfilePage(+Person),
+  BreadcrumbList], verify=[BreadcrumbList], browse=[ItemList, 11 items]. `/llms.txt` → 200 text/plain; key file
+  → 200; regressions all 200 (`/robots.txt`, `/sitemap.xml` = 23 URLs, `/browse`, `/`); worker 0 `tick failed`;
+  7/7 PM2 online. (Google Rich Results Test = Ramin's optional final visual check.)
+- **Remaining to fully close Phase 4:** (3b) live IndexNow ping from .NET (a separate .NET deploy), and (4)
+  analytics — Ramin's decision (Plausible vs umami + where hosted; if a separate subdomain, add it to
+  `script-src`+`connect-src` in `next.config.ts`). Phase 4 status stays 🔄 until those land.
 
 ---
 
