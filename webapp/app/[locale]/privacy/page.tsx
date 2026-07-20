@@ -1,12 +1,18 @@
 import type { Metadata } from 'next'
 import LegalPage from '@/components/legal/LegalPage'
+import { localizedAlternates } from '@/lib/seo/hreflang'
 import '@/app/legal.css'
 
-export const metadata: Metadata = {
-  // Template in the root layout appends " | MY CLOVER".
-  title: 'Privacy Policy',
-  description:
-    'What data MY CLOVER collects, how we use it, and your choices — in plain language.',
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  return {
+    // Template in the root layout appends " | MY CLOVER".
+    title: 'Privacy Policy',
+    description:
+      'What data MY CLOVER collects, how we use it, and your choices — in plain language.',
+    // Self-canonical per locale + 22-locale hreflang cluster (+ x-default → en). SEO Phase 5b.
+    alternates: localizedAlternates(locale, '/privacy'),
+  }
 }
 
 const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [

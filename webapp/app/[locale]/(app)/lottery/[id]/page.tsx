@@ -1,17 +1,17 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { getLotterySnapshot, lotteryMeta } from '@/lib/seo/snapshots'
-import { SITE_URL } from '@/lib/site'
+import { localizedAlternates } from '@/lib/seo/hreflang'
 import { ogImageUrl } from '@/lib/image-url'
 import JsonLd from '@/components/seo/JsonLd'
 import { lotteryJsonLd } from '@/lib/seo/jsonld'
 import LotteryDetailClient from './LotteryDetailClient'
 import SsrLotteryHero from './SsrLotteryHero'
 
-type Params = { params: Promise<{ id: string }> }
+type Params = { params: Promise<{ locale: string; id: string }> }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { id } = await params
+  const { locale, id } = await params
   const snap = await getLotterySnapshot(id)
   // Unknown id → not-found metadata (noindex). Status stays 200 (soft 404): this app's async root
   // layout streams the shell before notFound() could set the header. noindex keeps it de-indexed.
@@ -22,7 +22,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     snap.description?.trim() ||
     `A provably-fair ${snap.type === 'target_based' ? 'target-based' : 'timed'} lottery on MY CLOVER.`
   ).slice(0, 155)
-  const canonical = `${SITE_URL}/lottery/${snap.id}`
+  // Self-canonical per locale + 22-locale hreflang cluster (+ x-default → en). SEO Phase 5b.
+  const alternates = localizedAlternates(locale, `/lottery/${snap.id}`)
+  const canonical = alternates.canonical as string
   // Bound the cover to 1200×630 — full-res covers (up to 6001×4001) blow past the ~4096px cap
   // Telegram/X put on og:image and get dropped, leaving a text-only card.
   const ogImg = ogImageUrl(snap.cover_image)
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates,
     // Admin-hidden lotteries stay reachable by direct link but must not be indexed.
     robots: snap.hidden ? { index: false, follow: true } : undefined,
     openGraph: { title, description, url: canonical, type: 'website', siteName: 'MY CLOVER', images },

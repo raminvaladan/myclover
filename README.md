@@ -275,7 +275,10 @@ own format, since one chain's rule says nothing about another's.
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
 
 ### Languages (i18n)
-- **22 languages live**, switchable in‑app (cookie‑based — no URL change, no reload):
+- **22 languages live.** Public pages carry the locale in the URL (`/fa/browse`, `/de/lottery/…`;
+  English stays unprefixed, so every existing link keeps working), each with a self‑canonical and a
+  full `hreflang` cluster (+ `x-default`) so search engines index and serve the right language. The
+  logged‑in app switches in place via a cookie — no URL change. Languages:
   English · فارسی · العربية · עברית · Deutsch · Français · Italiano · Română · Türkçe · Español ·
   Português (BR) · Português (PT) · Русский · Українська · Български · Ελληνικά · 简体中文 ·
   华语 (Singapore) · 日本語 · 한국어 · ไทย · हिन्दी

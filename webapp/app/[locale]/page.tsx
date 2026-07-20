@@ -1,8 +1,10 @@
+import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import Landing3D from '@/components/landing3d/Landing3D'
 import type { Landing3DCopy } from '@/components/landing3d/copy'
 import JsonLd from '@/components/seo/JsonLd'
 import { siteJsonLd } from '@/lib/seo/jsonld'
+import { localizedAlternates } from '@/lib/seo/hreflang'
 import '@/app/landing3d.css'
 
 // THE landing page — the 3D blockchain-globe design (previewed at /landing-3d,
@@ -10,6 +12,15 @@ import '@/app/landing3d.css'
 // Copy comes from the next-intl `landing` namespace (22 locales). t.raw() is
 // used for every string so the inline <em>/<b>/<br></br> tags survive verbatim
 // for renderRich() in Landing3D; none of these strings carry ICU variables.
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'landing' })
+  // Localized meta description from the hero copy (strip the <b>/<em> rich-text tags the page renders).
+  const description = (t.raw('hero.sub') as string).replace(/<\/?[a-z]+>/gi, '').slice(0, 155)
+  // Self-canonical per locale + the 22-locale hreflang cluster (+ x-default → en). SEO Phase 5b.
+  return { description, alternates: localizedAlternates(locale, '') }
+}
+
 export default async function Home() {
   const t = await getTranslations('landing')
   const raw = (key: string) => t.raw(key) as string

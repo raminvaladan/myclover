@@ -2,16 +2,16 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import { getVerifySnapshot } from '@/lib/seo/snapshots'
-import { SITE_URL } from '@/lib/site'
+import { localizedAlternates } from '@/lib/seo/hreflang'
 import JsonLd from '@/components/seo/JsonLd'
 import { verifyJsonLd } from '@/lib/seo/jsonld'
 import VerifyClient from './VerifyClient'
 import SsrVerifyHero from './SsrVerifyHero'
 
-type Params = { params: Promise<{ id: string }> }
+type Params = { params: Promise<{ locale: string; id: string }> }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { id } = await params
+  const { locale, id } = await params
   const snap = await getVerifySnapshot(id)
   // Unknown id → not-found metadata (noindex). The status stays 200 (a soft 404) because this app's
   // async root layout streams the shell before notFound() can set the header — noindex keeps it out
@@ -20,12 +20,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
   const title = `Verify draw — ${snap.title}`
   const description = `Independently verify the provably-fair draw of “${snap.title}” on MY CLOVER — recompute the winners from the public seeds and an on-chain TRON block beacon.`.slice(0, 155)
-  const canonical = `${SITE_URL}/verify/${snap.id}`
+  // Self-canonical per locale + 22-locale hreflang cluster (+ x-default → en). SEO Phase 5b.
+  const alternates = localizedAlternates(locale, `/verify/${snap.id}`)
+  const canonical = alternates.canonical as string
 
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates,
     robots: snap.verifiable ? undefined : { index: false, follow: true },
     openGraph: { title, description, url: canonical, type: 'website', siteName: 'MY CLOVER' },
     twitter: { card: 'summary_large_image', title, description },

@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { getLocale, getTranslations } from 'next-intl/server'
 import SsrLotteryCard from './SsrLotteryCard'
 import { getPublicLotteries, type PublicLottery } from '@/lib/seo/public-lotteries'
-import { SITE_URL } from '@/lib/site'
 import { localePrefix } from '@/i18n/config'
+import { localizedAlternates } from '@/lib/seo/hreflang'
 import JsonLd from '@/components/seo/JsonLd'
 import { browseItemListJsonLd } from '@/lib/seo/jsonld'
 
@@ -21,9 +21,11 @@ export const revalidate = 60
 
 const PER_PAGE = 12
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('browse')
-  const canonical = `${SITE_URL}/browse`
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'browse' })
+  // Self-canonical per locale + the 22-locale hreflang cluster (+ x-default → en). SEO Phase 5b.
+  const alternates = localizedAlternates(locale, '/browse')
   const title = t('title')
   const description = t('subtitle')
   // No openGraph.images here on purpose: the brand card (app/opengraph-image.tsx) is inherited
@@ -31,8 +33,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical },
-    openGraph: { title, description, url: canonical, type: 'website', siteName: 'MY CLOVER' },
+    alternates,
+    openGraph: { title, description, url: alternates.canonical as string, type: 'website', siteName: 'MY CLOVER' },
     twitter: { card: 'summary_large_image', title, description },
   }
 }

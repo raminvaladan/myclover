@@ -1,17 +1,17 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { getProfileSnapshot } from '@/lib/seo/snapshots'
-import { SITE_URL } from '@/lib/site'
+import { localizedAlternates } from '@/lib/seo/hreflang'
 import { ogImageUrl } from '@/lib/image-url'
 import JsonLd from '@/components/seo/JsonLd'
 import { profileJsonLd } from '@/lib/seo/jsonld'
 import UserProfileClient from './UserProfileClient'
 import SsrProfileHero from './SsrProfileHero'
 
-type Params = { params: Promise<{ username: string }> }
+type Params = { params: Promise<{ locale: string; username: string }> }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { username } = await params
+  const { locale, username } = await params
   const snap = await getProfileSnapshot(username)
   // Unknown username → not-found metadata (noindex). Status stays 200 (soft 404) — see the lottery
   // page for why; noindex keeps it out of the index.
@@ -24,7 +24,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     snap.bio?.trim() ||
     `${name} hosts provably-fair lotteries on MY CLOVER${hosted ? ` — ${hosted} hosted` : ''}.`
   ).slice(0, 155)
-  const canonical = `${SITE_URL}/u/${snap.username}`
+  // Self-canonical per locale + 22-locale hreflang cluster (+ x-default → en). SEO Phase 5b.
+  const alternates = localizedAlternates(locale, `/u/${snap.username}`)
+  const canonical = alternates.canonical as string
   // Bound the avatar to 640×640 so oversized uploads aren't dropped by link unfurlers (see ogImageUrl).
   const ogAvatar = ogImageUrl(snap.avatar_url, 640, 640)
   const images = ogAvatar ? [{ url: ogAvatar, width: 640, height: 640 }] : undefined
@@ -32,7 +34,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates,
     openGraph: { title, description, url: canonical, type: 'profile', siteName: 'MY CLOVER', images },
     twitter: { card: images ? 'summary' : 'summary_large_image', title, description, images },
   }
