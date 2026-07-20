@@ -3,7 +3,7 @@ import Landing3D from '@/components/landing3d/Landing3D'
 import type { Landing3DCopy } from '@/components/landing3d/copy'
 import JsonLd from '@/components/seo/JsonLd'
 import { siteJsonLd } from '@/lib/seo/jsonld'
-import './landing3d.css'
+import '@/app/landing3d.css'
 
 // THE landing page — the 3D blockchain-globe design (previewed at /landing-3d,
 // promoted here after approval; the old aurora landing was removed).

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import LegalPage from '@/components/legal/LegalPage'
-import '../legal.css'
+import '@/app/legal.css'
 
 export const metadata: Metadata = {
   // Template in the root layout appends " | MY CLOVER".

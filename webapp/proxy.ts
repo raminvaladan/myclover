@@ -1,5 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import createIntlMiddleware from 'next-intl/middleware'
+import { routing } from './i18n/routing'
+import { isEnabled } from './i18n/config'
 
 // Renamed from `middleware.ts`/`middleware()` to the Next.js 16 `proxy` convention
 // (the old name is deprecated — see https://nextjs.org/docs/messages/middleware-to-proxy).
@@ -7,6 +10,38 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding']
 const authRoutes = ['/login', '/register']
+
+// ── SEO Phase 5: i18n URL routing for PUBLIC pages ───────────────────────────────────────
+// next-intl's routing middleware, composed into this single proxy (Next allows only ONE middleware
+// file). It runs ONLY for the localized public paths below — resolving the locale from the /{locale}
+// prefix (or serving the default unprefixed under localePrefix:'as-needed') and rewriting to
+// app/[locale]/…. The authed app is never in this set, so its guards further down run exactly as
+// before, on a pathname that never carries a locale prefix.
+const handleIntlRouting = createIntlMiddleware(routing)
+
+// Public routes that have an app/[locale]/… variant. STATE the set (small and explicit); it grows as
+// pages move under [locale]: Phase 5a-1 ships the top-level ones here, 5a-2 adds /lottery, /u,
+// /become-creator, /login, /register. '/' (the landing) is matched explicitly in isLocalizedPublicPath.
+const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify']
+
+// Strip a leading /{locale} — only for a KNOWN enabled locale — so both the localized-route test and
+// the auth/ratelimit matching see the real path. '/fa/browse' → '/browse', '/de' → '/', and anything
+// without a locale prefix (e.g. '/dashboard', '/de-invalid') is returned unchanged.
+function stripLocalePrefix(pathname: string): string {
+  const first = pathname.split('/')[1]
+  if (isEnabled(first)) {
+    const rest = pathname.slice(first.length + 1)
+    return rest === '' ? '/' : rest
+  }
+  return pathname
+}
+
+// Is this (possibly /{locale}-prefixed) request one of the localized public routes?
+function isLocalizedPublicPath(pathname: string): boolean {
+  const p = stripLocalePrefix(pathname)
+  if (p === '/') return true
+  return localizedRoutes.some((r) => p === r || p.startsWith(r + '/'))
+}
 
 // ── Rate limiting for the :3001 tier (Phase 3) ──────────────────────────────────────────
 // The ASP.NET RateLimiter shipped earlier guards the .NET API. It has never covered these routes,
@@ -138,6 +173,15 @@ export async function proxy(request: NextRequest) {
         { status: 429, headers: { 'Retry-After': String(retryAfter) } },
       )
     }
+  }
+
+  // ── SEO Phase 5: hand localized public routes to next-intl ─────────────────────────────
+  // These pages are public (no auth guard), so once the /api rate-limit gate above has passed the intl
+  // middleware fully owns them: it resolves the locale from the URL and rewrites to app/[locale]/….
+  // (login/register are NOT in this set during 5a-1 — they still fall through to the auth logic below;
+  //  5a-2 will localize them and compose the two paths.)
+  if (isLocalizedPublicPath(pathname)) {
+    return handleIntlRouting(request)
   }
 
   const isProtected = protectedRoutes.some(r => pathname.startsWith(r))

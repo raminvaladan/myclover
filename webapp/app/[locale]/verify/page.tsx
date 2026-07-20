@@ -1,4 +1,5 @@
-import { redirect } from 'next/navigation'
+import { getLocale } from 'next-intl/server'
+import { redirect } from '@/i18n/navigation'
 import { createClient } from '@/lib/supabase/server'
 
 // /verify — entry point from the landing's flow graph. There is no generic
@@ -17,5 +18,9 @@ export default async function VerifyIndex() {
     .limit(1)
     .maybeSingle()
 
-  redirect(data?.id ? `/verify/${data.id}` : '/')
+  // Locale-aware redirect: keep the visitor on their /{locale} prefix (next-intl's redirect prepends
+  // it, or stays unprefixed for the default locale). A plain next/navigation redirect would drop the
+  // prefix and, with localeDetection off, silently reset the language to the default.
+  const locale = await getLocale()
+  redirect({ href: data?.id ? `/verify/${data.id}` : '/', locale })
 }
