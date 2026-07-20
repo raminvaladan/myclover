@@ -363,7 +363,8 @@ IndexNow ping visible in Bing Webmaster after next lottery event; sitemap shows 
   not executable, so `script-src` doesn't gate it anyway.
 - **llms.txt.** Route handler `app/llms.txt/route.ts` (`force-static`, `text/plain; charset=utf-8`, `SITE_URL`
   from `lib/site`). Describes the platform, the provably-fair model, and the key crawlable URLs.
-- **IndexNow (Hook A — key file).** `public/8773922622694963aeb8e998609f85d4.txt` (body = the key). Ramin
+- **IndexNow (Hook A — key file).** `public/09bf7eba701544c88b3ecfe2f47b48ee.txt` (body = the key; the
+  original `8773922…` was replaced 2026-07-20 with the key Bing Webmaster generated for Ramin). Ramin
   submits the key in Bing Webmaster. **Hook B (live .NET ping on status transitions) is deliberately deferred**
   — it needs a separate .NET deploy; tracked as a follow-up.
 - Cleanup: deleted 5 unused Next scaffold SVGs (`public/{file,globe,next,vercel,window}.svg`).
