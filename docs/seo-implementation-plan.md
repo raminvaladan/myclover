@@ -386,9 +386,18 @@ IndexNow ping visible in Bing Webmaster after next lottery event; sitemap shows 
   BreadcrumbList], verify=[BreadcrumbList], browse=[ItemList, 11 items]. `/llms.txt` → 200 text/plain; key file
   → 200; regressions all 200 (`/robots.txt`, `/sitemap.xml` = 23 URLs, `/browse`, `/`); worker 0 `tick failed`;
   7/7 PM2 online. (Google Rich Results Test = Ramin's optional final visual check.)
-- **Remaining to fully close Phase 4:** (3b) live IndexNow ping from .NET (a separate .NET deploy), and (4)
-  analytics — Ramin's decision (Plausible vs umami + where hosted; if a separate subdomain, add it to
-  `script-src`+`connect-src` in `next.config.ts`). Phase 4 status stays 🔄 until those land.
+- **✅ Analytics — self-hosted umami DONE + DEPLOYED + live-verified 2026-07-20 (commit `0aa7ab1`).** Ramin
+  chose umami over Plausible (the box has no Docker/ClickHouse). Installed on the box: a NEW local PostgreSQL
+  (isolated from Supabase — analytics volume must not touch the money DB), umami under PM2 `clover-umami` on
+  `127.0.0.1:3100`, behind nginx on `stats.myclover.win` (Cloudflare A record via API, wildcard origin cert).
+  webapp: `umamiOrigin` added to CSP `script-src`+`connect-src` in `next.config.ts`; env-gated
+  `components/analytics/UmamiScript.tsx` in the root layout (`NEXT_PUBLIC_UMAMI_WEBSITE_ID` set in `.env.local`
+  on the box before build). Live-verified: tracker script renders with the website id, CSP includes stats,
+  `stats.myclover.win/script.js` = 200, and a **POST to `/api/send` recorded an event in the DB** (probe then
+  deleted). 🔸 Ramin: change the default umami admin password (admin/umami — public dashboard).
+- **Remaining to fully close Phase 4 (status stays 🔄):** only (3b) — live IndexNow ping from .NET
+  (`LotteryWriteService`/`DrawService`), a separate .NET deploy, Ramin-approved for a next session. Also still
+  Ramin's: submit the IndexNow key in Bing Webmaster.
 
 ---
 
