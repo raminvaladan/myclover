@@ -290,6 +290,7 @@
       "howItWorks": "איך זה עובד",
       "features": "תכונות",
       "stats": "נתונים",
+      "browse": "עיון",
       "getStarted": "בואו נתחיל",
       "signIn": "התחברות",
       "dashboard": "לוח בקרה"
@@ -466,14 +467,25 @@
       "createGuest": "צרו את ההגרלה הראשונה שלכם"
     },
     "footer": {
+      "browse": "עיון",
       "features": "תכונות",
       "howItWorks": "איך זה עובד",
       "stats": "נתונים",
+      "verify": "Verify",
+      "becomeCreator": "הפוך ליוצר",
       "getApp": "קבלו את האפליקציה",
       "terms": "תנאים",
       "privacy": "פרטיות",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "עיון בהגרלות",
+    "subtitle": "גלו הגרלות פעילות והגרלות שנערכו לאחרונה שמארחת קהילת MY CLOVER. כל הגרלה הוגנת באופן מוכח ומסולקת על גבי הרשת.",
+    "empty": "אין עדיין הגרלות להצגה.",
+    "emptyHint": "חזרו בקרוב — הגרלות חדשות נפתחות כל הזמן.",
+    "prev": "הקודם",
+    "next": "הבא"
   },
   "dashboard": {
     "welcomeBack": "ברוך שובך",

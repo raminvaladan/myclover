@@ -290,6 +290,7 @@
       "howItWorks": "How It Works",
       "features": "Features",
       "stats": "Stats",
+      "browse": "Browse",
       "getStarted": "Get Started",
       "signIn": "Sign In",
       "dashboard": "Dashboard"
@@ -466,14 +467,25 @@
       "createGuest": "Become a Creator"
     },
     "footer": {
+      "browse": "Browse",
       "features": "Features",
       "howItWorks": "How It Works",
       "stats": "Stats",
+      "verify": "Verify",
+      "becomeCreator": "Become a Creator",
       "getApp": "Get the App",
       "terms": "Terms",
       "privacy": "Privacy",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "Browse Lotteries",
+    "subtitle": "Discover live and recently drawn lotteries hosted by the MY CLOVER community. Every draw is provably fair and settles on-chain.",
+    "empty": "No lotteries to show yet.",
+    "emptyHint": "Check back soon — new lotteries launch all the time.",
+    "prev": "Previous",
+    "next": "Next"
   },
   "dashboard": {
     "welcomeBack": "Welcome back",

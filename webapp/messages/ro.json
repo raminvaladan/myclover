@@ -290,6 +290,7 @@
       "howItWorks": "Cum funcționează",
       "features": "Funcționalități",
       "stats": "Statistici",
+      "browse": "Explorează",
       "getStarted": "Începeți",
       "signIn": "Conectare",
       "dashboard": "Panou de control"
@@ -466,14 +467,25 @@
       "createGuest": "Creați-vă prima loterie"
     },
     "footer": {
+      "browse": "Explorează",
       "features": "Funcționalități",
       "howItWorks": "Cum funcționează",
       "stats": "Statistici",
+      "verify": "Verify",
+      "becomeCreator": "Devino creator",
       "getApp": "Obțineți aplicația",
       "terms": "Termeni",
       "privacy": "Confidențialitate",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "Explorează loteriile",
+    "subtitle": "Descoperă loterii active și extrase recent, găzduite de comunitatea MY CLOVER. Fiecare extragere este demonstrabil corectă și se decontează on-chain.",
+    "empty": "Nu există încă loterii de afișat.",
+    "emptyHint": "Revino curând — loterii noi sunt lansate în permanență.",
+    "prev": "Anterior",
+    "next": "Următor"
   },
   "dashboard": {
     "welcomeBack": "Bine ați revenit",

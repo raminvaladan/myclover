@@ -290,6 +290,7 @@
       "howItWorks": "이용 방법",
       "features": "기능",
       "stats": "통계",
+      "browse": "둘러보기",
       "getStarted": "시작하기",
       "signIn": "로그인",
       "dashboard": "대시보드"
@@ -466,14 +467,25 @@
       "createGuest": "첫 추첨 만들기"
     },
     "footer": {
+      "browse": "둘러보기",
       "features": "기능",
       "howItWorks": "이용 방법",
       "stats": "통계",
+      "verify": "Verify",
+      "becomeCreator": "크리에이터 되기",
       "getApp": "앱 받기",
       "terms": "약관",
       "privacy": "개인정보",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "추첨 둘러보기",
+    "subtitle": "MY CLOVER 커뮤니티가 개최하는 진행 중이거나 최근에 추첨된 복권을 살펴보세요. 모든 추첨은 증명 가능하게 공정하며 온체인으로 정산됩니다.",
+    "empty": "아직 표시할 추첨이 없습니다.",
+    "emptyHint": "곧 다시 확인해 주세요 — 새로운 추첨이 계속 시작됩니다.",
+    "prev": "이전",
+    "next": "다음"
   },
   "dashboard": {
     "welcomeBack": "다시 오신 것을 환영합니다",

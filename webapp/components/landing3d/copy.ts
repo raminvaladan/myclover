@@ -11,6 +11,7 @@ export interface Landing3DCopy {
     howItWorks: string
     features: string
     stats: string
+    browse: string
     signIn: string
     dashboard: string
     getStarted: string
@@ -96,9 +97,12 @@ export interface Landing3DCopy {
     buttonAuthed: string
   }
   footer: {
+    browse: string
     features: string
     howItWorks: string
     stats: string
+    verify: string
+    becomeCreator: string
     getApp: string
     terms: string
     privacy: string

@@ -290,6 +290,7 @@
       "howItWorks": "Nasıl çalışır",
       "features": "Özellikler",
       "stats": "İstatistikler",
+      "browse": "Göz at",
       "getStarted": "Başla",
       "signIn": "Giriş yap",
       "dashboard": "Panel"
@@ -466,14 +467,25 @@
       "createGuest": "İlk çekilişini oluştur"
     },
     "footer": {
+      "browse": "Göz at",
       "features": "Özellikler",
       "howItWorks": "Nasıl çalışır",
       "stats": "İstatistikler",
+      "verify": "Verify",
+      "becomeCreator": "Yaratıcı ol",
       "getApp": "Uygulamayı edin",
       "terms": "Şartlar",
       "privacy": "Gizlilik",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "Çekilişlere göz at",
+    "subtitle": "MY CLOVER topluluğunun düzenlediği canlı ve yakın zamanda çekilen çekilişleri keşfedin. Her çekiliş kanıtlanabilir şekilde adildir ve zincir üzerinde sonuçlanır.",
+    "empty": "Henüz gösterilecek çekiliş yok.",
+    "emptyHint": "Yakında tekrar kontrol edin — sürekli yeni çekilişler başlıyor.",
+    "prev": "Önceki",
+    "next": "Sonraki"
   },
   "dashboard": {
     "welcomeBack": "Tekrar hoş geldin",

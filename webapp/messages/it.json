@@ -290,6 +290,7 @@
       "howItWorks": "Come funziona",
       "features": "Funzionalità",
       "stats": "Statistiche",
+      "browse": "Esplora",
       "getStarted": "Inizia",
       "signIn": "Accedi",
       "dashboard": "Dashboard"
@@ -466,14 +467,25 @@
       "createGuest": "Crea la tua prima lotteria"
     },
     "footer": {
+      "browse": "Esplora",
       "features": "Funzionalità",
       "howItWorks": "Come funziona",
       "stats": "Statistiche",
+      "verify": "Verify",
+      "becomeCreator": "Diventa creator",
       "getApp": "Scarica l'app",
       "terms": "Termini",
       "privacy": "Privacy",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "Esplora le lotterie",
+    "subtitle": "Scopri le lotterie in corso e quelle estratte di recente ospitate dalla community di MY CLOVER. Ogni estrazione è dimostrabilmente equa e viene regolata on-chain.",
+    "empty": "Nessuna lotteria da mostrare per ora.",
+    "emptyHint": "Torna presto — nuove lotterie vengono lanciate di continuo.",
+    "prev": "Precedente",
+    "next": "Successivo"
   },
   "dashboard": {
     "welcomeBack": "Bentornato",

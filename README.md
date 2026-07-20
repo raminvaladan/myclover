@@ -344,7 +344,10 @@ own format, since one chain's rule says nothing about another's.
   profile, and verify page) plus site‑wide Open Graph / canonical metadata make the public surface
   crawlable and link‑previewable. The public pages (`/lottery/[id]`, `/u/[username]`, `/verify/[id]`)
   render an above‑the‑fold block server‑side with per‑page metadata so crawlers and link unfurlers get
-  real content. Full roadmap: `docs/seo-implementation-plan.md`.
+  real content. A public **`/browse`** page (server‑rendered, no auth, paginated) lists every open and
+  recently‑drawn lottery as real `<a>` links, and the landing page links to it — so a crawler can walk
+  `/` → `/browse` → each lottery → its creator and verify pages instead of every lottery being an
+  orphan. Full roadmap: `docs/seo-implementation-plan.md`.
 
 ### Chain support
 

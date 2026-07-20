@@ -19,10 +19,10 @@ const supabase = createClient(
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, changeFrequency: 'daily', priority: 1 },
+    { url: `${SITE_URL}/browse`, changeFrequency: 'hourly', priority: 0.9 },
     { url: `${SITE_URL}/become-creator`, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE_URL}/terms`, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly', priority: 0.3 },
-    // /browse ships in Phase 3 — add its entry then.
   ]
 
   try {

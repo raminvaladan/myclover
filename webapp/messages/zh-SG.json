@@ -290,6 +290,7 @@
       "howItWorks": "运作方式",
       "features": "功能特性",
       "stats": "数据",
+      "browse": "浏览",
       "getStarted": "立即开始",
       "signIn": "登录",
       "dashboard": "仪表盘"
@@ -466,14 +467,25 @@
       "createGuest": "创建您的第一场抽奖"
     },
     "footer": {
+      "browse": "浏览",
       "features": "功能特性",
       "howItWorks": "运作方式",
       "stats": "数据",
+      "verify": "Verify",
+      "becomeCreator": "成为创作者",
       "getApp": "获取应用",
       "terms": "条款",
       "privacy": "隐私",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "浏览抽奖",
+    "subtitle": "探索由 MY CLOVER 社区举办的进行中和最近开奖的抽奖。每次开奖都可证明公平，并在链上结算。",
+    "empty": "暂无可显示的抽奖。",
+    "emptyHint": "请稍后再来 — 新的抽奖不断推出。",
+    "prev": "上一页",
+    "next": "下一页"
   },
   "dashboard": {
     "welcomeBack": "欢迎回来",

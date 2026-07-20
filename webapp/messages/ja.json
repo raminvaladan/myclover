@@ -290,6 +290,7 @@
       "howItWorks": "仕組み",
       "features": "機能",
       "stats": "統計",
+      "browse": "見つける",
       "getStarted": "始める",
       "signIn": "サインイン",
       "dashboard": "ダッシュボード"
@@ -466,14 +467,25 @@
       "createGuest": "最初の抽選を作成"
     },
     "footer": {
+      "browse": "見つける",
       "features": "機能",
       "howItWorks": "仕組み",
       "stats": "統計",
+      "verify": "Verify",
+      "becomeCreator": "クリエイターになる",
       "getApp": "アプリを入手",
       "terms": "利用規約",
       "privacy": "プライバシー",
       "copy": "© 2026 MY CLOVER · myclover.win"
     }
+  },
+  "browse": {
+    "title": "抽選を探す",
+    "subtitle": "MY CLOVER コミュニティが主催する、開催中および最近抽選された宝くじを見つけましょう。すべての抽選は証明可能に公正で、オンチェーンで決済されます。",
+    "empty": "表示できる抽選はまだありません。",
+    "emptyHint": "また後で確認してください — 新しい抽選は常に開催されています。",
+    "prev": "前へ",
+    "next": "次へ"
   },
   "dashboard": {
     "welcomeBack": "おかえりなさい",

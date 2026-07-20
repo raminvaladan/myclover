@@ -217,6 +217,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href="#how">{t.nav.howItWorks}</a></li>
           <li><a href="#features">{t.nav.features}</a></li>
           <li><a href="#numbers">{t.nav.stats}</a></li>
+          <li><a href="/browse">{t.nav.browse}</a></li>
           <li><a href={accountLink.href}>{accountLink.label}</a></li>
           <li><a href={createHref} className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
         </ul>
@@ -420,9 +421,12 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <span>MY CLOVER</span>
         </a>
         <ul>
+          <li><a href="/browse">{t.footer.browse}</a></li>
           <li><a href="#features">{t.footer.features}</a></li>
           <li><a href="#how">{t.footer.howItWorks}</a></li>
           <li><a href="#numbers">{t.footer.stats}</a></li>
+          <li><a href="/verify">{t.footer.verify}</a></li>
+          <li><a href="/become-creator">{t.footer.becomeCreator}</a></li>
           <li><a href="#app">{t.footer.getApp}</a></li>
           <li><a href="/terms">{t.footer.terms}</a></li>
           <li><a href="/privacy">{t.footer.privacy}</a></li>

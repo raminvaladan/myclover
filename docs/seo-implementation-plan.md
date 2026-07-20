@@ -11,7 +11,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | ✅ |
 | 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ✅ |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ✅ |
-| 3 | Public `/browse` + full crawl graph | Claude | ⬜ |
+| 3 | Public `/browse` + full crawl graph | Claude | 🔄 code complete + verified; deploy pending |
 | 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ⬜ |
 | 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ⬜ |
 | 6 | Performance / Core Web Vitals | Claude | ⬜ |
@@ -280,6 +280,39 @@ Goal: an anonymous crawler can walk `/` → `/browse` → every lottery → crea
 - Deploy = web-only, same runbook as Phase 1/2 (`git archive HEAD -- webapp | tar -x`, `chown -R clover
   .next app lib`, `next build` on box, rolling `pm2 reload clover-web`); i18n JSON changes ship in the
   same archive (no dep change → no `npm install`).
+
+**Progress (2026-07-20) — ✅ code complete + verified (server truth); deploy pending:**
+- **New:** `lib/seo/public-lotteries.ts` (`getPublicLotteries()` — the shared grid query + 20s cache,
+  now the single source for both `GET /api/lotteries` and `/browse`; `route.ts` refactored onto it,
+  so no duplicated query and one shared Redis L2 entry). `app/browse/page.tsx` (public server page:
+  `generateMetadata`, header + card grid + footer, `?page=N` crawlable pagination at 12/page, each
+  card wrapped in a real `<a href="/lottery/{id}">`, `revalidate = 60`). `app/browse/SsrLotteryCard.tsx`
+  (a **server-only** card — see the gotcha below).
+- **Edited:** `app/sitemap.ts` (+`/browse`, now 23 URLs); `Landing3D.tsx` + `copy.ts` + `app/page.tsx`
+  (nav gains `/browse`; footer gains `/browse` + `/verify` + `/become-creator`); all 22 `messages/*.json`
+  (`landing.nav.browse`, `landing.footer.{browse,verify,becomeCreator}`, new `browse` namespace).
+  `npm run i18n:check` green (1240 keys, all in sync); `verify` stays English everywhere to match the
+  existing `how.verifyTitle`.
+- 🩸 **The gotcha (whole phase went here): a fully-server page under `app/loading.tsx` + this app's
+  async root layout, with NO client component, never reveals the implicit Suspense boundary → blank
+  page.** First tried the client `LotteryCard` + the Phase-2 `<Suspense>` pattern; the grid stayed
+  invisible (cards at offsetHeight 0 under a `display:none` wrapper). Four variants failed (Suspense,
+  zero-await body, null client anchor, dom+state client anchor). The Phase-2 pages work only because
+  they carry a real client sibling (`LotteryDetailClient`) OUTSIDE the boundary that boots the client
+  runtime (adds `ssr-hydrated` to `<html>`); a page with no such sibling never hydrates, so the
+  `loading.tsx` boundary never reveals. **Fix (and it's better for SEO): make the cards server-only.**
+  With zero client components the page needs no hydration and no Suspense, and the body can `await` the
+  DB directly with no trap. Recorded in memory `server-page-fetch-hydration-hang` (new lesson: the
+  `loading.tsx` implicit boundary is the trigger for a server-only page).
+- ⚠️ **Verify note:** the in-app headless preview renders **any** server-only page blank — proven by
+  `/terms` (server-only, live on production with 108 KB of content) also being blank (bodyLen 0) in the
+  same preview. So the blank preview is a preview limitation, not a code bug; the Phase-2 pages only
+  render there because they have a client sibling. Real verification = **raw curl (server truth):**
+  `/browse` → HTTP 200, 11 `/lottery/` links, h1, canonical `https://myclover.win/browse`, og:title,
+  **zero noindex**; landing HTML has 2 `href="/browse"`; sitemap 23 URLs; `next build` green
+  (`/browse` = ƒ dynamic); browse's streaming structure matches `/terms` (`B:templates=1`). Chrome
+  wasn't connected, so the final visual check on production is Ramin's E2E (per `final-testing-policy`).
+- **Acceptance: MET at the code/server-truth level.** Deploy = web-only, same runbook as Phase 1/2.
 
 ---
 
