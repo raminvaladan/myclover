@@ -352,7 +352,10 @@ own format, since one chain's rule says nothing about another's.
   each lottery, `ProfilePage`/`Person` on creators, and `BreadcrumbList`/`ItemList` throughout — so
   search engines and AI crawlers get machine‑readable facts. A root **`/llms.txt`** describes the
   platform and its key URLs for LLM crawlers, and an **IndexNow** key file lets search engines be
-  notified of new and updated pages. Full roadmap: `docs/seo-implementation-plan.md`.
+  notified of new and updated pages. Traffic is measured with a **self‑hosted, cookieless
+  [umami](https://umami.is)** instance at `stats.myclover.win` (its own Postgres, behind nginx) —
+  privacy‑friendly, so no consent banner is needed; the tracker is opt‑in via a build‑time env var.
+  Full roadmap: `docs/seo-implementation-plan.md`.
 
 ### Chain support
 

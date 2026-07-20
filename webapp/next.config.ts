@@ -21,6 +21,11 @@ const supabaseOrigin = originOf(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const supabaseSocket = supabaseOrigin?.replace(/^http/, "ws") ?? null;
 const apiOrigin = originOf(process.env.NEXT_PUBLIC_API_URL);
 
+// Self-hosted umami analytics (SEO Phase 4). The tracker script loads from this origin
+// (script-src) and beacons page views to it (connect-src). Kept as a constant — it is a
+// fixed production subdomain (stats.myclover.win), same posture as lib/site.ts SITE_URL.
+const umamiOrigin = originOf(process.env.NEXT_PUBLIC_UMAMI_SRC) ?? "https://stats.myclover.win";
+
 const directive = (...parts: (string | null)[]) => parts.filter(Boolean).join(" ");
 
 // Report-Only for now; the plan to enforce is in docs/security-phases-post-p0.md.
@@ -43,13 +48,13 @@ const contentSecurityPolicy = [
   `object-src 'none'`,
   `frame-ancestors 'none'`,
   `form-action 'self'`,
-  `script-src 'self' 'unsafe-inline'`,
+  directive(`script-src 'self' 'unsafe-inline'`, umamiOrigin),
   `style-src 'self' 'unsafe-inline'`,
   `font-src 'self' data:`,
   directive(`img-src 'self' data: blob:`, supabaseOrigin),
   `media-src 'self' data: blob:`,
   `worker-src 'self' blob:`,
-  directive(`connect-src 'self'`, supabaseOrigin, supabaseSocket, apiOrigin),
+  directive(`connect-src 'self'`, supabaseOrigin, supabaseSocket, apiOrigin, umamiOrigin),
   `manifest-src 'self'`,
 ].join("; ");
 

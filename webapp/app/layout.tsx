@@ -21,6 +21,7 @@ import 'flag-icons/css/flag-icons.min.css'                       // country flag
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { SITE_URL } from '@/lib/site'
+import UmamiScript from '@/components/analytics/UmamiScript'
 import './globals.css'
 
 const DESCRIPTION =
@@ -65,6 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} dir="ltr">
       <body className="bg-[#F8FAFC] text-[#0F172A] antialiased">
+        <UmamiScript />
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}
         </NextIntlClientProvider>
