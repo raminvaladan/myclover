@@ -203,6 +203,47 @@ body {
 .lc-empty svg { width: 15px; height: 15px; }
 .lc-list::-webkit-scrollbar { width: 0; }
 
+/* ── Dark "landing" variant (opt-in via the `dark` prop) ──────────────────────
+   Used only on the 3D landing (app/[locale]/page.tsx), whose surface is near-black
+   green — the default ivory panel reads as a dashboard element there. The panel
+   portals to <body>, OUTSIDE the landing's `.l3` scope, so it cannot read the
+   --l3-* custom properties; the landing palette is hardcoded here to match. Light
+   pages (browse, legal, dashboard, auth) keep the default panel. */
+.lc--dark .lc-trigger {
+  color: #F6F4ED;
+  border-color: rgba(116, 186, 149, 0.28);
+  background: linear-gradient(180deg, rgba(20, 40, 29, 0.72), rgba(10, 24, 17, 0.62));
+  box-shadow: 0 1px 2px rgba(2, 7, 5, 0.4);
+}
+.lc--dark .lc-trigger:hover { border-color: rgba(116, 186, 149, 0.5); box-shadow: 0 4px 16px rgba(2, 7, 5, 0.5); }
+.lc--dark .lc-globe { color: #74BA95; }
+.lc--dark .lc-chev { color: rgba(246, 244, 237, 0.55); }
+.lc--dark[data-open="true"] .lc-trigger { border-color: rgba(232, 197, 120, 0.5); box-shadow: 0 6px 20px rgba(2, 7, 5, 0.55); }
+.lc--dark[data-open="true"] .lc-chev { color: #E8C578; }
+
+.lc-panel--dark {
+  background: rgba(9, 20, 14, 0.94);
+  border-color: rgba(116, 186, 149, 0.22);
+  box-shadow: 0 24px 60px -12px rgba(2, 7, 5, 0.7), 0 2px 10px rgba(2, 7, 5, 0.5);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.lc-panel--dark .lc-head { border-bottom-color: rgba(116, 186, 149, 0.16); }
+.lc-panel--dark .lc-title { color: rgba(246, 244, 237, 0.6); }
+.lc-panel--dark .lc-search { background: rgba(116, 186, 149, 0.08); border-color: rgba(116, 186, 149, 0.14); }
+.lc-panel--dark .lc-search:focus-within { border-color: rgba(232, 197, 120, 0.55); background: rgba(116, 186, 149, 0.12); }
+.lc-panel--dark .lc-search svg { color: rgba(246, 244, 237, 0.5); }
+.lc-panel--dark .lc-search input { color: #F6F4ED; }
+.lc-panel--dark .lc-search input::placeholder { color: rgba(246, 244, 237, 0.4); }
+.lc-panel--dark .lc-opt.is-hi { background: rgba(116, 186, 149, 0.16); }
+.lc-panel--dark .lc-opt.is-active { background: rgba(116, 186, 149, 0.1); }
+.lc-panel--dark .lc-badge { color: #E8C578; background: rgba(199, 146, 38, 0.18); }
+.lc-panel--dark .lc-opt.is-active .lc-badge { background: linear-gradient(135deg, #2E6B50, #1C3F2A); color: #F6F4ED; }
+.lc-panel--dark .lc-native { color: #F6F4ED; }
+.lc-panel--dark .lc-en { color: rgba(246, 244, 237, 0.55); }
+.lc-panel--dark .lc-check { color: #E8C578; }
+.lc-panel--dark .lc-empty { color: rgba(246, 244, 237, 0.55); }
+
 /* ── Country picker (CountrySelect) — panel portaled to <body>, mirrors the
    language switcher above. Trigger styling lives with each consumer (e.g. auth.css). ── */
 .cs { position: relative; }

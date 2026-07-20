@@ -31,7 +31,7 @@ function badge(code: string): string {
  * full keyboard control. Writes the chosen locale to a cookie and refreshes so the
  * server re-renders. Scales automatically as locales are enabled in i18n/config.ts.
  */
-export default function LocaleSwitcher({ className, urlMode }: { className?: string; urlMode?: boolean }) {
+export default function LocaleSwitcher({ className, urlMode, dark }: { className?: string; urlMode?: boolean; dark?: boolean }) {
   const locale = useLocale()
   const t = useTranslations('common')
   const router = useRouter()
@@ -128,7 +128,7 @@ export default function LocaleSwitcher({ className, urlMode }: { className?: str
   }
 
   return (
-    <div ref={wrapRef} className={`lc${className ? ` ${className}` : ''}`} data-open={open} data-pending={pending}>
+    <div ref={wrapRef} className={`lc${dark ? ' lc--dark' : ''}${className ? ` ${className}` : ''}`} data-open={open} data-pending={pending}>
       <button
         ref={btnRef}
         type="button"
@@ -153,7 +153,7 @@ export default function LocaleSwitcher({ className, urlMode }: { className?: str
       {open && pos && createPortal(
         <div
           ref={panelRef}
-          className="lc-panel"
+          className={`lc-panel${dark ? ' lc-panel--dark' : ''}`}
           role="listbox"
           aria-label={t('language')}
           style={{ top: pos.top, left: pos.left, width: pos.width }}

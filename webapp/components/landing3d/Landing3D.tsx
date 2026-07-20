@@ -224,7 +224,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href="#features">{t.nav.features}</a></li>
           <li><a href="#numbers">{t.nav.stats}</a></li>
           <li><a href={`${lp}/browse`}>{t.nav.browse}</a></li>
-          <li className="l3-nav-lang"><LocaleSwitcher urlMode /></li>
+          <li className="l3-nav-lang"><LocaleSwitcher urlMode dark /></li>
           <li><a href={accountLink.href}>{accountLink.label}</a></li>
           <li><a href={createHref} className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
         </ul>
@@ -399,8 +399,10 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
               </div>
               <div className="l3-app-visual" aria-hidden="true">
                 <div className="l3-phones">
-                  <img src="/images/app_mob_2.png" alt="" className="l3-phone l3-phone-back" width={640} height={1305} loading="lazy" decoding="async" />
-                  <img src="/images/app_mob_1.png" alt="" className="l3-phone l3-phone-front" width={640} height={1305} loading="lazy" decoding="async" />
+                  {/* ?v=2 busts the Cloudflare edge cache after the lossless re-encode (the CF API token
+                      lacks Cache-Purge, so the old ~730 KB copies would otherwise persist for the 7-day TTL). */}
+                  <img src="/images/app_mob_2.png?v=2" alt="" className="l3-phone l3-phone-back" width={640} height={1305} loading="lazy" decoding="async" />
+                  <img src="/images/app_mob_1.png?v=2" alt="" className="l3-phone l3-phone-front" width={640} height={1305} loading="lazy" decoding="async" />
                   <div className="l3-chip l3-chip-1"><img src="/icons/tron.png" alt="" width={17} height={17} loading="lazy" /> <span className="mono">+50 TRX</span></div>
                   <div className="l3-chip l3-chip-2">🍀 {t.app.chipWon}</div>
                 </div>
