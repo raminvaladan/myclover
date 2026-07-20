@@ -350,9 +350,11 @@ own format, since one chain's rule says nothing about another's.
   real content. A public **`/browse`** page (server‑rendered, no auth, paginated) lists every open and
   recently‑drawn lottery as real `<a>` links, and the landing page links to it — so a crawler can walk
   `/` → `/browse` → each lottery → its creator and verify pages instead of every lottery being an
-  orphan. **Structured data** (schema.org JSON‑LD) is emitted server‑side — `Organization`/`WebSite`
+  orphan. Two server‑rendered **explainer pages** — **`/how-it-works`** and a **`/faq`** — give crawlers
+and people plain‑language content on the provably‑fair model, fees, and refunds; they are localized, in
+the sitemap, and cross‑linked from the landing and each other. **Structured data** (schema.org JSON‑LD) is emitted server‑side — `Organization`/`WebSite`
   on the home page, `Event` (with an `Offer` for the ticket price and the creator as `organizer`) on
-  each lottery, `ProfilePage`/`Person` on creators, and `BreadcrumbList`/`ItemList` throughout — so
+  each lottery, `ProfilePage`/`Person` on creators, `FAQPage` on the FAQ, and `BreadcrumbList`/`ItemList` throughout — so
   search engines and AI crawlers get machine‑readable facts. A root **`/llms.txt`** describes the
   platform and its key URLs for LLM crawlers, and the backend pings **IndexNow** on lottery publish and
   draw‑completion (best‑effort, from the .NET API) so participating engines recrawl new and updated

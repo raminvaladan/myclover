@@ -26,6 +26,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE_URL, changeFrequency: 'daily', priority: 1, alternates: { languages: hreflangLanguages('') } },
     { url: `${SITE_URL}/browse`, changeFrequency: 'hourly', priority: 0.9, alternates: { languages: hreflangLanguages('/browse') } },
     { url: `${SITE_URL}/become-creator`, changeFrequency: 'monthly', priority: 0.7, alternates: { languages: hreflangLanguages('/become-creator') } },
+    { url: `${SITE_URL}/how-it-works`, changeFrequency: 'monthly', priority: 0.7, alternates: { languages: hreflangLanguages('/how-it-works') } },
+    { url: `${SITE_URL}/faq`, changeFrequency: 'monthly', priority: 0.6, alternates: { languages: hreflangLanguages('/faq') } },
     { url: `${SITE_URL}/terms`, changeFrequency: 'yearly', priority: 0.3, alternates: { languages: hreflangLanguages('/terms') } },
     { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly', priority: 0.3, alternates: { languages: hreflangLanguages('/privacy') } },
   ]

@@ -160,3 +160,35 @@ export function browseItemListJsonLd(items: { id: string; title: string }[], off
     })),
   }
 }
+
+/** /how-it-works: a BreadcrumbList placing the guide under Home (SEO Phase 7). */
+export function howItWorksJsonLd(): object[] {
+  return [
+    breadcrumbList([
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'How it works', url: `${SITE_URL}/how-it-works` },
+    ]),
+  ]
+}
+
+/**
+ * /faq: FAQPage + BreadcrumbList (SEO Phase 7). `items` are the on-page Q&As; the answer text MUST be
+ * the plain text that is visible on the page (Google requires FAQ structured data to match the page).
+ */
+export function faqJsonLd(items: { q: string; a: string }[]): object[] {
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: items.map((it) => ({
+        '@type': 'Question',
+        name: it.q,
+        acceptedAnswer: { '@type': 'Answer', text: it.a },
+      })),
+    },
+    breadcrumbList([
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'FAQ', url: `${SITE_URL}/faq` },
+    ]),
+  ]
+}

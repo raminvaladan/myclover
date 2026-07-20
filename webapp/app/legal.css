@@ -97,6 +97,11 @@ html { scroll-behavior: smooth; }
 .legal-doc li { color: var(--l-muted); line-height: 1.72; font-size: 0.97rem; margin-bottom: 0.45rem; padding-left: 0.2rem; }
 .legal-doc li::marker { color: var(--l-emerald); }
 
+/* FAQ questions (SEO Phase 7 — /faq groups Q&As under each numbered category). */
+.faq-item { margin-bottom: 1.5rem; }
+.faq-item:last-child { margin-bottom: 0; }
+.faq-q { color: var(--l-ivory); font-weight: 650; font-size: 1.02rem; line-height: 1.45; margin: 0 0 0.5rem; }
+
 /* ── footer ──────────────────────────────────────────────────────────────── */
 .legal-footer { border-top: 1px solid var(--l-line); padding: 2rem 0 3rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .legal-footer nav { display: flex; gap: 1.3rem; flex-wrap: wrap; }

@@ -24,7 +24,7 @@ const handleIntlRouting = createIntlMiddleware(routing)
 // 5a-2 adds the grouped ones (/lottery, /u, /become-creator). NOTE: /login and /register are
 // deliberately NOT here — they are noindex doorways and stay cookie-based + unprefixed (a URL locale
 // buys nothing there), so they keep falling through to the auth logic below.
-const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator']
+const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator', '/how-it-works', '/faq']
 
 // Strip a leading /{locale} — only for a KNOWN enabled locale — so both the localized-route test and
 // the auth/ratelimit matching see the real path. '/fa/browse' → '/browse', '/de' → '/', and anything

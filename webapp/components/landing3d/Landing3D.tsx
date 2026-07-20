@@ -432,7 +432,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
         <ul>
           <li><a href={`${lp}/browse`}>{t.footer.browse}</a></li>
           <li><a href="#features">{t.footer.features}</a></li>
-          <li><a href="#how">{t.footer.howItWorks}</a></li>
+          <li><a href={`${lp}/how-it-works`}>{t.footer.howItWorks}</a></li>
           <li><a href="#numbers">{t.footer.stats}</a></li>
           <li><a href={`${lp}/verify`}>{t.footer.verify}</a></li>
           <li><a href={`${lp}/become-creator`}>{t.footer.becomeCreator}</a></li>

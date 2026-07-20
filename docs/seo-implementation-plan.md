@@ -15,7 +15,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ✅ |
 | 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ✅ |
 | 6 | Performance / Core Web Vitals | Claude | 🔄 (code done; PSI baseline/after = Ramin) |
-| 7 | Content pages (FAQ / How-it-works) + off-page + monitoring | Ramin + Claude | ⬜ |
+| 7 | Content pages (FAQ / How-it-works) + off-page + monitoring | Ramin + Claude | 🔄 (explainer pages done; off-page + monitoring = Ramin) |
 
 ## Working rules (apply to every phase)
 
@@ -509,6 +509,21 @@ Phase 1–5 head checks.
 ---
 
 ## Phase 7 — Content, authority, monitoring (Ramin + Claude; ongoing)
+
+> **Progress (2026-07-21): explainer pages shipped (the code deliverable).** `/how-it-works` (10 sections)
+> and `/faq` (5 groups, 17 Q&As) are live as server-rendered pages under `app/[locale]/…`, English content
+> hardcoded like `/terms` (they sit under `[locale]` only for canonical + the 22-locale hreflang cluster —
+> **not** translated, so `i18n:check`/`messages/*.json` are untouched). Shared client chrome
+> `components/content/ContentPage.tsx` reuses `legal.css`. JSON-LD: **`FAQPage`** (answer text byte-identical
+> to the visible page, per Google's rule) + `BreadcrumbList` on /faq, `BreadcrumbList` on /how-it-works
+> (`lib/seo/jsonld.ts`). Both added to `sitemap.ts` and to **`proxy.ts` `localizedRoutes`** (a new public
+> route MUST be added there or its unprefixed/en URL 200s with no content), and the landing footer's
+> "How it works" link now points at the real page. 🩸 Two Next traps cost time and are worth remembering:
+> a server `page.tsx` must **not** be `async` unless it awaits (an idle-async body hangs behind the
+> next-intl streaming boundary → blank), and every new public route needs the `localizedRoutes` entry.
+> **Still Ramin's:** (2) off-page — create X/Telegram/GitHub org profiles, then add their URLs to
+> `siteJsonLd.sameAs`; TRON/dApp directory listings; announce post. (3) monitoring — weekly GSC coverage,
+> monthly PSI, IndexNow logs.
 
 1. **Public explainer pages** (server-rendered, all 22 locales, in sitemap):
    `/how-it-works` (provably-fair draw, the block-beacon commitment, fee split) and `/faq`
