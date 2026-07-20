@@ -347,7 +347,12 @@ own format, since one chain's rule says nothing about another's.
   real content. A public **`/browse`** page (server‑rendered, no auth, paginated) lists every open and
   recently‑drawn lottery as real `<a>` links, and the landing page links to it — so a crawler can walk
   `/` → `/browse` → each lottery → its creator and verify pages instead of every lottery being an
-  orphan. Full roadmap: `docs/seo-implementation-plan.md`.
+  orphan. **Structured data** (schema.org JSON‑LD) is emitted server‑side — `Organization`/`WebSite`
+  on the home page, `Event` (with an `Offer` for the ticket price and the creator as `organizer`) on
+  each lottery, `ProfilePage`/`Person` on creators, and `BreadcrumbList`/`ItemList` throughout — so
+  search engines and AI crawlers get machine‑readable facts. A root **`/llms.txt`** describes the
+  platform and its key URLs for LLM crawlers, and an **IndexNow** key file lets search engines be
+  notified of new and updated pages. Full roadmap: `docs/seo-implementation-plan.md`.
 
 ### Chain support
 

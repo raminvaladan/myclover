@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server'
 import Landing3D from '@/components/landing3d/Landing3D'
 import type { Landing3DCopy } from '@/components/landing3d/copy'
+import JsonLd from '@/components/seo/JsonLd'
+import { siteJsonLd } from '@/lib/seo/jsonld'
 import './landing3d.css'
 
 // THE landing page — the 3D blockchain-globe design (previewed at /landing-3d,
@@ -134,5 +136,12 @@ export default async function Home() {
     },
   }
 
-  return <Landing3D copy={copy} />
+  // Organization + WebSite structured data. Static (no DB), so it renders directly in the body
+  // without a Suspense boundary — it can't stall hydration the way a DB fetch would.
+  return (
+    <>
+      <JsonLd data={siteJsonLd()} />
+      <Landing3D copy={copy} />
+    </>
+  )
 }

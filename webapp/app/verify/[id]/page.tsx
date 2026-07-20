@@ -3,6 +3,8 @@ import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import { getVerifySnapshot } from '@/lib/seo/snapshots'
 import { SITE_URL } from '@/lib/site'
+import JsonLd from '@/components/seo/JsonLd'
+import { verifyJsonLd } from '@/lib/seo/jsonld'
 import VerifyClient from './VerifyClient'
 import SsrVerifyHero from './SsrVerifyHero'
 
@@ -37,7 +39,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 async function VerifyHero({ id }: { id: string }) {
   const snap = await getVerifySnapshot(id)
   if (!snap) return null
-  return <SsrVerifyHero snap={snap} />
+  // JsonLd as a sibling of the hero — the hero is hidden after hydration; structured data stays.
+  return (
+    <>
+      <JsonLd data={verifyJsonLd(snap)} />
+      <SsrVerifyHero snap={snap} />
+    </>
+  )
 }
 
 export default async function VerifyPage({ params }: Params) {

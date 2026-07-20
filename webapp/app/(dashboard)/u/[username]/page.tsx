@@ -3,6 +3,8 @@ import { Suspense } from 'react'
 import { getProfileSnapshot } from '@/lib/seo/snapshots'
 import { SITE_URL } from '@/lib/site'
 import { ogImageUrl } from '@/lib/image-url'
+import JsonLd from '@/components/seo/JsonLd'
+import { profileJsonLd } from '@/lib/seo/jsonld'
 import UserProfileClient from './UserProfileClient'
 import SsrProfileHero from './SsrProfileHero'
 
@@ -41,7 +43,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 async function ProfileHero({ username }: { username: string }) {
   const snap = await getProfileSnapshot(username)
   if (!snap) return null
-  return <SsrProfileHero snap={snap} />
+  // JsonLd as a sibling of the hero — the hero is hidden after hydration; structured data stays.
+  return (
+    <>
+      <JsonLd data={profileJsonLd(snap)} />
+      <SsrProfileHero snap={snap} />
+    </>
+  )
 }
 
 export default async function ProfilePage({ params }: Params) {

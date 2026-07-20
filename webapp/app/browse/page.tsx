@@ -3,6 +3,8 @@ import { getTranslations } from 'next-intl/server'
 import SsrLotteryCard from './SsrLotteryCard'
 import { getPublicLotteries, type PublicLottery } from '@/lib/seo/public-lotteries'
 import { SITE_URL } from '@/lib/site'
+import JsonLd from '@/components/seo/JsonLd'
+import { browseItemListJsonLd } from '@/lib/seo/jsonld'
 
 // Public discovery surface (SEO Phase 3): the crawlable entry point into every lottery.
 // An anonymous crawler walks / → /browse → each /lottery/[id] → creator + verify pages.
@@ -114,6 +116,8 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
           </div>
         ) : (
           <>
+            {/* ItemList structured data — positions are global across pages (offset by page). */}
+            <JsonLd data={browseItemListJsonLd(items, (safePage - 1) * PER_PAGE)} />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {items.map((l) => (
                 // Real anchor so the crawler follows into each lottery. h-full keeps cards level in a row.

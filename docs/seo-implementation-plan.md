@@ -12,7 +12,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ✅ |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ✅ |
 | 3 | Public `/browse` + full crawl graph | Claude | ✅ |
-| 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ⬜ |
+| 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | 🔄 |
 | 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ⬜ |
 | 6 | Performance / Core Web Vitals | Claude | ⬜ |
 | 7 | Content pages (FAQ / How-it-works) + off-page + monitoring | Ramin + Claude | ⬜ |
@@ -347,6 +347,36 @@ Goal: an anonymous crawler can walk `/` → `/browse` → every lottery → crea
 
 **Acceptance:** Google Rich Results Test passes for one lottery URL + home; `curl /llms.txt` 200;
 IndexNow ping visible in Bing Webmaster after next lottery event; sitemap shows "Success" in GSC.
+
+**Progress (2026-07-20) — 🔄 web-only parts code-complete + locally verified; .NET ping + analytics remain:**
+- **JSON-LD.** Shared server component `components/seo/JsonLd.tsx` (inline `<script type="application/ld+json">`,
+  `dangerouslySetInnerHTML`, escapes `<`→`<` to neutralise a `</script>` inside a user string). Builders in
+  `lib/seo/jsonld.ts` (pure, type-only import of the snapshot types so `server-only` isn't inherited):
+  `siteJsonLd()` = Organization+WebSite (home); `lotteryJsonLd()` = Event (Offer @ ticket USD price, `organizer`
+  = creator, VirtualLocation, `eventStatus` mapped from lottery status — cancelled/refunded/refunding →
+  EventCancelled, else EventScheduled) + BreadcrumbList; `profileJsonLd()` = ProfilePage+Person + Breadcrumb;
+  `verifyJsonLd()` = Breadcrumb; `browseItemListJsonLd()` = ItemList (global positions, offset per page).
+  Wired: home body (static, no DB → no hydration trap); lottery/profile/verify emit JsonLd as a **sibling of
+  `Ssr*Hero`** inside the same `<Suspense>` async child (hero is `display:none` after hydration, so structured
+  data must sit outside it; snapshot comes from the same `cache()` call → no extra DB read); `/browse` emits
+  the ItemList. **No CSP change** — CSP is Report-Only with `script-src 'unsafe-inline'`, and `ld+json` is data,
+  not executable, so `script-src` doesn't gate it anyway.
+- **llms.txt.** Route handler `app/llms.txt/route.ts` (`force-static`, `text/plain; charset=utf-8`, `SITE_URL`
+  from `lib/site`). Describes the platform, the provably-fair model, and the key crawlable URLs.
+- **IndexNow (Hook A — key file).** `public/8773922622694963aeb8e998609f85d4.txt` (body = the key). Ramin
+  submits the key in Bing Webmaster. **Hook B (live .NET ping on status transitions) is deliberately deferred**
+  — it needs a separate .NET deploy; tracked as a follow-up.
+- Cleanup: deleted 5 unused Next scaffold SVGs (`public/{file,globe,next,vercel,window}.svg`).
+- **Local verify** (prod build in an isolated `NEXT_DIST_DIR`, then `next start` :3099): `next build` green
+  (RC 0, `/llms.txt` = ○ static, the 4 public pages = ƒ dynamic, no TS errors); `/llms.txt` → 200 + `text/plain`;
+  key file → 200 + body = key; home HTML = exactly one `ld+json` block (Organization+WebSite, correctly escaped);
+  `/robots.txt` still 200 (no regression). The lottery/profile/verify/browse JSON-LD couldn't be tested locally
+  (Supabase geo-blocked from Iran) → verified with `curl` + Google Rich Results Test on production after deploy.
+- ⚠️ Tooling trap (handled): a `NEXT_DIST_DIR=.next-seo-check` build auto-injected two `.next-seo-check/**`
+  lines into `tsconfig.json`'s `include` → `git checkout`ed (build artifact, must not be committed).
+- **Deploy: pending (web-only, same runbook as Phase 1–3).** Remaining for full Phase 4: (3b) live IndexNow
+  ping from .NET, and (4) analytics (Ramin's decision: Plausible vs umami + where hosted; if a separate
+  subdomain, add it to `script-src`+`connect-src` in `next.config.ts`).
 
 ---
 

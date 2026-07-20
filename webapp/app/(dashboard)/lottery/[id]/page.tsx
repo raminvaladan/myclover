@@ -3,6 +3,8 @@ import { Suspense } from 'react'
 import { getLotterySnapshot, lotteryMeta } from '@/lib/seo/snapshots'
 import { SITE_URL } from '@/lib/site'
 import { ogImageUrl } from '@/lib/image-url'
+import JsonLd from '@/components/seo/JsonLd'
+import { lotteryJsonLd } from '@/lib/seo/jsonld'
 import LotteryDetailClient from './LotteryDetailClient'
 import SsrLotteryHero from './SsrLotteryHero'
 
@@ -44,7 +46,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 async function LotteryHero({ id }: { id: string }) {
   const snap = await getLotterySnapshot(id)
   if (!snap) return null
-  return <SsrLotteryHero snap={snap} />
+  // JsonLd is a SIBLING of the hero (not a child): the hero gets display:none after hydration,
+  // so structured data must live outside it. Same cached snapshot → no extra DB read.
+  return (
+    <>
+      <JsonLd data={lotteryJsonLd(snap)} />
+      <SsrLotteryHero snap={snap} />
+    </>
+  )
 }
 
 export default async function LotteryPage({ params }: Params) {
