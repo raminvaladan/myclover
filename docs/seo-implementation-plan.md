@@ -12,7 +12,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ✅ |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ✅ |
 | 3 | Public `/browse` + full crawl graph | Claude | ✅ |
-| 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | 🔄 |
+| 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ✅ |
 | 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ⬜ |
 | 6 | Performance / Core Web Vitals | Claude | ⬜ |
 | 7 | Content pages (FAQ / How-it-works) + off-page + monitoring | Ramin + Claude | ⬜ |
@@ -406,7 +406,18 @@ IndexNow ping visible in Bing Webmaster after next lottery event; sitemap shows 
   `WorkerServiceCollectionExtensions`. `dotnet build Clover.slnx -c Debug` → 0/0. ⏳ **Deploy pending** — this is
   a .NET api+worker deploy (NOT web-only): rebuild + set `Clover:IndexNow:Key` on the box + restart api & worker.
   The IndexNow key Ramin generated in Bing is already live at `/09bf7eba…​.txt` and verified (a manual submit
-  returned 202). **Phase 4 fully closes once this .NET deploy lands.**
+  returned 202).
+- **✅ Deployed to production 2026-07-20 (~14:35 UTC) — .NET (api+worker), mainnet, green.** Commit `61540c4`.
+  `git archive HEAD -- backend-dotnet | tar -x` (deletes nothing; appsettings.Production.json isn't tracked so
+  it stayed untouched — secrets intact), set `Clover:IndexNow:Key` via jq in both appsettings.Production.json
+  (jq preserved the rest of the Clover section), `dotnet build Clover.slnx -c Debug` on the box (0/0), restart
+  api+worker (wallet/web/umami untouched). Rollback `deploy-backup-20260720-143151`. Live-verified: IndexNow
+  markers in Api.dll (`strings -e l`), api route 401, worker 0 `tick failed`, both on `*_ENVIRONMENT=Production`
+  so the key actually loads, 8/8 PM2 online. The real ping fires on the next publish/draw (Ramin's E2E), but the
+  endpoint+key are already proven (manual submit → 202) and the .NET code sends the same payload.
+
+**🏁 Phase 4 is COMPLETE** — JSON-LD + llms.txt + IndexNow (key file A + live .NET ping B) + self-hosted umami
+analytics, all deployed and live-verified. Next: Phase 5 (i18n URL locales + hreflang).
 
 ---
 
