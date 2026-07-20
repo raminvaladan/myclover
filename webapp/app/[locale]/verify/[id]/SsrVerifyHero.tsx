@@ -1,12 +1,17 @@
+import { getLocale } from 'next-intl/server'
 import { SITE_URL } from '@/lib/site'
 import type { VerifySnapshot } from '@/lib/seo/snapshots'
+import { localePrefix } from '@/i18n/config'
 
 /**
  * Server-rendered above-the-fold block for /verify/[id] — real HTML for crawlers (and first paint).
  * This route is top-level (no dashboard chrome), so the block carries its own minimal framing.
  * Hidden via `ssr-hydrated` once the client checker mounts.
  */
-export default function SsrVerifyHero({ snap }: { snap: VerifySnapshot }) {
+export default async function SsrVerifyHero({ snap }: { snap: VerifySnapshot }) {
+  // Keep the crawlable "back to the lottery" link on the visitor's locale (SEO Phase 5a-2).
+  const lp = localePrefix(await getLocale())
+
   return (
     <div className="ssr-hero" style={{ maxWidth: 720, margin: '0 auto', padding: '32px 20px' }}>
       <h1 style={{ fontSize: 26, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25 }}>
@@ -20,7 +25,7 @@ export default function SsrVerifyHero({ snap }: { snap: VerifySnapshot }) {
       </p>
 
       <p style={{ marginTop: 16, fontSize: 14 }}>
-        <a href={`${SITE_URL}/lottery/${snap.id}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+        <a href={`${SITE_URL}${lp}/lottery/${snap.id}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
           ← Back to the lottery
         </a>
       </p>

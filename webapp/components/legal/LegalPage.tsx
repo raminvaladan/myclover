@@ -5,6 +5,8 @@
 // The legal copy itself is passed in as `children` by each page (server-rendered).
 
 import { useEffect, useState } from 'react'
+import { useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 
 type TocItem = { id: string; title: string }
 
@@ -26,6 +28,10 @@ export default function LegalPage({
   children: React.ReactNode
 }) {
   const [active, setActive] = useState(toc[0]?.id ?? '')
+  // Locale prefix for the legal nav/footer links (SEO Phase 5a-2): keep terms↔privacy↔home on the
+  // visitor's locale. (The inline prose cross-links inside each page's copy are left unprefixed —
+  // low-traffic legal text; not worth threading the locale through the module-const sections.)
+  const lp = localePrefix(useLocale())
 
   useEffect(() => {
     const els = toc
@@ -48,13 +54,13 @@ export default function LegalPage({
   return (
     <div className="legal">
       <header className="legal-topbar">
-        <a href="/" className="legal-logo">
+        <a href={`${lp}/`} className="legal-logo">
           <img src="/logo-green.png" alt="" width={26} height={26} />
           <span>MY CLOVER</span>
         </a>
         <nav className="legal-switch" aria-label="Legal pages">
-          <a href="/terms" className={kind === 'terms' ? 'is-current' : ''}>Terms</a>
-          <a href="/privacy" className={kind === 'privacy' ? 'is-current' : ''}>Privacy</a>
+          <a href={`${lp}/terms`} className={kind === 'terms' ? 'is-current' : ''}>Terms</a>
+          <a href={`${lp}/privacy`} className={kind === 'privacy' ? 'is-current' : ''}>Privacy</a>
         </nav>
       </header>
 
@@ -85,9 +91,9 @@ export default function LegalPage({
 
         <footer className="legal-footer">
           <nav>
-            <a href="/">Home</a>
-            <a href="/terms">Terms</a>
-            <a href="/privacy">Privacy</a>
+            <a href={`${lp}/`}>Home</a>
+            <a href={`${lp}/terms`}>Terms</a>
+            <a href={`${lp}/privacy`}>Privacy</a>
             <a href="mailto:support@myclover.win">Contact</a>
           </nav>
           <p className="legal-copy">© 2026 MY CLOVER · myclover.win</p>

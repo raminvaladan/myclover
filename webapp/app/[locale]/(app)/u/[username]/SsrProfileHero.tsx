@@ -1,13 +1,17 @@
+import { getLocale } from 'next-intl/server'
 import { SITE_URL } from '@/lib/site'
 import type { ProfileSnapshot } from '@/lib/seo/snapshots'
+import { localePrefix } from '@/i18n/config'
 
 /**
  * Server-rendered above-the-fold block for /u/[username] — real HTML for crawlers (and first paint).
  * Hidden via the `ssr-hydrated` class once the client profile mounts. Static only: name, handle,
  * bio, and real <a> links to the creator's hosted lotteries (feeds the crawl graph, Phase 3).
  */
-export default function SsrProfileHero({ snap }: { snap: ProfileSnapshot }) {
+export default async function SsrProfileHero({ snap }: { snap: ProfileSnapshot }) {
   const name = snap.display_name || `@${snap.username}`
+  // Keep the crawlable hosted-lottery links on the visitor's locale (SEO Phase 5a-2).
+  const lp = localePrefix(await getLocale())
 
   return (
     <div className="ssr-hero" style={{ maxWidth: 720, margin: '0 auto', padding: '24px 16px' }}>
@@ -52,7 +56,7 @@ export default function SsrProfileHero({ snap }: { snap: ProfileSnapshot }) {
           <ul style={{ marginTop: 8, listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {snap.hosted_lotteries.map((l) => (
               <li key={l.id}>
-                <a href={`${SITE_URL}/lottery/${l.id}`} style={{ color: 'var(--accent)', fontSize: 15 }}>
+                <a href={`${SITE_URL}${lp}/lottery/${l.id}`} style={{ color: 'var(--accent)', fontSize: 15 }}>
                   {l.title}
                 </a>{' '}
                 <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>· {l.status}</span>

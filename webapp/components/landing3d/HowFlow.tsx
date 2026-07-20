@@ -25,6 +25,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import type { Landing3DCopy } from './copy'
 
 type HowCopy = Landing3DCopy['how']
@@ -119,6 +121,8 @@ interface Traveler {
 interface TravelerState { t: number; phase: 'wait' | 'run' | 'done'; nextAt: number; seed: number }
 
 export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boolean }) {
+  // Locale prefix for the "verify" chip link (SEO Phase 5a-2): keep it on the visitor's locale.
+  const lp = localePrefix(useLocale())
   const viewportRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -395,7 +399,7 @@ export default function HowFlow({ copy, reduced }: { copy: HowCopy; reduced: boo
             {c.chips.map((chip, i) => {
               const color = CHIP_COLORS[id]?.[i]
               return id === 'verify' && i === 0
-                ? <a key={i} href="/verify" className="l3-chip-link" style={{ color }}>{chip}</a>
+                ? <a key={i} href={`${lp}/verify`} className="l3-chip-link" style={{ color }}>{chip}</a>
                 : <code key={i} style={color ? { color } : undefined}>{chip}</code>
             })}
           </div>

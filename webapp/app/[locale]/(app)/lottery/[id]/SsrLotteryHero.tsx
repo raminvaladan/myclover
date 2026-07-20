@@ -1,5 +1,7 @@
+import { getLocale } from 'next-intl/server'
 import { SITE_URL } from '@/lib/site'
 import { lotteryMeta, type LotterySnapshot } from '@/lib/seo/snapshots'
+import { localePrefix } from '@/i18n/config'
 
 /**
  * Server-rendered above-the-fold block for /lottery/[id] — the real HTML a crawler (or a first paint
@@ -9,9 +11,11 @@ import { lotteryMeta, type LotterySnapshot } from '@/lib/seo/snapshots'
  * Deliberately static: title, cover, status, pool, creator link, description — no countdown, no
  * timezone, nothing client-only. That is what keeps it safe to render on the server.
  */
-export default function SsrLotteryHero({ snap }: { snap: LotterySnapshot }) {
+export default async function SsrLotteryHero({ snap }: { snap: LotterySnapshot }) {
   const { pool, sym, winnersLabel } = lotteryMeta(snap)
   const creator = snap.creator
+  // Keep the crawlable SSR links on the visitor's locale (SEO Phase 5a-2): '' for en, '/<code>' else.
+  const lp = localePrefix(await getLocale())
 
   return (
     <div className="ssr-hero" style={{ maxWidth: 880, margin: '0 auto', padding: '20px 16px' }}>
@@ -43,7 +47,7 @@ export default function SsrLotteryHero({ snap }: { snap: LotterySnapshot }) {
       {creator?.username && (
         <p style={{ marginTop: 12, fontSize: 14, color: 'var(--text-secondary)' }}>
           Hosted by{' '}
-          <a href={`${SITE_URL}/u/${creator.username}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+          <a href={`${SITE_URL}${lp}/u/${creator.username}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
             {creator.display_name || `@${creator.username}`}
           </a>
         </p>
@@ -51,7 +55,7 @@ export default function SsrLotteryHero({ snap }: { snap: LotterySnapshot }) {
 
       {snap.status === 'completed' && (
         <p style={{ marginTop: 8, fontSize: 14 }}>
-          <a href={`${SITE_URL}/verify/${snap.id}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+          <a href={`${SITE_URL}${lp}/verify/${snap.id}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
             Verify this draw →
           </a>
         </p>

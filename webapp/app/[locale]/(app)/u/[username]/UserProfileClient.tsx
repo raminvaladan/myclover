@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
 import { followApi } from '@/lib/api'
 import Avatar from '@/components/ui/Avatar'
@@ -75,6 +76,8 @@ export default function UserProfileClient({ username }: { username: string }) {
   const t = useTranslations('profile')
   const tc = useTranslations('common')
   const locale = useLocale()
+  // Locale prefix for public navigations (SEO Phase 5a-2). /login and /dashboard stay unprefixed.
+  const lp = localePrefix(locale)
 
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -319,7 +322,7 @@ export default function UserProfileClient({ username }: { username: string }) {
                   <LotteryCard key={l.id} id={l.id} title={l.title} description={l.description} status={l.status} type={l.type}
                     ticketPrice={l.ticket_price} ticketsSold={l.tickets_sold} totalCollected={l.total_collected} targetAmount={l.target_amount}
                     nativeSymbol={l.native_symbol || 'TRX'} winnerCount={isClosedStatus(l.status) ? l.winner_count : undefined}
-                    endsAt={l.ends_at} coverImage={l.cover_image} onClick={() => router.push(`/lottery/${l.id}`)} />
+                    endsAt={l.ends_at} coverImage={l.cover_image} onClick={() => router.push(`${lp}/lottery/${l.id}`)} />
                 ))}
               </div>
             ) : (
@@ -360,7 +363,7 @@ export default function UserProfileClient({ username }: { username: string }) {
               ) : (
                 <>
                   {modalList.map(u => (
-                    <button key={u.id} onClick={() => { setModal(null); router.push(`/u/${u.username}`) }}
+                    <button key={u.id} onClick={() => { setModal(null); router.push(`${lp}/u/${u.username}`) }}
                       className="w-full flex items-center gap-3 text-left" style={{ padding: '10px 20px', cursor: 'pointer' }}>
                       <Avatar src={u.avatar_url} name={u.display_name || u.username} size={40} />
                       <div className="flex-1 min-w-0">

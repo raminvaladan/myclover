@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import PageLoader from '@/components/PageLoader'
 import LottieIcon from '@/components/LottieIcon'
 import { networkFromDbValue, type NetworkCode } from '@/lib/network'
@@ -26,6 +27,8 @@ export default function LotteryTransactionsPage() {
   const t = useTranslations('lottery')
   const tTx = useTranslations('txPage')
   const tFilter = useTranslations('filter')
+  // Locale prefix for the back-to-lottery navigation (SEO Phase 5a-2).
+  const lp = localePrefix(useLocale())
 
   const [loading, setLoading] = useState(true)
   const [title, setTitle] = useState('')
@@ -79,7 +82,7 @@ export default function LotteryTransactionsPage() {
     <div className="max-w-3xl mx-auto space-y-5">
       {/* ── header ── */}
       <div className="flex items-center gap-3 min-w-0">
-        <button onClick={() => router.push(`/lottery/${id}`)} aria-label="Back"
+        <button onClick={() => router.push(`${lp}/lottery/${id}`)} aria-label="Back"
           className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors hover:bg-[rgba(46,107,80,0.06)]"
           style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', cursor: 'pointer' }}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>

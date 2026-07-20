@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
-import { getTranslations } from 'next-intl/server'
+import { getLocale, getTranslations } from 'next-intl/server'
 import SsrLotteryCard from './SsrLotteryCard'
 import { getPublicLotteries, type PublicLottery } from '@/lib/seo/public-lotteries'
 import { SITE_URL } from '@/lib/site'
+import { localePrefix } from '@/i18n/config'
 import JsonLd from '@/components/seo/JsonLd'
 import { browseItemListJsonLd } from '@/lib/seo/jsonld'
 
@@ -72,6 +73,9 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
     getTranslations('lotteryCard'),
     getTranslations('status'),
   ])
+  // Keep every public link on the visitor's locale (SEO Phase 5a-2): '' for en, '/<code>' otherwise.
+  // Only public destinations are prefixed; the /login and /register links below stay unprefixed.
+  const lp = localePrefix(await getLocale())
 
   // DB unreachable → empty state, never a 500 for the whole page (same posture as app/sitemap.ts).
   let all: PublicLottery[] = []
@@ -90,7 +94,7 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
       {/* ── header ── */}
       <header className="sticky top-0 z-30" style={{ background: 'rgba(248,250,252,0.9)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)' }}>
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2">
+          <a href={`${lp}/`} className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-green.png" alt="MY CLOVER" width={28} height={28} />
             <span className="font-bold" style={{ color: 'var(--text-primary)' }}>MY CLOVER</span>
@@ -121,7 +125,7 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {items.map((l) => (
                 // Real anchor so the crawler follows into each lottery. h-full keeps cards level in a row.
-                <a key={l.id} href={`/lottery/${l.id}`} className="block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+                <a key={l.id} href={`${lp}/lottery/${l.id}`} className="block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
                   <SsrLotteryCard lottery={l} t={tCard} tStatus={tStatus} />
                 </a>
               ))}
@@ -134,16 +138,16 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
       {/* ── footer ── */}
       <footer className="mt-12" style={{ borderTop: '1px solid var(--border)' }}>
         <div className="max-w-6xl mx-auto px-4 py-8 flex flex-wrap items-center justify-between gap-4">
-          <a href="/" className="flex items-center gap-2">
+          <a href={`${lp}/`} className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-green.png" alt="" width={24} height={24} />
             <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>MY CLOVER</span>
           </a>
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            <a href="/verify">{tl('footer.verify')}</a>
-            <a href="/become-creator">{tl('footer.becomeCreator')}</a>
-            <a href="/terms">{tl('footer.terms')}</a>
-            <a href="/privacy">{tl('footer.privacy')}</a>
+            <a href={`${lp}/verify`}>{tl('footer.verify')}</a>
+            <a href={`${lp}/become-creator`}>{tl('footer.becomeCreator')}</a>
+            <a href={`${lp}/terms`}>{tl('footer.terms')}</a>
+            <a href={`${lp}/privacy`}>{tl('footer.privacy')}</a>
           </nav>
         </div>
       </footer>

@@ -15,7 +15,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
+import { useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import { localePrefix } from '@/i18n/config'
 import HowFlow from './HowFlow'
 import type { Landing3DCopy } from './copy'
 
@@ -99,6 +101,9 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
     createClient().auth.getUser().then(({ data }) => { if (active) setAuthed(!!data.user) }).catch(() => {})
     return () => { active = false }
   }, [])
+  // Locale prefix for PUBLIC links (SEO Phase 5a-2): '' for en, '/<code>' otherwise. The account/create
+  // links point at cookie-based routes (/login, /register, /dashboard, /create) and stay unprefixed.
+  const lp = localePrefix(useLocale())
   const accountLink = authed
     ? { href: '/dashboard', label: t.nav.dashboard }
     : { href: '/login', label: t.nav.signIn }
@@ -209,7 +214,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
 
       {/* ── NAV ── */}
       <nav id="l3-nav">
-        <a href="/" className="l3-logo">
+        <a href={`${lp}/`} className="l3-logo">
           <img src="/logo-green.png" alt="" width={30} height={30} />
           <span>MY CLOVER</span>
         </a>
@@ -217,7 +222,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href="#how">{t.nav.howItWorks}</a></li>
           <li><a href="#features">{t.nav.features}</a></li>
           <li><a href="#numbers">{t.nav.stats}</a></li>
-          <li><a href="/browse">{t.nav.browse}</a></li>
+          <li><a href={`${lp}/browse`}>{t.nav.browse}</a></li>
           <li><a href={accountLink.href}>{accountLink.label}</a></li>
           <li><a href={createHref} className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
         </ul>
@@ -416,20 +421,20 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
 
       {/* ── FOOTER ── */}
       <footer className="l3-footer">
-        <a href="/" className="l3-logo">
+        <a href={`${lp}/`} className="l3-logo">
           <img src="/logo-green.png" alt="" width={26} height={26} />
           <span>MY CLOVER</span>
         </a>
         <ul>
-          <li><a href="/browse">{t.footer.browse}</a></li>
+          <li><a href={`${lp}/browse`}>{t.footer.browse}</a></li>
           <li><a href="#features">{t.footer.features}</a></li>
           <li><a href="#how">{t.footer.howItWorks}</a></li>
           <li><a href="#numbers">{t.footer.stats}</a></li>
-          <li><a href="/verify">{t.footer.verify}</a></li>
-          <li><a href="/become-creator">{t.footer.becomeCreator}</a></li>
+          <li><a href={`${lp}/verify`}>{t.footer.verify}</a></li>
+          <li><a href={`${lp}/become-creator`}>{t.footer.becomeCreator}</a></li>
           <li><a href="#app">{t.footer.getApp}</a></li>
-          <li><a href="/terms">{t.footer.terms}</a></li>
-          <li><a href="/privacy">{t.footer.privacy}</a></li>
+          <li><a href={`${lp}/terms`}>{t.footer.terms}</a></li>
+          <li><a href={`${lp}/privacy`}>{t.footer.privacy}</a></li>
         </ul>
         <p className="l3-copy mono">{t.footer.copy}</p>
       </footer>

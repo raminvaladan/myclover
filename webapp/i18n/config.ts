@@ -79,6 +79,15 @@ export function isEnabled(code: string | undefined | null): code is EnabledLocal
   return !!code && (ENABLED_LOCALES as readonly string[]).includes(code)
 }
 
+// URL prefix for a locale: '' for the default (en is unprefixed under localePrefix:'as-needed'),
+// '/<code>' otherwise. Use it to build locale-sticky links to PUBLIC pages by hand — a plain
+// `<a href={`${localePrefix(locale)}/lottery/${id}`}>` or `router.push(`${lp}/u/${name}`)` keeps the
+// visitor on their locale. Do NOT prefix /login, /register or authed routes: those stay unprefixed +
+// cookie-based (they live outside app/[locale]/), so `${lp}/login` would 404. (SEO Phase 5a-2.)
+export function localePrefix(locale: string): string {
+  return locale === DEFAULT_LOCALE ? '' : `/${locale}`
+}
+
 export function enabledLocaleMetas(): LocaleMeta[] {
   return ENABLED_LOCALES.map((c) => localeMeta(c))
 }

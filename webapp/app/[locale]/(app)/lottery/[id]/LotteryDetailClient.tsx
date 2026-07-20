@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
 import BuyTicketModal from '@/components/lottery/BuyTicketModal'
@@ -189,6 +190,8 @@ export default function LotteryDetailClient({ id }: { id: string }) {
   const tStatus = useTranslations('status')
   const tBuy = useTranslations('dashboard.buy')
   const locale = useLocale()
+  // Locale prefix for public navigations (SEO Phase 5a-2). /login stays unprefixed (cookie-based).
+  const lp = localePrefix(locale)
   const intlLocale = locale === 'en' ? 'en-US' : locale
   const STATUS_KEYS = new Set(['active', 'drawing', 'completed', 'cancelled', 'draft', 'closed'])
   const statusLabel = (s: string) => STATUS_KEYS.has(s) ? tStatus(s) : s
@@ -787,7 +790,7 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                 </div>
               </div>
               {lottery.creator?.username && (
-                <button onClick={() => router.push(`/u/${lottery.creator!.username}`)}
+                <button onClick={() => router.push(`${lp}/u/${lottery.creator!.username}`)}
                   className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0"
                   style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--accent)', cursor: 'pointer' }}>
                   {t('view')}
@@ -917,8 +920,8 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                         <Avatar src={w.user?.avatar_url} name={w.user?.username} size={22} ring />
                         {uname !== '—' ? (
                           <span role="link" tabIndex={0}
-                            onClick={() => router.push(`/u/${uname}`)}
-                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/u/${uname}`) } }}
+                            onClick={() => router.push(`${lp}/u/${uname}`)}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`${lp}/u/${uname}`) } }}
                             className="font-semibold truncate hover:underline" style={{ color: '#fff', cursor: 'pointer' }}
                             title={t('viewProfile', { username: uname })}>{w.user?.display_name || `@${uname}`}</span>
                         ) : (

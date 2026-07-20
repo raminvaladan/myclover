@@ -9,7 +9,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
 import { type VerifyBundle, type VerifyReport, type CheckId, type VerifyBundlePayment } from '@/lib/draw-verify'
@@ -125,6 +126,8 @@ export default function VerifyView({
     }
   }
 
+  // Locale prefix for the back-to-lottery link (SEO Phase 5a-2).
+  const lp = localePrefix(useLocale())
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-primary)' }}>
       <div className="max-w-2xl mx-auto px-4 py-8 sm:py-12">
@@ -138,7 +141,7 @@ export default function VerifyView({
           <h1 className="vf-title">{t('title')}</h1>
           <p className="vf-tagline">{t('tagline')}</p>
           {bundle?.title && (
-            <Link href={`/lottery/${id}`} className="vf-back">← {bundle.title}</Link>
+            <Link href={`${lp}/lottery/${id}`} className="vf-back">← {bundle.title}</Link>
           )}
         </div>
 

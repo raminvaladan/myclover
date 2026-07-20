@@ -19,10 +19,12 @@ const authRoutes = ['/login', '/register']
 // before, on a pathname that never carries a locale prefix.
 const handleIntlRouting = createIntlMiddleware(routing)
 
-// Public routes that have an app/[locale]/… variant. STATE the set (small and explicit); it grows as
-// pages move under [locale]: Phase 5a-1 ships the top-level ones here, 5a-2 adds /lottery, /u,
-// /become-creator, /login, /register. '/' (the landing) is matched explicitly in isLocalizedPublicPath.
-const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify']
+// Public routes that have an app/[locale]/… variant. STATE the set (small and explicit). '/' (the
+// landing) is matched explicitly in isLocalizedPublicPath. Phase 5a-1 shipped the top-level pages;
+// 5a-2 adds the grouped ones (/lottery, /u, /become-creator). NOTE: /login and /register are
+// deliberately NOT here — they are noindex doorways and stay cookie-based + unprefixed (a URL locale
+// buys nothing there), so they keep falling through to the auth logic below.
+const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator']
 
 // Strip a leading /{locale} — only for a KNOWN enabled locale — so both the localized-route test and
 // the auth/ratelimit matching see the real path. '/fa/browse' → '/browse', '/de' → '/', and anything
