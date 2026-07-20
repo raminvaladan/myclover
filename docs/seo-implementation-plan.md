@@ -417,11 +417,16 @@ IndexNow ping visible in Bing Webmaster after next lottery event; sitemap shows 
   endpoint+key are already proven (manual submit → 202) and the .NET code sends the same payload.
 
 **🏁 Phase 4 is COMPLETE** — JSON-LD + llms.txt + IndexNow (key file A + live .NET ping B) + self-hosted umami
-analytics, all deployed and live-verified. Next: Phase 5 (i18n URL locales + hreflang).
+analytics, all deployed and live-verified.
+
+**🏁 Phase 5 is COMPLETE (2026-07-20)** — i18n URL locales (`/fa/browse`; en unprefixed) + per-locale canonical +
+22-locale hreflang cluster + sitemap alternates + public LocaleSwitcher, all deployed + live-verified on mainnet.
+🩸 **Deploy landmine:** `next start -H 127.0.0.1` makes next-intl's default-locale rewrite loop (307 to the client);
+the box ecosystem was changed to `-H localhost` (same bind, different hostname string). Next: Phase 6 (Core Web Vitals).
 
 ---
 
-## Phase 5 — i18n: URL locales for public pages + hreflang (code; 2–3 sessions, the big one)
+## Phase 5 — i18n: URL locales for public pages + hreflang  🏁 DONE + DEPLOYED (2026-07-20)
 
 Goal: the 22 translations become 22 indexable page-sets with correct hreflang; existing URLs and
 the logged-in app keep working unchanged.
