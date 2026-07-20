@@ -11,7 +11,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | ✅ |
 | 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ✅ |
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ✅ |
-| 3 | Public `/browse` + full crawl graph | Claude | 🔄 code complete + verified; deploy pending |
+| 3 | Public `/browse` + full crawl graph | Claude | ✅ |
 | 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ⬜ |
 | 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ⬜ |
 | 6 | Performance / Core Web Vitals | Claude | ⬜ |
@@ -312,7 +312,16 @@ Goal: an anonymous crawler can walk `/` → `/browse` → every lottery → crea
   **zero noindex**; landing HTML has 2 `href="/browse"`; sitemap 23 URLs; `next build` green
   (`/browse` = ƒ dynamic); browse's streaming structure matches `/terms` (`B:templates=1`). Chrome
   wasn't connected, so the final visual check on production is Ramin's E2E (per `final-testing-policy`).
-- **Acceptance: MET at the code/server-truth level.** Deploy = web-only, same runbook as Phase 1/2.
+- **✅ DEPLOYED to production 2026-07-20 (~08:53 UTC) — web-only, mainnet, green.** Commit `bfcc9c7`
+  (pushed). Recipe = Phase 1/2's: `git archive HEAD -- webapp | tar -x` (only M/A, zero D → no-delete
+  trap N/A; `ecosystem.config.js` at repo root so absent from a `-- webapp` archive; secrets absent),
+  `chown -R clover .next app lib components messages`, `npx next build` on box (RC 0), rolling
+  `pm2 reload clover-web`. **.NET + wallet untouched.** No dep change → no `npm install`. Rollback:
+  `/home/clover/deploy-backup-20260720-085242`. **Live-verified:** `https://myclover.win/browse` (full
+  stack via Cloudflare) = **200** with 11 `/lottery/` links; localhost:3001 also 200 + h1 + canonical +
+  zero noindex; landing has 2 `href="/browse"`; sitemap 23 URLs; `/` and `/terms` still 200 (no
+  regression); worker **0** `tick failed`; 7/7 PM2 online. **Phase 3 = ✅ (deployed + live-verified).**
+  Only Ramin's E2E remains (open `/browse`, click cards, check landing links) per `final-testing-policy`.
 
 ---
 
