@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic'
 import { useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { localePrefix } from '@/i18n/config'
+import LocaleSwitcher from '@/components/LocaleSwitcher'
 import HowFlow from './HowFlow'
 import type { Landing3DCopy } from './copy'
 
@@ -223,6 +224,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href="#features">{t.nav.features}</a></li>
           <li><a href="#numbers">{t.nav.stats}</a></li>
           <li><a href={`${lp}/browse`}>{t.nav.browse}</a></li>
+          <li className="l3-nav-lang"><LocaleSwitcher urlMode /></li>
           <li><a href={accountLink.href}>{accountLink.label}</a></li>
           <li><a href={createHref} className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
         </ul>

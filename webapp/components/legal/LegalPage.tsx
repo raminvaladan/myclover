@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { localePrefix } from '@/i18n/config'
+import LocaleSwitcher from '@/components/LocaleSwitcher'
 
 type TocItem = { id: string; title: string }
 
@@ -62,6 +63,7 @@ export default function LegalPage({
           <a href={`${lp}/terms`} className={kind === 'terms' ? 'is-current' : ''}>Terms</a>
           <a href={`${lp}/privacy`} className={kind === 'privacy' ? 'is-current' : ''}>Privacy</a>
         </nav>
+        <LocaleSwitcher urlMode />
       </header>
 
       <div className="legal-shell">

@@ -14,16 +14,24 @@ import { ENABLED_LOCALES, localePrefix } from '@/i18n/config'
  *
  * Next emits these as <link rel="canonical"> + <link rel="alternate" hreflang="…"> in <head>.
  */
-export function localizedAlternates(locale: string, path: string): NonNullable<Metadata['alternates']> {
+/**
+ * The hreflang → URL map for a locale-agnostic `path`: every enabled locale (en unprefixed) plus
+ * `x-default` → the en URL. Shared by the page <head> alternates (localizedAlternates) and the
+ * sitemap per-URL alternates (app/sitemap.ts, SEO Phase 5c), so the two never drift.
+ */
+export function hreflangLanguages(path: string): Record<string, string> {
   const languages: Record<string, string> = {}
   for (const l of ENABLED_LOCALES) {
     languages[l] = `${SITE_URL}${localePrefix(l)}${path}`
   }
   // x-default points at the unprefixed default (en) — the page served when no locale matches.
   languages['x-default'] = `${SITE_URL}${path}`
+  return languages
+}
 
+export function localizedAlternates(locale: string, path: string): NonNullable<Metadata['alternates']> {
   return {
     canonical: `${SITE_URL}${localePrefix(locale)}${path}`,
-    languages,
+    languages: hreflangLanguages(path),
   }
 }

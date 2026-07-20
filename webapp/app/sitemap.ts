@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { SITE_URL } from '@/lib/site'
+import { hreflangLanguages } from '@/lib/seo/hreflang'
 
 // Always render at request time. Two reasons: (1) the build host cannot always
 // reach Supabase (geo-restricted), so prerendering at build would bake an empty
@@ -17,12 +18,16 @@ const supabase = createClient(
 )
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Each public URL carries its full hreflang cluster (22 locales + x-default → en) — ONE entry per
+  // canonical URL, NOT 22 rows (SEO Phase 5c). The languages map matches the page <head> alternates
+  // exactly (both from hreflangLanguages). Home uses the no-trailing-slash form to match the landing's
+  // self-canonical (${SITE_URL}).
   const staticEntries: MetadataRoute.Sitemap = [
-    { url: `${SITE_URL}/`, changeFrequency: 'daily', priority: 1 },
-    { url: `${SITE_URL}/browse`, changeFrequency: 'hourly', priority: 0.9 },
-    { url: `${SITE_URL}/become-creator`, changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${SITE_URL}/terms`, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly', priority: 0.3 },
+    { url: SITE_URL, changeFrequency: 'daily', priority: 1, alternates: { languages: hreflangLanguages('') } },
+    { url: `${SITE_URL}/browse`, changeFrequency: 'hourly', priority: 0.9, alternates: { languages: hreflangLanguages('/browse') } },
+    { url: `${SITE_URL}/become-creator`, changeFrequency: 'monthly', priority: 0.7, alternates: { languages: hreflangLanguages('/become-creator') } },
+    { url: `${SITE_URL}/terms`, changeFrequency: 'yearly', priority: 0.3, alternates: { languages: hreflangLanguages('/terms') } },
+    { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly', priority: 0.3, alternates: { languages: hreflangLanguages('/privacy') } },
   ]
 
   try {
@@ -45,6 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: l.updated_at ? new Date(l.updated_at as string) : undefined,
       changeFrequency: 'hourly',
       priority: 0.8,
+      alternates: { languages: hreflangLanguages(`/lottery/${l.id}`) },
     }))
 
     // A completed draw has a permanent, public proof page at /verify/[id].
@@ -57,6 +63,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: l.updated_at ? new Date(l.updated_at as string) : undefined,
         changeFrequency: 'yearly',
         priority: 0.6,
+        alternates: { languages: hreflangLanguages(`/verify/${l.id}`) },
       }))
 
     // Creator profiles = distinct creators of the visible lotteries above.
@@ -73,6 +80,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: u.updated_at ? new Date(u.updated_at as string) : undefined,
         changeFrequency: 'weekly',
         priority: 0.6,
+        alternates: { languages: hreflangLanguages(`/u/${u.username}`) },
       }))
     }
 

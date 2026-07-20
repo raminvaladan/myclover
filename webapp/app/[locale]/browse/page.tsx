@@ -6,6 +6,7 @@ import { localePrefix } from '@/i18n/config'
 import { localizedAlternates } from '@/lib/seo/hreflang'
 import JsonLd from '@/components/seo/JsonLd'
 import { browseItemListJsonLd } from '@/lib/seo/jsonld'
+import LocaleSwitcher from '@/components/LocaleSwitcher'
 
 // Public discovery surface (SEO Phase 3): the crawlable entry point into every lottery.
 // An anonymous crawler walks / → /browse → each /lottery/[id] → creator + verify pages.
@@ -102,6 +103,7 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
             <span className="font-bold" style={{ color: 'var(--text-primary)' }}>MY CLOVER</span>
           </a>
           <nav className="flex items-center gap-2.5">
+            <LocaleSwitcher urlMode />
             <a href="/login" className="text-sm font-semibold px-3 py-2 rounded-lg" style={{ color: 'var(--text-primary)' }}>{tl('nav.signIn')}</a>
             <a href="/register" className="text-sm font-semibold px-4 py-2 rounded-lg" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>{tl('nav.getStarted')}</a>
           </nav>

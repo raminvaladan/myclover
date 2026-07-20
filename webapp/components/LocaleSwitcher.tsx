@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
+import { useRouter as useIntlRouter, usePathname as useIntlPathname } from '@/i18n/navigation'
 import { enabledLocaleMetas, LOCALE_COOKIE } from '@/i18n/config'
 
 // English names so the list stays searchable even when the UI is in a script the
@@ -30,10 +31,12 @@ function badge(code: string): string {
  * full keyboard control. Writes the chosen locale to a cookie and refreshes so the
  * server re-renders. Scales automatically as locales are enabled in i18n/config.ts.
  */
-export default function LocaleSwitcher({ className }: { className?: string }) {
+export default function LocaleSwitcher({ className, urlMode }: { className?: string; urlMode?: boolean }) {
   const locale = useLocale()
   const t = useTranslations('common')
   const router = useRouter()
+  const intlRouter = useIntlRouter()
+  const intlPathname = useIntlPathname()
   const [pending, startTransition] = useTransition()
   const locales = enabledLocaleMetas()
   const current = locales.find((l) => l.code === locale) ?? locales[0]
@@ -76,9 +79,17 @@ export default function LocaleSwitcher({ className }: { className?: string }) {
   }
 
   function choose(code: string) {
+    // Always set the cookie so the authed app (still cookie-based) stays in sync with the choice.
     document.cookie = `${LOCALE_COOKIE}=${code};path=/;max-age=31536000;samesite=lax`
     setOpen(false)
-    if (code !== locale) startTransition(() => router.refresh())
+    if (code === locale) return
+    startTransition(() => {
+      // On public [locale] pages (urlMode), navigate to the same path under the new locale so the URL
+      // carries the language (and en drops its prefix). Elsewhere (the cookie-based authed app) just
+      // re-render — a URL navigation there would prefix a route that has no [locale] variant.
+      if (urlMode) intlRouter.replace(intlPathname, { locale: code })
+      else router.refresh()
+    })
   }
 
   // While open: focus search, close on outside click / Escape, keep panel pinned.
