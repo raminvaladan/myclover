@@ -13,8 +13,8 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 | 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ✅ |
 | 3 | Public `/browse` + full crawl graph | Claude | ✅ |
 | 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ✅ |
-| 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ⬜ |
-| 6 | Performance / Core Web Vitals | Claude | ⬜ |
+| 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ✅ |
+| 6 | Performance / Core Web Vitals | Claude | 🔄 (code done; PSI baseline/after = Ramin) |
 | 7 | Content pages (FAQ / How-it-works) + off-page + monitoring | Ramin + Claude | ⬜ |
 
 ## Working rules (apply to every phase)
@@ -428,6 +428,15 @@ the box ecosystem was changed to `-H localhost` (same bind, different hostname s
 
 ## Phase 5 — i18n: URL locales for public pages + hreflang  🏁 DONE + DEPLOYED (2026-07-20)
 
+> **Follow-up fix (2026-07-21): LocaleSwitcher stale-locale bug.** Ramin found live on `/fa`: the dropdown
+> kept showing "English" and a 2nd switch appended the prefix (`/fa`→`/ar/fa`→404). Root cause (verified in
+> code): `NextIntlClientProvider` lived **only** in the root `app/layout.tsx` (above `[locale]`), so it did
+> not re-render on a client-side locale switch → `useLocale()`/`usePathname()` went stale. Fix: add a
+> `NextIntlClientProvider` (URL locale from `params` + `getMessages()`) **inside** `app/[locale]/layout.tsx`,
+> which re-renders on every `[locale]` change; nested providers are allowed, innermost wins. Root provider
+> stays for the cookie-based authed app. `next build` green. Live click-through E2E = Ramin (headless preview
+> can't complete the Suspense/PageLoader hydration). Memory: `seo-phase5-locale-switcher-bug.md`.
+
 Goal: the 22 translations become 22 indexable page-sets with correct hreflang; existing URLs and
 the logged-in app keep working unchanged.
 
@@ -465,6 +474,20 @@ checks still green on `/`; `i18n:check` passes.
 ---
 
 ## Phase 6 — Performance / Core Web Vitals (code; 1–2 sessions)
+
+> **Progress (2026-07-21): code-side wins shipped; live measurement is Ramin's.** Auditing the plan against
+> the *actual* code, most line items were already correct or moot: **no `rel=preload` exists** anywhere (the
+> "~12 preloads" were on the removed aurora landing); the **landing has no Lottie** (below-fold-Lottie item
+> N/A); **alts are already right** (landing logos sit beside the "MY CLOVER" wordmark → `alt=""` is correct,
+> not a bug; phone shots live in an `aria-hidden` visual); **/browse cards already have no CLS** (fixed-height
+> container + `object-fit:cover` + `loading=lazy` + descriptive alt from Phase 3). The one real win: the
+> **landing phone images** (`public/images/app_mob_1|2.png`) were eager-loaded, un-dimensioned, and oversized
+> — now `loading="lazy" decoding="async"` + explicit `width/height`, and **losslessly resized 716×1460→640×1305
+> (1.27 MB → 0.26 MB, −80%)** with sharp. **Lottery-page caching deferred** (plan says "measure first"): the
+> root layout's `getLocale()/getMessages()` force the whole tree Dynamic (`ƒ` in the build output), so a
+> page-level `revalidate` is inert without a `setRequestLocale` refactor — too risky for a mechanical pass.
+> **Still Ramin's (live, not geo-blocked from Iran):** PSI mobile baseline + after-numbers for `/` and
+> `/browse`, and confirming Cloudflare caches `/_next/static` (immutable) with a long TTL.
 
 1. Baseline first: PageSpeed Insights (mobile) for `/`, `/browse`, one lottery page — record LCP/
    INP/CLS in this doc.
