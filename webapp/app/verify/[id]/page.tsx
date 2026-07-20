@@ -1,43 +1,53 @@
-'use client'
+import type { Metadata } from 'next'
+import { Suspense } from 'react'
+import { notFound } from 'next/navigation'
+import { getVerifySnapshot } from '@/lib/seo/snapshots'
+import { SITE_URL } from '@/lib/site'
+import VerifyClient from './VerifyClient'
+import SsrVerifyHero from './SsrVerifyHero'
 
-/**
- * Public "verify this draw" page (Phase 5) — container. Fetches the verification bundle for a completed
- * draw and runs the open-source checker (lib/draw-verify) entirely in the browser, then hands the result
- * to <VerifyView>. Shareable, no login. See VerifyView.tsx for the UI.
- */
+type Params = { params: Promise<{ id: string }> }
 
-import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
-import { verifyDraw, type VerifyBundle, type VerifyReport } from '@/lib/draw-verify'
-import VerifyView, { type VerifyPhase } from './VerifyView'
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params
+  const snap = await getVerifySnapshot(id)
+  // Unknown id → not-found metadata (noindex). The status stays 200 (a soft 404) because this app's
+  // async root layout streams the shell before notFound() can set the header — noindex keeps it out
+  // of the index regardless.
+  if (!snap) return { title: 'Draw not found', robots: { index: false, follow: false } }
 
-export default function VerifyPage() {
-  const { id } = useParams<{ id: string }>()
-  const [phase, setPhase] = useState<VerifyPhase>('loading')
-  const [bundle, setBundle] = useState<VerifyBundle | null>(null)
-  const [report, setReport] = useState<VerifyReport | null>(null)
-  const [status, setStatus] = useState<string>('')
+  const title = `Verify draw — ${snap.title}`
+  const description = `Independently verify the provably-fair draw of “${snap.title}” on MY CLOVER — recompute the winners from the public seeds and an on-chain TRON block beacon.`.slice(0, 155)
+  const canonical = `${SITE_URL}/verify/${snap.id}`
 
-  const run = useCallback(async () => {
-    setPhase('loading')
-    try {
-      const res = await fetch(`/api/lottery/${id}/verify`, { cache: 'no-store' })
-      if (res.status === 404) return setPhase('notFound')
-      if (!res.ok) return setPhase('error')
-      const data = (await res.json()) as VerifyBundle
-      setBundle(data)
-      setStatus(data.status)
-      if (!data.verifiable) return setPhase('notVerifiable')
-      setReport(await verifyDraw(data))
-      setPhase('done')
-    } catch {
-      setPhase('error')
-    }
-  }, [id])
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots: snap.verifiable ? undefined : { index: false, follow: true },
+    openGraph: { title, description, url: canonical, type: 'website', siteName: 'MY CLOVER' },
+    twitter: { card: 'summary_large_image', title, description },
+  }
+}
 
-  useEffect(() => {
-    void run()
-  }, [run])
+// The DB read lives in an async child INSIDE <Suspense>, NOT in the page body. A page body that
+// awaits a DB read keeps its client sibling in the same streaming boundary, and this app's async
+// root layout (next-intl) never finishes hydrating that boundary → the interactive tree stays
+// blank. Isolating the fetch here keeps the page body instant, so VerifyClient hydrates on its own.
+async function VerifyHero({ id }: { id: string }) {
+  const snap = await getVerifySnapshot(id)
+  if (!snap) return null
+  return <SsrVerifyHero snap={snap} />
+}
 
-  return <VerifyView id={id} phase={phase} bundle={bundle} report={report} status={status} onRetry={run} />
+export default async function VerifyPage({ params }: Params) {
+  const { id } = await params
+  return (
+    <>
+      <Suspense fallback={null}>
+        <VerifyHero id={id} />
+      </Suspense>
+      <VerifyClient id={id} />
+    </>
+  )
 }

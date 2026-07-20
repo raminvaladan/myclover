@@ -340,6 +340,11 @@ own format, since one chain's rule says nothing about another's.
   (`users`, `wallets`, `lotteries`, `transactions`, `withdrawal_requests`) additionally grant the
   browser roles **no write privilege at all** — every write goes through a server route, the API, or
   the wallet service. `wallets.encrypted_seed` is not readable by any client role.
+- **Discoverability** — `robots.txt` and a dynamic `sitemap.xml` (every non‑draft lottery, creator
+  profile, and verify page) plus site‑wide Open Graph / canonical metadata make the public surface
+  crawlable and link‑previewable. The public pages (`/lottery/[id]`, `/u/[username]`, `/verify/[id]`)
+  render an above‑the‑fold block server‑side with per‑page metadata so crawlers and link unfurlers get
+  real content. Full roadmap: `docs/seo-implementation-plan.md`.
 
 ### Chain support
 

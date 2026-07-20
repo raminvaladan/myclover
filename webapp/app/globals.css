@@ -330,3 +330,10 @@ input:-webkit-autofill {
   }
 }
 
+/* SEO hero (SsrLotteryHero / SsrProfileHero / SsrVerifyHero) — server-rendered above-the-fold
+   content for crawlers and first paint. Once the interactive client tree mounts it adds
+   `ssr-hydrated` to <html> and this rule hides the hero, so the live UI takes over without any
+   duplicated content. A class rule (not an inline JS style) is used so it still applies when the
+   hero is streamed in via <Suspense> after the client has already mounted. */
+html.ssr-hydrated .ssr-hero { display: none !important; }
+

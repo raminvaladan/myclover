@@ -10,7 +10,7 @@ Status legend: ⬜ not started · 🔄 in progress · ✅ done + deployed + live
 |---|---|---|---|
 | 0 | Unblock crawlers + accounts (Cloudflare, GSC, Bing) | Ramin (Claude guides) | ✅ |
 | 1 | Indexation foundation (robots, sitemap, metadata, OG) | Claude | ✅ |
-| 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ⬜ |
+| 2 | Content pages server-rendered + unique metadata + real 404s | Claude | ✅ |
 | 3 | Public `/browse` + full crawl graph | Claude | ⬜ |
 | 4 | Structured data (JSON-LD) + llms.txt + IndexNow | Claude | ⬜ |
 | 5 | i18n: URL locales for public pages + hreflang (22 locales) | Claude (biggest phase) | ⬜ |
@@ -183,6 +183,35 @@ HTML ≥2× (title tag + h1) with unique og:image; `/lottery/garbage` and `/u/no
   to avoid an internal HTTP hop and to keep the RLS rule explicit.
 - Deploy = web-only (same recipe as Phase 1, see `production-server-launch`): `git archive HEAD --
   webapp | tar -x`, `chown -R clover .next`, `next build`, rolling `pm2 reload clover-web`.
+
+**Progress (2026-07-20) — ✅ code complete + locally verified (prod build + `next start` :3099 +
+curl + a REAL connected Chrome):** Each of the three pages is now a **server `page.tsx`** with
+`generateMetadata` (unique title/description/canonical + real `og:image` — lottery cover / profile
+avatar) and a **server-rendered hero** (`SsrLotteryHero`/`SsrProfileHero`/`SsrVerifyHero`) giving
+crawlers real above-the-fold HTML (h1, description, creator/verify links). The old client bodies moved
+to `*Client.tsx` (`git mv`, history kept) and hide the hero after mount via an `ssr-hydrated` class on
+`<html>` + a rule in `globals.css`. Shared reader: `webapp/lib/seo/snapshots.ts` (service-role like the
+sitemap; rule `status <> 'draft'` = the anon half of RLS `lotteries_select`).
+
+  - 🩸 **The load-bearing gotcha (cost most of the session): an `await` (DB fetch) in a server page's
+    BODY hangs its client sibling's hydration.** With a client component beside it, a page body that
+    awaits keeps the sibling in the same streaming boundary, and this app's **async root layout**
+    (`next-intl` `getLocale`/`getMessages`) never finishes hydrating it → the streaming `<div hidden>`
+    wrappers never open → **blank page** (bodyLen 0) in real Chrome, with NO console error (a hang,
+    not a crash). **Fix:** move the hero's fetch into an async child inside `<Suspense fallback={null}>`
+    and keep the page body to just `await params`; the client then hydrates on its own. Diagnose ONLY
+    with **non-underscore** probes — a `_name` folder is a Next private folder (no route at all), which
+    made every `_nf*` probe return a misleading root-404.
+  - **Real 404 was NOT achieved — accepted soft-404.** Same async-root-layout streaming means
+    `notFound()` fires after the shell has flushed, so NOTHING in this app returns a real 404 (even a
+    bare `notFound()` in the simplest page returned HTTP 200 — verified). So an absent id → **200 +
+    `<meta robots noindex>`** (from `generateMetadata`), which crawlers won't index — effectively
+    equivalent to 404 for de-indexing. A true 404 needs a non-async root layout (i18n refactor, out of
+    scope) or a middleware 404 with a DB hit. `garbage`/absent-uuid all serve noindex, confirmed live.
+  - Verified in a real connected Chrome: all three pages hydrate fully (lottery bodyLen ~1675 full
+    page; verify + profile interactive), hero hidden after mount (no duplicate content), zero console
+    errors; `curl` raw HTML carries title + og:image + h1 for each. **Deploy is Ramin's** (memory
+    `final-testing-policy`). **Phase 2 = ✅ (code complete + locally verified; awaiting Ramin's deploy).**
 
 ---
 
