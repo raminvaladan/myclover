@@ -210,8 +210,21 @@ sitemap; rule `status <> 'draft'` = the anon half of RLS `lotteries_select`).
     scope) or a middleware 404 with a DB hit. `garbage`/absent-uuid all serve noindex, confirmed live.
   - Verified in a real connected Chrome: all three pages hydrate fully (lottery bodyLen ~1675 full
     page; verify + profile interactive), hero hidden after mount (no duplicate content), zero console
-    errors; `curl` raw HTML carries title + og:image + h1 for each. **Deploy is Ramin's** (memory
-    `final-testing-policy`). **Phase 2 = ✅ (code complete + locally verified; awaiting Ramin's deploy).**
+    errors; `curl` raw HTML carries title + og:image + h1 for each.
+  - ✅ **DEPLOYED to production 2026-07-20 (web-only, commit `4ca6db0`, pushed).** Recipe = Phase 1's:
+    `git archive HEAD -- webapp | tar -x` (deletes nothing — all M/A, zero D), `chown -R clover .next
+    app lib`, `next build` on box (RC 0, all 3 routes `ƒ`), rolling `pm2 reload clover-web`; .NET +
+    wallet untouched; rollback `/home/clover/deploy-backup-20260720-004923`. **Live-verified on
+    myclover.win in a real Chrome:** `/verify/<id>` bodyLen 2961 + `/lottery/<id>` bodyLen 4375 both
+    fully hydrated, hero hidden, zero console errors; public curl all 200 + unique title/og; `/lottery/
+    garbage` = 200 + `noindex`. 7/7 PM2 online, worker 0 `tick failed`. **Phase 2 = ✅ (deployed +
+    live-verified).** Ramin's E2E (share a lottery/profile link, confirm the rich preview card) is the
+    only thing left, per `final-testing-policy`.
+  - 🩸 **The load-bearing lesson (recorded in memory `server-page-fetch-hydration-hang`):** an `await`
+    (DB fetch) in a server-page BODY hangs its client sibling's hydration under this app's async
+    (next-intl) root layout → blank page, no console error. Fix = the hero fetch lives in an async
+    child inside `<Suspense>`. Same cause = no real 404 (notFound() → soft-404 + noindex). Diagnose
+    ONLY with non-underscore route probes (`_name` = a Next private folder, no route).
 
 ---
 
