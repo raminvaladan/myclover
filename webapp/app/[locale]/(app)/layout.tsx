@@ -14,7 +14,9 @@ export default function LocalePublicAppLayout({ children }: { children: React.Re
   return (
     <div className="db">
       <Sidebar />
-      <Header />
+      {/* urlMode: these pages are URL-locale-routed, so the language switcher must navigate to
+          /{locale}/… rather than only flipping the cookie (which the URL-driven page would ignore). */}
+      <Header urlMode />
       <div className="db-main">{children}</div>
       <MobileNav />
     </div>

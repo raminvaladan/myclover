@@ -63,7 +63,11 @@ function notifLottie(n: { type: string; title: string }): string | null {
   }
 }
 
-export default function Header() {
+// `urlMode` = this Header is rendered inside the public app/[locale]/(app) shell (become-creator,
+// /lottery, /u), where the page's locale comes from the URL prefix. There the language switcher must
+// NAVIGATE to the same path under the new locale (/fa/become-creator) — a cookie-only switch would
+// leave the URL (and thus the rendered locale) unchanged. The cookie-based (dashboard) shell omits it.
+export default function Header({ urlMode = false }: { urlMode?: boolean }) {
   const t = useTranslations('header')
   const locale = useLocale()
   const fmtAgo = useCallback((iso: string) => {
@@ -233,7 +237,7 @@ export default function Header() {
       </div>
 
       {/* ── Language switcher ── */}
-      <LocaleSwitcher />
+      <LocaleSwitcher urlMode={urlMode} />
     </div>
 
     <ChatDrawer open={chatOpen} target={chatTarget} onClose={() => setChatOpen(false)} onUnread={setUnreadMessages} />
