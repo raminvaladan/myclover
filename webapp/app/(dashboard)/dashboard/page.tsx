@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
 import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
@@ -1431,7 +1432,7 @@ export default function DashboardPage() {
                 <LottieIcon src="/lottie/clover_404.json" style={{ width: 150, height: 150 }} />
                 <p className="text-base font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>{t('manage.creatorOnly')}</p>
                 <p className="text-sm mt-1.5 mb-5 max-w-sm" style={{ color: 'var(--text-secondary)' }}>{t('manage.creatorOnlySub')}</p>
-                <button onClick={() => router.push('/become-creator')} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                <button onClick={() => router.push(`${localePrefix(locale)}/become-creator`)} className="px-5 py-2.5 rounded-xl text-sm font-semibold"
                   style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: 'pointer' }}>{t('manage.becomeCreator')}</button>
               </div>
             ) : myLotteries.length === 0 ? (

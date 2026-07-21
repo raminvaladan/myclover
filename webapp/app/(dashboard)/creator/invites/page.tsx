@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
 
@@ -32,6 +33,7 @@ interface InviteContext {
 export default function CreatorInvitesPage() {
   const router = useRouter()
   const t = useTranslations('creatorAccess')
+  const locale = useLocale()
 
   const [ctx, setCtx] = useState<InviteContext | null>(null)
   const [loading, setLoading] = useState(true)
@@ -54,10 +56,10 @@ export default function CreatorInvitesPage() {
 
   useEffect(() => {
     fetchCtx()
-      .then((j) => { if (!j.is_creator) router.replace('/become-creator'); else setCtx(j) })
+      .then((j) => { if (!j.is_creator) router.replace(`${localePrefix(locale)}/become-creator`); else setCtx(j) })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false))
-  }, [fetchCtx, router])
+  }, [fetchCtx, router, locale])
 
   const sym = ctx?.native_symbol || 'TRX'
   const dec = ctx?.native_decimals ?? 6

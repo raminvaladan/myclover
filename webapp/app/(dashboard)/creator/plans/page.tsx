@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
 
@@ -48,6 +49,7 @@ const POPULAR = 'p200' // highlight the "Pro" tier
 export default function CreatorPlansPage() {
   const router = useRouter()
   const t = useTranslations('creatorAccess')
+  const locale = useLocale()
 
   const [data, setData] = useState<PlansData | null>(null)
   const [nowMs, setNowMs] = useState(0) // stamped at fetch time (never Date.now() during render)
@@ -69,11 +71,11 @@ export default function CreatorPlansPage() {
 
   useEffect(() => {
     fetchPlans()
-      .then((j) => { if (!j.is_creator) router.replace('/become-creator'); else { setData(j); setNowMs(Date.now()) } })
+      .then((j) => { if (!j.is_creator) router.replace(`${localePrefix(locale)}/become-creator`); else { setData(j); setNowMs(Date.now()) } })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false))
     return () => { if (pollRef.current) window.clearInterval(pollRef.current) }
-  }, [fetchPlans, router])
+  }, [fetchPlans, router, locale])
 
   const reload = async () => { try { setData(await fetchPlans()) } catch { /* keep prior */ } }
 

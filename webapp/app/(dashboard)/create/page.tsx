@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo, createElement } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
 import {
   type Chain, type Token, CHAIN_COLUMNS, TOKEN_COLUMNS,
@@ -28,6 +29,7 @@ const stripLeadEmoji = (s: string) => s.replace(/^[\p{Extended_Pictographic}️\
 export default function CreateLotteryPage() {
   const router = useRouter()
   const t = useTranslations('createLottery')
+  const locale = useLocale()
   const [step, setStep] = useState(1)
   const [lotteryId, setLotteryId] = useState('')
   const [loading, setLoading] = useState(false)
@@ -94,9 +96,9 @@ export default function CreateLotteryPage() {
       if (!user) { router.replace('/login'); return }
       const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single()
       if (profile?.role === 'creator' || profile?.role === 'admin') setChecking(false)
-      else router.replace('/become-creator')
+      else router.replace(`${localePrefix(locale)}/become-creator`)
     })
-  }, [router])
+  }, [router, locale])
 
   useEffect(() => {
     const supabase = createClient()

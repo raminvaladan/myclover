@@ -77,6 +77,7 @@ export default function BecomeCreatorPage() {
   const [copied, setCopied] = useState<'code' | 'caption' | null>(null)
   const [invBusy, setInvBusy] = useState<string | null>(null) // invite id being acted on
   const [processing, setProcessing] = useState(false)          // a paid invite is settling on-chain
+  const [showOptions, setShowOptions] = useState(false)        // draft user stepped back to review the paths (non-destructive)
 
   // submission form state
   const [platform, setPlatform] = useState<Platform>('instagram')
@@ -278,6 +279,14 @@ export default function BecomeCreatorPage() {
     finally { setBusy(false) }
   }
 
+  // Header back button. From the draft FORM, step back to the intro/options view so the applicant can
+  // review the paths again (and see a pending paid invite) WITHOUT losing their draft or its code —
+  // "Start my application" there simply resumes it. Anywhere else, back leaves the page as usual.
+  const onBack = () => {
+    if (app?.status === 'draft' && !showOptions) { setShowOptions(true); return }
+    router.back()
+  }
+
   /* ───────────────────────── render ───────────────────────── */
 
   if (loading) {
@@ -291,7 +300,7 @@ export default function BecomeCreatorPage() {
   return (
     <div className="bc-root">
       <div className="bc-header">
-        <button onClick={() => router.back()} className="bc-back">{t('back')}</button>
+        <button onClick={onBack} className="bc-back">{t('back')}</button>
         <h1 className="bc-title">{t('title')}</h1>
       </div>
 
@@ -309,43 +318,45 @@ export default function BecomeCreatorPage() {
           </div>
         )}
 
-        {/* ══ INTRO — no open application ══ */}
-        {!hasOpenApp && !processing && (
+        {/* Path 2 (invitee side): a creator sent you a PAID invite. Surfaced at the top in EVERY state
+            (not only the intro) so it stays reachable even while a Path-1 application is a draft or in
+            review — it's a money path and must never be hidden behind the application flow. */}
+        {invites.length > 0 && !processing && (
+          <div className="bc-card bc-invited">
+            <div className="bc-invited-head">
+              <LottieIcon src="/lottie/approve.json" style={{ width: 54, height: 54 }} />
+              <div>
+                <h3>{t('invited.title')}</h3>
+                <p>{t('invited.subtitle')}</p>
+              </div>
+            </div>
+            {invites.map((inv) => (
+              <div className="bc-invite" key={inv.id}>
+                <div className="bc-invite-txt">
+                  <div className="bc-invite-from">{t('invited.from', { inviter: inv.inviter_username ? '@' + inv.inviter_username : t('invited.aCreator') })}</div>
+                  <div className="bc-invite-price">{priceTrx(inv.price_sun)} {sym}</div>
+                </div>
+                <div className="bc-invite-actions">
+                  <button className="bc-btn-primary sm" disabled={invBusy === inv.id} onClick={() => payInvite(inv.id)}>
+                    {invBusy === inv.id ? t('invited.paying') : t('invited.pay')}
+                  </button>
+                  <button className="bc-link-btn danger" disabled={invBusy === inv.id} onClick={() => declineInvite(inv.id)}>
+                    {t('invited.decline')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ══ INTRO / options — no open application, or a draft applicant stepped back to review the paths ══ */}
+        {(!hasOpenApp || (app?.status === 'draft' && showOptions)) && !processing && (
           <>
             <div className="bc-hero">
               <LottieIcon src="/lottie/diamond.json" style={{ width: 96, height: 96 }} />
               <h2>{t('intro.heading')}</h2>
               <p>{t('intro.body')}</p>
             </div>
-
-            {/* Path 2 (invitee side): a creator invited you — accept & pay */}
-            {invites.length > 0 && (
-              <div className="bc-card bc-invited">
-                <div className="bc-invited-head">
-                  <LottieIcon src="/lottie/approve.json" style={{ width: 54, height: 54 }} />
-                  <div>
-                    <h3>{t('invited.title')}</h3>
-                    <p>{t('invited.subtitle')}</p>
-                  </div>
-                </div>
-                {invites.map((inv) => (
-                  <div className="bc-invite" key={inv.id}>
-                    <div className="bc-invite-txt">
-                      <div className="bc-invite-from">{t('invited.from', { inviter: inv.inviter_username ? '@' + inv.inviter_username : t('invited.aCreator') })}</div>
-                      <div className="bc-invite-price">{priceTrx(inv.price_sun)} {sym}</div>
-                    </div>
-                    <div className="bc-invite-actions">
-                      <button className="bc-btn-primary sm" disabled={invBusy === inv.id} onClick={() => payInvite(inv.id)}>
-                        {invBusy === inv.id ? t('invited.paying') : t('invited.pay')}
-                      </button>
-                      <button className="bc-link-btn danger" disabled={invBusy === inv.id} onClick={() => declineInvite(inv.id)}>
-                        {t('invited.decline')}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
 
             {/* rejected / cancelled banner from a previous try */}
             {app?.status === 'rejected' && (
@@ -381,9 +392,17 @@ export default function BecomeCreatorPage() {
             </div>
 
             {intakeOpen ? (
-              <button onClick={startApplication} disabled={busy} className="bc-btn-primary">
-                {busy ? t('form.submitting') : app?.status === 'rejected' ? t('status.applyAgain') : t('intro.start')}
-              </button>
+              app?.status === 'draft' ? (
+                // Reached the intro only by stepping back from an existing draft → resume it (same code),
+                // never spawn a second application.
+                <button onClick={() => setShowOptions(false)} className="bc-btn-primary">
+                  {t('intro.start')}
+                </button>
+              ) : (
+                <button onClick={startApplication} disabled={busy} className="bc-btn-primary">
+                  {busy ? t('form.submitting') : app?.status === 'rejected' ? t('status.applyAgain') : t('intro.start')}
+                </button>
+              )
             ) : (
               <div className="bc-card bc-status muted">
                 <h3>{t('paused.title')}</h3>
@@ -394,7 +413,7 @@ export default function BecomeCreatorPage() {
         )}
 
         {/* ══ DRAFT — media kit + submission form ══ */}
-        {app?.status === 'draft' && (
+        {app?.status === 'draft' && !showOptions && !processing && (
           <>
             {/* media kit */}
             <div className="bc-card">
@@ -532,7 +551,7 @@ export default function BecomeCreatorPage() {
         )}
 
         {/* ══ SUBMITTED — under review ══ */}
-        {app?.status === 'submitted' && (
+        {app?.status === 'submitted' && !processing && (
           <div className="bc-card bc-review">
             {/* hero: the applicant, not a padlock — nothing here is locked */}
             <div className="bc-review-hero">
