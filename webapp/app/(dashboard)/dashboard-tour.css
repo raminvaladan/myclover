@@ -132,8 +132,10 @@ body.clvt-touring .db-sidebar .db-user-info { opacity: 1 !important; transform: 
   background: linear-gradient(90deg, var(--gold), var(--gold-lite));
 }
 .clvt-arrow { position: absolute; width: 13px; height: 13px; background: var(--bg-card); transform: rotate(45deg); }
-.clvt-arrow.left { left: -7px; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.clvt-arrow.right { right: -7px; border-right: 1px solid var(--border); border-top: 1px solid var(--border); }
+.clvt-arrow-left  { left: -7px;   border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.clvt-arrow-right { right: -7px;  border-top: 1px solid var(--border); border-right: 1px solid var(--border); }
+.clvt-arrow-up    { top: -7px;    border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.clvt-arrow-down  { bottom: -7px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
 
 .clvt-coach-in { padding: 15px 16px 13px; }
 .clvt-coach-top { display: flex; align-items: center; gap: 10px; }
@@ -155,6 +157,26 @@ body.clvt-touring .db-sidebar .db-user-info { opacity: 1 !important; transform: 
 .clvt-coach-foot .clvt-vine { flex: 1; margin-top: 0; justify-content: flex-start; }
 .clvt-btn-sm { padding: 8px 14px; font-size: 12.5px; border-radius: 10px; }
 
+/* ---------- replay "?" button (dashboard, when the tour isn't running) ---------- */
+.clvt-fab {
+  position: fixed; bottom: 22px; right: 22px; z-index: 9990;
+  display: flex; align-items: center; gap: 8px;
+  height: 44px; padding: 0 16px 0 13px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg-card); color: var(--text-primary);
+  box-shadow: 0 10px 30px -12px rgba(28, 63, 42, 0.32);
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  animation: clvt-fade 0.4s ease; transition: transform 0.18s, box-shadow 0.18s;
+}
+.clvt-fab:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -12px rgba(28, 63, 42, 0.42); }
+.clvt-fab-q {
+  width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), var(--gold-lite)); color: #3a2a06;
+  display: grid; place-items: center; font-weight: 800; font-size: 13px;
+}
+/* clear the mobile bottom nav */
+@media (max-width: 900px) { .clvt-fab { bottom: calc(88px + env(safe-area-inset-bottom)); right: 14px; } }
+
 @keyframes clvt-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes clvt-pop { from { opacity: 0; transform: translate(-50%, -44%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @keyframes clvt-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
@@ -163,8 +185,8 @@ body.clvt-touring .db-sidebar .db-user-info { opacity: 1 !important; transform: 
 @keyframes clvt-fall { to { transform: translateY(105vh) rotate(560deg); opacity: 0.2; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .clvt-card, .clvt-scrim, .clvt-coach { animation: none; }
+  .clvt-card, .clvt-scrim, .clvt-coach, .clvt-fab { animation: none; }
   .clvt-mascot, .clvt-mascot-sm, .clvt-badge .clvt-spark, .clvt-spot::after { animation: none; }
   .clvt-confetti { display: none; }
-  .clvt-spot, .clvt-coach { transition: none; }
+  .clvt-spot, .clvt-coach, .clvt-fab { transition: none; }
 }

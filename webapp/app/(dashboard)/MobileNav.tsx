@@ -124,26 +124,26 @@ export default function MobileNav() {
       {/* ── Bottom tab bar ── */}
       <nav className="db-bottomnav" aria-label="Primary">
         {LEFT.map(it => (
-          <a key={it.key} href={it.href} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
+          <a key={it.key} href={it.href} data-mtour={it.key === 'overview' ? 'home' : it.key} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
             <img src={`/icons/${it.icon}`} alt="" />
             <span>{t(it.tkey)}</span>
           </a>
         ))}
 
-        <a href="/create" className={`db-bn-create ${createActive ? 'active' : ''}`} aria-label={t('createLottery')}>
+        <a href="/create" data-mtour="create" className={`db-bn-create ${createActive ? 'active' : ''}`} aria-label={t('createLottery')}>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
         </a>
 
         {RIGHT.map(it => (
-          <a key={it.key} href={it.href} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
+          <a key={it.key} href={it.href} data-mtour={it.key === 'overview' ? 'home' : it.key} className={`db-bn-item ${active(it) ? 'active' : ''}`}>
             <img src={`/icons/${it.icon}`} alt="" />
             <span>{t(it.tkey)}</span>
           </a>
         ))}
 
-        <button type="button"
+        <button type="button" data-mtour="more"
           className={`db-bn-item db-bn-more ${moreOpen || moreActive ? 'active' : ''}`}
           onClick={() => setMoreOpen(v => !v)} aria-label={t('more')} aria-expanded={moreOpen}>
           <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -242,8 +242,9 @@ own format, since one chain's rule says nothing about another's.
   optional nudge to turn on two‑factor auth (skippable, set up anytime later)
 - **First‑run dashboard tour** — a new user's first dashboard visit opens a one‑time guided
   tour that leads with two‑factor auth (a nudge to turn it on, or a ✓ if it is already on),
-  then spotlights each sidebar section in turn to explain what it's for. Shown once per user,
-  tracked by a server‑side flag
+  then spotlights each menu section in turn to explain what it's for — the sidebar on desktop,
+  the bottom nav on mobile. Shown once per user (tracked by a server‑side flag); a floating
+  “?” button replays it anytime
 - **Device & session management** — see every signed‑in device and terminate any of them
 - Password reset, account suspension states
 

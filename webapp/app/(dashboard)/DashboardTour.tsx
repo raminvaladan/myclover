@@ -7,21 +7,21 @@
  *   0. a warm welcome,
  *   1. a two-factor-auth step — a nudge to enable it, or a celebration if they
  *      already turned it on during /onboarding,
- *   2. (Phase 1, desktop only) a spotlight walkthrough of every sidebar menu
- *      section — the coach explains each item without navigating, so nothing
- *      remounts and the tour state is never lost,
+ *   2. a spotlight walkthrough of the menu — on desktop, each of the 10 sidebar
+ *      sections; on mobile, the 5 bottom-nav destinations (with "More" standing in
+ *      for the overflow sheet),
  *   3. a short "you're all set" finish with confetti.
  *
- * The spotlight targets the sidebar's data-tour anchors, which live in the
- * persistent (dashboard) layout, so it never moves the user off the page. On
- * mobile the sidebar is display:none (a bottom nav takes over), so the menu
- * steps are skipped and mobile falls back to welcome → 2FA → done. Mobile menu
- * parity is Phase 2.
+ * The spotlight targets nav anchors that live in the persistent (dashboard)
+ * layout, so it never moves the user off the page and nothing remounts. Desktop
+ * targets the sidebar's [data-tour] items (positioning the coach to the side, with
+ * the hover-rail forced open); mobile targets the bottom nav's [data-mtour] items
+ * (coach above). Shown exactly once, then a floating "?" button lets anyone replay
+ * it from the dashboard.
  *
- * Shown exactly once: gated on users.dashboard_tour_completed_at (NULL = unseen),
- * with a localStorage guard so it never re-flashes before the server write lands.
- * The completion write goes through the service-role /api/account/tour-complete
- * endpoint — there is no client UPDATE grant on that column.
+ * Gated on users.dashboard_tour_completed_at (NULL = unseen) + a localStorage
+ * guard. The completion write goes through the service-role
+ * /api/account/tour-complete endpoint — there is no client UPDATE grant.
  *
  * i18n: copy is inline en/fa for now (the two fully-shipped locales). Phase 3
  * migrates this to a next-intl `tour` namespace across all 22 messages/*.json.
@@ -43,6 +43,7 @@ type MenuStep = { tour: string; title: string; body: string; hint?: string }
 
 type Copy = {
   skip: string
+  replay: string
   stepOf: (n: number, total: number) => string
   next: string
   back: string
@@ -54,11 +55,13 @@ type Copy = {
   secured: { eyebrow: string; title: string; body: string; cont: string }
   done: { eyebrow: string; title: string; body: string; explore: string }
   menu: MenuStep[]
+  menuMobile: MenuStep[]
 }
 
 const COPY: Record<'en' | 'fa', Copy> = {
   en: {
     skip: 'Close',
+    replay: 'Replay tour',
     stepOf: (n, total) => `Step ${n} of ${total} · Menu`,
     next: 'Next',
     back: 'Back',
@@ -91,7 +94,7 @@ const COPY: Record<'en' | 'fa', Copy> = {
     done: {
       eyebrow: 'All set',
       title: "You're ready 🍀",
-      body: 'That’s it. You can reopen this guide anytime from your account settings.',
+      body: 'That’s it. You can reopen this guide anytime from the “?” button.',
       explore: 'Explore my dashboard',
     },
     menu: [
@@ -106,9 +109,17 @@ const COPY: Record<'en' | 'fa', Copy> = {
       { tour: 'account', title: 'Account', body: 'Profile, security (2FA), and device management all live here.', hint: 'Where you just set up 2FA.' },
       { tour: 'support', title: 'Support', body: 'Stuck? Open a ticket — our team is right here.' },
     ],
+    menuMobile: [
+      { tour: 'home', title: 'Overview', body: 'Your account at a glance — balance, tickets, and recent activity.' },
+      { tour: 'lotteries', title: 'Lotteries', body: 'Discover every active lottery and join in.' },
+      { tour: 'create', title: 'Create a lottery', body: 'Launch a transparent, provably-fair lottery of your own.', hint: 'Hosting requires becoming a creator first.' },
+      { tour: 'wallet', title: 'Wallet', body: 'Deposit, withdraw, and see your TRX transaction history.' },
+      { tour: 'more', title: 'More', body: 'Everything else lives here — invites, plans, my lotteries, tickets, account, and support.' },
+    ],
   },
   fa: {
     skip: 'بستن',
+    replay: 'راهنما دوباره',
     stepOf: (n, total) => `قدم ${n} از ${total} · منو`,
     next: 'بعدی',
     back: 'قبلی',
@@ -141,7 +152,7 @@ const COPY: Record<'en' | 'fa', Copy> = {
     done: {
       eyebrow: 'تمام!',
       title: 'آماده‌ای 🍀',
-      body: 'همین! هر وقت خواستی از تنظیماتِ حساب دوباره این راهنما رو ببین.',
+      body: 'همین! هر وقت خواستی از دکمه‌ی «؟» دوباره این راهنما رو ببین.',
       explore: 'بریم سراغ داشبورد',
     },
     menu: [
@@ -155,6 +166,13 @@ const COPY: Record<'en' | 'fa', Copy> = {
       { tour: 'wallet', title: 'کیف پول', body: 'واریز، برداشت و تاریخچه‌ی تراکنش‌های TRX.' },
       { tour: 'account', title: 'حساب کاربری', body: 'پروفایل، امنیت (۲FA) و مدیریتِ دستگاه‌ها همه اینجاست.', hint: 'همون‌جایی که ۲FA رو تنظیم کردی.' },
       { tour: 'support', title: 'پشتیبانی', body: 'هر وقت گیر کردی، تیکت بزن — تیمِ ما همین‌جاست.' },
+    ],
+    menuMobile: [
+      { tour: 'home', title: 'نمای کلی', body: 'خلاصه‌ی حساب: موجودی، بلیط‌ها و آخرین فعالیت‌هات یک‌جا.' },
+      { tour: 'lotteries', title: 'قرعه‌کشی‌ها', body: 'همه‌ی قرعه‌کشی‌های فعال رو کشف کن و توشون شرکت کن.' },
+      { tour: 'create', title: 'ساخت قرعه‌کشی', body: 'قرعه‌کشیِ شفاف و منصفانه‌ی خودت رو بساز و منتشر کن.', hint: 'برای میزبانی اول باید سازنده بشی.' },
+      { tour: 'wallet', title: 'کیف پول', body: 'واریز، برداشت و تاریخچه‌ی تراکنش‌های TRX.' },
+      { tour: 'more', title: 'بیشتر', body: 'بقیه‌ی بخش‌ها اینجان — دعوت، پکیج‌ها، قرعه‌کشی‌های من، بلیط‌ها، حساب و پشتیبانی.' },
     ],
   },
 }
@@ -190,7 +208,8 @@ function ShieldIcon() {
   )
 }
 
-type CoachPos = { left: number; top: number; arrowTop: number; onRight: boolean }
+type ArrowDir = 'left' | 'right' | 'up' | 'down'
+type CoachPos = { left: number; top: number; arrow: ArrowDir; arrowOffset: number }
 
 export default function DashboardTour() {
   const pathname = usePathname()
@@ -203,18 +222,19 @@ export default function DashboardTour() {
   const [has2fa, setHas2fa] = useState(false)
   const done = useRef(false)
 
-  // Menu steps only on desktop (the sidebar is display:none ≤900px). Fixed once.
+  // The sidebar is display:none ≤900px (a bottom nav takes over), so desktop and
+  // mobile walk different anchors. Fixed once per mount.
   const isDesktop = useMemo(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches,
     [],
   )
-  const menu = t.menu
+  const menu = isDesktop ? t.menu : t.menuMobile
+  const anchorAttr = isDesktop ? 'data-tour' : 'data-mtour'
   // Flow: welcome(0) · twofa(1) · [menu 2..] · done(last)
-  const menuCount = isDesktop ? menu.length : 0
+  const menuCount = menu.length
   const doneStep = 2 + menuCount
-  const totalSteps = doneStep + 1
 
-  // Decide whether to run: first-time user, landing on the dashboard.
+  // Decide whether to auto-run: first-time user, landing on the dashboard.
   useEffect(() => {
     let alive = true
     ;(async () => {
@@ -230,7 +250,12 @@ export default function DashboardTour() {
         .eq('id', user.id)
         .single()
       if (!alive) return
-      if (data?.dashboard_tour_completed_at) { setPhase('off'); return }
+      if (data?.dashboard_tour_completed_at) {
+        // Already seen — remember locally so we skip these round-trips next time.
+        try { localStorage.setItem(LS_GUARD, '1') } catch {}
+        setPhase('off')
+        return
+      }
       try {
         const { data: factors } = await supabase.auth.mfa.listFactors()
         if (alive && factors?.totp?.length) setHas2fa(true)
@@ -254,10 +279,20 @@ export default function DashboardTour() {
     window.location.assign('/dashboard?tab=account#two-factor-auth')
   }, [markDone])
 
+  // Manual replay from the "?" button (re-check 2FA so we don't nag someone who has it).
+  const replay = useCallback(() => {
+    try {
+      createClient().auth.mfa.listFactors()
+        .then(({ data }) => setHas2fa(!!data?.totp?.length))
+        .catch(() => {})
+    } catch {}
+    setStep(0)
+    setPhase('run')
+  }, [])
+
   const next = useCallback(() => setStep(s => Math.min(s + 1, doneStep)), [doneStep])
   const back = useCallback(() => setStep(s => Math.max(s - 1, 0)), [])
 
-  // Esc closes the tour.
   useEffect(() => {
     if (phase !== 'run') return
     const onKey = (e: KeyboardEvent) => {
@@ -286,10 +321,11 @@ export default function DashboardTour() {
       setCoachPos(null)
       return
     }
-    document.body.classList.add('clvt-touring') // force the hover-rail sidebar open (no transition)
+    // On desktop, force the hover-rail sidebar open (no transition) so the item is measured full.
+    if (isDesktop) document.body.classList.add('clvt-touring')
 
     const layout = () => {
-      const el = document.querySelector<HTMLElement>(`[data-tour="${activeMenu.tour}"]`)
+      const el = document.querySelector<HTMLElement>(`[${anchorAttr}="${activeMenu.tour}"]`)
       if (!el) { setSpot(null); setCoachPos(null); return }
       const r = el.getBoundingClientRect()
       if (r.width === 0 || r.height === 0) { setSpot(null); setCoachPos(null); return }
@@ -302,27 +338,51 @@ export default function DashboardTour() {
       const ch = coach?.offsetHeight ?? 200
       const vw = window.innerWidth
       const vh = window.innerHeight
-      let left = s.x + s.w + 18
-      let onRight = true
-      if (left + cw > vw - 12) { left = s.x - cw - 18; onRight = false }
-      left = Math.max(12, Math.min(left, vw - cw - 12))
-      let top = s.y + s.h / 2 - ch / 2
-      top = Math.max(12, Math.min(top, vh - ch - 12))
-      const arrowTop = Math.max(16, Math.min(ch - 16, s.y + s.h / 2 - top))
-      setCoachPos({ left, top, arrowTop, onRight })
+
+      if (isDesktop) {
+        // Coach to the side of a sidebar item (right, flip to left if no room).
+        let left = s.x + s.w + 18
+        let arrow: ArrowDir = 'left'
+        if (left + cw > vw - 12) { left = s.x - cw - 18; arrow = 'right' }
+        left = Math.max(12, Math.min(left, vw - cw - 12))
+        let top = s.y + s.h / 2 - ch / 2
+        top = Math.max(12, Math.min(top, vh - ch - 12))
+        const arrowOffset = Math.max(16, Math.min(ch - 16, s.y + s.h / 2 - top))
+        setCoachPos({ left, top, arrow, arrowOffset })
+      } else {
+        // Coach above a bottom-nav item (drop below if there's no room above).
+        let top = s.y - ch - 16
+        let arrow: ArrowDir = 'down'
+        if (top < 12) { top = s.y + s.h + 16; arrow = 'up' }
+        let left = s.x + s.w / 2 - cw / 2
+        left = Math.max(12, Math.min(left, vw - cw - 12))
+        const arrowOffset = Math.max(16, Math.min(cw - 16, s.x + s.w / 2 - left))
+        setCoachPos({ left, top, arrow, arrowOffset })
+      }
     }
 
     layout()
-    // second pass once the coach has its real dimensions for this step's content
-    const raf = requestAnimationFrame(layout)
+    const raf = requestAnimationFrame(layout) // second pass once the coach has real dimensions
     window.addEventListener('resize', layout)
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', layout) }
-  }, [phase, isMenuStep, activeMenu, menuIndex])
+  }, [phase, isMenuStep, activeMenu, menuIndex, isDesktop, anchorAttr])
 
-  // Cleanup the body class if we unmount mid-tour.
+  // Clean up the body class if we unmount mid-tour.
   useEffect(() => () => { document.body.classList.remove('clvt-touring') }, [])
 
-  if (phase !== 'run' || typeof document === 'undefined') return null
+  if (typeof document === 'undefined' || phase === 'loading') return null
+
+  // ── replay affordance (tour not running, on the dashboard) ───────────────────
+  if (phase === 'off') {
+    if (pathname !== '/dashboard') return null
+    return createPortal(
+      <button className="clvt-fab" onClick={replay} aria-label={t.replay} title={t.replay}>
+        <span className="clvt-fab-q" aria-hidden="true">?</span>
+        <span className="clvt-fab-label">{t.replay}</span>
+      </button>,
+      document.body,
+    )
+  }
 
   // ── centered cards (welcome / 2FA / done) ────────────────────────────────────
   const centeredCard = (): React.ReactNode => {
@@ -399,6 +459,11 @@ export default function DashboardTour() {
   // ── menu coach (spotlight walkthrough) ───────────────────────────────────────
   const menuCoach = (): React.ReactNode => {
     if (!activeMenu) return null
+    const arrowStyle = coachPos
+      ? (coachPos.arrow === 'left' || coachPos.arrow === 'right'
+          ? { top: coachPos.arrowOffset }
+          : { left: coachPos.arrowOffset })
+      : undefined
     return (
       <div
         className="clvt-coach"
@@ -408,12 +473,7 @@ export default function DashboardTour() {
         dir={dir}
         style={coachPos ? { left: coachPos.left, top: coachPos.top, visibility: 'visible' } : { visibility: 'hidden' }}
       >
-        {coachPos && (
-          <span
-            className={`clvt-arrow ${coachPos.onRight ? 'left' : 'right'}`}
-            style={{ top: coachPos.arrowTop }}
-          />
-        )}
+        {coachPos && <span className={`clvt-arrow clvt-arrow-${coachPos.arrow}`} style={arrowStyle} />}
         <button className="clvt-skip" onClick={complete} aria-label={t.skip}>✕</button>
         <div className="clvt-coach-in">
           <div className="clvt-coach-top">
