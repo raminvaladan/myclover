@@ -58,6 +58,40 @@ function LoginForm() {
     return () => clearInterval(id)
   }, [cooldown])
 
+  // If the visitor already has a usable session, don't strand them on the sign-in
+  // form. A fully-authenticated session goes straight to the dashboard; one that
+  // still owes a second factor is left for the form flow to finish. This backs up
+  // the middleware guard and also catches a session that only resolved after this
+  // page had rendered — the case that makes the form look "stuck" (you fail a
+  // sign-in, then any navigation drops you into the app).
+  const [checkingSession, setCheckingSession] = useState(true)
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const supabase = createClient()
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!alive) return
+        if (!session) { setCheckingSession(false); return }
+        // Validate it (getUser refreshes/verifies) so a stale stored token can't
+        // bounce us into a /login ⇄ /dashboard loop with the middleware.
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!alive) return
+        if (!user) { setCheckingSession(false); return }
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+        if (!alive) return
+        if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+          setCheckingSession(false) // still owes 2FA — show the form so they can finish
+        } else {
+          router.replace('/dashboard') // already signed in — hold the spinner through the redirect
+        }
+      } catch {
+        if (alive) setCheckingSession(false) // never strand the user on a spinner
+      }
+    })()
+    return () => { alive = false }
+  }, [])
+
   const resend = async () => {
     if (!needsConfirm || resending || cooldown > 0) return
     setResending(true)
@@ -171,6 +205,16 @@ function LoginForm() {
   const backToPassword = () => {
     setMfaFactorId(null); setPendingCreds(null)
     setMfaCode(''); setMfaErr(''); setRecoveryMode(false); setRecoveryCode('')
+  }
+
+  // Hold a spinner while we check for an existing session (avoids flashing the
+  // form — or a stale error — to someone who is already signed in).
+  if (checkingSession) {
+    return (
+      <div className="au-wrap" style={{ alignItems: 'center' }}>
+        <div className="au-spinner" />
+      </div>
+    )
   }
 
   // ── second-factor screen ────────────────────────────────────────────────────
