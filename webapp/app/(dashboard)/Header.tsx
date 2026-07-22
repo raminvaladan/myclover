@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, authedRealtime } from '@/lib/supabase/client'
 import ChatDrawer from './ChatDrawer'
 import LottieIcon from '@/components/LottieIcon'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
@@ -85,6 +85,9 @@ export default function Header({ urlMode = false }: { urlMode?: boolean }) {
   const [notifLoading, setNotifLoading] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatTarget, setChatTarget] = useState<{ id: string; username: string; token: number } | null>(null)
+  // ids already placed in the list — so a notification arriving from BOTH the initial fetch and
+  // the realtime INSERT push is shown once and counted once (was duplicating + double-badging).
+  const knownNotifIds = useRef<Set<string>>(new Set())
 
   const loadNotifications = useCallback(async () => {
     setNotifLoading(true)
@@ -93,6 +96,7 @@ export default function Header({ urlMode = false }: { urlMode?: boolean }) {
       if (!res.ok) return
       const json = await res.json()
       const list: Notification[] = json.data ?? []
+      knownNotifIds.current = new Set(list.map(n => n.id))
       setNotifications(list)
       setUnreadCount(list.filter(n => !n.is_read).length)
     } finally { setNotifLoading(false) }
@@ -139,23 +143,34 @@ export default function Header({ urlMode = false }: { urlMode?: boolean }) {
     load()
   }, [])
 
-  // realtime: notifications insert/update
+  // realtime: notifications insert/update. authedRealtime() runs BEFORE subscribe so the channel
+  // joins with the user JWT (else RLS hides every row and nothing arrives until a reload). The
+  // INSERT handler dedupes by id — a notification can land from both the initial fetch and this
+  // push, which previously showed it twice and double-counted the badge.
   useEffect(() => {
     if (!authUserId) return
     const supabase = createClient()
-    const ch = supabase.channel('hdr-notifs')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
-        const n = p.new as Notification
-        setNotifications(prev => [n, ...prev].slice(0, 20))
-        setUnreadCount(prev => prev + 1)
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
-        const u = p.new as Notification
-        setNotifications(prev => prev.map(n => n.id === u.id ? { ...n, is_read: u.is_read } : n))
-        if (u.is_read) setUnreadCount(prev => Math.max(0, prev - 1))
-      })
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    let ch: ReturnType<typeof supabase.channel> | null = null
+    let cancelled = false
+    ;(async () => {
+      await authedRealtime(supabase)
+      if (cancelled) return
+      ch = supabase.channel('hdr-notifs')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
+          const n = p.new as Notification
+          if (knownNotifIds.current.has(n.id)) return
+          knownNotifIds.current.add(n.id)
+          setNotifications(prev => [n, ...prev].slice(0, 20))
+          if (!n.is_read) setUnreadCount(prev => prev + 1)
+        })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
+          const u = p.new as Notification
+          setNotifications(prev => prev.map(n => n.id === u.id ? { ...n, is_read: u.is_read } : n))
+          if (u.is_read) setUnreadCount(prev => Math.max(0, prev - 1))
+        })
+        .subscribe()
+    })()
+    return () => { cancelled = true; if (ch) supabase.removeChannel(ch) }
   }, [authUserId])
 
   // close dropdown on outside click

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { localePrefix } from '@/i18n/config'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, authedRealtime } from '@/lib/supabase/client'
 import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
 import BuyTicketModal from '@/components/lottery/BuyTicketModal'
@@ -335,7 +335,15 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!authUserId) return
     const supabase = createClient()
-    const ch2 = supabase.channel('txs')
+    let ch2: ReturnType<typeof supabase.channel> | null = null
+    let cancelled = false
+    ;(async () => {
+      // Join with the user's JWT BEFORE subscribing (see authedRealtime) — otherwise a race with the
+      // auth session loading joins as anon, RLS hides the user's own rows, and the wallet never
+      // updates live: the "wallet page isn't realtime" report.
+      await authedRealtime(supabase)
+      if (cancelled) return
+      ch2 = supabase.channel('txs')
       // event:'*' — INSERT for a new tx, and crucially UPDATE for a status flip. A withdrawal (or deposit)
       // is created 'pending' and the reconciler later flips it pending → completed/failed; without the
       // UPDATE branch the "realtime" feed showed the new row but never its resolution, so a settled
@@ -359,7 +367,8 @@ export default function DashboardPage() {
           if (tronW) fetch(`/api/trx-transactions?address=${tronW.deposit_address}&refresh=1`).then(r => r.json()).then(d => setNativeFeed(d.data ?? [])).catch(() => {})
         }
       }).subscribe()
-    return () => { supabase.removeChannel(ch2) }
+    })()
+    return () => { cancelled = true; if (ch2) supabase.removeChannel(ch2) }
   }, [authUserId, loadBalances])
 
   // tickets feed the Overview KPIs/claims too, so load on overview as well as the tickets tab
