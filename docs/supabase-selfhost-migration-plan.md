@@ -172,10 +172,11 @@ email-confirmation ON (autoconfirm off); **TOTP MFA enabled** (uncommented compo
 both rows). **Storage:** 5 buckets served via API (HTTP 200). **Realtime:** healthy, publication (12
 tables + RI FULL) intact. **Edge function `wallet-signer`: confirmed DORMANT** (no app code invokes
 it — it's the paused key-isolation "Phase 5" half) → correctly skipped. URLs set:
-`SITE_URL=https://myclover.win`, `API_EXTERNAL_URL=https://db.myclover.win/auth/v1`. **PENDING (need
-Ramin):** Google OAuth client id/secret (Google Cloud proj `my-clover-502509`) + redirect
-`https://db.myclover.win/auth/v1/callback`; the public domain (DNS + nginx/TLS = Phase 4). Vault
-wallet-key re-seed deferred to Phase 5.
+`SITE_URL=https://myclover.win`, `API_EXTERNAL_URL=https://db.myclover.win/auth/v1`. **Google OAuth now CONFIGURED**
+(client id/secret from gitignored `google_auth.txt`, compose `GOTRUE_EXTERNAL_GOOGLE_*`
+uncommented, `google:true` in settings). ⏳ Ramin must add redirect URI
+`https://db.myclover.win/auth/v1/callback` to the Google OAuth client (proj `my-clover-502509`) for
+the flow to complete. Vault wallet-key re-seed deferred to Phase 5. **Phase 3 done.**
 
 - [ ] **Auth (GoTrue):** configure email confirm + `supabase/templates/*` HTML; **SMTP**
       (🧑‍💻 Ramin: pick/provide an SMTP provider — GoTrue self-host has no built-in mailer);
@@ -197,6 +198,15 @@ the new stack via SSH tunnel, independent of the app.
 ---
 
 ## Phase 4 — Networking, TLS & security hardening
+
+**✅ DONE 2026-07-22 (core).** `db.myclover.win` is live: Cloudflare A record `db → 54.37.99.20`
+(proxied, created via the CF API token — note the token is 53 chars, not 40) + nginx block
+`/etc/nginx/sites-available/db.myclover.win` (reverse-proxy → Kong `127.0.0.1:8000`, wildcard cert
+`/etc/ssl/cloudflare/myclover.win.{pem,key}`, WebSocket upgrade for realtime,
+`client_max_body_size 50m` for storage uploads). **Verified public via Cloudflare:** auth `/health`
+**200**, rest **403** (anon, correct), storage **200**. Postgres stays localhost-only (never
+exposed publicly). Remaining hardening (rotate the leaked `internal_api_key` + wallet key) rides
+with the Phase 5 cutover.
 
 - [ ] 🧑‍💻 Ramin: DNS A-record for a DB API subdomain (e.g. `db.myclover.win`) → `54.37.99.20`.
 - [ ] nginx reverse proxy → Kong (`:8000`) with **Let's Encrypt TLS**; only Kong is public.
