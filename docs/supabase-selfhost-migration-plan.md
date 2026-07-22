@@ -62,8 +62,16 @@ root SSH via `C:\Users\RAMIN\.ssh\clover_server`. App lives at `/home/clover/lot
 
 ## Phase 0 — Discovery, inventory & authoritative schema capture  *(read-only; no changes to prod)*
 
-**Purpose:** produce a complete, verifiable "source of truth" so nothing is missed. Run FROM the
-OVH box (not Iran). Output stored in `docs/migration-artifacts/` (gitignored).
+**Purpose:** produce a complete, verifiable "source of truth" so nothing is missed. Output in
+`docs/migration-artifacts/` (committed; secrets redacted).
+
+**✅ DONE 2026-07-22** via read-only MCP inventory — see
+[`migration-artifacts/phase0-inventory.md`](migration-artifacts/phase0-inventory.md) +
+[`phase0-db-objects.md`](migration-artifacts/phase0-db-objects.md). 🚨 **Headline finding: the
+repo's `supabase/migrations/` is INCOMPLETE** (154 migrations applied live vs 94 files — the ~60
+base-schema migrations from 2026-05-18→06-01 exist only in the DB). **⇒ the authoritative build
+source is a `pg_dump` of the live DB, NOT the repo migrations.** The box-side `pg_dump` itself is
+deferred to the start of Phase 1 (needs a PG17 client on the box; cloud is reachable from OVH).
 
 - [ ] Install PostgreSQL **17** client tools on the box (`pg_dump`/`psql` 17 — cloud is 17.x; the
       box only has v16 which cannot dump a v17 server). *(apt add-on, non-destructive)*
@@ -111,12 +119,16 @@ Supabase base schema (auth/storage/extensions) present.
 
 ## Phase 2 — Database object parity (the no-omission core)  *(on the new stack only)*
 
-- [ ] Apply all **94 migrations** to the new DB (`supabase db push` / `psql -f` in filename order).
-- [ ] Recreate extensions to exact versions (esp. **`pgmq` 1.5.1**, `supabase_vault`).
-- [ ] **Diff** the new DB's schema against Phase 0 `cloud-schema.sql`
-      (e.g., `migra` / `pg_dump` + normalized diff). Any non-empty diff = out-of-band DDL that the
-      94 files miss → capture it into a new tracked migration
-      `supabase/migrations/2026XXXX_selfhost_parity_delta.sql` and re-apply.
+- [ ] **Restore the authoritative `pg_dump --schema-only`** (from Phase 1, taken on the box) into
+      the new DB — this is the build source, because the repo's 94 migration files are INCOMPLETE
+      (Phase 0 finding: 154 live migrations; the base schema is absent from the repo).
+- [ ] Recreate extensions to exact versions (esp. **`pgmq` 1.5.1** + queue `onchain_ops`,
+      `supabase_vault` + secrets `wallet_encryption_key`/`wallet_mnemonic_passphrase`).
+- [ ] **Cross-check** the restored schema against `phase0-inventory.md` (48 tables, 4 views, 52
+      functions, 81 policies, 18 triggers, 8 enums, 12 realtime tables, RI FULL on
+      conversations/messages/transactions). Also replay the 94 repo migrations onto a scratch DB
+      and diff, to catch anything applied after the dump. Any delta → a tracked
+      `supabase/migrations/2026XXXX_selfhost_parity_delta.sql`.
 - [ ] Reproduce roles/grants/REVOKEs from `cloud-acls.sql` (anon, authenticated, service_role,
       and every hardening REVOKE from the security work).
 - [ ] Recreate `pgmq` queues used by the perf initiative.
