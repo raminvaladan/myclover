@@ -15,7 +15,10 @@ namespace Clover.Api.Services;
 /// </summary>
 public sealed class CommentService(Db db, NotificationService notifications)
 {
-    private static readonly string[] CommentableStatuses = ["active", "completed", "drawing", "refunded", "cancelled"];
+    // A lottery is commentable once it is PUBLIC — i.e. ANY status except an unpublished draft. Do NOT
+    // enumerate the commentable statuses: that allow-list silently went stale when 'sealed'/'refunding'
+    // were added, which is exactly why commenting on a sealed (ended) lottery 400'd. State the rule.
+    private static readonly string[] NonCommentableStatuses = ["draft"];
 
     // Process-local 60s TTL cache of moderation rules (mirrors NestJS rulesCache — per-process on purpose).
     private static readonly object RulesLock = new();
@@ -72,7 +75,7 @@ public sealed class CommentService(Db db, NotificationService notifications)
         var status = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
             "select status::text from lotteries where id = @lotteryId::uuid", new { lotteryId }, cancellationToken: ct));
         if (status is null) throw new NotFoundException("Lottery not found");
-        if (!CommentableStatuses.Contains(status)) throw new BadRequestException("Cannot comment on a draft lottery");
+        if (NonCommentableStatuses.Contains(status)) throw new BadRequestException("Cannot comment on a draft lottery");
 
         // Moderation: timed ban first, then content filter (block & warn) — on the RAW body.
         await AssertCanCommentAsync(conn, userId, rawBody, ct);

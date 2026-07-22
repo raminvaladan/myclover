@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, authedRealtime } from '@/lib/supabase/client'
 import { messageApi } from '@/lib/api'
 import ProBadge from '@/components/ui/ProBadge'
 import PageLoader from '@/components/PageLoader'
@@ -120,8 +120,14 @@ function MessagesInner() {
   useEffect(() => {
     if (!myId) return
     const supabase = createClient()
-
-    const ch = supabase.channel('messages-realtime')
+    let ch: ReturnType<typeof supabase.channel> | null = null
+    let cancelled = false
+    ;(async () => {
+      // setAuth before subscribe so the channel joins authenticated (else RLS hides the user's own
+      // messages and chat isn't live — the message/badge lag reported in testing).
+      await authedRealtime(supabase)
+      if (cancelled) return
+      ch = supabase.channel('messages-realtime')
       // پیام جدید
       .on('postgres_changes', {
         event: 'INSERT',
@@ -176,8 +182,8 @@ function MessagesInner() {
           console.log('✅ Realtime connected')
         }
       })
-
-    return () => { supabase.removeChannel(ch) }
+    })()
+    return () => { cancelled = true; if (ch) supabase.removeChannel(ch) }
   }, [myId])
 
   const handleSend = async () => {

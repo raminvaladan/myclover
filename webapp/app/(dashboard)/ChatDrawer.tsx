@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, authedRealtime } from '@/lib/supabase/client'
 import { messageApi, followApi, blockApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
 import ProBadge from '@/components/ui/ProBadge'
@@ -181,7 +181,14 @@ export default function ChatDrawer({
   useEffect(() => {
     if (!myId) return
     const supabase = createClient()
-    const ch = supabase.channel('chatdrawer-realtime')
+    let ch: ReturnType<typeof supabase.channel> | null = null
+    let cancelled = false
+    ;(async () => {
+      // setAuth before subscribe — otherwise the channel can join as anon (RLS then hides the
+      // participant's own messages) and chat isn't live: messages/unread badge lag until a reload.
+      await authedRealtime(supabase)
+      if (cancelled) return
+      ch = supabase.channel('chatdrawer-realtime')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
         const msg = p.new as Message
         const currentConvId = activeConvIdRef.current
@@ -214,7 +221,8 @@ export default function ChatDrawer({
         ))
       })
       .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    })()
+    return () => { cancelled = true; if (ch) supabase.removeChannel(ch) }
   }, [myId])
 
   // focus message input when a conversation opens (no-op if blocked/select — input unmounted)

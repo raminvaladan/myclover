@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { createClient, authedRealtime } from '@/lib/supabase/client'
 import { useTranslations, useLocale } from 'next-intl'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
@@ -117,6 +118,30 @@ export default function BecomeCreatorPage() {
       .then((j: MediaKit | null) => { if (j) setKit(j) })
       .catch(() => { /* keep the built-in caption, hide the download */ })
   }, [])
+
+  // Live decision: when the admin approves (users.role → creator) this fires and we re-fetch —
+  // approval then redirects straight to /create instead of leaving the user on a stale "In review".
+  // Subscribes to our own users row (in the realtime publication); authedRealtime() first so the
+  // channel joins with our JWT and RLS lets the row through.
+  useEffect(() => {
+    const supabase = createClient()
+    let ch: ReturnType<typeof supabase.channel> | null = null
+    let cancelled = false
+    ;(async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (cancelled || !user) return
+      await authedRealtime(supabase)
+      if (cancelled) return
+      ch = supabase.channel('become-creator-live')
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users', filter: `id=eq.${user.id}` }, () => {
+          fetchAccess()
+            .then((j) => { if (j.is_creator) router.replace('/create'); else setData(j) })
+            .catch(() => {})
+        })
+        .subscribe()
+    })()
+    return () => { cancelled = true; if (ch) supabase.removeChannel(ch) }
+  }, [fetchAccess, router])
 
   const app = data?.application ?? null
   const minFollowers = data?.intake?.min_followers ?? 50000
