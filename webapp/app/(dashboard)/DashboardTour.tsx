@@ -31,6 +31,7 @@ import { usePathname } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { dirFor } from '@/i18n/config'
+import LottieIcon from '@/components/LottieIcon'
 import './dashboard-tour.css'
 
 const LS_GUARD = 'myclover:dash-tour-done'
@@ -256,7 +257,7 @@ export default function DashboardTour() {
       return (
         <div className="clvt-card" role="dialog" aria-modal="true" dir={dir}>
           <button className="clvt-skip" onClick={complete} aria-label={t('skip')}>✕</button>
-          <CloverMascot className="clvt-mascot" />
+          <LottieIcon src="/lottie/clover_404.json" style={{ width: 80, height: 80, margin: '2px auto 6px' }} />
           <div className="clvt-eyebrow">{t('welcome.eyebrow')}</div>
           <h2 className="clvt-title">{t('welcome.title')}</h2>
           <p className="clvt-body">{t('welcome.body')}</p>
@@ -311,7 +312,7 @@ export default function DashboardTour() {
     return (
       <div className="clvt-card" role="dialog" aria-modal="true" dir={dir}>
         <button className="clvt-skip" onClick={complete} aria-label={t('skip')}>✕</button>
-        <CloverMascot className="clvt-mascot" />
+        <LottieIcon src="/lottie/clover_404.json" style={{ width: 80, height: 80, margin: '2px auto 6px' }} />
         <div className="clvt-eyebrow">{t('done.eyebrow')}</div>
         <h2 className="clvt-title">{t('done.title')}</h2>
         <p className="clvt-body">{t('done.body')}</p>
