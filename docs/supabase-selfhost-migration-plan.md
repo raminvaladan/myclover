@@ -1,0 +1,209 @@
+# Self-Hosted Supabase Migration Plan (Cloud → OVH)
+
+**Goal:** Remove all dependency on the Supabase **cloud** (plan limits + Iran geoblock) by
+self-hosting the **entire** Supabase open-source stack on our own OVH server, reproducing
+**every migration, function, RLS policy, grant, extension, storage bucket, auth setting and
+realtime publication with zero omission**.
+
+**Chosen architecture:** Option A — self-host the full Supabase stack (Postgres + Auth/GoTrue +
+Storage + Realtime + PostgREST + Kong + Edge Functions + Vault + pgmq) via Docker Compose on OVH.
+Rejected Option B (bare Postgres + hand-rolled auth/storage/realtime) as too high-risk for a
+pre-launch **real-money** platform — never hand-roll auth/2FA for money.
+
+**Data policy:** No user/wallet/lottery/image DATA is migrated. Everything is rebuilt from
+scratch (Ramin confirmed no real users exist). Only **schema + config + secrets** are reproduced.
+This removes all data-sync complexity — we build the new stack in parallel and do a single
+atomic config cutover with instant rollback.
+
+**Server:** OVH `54.37.99.20`, Ubuntu 24.04.4, 47 GB RAM, 12 vCPU, 135 GB free. Passwordless
+root SSH via `C:\Users\RAMIN\.ssh\clover_server`. App lives at `/home/clover/lottery-app`.
+⚠️ This is the PRODUCTION box — see `memory/production-server-launch.md` before touching it.
+
+---
+
+## Current-state inventory (probed live 2026-07-22)
+
+| Area | What exists (must be reproduced) |
+|---|---|
+| **Migrations** | 94 files in `supabase/migrations/` (authoritative for most schema) |
+| **Public schema** | ~60 tables, **ALL** with RLS enabled; dozens of functions/triggers/policies |
+| **Installed extensions** | `plpgsql`, `supabase_vault` 0.3.1, **`pgmq` 1.5.1**, `pg_stat_statements` 1.11, `pgcrypto` 1.3, `uuid-ossp` 1.1 |
+| **Auth (GoTrue)** | 12 users, TOTP **2FA** (2 factors), **Google OAuth** (13 identities), email confirm, sessions, recovery codes, aal enforcement |
+| **Storage** | 5 buckets (avatars, lottery-images, support-attachments, creator media…), 24 objects |
+| **Realtime** | Live Glass Draw, admin alerts, messages, comments; needs `REPLICA IDENTITY FULL` on filtered tables |
+| **PostgREST** | Frontend reads some tables directly via `.from()` under RLS |
+| **Edge Function** | `wallet-signer` (Deno) — `supabase/functions/wallet-signer/` |
+| **Email templates** | `supabase/templates/{confirm-signup,reset-password,magic-link,change-email}.html` |
+| **Frontend coupling** | 124 `supabase.*` calls across 63 files (auth/storage/realtime/from) |
+| **Cloud PG version** | 17.6 → self-host must match **Postgres major 17** for extension/behavior parity |
+
+**App config touchpoints (to re-point at cutover):**
+- `webapp` → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+  (clients built in `webapp/lib/supabase/{client,server,admin}.ts` via `@supabase/ssr`)
+- ASP.NET backend → `appsettings*.json` connection string + service-role/JWT (exact path TBD in Phase 0)
+- Go wallet service → `crypto-wallet-service/config.yaml` (DB host + `encryption.source` vault/local)
+- Mobile → `apps/mobile/src/lib/supabase.ts` + `app.config`
+
+**Known gotchas to honor (from memory):**
+- 🚩 **No-omission ≠ replaying 94 migrations.** Some DDL (grants, RLS policies, storage-bucket
+  policies, hardening REVOKEs) was applied **out-of-band via the dashboard/MCP** and lives
+  **outside** migration history. We MUST diff a live schema dump against the replayed migrations
+  and capture the delta. This is the core of the "بدون کم و کاست" guarantee.
+- Filtered realtime `UPDATE`/`DELETE` silently drops rows unless `REPLICA IDENTITY FULL`.
+- New `SECURITY DEFINER` functions in `public` are anon-callable by default → explicit
+  `revoke ... from anon, authenticated`.
+- All app tiers currently connect as `postgres` (owns every table). Self-host is the chance to
+  fix this later, but **Phase 2 reproduces parity first**; role-hardening is a follow-up.
+- Supabase is **geoblocked from Iran** → all dumps/builds/E2E run **on the OVH box** (France).
+- Secrets leaked in git `e08999e` (wallet `encryption.key`) + live `internal_api_key` must be
+  **rotated** as part of this migration (see `memory/pre-launch-security-todo.md`).
+
+---
+
+## Phase 0 — Discovery, inventory & authoritative schema capture  *(read-only; no changes to prod)*
+
+**Purpose:** produce a complete, verifiable "source of truth" so nothing is missed. Run FROM the
+OVH box (not Iran). Output stored in `docs/migration-artifacts/` (gitignored).
+
+- [ ] Install PostgreSQL **17** client tools on the box (`pg_dump`/`psql` 17 — cloud is 17.x; the
+      box only has v16 which cannot dump a v17 server). *(apt add-on, non-destructive)*
+- [ ] `pg_dump --schema-only --no-owner` of the live cloud DB for schemas `public`, `auth`,
+      `storage`, `pgmq`, `vault`, `extensions` → `cloud-schema.sql` (the authoritative reference).
+- [ ] Dump roles & grants: `pg_dumpall --roles-only` + per-table `\dp` snapshot → `cloud-acls.sql`.
+- [ ] Export config that lives OUTSIDE SQL:
+  - Auth settings: providers (email, Google client id/secret), SMTP host/creds, JWT expiry,
+    Site URL, redirect allow-list, MFA/TOTP enabled, password policy, email-confirm on/off.
+  - Storage: each bucket's name, public/private, file-size/mime limits, and its RLS policies.
+  - Realtime: publication `supabase_realtime` membership + which tables have `REPLICA IDENTITY FULL`.
+  - pgmq: list of queues in use.
+  - Vault: secret **names** (not values) currently stored.
+  - Edge functions deployed + whether `wallet-signer` is actually invoked (or dormant).
+  - `pg_cron` jobs (none installed per probe — confirm).
+- [ ] Locate & record exact ASP.NET `appsettings*.json` + its DB connection string + service key.
+- [ ] Record Go `crypto-wallet-service/config.yaml` DB + `encryption.source` (vault vs local).
+- [ ] Identify what the box's **existing PG 16 on :5432** is (leftover vs in-use) → decides port strategy.
+
+**✅ Gate:** `cloud-schema.sql` + `cloud-acls.sql` + config inventory exist and are reviewed.
+Nothing in Phase 1+ proceeds until this checklist is complete.
+
+---
+
+## Phase 1 — Provision the self-hosted stack on OVH  *(new, isolated, parallel to cloud)*
+
+- [ ] Install **Docker Engine + Compose plugin** on Ubuntu 24.04 (official repo; non-destructive).
+- [ ] Clone the official Supabase self-host compose (`supabase/docker`) to `/home/clover/supabase`.
+- [ ] Pin **`supabase/postgres:17.x`** to match cloud major version and guarantee `pgmq`,
+      `supabase_vault`, `pgcrypto`, `uuid-ossp`, `pg_stat_statements` availability.
+- [ ] Generate fresh secrets into `.env` (this is also the secret rotation):
+      `POSTGRES_PASSWORD`, `JWT_SECRET`, derived `ANON_KEY` + `SERVICE_ROLE_KEY`, dashboard
+      user/pass, `SECRET_KEY_BASE`, `VAULT_ENC_KEY`.
+- [ ] **Port strategy** (avoid clash with existing PG16 on 5432): expose the stack's Postgres on
+      host `127.0.0.1:5433` only (localhost-bound, never public). Or decommission PG16 and use 5432
+      (decided by Phase 0 finding).
+- [ ] Trim unneeded services (analytics/logflare, supavisor pooler) to keep it lean; keep
+      db, kong, auth, rest, realtime, storage, imgproxy, meta, functions, studio.
+- [ ] `docker compose up -d`; verify every container is **healthy**.
+
+**✅ Gate:** all containers healthy; Studio reachable over an SSH tunnel; empty DB boots with the
+Supabase base schema (auth/storage/extensions) present.
+
+---
+
+## Phase 2 — Database object parity (the no-omission core)  *(on the new stack only)*
+
+- [ ] Apply all **94 migrations** to the new DB (`supabase db push` / `psql -f` in filename order).
+- [ ] Recreate extensions to exact versions (esp. **`pgmq` 1.5.1**, `supabase_vault`).
+- [ ] **Diff** the new DB's schema against Phase 0 `cloud-schema.sql`
+      (e.g., `migra` / `pg_dump` + normalized diff). Any non-empty diff = out-of-band DDL that the
+      94 files miss → capture it into a new tracked migration
+      `supabase/migrations/2026XXXX_selfhost_parity_delta.sql` and re-apply.
+- [ ] Reproduce roles/grants/REVOKEs from `cloud-acls.sql` (anon, authenticated, service_role,
+      and every hardening REVOKE from the security work).
+- [ ] Recreate `pgmq` queues used by the perf initiative.
+
+**✅ Gate (the guarantee):** normalized schema diff between cloud and self-host is **empty** across
+`public`, `auth`, `storage`, `pgmq`, `vault`. Grants/policies match. This is signed off before
+services are wired.
+
+---
+
+## Phase 3 — Service parity: Auth, Storage, Realtime, Edge, Vault
+
+- [ ] **Auth (GoTrue):** configure email confirm + `supabase/templates/*` HTML; **SMTP**
+      (🧑‍💻 Ramin: pick/provide an SMTP provider — GoTrue self-host has no built-in mailer);
+      **Google OAuth** (🧑‍💻 Ramin: add self-host redirect `https://<db-domain>/auth/v1/callback`
+      in Google Cloud proj `my-clover-502509`); enable **TOTP MFA**; recovery codes; aal; password policy.
+- [ ] **Storage:** recreate the 5 buckets with exact public/private + size/mime limits + RLS
+      policies; verify `/api/avatar`, lottery-images, support-attachments (signed URLs) paths.
+      Storage backend = local disk volume on the box (135 GB free is ample).
+- [ ] **Realtime:** confirm publication membership + `REPLICA IDENTITY FULL` on filtered tables;
+      smoke-test a filtered UPDATE subscription (glass-draw / alerts / transactions).
+- [ ] **Edge Function:** deploy `wallet-signer` to the self-host `functions` (edge-runtime)
+      container, OR confirm dormant and defer (aligns with the off-box-signing initiative).
+- [ ] **Vault:** seed required secrets fresh (e.g., wallet encryption key — NEW, since wallets are
+      regenerated) so the Go service's `encryption.source=vault` path works locally.
+
+**✅ Gate:** login (password + Google + 2FA), an avatar upload, and one realtime tick all work on
+the new stack via SSH tunnel, independent of the app.
+
+---
+
+## Phase 4 — Networking, TLS & security hardening
+
+- [ ] 🧑‍💻 Ramin: DNS A-record for a DB API subdomain (e.g. `db.myclover.win`) → `54.37.99.20`.
+- [ ] nginx reverse proxy → Kong (`:8000`) with **Let's Encrypt TLS**; only Kong is public.
+- [ ] **Postgres bound to localhost only** — never exposed to the internet (backend + Go service
+      reach it on `127.0.0.1`). This is a security upgrade over the current internet-exposed DB.
+- [ ] Firewall (ufw): allow 80/443 + SSH; block the DB port publicly.
+- [ ] Store `.env`/secrets outside git; document them in the ops runbook only.
+- [ ] Rotate the leaked `internal_api_key` + wallet `encryption.key` here (pre-launch TODO).
+
+**✅ Gate:** `https://<db-domain>/auth/v1/health` (and rest/storage/realtime health) return 200
+over public TLS; Postgres is unreachable from the public internet.
+
+---
+
+## Phase 5 — Application cutover  *(the single reversible flip)*
+
+- [ ] `webapp`: set `NEXT_PUBLIC_SUPABASE_URL=https://<db-domain>`, new `ANON_KEY`,
+      new `SERVICE_ROLE_KEY`.
+- [ ] ASP.NET backend: point connection string at `127.0.0.1:5433` (self-host DB) + new service
+      key/JWT (exact file from Phase 0).
+- [ ] Go wallet service `config.yaml`: DB → self-host; `encryption.source` per Phase 3.
+- [ ] Mobile: update Supabase URL/anon key.
+- [ ] Rebuild + redeploy per `memory/production-server-launch.md` (git archive → tar; `next build`;
+      .NET `-c Debug`; `pm2` restart; `pm2 save`). ⚠️ Not web-only — diff the box's `appsettings.json`.
+
+**Rollback:** revert the config values to the cloud project + redeploy. Because no data moved,
+rollback is instant and lossless. Keep the cloud project alive until Phase 6 passes.
+
+---
+
+## Phase 6 — Verification
+
+- [ ] **My own verification first** (per testing policy): container health, empty schema-diff,
+      auth login, storage upload, realtime tick, one testnet ticket-purchase happy path.
+- [ ] 🧑‍💻 **Ramin's E2E** — only once DEPLOYED (his policy: he tests, end-to-end, on the live box).
+      I will NOT end a phase by asking him to test mid-way.
+
+---
+
+## Phase 7 — Decommission cloud + housekeeping
+
+- [ ] After a stable soak, pause then delete the Supabase **cloud** project `hqgpmgdfwzajmsgdoxab`.
+- [ ] Remove all cloud keys/URLs from configs and any docs.
+- [ ] Automate backups on the box: nightly `pg_dump` + storage-volume snapshot + retention
+      (replaces `memory/db-backup-howto.md` cloud flow).
+- [ ] Update `.lotto_context.md`, `README.md`, and memory to reflect self-hosted DB as the new truth.
+
+---
+
+## Cross-cutting
+
+- **Rollback-safe by construction:** new stack is built entirely in parallel; cloud stays live
+  until the final soak; cutover is a config swap.
+- **Secrets:** every secret is freshly generated on self-host (rotation folded in).
+- **Ownership split:** infra/DB/services = me; DNS record, Google OAuth redirect, SMTP provider,
+  and final E2E = Ramin.
+- **Sequencing:** Phase 0 is safe to start now (read-only). Phase 1 (installing Docker on the prod
+  box) is the first real change and needs an explicit go-ahead.
