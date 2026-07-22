@@ -1487,5 +1487,90 @@
       "fileType": "Bu dosya türü desteklenmiyor.",
       "notFound": "Bu talep bulunamadı."
     }
+  },
+  "tour": {
+    "skip": "Kapat",
+    "replay": "Turu tekrarla",
+    "next": "İleri",
+    "back": "Geri",
+    "stepOf": "Adım {n} / {total} · Menü",
+    "welcome": {
+      "eyebrow": "Hoş geldin",
+      "title": "MY CLOVER’a hoş geldin 🍀",
+      "body": "Hesabını kurmak için kısa bir dakika ayıralım — önce güvenliğinden başlayarak.",
+      "start": "Hadi başlayalım",
+      "skip": "Atla"
+    },
+    "twofa": {
+      "eyebrow": "Önce güvenlik",
+      "title": "Her şeyden önce kasanı kilitle",
+      "body": "İki adımlı doğrulama, birisi şifreni öğrense bile telefonun olmadan giremeyeceği anlamına gelir.",
+      "b1": "Bakiyeni ve ödüllerini yetkisiz erişime karşı korur",
+      "b2": "Sadece bir kimlik doğrulama uygulamasıyla tek bir kodu tara",
+      "b3": "Telefonunu kaybedersen diye 10 kurtarma kodu alırsın",
+      "enable": "2FA’yı şimdi etkinleştir",
+      "later": "Belki sonra",
+      "note": "Zorunlu değil — ama şiddetle tavsiye edilir."
+    },
+    "secured": {
+      "eyebrow": "Korumadasın",
+      "title": "Hesabın zaten güvende ✓",
+      "body": "İki adımlı doğrulama açık — harika. En önemli adım çoktan tamamlandı.",
+      "cont": "Devam"
+    },
+    "done": {
+      "eyebrow": "Her şey hazır",
+      "title": "Hazırsın 🍀",
+      "body": "Bu kadar. Bu kılavuzu istediğin zaman „?” düğmesinden yeniden açabilirsin.",
+      "explore": "Panelimi keşfet"
+    },
+    "menu": {
+      "home": {
+        "title": "Genel bakış",
+        "body": "Hesabın bir bakışta — bakiye, biletler ve son etkinlikler."
+      },
+      "create": {
+        "title": "Çekiliş oluştur",
+        "body": "Kendi şeffaf ve kanıtlanabilir adil çekilişini başlat.",
+        "hint": "Düzenlemek için önce içerik üreticisi olman gerekir."
+      },
+      "invite": {
+        "title": "Davet et",
+        "body": "Kişisel bağlantınla diğer üreticileri davet et ve ağını büyüt."
+      },
+      "plans": {
+        "title": "Paketler",
+        "body": "Aynı anda kaç çekiliş düzenleyebileceğini yükselt."
+      },
+      "manage": {
+        "title": "Çekilişlerim",
+        "body": "Oluşturduğun çekilişler — satışlar, katılımcılar ve çekiliş zamanı."
+      },
+      "tickets": {
+        "title": "Biletlerim",
+        "body": "Satın aldığın her bilet, 16 haneli kodu ve makbuzuyla."
+      },
+      "lotteries": {
+        "title": "Çekilişler",
+        "body": "Tüm aktif çekilişleri keşfet ve katıl."
+      },
+      "wallet": {
+        "title": "Cüzdan",
+        "body": "Para yatır, çek ve TRX işlem geçmişini gör."
+      },
+      "account": {
+        "title": "Hesap",
+        "body": "Profil, güvenlik (2FA) ve cihaz yönetimi hepsi burada.",
+        "hint": "2FA’yı az önce kurduğun yer."
+      },
+      "support": {
+        "title": "Destek",
+        "body": "Takıldın mı? Bir talep aç — ekibimiz burada."
+      },
+      "more": {
+        "title": "Daha fazla",
+        "body": "Diğer her şey burada — davetler, paketler, çekilişlerim, biletler, hesap ve destek."
+      }
+    }
   }
 }

@@ -288,7 +288,7 @@ own format, since one chain's rule says nothing about another's.
   Português (BR) · Português (PT) · Русский · Українська · Български · Ελληνικά · 简体中文 ·
   华语 (Singapore) · 日本語 · 한국어 · ไทย · हिन्दी
 - Built on **next‑intl** with ICU MessageFormat (correct plurals per language) and a frozen
-  per‑language glossary + tone guide. Every locale carries the full **1,240‑key** UI, held in sync
+  per‑language glossary + tone guide. Every locale carries the full **1,291‑key** UI, held in sync
   with English by an automated parity gate (`npm run i18n:check`).
 - **LTR throughout** — RTL languages are translated in place, without layout mirroring.
 - Non‑Latin scripts ship their own self‑hosted webfont (Vazirmatn, Heebo, Noto Sans SC/JP/KR/Thai/
@@ -477,7 +477,7 @@ npm start
 ```bash
 cd webapp
 npx tsc --noEmit        # types
-npm run i18n:check      # locale key parity — 1,240 keys × 22 locales
+npm run i18n:check      # locale key parity — 1,291 keys × 22 locales
 npx next build          # the real gate (Next 16 does NOT run eslint during build)
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 

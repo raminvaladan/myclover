@@ -1487,5 +1487,90 @@
       "fileType": "Questo tipo di file non è supportato.",
       "notFound": "Impossibile trovare questo ticket."
     }
+  },
+  "tour": {
+    "skip": "Chiudi",
+    "replay": "Rivedi il tour",
+    "next": "Avanti",
+    "back": "Indietro",
+    "stepOf": "Passo {n} di {total} · Menu",
+    "welcome": {
+      "eyebrow": "Benvenuto",
+      "title": "Benvenuto su MY CLOVER 🍀",
+      "body": "Prenditi un minuto per configurare il tuo account — a partire dalla sua sicurezza.",
+      "start": "Iniziamo",
+      "skip": "Salta"
+    },
+    "twofa": {
+      "eyebrow": "Prima la sicurezza",
+      "title": "Blocca la tua cassaforte prima di tutto",
+      "body": "L’autenticazione a due fattori significa che, anche se qualcuno scopre la tua password, non può entrare senza il tuo telefono.",
+      "b1": "Protegge il tuo saldo e i tuoi premi da accessi non autorizzati",
+      "b2": "Basta scansionare un codice con un’app di autenticazione",
+      "b3": "Ricevi 10 codici di recupero nel caso perdessi il telefono",
+      "enable": "Attiva la 2FA ora",
+      "later": "Forse più tardi",
+      "note": "Non obbligatorio — ma fortemente consigliato."
+    },
+    "secured": {
+      "eyebrow": "Sei coperto",
+      "title": "Il tuo account è già protetto ✓",
+      "body": "L’autenticazione a due fattori è attiva — ottimo. Il passo più importante è già fatto.",
+      "cont": "Continua"
+    },
+    "done": {
+      "eyebrow": "Tutto pronto",
+      "title": "Sei pronto 🍀",
+      "body": "È tutto. Puoi riaprire questa guida in qualsiasi momento dal pulsante « ? ».",
+      "explore": "Esplora la mia dashboard"
+    },
+    "menu": {
+      "home": {
+        "title": "Panoramica",
+        "body": "Il tuo account a colpo d’occhio — saldo, biglietti e attività recenti."
+      },
+      "create": {
+        "title": "Crea una lotteria",
+        "body": "Lancia la tua lotteria trasparente e verificabile.",
+        "hint": "Per ospitare devi prima diventare creatore."
+      },
+      "invite": {
+        "title": "Invita",
+        "body": "Invita altri creatori con il tuo link personale e amplia la tua rete."
+      },
+      "plans": {
+        "title": "Piani",
+        "body": "Aumenta quante lotterie puoi ospitare contemporaneamente."
+      },
+      "manage": {
+        "title": "Le mie lotterie",
+        "body": "Le lotterie che hai creato — vendite, partecipanti e ora dell’estrazione."
+      },
+      "tickets": {
+        "title": "I miei biglietti",
+        "body": "Ogni biglietto acquistato, con il codice a 16 cifre e la ricevuta."
+      },
+      "lotteries": {
+        "title": "Lotterie",
+        "body": "Scopri ogni lotteria attiva e partecipa."
+      },
+      "wallet": {
+        "title": "Portafoglio",
+        "body": "Deposita, preleva e consulta lo storico delle transazioni TRX."
+      },
+      "account": {
+        "title": "Account",
+        "body": "Profilo, sicurezza (2FA) e gestione dei dispositivi sono tutti qui.",
+        "hint": "Dove hai appena configurato la 2FA."
+      },
+      "support": {
+        "title": "Assistenza",
+        "body": "Bloccato? Apri un ticket — il nostro team è qui."
+      },
+      "more": {
+        "title": "Altro",
+        "body": "Tutto il resto è qui — inviti, piani, le mie lotterie, biglietti, account e assistenza."
+      }
+    }
   }
 }

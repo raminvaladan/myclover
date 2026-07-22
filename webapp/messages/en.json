@@ -1487,5 +1487,90 @@
       "fileType": "That file type isn't supported.",
       "notFound": "This ticket could not be found."
     }
+  },
+  "tour": {
+    "skip": "Close",
+    "replay": "Replay tour",
+    "next": "Next",
+    "back": "Back",
+    "stepOf": "Step {n} of {total} · Menu",
+    "welcome": {
+      "eyebrow": "Welcome",
+      "title": "Welcome to MY CLOVER 🍀",
+      "body": "Let's take a quick minute to set up your account — starting with keeping it safe.",
+      "start": "Let's go",
+      "skip": "Skip"
+    },
+    "twofa": {
+      "eyebrow": "Security first",
+      "title": "Lock your vault before anything else",
+      "body": "Two-factor authentication means that even if someone learns your password, they can't get in without your phone.",
+      "b1": "Protects your balance and prizes from unauthorized access",
+      "b2": "Just scan one code with an authenticator app",
+      "b3": "You get 10 recovery codes in case you lose your phone",
+      "enable": "Enable 2FA now",
+      "later": "Maybe later",
+      "note": "Not required — but strongly recommended."
+    },
+    "secured": {
+      "eyebrow": "You're covered",
+      "title": "Your account is already secured ✓",
+      "body": "Two-factor authentication is on — nice. That's the most important step already done.",
+      "cont": "Continue"
+    },
+    "done": {
+      "eyebrow": "All set",
+      "title": "You're ready 🍀",
+      "body": "That’s it. You can reopen this guide anytime from the “?” button.",
+      "explore": "Explore my dashboard"
+    },
+    "menu": {
+      "home": {
+        "title": "Overview",
+        "body": "Your account at a glance — balance, tickets, and recent activity."
+      },
+      "create": {
+        "title": "Create a lottery",
+        "body": "Launch a transparent, provably-fair lottery of your own.",
+        "hint": "Hosting requires becoming a creator first."
+      },
+      "invite": {
+        "title": "Invite",
+        "body": "Invite other creators with your personal link and grow your network."
+      },
+      "plans": {
+        "title": "Plans",
+        "body": "Upgrade how many lotteries you can host at once."
+      },
+      "manage": {
+        "title": "My lotteries",
+        "body": "The lotteries you've created — sales, entrants, and draw time."
+      },
+      "tickets": {
+        "title": "My tickets",
+        "body": "Every ticket you've bought, with its 16-digit code and receipt."
+      },
+      "lotteries": {
+        "title": "Lotteries",
+        "body": "Discover every active lottery and join in."
+      },
+      "wallet": {
+        "title": "Wallet",
+        "body": "Deposit, withdraw, and see your TRX transaction history."
+      },
+      "account": {
+        "title": "Account",
+        "body": "Profile, security (2FA), and device management all live here.",
+        "hint": "Where you just set up 2FA."
+      },
+      "support": {
+        "title": "Support",
+        "body": "Stuck? Open a ticket — our team is right here."
+      },
+      "more": {
+        "title": "More",
+        "body": "Everything else lives here — invites, plans, my lotteries, tickets, account, and support."
+      }
+    }
   }
 }

@@ -1487,5 +1487,90 @@
       "fileType": "Acest tip de fișier nu este acceptat.",
       "notFound": "Acest tichet nu a putut fi găsit."
     }
+  },
+  "tour": {
+    "skip": "Închide",
+    "replay": "Reia tutorialul",
+    "next": "Înainte",
+    "back": "Înapoi",
+    "stepOf": "Pasul {n} din {total} · Meniu",
+    "welcome": {
+      "eyebrow": "Bun venit",
+      "title": "Bun venit la MY CLOVER 🍀",
+      "body": "Hai să configurăm rapid contul tău — începând cu securizarea lui.",
+      "start": "Să începem",
+      "skip": "Omite"
+    },
+    "twofa": {
+      "eyebrow": "Întâi securitatea",
+      "title": "Încuie-ți seiful înainte de toate",
+      "body": "Autentificarea în doi pași înseamnă că, chiar dacă cineva îți află parola, nu poate intra fără telefonul tău.",
+      "b1": "Îți protejează soldul și premiile de accesul neautorizat",
+      "b2": "Doar scanezi un cod cu o aplicație de autentificare",
+      "b3": "Primești 10 coduri de recuperare în caz că îți pierzi telefonul",
+      "enable": "Activează 2FA acum",
+      "later": "Poate mai târziu",
+      "note": "Nu este obligatoriu — dar recomandat cu tărie."
+    },
+    "secured": {
+      "eyebrow": "Ești acoperit",
+      "title": "Contul tău este deja securizat ✓",
+      "body": "Autentificarea în doi pași este activă — grozav. Cel mai important pas e deja făcut.",
+      "cont": "Continuă"
+    },
+    "done": {
+      "eyebrow": "Gata",
+      "title": "Ești pregătit 🍀",
+      "body": "Asta e tot. Poți redeschide acest ghid oricând din butonul „?”.",
+      "explore": "Explorează panoul meu"
+    },
+    "menu": {
+      "home": {
+        "title": "Prezentare generală",
+        "body": "Contul tău dintr-o privire — sold, bilete și activitate recentă."
+      },
+      "create": {
+        "title": "Creează o loterie",
+        "body": "Lansează propria ta loterie transparentă și verificabilă.",
+        "hint": "Pentru a găzdui trebuie mai întâi să devii creator."
+      },
+      "invite": {
+        "title": "Invită",
+        "body": "Invită alți creatori cu linkul tău personal și extinde-ți rețeaua."
+      },
+      "plans": {
+        "title": "Planuri",
+        "body": "Mărește câte loterii poți găzdui simultan."
+      },
+      "manage": {
+        "title": "Loteriile mele",
+        "body": "Loteriile pe care le-ai creat — vânzări, participanți și ora extragerii."
+      },
+      "tickets": {
+        "title": "Biletele mele",
+        "body": "Fiecare bilet cumpărat, cu codul din 16 cifre și chitanța."
+      },
+      "lotteries": {
+        "title": "Loterii",
+        "body": "Descoperă fiecare loterie activă și participă."
+      },
+      "wallet": {
+        "title": "Portofel",
+        "body": "Depune, retrage și vezi istoricul tranzacțiilor TRX."
+      },
+      "account": {
+        "title": "Cont",
+        "body": "Profil, securitate (2FA) și gestionarea dispozitivelor — toate sunt aici.",
+        "hint": "Unde tocmai ai configurat 2FA."
+      },
+      "support": {
+        "title": "Asistență",
+        "body": "Te-ai blocat? Deschide un tichet — echipa noastră e aici."
+      },
+      "more": {
+        "title": "Mai mult",
+        "body": "Tot restul e aici — invitații, planuri, loteriile mele, bilete, cont și asistență."
+      }
+    }
   }
 }

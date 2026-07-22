@@ -1487,5 +1487,90 @@
       "fileType": "Dieser Dateityp wird nicht unterstützt.",
       "notFound": "Dieses Ticket wurde nicht gefunden."
     }
+  },
+  "tour": {
+    "skip": "Schließen",
+    "replay": "Tour wiederholen",
+    "next": "Weiter",
+    "back": "Zurück",
+    "stepOf": "Schritt {n} von {total} · Menü",
+    "welcome": {
+      "eyebrow": "Willkommen",
+      "title": "Willkommen bei MY CLOVER 🍀",
+      "body": "Nimm dir kurz eine Minute, um dein Konto einzurichten — zuerst die Sicherheit.",
+      "start": "Los geht’s",
+      "skip": "Überspringen"
+    },
+    "twofa": {
+      "eyebrow": "Sicherheit zuerst",
+      "title": "Sichere zuerst deinen Tresor",
+      "body": "Zwei-Faktor-Authentifizierung bedeutet: Selbst wenn jemand dein Passwort kennt, kommt er ohne dein Handy nicht rein.",
+      "b1": "Schützt dein Guthaben und deine Gewinne vor unbefugtem Zugriff",
+      "b2": "Einfach einen Code mit einer Authenticator-App scannen",
+      "b3": "Du erhältst 10 Wiederherstellungscodes, falls du dein Handy verlierst",
+      "enable": "2FA jetzt aktivieren",
+      "later": "Vielleicht später",
+      "note": "Nicht erforderlich — aber dringend empfohlen."
+    },
+    "secured": {
+      "eyebrow": "Du bist abgesichert",
+      "title": "Dein Konto ist bereits gesichert ✓",
+      "body": "Zwei-Faktor-Authentifizierung ist aktiv — super. Der wichtigste Schritt ist schon erledigt.",
+      "cont": "Weiter"
+    },
+    "done": {
+      "eyebrow": "Alles bereit",
+      "title": "Du bist startklar 🍀",
+      "body": "Das war’s. Du kannst diese Anleitung jederzeit über die Schaltfläche „?“ erneut öffnen.",
+      "explore": "Mein Dashboard erkunden"
+    },
+    "menu": {
+      "home": {
+        "title": "Übersicht",
+        "body": "Dein Konto auf einen Blick — Guthaben, Tickets und letzte Aktivitäten."
+      },
+      "create": {
+        "title": "Lotterie erstellen",
+        "body": "Starte deine eigene transparente, nachweislich faire Lotterie.",
+        "hint": "Zum Veranstalten musst du zuerst Creator werden."
+      },
+      "invite": {
+        "title": "Einladen",
+        "body": "Lade andere Creator mit deinem persönlichen Link ein und erweitere dein Netzwerk."
+      },
+      "plans": {
+        "title": "Tarife",
+        "body": "Erhöhe, wie viele Lotterien du gleichzeitig veranstalten kannst."
+      },
+      "manage": {
+        "title": "Meine Lotterien",
+        "body": "Die von dir erstellten Lotterien — Verkäufe, Teilnehmer und Ziehungszeit."
+      },
+      "tickets": {
+        "title": "Meine Tickets",
+        "body": "Jedes gekaufte Ticket mit 16-stelligem Code und Beleg."
+      },
+      "lotteries": {
+        "title": "Lotterien",
+        "body": "Entdecke jede aktive Lotterie und mach mit."
+      },
+      "wallet": {
+        "title": "Wallet",
+        "body": "Einzahlen, auszahlen und deinen TRX-Transaktionsverlauf ansehen."
+      },
+      "account": {
+        "title": "Konto",
+        "body": "Profil, Sicherheit (2FA) und Geräteverwaltung sind alle hier.",
+        "hint": "Wo du gerade 2FA eingerichtet hast."
+      },
+      "support": {
+        "title": "Support",
+        "body": "Steckst du fest? Erstelle ein Ticket — unser Team ist da."
+      },
+      "more": {
+        "title": "Mehr",
+        "body": "Alles Weitere ist hier — Einladungen, Tarife, meine Lotterien, Tickets, Konto und Support."
+      }
+    }
   }
 }

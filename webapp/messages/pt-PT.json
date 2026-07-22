@@ -1487,5 +1487,90 @@
       "fileType": "Este tipo de ficheiro não é suportado.",
       "notFound": "Não foi possível encontrar este pedido."
     }
+  },
+  "tour": {
+    "skip": "Fechar",
+    "replay": "Repetir o guia",
+    "next": "Seguinte",
+    "back": "Voltar",
+    "stepOf": "Passo {n} de {total} · Menu",
+    "welcome": {
+      "eyebrow": "Bem-vindo",
+      "title": "Bem-vindo à MY CLOVER 🍀",
+      "body": "Vamos levar um minuto para configurar a tua conta — a começar pela segurança.",
+      "start": "Vamos",
+      "skip": "Ignorar"
+    },
+    "twofa": {
+      "eyebrow": "Segurança primeiro",
+      "title": "Tranca o teu cofre antes de tudo",
+      "body": "A autenticação de dois fatores significa que, mesmo que alguém descubra a tua palavra-passe, não consegue entrar sem o teu telemóvel.",
+      "b1": "Protege o teu saldo e os teus prémios de acessos não autorizados",
+      "b2": "Basta ler um código com uma aplicação de autenticação",
+      "b3": "Recebes 10 códigos de recuperação caso percas o telemóvel",
+      "enable": "Ativar 2FA agora",
+      "later": "Talvez mais tarde",
+      "note": "Não é obrigatório — mas altamente recomendado."
+    },
+    "secured": {
+      "eyebrow": "Estás protegido",
+      "title": "A tua conta já está protegida ✓",
+      "body": "A autenticação de dois fatores está ativa — ótimo. O passo mais importante já está feito.",
+      "cont": "Continuar"
+    },
+    "done": {
+      "eyebrow": "Tudo pronto",
+      "title": "Estás pronto 🍀",
+      "body": "É tudo. Podes reabrir este guia a qualquer momento através do botão «?».",
+      "explore": "Explorar o meu painel"
+    },
+    "menu": {
+      "home": {
+        "title": "Vista geral",
+        "body": "A tua conta num relance — saldo, bilhetes e atividade recente."
+      },
+      "create": {
+        "title": "Criar uma lotaria",
+        "body": "Lança a tua própria lotaria transparente e comprovadamente justa.",
+        "hint": "Para organizar, tens primeiro de te tornar criador."
+      },
+      "invite": {
+        "title": "Convidar",
+        "body": "Convida outros criadores com o teu link pessoal e amplia a tua rede."
+      },
+      "plans": {
+        "title": "Planos",
+        "body": "Aumenta quantas lotarias podes organizar ao mesmo tempo."
+      },
+      "manage": {
+        "title": "As minhas lotarias",
+        "body": "As lotarias que criaste — vendas, participantes e hora do sorteio."
+      },
+      "tickets": {
+        "title": "Os meus bilhetes",
+        "body": "Cada bilhete que compraste, com o código de 16 dígitos e o recibo."
+      },
+      "lotteries": {
+        "title": "Lotarias",
+        "body": "Descobre todas as lotarias ativas e participa."
+      },
+      "wallet": {
+        "title": "Carteira",
+        "body": "Deposita, levanta e vê o teu histórico de transações TRX."
+      },
+      "account": {
+        "title": "Conta",
+        "body": "Perfil, segurança (2FA) e gestão de dispositivos estão todos aqui.",
+        "hint": "Onde acabaste de configurar a 2FA."
+      },
+      "support": {
+        "title": "Apoio",
+        "body": "Preso? Abre um pedido — a nossa equipa está aqui."
+      },
+      "more": {
+        "title": "Mais",
+        "body": "Todo o resto está aqui — convites, planos, as minhas lotarias, bilhetes, conta e apoio."
+      }
+    }
   }
 }
