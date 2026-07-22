@@ -126,6 +126,12 @@
   background:#fff; border:1px solid var(--bd); border-radius:18px;
   box-shadow:0 16px 50px rgba(28,63,42,.16); overflow:hidden;
 }
+/* Phones: pin the dropdown to the viewport (left+right gutter) so it can't run off
+   the right edge — the bell sits mid-cluster, not at the screen edge. After the base
+   rule above so it wins source-order. */
+@media (max-width:640px) {
+  .db-npanel { position:fixed; top:60px; left:12px; right:12px; width:auto }
+}
 .db-nhead {
   display:flex; align-items:center; justify-content:space-between;
   padding:.85rem 1rem; border-bottom:1px solid var(--bd);

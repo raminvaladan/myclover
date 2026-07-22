@@ -93,6 +93,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
   const [reduced, setReduced] = useState(false)
   const [webgl, setWebgl] = useState<boolean | null>(null)
   const [authed, setAuthed] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false) // mobile hamburger menu
 
   const marqueeItems = useMemo(() => [...t.marquee, ...t.marquee], [t.marquee])
 
@@ -219,6 +220,7 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <img src="/logo-green.png" alt="" width={30} height={30} />
           <span>MY CLOVER</span>
         </a>
+        {/* desktop links — hidden on phones (see landing3d.css @media 760px) */}
         <ul className="l3-nav-links">
           <li><a href="#how">{t.nav.howItWorks}</a></li>
           <li><a href="#features">{t.nav.features}</a></li>
@@ -228,7 +230,27 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href={accountLink.href}>{accountLink.label}</a></li>
           <li><a href={createHref} className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
         </ul>
+        {/* mobile cluster — globe stays reachable, the rest collapses into the menu */}
+        <div className="l3-nav-mobile">
+          <LocaleSwitcher urlMode dark />
+          <button type="button" className={`l3-burger${menuOpen ? ' open' : ''}`}
+            aria-label="Menu" aria-expanded={menuOpen} aria-controls="l3-menu"
+            onClick={() => setMenuOpen(v => !v)}>
+            <span /><span /><span />
+          </button>
+        </div>
       </nav>
+
+      {/* mobile dropdown menu (+ dimming overlay) */}
+      <div className={`l3-menu-ov${menuOpen ? ' show' : ''}`} onClick={() => setMenuOpen(false)} aria-hidden="true" />
+      <div id="l3-menu" className={`l3-menu${menuOpen ? ' open' : ''}`} role="menu" aria-hidden={!menuOpen}>
+        <a href="#how" role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.howItWorks}</a>
+        <a href="#features" role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.features}</a>
+        <a href="#numbers" role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.stats}</a>
+        <a href={`${lp}/browse`} role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.browse}</a>
+        <a href={accountLink.href} role="menuitem" onClick={() => setMenuOpen(false)}>{accountLink.label}</a>
+        <a href={createHref} className="l3-menu-cta" role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.getStarted}</a>
+      </div>
 
       <main>
         {/* ── HERO ── */}

@@ -117,9 +117,53 @@ html { scroll-behavior: smooth }
   transition: transform 0.2s ease, box-shadow 0.25s ease;
 }
 .l3-nav-btn:hover { box-shadow: 0 6px 30px rgba(116, 186, 149, 0.45) }
+
+/* ── mobile hamburger cluster (shown only ≤760px) ── */
+.l3-nav-mobile { display: none; align-items: center; gap: 0.5rem }
+.l3-nav-mobile .lc-cur, .l3-nav-mobile .lc-chev { display: none }
+.l3-nav-mobile .lc-trigger { width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center; border-radius: 999px }
+.l3-burger {
+  display: inline-flex; flex-direction: column; justify-content: center; gap: 5px;
+  width: 40px; height: 40px; padding: 0 10px; border-radius: 12px;
+  background: rgba(116, 186, 149, 0.08); border: 1px solid var(--l3-line); cursor: pointer;
+}
+.l3-burger span { display: block; height: 2px; width: 100%; border-radius: 2px; background: var(--l3-ivory); transition: transform 0.25s ease, opacity 0.2s ease }
+.l3-burger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg) }
+.l3-burger.open span:nth-child(2) { opacity: 0 }
+.l3-burger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg) }
+
+.l3-menu-ov {
+  position: fixed; inset: 0; z-index: 44; background: rgba(4, 12, 9, 0.5);
+  opacity: 0; pointer-events: none; transition: opacity 0.28s ease;
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.l3-menu-ov.show { opacity: 1; pointer-events: auto }
+.l3-menu {
+  position: fixed; top: 66px; left: clamp(1.2rem, 4vw, 3rem); right: clamp(1.2rem, 4vw, 3rem);
+  z-index: 45; display: none; flex-direction: column; gap: 0.2rem; padding: 0.55rem;
+  border-radius: 18px; background: rgba(6, 17, 13, 0.94); border: 1px solid var(--l3-line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  opacity: 0; transform: translateY(-8px) scale(0.98); transform-origin: top right;
+  pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.l3-menu.open { opacity: 1; transform: none; pointer-events: auto }
+.l3-menu a {
+  display: block; padding: 0.72rem 0.8rem; border-radius: 12px;
+  color: var(--l3-muted); text-decoration: none; font-size: 0.95rem; font-weight: 600;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.l3-menu a:hover, .l3-menu a:active { background: rgba(116, 186, 149, 0.1); color: var(--l3-ivory) }
+.l3-menu .l3-menu-cta {
+  margin-top: 0.3rem; text-align: center; color: var(--l3-ground-0) !important; font-weight: 700;
+  background: linear-gradient(135deg, var(--l3-green-mid), var(--l3-emerald));
+}
+
 @media (max-width: 760px) {
-  .l3-nav-links { gap: 1.1rem }
-  .l3-nav-links li:nth-child(1), .l3-nav-links li:nth-child(2), .l3-nav-links li:nth-child(3) { display: none }
+  #l3-nav { padding-top: 0.7rem; padding-bottom: 0.7rem }
+  .l3-nav-links { display: none }
+  .l3-nav-mobile { display: flex }
+  .l3-menu { display: flex }
 }
 
 /* ── typography ──────────────────────────────────────────────────────────── */
