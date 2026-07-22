@@ -223,6 +223,35 @@ over public TLS; Postgres is unreachable from the public internet.
 
 ## Phase 5 — Application cutover  *(the single reversible flip)*
 
+**✅ DONE 2026-07-22 — cutover successful, app LIVE on self-host.** All 4 config surfaces repointed
+(secrets read from `/opt/supabase/.env` on the box, never exposed): webapp `.env.local`
+(`NEXT_PUBLIC_SUPABASE_URL=https://db.myclover.win` + new anon/service keys; `next build` rebaked the
+client bundle), .NET `Clover.Api`+`Clover.Worker` appsettings (`ConnectionString` → `127.0.0.1:5433`
+direct Postgres as `postgres`, `SSL Mode=Disable` + new SupabaseUrl/keys), Go `config.yaml` (DB →
+`127.0.0.1:5433`, `jwt.secret` → new JWT_SECRET; `encryption.source=config` kept = reused HD seed).
+Exposed the db container on `127.0.0.1:5433` (override file). Copied 6 config/reference tables from
+cloud (chains 13, tokens 28, lottery_categories 10, creator_plans 5, support_categories 3,
+platform_settings 21); user data stays empty (clean slate). Set `current_network=nile` (testnet;
+value is a jsonb string, `"nile"` = testnet per `network.go`/`network.ts`). **Verified (my own):**
+8/8 PM2 online; wallet `/health` ok on nile (block 69413206); api listening :5080 no Npgsql errors;
+worker 0 `tick failed`; site + /login + /browse + /faq all 200; `/api/stats` all zeros (empty
+self-host DB); **client bundle has `db.myclover.win`, ZERO old-cloud-url**; REST `chains` = 13 via
+`db.myclover.win`; 11/11 self-host healthy. Backup `/home/clover/cutover-backup-20260722-184731`
+(rollback = restore configs + rebuild; cloud still alive).
+
+**🔑 Critical JWT auth fix (else every authenticated .NET call 401s).** Self-host started with legacy
+HS256 (empty JWKS), but the .NET backend validates user tokens via **JWKS / ES256** (OIDC discovery,
+`SupabaseAuthExtensions.cs`) — same as cloud. Two fixes: (1) `utils/add-new-auth-keys.sh
+--update-env` → populates `JWT_KEYS`/`JWT_JWKS` (ES256) + uncomments the compose JWT lines
+(GOTRUE_JWT_KEYS / API_JWT_JWKS / JWT_JWKS / SUPABASE_JWKS) → GoTrue now signs **ES256** with a
+populated JWKS (legacy HS256 anon/service keys still valid — oct key stays in the JWKS). (2) Added a
+**public Kong route for `/auth/v1/.well-known/openid-configuration`** — the stock kong.yml only
+exposes `jwks.json` publicly, but .NET OIDC discovery fetches `openid-configuration` FIRST and got
+401 → whole discovery failed. Verified end-to-end: user login → ES256 token → authed .NET endpoint
+returns 404 (route ran, fake tx not found) instead of 401 = auth WORKS. **Remaining:** Ramin E2E (Phase 6);
+platform_wallets setup + mobile app cutover + optional `encryption.source=vault` flip; decommission
+cloud (Phase 7).
+
 - [ ] `webapp`: set `NEXT_PUBLIC_SUPABASE_URL=https://<db-domain>`, new `ANON_KEY`,
       new `SERVICE_ROLE_KEY`.
 - [ ] ASP.NET backend: point connection string at `127.0.0.1:5433` (self-host DB) + new service

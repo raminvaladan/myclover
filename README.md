@@ -324,7 +324,7 @@ own format, since one chain's rule says nothing about another's.
 | Wallet service | `crypto-wallet-service/` | Go, TronGrid | `8080` |
 | Cache / rate‑limit | — | Redis, loopback‑bound (systemd, not PM2) | `6379` |
 | Mobile | `apps/mobile/` | Expo, React Native | — |
-| Database | `supabase/` | Supabase / Postgres — Auth, RLS, Storage | — |
+| Database | `supabase/` | Supabase stack (Postgres 17, Auth, RLS, Storage, Realtime) — **self‑hosted via Docker in production** | — |
 
 - **Auth** — Supabase Auth issues JWTs; the API verifies them via Supabase OIDC/JWKS discovery.
 - **Money** — the Go wallet service is the only component holding private keys; the API reaches it
@@ -434,7 +434,7 @@ lottery-app/
   standard‑library vulnerabilities the service actually calls. With the default `GOTOOLCHAIN=auto`
   an older Go fetches it for you; `GOTOOLCHAIN=local` will silently build against your own,
   possibly vulnerable, standard library.
-- A Supabase project (Postgres + Auth + Storage)
+- A Supabase stack — **self‑hosted** (Docker, as in production) or a cloud Supabase project (Postgres + Auth + Storage)
 - TRON access — Nile **testnet** for development
 
 ### Configuration
@@ -444,7 +444,7 @@ Each service reads its own configuration. **Never commit secrets.**
 |---------|------|-----------|
 | Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key, optional `REDIS_URL` |
 | API | `backend-dotnet/src/Clover.Api/appsettings.Development.json` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, CoinGecko key, `ALLOWED_ORIGINS`, optional `Clover:RedisUrl` |
-| Wallet service | `crypto-wallet-service/config.yaml` | database (pooler) URL, TRON network, internal key, encryption key |
+| Wallet service | `crypto-wallet-service/config.yaml` | database URL (direct self‑host Postgres, or pooler), TRON network, internal key, encryption key |
 | Wallet service | `crypto-wallet-service/.env` | `EVM_RPC_*` / `SOLANA_RPC_*` — only needed to wake a dormant chain |
 | Mobile | `apps/mobile/.env` | `EXPO_PUBLIC_*` (built from the web app's env) |
 
