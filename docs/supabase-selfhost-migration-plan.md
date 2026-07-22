@@ -164,6 +164,19 @@ services are wired.
 
 ## Phase 3 — Service parity: Auth, Storage, Realtime, Edge, Vault
 
+**🟡 MOSTLY DONE 2026-07-22.** **Auth:** email/password + **Resend SMTP verified** (test signup →
+HTTP 200 + `confirmation_sent_at`; GoTrue logged `user_confirmation_requested`, no SMTP error =
+real send via `smtp.resend.com:587`, user `resend`, from `no-reply@mail.myclover.win`);
+email-confirmation ON (autoconfirm off); **TOTP MFA enabled** (uncommented compose lines +
+`MFA_TOTP_*=true`); phone signup off; and the **`auth→public.users` trigger fires** (signup created
+both rows). **Storage:** 5 buckets served via API (HTTP 200). **Realtime:** healthy, publication (12
+tables + RI FULL) intact. **Edge function `wallet-signer`: confirmed DORMANT** (no app code invokes
+it — it's the paused key-isolation "Phase 5" half) → correctly skipped. URLs set:
+`SITE_URL=https://myclover.win`, `API_EXTERNAL_URL=https://db.myclover.win/auth/v1`. **PENDING (need
+Ramin):** Google OAuth client id/secret (Google Cloud proj `my-clover-502509`) + redirect
+`https://db.myclover.win/auth/v1/callback`; the public domain (DNS + nginx/TLS = Phase 4). Vault
+wallet-key re-seed deferred to Phase 5.
+
 - [ ] **Auth (GoTrue):** configure email confirm + `supabase/templates/*` HTML; **SMTP**
       (🧑‍💻 Ramin: pick/provide an SMTP provider — GoTrue self-host has no built-in mailer);
       **Google OAuth** (🧑‍💻 Ramin: add self-host redirect `https://<db-domain>/auth/v1/callback`
