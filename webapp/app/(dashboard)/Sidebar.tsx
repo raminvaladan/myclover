@@ -75,7 +75,7 @@ export default function Sidebar() {
 
       <nav className="db-nav">
         {NAV.map(item => (
-          <a key={item.key} href={item.href} className={`db-item ${isActive(item) ? 'active' : ''}`}>
+          <a key={item.key} href={item.href} data-tour={item.key} className={`db-item ${isActive(item) ? 'active' : ''}`}>
             <img src={`/icons/${item.icon}`} alt="" className="db-ico" />
             <span className="db-label">{t(item.tkey)}</span>
           </a>

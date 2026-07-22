@@ -240,6 +240,9 @@ own format, since one chain's rule says nothing about another's.
 - **Guided onboarding for new Google sign‑ups** — Google gives us no username, name, or
   country, so first‑time Google users complete a one‑time step to choose them, plus an
   optional nudge to turn on two‑factor auth (skippable, set up anytime later)
+- **First‑run dashboard tour** — a new user's first dashboard visit opens a one‑time guided
+  intro that leads with two‑factor auth (a nudge to turn it on, or a ✓ if it is already on),
+  shown once per user and tracked by a server‑side flag
 - **Device & session management** — see every signed‑in device and terminate any of them
 - Password reset, account suspension states
 

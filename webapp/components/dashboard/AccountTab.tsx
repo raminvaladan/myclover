@@ -521,7 +521,10 @@ export default function AccountTab({ profile, hasWallet, onUpdated, isPro = fals
             </div>
 
             {/* two-factor authentication (TOTP / authenticator app) */}
-            <TwoFactorAuth onToast={flash} />
+            {/* #two-factor-auth: deep-link target for the onboarding tour's "Enable 2FA" CTA */}
+            <div id="two-factor-auth" style={{ scrollMarginTop: 80 }}>
+              <TwoFactorAuth onToast={flash} />
+            </div>
 
             {/* active devices / login sessions */}
             <SecurityDevices onToast={flash} />
