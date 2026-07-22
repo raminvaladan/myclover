@@ -94,18 +94,66 @@
 .clvt-confetti { position: fixed; inset: 0; z-index: 10000; pointer-events: none; overflow: hidden; }
 .clvt-confetti i { position: absolute; top: -16px; width: 9px; height: 14px; border-radius: 2px; opacity: 0.95; animation: clvt-fall linear forwards; }
 
-/* ---------- Phase 1 (menu spotlight + coach) — dormant until P1 ---------- */
+/* ---------- Phase 1: menu spotlight walkthrough ---------- */
+
+/* full-screen transparent click-catcher so a stray click on the real sidebar
+   can't navigate away and restart the tour mid-walkthrough */
+.clvt-blocker { position: fixed; inset: 0; z-index: 9997; background: transparent; }
+
+/* force the hover-rail sidebar open (instantly, no width transition) while
+   touring so the labels show and the spotlight lands on the full menu item */
+body.clvt-touring .db-sidebar { width: 248px !important; transition: none !important; box-shadow: 18px 0 50px rgba(28, 63, 42, 0.1); }
+body.clvt-touring .db-sidebar .db-label,
+body.clvt-touring .db-sidebar .db-brand-name,
+body.clvt-touring .db-sidebar .db-user-info { opacity: 1 !important; transform: none !important; }
+
 .clvt-spot {
-  position: fixed; border-radius: 14px; z-index: 9998; pointer-events: none;
+  position: fixed; border-radius: 13px; z-index: 9998; pointer-events: none;
   box-shadow: 0 0 0 9999px rgba(18, 24, 18, 0.6);
-  transition: all 0.5s cubic-bezier(0.65, 0, 0.15, 1);
+  transition: left 0.5s cubic-bezier(0.65, 0, 0.15, 1), top 0.5s cubic-bezier(0.65, 0, 0.15, 1),
+              width 0.4s cubic-bezier(0.65, 0, 0.15, 1), height 0.4s cubic-bezier(0.65, 0, 0.15, 1);
 }
 .clvt-spot::after {
-  content: ""; position: absolute; inset: -4px; border-radius: 16px;
+  content: ""; position: absolute; inset: -4px; border-radius: 15px;
   border: 2px solid var(--gold);
   animation: clvt-pulse 2.4s ease-in-out infinite;
 }
-.clvt-coach { position: fixed; z-index: 9999; width: 322px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 24px 60px -20px rgba(28, 63, 42, 0.4); }
+
+.clvt-coach {
+  position: fixed; z-index: 9999; width: 322px; max-width: calc(100vw - 24px);
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: 0 24px 60px -20px rgba(28, 63, 42, 0.4);
+  transition: left 0.45s cubic-bezier(0.65, 0, 0.15, 1), top 0.45s cubic-bezier(0.65, 0, 0.15, 1);
+  animation: clvt-fade 0.3s ease;
+}
+.clvt-coach::before {
+  content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-lite));
+}
+.clvt-arrow { position: absolute; width: 13px; height: 13px; background: var(--bg-card); transform: rotate(45deg); }
+.clvt-arrow.left { left: -7px; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.clvt-arrow.right { right: -7px; border-right: 1px solid var(--border); border-top: 1px solid var(--border); }
+
+.clvt-coach-in { padding: 15px 16px 13px; }
+.clvt-coach-top { display: flex; align-items: center; gap: 10px; }
+.clvt-mascot-sm { width: 40px; height: 40px; flex: 0 0 40px; animation: clvt-bob 3.4s ease-in-out infinite; }
+.clvt-coach-head { min-width: 0; }
+.clvt-coach-title { margin: 2px 0 0; font-size: 16px; letter-spacing: -0.01em; line-height: 1.25; color: var(--text-primary); text-wrap: balance; }
+.clvt-coach-body { margin: 9px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--text-secondary); }
+.clvt-hint {
+  margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--text-primary);
+  background: color-mix(in oklab, var(--gold) 12%, transparent);
+  border: 1px solid color-mix(in oklab, var(--gold) 30%, transparent);
+  border-radius: 10px; padding: 8px 11px;
+}
+.clvt-coach-foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 11px 16px; border-top: 1px solid var(--border);
+  background: var(--bg-primary); border-radius: 0 0 18px 18px;
+}
+.clvt-coach-foot .clvt-vine { flex: 1; margin-top: 0; justify-content: flex-start; }
+.clvt-btn-sm { padding: 8px 14px; font-size: 12.5px; border-radius: 10px; }
 
 @keyframes clvt-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes clvt-pop { from { opacity: 0; transform: translate(-50%, -44%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
@@ -115,8 +163,8 @@
 @keyframes clvt-fall { to { transform: translateY(105vh) rotate(560deg); opacity: 0.2; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .clvt-card, .clvt-scrim { animation: none; }
-  .clvt-mascot, .clvt-badge .clvt-spark, .clvt-spot::after { animation: none; }
+  .clvt-card, .clvt-scrim, .clvt-coach { animation: none; }
+  .clvt-mascot, .clvt-mascot-sm, .clvt-badge .clvt-spark, .clvt-spot::after { animation: none; }
   .clvt-confetti { display: none; }
-  .clvt-spot { transition: none; }
+  .clvt-spot, .clvt-coach { transition: none; }
 }
