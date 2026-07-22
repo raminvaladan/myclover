@@ -129,6 +129,19 @@ Supabase base schema (auth/storage/extensions) present.
 
 ## Phase 2 — Database object parity (the no-omission core)  *(on the new stack only)*
 
+**✅ DONE 2026-07-22 — zero-omission sign-off.** Restored via authoritative `pg_dump --schema-only`
+of the live cloud (238 KB, taken from the container against the IPv4 pooler). **Structural parity
+is EXACT vs cloud:** 48 tables · 52 functions · 78 public + 3 storage policies · 18 public + 2
+auth-schema triggers (`on_auth_user_created`, `trg_track_login`) · 8 enums · 4 views · **193
+indexes · 48 PKs · 90 FKs · 23 uniques · 375 checks · 1 sequence · 248 grants** — all identical.
+Out-of-`public` items also reproduced: 5 storage buckets, 3 storage RLS policies, pgmq queue
+`onchain_ops`, realtime publication membership (12 tables), REPLICA IDENTITY FULL
+(conversations/messages/transactions), 48 RLS-enabled tables, extensions
+pgmq/vault/pgcrypto/uuid-ossp/pg_stat_statements, 29 default ACLs. Only restore errors were `ALTER
+DEFAULT PRIVILEGES` (needed `supabase_admin`, re-applied). **The 94-repo-migration replay/diff step
+is moot** — the pg_dump captured the true, complete live state (which the repo's 94 files do NOT).
+Vault secrets (wallet keys) are re-seeded fresh in Phase 3/5 with the regenerated wallets.
+
 - [ ] **Restore the authoritative `pg_dump --schema-only`** (from Phase 1, taken on the box) into
       the new DB — this is the build source, because the repo's 94 migration files are INCOMPLETE
       (Phase 0 finding: 154 live migrations; the base schema is absent from the repo).
