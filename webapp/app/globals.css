@@ -244,6 +244,34 @@ body {
 .lc-panel--dark .lc-check { color: #E8C578; }
 .lc-panel--dark .lc-empty { color: rgba(246, 244, 237, 0.55); }
 
+/* ── Creator verified badge (.creator-badge) — the green "verified creator" mark.
+   The seal is /icons/verified-bold.png recoloured to the theme green via a mask, so
+   its shape is identical to the source icon; a white check is layered on top so the
+   tick stays legible on both light surfaces and the dark-green profile hero. ─────── */
+.creator-badge {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+  line-height: 0;
+  /* dark shadow lifts the seal off light surfaces; the hairline white halo (which
+     follows the mask's alpha, unlike box-shadow) separates it on the dark-green hero. */
+  filter: drop-shadow(0 0 0.5px rgba(255, 255, 255, 0.85)) drop-shadow(0 1px 1.5px rgba(28, 63, 42, 0.3));
+}
+.creator-badge-seal {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(140deg, #43C285 0%, #2E9160 50%, #1E7E4C 100%);
+  -webkit-mask: url(/icons/verified-bold.png) center / contain no-repeat;
+  mask: url(/icons/verified-bold.png) center / contain no-repeat;
+}
+.creator-badge-check {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* ── Country picker (CountrySelect) — panel portaled to <body>, mirrors the
    language switcher above. Trigger styling lives with each consumer (e.g. auth.css). ── */
 .cs { position: relative; }

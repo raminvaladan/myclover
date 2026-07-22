@@ -25,6 +25,7 @@ import {
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
+import CreatorBadge from '@/components/ui/CreatorBadge'
 
 // Browse grid reveals cards in batches of this size (infinite scroll) rather than mounting all at once.
 const BROWSE_BATCH = 9
@@ -664,12 +665,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <h1 className="text-base font-bold">{profile?.display_name || profile?.username}</h1>
               {subStatus?.is_pro && <ProBadge size={16} />}
-              {isCreator && (
-                <span className="text-xs px-1.5 py-0.5 rounded-md font-medium"
-                  style={{ background: 'rgba(46, 107, 80,0.2)', color: 'var(--accent)', border: '1px solid rgba(46, 107, 80,0.3)' }}>
-                  {t('creator')}
-                </span>
-              )}
+              {isCreator && <CreatorBadge size={17} title={t('creator')} />}
             </div>
           </div>
         </button>

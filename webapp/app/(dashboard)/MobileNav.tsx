@@ -25,6 +25,8 @@ const RIGHT: Item[] = [
   { key: 'wallet',   tkey: 'wallet',  icon: 'wallet.png', href: '/dashboard?tab=wallet' },
 ]
 const MORE: Item[] = [
+  { key: 'invite',    tkey: 'invite',      icon: 'users.png',       href: '/creator/invites' },
+  { key: 'plans',     tkey: 'plans',       icon: 'gem.png',         href: '/creator/plans' },
   { key: 'manage',    tkey: 'myLotteries', icon: 'bubble.png',      href: '/dashboard?tab=manage' },
   { key: 'tickets',   tkey: 'tickets',     icon: 'ticket.png',      href: '/dashboard?tab=tickets' },
   { key: 'account',   tkey: 'account',     icon: 'user-circle.png', href: '/dashboard?tab=account' },

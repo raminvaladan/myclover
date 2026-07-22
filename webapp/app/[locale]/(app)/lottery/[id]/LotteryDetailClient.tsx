@@ -13,6 +13,7 @@ import PageLoader from '@/components/PageLoader'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
+import CreatorBadge from '@/components/ui/CreatorBadge'
 import LiveDraw from '@/components/draw/LiveDraw'
 import { proUsernameSet } from '@/lib/pro'
 import { explorerTxUrl, networkFromDbValue } from '@/lib/network'
@@ -786,6 +787,7 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('hostedBy')}</p>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <p className="font-semibold truncate">{lottery.creator?.display_name || `@${lottery.creator?.username ?? '—'}`}</p>
+                  <CreatorBadge size={15} title={t('hostedBy')} />
                   {lottery.creator?.username && proNames.has(lottery.creator.username) && <ProBadge size={15} />}
                 </div>
               </div>

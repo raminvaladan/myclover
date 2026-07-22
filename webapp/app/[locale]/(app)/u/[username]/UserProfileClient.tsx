@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { followApi } from '@/lib/api'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
+import CreatorBadge from '@/components/ui/CreatorBadge'
 import PageLoader from '@/components/PageLoader'
 import LotteryCard from '@/components/ui/LotteryCard'
 import { proIdSet } from '@/lib/pro'
@@ -224,10 +225,14 @@ export default function UserProfileClient({ username }: { username: string }) {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="font-bold truncate" style={{ fontSize: 22, color: '#fff', lineHeight: 1.15 }}>{name}</h1>
                   {profile.is_pro && <ProBadge size={19} />}
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full"
-                    style={{ background: `${badge.color}26`, color: badge.color === GOLD ? GOLD_LITE : '#fff', border: `1px solid ${badge.color}55` }}>
-                    {t(badge.labelKey)}
-                  </span>
+                  {profile.role === 'creator' ? (
+                    <CreatorBadge size={22} title={t('roles.creator')} />
+                  ) : (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                      style={{ background: `${badge.color}26`, color: badge.color === GOLD ? GOLD_LITE : '#fff', border: `1px solid ${badge.color}55` }}>
+                      {t(badge.labelKey)}
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm mt-0.5" style={{ color: GOLD_LITE }}>@{profile.username}</p>
                 <div className="flex items-center gap-2.5 mt-2 flex-wrap text-[12px]" style={{ color: 'rgba(255,255,255,0.7)' }}>
@@ -373,9 +378,7 @@ export default function UserProfileClient({ username }: { username: string }) {
                         </div>
                         <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('followersCount', { count: u.followers_count })}</div>
                       </div>
-                      {u.role === 'creator' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: `${GOLD}1f`, color: GOLD, border: `1px solid ${GOLD}44` }}>{t('roles.creator')}</span>
-                      )}
+                      {u.role === 'creator' && <CreatorBadge size={16} title={t('roles.creator')} />}
                     </button>
                   ))}
                   {modalList.length < modalTotal && (
