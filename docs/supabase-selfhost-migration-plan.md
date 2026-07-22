@@ -98,7 +98,17 @@ Nothing in Phase 1+ proceeds until this checklist is complete.
 
 ## Phase 1 — Provision the self-hosted stack on OVH  *(new, isolated, parallel to cloud)*
 
-- [ ] Install **Docker Engine + Compose plugin** on Ubuntu 24.04 (official repo; non-destructive).
+**✅ DONE 2026-07-22.** Stack live at `/opt/supabase` (from `supabase/docker`), **11/11 containers
+healthy**, Postgres **17.6.1** (matches cloud's 17.6). Bound to **127.0.0.1 only** (Docker bypasses
+ufw → every host port is an explicit localhost bind): Kong `127.0.0.1:8000`/`8443`, supavisor
+`127.0.0.1:5434`(session)/`6543`(txn) — 5434 not 5432 because umami's PG16 owns host 5432. Fresh
+secrets in `/opt/supabase/.env` (chmod 600, **not** in git; new JWT_SECRET → anon/service keys
+minted HS256/Node). **Verified:** anon key → auth `/health` **200**; roles anon/authenticated/
+service_role/authenticator/supabase_*_admin present; extensions pgmq/supabase_vault/pgcrypto/
+uuid-ossp/pg_stat_statements available. Running app + umami untouched. Manage:
+`cd /opt/supabase && docker compose ps|up -d|down`.
+
+- [x] Install **Docker Engine + Compose plugin** on Ubuntu 24.04 (official repo; non-destructive).
 - [ ] Clone the official Supabase self-host compose (`supabase/docker`) to `/home/clover/supabase`.
 - [ ] Pin **`supabase/postgres:17.x`** to match cloud major version and guarantee `pgmq`,
       `supabase_vault`, `pgcrypto`, `uuid-ossp`, `pg_stat_statements` availability.
