@@ -208,6 +208,14 @@ the new stack via SSH tunnel, independent of the app.
 exposed publicly). Remaining hardening (rotate the leaked `internal_api_key` + wallet key) rides
 with the Phase 5 cutover.
 
+🔒 **Studio/meta lockdown (2026-07-22, Ramin caught it).** The initial `db.myclover.win` nginx block
+proxied ALL paths to Kong, which exposed Supabase **Studio** (the full DB admin UI — tables, SQL,
+auth, storage — behind only HTTP basic-auth) plus `/pg` postgres-meta and `/graphql` to the public
+internet. Fixed: the nginx block now only proxies `location ~ ^/(auth|rest|storage|realtime|
+functions)/`; everything else (`/` Studio, `/pg`, `/graphql`, `/project`) → `return 404`. Studio is
+now reachable ONLY via an SSH tunnel to `127.0.0.1:8000`. Verified public: `/`→404, `/pg/`→404,
+`/project`→404, while `/auth/v1/*`, `/rest/v1/*`, `/storage/v1/*` stay 200.
+
 - [ ] 🧑‍💻 Ramin: DNS A-record for a DB API subdomain (e.g. `db.myclover.win`) → `54.37.99.20`.
 - [ ] nginx reverse proxy → Kong (`:8000`) with **Let's Encrypt TLS**; only Kong is public.
 - [ ] **Postgres bound to localhost only** — never exposed to the internet (backend + Go service
