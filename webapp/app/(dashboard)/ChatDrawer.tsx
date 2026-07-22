@@ -95,6 +95,13 @@ export default function ChatDrawer({
   const totalUnread = conversations.reduce((s, c) => s + c.unread_count, 0)
   useEffect(() => { onUnread(totalUnread) }, [totalUnread, onUnread])
 
+  // Hide the floating "Replay tour" FAB while the drawer is open — it shares the bottom-right
+  // corner with the message input/send (z-index 9990) and was overlapping it.
+  useEffect(() => {
+    document.body.classList.toggle('db-chat-open', open)
+    return () => document.body.classList.remove('db-chat-open')
+  }, [open])
+
   const loadConversations = useCallback(async () => {
     setLoadingConvs(true)
     try {

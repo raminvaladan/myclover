@@ -176,6 +176,10 @@ body.clvt-touring .db-sidebar .db-user-info { opacity: 1 !important; transform: 
 /* clear the mobile bottom nav */
 @media (max-width: 900px) { .clvt-fab { bottom: calc(88px + env(safe-area-inset-bottom)); right: 14px; } }
 
+/* hide the replay FAB while the chat drawer is open — it shares the bottom-right corner with
+   the message input/send and was overlapping it (body class set by ChatDrawer). */
+body.db-chat-open .clvt-fab { display: none; }
+
 @keyframes clvt-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes clvt-pop { from { opacity: 0; transform: translate(-50%, -44%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @keyframes clvt-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
