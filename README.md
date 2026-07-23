@@ -571,9 +571,13 @@ and the Go wallet service behind Cloudflare on a dedicated host. The native mobi
 progress.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
-**mainnet** from `/admin/network` — a restart‑based switch, so the wallet / API / worker services
-rebind to the active network on their next restart. The pre‑launch secret rotation is complete;
-mainnet sign‑off rests on the owner's live create→draw / deposit / withdrawal E2E.
+**mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network
+**per request** (`active_network_dbvalue()`), so they follow the flag immediately. The Go wallet
+service is the exception: it binds one network at startup and is guarded by `NetworkGuard`, so a
+switch only takes effect there **after `clover-wallet` is restarted** — until then it refuses the
+new network outright (`network not supported: …`) rather than serving the old one. Pre‑launch
+secret rotation is **partially** done — one credential is still outstanding. Mainnet sign‑off
+rests on that plus the owner's live create→draw / deposit / withdrawal E2E.
 
 ---
 
