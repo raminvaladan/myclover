@@ -344,10 +344,17 @@ own format, since one chain's rule says nothing about another's.
     runs fork ×4, so the real ceiling is ~4× — deliberate, since the thing it chiefly protects (each
     instance's own heap) is per‑process as well.
 - **Security** — Row‑Level Security on every table; admin routes are guarded server‑side and
-  service‑role access is strictly server‑only. RLS scopes *rows*, never *columns*, so the money tables
-  (`users`, `wallets`, `lotteries`, `transactions`, `withdrawal_requests`) additionally grant the
-  browser roles **no write privilege at all** — every write goes through a server route, the API, or
-  the wallet service. `wallets.encrypted_seed` is not readable by any client role.
+  service‑role access is strictly server‑only. Every write to the money tables (`users`, `wallets`,
+  `lotteries`, `transactions`, `withdrawal_requests`, `lottery_tickets`, `platform_wallets`) goes
+  through a server route, the API, or the wallet service: **no permissive write policy exists for the
+  browser roles on any of them**, verified by simulating a real logged‑in user — self‑escalation on
+  `users`, crediting a wallet, inserting a fake deposit, approving a withdrawal and hijacking a
+  lottery are all refused. `wallets.encrypted_seed` is not readable by any client role.
+  ⚠️ Note the layer that is *not* currently doing the work: on the self‑hosted database those tables
+  still carry blanket INSERT/UPDATE/DELETE **grants** to `anon`/`authenticated` (the 2026‑07‑22
+  rebuild reset them), so RLS is the only thing refusing those writes rather than the second of two
+  independent layers. It refuses them completely — but the belt‑and‑braces the grants used to provide
+  is missing, and RLS scopes *rows*, never *columns*.
 - **Discoverability** — `robots.txt` and a dynamic `sitemap.xml` (every non‑draft lottery, creator
   profile, and verify page) plus site‑wide Open Graph / canonical metadata make the public surface
   crawlable and link‑previewable. The public pages (`/lottery/[id]`, `/u/[username]`, `/verify/[id]`)
