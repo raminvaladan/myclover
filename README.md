@@ -408,6 +408,8 @@ amount per ticket varies with the market — that is intended.
 ```
 lottery-app/
 ├─ webapp/                 # Next.js web app — public site, creator dashboard, admin panel
+│  └─ public/email/        #   branded auth email templates — served over HTTPS because
+│                          #   self-hosted GoTrue fetches them by URL (docs/email-templates.md)
 ├─ backend-dotnet/         # ASP.NET Core (.NET 10)
 │  ├─ src/Clover.Api/      #   HTTP API
 │  ├─ src/Clover.Core/     #   pure domain (incl. the provably-fair draw engine)
@@ -417,8 +419,7 @@ lottery-app/
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/
 │  ├─ migrations/          #   versioned Postgres schema migrations
-│  ├─ functions/           #   Deno Edge Functions (wallet-signer: address verification)
-│  └─ templates/           #   branded transactional email templates
+│  └─ functions/           #   Deno Edge Functions (wallet-signer: address verification)
 ├─ docs/                   # per-initiative plans and status trackers
 └─ tests/                  # design assets + a k6 load probe (NOT a test suite)
 ```

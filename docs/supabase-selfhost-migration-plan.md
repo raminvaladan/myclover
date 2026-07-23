@@ -178,10 +178,16 @@ uncommented, `google:true` in settings). ⏳ Ramin must add redirect URI
 `https://db.myclover.win/auth/v1/callback` to the Google OAuth client (proj `my-clover-502509`) for
 the flow to complete. Vault wallet-key re-seed deferred to Phase 5. **Phase 3 done.**
 
-- [ ] **Auth (GoTrue):** configure email confirm + `supabase/templates/*` HTML; **SMTP**
-      (🧑‍💻 Ramin: pick/provide an SMTP provider — GoTrue self-host has no built-in mailer);
-      **Google OAuth** (🧑‍💻 Ramin: add self-host redirect `https://<db-domain>/auth/v1/callback`
-      in Google Cloud proj `my-clover-502509`); enable **TOTP MFA**; recovery codes; aal; password policy.
+- [x] **Auth (GoTrue) — email confirm + branded templates + SMTP: DONE 2026-07-23.** SMTP =
+      Resend relay, sender `no-reply@mail.myclover.win`. Templates moved to
+      `webapp/public/email/*` and served over HTTPS, because self-host GoTrue loads a template
+      from a **URL** — there is no dashboard field to paste into, and the stock compose ships
+      **no** `GOTRUE_MAILER_TEMPLATES_*` lines, so both `.env` and the compose auth block had to
+      be edited. Verified end-to-end (nginx logged GoTrue's own `Go-http-client` fetching both
+      templates at send time). Full runbook: `docs/email-templates.md`.
+      **Google OAuth** also done (redirect `https://db.myclover.win/auth/v1/callback` registered in
+      Google Cloud proj `my-clover-502509`). Still on this line: **TOTP MFA**, recovery codes, aal,
+      password policy — carried over to Phase 6 rather than re-verified here.
 - [ ] **Storage:** recreate the 5 buckets with exact public/private + size/mime limits + RLS
       policies; verify `/api/avatar`, lottery-images, support-attachments (signed URLs) paths.
       Storage backend = local disk volume on the box (135 GB free is ample).
