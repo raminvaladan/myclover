@@ -283,11 +283,22 @@ stakes, starting with **backgammon**. It follows the same promise as the draw �
 commit‑reveal seed anchored to a TRON block, a full move transcript, and a public page where anyone
 can re‑check a finished match.
 
-**Nothing here is playable yet.** What exists today is the foundation: the registry, match and
-transcript tables, and a visibility framework that lets an admin hide the whole section — or one
-game — from guests, ordinary members or creators independently. The section ships with its master
-switch off, so it is invisible in production until it is finished. Progress and the phase plan live
-in [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md).
+**Nothing here is playable yet.** What exists today is the foundation:
+
+- the registry, match and transcript tables, and a visibility framework that lets an admin hide the
+  whole section — or one game — from guests, ordinary members or creators independently;
+- a complete backgammon **rules engine** in `Clover.Core` — deterministic, no I/O, and the sole
+  authority on what a player may do. It generates the whole turn rather than one move at a time, so
+  "use both dice when you can" and "play the higher die when only one will go" are decided by
+  construction. 285 tests cover it, including random games played to completion that check the
+  board's invariants after every single ply.
+- Positions and moves serialize to a canonical byte string that is hashed into the transcript, and a
+  committed fixture file pins those exact bytes so the public verifier — built in a later phase, in
+  a different language — can be held to the same contract rather than a reimplementation of it.
+
+The section ships with its master switch off, so it is invisible in production until it is finished.
+Progress and the phase plan live in
+[`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md).
 
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
@@ -432,9 +443,9 @@ lottery-app/
 │                          #   self-hosted GoTrue fetches them by URL (docs/email-templates.md)
 ├─ backend-dotnet/         # ASP.NET Core (.NET 10)
 │  ├─ src/Clover.Api/      #   HTTP API
-│  ├─ src/Clover.Core/     #   pure domain (incl. the provably-fair draw engine)
+│  ├─ src/Clover.Core/     #   pure domain (the provably-fair draw engine, the backgammon rules engine)
 │  ├─ src/Clover.Worker/   #   pgmq consumer + schedulers
-│  └─ tests/               #   xUnit — draw-engine + rate-limit tests
+│  └─ tests/               #   xUnit — draw engine, backgammon engine, rate limits
 ├─ crypto-wallet-service/  # Go service — custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/
@@ -503,7 +514,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # xUnit — draw-engine + rate-limit tests
+dotnet test Clover.slnx # 285 xUnit tests — draw engine, backgammon engine, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters

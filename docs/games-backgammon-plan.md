@@ -67,7 +67,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | # | Phase | Status | Commit |
 |---|-------|--------|--------|
 | 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
-| 1 | Backgammon rules engine (pure C#) + exhaustive tests | ☐ not started | — |
+| 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `d10d38f` |
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ☐ | — |
 | 3 | Realtime: SignalR hub, matchmaking, clocks, free play on the real board | ☐ | — |
 | 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
@@ -141,7 +141,7 @@ empty with `viewer_group:"authenticated"`, and the admin → the hidden game wit
 `/games/backgammon` 404s for a guest and 200s for an admin. Control: an absent route under
 `/api/v1` still 401s, so the 200s above are the route answering and not a catch-all.
 
-## Phase 1 — Backgammon rules engine (pure C#, no I/O) + exhaustive tests
+## Phase 1 — Backgammon rules engine (pure C#, no I/O) + exhaustive tests ✅
 
 The money-critical core. A deterministic, side-effect-free engine:
 
@@ -161,7 +161,43 @@ The money-critical core. A deterministic, side-effect-free engine:
   fuzz harness: random legal games to completion, invariants checked every ply (checker count = 15,
   no negative points, hash stability, TS↔C# canonical equality on fixtures).
 
-**Deliverable:** green suite; engine package referenced by API + worker; zero UI.
+**Deliverable (met):** `Clover.Core/Games/Backgammon/` — `BackgammonTypes`, `BoardState`,
+`BackgammonRules`, `BackgammonGame`. **285 tests green, 0 warnings**, zero UI, no I/O anywhere in the
+engine. Referenced by API + worker through `Clover.Core`, which both already depend on.
+
+**How it is built, and why:**
+
+- **Storage is absolute; every rule is written in mover-relative coordinates** (point 1 = nearest
+  bearing off, 24 = farthest, bar = 25, off = 0), with one conversion function between them. That
+  makes a checker's move `p - d` for *both* players, so every rule is written once instead of twice
+  and mirrored — and a bear-off cannot end up subtly wrong for exactly one colour.
+- **The whole turn is generated, not one move at a time.** "Use both dice if you can" and "play the
+  higher die if only one" are properties of the turn, not of a move: a move that looks fine can
+  strand the other die. So the generator enumerates every legal sequence, keeps the longest, and —
+  when the longest is a single die — keeps only those playing the higher. Two filters replace a pile
+  of special cases, and interactive play is served from the same source of truth, so a player is
+  never offered a move that leads to a dead end.
+- **The transcript stores the die used, not the distance moved.** Bearing off from the 3-point with a
+  5 has `from-to = 3` and `die = 5`; deriving it would record the wrong die exactly where the rules
+  are subtlest.
+
+**🩸 The fuzz harness earned its place on the first run.** A checker was being deleted on every hit:
+the blot was removed using the MOVER's point number, which names the mirror-image point in the
+opponent's frame — so the real blot survived, a phantom checker appeared elsewhere, and the board
+silently drifted. It is the one operation where both coordinate frames name the same physical point.
+**The hand-written hit test did not catch it**: in that particular shape the two errors cancelled in
+the per-side totals, so the 15-checker invariant still held. Random games found it in minutes.
+Fixed by resolving the destination to an absolute point once and using it for both checkers, and
+pinned by a regression test that asserts *where* the checkers ended up rather than a total that can
+be right by accident — mutation-tested by reintroducing the bug and confirming the test fails.
+
+**Cross-language contract:** `webapp/lib/games/backgammon-fixtures.json` — 7 positions, 10
+legal-play sets (including the tricky ones: must-play-the-higher-die, only-the-lower-playable,
+closed board, bearing off a 6 from the 4-point, no overshoot past a checker behind), and a complete
+70-ply game with the board and state hash after every ply. The C# suite asserts the engine
+reproduces the file exactly; the Phase 4 TypeScript verifier will be held to the same bytes. One
+file, two languages — golden values duplicated per language drift, and a drifting contract makes a
+verifier that calls honest games tampered.
 
 ## Phase 2 — Table design system: board, checkers, dice, motion, sound
 

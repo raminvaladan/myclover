@@ -26,4 +26,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The backgammon canonical fixtures live next to the TypeScript verifier that Phase 4 will build,
+       because they are a contract BETWEEN the two languages rather than a test asset belonging to
+       either. Linking the one file here means C# and TS are checked against the same bytes; a copy per
+       language would drift, and a drifting contract proves nothing. -->
+  <ItemGroup>
+    <None Include="..\..\..\webapp\lib\games\backgammon-fixtures.json" Link="backgammon-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
