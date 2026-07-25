@@ -312,7 +312,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 5 | Betting: escrow, settlement, rake (money path) | ✅ **done + deployed** 2026-07-26 | `706d25f` |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ✅ **done + deployed** 2026-07-26 | `f6ac0e3` |
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ✅ **done + deployed** 2026-07-25 | `ac0605f` |
-| 8 | Public pages + SEO + guest visibility | ✅ **done** 2026-07-25 | see below |
+| 8 | Public pages + SEO + guest visibility | ✅ **done + deployed** 2026-07-25 | `49ed582` |
 | 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
 
 ### 📒 Ledger — everything built, everything left (verified against the live box, 2026-07-26)
@@ -1405,6 +1405,37 @@ Lighthouse SEO green.
   pass their entire body as `children` to the **client-side** `ContentPage`, and adding a body `await`
   there is the exact shape that strands a page behind the async root layout. `/browse` got the link
   instead: it already awaits safely and is the higher-traffic crawl path anyway.
+
+### 🚀 Deploy record — Phase 8, `49ed582`, 2026-07-25 19:50 UTC. Green. Section still DARK.
+
+API + web, **no migration** and **no dependency change**. `clover-wallet` (2D) and `clover-umami` (5D)
+untouched. Rollback `/home/clover/deploy-backup-20260725-194326`.
+
+- **Pre-flight:** `ecosystem.config.js` md5 identical before and after; zero deletions in the commit.
+- **Build on the box:** `dotnet build` 0/0 · `games:verify-check` 62/62 · `next build` clean with both
+  `/[locale]/games` routes. ✅ Run **detached** this time (`nohup … > /tmp/p8build.log 2>&1 &`), which is
+  what the Phase 7 deploy learned the hard way — and unlike Phase 7 the reload produced **no
+  ChunkLoadErrors at all**, because `.next` was rebuilt fully before the workers were reloaded rather
+  than underneath them. 8/8 online.
+- 🩸 **A 404 that needed a control to mean anything.** `/api/v1/games/backgammon/lobby` → 404, and so
+  does `/api/v1/games/nope/lobby` — the status alone cannot distinguish "the route exists and is
+  correctly hiding a dark game" from "the route was never registered". The **body** is the
+  discriminator: both routed calls return `{"statusCode":404,"message":"Game not found",…}` from
+  `NotFoundException`, while a genuinely unrouted path (`/api/v1/gameszzz/nope/lobby`,
+  `…/lobbyzz`) returns an **empty body**. That difference is the proof.
+- 🔬 **The trap check, on production:** `/play/backgammon` → **307 → /login** while `/login` → 200.
+  `/games` joined `localizedRoutes` and the authed guard is intact.
+- 🔬 **The dark section is silent, measured rather than assumed:** `/games`, `/games/backgammon` and
+  `/fa/games` all render **Not found** with `noindex`, `/games` does not contain the word "backgammon"
+  even once, the sitemap carries **0** games URLs out of 22, `llms.txt` has **no** Games block, and
+  `/browse` shows **no** Games link.
+- **Logs:** worker `0` "tick failed" · the API log's only "error" match is the pm2 **filename**
+  (`clover-api-error-11.log`); its content is ordinary startup · the web log's newest line is
+  `✓ Ready in 352ms` at 19:50:06 and nothing after · **0** new admin alerts.
+- **Switches after the deploy:** `enabled = true`, `backgammon.status = 'hidden'` — one switch closed.
+- ⏸️ **IndexNow was deliberately NOT pinged.** Submitting URLs that currently 404 would waste crawl
+  budget and announce a section that has not launched. The ping belongs to the moment `games.status`
+  opens; `IndexNowClient` already exists and takes a path list.
 
 ## Phase 9 — Lobby & history polish, i18n 22, tour, launch
 
