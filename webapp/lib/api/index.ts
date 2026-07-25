@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { createClient } from '@/lib/supabase/client'
 import type { User, Lottery, Wallet, Transaction } from '@/types'
+import type { GamesRegistry, GameSummary } from '@/lib/games/registry'
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080',
@@ -52,6 +53,14 @@ export const followApi = {
 // purchase/history endpoints were removed (see SubscriptionController).
 export const subscriptionApi = {
   getStatus: () => api.get('/api/v1/subscription/status'),
+}
+
+// Games section (Phase 0). Both routes are AllowAnonymous on the API — guests see the registry and
+// are asked to register in order to play — so these work with or without a session; the interceptor
+// above simply attaches the token when there is one, and the server resolves the viewer group.
+export const gamesApi = {
+  getRegistry: () => api.get<GamesRegistry>('/api/v1/games'),
+  getGame: (slug: string) => api.get<GameSummary>(`/api/v1/games/${slug}`),
 }
 
 export const messageApi = {

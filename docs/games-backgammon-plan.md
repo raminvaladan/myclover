@@ -4,15 +4,19 @@ Open a **Games** section on MY CLOVER: skill games playable **free or for TRX st
 **Backgammon (تخته‌نرد)**; Chess comes as a follow-up initiative reusing all the infrastructure built
 here. Same brand promise as the lottery: **provably fair, transparent, verifiable** — dice via
 commit-reveal anchored to a TRON block hash, full move transcript, public verify page.
-Planned 2026-07-22; implementation starts in a fresh session (model: **Opus 4.8**) at **Phase 0**.
 
-**Workflow (strict):** phase-by-phase; at the end of EACH phase → update `.lotto_context.md` →
-commit → **wait for Ramin's approval before the next phase**. Do NOT push unasked. Ramin tests
+Planned 2026-07-22. **Implementation started 2026-07-25 at Phase 0** (model: **Opus 5** — the plan
+originally said Opus 4.8; Ramin moved it to 5 when it shipped).
+
+**Workflow (strict):** phase-by-phase; at the end of EACH phase → update `.lotto_context.md` +
+`README.md` → commit → push → **wait for Ramin's approval before the next phase**. Ramin tests
 himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
 ---
 
-## Locked design decisions (Ramin, 2026-07-22)
+## Locked design decisions
+
+### Product (Ramin, 2026-07-22)
 
 - **Backgammon first, to completion; Chess after** (separate initiative later — engine + UI only,
   everything else here is reusable: registry, hub, escrow, verify, admin).
@@ -33,56 +37,100 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
   (gammon/backgammon recorded in the result but do not multiply the payout), PvP only (no AI),
   no tournaments, no spectator mode.
 
+### Craft (Ramin, 2026-07-25) — why the phase order changed
+
+> «این یه بازیه، باید گرافیک و زیباییش خیره‌کننده باشه و هیجان‌انگیز… یه شاهکار می‌خوام تحویل بگیرم.»
+
+- **Visual quality is a constraint, not a final phase.** The original plan built a "solid but plain"
+  board in the realtime phase and skinned it eight phases later. That is backwards for a *game*: the
+  board is the product, and retrofitting motion onto a UI built without it produces exactly the
+  stiff, cheap feel we are trying to avoid. So the design system now lands **before** the first
+  playable build — Phase 2 — and every later phase renders on the real board.
+- **New dependencies are pre-approved** where they raise the ceiling. Chosen in Phase 2 with a
+  written justification each (candidates: a spring-physics motion library for checker drag/settle
+  and dice tumble; a small Web-Audio layer for the felt/click/dice sound set). Bundle cost is
+  budgeted per addition; nothing gets installed "because it's popular".
+- **Art assets** (board felt, wood grain, cover/OG imagery, the `/games` hero) may be produced with
+  the local generator at `C:\Ramin\Create_image` (gpt-image-2). Board geometry itself stays vector —
+  generated raster art is for texture and marketing, never for the play surface.
+- **Security is deliberately later**: the money path is hardened in Phases 5–6 and reviewed as its
+  own pass before launch, per Ramin. That does NOT license sloppy foundations — Phase 0 still ships
+  the grant/RLS discipline below, because a schema is the one thing you cannot cheaply re-do later.
+
 ---
 
-## 9-phase plan & status
+## 10-phase plan & status
+
+Renumbered 2026-07-25 (the old plan had 9 phases and put all polish last; zero code existed, so
+renumbering cost nothing). The design phase is the insertion; everything else kept its content.
 
 | # | Phase | Status | Commit |
 |---|-------|--------|--------|
-| 0 | Foundations: schema, game registry, visibility framework | ☐ not started | — |
-| 1 | Backgammon rules engine (pure C#) + exhaustive tests | ☐ | — |
-| 2 | Realtime: SignalR hub, matchmaking, clocks, free play | ☐ | — |
-| 3 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
-| 4 | Betting: escrow, settlement, rake (money path) | ☐ | — |
-| 5 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
-| 6 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
-| 7 | Public pages + SEO + guest visibility | ☐ | — |
-| 8 | Premium dashboard UX, i18n 22, tour step, launch checklist | ☐ | — |
+| 0 | Foundations: schema, game registry, visibility framework | ✅ **done** 2026-07-25 | `de78e63` |
+| 1 | Backgammon rules engine (pure C#) + exhaustive tests | ☐ not started | — |
+| 2 | **Table design system**: board art, checkers, dice, motion, sound | ☐ | — |
+| 3 | Realtime: SignalR hub, matchmaking, clocks, free play on the real board | ☐ | — |
+| 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
+| 5 | Betting: escrow, settlement, rake (money path) | ☐ | — |
+| 6 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
+| 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
+| 8 | Public pages + SEO + guest visibility | ☐ | — |
+| 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
 
 ---
 
-## Phase 0 — Foundations: schema + game registry + visibility framework
+## Phase 0 — Foundations: schema + game registry + visibility framework ✅
 
 Goal: all persistent shapes exist, section is dark (hidden), API skeleton serves the registry
 respecting visibility. No gameplay yet.
 
-**Tables (new, all RLS on):**
-- `games` — registry: `slug` (`backgammon`), `name_i18n`/`description_i18n` (locale→text maps like
-  `support_categories`), `status` (`hidden` | `coming_soon` | `free_only` | `live`), `min_stake_sun`,
-  `max_stake_sun`, `rake_bps`, `hidden_for_groups` (jsonb array of `guest|authenticated|creator`),
-  `sort_order`. Writes service_role only; public read only of rows visible to the caller's group.
-- `game_matches` — `game_id`, `player_a`, `player_b`, `status`
-  (`open_challenge` | `matched` | `staking` | `in_progress` | `finished` | `voided` | `adjudicating`),
-  `stake_sun` (0 = free play), `network`, `winner`, `result_kind` (`normal` | `gammon` | `backgammon`
-  | `timeout` | `resign` | `forfeit_abandon` | `void`), `state` (jsonb, canonical engine state),
-  `clock` (jsonb), seeds/commit columns (Phase 3), settlement columns (Phase 4), timestamps.
-  Players read their own matches; lobby rows (`open_challenge`) readable by authenticated.
-- `game_moves` — append-only: `match_id`, `ply`, `player`, `move` (jsonb), `dice`, `server_ts`,
-  `state_hash_after`. THE dispute/replay/verify source of truth. Service_role writes; players read own.
-- `platform_settings` key `games_settings` — section master switch + defaults.
+**Shipped:**
 
-**Rules that MUST be followed (from prior audits — non-negotiable):**
-- RLS scopes ROWS not COLUMNS: pair every row policy with explicit **column** grants; no blanket
-  `GRANT ALL`. Statuses live in CHECK constraints that settlement code treats as open sets (the
-  "lost lotteries" stale-enum lesson).
-- New `public` functions: `REVOKE EXECUTE FROM anon, authenticated` (Supabase auto-grant gotcha),
-  then run `get_advisors` and keep it clean. Target ACL `postgres | service_role`.
-- Money-adjacent columns (`stake_sun`, `winner`, settlement fields) are NEVER client-writable.
+- **Migration `20260725120000_games_p0_registry_and_match_schema.sql`** — applied to the self-hosted
+  DB (`/opt/supabase` on the OVH box), tracked in git for parity.
+  - `games` — registry: `slug` (`backgammon`), `name_i18n`/`description_i18n` (locale→text maps like
+    `support_categories`, seeded in all 22 shipped locales), `status`
+    (`hidden` | `coming_soon` | `free_only` | `live`), `hidden_for_groups` (jsonb array of
+    `guest|authenticated|creator`), `min_stake_sun`, `max_stake_sun`, `rake_bps`, `sort_order`,
+    `icon`, `cover_image_url`, `meta`.
+  - `game_matches` — `game_id`, `player_a`, `player_b`, `status`
+    (`open_challenge` | `matched` | `staking` | `in_progress` | `finished` | `adjudicating` |
+    `voided` | `cancelled`), `stake_sun` (0 = free play), `network`, `winner`, `result_kind`
+    (`normal` | `gammon` | `backgammon` | `timeout` | `resign` | `forfeit_abandon` | `void`),
+    `state` (jsonb, canonical engine state), `clock` (jsonb), `settings` (jsonb — rake/clock knobs
+    snapshotted at creation), `ply_count`, timestamps. Seed/commit columns arrive in Phase 4,
+    settlement columns in Phase 5.
+  - `game_moves` — append-only: `match_id`, `ply`, `side`, `kind`, `dice`, `move`,
+    `state_hash_after`, `server_ts`. THE dispute/replay/verify source of truth.
+  - `platform_settings` key `games_settings` — section master switch + clock/rake/cap defaults.
+- **`GamesController`** — `GET /api/v1/games` and `GET /api/v1/games/{slug}`, visibility-filtered
+  server-side, `[AllowAnonymous]` so guests get the same filtered registry.
+- **`webapp/lib/games/registry.ts`** — shared types + the visibility predicate mirrored from the
+  backend, plus the i18n-map resolver.
+- **Admin capability keys** — new `games` section in `webapp/lib/admin/capabilities.ts`:
+  `games.view`, `games.manage`, `games.moderate`, `games.adjudicate` (the last defaults to the
+  `approval` state; it decides money).
 
-**Backend:** `GamesController` skeleton — `GET /api/games` (visibility-filtered), DTOs, feature flag.
-Dapper note: map timestamps as `DateTime`, never `DateTimeOffset`, in positional records (3× trap).
+**Rules that MUST be followed (from prior audits — non-negotiable) and how Phase 0 satisfies them:**
 
-**Deliverable:** migration applied, advisors clean, API returns the hidden registry to admin only.
+- **RLS scopes ROWS, not COLUMNS.** Every browser SELECT grant here is *column-scoped*, so a column
+  added by a later migration is **deny-by-default** until someone grants it explicitly. That is not
+  bookkeeping: Phase 4 adds `server_seed` to `game_matches`, and a blanket table grant would have
+  published the dice secret to every logged-in browser the moment the column existed.
+- **The browser holds ZERO write grants** on all three tables — no INSERT/UPDATE/DELETE to `anon` or
+  `authenticated`. Money-adjacent columns (`stake_sun`, `winner`, settlement fields) are therefore
+  unreachable by construction, not merely by policy.
+- **Statuses live in CHECK constraints that code treats as OPEN sets** — read rules
+  (`status <> 'draft'`-style), never an allow-list that silently goes stale (the "lost lotteries"
+  lesson). The full terminal set is defined now so later phases do not have to alter the constraint.
+- **No new `public` functions were created**, so the Supabase auto-grant gotcha
+  (`REVOKE EXECUTE FROM anon, authenticated`) has nothing to bite; when a later phase adds one, it
+  must revoke and re-check advisors.
+- The transcript is **append-only in the database**: a trigger raises on UPDATE of `game_moves`, so
+  no future bug — or operator — can rewrite a disputed game's history.
+
+**Deliverable (met):** migration applied, ACLs verified by asking Postgres directly, API returns the
+hidden registry to admins and an empty list to everyone else.
 
 ## Phase 1 — Backgammon rules engine (pure C#, no I/O) + exhaustive tests
 
@@ -96,7 +144,7 @@ The money-critical core. A deterministic, side-effect-free engine:
 - End detection + `result_kind`: normal / gammon (loser borne off none) / backgammon (loser has a
   checker on the bar or in winner's home board).
 - **Canonical serialization** of state + moves (stable field order, invariant culture, no floats) —
-  this exact byte stream is hashed into the Phase 3 transcript, and `lib/backgammon-verify.ts` must
+  this exact byte stream is hashed into the Phase 4 transcript, and `lib/backgammon-verify.ts` must
   reproduce it byte-identically (same discipline as `ProvablyFairDraw.Canonical` ↔ `draw-verify.ts`;
   see docs on the draw-canonical lesson).
 - **Test suite (xUnit): 200+ cases** — every rule above, known tricky positions (single-die forced
@@ -106,7 +154,37 @@ The money-critical core. A deterministic, side-effect-free engine:
 
 **Deliverable:** green suite; engine package referenced by API + worker; zero UI.
 
-## Phase 2 — Realtime: SignalR GameHub + matchmaking + free play
+## Phase 2 — Table design system: board, checkers, dice, motion, sound
+
+The phase that decides whether this feels like a product or a prototype. Nothing here is gameplay
+logic — it is the rendering and motion layer the next six phases build on, driven by fixtures from
+the Phase 1 engine (no server needed).
+
+- **Art direction pass first, code second:** one written direction (palette against the existing
+  glass/green brand, felt + wood materials, lighting, checker profile, dice faces, typography for
+  clocks and scores), reviewed with Ramin before implementation. Generated texture/hero art via
+  `C:\Ramin\Create_image`.
+- **Renderer decision, justified in writing:** SVG + GPU-composited transforms is the default
+  (crisp at any DPI, themeable via CSS variables, cheap to make accessible, and the same asset
+  doubles as the marketing hero). WebGL is only chosen if the direction demands real 3D — it costs
+  accessibility and bundle size, and the board is a 2D surface.
+- **Motion language:** checker pick-up/drag/snap with spring physics, dice tumble-and-settle,
+  hit → bar arc, bear-off flourish, turn hand-off, clock urgency. Every animation gets a duration
+  and easing in one shared spec so the whole table moves like one object.
+  `prefers-reduced-motion` is honoured everywhere with a still-legible fallback.
+- **Sound set:** checker click on felt, dice rattle, hit, bear-off, low-clock tick. Off by default
+  until the user opts in, persisted, mobile-unlock handled.
+- **Dependencies:** decided here with a per-library justification and bundle cost. Ramin has
+  pre-approved installing what the quality bar needs.
+- **Responsive + touch from day one:** mobile portrait, mobile landscape, tablet, desktop; 44px
+  minimum touch targets; the board never scrolls the page while dragging.
+- **Storybook-style harness route** (dev-only) that renders the board from engine fixtures — the
+  positions from Phase 1's tricky-case list — so the visuals can be reviewed without a live match.
+
+**Deliverable:** the board renders any legal position beautifully, animates every move type, works
+on a phone, and is reviewed by Ramin from a real deployed URL before Phase 3 starts.
+
+## Phase 3 — Realtime: SignalR GameHub + matchmaking + free play
 
 - **GameHub** (WebSocket, ASP.NET SignalR): `JoinMatch`, `Roll`, `Move`, `Resign`, `OfferRematch`,
   server → client: state snapshots, opponent presence, clock sync. Every mutation re-validated
@@ -118,19 +196,19 @@ The money-critical core. A deterministic, side-effect-free engine:
   needs nothing. Never assume from notes.
 - **Matchmaking:** quick-match queue (stake-band + free), direct challenge (existing follows/messaging),
   open-challenges list. Challenge accept → `matched`.
-- **Server clocks:** per-move timer + reserve bank (e.g. 20s/move + 2min reserve; knobs in
-  `games_settings`). Clock authoritative server-side, ticked on server timestamps only.
+- **Server clocks:** per-move timer + reserve bank (defaults in `games_settings`: 20s/move + 120s
+  reserve). Clock authoritative server-side, ticked on server timestamps only.
 - **Reconnect v1:** on rejoin, full state + clock resync from server; TV-style "opponent reconnecting"
-  banner. (Full fairness policy is Phase 5; here just make resync correct.)
-- **Free play E2E** at `(dashboard)/games/backgammon` (auth-only): functional SVG board — click/drag
-  moves, legal-target highlights, dice display, clocks, resign. Solid but plain; premium skin is Phase 8.
+  banner. (Full fairness policy is Phase 6; here just make resync correct.)
+- **Free play E2E** at `(dashboard)/games/backgammon` (auth-only), rendered on the **Phase 2 board** —
+  this is the first time a human plays a real game, and it should already look finished.
 - Webapp gotchas: prod build serves `:3001` (`next build` required to see changes); no
   `next/font/google` (Fontsource only); if `next build` errors in `.next/dev/types/*` → delete the
   whole `.next` and rebuild.
 
 **Deliverable:** two accounts can play a full free game live, with clocks, on the prod build.
 
-## Phase 3 — Provably-fair dice: commit-reveal + TRON anchor + public verify
+## Phase 4 — Provably-fair dice: commit-reveal + TRON anchor + public verify
 
 Mirrors the lottery's provable fairness so "no cheating" is *checkable*, not a promise:
 
@@ -140,15 +218,18 @@ Mirrors the lottery's provable fairness so "no cheating" is *checkable*, not a p
 - Each roll `i`: `HMAC-SHA256(server_seed, matchId|blockHash|seedA|seedB|i)` → two dice via unbiased
   rejection sampling (no modulo bias). Roll index increments per turn; all inputs land in `game_moves`.
 - At match end (or void): `server_seed` revealed; transcript complete.
+  ⚠️ `server_seed` is a **new column with no browser grant** — Phase 0's column-scoped SELECT keeps
+  it invisible by default. Do not "fix" that by granting the table.
 - **Public verify page `/verify/game/:id`** + **`lib/backgammon-verify.ts`**: recomputes the commit,
   every roll, and replays every move through a TS port of the engine's legality check on the
   canonical stream — byte-identical to C# (fixtures cross-tested in CI from Phase 1).
-- Verify page is public + SEO-indexable (it's marketing: "click, verify, trust").
+- Verify page is public + SEO-indexable (it's marketing: "click, verify, trust") and renders the
+  Phase 2 board in replay mode.
 
 **Deliverable:** finished matches independently verifiable in the browser; commit shown in-game
 before the first roll.
 
-## Phase 4 — Betting: escrow + settlement + rake (money path)
+## Phase 5 — Betting: escrow + settlement + rake (money path)
 
 The rules of engagement for ALL of this phase: atomic SQL with row locks, idempotent settlement,
 and verification with the live-DB probe techniques (rolled-back `DO` probes; REAL 2-connection race
@@ -173,7 +254,7 @@ via psql — a single-connection test passes even with `FOR UPDATE` removed; mut
 **Deliverable:** staked matches settle correctly under the 2-conn race probe; ledger invariant
 dashboard green; advisors clean.
 
-## Phase 5 — Fair play: disconnects, abandonment, disputes, recovery
+## Phase 6 — Fair play: disconnects, abandonment, disputes, recovery
 
 Ramin's fairness requirement, made mechanical:
 
@@ -195,7 +276,7 @@ Ramin's fairness requirement, made mechanical:
 **Deliverable:** pull-the-cable tests behave exactly as written above; recovery sweep proven by
 killing the api mid-match (on the box, not just locally).
 
-## Phase 6 — Admin suite: `/admin/games`
+## Phase 7 — Admin suite: `/admin/games`
 
 Full management tools (Ramin's requirement — everything operable without SQL):
 
@@ -203,23 +284,24 @@ Full management tools (Ramin's requirement — everything operable without SQL):
   checkboxes, min/max stake, rake bps, sort; section master switch. Changes audit-logged.
 - **Live ops:** active-matches monitor (players, stake, clock, connection state, realtime), match
   inspector (read-only board + transcript), force-void (refund both) behind the approval gate.
-- **Adjudication:** Phase 5 queue UI — replay viewer, verdict buttons (approval-gated).
+- **Adjudication:** Phase 6 queue UI — replay viewer, verdict buttons (approval-gated).
 - **Finance:** escrow ledger, per-match invariant check (`locks = payout+rake+refund`), rake revenue
   totals/series, daily settlement audit.
 - **Metrics:** matches/day, unique players, free↔staked ratio, avg stake, disconnect/forfeit rates,
   abuse-score list.
-- **RBAC:** new capability keys `games.manage` (registry), `games.moderate` (live ops),
-  `games.adjudicate` (money → default `approval` state). Owner full as usual.
+- **RBAC:** capability keys shipped in Phase 0 — `games.view`, `games.manage` (registry),
+  `games.moderate` (live ops), `games.adjudicate` (money → default `approval` state). Owner full.
 
 **Deliverable:** every knob above works from the panel; money actions produce approval requests.
 
-## Phase 7 — Public pages + SEO + guest visibility
+## Phase 8 — Public pages + SEO + guest visibility
 
 Guests see it, Google indexes it, playing requires signup:
 
 - **Public routes** (marketing route group): `/games` hub + `/games/backgammon` landing — what it is,
-  how provably-fair dice work (link a real `/verify/game/:id`), rules primer, screenshots, FAQ,
-  stake ranges, register CTA. Read-only lobby teaser (counts + anonymized open challenges).
+  how provably-fair dice work (link a real `/verify/game/:id`), rules primer, the Phase 2 board as
+  the hero, FAQ, stake ranges, register CTA. Read-only lobby teaser (counts + anonymized open
+  challenges).
 - **The two Next traps for new public pages (both have bitten before — do NOT skip):**
   1. **No idle-async `page.tsx`** — an `await`/DB fetch in a server page body = blank 200 via the
      async root layout; fetches go in a `<Suspense>` child.
@@ -235,18 +317,12 @@ Guests see it, Google indexes it, playing requires signup:
 **Deliverable:** public pages live per visibility flags, sitemap/hreflang/JSON-LD validated,
 Lighthouse SEO green.
 
-## Phase 8 — Premium dashboard UX + i18n 22 + tour + launch
+## Phase 9 — Lobby & history polish, i18n 22, tour, launch
 
-The "user enjoys it" phase:
-
-- **Board skin:** glass design language matching Live Glass Draw — SVG board with depth, checker
-  drag physics + snap animation, dice-roll animation showing the fairness commit, hit/bear-off
-  effects, sound set (toggle, persisted), reduced-motion respect, mobile-first touch targets,
-  landscape layout, dark/light.
 - **Around the game:** match lobby polish, match history + replay viewer in profile, per-user stats
   (games, win rate, TRX won), rematch flow, share-a-challenge link.
 - **i18n:** all game UI + public pages through the 22-locale pipeline (`i18n:check` gate); inline
-  en/fa is acceptable during Phases 2–7 only.
+  en/fa is acceptable during Phases 2–8 only.
 - **Tour:** add the Games section step to the Clover Guide menu tour (desktop `data-tour` +
   mobile `data-mtour`).
 - **Launch checklist:** advisors clean; deploy via the runbook (git archive → OVH, pm2, worker env
@@ -268,9 +344,12 @@ The "user enjoys it" phase:
 
 ## Standing constraints for the implementing session
 
-- Model: **Opus 4.8**, fresh session, start at Phase 0, strictly phase-by-phase with Ramin's
-  approval between phases. Commit at each phase end (no push unasked).
+- Model: **Opus 5**, strictly phase-by-phase with Ramin's approval between phases. Commit **and
+  push** at each phase end; deploy when the phase produces something worth having on the box.
 - Ramin tests ONLY once deployed; verify your own work yourself (build green, probes, suite).
 - Money-path claims require live-DB probe proof, not reasoning.
 - Any workflow run spawning >5 subagents → ask Ramin first.
+- The DB is **self-hosted** now (`/opt/supabase` on the OVH box) — migrations are applied there via
+  `docker exec supabase-db psql -U postgres`, NOT through the Supabase cloud MCP (that project is
+  rollback-only). Track every migration in `supabase/migrations/` for parity.
 - Box has no `.git`; ship via `git archive` per the deploy runbook. `.NET` builds `-c Debug` on the box.

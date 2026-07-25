@@ -276,6 +276,19 @@ own format, since one chain's rule says nothing about another's.
   payload can never be replayed.
 - **Audit log** — append‑only record of every administrative action
 
+### Games — in development, not yet playable
+
+A second surface is being built alongside the lottery: skill games playable free or for native‑TRX
+stakes, starting with **backgammon**. It follows the same promise as the draw — dice from a
+commit‑reveal seed anchored to a TRON block, a full move transcript, and a public page where anyone
+can re‑check a finished match.
+
+**Nothing here is playable yet.** What exists today is the foundation: the registry, match and
+transcript tables, and a visibility framework that lets an admin hide the whole section — or one
+game — from guests, ordinary members or creators independently. The section ships with its master
+switch off, so it is invisible in production until it is finished. Progress and the phase plan live
+in [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md).
+
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
 
@@ -519,7 +532,8 @@ show it.
 ## Database
 
 The schema is managed through versioned SQL migrations in `supabase/migrations/`, applied to the
-remote project. **Row‑Level Security is enabled on every table.** Core groups:
+self‑hosted Postgres that backs production. **Row‑Level Security is enabled on every table.**
+Core groups:
 
 | Area | Tables |
 |---|---|
@@ -529,6 +543,7 @@ remote project. **Row‑Level Security is enabled on every table.** Core groups:
 | Draw | `lottery_draw_entries`, `lottery_draw_transcript`, `lottery_draw_events` |
 | Creators | `creator_plans`, `creator_applications`, `creator_invitations`, `creator_subscriptions`, `creator_lottery_grants` |
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
+| Games | `games`, `game_matches`, `game_moves` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
@@ -575,8 +590,9 @@ denies all client access, and the API, admin panel and wallet service read them 
 ## Project status
 
 **Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
-and the Go wallet service behind Cloudflare on a dedicated host. The native mobile app is in
-progress.
+the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
+host. The native mobile app is in progress, and so is the **Games** section (backgammon first) —
+its foundations are in the database but the section is switched off and nothing is playable yet.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

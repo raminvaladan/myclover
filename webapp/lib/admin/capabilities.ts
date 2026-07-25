@@ -100,6 +100,21 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    key: 'games',
+    label: 'Games',
+    blurb: 'The Games section: registry, visibility, live matches and disputed results.',
+    viewCap: 'games.view',
+    capabilities: [
+      { key: 'games.view', label: 'View games', description: 'Browse the game registry, live matches and match history.', approvable: false },
+      { key: 'games.manage', label: 'Registry & visibility', description: 'Turn the section on or off, set each game’s status, per-group visibility, stake limits and rake.', approvable: true },
+      { key: 'games.moderate', label: 'Live ops', description: 'Inspect matches in progress and void a broken one (refunding both players).', approvable: true },
+      // Deciding who wins a disputed staked match moves real TRX between two accounts, and the loser
+      // is by definition someone who thinks they were robbed. It gets the same treatment as every
+      // other money verdict here: default it to `approval` when granting, never plain `allow`.
+      { key: 'games.adjudicate', label: 'Adjudicate disputes', description: 'Rule on disputed matches — award the pot to a player or void and refund. Moves real funds.', approvable: true },
+    ],
+  },
+  {
     key: 'broadcast',
     label: 'Broadcast',
     blurb: 'Platform-wide announcements.',

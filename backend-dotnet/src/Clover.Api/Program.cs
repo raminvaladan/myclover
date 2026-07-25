@@ -35,6 +35,8 @@ builder.Services.AddScoped<LotteryWriteService>();
 builder.Services.AddScoped<AdminAccessService>();
 builder.Services.AddScoped<AlertsService>();
 builder.Services.AddScoped<AdminFinanceService>();
+// Games section (Phase 0) — registry reads only; matches/money arrive in later phases.
+builder.Services.AddScoped<GamesService>();
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();
