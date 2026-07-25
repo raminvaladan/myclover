@@ -280,7 +280,7 @@ own format, since one chain's rule says nothing about another's.
   payload can never be replayed.
 - **Audit log** — append‑only record of every administrative action
 
-### Games — open for free play; staking is built and waiting on two admin actions
+### Games — live; free play works, staked play needs its escrow wallet generated
 
 A second surface alongside the lottery: skill games playable free or for native‑TRX stakes, starting
 with **backgammon**. It follows the same promise as the draw — dice from a commit‑reveal seed
@@ -288,8 +288,10 @@ anchored to a TRON block, a full move transcript, and a public page where anyone
 finished match.
 
 **Any signed‑in member can play a full game against another person right now** — live, with clocks
-and provably‑fair dice. Staked play is written, tested and settled end to end, but stays closed until
-an admin sets the game *live* and generates the escrow wallet. What exists today:
+and provably‑fair dice. The game's status is set to *live*, so the lobby also offers TRX stakes;
+**one admin step is still outstanding for those to work** — the `games_escrow` wallet has not been
+generated on the current network, and a staked match refuses to start without one rather than
+dealing a board it could not settle. Free play is unaffected. What exists today:
 
 - the registry, match and transcript tables, and a visibility framework that lets an admin hide the
   whole section — or one game — from guests, ordinary members or creators independently;
@@ -702,11 +704,12 @@ denies all client access, and the API, admin panel and wallet service read them 
 
 **Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
-host. The native mobile app is in progress. The **Games** section (backgammon first) is **open for
-free play**: an admin turned on the section master switch and set the game to *free play only*, so
-any signed‑in member can sit down at a table, and the public pages, the sitemap and the AI‑crawler
-guide list it. **Staking is not on** — it needs the game's status set to *live* and a `games_escrow`
-wallet generated, both admin actions — so every match today is free and no coin moves.
+host. The native mobile app is in progress. The **Games** section (backgammon first) is **open**: the
+section master switch is on and backgammon's status is *live*, so any signed‑in member can sit down at
+a table and the public pages, the sitemap and the AI‑crawler guide all list it. ⚠️ **One admin step is
+outstanding:** no `games_escrow` wallet exists on the live network, so while the lobby offers TRX
+stakes, a staked match refuses to start until one is generated. Free play is unaffected, and nothing
+can move money in the meantime — the refusal is fail‑closed by design.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

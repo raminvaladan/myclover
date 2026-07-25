@@ -22,15 +22,25 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
 > **22 languages**.
 >
 > 🟢 **THE SECTION IS NO LONGER DARK.** Ramin opened it himself: `games_settings.enabled = true` **and**
-> `games.status = 'free_only'`. So today **every signed-in member can play free backgammon**, and the
-> public pages, sitemap, `llms.txt` and `/browse` link are all live. Live data: 1 finished match,
-> 3 recorded plies, 0 ledger rows, mainnet.
+> `games.status = 'live'`. So today **every signed-in member can play backgammon**, and the public
+> pages, sitemap, `llms.txt` and `/browse` link are all live. Live data at the end of Phase 9:
+> 2 finished matches, 0 ledger rows, mainnet, 0 alerts.
+>
+> 🚨 **ONE THING IS HALF-OPEN AND IT IS THE MONEY.** `status = 'live'` means the registry reports
+> `staking: true`, so the lobby offers stake buttons of 10–1000 TRX — but **there is no active
+> `games_escrow` wallet on `tron_mainnet`** (`platform_wallets` holds only `platform_fee` and `pro`).
+> A staked match therefore **refuses to start** and raises a crit alert. That is the designed
+> fail-closed behaviour and no coin can move, but the path is visibly broken for anyone who picks a
+> stake. Verified 2026-07-26: `active games_escrow on current network = 0`, and no alert has fired yet
+> because nobody has tried.
 >
 > ⏭️ **What is left is not code:**
 >
-> 1. **Staking needs two admin actions** — generate the `games_escrow` wallet (Finance → Wallets; the
->    one step with no button in the games panel) and set the game's status to *live* on `/admin/games`.
->    Until both, every match is free and no coin moves.
+> 1. **Generate the `games_escrow` wallet** — Finance → Wallets, or
+>    `POST /api/v1/admin/finance/wallets/generate {"role":"games_escrow"}`. This is the one step with no
+>    button in the games panel, and with the status already `live` it is now **urgent** rather than
+>    merely pending. (Alternatively set the status back to `free_only` until the wallet exists — that
+>    closes the stake buttons and leaves free play running.)
 > 2. **Ramin's own E2E, on the deployed box** — by standing policy that happens after a deploy and only
 >    by him. Never per-phase.
 > 3. ⏸️ **IndexNow has still not been pinged.** Phase 8 deliberately held it back while the URLs 404'd.
@@ -47,13 +57,14 @@ and one is "which kinds of visitor may see it".
 | # | Switch | Where it lives | Today | What it controls |
 |---|--------|----------------|-------|------------------|
 | 1 | **Section master** | `platform_settings.games_settings → enabled` | **`true`** 🟢 (Ramin, 2026-07-25 18:45 UTC) | Off ⇒ the whole Games section does not exist for anyone but an admin, whatever the other two say. |
-| 2 | **Per-game status** | `games.status` for `slug='backgammon'` | **`free_only`** 🟢 (Ramin, by 2026-07-26) | `hidden` = invisible · `coming_soon` = visible teaser, not playable · `free_only` = playable, stake 0 · `live` = free **and** staked. |
+| 2 | **Per-game status** | `games.status` for `slug='backgammon'` | **`live`** 🟢 (Ramin, by 2026-07-26) — ⚠️ but see the escrow warning above | `hidden` = invisible · `coming_soon` = visible teaser, not playable · `free_only` = playable, stake 0 · `live` = free **and** staked. |
 | 3 | **Per-group visibility** | `games.hidden_for_groups` | `[]` 🟢 | A jsonb array of `guest` / `authenticated` / `creator`. Anyone in a listed group does not see the game at all. Empty = everyone. **Already correct.** |
 
-**Right now (0 of 3 closed): the section is OPEN for free play.** All three switches are green, so any
+**Right now (0 of 3 closed): the section is fully OPEN.** All three switches are green, so any
 signed-in member can play at `/play/backgammon`, guests see the public pages, and the sitemap,
-`llms.txt` and `/browse` all list it. The one thing still closed is **staking**, and it is closed by
-`status = 'free_only'` rather than by anything hidden — see *Turning STAKING on* below.
+`llms.txt` and `/browse` all list it. ⚠️ Because switch 2 is `live` rather than `free_only`, the
+lobby also offers stakes — and the **escrow wallet that staking needs does not exist yet**, so those
+buttons lead to a refusal. See *Turning STAKING on* below; step 1 is the missing one.
 
 ### To open it for free play by everyone
 
@@ -111,11 +122,13 @@ removes all of them too.
 
 1. **All ten phases (0–9) are built, committed, pushed and deployed to production.** Nothing is
    uncommitted and nothing is unpushed.
-2. 🟢 **The section is OPEN for free play** — Ramin set `games_settings.enabled = true` and
-   `games.status = 'free_only'` himself. Any signed-in member can play; guests see `/games`.
-3. ⏭️ **What is left is not code.** Staking needs two admin actions (generate the `games_escrow`
-   wallet, then set the status to *live*); Ramin's own E2E happens on the box after a deploy and only
-   by him; and IndexNow should now be pinged, which Phase 8 deliberately held back while the URLs 404'd.
+2. 🟢 **The section is OPEN** — Ramin set `games_settings.enabled = true` and `games.status = 'live'`
+   himself. Any signed-in member can play; guests see `/games`.
+3. 🚨 **Staking is switched on but has no escrow wallet.** `platform_wallets` has no `games_escrow` row
+   on `tron_mainnet`, so the lobby offers stakes that cannot start. Fail-closed, no money at risk, but
+   broken to a user — generate the wallet, or drop the status back to `free_only` until it exists.
+   Ramin's own E2E happens on the box after a deploy and only by him; and IndexNow should now be
+   pinged, which Phase 8 deliberately held back while the URLs 404'd.
 4. ⚠️ **If you have been asked to "do Phase 8 or 9": both are done and live.** Read the `✅ Shipped`
    section of the phase in question before writing anything.
 
