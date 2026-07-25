@@ -217,11 +217,11 @@ export default function PlayBackgammonClient() {
     if (myTurn && origins.has(BAR_POINT)) setSelected(BAR_POINT)
   }
 
-  const findGame = useCallback(async () => {
+  const findGame = useCallback(async (clientSeed?: string) => {
     setBusy(true)
     setError('')
     try {
-      const found = await matchApi.quick(SLUG)
+      const found = await matchApi.quick(SLUG, 0, clientSeed)
       if (!found) return
       receivedAt.current = Date.now()
       setElapsed(0)
@@ -343,27 +343,98 @@ export default function PlayBackgammonClient() {
           <div className="pl-hint">
             {hintFor(snapshot, myTurn, picked, canBearOff)}
           </div>
+
+          <Fairness snapshot={snapshot} />
         </aside>
       </div>
     </div>
   )
 }
 
+/**
+ * Where this match's dice come from, shown while it is being played.
+ *
+ * The commitment is displayed BEFORE the first roll, which is the whole mechanism: a hash published
+ * up front is a promise the platform cannot quietly change its mind about. The seed itself is
+ * deliberately absent until the game is over — the server does not send it, and if it did, either
+ * player could compute every roll still to come.
+ */
+function Fairness({ snapshot }: { snapshot: MatchSnapshot }) {
+  const f = snapshot.fairness
+  if (!f?.commit) return null
+  const done = snapshot.over || snapshot.status === 'finished'
+
+  return (
+    <div className="pl-fair">
+      <p className="pl-fair-head">🔒 Provably fair</p>
+      <p className="pl-fair-line">
+        Dice commitment
+        <code className="pl-fair-code">{f.commit.slice(0, 10)}…{f.commit.slice(-6)}</code>
+      </p>
+      {f.beaconBlockHash ? (
+        <p className="pl-fair-line">
+          Anchored to {f.beaconNetwork ?? 'TRON'} block <strong>{f.beaconBlockNumber}</strong>
+        </p>
+      ) : (
+        <p className="pl-fair-line">No chain anchor — the beacon was unreachable when this match started.</p>
+      )}
+      <p className="pl-fair-note">
+        {done
+          ? 'The seed is now published. Recompute every roll yourself:'
+          : 'The seed stays sealed until the match ends — then every roll can be recomputed from it.'}
+      </p>
+      {done && (
+        <Link className="pl-fair-link" href={`/verify/game/${snapshot.matchId}`} target="_blank" rel="noopener">
+          Verify this match ↗
+        </Link>
+      )}
+    </div>
+  )
+}
+
 /* ═══════════════════════ pieces ═══════════════════════ */
 
-function Lobby({ onFind, busy, error }: { onFind: () => void; busy: boolean; error: string }) {
+function Lobby({ onFind, busy, error }: { onFind: (seed?: string) => void; busy: boolean; error: string }) {
+  const [seed, setSeed] = useState('')
+  const [showSeed, setShowSeed] = useState(false)
+
   return (
     <div className="pl-lobby">
       <div className="pl-lobby-art" aria-hidden="true">🎲</div>
       <h1 className="pl-title">Backgammon</h1>
       <p className="pl-lobby-copy">
         A live game against another player. Free — no stake, no wallet. The clock, the dice and every
-        move are decided on the server, and the whole game is recorded move by move.
+        move are decided on the server, and the dice are <strong>provably fair</strong>: you get the
+        commitment before the first roll and can recompute every die yourself when the game ends.
       </p>
       {error && <p className="pl-error">{error}</p>}
-      <button className="pl-primary pl-lobby-cta" onClick={onFind} disabled={busy}>
+      <button className="pl-primary pl-lobby-cta" onClick={() => onFind(seed || undefined)} disabled={busy}>
         {busy ? 'Looking for an opponent…' : 'Find a game'}
       </button>
+
+      {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it should
+          be available; making everyone step past it before they can play would be theatre, since the
+          random one they get otherwise is equally unpredictable to us. */}
+      {showSeed ? (
+        <div className="pl-seed">
+          <label className="pl-seed-label" htmlFor="pl-seed-input">Your dice seed</label>
+          <input
+            id="pl-seed-input"
+            className="pl-seed-input"
+            value={seed}
+            maxLength={64}
+            placeholder="letters, digits, - or _ (4–64)"
+            onChange={(e) => setSeed(e.target.value)}
+          />
+          <p className="pl-lobby-note">
+            Mixed into every roll of this match. Leave it blank and a random one is used — the point is
+            only that these bytes are not ours to choose.
+          </p>
+        </div>
+      ) : (
+        <button className="pl-linkish" onClick={() => setShowSeed(true)}>Choose my own dice seed</button>
+      )}
+
       <p className="pl-lobby-note">
         If nobody is waiting, your challenge stays open until someone takes it.
       </p>

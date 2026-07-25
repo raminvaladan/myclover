@@ -8,10 +8,11 @@ namespace Clover.Api.Services;
 /// wrong and no chance of the two boards disagreeing about what happened. Which seat a viewer occupies
 /// is the single asymmetry, and it is a prop the client already takes.</para>
 ///
-/// <para>⚠️ <b>Phase 4 breaks that symmetry once</b> — <c>server_seed</c> exists but must stay hidden
-/// until the match ends. It does not belong on this record: the commit (its hash) does, and the seed
-/// itself only after <see cref="Over"/>. The same discipline as the column-scoped grant in the Phase 0
-/// migration, one layer up.</para>
+/// <para><b>Phase 4's secret is handled inside <see cref="FairnessView"/>, not by splitting this
+/// payload.</b> The commitment, both client seeds and the chain anchor are public from the first
+/// roll; the server seed appears only once the match is terminal. Keeping that rule in ONE place —
+/// where the seed is either present or absent — is why the two seats can still be served by one
+/// message.</para>
 /// </summary>
 public sealed record MatchSnapshot
 {
@@ -52,6 +53,9 @@ public sealed record MatchSnapshot
 
     public MatchClockView? Clock { get; init; }
 
+    /// <summary>The published dice commitment. Null on a match that has not been dealt yet.</summary>
+    public FairnessView? Fairness { get; init; }
+
     /// <summary>Which seats have a live socket. Filled in by the hub, which is the only thing that knows.</summary>
     public PresenceView Presence { get; init; } = new(false, false);
 
@@ -78,3 +82,27 @@ public sealed record MatchClockView(
     string ServerNow);
 
 public sealed record PresenceView(bool A, bool B);
+
+/// <summary>
+/// What a player is told about where their dice come from. Games Phase 4.
+///
+/// <para><b><see cref="ServerSeed"/> is the entire security boundary of this record.</b> Everything
+/// else here is published before the first roll — that is the point, it is a commitment. The seed is
+/// what turns those public values into the actual numbers, so while the match is running either
+/// player holding it could compute every roll to come. It is populated in exactly one place, gated on
+/// the match being terminal.</para>
+///
+/// <para><see cref="BeaconBlockHash"/> being null is not an error to hide: it means the chain was
+/// unreachable when play began and the match ran without that link. The UI says so plainly, and a
+/// staked match refuses to start in that state rather than quietly accepting the weaker guarantee.</para>
+/// </summary>
+public sealed record FairnessView(
+    int? Version,
+    string? Commit,
+    string? ClientSeedA,
+    string? ClientSeedB,
+    string? BeaconNetwork,
+    long? BeaconBlockNumber,
+    string? BeaconBlockHash,
+    int RollIndex,
+    string? ServerSeed);

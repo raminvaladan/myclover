@@ -29,7 +29,7 @@ namespace Clover.Api.Services;
 /// accepted, because the escrow that would make it safe is Phase 5. The stake path is not "not built
 /// yet" in the sense of missing UI — it is deliberately closed at the door.</para>
 /// </summary>
-public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
+public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<GameMatchService> log)
 {
     /// <summary>The only game with an engine today. Phase 7's admin panel and chess will generalise this.</summary>
     public const string BackgammonSlug = "backgammon";
@@ -50,12 +50,14 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
     /// the SAME challenge, not two creators taking none. Matchmaking happens a handful of times a
     /// minute at most, so serializing it costs nothing and removes the case entirely.</para>
     /// </summary>
-    public async Task<MatchSnapshot> QuickMatchAsync(string userId, string slug, long stakeSun, CancellationToken ct = default)
+    public async Task<MatchSnapshot> QuickMatchAsync(
+        string userId, string slug, long stakeSun, string? clientSeed = null, CancellationToken ct = default)
     {
         if (stakeSun != 0)
             throw new BadRequestException("Staked matches are not open yet — this game is free play only.");
 
         var uid = ParseUserId(userId);
+        var mySeed = NormalizeClientSeed(clientSeed);
         await using var conn = await db.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
@@ -82,10 +84,12 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
             return await SnapshotAsync(resumed!, ct);
         }
 
-        // Take the oldest waiting challenge from someone else at the same stake.
+        // Take the oldest waiting challenge from someone else at the same stake. The claimer's own
+        // dice seed lands in the same statement: seat B's contribution is set by seat B, and seat A's
+        // was set when they opened the challenge, so neither player's bytes are ever chosen for them.
         var claimed = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
             update public.game_matches m
-               set player_b = @uid, status = 'matched'
+               set player_b = @uid, status = 'matched', client_seed_b = @mySeed
              where m.id = (
                      select c.id from public.game_matches c
                       where c.game_id = @gameId
@@ -98,13 +102,13 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
                       for update skip locked
                    )
             returning m.id
-            """, new { gameId = game.Id, uid, stakeSun }, tx, cancellationToken: ct));
+            """, new { gameId = game.Id, uid, stakeSun, mySeed }, tx, cancellationToken: ct));
 
         var matchId = claimed ?? await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
-            insert into public.game_matches (game_id, player_a, stake_sun, status, settings)
-            values (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb)
+            insert into public.game_matches (game_id, player_a, stake_sun, status, settings, client_seed_a)
+            values (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb, @mySeed)
             returning id
-            """, new { gameId = game.Id, uid, stakeSun, settings = game.Settings.ToJson() }, tx, cancellationToken: ct));
+            """, new { gameId = game.Id, uid, stakeSun, mySeed, settings = game.Settings.ToJson() }, tx, cancellationToken: ct));
 
         var row = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
@@ -112,7 +116,110 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
         log.LogInformation("Games: {User} {Action} match {Match} ({Slug})",
             uid, claimed is null ? "opened" : "joined", matchId, slug);
 
-        return await SnapshotAsync(row!, ct);
+        // The commit is published the moment there are two players — deliberately outside the
+        // transaction above, because it makes an HTTP call to the chain and a network hop must never
+        // be holding a row lock. Idempotent, so a retry or a second caller is a no-op.
+        if (row!.Status == "matched" && row.ServerSeedCommit is null)
+            row = await EnsureFairnessAsync(matchId, row.Network, ct) ?? row;
+
+        return await SnapshotAsync(row, ct);
+    }
+
+    /* ═══════════════════════════ provable fairness ═══════════════════════════ */
+
+    /// <summary>
+    /// Publish the commitment and pick the anchor block. Games Phase 4.
+    ///
+    /// <para>Order matters and it is the whole scheme: the seed is generated and its hash stored
+    /// FIRST, and the block height chosen is one that has <b>not been produced</b>. A server that
+    /// could see the block before committing could generate seeds until it found one that wins;
+    /// committing to a future height removes that, because you cannot simulate a game that depends on
+    /// a hash nobody has mined.</para>
+    ///
+    /// <para>Idempotent on <c>server_seed is null</c>, under the row lock — so two callers racing (the
+    /// claimer's REST call and a hub join) cannot produce two commitments for one match.</para>
+    /// </summary>
+    private async Task<MatchRow?> EnsureFairnessAsync(Guid matchId, string? network, CancellationToken ct)
+    {
+        // Read the chain head BEFORE taking the lock. A null head (beacon unreachable) is not fatal:
+        // the match records that it has no anchor and the verify page says so, rather than the platform
+        // quietly claiming an anchor it does not have. Phase 5 refuses to START an unanchored staked
+        // match — see StartIfReadyAsync.
+        var head = await beacon.GetHeadNumberAsync(network, ct);
+
+        // +2 rather than +1: our reading of "head" is already a moment old, and a height that turns out
+        // to be the block being produced right now would shrink the unpredictability window to nothing.
+        long? target = head is { } h ? h + 2 : null;
+
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var row = await LoadAsync(conn, tx, matchId, ct);
+        if (row is null || row.ServerSeed is not null) { await tx.RollbackAsync(ct); return row; }
+
+        var seed = BackgammonFairness.NewSeedHex();
+        await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_matches
+               set fairness_version    = @version,
+                   server_seed         = @seed,
+                   server_seed_commit  = @commit,
+                   client_seed_a       = coalesce(client_seed_a, @fallbackA),
+                   client_seed_b       = coalesce(client_seed_b, @fallbackB),
+                   beacon_network      = @network,
+                   beacon_block_number = @target
+             where id = @matchId and server_seed is null
+            """, new
+        {
+            matchId,
+            version = BackgammonFairness.Version,
+            seed,
+            commit = BackgammonFairness.Commit(seed),
+            fallbackA = BackgammonFairness.NewClientSeedHex(),
+            fallbackB = BackgammonFairness.NewClientSeedHex(),
+            network,
+            target,
+        }, tx, cancellationToken: ct));
+
+        var after = await LoadAsync(conn, tx, matchId, ct);
+        await tx.CommitAsync(ct);
+
+        log.LogInformation("Games: match {Match} committed, anchor block {Block} on {Network}",
+            matchId, target?.ToString(CultureInfo.InvariantCulture) ?? "none", network);
+        return after;
+    }
+
+    /// <summary>
+    /// Fetch the anchor block's hash. Retries briefly because the height was chosen two blocks ahead:
+    /// TRON produces one every ~3s, so it is normally already there by the time both players have
+    /// loaded the board, and when it is not, a few seconds' wait at the start of a game is a far better
+    /// answer than starting without the anchor.
+    /// </summary>
+    private async Task<string?> ResolveAnchorAsync(string? network, long height, CancellationToken ct)
+    {
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var hash = await beacon.GetBlockHashAsync(network, height, ct);
+            if (!string.IsNullOrEmpty(hash)) return hash;
+            if (attempt < 3) await Task.Delay(TimeSpan.FromSeconds(1.5), ct);
+        }
+        log.LogWarning("Games: anchor block {Block} on {Network} never resolved", height, network);
+        return null;
+    }
+
+    /// <summary>
+    /// A client seed as the player supplied it, or a fresh one. Hex-ish and bounded rather than
+    /// free-form: it goes into a canonical string the browser verifier re-derives byte for byte, so
+    /// anything that could disagree about encoding, case or length is rejected at the door instead of
+    /// producing a match nobody can verify.
+    /// </summary>
+    private static string NormalizeClientSeed(string? supplied)
+    {
+        if (string.IsNullOrWhiteSpace(supplied)) return BackgammonFairness.NewClientSeedHex();
+
+        var seed = supplied.Trim().ToLowerInvariant();
+        if (seed.Length is < 4 or > 64 || !seed.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            throw new BadRequestException("A dice seed must be 4–64 characters of letters, digits, - or _.");
+        return seed;
     }
 
     /// <summary>Withdraw an open challenge nobody has taken. Anything further along is a game, not an offer.</summary>
@@ -162,6 +269,78 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
         return row is null ? null : await SnapshotAsync(row, ct);
     }
 
+    /// <summary>
+    /// Everything needed to re-check a finished match, for anyone — no account, no session. Games
+    /// Phase 4.
+    ///
+    /// <para>🚨 <b>The gate is the WHERE clause, not a conditional column.</b> This query simply does not
+    /// match a row that is still playable, so a match in progress is reported as absent rather than
+    /// returned with some fields blanked. One condition, in one place, deciding whether the seed exists
+    /// in the result at all — a projection that conditionally nulls a secret is a projection somebody
+    /// later edits without noticing what it was for.</para>
+    ///
+    /// <para>Built in Postgres and returned verbatim, like the rest of this API: the transcript reaches
+    /// the verifier as the database holds it, with nothing re-serialized on the way and therefore
+    /// nothing that can quietly differ from what was recorded.</para>
+    /// </summary>
+    public async Task<string> GetVerificationJsonAsync(Guid matchId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition("""
+            select json_build_object(
+              'matchId',    m.id,
+              'gameSlug',   g.slug,
+              'status',     m.status,
+              'resultKind', m.result_kind,
+              'winner',     case when m.winner is null then null
+                                 when m.winner = m.player_a then 'a' else 'b' end,
+              'stakeSun',   m.stake_sun,
+              'network',    m.network,
+              'startedAt',  m.started_at,
+              'finishedAt', m.finished_at,
+              'players', json_build_object(
+                'a', json_build_object('username', ua.username, 'displayName', ua.display_name, 'avatarUrl', ua.avatar_url),
+                'b', case when ub.id is null then null else
+                     json_build_object('username', ub.username, 'displayName', ub.display_name, 'avatarUrl', ub.avatar_url) end
+              ),
+              'fairness', json_build_object(
+                'version',           m.fairness_version,
+                'commit',            m.server_seed_commit,
+                'clientSeedA',       m.client_seed_a,
+                'clientSeedB',       m.client_seed_b,
+                'beaconNetwork',     m.beacon_network,
+                'beaconBlockNumber', m.beacon_block_number,
+                'beaconBlockHash',   m.beacon_block_hash,
+                'rollIndex',         m.roll_index,
+                'serverSeed',        m.server_seed
+              ),
+              'transcript', coalesce((
+                select json_agg(json_build_object(
+                  'ply',            p.ply,
+                  'side',           p.side,
+                  'kind',           p.kind,
+                  'dice',           p.dice,
+                  'move',           p.move,
+                  'stateHashAfter', p.state_hash_after,
+                  'serverTs',       p.server_ts
+                ) order by p.ply)
+                from public.game_moves p where p.match_id = m.id
+              ), '[]'::json)
+            )::text
+              from public.game_matches m
+              join public.games g on g.id = m.game_id
+              left join public.users ua on ua.id = m.player_a
+              left join public.users ub on ub.id = m.player_b
+             where m.id = @matchId
+               -- A match anyone could still be playing is NOT verifiable yet, and must not be, because
+               -- the seed is in this payload. Named as the live set rather than the terminal one so a
+               -- new terminal status cannot accidentally leave a finished match unverifiable forever.
+               and m.status not in ('open_challenge','matched','staking','in_progress')
+            """, new { matchId }, cancellationToken: ct));
+
+        return json ?? throw new NotFoundException("No verifiable match with that id.");
+    }
+
     /// <summary>The match this player is currently in for a game, or null. Drives "resume" on page load.</summary>
     public async Task<MatchSnapshot?> GetActiveAsync(string userId, string slug, CancellationToken ct = default)
     {
@@ -191,6 +370,35 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
     /// </summary>
     public async Task<MatchSnapshot?> StartIfReadyAsync(Guid matchId, CancellationToken ct = default)
     {
+        // Look before locking. Resolving the anchor is an HTTP call to a TRON node with a retry, and
+        // holding a row lock across a network hop would block the other player's every action for as
+        // long as the chain is slow.
+        MatchRow? peek;
+        await using (var peekConn = await db.OpenAsync(ct))
+            peek = await LoadAsync(peekConn, null, matchId, ct);
+
+        if (peek is null || peek.Status != "matched" || peek.PlayerB is null) return null;
+
+        // A match with no commitment cannot roll a verifiable die, so it must not start. Normally set
+        // by the claimer's own call; this is the retry for the case where that one failed.
+        if (peek.ServerSeed is null)
+        {
+            peek = await EnsureFairnessAsync(matchId, peek.Network, ct);
+            if (peek?.ServerSeed is null) return null;
+        }
+
+        var anchor = peek.BeaconBlockHash;
+        if (anchor is null && peek.BeaconBlockNumber is { } height)
+            anchor = await ResolveAnchorAsync(peek.BeaconNetwork ?? peek.Network, height, ct);
+
+        // Free play may proceed unanchored — the commit alone still binds the server to a seed it chose
+        // before either client seed was known, and the verify page states plainly that the chain link is
+        // missing. MONEY may not: with a stake on the table, "we could not reach the chain" is not a
+        // reason to fall back to a weaker guarantee. Dead code until Phase 5, and deliberately written
+        // now so the money path cannot inherit the lenient branch by default.
+        if (anchor is null && peek.StakeSun > 0)
+            throw new ConflictException("The fairness anchor is unavailable — a staked match will not start without it.");
+
         await using var conn = await db.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
@@ -212,36 +420,63 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
 
         await conn.ExecuteAsync(new CommandDefinition("""
             update public.game_matches
-               set status = 'in_progress', started_at = @now, state = @state::jsonb, clock = @clock::jsonb, ply_count = 1
+               set status = 'in_progress', started_at = @now, state = @state::jsonb, clock = @clock::jsonb,
+                   ply_count = 1, beacon_block_hash = @anchor
              where id = @matchId
-            """, new { matchId, now = now.UtcDateTime, state = state.ToJson(), clock = clock.ToJson() },
+            """, new { matchId, now = now.UtcDateTime, state = state.ToJson(), clock = clock.ToJson(), anchor },
             tx, cancellationToken: ct));
 
-        await WritePlyAsync(conn, tx, matchId, 0, "system", null, "system", null,
-            new { @event = "start", first = first.Token() }, state.Game.StateHash(), ct);
+        // Ply 0 carries the fairness header as well as who opens, so the transcript is self-describing:
+        // a verifier reading it from the top learns the commitment and the anchor before the first roll,
+        // in the same order the players did.
+        await WritePlyAsync(conn, tx, matchId, 0, "system", null, "system", null, new
+        {
+            @event = "start",
+            first = first.Token(),
+            fairnessVersion = row.FairnessVersion,
+            commit = row.ServerSeedCommit,
+            clientSeedA = row.ClientSeedA,
+            clientSeedB = row.ClientSeedB,
+            beaconNetwork = row.BeaconNetwork,
+            beaconBlock = row.BeaconBlockNumber,
+            beaconHash = anchor,
+        }, state.Game.StateHash(), ct);
 
         var after = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
-        log.LogInformation("Games: match {Match} started, {First} opens", matchId, first.Token());
+        log.LogInformation("Games: match {Match} started, {First} opens, anchor {Anchor}",
+            matchId, first.Token(), anchor ?? "none");
         return await SnapshotAsync(after!, ct);
     }
 
     /// <summary>
     /// Roll the dice for the side on roll.
     ///
-    /// <para>Phase 4 replaces the SOURCE of these two numbers with the commit-reveal derivation, not the
-    /// shape of this method: the roll is written to the transcript as its own ply, before the player has
-    /// chosen anything, which is what makes "the server did not re-roll until it liked the result"
-    /// checkable rather than promised.</para>
+    /// <para><b>The numbers are DERIVED, not drawn.</b> Since Phase 4 they are a function of the seed
+    /// the server committed to before either client seed was known, both players' seeds, a chain block
+    /// nobody had mined at commit time, and the roll's index — so "the server rolled again until it
+    /// liked the result" is not a thing that can be done quietly, it is a thing that fails a hash.</para>
+    ///
+    /// <para>The roll is written to the transcript as its own ply BEFORE the player has chosen
+    /// anything, carrying its index. That ordering is the point: a verifier can see the roll was fixed
+    /// at the moment it was published, independently of what was played with it.</para>
+    ///
+    /// <para>A match with no fairness inputs cannot roll at all. There is no CSPRNG fallback and there
+    /// must never be one — a fallback that produces unverifiable dice under load or after a partial
+    /// failure is exactly the shape of an excuse nobody could disprove.</para>
     /// </summary>
     public Task<MatchSnapshot> RollAsync(Guid matchId, string userId, CancellationToken ct = default)
         => MutateAsync(matchId, userId, static (ctx) =>
         {
             if (!ctx.State.CanRoll) throw new ConflictException("The dice are already rolled.");
+            if (ctx.Fairness is null)
+                throw new ConflictException("This match has no published dice commitment and cannot be played.");
 
-            var dice = new DiceRoll(RandomNumberGenerator.GetInt32(1, 7), RandomNumberGenerator.GetInt32(1, 7));
+            var index = ctx.RollIndex;
+            var dice = BackgammonFairness.Roll(ctx.Fairness, index);
             ctx.State = ctx.State.WithRoll(dice);
-            ctx.Plies.Add(new PendingPly("roll", dice, null, ctx.State.Game.StateHash()));
+            ctx.NextRollIndex = index + 1;
+            ctx.Plies.Add(new PendingPly("roll", dice, new { rollIndex = index }, ctx.State.Game.StateHash()));
 
             // A roll with nothing playable is a real, ordinary outcome — the turn passes. Committing it
             // here rather than making the player press something means they are never asked to
@@ -400,7 +635,7 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
 
         if (requireTurn && caller != state.Turn) throw new ConflictException("It is not your turn.");
 
-        var ctx = new TurnContext(state, clock, caller, now);
+        var ctx = new TurnContext(state, clock, caller, now, FairnessOf(row), row.RollIndex);
         mutate(ctx);
 
         var ply = row.PlyCount;
@@ -419,10 +654,16 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
         {
             await conn.ExecuteAsync(new CommandDefinition("""
                 update public.game_matches
-                   set state = @state::jsonb, clock = @clock::jsonb, ply_count = @ply
+                   set state = @state::jsonb, clock = @clock::jsonb, ply_count = @ply, roll_index = @rollIndex
                  where id = @matchId
-                """, new { matchId, state = ctx.State.ToJson(), clock = ctx.Clock.ToJson(), ply },
-                tx, cancellationToken: ct));
+                """, new
+            {
+                matchId,
+                state = ctx.State.ToJson(),
+                clock = ctx.Clock.ToJson(),
+                ply,
+                rollIndex = ctx.NextRollIndex,
+            }, tx, cancellationToken: ct));
         }
 
         var after = await LoadAsync(conn, tx, matchId, ct);
@@ -434,7 +675,9 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
     /// The mutable scratchpad one player action works on. It exists so the individual actions above read
     /// as the rule they implement instead of as five copies of the same load/validate/save.
     /// </summary>
-    private sealed class TurnContext(BackgammonMatchState state, MatchClock clock, Side mover, DateTimeOffset now)
+    private sealed class TurnContext(
+        BackgammonMatchState state, MatchClock clock, Side mover, DateTimeOffset now,
+        FairnessInputs? fairness, int rollIndex)
     {
         public BackgammonMatchState State { get; set; } = state;
         public MatchClock Clock { get; private set; } = clock;
@@ -442,6 +685,13 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
         public List<PendingPly> Plies { get; } = [];
         public Side? WinnerSide { get; private set; }
         public string? ResultKind { get; private set; }
+
+        /// <summary>The published inputs every roll derives from, or null on a match with no commitment.</summary>
+        public FairnessInputs? Fairness { get; } = fairness;
+        /// <summary>The index this turn's roll uses.</summary>
+        public int RollIndex { get; } = rollIndex;
+        /// <summary>What the counter becomes. Unchanged unless a roll actually happened.</summary>
+        public int NextRollIndex { get; set; } = rollIndex;
 
         /// <summary>
         /// Close the turn: run the accumulated moves through the engine as one play, record it, charge
@@ -522,18 +772,28 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
         // the registry row on every move of every match would make an admin toggling a game's visibility
         // queue behind live play.
         => await conn.QuerySingleOrDefaultAsync<MatchRow>(new CommandDefinition($"""
-            select m.id            as Id,
-                   m.status        as Status,
-                   m.player_a      as PlayerA,
-                   m.player_b      as PlayerB,
-                   m.stake_sun     as StakeSun,
-                   m.state::text   as State,
-                   m.clock::text   as Clock,
-                   m.settings::text as Settings,
-                   m.ply_count     as PlyCount,
-                   m.winner        as Winner,
-                   m.result_kind   as ResultKind,
-                   g.slug          as GameSlug
+            select m.id                  as Id,
+                   m.status              as Status,
+                   m.player_a            as PlayerA,
+                   m.player_b            as PlayerB,
+                   m.stake_sun           as StakeSun,
+                   m.network::text       as Network,
+                   m.state::text         as State,
+                   m.clock::text         as Clock,
+                   m.settings::text      as Settings,
+                   m.ply_count           as PlyCount,
+                   m.winner              as Winner,
+                   m.result_kind         as ResultKind,
+                   m.fairness_version    as FairnessVersion,
+                   m.server_seed         as ServerSeed,
+                   m.server_seed_commit  as ServerSeedCommit,
+                   m.client_seed_a       as ClientSeedA,
+                   m.client_seed_b       as ClientSeedB,
+                   m.beacon_network      as BeaconNetwork,
+                   m.beacon_block_number as BeaconBlockNumber,
+                   m.beacon_block_hash   as BeaconBlockHash,
+                   m.roll_index          as RollIndex,
+                   g.slug                as GameSlug
               from public.game_matches m
               join public.games g on g.id = m.game_id
              where m.id = @matchId
@@ -631,8 +891,36 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
             CanRoll = row.Status == "in_progress" && (state?.CanRoll ?? false),
             LegalMoves = [.. legal.Select(m => new MatchMoveDto(m.From, m.To, m.Die, m.Hit))],
             Clock = clock is null ? null : Project(clock, state?.Turn ?? Side.A, row.Status == "in_progress", now),
+            Fairness = ProjectFairness(row),
             Problem = problem,
         };
+    }
+
+    /// <summary>
+    /// 🚨 <b>The single gate on the dice secret.</b> Everything else in this projection is public from
+    /// the moment the match is dealt — it is a commitment, publishing it is the point. The server seed
+    /// is what turns those values into the actual rolls, so it is released only once the match has
+    /// reached a terminal state and there is nothing left to predict.
+    ///
+    /// <para>Stated as a rule about what is FINISHED rather than a list of statuses: adding a terminal
+    /// status later must not silently keep a completed match's seed sealed, and adding a live one must
+    /// not accidentally open it. The live set is small, closed, and named here.</para>
+    /// </summary>
+    private static FairnessView? ProjectFairness(MatchRow row)
+    {
+        if (row.ServerSeedCommit is null) return null;
+
+        var stillPlayable = row.Status is "open_challenge" or "matched" or "staking" or "in_progress";
+        return new FairnessView(
+            row.FairnessVersion,
+            row.ServerSeedCommit,
+            row.ClientSeedA,
+            row.ClientSeedB,
+            row.BeaconNetwork,
+            row.BeaconBlockNumber,
+            row.BeaconBlockHash,
+            row.RollIndex,
+            stillPlayable ? null : row.ServerSeed);
     }
 
     /// <summary>
@@ -708,6 +996,7 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
         public Guid PlayerA { get; init; }
         public Guid? PlayerB { get; init; }
         public long StakeSun { get; init; }
+        public string? Network { get; init; }
         public string? State { get; init; }
         public string? Clock { get; init; }
         public string? Settings { get; init; }
@@ -715,7 +1004,30 @@ public sealed class GameMatchService(Db db, ILogger<GameMatchService> log)
         public Guid? Winner { get; init; }
         public string? ResultKind { get; init; }
         public string GameSlug { get; init; } = "";
+
+        // Phase 4. ServerSeed is the one field on this row that must never reach a client while the
+        // match is running — see FairnessOf/SnapshotAsync for the single place it is allowed out.
+        public int? FairnessVersion { get; init; }
+        public string? ServerSeed { get; init; }
+        public string? ServerSeedCommit { get; init; }
+        public string? ClientSeedA { get; init; }
+        public string? ClientSeedB { get; init; }
+        public string? BeaconNetwork { get; init; }
+        public long? BeaconBlockNumber { get; init; }
+        public string? BeaconBlockHash { get; init; }
+        public int RollIndex { get; init; }
     }
+
+    /// <summary>
+    /// The roll derivation's inputs, or null when the match has no commitment. Null is what stops a
+    /// roll from happening at all — there is no fallback source of dice.
+    /// </summary>
+    private static FairnessInputs? FairnessOf(MatchRow row)
+        => row.ServerSeed is { Length: > 0 } seed
+        && row.ClientSeedA is { Length: > 0 } a
+        && row.ClientSeedB is { Length: > 0 } b
+            ? new FairnessInputs(row.Id.ToString(), seed, a, b, row.BeaconBlockHash)
+            : null;
 
     private sealed class GameRow
     {

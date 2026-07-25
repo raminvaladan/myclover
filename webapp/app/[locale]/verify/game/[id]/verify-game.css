@@ -1,0 +1,254 @@
+/*
+ * MY CLOVER — the public match verifier's chrome (Games Phase 4).
+ * Brand tokens for the page; the board inside keeps its own --bgm-* world (board.css).
+ */
+
+.vg-shell {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 40px 20px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.vg-title {
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.vg-h2 {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin: 0 0 10px;
+}
+
+.vg-muted {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.75;
+  margin: 6px 0 0;
+}
+
+.vg-tight { margin-top: 8px; }
+
+/* ── the verdict ──────────────────────────────────────────────────────────── */
+
+.vg-verdict {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+.vg-verdict.ok { border-color: var(--success); }
+.vg-verdict.bad { border-color: var(--error); }
+
+.vg-verdict-mark {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.vg-verdict.ok .vg-verdict-mark { background: var(--success); }
+.vg-verdict.bad .vg-verdict-mark { background: var(--error); }
+
+.vg-players {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.vg-won,
+.vg-chip {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+}
+
+.vg-won {
+  background: var(--success);
+  color: #fff;
+}
+
+/* ── checks ───────────────────────────────────────────────────────────────── */
+
+.vg-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vg-check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+/* A failed check is never just a red tick: the row is outlined too, so the one line that matters is
+   findable without reading every row. */
+.vg-check.fail { border-color: var(--error); }
+
+.vg-check-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff;
+  margin-top: 1px;
+  background: var(--text-secondary);
+}
+
+.vg-check.pass .vg-check-mark { background: var(--success); }
+.vg-check.fail .vg-check-mark { background: var(--error); }
+
+.vg-check-label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ── panels + hash fields ─────────────────────────────────────────────────── */
+
+.vg-panel {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+.vg-field {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.vg-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.vg-field-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+}
+
+/* Monospace and breakable: these are values a reader is meant to copy and re-hash, so they must be
+   selectable in full rather than elided into something that looks tidy and cannot be used. */
+.vg-field-value {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: break-all;
+  color: var(--text-primary);
+}
+
+.vg-copy,
+.vg-btn {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.vg-btn { min-height: 38px; }
+.vg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.vg-copy:hover:not(:disabled),
+.vg-btn:hover:not(:disabled) { filter: brightness(1.08); }
+
+/* ── replay ───────────────────────────────────────────────────────────────── */
+
+.vg-replay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.vg-replay-head .vg-h2 { margin: 0; }
+
+.vg-replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vg-step {
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  min-width: 62px;
+  text-align: center;
+}
+
+.vg-problem {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.vg-foot {
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.vg-shell code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  background: var(--bg-input);
+  padding: 1px 5px;
+  border-radius: 4px;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .vg-shell { padding: 24px 14px 56px; }
+  .vg-title { font-size: 21px; }
+}

@@ -1,6 +1,8 @@
 using Clover.Api.Auth;
 using Clover.Api.Games;
+using Clover.Api.Infrastructure;
 using Clover.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Clover.Api.Controllers;
@@ -30,7 +32,21 @@ public sealed class GameMatchesController(GameMatchService matches, HubTicketSto
     /// </summary>
     [HttpPost("quick")]
     public async Task<ActionResult<MatchSnapshot>> Quick([FromBody] QuickMatchRequest body, CancellationToken ct)
-        => Ok(await matches.QuickMatchAsync(User.RequireUserId(), body.Slug, body.StakeSun ?? 0, ct));
+        => Ok(await matches.QuickMatchAsync(User.RequireUserId(), body.Slug, body.StakeSun ?? 0, body.ClientSeed, ct));
+
+    /// <summary>
+    /// The public record of a finished match: the seeds, the chain anchor and every ply, for anyone —
+    /// no account, no session. This is the endpoint the verify page runs on, and it is deliberately the
+    /// only place the server seed is ever served.
+    ///
+    /// <para>404 while the match is still playable. Not "403", and not "200 with the seed removed":
+    /// the query does not match a live row at all, so there is no branch anywhere that could be edited
+    /// into returning a running match's seed.</para>
+    /// </summary>
+    [HttpGet("{id:guid}/verify")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Verify(Guid id, CancellationToken ct)
+        => RawJson.Ok(await matches.GetVerificationJsonAsync(id, ct));
 
     /// <summary>The match this player is in for a game, or 204. What a page load asks before anything else.</summary>
     [HttpGet("active")]
@@ -70,7 +86,11 @@ public sealed class GameMatchesController(GameMatchService matches, HubTicketSto
     }
 }
 
-/// <summary>`stakeSun` is accepted so the shape does not change in Phase 5; anything but 0 is refused today.</summary>
-public sealed record QuickMatchRequest(string Slug, long? StakeSun);
+/// <summary>
+/// `stakeSun` is accepted so the shape does not change in Phase 5; anything but 0 is refused today.
+/// `clientSeed` is this player's own contribution to the dice — optional, and a fresh random one is
+/// used when it is absent, so a player who does not care still gets bytes nobody chose for them.
+/// </summary>
+public sealed record QuickMatchRequest(string Slug, long? StakeSun, string? ClientSeed);
 
 public sealed record HubTicketResponse(string Ticket, int ExpiresIn);

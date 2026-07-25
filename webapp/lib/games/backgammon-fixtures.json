@@ -1,8 +1,8 @@
 {
   "engine": "backgammon",
   "canonicalVersion": 1,
-  "note": "Cross-language contract for the MY CLOVER backgammon engine. Produced by Clover.Core.Games.Backgammon (Phase 1). The Phase 4 TypeScript verifier must reproduce every string here byte for byte. Regenerate ONLY when the canonical format changes \u2014 that invalidates every transcript already recorded.",
-  "diceScript": "LCG: s = (s * 1103515245 \u002B 12345) \u0026 0x7fffffff, die = s % 6 \u002B 1, seed 20260725",
+  "note": "Cross-language contract for the MY CLOVER backgammon engine. Produced by Clover.Core.Games.Backgammon (Phase 1). The Phase 4 TypeScript verifier must reproduce every string here byte for byte. Regenerate ONLY when the canonical format changes — that invalidates every transcript already recorded.",
+  "diceScript": "LCG: s = (s * 1103515245 + 12345) & 0x7fffffff, die = s % 6 + 1, seed 20260725",
   "positions": [
     {
       "name": "opening",
@@ -1511,5 +1511,197 @@
     "result": "normal",
     "finalCanonical": "v1|pts=1:9|barA=0|barB=0|offA=6|offB=15|turn=b|ply=70|over=1|winner=b|result=normal",
     "finalStateHash": "58c8897995f4d30a3c022510f6d1763557f7d50873c798556f2850ccfc7707e9"
+  },
+  "fairness": {
+    "version": 1,
+    "note": "Games Phase 4 — the provably-fair dice derivation. Produced by Clover.Core.Games.Backgammon.BackgammonFairness; webapp/lib/games/backgammon-verify.ts must reproduce every value here byte for byte. `message0` is the exact HMAC message for roll 0 / counter 0 — the unanchored case shows that a missing block hash is an EMPTY field, never an omitted one, so the two implementations cannot disagree about how many separators there are.",
+    "cases": [
+      {
+        "name": "anchored",
+        "matchId": "9b7d5f2e-1a4c-4c8b-9e3f-0a5d6c7b8e91",
+        "serverSeed": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "clientSeedA": "alice-seed-01",
+        "clientSeedB": "bob-seed-02",
+        "beaconBlockHash": "0000000004d2f1a3b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1",
+        "commit": "a8ae6e6ee929abea3afcfc5258c8ccd6f85273e0d4626d26c7279f3250f77c8e",
+        "message0": "bgm-roll|v1|9b7d5f2e-1a4c-4c8b-9e3f-0a5d6c7b8e91|0000000004d2f1a3b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1|alice-seed-01|bob-seed-02|0|0",
+        "message0Sha256": "c181de08807f6d2476fb46ea17b89c6a1003a8ba3299e599435dbaedaaf104c7",
+        "rolls": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            1
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            3,
+            5
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            6,
+            1
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            5,
+            6
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            6,
+            5
+          ]
+        ]
+      },
+      {
+        "name": "unanchored",
+        "matchId": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+        "serverSeed": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+        "clientSeedA": "seed-a",
+        "clientSeedB": "seed-b",
+        "beaconBlockHash": null,
+        "commit": "7b9d07f2404b102b3c62fede026097c5ab81668f18414abd8ea560cecb008006",
+        "message0": "bgm-roll|v1|1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f||seed-a|seed-b|0|0",
+        "message0Sha256": "5eb20e4e8f99265e765d8fdab5d5bcf22ee2bc3698bd0ce2215f00fb5970798d",
+        "rolls": [
+          [
+            1,
+            5
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            6,
+            4
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            4
+          ]
+        ]
+      }
+    ]
   }
 }

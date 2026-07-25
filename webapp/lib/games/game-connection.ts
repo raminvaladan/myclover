@@ -50,8 +50,27 @@ export interface MatchSnapshot {
   /** What the side on roll may do next. Computed by the engine; the client only filters it. */
   legalMoves: MatchMove[]
   clock: MatchClockView | null
+  /** Where the dice come from. Null until the match is dealt. */
+  fairness: MatchFairness | null
   presence: { a: boolean; b: boolean }
   problem: string | null
+}
+
+/**
+ * The published dice commitment. Everything here except `serverSeed` is visible from the first roll —
+ * that is what a commitment IS. `serverSeed` arrives only once the match is over; while it is being
+ * played, holding it would let either player compute every roll still to come.
+ */
+export interface MatchFairness {
+  version: number | null
+  commit: string | null
+  clientSeedA: string | null
+  clientSeedB: string | null
+  beaconNetwork: string | null
+  beaconBlockNumber: number | null
+  beaconBlockHash: string | null
+  rollIndex: number
+  serverSeed: string | null
 }
 
 export interface MatchPlayer {
@@ -134,9 +153,15 @@ function errorMessage(body: string, status: number): string {
 /* ───────────────────────── REST: everything before the socket ───────────────────────── */
 
 export const matchApi = {
-  /** Resume, join or open — the server decides which, and says so in `status`. */
-  quick: (slug: string, stakeSun = 0) =>
-    post<MatchSnapshot>('/api/v1/games/matches/quick', { slug, stakeSun }),
+  /**
+   * Resume, join or open — the server decides which, and says so in `status`.
+   *
+   * `clientSeed` is this player's own contribution to every die they will see. Optional: omitting it
+   * gets a random one rather than none, so a player who does not care is never worse off than one who
+   * does — the point is that the bytes were not chosen FOR them by whoever runs the platform.
+   */
+  quick: (slug: string, stakeSun = 0, clientSeed?: string) =>
+    post<MatchSnapshot>('/api/v1/games/matches/quick', { slug, stakeSun, clientSeed: clientSeed || null }),
   /** The match this player is already in, or null. */
   active: (slug: string) =>
     get<MatchSnapshot>(`/api/v1/games/matches/active?slug=${encodeURIComponent(slug)}`),

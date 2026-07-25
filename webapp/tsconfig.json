@@ -13,6 +13,12 @@
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
+    // Lets `lib/games/backgammon-{rules,verify}.ts` import each other with an explicit `.ts` suffix.
+    // That is what makes those two files runnable by `node --experimental-strip-types` — which is how
+    // `npm run games:verify-check` holds the REAL public verifier to the same cross-language fixtures
+    // the C# engine is held to, instead of a copy of it that can drift. Safe: purely permissive, and
+    // legal only because this project is `noEmit`.
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
