@@ -237,7 +237,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `3f9adf5` |
 | 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done + deployed** 2026-07-26 | `4bde57b` |
 | 4 | **Provably-fair dice**: commit-reveal + TRON anchor + /verify | ✅ **done + deployed** 2026-07-26 | `98053d9` |
-| 5 | Betting: escrow, settlement, rake (money path) | ✅ **done** 2026-07-26 | `TBD` |
+| 5 | Betting: escrow, settlement, rake (money path) | ✅ **done** 2026-07-26 | `706d25f` |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
 | 8 | Public pages + SEO + guest visibility | ☐ | — |
