@@ -66,7 +66,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 
 | # | Phase | Status | Commit |
 |---|-------|--------|--------|
-| 0 | Foundations: schema, game registry, visibility framework | ✅ **done** 2026-07-25 | `de78e63` |
+| 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
 | 1 | Backgammon rules engine (pure C#) + exhaustive tests | ☐ not started | — |
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ☐ | — |
 | 3 | Realtime: SignalR hub, matchmaking, clocks, free play on the real board | ☐ | — |
@@ -131,6 +131,15 @@ respecting visibility. No gameplay yet.
 
 **Deliverable (met):** migration applied, ACLs verified by asking Postgres directly, API returns the
 hidden registry to admins and an empty list to everyone else.
+
+**Deployed 2026-07-25** — API only (`pm2 restart clover-api`; wallet, worker and web untouched, and
+no `next build`, because the webapp side is inert until a later phase gives it UI). Rollback backup
+`/home/clover/deploy-backup-20260725-084833`. Verified on the box with real ES256 tokens minted from
+the stack's own signing key: anonymous → `{"section_enabled":false,"viewer_group":"guest","games":[]}`
+(200, also through Cloudflare), a junk Bearer token → still guest rather than 401, a plain user →
+empty with `viewer_group:"authenticated"`, and the admin → the hidden game with all 22 locales.
+`/games/backgammon` 404s for a guest and 200s for an admin. Control: an absent route under
+`/api/v1` still 401s, so the 200s above are the route answering and not a catch-all.
 
 ## Phase 1 — Backgammon rules engine (pure C#, no I/O) + exhaustive tests
 
