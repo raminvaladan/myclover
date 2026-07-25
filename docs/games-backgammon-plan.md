@@ -68,7 +68,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 |---|-------|--------|--------|
 | 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
 | 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `493af76` |
-| 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `2a26e3a` |
+| 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `3f9adf5` |
 | 3 | Realtime: SignalR hub, matchmaking, clocks, free play on the real board | ☐ | — |
 | 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
 | 5 | Betting: escrow, settlement, rake (money path) | ☐ | — |
@@ -265,6 +265,13 @@ review harness is **`/admin/games/board`** (admin-only, behind the new `games.vi
 3. **Derive geometry, do not hard-code it.** "Five checkers at full size" overflowed the point,
    because five 64-wide checkers do not fit in a 300-long one. The spacing is now computed from the
    point so the rule and the geometry cannot disagree.
+
+**Deployed 2026-07-25** — web only (`pm2 reload clover-web`, rolling; .NET, worker and wallet never
+restarted; no dependency change so no `npm install`). Rollback `/home/clover/deploy-backup-20260725-101452`.
+Verified on the box: new BUILD_ID, the `/admin/games/board` route present in the server bundle, the
+board's CSS in the static chunks, site 200 locally and through Cloudflare, `/admin/games/board` → 307
+(the admin guard, which is the correct answer to an unauthenticated probe), worker 0 tick failures,
+8/8 PM2 online.
 
 **Verified by rendering, not by reading:** the board was rasterised from the real server-rendered
 markup at several fixtures — opening, a position with checkers on the bar and blots on both sides,
