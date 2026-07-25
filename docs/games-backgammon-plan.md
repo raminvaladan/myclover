@@ -142,7 +142,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
 | 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `493af76` |
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `3f9adf5` |
-| 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done** 2026-07-25 | `<pending>` |
+| 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done** 2026-07-25 (⛔ not deployed) | `4bde57b` |
 | 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
 | 5 | Betting: escrow, settlement, rake (money path) | ☐ | — |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
