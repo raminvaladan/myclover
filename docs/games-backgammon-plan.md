@@ -14,6 +14,50 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
 ---
 
+## ▶ START HERE — handoff as of 2026-07-25
+
+**Phases 0, 1 and 2 are done. Phase 3 is next and has not been started.** Everything below in this
+section is state a fresh session needs and cannot infer from the code.
+
+### What exists right now
+
+| | Where | Deployed? |
+|---|---|---|
+| Registry + match + transcript schema | `supabase/migrations/20260725120000_…sql` | ✅ applied to the **self-hosted** DB on the box |
+| Registry API (`GET /api/v1/games`, `/games/{slug}`) | `Clover.Api/{Controllers,Services}/Games*.cs` | ✅ live |
+| Rules engine + 285 tests | `Clover.Core/Games/Backgammon/` | ❌ pure library, nothing calls it yet |
+| Cross-language fixtures | `webapp/lib/games/backgammon-fixtures.json` | n/a |
+| The SVG table + motion + sound | `webapp/components/games/backgammon/`, `webapp/lib/games/backgammon-{board,motion}.ts` | ✅ live |
+| Review harness | `/admin/games/board` (admin-only, `games.view`) | ✅ live |
+
+**The section is DARK.** `platform_settings.games_settings.enabled = false` and the `backgammon` row
+is `status='hidden'`, so none of this is visible to a user. Turning it on is an admin action; do not
+flip it as a side effect of a phase.
+
+### The five things that will bite Phase 3 if it does not read them
+
+1. **Route the authed game at `/play/backgammon`, not `/games/backgammon`.** Full reasoning in
+   Phase 3 below — `proxy.ts` returns early on localized public paths, so the Phase 8 marketing
+   prefix would swallow an authed `/games/…` route and strip its guard.
+2. **No SignalR backplane needed** — `clover-api` is a single `fork` instance (verified on the box
+   2026-07-25). Re-check `pm2 list` rather than trusting this line.
+3. **RLS does not protect the API.** Every backend tier connects as `postgres`, which owns the tables
+   and bypasses RLS. Any visibility or ownership rule must be re-stated in the service's SQL.
+4. **`REVOKE` before `GRANT` on every new table**, and keep browser SELECT column-scoped — this stack
+   auto-grants `ALL` on new `public` tables to `anon`/`authenticated`. See the Phase 0 section.
+5. **Do not add a motion/animation dependency.** Phase 2 concluded none is needed and the reasoning
+   is in `games-backgammon-design.md` §3. If Phase 3 wants one, it has to beat that argument first.
+
+### How to actually SEE a UI change in this environment
+
+The in-app browser pane composites nothing here: screenshots time out **and** every
+`getBoundingClientRect` returns zero. What works: `curl` the server-rendered page → pull the `<svg>`
+out with a regex → rasterise it with **`sharp`** (already in `webapp/node_modules`) → read the PNG.
+For anything layout-dependent, read the rule out of `document.styleSheets` and check its arithmetic
+instead of trying to measure it.
+
+---
+
 ## Locked design decisions
 
 ### Product (Ramin, 2026-07-22)
@@ -285,17 +329,32 @@ overflowing stacks and dice sitting on top of a checker column were all found an
   against the engine server-side; client legality hints are cosmetic.
 - **Auth on the socket**: Supabase JWT validation on hub connect (same as REST), user↔connection
   mapping, one active connection per player per match (new connection supersedes).
-- **Topology check (do this first):** ask `pm2 list` on the box — if the .NET api runs >1 instance,
-  SignalR needs the Redis backplane (Redis already on the box) or sticky routing; single instance
-  needs nothing. Never assume from notes.
+- **Topology — checked 2026-07-25, no backplane needed.** `pm2 list` on the box: `clover-api` runs as
+  a **single `fork` instance** (it is `clover-web` that runs 4 in cluster mode). So SignalR needs
+  neither the Redis backplane nor sticky routing. Redis *is* active on the box if a second api
+  instance ever appears — but adding a backplane now would be solving a problem that does not exist.
+  Re-check this before Phase 3 rather than trusting this line: it is a fact about a running box.
+
+- 🚨 **Route the authed game at `/play/…`, NOT `/games/…` — a collision this plan originally walked
+  straight into.** `webapp/proxy.ts` tests `isLocalizedPublicPath(pathname)` and **returns early**
+  (line ~185) *before* it ever reaches the `protectedRoutes` check. `isLocalizedPublicPath` matches
+  on prefix (`p === r || p.startsWith(r + '/')`). So the moment Phase 8 adds `/games` to
+  `localizedRoutes` for the public marketing pages, a dashboard route at `/games/backgammon` would
+  be swallowed by the intl middleware and **served with no auth guard at all** — a live, staked game
+  reachable logged-out.
+  The codebase already solved this once and the fix is its house style: public `/lottery/[id]` is
+  localized, the authed area is `/lotteries` — deliberately *not* a shared prefix. Follow it:
+  **authed play `/play/backgammon` (added to `protectedRoutes`), public marketing `/games` +
+  `/games/backgammon` (added to `localizedRoutes` in Phase 8).** Neither prefix contains the other.
 - **Matchmaking:** quick-match queue (stake-band + free), direct challenge (existing follows/messaging),
   open-challenges list. Challenge accept → `matched`.
 - **Server clocks:** per-move timer + reserve bank (defaults in `games_settings`: 20s/move + 120s
   reserve). Clock authoritative server-side, ticked on server timestamps only.
 - **Reconnect v1:** on rejoin, full state + clock resync from server; TV-style "opponent reconnecting"
   banner. (Full fairness policy is Phase 6; here just make resync correct.)
-- **Free play E2E** at `(dashboard)/games/backgammon` (auth-only), rendered on the **Phase 2 board** —
-  this is the first time a human plays a real game, and it should already look finished.
+- **Free play E2E** at `(dashboard)/play/backgammon` (auth-only — and see the routing note above),
+  rendered on the **Phase 2 board** — this is the first time a human plays a real game, and it
+  should already look finished.
 - Webapp gotchas: prod build serves `:3001` (`next build` required to see changes); no
   `next/font/google` (Fontsource only); if `next build` errors in `.next/dev/types/*` → delete the
   whole `.next` and rebuild.
@@ -392,7 +451,8 @@ Full management tools (Ramin's requirement — everything operable without SQL):
 
 Guests see it, Google indexes it, playing requires signup:
 
-- **Public routes** (marketing route group): `/games` hub + `/games/backgammon` landing — what it is,
+- **Public routes** (marketing route group): `/games` hub + `/games/backgammon` landing — a prefix
+  that deliberately does NOT contain the authed `/play/…` routes (see the Phase 3 routing note) — what it is,
   how provably-fair dice work (link a real `/verify/game/:id`), rules primer, the Phase 2 board as
   the hero, FAQ, stake ranges, register CTA. Read-only lobby teaser (counts + anonymized open
   challenges).
@@ -400,7 +460,10 @@ Guests see it, Google indexes it, playing requires signup:
   1. **No idle-async `page.tsx`** — an `await`/DB fetch in a server page body = blank 200 via the
      async root layout; fetches go in a `<Suspense>` child.
   2. **Register the routes in `proxy.ts` AND `sitemap.ts`** — otherwise 404 in prod / invisible to
-     crawlers.
+     crawlers. ⚠️ Adding `/games` to `localizedRoutes` is the exact moment the Phase 3 routing trap
+     would arm itself: `isLocalizedPublicPath` matches by PREFIX and returns before the auth check,
+     so anything under `/games/` would lose its guard. Confirm the authed game still lives at
+     `/play/…` before adding the prefix.
 - **SEO:** JSON-LD (`Game` schema on the landing, `FAQPage` for the FAQ, breadcrumbs), title/meta/OG
   per locale, hreflang via the existing i18n URL-locale machinery, `/llms.txt` update, internal links
   (landing header, `/how-it-works`), IndexNow ping post-deploy, umami events (view, register-CTA,
