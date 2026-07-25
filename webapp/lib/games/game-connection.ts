@@ -1,0 +1,244 @@
+/**
+ * MY CLOVER — the match socket (Games Phase 3).
+ *
+ * A thin, typed wrapper over the SignalR connection to `GameHub`. It knows how to authenticate, how to
+ * reconnect, and what a snapshot looks like; it knows nothing about backgammon. Chess reuses it as-is.
+ *
+ * ── Why the official client and not a hand-rolled WebSocket ──────────────────────────────────────
+ * Phase 2 concluded that a motion library would only HOST animations we were going to author anyway,
+ * and refused it. This is the opposite case, and the difference is worth stating because the two look
+ * alike from the dependency count. A realtime client authors nothing: it implements the exact wire
+ * protocol the ASP.NET hub speaks — handshake, invocation framing, keep-alive, transport negotiation,
+ * reconnect backoff. Writing that by hand means owning a protocol we do not define, versioned against a
+ * server we do not control, on a surface that will carry staked matches from Phase 5. And the fallback
+ * alone earns it: the proxy in front of this API is not yet configured to pass WebSocket Upgrade
+ * headers, so a raw socket would simply fail there, where negotiation quietly drops to SSE and the game
+ * still works.
+ *
+ * ── The token in the URL ─────────────────────────────────────────────────────────────────────────
+ * A browser cannot put an Authorization header on a WebSocket handshake, so `accessTokenFactory`'s
+ * value ends up in the query string, and nginx logs query strings. Sending the Supabase JWT there would
+ * write a one-hour full-account credential into a plaintext log on every connection. So this fetches a
+ * short-lived HUB TICKET instead — see `HubTicketStore` on the API for the reasoning; the real token
+ * never leaves the Authorization header.
+ */
+
+import * as signalR from '@microsoft/signalr'
+import { createClient } from '@/lib/supabase/client'
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
+
+/** Mirrors `Clover.Api.Services.MatchSnapshot`. One payload, both seats — backgammon hides nothing. */
+export interface MatchSnapshot {
+  matchId: string
+  gameSlug: string
+  status: 'open_challenge' | 'matched' | 'in_progress' | 'finished' | 'cancelled' | 'staking' | 'adjudicating' | 'voided'
+  stakeSun: number
+  playerA: MatchPlayer | null
+  playerB: MatchPlayer | null
+  /** The position in the engine's canonical form — parsed with the same parser the verifier uses. */
+  board: string
+  turn: 'a' | 'b' | null
+  ply: number
+  over: boolean
+  winner: 'a' | 'b' | null
+  resultKind: string | null
+  dice: [number, number] | null
+  diceSpent: number[]
+  played: MatchMove[]
+  canRoll: boolean
+  /** What the side on roll may do next. Computed by the engine; the client only filters it. */
+  legalMoves: MatchMove[]
+  clock: MatchClockView | null
+  presence: { a: boolean; b: boolean }
+  problem: string | null
+}
+
+export interface MatchPlayer {
+  id: string
+  username: string | null
+  displayName: string | null
+  avatarUrl: string | null
+}
+
+/** In the MOVER's own numbering: 25 = the bar, 0 = borne off. */
+export interface MatchMove {
+  from: number
+  to: number
+  die: number
+  hit: boolean
+}
+
+export interface MatchClockView {
+  perMoveMs: number
+  perMoveRemainingMs: number
+  reserveMsA: number
+  reserveMsB: number
+  turnStartedAt: string
+  serverNow: string
+}
+
+export type ConnectionPhase = 'connecting' | 'connected' | 'reconnecting' | 'closed' | 'superseded'
+
+export interface GameConnectionHandlers {
+  onState: (snapshot: MatchSnapshot) => void
+  onPhase: (phase: ConnectionPhase) => void
+  onError: (message: string) => void
+}
+
+/**
+ * The Supabase access token for the current session. Every call here goes through it, so a session that
+ * refreshed while the tab was asleep is picked up on the next request rather than 401-ing forever.
+ */
+async function accessToken(): Promise<string> {
+  const { data: { session } } = await createClient().auth.getSession()
+  if (!session?.access_token) throw new Error('Not signed in.')
+  return session.access_token
+}
+
+async function post<T>(path: string, body?: unknown): Promise<T | null> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await accessToken()}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (res.status === 204) return null
+  const text = await res.text()
+  if (!res.ok) throw new Error(errorMessage(text, res.status))
+  return text ? (JSON.parse(text) as T) : null
+}
+
+async function get<T>(path: string): Promise<T | null> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+  })
+  if (res.status === 204) return null
+  const text = await res.text()
+  if (!res.ok) throw new Error(errorMessage(text, res.status))
+  return text ? (JSON.parse(text) as T) : null
+}
+
+/** The API's error body is `{ statusCode, message, error }` — surface `message`, never the raw JSON. */
+function errorMessage(body: string, status: number): string {
+  try {
+    const parsed = JSON.parse(body)
+    const message = parsed?.message
+    if (Array.isArray(message)) return message.join(' ')
+    if (typeof message === 'string') return message
+  } catch {
+    /* not JSON — fall through */
+  }
+  return `Request failed (${status}).`
+}
+
+/* ───────────────────────── REST: everything before the socket ───────────────────────── */
+
+export const matchApi = {
+  /** Resume, join or open — the server decides which, and says so in `status`. */
+  quick: (slug: string, stakeSun = 0) =>
+    post<MatchSnapshot>('/api/v1/games/matches/quick', { slug, stakeSun }),
+  /** The match this player is already in, or null. */
+  active: (slug: string) =>
+    get<MatchSnapshot>(`/api/v1/games/matches/active?slug=${encodeURIComponent(slug)}`),
+  cancel: (matchId: string) => post<MatchSnapshot>(`/api/v1/games/matches/${matchId}/cancel`),
+}
+
+/* ───────────────────────── the socket ───────────────────────── */
+
+export class GameConnection {
+  private hub: signalR.HubConnection | null = null
+  private closedByUs = false
+
+  constructor(private readonly matchId: string, private readonly handlers: GameConnectionHandlers) {}
+
+  async start(): Promise<void> {
+    this.closedByUs = false
+    this.handlers.onPhase('connecting')
+
+    const hub = new signalR.HubConnectionBuilder()
+      .withUrl(`${API_BASE}/api/v1/hubs/game`, {
+        // Called for the negotiate request AND for every transport connect, including after a
+        // reconnect — so each gets its own fresh ticket and a stale one is never retried.
+        accessTokenFactory: async () => {
+          const issued = await post<{ ticket: string; expiresIn: number }>('/api/v1/games/matches/hub-ticket')
+          if (!issued) throw new Error('Could not authorise the game connection.')
+          return issued.ticket
+        },
+      })
+      // Backoff rather than a tight retry: a server that is restarting comes back in seconds, and
+      // hammering it is how a deploy turns into an outage. `null` ends the attempts and reports it.
+      .withAutomaticReconnect([0, 1000, 3000, 6000, 10000, 15000])
+      .configureLogging(signalR.LogLevel.Warning)
+      .build()
+
+    hub.on('matchState', (snapshot: MatchSnapshot) => this.handlers.onState(snapshot))
+
+    // The seat was taken by another tab. Stop trying to come back — two live sockets for one player
+    // means the same move can be sent twice, which is what the server just prevented.
+    hub.on('superseded', () => {
+      this.closedByUs = true
+      this.handlers.onPhase('superseded')
+      void hub.stop()
+    })
+
+    hub.onreconnecting(() => this.handlers.onPhase('reconnecting'))
+    hub.onreconnected(async () => {
+      this.handlers.onPhase('connected')
+      // A reconnect is a rejoin: the snapshot is complete, so there is no missed-delta problem to
+      // solve — ask for the whole picture again and render it.
+      await this.rejoin()
+    })
+    hub.onclose(() => { if (!this.closedByUs) this.handlers.onPhase('closed') })
+
+    this.hub = hub
+
+    try {
+      await hub.start()
+      this.handlers.onPhase('connected')
+      await this.rejoin()
+    } catch (e) {
+      this.handlers.onPhase('closed')
+      this.handlers.onError(e instanceof Error ? e.message : 'Could not connect to the table.')
+    }
+  }
+
+  private async rejoin(): Promise<void> {
+    const snapshot = await this.invoke<MatchSnapshot>('JoinMatch')
+    if (snapshot) this.handlers.onState(snapshot)
+  }
+
+  roll = () => this.act('Roll')
+  undo = () => this.act('Undo')
+  resign = () => this.act('Resign')
+  move = (from: number, to: number, die: number) => this.act('Move', from, to, die)
+
+  private async act(method: string, ...args: unknown[]): Promise<void> {
+    const snapshot = await this.invoke<MatchSnapshot>(method, ...args)
+    // The hub also broadcasts to the group, so this is belt and braces — but it removes the round-trip
+    // of latency between "I moved" and "the board moved" for the player who acted.
+    if (snapshot) this.handlers.onState(snapshot)
+  }
+
+  private async invoke<T>(method: string, ...args: unknown[]): Promise<T | null> {
+    if (this.hub?.state !== signalR.HubConnectionState.Connected) {
+      this.handlers.onError('Not connected to the table.')
+      return null
+    }
+    try {
+      return await this.hub.invoke<T>(method, this.matchId, ...args)
+    } catch (e) {
+      // A HubException's message arrives intact here — "It is not your turn.", "Illegal move 13/8." —
+      // which is why the hub converts the API's typed exceptions rather than letting them through.
+      this.handlers.onError(e instanceof Error ? e.message : 'That did not work.')
+      return null
+    }
+  }
+
+  async stop(): Promise<void> {
+    this.closedByUs = true
+    const hub = this.hub
+    this.hub = null
+    if (!hub) return
+    try { await hub.stop() } catch { /* already gone */ }
+  }
+}

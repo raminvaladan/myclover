@@ -1,0 +1,308 @@
+/*
+ * MY CLOVER — the live table's chrome (Games Phase 3).
+ *
+ * Everything INSIDE the board is styled by board.css with its own --bgm-* tokens (Phase 2). This file
+ * is only the room the board sits in: seats, clocks, the action rail. It uses the app's brand tokens
+ * so the page belongs to MY CLOVER, while the board keeps its own felt-and-brass world — the same
+ * separation a real table has from the room it is in.
+ */
+
+.pl-shell {
+  padding: 20px 22px 40px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+/* ── header ───────────────────────────────────────────────────────────────── */
+
+.pl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.pl-title {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+
+.pl-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.pl-head-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ── layout ───────────────────────────────────────────────────────────────── */
+
+.pl-table {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.pl-board-col {
+  flex: 1 1 640px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pl-side {
+  flex: 0 1 260px;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .pl-shell { padding: 14px 12px 32px; }
+  .pl-side { flex: 1 1 100%; }
+}
+
+/* ── seats ────────────────────────────────────────────────────────────────── */
+
+.pl-seat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  /* The transition is on the border alone: a seat that changed size when the turn passed would nudge
+     the board a few pixels twice a turn, and a board that moves under a thumb is a mis-tap. */
+  transition: border-color 220ms cubic-bezier(0, 0, 0.2, 1), box-shadow 220ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.pl-seat-active {
+  border-color: var(--bgm-gold, #c79226);
+  box-shadow: 0 0 0 1px rgba(199, 146, 38, 0.25);
+}
+
+.pl-seat-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pl-name {
+  font-weight: 700;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-you,
+.pl-won {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+}
+
+.pl-won {
+  background: var(--success);
+  color: #fff;
+}
+
+/* Presence never rests on colour alone — the dot carries a title, and the seat's name says
+   "Waiting for an opponent…" when there is nobody in it. */
+.pl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.pl-dot.on { background: var(--success); }
+.pl-dot.off { background: var(--text-secondary); opacity: 0.45; }
+
+.pl-seat-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.pl-pip {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabular numerals, because a clock whose digits change width jitters every tenth of a second and
+   turns the most-watched number on the page into the least readable one. */
+.pl-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--text-primary);
+  min-width: 58px;
+  text-align: right;
+}
+
+.pl-clock.live {
+  color: var(--bgm-gold-lite, #e8c578);
+}
+
+/* The reserve is shown with a leading + so "0:14" and "+0:14" are never mistaken for each other —
+   the first is thinking time, the second is the bank that decides the game. */
+.pl-clock-flag {
+  opacity: 0.6;
+  margin-right: 1px;
+}
+
+/* ── banners ──────────────────────────────────────────────────────────────── */
+
+.pl-banner {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.pl-banner.error {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.pl-banner.win {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.pl-error {
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ── actions ──────────────────────────────────────────────────────────────── */
+
+.pl-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pl-primary,
+.pl-ghost,
+.pl-danger {
+  /* 44px minimum, per the Phase 2 touch rule. A control you tap under a running clock is the last
+     place to be clever about target size. */
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  transition: filter 140ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.pl-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.pl-danger {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.pl-primary:hover:not(:disabled),
+.pl-ghost:hover,
+.pl-danger:hover {
+  filter: brightness(1.08);
+}
+
+.pl-primary:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.pl-hint {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+/* ── lobby ────────────────────────────────────────────────────────────────── */
+
+.pl-lobby {
+  max-width: 520px;
+  margin: 8vh auto 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.pl-lobby-art {
+  font-size: 56px;
+  line-height: 1;
+}
+
+.pl-lobby-copy {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.pl-lobby-cta {
+  margin-top: 8px;
+  min-width: 220px;
+}
+
+.pl-lobby-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-seat,
+  .pl-primary,
+  .pl-ghost,
+  .pl-danger {
+    transition-duration: 1ms;
+  }
+}

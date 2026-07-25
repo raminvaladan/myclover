@@ -14,10 +14,10 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-25
+## ▶ START HERE — handoff as of 2026-07-25 (end of Phase 3)
 
-**Phases 0, 1 and 2 are done. Phase 3 is next and has not been started.** Everything below in this
-section is state a fresh session needs and cannot infer from the code.
+**Phases 0–3 are done. Phase 4 (provably-fair dice) is next and has not been started.** Everything
+below in this section is state a fresh session needs and cannot infer from the code.
 
 ### What exists right now
 
@@ -25,28 +25,57 @@ section is state a fresh session needs and cannot infer from the code.
 |---|---|---|
 | Registry + match + transcript schema | `supabase/migrations/20260725120000_…sql` | ✅ applied to the **self-hosted** DB on the box |
 | Registry API (`GET /api/v1/games`, `/games/{slug}`) | `Clover.Api/{Controllers,Services}/Games*.cs` | ✅ live |
-| Rules engine + 285 tests | `Clover.Core/Games/Backgammon/` | ❌ pure library, nothing calls it yet |
+| Rules engine + tests | `Clover.Core/Games/Backgammon/` | ✅ now driven by the live match loop |
 | Cross-language fixtures | `webapp/lib/games/backgammon-fixtures.json` | n/a |
 | The SVG table + motion + sound | `webapp/components/games/backgammon/`, `webapp/lib/games/backgammon-{board,motion}.ts` | ✅ live |
 | Review harness | `/admin/games/board` (admin-only, `games.view`) | ✅ live |
+| **Match loop + clock + transcript** | `Clover.Api/Services/GameMatchService.cs`, `Clover.Core/Games/{MatchClock,MatchSettings}.cs`, `…/Backgammon/BackgammonMatchState.cs` | ⛔ **NOT deployed** — Phase 3 code is committed, the box has not been updated |
+| **SignalR hub + presence + clock sweeper** | `Clover.Api/Games/` | ⛔ not deployed |
+| **The live table** | `webapp/app/(dashboard)/play/backgammon/`, `webapp/lib/games/game-connection.ts` | ⛔ not deployed |
 
 **The section is DARK.** `platform_settings.games_settings.enabled = false` and the `backgammon` row
 is `status='hidden'`, so none of this is visible to a user. Turning it on is an admin action; do not
 flip it as a side effect of a phase.
 
-### The five things that will bite Phase 3 if it does not read them
+⚠️ **Consequence for testing Phase 3:** while the section is dark, only an **admin** passes the
+playability check in `GameMatchService.LoadPlayableGameAsync`, so two admin accounts are needed — or
+the section is turned on deliberately. To play with two ordinary accounts, an admin sets
+`games_settings.enabled = true` **and** `games.status = 'free_only'`. Staked play is refused at the
+door regardless (`stakeSun != 0` → 400) until Phase 5 builds the escrow.
 
-1. **Route the authed game at `/play/backgammon`, not `/games/backgammon`.** Full reasoning in
-   Phase 3 below — `proxy.ts` returns early on localized public paths, so the Phase 8 marketing
-   prefix would swallow an authed `/games/…` route and strip its guard.
-2. **No SignalR backplane needed** — `clover-api` is a single `fork` instance (verified on the box
-   2026-07-25). Re-check `pm2 list` rather than trusting this line.
-3. **RLS does not protect the API.** Every backend tier connects as `postgres`, which owns the tables
+### Deploying Phase 3 (this is NOT web-only)
+
+- **`npm install` is required on the box** — `@microsoft/signalr@10.0.0` is a new webapp dependency
+  (the first since Phase 0). Phase 2's "no dependency change so no `npm install`" no longer holds.
+- Both tiers change: `clover-api` (hub, services, auth) **and** `clover-web` (the route). Rebuild the
+  web tier (`next build`) and restart the API.
+- **No migration.** Phase 3 added no schema — `state`, `clock` and `settings` were already `jsonb` on
+  `game_matches`, and the transcript shapes were already in the Phase 0 `CHECK` constraints. Verified
+  against the live schema by a rolled-back probe (see "How Phase 3 was verified" below).
+- **nginx:** the hub lives at `/api/v1/hubs/game`, so the existing `/api/v1` rule already routes it.
+  If that location block does not pass `Upgrade`/`Connection` headers, SignalR negotiates down to
+  SSE/long-polling and the game still works — adding those headers is a latency improvement, not a
+  fix. Cloudflare passes WebSockets by default.
+
+### The things that will bite Phase 4 if it does not read them
+
+1. **`server_seed` must NOT be added to `MatchSnapshot`.** The commit (its hash) may be published
+   before the first roll; the seed itself only after the match is over. The Phase 0 migration's
+   column-scoped `GRANT SELECT` keeps it out of the browser's direct reads — do not "fix" a
+   `permission denied` by granting the table. Note also that Phase 3 broadcasts ONE payload to both
+   seats; a per-viewer field would give that property up, so gate on `Over` instead.
+2. **The roll is already its own transcript ply.** `kind='roll'` is written *before* the player
+   chooses anything, with the state hash of the position it was rolled in. That is the hook Phase 4
+   needs — replace the SOURCE of the two numbers in `GameMatchService.RollAsync`, not the shape.
+3. **`BackgammonGame.ParseCanonical` exists now** (added in Phase 3) and re-derives the ending from
+   the board rather than trusting the text. The TS verifier should be held to the same standard.
+4. **RLS does not protect the API.** Every backend tier connects as `postgres`, which owns the tables
    and bypasses RLS. Any visibility or ownership rule must be re-stated in the service's SQL.
-4. **`REVOKE` before `GRANT` on every new table**, and keep browser SELECT column-scoped — this stack
+5. **`REVOKE` before `GRANT` on every new table**, and keep browser SELECT column-scoped — this stack
    auto-grants `ALL` on new `public` tables to `anon`/`authenticated`. See the Phase 0 section.
-5. **Do not add a motion/animation dependency.** Phase 2 concluded none is needed and the reasoning
-   is in `games-backgammon-design.md` §3. If Phase 3 wants one, it has to beat that argument first.
+6. **Do not add a motion/animation dependency.** Phase 2 concluded none is needed and the reasoning
+   is in `games-backgammon-design.md` §3. (Phase 3's one dependency was a wire protocol, not motion —
+   the distinction is argued in `webapp/lib/games/game-connection.ts`.)
 
 ### How to actually SEE a UI change in this environment
 
@@ -113,7 +142,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
 | 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `493af76` |
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `3f9adf5` |
-| 3 | Realtime: SignalR hub, matchmaking, clocks, free play on the real board | ☐ | — |
+| 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done** 2026-07-25 | `<pending>` |
 | 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
 | 5 | Betting: escrow, settlement, rake (money path) | ☐ | — |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
@@ -360,6 +389,95 @@ overflowing stacks and dice sitting on top of a checker column were all found an
   whole `.next` and rebuild.
 
 **Deliverable:** two accounts can play a full free game live, with clocks, on the prod build.
+
+### ✅ Shipped 2026-07-25
+
+- **`Clover.Core/Games/`** — `MatchClock` (per-move budget + reserve bank), `MatchSettings` (the terms
+  snapshot), `GameJson` (one options object for every jsonb blob a match writes), and
+  `Backgammon/BackgammonMatchState` (the live-turn bridge). All pure, all tested.
+- **`BackgammonGame.ParseCanonical`** — a READER for the engine's own canonical string, added because
+  a live match reads its state back on every reconnect. It does not touch what `Canonical()` emits, so
+  no recorded transcript can be invalidated by it.
+- **`Clover.Api/Services/GameMatchService`** — matchmaking, the turn loop, the clock, the transcript.
+- **`Clover.Api/Games/`** — `GameHub` (SignalR), `MatchPresence`, `MatchClockSweeper`, `HubTicketStore`.
+- **`Clover.Api/Controllers/GameMatchesController`** — `/api/v1/games/matches/{quick,active,{id},…}`.
+- **`webapp/app/(dashboard)/play/backgammon/`** + **`webapp/lib/games/game-connection.ts`**.
+- `BackgammonBoard` gained `onBarClick`/`onTrayClick`/`bearOffTarget` — entering from the bar and
+  bearing off are the two moves whose ends are not points, and without them they would have needed a
+  control outside the board. A board with two of its moves in a side panel is a form, not a board.
+
+**What was decided, and why:**
+
+- **The turn is built one checker at a time, but the ENGINE's position never moves until it is
+  finished.** `BackgammonMatchState` keeps the committed game frozen at turn start and accumulates the
+  chosen moves beside it. That is not bookkeeping: "use as many dice as you can" and "play the higher
+  die if only one will go" are properties of the *whole* turn, judged from the position as it was when
+  the dice were rolled. Freezing it means the legality question the server asks is the question the
+  rules ask — and it makes *take back* a list pop rather than a replay.
+- **The turn commits itself the moment the engine offers nothing further.** No "Done" button: the
+  engine's own generator decides when a turn is over, which covers "all dice spent" and "nothing else
+  is legal" without the server distinguishing them, and means a player is never asked to acknowledge
+  a move they could not avoid while their clock runs.
+- **The clock never reads a clock.** Every `MatchClock` method takes `now` as an argument, so
+  "flagged by one millisecond" and "acted with one millisecond left" are ordinary unit tests instead
+  of a sleep and a hope. It is the only thing in this system that takes a game away from someone who
+  did not lose it on the board, so it is tested at the boundary, from both seats.
+- **A sweeper, not just the turn loop, enforces the clock.** Without it a clock only runs out when the
+  loser next sends a message, so closing the tab makes you unloseable and your opponent waits forever.
+  The sweeper keeps deadlines in memory and touches the database only when one passes; the flag itself
+  is decided inside the row lock, so the cache decides *when to look* and Postgres decides what
+  happened. It re-syncs from `game_matches` at startup, which is the answer to "the API restarted
+  mid-game".
+- **Two independent guards make a double-submit impossible**, and being independent is the point: the
+  row lock (`SELECT … FOR UPDATE`) serializes actions on a match, and `UNIQUE (match_id, ply)` refuses
+  the second write even if the lock were somehow lost. Both were probed against the live schema.
+- **Matchmaking runs under one advisory lock.** `FOR UPDATE SKIP LOCKED` stops two joiners taking the
+  same challenge; it does nothing about two players pressing "play" in the same instant, both finding
+  nothing, and both posting a challenge — two people waiting for exactly the opponent they wanted.
+  Matchmaking happens a handful of times a minute, so serializing it costs nothing.
+- **The clock starts when both sockets are up, not when the challenge is accepted.** A player who has
+  not loaded the board is not thinking, they are downloading. Presence lives in the hub (it is a fact
+  about this process's connections), so the hub makes that call and the service stays storage-shaped.
+
+**🔐 One dependency, and one security decision that came with it.**
+
+`@microsoft/signalr@10.0.0` is the first new webapp dependency since Phase 0 — 65 KB in a chunk that
+only the play route loads. It is not the same kind of decision Phase 2 refused: a motion library would
+have *hosted* animations we were going to author anyway, whereas a realtime client implements a wire
+protocol we do not define, versioned against a server we do not control. Its transport negotiation
+also means the game works over SSE if the proxy is not passing `Upgrade` headers, where a hand-rolled
+WebSocket would simply fail.
+
+🩸 **What that dependency exposed.** A browser cannot put an `Authorization` header on a WebSocket
+handshake, so every SignalR client puts its token in the query string — and nginx's default
+`combined` log format logs `$request`, query included. The obvious implementation would have written
+a **one-hour, full-account Supabase JWT into a plaintext file on every connection**, for a free game,
+for reasons that have nothing to do with games. So the URL carries a **hub ticket** instead
+(`HubTicketStore`): a random 32-byte value, minutes-long, exchanged back for the real token *only* on
+the hub path, where the ordinary bearer pipeline still checks its signature and expiry. The JWT never
+leaves the header. Anywhere else a ticket is not a JWT and simply fails, so this cannot become a
+second, weaker way into the REST API.
+
+**🔬 How Phase 3 was verified (no deploy, no E2E — those are Ramin's):**
+
+- **356 xUnit tests green, 0 warnings** (was 285): the clock at its boundary, the turn bridge across a
+  simulated reconnect, the settings snapshot, and the canonical reader — including that a canonical
+  claiming a win its own board does not support is *refused*. That last one was **mutation-tested**:
+  disabling the check makes the test fail, so it is load-bearing rather than decorative.
+- **Every SQL statement the service issues was run against the REAL schema** on the box inside a
+  `BEGIN … ROLLBACK`, with Dapper's parameters replaced by literals — proving the columns, casts,
+  joins and the `network` default all exist. It left nothing behind (0 matches, 0 moves after).
+- **Both database guards were probed and both bit**: a second row at ply 1 was refused by
+  `UNIQUE (match_id, ply)`, and an `UPDATE` on a recorded ply was refused by the append-only trigger.
+- **The board was rasterised and looked at**, not read: the bar pick-up ring, the bear-off tray
+  highlight and the untouched opening position, from the real server-rendered markup.
+- `tsc --noEmit` clean, `eslint` clean on the new files, `next build` green with `/play/backgammon`
+  present. ⚠️ The temporary `/bgm-probe` route built for the rasterisation **was deleted before commit**.
+
+**Known gaps, deliberately left to later phases:** a challenge that is claimed but never joined stays
+at `matched` (Phase 6's recovery sweep owns abandonment); there is no lobby list of open challenges or
+direct challenge-by-username yet (Phase 9); the opening is decided by a coin flip recorded as ply 0
+rather than by the traditional single-die-each roll-off.
 
 ## Phase 4 — Provably-fair dice: commit-reveal + TRON anchor + public verify
 

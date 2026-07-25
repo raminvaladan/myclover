@@ -8,7 +8,13 @@ import { isEnabled } from './i18n/config'
 // (the old name is deprecated — see https://nextjs.org/docs/messages/middleware-to-proxy).
 // Behaviour is identical; only the file + function name changed.
 
-const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding']
+// ⚠️ `/play`, NOT `/games`, and the distinction is load-bearing. `isLocalizedPublicPath` below matches
+// on PREFIX and this function RETURNS on a match, before any of the auth logic runs. So the moment the
+// Games marketing pages add '/games' to `localizedRoutes`, an authed route at `/games/backgammon` would
+// be swallowed by the intl middleware and served with no guard at all — a live match reachable logged
+// out. The codebase already solved this once: public `/lottery/[id]` is localized, the authed area is
+// `/lotteries`, deliberately not a shared prefix. Same shape here. Neither prefix contains the other.
+const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding', '/play']
 const authRoutes = ['/login', '/register']
 
 // ── SEO Phase 5: i18n URL routing for PUBLIC pages ───────────────────────────────────────

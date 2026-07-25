@@ -162,6 +162,73 @@ public sealed class BackgammonGame
     public string StateHash() => Sha256Hex(Canonical());
 
     /// <summary>
+    /// Rebuild a game from <see cref="Canonical"/>. Added in Phase 3, when a live match started keeping
+    /// its state in <c>game_matches.state</c> and had to read it back on every reconnect and after every
+    /// restart.
+    ///
+    /// <para>It is a READER only: it does not touch what <see cref="Canonical"/> emits, so no transcript
+    /// already recorded can be invalidated by it. The alternative — parsing the engine's private format
+    /// somewhere else — puts a second, unversioned understanding of the byte stream in the codebase,
+    /// which is the exact failure the canonical contract exists to prevent.</para>
+    ///
+    /// <para><b>The ending is re-derived from the board and then checked against the text.</b> It would be
+    /// easier to trust the <c>winner=</c>/<c>result=</c> fields, and that is precisely why not: those
+    /// fields decide who is paid. Recomputing them from the position and refusing a string whose claimed
+    /// result its own board does not support means a row edited in the database cannot hand anybody a
+    /// win — the position has to actually be won.</para>
+    /// </summary>
+    public static BackgammonGame ParseCanonical(string canonical)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(canonical);
+        var parts = canonical.Split('|');
+        if (parts.Length < 2 || parts[0].Length < 2 || parts[0][0] != 'v')
+            throw new FormatException("Missing canonical version prefix.");
+
+        var version = int.Parse(parts[0][1..], CultureInfo.InvariantCulture);
+        if (version != CanonicalVersion)
+            throw new FormatException($"Canonical version {version} is not readable by this build (v{CanonicalVersion}).");
+
+        // The board occupies every field up to `turn=`; splitting there rather than at a fixed index keeps
+        // this correct if the board format ever grows a field. Mirrors parseGame() in backgammon-board.ts.
+        var turnIndex = Array.FindIndex(parts, p => p.StartsWith("turn=", StringComparison.Ordinal));
+        if (turnIndex < 0) throw new FormatException("Missing turn field.");
+
+        var board = BoardState.ParseCanonical(string.Join('|', parts[1..turnIndex]));
+
+        var tail = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var field in parts[turnIndex..])
+        {
+            var eq = field.IndexOf('=');
+            if (eq < 0) throw new FormatException($"Malformed field '{field}'.");
+            tail[field[..eq]] = field[(eq + 1)..];
+        }
+
+        var turn = ParseSide(tail.GetValueOrDefault("turn"));
+        var ply = int.Parse(tail.GetValueOrDefault("ply") ?? "0", CultureInfo.InvariantCulture);
+        var game = From(board, turn, ply);
+
+        // Re-derived truth vs. what the string claims. Disagreement is corruption, not a rounding detail.
+        var claimedOver = tail.GetValueOrDefault("over") == "1";
+        if (claimedOver != game.IsOver)
+            throw new FormatException($"Canonical claims over={(claimedOver ? 1 : 0)}, but the position says otherwise.");
+        if (game.IsOver)
+        {
+            if (ParseSide(tail.GetValueOrDefault("winner")) != game.Winner)
+                throw new FormatException("Canonical names a winner the position does not support.");
+            if (tail.GetValueOrDefault("result") != ResultToken(game.Result!.Value))
+                throw new FormatException("Canonical names a result the position does not support.");
+        }
+        return game;
+    }
+
+    private static Side ParseSide(string? token) => token switch
+    {
+        "a" => Side.A,
+        "b" => Side.B,
+        _ => throw new FormatException($"Unknown side token '{token}'."),
+    };
+
+    /// <summary>
     /// The canonical text of one recorded ply: what was rolled, what was played, and the resulting state
     /// hash. This is the line the Phase 4 verifier rebuilds from a <c>game_moves</c> row and compares.
     /// </summary>

@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Clover.Api.Auth;
+using Clover.Api.Games;
 using Clover.Api.Infrastructure;
 using Clover.Api.Services;
 using Clover.Core.Config;
@@ -35,8 +36,20 @@ builder.Services.AddScoped<LotteryWriteService>();
 builder.Services.AddScoped<AdminAccessService>();
 builder.Services.AddScoped<AlertsService>();
 builder.Services.AddScoped<AdminFinanceService>();
-// Games section (Phase 0) — registry reads only; matches/money arrive in later phases.
+// Games section — the registry (Phase 0) and the live match loop (Phase 3).
 builder.Services.AddScoped<GamesService>();
+builder.Services.AddScoped<GameMatchService>();
+// Presence and hub tickets are facts about THIS process's open sockets, so they are singletons and are
+// deliberately not persisted — see MatchPresence/HubTicketStore for why writing either to a row would
+// produce a database that lies after a restart.
+builder.Services.AddSingleton<MatchPresence>();
+builder.Services.AddSingleton<HubTicketStore>();
+// The clock sweeper is one object with two registrations: the hub calls Observe() on it, and the host
+// runs it. Registering AddHostedService<T>() separately would construct a SECOND instance, and the one
+// the hub talked to would be the one that never ticks — a clock that only ever runs out when the loser
+// happens to send a message, which is exactly the bug it exists to prevent.
+builder.Services.AddSingleton<MatchClockSweeper>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchClockSweeper>());
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();
@@ -106,6 +119,16 @@ builder.Services
         o.JsonSerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
     });
 
+// ── SignalR: the realtime game transport (Games Phase 3) ────────────────────
+// The server side ships in the ASP.NET Core shared framework, so this adds no package reference.
+// camelCase + relaxed escaping to match the REST tier above: one JSON convention across both, so a
+// client parses a match snapshot the same way whether it arrived over the socket or over HTTP.
+builder.Services.AddSignalR().AddJsonProtocol(o =>
+{
+    o.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    o.PayloadSerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+});
+
 // Model-binding / deserialization failures (malformed JSON, unmapped members, type mismatch) →
 // the NestJS ValidationPipe body shape { statusCode, message:[…], error:'Bad Request' } instead of
 // ASP.NET's default RFC7807 ProblemDetails. Field-level rules we enforce ourselves throw
@@ -169,5 +192,11 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "clover-ap
 // the FallbackPolicy above (401 anonymous, 404 authenticated) instead of being proxied to a port
 // nothing has listened on since the NestJS backend was deleted — which returned a 502.
 app.MapControllers();
+
+// The backgammon table's socket (Games Phase 3). Under /api/v1 because nginx routes that prefix here
+// and everything else to Next.js — the path constant is shared with the auth layer's ticket exchange so
+// the two cannot drift. SignalR negotiates its own transport, so this works over plain HTTP if the
+// proxy is not passing Upgrade headers; it just falls back to SSE/long-polling until it is.
+app.MapHub<GameHub>($"{SupabaseAuthExtensions.HubPathPrefix}/game");
 
 app.Run();

@@ -276,31 +276,38 @@ own format, since one chain's rule says nothing about another's.
   payload can never be replayed.
 - **Audit log** — append‑only record of every administrative action
 
-### Games — in development, not yet playable
+### Games — in development, free play works end to end
 
 A second surface is being built alongside the lottery: skill games playable free or for native‑TRX
 stakes, starting with **backgammon**. It follows the same promise as the draw — dice from a
 commit‑reveal seed anchored to a TRON block, a full move transcript, and a public page where anyone
 can re‑check a finished match.
 
-**Nothing here is playable yet.** What exists today is the foundation:
+**Two people can now play a full free game against each other**, live, with clocks. Money is not
+wired up: a non‑zero stake is refused at the door until the escrow layer is built, and the dice are
+not yet the verifiable commit‑reveal ones. What exists today:
 
 - the registry, match and transcript tables, and a visibility framework that lets an admin hide the
   whole section — or one game — from guests, ordinary members or creators independently;
 - a complete backgammon **rules engine** in `Clover.Core` — deterministic, no I/O, and the sole
   authority on what a player may do. It generates the whole turn rather than one move at a time, so
   "use both dice when you can" and "play the higher die when only one will go" are decided by
-  construction. 285 tests cover it, including random games played to completion that check the
-  board's invariants after every single ply.
+  construction. Tests cover it, including random games played to completion that check the board's
+  invariants after every single ply.
 - Positions and moves serialize to a canonical byte string that is hashed into the transcript, and a
   committed fixture file pins those exact bytes so the public verifier — built in a later phase, in
   a different language — can be held to the same contract rather than a reimplementation of it.
 - the **table itself**: an SVG board drawn in the platform's own ivory/forest/gold materials, with
-  its motion and sound specified in one place so the whole surface moves like a single object. It
-  adds no runtime dependency — the animations that matter are bespoke, and the one thing a motion
-  library would have provided is forty lines of spring — and its sound is synthesised rather than
-  sampled, so nothing is fetched before the first click. Every point is a real focusable element
-  with a label, and `prefers-reduced-motion` is honoured throughout.
+  its motion and sound specified in one place so the whole surface moves like a single object. Its
+  animations are bespoke rather than borrowed from a motion library, and its sound is synthesised
+  rather than sampled, so nothing is fetched before the first click. Every point is a real focusable
+  element with a label, and `prefers-reduced-motion` is honoured throughout.
+- a **live match** over a SignalR hub at `/play/backgammon`: matchmaking, a server‑authoritative
+  clock, reconnect, and an append‑only transcript. Every roll and move is decided by the engine on
+  the server — the browser renders and requests, and a client that asks for something impossible is
+  refused rather than trusted. The clock is enforced by a sweeper as well as by play, so an
+  abandoned game ends on time instead of hanging forever, and the transcript cannot be rewritten:
+  the database refuses an `UPDATE` on a recorded ply.
 
 The section ships with its master switch off, so it is invisible in production until it is finished.
 Progress and the phase plan live in
@@ -359,6 +366,10 @@ Progress and the phase plan live in
 - **Auth** — Supabase Auth issues JWTs; the API verifies them via Supabase OIDC/JWKS discovery.
 - **Money** — the Go wallet service is the only component holding private keys; the API reaches it
   over an internal key, and on‑chain balances are the source of truth.
+- **Realtime** — two independent channels, one per tier. Supabase Realtime carries row changes
+  (chat, notifications, wallet) straight to the browser. The **SignalR hub** in `Clover.Api` carries
+  live game state, and is mounted under `/api/v1/hubs/` so the same reverse‑proxy rule that routes
+  the API also routes the socket. It needs no Redis backplane while the API runs as a single fork.
 - **Async work** — `Clover.Worker` drains a **pgmq** queue (draws, payouts, ticket buys, plan and
   invite payments) with idempotent handlers and crash recovery, plus interval schedulers. It runs
   as **exactly one instance** — it is the sole consumer. One of those schedulers is the payout
@@ -449,9 +460,10 @@ lottery-app/
 │                          #   self-hosted GoTrue fetches them by URL (docs/email-templates.md)
 ├─ backend-dotnet/         # ASP.NET Core (.NET 10)
 │  ├─ src/Clover.Api/      #   HTTP API
-│  ├─ src/Clover.Core/     #   pure domain (the provably-fair draw engine, the backgammon rules engine)
+│  ├─ src/Clover.Core/     #   pure domain (the provably-fair draw engine, the backgammon rules
+│  │                       #   engine, the match clock) — no I/O anywhere in it
 │  ├─ src/Clover.Worker/   #   pgmq consumer + schedulers
-│  └─ tests/               #   xUnit — draw engine, backgammon engine, rate limits
+│  └─ tests/               #   xUnit — draw engine, backgammon engine + clock, rate limits
 ├─ crypto-wallet-service/  # Go service — custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/
@@ -520,7 +532,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 285 xUnit tests — draw engine, backgammon engine, rate limits
+dotnet test Clover.slnx # 356 xUnit tests — draw engine, backgammon engine + match clock, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters
@@ -609,7 +621,8 @@ denies all client access, and the API, admin panel and wallet service read them 
 **Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
 host. The native mobile app is in progress, and so is the **Games** section (backgammon first) —
-its foundations are in the database but the section is switched off and nothing is playable yet.
+a free game is now playable end to end, but the section's master switch is off, so nothing about it
+is reachable in production until an admin turns it on.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BAR_CENTRE,
   BAR_LEFT,
+  BAR_POINT,
   BOARD,
   PLAYFIELD,
   POINT_COUNT,
@@ -48,8 +49,18 @@ export interface BackgammonBoardProps {
   dice?: { values: [number, number]; spent?: number[] } | null
   /** Points the viewer may move to right now, in the VIEWER's numbering. Purely presentational. */
   legalTargets?: number[]
-  /** The point currently picked up, in the viewer's numbering. */
+  /** The point currently picked up, in the viewer's numbering. {@link BAR_POINT} means the bar. */
   selectedPoint?: number | null
+  /** Highlight the viewer's tray — the picked-up checker can bear off. Presentational, like the rest. */
+  bearOffTarget?: boolean
+  /**
+   * Clicking the bar and the tray. Added in Phase 3, when the board stopped being a replay surface and
+   * started taking moves: entering from the bar and bearing off are the two moves whose origin and
+   * destination are not points, so without these they would need a control outside the board — and a
+   * game where two of the moves live in a side panel is not a board, it is a form.
+   */
+  onBarClick?: () => void
+  onTrayClick?: () => void
   /** A move being played out, so the board can animate it. Set to null when the animation is done. */
   animating?: { move: CheckerMove; side: Side } | null
   onPointClick?: (relativePoint: number) => void
@@ -73,8 +84,11 @@ export default function BackgammonBoard({
   dice = null,
   legalTargets = [],
   selectedPoint = null,
+  bearOffTarget = false,
   animating = null,
   onPointClick,
+  onBarClick,
+  onTrayClick,
   onAnimationEnd,
   onCue,
   rotated = false,
@@ -95,8 +109,8 @@ export default function BackgammonBoard({
         <Frame />
         <Felt />
         <Points targets={targets} onPointClick={onPointClick} board={board} viewer={viewer} />
-        <Bar />
-        <Trays board={board} viewer={viewer} />
+        <Bar board={board} viewer={viewer} selected={selectedPoint === BAR_POINT} onBarClick={onBarClick} />
+        <Trays board={board} viewer={viewer} target={bearOffTarget} onTrayClick={onTrayClick} />
         <TurnGlow turn={turn} viewer={viewer} />
         <Checkers
           board={board}
@@ -288,10 +302,18 @@ function pointLabel(point: number, occ: { side: Side | null; count: number }, vi
   return `Point ${point}, ${occ.count} ${who} ${occ.count === 1 ? 'checker' : 'checkers'}`
 }
 
-function Bar() {
+function Bar({
+  board, viewer, selected, onBarClick,
+}: {
+  board: Board
+  viewer: Side
+  selected: boolean
+  onBarClick?: () => void
+}) {
   const { top, bottom } = PLAYFIELD
+  const mine = board.bar[viewer]
   return (
-    <g>
+    <g className={selected ? 'bgm-bar-selected' : ''}>
       <rect x={BAR_LEFT} y={top} width={BOARD.barWidth} height={bottom - top} fill="url(#bgm-frame)" />
       <line x1={BAR_LEFT} y1={top} x2={BAR_LEFT} y2={bottom} stroke="var(--bgm-gold, #c79226)" strokeOpacity="0.3" strokeWidth="1.2" />
       <line x1={BAR_LEFT + BOARD.barWidth} y1={top} x2={BAR_LEFT + BOARD.barWidth} y2={bottom} stroke="var(--bgm-gold, #c79226)" strokeOpacity="0.3" strokeWidth="1.2" />
@@ -300,13 +322,40 @@ function Bar() {
           board and it is the one part nobody should be looking at. */}
       <rect x={BAR_LEFT} y={top} width={BOARD.barWidth} height={bottom - top} fill="#000" opacity="0.10" />
       <line x1={BAR_CENTRE} y1={top + 8} x2={BAR_CENTRE} y2={bottom - 8} stroke="#fff" strokeOpacity="0.05" strokeWidth="1" />
+      {selected && (
+        <rect
+          x={BAR_LEFT} y={top} width={BOARD.barWidth} height={bottom - top}
+          fill="none" stroke="var(--bgm-target-ring, rgba(199,146,38,0.55))" strokeWidth="2.4"
+        />
+      )}
+      {onBarClick && mine > 0 && (
+        <rect
+          className="bgm-point-hit"
+          fill="transparent"
+          x={BAR_LEFT} y={top} width={BOARD.barWidth} height={bottom - top}
+          role="button"
+          tabIndex={0}
+          aria-label={`Bar, ${mine} of your ${mine === 1 ? 'checker' : 'checkers'} to enter`}
+          onClick={onBarClick}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onBarClick() }
+          }}
+        />
+      )}
     </g>
   )
 }
 
 /* ═══════════════════════ trays ═══════════════════════ */
 
-function Trays({ board, viewer }: { board: Board; viewer: Side }) {
+function Trays({
+  board, viewer, target = false, onTrayClick,
+}: {
+  board: Board
+  viewer: Side
+  target?: boolean
+  onTrayClick?: () => void
+}) {
   const opponent: Side = viewer === 'a' ? 'b' : 'a'
   return (
     <g>
@@ -314,12 +363,22 @@ function Trays({ board, viewer }: { board: Board; viewer: Side }) {
         const rect = trayRect(isViewer)
         const side = isViewer ? viewer : opponent
         const count = board.off[side]
+        const isTarget = isViewer && target
         return (
-          <g key={isViewer ? 'viewer' : 'opponent'}>
+          <g key={isViewer ? 'viewer' : 'opponent'} className={isTarget ? 'bgm-tray-target' : ''}>
             <rect
               x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx="8"
-              fill="#000" fillOpacity="0.3" stroke="var(--bgm-gold, #c79226)" strokeOpacity="0.22" strokeWidth="1.2"
+              fill="#000" fillOpacity="0.3"
+              stroke={isTarget ? 'var(--bgm-target-ring, rgba(199,146,38,0.55))' : 'var(--bgm-gold, #c79226)'}
+              strokeOpacity={isTarget ? 1 : 0.22}
+              strokeWidth={isTarget ? 2.4 : 1.2}
             />
+            {isTarget && (
+              <rect
+                x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx="8"
+                fill="var(--bgm-target-fill, rgba(199,146,38,0.12))"
+              />
+            )}
             {Array.from({ length: count }, (_, i) => (
               <rect
                 key={i}
@@ -345,6 +404,20 @@ function Trays({ board, viewer }: { board: Board; viewer: Side }) {
             >
               {count}
             </text>
+            {isViewer && onTrayClick && (
+              <rect
+                className="bgm-point-hit"
+                fill="transparent"
+                x={rect.x} y={rect.y} width={rect.width} height={rect.height}
+                role="button"
+                tabIndex={0}
+                aria-label={`Your tray, ${count} borne off${isTarget ? ' — bear off here' : ''}`}
+                onClick={onTrayClick}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTrayClick() }
+                }}
+              />
+            )}
           </g>
         )
       })}
