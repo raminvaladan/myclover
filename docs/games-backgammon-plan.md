@@ -857,6 +857,42 @@ dashboard green; advisors clean.
   gate, and the new checks were themselves mutation-tested (`floor` → `ceil` ⇒ red).
 - `dotnet build` 0/0, `tsc --noEmit` clean, `eslint` clean, `next build` green.
 
+### 🚀 Deploy record — Phase 5, 2026-07-25 16:14 UTC. Green. Section still DARK.
+
+API + web. **The wallet and umami tiers were never touched** (uptimes 2D and 5D straight through), and
+the migration had already been applied while building the phase.
+
+- **Pre-flight:** both `appsettings.json` CRLF-normalised **== HEAD** and still
+  `SupabaseUrl: https://db.myclover.win` after the extract; `git diff 98053d9..HEAD --diff-filter=D`
+  **empty**, so the `git archive` never-deletes trap did not apply; `package.json` unchanged ⇒ no
+  `npm install`; `ecosystem.config.js` md5 **identical before and after** (a `git archive HEAD
+  backend-dotnet webapp` cannot carry it — it lives at the repo root).
+- **Build:** `dotnet build Clover.slnx -c Debug` **0/0**; `npx next build` clean;
+  `npm run games:verify-check` re-run **on the box — 62/62**.
+- **Restart:** `pm2 restart clover-api clover-worker` + rolling `pm2 reload clover-web`. 8/8 online.
+  Rollback `/home/clover/deploy-backup-20260725-160820`.
+- **Positive proof the new code is what is RUNNING** (`strings -e l`, because .NET literals are
+  UTF-16): `claim_game_stakes`×1, `settle_game_match`×1, `refund_game_match`×1,
+  `game_escrow_hold_sun`×2, `game_settlement_audit`×1, `games_escrow`×4, `game_stake`×5 in
+  `Clover.Api.dll`, `StakeTerms` in `Clover.Core.dll` — and **`Staked matches are not open yet`×0**,
+  which is the old gate being provably gone rather than the new code merely being present. Dll built
+  16:12:17 < api start 16:13:49.
+- **Probed with controls, because a bare status code proves nothing here:**
+  `/api/v1/games/matches/<uuid>/verify` → **404** while an absent route under `/api/v1` → **401**;
+  that *difference* is what proves the route exists and is anonymous. `/api/v1/games` → 200 with the
+  dark-launch `{"section_enabled":false,…,"games":[]}`, `/api/v1/games/matches/quick` → 401 without a
+  token, `/play/backgammon` → **307** (the auth guard), site 200 locally and through Cloudflare.
+- 🔬 **The settlement sweeper was proven to be TICKING, not merely deployed.** It logs nothing when
+  healthy — the same "silence == healthy" shape as the worker — so silence could not distinguish a
+  running sweeper from a hosted service someone forgot to register. `pg_stat_statements` can:
+  `ListDisbursableAsync`'s query went **42 → 46 calls in 45 seconds**, which is exactly its 20s tick.
+  Worth reusing for any future silent scheduler.
+- Worker **0 `tick failed`**, API **0** startup exceptions, **0** new admin alerts.
+- **Still dark and provably inert:** `games_settings.enabled=false`, `backgammon.status='hidden'`,
+  `game_matches` **0**, `game_ledger` **0**, `game_settlement_audit()` **0 problems**, and no
+  `games_escrow` wallet yet — so staked play is refused three ways over. Turning it on is the
+  three-step admin action in "Turning STAKING on" above.
+
 **Known gaps left to later phases:** no winner notification yet (Phase 9 owns polish — the ledger rows
 are inserted `confirming`, and `notify_on_transaction` only fires on `completed`, so nothing fires
 today); the pot panel is English-only (Phase 9); the escrow wallet's accrued rake has no sweep of its
