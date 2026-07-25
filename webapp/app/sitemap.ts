@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { SITE_URL } from '@/lib/site'
 import { hreflangLanguages } from '@/lib/seo/hreflang'
+import { getPublicRegistry } from '@/lib/games/public'
 
 // Always render at request time. Two reasons: (1) the build host cannot always
 // reach Supabase (geo-restricted), so prerendering at build would bake an empty
@@ -31,6 +32,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/terms`, changeFrequency: 'yearly', priority: 0.3, alternates: { languages: hreflangLanguages('/terms') } },
     { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly', priority: 0.3, alternates: { languages: hreflangLanguages('/privacy') } },
   ]
+
+  // Games (Phase 8) — listed ONLY when a logged-out visitor can actually reach them. `getPublicRegistry`
+  // asks the API with no credentials, so it sees exactly what a crawler sees: a dark section returns no
+  // games and nothing is added here. That is not an optimisation — a sitemap entry for a page that 404s
+  // both wastes crawl budget and announces a section we have deliberately not launched.
+  const gameEntries: MetadataRoute.Sitemap = []
+  try {
+    const registry = await getPublicRegistry()
+    if (registry.games.length > 0) {
+      gameEntries.push({ url: `${SITE_URL}/games`, changeFrequency: 'weekly', priority: 0.8, alternates: { languages: hreflangLanguages('/games') } })
+      for (const g of registry.games) {
+        gameEntries.push({
+          url: `${SITE_URL}/games/${g.slug}`,
+          changeFrequency: 'weekly',
+          priority: 0.7,
+          alternates: { languages: hreflangLanguages(`/games/${g.slug}`) },
+        })
+      }
+    }
+  } catch {
+    /* the API being unreachable means "cannot confirm it is public" ⇒ list nothing */
+  }
+  staticEntries.push(...gameEntries)
 
   try {
     // Public lotteries = everything that isn't a private draft. State the RULE

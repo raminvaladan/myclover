@@ -1,10 +1,16 @@
 import { SITE_URL } from '@/lib/site'
+import { getPublicRegistry } from '@/lib/games/public'
 
 // Served at /llms.txt — a plain-text guide for LLM/AI crawlers (llmstxt.org). A route handler
-// (not public/llms.txt) so SITE_URL stays the single source of the canonical origin. Content is
-// static, so render it once at build (force-static) and let the CDN cache it. robots.ts allows
+// (not public/llms.txt) so SITE_URL stays the single source of the canonical origin. robots.ts allows
 // the root, so this file is crawlable; only /api/ is disallowed.
-export const dynamic = 'force-static'
+//
+// Games Phase 8 made this dynamic. It was `force-static`, which was right while every line of it was
+// a constant — but the Games section is dark-launchable, and a static file cannot describe a section
+// that may or may not be public. Announcing a dark section to AI crawlers would leak exactly what the
+// 404-not-403 rule elsewhere exists to protect. The cost is one cached API call per fetch of a file
+// crawlers read rarely; the sitemap has been paying the same price, for the same reason, since Phase 1.
+export const dynamic = 'force-dynamic'
 
 const BODY = `# MY CLOVER
 
@@ -32,8 +38,42 @@ MY CLOVER lets verified creators host lotteries and raffles whose entries and pr
 - Sitemap: ${SITE_URL}/sitemap.xml
 `
 
-export function GET(): Response {
-  return new Response(BODY, {
+/**
+ * The Games block, or nothing at all. `getPublicRegistry` asks the API with no credentials, so it sees
+ * what a crawler sees: while the section is dark it returns no games and this contributes not one word.
+ */
+async function gamesSection(): Promise<string> {
+  try {
+    const registry = await getPublicRegistry()
+    if (registry.games.length === 0) return ''
+    const links = registry.games
+      .map((g) => {
+        const name = g.name?.en || g.slug
+        const desc = g.description?.en || ''
+        const how = g.staking ? 'Playable free or for TRX stakes.' : 'Playable free.'
+        return `- [${name}](${SITE_URL}/games/${g.slug}): ${desc} ${how}`
+      })
+      .join('\n')
+    return `
+## Games
+
+MY CLOVER also hosts skill games played against other people, free or for a stake in the network's native coin. The dice are provably fair by the same method the lotteries use: the server publishes a SHA-256 commitment to its secret seed and pins the match to a TRON block that has not been produced yet, so no seed can be shopped for in advance. Both players contribute their own seed. Every finished match has a permanent public page that recomputes each roll and replays each move in the reader's browser, with no account.
+
+- [Games hub](${SITE_URL}/games): Every game currently open to the public.
+${links}
+
+Playing requires an account; watching and verifying do not.
+`
+  } catch {
+    return ''
+  }
+}
+
+export async function GET(): Promise<Response> {
+  const games = await gamesSection()
+  // Inserted before the "## Notes" trailer so the sitemap/robots lines stay last.
+  const body = games ? BODY.replace('\n## Notes\n', `${games}\n## Notes\n`) : BODY
+  return new Response(body, {
     headers: { 'content-type': 'text/plain; charset=utf-8' },
   })
 }

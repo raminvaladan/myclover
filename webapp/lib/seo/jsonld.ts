@@ -171,6 +171,90 @@ export function howItWorksJsonLd(): object[] {
   ]
 }
 
+/* ═══════════════════════ games (Games Phase 8) ═══════════════════════ */
+
+/** /games: a CollectionPage listing the visible games + BreadcrumbList. */
+export function gamesHubJsonLd(games: { slug: string; name: string; description: string }[]): object[] {
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Games on MY CLOVER',
+      url: `${SITE_URL}/games`,
+      description:
+        'Skill games you can play free or for native-crypto stakes, with provably-fair dice anyone can verify.',
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: games.map((g, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: g.name,
+          url: `${SITE_URL}/games/${g.slug}`,
+        })),
+      },
+    },
+    breadcrumbList([
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'Games', url: `${SITE_URL}/games` },
+    ]),
+  ]
+}
+
+/**
+ * /games/[slug]: schema.org `Game` + BreadcrumbList.
+ *
+ * `Game` and not `VideoGame`: this is a board game played through a browser, and VideoGame carries
+ * platform/genre semantics that would be a stretch here. `numberOfPlayers` is exact rather than a
+ * range — backgammon is two players, always, and a QuantitativeValue that says so is more useful to a
+ * parser than prose that implies it.
+ */
+export function gameJsonLd(game: {
+  slug: string
+  name: string
+  description: string
+  playable: boolean
+}): object[] {
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Game',
+      name: game.name,
+      url: `${SITE_URL}/games/${game.slug}`,
+      description: game.description,
+      gameItem: 'Checkers and two six-sided dice',
+      numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 2 },
+      publisher: { '@type': 'Organization', name: 'MY CLOVER', url: SITE_URL },
+      // Only claim playability when the registry actually says the game is playable — the same flag
+      // the API derives, so this cannot advertise a coming-soon teaser as live.
+      ...(game.playable ? { playMode: 'MultiPlayer' } : {}),
+    },
+    breadcrumbList([
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'Games', url: `${SITE_URL}/games` },
+      { name: game.name, url: `${SITE_URL}/games/${game.slug}` },
+    ]),
+  ]
+}
+
+/**
+ * A FAQPage for any page that shows Q&As, with its own breadcrumb trail. Same rule as `faqJsonLd`:
+ * the answer text MUST be the text a human sees on the page.
+ */
+export function faqSectionJsonLd(items: { q: string; a: string }[], crumbs: { name: string; url: string }[]): object[] {
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: items.map((it) => ({
+        '@type': 'Question',
+        name: it.q,
+        acceptedAnswer: { '@type': 'Answer', text: it.a },
+      })),
+    },
+    breadcrumbList(crumbs),
+  ]
+}
+
 /**
  * /faq: FAQPage + BreadcrumbList (SEO Phase 7). `items` are the on-page Q&As; the answer text MUST be
  * the plain text that is visible on the page (Google requires FAQ structured data to match the page).

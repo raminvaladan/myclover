@@ -8,12 +8,14 @@ import { isEnabled } from './i18n/config'
 // (the old name is deprecated — see https://nextjs.org/docs/messages/middleware-to-proxy).
 // Behaviour is identical; only the file + function name changed.
 
-// ⚠️ `/play`, NOT `/games`, and the distinction is load-bearing. `isLocalizedPublicPath` below matches
-// on PREFIX and this function RETURNS on a match, before any of the auth logic runs. So the moment the
-// Games marketing pages add '/games' to `localizedRoutes`, an authed route at `/games/backgammon` would
-// be swallowed by the intl middleware and served with no guard at all — a live match reachable logged
-// out. The codebase already solved this once: public `/lottery/[id]` is localized, the authed area is
-// `/lotteries`, deliberately not a shared prefix. Same shape here. Neither prefix contains the other.
+// ⚠️ `/play`, NOT `/games`, and the distinction is load-bearing — **and as of Games Phase 8 the trap
+// this warns about is ARMED**: '/games' is now in `localizedRoutes` below. `isLocalizedPublicPath`
+// matches on PREFIX and this function RETURNS on a match, before any of the auth logic runs, so an
+// authed route added at `/games/…` would be swallowed by the intl middleware and served with no guard
+// at all — a live match reachable logged out. The authed table is `/play/backgammon` and must stay
+// there. The codebase already solved this once: public `/lottery/[id]` is localized, the authed area
+// is `/lotteries`, deliberately not a shared prefix. Same shape here. Neither prefix contains the
+// other, and `/admin/games` is under `/admin`, which does not start with `/games` either.
 const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding', '/play']
 const authRoutes = ['/login', '/register']
 
@@ -30,7 +32,9 @@ const handleIntlRouting = createIntlMiddleware(routing)
 // 5a-2 adds the grouped ones (/lottery, /u, /become-creator). NOTE: /login and /register are
 // deliberately NOT here — they are noindex doorways and stay cookie-based + unprefixed (a URL locale
 // buys nothing there), so they keep falling through to the auth logic below.
-const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator', '/how-it-works', '/faq']
+// '/games' (Games Phase 8) is the PUBLIC marketing prefix — the hub and each game's landing page.
+// It is safe here only because nothing authed lives under it; see the warning above `protectedRoutes`.
+const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator', '/how-it-works', '/faq', '/games']
 
 // Strip a leading /{locale} — only for a KNOWN enabled locale — so both the localized-route test and
 // the auth/ratelimit matching see the real path. '/fa/browse' → '/browse', '/de' → '/', and anything

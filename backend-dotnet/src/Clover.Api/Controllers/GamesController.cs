@@ -33,4 +33,19 @@ public sealed class GamesController(GamesService games) : ControllerBase
     [HttpGet("{slug}")]
     public async Task<IActionResult> GetGame(string slug, CancellationToken ct)
         => RawJson.Ok(await games.GetGameJsonAsync(User.UserId(), slug, ct));
+
+    /// <summary>
+    /// GET /games/{slug}/lobby — anonymized activity counts for the public landing page (Phase 8).
+    ///
+    /// <para>Counts only: how many people are waiting, how many matches are running, how many played
+    /// in the last day. Nobody is named. The single id it returns belongs to a FINISHED match, whose
+    /// verification page is public and anonymous anyway — so the page can link a real proof instead
+    /// of describing one.</para>
+    ///
+    /// <para>Route order matters: this is `{slug}/lobby`, three segments, so it cannot be swallowed by
+    /// the `{slug}` route above.</para>
+    /// </summary>
+    [HttpGet("{slug}/lobby")]
+    public async Task<IActionResult> GetLobby(string slug, CancellationToken ct)
+        => RawJson.Ok(await games.GetLobbyJsonAsync(User.UserId(), slug, ct));
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { getLocale, getTranslations } from 'next-intl/server'
 import SsrLotteryCard from './SsrLotteryCard'
 import { getPublicLotteries, type PublicLottery } from '@/lib/seo/public-lotteries'
+import { getPublicRegistry } from '@/lib/games/public'
 import { localePrefix } from '@/i18n/config'
 import { localizedAlternates } from '@/lib/seo/hreflang'
 import JsonLd from '@/components/seo/JsonLd'
@@ -88,6 +89,16 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
     /* fall through to the empty state */
   }
 
+  // Games Phase 8 — the inbound crawl path into /games. Shown only when a logged-out visitor can
+  // actually reach it: `getPublicRegistry` asks the API with no credentials, so a dark section yields
+  // nothing and no link appears. A link that 404s would announce the section as loudly as the page.
+  //
+  // ⚠️ This page can afford the extra await; /how-it-works and /faq deliberately do NOT get the same
+  // link, because their entire body is `children` of the client-side ContentPage — and a server body
+  // that awaits while its content sits in a client subtree is the exact shape that strands the page
+  // behind this app's async next-intl root layout. See memory: server-page-fetch-hydration-hang.
+  const gamesLive = await getPublicRegistry().then((r) => r.games.length > 0).catch(() => false)
+
   const totalPages = Math.max(1, Math.ceil(all.length / PER_PAGE))
   const safePage = Math.min(Math.max(1, page), totalPages)
   const items = all.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE)
@@ -103,6 +114,9 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
             <span className="font-bold" style={{ color: 'var(--text-primary)' }}>MY CLOVER</span>
           </a>
           <nav className="flex items-center gap-2.5">
+            {gamesLive && (
+              <a href={`${lp}/games`} className="text-sm font-semibold px-3 py-2 rounded-lg" style={{ color: 'var(--text-primary)' }}>Games</a>
+            )}
             <LocaleSwitcher urlMode />
             <a href="/login" className="text-sm font-semibold px-3 py-2 rounded-lg" style={{ color: 'var(--text-primary)' }}>{tl('nav.signIn')}</a>
             <a href="/register" className="text-sm font-semibold px-4 py-2 rounded-lg" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff' }}>{tl('nav.getStarted')}</a>
@@ -148,6 +162,7 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
             <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>MY CLOVER</span>
           </a>
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            {gamesLive && <a href={`${lp}/games`}>Games</a>}
             <a href={`${lp}/verify`}>{tl('footer.verify')}</a>
             <a href={`${lp}/become-creator`}>{tl('footer.becomeCreator')}</a>
             <a href={`${lp}/terms`}>{tl('footer.terms')}</a>

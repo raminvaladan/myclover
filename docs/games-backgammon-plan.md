@@ -14,7 +14,7 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
 > ## 📍 STATUS — 2026-07-25
 >
-> **Phases 0–7 are done. ⏭️ Phase 8 (public pages + SEO) is next and unstarted.**
+> **Phases 0–8 are done. ⏭️ Phase 9 (lobby & history polish, i18n ×22, tour, launch) is next and unstarted.**
 >
 > A backgammon match can be played end to end — free or for a TRX stake — with provably-fair dice, a
 > public verifier, escrowed stakes, atomic settlement, a fair-play layer that guarantees a match holding
@@ -42,13 +42,15 @@ and one is "which kinds of visitor may see it".
 
 | # | Switch | Where it lives | Today | What it controls |
 |---|--------|----------------|-------|------------------|
-| 1 | **Section master** | `platform_settings.games_settings → enabled` | `false` 🔴 | Off ⇒ the whole Games section does not exist for anyone but an admin, whatever the other two say. |
+| 1 | **Section master** | `platform_settings.games_settings → enabled` | **`true`** 🟢 (Ramin, 2026-07-25 18:45 UTC) | Off ⇒ the whole Games section does not exist for anyone but an admin, whatever the other two say. |
 | 2 | **Per-game status** | `games.status` for `slug='backgammon'` | `hidden` 🔴 | `hidden` = invisible · `coming_soon` = visible teaser, not playable · `free_only` = playable, stake 0 · `live` = free **and** staked. |
 | 3 | **Per-group visibility** | `games.hidden_for_groups` | `[]` 🟢 | A jsonb array of `guest` / `authenticated` / `creator`. Anyone in a listed group does not see the game at all. Empty = everyone. **Already correct.** |
 
-**Right now (2 of 3 closed):** the API answers every non-admin with `{"section_enabled": false,
-"games": []}`, and `GameMatchService.LoadPlayableGameAsync` refuses to start a match for anyone who is
-not an admin. That is why the deploys changed nothing a user can see.
+**Right now (1 of 3 closed):** switch 1 is OPEN — the master switch was turned on from `/admin/games`
+on 2026-07-25 — so **`games.status` is the only thing still holding the section dark**. The API answers
+every non-admin with an empty `games` list because the row is `hidden`, `GameMatchService.LoadPlayableGameAsync`
+refuses to start a match for anyone who is not an admin, and the public pages 404. Flip switch 2 and the
+section is live; there is nothing else in the way.
 
 ### To open it for free play by everyone
 
@@ -91,12 +93,17 @@ so at a 1 TRX stake the chain would take a bigger cut than the house. The escrow
 rake-only sweep is still unbuilt; `/admin/games/finance` shows the outstanding float it would have to
 respect.
 
-**What still will NOT exist after flipping it:** a public `/games` page for guests to look at, and a
-navigation entry. Those are Phase 8 and Phase 9. Today the only way in is the `/play/backgammon` URL.
+**What flipping it now DOES do (changed by Phase 8):** the public `/games` hub and `/games/backgammon`
+landing become reachable, enter the sitemap and `llms.txt`, and `/browse` grows a Games link — all
+within about 30 seconds, because each of those reads the registry with no credentials and caches it
+briefly. Turning it back off removes all of them again on the same clock.
+**What still will NOT exist:** a navigation entry on the app's own landing page (Phase 9 — its nav copy
+is i18n and needs all 22 locales), and translation of the games pages themselves, which are English-only
+until Phase 9. The authed way in remains the `/play/backgammon` URL.
 
-## ▶ START HERE — handoff as of 2026-07-25 (end of Phase 7)
+## ▶ START HERE — handoff as of 2026-07-25 (end of Phase 8)
 
-**Phases 0–7 are done. Phase 8 (public pages + SEO) is next and has not been started.**
+**Phases 0–8 are done. Phase 9 (lobby/history polish, i18n ×22, tour, launch) is next and has not been started.**
 Everything below in this section is state a fresh session needs and cannot infer from the code.
 
 🎛️ **The thing that changed for the operator:** every switch in "What 'the section is dark' means"
@@ -305,7 +312,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 5 | Betting: escrow, settlement, rake (money path) | ✅ **done + deployed** 2026-07-26 | `706d25f` |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ✅ **done + deployed** 2026-07-26 | `f6ac0e3` |
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ✅ **done + deployed** 2026-07-25 | `ac0605f` |
-| 8 | Public pages + SEO + guest visibility | ☐ | — |
+| 8 | Public pages + SEO + guest visibility | ✅ **done** 2026-07-25 | see below |
 | 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
 
 ### 📒 Ledger — everything built, everything left (verified against the live box, 2026-07-26)
@@ -345,8 +352,16 @@ deploy record further down this file.
 | 7 | Five screens: registry & visibility, matches, inspector, finance, metrics | `webapp/app/(admin)/admin/games/**` |
 | 7 | The presence endpoint — the one admin read Postgres cannot answer | `Clover.Api/Controllers/AdminGamesController.cs`, `MatchPresence.PresentIn` |
 | 7 | A probe that runs the admin data layer against any database | `npm run games:admin-probe` |
+| 8 | Public hub + per-game landing, server-rendered end to end | `webapp/app/[locale]/games/**` |
+| 8 | Server-only board (so the pages may `await`) | `webapp/components/games/backgammon/SsrBoard.tsx` |
+| 8 | The guest-view reader — no credentials, so it inherits the visibility rule | `webapp/lib/games/public.ts` |
+| 8 | Anonymized activity counts | `GET /api/v1/games/{slug}/lobby` |
+| 8 | `Game` / `CollectionPage` / `FAQPage` / breadcrumb JSON-LD | `webapp/lib/seo/jsonld.ts` |
+| 8 | Route + crawl registration, all gated on visibility | `proxy.ts`, `app/sitemap.ts`, `app/llms.txt/route.ts`, `/browse` |
 
-**Live state, read from the database on 2026-07-25:** section master `false`, backgammon `hidden`,
+**Live state, read from the database on 2026-07-25:** section master **`true`** — ⚠️ Ramin turned it on
+himself from the new panel at 18:45 UTC (`game.section_toggle` is in the audit log), so switch 1 is now
+OPEN and only `games.status` still holds the section dark — backgammon `hidden`,
 `hidden_for_groups` `[]`, stake bounds `10–1000 TRX`, rake `500 bps`, daily cap `2000 TRX`, abuse
 `3 / 24h`, **0** matches, **0** ledger rows, **0** transcript rows, **0** audit problems, all 10 games
 SQL functions present, network `tron_mainnet`, **no `games_escrow` wallet yet**.
@@ -355,7 +370,6 @@ SQL functions present, network `tron_mainnet`, **no `games_escrow` wallet yet**.
 
 | Phase | What is missing | Why it matters |
 |---|---|---|
-| 8 | Public `/games` + `/games/backgammon` pages, SEO (JSON-LD, hreflang, sitemap, IndexNow), guest-visible lobby teaser | Guests are already served by the API but have nothing to look at |
 | 9 | Match lobby & history, replay viewer, per-user stats, rematch, share-a-challenge; **i18n across 22 locales**; tour step; launch checklist | The table, the pot panel and the verify page are English-only today |
 
 #### Smaller things deliberately left behind, and where they belong
@@ -1298,9 +1312,9 @@ were never touched — their uptimes ran straight through. Rollback
 - **Still dark:** `enabled=false`, `status='hidden'`, 0 matches, 0 ledger rows, audit clean,
   **no `games_escrow` wallet** — which the panel reports as *Staking readiness: MISSING*.
 
-## Phase 8 — Public pages + SEO + guest visibility
+## Phase 8 — Public pages + SEO + guest visibility ✅
 
-Guests see it, Google indexes it, playing requires signup:
+Guests see it, Google indexes it, playing requires signup. **Shipped 2026-07-25 — see "✅ Shipped" below.**
 
 - **Public routes** (marketing route group): `/games` hub + `/games/backgammon` landing — a prefix
   that deliberately does NOT contain the authed `/play/…` routes (see the Phase 3 routing note) — what it is,
@@ -1324,6 +1338,73 @@ Guests see it, Google indexes it, playing requires signup:
 
 **Deliverable:** public pages live per visibility flags, sitemap/hreflang/JSON-LD validated,
 Lighthouse SEO green.
+
+### ✅ Shipped 2026-07-25 — the section has a public face, and it stays invisible until it is opened
+
+**Two routes, one anonymous API endpoint, and a board that renders without JavaScript.**
+
+| What | Where |
+|---|---|
+| Public hub | `webapp/app/[locale]/games/page.tsx` |
+| Per-game landing (`[slug]`, because chess is a row and not a file) | `webapp/app/[locale]/games/[slug]/page.tsx` |
+| Shared header/footer + stylesheet | `games/GamesChrome.tsx`, `games/games.css` |
+| Server-rendered board | `webapp/components/games/backgammon/SsrBoard.tsx` |
+| Guest-view reader | `webapp/lib/games/public.ts` |
+| Anonymized activity | `GET /api/v1/games/{slug}/lobby` → `GamesService.GetLobbyJsonAsync` |
+| JSON-LD | `gamesHubJsonLd`, `gameJsonLd`, `faqSectionJsonLd` in `lib/seo/jsonld.ts` |
+| Registration | `proxy.ts` (`/games` in `localizedRoutes`), `app/sitemap.ts`, `app/llms.txt/route.ts` |
+
+- 🎯 **Visibility is not re-implemented — it is inherited.** `lib/games/public.ts` calls the API with
+  **no credentials at all**, exactly as a crawler arrives, so the server resolves it into the `guest`
+  group and filters. A dark section comes back empty and the page 404s. There is no branch in the
+  webapp that could show a hidden game, because it never receives one. Same reason the lobby endpoint
+  reuses `ViewerCte` instead of restating the rule a fourth time.
+- 🎯 **The dark section is silent everywhere, not just on the page.** The sitemap omits the URLs, the
+  `llms.txt` Games block disappears, and `/browse` drops its Games link — each gated on the same
+  credential-free registry read. A sitemap entry for a page that 404s would announce the section as
+  loudly as the page itself. `llms.txt` went from `force-static` to dynamic for exactly this; the
+  sitemap has been paying that cost since SEO Phase 1.
+- 🎯 **`SsrBoard` exists so the pages can `await`.** The Phase 2 board is a client component; a server
+  page that fetches in its body keeps its client siblings in the same streaming boundary and this app's
+  async next-intl root layout never finishes hydrating them. `/browse` solved it by having no client
+  components holding page data, and this is the same answer. Geometry, stacking and palette all still
+  come from `lib/games/backgammon-board.ts` + `board.css`, so it is a presentation twin, not a fork.
+- 🎯 **The money on the marketing page comes from `stakeTerms`** — the same function the table and the
+  settlement SQL are held to by `games:verify-check`. A worked example that drifts from what a player
+  is actually paid is worse than no worked example.
+- 🩸 **The lobby endpoint returns counts and exactly one id.** Nobody is named: a logged-out visitor has
+  no business knowing who is playing, and an open challenge carries a stake, which makes its owner a
+  target. The one id belongs to a **finished** match, whose verify page is already public — so the page
+  links a real proof instead of describing one.
+- 🔬 **How it was verified, and the three controls that mattered:**
+  1. The lobby SQL replayed against the live schema in `BEGIN…ROLLBACK`, four ways: guest+dark → **no
+     rows** (the 404), guest+open → payload, `hidden_for_groups=["guest"]` → invisible to a guest **but
+     still visible to a member** (proving the filter is per-group, not a blanket switch).
+  2. A **stub API** on a spare port served a realistic payload so the *visible* path could be rendered
+     and inspected without opening the section on production — which is Ramin's decision, not a test step.
+  3. `/play/backgammon` → **307** after `/games` joined `localizedRoutes`. That is the one number that
+     proves the Phase 3 routing trap did not arm.
+- 🩸 **The "leak" that was a cache.** With the stub killed, the pages kept serving the full games
+  content. That is stale-while-revalidate: when revalidation *fails* Next keeps the last good render,
+  deliberately, so an API blip does not take a marketing page down. With the API **healthy but dark**
+  (an empty registry, which is what flipping the switch actually looks like) the pages flipped to
+  Not-found in **11 seconds**. ⇒ Turning the section off reaches the public within the revalidate
+  window; an unreachable API is a different case and is meant to hold.
+- 🩸 **`hrefLang`, not `hreflang`.** A grep for the lowercase attribute reported **0** alternates on the
+  new pages — and also on `/how-it-works`, which has shipped correctly for weeks. Next emits the React
+  camelCase attribute verbatim. Both pages carry the full 23-entry cluster. **The control is what saved
+  a working thing from being "fixed".**
+- 🔬 **What a JS-less crawler sees.** Because the body awaits, React streams: on this page 67 hidden
+  `<svg>` shells carry the board's points and checkers, to be moved into place by script. Measured
+  against `/browse` (21 `<template>`s, the HTML equivalent): **neither page defers a single character
+  of text** — every heading, the FAQ and the worked example are in the visible DOM. Only the board's
+  *interior* needs JS. It is decorative and `aria-label`ed, so this is a known, acceptable cost rather
+  than a surprise; the reassembled board was rasterised and checked to be a correct opening position.
+- **Deferred to Phase 9, on purpose:** the landing-page header link into `/games` (its nav copy is
+  i18n and would need all 22 locales), and the same link from `/how-it-works` and `/faq` — those two
+  pass their entire body as `children` to the **client-side** `ContentPage`, and adding a body `await`
+  there is the exact shape that strands a page behind the async root layout. `/browse` got the link
+  instead: it already awaits safely and is the higher-traffic crawl path anyway.
 
 ## Phase 9 — Lobby & history polish, i18n 22, tour, launch
 

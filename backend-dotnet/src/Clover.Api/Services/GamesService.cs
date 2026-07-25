@@ -124,4 +124,71 @@ public sealed class GamesService(Db db)
 
         return json ?? throw new NotFoundException("Game not found");
     }
+
+    /// <summary>
+    /// GET /games/{slug}/lobby — what a public visitor may be told about activity. Games Phase 8.
+    ///
+    /// <para><b>Counts only, and that is the whole design.</b> The marketing page wants to say "two
+    /// people are waiting for an opponent" without naming them: a logged-out visitor has no business
+    /// knowing who is playing, and a challenge carries a stake, which makes its owner a target. So
+    /// nothing here identifies a person — no ids, no usernames, no amounts per match.</para>
+    ///
+    /// <para>The one id returned is <c>latest_verifiable_match</c>, and only for a FINISHED match:
+    /// its verification page is already anonymous and public by design (Phase 4), so linking a real
+    /// one is the honest way to show the fairness claim instead of describing it. A section with no
+    /// finished matches yet returns null and the page says so rather than inventing an example.</para>
+    ///
+    /// <para>It reuses <see cref="ViewerCte"/>, so an invisible game 404s here for exactly the same
+    /// reason it 404s above — the rule is not restated a fourth time.</para>
+    /// </summary>
+    public async Task<string> GetLobbyJsonAsync(string? userId, string slug, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(slug)) throw new NotFoundException("Game not found");
+
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
+            {ViewerCte},
+            game as (select v.id from visible v where v.slug = @slug)
+            select json_build_object(
+              'slug', @slug,
+              -- Waiting for an opponent right now. The number a visitor can act on.
+              'open_challenges', (
+                select count(*) from public.game_matches m, game
+                 where m.game_id = game.id and m.status = 'open_challenge'
+              ),
+              'in_progress', (
+                select count(*) from public.game_matches m, game
+                 where m.game_id = game.id and m.status in ('matched','staking','in_progress')
+              ),
+              'matches_24h', (
+                select count(*) from public.game_matches m, game
+                 where m.game_id = game.id and m.created_at > now() - interval '24 hours'
+              ),
+              -- Distinct people, counted across both seats. UNION (not UNION ALL) is what makes it
+              -- "people", not "seats" — someone in two matches is one player.
+              'players_24h', (
+                select count(*) from (
+                  select m.player_a as p from public.game_matches m, game
+                    where m.game_id = game.id and m.created_at > now() - interval '24 hours'
+                  union
+                  select m.player_b from public.game_matches m, game
+                    where m.game_id = game.id and m.player_b is not null
+                      and m.created_at > now() - interval '24 hours'
+                ) d
+              ),
+              'matches_total', (
+                select count(*) from public.game_matches m, game
+                 where m.game_id = game.id and m.status = 'finished'
+              ),
+              'latest_verifiable_match', (
+                select m.id from public.game_matches m, game
+                 where m.game_id = game.id and m.status = 'finished' and m.server_seed is not null
+                 order by m.finished_at desc nulls last limit 1
+              )
+            )::text
+            where exists (select 1 from game)
+            """, new { userId, slug }, cancellationToken: ct));
+
+        return json ?? throw new NotFoundException("Game not found");
+    }
 }

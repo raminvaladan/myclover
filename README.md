@@ -359,6 +359,15 @@ free or for a TRX stake. What exists today:
   false — so the panel asks the API, and shows "we have not been told" as its own state rather than
   colouring a silent answer red.
 
+- **a public face that stays invisible until it is opened.** `/games` and `/games/backgammon` explain
+  the section to logged‑out visitors and to search engines: the board as a hero, how the dice are
+  proven fair with a link to a real finished match, a rules primer, a worked stake example computed
+  by the same function that pays the winner, and an activity strip that reports counts and never
+  names anyone. Visibility is not re‑implemented there — the pages ask the API with no credentials at
+  all, exactly as a crawler does, so a hidden section comes back empty and every one of them 404s.
+  The same read gates the sitemap, the AI‑crawler guide and the link from the lottery browser, so a
+  section that has not been launched is silent everywhere rather than merely unlinked.
+
 The section ships with its master switch off, so it is invisible in production until it is finished.
 Progress and the phase plan live in
 [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md).
@@ -674,9 +683,10 @@ denies all client access, and the API, admin panel and wallet service read them 
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
 host. The native mobile app is in progress, and so is the **Games** section (backgammon first) —
 a game is now playable end to end — free or for a TRX stake, with provably‑fair dice, escrowed
-stakes, a public verify page and a full admin control room — but the section's master switch is off,
-so nothing about it is reachable in production until an admin turns it on. What is left before that
-is the public marketing pages, the lobby polish and translation into the other 21 languages.
+stakes, a public verify page, a full admin control room and public pages for guests and search
+engines — but each game's status still reads `hidden`, so nothing about it is reachable in production
+until an admin changes that. What is left before launch is the lobby and match‑history polish and
+translation into the other 21 languages.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network
