@@ -68,7 +68,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 |---|-------|--------|--------|
 | 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
 | 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `493af76` |
-| 2 | **Table design system**: board art, checkers, dice, motion, sound | ☐ | — |
+| 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `2a26e3a` |
 | 3 | Realtime: SignalR hub, matchmaking, clocks, free play on the real board | ☐ | — |
 | 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
 | 5 | Betting: escrow, settlement, rake (money path) | ☐ | — |
@@ -226,8 +226,50 @@ the Phase 1 engine (no server needed).
 - **Storybook-style harness route** (dev-only) that renders the board from engine fixtures — the
   positions from Phase 1's tricky-case list — so the visuals can be reviewed without a live match.
 
-**Deliverable:** the board renders any legal position beautifully, animates every move type, works
-on a phone, and is reviewed by Ramin from a real deployed URL before Phase 3 starts.
+**Deliverable (met):** the written direction is [`games-backgammon-design.md`](games-backgammon-design.md);
+the board is `components/games/backgammon/`, the model and motion spec are `lib/games/`, and the
+review harness is **`/admin/games/board`** (admin-only, behind the new `games.view` capability).
+
+**What was decided, and why:**
+
+- **SVG, not Canvas or WebGL.** A board is thirty-odd static shapes, not a particle field. SVG keeps
+  every point and checker a real element that can take a focus ring, an `aria-label` and a pointer
+  handler — so keyboard play and screen readers are a property of the renderer instead of a
+  rebuild — stays crisp at any DPI, and drops into the Phase 8 landing page as the hero without a
+  screenshot. WebGL would look striking and cost a second renderer on low-end phones, the whole
+  accessibility story, and a flat surface pretending to have a camera over it.
+- **No new dependency, and that is a conclusion rather than a reflex.** Every animation that gives
+  this table its feel is bespoke — a die settling on a face that is already decided, a hit arcing to
+  the bar, a checker shrinking into the tray. A library would host those, not author them. The one
+  thing it genuinely provides is an interruptible spring, which is ~40 lines in
+  `lib/games/backgammon-motion.ts` and is better tuned by hand against the real board than by
+  importing 34 KB and a version-coupling to React 19 / Next 16.
+- **Sound is synthesised, not sampled** — no assets, nothing for the CSP to allow, nothing to fetch
+  before the first click, and a dice roll built from randomised transients never sounds like the
+  same recording twice. Off until asked for, and remembered.
+- **The harness is driven by the ENGINE's fixtures, not by mock data.** Every position on that page
+  came out of the C# engine, so anything that looks wrong is a rendering bug and never a position
+  the real game could not reach. Stepping the recorded 70-ply game re-applies each move through the
+  TypeScript model and compares against what the engine wrote — cross-language drift surfaces there
+  rather than in Phase 4 with a player asking why their match will not verify.
+
+**🩸 Three things the first render taught, all now rules in the design doc:**
+
+1. **An SVG `<rect>` with no fill paints BLACK.** The invisible hit-areas over each point took their
+   `fill: transparent` from a stylesheet, so the entire playfield rendered as a black slab until
+   `board.css` loaded. Structure that must be right without CSS does not live in CSS — it is a
+   presentation attribute now.
+2. **Colours need literal fallbacks.** `var(--bgm-x)` alone makes the markup a board *only inside
+   this app*; `var(--bgm-x, #hex)` keeps theming and makes it correct standalone, which is what the
+   "same asset is the marketing hero" claim actually requires.
+3. **Derive geometry, do not hard-code it.** "Five checkers at full size" overflowed the point,
+   because five 64-wide checkers do not fit in a 300-long one. The spacing is now computed from the
+   point so the rule and the geometry cannot disagree.
+
+**Verified by rendering, not by reading:** the board was rasterised from the real server-rendered
+markup at several fixtures — opening, a position with checkers on the bar and blots on both sides,
+and a bear-off race — from both seats, and inspected. That is how the black playfield, the
+overflowing stacks and dice sitting on top of a checker column were all found and fixed.
 
 ## Phase 3 — Realtime: SignalR GameHub + matchmaking + free play
 

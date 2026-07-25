@@ -44,6 +44,9 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Comments', icon: I.chat, href: '/admin/comments', cap: 'comments.view' },
     { label: 'Creators', icon: I.award, href: '/admin/creator-applications', cap: 'creators.view' },
     { label: 'Plans & policy', icon: I.cog, href: '/admin/creators', cap: 'creators.view' },
+    // Games is still dark: the only page here is the Phase 2 table preview. The full registry /
+    // live-ops / adjudication suite arrives in Phase 7 under the same capability.
+    { label: 'Board preview', icon: I.dice, href: '/admin/games/board', cap: 'games.view' },
   ] },
   { title: 'Communication', items: [
     { label: 'Support', icon: I.lifebuoy, href: '/admin/support', cap: 'support.view' },

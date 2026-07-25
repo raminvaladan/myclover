@@ -295,6 +295,12 @@ can re‑check a finished match.
 - Positions and moves serialize to a canonical byte string that is hashed into the transcript, and a
   committed fixture file pins those exact bytes so the public verifier — built in a later phase, in
   a different language — can be held to the same contract rather than a reimplementation of it.
+- the **table itself**: an SVG board drawn in the platform's own ivory/forest/gold materials, with
+  its motion and sound specified in one place so the whole surface moves like a single object. It
+  adds no runtime dependency — the animations that matter are bespoke, and the one thing a motion
+  library would have provided is forty lines of spring — and its sound is synthesised rather than
+  sampled, so nothing is fetched before the first click. Every point is a real focusable element
+  with a label, and `prefers-reduced-motion` is honoured throughout.
 
 The section ships with its master switch off, so it is invisible in production until it is finished.
 Progress and the phase plan live in

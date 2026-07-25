@@ -1,0 +1,181 @@
+/*
+ * MY CLOVER — backgammon table materials (Games Phase 2).
+ * The written direction is docs/games-backgammon-design.md; this is that palette, as tokens.
+ *
+ * Every custom property is prefixed --bgm- so nothing here can collide with the global brand tokens
+ * in globals.css. Colours live here rather than in the SVG so the board themes, dims and inverts by
+ * changing a variable instead of by editing markup.
+ */
+
+.bgm {
+  /* frame + felt */
+  --bgm-frame-top: #1c3f2a;
+  --bgm-frame-bottom: #12291b;
+  --bgm-gold: #c79226;
+  --bgm-gold-lite: #e8c578;
+  --bgm-felt: #17492f;
+  --bgm-felt-deep: #103826;
+  --bgm-felt-edge: #0f3722;
+
+  /* points */
+  --bgm-point-light-base: #f6f4ed;
+  --bgm-point-light-tip: #e4dfcf;
+  --bgm-point-dark-base: #20573a;
+  --bgm-point-dark-tip: #17402a;
+
+  /* checkers */
+  --bgm-checker-a-hi: #fbf8f0;
+  --bgm-checker-a-lo: #ded8c6;
+  --bgm-checker-a-rim: #c79226;
+  --bgm-checker-a-ink: #1a1814;
+  --bgm-checker-b-hi: #2e6b50;
+  --bgm-checker-b-lo: #14301f;
+  --bgm-checker-b-rim: #c79226;
+  --bgm-checker-b-ink: #f6f4ed;
+
+  /* state */
+  --bgm-target-ring: rgba(199, 146, 38, 0.55);
+  --bgm-target-fill: rgba(199, 146, 38, 0.12);
+  --bgm-active-glow: rgba(232, 197, 120, 0.42);
+
+  display: block;
+  width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Dragging a checker must never scroll the page — but ONLY over the board, so the page around it
+   still behaves like a page. Scoping touch-action to the surface is the whole difference between
+   "the board is grabbable" and "the page is stuck". */
+.bgm-surface {
+  touch-action: none;
+}
+
+.bgm-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* ── portrait phones: a quarter turn ──────────────────────────────────────────
+   A 1120×760 board scaled into a 390px-wide screen puts the checkers at ~22px — under the thumb,
+   and under any reasonable touch target. Turned a quarter turn the same board scales to ~33px
+   checkers and fills the tall screen instead of fighting it.
+
+   The maths, so it is not mysterious: the container is given the INVERSE aspect ratio, and the SVG
+   inside is sized in terms of that container and then rotated about its centre. At container width
+   W the container is W·(1120/760) tall; the SVG is laid out W·(1120/760) wide and W tall (that is
+   the 760/1120 of the container's height), so after the rotation it lands exactly on the container.
+
+   Rotation is a CSS transform on the wrapper, so pointer coordinates are mapped through it by the
+   browser — hit-testing keeps working with no coordinate maths of our own, which is the whole reason
+   to do it this way rather than by re-laying-out the board. */
+
+.bgm-rotated {
+  position: relative;
+  aspect-ratio: 760 / 1120;
+}
+
+.bgm-rotated .bgm-svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% * 1120 / 760);
+  height: calc(100% * 760 / 1120);
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+/* ── points ───────────────────────────────────────────────────────────────── */
+
+.bgm-point {
+  cursor: default;
+  transition: opacity 140ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.bgm-point-hit {
+  /* The invisible, generous hit area. A 78-wide triangle is a small target on a phone; the rectangle
+     over it is not, and it is what actually receives the pointer. */
+  fill: transparent;
+  cursor: pointer;
+}
+
+.bgm-point-target .bgm-point-wash {
+  opacity: 1;
+}
+.bgm-point-wash {
+  opacity: 0;
+  transition: opacity 160ms cubic-bezier(0, 0, 0.2, 1);
+  pointer-events: none;
+}
+
+/* ── checkers ─────────────────────────────────────────────────────────────── */
+
+.bgm-checker {
+  cursor: grab;
+  transition: transform 120ms cubic-bezier(0, 0, 0.2, 1), filter 120ms cubic-bezier(0, 0, 0.2, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bgm-checker-static {
+  cursor: default;
+}
+
+.bgm-checker-lifted {
+  cursor: grabbing;
+  transform: scale(1.08);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+}
+
+.bgm-checker-moving {
+  pointer-events: none;
+}
+
+/* ── dice ─────────────────────────────────────────────────────────────────── */
+
+.bgm-die {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bgm-die-spent {
+  opacity: 0.34;
+  transition: opacity 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* ── the active-seat glow ─────────────────────────────────────────────────── */
+
+.bgm-turn-glow {
+  transition: opacity 600ms cubic-bezier(0.42, 0, 0.58, 1);
+}
+
+/* ── clock urgency ────────────────────────────────────────────────────────── */
+
+.bgm-clock-urgent {
+  animation: bgm-pulse 1000ms cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+@keyframes bgm-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ── reduced motion ───────────────────────────────────────────────────────────
+   Nothing is removed — the same information arrives, without the movement. Durations go to 1ms
+   rather than 0 so transitionend still fires and any staged sequence built on it completes. */
+
+@media (prefers-reduced-motion: reduce) {
+  .bgm-point,
+  .bgm-point-wash,
+  .bgm-checker,
+  .bgm-die-spent,
+  .bgm-turn-glow {
+    transition-duration: 1ms !important;
+  }
+  .bgm-clock-urgent {
+    animation: none;
+    opacity: 1;
+  }
+}
