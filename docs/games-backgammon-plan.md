@@ -14,23 +14,24 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
 > ## 📍 STATUS — 2026-07-25
 >
-> **Phases 0–8 are done. ⏭️ Phase 9 (lobby & history polish, i18n ×22, tour, launch) is next and unstarted.**
+> **Phases 0–8 are done, deployed and green. ⏭️ Phase 9 (lobby & history polish, i18n ×22, tour,
+> launch) is next and unstarted.** Head `eb5bea6`; nothing uncommitted, nothing unpushed.
 >
 > A backgammon match can be played end to end — free or for a TRX stake — with provably-fair dice, a
 > public verifier, escrowed stakes, atomic settlement, a fair-play layer that guarantees a match holding
-> money can always reach an end, and now a full admin suite at **`/admin/games`**. **None of it is
-> visible to a user: the section is dark.**
+> money can always reach an end, a full admin control room at **`/admin/games`**, and public marketing
+> pages at **`/games`**. **A user still cannot see any of it: the section is dark.**
 >
 > Read **▶ START HERE** below before anything else, then the **📒 Ledger** for what is built and what
 > is left. Three things a fresh session should know immediately:
 >
-> 1. 🎛️ **The switches are buttons now.** `/admin/games` operates the section master switch, each game's
->    status, per-group visibility, the stake bounds, the rake and the fair-play knobs; `/admin/games/matches`
->    is live ops + the adjudication queue; `/admin/games/finance` and `/admin/games/metrics` are read-only.
-> 2. **Ramin still owes ONE step with no button** — generating the `games_escrow` wallet (Finance →
->    Wallets, role `games_escrow`). The games panel detects its absence and refuses to pretend otherwise.
->    Everything else in "Turning STAKING on" is now a control.
-> 3. **The section is still dark on purpose.** Opening it is an admin decision, not a deploy.
+> 1. 🚨 **The section is ONE switch from public.** `games_settings.enabled` is already **`true`** —
+>    Ramin turned it on himself from the new panel on 2026-07-25. **`games.status = 'hidden'` is the only
+>    thing still holding it dark.** Flipping it lights the public pages, the sitemap and `llms.txt` too.
+> 2. ⚠️ **If you were asked to "do Phase 8": it is already built and deployed** (`49ed582`). What is
+>    left of it is Ramin's, not code — flip the status, and run his own E2E after a deploy.
+> 3. **Ramin owes one step with no button**, and only for STAKED play: generating the `games_escrow`
+>    wallet (Finance → Wallets). The panel already reports its absence.
 
 ---
 
@@ -103,16 +104,46 @@ until Phase 9. The authed way in remains the `/play/backgammon` URL.
 
 ## ▶ START HERE — handoff as of 2026-07-25 (end of Phase 8)
 
-**Phases 0–8 are done. Phase 9 (lobby/history polish, i18n ×22, tour, launch) is next and has not been started.**
-Everything below in this section is state a fresh session needs and cannot infer from the code.
+### The four lines a fresh session needs before anything else
 
-🎛️ **The thing that changed for the operator:** every switch in "What 'the section is dark' means"
+1. **Phases 0–8 are built, committed, pushed and deployed to production.** Head is `eb5bea6`; the two
+   Phase 8 commits are `49ed582` (code) and `eb5bea6` (docs). Nothing is uncommitted and nothing is
+   unpushed.
+2. **⏭️ Phase 9 is next and has not been started** — lobby & match history, i18n across 22 locales,
+   the tour step, and the launch checklist. Its starting brief is at the bottom of this file.
+3. ⚠️ **If you have been asked to "do Phase 8", read `Phase 8 → ✅ Shipped` first.** It is done and
+   live. What is left of it is not code: it is Ramin turning `games.status` on, and Ramin's own E2E —
+   which by standing policy happens only after a deploy and only by him.
+4. 🚨 **The section is one switch away from public.** `games_settings.enabled` is already **`true`**
+   (Ramin turned it on himself from the new panel). `games.status = 'hidden'` is the **only** thing
+   still holding it dark. Flipping it lights the public pages, the sitemap and `llms.txt` within ~30s.
+
+### The live state, read from production 2026-07-25 (not recalled)
+
+| Fact | Value |
+|---|---|
+| Section master (`games_settings→enabled`) | **`true`** 🟢 — Ramin, 18:45 UTC, via `/admin/games` |
+| `games.status` (backgammon) | **`hidden`** 🔴 — the only closed switch |
+| `games.hidden_for_groups` | `[]` 🟢 |
+| Stake bounds · rake · daily cap | 10–1000 TRX · 500 bps · 2000 TRX |
+| Matches · moves · ledger rows | **0 · 0 · 0** |
+| `games_escrow` wallet | **none** — staked play refuses until one exists |
+| Network | `mainnet` |
+| pm2 | 8/8 online; `clover-wallet` and `clover-umami` untouched by every games deploy |
+
+### What Ramin owes, in order
+
+1. **Flip `games.status`** on `/admin/games` — *Free play only* opens free play to every registered
+   user and lights the public pages; *Live* additionally opens staking.
+2. **Generate the `games_escrow` wallet** (Finance → Wallets, role `games_escrow`) — **only needed for
+   staking**, and the one step in the whole section with no button of its own. The panel already
+   reports its absence as *Staking readiness: MISSING*.
+3. **His E2E**, on the deployed box. Standing policy: he tests after a deploy, never per phase.
+
+🎛️ **The thing Phase 7 changed for the operator:** every switch in "What 'the section is dark' means"
 below is now a **control in `/admin/games`**, not a SQL statement against production. The SQL is kept
 in this document because it is still the fastest way to check what a switch actually is, and because
 an admin panel that cannot start is not a way to turn a section on — but it is no longer the only way.
-⚠️ The **one remaining ops step with no button** is generating the `games_escrow` wallet, which lives
-in Finance → Wallets; the games panel detects its absence and says so rather than letting someone set a
-game `live` into a wall.
 
 ### 🚨 Phase 6 in one paragraph, because the admin screens sit on top of it
 
@@ -170,6 +201,35 @@ settlement path, and nothing else may write a settled match by hand.
    and stakes in transit, and the finance page shows both.
 5. **Presence never goes in a row.** It is the API process's own socket table. Anything that needs it
    asks `GET /api/v1/admin/games/presence`, and treats "not been told" as its own state.
+6. **Never restate the visibility rule a fourth time.** It lives in the RLS policies, in
+   `GamesService`'s SQL, and in `lib/games/registry.ts` for rendering. Everything since reaches it by
+   *asking the API with no credentials* — which is what `lib/games/public.ts` does, and why nothing in
+   the webapp can show a hidden game: it never receives one. A new surface that needs to know what a
+   guest may see calls that, or calls the API the same way.
+7. **A dark section must be silent everywhere, not merely unlinked.** The sitemap, `llms.txt` and the
+   `/browse` link are each gated on the same credential-free read. A sitemap entry for a page that
+   404s announces the section as loudly as the page would.
+8. **Run box builds detached.** `nohup npx next build > /tmp/build.log 2>&1 &` and poll the log: a
+   plain SSH session dies with the connection and leaves `.next` half-written under four live workers.
+   Rebuild `.next` fully *before* reloading pm2, not underneath it — Phase 8 did and produced zero
+   `ChunkLoadError`s where Phase 7 produced a burst.
+
+### 🩸 Four ways a probe lied in this initiative, and the control that caught each
+
+Every one of these looked like a real finding. None of them was. **State the control before believing
+the result.**
+
+| The probe said | It actually meant | The control |
+|---|---|---|
+| `PGRST205 · could not find the table 'public.game_matches'` | The probe was talking to the **rollback-only cloud project**; production is `db.myclover.win` | Check the host. `npm run games:admin-probe` prints it |
+| Every route 404s on `:3000` | `:3000` on this machine is a **different app** | `/login` 404s there too; ours is `:3001` |
+| `strings -e l` finds **0** occurrences of `admin/games` | A `[Route("…")]` argument is **UTF-8 attribute metadata**, not a UTF-16 user string | `admin/draws`, deployed for months, shows the identical pattern; `admin/gamez` shows 0 |
+| **0** hreflang alternates on the new public pages | Next emits React's camelCase `hrefLang` | `/how-it-works`, correct for weeks, reports 0 to the same grep |
+
+Two more of the same family: a 404 from an authed `/api/v1` route proves nothing (an absent route
+401s, and an absent path under a routed controller 404s with an **empty body** — the body is the
+discriminator), and a public page still serving old content after a switch is flipped may simply be
+**stale-while-revalidate holding the last good render** because revalidation failed, not a leak.
 
 ### What exists right now
 
@@ -365,6 +425,26 @@ OPEN and only `games.status` still holds the section dark — backgammon `hidden
 `hidden_for_groups` `[]`, stake bounds `10–1000 TRX`, rake `500 bps`, daily cap `2000 TRX`, abuse
 `3 / 24h`, **0** matches, **0** ledger rows, **0** transcript rows, **0** audit problems, all 10 games
 SQL functions present, network `tron_mainnet`, **no `games_escrow` wallet yet**.
+
+#### Every deploy, in one table
+
+Each phase's own deploy record is further down this file; this is the index. No games deploy has ever
+restarted `clover-wallet` or `clover-umami`, and each of their uptimes is the proof.
+
+| Phase | Commit | Deployed | What moved | Rollback |
+|---|---|---|---|---|
+| 0 | `83312c4` | 2026-07-25 | API only | `deploy-backup-20260725-084833` |
+| 1 | `493af76` | — | pure library, nothing called it | — |
+| 2 | `3f9adf5` | 2026-07-25 | web only | `deploy-backup-20260725-101452` |
+| 3+4 | `4bde57b` / `98053d9` | 2026-07-26 | API + web + migration + `npm install` + an nginx WebSocket rule | `deploy-backup-20260726-games34` |
+| 5 | `706d25f` | 2026-07-25 16:14 UTC | API + web + migration | `deploy-backup-20260725-160820` |
+| 6 | `f6ac0e3` | 2026-07-25 16:41 UTC | API + web + migration | `deploy-backup-20260725-163711` |
+| 7 | `ac0605f` | 2026-07-25 18:29 UTC | API + web | `deploy-backup-20260725-181405` |
+| 8 | `49ed582` | 2026-07-25 19:50 UTC | API + web | `deploy-backup-20260725-194326` |
+
+⚠️ **The nginx WebSocket rule on `/api/v1` is server-only and is NOT in this repo** — the snippet lives
+in the Phase 3+4 deploy record and a copy sits in that deploy's backup folder. A rebuilt box needs it
+re-applied by hand or SignalR silently degrades to SSE.
 
 #### Not built yet, in the order the plan runs them
 
@@ -1450,6 +1530,47 @@ untouched. Rollback `/home/clover/deploy-backup-20260725-194326`.
   Ramin's E2E happens now, on the deployed box — not before, and not per-phase.
 
 **Deliverable:** backgammon fully live (free + staked) behind admin flags; Chess initiative unblocked.
+
+### ▶ Starting brief (written at the end of Phase 8, for whoever picks this up)
+
+**Everything Phase 9 needs already exists as data or as an endpoint.** Like Phase 7, this phase owes
+surfaces and copy, not logic — with one genuine exception (the i18n pass), which is mechanical but
+large.
+
+| Piece | Where it already is | What is missing |
+|---|---|---|
+| Match history | `game_matches` (+ `idx_game_matches_active`), `game_moves` | a profile screen; there is no endpoint that lists a user's own matches yet — that is the one new read to write |
+| Replay viewer | `webapp/lib/games/backgammon-{rules,verify}.ts` already replay a whole match in the browser; `/verify/game/[id]` does it publicly | a *non-verification* viewer, i.e. the same replay presented as entertainment rather than as proof |
+| Per-user stats | derivable from `game_matches` (`winner`, `stake_sun`, `result_kind`) | the aggregate query + the tiles |
+| Lobby / open challenges | `status='open_challenge'` rows; the public teaser counts them already | a real lobby: list them, join one, challenge by username |
+| Rematch | `POST /api/v1/games/matches/quick` already resumes-or-creates | a button that carries the opponent |
+| Tour step | `[[onboarding-tour-initiative]]` — desktop `data-tour`, mobile `data-mtour` | one step pointing at the Games entry |
+| i18n | the 22-locale pipeline + `npm run i18n:check` gate | **every games string**: the table, the pot panel, `/verify/game/[id]`, and the Phase 8 public pages are English-only by deliberate agreement (“inline en/fa is acceptable during Phases 2–8 only”) |
+
+**Order to build in.** i18n last, not first: it is the only part that has to be redone if any copy
+changes, and Phase 9 will change copy. Lobby and history first (they are what a player misses),
+then rematch and stats, then the tour step, then the locale pass, then the launch checklist.
+
+**Traps this phase can walk into:**
+
+1. **The landing-header link into `/games` is Phase 9's job, and it needs 22 locales.** Phase 8
+   deliberately did not add it — `Landing3D`'s nav copy is i18n, and a hard-coded English entry would
+   fail `i18n:check`. The same link from `/how-it-works` and `/faq` has a *different* reason for being
+   deferred: both pass their entire body as `children` to the **client-side** `ContentPage`, and a
+   server body that `await`s while its content sits in a client subtree is the exact shape that
+   strands a page behind this app's async next-intl root layout. If those two ever need live data,
+   make them client-free first. `/browse` got the link because it already awaits safely.
+2. **A lobby that lists open challenges is a money surface.** The Phase 8 teaser counts them and
+   names nobody on purpose: a challenge carries a stake, which makes its owner a target. A real lobby
+   has to decide, deliberately, how much it reveals to whom — and it must be a decision, not a
+   `select *`.
+3. **Do not add a creator gate to anything on a play path.** Every registered user can play; that is
+   the locked access model and it is deliberately unlike lottery hosting.
+4. **`npm run games:verify-check` must stay green through the i18n pass.** It runs the real verifier
+   against the shared fixture file. If translation work ever touches `lib/games/backgammon-*.ts`, that
+   gate is what catches it.
+5. **The launch checklist ends with Ramin's E2E, on the box, after the deploy.** Not before, not per
+   phase — and the section is opened by an admin action, never as a side effect of shipping code.
 
 ---
 
