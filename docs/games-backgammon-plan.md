@@ -304,7 +304,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 4 | **Provably-fair dice**: commit-reveal + TRON anchor + /verify | ✅ **done + deployed** 2026-07-26 | `98053d9` |
 | 5 | Betting: escrow, settlement, rake (money path) | ✅ **done + deployed** 2026-07-26 | `706d25f` |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ✅ **done + deployed** 2026-07-26 | `f6ac0e3` |
-| 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ✅ **done** 2026-07-25 | see below |
+| 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ✅ **done + deployed** 2026-07-25 | `ac0605f` |
 | 8 | Public pages + SEO + guest visibility | ☐ | — |
 | 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
 
@@ -1259,6 +1259,44 @@ preview" entry became **Games**, and `/admin/games` links on to the rest.
 - 🎯 Audit: `game.*` rows are now their own **Games** category in the audit log (the category spans two
   `resource` values, `game` and `game_match`, so the filter uses `in` rather than `eq`), verdicts are
   flagged high-risk, and the approval queue names the game or the match instead of printing a bare type.
+
+### 🚀 Deploy record — Phase 7, `ac0605f`, 2026-07-25 18:29 UTC. Green. Section still DARK.
+
+API + web, **no migration** and **no dependency change**. `clover-wallet` (2D) and `clover-umami` (5D)
+were never touched — their uptimes ran straight through. Rollback
+`/home/clover/deploy-backup-20260725-181405`.
+
+- **Pre-flight:** the repo's `appsettings.json` already carries `https://db.myclover.win`, so the
+  extract could not downgrade prod config; zero deletions in the commit; `ecosystem.config.js` md5
+  identical before and after (`--exclude` did its job).
+- **Build on the box:** `dotnet build` 0/0 · `games:verify-check` 62/62 · `next build` clean, all six
+  `/admin/games*` routes listed. Restarted api + worker, rolling reload for web, **8/8 online**.
+- 🩸 **`next build` over a plain SSH session died with the connection.** The session dropped mid-build
+  and left `.next` half-written while four `clover-web` workers were serving out of it. Production stayed
+  200 throughout, but the fix is the rule: **run the box build detached** (`nohup … > /tmp/build.log 2>&1 &`)
+  and poll the log, so a dropped pipe cannot leave the build directory in an indeterminate state.
+- 🔬 **Marker check — and the zero that had to be explained.** `admin/games` is **0** under
+  `strings -e l` (UTF-16) and **1** under plain `strings` (UTF-8), because a `[Route("…")]` argument is
+  an *attribute blob*, which is UTF-8 metadata, not a #US user string. The control settles it:
+  `admin/draws` — a controller that has been deployed for months — shows the identical UTF-8-only
+  pattern, and a deliberately-wrong `admin/gamez` is 0. `games.view` ×1 (a real user-string literal),
+  `AdminGamesController` ×2, `PresentIn` ×1, dll mtime 18:18:20 < process start 18:29:52.
+  ⚠️ The UTF-16 hit for `presence` was **not** the route: it is Phase 3's `PresenceView` / log message.
+  Counting it as a pass would have been reading the wrong string.
+- 🩸 **The 401 that proves nothing.** `GET /api/v1/admin/games/presence` → 401 — but so does
+  `/api/v1/admin/games/nope-not-real` and `/api/v1/admin/nope/presence`. Unlike the Phase 4 verify
+  endpoint, there is **no 404-vs-401 difference to exploit** for an authed route under `/api/v1`, so the
+  binary marker above is the evidence, not the status code. The webapp side *does* have a usable
+  control: `/login` → 200 while all five `/admin/games*` routes → 307 to `/login`.
+- 🔬 `npm run games:admin-probe` run from the deployed tree against production: every reader green,
+  mutation case still failing correctly.
+- **Logs:** worker `0` "tick failed" · API log file **empty** (the single grep hit was the pm2 header
+  line, whose *filename* contains "error") · **0** new admin alerts. The web log's `ChunkLoadError`s are
+  all stamped **18:29:53–54**, the two seconds of the rolling reload itself — the same signature the
+  Phase 5 and Phase 6 deploys left — and **nothing has been logged since**. Public pages, `/how-it-works`,
+  `/faq`, `/browse` and two non-English locales all 200 afterwards.
+- **Still dark:** `enabled=false`, `status='hidden'`, 0 matches, 0 ledger rows, audit clean,
+  **no `games_escrow` wallet** — which the panel reports as *Staking readiness: MISSING*.
 
 ## Phase 8 — Public pages + SEO + guest visibility
 
