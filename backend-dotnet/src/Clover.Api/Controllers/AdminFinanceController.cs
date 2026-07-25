@@ -78,16 +78,31 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
 
     // ── DTO validation: mirror class-validator messages (property → decorator order) ──
 
+    /// <summary>
+    /// Roles that may be SWEPT to cold storage. Deliberately NOT the same set as the manageable roles
+    /// below: <c>games_escrow</c> holds stakes in transit — coin the platform owes a winner it has not
+    /// paid yet — so a sweep of it could carry away somebody else's money between the two settlement
+    /// legs. Its accrued rake is real revenue and will get a sweep of its own once the finance panel can
+    /// tell the rake apart from the float (games Phase 7). Until then it is not sweepable at all, which
+    /// is the safe direction.
+    /// </summary>
     private static void ValidateRole(string? role, List<string> errors)
     {
         if (role is not ("platform_fee" or "pro"))
             errors.Add("role must be one of the following values: platform_fee, pro");
     }
 
+    /// <summary>Roles an admin may generate, retire or activate. Includes the games escrow wallet.</summary>
+    private static void ValidateManageableRole(string? role, List<string> errors)
+    {
+        if (role is not ("platform_fee" or "pro" or GameEscrowService.EscrowRole))
+            errors.Add($"role must be one of the following values: platform_fee, pro, {GameEscrowService.EscrowRole}");
+    }
+
     private static void ValidateGenerate(GenerateWalletDto dto)
     {
         var errors = new List<string>();
-        ValidateRole(dto.Role, errors);
+        ValidateManageableRole(dto.Role, errors);
         if (errors.Count > 0) throw new ValidationException([.. errors]);
     }
 
@@ -95,7 +110,7 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
     {
         var errors = new List<string>();
         if (id is null || !Guid.TryParse(id, out _)) errors.Add("id must be a UUID");
-        ValidateRole(role, errors);
+        ValidateManageableRole(role, errors);
         if (errors.Count > 0) throw new ValidationException([.. errors]);
     }
 

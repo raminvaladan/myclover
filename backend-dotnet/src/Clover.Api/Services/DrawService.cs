@@ -589,6 +589,12 @@ public sealed class DrawService(
             from transactions t
             left join lotteries l on l.id = t.lottery_id
             where t.status = 'confirming'::tx_status and t.tx_hash is not null
+              -- Games Phase 5. The two game legs are reconciled by GameEscrowService, which owns the
+              -- follow-up work this method knows nothing about: releasing the loser's escrow hold and
+              -- unlocking the second leg. Left in, they would be flipped to 'completed' here, the hold
+              -- would never be released, and the loser's coin would stay reserved forever. A money path
+              -- gets exactly one owner.
+              and t.type not in ('game_stake'::tx_type, 'game_payout'::tx_type)
             order by t.created_at asc
             limit 200
             """, cancellationToken: ct))).ToList();

@@ -127,9 +127,13 @@ public sealed class CreatorPlanService(Db db, WalletServiceClient wallet, QueueC
         if (string.IsNullOrEmpty(proAddress))
             throw new BadRequestException("Plan purchases aren't available right now. Please try again later.");
 
-        // insufficient-funds pre-check: price + a small native fee reserve for the buyer's own transfer burn.
+        // insufficient-funds pre-check: price + a small native fee reserve for the buyer's own transfer burn,
+        // + anything a live staked match is holding (games Phase 5 — see GameStakeHold). The same figure is
+        // subtracted again at execution; it is repeated here so the buyer is refused with a message rather
+        // than left with a pending purchase that quietly never settles.
         var feeReserveHuman = ChainGas.For(net).NativeFeeReserveSmallest / scale;
-        var requiredNative = priceSun / scale + feeReserveHuman;
+        var requiredNative = priceSun / scale + feeReserveHuman
+                           + await GameStakeHold.NativeAsync(conn, userId, net, scale, ct);
         var balance = await wallet.CheckBalanceAsync(buyerWallet.Value.Address, requiredNative, net, symbol, ct);
         if (!balance.HasEnoughUsdt)
         {

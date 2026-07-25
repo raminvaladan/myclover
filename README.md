@@ -276,16 +276,15 @@ own format, since one chain's rule says nothing about another's.
   payload can never be replayed.
 - **Audit log** — append‑only record of every administrative action
 
-### Games — in development, free play works end to end
+### Games — in development, free and staked play both work end to end
 
 A second surface is being built alongside the lottery: skill games playable free or for native‑TRX
 stakes, starting with **backgammon**. It follows the same promise as the draw — dice from a
 commit‑reveal seed anchored to a TRON block, a full move transcript, and a public page where anyone
 can re‑check a finished match.
 
-**Two people can now play a full free game against each other**, live, with clocks and provably‑fair
-dice. Money is not wired up: a non‑zero stake is refused at the door until the escrow layer is built.
-What exists today:
+**Two people can now play a full game against each other**, live, with clocks and provably‑fair dice,
+free or for a TRX stake. What exists today:
 
 - the registry, match and transcript tables, and a visibility framework that lets an admin hide the
   whole section — or one game — from guests, ordinary members or creators independently;
@@ -295,8 +294,8 @@ What exists today:
   construction. Tests cover it, including random games played to completion that check the board's
   invariants after every single ply.
 - Positions and moves serialize to a canonical byte string that is hashed into the transcript, and a
-  committed fixture file pins those exact bytes so the public verifier — built in a later phase, in
-  a different language — can be held to the same contract rather than a reimplementation of it.
+  committed fixture file pins those exact bytes, so the public verifier — written in a different
+  language — is held to the same contract rather than to a reimplementation of it.
 - the **table itself**: an SVG board drawn in the platform's own ivory/forest/gold materials, with
   its motion and sound specified in one place so the whole surface moves like a single object. Its
   animations are bespoke rather than borrowed from a motion library, and its sound is synthesised
@@ -319,6 +318,19 @@ What exists today:
   TypeScript port of the same rules engine, every position hash rebuilt. The two implementations are
   pinned to one shared fixture file so they cannot drift, and `npm run games:verify-check` runs the
   real verifier against it.
+- **staking, escrow and settlement.** This platform has no internal balance — a user's money is the
+  on‑chain balance of their own custodial wallet — so a staked match does not move anyone's coin
+  while it is being played. It takes a **hold**: a ledger row that reserves the stake where it sits,
+  and that every path able to spend that wallet subtracts, including the withdrawal path. When the
+  game ends, the result and the money are booked in the *same database transaction* that writes the
+  final move, so there is no window in which a match is over but unsettled. Then exactly one transfer
+  happens — from the loser's wallet, because the winner's own stake never left theirs, and sending it
+  out and back would only burn network fees. The winner is paid once the chain confirms that
+  collection, not when it is broadcast; the table says which of those two is true rather than
+  blurring them. A voided match costs no transfers at all: nothing had moved. Every match satisfies
+  `Σ(stakes held) = Σ(paid out + rake + refunded)`, and that is *asserted before each write commits*
+  rather than checked by a report afterwards — an unbalanced ledger cannot be written in the first
+  place.
 
 The section ships with its master switch off, so it is invisible in production until it is finished.
 Progress and the phase plan live in
@@ -474,7 +486,7 @@ lottery-app/
 │  ├─ src/Clover.Core/     #   pure domain (the provably-fair draw engine, the backgammon rules
 │  │                       #   engine, the match clock) — no I/O anywhere in it
 │  ├─ src/Clover.Worker/   #   pgmq consumer + schedulers
-│  └─ tests/               #   xUnit — draw engine, backgammon engine + clock, rate limits
+│  └─ tests/               #   xUnit — draw engine, backgammon engine + clock + stakes, rate limits
 ├─ crypto-wallet-service/  # Go service — custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/
@@ -544,7 +556,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 372 xUnit tests — draw engine, backgammon engine + clock + fair dice, rate limits
+dotnet test Clover.slnx # 724 xUnit tests — draw engine, backgammon engine + clock + fair dice + stake terms, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters
@@ -584,7 +596,7 @@ Core groups:
 | Draw | `lottery_draw_entries`, `lottery_draw_transcript`, `lottery_draw_events` |
 | Creators | `creator_plans`, `creator_applications`, `creator_invitations`, `creator_subscriptions`, `creator_lottery_grants` |
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
-| Games | `games`, `game_matches`, `game_moves` |
+| Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
@@ -633,9 +645,9 @@ denies all client access, and the API, admin panel and wallet service read them 
 **Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
 host. The native mobile app is in progress, and so is the **Games** section (backgammon first) —
-a free game is now playable end to end with provably‑fair dice and a public verify page, but the
-section's master switch is off, so nothing about it is reachable in production until an admin turns
-it on.
+a game is now playable end to end — free or for a TRX stake, with provably‑fair dice, escrowed
+stakes and a public verify page — but the section's master switch is off, so nothing about it is
+reachable in production until an admin turns it on.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

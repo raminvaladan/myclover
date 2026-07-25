@@ -34,13 +34,18 @@ import {
   GameConnection,
   matchApi,
   type ConnectionPhase,
+  type GameRegistryEntry,
   type MatchMove,
   type MatchPlayer,
   type MatchSnapshot,
 } from '@/lib/games/game-connection'
+import { stakeLadder, stakeTerms } from '@/lib/games/registry'
 import './play.css'
 
 const SLUG = 'backgammon'
+
+/** sun → TRX for display. Never for arithmetic that decides money — that is all integer sun, server-side. */
+const trx = (sun: number) => (sun / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 })
 
 /** A board to draw while the first snapshot is in flight — never a position anyone can act on. */
 const OPENING = 'pts=1:-2,6:5,8:3,12:-5,13:5,17:-3,19:-5,24:2|barA=0|barB=0|offA=0|offB=0'
@@ -53,6 +58,7 @@ export default function PlayBackgammonClient() {
   const [selected, setSelected] = useState<number | null>(null)
   const [rotated, setRotated] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
+  const [game, setGame] = useState<GameRegistryEntry | null>(null)
 
   const connection = useRef<GameConnection | null>(null)
   const sound = useTableSound()
@@ -99,6 +105,16 @@ export default function PlayBackgammonClient() {
     createClient().auth.getUser().then(({ data }) => {
       if (!cancelled) setUserId(data.user?.id ?? null)
     })
+    return () => { cancelled = true }
+  }, [])
+
+  // The registry, for the stake options. A failure here is not fatal: `game` stays null, the lobby
+  // offers free play only, and the server would have refused a stake anyway.
+  useEffect(() => {
+    let cancelled = false
+    matchApi.game(SLUG)
+      .then((found) => { if (!cancelled) setGame(found) })
+      .catch(() => { /* free play still works */ })
     return () => { cancelled = true }
   }, [])
 
@@ -217,11 +233,11 @@ export default function PlayBackgammonClient() {
     if (myTurn && origins.has(BAR_POINT)) setSelected(BAR_POINT)
   }
 
-  const findGame = useCallback(async (clientSeed?: string) => {
+  const findGame = useCallback(async (stakeSun: number, clientSeed?: string) => {
     setBusy(true)
     setError('')
     try {
-      const found = await matchApi.quick(SLUG, 0, clientSeed)
+      const found = await matchApi.quick(SLUG, stakeSun, clientSeed)
       if (!found) return
       receivedAt.current = Date.now()
       setElapsed(0)
@@ -251,7 +267,7 @@ export default function PlayBackgammonClient() {
   if (!snapshot) {
     return (
       <div className="pl-shell">
-        <Lobby onFind={findGame} busy={busy} error={error} />
+        <Lobby onFind={findGame} busy={busy} error={error} game={game} />
       </div>
     )
   }
@@ -267,7 +283,9 @@ export default function PlayBackgammonClient() {
         <div>
           <h1 className="pl-title">Backgammon</h1>
           <p className="pl-sub">
-            Free play · server-authoritative clocks · {snapshot.status.replace('_', ' ')}
+            {snapshot.stake ? `${trx(snapshot.stake.stakeSun)} TRX each` : 'Free play'}
+            {' · server-authoritative clocks · '}
+            {snapshot.status.replace('_', ' ')}
           </p>
         </div>
         <div className="pl-head-actions">
@@ -344,6 +362,7 @@ export default function PlayBackgammonClient() {
             {hintFor(snapshot, myTurn, picked, canBearOff)}
           </div>
 
+          <Pot snapshot={snapshot} viewer={viewer} />
           <Fairness snapshot={snapshot} />
         </aside>
       </div>
@@ -392,24 +411,131 @@ function Fairness({ snapshot }: { snapshot: MatchSnapshot }) {
   )
 }
 
+/**
+ * Where the money is, while it is being played for (Games Phase 5).
+ *
+ * <b>It never claims more than the platform can prove.</b> The three states after a game ends are
+ * genuinely different and the panel says which one it is in: the result is booked, the loser's stake is
+ * moving, and the coin has landed. That last one is the only one that reads as "paid", and it is set
+ * from a chain confirmation — not from a broadcast, which is the mistake this codebase has already paid
+ * for once on the deposit path.
+ *
+ * The rake is stated in full rather than hidden in the payout figure. A player about to risk TRX is
+ * entitled to see the house's cut as a number before they play, not to reverse-engineer it afterwards.
+ */
+function Pot({ snapshot, viewer }: { snapshot: MatchSnapshot; viewer: Side }) {
+  const s = snapshot.stake
+  if (!s) return null
+
+  const done = snapshot.over || snapshot.status === 'finished'
+  const won = done && snapshot.winner === viewer
+  const voided = snapshot.status === 'voided'
+
+  return (
+    <div className="pl-pot">
+      <p className="pl-pot-head">💰 The pot</p>
+      <dl className="pl-pot-rows">
+        <div><dt>Your stake</dt><dd>{trx(s.stakeSun)} TRX</dd></div>
+        <div><dt>Pot</dt><dd>{trx(s.potSun)} TRX</dd></div>
+        <div><dt>Rake ({(s.rakeBps / 100).toFixed(2)}%)</dt><dd>−{trx(s.rakeSun)} TRX</dd></div>
+        <div className="pl-pot-win"><dt>Winner takes</dt><dd>{trx(s.payoutSun)} TRX</dd></div>
+      </dl>
+
+      <p className="pl-pot-state">
+        {voided
+          ? 'This match was voided — both stakes were returned. No coin ever left your wallet.'
+          : !done
+            ? s.held
+              ? 'Both stakes are held. Nothing has moved: the coin stays in your own wallet until the game ends.'
+              : 'This match is not holding a stake.'
+            : s.paid
+              ? won ? 'Paid. The winnings are in your wallet.' : 'Settled. Your stake has been transferred.'
+              : s.settled
+                ? won
+                  ? 'You won. The transfer is on its way — it lands once the chain confirms it, usually about a minute.'
+                  : 'Settled. Your stake is being transferred; it leaves your wallet once the chain confirms it.'
+                : 'Settling…'}
+      </p>
+
+      {done && !voided && (
+        <p className="pl-pot-note">
+          Only the loser&apos;s stake moves on-chain. The winner&apos;s own stake never left their wallet,
+          so nothing is transferred twice and no network fee is paid to send you your own coin.
+        </p>
+      )}
+    </div>
+  )
+}
+
 /* ═══════════════════════ pieces ═══════════════════════ */
 
-function Lobby({ onFind, busy, error }: { onFind: (seed?: string) => void; busy: boolean; error: string }) {
+function Lobby({
+  onFind, busy, error, game,
+}: {
+  onFind: (stakeSun: number, seed?: string) => void
+  busy: boolean
+  error: string
+  game: GameRegistryEntry | null
+}) {
   const [seed, setSeed] = useState('')
   const [showSeed, setShowSeed] = useState(false)
+  const [stakeSun, setStakeSun] = useState(0)
+
+  // Whether stakes are offered at all is the REGISTRY's derived flag, not a status this component
+  // re-interprets — see matchApi.game. With no registry (a failed fetch) the answer is free play, which
+  // is the safe direction: a stake the server would refuse is worse than a stake we did not offer.
+  const staking = !!game?.staking
+  const options = staking && game ? stakeLadder(game) : []
+  const terms = game && stakeSun > 0 ? stakeTerms(stakeSun, game.rake_bps) : null
 
   return (
     <div className="pl-lobby">
       <div className="pl-lobby-art" aria-hidden="true">🎲</div>
       <h1 className="pl-title">Backgammon</h1>
       <p className="pl-lobby-copy">
-        A live game against another player. Free — no stake, no wallet. The clock, the dice and every
-        move are decided on the server, and the dice are <strong>provably fair</strong>: you get the
-        commitment before the first roll and can recompute every die yourself when the game ends.
+        A live game against another player{staking ? ' — free, or for a TRX stake' : '. Free — no stake, no wallet'}.
+        The clock, the dice and every move are decided on the server, and the dice are{' '}
+        <strong>provably fair</strong>: you get the commitment before the first roll and can recompute
+        every die yourself when the game ends.
       </p>
+
+      {staking && (
+        <div className="pl-stakes">
+          <p className="pl-stakes-label">Play for</p>
+          <div className="pl-stakes-row">
+            <button
+              className={`pl-stake ${stakeSun === 0 ? 'on' : ''}`}
+              onClick={() => setStakeSun(0)}
+              aria-pressed={stakeSun === 0}
+            >
+              Free
+            </button>
+            {options.map((sun) => (
+              <button
+                key={sun}
+                className={`pl-stake ${stakeSun === sun ? 'on' : ''}`}
+                onClick={() => setStakeSun(sun)}
+                aria-pressed={stakeSun === sun}
+              >
+                {trx(sun)} TRX
+              </button>
+            ))}
+          </div>
+          {terms && (
+            <p className="pl-lobby-note">
+              Both players put up {trx(stakeSun)} TRX. The winner takes {trx(terms.payoutSun)} TRX after a{' '}
+              {((game?.rake_bps ?? 0) / 100).toFixed(2)}% rake. Your stake is <strong>held, not moved</strong> —
+              it stays in your own wallet until the game ends.
+            </p>
+          )}
+        </div>
+      )}
+
       {error && <p className="pl-error">{error}</p>}
-      <button className="pl-primary pl-lobby-cta" onClick={() => onFind(seed || undefined)} disabled={busy}>
-        {busy ? 'Looking for an opponent…' : 'Find a game'}
+      <button className="pl-primary pl-lobby-cta" onClick={() => onFind(stakeSun, seed || undefined)} disabled={busy}>
+        {busy
+          ? 'Looking for an opponent…'
+          : stakeSun > 0 ? `Play for ${trx(stakeSun)} TRX` : 'Find a game'}
       </button>
 
       {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it should
@@ -436,7 +562,8 @@ function Lobby({ onFind, busy, error }: { onFind: (seed?: string) => void; busy:
       )}
 
       <p className="pl-lobby-note">
-        If nobody is waiting, your challenge stays open until someone takes it.
+        If nobody is waiting, your challenge stays open until someone takes it
+        {staking && stakeSun > 0 ? ' at the same stake' : ''}.
       </p>
     </div>
   )
@@ -560,8 +687,13 @@ function describeResult(kind: string | null): string {
 }
 
 function hintFor(snapshot: MatchSnapshot, myTurn: boolean, picked: number | null, canBearOff: boolean): string {
-  if (snapshot.over) return 'The whole game was recorded move by move — a later phase makes every roll in it verifiable.'
-  if (snapshot.status !== 'in_progress') return 'Games are free while the section is in testing.'
+  if (snapshot.over) return 'Every roll and move was recorded — open the verify page to recompute the whole game yourself.'
+  if (snapshot.status === 'cancelled') return 'This match was cancelled before it was dealt. Nothing was staked.'
+  if (snapshot.status !== 'in_progress') {
+    return snapshot.stake
+      ? 'Your stake is held once both players are at the table — never before.'
+      : 'This is a free match. No stake, no wallet.'
+  }
   if (!myTurn) return 'Your opponent is thinking.'
   if (snapshot.canRoll) return 'Roll the dice to start your turn.'
   if (picked === BAR_POINT) return 'You must enter from the bar before anything else can move.'

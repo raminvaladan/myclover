@@ -25,11 +25,14 @@ namespace Clover.Api.Services;
 /// refused by the database rather than producing a match with two ply 7s. A game that settles money
 /// should not depend on a single mechanism being right.</para>
 ///
-/// <para><b>Phase 3 is free play only.</b> A non-zero stake is refused here rather than quietly
-/// accepted, because the escrow that would make it safe is Phase 5. The stake path is not "not built
-/// yet" in the sense of missing UI — it is deliberately closed at the door.</para>
+/// <para><b>Money, since Phase 5.</b> A staked match holds both stakes before the first roll and books
+/// the result in the same transaction that ends the game — see <see cref="GameEscrowService"/> for the
+/// whole argument. Two things about it belong here rather than there: a stake is only accepted at all
+/// when the registry says this game is <c>live</c> (<c>free_only</c> means exactly what it says), and a
+/// match that cannot hold both stakes is CANCELLED rather than started, because a game that has begun
+/// with only one player's money at risk is not the game either of them agreed to.</para>
 /// </summary>
-public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<GameMatchService> log)
+public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowService escrow, ILogger<GameMatchService> log)
 {
     /// <summary>The only game with an engine today. Phase 7's admin panel and chess will generalise this.</summary>
     public const string BackgammonSlug = "backgammon";
@@ -53,12 +56,28 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
     public async Task<MatchSnapshot> QuickMatchAsync(
         string userId, string slug, long stakeSun, string? clientSeed = null, CancellationToken ct = default)
     {
-        if (stakeSun != 0)
-            throw new BadRequestException("Staked matches are not open yet — this game is free play only.");
+        if (stakeSun < 0) throw new BadRequestException("A stake cannot be negative.");
 
         var uid = ParseUserId(userId);
         var mySeed = NormalizeClientSeed(clientSeed);
+
         await using var conn = await db.OpenAsync(ct);
+
+        // Both stake checks happen BEFORE the transaction opens, because the second one reads the chain
+        // over HTTP and a network hop must never be holding the matchmaking lock. They are in this order
+        // deliberately: "this game does not take stakes" is a better answer than "you cannot afford it",
+        // and a player asking for a stake on a free-only game should hear the first one.
+        //
+        // The affordability check is advisory ONLY — the decision is claim_game_stakes under both
+        // players' row locks. Without it, though, a player with an empty wallet posts a challenge, waits
+        // for an opponent, and watches the match cancel itself the moment one arrives; telling them now
+        // costs one balance read and spares two people a pointless match.
+        if (stakeSun > 0)
+        {
+            RequireStakeAllowed(await LoadPlayableGameAsync(conn, null, uid, slug, ct), stakeSun);
+            await escrow.AssertCanAffordAsync(uid, stakeSun, ct);
+        }
+
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         var game = await LoadPlayableGameAsync(conn, tx, uid, slug, ct);
@@ -399,6 +418,21 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         if (anchor is null && peek.StakeSun > 0)
             throw new ConflictException("The fairness anchor is unavailable — a staked match will not start without it.");
 
+        // Read both players' balances and resolve the escrow wallet BEFORE opening the transaction. Same
+        // rule as the anchor above: everything that talks to the network happens while no row is locked.
+        StakePreparation? prep = null;
+        long dailyCap = 0;
+        if (peek.StakeSun > 0)
+        {
+            prep = await escrow.PrepareAsync(matchId, ct);
+            // Unavailable ⇒ return null and change nothing: the match stays at `matched` and the next
+            // join retries. Refused ⇒ this match can never be funded, so say so and cancel it.
+            if (prep.Outcome == StakeOutcome.Unavailable) return null;
+            if (prep.Outcome == StakeOutcome.Refused)
+                return await AbandonStakedMatchAsync(matchId, prep.Reason!, ct);
+            dailyCap = await ReadDailyCapAsync(ct);
+        }
+
         await using var conn = await db.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
@@ -407,6 +441,20 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         {
             await tx.RollbackAsync(ct);
             return null;
+        }
+
+        // 🔒 The stake is taken HERE, in the transaction that deals the position — so a match either
+        // starts with both stakes held or does not start. There is no ordering in which one player is
+        // committed and the other is not, and no window in which a dealt board exists without an escrow
+        // behind it.
+        if (row.StakeSun > 0)
+        {
+            var claim = await escrow.LockAsync(conn, tx, matchId, prep!, dailyCap, ct);
+            if (!claim.Locked)
+            {
+                await tx.RollbackAsync(ct);
+                return await AbandonStakedMatchAsync(matchId, claim.Message(row.StakeSun), ct);
+            }
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -447,6 +495,55 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         log.LogInformation("Games: match {Match} started, {First} opens, anchor {Anchor}",
             matchId, first.Token(), anchor ?? "none");
         return await SnapshotAsync(after!, ct);
+    }
+
+    /// <summary>
+    /// A staked match that could not hold its stakes. Cancelled — not started, and not left sitting at
+    /// <c>matched</c> where two people would stare at a board that never deals.
+    ///
+    /// <para>The reason is written into the transcript as ply 0 rather than only into a log line,
+    /// because the players are owed an explanation and the transcript is the one place both of them can
+    /// read. Nothing was locked (the claim failed or never ran), so there is nothing to refund — which
+    /// is exactly why this is <c>cancelled</c> and not <c>voided</c>.</para>
+    /// </summary>
+    private async Task<MatchSnapshot?> AbandonStakedMatchAsync(Guid matchId, string reason, CancellationToken ct)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var row = await LoadAsync(conn, tx, matchId, ct);
+        if (row is null || row.Status != "matched") { await tx.RollbackAsync(ct); return null; }
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update public.game_matches set status = 'cancelled' where id = @matchId and status = 'matched'",
+            new { matchId }, tx, cancellationToken: ct));
+
+        // Best-effort: a match that has somehow already recorded ply 0 must not fail to cancel because
+        // of it. The cancellation is the point; the explanation is a courtesy.
+        try
+        {
+            await WritePlyAsync(conn, tx, matchId, 0, "system", null, "system", null,
+                new { @event = "stake_failed", reason }, null, ct);
+        }
+        catch (PostgresException e) when (e.SqlState == "23505")
+        {
+            log.LogWarning("Games: match {Match} already had a ply 0 when the stake failed", matchId);
+        }
+
+        var after = await LoadAsync(conn, tx, matchId, ct);
+        await tx.CommitAsync(ct);
+        log.LogWarning("Games: match {Match} cancelled before dealing — {Reason}", matchId, reason);
+        return await SnapshotAsync(after!, ct) with { Problem = reason };
+    }
+
+    /// <summary>The live per-user daily staking ceiling. See <see cref="DailyCapOf"/> for why it is not snapshotted.</summary>
+    private async Task<long> ReadDailyCapAsync(CancellationToken ct)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select value::text from public.platform_settings where key = 'games_settings'",
+            cancellationToken: ct));
+        return DailyCapOf(json);
     }
 
     /// <summary>
@@ -746,11 +843,22 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         }, tx, cancellationToken: ct));
     }
 
-    private static Task FinishAsync(
+    /// <summary>
+    /// End the match and, if there is money on it, book the money — in ONE transaction with the final
+    /// ply the caller has just written.
+    ///
+    /// <para><b>That is the entire answer to "what if we crash between finishing and settling".</b> There
+    /// is no between: either both happen or neither does, whichever of the three ways a game can end
+    /// (played out, resigned, flagged) got here. <c>settle_game_match</c> answers <c>free_play</c> and
+    /// does nothing when the stake is zero, so this is called unconditionally rather than behind a check
+    /// somebody could forget to copy into the fourth ending.</para>
+    /// </summary>
+    private async Task FinishAsync(
         NpgsqlConnection conn, NpgsqlTransaction tx, Guid matchId, int plyCount,
         BackgammonMatchState state, MatchClock clock, Guid winnerId, string resultKind,
         DateTimeOffset now, CancellationToken ct)
-        => conn.ExecuteAsync(new CommandDefinition("""
+    {
+        await conn.ExecuteAsync(new CommandDefinition("""
             update public.game_matches
                set status = 'finished', winner = @winnerId, result_kind = @resultKind,
                    state = @state::jsonb, clock = @clock::jsonb, ply_count = @plyCount, finished_at = @now
@@ -765,6 +873,9 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
             plyCount,
             now = now.UtcDateTime,
         }, tx, cancellationToken: ct));
+
+        await escrow.SettleAsync(conn, tx, matchId, winnerId, ct);
+    }
 
     private static async Task<MatchRow?> LoadAsync(
         NpgsqlConnection conn, NpgsqlTransaction? tx, Guid matchId, CancellationToken ct)
@@ -793,6 +904,17 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
                    m.beacon_block_number as BeaconBlockNumber,
                    m.beacon_block_hash   as BeaconBlockHash,
                    m.roll_index          as RollIndex,
+                   m.rake_sun            as RakeSun,
+                   m.payout_sun          as PayoutSun,
+                   -- Booleans, not timestamps: Npgsql hands a timestamptz back as DateTime and this row
+                   -- deliberately carries none (see the class remarks). The UI wants the FACTS anyway —
+                   -- "settled" and "the coin arrived" — not the instants.
+                   (m.settled_at is not null)   as Settled,
+                   (m.disbursed_at is not null) as Paid,
+                   (m.stake_sun > 0 and exists (
+                      select 1 from public.game_ledger l
+                       where l.match_id = m.id and l.kind = 'stake_lock' and l.released_at is null
+                   ))                    as StakeHeld,
                    g.slug                as GameSlug
               from public.game_matches m
               join public.games g on g.id = m.game_id
@@ -807,12 +929,14 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
     /// guessed the slug, which is exactly the hole a dark launch is supposed to close.
     /// </summary>
     private static async Task<PlayableGame> LoadPlayableGameAsync(
-        NpgsqlConnection conn, NpgsqlTransaction tx, Guid uid, string slug, CancellationToken ct)
+        NpgsqlConnection conn, NpgsqlTransaction? tx, Guid uid, string slug, CancellationToken ct)
     {
         var row = await conn.QuerySingleOrDefaultAsync<GameRow>(new CommandDefinition("""
-            select g.id       as Id,
-                   g.status   as Status,
-                   g.rake_bps as RakeBps,
+            select g.id            as Id,
+                   g.status        as Status,
+                   g.rake_bps      as RakeBps,
+                   g.min_stake_sun as MinStakeSun,
+                   g.max_stake_sun as MaxStakeSun,
                    g.hidden_for_groups @> to_jsonb(
                      case when u.role = 'creator' then 'creator' else 'authenticated' end
                    )          as HiddenForMe,
@@ -838,7 +962,53 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         if (!visible)
             throw new NotFoundException("Game not found");
 
-        return new PlayableGame(row.Id, MatchSettings.FromPlatform(row.SettingsJson, row.RakeBps));
+        return new PlayableGame(
+            row.Id,
+            MatchSettings.FromPlatform(row.SettingsJson, row.RakeBps),
+            // 'live' is the ONE status that opens staking, and it is named positively on purpose. The
+            // visibility rule above is a rule ("not hidden"); this is genuinely an allow-list of one,
+            // because the safe default for a status nobody has thought about yet is "no money".
+            AllowsStakes: row.Status == "live",
+            MinStakeSun: row.MinStakeSun,
+            MaxStakeSun: row.MaxStakeSun,
+            DailyStakeCapSun: DailyCapOf(row.SettingsJson));
+    }
+
+    /// <summary>
+    /// May this player put this much on this game? Bounds only — whether they can AFFORD it is a
+    /// different question, asked under a row lock by <c>claim_game_stakes</c>.
+    /// </summary>
+    private static void RequireStakeAllowed(PlayableGame game, long stakeSun)
+    {
+        if (!game.AllowsStakes)
+            throw new BadRequestException("This game is open for free play only right now.");
+        if (game.MinStakeSun > 0 && stakeSun < game.MinStakeSun)
+            throw new BadRequestException($"The minimum stake is {game.MinStakeSun / 1e6:0.##} TRX.");
+        if (game.MaxStakeSun > 0 && stakeSun > game.MaxStakeSun)
+            throw new BadRequestException($"The maximum stake is {game.MaxStakeSun / 1e6:0.##} TRX.");
+    }
+
+    /// <summary>
+    /// The per-user daily staking ceiling from <c>games_settings</c>, read LIVE rather than snapshotted
+    /// into the match. It is a risk control, not a term of the bet: an operator who lowers it means it
+    /// to apply to the next match, not only to matches created after the next deploy.
+    /// </summary>
+    private static long DailyCapOf(string? settingsJson)
+    {
+        if (string.IsNullOrWhiteSpace(settingsJson)) return 0;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(settingsJson);
+            return doc.RootElement.TryGetProperty("daily_stake_cap_sun", out var cap)
+                && cap.TryGetInt64(out var value) && value > 0 ? value : 0;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // A half-edited settings row must not remove the cap silently; 0 is "no cap", so it cannot
+            // be the fallback for "unreadable". Refuse instead — staking is the one place where a
+            // missing limit is worse than an outage.
+            throw new ConflictException("The staking limits could not be read, so staked play is paused.");
+        }
     }
 
     /* ═══════════════════════════ projection ═══════════════════════════ */
@@ -892,8 +1062,29 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
             LegalMoves = [.. legal.Select(m => new MatchMoveDto(m.From, m.To, m.Die, m.Hit))],
             Clock = clock is null ? null : Project(clock, state?.Turn ?? Side.A, row.Status == "in_progress", now),
             Fairness = ProjectFairness(row),
+            Stake = ProjectStake(row),
             Problem = problem,
         };
+    }
+
+    /// <summary>
+    /// The money, or null on free play. Before the match ends the rake and payout columns are still 0,
+    /// so they are computed from the snapshotted terms — a player deciding whether to play on wants to
+    /// know what is at stake NOW, not after they have lost.
+    /// </summary>
+    private static StakeView? ProjectStake(MatchRow row)
+    {
+        if (row.StakeSun <= 0) return null;
+
+        var terms = new StakeTerms(row.StakeSun, MatchSettings.FromJson(row.Settings).RakeBps);
+
+        // Once the match is settled the LEDGER's numbers are shown, not the recomputed ones. They agree —
+        // StakeTerms mirrors settle_game_match and the tests pin that — but if they ever did not, the
+        // figure a player sees must be the one that moved their coin.
+        var rake = row.Settled ? row.RakeSun : terms.RakeSun;
+        var payout = row.Settled ? row.PayoutSun : terms.PayoutSun;
+
+        return new StakeView(row.StakeSun, terms.PotSun, terms.RakeBps, rake, payout, row.StakeHeld, row.Settled, row.Paid);
     }
 
     /// <summary>
@@ -1016,6 +1207,13 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         public long? BeaconBlockNumber { get; init; }
         public string? BeaconBlockHash { get; init; }
         public int RollIndex { get; init; }
+
+        // Phase 5. Zero on free play, which is what makes StakeView null there.
+        public long RakeSun { get; init; }
+        public long PayoutSun { get; init; }
+        public bool Settled { get; init; }
+        public bool Paid { get; init; }
+        public bool StakeHeld { get; init; }
     }
 
     /// <summary>
@@ -1034,6 +1232,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         public Guid Id { get; init; }
         public string Status { get; init; } = "";
         public int RakeBps { get; init; }
+        public long MinStakeSun { get; init; }
+        public long MaxStakeSun { get; init; }
         public bool HiddenForMe { get; init; }
         public bool IsAdmin { get; init; }
         public bool SectionEnabled { get; init; }
@@ -1048,5 +1248,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, ILogger<Gam
         public string? AvatarUrl { get; init; }
     }
 
-    private sealed record PlayableGame(Guid Id, MatchSettings Settings);
+    private sealed record PlayableGame(
+        Guid Id, MatchSettings Settings, bool AllowsStakes,
+        long MinStakeSun, long MaxStakeSun, long DailyStakeCapSun);
 }

@@ -52,8 +52,31 @@ export interface MatchSnapshot {
   clock: MatchClockView | null
   /** Where the dice come from. Null until the match is dealt. */
   fairness: MatchFairness | null
+  /** Where the money is. Null on free play — which is every match until a game is set `live`. */
+  stake: MatchStake | null
   presence: { a: boolean; b: boolean }
   problem: string | null
+}
+
+/**
+ * The money on a match (Games Phase 5). Mirrors `Clover.Api.Services.StakeView`.
+ *
+ * `payoutSun` is what the WINNER ends up with in total — both stakes minus the rake. Only part of it
+ * ever moves on-chain, because half of it is the winner's own stake, which never left their wallet.
+ *
+ * `held` says the stake is still reserved; `paid` is the stronger claim and is only true once the chain
+ * has confirmed the transfer. The gap between `settled` and `paid` is the ~minute the chain takes, and
+ * the UI says so rather than pretending the money is already there.
+ */
+export interface MatchStake {
+  stakeSun: number
+  potSun: number
+  rakeBps: number
+  rakeSun: number
+  payoutSun: number
+  held: boolean
+  settled: boolean
+  paid: boolean
 }
 
 /**
@@ -166,6 +189,29 @@ export const matchApi = {
   active: (slug: string) =>
     get<MatchSnapshot>(`/api/v1/games/matches/active?slug=${encodeURIComponent(slug)}`),
   cancel: (matchId: string) => post<MatchSnapshot>(`/api/v1/games/matches/${matchId}/cancel`),
+  /**
+   * The registry entry for one game: whether it takes stakes, within what bounds, at what rake.
+   *
+   * The play page uses it to decide whether to OFFER a stake at all. That is a render decision and only
+   * a render decision — the server re-checks the same rule, the same bounds and both players' balances
+   * before a single sun is held, so a client that lied here would get a 400.
+   *
+   * Note it reads the DERIVED `staking` flag rather than testing `status === 'live'`: what a status
+   * means is the registry's business, and re-implementing it here is how a fifth status would silently
+   * open staking one day.
+   */
+  game: (slug: string) => get<GameRegistryEntry>(`/api/v1/games/${encodeURIComponent(slug)}`),
+}
+
+/** The subset of the registry payload the table needs. Full shape: `lib/games/registry.ts`. */
+export interface GameRegistryEntry {
+  slug: string
+  status: 'hidden' | 'coming_soon' | 'free_only' | 'live'
+  /** Derived server-side: this game takes stakes. */
+  staking: boolean
+  min_stake_sun: number
+  max_stake_sun: number
+  rake_bps: number
 }
 
 /* ───────────────────────── the socket ───────────────────────── */

@@ -111,7 +111,11 @@ public class BackgammonFairnessTests
         Assert.True(BackgammonFairness.CommitHolds(seed, commit));
         Assert.True(BackgammonFairness.CommitHolds(seed, commit.ToUpperInvariant()));   // case-insensitive hex
         Assert.False(BackgammonFairness.CommitHolds(BackgammonFairness.NewSeedHex(), commit));
-        Assert.False(BackgammonFairness.CommitHolds(seed, commit[..^1] + "0"));
+        // 🩸 This line used to append a literal "0", which for one commit in sixteen rebuilt the SAME
+        // string and made the assertion fail — a genuinely random 6% failure in the suite that gates the
+        // dice. Flip the last nibble to something it demonstrably is not, so "a changed commit" is a
+        // changed commit every time.
+        Assert.False(BackgammonFairness.CommitHolds(seed, commit[..^1] + (commit[^1] == '0' ? '1' : '0')));
         Assert.False(BackgammonFairness.CommitHolds(seed, ""));
         Assert.False(BackgammonFairness.CommitHolds("", commit));
     }

@@ -36,9 +36,10 @@ builder.Services.AddScoped<LotteryWriteService>();
 builder.Services.AddScoped<AdminAccessService>();
 builder.Services.AddScoped<AlertsService>();
 builder.Services.AddScoped<AdminFinanceService>();
-// Games section — the registry (Phase 0) and the live match loop (Phase 3).
+// Games section — the registry (Phase 0), the live match loop (Phase 3), the money path (Phase 5).
 builder.Services.AddScoped<GamesService>();
 builder.Services.AddScoped<GameMatchService>();
+builder.Services.AddScoped<GameEscrowService>();
 // Presence and hub tickets are facts about THIS process's open sockets, so they are singletons and are
 // deliberately not persisted — see MatchPresence/HubTicketStore for why writing either to a row would
 // produce a database that lies after a restart.
@@ -50,6 +51,9 @@ builder.Services.AddSingleton<HubTicketStore>();
 // happens to send a message, which is exactly the bug it exists to prevent.
 builder.Services.AddSingleton<MatchClockSweeper>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchClockSweeper>());
+// The settlement sweeper needs no such trick — nothing calls into it, it only reads the database. It is
+// what pays winners, so a deploy that forgets this line settles nothing and says nothing.
+builder.Services.AddHostedService<GameSettlementSweeper>();
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();

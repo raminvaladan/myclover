@@ -145,3 +145,46 @@ export function stakeRangeLabel(game: Pick<GameSummary, 'min_stake_sun' | 'max_s
 
 /** Platform cut on a staked match, as a percentage, from basis points. */
 export const rakePercent = (game: Pick<GameSummary, 'rake_bps'>): number => game.rake_bps / 100
+
+/**
+ * What a staked match is worth, to the sun (Games Phase 5).
+ *
+ * The THIRD copy of this arithmetic — after `public.settle_game_match`, which moves the coin, and
+ * `Clover.Core.Games.StakeTerms`, which the API projects into the snapshot. It exists because a player
+ * has to be shown the numbers BEFORE a match exists to read them from, and the alternative (an endpoint
+ * that quotes a hypothetical match) is a round trip to answer a multiplication.
+ *
+ * Three copies of a money formula is two too many to leave unchecked, so `npm run games:verify-check`
+ * asserts this one against the figures the C# suite and the live-DB probe are both held to. If it ever
+ * fails, do not "fix" the numbers here — find out which of the three moved.
+ *
+ * Everything is integer sun. `Math.floor` is not a rounding preference: it is what Postgres's integer
+ * division does, and the remainder staying with the player is the deliberate direction.
+ */
+export function stakeTerms(stakeSun: number, rakeBps: number) {
+  const potSun = stakeSun * 2
+  const rakeSun = Math.floor((potSun * rakeBps) / 10_000)
+  return {
+    potSun,
+    rakeSun,
+    /** What the winner ends up with in total. */
+    payoutSun: potSun - rakeSun,
+    /** What actually moves on-chain — the winner's own stake never left their wallet. */
+    transferSun: stakeSun - rakeSun,
+  }
+}
+
+/**
+ * A handful of round stakes inside the registry's bounds.
+ *
+ * Generated rather than hard-coded because the bounds are admin-configurable, and a fixed list would
+ * silently offer amounts the server refuses the day someone raises the floor. 1× / 2× / 5× / 10× the
+ * minimum gives a usable ladder at any floor; anything above the ceiling is DROPPED rather than
+ * clamped, because two buttons meaning the same amount is a worse answer than one button fewer.
+ */
+export function stakeLadder(game: Pick<GameSummary, 'min_stake_sun' | 'max_stake_sun'>): number[] {
+  const min = game.min_stake_sun
+  if (min <= 0) return []
+  const max = game.max_stake_sun > 0 ? game.max_stake_sun : Number.MAX_SAFE_INTEGER
+  return [1, 2, 5, 10].map((n) => min * n).filter((sun) => sun <= max)
+}

@@ -318,7 +318,118 @@
 
 .pl-fair-link:hover { text-decoration: underline; }
 
+/* ── the pot (Phase 5) ─────────────────────────────────────────────────────
+   Same card as the fairness panel on purpose: on this table, "where the money is" and "where the dice
+   come from" are the two claims the platform makes about itself, and they should carry equal weight. */
+
+.pl-pot {
+  padding: 13px 15px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.pl-pot-head {
+  margin: 0 0 8px;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--bgm-gold-lite, #e8c578);
+}
+
+.pl-pot-rows { margin: 0; }
+
+.pl-pot-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.pl-pot-rows dt { margin: 0; color: var(--text-secondary); }
+
+.pl-pot-rows dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.pl-pot-win {
+  margin-top: 4px;
+  padding-top: 6px !important;
+  border-top: 1px solid var(--border);
+  font-weight: 800;
+}
+
+.pl-pot-win dd { color: var(--bgm-gold-lite, #e8c578); }
+
+.pl-pot-state {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+}
+
+.pl-pot-note {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  opacity: 0.8;
+  font-size: 11.5px;
+}
+
 /* ── lobby ────────────────────────────────────────────────────────────────── */
+
+.pl-stakes {
+  width: 100%;
+  max-width: 420px;
+  margin: 4px 0 2px;
+}
+
+.pl-stakes-label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.pl-stakes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.pl-stake {
+  /* 44px minimum touch target — the Phase 2 rule, and this is the control that decides a stake. */
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.pl-stake:hover { border-color: var(--bgm-gold-lite, #e8c578); color: var(--text-primary); }
+
+.pl-stake.on {
+  border-color: var(--bgm-gold-lite, #e8c578);
+  color: var(--bgm-gold-lite, #e8c578);
+  background: color-mix(in srgb, var(--bgm-gold-lite, #e8c578) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-stake { transition: none; }
+}
+
 
 .pl-seed {
   width: 100%;

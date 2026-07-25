@@ -56,6 +56,9 @@ public sealed record MatchSnapshot
     /// <summary>The published dice commitment. Null on a match that has not been dealt yet.</summary>
     public FairnessView? Fairness { get; init; }
 
+    /// <summary>Where the money is. Null on free play, which is most of the time. Games Phase 5.</summary>
+    public StakeView? Stake { get; init; }
+
     /// <summary>Which seats have a live socket. Filled in by the hub, which is the only thing that knows.</summary>
     public PresenceView Presence { get; init; } = new(false, false);
 
@@ -64,6 +67,29 @@ public sealed record MatchSnapshot
 }
 
 public sealed record MatchPlayer(string Id, string? Username, string? DisplayName, string? AvatarUrl);
+
+/// <summary>
+/// The money, as a player is allowed to see it. Games Phase 5.
+///
+/// <para><b>Same payload for both seats</b>, like everything else in the snapshot — there is nothing
+/// here one player may know and the other may not. <see cref="PayoutSun"/> is what the WINNER is owed in
+/// total (pot − rake); before the game ends it is what the winner WILL be owed, which is the number both
+/// players actually want to see while deciding whether to resign.</para>
+///
+/// <para><see cref="Held"/> is the honest answer to "has my money moved?" — false once the loser's
+/// stake has been collected on-chain and the hold released. <see cref="Paid"/> is the stronger claim,
+/// and it is only true once the chain has confirmed the winner's transfer: a broadcast is not an
+/// arrival, and this field must never be set from one.</para>
+/// </summary>
+public sealed record StakeView(
+    long StakeSun,
+    long PotSun,
+    int RakeBps,
+    long RakeSun,
+    long PayoutSun,
+    bool Held,
+    bool Settled,
+    bool Paid);
 
 /// <summary>One checker move in the MOVER's coordinates: 25 = the bar, 0 = borne off.</summary>
 public sealed record MatchMoveDto(int From, int To, int Die, bool Hit);

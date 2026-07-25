@@ -268,9 +268,11 @@ public sealed class CreatorInviteService(
         if (string.IsNullOrEmpty(inviterAddress))
             throw new BadRequestException("The inviter's wallet isn't available right now. Please try again later.");
 
-        // Insufficient-funds pre-check: price + a small native fee reserve for the invitee's own transfer burn.
+        // Insufficient-funds pre-check: price + a small native fee reserve for the invitee's own transfer
+        // burn, + anything a live staked match is holding (games Phase 5 — see GameStakeHold).
         var feeReserveHuman = ChainGas.For(net).NativeFeeReserveSmallest / scale;
-        var requiredNative = priceSun / scale + feeReserveHuman;
+        var requiredNative = priceSun / scale + feeReserveHuman
+                           + await GameStakeHold.NativeAsync(conn, userId, net, scale, ct);
         var balance = await wallet.CheckBalanceAsync(inviteeWallet.Value.Address, requiredNative, net, symbol, ct);
         if (!balance.HasEnoughUsdt)
         {

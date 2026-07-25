@@ -62,7 +62,13 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
                     walletId = minted.Id,
                     address = minted.DepositAddress,
                     label = string.IsNullOrWhiteSpace(label)
-                        ? role switch { "platform_fee" => "Platform fee wallet", "pro" => "Pro wallet", _ => $"{role} wallet" }
+                        ? role switch
+                        {
+                            "platform_fee" => "Platform fee wallet",
+                            "pro" => "Pro wallet",
+                            GameEscrowService.EscrowRole => "Games escrow wallet",
+                            _ => $"{role} wallet",
+                        }
                         : label.Trim(),
                     network,
                     adminId,

@@ -190,9 +190,14 @@ public sealed class TicketPaymentHandler(
             // reserve and the withdrawal fee buffer. No external gas subsidy is sent anymore.
             var feeReserveHuman = chainGas.NativeFeeReserveSmallest / nativeScale;
 
+            // Games Phase 5: coin promised to a staked match is in this wallet and in this balance, but
+            // it is not this buyer's to spend — losing that match has to be payable. Required, not
+            // available, because CheckBalanceAsync compares against what it is given.
+            var gameHold = await GameStakeHold.NativeAsync(conn, userId, net, nativeScale, ct);
+
             // Re-check balance at execution (native — it may have changed since reserve). Safe to release
             // here: we hold the claim, so these rows are ours and no other job can be paying for them.
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, totalNativeHuman + feeReserveHuman, net, nativeSymbol, ct);
+            var balance = await wallet.CheckBalanceAsync(userWalletAddress, totalNativeHuman + feeReserveHuman + gameHold, net, nativeSymbol, ct);
             if (!balance.HasEnoughUsdt)
             {
                 await ReleaseAsync(conn, ticketIds, ct);

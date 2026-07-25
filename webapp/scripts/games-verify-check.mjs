@@ -262,6 +262,59 @@ section('verifier — a synthetic honest match, and a tampered one')
     'and the missing anchor is REPORTED, not hidden')
 }
 
+/* ═══════════════ 6. the staked-match arithmetic (Phase 5) ═══════════════ */
+//
+// The money formula exists in THREE languages: public.settle_game_match (which moves the coin),
+// Clover.Core.Games.StakeTerms (which the API projects), and lib/games/registry.ts (which is what a
+// player reads before they agree to a stake). Nothing forces them to agree, so this does.
+//
+// The figures below are not invented here. They are exactly what the live-DB probe got out of
+// settle_game_match and what StakeTermsTests asserts of the C# type — one set of numbers, three
+// implementations held to it.
+
+section('staked-match arithmetic')
+{
+  const registry = await import('../lib/games/registry.ts')
+
+  // The probed case: 100 TRX each, 5% rake → pot 200, rake 10, winner 190, and 90 of it moves.
+  const t = registry.stakeTerms(100_000_000, 500)
+  ok(t.potSun === 200_000_000, 'pot is both stakes', `got ${t.potSun}`)
+  ok(t.rakeSun === 10_000_000, 'rake matches settle_game_match', `got ${t.rakeSun}`)
+  ok(t.payoutSun === 190_000_000, 'payout matches settle_game_match', `got ${t.payoutSun}`)
+  ok(t.transferSun === 90_000_000, 'transfer matches settle_game_match', `got ${t.transferSun}`)
+
+  // The identity the ledger rests on, across every rake the registry's CHECK constraint allows. If it
+  // can fail for any of them, settle_game_match can raise mid-match on its own invariant assertion.
+  let unbalanced = 0
+  let shortPaid = 0
+  for (let bps = 0; bps <= 2000; bps += 1) {
+    for (const stake of [1, 999_999, 10_000_000, 1_000_000_000]) {
+      const x = registry.stakeTerms(stake, bps)
+      if (x.payoutSun + x.rakeSun !== x.potSun) unbalanced++
+      // What moves, plus the winner's own stake that never moved, must equal what they are owed.
+      if (x.transferSun + stake !== x.payoutSun) shortPaid++
+    }
+  }
+  ok(unbalanced === 0, 'payout + rake is always the whole pot', `${unbalanced} rake settings out of balance`)
+  ok(shortPaid === 0, 'transfer + the winner’s own stake is always the payout', `${shortPaid} cases short`)
+
+  // Floor division, and which way the remainder goes: 5% of a 14-sun pot is 0.7 sun, and it stays with
+  // the player. Rounding the other way would shave a sun off most matches, forever.
+  const dust = registry.stakeTerms(7, 500)
+  ok(dust.rakeSun === 0 && dust.payoutSun === 14, 'the rounding remainder stays with the player',
+    `rake=${dust.rakeSun} payout=${dust.payoutSun}`)
+
+  // The ladder the lobby offers must sit inside the registry's bounds — an option the server refuses is
+  // a button that only ever produces a 400.
+  const ladder = registry.stakeLadder({ min_stake_sun: 10_000_000, max_stake_sun: 1_000_000_000 })
+  ok(ladder.length === 4 && ladder[0] === 10_000_000 && ladder[3] === 100_000_000,
+    'the stake ladder is 1x/2x/5x/10x the minimum', JSON.stringify(ladder))
+  const capped = registry.stakeLadder({ min_stake_sun: 10_000_000, max_stake_sun: 25_000_000 })
+  ok(capped.every((s) => s <= 25_000_000), 'and it never offers a stake above the ceiling', JSON.stringify(capped))
+  ok(registry.stakeLadder({ min_stake_sun: 0, max_stake_sun: 0 }).length === 0,
+    'no minimum configured means no stake options at all')
+}
+
 /* ═══════════════ verdict ═══════════════ */
 
 console.log(`\n${failures === 0 ? '✓' : '✗'} ${checks - failures}/${checks} checks passed`)

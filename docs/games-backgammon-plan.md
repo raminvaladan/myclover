@@ -40,34 +40,70 @@ ssh -i ~/.ssh/clover_server root@54.37.99.20 "docker exec supabase-db psql -U po
 ```
 
 After that: **every logged-in user** can play at `/play/backgammon`, and the registry endpoint returns
-backgammon to guests too. Staked play stays refused at the door (`stakeSun != 0` → 400) until Phase 5,
-regardless of these switches — that gate is in code, not in configuration.
+backgammon to guests too. Play is FREE at `free_only` — see below for what staking additionally needs.
 
 To close it again, set `enabled` back to `false` (switch 1 alone is enough — it overrides the rest).
+
+### Turning STAKING on — three steps, and the first is easy to forget
+
+Since Phase 5 the money path exists, but it takes more than flipping a switch:
+
+1. **Generate the games escrow wallet.** `POST /api/v1/admin/finance/wallets/generate` with
+   `{"role":"games_escrow"}`. It holds a loser's stake for the ~minute between the two settlement
+   legs and keeps the rake afterwards as the residual. Without an active one on the current network,
+   a staked match refuses to start and raises a crit alert — deliberately loud, because the
+   alternative is two players staring at a board that never deals.
+2. **`games_settings.enabled = true`** (switch 1 above).
+3. **`games.status = 'live'`.** `free_only` means exactly what it says; `live` is the only status
+   that opens staking, and the server checks it again before holding a single sun.
+
+Stake bounds ship at **10–1000 TRX** with a **2000 TRX per-user daily cap**. The 10 TRX floor is not
+greed: every settlement withholds a 0.5 TRX network-fee reserve, so at a 1 TRX stake the chain would
+take a bigger cut than the house. The escrow wallet is deliberately **not sweepable** — sweeping it
+could carry away coin owed to a winner who has not been paid yet (Phase 7 owns a rake-only sweep).
 
 **What still will NOT exist after flipping it:** a public `/games` page for guests to look at, and a
 navigation entry. Those are Phase 8 and Phase 9. Today the only way in is the `/play/backgammon` URL.
 
-## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 4)
+## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 5)
 
-**Phases 0–4 are done AND DEPLOYED. Phase 5 (escrow / settlement / rake — the money path) is next and
-has not been started.** Everything below in this section is state a fresh session needs and cannot
-infer from the code.
+**Phases 0–5 are done. Phase 6 (disconnects, abandonment, disputes, recovery) is next and has not
+been started.** Everything below in this section is state a fresh session needs and cannot infer from
+the code.
 
-### 🚨 The five things Phase 5 must not get wrong
+### 🚨 The money path exists now. Six things about it that are not obvious from the code
+
+1. **There is no internal balance on this platform, and that is why the escrow looks the way it
+   does.** A user's money IS the on-chain balance of their own custodial wallet. So a staked match
+   takes a HOLD (a `game_ledger.stake_lock` row; nothing moves) and settles with ONE real transfer
+   afterwards, from the loser's wallet only. Full argument in the Phase 5 section below.
+2. **A hold is only a hold if every spend path subtracts it.** Five do: `claim_withdrawal` (inside
+   the function, under the row lock), the ticket handler, the creator-plan handler, the
+   creator-invite handler, and the two API pre-checks. `GameStakeHold` is the one place that asks.
+   **Anything new that can move a user's coin must subtract it too.**
+3. **The game legs are excluded from `DrawService.ReconcileConfirmingPayoutsAsync` on purpose.**
+   Left in, the lottery reconciler would flip them to `completed` without releasing the loser's
+   escrow hold — and the coin would stay reserved forever. One money path, one owner.
+4. **The loser's hold is released on CHAIN CONFIRMATION, not at settlement.** Until the transfer is
+   in a block their chain balance still shows the stake, so releasing earlier lets them spend it
+   twice. The winner's hold is released at settlement, because their stake was never going anywhere.
+5. **Staked play needs an ops step Ramin must do — see "Turning staking on" below.** Without an
+   active `games_escrow` platform wallet, a staked match refuses to start and raises a crit alert.
+6. **`Σ(locks) = Σ(payout + rake + refund)` is asserted at WRITE time**, inside `settle_game_match`
+   and `refund_game_match`, so an unbalanced ledger cannot be committed. `game_settlement_audit()`
+   exists to catch what did NOT go through those functions.
+
+### 🚨 What Phase 6 must not get wrong
 
 1. **Read [[live-db-probe-techniques]] before claiming any money fix works.** A single-connection
    test passes even with `FOR UPDATE` deleted. The real probe is two psql connections with
-   `lock_timeout`, and the probe itself must be mutation-tested.
-2. **`StartIfReadyAsync` already refuses to start an unanchored staked match.** That branch is dead
-   today and was written deliberately so the money path cannot inherit the lenient one. Do not
-   "simplify" it away when the stake becomes reachable.
-3. **`QuickMatchAsync` refuses `stakeSun != 0` at the door.** That is the gate to remove — and the
-   moment it goes, everything downstream of it is a money path.
-4. **The clock is the only thing that takes a game away** ([[games]] Phase 6 owns the rest of the
-   fairness policy). Escrow must survive a flagged clock, a resignation, and a voided match.
-5. **`Σ(locks) = Σ(payout + rake + refund)` per match** is the invariant to build the watchdog on,
-   not a per-transaction check.
+   `lock_timeout`, and the probe itself must be mutation-tested. Phase 5 did all three and the
+   mutation test is what proved the lock was load-bearing.
+2. **Voiding a match is `refund_game_match`, never a hand-written UPDATE.** It is the only path that
+   releases both holds and asserts the invariant, and a void costs zero on-chain transfers.
+3. **The clock is still the only thing that takes a game away.** Escrow already survives a flagged
+   clock, a resignation and a void; the adjudication queue must settle through the same two
+   functions rather than growing a third way to move money.
 
 ### What exists right now
 
@@ -84,6 +120,7 @@ infer from the code.
 | **The live table** | `webapp/app/(dashboard)/play/backgammon/`, `webapp/lib/games/game-connection.ts` | ✅ live |
 | **Provably-fair dice** | `Clover.Core/Games/Backgammon/BackgammonFairness.cs`, migration `20260726090000` | ✅ live |
 | **The public verifier** | `webapp/lib/games/backgammon-{rules,verify}.ts`, `/verify/game/[id]` | ✅ live + anonymous |
+| **Escrow, settlement, rake** | migration `20260726120000`, `Clover.Api/Services/GameEscrowService.cs`, `Clover.Api/Games/GameSettlementSweeper.cs` | migration ✅ applied; code awaiting deploy |
 
 **The section is DARK.** `platform_settings.games_settings.enabled = false` and the `backgammon` row
 is `status='hidden'`, so none of this is visible to a user. Turning it on is an admin action; do not
@@ -200,7 +237,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `3f9adf5` |
 | 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done + deployed** 2026-07-26 | `4bde57b` |
 | 4 | **Provably-fair dice**: commit-reveal + TRON anchor + /verify | ✅ **done + deployed** 2026-07-26 | `98053d9` |
-| 5 | Betting: escrow, settlement, rake (money path) | ☐ | — |
+| 5 | Betting: escrow, settlement, rake (money path) | ✅ **done** 2026-07-26 | `TBD` |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
 | 8 | Public pages + SEO + guest visibility | ☐ | — |
@@ -228,12 +265,15 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | Admin capability keys (`games.view/manage/moderate/adjudicate`) | `webapp/lib/admin/capabilities.ts` |
 | Review harness (admin-only) | `/admin/games/board` |
 | nginx WebSocket upgrade on `/api/v1` | box-only, snippet in the deploy record below |
+| **Escrow ledger, stake lock, settlement, rake, refunds, the invariant** | migration `20260726120000` (applied) |
+| **The hold, honoured by every spend path** | `claim_withdrawal` + `GameStakeHold` in the ticket / plan / invite paths |
+| **The two on-chain settlement legs + their reconciler + the audit watchdog** | `GameEscrowService`, `GameSettlementSweeper` |
+| **Stake selection and the pot panel on the table** | `webapp/app/(dashboard)/play/backgammon/` |
 
 **Not built yet**, in the order the plan runs them:
 
 | Phase | What is missing | Why it matters |
 |---|---|---|
-| 5 | **Escrow, settlement, rake** — the money path | Staked play is refused at the door until this exists |
 | 6 | Disconnect/abandonment policy, adjudication queue, crash recovery | Today only the clock ends a game; ambiguous cases have nowhere to go |
 | 7 | **`/admin/games`** — incl. the visibility panel Ramin asked for | Every switch is SQL-only until this lands |
 | 8 | Public `/games` pages + SEO + guest-visible lobby | Guests can be served by the API but have nothing to look at |
@@ -725,6 +765,103 @@ via psql — a single-connection test passes even with `FOR UPDATE` removed; mut
 
 **Deliverable:** staked matches settle correctly under the 2-conn race probe; ledger invariant
 dashboard green; advisors clean.
+
+### ✅ Shipped 2026-07-26
+
+- **Migration `20260726120000`** — `game_ledger`, the settlement columns on `game_matches`,
+  `game_escrow_hold_sun`, `claim_game_stakes`, `settle_game_match`, `refund_game_match`,
+  `game_settlement_audit`, an amended `claim_withdrawal`, and `games_escrow` added to
+  `platform_wallets`' role CHECK. Applied to the self-hosted DB.
+- **`Clover.Api/Services/GameEscrowService.cs`** — balances read outside any transaction, the claim,
+  the settlement, the two on-chain legs and their reconciler.
+- **`Clover.Api/Games/GameSettlementSweeper.cs`** — reconcile → disburse → audit, every 20s.
+- **`Clover.Api/Services/GameStakeHold.cs`** — the one question every other spend path asks.
+- **`Clover.Core/Games/StakeTerms.cs`** + `stakeTerms()` in `webapp/lib/games/registry.ts` — the money
+  formula, named, in the two places that mirror the SQL.
+- **`GameMatchService`** — the `stakeSun != 0` refusal is gone; stake bounds, the `live` check, the
+  affordability pre-check, the lock inside the deal transaction, and settlement inside `FinishAsync`.
+- **The table** — a stake ladder in the lobby and a pot panel that separates settled from paid.
+
+**What was decided, and why:**
+
+- **There is no internal balance, so the escrow is a HOLD plus ONE transfer.** A user's money is the
+  on-chain balance of their own custodial wallet — the dashboard reads it from the chain, and so do
+  the withdrawal and ticket paths. There is no account to debit. So a staked match reserves the coin
+  where it sits (`game_ledger.stake_lock`, nothing moves) and settles afterwards with a real transfer.
+- **Only the loser's stake moves.** The winner is owed `pot − rake`, and `stake` of that is already
+  theirs; sending it out and back would burn two network fees to hand someone their own money. The
+  result is exactly two transfers per staked match — and **zero on a void**, because nothing ever
+  left. That last property is worth more than it looks: refunds are the path most likely to be
+  exercised by a bug, and here they cost nothing and cannot fail on-chain.
+- **The stakes are NOT escrowed on-chain at the start.** The obvious build moves both stakes to a
+  platform wallet before the first roll. It would delay every game by a broadcast — and honestly by
+  ~19 confirmations, since booking on a broadcast is the exact mistake `docs/ticket-confirming-
+  lifecycle.md` exists to undo — cost three transfers instead of two, and on a 10 TRX stake the burn
+  would rival the rake. The hold gives the same guarantee **provided every spend path honours it**,
+  which is a property of code we own, and it is tested.
+- **Collect before you pay, and wait for the chain in between.** Paying the winner first would mean
+  funding a payout against a transfer that can still revert. So the winner waits ~a minute, and the
+  UI says which of "settled" and "paid" is true rather than blurring them.
+- **The rake is what does NOT leave the escrow wallet.** A per-match rake transfer would cost more in
+  network fees than the rake itself at any sane stake. Accruing it as the residual makes it free, and
+  the invariant tells an operator exactly how much of that balance is rake versus float.
+- **`staking` is deliberately never written.** Phase 0 defined it for "escrow in flight"; ours is one
+  database transaction, so a crash rolls it back whole and no match can ever be observed in it. A
+  status that could only ever lie is worse than an unused one.
+- **The invariant is asserted, not reported.** `settle_game_match` and `refund_game_match` both check
+  `Σ(locks) = Σ(payout+rake+refund)` and raise before returning, so an unbalanced ledger cannot be
+  committed — and since settlement shares the transaction that ends the match, the game does not end
+  either. `game_settlement_audit()` then exists for exactly one purpose: catching money that did not
+  go through those functions.
+- **A sweeper, not a queue job.** Settlement is a fact about rows, and a queue message can be lost by
+  the very crash that makes settlement interesting. It also means the recovery path and the happy
+  path are the same code, which is the only way the recovery path is ever really tested.
+- **Refused and Unavailable are different answers.** No escrow wallet is a fact about this match that
+  waiting will not change, so the match is cancelled and the players are told; a wallet-service blip
+  is a fact about right now, so the match is left at `matched` and the next join retries. Collapsing
+  the two would either destroy matches over a blip or leave people waiting at a board forever.
+
+**🔬 How Phase 5 was verified:**
+
+- **A rolled-back live-DB probe, 20 checks:** the lock, idempotency on redelivery, the hold, **the
+  hold closing the withdrawal exit**, the settlement arithmetic (pot 200 / rake 10 / payout 190 /
+  transfer 90), the winner's hold released while the loser's stays, exactly-once, a duplicate payout
+  refused by the unique index, an amount rewrite refused by the trigger, a void, insufficient funds
+  naming who and leaving **zero partial rows**, the daily cap, free play, and a clean audit.
+  - 🩸 **The first run failed because the probe hard-coded `tron_nile` and the platform is on
+    mainnet** — an accidental mutation test that landed on the right check: a hold scoped to the
+    wrong network is a hold of zero, and "THE HOLD IS NOT CLOSING THE EXIT" is what it said.
+- **Mutation-tested deliberately:** `claim_withdrawal` without `- v_game_hold` → the same check goes
+  red. The probe measures the code, not itself.
+- **A REAL two-connection race** (a single-connection probe passes even with `FOR UPDATE` deleted):
+  two matches that both need one player's coin. Connection A takes the lock and sleeps; B, with
+  `lock_timeout=4s`, dies — and Postgres names the spot: `while locking tuple in relation "users"`.
+  Against a lock-free twin (`claim_game_stakes_nolock`) **B sails through**: both matches locked 100
+  TRX out of a 150 TRX balance. That is the bug, reproduced. Twin dropped, rows deleted, zero left.
+- **Every SQL statement the services issue, run against the real schema inside `BEGIN … ROLLBACK`**
+  with Dapper's parameters replaced by literals.
+  - 🩸 **This found a genuine blocker:** `platform_wallets.role` carried a CHECK allowing only
+    `platform_fee|pro|cold_external`, so the escrow wallet could **never have been created** and
+    staked play would have refused forever with "no games escrow wallet" — which reads like a
+    forgotten ops step rather than an impossible one. The migration now extends the constraint.
+  - It also confirmed the exclusion works: the lottery reconciler's query picks up **0** of the game
+    legs.
+- **ACLs asked of Postgres, not inferred:** `game_ledger` holds no table-level grant for
+  anon/authenticated and exactly 10 column-scoped SELECTs for `authenticated`; all five new functions
+  are `postgres=X | service_role=X`. Phase 0's REVOKE-first recipe earning itself again.
+- **724 xUnit tests green** (was 372). `StakeTermsTests` asserts the ledger identities across every
+  rake the registry's CHECK allows, not one worked example.
+  - 🩸 Fixed a **pre-existing flaky test from Phase 4**: `commit[..^1] + "0"` rebuilt the same string
+    for one commit in sixteen — a genuinely random 6% failure in the suite that gates the dice.
+- **`npm run games:verify-check` — 62/62** (was 52): the stake arithmetic joined the cross-language
+  gate, and the new checks were themselves mutation-tested (`floor` → `ceil` ⇒ red).
+- `dotnet build` 0/0, `tsc --noEmit` clean, `eslint` clean, `next build` green.
+
+**Known gaps left to later phases:** no winner notification yet (Phase 9 owns polish — the ledger rows
+are inserted `confirming`, and `notify_on_transaction` only fires on `completed`, so nothing fires
+today); the pot panel is English-only (Phase 9); the escrow wallet's accrued rake has no sweep of its
+own until the Phase 7 finance panel can tell rake from float; and an abandoned staked match still ends
+only when its clock runs out, which is Phase 6's subject.
 
 ## Phase 6 — Fair play: disconnects, abandonment, disputes, recovery
 

@@ -74,8 +74,12 @@ public sealed class CreatorInvitePaymentHandler(
             var priceHuman = priceSun / scale;
             var feeReserveHuman = ChainGas.For(net).NativeFeeReserveSmallest / scale;
 
+            // Games Phase 5: coin held by a live staked match is in this wallet, but it is not the
+            // invitee's to spend — see GameStakeHold.
+            var gameHold = await GameStakeHold.NativeAsync(conn, inviteeId, net, scale, ct);
+
             // Re-check balance at execution (native — it may have changed since the API pre-check).
-            var balance = await wallet.CheckBalanceAsync(inviteeWalletAddress, priceHuman + feeReserveHuman, net, symbol, ct);
+            var balance = await wallet.CheckBalanceAsync(inviteeWalletAddress, priceHuman + feeReserveHuman + gameHold, net, symbol, ct);
             if (!balance.HasEnoughUsdt)
             {
                 // Nothing moved and there is no reservation to release — leave the invite pending & payable.
