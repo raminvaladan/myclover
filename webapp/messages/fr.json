@@ -126,7 +126,8 @@
     "more": "Plus",
     "invite": "Inviter",
     "plans": "Forfaits",
-    "support": "Assistance"
+    "support": "Assistance",
+    "games": "Jeux"
   },
   "header": {
     "getPremium": "Obtenir Pro",
@@ -293,7 +294,8 @@
       "browse": "Parcourir",
       "getStarted": "Commencer",
       "signIn": "Se connecter",
-      "dashboard": "Tableau de bord"
+      "dashboard": "Tableau de bord",
+      "games": "Jeux"
     },
     "hero": {
       "eyebrow": "La première loterie crypto hébergée par les utilisateurs",
@@ -1570,7 +1572,206 @@
       "more": {
         "title": "Plus",
         "body": "Tout le reste est ici — invitations, forfaits, mes loteries, billets, compte et assistance."
+      },
+      "games": {
+        "title": "Jeux",
+        "body": "Jouez au backgammon contre une autre personne — gratuitement ou pour une mise en TRX. Les dés sont vérifiablement équitables : vous recevez l'engagement avant le premier lancer et pouvez tous les recalculer à la fin de la partie."
       }
+    }
+  },
+  "games": {
+    "backgammon": "Backgammon",
+    "errors": {
+      "generic": "Une erreur est survenue.",
+      "noGame": "Impossible de trouver une partie."
+    },
+    "status": {
+      "open_challenge": "en attente d'un adversaire",
+      "matched": "adversaire trouvé",
+      "staking": "mises en réserve",
+      "in_progress": "en cours",
+      "finished": "terminée",
+      "adjudicating": "en cours d'examen",
+      "voided": "annulée",
+      "cancelled": "abandonnée"
+    },
+    "table": {
+      "freePlay": "Partie gratuite",
+      "eachStake": "{amount} TRX chacun",
+      "serverClocks": "pendules côté serveur",
+      "exit": "Quitter",
+      "soundOn": "Activer le son",
+      "soundOff": "Couper le son",
+      "roll": "Lancer",
+      "takeBack": "Annuler le coup",
+      "resign": "Abandonner",
+      "rematch": "Revanche",
+      "cancel": "Annuler",
+      "leave": "Quitter la table",
+      "connected": "Connecté",
+      "disconnected": "Déconnecté",
+      "you": "Vous",
+      "youTag": "vous",
+      "wonTag": "gagné",
+      "waitingOpponent": "En attente d'un adversaire…",
+      "pip": "pip {count}"
+    },
+    "waiting": {
+      "direct": "En attente de {name}",
+      "directNote": "Votre défi apparaîtra en haut de son salon. Personne d'autre ne peut le relever.",
+      "link": "Votre défi est prêt — envoyez ce lien",
+      "linkNote": "Seule une personne disposant de ce lien peut relever ce défi. Il n'apparaît pas dans le salon public, et « Trouver une partie » ne le donnera pas à un inconnu.",
+      "copy": "Copier le lien",
+      "copied": "Copié"
+    },
+    "lobby": {
+      "introFree": "Une partie en direct contre une autre personne. Gratuite — sans mise, sans portefeuille. La pendule, les dés et chaque coup sont décidés sur le serveur, et les dés sont vérifiablement équitables : vous recevez l'engagement avant le premier lancer et pouvez recalculer chaque dé à la fin.",
+      "introStaked": "Une partie en direct contre une autre personne — gratuite ou pour une mise en TRX. La pendule, les dés et chaque coup sont décidés sur le serveur, et les dés sont vérifiablement équitables : vous recevez l'engagement avant le premier lancer et pouvez recalculer chaque dé à la fin.",
+      "playFor": "Jouer pour",
+      "freeOption": "Gratuit",
+      "free": "Gratuit",
+      "terms": "Chaque joueur mise {stake} TRX. Le gagnant remporte {payout} TRX après une commission de {rake} %. Votre mise est réservée, pas déplacée — elle reste dans votre propre portefeuille jusqu'à la fin de la partie.",
+      "findGame": "Trouver une partie",
+      "playForStake": "Jouer pour {amount} TRX",
+      "looking": "Recherche d'un adversaire…",
+      "nobodyWaiting": "Personne n'attend pour l'instant. Lancez une partie et ce sera votre défi que le prochain joueur trouvera.",
+      "waitingHead": "{count, plural, one {# défi en attente} other {# défis en attente}}",
+      "someone": "Quelqu'un",
+      "yours": "Votre défi",
+      "forStake": "Pour {amount} TRX",
+      "forYou": "pour vous",
+      "byLink": "par lien",
+      "invited": "invité",
+      "join": "Rejoindre",
+      "inviteHead": "Jouer contre quelqu'un en particulier",
+      "usernamePlaceholder": "nom d'utilisateur",
+      "usernameLabel": "Nom d'utilisateur de l'adversaire",
+      "challengeThem": "Défier",
+      "makeLink": "Ou créez un lien à envoyer",
+      "inviteNote": "Un défi nominatif ou par lien n'est proposé à personne d'autre — il attend la personne que vous visiez.",
+      "seedLabel": "Votre graine de dés",
+      "seedPlaceholder": "lettres, chiffres, - ou _ (4–64)",
+      "seedNote": "Mêlée à chaque lancer de cette partie. Laissez vide et une graine aléatoire sera utilisée — l'important est seulement que ces octets ne soient pas choisis par nous.",
+      "chooseSeed": "Choisir ma propre graine",
+      "waitNote": "Si personne n'attend, votre défi reste ouvert jusqu'à ce que quelqu'un le relève.",
+      "waitNoteStake": "Si personne n'attend, votre défi reste ouvert jusqu'à ce que quelqu'un le relève à la même mise."
+    },
+    "stats": {
+      "heading": "Votre bilan",
+      "played": "Jouées",
+      "won": "Gagnées",
+      "lost": "Perdues",
+      "winRate": "Taux de victoire",
+      "netTrx": "TRX net",
+      "stakedPlayed": "Avec mise",
+      "voided": "Annulées"
+    },
+    "history": {
+      "link": "Vos parties",
+      "title": "Vos parties de backgammon",
+      "subtitle": "Toutes les parties que vous avez jouées, et la trace que n'importe qui peut revérifier.",
+      "backToTable": "Retour à la table",
+      "error": "Impossible de charger vos parties.",
+      "none": "Vous n'avez pas encore terminé de partie.",
+      "playFirst": "Jouez votre première partie",
+      "loading": "Chargement…",
+      "loadMore": "Charger plus ({shown} sur {total})",
+      "versus": "contre {name}",
+      "plies": "{count} demi-coups",
+      "stake": "mise de {amount} TRX",
+      "watch": "Revoir",
+      "noReplay": "Pas de rejeu",
+      "outcome": {
+        "won": "Vous avez gagné",
+        "lost": "Vous avez perdu",
+        "none": "Aucun résultat"
+      }
+    },
+    "result": {
+      "normal": "une partie simple",
+      "gammon": "un gammon",
+      "backgammon": "un backgammon",
+      "resign": "par abandon",
+      "timeout": "au temps",
+      "forfeit": "par forfait",
+      "over": "partie terminée"
+    },
+    "banner": {
+      "superseded": "Vous avez ouvert cette table dans un autre onglet. Celui-ci est désormais inactif.",
+      "reconnecting": "Reconnexion… votre pendule tourne toujours.",
+      "disconnected": "Déconnecté. Rechargez pour revenir à la table.",
+      "youWon": "Vous avez gagné",
+      "youLost": "Vous avez perdu",
+      "waitingChallenge": "En attente qu'un joueur relève votre défi…",
+      "dealing": "Adversaire trouvé. Mise en place…",
+      "graceThem": "Votre adversaire s'est déconnecté alors qu'il ne lui restait presque plus de temps — il a {seconds} s pour revenir. Cela n'arrive qu'une fois par partie.",
+      "graceYou": "Vous êtes revenu alors qu'il ne vous restait presque plus de temps. Vous avez {seconds} s avant la chute du drapeau — une fois par partie.",
+      "opponentAway": "Votre adversaire est déconnecté — sa pendule tourne toujours."
+    },
+    "hint": {
+      "over": "Chaque lancer et chaque coup ont été enregistrés — ouvrez la page de vérification et recalculez toute la partie vous-même.",
+      "cancelled": "Cette partie a été annulée avant d'être distribuée. Rien n'a été misé.",
+      "stakeHeldLater": "Votre mise est réservée une fois les deux joueurs à la table — jamais avant.",
+      "freeMatch": "C'est une partie gratuite. Sans mise, sans portefeuille.",
+      "theirTurn": "Votre adversaire réfléchit.",
+      "roll": "Lancez les dés pour commencer votre tour.",
+      "fromBar": "Vous devez rentrer depuis la barre avant de pouvoir déplacer autre chose.",
+      "bearOff": "Touchez votre plateau pour sortir cette dame.",
+      "moveThere": "Touchez une flèche en surbrillance pour y aller, ou touchez à nouveau la dame pour la reposer.",
+      "pickUp": "Touchez l'une de vos dames pour la prendre."
+    },
+    "pot": {
+      "head": "Le pot",
+      "yourStake": "Votre mise",
+      "pot": "Pot",
+      "rake": "Commission ({percent} %)",
+      "winnerTakes": "Le gagnant remporte",
+      "loserOnly": "Seule la mise du perdant circule on-chain. Celle du gagnant n'a jamais quitté son portefeuille : rien n'est transféré deux fois et aucun frais de réseau n'est payé pour vous envoyer votre propre argent.",
+      "state": {
+        "voided": "Cette partie a été annulée — les deux mises ont été rendues. Aucune pièce n'a quitté votre portefeuille.",
+        "held": "Les deux mises sont réservées. Rien n'a bougé : les pièces restent dans votre propre portefeuille jusqu'à la fin de la partie.",
+        "noStake": "Cette partie ne réserve aucune mise.",
+        "settling": "Règlement en cours…",
+        "settledWon": "Vous avez gagné. Le transfert est en route — il arrive dès que la chaîne le confirme, en général une minute environ.",
+        "settledLost": "Réglé. Votre mise est en cours de transfert ; elle quitte votre portefeuille dès confirmation par la chaîne.",
+        "paidWon": "Payé. Les gains sont dans votre portefeuille.",
+        "paidLost": "Réglé. Votre mise a été transférée."
+      }
+    },
+    "fair": {
+      "head": "Vérifiablement équitable",
+      "commitment": "Engagement des dés",
+      "anchored": "Ancré au bloc {block} de {network}",
+      "noAnchor": "Aucun ancrage en chaîne — la source était injoignable au démarrage de cette partie.",
+      "sealed": "La graine reste scellée jusqu'à la fin de la partie — chaque lancer pourra alors en être recalculé.",
+      "sealedDone": "La graine est maintenant publiée. Recalculez chaque lancer vous-même :",
+      "verify": "Vérifier cette partie"
+    },
+    "replay": {
+      "loading": "Reconstruction de la partie…",
+      "notFound": "Rien à rejouer",
+      "notFoundBody": "Aucune partie terminée ne porte cet identifiant. Une partie encore en cours n'est délibérément pas publiée — sa graine permettrait à chacun des joueurs de calculer tous les lancers à venir.",
+      "error": "Impossible de charger cette partie.",
+      "back": "Retour à vos parties",
+      "playerA": "Joueur A",
+      "playerB": "Joueur B",
+      "title": "{a} contre {b}",
+      "wonBy": "{name} a gagné",
+      "noResult": "Aucun résultat ne vaut pour cette partie.",
+      "doesNotCheckOut": "La trace publiée de cette partie ne concorde pas. Ouvrez la page de vérification pour voir le contrôle en échec.",
+      "restart": "Revenir au début",
+      "prev": "Demi-coup précédent",
+      "next": "Demi-coup suivant",
+      "play": "Lecture",
+      "pause": "Pause",
+      "scrub": "Aller à un demi-coup",
+      "seat": "Place : {name}",
+      "plyRoll": "Demi-coup {ply} : {who} a lancé {dice}.",
+      "plyMove": "Demi-coup {ply} : {who} a joué {play}.",
+      "opening": "La position de départ.",
+      "ply_resign": "{who} a abandonné.",
+      "ply_timeout": "{who} a dépassé le temps.",
+      "foot": "Chaque position affichée ici est reconstruite dans votre propre navigateur à partir de la trace publiée — le code même qui prouve l'équité de la partie."
     }
   }
 }

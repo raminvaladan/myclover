@@ -40,7 +40,12 @@ const LS_GUARD = 'myclover:dash-tour-done'
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 // Menu order per surface (keys into the `tour.menu` namespace + the DOM anchors).
-const MENU_DESKTOP = ['home', 'create', 'invite', 'plans', 'manage', 'tickets', 'lotteries', 'wallet', 'account', 'support'] as const
+//
+// ⚠️ Not every key here is guaranteed to be on screen. Since Games Phase 9 the sidebar's `games` entry
+// appears only when the API says this viewer has a playable game, so this list is the SUPERSET and the
+// tour filters it against the DOM before it starts — see `menuKeys` below. A step whose anchor does not
+// exist would otherwise draw the blocking overlay with an invisible coach and no way forward but Escape.
+const MENU_DESKTOP = ['home', 'create', 'invite', 'plans', 'manage', 'tickets', 'lotteries', 'games', 'wallet', 'account', 'support'] as const
 const MENU_MOBILE = ['home', 'lotteries', 'create', 'wallet', 'more'] as const
 const HINTED = new Set(['create', 'account']) // menu items that carry a `.hint`
 
@@ -95,8 +100,23 @@ export default function DashboardTour() {
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches,
     [],
   )
-  const menuKeys = isDesktop ? MENU_DESKTOP : MENU_MOBILE
   const anchorAttr = isDesktop ? 'data-tour' : 'data-mtour'
+
+  /**
+   * The menu steps that actually have something to point at.
+   *
+   * Resolved against the DOM once, when the tour starts, rather than trusting the static list: nav
+   * items can be conditional (Games since Phase 9, and the creator entries were always able to be),
+   * and a spotlight with no target is a dead end for the user. Filtering here means a missing item
+   * costs one fewer step instead of stranding the tour on it.
+   */
+  const [menuKeys, setMenuKeys] = useState<readonly string[]>(isDesktop ? MENU_DESKTOP : MENU_MOBILE)
+  useEffect(() => {
+    if (phase !== 'run') return
+    const all = isDesktop ? MENU_DESKTOP : MENU_MOBILE
+    setMenuKeys(all.filter((k) => document.querySelector(`[${anchorAttr}="${k}"]`) !== null))
+  }, [phase, isDesktop, anchorAttr])
+
   // Flow: welcome(0) · twofa(1) · [menu 2..] · done(last)
   const menuCount = menuKeys.length
   const doneStep = 2 + menuCount

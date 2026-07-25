@@ -126,7 +126,8 @@
     "more": "More",
     "invite": "Invite",
     "plans": "Plans",
-    "support": "Support"
+    "support": "Support",
+    "games": "Games"
   },
   "header": {
     "getPremium": "Get Premium",
@@ -291,6 +292,7 @@
       "features": "Features",
       "stats": "Stats",
       "browse": "Browse",
+      "games": "Games",
       "getStarted": "Get Started",
       "signIn": "Sign In",
       "dashboard": "Dashboard"
@@ -1570,7 +1572,206 @@
       "more": {
         "title": "More",
         "body": "Everything else lives here — invites, plans, my lotteries, tickets, account, and support."
+      },
+      "games": {
+        "title": "Games",
+        "body": "Play backgammon against another person — free, or for a TRX stake. The dice are provably fair: you get the commitment before the first roll and can recompute every one when the game ends."
       }
+    }
+  },
+  "games": {
+    "backgammon": "Backgammon",
+    "errors": {
+      "generic": "Something went wrong.",
+      "noGame": "Could not find a game."
+    },
+    "status": {
+      "open_challenge": "waiting for an opponent",
+      "matched": "opponent found",
+      "staking": "holding stakes",
+      "in_progress": "in progress",
+      "finished": "finished",
+      "adjudicating": "under review",
+      "voided": "voided",
+      "cancelled": "cancelled"
+    },
+    "table": {
+      "freePlay": "Free play",
+      "eachStake": "{amount} TRX each",
+      "serverClocks": "server-authoritative clocks",
+      "exit": "Exit",
+      "soundOn": "Turn sound on",
+      "soundOff": "Turn sound off",
+      "roll": "Roll",
+      "takeBack": "Take back",
+      "resign": "Resign",
+      "rematch": "Rematch",
+      "cancel": "Cancel",
+      "leave": "Leave table",
+      "connected": "Connected",
+      "disconnected": "Disconnected",
+      "you": "You",
+      "youTag": "you",
+      "wonTag": "won",
+      "waitingOpponent": "Waiting for an opponent…",
+      "pip": "pip {count}"
+    },
+    "waiting": {
+      "direct": "Waiting for {name}",
+      "directNote": "They will see your challenge at the top of their lobby. Nobody else can take it.",
+      "link": "Your challenge is ready — send this link",
+      "linkNote": "Only someone with this link can take this challenge. It will not appear in the public lobby, and pressing “find a game” will not hand it to a stranger.",
+      "copy": "Copy link",
+      "copied": "Copied"
+    },
+    "lobby": {
+      "introFree": "A live game against another player. Free — no stake, no wallet. The clock, the dice and every move are decided on the server, and the dice are provably fair: you get the commitment before the first roll and can recompute every die yourself when the game ends.",
+      "introStaked": "A live game against another player — free, or for a TRX stake. The clock, the dice and every move are decided on the server, and the dice are provably fair: you get the commitment before the first roll and can recompute every die yourself when the game ends.",
+      "playFor": "Play for",
+      "freeOption": "Free",
+      "free": "Free",
+      "terms": "Both players put up {stake} TRX. The winner takes {payout} TRX after a {rake}% rake. Your stake is held, not moved — it stays in your own wallet until the game ends.",
+      "findGame": "Find a game",
+      "playForStake": "Play for {amount} TRX",
+      "looking": "Looking for an opponent…",
+      "nobodyWaiting": "Nobody is waiting right now. Start a game and yours will be the challenge someone finds.",
+      "waitingHead": "{count, plural, one {# challenge waiting} other {# challenges waiting}}",
+      "someone": "Someone",
+      "yours": "Your challenge",
+      "forStake": "For {amount} TRX",
+      "forYou": "for you",
+      "byLink": "by link",
+      "invited": "invited",
+      "join": "Join",
+      "inviteHead": "Play someone in particular",
+      "usernamePlaceholder": "username",
+      "usernameLabel": "Opponent's username",
+      "challengeThem": "Challenge",
+      "makeLink": "Or create a link to send",
+      "inviteNote": "A named or linked challenge is not offered to anyone else — it waits for the person you meant.",
+      "seedLabel": "Your dice seed",
+      "seedPlaceholder": "letters, digits, - or _ (4–64)",
+      "seedNote": "Mixed into every roll of this match. Leave it blank and a random one is used — the point is only that these bytes are not ours to choose.",
+      "chooseSeed": "Choose my own dice seed",
+      "waitNote": "If nobody is waiting, your challenge stays open until someone takes it.",
+      "waitNoteStake": "If nobody is waiting, your challenge stays open until someone takes it at the same stake."
+    },
+    "stats": {
+      "heading": "Your record",
+      "played": "Played",
+      "won": "Won",
+      "lost": "Lost",
+      "winRate": "Win rate",
+      "netTrx": "Net TRX",
+      "stakedPlayed": "For stakes",
+      "voided": "Voided"
+    },
+    "history": {
+      "link": "Your matches",
+      "title": "Your backgammon matches",
+      "subtitle": "Every game you have played, and the record anyone can re-check.",
+      "backToTable": "Back to the table",
+      "error": "Could not load your matches.",
+      "none": "You have not finished a game yet.",
+      "playFirst": "Play your first game",
+      "loading": "Loading…",
+      "loadMore": "Load more ({shown} of {total})",
+      "versus": "vs {name}",
+      "plies": "{count} plies",
+      "stake": "{amount} TRX stake",
+      "watch": "Watch",
+      "noReplay": "No replay",
+      "outcome": {
+        "won": "You won",
+        "lost": "You lost",
+        "none": "No result"
+      }
+    },
+    "result": {
+      "normal": "a single game",
+      "gammon": "a gammon",
+      "backgammon": "a backgammon",
+      "resign": "by resignation",
+      "timeout": "on time",
+      "forfeit": "by abandonment",
+      "over": "game over"
+    },
+    "banner": {
+      "superseded": "You opened this table in another tab. This one is now idle.",
+      "reconnecting": "Reconnecting… your clock is still running.",
+      "disconnected": "Disconnected. Reload to return to the table.",
+      "youWon": "You won",
+      "youLost": "You lost",
+      "waitingChallenge": "Waiting for an opponent to take your challenge…",
+      "dealing": "Opponent found. Dealing…",
+      "graceThem": "Your opponent dropped with almost no time left — they have {seconds}s to return. This happens once per match.",
+      "graceYou": "You reconnected with almost no time left. You have {seconds}s before the flag falls — once per match.",
+      "opponentAway": "Your opponent is disconnected — their clock is still running."
+    },
+    "hint": {
+      "over": "Every roll and move was recorded — open the verify page to recompute the whole game yourself.",
+      "cancelled": "This match was cancelled before it was dealt. Nothing was staked.",
+      "stakeHeldLater": "Your stake is held once both players are at the table — never before.",
+      "freeMatch": "This is a free match. No stake, no wallet.",
+      "theirTurn": "Your opponent is thinking.",
+      "roll": "Roll the dice to start your turn.",
+      "fromBar": "You must enter from the bar before anything else can move.",
+      "bearOff": "Tap your tray to bear this checker off.",
+      "moveThere": "Tap a highlighted point to move there, or tap the checker again to put it down.",
+      "pickUp": "Tap one of your checkers to pick it up."
+    },
+    "pot": {
+      "head": "The pot",
+      "yourStake": "Your stake",
+      "pot": "Pot",
+      "rake": "Rake ({percent}%)",
+      "winnerTakes": "Winner takes",
+      "loserOnly": "Only the loser's stake moves on-chain. The winner's own stake never left their wallet, so nothing is transferred twice and no network fee is paid to send you your own coin.",
+      "state": {
+        "voided": "This match was voided — both stakes were returned. No coin ever left your wallet.",
+        "held": "Both stakes are held. Nothing has moved: the coin stays in your own wallet until the game ends.",
+        "noStake": "This match is not holding a stake.",
+        "settling": "Settling…",
+        "settledWon": "You won. The transfer is on its way — it lands once the chain confirms it, usually about a minute.",
+        "settledLost": "Settled. Your stake is being transferred; it leaves your wallet once the chain confirms it.",
+        "paidWon": "Paid. The winnings are in your wallet.",
+        "paidLost": "Settled. Your stake has been transferred."
+      }
+    },
+    "fair": {
+      "head": "Provably fair",
+      "commitment": "Dice commitment",
+      "anchored": "Anchored to {network} block {block}",
+      "noAnchor": "No chain anchor — the beacon was unreachable when this match started.",
+      "sealed": "The seed stays sealed until the match ends — then every roll can be recomputed from it.",
+      "sealedDone": "The seed is now published. Recompute every roll yourself:",
+      "verify": "Verify this match"
+    },
+    "replay": {
+      "loading": "Rebuilding this match…",
+      "notFound": "Nothing to replay",
+      "notFoundBody": "No finished match has this id. A match that is still being played is deliberately not published — its dice seed would let either player compute every roll still to come.",
+      "error": "Could not load this match.",
+      "back": "Back to your matches",
+      "playerA": "Player A",
+      "playerB": "Player B",
+      "title": "{a} vs {b}",
+      "wonBy": "{name} won",
+      "noResult": "No result stands for this match.",
+      "doesNotCheckOut": "This match's published record does not reconcile. Open the verify page for the failing check.",
+      "restart": "Back to the start",
+      "prev": "Previous ply",
+      "next": "Next ply",
+      "play": "Play",
+      "pause": "Pause",
+      "scrub": "Jump to a ply",
+      "seat": "Seat: {name}",
+      "plyRoll": "Ply {ply}: {who} rolled {dice}.",
+      "plyMove": "Ply {ply}: {who} played {play}.",
+      "opening": "The opening position.",
+      "ply_resign": "{who} resigned.",
+      "ply_timeout": "{who} ran out of time.",
+      "foot": "Every position here is rebuilt from the published transcript in your own browser — the same code that proves the match was fair."
     }
   }
 }

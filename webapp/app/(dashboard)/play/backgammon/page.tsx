@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import PlayBackgammonClient from './PlayBackgammonClient'
 
 /**
@@ -21,5 +22,12 @@ export const metadata = {
 }
 
 export default function PlayBackgammonPage() {
-  return <PlayBackgammonClient />
+  // Suspense because the client reads `?c=` (a shared challenge link) with useSearchParams, which opts
+  // its subtree out of prerendering and fails the build without a boundary. The fallback is deliberately
+  // empty: the table draws its own lobby the moment it mounts, and a skeleton would flash for one frame.
+  return (
+    <Suspense fallback={null}>
+      <PlayBackgammonClient />
+    </Suspense>
+  )
 }

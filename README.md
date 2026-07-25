@@ -280,15 +280,16 @@ own format, since one chain's rule says nothing about another's.
   payload can never be replayed.
 - **Audit log** — append‑only record of every administrative action
 
-### Games — in development, free and staked play both work end to end
+### Games — open for free play; staking is built and waiting on two admin actions
 
-A second surface is being built alongside the lottery: skill games playable free or for native‑TRX
-stakes, starting with **backgammon**. It follows the same promise as the draw — dice from a
-commit‑reveal seed anchored to a TRON block, a full move transcript, and a public page where anyone
-can re‑check a finished match.
+A second surface alongside the lottery: skill games playable free or for native‑TRX stakes, starting
+with **backgammon**. It follows the same promise as the draw — dice from a commit‑reveal seed
+anchored to a TRON block, a full move transcript, and a public page where anyone can re‑check a
+finished match.
 
-**Two people can now play a full game against each other**, live, with clocks and provably‑fair dice,
-free or for a TRX stake. What exists today:
+**Any signed‑in member can play a full game against another person right now** — live, with clocks
+and provably‑fair dice. Staked play is written, tested and settled end to end, but stays closed until
+an admin sets the game *live* and generates the escrow wallet. What exists today:
 
 - the registry, match and transcript tables, and a visibility framework that lets an admin hide the
   whole section — or one game — from guests, ordinary members or creators independently;
@@ -368,7 +369,26 @@ free or for a TRX stake. What exists today:
   The same read gates the sitemap, the AI‑crawler guide and the link from the lottery browser, so a
   section that has not been launched is silent everywhere rather than merely unlinked.
 
-The section ships with its master switch off, so it is invisible in production until it is finished.
+- **a lobby that knows who a challenge is for.** Pressing "find a game" still takes whoever is
+  waiting, but a challenge can now also be addressed: to one player by username, or to whoever holds
+  a link you send. Those are not the same thing as an unlisted match id — the claim path stores who
+  may take a challenge, so the friend you sent a link to cannot have it sniped by a stranger's quick
+  match thirty seconds before they open it. The lobby that lists all this is authenticated and names
+  the challenger, because "play @someone" and "rematch" cannot mean anything otherwise; what it never
+  shows is a user id, a balance, or somebody else's private challenge.
+- **your own record, and the game worth watching again.** A history screen with the tally that
+  matters — played, won, win rate, and what staked play did to your balance, computed by the server
+  rather than re‑derived in the browser — and a **replay viewer** for any finished match. The replay
+  is not a second implementation of the rules: it runs the same verifier the public proof page runs,
+  so a position it cannot reproduce stops the replay and says so instead of drawing a board nobody
+  played. A voided match is drawn as its own outcome rather than folded into losses, because a player
+  who was refunded did not lose.
+- **the whole surface in 22 languages**, through the same gate the rest of the app passes — the table,
+  the lobby, the pot, the fairness panel, the history and the replay. The app's own navigation grows a
+  Games entry, and the first‑run tour a step to match, but only when the API says this viewer actually
+  has a game to play: the menu asks rather than knowing the rule, so closing the section removes the
+  entry with nothing to deploy.
+
 Progress and the phase plan live in
 [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md).
 
@@ -586,9 +606,10 @@ npm start
 ```bash
 cd webapp
 npx tsc --noEmit        # types
-npm run i18n:check      # locale key parity — 1,291 keys × 22 locales
+npm run i18n:check      # locale key parity — 1,458 keys × 22 locales
 npm run games:verify-check  # the C# engine and the public match verifier must agree, byte for byte
 npm run games:admin-probe   # runs the games admin data layer against a real database (prints the host)
+node scripts/i18n-merge.mjs <dir>  # deep-merge per-locale fragments into messages/*.json (never en.json)
 npx next build          # the real gate (Next 16 does NOT run eslint during build)
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
@@ -681,12 +702,11 @@ denies all client access, and the API, admin panel and wallet service read them 
 
 **Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
-host. The native mobile app is in progress, and so is the **Games** section (backgammon first) —
-a game is now playable end to end — free or for a TRX stake, with provably‑fair dice, escrowed
-stakes, a public verify page, a full admin control room and public pages for guests and search
-engines — but each game's status still reads `hidden`, so nothing about it is reachable in production
-until an admin changes that. What is left before launch is the lobby and match‑history polish and
-translation into the other 21 languages.
+host. The native mobile app is in progress. The **Games** section (backgammon first) is **open for
+free play**: an admin turned on the section master switch and set the game to *free play only*, so
+any signed‑in member can sit down at a table, and the public pages, the sitemap and the AI‑crawler
+guide list it. **Staking is not on** — it needs the game's status set to *live* and a `games_escrow`
+wallet generated, both admin actions — so every match today is free and no coin moves.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

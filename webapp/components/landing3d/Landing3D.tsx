@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic'
 import { useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { localePrefix } from '@/i18n/config'
+import { useGamesNav } from '@/lib/games/useGamesNav'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
 import HowFlow from './HowFlow'
 import type { Landing3DCopy } from './copy'
@@ -106,6 +107,9 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
   // Locale prefix for PUBLIC links (SEO Phase 5a-2): '' for en, '/<code>' otherwise. The account/create
   // links point at cookie-based routes (/login, /register, /dashboard, /create) and stay unprefixed.
   const lp = localePrefix(useLocale())
+  // Games Phase 9 — see `useGamesNav`: a client-side check, because a fetch in this page's server body
+  // would strand this very component behind the async next-intl root layout.
+  const games = useGamesNav()
   const accountLink = authed
     ? { href: '/dashboard', label: t.nav.dashboard }
     : { href: '/login', label: t.nav.signIn }
@@ -226,6 +230,10 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
           <li><a href="#features">{t.nav.features}</a></li>
           <li><a href="#numbers">{t.nav.stats}</a></li>
           <li><a href={`${lp}/browse`}>{t.nav.browse}</a></li>
+          {/* Games Phase 9. Absent until the API says the section exists for this viewer, so the header
+              cannot offer a link into a dark section — the same inherited-visibility rule the public
+              pages are built on, rather than a second copy of the switch logic. */}
+          {games.visible && <li><a href={`${lp}/games`}>{t.nav.games}</a></li>}
           <li className="l3-nav-lang"><LocaleSwitcher urlMode dark /></li>
           <li><a href={accountLink.href}>{accountLink.label}</a></li>
           <li><a href={createHref} className="l3-nav-btn mag">{t.nav.getStarted}</a></li>
@@ -248,6 +256,9 @@ export default function Landing3D({ copy }: { copy: Landing3DCopy }) {
         <a href="#features" role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.features}</a>
         <a href="#numbers" role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.stats}</a>
         <a href={`${lp}/browse`} role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.browse}</a>
+        {games.visible && (
+          <a href={`${lp}/games`} role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.games}</a>
+        )}
         <a href={accountLink.href} role="menuitem" onClick={() => setMenuOpen(false)}>{accountLink.label}</a>
         <a href={createHref} className="l3-menu-cta" role="menuitem" onClick={() => setMenuOpen(false)}>{t.nav.getStarted}</a>
       </div>

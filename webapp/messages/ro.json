@@ -126,7 +126,8 @@
     "more": "Mai multe",
     "invite": "Invitați",
     "plans": "Planuri",
-    "support": "Asistență"
+    "support": "Asistență",
+    "games": "Jocuri"
   },
   "header": {
     "getPremium": "Treceți la Pro",
@@ -293,7 +294,8 @@
       "browse": "Explorează",
       "getStarted": "Începeți",
       "signIn": "Conectare",
-      "dashboard": "Panou de control"
+      "dashboard": "Panou de control",
+      "games": "Jocuri"
     },
     "hero": {
       "eyebrow": "Prima loterie crypto găzduită de utilizatori",
@@ -1570,7 +1572,206 @@
       "more": {
         "title": "Mai mult",
         "body": "Tot restul e aici — invitații, planuri, loteriile mele, bilete, cont și asistență."
+      },
+      "games": {
+        "title": "Jocuri",
+        "body": "Joacă table împotriva altui jucător — gratuit sau pe o miză în TRX. Zarurile sunt demonstrabil corecte: primești angajamentul înainte de prima aruncare și, la finalul partidei, poți recalcula fiecare zar."
       }
+    }
+  },
+  "games": {
+    "backgammon": "Table",
+    "errors": {
+      "generic": "Ceva n-a mers bine.",
+      "noGame": "Nu s-a găsit nicio partidă."
+    },
+    "status": {
+      "open_challenge": "așteaptă un adversar",
+      "matched": "adversar găsit",
+      "staking": "mizele se rețin",
+      "in_progress": "în desfășurare",
+      "finished": "încheiată",
+      "adjudicating": "în verificare",
+      "voided": "anulată",
+      "cancelled": "anulată înainte de start"
+    },
+    "table": {
+      "freePlay": "Partidă gratuită",
+      "eachStake": "{amount} TRX de fiecare",
+      "serverClocks": "ceasurile rulează pe server",
+      "exit": "Ieșire",
+      "soundOn": "Pornește sunetul",
+      "soundOff": "Oprește sunetul",
+      "roll": "Aruncă",
+      "takeBack": "Anulează mutarea",
+      "resign": "Abandonează",
+      "rematch": "Revanșă",
+      "cancel": "Anulează",
+      "leave": "Părăsește masa",
+      "connected": "Conectat",
+      "disconnected": "Deconectat",
+      "you": "Tu",
+      "youTag": "tu",
+      "wonTag": "a câștigat",
+      "waitingOpponent": "Se așteaptă un adversar…",
+      "pip": "pip {count}"
+    },
+    "waiting": {
+      "direct": "Se așteaptă {name}",
+      "directNote": "Îți va vedea provocarea în capul listei sale. Nimeni altcineva nu o poate accepta.",
+      "link": "Provocarea ta e gata — trimite acest link",
+      "linkNote": "Doar cine are acest link poate accepta provocarea. Nu apare în lista publică, iar «Găsește o partidă» nu o va da unui necunoscut.",
+      "copy": "Copiază linkul",
+      "copied": "Copiat"
+    },
+    "lobby": {
+      "introFree": "O partidă live împotriva altei persoane. Gratuită — fără miză, fără portofel. Ceasul, zarurile și fiecare mutare se decid pe server, iar zarurile sunt demonstrabil corecte: primești angajamentul înainte de prima aruncare și, la final, poți recalcula singur fiecare zar.",
+      "introStaked": "O partidă live împotriva altei persoane — gratuită sau pe o miză în TRX. Ceasul, zarurile și fiecare mutare se decid pe server, iar zarurile sunt demonstrabil corecte: primești angajamentul înainte de prima aruncare și, la final, poți recalcula singur fiecare zar.",
+      "playFor": "Joacă pentru",
+      "freeOption": "Gratuit",
+      "free": "Gratuit",
+      "terms": "Ambii jucători pun {stake} TRX. Câștigătorul ia {payout} TRX după un comision de {rake} %. Miza ta este reținută, nu mutată — rămâne în propriul tău portofel până la finalul partidei.",
+      "findGame": "Găsește o partidă",
+      "playForStake": "Joacă pentru {amount} TRX",
+      "looking": "Se caută un adversar…",
+      "nobodyWaiting": "Momentan nu așteaptă nimeni. Începe o partidă și provocarea ta va fi cea pe care o găsește următorul.",
+      "waitingHead": "{count, plural, one {# provocare în așteptare} other {# provocări în așteptare}}",
+      "someone": "Cineva",
+      "yours": "Provocarea ta",
+      "forStake": "Pentru {amount} TRX",
+      "forYou": "pentru tine",
+      "byLink": "prin link",
+      "invited": "invitat",
+      "join": "Intră",
+      "inviteHead": "Joacă cu cineva anume",
+      "usernamePlaceholder": "nume de utilizator",
+      "usernameLabel": "Numele de utilizator al adversarului",
+      "challengeThem": "Provoacă",
+      "makeLink": "Sau creează un link de trimis",
+      "inviteNote": "O provocare nominală sau prin link nu este oferită nimănui altcuiva — așteaptă persoana la care te-ai gândit.",
+      "seedLabel": "Sămânța ta pentru zaruri",
+      "seedPlaceholder": "litere, cifre, - sau _ (4–64)",
+      "seedNote": "Se amestecă în fiecare aruncare din această partidă. Las-o goală și se folosește una aleatoare — ideea e doar că acei octeți nu îi alegem noi.",
+      "chooseSeed": "Vreau să-mi aleg sămânța",
+      "waitNote": "Dacă nu așteaptă nimeni, provocarea ta rămâne deschisă până o acceptă cineva.",
+      "waitNoteStake": "Dacă nu așteaptă nimeni, provocarea ta rămâne deschisă până o acceptă cineva la aceeași miză."
+    },
+    "stats": {
+      "heading": "Bilanțul tău",
+      "played": "Jucate",
+      "won": "Câștigate",
+      "lost": "Pierdute",
+      "winRate": "Rata de victorii",
+      "netTrx": "TRX net",
+      "stakedPlayed": "Cu miză",
+      "voided": "Anulate"
+    },
+    "history": {
+      "link": "Partidele tale",
+      "title": "Partidele tale de table",
+      "subtitle": "Fiecare partidă jucată și înregistrarea pe care oricine o poate reverifica.",
+      "backToTable": "Înapoi la masă",
+      "error": "Partidele tale nu au putut fi încărcate.",
+      "none": "Încă nu ai terminat nicio partidă.",
+      "playFirst": "Joacă prima ta partidă",
+      "loading": "Se încarcă…",
+      "loadMore": "Încarcă mai multe ({shown} din {total})",
+      "versus": "cu {name}",
+      "plies": "{count} semimutări",
+      "stake": "miză de {amount} TRX",
+      "watch": "Vezi",
+      "noReplay": "Fără reluare",
+      "outcome": {
+        "won": "Ai câștigat",
+        "lost": "Ai pierdut",
+        "none": "Fără rezultat"
+      }
+    },
+    "result": {
+      "normal": "o partidă simplă",
+      "gammon": "un gammon",
+      "backgammon": "un backgammon",
+      "resign": "prin abandon",
+      "timeout": "la timp",
+      "forfeit": "prin părăsirea partidei",
+      "over": "partidă încheiată"
+    },
+    "banner": {
+      "superseded": "Ai deschis această masă în altă filă. Aceasta este acum inactivă.",
+      "reconnecting": "Se reconectează… ceasul tău încă merge.",
+      "disconnected": "Deconectat. Reîncarcă pagina pentru a reveni la masă.",
+      "youWon": "Ai câștigat",
+      "youLost": "Ai pierdut",
+      "waitingChallenge": "Se așteaptă ca cineva să accepte provocarea ta…",
+      "dealing": "Adversar găsit. Se așază…",
+      "graceThem": "Adversarul tău s-a deconectat când aproape nu mai avea timp — are {seconds} s să revină. Se întâmplă o singură dată pe partidă.",
+      "graceYou": "Ai revenit când aproape nu mai aveai timp. Ai {seconds} s până cade stegulețul — o singură dată pe partidă.",
+      "opponentAway": "Adversarul tău este deconectat — ceasul lui încă merge."
+    },
+    "hint": {
+      "over": "Fiecare aruncare și fiecare mutare au fost înregistrate — deschide pagina de verificare și recalculează singur toată partida.",
+      "cancelled": "Această partidă a fost anulată înainte de a fi așezată. Nu s-a pus nimic în joc.",
+      "stakeHeldLater": "Miza ta este reținută când ambii jucători sunt la masă — niciodată înainte.",
+      "freeMatch": "Aceasta este o partidă gratuită. Fără miză, fără portofel.",
+      "theirTurn": "Adversarul tău se gândește.",
+      "roll": "Aruncă zarurile ca să-ți începi tura.",
+      "fromBar": "Trebuie să intri de la bară înainte ca altceva să se poată mișca.",
+      "bearOff": "Atinge tava ta ca să scoți această piesă.",
+      "moveThere": "Atinge o casă evidențiată ca să muți acolo, sau atinge piesa din nou ca s-o lași jos.",
+      "pickUp": "Atinge una dintre piesele tale ca s-o ridici."
+    },
+    "pot": {
+      "head": "Potul",
+      "yourStake": "Miza ta",
+      "pot": "Pot",
+      "rake": "Comision ({percent} %)",
+      "winnerTakes": "Câștigătorul ia",
+      "loserOnly": "Doar miza celui care pierde se mișcă on-chain. Miza câștigătorului nu i-a părăsit niciodată portofelul, așa că nimic nu se transferă de două ori și nu se plătește niciun comision de rețea ca să-ți fie trimiși propriii bani.",
+      "state": {
+        "voided": "Această partidă a fost anulată — ambele mize s-au întors. Nicio monedă nu ți-a părăsit portofelul.",
+        "held": "Ambele mize sunt reținute. Nimic nu s-a mișcat: monedele rămân în propriul tău portofel până la finalul partidei.",
+        "noStake": "Această partidă nu reține nicio miză.",
+        "settling": "Se decontează…",
+        "settledWon": "Ai câștigat. Transferul e pe drum — ajunge de îndată ce lanțul îl confirmă, de obicei în aproximativ un minut.",
+        "settledLost": "Decontat. Miza ta se transferă; îți părăsește portofelul de îndată ce lanțul confirmă.",
+        "paidWon": "Plătit. Câștigurile sunt în portofelul tău.",
+        "paidLost": "Decontat. Miza ta a fost transferată."
+      }
+    },
+    "fair": {
+      "head": "Demonstrabil corect",
+      "commitment": "Angajamentul zarurilor",
+      "anchored": "Ancorat la blocul {block} din {network}",
+      "noAnchor": "Fără ancorare în lanț — sursa nu era accesibilă la începutul acestei partide.",
+      "sealed": "Sămânța rămâne sigilată până la finalul partidei — apoi fiecare aruncare poate fi recalculată din ea.",
+      "sealedDone": "Sămânța este acum publicată. Recalculează singur fiecare aruncare:",
+      "verify": "Verifică această partidă"
+    },
+    "replay": {
+      "loading": "Se reconstruiește partida…",
+      "notFound": "Nu e nimic de reluat",
+      "notFoundBody": "Nicio partidă încheiată nu are acest identificator. O partidă încă în desfășurare nu este publicată intenționat — sămânța ei ar permite oricăruia dintre jucători să calculeze toate aruncările următoare.",
+      "error": "Această partidă nu a putut fi încărcată.",
+      "back": "Înapoi la partidele tale",
+      "playerA": "Jucătorul A",
+      "playerB": "Jucătorul B",
+      "title": "{a} cu {b}",
+      "wonBy": "A câștigat {name}",
+      "noResult": "Pentru această partidă nu este valabil niciun rezultat.",
+      "doesNotCheckOut": "Înregistrarea publicată a acestei partide nu se potrivește. Deschide pagina de verificare pentru controlul care a eșuat.",
+      "restart": "Înapoi la început",
+      "prev": "Semimutarea anterioară",
+      "next": "Semimutarea următoare",
+      "play": "Redă",
+      "pause": "Pauză",
+      "scrub": "Sari la o semimutare",
+      "seat": "Loc: {name}",
+      "plyRoll": "Semimutarea {ply}: {who} a dat {dice}.",
+      "plyMove": "Semimutarea {ply}: {who} a jucat {play}.",
+      "opening": "Poziția de start.",
+      "ply_resign": "{who} a abandonat.",
+      "ply_timeout": "{who} a rămas fără timp.",
+      "foot": "Fiecare poziție de aici este reconstruită din înregistrarea publicată chiar în browserul tău — cu același cod care dovedește că partida a fost corectă."
     }
   }
 }

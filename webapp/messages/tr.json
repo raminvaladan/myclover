@@ -126,7 +126,8 @@
     "more": "Daha fazla",
     "invite": "Davet et",
     "plans": "Planlar",
-    "support": "Destek"
+    "support": "Destek",
+    "games": "Oyunlar"
   },
   "header": {
     "getPremium": "Pro'ya geç",
@@ -293,7 +294,8 @@
       "browse": "Göz at",
       "getStarted": "Başla",
       "signIn": "Giriş yap",
-      "dashboard": "Panel"
+      "dashboard": "Panel",
+      "games": "Oyunlar"
     },
     "hero": {
       "eyebrow": "Kullanıcıların ev sahipliği yaptığı ilk kripto çekilişi",
@@ -1570,7 +1572,206 @@
       "more": {
         "title": "Daha fazla",
         "body": "Diğer her şey burada — davetler, paketler, çekilişlerim, biletler, hesap ve destek."
+      },
+      "games": {
+        "title": "Oyunlar",
+        "body": "Başka bir oyuncuya karşı tavla oyna — ücretsiz ya da TRX bahsiyle. Zarlar kanıtlanabilir biçimde adil: taahhüdü ilk atıştan önce alırsın ve oyun bitince her zarı yeniden hesaplayabilirsin."
       }
+    }
+  },
+  "games": {
+    "backgammon": "Tavla",
+    "errors": {
+      "generic": "Bir şeyler ters gitti.",
+      "noGame": "Oyun bulunamadı."
+    },
+    "status": {
+      "open_challenge": "rakip bekleniyor",
+      "matched": "rakip bulundu",
+      "staking": "bahisler tutuluyor",
+      "in_progress": "devam ediyor",
+      "finished": "bitti",
+      "adjudicating": "inceleniyor",
+      "voided": "geçersiz",
+      "cancelled": "iptal edildi"
+    },
+    "table": {
+      "freePlay": "Ücretsiz oyun",
+      "eachStake": "Kişi başı {amount} TRX",
+      "serverClocks": "saatler sunucuda",
+      "exit": "Çık",
+      "soundOn": "Sesi aç",
+      "soundOff": "Sesi kapat",
+      "roll": "Zar at",
+      "takeBack": "Geri al",
+      "resign": "Terk et",
+      "rematch": "Rövanş",
+      "cancel": "İptal",
+      "leave": "Masadan kalk",
+      "connected": "Bağlı",
+      "disconnected": "Bağlantı yok",
+      "you": "Sen",
+      "youTag": "sen",
+      "wonTag": "kazandı",
+      "waitingOpponent": "Rakip bekleniyor…",
+      "pip": "pip {count}"
+    },
+    "waiting": {
+      "direct": "{name} bekleniyor",
+      "directNote": "Meydan okuman onun listesinin en üstünde görünecek. Başka kimse kabul edemez.",
+      "link": "Meydan okuman hazır — bu bağlantıyı gönder",
+      "linkNote": "Bu meydan okumayı yalnızca bağlantıya sahip olan kabul edebilir. Genel listede görünmez ve «Oyun bul» düğmesi onu bir yabancıya vermez.",
+      "copy": "Bağlantıyı kopyala",
+      "copied": "Kopyalandı"
+    },
+    "lobby": {
+      "introFree": "Başka bir oyuncuya karşı canlı bir oyun. Ücretsiz — bahis yok, cüzdan yok. Saat, zarlar ve her hamle sunucuda kararlaştırılır ve zarlar kanıtlanabilir biçimde adildir: taahhüdü ilk atıştan önce alırsın, oyun bitince her zarı kendin yeniden hesaplayabilirsin.",
+      "introStaked": "Başka bir oyuncuya karşı canlı bir oyun — ücretsiz ya da TRX bahsiyle. Saat, zarlar ve her hamle sunucuda kararlaştırılır ve zarlar kanıtlanabilir biçimde adildir: taahhüdü ilk atıştan önce alırsın, oyun bitince her zarı kendin yeniden hesaplayabilirsin.",
+      "playFor": "Şunun için oyna",
+      "freeOption": "Ücretsiz",
+      "free": "Ücretsiz",
+      "terms": "İki oyuncu da {stake} TRX koyar. Kazanan, %{rake} komisyondan sonra {payout} TRX alır. Bahsin tutulur, taşınmaz — oyun bitene kadar kendi cüzdanında kalır.",
+      "findGame": "Oyun bul",
+      "playForStake": "{amount} TRX için oyna",
+      "looking": "Rakip aranıyor…",
+      "nobodyWaiting": "Şu anda bekleyen yok. Bir oyun başlat, sıradaki kişinin bulacağı meydan okuma seninki olsun.",
+      "waitingHead": "{count, plural, one {# meydan okuma bekliyor} other {# meydan okuma bekliyor}}",
+      "someone": "Biri",
+      "yours": "Senin meydan okuman",
+      "forStake": "{amount} TRX için",
+      "forYou": "sana",
+      "byLink": "bağlantıyla",
+      "invited": "davetli",
+      "join": "Katıl",
+      "inviteHead": "Belirli biriyle oyna",
+      "usernamePlaceholder": "kullanıcı adı",
+      "usernameLabel": "Rakibin kullanıcı adı",
+      "challengeThem": "Meydan oku",
+      "makeLink": "Ya da gönderilecek bir bağlantı oluştur",
+      "inviteNote": "Adla ya da bağlantıyla yapılan meydan okuma başka kimseye sunulmaz — kastettiğin kişiyi bekler.",
+      "seedLabel": "Zar tohumun",
+      "seedPlaceholder": "harf, rakam, - veya _ (4–64)",
+      "seedNote": "Bu maçtaki her atışa karışır. Boş bırakırsan rastgele biri kullanılır — asıl mesele, bu baytları bizim seçmiyor olmamız.",
+      "chooseSeed": "Kendi zar tohumumu seçeyim",
+      "waitNote": "Bekleyen yoksa, meydan okuman biri kabul edene kadar açık kalır.",
+      "waitNoteStake": "Bekleyen yoksa, meydan okuman biri aynı bahisle kabul edene kadar açık kalır."
+    },
+    "stats": {
+      "heading": "Karnen",
+      "played": "Oynanan",
+      "won": "Kazanılan",
+      "lost": "Kaybedilen",
+      "winRate": "Kazanma oranı",
+      "netTrx": "Net TRX",
+      "stakedPlayed": "Bahisli",
+      "voided": "Geçersiz"
+    },
+    "history": {
+      "link": "Maçların",
+      "title": "Tavla maçların",
+      "subtitle": "Oynadığın her maç ve herkesin yeniden denetleyebileceği kayıt.",
+      "backToTable": "Masaya dön",
+      "error": "Maçların yüklenemedi.",
+      "none": "Henüz bir maç bitirmedin.",
+      "playFirst": "İlk maçını oyna",
+      "loading": "Yükleniyor…",
+      "loadMore": "Daha fazla ({shown} / {total})",
+      "versus": "{name} ile",
+      "plies": "{count} yarım hamle",
+      "stake": "{amount} TRX bahis",
+      "watch": "İzle",
+      "noReplay": "Tekrar yok",
+      "outcome": {
+        "won": "Kazandın",
+        "lost": "Kaybettin",
+        "none": "Sonuç yok"
+      }
+    },
+    "result": {
+      "normal": "tek oyun",
+      "gammon": "mars",
+      "backgammon": "çift mars",
+      "resign": "terk ile",
+      "timeout": "süre bitiminde",
+      "forfeit": "oyunu bırakma ile",
+      "over": "oyun bitti"
+    },
+    "banner": {
+      "superseded": "Bu masayı başka bir sekmede açtın. Bu sekme artık boşta.",
+      "reconnecting": "Yeniden bağlanılıyor… saatin hâlâ işliyor.",
+      "disconnected": "Bağlantı koptu. Masaya dönmek için sayfayı yenile.",
+      "youWon": "Kazandın",
+      "youLost": "Kaybettin",
+      "waitingChallenge": "Meydan okumanı birinin kabul etmesi bekleniyor…",
+      "dealing": "Rakip bulundu. Hazırlanıyor…",
+      "graceThem": "Rakibinin bağlantısı neredeyse hiç süresi kalmamışken koptu — dönmek için {seconds} sn'si var. Bu, maç başına bir kez olur.",
+      "graceYou": "Neredeyse hiç süren kalmamışken geri döndün. Bayrak düşmeden önce {seconds} sn'n var — maç başına bir kez.",
+      "opponentAway": "Rakibinin bağlantısı yok — saati hâlâ işliyor."
+    },
+    "hint": {
+      "over": "Her atış ve her hamle kaydedildi — doğrulama sayfasını aç ve tüm oyunu kendin yeniden hesapla.",
+      "cancelled": "Bu maç dağıtılmadan iptal edildi. Hiçbir şey ortaya konmadı.",
+      "stakeHeldLater": "Bahsin, iki oyuncu da masaya oturunca tutulur — asla öncesinde değil.",
+      "freeMatch": "Bu ücretsiz bir maç. Bahis yok, cüzdan yok.",
+      "theirTurn": "Rakibin düşünüyor.",
+      "roll": "Sıranı başlatmak için zar at.",
+      "fromBar": "Başka bir şey oynatabilmen için önce bardan girmen gerekir.",
+      "bearOff": "Bu pulu toplamak için tepsine dokun.",
+      "moveThere": "Oraya gitmek için vurgulu haneye dokun ya da pulu bırakmak için ona yeniden dokun.",
+      "pickUp": "Almak için pullarından birine dokun."
+    },
+    "pot": {
+      "head": "Ortadaki para",
+      "yourStake": "Bahsin",
+      "pot": "Toplam",
+      "rake": "Komisyon (%{percent})",
+      "winnerTakes": "Kazanan alır",
+      "loserOnly": "Zincir üzerinde yalnızca kaybedenin bahsi hareket eder. Kazananın kendi bahsi cüzdanından hiç çıkmadı; böylece hiçbir şey iki kez transfer edilmez ve kendi paranı sana göndermek için ağ ücreti ödenmez.",
+      "state": {
+        "voided": "Bu maç geçersiz sayıldı — iki bahis de geri döndü. Cüzdanından hiçbir coin çıkmadı.",
+        "held": "İki bahis de tutuluyor. Hiçbir şey hareket etmedi: coinler oyun bitene kadar kendi cüzdanında kalır.",
+        "noStake": "Bu maçta tutulan bir bahis yok.",
+        "settling": "Hesaplaşılıyor…",
+        "settledWon": "Kazandın. Transfer yolda — zincir onayladığında ulaşır, genelde bir dakika kadar.",
+        "settledLost": "Hesaplaşıldı. Bahsin transfer ediliyor; zincir onaylayınca cüzdanından çıkar.",
+        "paidWon": "Ödendi. Kazancın cüzdanında.",
+        "paidLost": "Hesaplaşıldı. Bahsin transfer edildi."
+      }
+    },
+    "fair": {
+      "head": "Kanıtlanabilir adil",
+      "commitment": "Zar taahhüdü",
+      "anchored": "{network} bloğu {block} ile çapalandı",
+      "noAnchor": "Zincir çapası yok — bu maç başlarken kaynak erişilemezdi.",
+      "sealed": "Tohum maç bitene kadar mühürlü kalır — sonra her atış ondan yeniden hesaplanabilir.",
+      "sealedDone": "Tohum artık yayımlandı. Her atışı kendin yeniden hesapla:",
+      "verify": "Bu maçı doğrula"
+    },
+    "replay": {
+      "loading": "Bu maç yeniden kuruluyor…",
+      "notFound": "Oynatacak bir şey yok",
+      "notFoundBody": "Bu kimliğe sahip bitmiş bir maç yok. Hâlâ oynanan bir maç bilerek yayımlanmaz — zar tohumu, iki oyuncuya da gelecek tüm atışları hesaplama imkânı verirdi.",
+      "error": "Bu maç yüklenemedi.",
+      "back": "Maçlarına dön",
+      "playerA": "Oyuncu A",
+      "playerB": "Oyuncu B",
+      "title": "{a} — {b}",
+      "wonBy": "{name} kazandı",
+      "noResult": "Bu maç için geçerli bir sonuç yok.",
+      "doesNotCheckOut": "Bu maçın yayımlanan kaydı tutmuyor. Başarısız denetimi görmek için doğrulama sayfasını aç.",
+      "restart": "Başa dön",
+      "prev": "Önceki yarım hamle",
+      "next": "Sonraki yarım hamle",
+      "play": "Oynat",
+      "pause": "Duraklat",
+      "scrub": "Bir yarım hamleye atla",
+      "seat": "Yer: {name}",
+      "plyRoll": "{ply}. hamle: {who} {dice} attı.",
+      "plyMove": "{ply}. hamle: {who} {play} oynadı.",
+      "opening": "Başlangıç dizilişi.",
+      "ply_resign": "{who} terk etti.",
+      "ply_timeout": "{who} süresini doldurdu.",
+      "foot": "Buradaki her konum, yayımlanan kayıttan senin tarayıcında yeniden kurulur — maçın adil olduğunu kanıtlayan kodun aynısıyla."
     }
   }
 }

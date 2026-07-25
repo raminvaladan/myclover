@@ -126,7 +126,8 @@
     "more": "Mehr",
     "invite": "Einladen",
     "plans": "Pläne",
-    "support": "Support"
+    "support": "Support",
+    "games": "Spiele"
   },
   "header": {
     "getPremium": "Pro holen",
@@ -293,7 +294,8 @@
       "browse": "Entdecken",
       "getStarted": "Loslegen",
       "signIn": "Anmelden",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "games": "Spiele"
     },
     "hero": {
       "eyebrow": "Die erste nutzergehostete Krypto-Lotterie",
@@ -1570,7 +1572,206 @@
       "more": {
         "title": "Mehr",
         "body": "Alles Weitere ist hier — Einladungen, Tarife, meine Lotterien, Tickets, Konto und Support."
+      },
+      "games": {
+        "title": "Spiele",
+        "body": "Spiele Backgammon gegen einen echten Gegner — kostenlos oder um einen TRX-Einsatz. Die Würfel sind beweisbar fair: Du erhältst die Festlegung vor dem ersten Wurf und kannst am Ende jeden einzelnen nachrechnen."
       }
+    }
+  },
+  "games": {
+    "backgammon": "Backgammon",
+    "errors": {
+      "generic": "Etwas ist schiefgelaufen.",
+      "noGame": "Es konnte kein Spiel gefunden werden."
+    },
+    "status": {
+      "open_challenge": "wartet auf einen Gegner",
+      "matched": "Gegner gefunden",
+      "staking": "Einsätze werden reserviert",
+      "in_progress": "läuft",
+      "finished": "beendet",
+      "adjudicating": "in Prüfung",
+      "voided": "annulliert",
+      "cancelled": "abgebrochen"
+    },
+    "table": {
+      "freePlay": "Freies Spiel",
+      "eachStake": "{amount} TRX pro Spieler",
+      "serverClocks": "Uhren laufen auf dem Server",
+      "exit": "Verlassen",
+      "soundOn": "Ton einschalten",
+      "soundOff": "Ton ausschalten",
+      "roll": "Würfeln",
+      "takeBack": "Zurücknehmen",
+      "resign": "Aufgeben",
+      "rematch": "Revanche",
+      "cancel": "Abbrechen",
+      "leave": "Tisch verlassen",
+      "connected": "Verbunden",
+      "disconnected": "Getrennt",
+      "you": "Du",
+      "youTag": "du",
+      "wonTag": "gewonnen",
+      "waitingOpponent": "Warte auf einen Gegner…",
+      "pip": "Pip {count}"
+    },
+    "waiting": {
+      "direct": "Warte auf {name}",
+      "directNote": "Deine Herausforderung erscheint ganz oben in der Lobby dieser Person. Niemand sonst kann sie annehmen.",
+      "link": "Deine Herausforderung steht — schick diesen Link",
+      "linkNote": "Nur wer diesen Link hat, kann diese Herausforderung annehmen. Sie taucht nicht in der öffentlichen Lobby auf, und „Spiel finden“ gibt sie keinem Fremden.",
+      "copy": "Link kopieren",
+      "copied": "Kopiert"
+    },
+    "lobby": {
+      "introFree": "Ein Live-Spiel gegen einen echten Gegner. Kostenlos — kein Einsatz, keine Wallet. Uhr, Würfel und jeder Zug werden auf dem Server entschieden, und die Würfel sind beweisbar fair: Du bekommst die Festlegung vor dem ersten Wurf und kannst am Ende jeden Würfel selbst nachrechnen.",
+      "introStaked": "Ein Live-Spiel gegen einen echten Gegner — kostenlos oder um einen TRX-Einsatz. Uhr, Würfel und jeder Zug werden auf dem Server entschieden, und die Würfel sind beweisbar fair: Du bekommst die Festlegung vor dem ersten Wurf und kannst am Ende jeden Würfel selbst nachrechnen.",
+      "playFor": "Spielen um",
+      "freeOption": "Kostenlos",
+      "free": "Kostenlos",
+      "terms": "Beide Spieler setzen {stake} TRX. Der Gewinner erhält {payout} TRX nach {rake} % Gebühr. Dein Einsatz wird reserviert, nicht bewegt — er bleibt bis zum Spielende in deiner eigenen Wallet.",
+      "findGame": "Spiel finden",
+      "playForStake": "Um {amount} TRX spielen",
+      "looking": "Suche einen Gegner…",
+      "nobodyWaiting": "Gerade wartet niemand. Starte ein Spiel, dann ist deine Herausforderung die, die der Nächste findet.",
+      "waitingHead": "{count, plural, one {# Herausforderung wartet} other {# Herausforderungen warten}}",
+      "someone": "Jemand",
+      "yours": "Deine Herausforderung",
+      "forStake": "Um {amount} TRX",
+      "forYou": "für dich",
+      "byLink": "per Link",
+      "invited": "eingeladen",
+      "join": "Beitreten",
+      "inviteHead": "Gegen jemand Bestimmten spielen",
+      "usernamePlaceholder": "Benutzername",
+      "usernameLabel": "Benutzername des Gegners",
+      "challengeThem": "Herausfordern",
+      "makeLink": "Oder einen Link zum Verschicken erstellen",
+      "inviteNote": "Eine namentliche oder verlinkte Herausforderung wird niemandem sonst angeboten — sie wartet auf die Person, die du gemeint hast.",
+      "seedLabel": "Dein Würfel-Seed",
+      "seedPlaceholder": "Buchstaben, Ziffern, - oder _ (4–64)",
+      "seedNote": "Fließt in jeden Wurf dieser Partie ein. Lass es leer und es wird ein zufälliger verwendet — es geht nur darum, dass diese Bytes nicht von uns gewählt werden.",
+      "chooseSeed": "Eigenen Würfel-Seed wählen",
+      "waitNote": "Wartet niemand, bleibt deine Herausforderung offen, bis jemand sie annimmt.",
+      "waitNoteStake": "Wartet niemand, bleibt deine Herausforderung offen, bis jemand sie zum selben Einsatz annimmt."
+    },
+    "stats": {
+      "heading": "Deine Bilanz",
+      "played": "Gespielt",
+      "won": "Gewonnen",
+      "lost": "Verloren",
+      "winRate": "Siegquote",
+      "netTrx": "Netto-TRX",
+      "stakedPlayed": "Mit Einsatz",
+      "voided": "Annulliert"
+    },
+    "history": {
+      "link": "Deine Partien",
+      "title": "Deine Backgammon-Partien",
+      "subtitle": "Jede Partie, die du gespielt hast — und der Nachweis, den jeder nachprüfen kann.",
+      "backToTable": "Zurück zum Tisch",
+      "error": "Deine Partien konnten nicht geladen werden.",
+      "none": "Du hast noch keine Partie beendet.",
+      "playFirst": "Spiel deine erste Partie",
+      "loading": "Lädt…",
+      "loadMore": "Mehr laden ({shown} von {total})",
+      "versus": "gegen {name}",
+      "plies": "{count} Halbzüge",
+      "stake": "{amount} TRX Einsatz",
+      "watch": "Ansehen",
+      "noReplay": "Keine Wiederholung",
+      "outcome": {
+        "won": "Gewonnen",
+        "lost": "Verloren",
+        "none": "Kein Ergebnis"
+      }
+    },
+    "result": {
+      "normal": "ein einfaches Spiel",
+      "gammon": "ein Gammon",
+      "backgammon": "ein Backgammon",
+      "resign": "durch Aufgabe",
+      "timeout": "auf Zeit",
+      "forfeit": "durch Abbruch",
+      "over": "Spiel vorbei"
+    },
+    "banner": {
+      "superseded": "Du hast diesen Tisch in einem anderen Tab geöffnet. Dieser hier ist jetzt inaktiv.",
+      "reconnecting": "Verbindung wird wiederhergestellt… deine Uhr läuft weiter.",
+      "disconnected": "Verbindung getrennt. Lade neu, um an den Tisch zurückzukehren.",
+      "youWon": "Du hast gewonnen",
+      "youLost": "Du hast verloren",
+      "waitingChallenge": "Warte darauf, dass jemand deine Herausforderung annimmt…",
+      "dealing": "Gegner gefunden. Wird aufgebaut…",
+      "graceThem": "Dein Gegner hat mit fast keiner Zeit mehr die Verbindung verloren — er hat {seconds} s, um zurückzukommen. Das passiert einmal pro Partie.",
+      "graceYou": "Du bist mit fast keiner Zeit mehr zurückgekehrt. Du hast {seconds} s, bevor die Fahne fällt — einmal pro Partie.",
+      "opponentAway": "Dein Gegner ist getrennt — seine Uhr läuft weiter."
+    },
+    "hint": {
+      "over": "Jeder Wurf und jeder Zug wurde aufgezeichnet — öffne die Prüfseite und rechne die ganze Partie selbst nach.",
+      "cancelled": "Diese Partie wurde abgebrochen, bevor sie aufgebaut war. Es stand nichts auf dem Spiel.",
+      "stakeHeldLater": "Dein Einsatz wird reserviert, sobald beide Spieler am Tisch sind — niemals vorher.",
+      "freeMatch": "Das ist eine freie Partie. Kein Einsatz, keine Wallet.",
+      "theirTurn": "Dein Gegner überlegt.",
+      "roll": "Würfle, um deinen Zug zu beginnen.",
+      "fromBar": "Du musst von der Bar einsteigen, bevor sich sonst etwas bewegen kann.",
+      "bearOff": "Tippe auf dein Tablett, um diesen Stein herauszuwürfeln.",
+      "moveThere": "Tippe auf ein hervorgehobenes Feld, um dorthin zu ziehen, oder noch einmal auf den Stein, um ihn abzulegen.",
+      "pickUp": "Tippe auf einen deiner Steine, um ihn aufzunehmen."
+    },
+    "pot": {
+      "head": "Der Pot",
+      "yourStake": "Dein Einsatz",
+      "pot": "Pot",
+      "rake": "Gebühr ({percent} %)",
+      "winnerTakes": "Gewinner erhält",
+      "loserOnly": "Nur der Einsatz des Verlierers bewegt sich on-chain. Der eigene Einsatz des Gewinners hat seine Wallet nie verlassen — nichts wird doppelt überwiesen, und für dein eigenes Geld fällt keine Netzwerkgebühr an.",
+      "state": {
+        "voided": "Diese Partie wurde annulliert — beide Einsätze gingen zurück. Es hat nie eine Münze deine Wallet verlassen.",
+        "held": "Beide Einsätze sind reserviert. Nichts hat sich bewegt: Die Münzen bleiben bis zum Spielende in deiner eigenen Wallet.",
+        "noStake": "Diese Partie hält keinen Einsatz.",
+        "settling": "Wird abgerechnet…",
+        "settledWon": "Du hast gewonnen. Die Überweisung ist unterwegs — sie kommt an, sobald die Chain sie bestätigt, meist etwa eine Minute.",
+        "settledLost": "Abgerechnet. Dein Einsatz wird überwiesen; er verlässt deine Wallet, sobald die Chain es bestätigt.",
+        "paidWon": "Ausgezahlt. Der Gewinn liegt in deiner Wallet.",
+        "paidLost": "Abgerechnet. Dein Einsatz wurde überwiesen."
+      }
+    },
+    "fair": {
+      "head": "Beweisbar fair",
+      "commitment": "Würfel-Festlegung",
+      "anchored": "Verankert an {network}-Block {block}",
+      "noAnchor": "Keine Chain-Verankerung — die Quelle war beim Start dieser Partie nicht erreichbar.",
+      "sealed": "Der Seed bleibt bis zum Spielende versiegelt — danach lässt sich jeder Wurf daraus nachrechnen.",
+      "sealedDone": "Der Seed ist jetzt veröffentlicht. Rechne jeden Wurf selbst nach:",
+      "verify": "Diese Partie prüfen"
+    },
+    "replay": {
+      "loading": "Partie wird rekonstruiert…",
+      "notFound": "Nichts zum Abspielen",
+      "notFoundBody": "Zu dieser ID gibt es keine beendete Partie. Eine laufende Partie wird bewusst nicht veröffentlicht — ihr Würfel-Seed würde beiden Spielern jeden noch kommenden Wurf verraten.",
+      "error": "Diese Partie konnte nicht geladen werden.",
+      "back": "Zurück zu deinen Partien",
+      "playerA": "Spieler A",
+      "playerB": "Spieler B",
+      "title": "{a} gegen {b}",
+      "wonBy": "{name} hat gewonnen",
+      "noResult": "Für diese Partie steht kein Ergebnis fest.",
+      "doesNotCheckOut": "Der veröffentlichte Nachweis dieser Partie geht nicht auf. Die fehlgeschlagene Prüfung findest du auf der Prüfseite.",
+      "restart": "Zurück zum Anfang",
+      "prev": "Vorheriger Halbzug",
+      "next": "Nächster Halbzug",
+      "play": "Abspielen",
+      "pause": "Pause",
+      "scrub": "Zu einem Halbzug springen",
+      "seat": "Sitz: {name}",
+      "plyRoll": "Halbzug {ply}: {who} würfelte {dice}.",
+      "plyMove": "Halbzug {ply}: {who} spielte {play}.",
+      "opening": "Die Ausgangsstellung.",
+      "ply_resign": "{who} hat aufgegeben.",
+      "ply_timeout": "{who} hat die Zeit überschritten.",
+      "foot": "Jede Stellung hier wird aus dem veröffentlichten Protokoll in deinem eigenen Browser rekonstruiert — mit demselben Code, der die Fairness der Partie beweist."
     }
   }
 }

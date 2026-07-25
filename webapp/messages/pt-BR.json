@@ -126,7 +126,8 @@
     "more": "Mais",
     "invite": "Convidar",
     "plans": "Planos",
-    "support": "Suporte"
+    "support": "Suporte",
+    "games": "Jogos"
   },
   "header": {
     "getPremium": "Seja Pro",
@@ -293,7 +294,8 @@
       "browse": "Explorar",
       "getStarted": "Começar",
       "signIn": "Entrar",
-      "dashboard": "Painel"
+      "dashboard": "Painel",
+      "games": "Jogos"
     },
     "hero": {
       "eyebrow": "A primeira loteria cripto hospedada por usuários",
@@ -1570,7 +1572,206 @@
       "more": {
         "title": "Mais",
         "body": "Todo o resto está aqui — convites, planos, minhas loterias, bilhetes, conta e suporte."
+      },
+      "games": {
+        "title": "Jogos",
+        "body": "Jogue gamão contra outra pessoa — de graça ou apostando TRX. Os dados são comprovadamente justos: você recebe o compromisso antes da primeira rolagem e pode recalcular cada um ao fim da partida."
       }
+    }
+  },
+  "games": {
+    "backgammon": "Gamão",
+    "errors": {
+      "generic": "Algo deu errado.",
+      "noGame": "Não foi possível encontrar uma partida."
+    },
+    "status": {
+      "open_challenge": "aguardando adversário",
+      "matched": "adversário encontrado",
+      "staking": "retendo as apostas",
+      "in_progress": "em andamento",
+      "finished": "encerrada",
+      "adjudicating": "em análise",
+      "voided": "anulada",
+      "cancelled": "cancelada"
+    },
+    "table": {
+      "freePlay": "Partida grátis",
+      "eachStake": "{amount} TRX cada",
+      "serverClocks": "relógios no servidor",
+      "exit": "Sair",
+      "soundOn": "Ligar o som",
+      "soundOff": "Desligar o som",
+      "roll": "Rolar",
+      "takeBack": "Desfazer",
+      "resign": "Desistir",
+      "rematch": "Revanche",
+      "cancel": "Cancelar",
+      "leave": "Sair da mesa",
+      "connected": "Conectado",
+      "disconnected": "Desconectado",
+      "you": "Você",
+      "youTag": "você",
+      "wonTag": "venceu",
+      "waitingOpponent": "Aguardando adversário…",
+      "pip": "pip {count}"
+    },
+    "waiting": {
+      "direct": "Aguardando {name}",
+      "directNote": "Ela verá seu desafio no topo da sala dela. Mais ninguém pode aceitá-lo.",
+      "link": "Seu desafio está pronto — envie este link",
+      "linkNote": "Só quem tiver este link pode aceitar o desafio. Ele não aparece na sala pública, e apertar «Encontrar partida» não vai entregá-lo a um estranho.",
+      "copy": "Copiar link",
+      "copied": "Copiado"
+    },
+    "lobby": {
+      "introFree": "Uma partida ao vivo contra outra pessoa. Grátis — sem aposta, sem carteira. O relógio, os dados e cada lance são decididos no servidor, e os dados são comprovadamente justos: você recebe o compromisso antes da primeira rolagem e pode recalcular cada dado ao final.",
+      "introStaked": "Uma partida ao vivo contra outra pessoa — grátis ou apostando TRX. O relógio, os dados e cada lance são decididos no servidor, e os dados são comprovadamente justos: você recebe o compromisso antes da primeira rolagem e pode recalcular cada dado ao final.",
+      "playFor": "Jogar por",
+      "freeOption": "Grátis",
+      "free": "Grátis",
+      "terms": "Os dois jogadores põem {stake} TRX. O vencedor leva {payout} TRX após uma taxa de {rake} %. Sua aposta fica retida, não movida — permanece na sua própria carteira até a partida terminar.",
+      "findGame": "Encontrar partida",
+      "playForStake": "Jogar por {amount} TRX",
+      "looking": "Procurando adversário…",
+      "nobodyWaiting": "Ninguém está esperando agora. Comece uma partida e o seu será o desafio que o próximo encontrar.",
+      "waitingHead": "{count, plural, one {# desafio esperando} other {# desafios esperando}}",
+      "someone": "Alguém",
+      "yours": "Seu desafio",
+      "forStake": "Por {amount} TRX",
+      "forYou": "para você",
+      "byLink": "por link",
+      "invited": "convidado",
+      "join": "Entrar",
+      "inviteHead": "Jogar com alguém específico",
+      "usernamePlaceholder": "nome de usuário",
+      "usernameLabel": "Nome de usuário do adversário",
+      "challengeThem": "Desafiar",
+      "makeLink": "Ou crie um link para enviar",
+      "inviteNote": "Um desafio nominal ou por link não é oferecido a mais ninguém — ele espera pela pessoa que você quis.",
+      "seedLabel": "Sua semente de dados",
+      "seedPlaceholder": "letras, dígitos, - ou _ (4–64)",
+      "seedNote": "Entra na mistura de cada rolagem desta partida. Deixe em branco e uma aleatória será usada — o ponto é apenas que esses bytes não são escolhidos por nós.",
+      "chooseSeed": "Escolher minha própria semente",
+      "waitNote": "Se ninguém estiver esperando, seu desafio fica aberto até alguém aceitá-lo.",
+      "waitNoteStake": "Se ninguém estiver esperando, seu desafio fica aberto até alguém aceitá-lo pela mesma aposta."
+    },
+    "stats": {
+      "heading": "Seu retrospecto",
+      "played": "Jogadas",
+      "won": "Vitórias",
+      "lost": "Derrotas",
+      "winRate": "Aproveitamento",
+      "netTrx": "TRX líquido",
+      "stakedPlayed": "Com aposta",
+      "voided": "Anuladas"
+    },
+    "history": {
+      "link": "Suas partidas",
+      "title": "Suas partidas de gamão",
+      "subtitle": "Todas as partidas que você jogou, e o registro que qualquer um pode reconferir.",
+      "backToTable": "Voltar à mesa",
+      "error": "Não foi possível carregar suas partidas.",
+      "none": "Você ainda não terminou nenhuma partida.",
+      "playFirst": "Jogue sua primeira partida",
+      "loading": "Carregando…",
+      "loadMore": "Carregar mais ({shown} de {total})",
+      "versus": "contra {name}",
+      "plies": "{count} lances",
+      "stake": "aposta de {amount} TRX",
+      "watch": "Assistir",
+      "noReplay": "Sem replay",
+      "outcome": {
+        "won": "Você venceu",
+        "lost": "Você perdeu",
+        "none": "Sem resultado"
+      }
+    },
+    "result": {
+      "normal": "uma partida simples",
+      "gammon": "um gammon",
+      "backgammon": "um backgammon",
+      "resign": "por desistência",
+      "timeout": "por tempo",
+      "forfeit": "por abandono",
+      "over": "fim de jogo"
+    },
+    "banner": {
+      "superseded": "Você abriu esta mesa em outra aba. Esta agora está inativa.",
+      "reconnecting": "Reconectando… seu relógio continua correndo.",
+      "disconnected": "Desconectado. Recarregue para voltar à mesa.",
+      "youWon": "Você venceu",
+      "youLost": "Você perdeu",
+      "waitingChallenge": "Aguardando alguém aceitar seu desafio…",
+      "dealing": "Adversário encontrado. Preparando…",
+      "graceThem": "Seu adversário caiu com quase nenhum tempo restante — ele tem {seconds} s para voltar. Isso acontece uma vez por partida.",
+      "graceYou": "Você voltou com quase nenhum tempo restante. Você tem {seconds} s antes de a bandeira cair — uma vez por partida.",
+      "opponentAway": "Seu adversário está desconectado — o relógio dele continua correndo."
+    },
+    "hint": {
+      "over": "Cada rolagem e cada lance foram registrados — abra a página de verificação e recalcule a partida inteira você mesmo.",
+      "cancelled": "Esta partida foi cancelada antes de ser montada. Nada foi apostado.",
+      "stakeHeldLater": "Sua aposta é retida quando os dois jogadores estão na mesa — nunca antes.",
+      "freeMatch": "Esta é uma partida grátis. Sem aposta, sem carteira.",
+      "theirTurn": "Seu adversário está pensando.",
+      "roll": "Role os dados para começar sua vez.",
+      "fromBar": "Você precisa entrar pela barra antes que qualquer outra coisa possa se mover.",
+      "bearOff": "Toque na sua bandeja para retirar esta pedra.",
+      "moveThere": "Toque em uma casa destacada para mover até lá, ou toque na pedra de novo para largá-la.",
+      "pickUp": "Toque em uma das suas pedras para pegá-la."
+    },
+    "pot": {
+      "head": "O bolo",
+      "yourStake": "Sua aposta",
+      "pot": "Bolo",
+      "rake": "Taxa ({percent} %)",
+      "winnerTakes": "O vencedor leva",
+      "loserOnly": "Só a aposta do perdedor se move on-chain. A do vencedor nunca saiu da carteira dele, então nada é transferido duas vezes e não se paga taxa de rede para mandar seu próprio dinheiro de volta.",
+      "state": {
+        "voided": "Esta partida foi anulada — as duas apostas voltaram. Nenhuma moeda saiu da sua carteira.",
+        "held": "As duas apostas estão retidas. Nada se moveu: as moedas ficam na sua própria carteira até a partida terminar.",
+        "noStake": "Esta partida não retém nenhuma aposta.",
+        "settling": "Liquidando…",
+        "settledWon": "Você venceu. A transferência está a caminho — ela chega assim que a rede confirmar, normalmente em cerca de um minuto.",
+        "settledLost": "Liquidado. Sua aposta está sendo transferida; ela sai da sua carteira assim que a rede confirmar.",
+        "paidWon": "Pago. Os ganhos estão na sua carteira.",
+        "paidLost": "Liquidado. Sua aposta foi transferida."
+      }
+    },
+    "fair": {
+      "head": "Comprovadamente justo",
+      "commitment": "Compromisso dos dados",
+      "anchored": "Ancorado ao bloco {block} da {network}",
+      "noAnchor": "Sem âncora na rede — a fonte estava indisponível quando esta partida começou.",
+      "sealed": "A semente fica lacrada até a partida terminar — depois, cada rolagem pode ser recalculada a partir dela.",
+      "sealedDone": "A semente já foi publicada. Recalcule cada rolagem você mesmo:",
+      "verify": "Verificar esta partida"
+    },
+    "replay": {
+      "loading": "Reconstruindo esta partida…",
+      "notFound": "Nada para reproduzir",
+      "notFoundBody": "Nenhuma partida encerrada tem esse identificador. Uma partida ainda em andamento não é publicada de propósito — sua semente permitiria a qualquer um dos jogadores calcular todas as rolagens seguintes.",
+      "error": "Não foi possível carregar esta partida.",
+      "back": "Voltar às suas partidas",
+      "playerA": "Jogador A",
+      "playerB": "Jogador B",
+      "title": "{a} contra {b}",
+      "wonBy": "{name} venceu",
+      "noResult": "Nenhum resultado vale para esta partida.",
+      "doesNotCheckOut": "O registro publicado desta partida não fecha. Abra a página de verificação para ver a checagem que falhou.",
+      "restart": "Voltar ao início",
+      "prev": "Lance anterior",
+      "next": "Próximo lance",
+      "play": "Reproduzir",
+      "pause": "Pausar",
+      "scrub": "Ir para um lance",
+      "seat": "Lugar: {name}",
+      "plyRoll": "Lance {ply}: {who} tirou {dice}.",
+      "plyMove": "Lance {ply}: {who} jogou {play}.",
+      "opening": "A posição inicial.",
+      "ply_resign": "{who} desistiu.",
+      "ply_timeout": "{who} ficou sem tempo.",
+      "foot": "Cada posição aqui é reconstruída no seu próprio navegador a partir do registro publicado — o mesmo código que prova que a partida foi justa."
     }
   }
 }

@@ -35,6 +35,46 @@ public sealed class GameMatchesController(GameMatchService matches, HubTicketSto
         => Ok(await matches.QuickMatchAsync(User.RequireUserId(), body.Slug, body.StakeSun ?? 0, body.ClientSeed, ct));
 
     /// <summary>
+    /// Post a challenge that is not for whoever arrives first — a share link, or one named player.
+    /// Games Phase 9. See <c>GameMatchService.ChallengeAsync</c> for why this is not <c>quick</c> with a
+    /// flag: it deliberately does not resume an existing match.
+    /// </summary>
+    [HttpPost("challenge")]
+    public async Task<ActionResult<MatchSnapshot>> Challenge([FromBody] ChallengeRequest body, CancellationToken ct)
+        => Ok(await matches.ChallengeAsync(
+            User.RequireUserId(), body.Slug, body.StakeSun ?? 0,
+            body.Visibility, body.InvitedUsername, body.ClientSeed, ct));
+
+    /// <summary>
+    /// Take one named challenge: the lobby's join button, a shared link, an accepted rematch.
+    /// 404 for a challenge this caller may not take — never 403, which would confirm the id is real.
+    /// </summary>
+    [HttpPost("{id:guid}/join")]
+    public async Task<ActionResult<MatchSnapshot>> Join(Guid id, [FromBody] JoinRequest? body, CancellationToken ct)
+        => Ok(await matches.JoinAsync(User.RequireUserId(), id, body?.ClientSeed, ct));
+
+    /// <summary>
+    /// The challenges this caller may act on: public ones from other people, ones addressed to them,
+    /// and their own. Named people, so authenticated only — the anonymous counts a logged-out visitor
+    /// gets live on <c>GET /games/{slug}/lobby</c> instead.
+    /// </summary>
+    [HttpGet("lobby")]
+    public async Task<IActionResult> Lobby([FromQuery] string slug, CancellationToken ct)
+        => RawJson.Ok(await matches.ListChallengesJsonAsync(User.RequireUserId(), slug, ct));
+
+    /// <summary>This caller's own played matches, newest first.</summary>
+    [HttpGet("history")]
+    public async Task<IActionResult> History(
+        [FromQuery] string slug, [FromQuery] int limit = 20, [FromQuery] int offset = 0,
+        CancellationToken ct = default)
+        => RawJson.Ok(await matches.ListHistoryJsonAsync(User.RequireUserId(), slug, limit, offset, ct));
+
+    /// <summary>This caller's tally for one game — played, won, and what it did to their balance.</summary>
+    [HttpGet("stats")]
+    public async Task<IActionResult> Stats([FromQuery] string slug, CancellationToken ct)
+        => RawJson.Ok(await matches.GetStatsJsonAsync(User.RequireUserId(), slug, ct));
+
+    /// <summary>
     /// The public record of a finished match: the seeds, the chain anchor and every ply, for anyone —
     /// no account, no session. This is the endpoint the verify page runs on, and it is deliberately the
     /// only place the server seed is ever served.
@@ -92,5 +132,15 @@ public sealed class GameMatchesController(GameMatchService matches, HubTicketSto
 /// used when it is absent, so a player who does not care still gets bytes nobody chose for them.
 /// </summary>
 public sealed record QuickMatchRequest(string Slug, long? StakeSun, string? ClientSeed);
+
+/// <summary>
+/// `Visibility` is `link` or `direct` — `public` is refused, because that is what `quick` already posts.
+/// `InvitedUsername` is required for `direct` and ignored otherwise. Games Phase 9.
+/// </summary>
+public sealed record ChallengeRequest(
+    string Slug, long? StakeSun, string Visibility, string? InvitedUsername, string? ClientSeed);
+
+/// <summary>The joiner's own contribution to the dice, exactly as on `quick`. Optional.</summary>
+public sealed record JoinRequest(string? ClientSeed);
 
 public sealed record HubTicketResponse(string Ticket, int ExpiresIn);

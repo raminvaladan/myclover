@@ -63,25 +63,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         await using var conn = await db.OpenAsync(ct);
 
-        // Both stake checks happen BEFORE the transaction opens, because the second one reads the chain
-        // over HTTP and a network hop must never be holding the matchmaking lock. They are in this order
-        // deliberately: "this game does not take stakes" is a better answer than "you cannot afford it",
-        // and a player asking for a stake on a free-only game should hear the first one.
-        //
-        // The affordability check is advisory ONLY — the decision is claim_game_stakes under both
-        // players' row locks. Without it, though, a player with an empty wallet posts a challenge, waits
-        // for an opponent, and watches the match cancel itself the moment one arrives; telling them now
-        // costs one balance read and spares two people a pointless match.
-        if (stakeSun > 0)
-        {
-            var rules = await LoadPlayableGameAsync(conn, null, uid, slug, ct);
-            RequireStakeAllowed(rules, stakeSun);
-            // Phase 6: repeatedly abandoning STAKED games is refused before the wallet is even read.
-            // Free play is deliberately untouched — a player who keeps closing the tab on a free game
-            // costs nobody anything, and banning them for it would be a punishment in search of a harm.
-            await RequireNotAbusingAsync(conn, uid, rules.SettingsJson, ct);
-            await escrow.AssertCanAffordAsync(uid, stakeSun, ct);
-        }
+        await PreflightStakeAsync(conn, uid, slug, stakeSun, ct);
 
         await using var tx = await conn.BeginTransactionAsync(ct);
 
@@ -111,6 +93,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         // Take the oldest waiting challenge from someone else at the same stake. The claimer's own
         // dice seed lands in the same statement: seat B's contribution is set by seat B, and seat A's
         // was set when they opened the challenge, so neither player's bytes are ever chosen for them.
+        //
+        // `visibility = 'public'` is Phase 9 and it is the whole reason that column exists: without it,
+        // pressing "find a game" would take a challenge someone posted for one named friend, or one they
+        // had just sent a link to. The person who arrived first would get a game; the person it was meant
+        // for would arrive at a match already in progress between two strangers, having possibly funded a
+        // stake to be there.
         var claimed = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
             update public.game_matches m
                set player_b = @uid, status = 'matched', client_seed_b = @mySeed
@@ -118,6 +106,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
                      select c.id from public.game_matches c
                       where c.game_id = @gameId
                         and c.status = 'open_challenge'
+                        and c.visibility = 'public'
                         and c.player_b is null
                         and c.player_a <> @uid
                         and c.stake_sun = @stakeSun
@@ -147,6 +136,230 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             row = await EnsureFairnessAsync(matchId, row.Network, ct) ?? row;
 
         return await SnapshotAsync(row, ct);
+    }
+
+    /// <summary>
+    /// Everything that must be true before a player is allowed to put money on a match, asked once so
+    /// the three entry points (quick match, posting a private challenge, taking one) cannot drift apart.
+    ///
+    /// <para>It runs BEFORE any transaction opens, because the affordability check reads the chain over
+    /// HTTP and a network hop must never be holding the matchmaking lock. The order is deliberate:
+    /// "this game does not take stakes" is a better answer than "you cannot afford it", and a player
+    /// asking for a stake on a free-only game should hear the first one.</para>
+    ///
+    /// <para>The affordability check is advisory ONLY — the decision is <c>claim_game_stakes</c> under
+    /// both players' row locks. Without it, though, a player with an empty wallet posts a challenge,
+    /// waits for an opponent, and watches the match cancel itself the moment one arrives; telling them
+    /// now costs one balance read and spares two people a pointless match.</para>
+    /// </summary>
+    private async Task PreflightStakeAsync(
+        NpgsqlConnection conn, Guid uid, string slug, long stakeSun, CancellationToken ct)
+    {
+        if (stakeSun <= 0) return;
+
+        var rules = await LoadPlayableGameAsync(conn, null, uid, slug, ct);
+        RequireStakeAllowed(rules, stakeSun);
+        // Phase 6: repeatedly abandoning STAKED games is refused before the wallet is even read. Free
+        // play is deliberately untouched — a player who keeps closing the tab on a free game costs
+        // nobody anything, and banning them for it would be a punishment in search of a harm.
+        await RequireNotAbusingAsync(conn, uid, rules.SettingsJson, ct);
+        await escrow.AssertCanAffordAsync(uid, stakeSun, ct);
+    }
+
+    /* ═══════════════════════════ challenges with a name on them ═══════════════════════════ */
+
+    /// <summary>
+    /// Post a challenge that is NOT for whoever arrives first. Games Phase 9.
+    ///
+    /// <para><c>link</c> is a challenge only someone holding the match id can take; <c>direct</c> names
+    /// one player and nobody else may take it. <c>public</c> is deliberately refused here — that is what
+    /// <see cref="QuickMatchAsync"/> already posts when nobody is waiting, and a second way to create the
+    /// same row is a second place for the matchmaking rules to be stated.</para>
+    ///
+    /// <para><b>This one does not resume.</b> Quick match answers "get me into a game", so finding the
+    /// player already in one and returning it is exactly right. This answers "challenge <i>that person</i>",
+    /// and silently handing back an unrelated match in progress would not be that. A player already at a
+    /// table is told so.</para>
+    /// </summary>
+    public async Task<MatchSnapshot> ChallengeAsync(
+        string userId, string slug, long stakeSun, string visibility, string? invitedUsername,
+        string? clientSeed = null, CancellationToken ct = default)
+    {
+        if (stakeSun < 0) throw new BadRequestException("A stake cannot be negative.");
+        if (visibility is not ("link" or "direct"))
+            throw new BadRequestException("A challenge is either for a link or for a named player.");
+        if (visibility == "direct" && string.IsNullOrWhiteSpace(invitedUsername))
+            throw new BadRequestException("Who do you want to challenge?");
+
+        var uid = ParseUserId(userId);
+        var mySeed = NormalizeClientSeed(clientSeed);
+
+        await using var conn = await db.OpenAsync(ct);
+        await PreflightStakeAsync(conn, uid, slug, stakeSun, ct);
+
+        // Resolved before the transaction: it is a plain lookup, and the error a player most wants to
+        // hear quickly is "no such player". Case-insensitive because usernames are displayed as typed
+        // but addressed as spoken.
+        Guid? invited = null;
+        if (visibility == "direct")
+        {
+            invited = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition("""
+                select id from public.users where lower(username) = lower(@name)
+                """, new { name = invitedUsername!.Trim() }, cancellationToken: ct))
+                ?? throw new NotFoundException($"No player called {invitedUsername!.Trim()}.");
+
+            if (invited == uid) throw new BadRequestException("You cannot challenge yourself.");
+        }
+
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        var game = await LoadPlayableGameAsync(conn, tx, uid, slug, ct);
+
+        // The same lock quick match takes, for the same reason: the "am I already in a match" check and
+        // the row that would make it true must not be able to interleave. Two paths creating matches for
+        // one player need one gate, not two.
+        await conn.ExecuteAsync(new CommandDefinition(
+            "select pg_advisory_xact_lock(hashtext('clover:matchmaking:' || @gameId::text))",
+            new { gameId = game.Id }, tx, cancellationToken: ct));
+
+        var busy = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
+            select id from public.game_matches
+            where game_id = @gameId and status in ({ActiveStatuses}) and (player_a = @uid or player_b = @uid)
+            order by created_at desc limit 1
+            """, new { gameId = game.Id, uid }, tx, cancellationToken: ct));
+
+        if (busy is not null)
+            throw new ConflictException("You are already at a table. Finish or leave that match first.");
+
+        var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
+            insert into public.game_matches
+              (game_id, player_a, stake_sun, status, settings, client_seed_a, visibility, invited_player)
+            values
+              (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb, @mySeed, @visibility, @invited)
+            returning id
+            """,
+            new { gameId = game.Id, uid, stakeSun, mySeed, visibility, invited, settings = game.Settings.ToJson() },
+            tx, cancellationToken: ct));
+
+        var row = await LoadAsync(conn, tx, matchId, ct);
+        await tx.CommitAsync(ct);
+
+        log.LogInformation("Games: {User} opened a {Visibility} challenge {Match} ({Slug})",
+            uid, visibility, matchId, slug);
+
+        return await SnapshotAsync(row!, ct);
+    }
+
+    /// <summary>
+    /// Take one NAMED challenge — the lobby's join button, the shared link, and the accepted rematch all
+    /// arrive here. Games Phase 9.
+    ///
+    /// <para>The difference from <see cref="QuickMatchAsync"/> is which row is claimed: there the server
+    /// picks the oldest match at the caller's stake, here the caller names one. Everything else — the
+    /// stake pre-flight, the abuse check, the one-match-at-a-time rule, the fairness commitment — is the
+    /// same code, because a game entered through a link is the same game.</para>
+    ///
+    /// <para><b>The visibility gate is the point of the method.</b> A <c>public</c> challenge is
+    /// joinable by anyone; a <c>link</c> one by anyone who has the id, which is 122 bits of uuid and
+    /// therefore is the credential; a <c>direct</c> one only by the person it names. A stranger who
+    /// somehow has a direct challenge's id is told it is not found rather than forbidden — the same
+    /// reasoning as everywhere else here, that "exists but not yours" confirms an id is real.</para>
+    /// </summary>
+    public async Task<MatchSnapshot> JoinAsync(
+        string userId, Guid matchId, string? clientSeed = null, CancellationToken ct = default)
+    {
+        var uid = ParseUserId(userId);
+        var mySeed = NormalizeClientSeed(clientSeed);
+
+        await using var conn = await db.OpenAsync(ct);
+
+        // Read once outside the transaction so the pre-flight's HTTP call is not holding a row lock.
+        // Everything decided here is decided AGAIN under the lock below — this pass exists to know the
+        // stake and the game, and to fail fast on the cases that need no lock at all.
+        var peek = await LoadAsync(conn, null, matchId, ct) ?? throw new NotFoundException("Match not found");
+
+        // Already sitting in it (a double-tapped link, a re-opened tab) — hand back the match rather
+        // than an error. Joining is the kind of thing that gets clicked twice.
+        if (peek.PlayerB == uid || (peek.PlayerA == uid && peek.Status != "open_challenge"))
+            return await SnapshotAsync(peek, ct);
+        if (peek.PlayerA == uid) throw new ConflictException("This is your own challenge.");
+
+        // Checked BEFORE the status, and the order is the point. A stranger holding a direct
+        // challenge's id must get the same answer whatever state it is in — "no longer open" would
+        // confirm the id names a real match, which is the one thing 404 is here to avoid saying.
+        RequireMayClaim(peek, uid);
+        if (peek.Status != "open_challenge") throw new ConflictException("This challenge is no longer open.");
+
+        await PreflightStakeAsync(conn, uid, peek.GameSlug, peek.StakeSun, ct);
+
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // The registry is re-checked under the transaction: between the peek and here an admin may have
+        // taken the game dark or closed staking, and a match must not start on terms that no longer exist.
+        var game = await LoadPlayableGameAsync(conn, tx, uid, peek.GameSlug, ct);
+        if (peek.StakeSun > 0) RequireStakeAllowed(game, peek.StakeSun);
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            "select pg_advisory_xact_lock(hashtext('clover:matchmaking:' || @gameId::text))",
+            new { gameId = game.Id }, tx, cancellationToken: ct));
+
+        // Re-read under FOR UPDATE. This is what stops two people taking one shared link at the same
+        // instant: the second one arrives to find player_b already set and is told so, rather than
+        // overwriting a seat somebody is already sitting in.
+        var row = await LoadAsync(conn, tx, matchId, ct) ?? throw new NotFoundException("Match not found");
+        if (row.PlayerA == uid) throw new ConflictException("This is your own challenge.");
+        RequireMayClaim(row, uid);
+        if (row.Status != "open_challenge" || row.PlayerB is not null)
+            throw new ConflictException("Someone else took this challenge first.");
+
+        var busy = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
+            select id from public.game_matches
+            where game_id = @gameId and status in ({ActiveStatuses})
+              and (player_a = @uid or player_b = @uid) and id <> @matchId
+            order by created_at desc limit 1
+            """, new { gameId = game.Id, uid, matchId }, tx, cancellationToken: ct));
+
+        if (busy is not null)
+            throw new ConflictException("You are already at a table. Finish or leave that match first.");
+
+        await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_matches
+               set player_b = @uid, status = 'matched', client_seed_b = @mySeed
+             where id = @matchId
+            """, new { matchId, uid, mySeed }, tx, cancellationToken: ct));
+
+        var joined = await LoadAsync(conn, tx, matchId, ct);
+        await tx.CommitAsync(ct);
+
+        log.LogInformation("Games: {User} joined {Visibility} match {Match}", uid, joined!.Visibility, matchId);
+
+        // Same as quick match: the commitment is published the moment there are two players, and outside
+        // the transaction because it makes an HTTP call to the chain. Idempotent.
+        if (joined.Status == "matched" && joined.ServerSeedCommit is null)
+            joined = await EnsureFairnessAsync(matchId, joined.Network, ct) ?? joined;
+
+        return await SnapshotAsync(joined, ct);
+    }
+
+    /// <summary>
+    /// May this caller take this challenge? The one place the three visibilities are interpreted for a
+    /// claim — <see cref="JoinAsync"/> checks it twice (before and under the lock) and both calls land
+    /// here, so the rule cannot be enforced differently on the two passes.
+    /// </summary>
+    private static void RequireMayClaim(MatchRow row, Guid uid)
+    {
+        var mayClaim = row.Visibility switch
+        {
+            "public" => true,
+            // Holding the id IS the credential. There is nothing further to check: it was minted by
+            // gen_random_uuid and shared by the only person who had it.
+            "link" => true,
+            "direct" => row.InvitedPlayer == uid,
+            // A visibility nobody has taught this method about is refused, not waved through. The DB
+            // CHECK makes it unreachable today; the day someone adds a fourth, the safe answer is no.
+            _ => false,
+        };
+
+        if (!mayClaim) throw new NotFoundException("Match not found");
     }
 
     /* ═══════════════════════════ provable fairness ═══════════════════════════ */
@@ -380,6 +593,208 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         if (id is null) return null;
         var row = await LoadAsync(conn, null, id.Value, ct);
         return row is null ? null : await SnapshotAsync(row, ct);
+    }
+
+    /* ═══════════════════════════ the lobby, history and the tally ═══════════════════════════ */
+
+    /// <summary>
+    /// The challenges this player may act on. Games Phase 9.
+    ///
+    /// <para><b>What a lobby reveals is a decision, and here it is.</b> A waiting challenge carries a
+    /// stake, so its owner is worth thinking about before they are listed. Three rows appear: public
+    /// challenges posted by other people, challenges addressed to this caller, and this caller's own
+    /// (so the page can show their share link and let them withdraw it). Nothing else — a
+    /// <c>link</c> challenge belonging to somebody else is absent, which is the entire point of it.</para>
+    ///
+    /// <para>Each row names the challenger by <c>username</c>, <c>display_name</c> and
+    /// <c>avatar_url</c>: all three are already public on this platform at <c>/u/[username]</c>, and
+    /// naming them is what makes "rematch" and "challenge by username" mean anything. What is NOT here
+    /// is the challenger's user id — a uuid that appears on no other public surface — nor any balance,
+    /// wallet or history. The stake shown is the stake of the match, which the joiner is about to match
+    /// and therefore has to see.</para>
+    ///
+    /// <para>Authenticated only, by route. There is no guest lobby: a logged-out visitor gets the
+    /// anonymized counts from <c>GamesService.GetLobbyJsonAsync</c> instead, which names nobody.</para>
+    /// </summary>
+    public async Task<string> ListChallengesJsonAsync(string userId, string slug, CancellationToken ct = default)
+    {
+        var uid = ParseUserId(userId);
+        await using var conn = await db.OpenAsync(ct);
+
+        // The registry gate first: a dark game has no lobby, and says so the same way every other games
+        // route does — 404, never an empty list, which would confirm the slug exists.
+        var game = await LoadPlayableGameAsync(conn, null, uid, slug, ct);
+
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition("""
+            select json_build_object(
+              'slug', @slug,
+              'challenges', coalesce((
+                select json_agg(x.payload order by x.mine desc, x.for_me desc, x.created_at)
+                  from (
+                    select
+                      (m.player_a = @uid)                             as mine,
+                      coalesce(m.invited_player = @uid, false)        as for_me,
+                      m.created_at,
+                      json_build_object(
+                        'matchId',    m.id,
+                        'stakeSun',   m.stake_sun,
+                        'visibility', m.visibility,
+                        'mine',       m.player_a = @uid,
+                        'forMe',      coalesce(m.invited_player = @uid, false),
+                        'createdAt',  m.created_at,
+                        'challenger', json_build_object(
+                          'username',    u.username,
+                          'displayName', u.display_name,
+                          'avatarUrl',   u.avatar_url
+                        )
+                      ) as payload
+                      from public.game_matches m
+                      join public.users u on u.id = m.player_a
+                     where m.game_id = @gameId
+                       and m.status = 'open_challenge'
+                       and m.player_b is null
+                       and (
+                             (m.visibility = 'public' and m.player_a <> @uid)
+                          or m.invited_player = @uid
+                          or m.player_a = @uid
+                       )
+                     order by (m.player_a = @uid) desc,
+                              coalesce(m.invited_player = @uid, false) desc,
+                              m.created_at
+                     limit 60
+                  ) x
+              ), '[]'::json)
+            )::text
+            """, new { slug, uid, gameId = game.Id }, cancellationToken: ct));
+
+        return json ?? """{"challenges":[]}""";
+    }
+
+    /// <summary>
+    /// This player's own matches, newest first. Games Phase 9.
+    ///
+    /// <para>Scoped to the caller by the WHERE clause rather than filtered afterwards, so there is no
+    /// arrangement of arguments that returns somebody else's games. <c>verifiable</c> mirrors the exact
+    /// condition <see cref="GetVerificationJsonAsync"/> gates on, so a row the history offers a verify
+    /// link for is a row that page will actually serve.</para>
+    ///
+    /// <para><c>netSun</c> is what the match did to this player's balance, and it is computed here
+    /// rather than in the browser because it is the one number a player will check against their wallet.
+    /// A voided match is zero — the stakes went back — and free play is zero because nothing moved.</para>
+    /// </summary>
+    public async Task<string> ListHistoryJsonAsync(
+        string userId, string slug, int limit, int offset, CancellationToken ct = default)
+    {
+        var uid = ParseUserId(userId);
+        // Clamped rather than validated: a page asking for 10 000 rows is a bug in the page, not an
+        // attack to refuse, and answering with 50 is more useful than answering with a 400.
+        var take = Math.Clamp(limit, 1, 50);
+        var skip = Math.Max(0, offset);
+
+        await using var conn = await db.OpenAsync(ct);
+        await LoadPlayableGameAsync(conn, null, uid, slug, ct);
+
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition("""
+            with mine as (
+              select m.*
+                from public.game_matches m
+                join public.games g on g.id = m.game_id
+               where g.slug = @slug
+                 and (m.player_a = @uid or m.player_b = @uid)
+                 -- An open challenge is not history; it is the lobby, and it has its own endpoint.
+                 and m.status <> 'open_challenge'
+            )
+            select json_build_object(
+              'slug',  @slug,
+              'total', (select count(*) from mine),
+              'matches', coalesce((
+                select json_agg(payload order by sort_at desc)
+                  from (
+                    select coalesce(m.finished_at, m.started_at, m.created_at) as sort_at,
+                      json_build_object(
+                        'matchId',    m.id,
+                        'status',     m.status,
+                        'resultKind', m.result_kind,
+                        'stakeSun',   m.stake_sun,
+                        'payoutSun',  m.payout_sun,
+                        'rakeSun',    m.rake_sun,
+                        'plyCount',   m.ply_count,
+                        'network',    m.network,
+                        'startedAt',  m.started_at,
+                        'finishedAt', m.finished_at,
+                        'createdAt',  m.created_at,
+                        -- null = no result (voided, cancelled, still being adjudicated), which is a
+                        -- genuinely different thing from a loss and is drawn differently.
+                        'won',        case when m.winner is null then null else m.winner = @uid end,
+                        'netSun',     case
+                                        when m.status <> 'finished' or m.stake_sun = 0 or m.winner is null then 0
+                                        when m.winner = @uid then m.payout_sun - m.stake_sun
+                                        else -m.stake_sun
+                                      end,
+                        'verifiable', m.server_seed is not null
+                                      and m.status not in ('open_challenge','matched','staking','in_progress'),
+                        'opponent',   case
+                                        when o.id is null then null
+                                        else json_build_object(
+                                          'username',    o.username,
+                                          'displayName', o.display_name,
+                                          'avatarUrl',   o.avatar_url)
+                                      end
+                      ) as payload
+                      from mine m
+                      left join public.users o
+                             on o.id = case when m.player_a = @uid then m.player_b else m.player_a end
+                     order by coalesce(m.finished_at, m.started_at, m.created_at) desc
+                     limit @take offset @skip
+                  ) p
+              ), '[]'::json)
+            )::text
+            """, new { slug, uid, take, skip }, cancellationToken: ct));
+
+        return json ?? """{"matches":[],"total":0}""";
+    }
+
+    /// <summary>
+    /// The player's tally for one game. Games Phase 9.
+    ///
+    /// <para>Derived on every read rather than kept in a column, and that is the same argument Phase 6
+    /// made for the abuse counter: a stored aggregate needs something to maintain it, and the day that
+    /// something stops running the number is quietly wrong in a place a player is looking. This is a
+    /// handful of counts over one player's own rows on an index that already exists.</para>
+    ///
+    /// <para><c>played</c> counts finished matches only. A voided match is reported separately instead
+    /// of being folded into losses, because a player who was refunded did not lose.</para>
+    /// </summary>
+    public async Task<string> GetStatsJsonAsync(string userId, string slug, CancellationToken ct = default)
+    {
+        var uid = ParseUserId(userId);
+        await using var conn = await db.OpenAsync(ct);
+        await LoadPlayableGameAsync(conn, null, uid, slug, ct);
+
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition("""
+            select json_build_object(
+              'slug',         @slug,
+              'played',       count(*) filter (where m.status = 'finished'),
+              'won',          count(*) filter (where m.status = 'finished' and m.winner = @uid),
+              'lost',         count(*) filter (where m.status = 'finished' and m.winner is not null and m.winner <> @uid),
+              'voided',       count(*) filter (where m.status = 'voided'),
+              'stakedPlayed', count(*) filter (where m.status = 'finished' and m.stake_sun > 0),
+              'stakedWon',    count(*) filter (where m.status = 'finished' and m.stake_sun > 0 and m.winner = @uid),
+              'wageredSun',   coalesce(sum(m.stake_sun) filter (where m.status = 'finished'), 0),
+              'netSun',       coalesce(sum(case
+                                when m.status <> 'finished' or m.stake_sun = 0 or m.winner is null then 0
+                                when m.winner = @uid then m.payout_sun - m.stake_sun
+                                else -m.stake_sun
+                              end), 0),
+              'lastPlayedAt', max(coalesce(m.finished_at, m.started_at, m.created_at))
+                                filter (where m.status <> 'open_challenge')
+            )::text
+              from public.game_matches m
+              join public.games g on g.id = m.game_id
+             where g.slug = @slug and (m.player_a = @uid or m.player_b = @uid)
+            """, new { slug, uid }, cancellationToken: ct));
+
+        return json ?? """{"played":0,"won":0}""";
     }
 
     /* ═══════════════════════════ the turn loop ═══════════════════════════ */
@@ -1084,9 +1499,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         // queue behind live play.
         => await conn.QuerySingleOrDefaultAsync<MatchRow>(new CommandDefinition($"""
             select m.id                  as Id,
+                   m.game_id             as GameId,
                    m.status              as Status,
                    m.player_a            as PlayerA,
                    m.player_b            as PlayerB,
+                   m.visibility          as Visibility,
+                   m.invited_player      as InvitedPlayer,
                    m.stake_sun           as StakeSun,
                    m.network::text       as Network,
                    m.state::text         as State,
@@ -1248,8 +1666,10 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             GameSlug = row.GameSlug,
             Status = row.Status,
             StakeSun = row.StakeSun,
+            Visibility = row.Visibility,
             PlayerA = players.GetValueOrDefault(row.PlayerA),
             PlayerB = row.PlayerB is { } b ? players.GetValueOrDefault(b) : null,
+            Invited = row.InvitedPlayer is { } inv ? players.GetValueOrDefault(inv) : null,
             Board = (state?.DisplayBoard() ?? BoardState.Starting()).Canonical(),
             Turn = state?.Turn.Token(),
             Ply = state?.Game.Ply ?? 0,
@@ -1336,7 +1756,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
     private async Task<Dictionary<Guid, MatchPlayer>> LoadPlayersAsync(MatchRow row, CancellationToken ct)
     {
-        var ids = row.PlayerB is { } b ? new[] { row.PlayerA, b } : [row.PlayerA];
+        // The invitee joins the same lookup rather than getting one of their own: a `direct` challenge
+        // has to name them on the waiting table, and one query for up to three ids costs what one query
+        // for two costs. `Distinct` because the invitee becomes player B the moment they accept.
+        Guid[] ids = [.. new[] { row.PlayerA, row.PlayerB, row.InvitedPlayer }
+            .Where(id => id is not null).Select(id => id!.Value).Distinct()];
         await using var conn = await db.OpenAsync(ct);
         var users = await conn.QueryAsync<MatchPlayerRow>(new CommandDefinition("""
             select id as Id, username as Username, display_name as DisplayName, avatar_url as AvatarUrl
@@ -1385,10 +1809,16 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     private sealed class MatchRow
     {
         public Guid Id { get; init; }
+        public Guid GameId { get; init; }
         public string Status { get; init; } = "";
         public Guid PlayerA { get; init; }
         public Guid? PlayerB { get; init; }
         public long StakeSun { get; init; }
+
+        // Phase 9. Only meaningful while status is open_challenge; nothing re-reads them after a match
+        // is claimed, which is why no other phase's logic had to learn about them.
+        public string Visibility { get; init; } = "public";
+        public Guid? InvitedPlayer { get; init; }
         public string? Network { get; init; }
         public string? State { get; init; }
         public string? Clock { get; init; }

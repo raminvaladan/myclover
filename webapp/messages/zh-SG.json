@@ -126,7 +126,8 @@
     "more": "更多",
     "invite": "邀请",
     "plans": "套餐",
-    "support": "客服"
+    "support": "客服",
+    "games": "游戏"
   },
   "header": {
     "getPremium": "获取 Pro",
@@ -293,7 +294,8 @@
       "browse": "浏览",
       "getStarted": "立即开始",
       "signIn": "登录",
-      "dashboard": "仪表盘"
+      "dashboard": "仪表盘",
+      "games": "游戏"
     },
     "hero": {
       "eyebrow": "首个由用户举办的加密抽奖平台",
@@ -1570,7 +1572,206 @@
       "more": {
         "title": "更多",
         "body": "其余的都在这里——邀请、套餐、我的彩票、彩票券、账户和支持。"
+      },
+      "games": {
+        "title": "游戏",
+        "body": "和真人对战西洋双陆棋——可以免费，也可以下 TRX 赌注。骰子可证明公平：第一次掷骰前你就拿到承诺值，对局结束后每一次掷骰都能自己重算。"
       }
+    }
+  },
+  "games": {
+    "backgammon": "西洋双陆棋",
+    "errors": {
+      "generic": "出了点问题。",
+      "noGame": "没有找到对局。"
+    },
+    "status": {
+      "open_challenge": "等待对手",
+      "matched": "已找到对手",
+      "staking": "正在锁定赌注",
+      "in_progress": "进行中",
+      "finished": "已结束",
+      "adjudicating": "审核中",
+      "voided": "已作废",
+      "cancelled": "已取消"
+    },
+    "table": {
+      "freePlay": "免费对局",
+      "eachStake": "每人 {amount} TRX",
+      "serverClocks": "计时由服务器裁定",
+      "exit": "退出",
+      "soundOn": "打开声音",
+      "soundOff": "关闭声音",
+      "roll": "掷骰",
+      "takeBack": "悔步",
+      "resign": "认输",
+      "rematch": "再来一局",
+      "cancel": "取消",
+      "leave": "离开牌桌",
+      "connected": "已连接",
+      "disconnected": "已断开",
+      "you": "你",
+      "youTag": "你",
+      "wonTag": "获胜",
+      "waitingOpponent": "正在等待对手…",
+      "pip": "点数 {count}"
+    },
+    "waiting": {
+      "direct": "正在等待 {name}",
+      "directNote": "对方会在自己的大厅顶部看到你的挑战。其他人无法接受。",
+      "link": "你的挑战已就绪——把这个链接发给对方",
+      "linkNote": "只有拿到这个链接的人才能接受这次挑战。它不会出现在公开大厅里，按“寻找对局”也不会把它交给陌生人。",
+      "copy": "复制链接",
+      "copied": "已复制"
+    },
+    "lobby": {
+      "introFree": "与真人实时对局。免费——不下注，也不需要钱包。计时、骰子和每一步都由服务器裁定，而骰子是可证明公平的：第一次掷骰前你就拿到承诺值，结束后每一颗骰子都能自己重算。",
+      "introStaked": "与真人实时对局——可以免费，也可以下 TRX 赌注。计时、骰子和每一步都由服务器裁定，而骰子是可证明公平的：第一次掷骰前你就拿到承诺值，结束后每一颗骰子都能自己重算。",
+      "playFor": "对局赌注",
+      "freeOption": "免费",
+      "free": "免费",
+      "terms": "双方各下 {stake} TRX。扣除 {rake}% 抽成后，胜方拿走 {payout} TRX。你的赌注只是被锁定，并没有被转走——在对局结束前它一直在你自己的钱包里。",
+      "findGame": "寻找对局",
+      "playForStake": "下注 {amount} TRX 对局",
+      "looking": "正在寻找对手…",
+      "nobodyWaiting": "现在没有人在等。开一局吧，下一个来的人看到的就是你的挑战。",
+      "waitingHead": "{count, plural, other {有 # 个挑战在等待}}",
+      "someone": "某位玩家",
+      "yours": "你的挑战",
+      "forStake": "赌注 {amount} TRX",
+      "forYou": "指名给你",
+      "byLink": "凭链接",
+      "invited": "已邀请",
+      "join": "加入",
+      "inviteHead": "和指定的人对局",
+      "usernamePlaceholder": "用户名",
+      "usernameLabel": "对手的用户名",
+      "challengeThem": "发起挑战",
+      "makeLink": "或者生成一个可发送的链接",
+      "inviteNote": "指名或凭链接的挑战不会提供给其他任何人——它只等你想找的那个人。",
+      "seedLabel": "你的骰子种子",
+      "seedPlaceholder": "字母、数字、- 或 _（4–64）",
+      "seedNote": "会混入本局的每一次掷骰。留空则随机生成一个——关键只在于这串字节不是由我们挑的。",
+      "chooseSeed": "我要自己选骰子种子",
+      "waitNote": "如果没有人在等，你的挑战会一直挂着，直到有人接受。",
+      "waitNoteStake": "如果没有人在等，你的挑战会一直挂着，直到有人以同样的赌注接受。"
+    },
+    "stats": {
+      "heading": "你的战绩",
+      "played": "对局",
+      "won": "胜",
+      "lost": "负",
+      "winRate": "胜率",
+      "netTrx": "TRX 净额",
+      "stakedPlayed": "有赌注",
+      "voided": "作废"
+    },
+    "history": {
+      "link": "我的对局",
+      "title": "你的西洋双陆棋对局",
+      "subtitle": "你下过的每一局，以及任何人都能复核的记录。",
+      "backToTable": "回到牌桌",
+      "error": "无法加载你的对局。",
+      "none": "你还没有下完过一局。",
+      "playFirst": "下你的第一局",
+      "loading": "加载中…",
+      "loadMore": "加载更多（{total} 局中的 {shown} 局）",
+      "versus": "对阵 {name}",
+      "plies": "{count} 步",
+      "stake": "赌注 {amount} TRX",
+      "watch": "回看",
+      "noReplay": "无回放",
+      "outcome": {
+        "won": "你赢了",
+        "lost": "你输了",
+        "none": "无结果"
+      }
+    },
+    "result": {
+      "normal": "普通胜局",
+      "gammon": "双倍胜（gammon）",
+      "backgammon": "三倍胜（backgammon）",
+      "resign": "认输",
+      "timeout": "超时",
+      "forfeit": "弃局",
+      "over": "对局结束"
+    },
+    "banner": {
+      "superseded": "你在另一个标签页打开了这张牌桌。这一页已经闲置。",
+      "reconnecting": "正在重新连接……你的计时仍在走。",
+      "disconnected": "连接已断开。刷新页面即可回到牌桌。",
+      "youWon": "你赢了",
+      "youLost": "你输了",
+      "waitingChallenge": "正在等待有人接受你的挑战…",
+      "dealing": "已找到对手。正在摆棋…",
+      "graceThem": "对手在几乎没有剩余时间时掉线了——他有 {seconds} 秒可以回来。每局只有这一次。",
+      "graceYou": "你在几乎没有剩余时间时回来了。距离掉旗还有 {seconds} 秒——每局只有这一次。",
+      "opponentAway": "对手已断线——但他的计时还在走。"
+    },
+    "hint": {
+      "over": "每一次掷骰、每一步都有记录——打开验证页，自己把整局重算一遍。",
+      "cancelled": "这局在摆棋之前就被取消了。没有下过任何赌注。",
+      "stakeHeldLater": "赌注在双方都就座时才会被锁定——绝不会更早。",
+      "freeMatch": "这是一局免费对局。不下注，也不需要钱包。",
+      "theirTurn": "对手正在思考。",
+      "roll": "掷骰以开始你的回合。",
+      "fromBar": "必须先从中栏进场，其他棋子才能移动。",
+      "bearOff": "点击自己的托盘，把这枚棋子收出。",
+      "moveThere": "点击高亮的点位即可移动过去；再点一次棋子可以放下。",
+      "pickUp": "点击你的一枚棋子把它拿起来。"
+    },
+    "pot": {
+      "head": "彩池",
+      "yourStake": "你的赌注",
+      "pot": "彩池总额",
+      "rake": "抽成（{percent}%）",
+      "winnerTakes": "胜方拿走",
+      "loserOnly": "链上只有负方的赌注会移动。胜方自己的赌注从未离开过他的钱包，所以既不会重复转账，也不必为了把你自己的钱转给你而支付网络手续费。",
+      "state": {
+        "voided": "这局已作废——双方赌注都已退回。没有任何代币离开过你的钱包。",
+        "held": "双方赌注都已锁定。什么都没有移动：在对局结束前，代币一直在你自己的钱包里。",
+        "noStake": "这局没有锁定任何赌注。",
+        "settling": "正在结算…",
+        "settledWon": "你赢了。转账正在路上——链上确认后即到账，通常约一分钟。",
+        "settledLost": "已结算。你的赌注正在转出；链上确认后它才会离开你的钱包。",
+        "paidWon": "已支付。奖金已在你的钱包里。",
+        "paidLost": "已结算。你的赌注已经转出。"
+      }
+    },
+    "fair": {
+      "head": "可证明公平",
+      "commitment": "骰子承诺值",
+      "anchored": "锚定到 {network} 的第 {block} 个区块",
+      "noAnchor": "没有链上锚点——本局开始时无法访问来源。",
+      "sealed": "种子会一直封存到对局结束——之后每一次掷骰都能由它重新算出。",
+      "sealedDone": "种子现已公布。自己把每一次掷骰重算一遍：",
+      "verify": "验证这一局"
+    },
+    "replay": {
+      "loading": "正在重建这一局…",
+      "notFound": "没有可回放的内容",
+      "notFoundBody": "没有哪一局已结束的对局使用这个标识。仍在进行中的对局是刻意不公开的——它的种子会让任何一方算出后面所有的点数。",
+      "error": "无法加载这一局。",
+      "back": "返回我的对局",
+      "playerA": "玩家 A",
+      "playerB": "玩家 B",
+      "title": "{a} 对 {b}",
+      "wonBy": "{name} 获胜",
+      "noResult": "这一局没有生效的结果。",
+      "doesNotCheckOut": "这一局公开的记录对不上。打开验证页可以看到没通过的那一项检查。",
+      "restart": "回到开局",
+      "prev": "上一步",
+      "next": "下一步",
+      "play": "播放",
+      "pause": "暂停",
+      "scrub": "跳到某一步",
+      "seat": "视角：{name}",
+      "plyRoll": "第 {ply} 步：{who} 掷出 {dice}。",
+      "plyMove": "第 {ply} 步：{who} 走了 {play}。",
+      "opening": "开局摆法。",
+      "ply_resign": "{who} 认输了。",
+      "ply_timeout": "{who} 超时了。",
+      "foot": "这里的每一个局面，都是在你自己的浏览器里由公开棋谱重建出来的——用的正是证明这局公平的那段代码。"
     }
   }
 }

@@ -4,9 +4,12 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import { useGamesNav } from '@/lib/games/useGamesNav'
 import Avatar from '@/components/ui/Avatar'
 
-const NAV = [
+type NavItem = { key: string; tkey: string; icon: string; href: string }
+
+const NAV: NavItem[] = [
   { key: 'home',      tkey: 'dashboard',     icon: 'home.png',        href: '/dashboard' },
   { key: 'create',    tkey: 'createLottery', icon: 'plus.png',        href: '/create' },
   { key: 'invite',    tkey: 'invite',        icon: 'users.png',       href: '/creator/invites' },
@@ -17,7 +20,7 @@ const NAV = [
   { key: 'wallet',    tkey: 'wallet',        icon: 'wallet.png',      href: '/dashboard?tab=wallet' },
   { key: 'account',   tkey: 'account',       icon: 'user-circle.png', href: '/dashboard?tab=account' },
   { key: 'support',   tkey: 'support',       icon: 'support.png',     href: '/support' },
-] as const
+]
 
 export default function Sidebar() {
   const t = useTranslations('nav')
@@ -25,6 +28,19 @@ export default function Sidebar() {
   const router = useRouter()
   const [tab, setTab] = useState<string | null>(null)
   const [me, setMe] = useState<{ name: string; email: string; avatar: string | null } | null>(null)
+
+  // Games Phase 9. Present only when the API says this viewer has a playable game — so the entry
+  // appears the moment an admin opens the section, and never points at a dark one.
+  const games = useGamesNav()
+  const items: NavItem[] = games.playHref
+    ? [
+        // Between "Lotteries" and "Wallet": it is a place to go and do something, which is what the
+        // items above it are, and it is not a money screen, which is what the ones below are.
+        ...NAV.slice(0, 7),
+        { key: 'games', tkey: 'games', icon: 'dice.svg', href: games.playHref },
+        ...NAV.slice(7),
+      ]
+    : NAV
 
   useEffect(() => {
     setTab(new URLSearchParams(window.location.search).get('tab'))
@@ -52,7 +68,7 @@ export default function Sidebar() {
     return () => { alive = false }
   }, [])
 
-  const isActive = (item: (typeof NAV)[number]) => {
+  const isActive = (item: NavItem) => {
     if (item.href.startsWith('/dashboard')) {
       if (pathname !== '/dashboard') return false
       if (item.key === 'home') return !tab
@@ -74,7 +90,7 @@ export default function Sidebar() {
       </a>
 
       <nav className="db-nav">
-        {NAV.map(item => (
+        {items.map(item => (
           <a key={item.key} href={item.href} data-tour={item.key} className={`db-item ${isActive(item) ? 'active' : ''}`}>
             <img src={`/icons/${item.icon}`} alt="" className="db-ico" />
             <span className="db-label">{t(item.tkey)}</span>

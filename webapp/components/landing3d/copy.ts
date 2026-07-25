@@ -12,6 +12,8 @@ export interface Landing3DCopy {
     features: string
     stats: string
     browse: string
+    /** Games Phase 9. Rendered only when the API says the section is visible to this viewer. */
+    games: string
     signIn: string
     dashboard: string
     getStarted: string

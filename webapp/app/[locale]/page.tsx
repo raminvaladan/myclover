@@ -32,6 +32,7 @@ export default async function Home() {
       features: raw('nav.features'),
       stats: raw('nav.stats'),
       browse: raw('nav.browse'),
+      games: raw('nav.games'),
       signIn: raw('nav.signIn'),
       dashboard: raw('nav.dashboard'),
       getStarted: raw('nav.getStarted'),

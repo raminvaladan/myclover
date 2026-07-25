@@ -12,26 +12,29 @@ originally said Opus 4.8; Ramin moved it to 5 when it shipped).
 `README.md` → commit → push → **wait for Ramin's approval before the next phase**. Ramin tests
 himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
-> ## 📍 STATUS — 2026-07-25
+> ## 📍 STATUS — 2026-07-26
 >
-> **Phases 0–8 are done, deployed and green. ⏭️ Phase 9 (lobby & history polish, i18n ×22, tour,
-> launch) is next and unstarted.** Head `eb5bea6`; nothing uncommitted, nothing unpushed.
+> **All 10 phases (0–9) are built. Phase 9 is the last one.** A backgammon match can be played end to
+> end — free or for a TRX stake — with provably-fair dice, a public verifier, escrowed stakes, atomic
+> settlement, a fair-play layer that guarantees a match holding money can always reach an end, a full
+> admin control room at **`/admin/games`**, public marketing pages at **`/games`**, a real lobby with
+> directed and link challenges, per-player history with a replay viewer, and the whole surface in
+> **22 languages**.
 >
-> A backgammon match can be played end to end — free or for a TRX stake — with provably-fair dice, a
-> public verifier, escrowed stakes, atomic settlement, a fair-play layer that guarantees a match holding
-> money can always reach an end, a full admin control room at **`/admin/games`**, and public marketing
-> pages at **`/games`**. **A user still cannot see any of it: the section is dark.**
+> 🟢 **THE SECTION IS NO LONGER DARK.** Ramin opened it himself: `games_settings.enabled = true` **and**
+> `games.status = 'free_only'`. So today **every signed-in member can play free backgammon**, and the
+> public pages, sitemap, `llms.txt` and `/browse` link are all live. Live data: 1 finished match,
+> 3 recorded plies, 0 ledger rows, mainnet.
 >
-> Read **▶ START HERE** below before anything else, then the **📒 Ledger** for what is built and what
-> is left. Three things a fresh session should know immediately:
+> ⏭️ **What is left is not code:**
 >
-> 1. 🚨 **The section is ONE switch from public.** `games_settings.enabled` is already **`true`** —
->    Ramin turned it on himself from the new panel on 2026-07-25. **`games.status = 'hidden'` is the only
->    thing still holding it dark.** Flipping it lights the public pages, the sitemap and `llms.txt` too.
-> 2. ⚠️ **If you were asked to "do Phase 8": it is already built and deployed** (`49ed582`). What is
->    left of it is Ramin's, not code — flip the status, and run his own E2E after a deploy.
-> 3. **Ramin owes one step with no button**, and only for STAKED play: generating the `games_escrow`
->    wallet (Finance → Wallets). The panel already reports its absence.
+> 1. **Staking needs two admin actions** — generate the `games_escrow` wallet (Finance → Wallets; the
+>    one step with no button in the games panel) and set the game's status to *live* on `/admin/games`.
+>    Until both, every match is free and no coin moves.
+> 2. **Ramin's own E2E, on the deployed box** — by standing policy that happens after a deploy and only
+>    by him. Never per-phase.
+> 3. ⏸️ **IndexNow has still not been pinged.** Phase 8 deliberately held it back while the URLs 404'd.
+>    They now resolve, so this is worth doing — `IndexNowClient` takes a path list.
 
 ---
 
@@ -44,14 +47,13 @@ and one is "which kinds of visitor may see it".
 | # | Switch | Where it lives | Today | What it controls |
 |---|--------|----------------|-------|------------------|
 | 1 | **Section master** | `platform_settings.games_settings → enabled` | **`true`** 🟢 (Ramin, 2026-07-25 18:45 UTC) | Off ⇒ the whole Games section does not exist for anyone but an admin, whatever the other two say. |
-| 2 | **Per-game status** | `games.status` for `slug='backgammon'` | `hidden` 🔴 | `hidden` = invisible · `coming_soon` = visible teaser, not playable · `free_only` = playable, stake 0 · `live` = free **and** staked. |
+| 2 | **Per-game status** | `games.status` for `slug='backgammon'` | **`free_only`** 🟢 (Ramin, by 2026-07-26) | `hidden` = invisible · `coming_soon` = visible teaser, not playable · `free_only` = playable, stake 0 · `live` = free **and** staked. |
 | 3 | **Per-group visibility** | `games.hidden_for_groups` | `[]` 🟢 | A jsonb array of `guest` / `authenticated` / `creator`. Anyone in a listed group does not see the game at all. Empty = everyone. **Already correct.** |
 
-**Right now (1 of 3 closed):** switch 1 is OPEN — the master switch was turned on from `/admin/games`
-on 2026-07-25 — so **`games.status` is the only thing still holding the section dark**. The API answers
-every non-admin with an empty `games` list because the row is `hidden`, `GameMatchService.LoadPlayableGameAsync`
-refuses to start a match for anyone who is not an admin, and the public pages 404. Flip switch 2 and the
-section is live; there is nothing else in the way.
+**Right now (0 of 3 closed): the section is OPEN for free play.** All three switches are green, so any
+signed-in member can play at `/play/backgammon`, guests see the public pages, and the sitemap,
+`llms.txt` and `/browse` all list it. The one thing still closed is **staking**, and it is closed by
+`status = 'free_only'` rather than by anything hidden — see *Turning STAKING on* below.
 
 ### To open it for free play by everyone
 
@@ -98,25 +100,24 @@ respect.
 landing become reachable, enter the sitemap and `llms.txt`, and `/browse` grows a Games link — all
 within about 30 seconds, because each of those reads the registry with no credentials and caches it
 briefly. Turning it back off removes all of them again on the same clock.
-**What still will NOT exist:** a navigation entry on the app's own landing page (Phase 9 — its nav copy
-is i18n and needs all 22 locales), and translation of the games pages themselves, which are English-only
-until Phase 9. The authed way in remains the `/play/backgammon` URL.
+**Since Phase 9 there is also** a Games entry in the app's own sidebar and mobile menu, a link in the
+landing header, a callout on `/how-it-works` and `/faq`, and the whole surface in 22 languages. Each of
+those asks the API whether the section is visible rather than knowing the rule, so closing the section
+removes all of them too.
 
-## ▶ START HERE — handoff as of 2026-07-25 (end of Phase 8)
+## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 9 — the last phase)
 
 ### The four lines a fresh session needs before anything else
 
-1. **Phases 0–8 are built, committed, pushed and deployed to production.** Head is `eb5bea6`; the two
-   Phase 8 commits are `49ed582` (code) and `eb5bea6` (docs). Nothing is uncommitted and nothing is
-   unpushed.
-2. **⏭️ Phase 9 is next and has not been started** — lobby & match history, i18n across 22 locales,
-   the tour step, and the launch checklist. Its starting brief is at the bottom of this file.
-3. ⚠️ **If you have been asked to "do Phase 8", read `Phase 8 → ✅ Shipped` first.** It is done and
-   live. What is left of it is not code: it is Ramin turning `games.status` on, and Ramin's own E2E —
-   which by standing policy happens only after a deploy and only by him.
-4. 🚨 **The section is one switch away from public.** `games_settings.enabled` is already **`true`**
-   (Ramin turned it on himself from the new panel). `games.status = 'hidden'` is the **only** thing
-   still holding it dark. Flipping it lights the public pages, the sitemap and `llms.txt` within ~30s.
+1. **All ten phases (0–9) are built, committed, pushed and deployed to production.** Nothing is
+   uncommitted and nothing is unpushed.
+2. 🟢 **The section is OPEN for free play** — Ramin set `games_settings.enabled = true` and
+   `games.status = 'free_only'` himself. Any signed-in member can play; guests see `/games`.
+3. ⏭️ **What is left is not code.** Staking needs two admin actions (generate the `games_escrow`
+   wallet, then set the status to *live*); Ramin's own E2E happens on the box after a deploy and only
+   by him; and IndexNow should now be pinged, which Phase 8 deliberately held back while the URLs 404'd.
+4. ⚠️ **If you have been asked to "do Phase 8 or 9": both are done and live.** Read the `✅ Shipped`
+   section of the phase in question before writing anything.
 
 ### The live state, read from production 2026-07-25 (not recalled)
 
@@ -1531,7 +1532,76 @@ untouched. Rollback `/home/clover/deploy-backup-20260725-194326`.
 
 **Deliverable:** backgammon fully live (free + staked) behind admin flags; Chess initiative unblocked.
 
-### ▶ Starting brief (written at the end of Phase 8, for whoever picks this up)
+### ✅ Shipped 2026-07-26 — a lobby that knows who a challenge is for, a record worth keeping, and 22 languages
+
+**One migration, four new API reads/writes, three new screens, and 3,507 translated strings.** The
+brief said this phase owed surfaces and copy rather than logic, and that was right with one exception:
+"play my friend", "here is a link" and "rematch" are all the same missing idea — *a challenge that is
+not for whoever arrives first* — and that idea had to become a column.
+
+| Piece | Where |
+|---|---|
+| `visibility` + `invited_player` on `game_matches` | migration `20260727100000` |
+| Post a private / directed challenge · take one by id | `GameMatchService.ChallengeAsync` / `JoinAsync` |
+| The authenticated lobby, own history, own tally | `ListChallengesJsonAsync` / `ListHistoryJsonAsync` / `GetStatsJsonAsync` |
+| Lobby, share link, rematch, `?c=` auto-join | `app/(dashboard)/play/backgammon/PlayBackgammonClient.tsx` |
+| History + stats · replay viewer | `…/play/backgammon/history/` + `…/history/[id]/` |
+| Games nav entry (desktop + mobile) and the tour step | `Sidebar` · `MobileNav` · `DashboardTour` · `lib/games/useGamesNav.ts` |
+| Landing header link · `/how-it-works` + `/faq` callout | `Landing3D` · `components/games/GamesCallout.tsx` |
+| 167 keys × 22 locales | `messages/*.json` + `scripts/i18n-merge.mjs` |
+
+- 🎯 **A shared link had to be more than an unlisted id.** The cheap version — "share the match id, let
+  anyone join by id" — fails specifically: you send the link to a friend and a stranger's quick-match
+  takes the challenge thirty seconds before they open it, at your friend's stake. So the claim path has
+  to be able to ASK whether a challenge is available *to the person asking*, which means the answer is
+  stored. `visibility` is that answer: `public` (listed, claimable by quick-match), `link` (only someone
+  holding the id), `direct` (only `invited_player`). Quick-match now filters on `= 'public'`, and that
+  one predicate is the whole guarantee.
+- 🎯 **What the lobby reveals is a decision, and it is written down.** It names the challenger by
+  username / display name / avatar — all three are already public at `/u/[username]`, and naming them is
+  what makes "challenge @someone" and "rematch" mean anything. It does NOT carry the challenger's user
+  id (a uuid on no other public surface), any balance, or anybody else's private challenge. A logged-out
+  visitor still gets only the anonymized counts from Phase 8, which name nobody.
+- 🎯 **The replay viewer runs the VERIFIER.** It is a different question from `/verify/game/[id]` ("what
+  happened?" vs "was this fair?") and therefore a different page — but writing a second, lighter replay
+  would have been a second implementation of the rules, one that could disagree with the board the
+  players actually saw. It reuses `verifyMatch`, so a position that cannot be reproduced stops the
+  replay and says so rather than drawing a game nobody played.
+- 🎯 **The nav entry asks instead of knowing.** `useGamesNav` calls `GET /api/v1/games` with whatever
+  identity the browser has and shows the entry if a playable game comes back — the same
+  inherited-visibility posture as Phase 8's public pages. So an admin sees it while the section is dark,
+  closing the section removes it with nothing to deploy, and an unreachable API means no entry rather
+  than a menu item that 404s. It exposes `visible` (governs the marketing link into `/games`, where a
+  `coming_soon` teaser is a fine destination) separately from `playHref` (governs the app menu, which
+  must not seat anyone at a game that will refuse to deal).
+- 🩸 **A conditional nav item is a trap for a fixed-length tour.** `MENU_DESKTOP` was a static list and
+  the spotlight's layout pass already handled a missing anchor by hiding the coach — which in practice
+  means the blocking overlay with no coach and no way forward but Escape. Fixed by filtering the list
+  against the DOM when the tour starts. That was a latent bug for every conditional entry, not just Games.
+- 🩸 **`setState` inside the autoplay effect was a real defect, not a lint opinion.** The replay stored
+  "the game is over" in two places (`playing` and `step >= last`) that could disagree. Deriving `atEnd`
+  removed the cascading render AND the second source of truth — and made room for the better behaviour,
+  where pressing play at the end watches it again instead of being a disabled button.
+- 🔬 **The migration and all three new reads were replayed against the LIVE box schema inside one
+  `BEGIN … ROLLBACK`**, with controls that make the passes mean something: both negative constraint
+  probes (a `direct` challenge with no invitee, a self-invite) were refused, a valid directed challenge
+  was accepted, a bogus column was rejected, and the "new columns are not granted to anon/authenticated"
+  check was paired with a control proving the same query DOES find `stake_sun` granted to
+  `authenticated`. An assertion with no control is a sentence, not evidence.
+- 🎯 **The new columns are deliberately NOT granted to browser roles**, and the RLS lobby policy was
+  tightened in the same migration (`visibility = 'public' OR invited_player = auth.uid()`) — Phase 0's
+  version predated private challenges and would have shown one to any browser querying PostgREST
+  directly. Three statements of a rule have to change together or not at all.
+- 🩸 **A 404 has to be reachable before the status check.** `JoinAsync` calls `RequireMayClaim` BEFORE
+  testing whether the challenge is still open: otherwise a stranger holding a direct challenge's id gets
+  "no longer open", which confirms the id names a real match — the one thing the 404 is there not to say.
+- 🔧 **`scripts/i18n-merge.mjs` is new and general.** Every phase so far hand-edited 22 JSON files;
+  this deep-merges per-locale fragments, refuses to touch `en.json` (the source of truth `i18n-check`
+  compares against), and keeps existing values unless `--overwrite`. 3,507 keys added, 0 replaced.
+- ⚠️ The 20 non-en/fa locales are **AI-translated** and still owe a native review, exactly as the rest
+  of the app's copy does.
+
+### ▶ Starting brief (written at the end of Phase 8, for whoever picks this up) — SPENT
 
 **Everything Phase 9 needs already exists as data or as an endpoint.** Like Phase 7, this phase owes
 surfaces and copy, not logic — with one genuine exception (the i18n pass), which is mechanical but

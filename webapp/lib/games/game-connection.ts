@@ -34,8 +34,16 @@ export interface MatchSnapshot {
   gameSlug: string
   status: 'open_challenge' | 'matched' | 'in_progress' | 'finished' | 'cancelled' | 'staking' | 'adjudicating' | 'voided'
   stakeSun: number
+  /**
+   * Who an open challenge is FOR (Games Phase 9). `public` = anyone may take it, `link` = only someone
+   * holding the match id, `direct` = only `invited`. Meaningless once the match is claimed, and the
+   * three are not derivable from `status`, which says `open_challenge` for all of them.
+   */
+  visibility: 'public' | 'link' | 'direct'
   playerA: MatchPlayer | null
   playerB: MatchPlayer | null
+  /** The player a `direct` challenge names, so a waiting table can say who it is waiting for. */
+  invited: MatchPlayer | null
   /** The position in the engine's canonical form — parsed with the same parser the verifier uses. */
   board: string
   turn: 'a' | 'b' | null
@@ -209,6 +217,117 @@ export const matchApi = {
    * open staking one day.
    */
   game: (slug: string) => get<GameRegistryEntry>(`/api/v1/games/${encodeURIComponent(slug)}`),
+
+  /* ── Games Phase 9: challenges with a name on them, and the record of what was played ── */
+
+  /**
+   * The challenges this player may act on: public ones from other people, ones addressed to them, and
+   * their own. Deliberately NOT the same thing as the public landing page's lobby, which is counts only
+   * and names nobody — this one is authenticated and names the challenger, because "play @someone" and
+   * "rematch" cannot mean anything otherwise.
+   */
+  challenges: (slug: string) =>
+    get<LobbyView>(`/api/v1/games/matches/lobby?slug=${encodeURIComponent(slug)}`),
+
+  /**
+   * Post a challenge that is not for whoever arrives first. `link` hands back a match whose id is the
+   * invitation; `direct` names one player. Unlike `quick`, this refuses when the player is already at a
+   * table rather than resuming — asking to challenge someone and being handed an unrelated game in
+   * progress is not an answer to the question.
+   */
+  challenge: (
+    slug: string,
+    stakeSun: number,
+    visibility: 'link' | 'direct',
+    invitedUsername?: string,
+    clientSeed?: string,
+  ) =>
+    post<MatchSnapshot>('/api/v1/games/matches/challenge', {
+      slug,
+      stakeSun,
+      visibility,
+      invitedUsername: invitedUsername || null,
+      clientSeed: clientSeed || null,
+    }),
+
+  /** Take one named challenge — the lobby's join button, a shared link, an accepted rematch. */
+  join: (matchId: string, clientSeed?: string) =>
+    post<MatchSnapshot>(`/api/v1/games/matches/${matchId}/join`, { clientSeed: clientSeed || null }),
+
+  history: (slug: string, limit = 20, offset = 0) =>
+    get<HistoryView>(
+      `/api/v1/games/matches/history?slug=${encodeURIComponent(slug)}&limit=${limit}&offset=${offset}`,
+    ),
+
+  stats: (slug: string) =>
+    get<PlayerStats>(`/api/v1/games/matches/stats?slug=${encodeURIComponent(slug)}`),
+}
+
+/* ───────────────────────── Phase 9 payloads ───────────────────────── */
+
+/**
+ * One waiting challenge, as the authenticated lobby reports it.
+ *
+ * The challenger is named by username / display name / avatar — all three are already public at
+ * `/u/[username]`. What is absent is their user id, which appears on no other public surface. See
+ * `GameMatchService.ListChallengesJsonAsync` for the full argument about what a lobby may reveal.
+ */
+export interface LobbyChallenge {
+  matchId: string
+  stakeSun: number
+  visibility: 'public' | 'link' | 'direct'
+  /** This is my own challenge — the page shows a share link and a withdraw button instead of "join". */
+  mine: boolean
+  /** Somebody named me in it. */
+  forMe: boolean
+  createdAt: string
+  challenger: { username: string | null; displayName: string | null; avatarUrl: string | null }
+}
+
+export interface LobbyView {
+  slug: string
+  challenges: LobbyChallenge[]
+}
+
+/** One row of a player's own history. `netSun` is what the match did to their balance. */
+export interface HistoryMatch {
+  matchId: string
+  status: MatchSnapshot['status']
+  resultKind: string | null
+  stakeSun: number
+  payoutSun: number
+  rakeSun: number
+  plyCount: number
+  network: string | null
+  startedAt: string | null
+  finishedAt: string | null
+  createdAt: string
+  /** null = no result stands (voided, cancelled, being adjudicated) — not the same as a loss. */
+  won: boolean | null
+  netSun: number
+  /** The public verify page will serve this match. Mirrors the API's own gate, not a guess. */
+  verifiable: boolean
+  opponent: { username: string | null; displayName: string | null; avatarUrl: string | null } | null
+}
+
+export interface HistoryView {
+  slug: string
+  total: number
+  matches: HistoryMatch[]
+}
+
+/** Derived on every read, never stored — see `GameMatchService.GetStatsJsonAsync`. */
+export interface PlayerStats {
+  slug: string
+  played: number
+  won: number
+  lost: number
+  voided: number
+  stakedPlayed: number
+  stakedWon: number
+  wageredSun: number
+  netSun: number
+  lastPlayedAt: string | null
 }
 
 /** The subset of the registry payload the table needs. Full shape: `lib/games/registry.ts`. */

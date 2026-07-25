@@ -22,9 +22,22 @@ public sealed record MatchSnapshot
     public required string Status { get; init; }
     public required long StakeSun { get; init; }
 
+    /// <summary>
+    /// Who this challenge is for, while it is still open: public | link | direct. Games Phase 9.
+    ///
+    /// <para>The client needs it to know which of three quite different things to draw at a waiting
+    /// table — "anyone can take this", "copy this link", or "waiting for @someone" — and those are not
+    /// derivable from <see cref="Status"/>, which says <c>open_challenge</c> for all three. Carries no
+    /// secret: the caller is a player in the match, so they already know who they invited.</para>
+    /// </summary>
+    public string Visibility { get; init; } = "public";
+
     public MatchPlayer? PlayerA { get; init; }
     /// <summary>Null while the challenge is still open — that IS the "waiting for an opponent" state.</summary>
     public MatchPlayer? PlayerB { get; init; }
+
+    /// <summary>The player a `direct` challenge names, so the table can say who it is waiting for.</summary>
+    public MatchPlayer? Invited { get; init; }
 
     /// <summary>
     /// The position as it stands, mid-turn moves included, in the engine's canonical form. The client

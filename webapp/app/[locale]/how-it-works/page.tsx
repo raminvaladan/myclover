@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import ContentPage from '@/components/content/ContentPage'
+import GamesCallout from '@/components/games/GamesCallout'
 import JsonLd from '@/components/seo/JsonLd'
 import { howItWorksJsonLd } from '@/lib/seo/jsonld'
 import { localizedAlternates } from '@/lib/seo/hreflang'
@@ -205,6 +206,8 @@ export default function HowItWorksPage() {
             {s.body}
           </section>
         ))}
+        {/* Games Phase 9 — a client component, so this page's body still awaits nothing. */}
+        <GamesCallout />
       </ContentPage>
     </>
   )

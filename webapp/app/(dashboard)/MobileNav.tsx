@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import { useGamesNav } from '@/lib/games/useGamesNav'
 import Avatar from '@/components/ui/Avatar'
 
 type Item = { key: string; tkey: string; icon: string; href: string }
@@ -40,6 +41,14 @@ export default function MobileNav() {
   const [tab, setTab] = useState<string | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
   const [me, setMe] = useState<{ name: string; email: string; avatar: string | null } | null>(null)
+
+  // Games Phase 9. The five bottom-bar slots are all spoken for, so Games lives in the "More" sheet —
+  // and only when the API says this viewer actually has a playable game. First in the sheet: it is the
+  // newest thing here and the only one that is not a lottery screen.
+  const games = useGamesNav()
+  const more: Item[] = games.playHref
+    ? [{ key: 'games', tkey: 'games', icon: 'dice.svg', href: games.playHref }, ...MORE]
+    : MORE
 
   useEffect(() => {
     setTab(new URLSearchParams(window.location.search).get('tab'))
@@ -84,7 +93,7 @@ export default function MobileNav() {
   }
   const active = (it: Item) =>
     it.href.startsWith('/dashboard') ? isTab(it.key) : isRoute(it.href)
-  const moreActive = MORE.some(active)
+  const moreActive = more.some(active)
   const createActive = pathname === '/create' || (onDash && tab === 'create')
 
   const logout = async () => {
@@ -106,7 +115,7 @@ export default function MobileNav() {
           </div>
         </a>
         <div className="db-sheet-grid">
-          {MORE.map(it => (
+          {more.map(it => (
             <a key={it.key} href={it.href}
                className={`db-sheet-item ${active(it) ? 'active' : ''}`}
                onClick={() => setMoreOpen(false)}>

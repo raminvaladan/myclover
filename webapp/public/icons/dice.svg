@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Games">
+  <!--
+    MY CLOVER — the Games nav icon (Phase 9).
+
+    An SVG rather than a PNG like its neighbours, because it is drawn from flat shapes that a raster
+    would only make heavier and blurrier at 20px. Colours are explicit, not `currentColor`: the sidebar
+    renders every icon inside an <img>, which cannot inherit the page's text colour — so the palette is
+    the brand's own (clover green, gold) and reads on both themes for the same reason the other icons do.
+  -->
+  <g transform="rotate(-12 32 32)">
+    <rect x="6" y="16" width="34" height="34" rx="8" fill="#F6F4ED" stroke="#1C3F2A" stroke-width="2.5"/>
+    <circle cx="16" cy="26" r="3.2" fill="#1C3F2A"/>
+    <circle cx="30" cy="26" r="3.2" fill="#1C3F2A"/>
+    <circle cx="23" cy="33" r="3.2" fill="#2E6B50"/>
+    <circle cx="16" cy="40" r="3.2" fill="#1C3F2A"/>
+    <circle cx="30" cy="40" r="3.2" fill="#1C3F2A"/>
+  </g>
+  <g transform="rotate(14 44 26)">
+    <rect x="30" y="10" width="26" height="26" rx="6.5" fill="#C79226" stroke="#8C6417" stroke-width="2.5"/>
+    <circle cx="38" cy="18" r="2.6" fill="#F6F4ED"/>
+    <circle cx="48" cy="28" r="2.6" fill="#F6F4ED"/>
+    <circle cx="43" cy="23" r="2.6" fill="#F6F4ED"/>
+  </g>
+</svg>

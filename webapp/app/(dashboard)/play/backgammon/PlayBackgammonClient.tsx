@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * MY CLOVER — the live backgammon table (Games Phase 3).
+ * MY CLOVER — the live backgammon table (Games Phase 3; lobby, rematch and history added in Phase 9).
  *
  * The first place a human plays a real game. It owns three things and nothing else: the socket, what
  * the player has picked up, and how to draw a clock that ticks between messages.
@@ -15,13 +15,22 @@
  *
  * The board itself stays a pure presenter (Phase 2). It takes a position and some callbacks; it holds
  * no game. Everything below is the layer that turns a socket into those props.
+ *
+ * ── Phase 9: the lobby, and why the copy moved ───────────────────────────────────────────────────
+ * Every string here now comes from the `games` namespace in all 22 locales. Phases 2–8 shipped inline
+ * English by explicit agreement, on the grounds that copy was still moving; it stopped moving here, so
+ * this is where that debt is paid. Nothing about the game changed with it — a translated hint is still
+ * the same hint.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import BackgammonBoard from '@/components/games/backgammon/BackgammonBoard'
 import { useTableSound } from '@/components/games/backgammon/useTableSound'
+import Avatar from '@/components/ui/Avatar'
 import {
   BAR_POINT,
   OFF_POINT,
@@ -35,9 +44,11 @@ import {
   matchApi,
   type ConnectionPhase,
   type GameRegistryEntry,
+  type LobbyChallenge,
   type MatchMove,
   type MatchPlayer,
   type MatchSnapshot,
+  type PlayerStats,
 } from '@/lib/games/game-connection'
 import { stakeLadder, stakeTerms } from '@/lib/games/registry'
 import './play.css'
@@ -51,6 +62,9 @@ const trx = (sun: number) => (sun / 1e6).toLocaleString(undefined, { maximumFrac
 const OPENING = 'pts=1:-2,6:5,8:3,12:-5,13:5,17:-3,19:-5,24:2|barA=0|barB=0|offA=0|offB=0'
 
 export default function PlayBackgammonClient() {
+  const t = useTranslations('games')
+  const params = useSearchParams()
+
   const [snapshot, setSnapshot] = useState<MatchSnapshot | null>(null)
   const [phase, setPhase] = useState<ConnectionPhase>('closed')
   const [error, setError] = useState('')
@@ -98,6 +112,14 @@ export default function PlayBackgammonClient() {
     void conn.start()
   }, [])
 
+  /** One place a match becomes THE match, so no caller can attach a socket and forget the clock. */
+  const enter = useCallback((found: MatchSnapshot) => {
+    receivedAt.current = Date.now()
+    setElapsed(0)
+    setSnapshot(found)
+    attach(found.matchId)
+  }, [attach])
+
   // My user id, for working out which seat I am in. Cheap and local — Supabase reads it from the
   // session already in memory.
   useEffect(() => {
@@ -118,21 +140,38 @@ export default function PlayBackgammonClient() {
     return () => { cancelled = true }
   }, [])
 
-  // Resume whatever this player is already in. Runs once; the socket owns everything after that.
+  /**
+   * Resume whatever this player is already in — or take the challenge in `?c=`, which is what a shared
+   * link is (Phase 9).
+   *
+   * Resume wins when both are possible, and that ordering is deliberate: a player sitting at a live
+   * table who clicks a friend's link has a clock running, and dropping them into a second match would
+   * forfeit the first. The server refuses it anyway ("you are already at a table"); doing it in this
+   * order means they see their own game instead of an error about it.
+   */
   useEffect(() => {
     let cancelled = false
-    matchApi
-      .active(SLUG)
-      .then((found) => {
-        if (cancelled || !found) return
-        receivedAt.current = Date.now()
-        setElapsed(0)
-        setSnapshot(found)
-        attach(found.matchId)
-      })
-      .catch((e: Error) => { if (!cancelled) setError(e.message) })
+    const invite = params.get('c')
+
+    ;(async () => {
+      try {
+        const active = await matchApi.active(SLUG)
+        if (cancelled) return
+        if (active) { enter(active); return }
+        if (!invite) return
+
+        const joined = await matchApi.join(invite)
+        if (!cancelled && joined) enter(joined)
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : t('errors.generic'))
+      }
+    })()
+
     return () => { cancelled = true }
-  }, [attach])
+    // `t` is stable for a locale and `params` for a URL; this must not re-run on every render, or a
+    // shared link would be re-joined in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enter])
 
   useEffect(() => () => { void connection.current?.stop() }, [])
 
@@ -233,22 +272,35 @@ export default function PlayBackgammonClient() {
     if (myTurn && origins.has(BAR_POINT)) setSelected(BAR_POINT)
   }
 
-  const findGame = useCallback(async (stakeSun: number, clientSeed?: string) => {
+  /** Every way into a match funnels through here so one error path serves all of them. */
+  const start = useCallback(async (make: () => Promise<MatchSnapshot | null>) => {
     setBusy(true)
     setError('')
     try {
-      const found = await matchApi.quick(SLUG, stakeSun, clientSeed)
-      if (!found) return
-      receivedAt.current = Date.now()
-      setElapsed(0)
-      setSnapshot(found)
-      attach(found.matchId)
+      const found = await make()
+      if (found) enter(found)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not find a game.')
+      setError(e instanceof Error ? e.message : t('errors.noGame'))
     } finally {
       setBusy(false)
     }
-  }, [attach])
+  }, [enter, t])
+
+  const findGame = useCallback(
+    (stakeSun: number, clientSeed?: string) => start(() => matchApi.quick(SLUG, stakeSun, clientSeed)),
+    [start],
+  )
+
+  const openChallenge = useCallback(
+    (stakeSun: number, visibility: 'link' | 'direct', username?: string, clientSeed?: string) =>
+      start(() => matchApi.challenge(SLUG, stakeSun, visibility, username, clientSeed)),
+    [start],
+  )
+
+  const joinChallenge = useCallback(
+    (matchId: string) => start(() => matchApi.join(matchId)),
+    [start],
+  )
 
   const leave = useCallback(async () => {
     const id = snapshot?.matchId
@@ -262,12 +314,36 @@ export default function PlayBackgammonClient() {
     setPhase('closed')
   }, [snapshot])
 
+  /**
+   * Rematch: challenge the same person again, at the same stake, DIRECTLY.
+   *
+   * Directed rather than a fresh public challenge on purpose — "rematch" names an opponent, and a public
+   * challenge would be taken by whoever pressed play first, which is not what either player just asked
+   * for. The opponent finds it waiting at the top of their lobby.
+   */
+  const rematch = useCallback(async () => {
+    if (!snapshot) return
+    const them = viewer === 'a' ? snapshot.playerB : snapshot.playerA
+    if (!them?.username) return
+    await connection.current?.stop()
+    connection.current = null
+    setSnapshot(null)
+    await openChallenge(snapshot.stakeSun, 'direct', them.username)
+  }, [snapshot, viewer, openChallenge])
+
   /* ── render ───────────────────────────────────────────────────────────────── */
 
   if (!snapshot) {
     return (
       <div className="pl-shell">
-        <Lobby onFind={findGame} busy={busy} error={error} game={game} />
+        <Lobby
+          onFind={findGame}
+          onChallenge={openChallenge}
+          onJoin={joinChallenge}
+          busy={busy}
+          error={error}
+          game={game}
+        />
       </div>
     )
   }
@@ -276,27 +352,34 @@ export default function PlayBackgammonClient() {
   const me = viewer === 'a' ? snapshot.playerA : snapshot.playerB
   const them = viewer === 'a' ? snapshot.playerB : snapshot.playerA
   const waiting = snapshot.status === 'open_challenge'
+  const ended = snapshot.over || snapshot.status === 'finished'
 
   return (
     <div className="pl-shell">
       <header className="pl-head">
         <div>
-          <h1 className="pl-title">Backgammon</h1>
+          <h1 className="pl-title">{t('backgammon')}</h1>
           <p className="pl-sub">
-            {snapshot.stake ? `${trx(snapshot.stake.stakeSun)} TRX each` : 'Free play'}
-            {' · server-authoritative clocks · '}
-            {snapshot.status.replace('_', ' ')}
+            {snapshot.stake ? t('table.eachStake', { amount: trx(snapshot.stake.stakeSun) }) : t('table.freePlay')}
+            {' · '}{t('table.serverClocks')}{' · '}
+            {t(`status.${snapshot.status}`)}
           </p>
         </div>
         <div className="pl-head-actions">
-          <button className="pl-ghost" onClick={() => sound.setEnabled(!sound.enabled)}>
+          <button
+            className="pl-ghost"
+            onClick={() => sound.setEnabled(!sound.enabled)}
+            aria-label={sound.enabled ? t('table.soundOff') : t('table.soundOn')}
+          >
             {sound.enabled ? '🔊' : '🔇'}
           </button>
-          <Link className="pl-ghost" href="/dashboard">Exit</Link>
+          <Link className="pl-ghost" href="/dashboard">{t('table.exit')}</Link>
         </div>
       </header>
 
       <Banner phase={phase} snapshot={snapshot} viewer={viewer} error={error} />
+
+      {waiting && <WaitingFor snapshot={snapshot} />}
 
       <div className="pl-table">
         <div className="pl-board-col">
@@ -338,34 +421,96 @@ export default function PlayBackgammonClient() {
           <div className="pl-actions">
             {snapshot.canRoll && myTurn && (
               <button className="pl-primary" onClick={() => connection.current?.roll()}>
-                🎲 Roll
+                🎲 {t('table.roll')}
               </button>
             )}
             {myTurn && snapshot.played.length > 0 && (
               <button className="pl-ghost" onClick={() => connection.current?.undo()}>
-                ↶ Take back
+                ↶ {t('table.takeBack')}
               </button>
             )}
             {snapshot.status === 'in_progress' && !snapshot.over && (
               <button className="pl-danger" onClick={() => connection.current?.resign()}>
-                Resign
+                {t('table.resign')}
               </button>
             )}
-            {(waiting || snapshot.over || snapshot.status === 'finished') && (
+            {ended && them?.username && (
+              <button className="pl-primary" onClick={rematch} disabled={busy}>
+                ↻ {t('table.rematch')}
+              </button>
+            )}
+            {(waiting || ended) && (
               <button className="pl-ghost" onClick={leave}>
-                {waiting ? 'Cancel' : 'Leave table'}
+                {waiting ? t('table.cancel') : t('table.leave')}
               </button>
             )}
           </div>
 
           <div className="pl-hint">
-            {hintFor(snapshot, myTurn, picked, canBearOff)}
+            {t(hintKeyFor(snapshot, myTurn, picked, canBearOff))}
           </div>
 
           <Pot snapshot={snapshot} viewer={viewer} />
           <Fairness snapshot={snapshot} />
+
+          <Link className="pl-linkish pl-side-link" href="/play/backgammon/history">
+            {t('history.link')}
+          </Link>
         </aside>
       </div>
+    </div>
+  )
+}
+
+/**
+ * What a still-open challenge is waiting FOR (Games Phase 9).
+ *
+ * Three genuinely different states hide behind one `open_challenge` status, and a player who posted a
+ * share link needs the link, not a spinner. `visibility` is what tells them apart.
+ */
+function WaitingFor({ snapshot }: { snapshot: MatchSnapshot }) {
+  const t = useTranslations('games')
+  const [copied, setCopied] = useState(false)
+
+  if (snapshot.visibility === 'direct') {
+    const who = snapshot.invited?.displayName || snapshot.invited?.username
+    return (
+      <div className="pl-waiting">
+        <p className="pl-waiting-head">⏳ {t('waiting.direct', { name: who ?? '' })}</p>
+        <p className="pl-waiting-note">{t('waiting.directNote')}</p>
+      </div>
+    )
+  }
+
+  if (snapshot.visibility !== 'link') return null
+
+  // Built in the browser rather than sent by the API: the origin a player should share is the one they
+  // are looking at, and an API that guessed it would be wrong behind any proxy or alternate domain.
+  const url = typeof window === 'undefined'
+    ? ''
+    : `${window.location.origin}/play/backgammon?c=${snapshot.matchId}`
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard permission refused, or an insecure origin. The input below is selectable, so there
+      // is still a way to copy it — silently doing nothing is fine here.
+    }
+  }
+
+  return (
+    <div className="pl-waiting">
+      <p className="pl-waiting-head">🔗 {t('waiting.link')}</p>
+      <div className="pl-share">
+        <input className="pl-share-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+        <button className="pl-primary pl-share-copy" onClick={copy}>
+          {copied ? t('waiting.copied') : t('waiting.copy')}
+        </button>
+      </div>
+      <p className="pl-waiting-note">{t('waiting.linkNote')}</p>
     </div>
   )
 }
@@ -379,32 +524,29 @@ export default function PlayBackgammonClient() {
  * player could compute every roll still to come.
  */
 function Fairness({ snapshot }: { snapshot: MatchSnapshot }) {
+  const t = useTranslations('games')
   const f = snapshot.fairness
   if (!f?.commit) return null
   const done = snapshot.over || snapshot.status === 'finished'
 
   return (
     <div className="pl-fair">
-      <p className="pl-fair-head">🔒 Provably fair</p>
+      <p className="pl-fair-head">🔒 {t('fair.head')}</p>
       <p className="pl-fair-line">
-        Dice commitment
+        {t('fair.commitment')}
         <code className="pl-fair-code">{f.commit.slice(0, 10)}…{f.commit.slice(-6)}</code>
       </p>
       {f.beaconBlockHash ? (
         <p className="pl-fair-line">
-          Anchored to {f.beaconNetwork ?? 'TRON'} block <strong>{f.beaconBlockNumber}</strong>
+          {t('fair.anchored', { network: f.beaconNetwork ?? 'TRON', block: f.beaconBlockNumber ?? 0 })}
         </p>
       ) : (
-        <p className="pl-fair-line">No chain anchor — the beacon was unreachable when this match started.</p>
+        <p className="pl-fair-line">{t('fair.noAnchor')}</p>
       )}
-      <p className="pl-fair-note">
-        {done
-          ? 'The seed is now published. Recompute every roll yourself:'
-          : 'The seed stays sealed until the match ends — then every roll can be recomputed from it.'}
-      </p>
+      <p className="pl-fair-note">{done ? t('fair.sealedDone') : t('fair.sealed')}</p>
       {done && (
         <Link className="pl-fair-link" href={`/verify/game/${snapshot.matchId}`} target="_blank" rel="noopener">
-          Verify this match ↗
+          {t('fair.verify')} ↗
         </Link>
       )}
     </div>
@@ -424,6 +566,7 @@ function Fairness({ snapshot }: { snapshot: MatchSnapshot }) {
  * entitled to see the house's cut as a number before they play, not to reverse-engineer it afterwards.
  */
 function Pot({ snapshot, viewer }: { snapshot: MatchSnapshot; viewer: Side }) {
+  const t = useTranslations('games')
   const s = snapshot.stake
   if (!s) return null
 
@@ -431,55 +574,65 @@ function Pot({ snapshot, viewer }: { snapshot: MatchSnapshot; viewer: Side }) {
   const won = done && snapshot.winner === viewer
   const voided = snapshot.status === 'voided'
 
+  const state = voided
+    ? 'voided'
+    : !done
+      ? (s.held ? 'held' : 'noStake')
+      : s.paid
+        ? (won ? 'paidWon' : 'paidLost')
+        : s.settled
+          ? (won ? 'settledWon' : 'settledLost')
+          : 'settling'
+
   return (
     <div className="pl-pot">
-      <p className="pl-pot-head">💰 The pot</p>
+      <p className="pl-pot-head">💰 {t('pot.head')}</p>
       <dl className="pl-pot-rows">
-        <div><dt>Your stake</dt><dd>{trx(s.stakeSun)} TRX</dd></div>
-        <div><dt>Pot</dt><dd>{trx(s.potSun)} TRX</dd></div>
-        <div><dt>Rake ({(s.rakeBps / 100).toFixed(2)}%)</dt><dd>−{trx(s.rakeSun)} TRX</dd></div>
-        <div className="pl-pot-win"><dt>Winner takes</dt><dd>{trx(s.payoutSun)} TRX</dd></div>
+        <div><dt>{t('pot.yourStake')}</dt><dd>{trx(s.stakeSun)} TRX</dd></div>
+        <div><dt>{t('pot.pot')}</dt><dd>{trx(s.potSun)} TRX</dd></div>
+        <div>
+          <dt>{t('pot.rake', { percent: (s.rakeBps / 100).toFixed(2) })}</dt>
+          <dd>−{trx(s.rakeSun)} TRX</dd>
+        </div>
+        <div className="pl-pot-win"><dt>{t('pot.winnerTakes')}</dt><dd>{trx(s.payoutSun)} TRX</dd></div>
       </dl>
 
-      <p className="pl-pot-state">
-        {voided
-          ? 'This match was voided — both stakes were returned. No coin ever left your wallet.'
-          : !done
-            ? s.held
-              ? 'Both stakes are held. Nothing has moved: the coin stays in your own wallet until the game ends.'
-              : 'This match is not holding a stake.'
-            : s.paid
-              ? won ? 'Paid. The winnings are in your wallet.' : 'Settled. Your stake has been transferred.'
-              : s.settled
-                ? won
-                  ? 'You won. The transfer is on its way — it lands once the chain confirms it, usually about a minute.'
-                  : 'Settled. Your stake is being transferred; it leaves your wallet once the chain confirms it.'
-                : 'Settling…'}
-      </p>
+      <p className="pl-pot-state">{t(`pot.state.${state}`)}</p>
 
-      {done && !voided && (
-        <p className="pl-pot-note">
-          Only the loser&apos;s stake moves on-chain. The winner&apos;s own stake never left their wallet,
-          so nothing is transferred twice and no network fee is paid to send you your own coin.
-        </p>
-      )}
+      {done && !voided && <p className="pl-pot-note">{t('pot.loserOnly')}</p>}
     </div>
   )
 }
 
-/* ═══════════════════════ pieces ═══════════════════════ */
+/* ═══════════════════════ the lobby ═══════════════════════ */
 
+/**
+ * Everything a player can do before there is a board: find a game, take a waiting challenge, call
+ * somebody out by name, or mint a link to send. Games Phase 9 turned this from a single button into
+ * the page a player actually lands on.
+ *
+ * <b>What it shows about other people is a decision, not a query.</b> The list names the challenger,
+ * because "play @someone" and "rematch" cannot mean anything otherwise, and a username is already
+ * public at `/u/[username]`. It shows no user ids, no balances, and no private challenges belonging to
+ * anyone else — the API does not send them, so there is no branch here that could.
+ */
 function Lobby({
-  onFind, busy, error, game,
+  onFind, onChallenge, onJoin, busy, error, game,
 }: {
   onFind: (stakeSun: number, seed?: string) => void
+  onChallenge: (stakeSun: number, visibility: 'link' | 'direct', username?: string, seed?: string) => void
+  onJoin: (matchId: string) => void
   busy: boolean
   error: string
   game: GameRegistryEntry | null
 }) {
+  const t = useTranslations('games')
   const [seed, setSeed] = useState('')
   const [showSeed, setShowSeed] = useState(false)
   const [stakeSun, setStakeSun] = useState(0)
+  const [opponent, setOpponent] = useState('')
+  const [challenges, setChallenges] = useState<LobbyChallenge[] | null>(null)
+  const [stats, setStats] = useState<PlayerStats | null>(null)
 
   // Whether stakes are offered at all is the REGISTRY's derived flag, not a status this component
   // re-interprets — see matchApi.game. With no registry (a failed fetch) the answer is free play, which
@@ -488,27 +641,51 @@ function Lobby({
   const options = staking && game ? stakeLadder(game) : []
   const terms = game && stakeSun > 0 ? stakeTerms(stakeSun, game.rake_bps) : null
 
+  // The lobby refreshes on a timer because challenges arrive from other people. Ten seconds is chosen
+  // against what it costs to be wrong: a stale list means one failed join with a clear message, and the
+  // socket that would push this instead is per-MATCH — there is no match yet to have one.
+  useEffect(() => {
+    let alive = true
+    const load = () => {
+      matchApi.challenges(SLUG)
+        .then((view) => { if (alive) setChallenges(view?.challenges ?? []) })
+        .catch(() => { if (alive) setChallenges([]) })
+    }
+    load()
+    const id = setInterval(load, 10_000)
+    return () => { alive = false; clearInterval(id) }
+  }, [busy])
+
+  useEffect(() => {
+    let alive = true
+    matchApi.stats(SLUG)
+      .then((s) => { if (alive) setStats(s) })
+      .catch(() => { /* the tally is decoration; its absence must not block play */ })
+    return () => { alive = false }
+  }, [])
+
+  const canChallenge = opponent.trim().length > 0 && !busy
+
   return (
     <div className="pl-lobby">
       <div className="pl-lobby-art" aria-hidden="true">🎲</div>
-      <h1 className="pl-title">Backgammon</h1>
+      <h1 className="pl-title">{t('backgammon')}</h1>
       <p className="pl-lobby-copy">
-        A live game against another player{staking ? ' — free, or for a TRX stake' : '. Free — no stake, no wallet'}.
-        The clock, the dice and every move are decided on the server, and the dice are{' '}
-        <strong>provably fair</strong>: you get the commitment before the first roll and can recompute
-        every die yourself when the game ends.
+        {staking ? t('lobby.introStaked') : t('lobby.introFree')}
       </p>
+
+      {stats && stats.played > 0 && <StatStrip stats={stats} />}
 
       {staking && (
         <div className="pl-stakes">
-          <p className="pl-stakes-label">Play for</p>
+          <p className="pl-stakes-label">{t('lobby.playFor')}</p>
           <div className="pl-stakes-row">
             <button
               className={`pl-stake ${stakeSun === 0 ? 'on' : ''}`}
               onClick={() => setStakeSun(0)}
               aria-pressed={stakeSun === 0}
             >
-              Free
+              {t('lobby.freeOption')}
             </button>
             {options.map((sun) => (
               <button
@@ -523,51 +700,157 @@ function Lobby({
           </div>
           {terms && (
             <p className="pl-lobby-note">
-              Both players put up {trx(stakeSun)} TRX. The winner takes {trx(terms.payoutSun)} TRX after a{' '}
-              {((game?.rake_bps ?? 0) / 100).toFixed(2)}% rake. Your stake is <strong>held, not moved</strong> —
-              it stays in your own wallet until the game ends.
+              {t('lobby.terms', {
+                stake: trx(stakeSun),
+                payout: trx(terms.payoutSun),
+                rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
+              })}
             </p>
           )}
         </div>
       )}
 
       {error && <p className="pl-error">{error}</p>}
+
       <button className="pl-primary pl-lobby-cta" onClick={() => onFind(stakeSun, seed || undefined)} disabled={busy}>
         {busy
-          ? 'Looking for an opponent…'
-          : stakeSun > 0 ? `Play for ${trx(stakeSun)} TRX` : 'Find a game'}
+          ? t('lobby.looking')
+          : stakeSun > 0 ? t('lobby.playForStake', { amount: trx(stakeSun) }) : t('lobby.findGame')}
       </button>
+
+      <ChallengeList challenges={challenges} onJoin={onJoin} busy={busy} />
+
+      {/* ── invite somebody in particular ── */}
+      <div className="pl-invite">
+        <p className="pl-invite-head">{t('lobby.inviteHead')}</p>
+        <div className="pl-invite-row">
+          <span className="pl-invite-at" aria-hidden="true">@</span>
+          <input
+            className="pl-invite-input"
+            value={opponent}
+            maxLength={40}
+            placeholder={t('lobby.usernamePlaceholder')}
+            onChange={(e) => setOpponent(e.target.value)}
+            aria-label={t('lobby.usernameLabel')}
+          />
+          <button
+            className="pl-ghost"
+            disabled={!canChallenge}
+            onClick={() => onChallenge(stakeSun, 'direct', opponent.trim(), seed || undefined)}
+          >
+            {t('lobby.challengeThem')}
+          </button>
+        </div>
+        <button
+          className="pl-linkish"
+          disabled={busy}
+          onClick={() => onChallenge(stakeSun, 'link', undefined, seed || undefined)}
+        >
+          {t('lobby.makeLink')}
+        </button>
+        <p className="pl-lobby-note">{t('lobby.inviteNote')}</p>
+      </div>
 
       {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it should
           be available; making everyone step past it before they can play would be theatre, since the
           random one they get otherwise is equally unpredictable to us. */}
       {showSeed ? (
         <div className="pl-seed">
-          <label className="pl-seed-label" htmlFor="pl-seed-input">Your dice seed</label>
+          <label className="pl-seed-label" htmlFor="pl-seed-input">{t('lobby.seedLabel')}</label>
           <input
             id="pl-seed-input"
             className="pl-seed-input"
             value={seed}
             maxLength={64}
-            placeholder="letters, digits, - or _ (4–64)"
+            placeholder={t('lobby.seedPlaceholder')}
             onChange={(e) => setSeed(e.target.value)}
           />
-          <p className="pl-lobby-note">
-            Mixed into every roll of this match. Leave it blank and a random one is used — the point is
-            only that these bytes are not ours to choose.
-          </p>
+          <p className="pl-lobby-note">{t('lobby.seedNote')}</p>
         </div>
       ) : (
-        <button className="pl-linkish" onClick={() => setShowSeed(true)}>Choose my own dice seed</button>
+        <button className="pl-linkish" onClick={() => setShowSeed(true)}>{t('lobby.chooseSeed')}</button>
       )}
 
       <p className="pl-lobby-note">
-        If nobody is waiting, your challenge stays open until someone takes it
-        {staking && stakeSun > 0 ? ' at the same stake' : ''}.
+        {staking && stakeSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}
       </p>
+
+      <Link className="pl-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
     </div>
   )
 }
+
+/** The player's own tally, at a glance. Absent until they have finished a game — zeroes teach nothing. */
+function StatStrip({ stats }: { stats: PlayerStats }) {
+  const t = useTranslations('games')
+  const rate = stats.played > 0 ? Math.round((stats.won / stats.played) * 100) : 0
+
+  return (
+    <div className="pl-statstrip">
+      <div className="pl-stat"><span className="pl-stat-n">{stats.played}</span><span className="pl-stat-l">{t('stats.played')}</span></div>
+      <div className="pl-stat"><span className="pl-stat-n">{stats.won}</span><span className="pl-stat-l">{t('stats.won')}</span></div>
+      <div className="pl-stat"><span className="pl-stat-n">{rate}%</span><span className="pl-stat-l">{t('stats.winRate')}</span></div>
+      {stats.stakedPlayed > 0 && (
+        <div className="pl-stat">
+          <span className={`pl-stat-n ${stats.netSun >= 0 ? 'up' : 'down'}`}>
+            {stats.netSun >= 0 ? '+' : '−'}{trx(Math.abs(stats.netSun))}
+          </span>
+          <span className="pl-stat-l">{t('stats.netTrx')}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Waiting challenges, grouped by what the player can do about them. */
+function ChallengeList({
+  challenges, onJoin, busy,
+}: {
+  challenges: LobbyChallenge[] | null
+  onJoin: (matchId: string) => void
+  busy: boolean
+}) {
+  const t = useTranslations('games')
+
+  // null = the first request has not answered yet. An empty list is a real answer and says so; a
+  // spinner that never resolves into "nobody is waiting" is how a working lobby looks broken.
+  if (challenges === null) return null
+  if (challenges.length === 0) {
+    return <p className="pl-lobby-note pl-empty">{t('lobby.nobodyWaiting')}</p>
+  }
+
+  return (
+    <div className="pl-challenges">
+      <p className="pl-challenges-head">{t('lobby.waitingHead', { count: challenges.length })}</p>
+      <ul className="pl-challenge-list">
+        {challenges.map((c) => {
+          const who = c.challenger.displayName || c.challenger.username || t('lobby.someone')
+          return (
+            <li key={c.matchId} className={`pl-challenge ${c.forMe ? 'for-me' : ''} ${c.mine ? 'mine' : ''}`}>
+              <Avatar src={c.challenger.avatarUrl} name={who} size={34} />
+              <div className="pl-challenge-who">
+                <span className="pl-challenge-name">{c.mine ? t('lobby.yours') : who}</span>
+                <span className="pl-challenge-meta">
+                  {c.stakeSun > 0 ? t('lobby.forStake', { amount: trx(c.stakeSun) }) : t('lobby.free')}
+                  {c.forMe && ` · ${t('lobby.forYou')}`}
+                  {c.mine && c.visibility === 'link' && ` · ${t('lobby.byLink')}`}
+                  {c.mine && c.visibility === 'direct' && ` · ${t('lobby.invited')}`}
+                </span>
+              </div>
+              {!c.mine && (
+                <button className="pl-primary pl-challenge-join" disabled={busy} onClick={() => onJoin(c.matchId)}>
+                  {t('lobby.join')}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/* ═══════════════════════ pieces ═══════════════════════ */
 
 /**
  * A player's card: who they are, whether they are connected, their clock and their pip count.
@@ -587,6 +870,7 @@ function Seat({
   you: boolean
   board: Board
 }) {
+  const t = useTranslations('games')
   const onRoll = snapshot.turn === side && snapshot.status === 'in_progress' && !snapshot.over
   const clock = snapshot.clock
   const live = snapshot.status === 'in_progress' && !snapshot.over
@@ -603,15 +887,18 @@ function Seat({
   return (
     <div className={`pl-seat ${onRoll ? 'pl-seat-active' : ''}`}>
       <div className="pl-seat-who">
-        <span className={`pl-dot ${present ? 'on' : 'off'}`} title={present ? 'Connected' : 'Disconnected'} />
+        <span
+          className={`pl-dot ${present ? 'on' : 'off'}`}
+          title={present ? t('table.connected') : t('table.disconnected')}
+        />
         <span className="pl-name">
-          {player?.displayName || player?.username || (you ? 'You' : 'Waiting for an opponent…')}
+          {player?.displayName || player?.username || (you ? t('table.you') : t('table.waitingOpponent'))}
         </span>
-        {you && <span className="pl-you">you</span>}
-        {won && <span className="pl-won">won</span>}
+        {you && <span className="pl-you">{t('table.youTag')}</span>}
+        {won && <span className="pl-won">{t('table.wonTag')}</span>}
       </div>
       <div className="pl-seat-meta">
-        <span className="pl-pip">pip {pipCount(board, side)}</span>
+        <span className="pl-pip">{t('table.pip', { count: pipCount(board, side) })}</span>
         {clock && (
           <span className={`pl-clock ${urgent ? 'bgm-clock-urgent' : ''} ${onRoll && live ? 'live' : ''}`}>
             {perMove !== null && perMove > 0
@@ -632,21 +919,25 @@ function Banner({
   viewer: Side
   error: string
 }) {
+  const t = useTranslations('games')
+
   if (error) return <div className="pl-banner error">{error}</div>
-  if (phase === 'superseded') return <div className="pl-banner">You opened this table in another tab. This one is now idle.</div>
-  if (phase === 'reconnecting') return <div className="pl-banner">Reconnecting… your clock is still running.</div>
-  if (phase === 'closed' && snapshot.status === 'in_progress') return <div className="pl-banner error">Disconnected. Reload to return to the table.</div>
+  if (phase === 'superseded') return <div className="pl-banner">{t('banner.superseded')}</div>
+  if (phase === 'reconnecting') return <div className="pl-banner">{t('banner.reconnecting')}</div>
+  if (phase === 'closed' && snapshot.status === 'in_progress') {
+    return <div className="pl-banner error">{t('banner.disconnected')}</div>
+  }
 
   if (snapshot.over || snapshot.status === 'finished') {
     const mine = snapshot.winner === viewer
     return (
       <div className={`pl-banner ${mine ? 'win' : ''}`}>
-        {mine ? 'You won' : 'You lost'} — {describeResult(snapshot.resultKind)}
+        {mine ? t('banner.youWon') : t('banner.youLost')} — {t(resultKeyFor(snapshot.resultKind))}
       </div>
     )
   }
-  if (snapshot.status === 'open_challenge') return <div className="pl-banner">Waiting for an opponent to take your challenge…</div>
-  if (snapshot.status === 'matched') return <div className="pl-banner">Opponent found. Dealing…</div>
+  if (snapshot.status === 'open_challenge') return <div className="pl-banner">{t('banner.waitingChallenge')}</div>
+  if (snapshot.status === 'matched') return <div className="pl-banner">{t('banner.dealing')}</div>
 
   const theirs = snapshot.turn !== viewer
   const away = snapshot.turn === 'a' ? !snapshot.presence.a : !snapshot.presence.b
@@ -659,14 +950,12 @@ function Banner({
     const seconds = Math.ceil(grace / 1000)
     return (
       <div className="pl-banner">
-        {theirs
-          ? `Your opponent dropped with almost no time left — they have ${seconds}s to return. This happens once per match.`
-          : `You reconnected with almost no time left. You have ${seconds}s before the flag falls — once per match.`}
+        {theirs ? t('banner.graceThem', { seconds }) : t('banner.graceYou', { seconds })}
       </div>
     )
   }
 
-  if (theirs && away) return <div className="pl-banner">Your opponent is disconnected — their clock is still running.</div>
+  if (theirs && away) return <div className="pl-banner">{t('banner.opponentAway')}</div>
   return null
 }
 
@@ -691,29 +980,29 @@ function formatMs(ms: number): string {
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `0:${String(s).padStart(2, '0')}`
 }
 
-function describeResult(kind: string | null): string {
+/** A translation key, not a sentence — the caller holds the `t` the locale was resolved against. */
+function resultKeyFor(kind: string | null): string {
   switch (kind) {
-    case 'normal': return 'a single game'
-    case 'gammon': return 'a gammon'
-    case 'backgammon': return 'a backgammon'
-    case 'resign': return 'by resignation'
-    case 'timeout': return 'on time'
-    default: return 'game over'
+    case 'normal': return 'result.normal'
+    case 'gammon': return 'result.gammon'
+    case 'backgammon': return 'result.backgammon'
+    case 'resign': return 'result.resign'
+    case 'timeout': return 'result.timeout'
+    case 'forfeit_abandon': return 'result.forfeit'
+    default: return 'result.over'
   }
 }
 
-function hintFor(snapshot: MatchSnapshot, myTurn: boolean, picked: number | null, canBearOff: boolean): string {
-  if (snapshot.over) return 'Every roll and move was recorded — open the verify page to recompute the whole game yourself.'
-  if (snapshot.status === 'cancelled') return 'This match was cancelled before it was dealt. Nothing was staked.'
+function hintKeyFor(snapshot: MatchSnapshot, myTurn: boolean, picked: number | null, canBearOff: boolean): string {
+  if (snapshot.over) return 'hint.over'
+  if (snapshot.status === 'cancelled') return 'hint.cancelled'
   if (snapshot.status !== 'in_progress') {
-    return snapshot.stake
-      ? 'Your stake is held once both players are at the table — never before.'
-      : 'This is a free match. No stake, no wallet.'
+    return snapshot.stake ? 'hint.stakeHeldLater' : 'hint.freeMatch'
   }
-  if (!myTurn) return 'Your opponent is thinking.'
-  if (snapshot.canRoll) return 'Roll the dice to start your turn.'
-  if (picked === BAR_POINT) return 'You must enter from the bar before anything else can move.'
-  if (canBearOff) return 'Tap your tray to bear this checker off.'
-  if (picked !== null) return 'Tap a highlighted point to move there, or tap the checker again to put it down.'
-  return 'Tap one of your checkers to pick it up.'
+  if (!myTurn) return 'hint.theirTurn'
+  if (snapshot.canRoll) return 'hint.roll'
+  if (picked === BAR_POINT) return 'hint.fromBar'
+  if (canBearOff) return 'hint.bearOff'
+  if (picked !== null) return 'hint.moveThere'
+  return 'hint.pickUp'
 }
