@@ -12,23 +12,25 @@ originally said Opus 4.8; Ramin moved it to 5 when it shipped).
 `README.md` → commit → push → **wait for Ramin's approval before the next phase**. Ramin tests
 himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
-> ## 📍 STATUS — 2026-07-26
+> ## 📍 STATUS — 2026-07-25
 >
-> **Phases 0–6 are done, deployed and green. ⏭️ Phase 7 (`/admin/games`) is next and unstarted.**
+> **Phases 0–7 are done. ⏭️ Phase 8 (public pages + SEO) is next and unstarted.**
 >
 > A backgammon match can be played end to end — free or for a TRX stake — with provably-fair dice, a
-> public verifier, escrowed stakes, atomic settlement, and a fair-play layer that guarantees a match
-> holding money can always reach an end. **None of it is visible to a user: the section is dark.**
+> public verifier, escrowed stakes, atomic settlement, a fair-play layer that guarantees a match holding
+> money can always reach an end, and now a full admin suite at **`/admin/games`**. **None of it is
+> visible to a user: the section is dark.**
 >
 > Read **▶ START HERE** below before anything else, then the **📒 Ledger** for what is built and what
 > is left. Three things a fresh session should know immediately:
 >
-> 1. **Phase 7 owes UI, not logic.** The visibility switches, the adjudication queue and the three
->    verdict actions all exist; nothing can click them.
-> 2. **The visibility panel is the one piece Ramin asked for by name** and is still blocking him —
->    every switch is SQL against production until it lands. Build it first.
-> 3. **Ramin owes three admin steps before staked play works at all** — generate the `games_escrow`
->    wallet, set `enabled=true`, set `status='live'`. See "Turning STAKING on".
+> 1. 🎛️ **The switches are buttons now.** `/admin/games` operates the section master switch, each game's
+>    status, per-group visibility, the stake bounds, the rake and the fair-play knobs; `/admin/games/matches`
+>    is live ops + the adjudication queue; `/admin/games/finance` and `/admin/games/metrics` are read-only.
+> 2. **Ramin still owes ONE step with no button** — generating the `games_escrow` wallet (Finance →
+>    Wallets, role `games_escrow`). The games panel detects its absence and refuses to pretend otherwise.
+>    Everything else in "Turning STAKING on" is now a control.
+> 3. **The section is still dark on purpose.** Opening it is an admin decision, not a deploy.
 
 ---
 
@@ -50,8 +52,12 @@ not an admin. That is why the deploys changed nothing a user can see.
 
 ### To open it for free play by everyone
 
-⚠️ **There is no button for this yet — the admin panel for games is Phase 7.** Until then it is one
-SQL statement on the box. Both values in one statement so the section can never be half-open:
+🎛️ **The normal way is `/admin/games`** (Phase 7): set the master switch on and the game's status to
+*Free play only*. Two saves, each audit-logged, each capability-gated.
+
+The SQL below is kept because it is still the fastest way to *check* a switch, and because an admin
+panel that will not start is not a way to turn a section on. Both values in one statement so the
+section can never be half-open:
 
 ```bash
 ssh -i ~/.ssh/clover_server root@54.37.99.20 "docker exec supabase-db psql -U postgres -d postgres -c \"update public.platform_settings set value = jsonb_set(value,'{enabled}','true') where key='games_settings'; update public.games set status='free_only' where slug='backgammon';\""
@@ -66,30 +72,42 @@ To close it again, set `enabled` back to `false` (switch 1 alone is enough — i
 
 Since Phase 5 the money path exists, but it takes more than flipping a switch:
 
-1. **Generate the games escrow wallet.** `POST /api/v1/admin/finance/wallets/generate` with
-   `{"role":"games_escrow"}`. It holds a loser's stake for the ~minute between the two settlement
-   legs and keeps the rake afterwards as the residual. Without an active one on the current network,
-   a staked match refuses to start and raises a crit alert — deliberately loud, because the
-   alternative is two players staring at a board that never deals.
-2. **`games_settings.enabled = true`** (switch 1 above).
-3. **`games.status = 'live'`.** `free_only` means exactly what it says; `live` is the only status
-   that opens staking, and the server checks it again before holding a single sun.
+1. **Generate the games escrow wallet** — ⚠️ **the one step with no button in the games panel**:
+   `POST /api/v1/admin/finance/wallets/generate` with `{"role":"games_escrow"}`, or Finance → Wallets.
+   It holds a loser's stake for the ~minute between the two settlement legs and keeps the rake
+   afterwards as the residual. Without an active one on the current network, a staked match refuses to
+   start and raises a crit alert — deliberately loud, because the alternative is two players staring at
+   a board that never deals. `/admin/games` shows this as **Staking readiness: MISSING** and warns
+   inline the moment anyone selects `live`.
+2. **`games_settings.enabled = true`** (switch 1 above) — the master switch on `/admin/games`.
+3. **`games.status = 'live'`** — the status dropdown on the same page. `free_only` means exactly what it
+   says; `live` is the only status that opens staking, and the server checks it again before holding a
+   single sun.
 
-Stake bounds ship at **10–1000 TRX** with a **2000 TRX per-user daily cap**. The 10 TRX floor is not
-greed: every settlement withholds a 0.5 TRX network-fee reserve, so at a 1 TRX stake the chain would
-take a bigger cut than the house. The escrow wallet is deliberately **not sweepable** — sweeping it
-could carry away coin owed to a winner who has not been paid yet (Phase 7 owns a rake-only sweep).
+Stake bounds ship at **10–1000 TRX** with a **2000 TRX per-user daily cap**, all three editable on
+`/admin/games`. The 10 TRX floor is not greed: every settlement withholds a 0.5 TRX network-fee reserve,
+so at a 1 TRX stake the chain would take a bigger cut than the house. The escrow wallet is deliberately
+**not sweepable** — sweeping it could carry away coin owed to a winner who has not been paid yet. A
+rake-only sweep is still unbuilt; `/admin/games/finance` shows the outstanding float it would have to
+respect.
 
 **What still will NOT exist after flipping it:** a public `/games` page for guests to look at, and a
 navigation entry. Those are Phase 8 and Phase 9. Today the only way in is the `/play/backgammon` URL.
 
-## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 6)
+## ▶ START HERE — handoff as of 2026-07-25 (end of Phase 7)
 
-**Phases 0–6 are done. Phase 7 (`/admin/games`) is next and has not been started** — and its
-visibility panel is the piece Ramin asked for by name and is still blocked on. Everything below in
-this section is state a fresh session needs and cannot infer from the code.
+**Phases 0–7 are done. Phase 8 (public pages + SEO) is next and has not been started.**
+Everything below in this section is state a fresh session needs and cannot infer from the code.
 
-### 🚨 Phase 6 in one paragraph, because Phase 7 builds screens on top of it
+🎛️ **The thing that changed for the operator:** every switch in "What 'the section is dark' means"
+below is now a **control in `/admin/games`**, not a SQL statement against production. The SQL is kept
+in this document because it is still the fastest way to check what a switch actually is, and because
+an admin panel that cannot start is not a way to turn a section on — but it is no longer the only way.
+⚠️ The **one remaining ops step with no button** is generating the `games_escrow` wallet, which lives
+in Finance → Wallets; the games panel detects its absence and says so rather than letting someone set a
+game `live` into a wall.
+
+### 🚨 Phase 6 in one paragraph, because the admin screens sit on top of it
 
 Every state a match can be in now has something that moves it forward. The **clock sweeper** ends
 matches that are running; the **recovery sweeper** (`GameRecoverySweeper`, every 60s and at startup)
@@ -97,7 +115,7 @@ expires challenges nobody took, rebuilds unreadable positions from the append-on
 (`BackgammonReplay`), and voids what it cannot rebuild; **adjudication** is where anything ambiguous
 parks, with stakes still held. Three admin actions already exist in
 `webapp/lib/admin/registry.ts` — `game.open_dispute`, `game.void_match` (`games.moderate`) and
-`game.award_match` (`games.adjudicate`, approval-gated) — so **Phase 7 owes the UI, not the logic**.
+`game.award_match` (`games.adjudicate`, approval-gated) — Phase 7 gave them buttons and added no logic.
 Ending a match with money on it goes through `void_game_match` / `award_game_match` / the ordinary
 settlement path, and nothing else may write a settled match by hand.
 
@@ -123,22 +141,28 @@ settlement path, and nothing else may write a settled match by hand.
    and `refund_game_match`, so an unbalanced ledger cannot be committed. `game_settlement_audit()`
    exists to catch what did NOT go through those functions.
 
-### 🚨 What Phase 7 must not get wrong
+### 🚨 What every later phase must not get wrong
 
-1. **The adjudication actions already exist — wire the UI to them, do not reimplement them.**
-   `game.open_dispute`, `game.void_match`, `game.award_match` are registry entries that call database
-   functions which settle AND flip the status in one transaction, asserting the ledger invariant
-   before they commit. An admin screen that writes `game_matches` directly is a second settlement
-   implementation nothing holds to the first.
+1. **Never write `game_matches` from an admin screen or a new service.** `game.open_dispute`,
+   `game.void_match` and `game.award_match` call database functions that settle AND flip the status in
+   one transaction, asserting the ledger invariant before they commit. Anything that writes the row
+   directly is a second settlement implementation nothing holds to the first. Phase 7's panel obeys
+   this: it reads the ledger and never re-derives what a match pays.
 2. **Read [[live-db-probe-techniques]] before claiming any money fix works.** A single-connection
    test passes even with `FOR UPDATE` deleted; the real probe is two psql connections with
    `lock_timeout` — and **confirm the mutant genuinely differs before believing it passed**, which
    Phase 6 learned the hard way when an extraction produced an empty file and the mutation test
    silently measured nothing.
-3. **The visibility panel is the part Ramin asked for by name** and every switch is still SQL against
-   production until it lands. Build it ahead of the rest of the phase.
-4. **The escrow wallet is deliberately NOT sweepable.** If Phase 7 adds a rake sweep, it must sweep
-   only the balance above the outstanding float — the ledger knows the difference.
+3. **Check which database a probe is talking to.** The dev machine's `webapp/.env.local` still points at
+   the **rollback-only cloud project**, which has none of the games tables — a probe run there reports
+   `PGRST205 · could not find the table` for every one of them and looks exactly like a missing
+   migration. Production is `db.myclover.win`. Prefer running probes on the box; `npm run
+   games:admin-probe` exists for precisely this and prints the host it used.
+4. **The escrow wallet is deliberately NOT sweepable.** If a rake sweep is ever added, it must sweep
+   only the balance above the outstanding float — `game_ledger` knows the difference between rake earned
+   and stakes in transit, and the finance page shows both.
+5. **Presence never goes in a row.** It is the API process's own socket table. Anything that needs it
+   asks `GET /api/v1/admin/games/presence`, and treats "not been told" as its own state.
 
 ### What exists right now
 
@@ -146,18 +170,18 @@ settlement path, and nothing else may write a settled match by hand.
 everything left. It deliberately replaced the second inventory that used to live here: two lists of
 the same facts is how one of them quietly goes stale.
 
-### 🧱 What Phase 7 has to build on — the parts a fresh session will look for
+### 🧱 Where each knob lives, and which screen operates it
 
-| The panel needs | It already exists as | Note |
+| Thing | Stored as | Operated from |
 |---|---|---|
-| The three switches | `platform_settings.games_settings→enabled`, `games.status`, `games.hidden_for_groups` | Data model complete since Phase 0; **only the UI is missing** |
-| Stake bounds / rake | `games.min_stake_sun`, `max_stake_sun`, `rake_bps` | Live values: 10–1000 TRX, 500 bps |
-| Fair-play knobs | `games_settings`: clock, `daily_stake_cap_sun`, `abuse_timeout_limit`, `abuse_window_hours`, `abandon_matched_seconds`, `matchmaking.*` | All read live except the clock/rake, which snapshot per match |
-| Live matches | `game_matches` + `idx_game_matches_active`, and `GameMatchService.GetForBroadcastAsync` for a read-only board | Presence is in-process (`MatchPresence`) and is NOT queryable from the webapp |
-| The adjudication queue | `status='adjudicating'` + `idx_game_matches_disputed`, `disputed_at`, `dispute_reason` | Populated by `open_game_dispute` |
-| Verdicts | registry actions `game.open_dispute`, `game.void_match`, `game.award_match` | **Logic done.** Wire buttons to `gateAction`, do not re-implement |
-| Finance | `game_ledger` (4 kinds), `game_matches.rake_sun/payout_sun/settled_at/disbursed_at`, `game_settlement_audit()` | The invariant is asserted at write time; the audit is the "what bypassed it" view |
-| Metrics | `game_matches` + `game_ledger` | Nothing pre-aggregated — Phase 7 decides whether it needs to be |
+| The three switches | `platform_settings.games_settings→enabled`, `games.status`, `games.hidden_for_groups` | `/admin/games` |
+| Stake bounds / rake | `games.min_stake_sun`, `max_stake_sun`, `rake_bps` | `/admin/games` · live values: 10–1000 TRX, 500 bps |
+| Fair-play knobs | `games_settings`: clock, `daily_stake_cap_sun`, `abuse_timeout_limit`, `abuse_window_hours`, `abandon_matched_seconds`, `matchmaking.challenge_expiry_seconds` | `/admin/games` · all read live except the clock/rake, which snapshot per match. `matchmaking.queue_timeout_seconds` and `default_rake_bps` are **read by nothing** and deliberately not shown |
+| Live matches | `game_matches` + `idx_game_matches_active` | `/admin/games/matches` · presence comes from `GET /api/v1/admin/games/presence`, never from Postgres |
+| The adjudication queue | `status='adjudicating'` + `idx_game_matches_disputed`, `disputed_at`, `dispute_reason` | `/admin/games/matches?filter=disputed` |
+| Verdicts | registry actions `game.open_dispute`, `game.void_match`, `game.award_match` | the match inspector · they call DB functions, and nothing else may end a match with money on it |
+| Finance | `game_ledger` (4 kinds), `game_matches.rake_sun/payout_sun/settled_at/disbursed_at`, `game_settlement_audit()` | `/admin/games/finance` · the invariant is asserted at write time; the audit is the "what bypassed it" view |
+| Metrics | `game_matches` + `game_ledger` | `/admin/games/metrics` · nothing pre-aggregated, on purpose — a rollup table is a second source of truth that can stop being written |
 
 ⚠️ **`games.status` and `hidden_for_groups` are read in THREE places** — the migration's RLS policies,
 `GamesService`'s SQL, and `webapp/lib/games/registry.ts`. A panel that changes what a status *means*
@@ -169,9 +193,9 @@ flip it as a side effect of a phase.
 
 ⚠️ **Consequence for testing:** while the section is dark, only an **admin** passes the playability
 check in `GameMatchService.LoadPlayableGameAsync`, so two admin accounts are needed — or the section
-is turned on deliberately. To play with two ordinary accounts, an admin sets
-`games_settings.enabled = true` **and** `games.status = 'free_only'`. Staked play additionally needs
-`status = 'live'` **and** an active `games_escrow` wallet — see "Turning STAKING on" above.
+is turned on deliberately. To play with two ordinary accounts, an admin sets the master switch on and
+the status to **Free play only** on `/admin/games`. Staked play additionally needs status **Live** and
+an active `games_escrow` wallet — see "Turning STAKING on" above.
 
 ### Standing rules for every later phase
 
@@ -231,8 +255,8 @@ Stated again here because it is the thing most likely to be quietly "improved" b
 4. **The admin can hide the whole section, or any individual game, from any group** — and that
    capability is the reason switches 1–3 above are three switches rather than one.
 
-Points 1–3 are already true in code. Point 4 is true in the *data model* but has **no user interface
-yet**: Phase 7 owes the panel. Until it lands, operating any of it means SQL on the box.
+All four are true in code, and since Phase 7 all four are operable: point 4's per-group checkboxes are
+on `/admin/games`, beside the status dropdown they work with.
 - **Stakes in native TRX** (native-coin-only pivot), USD approximation shown via the existing oracle.
   Escrow/settlement on the **internal ledger** (fast, atomic); deposits/withdrawals stay on the
   existing on-chain rails with their finality discipline. Fairness is proven by cryptography
@@ -280,7 +304,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 4 | **Provably-fair dice**: commit-reveal + TRON anchor + /verify | ✅ **done + deployed** 2026-07-26 | `98053d9` |
 | 5 | Betting: escrow, settlement, rake (money path) | ✅ **done + deployed** 2026-07-26 | `706d25f` |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ✅ **done + deployed** 2026-07-26 | `f6ac0e3` |
-| 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
+| 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ✅ **done** 2026-07-25 | see below |
 | 8 | Public pages + SEO + guest visibility | ☐ | — |
 | 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
 
@@ -316,9 +340,13 @@ deploy record further down this file.
 | 6 | Grace floor (clock format v2) | `Clover.Core/Games/MatchClock.cs` |
 | 6 | Transcript rebuild + the recovery sweeper | `BackgammonReplay.cs`, `GameRecoverySweeper.cs` |
 | 6 | Stale-match sweep, abuse counter, dispute + verdict functions | migration `20260726140000` |
-| 6 | The three admin verdict actions (logic only — no UI) | `webapp/lib/admin/registry.ts`: `game.open_dispute`, `game.void_match`, `game.award_match` |
+| 6 | The three admin verdict actions | `webapp/lib/admin/registry.ts`: `game.open_dispute`, `game.void_match`, `game.award_match` |
+| 7 | Admin reads + the three registry write actions | `webapp/lib/admin/games.ts`, `games-actions.ts`, `registry.ts` (`game.set_section_enabled`, `game.save_settings`, `game.save_registry`) |
+| 7 | Five screens: registry & visibility, matches, inspector, finance, metrics | `webapp/app/(admin)/admin/games/**` |
+| 7 | The presence endpoint — the one admin read Postgres cannot answer | `Clover.Api/Controllers/AdminGamesController.cs`, `MatchPresence.PresentIn` |
+| 7 | A probe that runs the admin data layer against any database | `npm run games:admin-probe` |
 
-**Live state, read from the database on 2026-07-26:** section master `false`, backgammon `hidden`,
+**Live state, read from the database on 2026-07-25:** section master `false`, backgammon `hidden`,
 `hidden_for_groups` `[]`, stake bounds `10–1000 TRX`, rake `500 bps`, daily cap `2000 TRX`, abuse
 `3 / 24h`, **0** matches, **0** ledger rows, **0** transcript rows, **0** audit problems, all 10 games
 SQL functions present, network `tron_mainnet`, **no `games_escrow` wallet yet**.
@@ -327,7 +355,6 @@ SQL functions present, network `tron_mainnet`, **no `games_escrow` wallet yet**.
 
 | Phase | What is missing | Why it matters |
 |---|---|---|
-| 7 | **`/admin/games`** — the **visibility panel Ramin asked for by name**, live-ops match monitor + inspector, the adjudication queue UI over the Phase 6 actions, finance (escrow ledger, per-match invariant, rake totals), metrics | Every switch is SQL against production until this lands, and the verdict logic exists with nothing to click |
 | 8 | Public `/games` + `/games/backgammon` pages, SEO (JSON-LD, hreflang, sitemap, IndexNow), guest-visible lobby teaser | Guests are already served by the API but have nothing to look at |
 | 9 | Match lobby & history, replay viewer, per-user stats, rematch, share-a-challenge; **i18n across 22 locales**; tour step; launch checklist | The table, the pot panel and the verify page are English-only today |
 
@@ -336,7 +363,7 @@ SQL functions present, network `tron_mainnet`, **no `games_escrow` wallet yet**.
 | What | Left to | Why it was not done now |
 |---|---|---|
 | A winner is not notified when they are paid | 9 | The ledger rows are inserted `confirming`, and `notify_on_transaction` only fires on `completed` — so nothing fires today. Wiring it is polish, not correctness. |
-| The escrow wallet's accrued rake has no sweep | 7 | Sweeping it today could carry away coin owed to a winner between the two settlement legs. A rake-only sweep needs the finance panel to tell rake from float. |
+| The escrow wallet's accrued rake has no sweep | later | Sweeping it could carry away coin owed to a winner between the two settlement legs. `/admin/games/finance` now shows the outstanding float a rake-only sweep would have to respect, but the sweep itself is unbuilt. |
 | No open-challenge lobby, no challenge-by-username | 9 | Matchmaking is quick-match only; the API has everything a lobby would read. |
 | The opening is a coin flip recorded as ply 0 | — | Deliberate v1 simplification, not a gap; the traditional single-die roll-off has no UI. |
 | `staking` match status is never written | — | Our escrow is one transaction, so it is structurally unobservable. Kept in the CHECK for a chain that ever needs a slow escrow. |
@@ -1094,17 +1121,17 @@ Migration applied before the code, and inert until it: nothing called the new fu
   `tick failed`, API **0** exceptions, **0** new admin alerts.
 - **Still dark:** `enabled=false`, `status='hidden'`, 0 matches, 0 ledger rows, audit clean.
 
-## Phase 7 — Admin suite: `/admin/games`
+## Phase 7 — Admin suite: `/admin/games` ✅
 
-Full management tools (Ramin's requirement — everything operable without SQL):
+Full management tools (Ramin's requirement — everything operable without SQL). **Shipped 2026-07-25 —
+"✅ Shipped" below records what landed and how it was verified; this list is what was asked for.**
 
-- 🎛️ **THE VISIBILITY PANEL IS THE PART RAMIN ASKED FOR BY NAME (2026-07-26), and it is the one piece
-  of this phase that is already blocking him.** Every switch in "What 'the section is dark' means"
-  above must be operable here: the **section master toggle** (one control that hides the entire Games
+- 🎛️ **THE VISIBILITY PANEL IS THE PART RAMIN ASKED FOR BY NAME (2026-07-26), and it was the one piece
+  of this phase that was already blocking him.** Every switch in "What 'the section is dark' means"
+  above had to be operable here: the **section master toggle** (one control that hides the entire Games
   section from everyone), **per-game status**, and **per-group visibility** for guest / authenticated /
-  creator. The data model has supported all of it since Phase 0 — what is missing is only the UI, and
-  until it exists these are SQL statements against production. Consider building this ahead of the
-  rest of Phase 7 if it is still outstanding when the section goes live.
+  creator. The data model had supported all of it since Phase 0; only the UI was missing. ✅ Built first,
+  as the brief said to.
 - **Registry:** per-game status (`hidden`/`coming_soon`/`free_only`/`live`), per-group visibility
   checkboxes, min/max stake, rake bps, sort; section master switch. Changes audit-logged.
 - **Live ops:** active-matches monitor (players, stake, clock, connection state, realtime), match
@@ -1119,9 +1146,13 @@ Full management tools (Ramin's requirement — everything operable without SQL):
 
 **Deliverable:** every knob above works from the panel; money actions produce approval requests.
 
-### ▶ Starting brief (written at the end of Phase 6, for whoever picks this up)
+### ▶ Starting brief (written at the end of Phase 6) — SPENT, kept for its traps
 
-**What is already done for you.** All of it is logic; none of it has a screen:
+The brief that planned this phase said it owed `registry writes, four screens, and one new
+capability-gated mutation set`, and that turned out to be right — it shipped as five screens because
+metrics earned its own. Its six traps are all still live rules and have been folded into
+**▶ START HERE → What every later phase must not get wrong** at the top of this file, which is where a
+fresh session will actually look. The originals:
 
 | Piece | Where | Status |
 |---|---|---|
@@ -1159,6 +1190,75 @@ finance and metrics, which are read-only and therefore the cheapest to get wrong
 6. **The escrow wallet is not sweepable, deliberately.** If a rake sweep is added here, it must sweep
    only the balance above the outstanding float; `game_ledger` knows the difference between rake earned
    and stakes in transit.
+
+### ✅ Shipped 2026-07-25 — every switch is now a control, not a SQL statement
+
+**Five screens, one new capability-gated mutation set, and no new logic anywhere near the money.**
+The verdict actions already existed (Phase 6); this phase gave them buttons. Nothing here writes
+`game_matches`, and nothing recomputes what a match pays — the ledger is read, never re-derived.
+
+| Screen | Route | What it owes |
+|---|---|---|
+| Registry & visibility 🎛️ | `/admin/games` | the **master switch**, per-game status, per-group visibility, stake bounds, rake, sort, and the clock / fair-play knobs |
+| Live ops + adjudication | `/admin/games/matches` | filter chips (in progress / disputed / waiting / ended / all), match-id search, **connection lights** |
+| Match inspector | `/admin/games/matches/[id]` | read-only board, transcript, money, fairness anchor, the three verdicts |
+| Finance | `/admin/games/finance` | outstanding holds, rake all-time / 30-day + series, `game_settlement_audit()`, escrow wallet, recent ledger |
+| Metrics | `/admin/games/metrics` | matches/day, distinct players, free↔staked, avg stake, timeout/forfeit/void rates, the abuse list |
+
+**Code.** `webapp/lib/admin/games.ts` (reads) · `webapp/lib/admin/games-actions.ts` (Server Actions) ·
+three new registry entries in `webapp/lib/admin/registry.ts` · the five pages above ·
+`backend-dotnet/src/Clover.Api/Controllers/AdminGamesController.cs` + `MatchPresence.PresentIn` ·
+`webapp/scripts/games-admin-probe.mjs` (`npm run games:admin-probe`). Sidebar: the Phase 2 "Board
+preview" entry became **Games**, and `/admin/games` links on to the rest.
+
+- 🎛️ **The master switch is its own action, and it is two-step.** `game.set_section_enabled` is separate
+  from `game.save_settings` because of what the APPROVAL QUEUE would otherwise say: a merged action
+  reaches a second admin described as "update games settings" when what is actually being asked is
+  *may the entire Games section go live*. It also never touches any game's `status` — two switches is
+  the design, and an executor that helpfully flipped both would make the section impossible to arm
+  without publishing it.
+- 🎯 **The settings executor MERGES, and a probe asserts that it does.** `matchmaking.queue_timeout_seconds`
+  and `default_rake_bps` are seeded but read by **nothing**, so they are deliberately not shown — a knob
+  in an admin panel that moves nothing is worse than no knob. A replace-style write would silently
+  delete them, so the live-DB probe fails if either disappears after the merge.
+- 🎯 **Presence is the one thing that could not come from Postgres**, and it gets its own API route
+  (`GET /api/v1/admin/games/presence`, gated on `games.view`). `MatchPresence` is the API process's own
+  socket table; a row saying "both connected" survives the restart that made it false. So the seat light
+  has **three** states — connected / not connected / *not been told* — and a failed poll leaves the last
+  snapshot in place rather than repainting every seat as offline.
+- 🎯 **`0` means unbounded, not zero.** `max_stake_sun = 0` is "no ceiling"; the executor only compares
+  min against max when a ceiling actually exists, and the field says so in the UI.
+- 🩸 **A probe that ran against the wrong database and looked like a catastrophe.** Replaying the data
+  layer's PostgREST calls from the dev machine returned `PGRST205 — could not find the table
+  'public.game_matches'` for every games table. The cause was not a missing migration: the local
+  `.env.local` still points at the **rollback-only cloud project**, which never received them.
+  Production (`db.myclover.win`) answered 200 to all of them. ⇒ **Check which host a probe is talking to
+  before believing what it says**, and prefer running it on the box.
+- 🔬 **The verification that actually proves this phase**, in the order it was done:
+  1. every column the data layer selects, every guard it relies on, and both executors' writes, replayed
+     against the **live box schema** inside one `BEGIN … ROLLBACK`;
+  2. the same reads through **PostgREST**, because SQL cannot test an embed alias —
+     `game:games!game_matches_game_id_fkey(slug)` resolves or 400s, and only PostgREST knows which;
+  3. **mutation tests on every layer** — a bogus column, a bogus FK hint, a bogus RPC, a bogus table —
+     each confirmed to fail, so "it all passed" cannot mean "it measured nothing";
+  4. `npm run games:admin-probe` — which **imports `lib/admin/games.ts` itself** and calls every reader
+     against production, so the select lists and the mapping run exactly as a page runs them.
+- 🔬 **A reversible production fixture closed the last gap.** Zero matches existed, so the inspector path
+  had never run on a populated row. Both append-only triggers turn out to be `BEFORE UPDATE` **only**, and
+  a `stake_sun = 0` match writes no `game_ledger` rows at all ⇒ a free-play fixture with a fixed id is
+  fully reversible and touches no money table. It proved the detail path (2 plies, board drawable, money
+  balanced) and the filters, then one `DELETE` cascaded it away. Verified afterwards: 0 matches, 0 moves,
+  0 ledger rows, section still dark.
+- 🔬 **Route smoke test with a control:** `/login` → 200 while all five admin routes → 307 to `/login`.
+  Neither code proves anything alone; the *difference* is what proves the routes exist and are guarded.
+  ⚠️ A first attempt probed `:3000` and got 404s — that port is a **different app** on this machine, which
+  the control (`/login` also 404) is what revealed.
+- 🩸 Two defects found and fixed before shipping: a match-id search that was not a uuid would have reached
+  PostgREST as `id=eq.not-a-uuid`, a 400, and a blanked page; and `Math.random()` was being used as a
+  React key in the abuse table.
+- 🎯 Audit: `game.*` rows are now their own **Games** category in the audit log (the category spans two
+  `resource` values, `game` and `game_match`, so the filter uses `in` rather than `eq`), verdicts are
+  flagged high-risk, and the approval queue names the game or the match instead of printing a bare type.
 
 ## Phase 8 — Public pages + SEO + guest visibility
 

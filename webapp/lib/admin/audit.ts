@@ -21,7 +21,7 @@ const short = (s: unknown) => {
   return v.length > 14 ? `${v.slice(0, 6)}…${v.slice(-4)}` : v
 }
 
-export type AuditCategory = 'user' | 'lottery' | 'finance' | 'comment' | 'broadcast' | 'other'
+export type AuditCategory = 'user' | 'lottery' | 'finance' | 'comment' | 'broadcast' | 'game' | 'other'
 
 /** Categories shown as filter chips (in display order). */
 export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
@@ -30,7 +30,17 @@ export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
   { value: 'finance', label: 'Finance' },
   { value: 'comment', label: 'Comments' },
   { value: 'broadcast', label: 'Broadcast' },
+  { value: 'game', label: 'Games' },
 ]
+
+/**
+ * A category can span more than one `resource` value — the games actions write `game` for registry
+ * edits and `game_match` for verdicts, and an operator filtering "Games" means both. Anything not
+ * listed here filters on its own name, which is how every pre-Phase-7 category already behaved.
+ */
+const CATEGORY_RESOURCES: Partial<Record<AuditCategory, string[]>> = {
+  game: ['game', 'game_match'],
+}
 
 /** Known action taxonomy — powers the grouped "action" filter dropdown. */
 export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
@@ -53,6 +63,10 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
     'finance.wallet_generate', 'finance.wallet_set_active', 'finance.wallet_delete', 'finance.sweep',
     'finance.withdraw', 'finance.gas_topup', 'finance.settings_update',
   ] },
+  { label: 'Games', actions: [
+    'game.section_toggle', 'game.settings_update', 'game.registry_update',
+    'game.open_dispute', 'game.void_match', 'game.award_match',
+  ] },
 ]
 
 /** Money / security / privilege actions — flagged + highlighted in the UI. */
@@ -60,12 +74,16 @@ const HIGH_RISK = new Set<string>([
   'user.role_change', 'user.status_change', 'user.freeze_set', 'user.withdrawal_disable',
   'user.password_set', 'user.email_change', 'user.points_adjust', 'user.force_logout',
   'user.sessions_terminate_all', 'lottery.force_draw', 'lottery.cancel', 'comment.ban',
+  // Games: awarding a disputed match moves real TRX between two accounts; voiding one refunds both;
+  // opening the section changes what every visitor can reach. The other games actions are ordinary.
+  'game.award_match', 'game.void_match', 'game.section_toggle',
 ])
 // every `finance.*` action is high-risk too (treasury config / on-chain money movement)
 
 function categoryOf(resource: string | null, action: string): AuditCategory {
   const r = (resource || action.split('.')[0] || '').toLowerCase()
   if (r === 'user' || r === 'lottery' || r === 'finance' || r === 'comment' || r === 'broadcast') return r
+  if (r === 'game' || r === 'game_match') return 'game'
   return 'other'
 }
 
@@ -128,6 +146,18 @@ function summarize(action: string, m: Meta): string {
     case 'finance.withdraw': return `${x.amount ?? '?'} ${PLATFORM_NATIVE_SYMBOL} · ${x.role === 'pro' ? 'Pro' : 'fee'} → ${short(x.to)}`
     case 'finance.gas_topup': return `${x.amountTrx ?? '?'} TRX → ${short(x.to)}`
     case 'finance.settings_update': return `keys: ${(x.keys || []).join(', ') || '—'}`
+    case 'game.section_toggle': return x.enabled ? 'Games section turned ON' : 'Games section turned OFF'
+    case 'game.settings_update': return `clock / fair play: ${(x.keys || []).join(', ') || '—'}`
+    case 'game.registry_update': {
+      const bits: string[] = []
+      if (x.status) bits.push(`status → ${x.status}`)
+      if (x.hidden_for_groups) bits.push(`hidden from ${(x.hidden_for_groups || []).join(', ') || 'nobody'}`)
+      if (x.rake_bps != null) bits.push(`rake ${(Number(x.rake_bps) / 100).toFixed(2)}%`)
+      return `${x.slug || 'game'}: ${bits.join(' · ') || 'edited'}`
+    }
+    case 'game.open_dispute': return `disputed — ${short(x.reason)}`
+    case 'game.void_match': return `voided & refunded${x.outcome ? ` (${x.outcome})` : ''}`
+    case 'game.award_match': return `awarded to ${short(x.winner)}`
     default: {
       const keys = Object.keys(x)
       return keys.length ? keys.slice(0, 3).map((k) => `${k}: ${short(x[k])}`).join(' · ') : ''
@@ -146,6 +176,11 @@ function targetHref(category: AuditCategory, action: string, resourceId: string 
       return '/admin/comments'
     case 'broadcast': return '/admin/broadcast'
     case 'finance': return '/admin/finance'
+    // A verdict points at the match it ruled on; a registry edit points at the panel that made it.
+    case 'game':
+      return resourceId && (action === 'game.open_dispute' || action === 'game.void_match' || action === 'game.award_match')
+        ? `/admin/games/matches/${resourceId}`
+        : '/admin/games'
     default: return null
   }
 }
@@ -202,7 +237,10 @@ export async function listAuditLogs(params: ListAuditParams = {}): Promise<ListA
       'admin:users!audit_logs_user_id_fkey(id, username, display_name, avatar_url)',
       { count: 'exact' },
     )
-  if (resource !== 'all') q = q.eq('resource', resource)
+  if (resource !== 'all') {
+    const resources = CATEGORY_RESOURCES[resource as AuditCategory]
+    q = resources ? q.in('resource', resources) : q.eq('resource', resource)
+  }
   if (action !== 'all') q = q.eq('action', action)
   if (adminId !== 'all') q = q.eq('user_id', adminId)
   if (from) q = q.gte('created_at', from)
@@ -247,7 +285,7 @@ export async function listAuditLogs(params: ListAuditParams = {}): Promise<ListA
 
   // ── category counts (global; single small two-column scan, like users.ts tally) ──
   const { data: resAll } = await db.from('audit_logs').select('resource, action')
-  const counts: Record<string, number> = { all: 0, user: 0, lottery: 0, finance: 0, comment: 0, broadcast: 0, other: 0 }
+  const counts: Record<string, number> = { all: 0, user: 0, lottery: 0, finance: 0, comment: 0, broadcast: 0, game: 0, other: 0 }
   for (const r of (resAll || []) as any[]) {
     counts.all++
     counts[categoryOf(r.resource, r.action)]++

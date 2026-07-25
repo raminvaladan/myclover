@@ -54,6 +54,16 @@ public sealed class MatchPresence
     public bool IsPresent(Guid matchId, Guid? userId)
         => userId is { } id && _byMatch.TryGetValue(matchId, out var seats) && seats.ContainsKey(id);
 
+    /// <summary>
+    /// Who is holding a socket for this match right now. Games Phase 7 — the admin live-ops monitor.
+    ///
+    /// <para>The connection ids are deliberately NOT returned. An operator's question is "is this player
+    /// actually here?", and a connection id answers a different one while being the handle you would
+    /// need to interfere with someone's session from a read-only screen.</para>
+    /// </summary>
+    public IReadOnlyList<Guid> PresentIn(Guid matchId)
+        => _byMatch.TryGetValue(matchId, out var seats) ? [.. seats.Keys] : [];
+
     /// <summary>Every match this connection was registered for — what a disconnect needs to clean up.</summary>
     public IReadOnlyList<(Guid MatchId, Guid UserId)> SeatsOf(string connectionId)
         => [.. _byMatch

@@ -37,29 +37,39 @@ async function hydrate(rows: any[]): Promise<RequestRow[]> {
 
   const userIds = new Set<string>()
   const lotteryIds = new Set<string>()
+  const gameIds = new Set<string>()
   for (const r of rows) {
     if (r.requester_id) userIds.add(r.requester_id)
     if (r.reviewed_by) userIds.add(r.reviewed_by)
     if (r.target_type === 'user' && r.target_id) userIds.add(r.target_id)
     if (r.target_type === 'lottery' && r.target_id) lotteryIds.add(r.target_id)
+    if (r.target_type === 'game' && r.target_id) gameIds.add(r.target_id)
   }
 
-  const [usersR, lotsR] = await Promise.all([
+  const [usersR, lotsR, gamesR] = await Promise.all([
     userIds.size
       ? db.from('users').select('id, username, display_name, email').in('id', [...userIds])
       : Promise.resolve({ data: [] as any[] }),
     lotteryIds.size
       ? db.from('lotteries').select('id, title').in('id', [...lotteryIds])
       : Promise.resolve({ data: [] as any[] }),
+    // A registry edit is a money control (rake, stake bounds), so the queue names the game rather than
+    // making an approver open the payload to find out which one they are being asked about.
+    gameIds.size
+      ? db.from('games').select('id, slug').in('id', [...gameIds])
+      : Promise.resolve({ data: [] as any[] }),
   ])
   const userById = new Map((usersR.data || []).map((u: any) => [u.id, u]))
   const lotById = new Map((lotsR.data || []).map((l: any) => [l.id, l]))
+  const gameById = new Map((gamesR.data || []).map((g: any) => [g.id, g]))
 
   return rows.map((r) => {
     const entry = registryEntry(r.action_key)
     let targetLabel: string | null = null
     if (r.target_type === 'user' && r.target_id) targetLabel = nameOf(userById.get(r.target_id))
     else if (r.target_type === 'lottery' && r.target_id) targetLabel = lotById.get(r.target_id)?.title || null
+    else if (r.target_type === 'game' && r.target_id) targetLabel = gameById.get(r.target_id)?.slug || null
+    else if (r.target_type === 'game_match' && r.target_id) targetLabel = `match ${String(r.target_id).slice(0, 8)}`
 
     return {
       id: r.id,

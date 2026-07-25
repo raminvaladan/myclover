@@ -269,6 +269,10 @@ own format, since one chain's rule says nothing about another's.
 - **Comments** — global feed, bulk delete, timed mutes, content filter
 - **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
   outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve
+- **Games** — the section master switch, each game's status and per‑group visibility, stake bounds,
+  rake and the clock/fair‑play knobs; a live‑match monitor with real connection state; a match
+  inspector showing the position, the transcript and the money; the disputed‑match queue with its
+  verdicts; the escrow ledger and settlement audit; and usage metrics
 - **Network** — switch the platform between testnet and mainnet
 - **Access** — per‑admin capabilities in three states (**allow / approval / block**). An
   `approval` capability queues the request for a senior admin instead of running it; only raw
@@ -342,6 +346,18 @@ free or for a TRX stake. What exists today:
   returned and a human told. Anything genuinely ambiguous parks for an admin verdict with the stakes
   still held, and awarding or voiding it is an approval‑gated action that moves the money through the
   same settlement path ordinary play uses.
+
+- **an admin control room for all of it.** Visibility is three independent switches — is the section
+  live at all, is this game ready, and which kinds of visitor may see it — and every one of them is
+  now a control rather than a SQL statement, alongside the stake bounds, the rake and the clock.
+  Beside them sit a live‑match monitor, an inspector that draws any match's stored position from its
+  transcript, the disputed‑match queue, the escrow ledger with its settlement audit, and usage
+  metrics. The verdict buttons call the same database functions ordinary play settles through, so
+  there is exactly one implementation of ending a match that holds money. One thing there is
+  deliberately *not* a row for: whether a player is actually connected. That is the API process's own
+  socket table, and a database row claiming "both connected" would survive the restart that made it
+  false — so the panel asks the API, and shows "we have not been told" as its own state rather than
+  colouring a silent answer red.
 
 The section ships with its master switch off, so it is invisible in production until it is finished.
 Progress and the phase plan live in
@@ -563,6 +579,7 @@ cd webapp
 npx tsc --noEmit        # types
 npm run i18n:check      # locale key parity — 1,291 keys × 22 locales
 npm run games:verify-check  # the C# engine and the public match verifier must agree, byte for byte
+npm run games:admin-probe   # runs the games admin data layer against a real database (prints the host)
 npx next build          # the real gate (Next 16 does NOT run eslint during build)
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
@@ -657,8 +674,9 @@ denies all client access, and the API, admin panel and wallet service read them 
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
 host. The native mobile app is in progress, and so is the **Games** section (backgammon first) —
 a game is now playable end to end — free or for a TRX stake, with provably‑fair dice, escrowed
-stakes and a public verify page — but the section's master switch is off, so nothing about it is
-reachable in production until an admin turns it on.
+stakes, a public verify page and a full admin control room — but the section's master switch is off,
+so nothing about it is reachable in production until an admin turns it on. What is left before that
+is the public marketing pages, the lobby polish and translation into the other 21 languages.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

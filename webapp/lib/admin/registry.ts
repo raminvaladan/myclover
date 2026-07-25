@@ -1243,6 +1243,191 @@ async function execGameAwardMatch(p: { matchId: string; winnerId: string; note?:
   return { ok: true, data: { outcome: row?.outcome, payoutSun: row?.payout_sun ?? null } }
 }
 
+/* ── games: the registry editor (games.manage) — Games Phase 7 ── */
+//
+// Three write actions cover every switch the Games section has. They are split the way an APPROVER
+// needs to read them, not the way the data is stored: "turn the whole section on" and "raise the rake
+// on backgammon" are different decisions, and a single `game.save_settings` covering both would reach
+// the approval queue described as "update games settings" — which tells the second admin nothing about
+// what they are agreeing to.
+//
+// Both settings executors MERGE into the stored blob rather than replacing it. Two seeded keys
+// (`matchmaking.queue_timeout_seconds`, `default_rake_bps`) are read by nothing today and are
+// deliberately not exposed in the panel; a replace would silently delete them, and the day something
+// starts reading one it would be gone with no record of who removed it.
+
+export interface GamesSettingsInput {
+  perMoveSeconds?: number
+  reserveSeconds?: number
+  graceTriggerSeconds?: number
+  graceFloorSeconds?: number
+  dailyStakeCapSun?: number
+  abuseTimeoutLimit?: number
+  abuseWindowHours?: number
+  abandonMatchedSeconds?: number
+  challengeExpirySeconds?: number
+}
+
+export interface GameRegistryInput {
+  status?: string
+  hiddenForGroups?: string[]
+  minStakeSun?: number
+  maxStakeSun?: number
+  rakeBps?: number
+  sortOrder?: number
+}
+
+const GAME_STATUSES = ['hidden', 'coming_soon', 'free_only', 'live']
+const GAME_GROUPS = ['guest', 'authenticated', 'creator']
+
+/** Read the settings blob for a merge. Returns a fresh object so the caller can mutate it freely. */
+async function readGamesSettings(db: ReturnType<typeof createAdminClient>): Promise<Record<string, unknown>> {
+  const { data } = await db.from('platform_settings').select('value').eq('key', 'games_settings').maybeSingle()
+  return data?.value && typeof data.value === 'object' ? { ...(data.value as Record<string, unknown>) } : {}
+}
+
+async function writeGamesSettings(
+  db: ReturnType<typeof createAdminClient>,
+  value: Record<string, unknown>,
+  actorId: string,
+): Promise<string | null> {
+  const { error } = await db.from('platform_settings').upsert(
+    { key: 'games_settings', value, updated_at: new Date().toISOString(), updated_by: actorId },
+    { onConflict: 'key' },
+  )
+  return error?.message ?? null
+}
+
+/**
+ * The master switch. Its own action so the approval queue and the audit log both say plainly that the
+ * whole Games section is being opened or closed — and so a later "who turned this on?" has a single
+ * row to answer with.
+ *
+ * Note what it does NOT do: it never touches any game's `status`. Two switches is the design (see the
+ * plan doc), and an executor that helpfully flipped both would make the section impossible to arm
+ * without also publishing it.
+ */
+async function execGameSetSectionEnabled(p: { enabled: boolean }, actorId: string): Promise<GateResult> {
+  const db = createAdminClient()
+  const value = await readGamesSettings(db)
+  value.enabled = !!p.enabled
+  const err = await writeGamesSettings(db, value, actorId)
+  if (err) return { ok: false, error: err }
+  await audit(actorId, 'game.section_toggle', 'game', null, { enabled: !!p.enabled })
+  revalidatePath('/admin/games')
+  return { ok: true }
+}
+
+/** Clock, fair-play and matchmaking knobs. Everything here is seconds, because an operator types seconds. */
+async function execGameSaveSettings(p: { input: GamesSettingsInput }, actorId: string): Promise<GateResult> {
+  const input = p.input || {}
+  if (Object.keys(input).length === 0) return { ok: false, error: 'Nothing to update' }
+
+  const db = createAdminClient()
+  const value = await readGamesSettings(db)
+  const clock: Record<string, unknown> =
+    value.clock && typeof value.clock === 'object' ? { ...(value.clock as Record<string, unknown>) } : {}
+  const matchmaking: Record<string, unknown> =
+    value.matchmaking && typeof value.matchmaking === 'object' ? { ...(value.matchmaking as Record<string, unknown>) } : {}
+
+  const check = (v: number | undefined, min: number, max: number, label: string): string | null => {
+    if (v === undefined) return null
+    const n = Number(v)
+    if (!Number.isInteger(n) || n < min || n > max) return `${label} must be a whole number between ${min} and ${max}.`
+    return null
+  }
+  const err =
+    check(input.perMoveSeconds, 5, 600, 'Per-move time') ||
+    check(input.reserveSeconds, 10, 7200, 'Reserve time') ||
+    check(input.graceTriggerSeconds, 0, 600, 'Grace trigger') ||
+    check(input.graceFloorSeconds, 0, 300, 'Grace floor') ||
+    check(input.dailyStakeCapSun, 0, 1_000_000_000_000, 'Daily stake cap') ||
+    check(input.abuseTimeoutLimit, 1, 100, 'Timeout limit') ||
+    check(input.abuseWindowHours, 1, 720, 'Abuse window') ||
+    check(input.abandonMatchedSeconds, 30, 86_400, 'Abandon timeout') ||
+    check(input.challengeExpirySeconds, 30, 86_400, 'Challenge expiry')
+  if (err) return { ok: false, error: err }
+
+  if (input.perMoveSeconds !== undefined) clock.per_move_seconds = input.perMoveSeconds
+  if (input.reserveSeconds !== undefined) clock.reserve_seconds = input.reserveSeconds
+  if (input.graceTriggerSeconds !== undefined) clock.grace_trigger_seconds = input.graceTriggerSeconds
+  if (input.graceFloorSeconds !== undefined) clock.grace_floor_seconds = input.graceFloorSeconds
+  if (input.challengeExpirySeconds !== undefined) matchmaking.challenge_expiry_seconds = input.challengeExpirySeconds
+  if (input.dailyStakeCapSun !== undefined) value.daily_stake_cap_sun = input.dailyStakeCapSun
+  if (input.abuseTimeoutLimit !== undefined) value.abuse_timeout_limit = input.abuseTimeoutLimit
+  if (input.abuseWindowHours !== undefined) value.abuse_window_hours = input.abuseWindowHours
+  if (input.abandonMatchedSeconds !== undefined) value.abandon_matched_seconds = input.abandonMatchedSeconds
+  value.clock = clock
+  value.matchmaking = matchmaking
+
+  const writeErr = await writeGamesSettings(db, value, actorId)
+  if (writeErr) return { ok: false, error: writeErr }
+  await audit(actorId, 'game.settings_update', 'game', null, { keys: Object.keys(input) })
+  revalidatePath('/admin/games')
+  return { ok: true }
+}
+
+/**
+ * One game's row: status, per-group visibility, stake bounds, rake, sort.
+ *
+ * This is a MONEY control — `rake_bps` and the bounds decide what a player is charged — which is why
+ * `games.manage` is approvable and why the payload only ever carries raw values. Everything it writes
+ * is snapshotted into a match at creation time, so an edit here reaches the NEXT match and never one
+ * already in flight; that is the DB's behaviour, not a promise made here, and the UI says so.
+ */
+async function execGameSaveRegistry(p: { gameId: string } & GameRegistryInput, actorId: string): Promise<GateResult> {
+  if (!p.gameId) return { ok: false, error: 'Missing game' }
+  const db = createAdminClient()
+
+  // Re-read rather than trusting the queued payload's idea of the row: an approval can land hours after
+  // it was requested, and the bounds check below has to be made against what the row says NOW.
+  const { data: game } = await db.from('games').select('id, slug, min_stake_sun, max_stake_sun').eq('id', p.gameId).maybeSingle()
+  if (!game) return { ok: false, error: 'Game not found' }
+
+  const patch: Record<string, unknown> = {}
+  if (p.status !== undefined) {
+    if (!GAME_STATUSES.includes(p.status)) return { ok: false, error: 'Invalid status' }
+    patch.status = p.status
+  }
+  if (p.hiddenForGroups !== undefined) {
+    const groups = Array.from(new Set(p.hiddenForGroups || []))
+    if (groups.some((g) => !GAME_GROUPS.includes(g))) return { ok: false, error: 'Invalid visibility group' }
+    patch.hidden_for_groups = groups
+  }
+  const num = (v: number | undefined, min: number, max: number, label: string): string | null => {
+    if (v === undefined) return null
+    const n = Number(v)
+    if (!Number.isInteger(n) || n < min || n > max) return `${label} is out of range.`
+    return null
+  }
+  const err =
+    num(p.minStakeSun, 0, 1_000_000_000_000, 'Minimum stake') ||
+    num(p.maxStakeSun, 0, 1_000_000_000_000, 'Maximum stake') ||
+    // The DB CHECK caps rake at 2000 bps; refusing here too turns a 23505-style error into a sentence.
+    num(p.rakeBps, 0, 2000, 'Rake') ||
+    num(p.sortOrder, 0, 9999, 'Sort order')
+  if (err) return { ok: false, error: err }
+
+  const nextMin = p.minStakeSun ?? (Number(game.min_stake_sun) || 0)
+  const nextMax = p.maxStakeSun ?? (Number(game.max_stake_sun) || 0)
+  // 0 means UNBOUNDED, not zero — reading it as a ceiling would forbid every stake. The comparison is
+  // therefore only meaningful when a ceiling actually exists.
+  if (nextMax > 0 && nextMax < nextMin) return { ok: false, error: 'The maximum stake cannot be below the minimum.' }
+  if (p.minStakeSun !== undefined) patch.min_stake_sun = p.minStakeSun
+  if (p.maxStakeSun !== undefined) patch.max_stake_sun = p.maxStakeSun
+  if (p.rakeBps !== undefined) patch.rake_bps = p.rakeBps
+  if (p.sortOrder !== undefined) patch.sort_order = p.sortOrder
+
+  if (Object.keys(patch).length === 0) return { ok: false, error: 'Nothing to update' }
+  patch.updated_at = new Date().toISOString()
+
+  const { error } = await db.from('games').update(patch).eq('id', p.gameId)
+  if (error) return { ok: false, error: error.message }
+  await audit(actorId, 'game.registry_update', 'game', p.gameId, { slug: game.slug, ...patch })
+  revalidatePath('/admin/games')
+  return { ok: true }
+}
+
 /* ════════════════════════════ registry ════════════════════════════ */
 
 /* ── support (support.*) ── */
@@ -1707,6 +1892,34 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     describe: (p) => `Award backgammon match ${String(p.matchId).slice(0, 8)} to a player and settle the pot`,
     target: (p) => ({ type: 'game_match', id: p.matchId ?? null }),
     execute: execGameAwardMatch,
+  },
+
+  /* ── games registry & visibility (games Phase 7) ── */
+  'game.set_section_enabled': {
+    capability: 'games.manage',
+    // Spelled out rather than "update settings": an approver reading the queue is being asked whether
+    // the entire Games section may go live, and that is not a sentence to leave to a key name.
+    describe: (p) => (p.enabled ? 'TURN ON the Games section for everyone' : 'TURN OFF the Games section (hides it from everyone)'),
+    execute: execGameSetSectionEnabled,
+  },
+  'game.save_settings': {
+    capability: 'games.manage',
+    describe: (p) => `Update the games clock / fair-play settings (${Object.keys(p.input || {}).join(', ') || 'no changes'})`,
+    execute: execGameSaveSettings,
+  },
+  'game.save_registry': {
+    capability: 'games.manage',
+    describe: (p) => {
+      const bits: string[] = []
+      if (p.status !== undefined) bits.push(`status → ${p.status}`)
+      if (p.hiddenForGroups !== undefined) bits.push(`hidden from: ${(p.hiddenForGroups || []).join(', ') || 'nobody'}`)
+      if (p.minStakeSun !== undefined || p.maxStakeSun !== undefined) bits.push('stake bounds')
+      if (p.rakeBps !== undefined) bits.push(`rake → ${(Number(p.rakeBps) / 100).toFixed(2)}%`)
+      if (p.sortOrder !== undefined) bits.push('sort order')
+      return `Edit the ${p.slug || 'game'} registry entry (${bits.join(' · ') || 'no changes'})`
+    },
+    target: (p) => ({ type: 'game', id: p.gameId ?? null }),
+    execute: execGameSaveRegistry,
   },
 }
 
