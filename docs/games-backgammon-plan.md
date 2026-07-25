@@ -255,7 +255,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done + deployed** 2026-07-26 | `4bde57b` |
 | 4 | **Provably-fair dice**: commit-reveal + TRON anchor + /verify | ✅ **done + deployed** 2026-07-26 | `98053d9` |
 | 5 | Betting: escrow, settlement, rake (money path) | ✅ **done** 2026-07-26 | `706d25f` |
-| 6 | Fair play: disconnects, abandonment, disputes, recovery | ✅ **done** 2026-07-26 | `TBD6` |
+| 6 | Fair play: disconnects, abandonment, disputes, recovery | ✅ **done** 2026-07-26 | `f6ac0e3` |
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
 | 8 | Public pages + SEO + guest visibility | ☐ | — |
 | 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
