@@ -65,11 +65,23 @@ could carry away coin owed to a winner who has not been paid yet (Phase 7 owns a
 **What still will NOT exist after flipping it:** a public `/games` page for guests to look at, and a
 navigation entry. Those are Phase 8 and Phase 9. Today the only way in is the `/play/backgammon` URL.
 
-## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 5)
+## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 6)
 
-**Phases 0–5 are done. Phase 6 (disconnects, abandonment, disputes, recovery) is next and has not
-been started.** Everything below in this section is state a fresh session needs and cannot infer from
-the code.
+**Phases 0–6 are done. Phase 7 (`/admin/games`) is next and has not been started** — and its
+visibility panel is the piece Ramin asked for by name and is still blocked on. Everything below in
+this section is state a fresh session needs and cannot infer from the code.
+
+### 🚨 Phase 6 in one paragraph, because Phase 7 builds screens on top of it
+
+Every state a match can be in now has something that moves it forward. The **clock sweeper** ends
+matches that are running; the **recovery sweeper** (`GameRecoverySweeper`, every 60s and at startup)
+expires challenges nobody took, rebuilds unreadable positions from the append-only transcript
+(`BackgammonReplay`), and voids what it cannot rebuild; **adjudication** is where anything ambiguous
+parks, with stakes still held. Three admin actions already exist in
+`webapp/lib/admin/registry.ts` — `game.open_dispute`, `game.void_match` (`games.moderate`) and
+`game.award_match` (`games.adjudicate`, approval-gated) — so **Phase 7 owes the UI, not the logic**.
+Ending a match with money on it goes through `void_game_match` / `award_game_match` / the ordinary
+settlement path, and nothing else may write a settled match by hand.
 
 ### 🚨 The money path exists now. Six things about it that are not obvious from the code
 
@@ -93,17 +105,22 @@ the code.
    and `refund_game_match`, so an unbalanced ledger cannot be committed. `game_settlement_audit()`
    exists to catch what did NOT go through those functions.
 
-### 🚨 What Phase 6 must not get wrong
+### 🚨 What Phase 7 must not get wrong
 
-1. **Read [[live-db-probe-techniques]] before claiming any money fix works.** A single-connection
-   test passes even with `FOR UPDATE` deleted. The real probe is two psql connections with
-   `lock_timeout`, and the probe itself must be mutation-tested. Phase 5 did all three and the
-   mutation test is what proved the lock was load-bearing.
-2. **Voiding a match is `refund_game_match`, never a hand-written UPDATE.** It is the only path that
-   releases both holds and asserts the invariant, and a void costs zero on-chain transfers.
-3. **The clock is still the only thing that takes a game away.** Escrow already survives a flagged
-   clock, a resignation and a void; the adjudication queue must settle through the same two
-   functions rather than growing a third way to move money.
+1. **The adjudication actions already exist — wire the UI to them, do not reimplement them.**
+   `game.open_dispute`, `game.void_match`, `game.award_match` are registry entries that call database
+   functions which settle AND flip the status in one transaction, asserting the ledger invariant
+   before they commit. An admin screen that writes `game_matches` directly is a second settlement
+   implementation nothing holds to the first.
+2. **Read [[live-db-probe-techniques]] before claiming any money fix works.** A single-connection
+   test passes even with `FOR UPDATE` deleted; the real probe is two psql connections with
+   `lock_timeout` — and **confirm the mutant genuinely differs before believing it passed**, which
+   Phase 6 learned the hard way when an extraction produced an empty file and the mutation test
+   silently measured nothing.
+3. **The visibility panel is the part Ramin asked for by name** and every switch is still SQL against
+   production until it lands. Build it ahead of the rest of the phase.
+4. **The escrow wallet is deliberately NOT sweepable.** If Phase 7 adds a rake sweep, it must sweep
+   only the balance above the outstanding float — the ledger knows the difference.
 
 ### What exists right now
 
@@ -238,7 +255,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done + deployed** 2026-07-26 | `4bde57b` |
 | 4 | **Provably-fair dice**: commit-reveal + TRON anchor + /verify | ✅ **done + deployed** 2026-07-26 | `98053d9` |
 | 5 | Betting: escrow, settlement, rake (money path) | ✅ **done** 2026-07-26 | `706d25f` |
-| 6 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
+| 6 | Fair play: disconnects, abandonment, disputes, recovery | ✅ **done** 2026-07-26 | `TBD6` |
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
 | 8 | Public pages + SEO + guest visibility | ☐ | — |
 | 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
@@ -269,13 +286,13 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | **The hold, honoured by every spend path** | `claim_withdrawal` + `GameStakeHold` in the ticket / plan / invite paths |
 | **The two on-chain settlement legs + their reconciler + the audit watchdog** | `GameEscrowService`, `GameSettlementSweeper` |
 | **Stake selection and the pot panel on the table** | `webapp/app/(dashboard)/play/backgammon/` |
+| **Grace floor, stale-match sweep, transcript rebuild, adjudication + verdicts** | migration `20260726140000`, `BackgammonReplay`, `GameRecoverySweeper`, `registry.ts` |
 
 **Not built yet**, in the order the plan runs them:
 
 | Phase | What is missing | Why it matters |
 |---|---|---|
-| 6 | Disconnect/abandonment policy, adjudication queue, crash recovery | Today only the clock ends a game; ambiguous cases have nowhere to go |
-| 7 | **`/admin/games`** — incl. the visibility panel Ramin asked for | Every switch is SQL-only until this lands |
+| 7 | **`/admin/games`** — incl. the visibility panel Ramin asked for, and the UI for the Phase 6 verdict actions | Every switch is SQL-only until this lands |
 | 8 | Public `/games` pages + SEO + guest-visible lobby | Guests can be served by the API but have nothing to look at |
 | 9 | Lobby & match history, i18n across 22 locales, tour step, launch checklist | The verify page and the table are English-only today |
 
@@ -920,6 +937,89 @@ Ramin's fairness requirement, made mechanical:
 
 **Deliverable:** pull-the-cable tests behave exactly as written above; recovery sweep proven by
 killing the api mid-match (on the box, not just locally).
+
+### ✅ Shipped 2026-07-26
+
+- **Migration `20260726140000`** — adjudication columns, `void_game_match`, `award_game_match`,
+  `open_game_dispute`, `expire_stale_game_matches`, `game_staked_timeout_count`, and the fair-play
+  knobs (`abuse_timeout_limit` 3, `abuse_window_hours` 24, `abandon_matched_seconds` 300).
+- **`MatchClock`** gained the grace floor (`GraceUntil` + `GraceUsed`, clock format v2).
+- **`Clover.Core/Games/Backgammon/BackgammonReplay.cs`** — rebuilds a position from the transcript.
+- **`GameMatchService`** — `ArmGraceAsync`, `RecoverAsync`, `ListUnreadableAsync`, and the abuse gate
+  on staked matchmaking.
+- **`GameHub`** arms the floor on disconnect; **`GameRecoverySweeper`** expires the stale, rebuilds the
+  unreadable and voids what it cannot.
+- **`webapp/lib/admin/registry.ts`** — `game.open_dispute` and `game.void_match` (`games.moderate`),
+  `game.award_match` (`games.adjudicate`, which defaults to the approval state).
+
+**What was decided, and why:**
+
+- **The whole phase has one job: nothing with money on it may sit still.** Phase 5 made a match able to
+  hold a stake, and a hold that nothing releases is indistinguishable from taking the money. So every
+  non-terminal state now has something that moves it forward — the clock sweeper for matches that are
+  running, the recovery sweeper for the ones that are not, and adjudication for the ones a human has to
+  decide.
+- **The grace floor is the only kindness, and it is bounded twice over.** It arms only when the player
+  who dropped is the one ON ROLL (a disconnect on the opponent's turn risks nothing, and arming there
+  would burn the match's one grace on a moment that could not have cost anybody anything) and only when
+  their reserve is already under the trigger (a player with two minutes banked does not need thirty
+  seconds). It is marked used at the moment it is armed, so drop-reconnect-drop buys nothing — otherwise
+  it is an extension available on demand to precisely the person who should not have one.
+- **`DeadlineFor` takes the LATER of the deadline and the floor.** Applying the floor inside the one
+  method every flag path already calls means the sweeper, the mutation guard and the resync cannot
+  disagree — and a floor that could pull a deadline IN would be a way to flag an opponent early.
+- **A crashed match is rebuilt, not refunded.** The stored position is a fast-path snapshot;
+  `game_moves` is the source of truth and it is append-only. So an unreadable position is replayed
+  through the engine and repaired if the replay reproduces the recorded state hash. Voiding is the
+  fallback — a staked match should not be refunded because a JSON field moved in a deploy.
+- **The replay matches recorded plays against what the ENGINE offers.** A transcript containing a play
+  the rules do not allow therefore cannot be rebuilt, and the hash is the verdict rather than the vibe:
+  a replay ending on a different position than the one recorded is not a recovery, it is a different
+  game. The recovered clock starts a FRESH turn, because charging a player for a period in which the
+  server could not have accepted their move is the clock taking a game away for the platform's failure.
+- **The abuse counter is a QUERY, not a column.** A stored score needs a decay job, and a decay job that
+  quietly stops running turns a 24-hour staked-play pause into a permanent one that nobody chose and
+  only the banned player notices. Derived from the matches themselves it expires by arithmetic. It
+  counts only STAKED losses on time — banning someone for closing a tab on a free game would be a
+  punishment in search of a harm.
+- **One implementation of "end this match and move the money".** `void_game_match` and
+  `award_game_match` do the refund/settlement AND the status flip in one transaction, and the admin
+  panel calls them over RPC rather than writing the match row. Two languages hand-writing settlement is
+  how they end up disagreeing about somebody's balance.
+- **Leaving is not a special case.** Navigating away is the same clock as sitting there thinking; the
+  Resign button is the explicit exit. That is not an omission — it is what makes "only the clock takes a
+  game away" a sentence with no exceptions in it.
+
+**🔬 How Phase 6 was verified:**
+
+- **A rolled-back live-DB probe, 19 checks:** void → refund + status + both holds released + refusing to
+  void twice; dispute → park, refuse a second dispute, refuse one on a settled match; award → refuse a
+  stranger, settle at the right numbers, record the verdict, refuse to re-decide; the stale sweep
+  cancelling exactly the abandoned rows; the abuse counter counting staked-on-time-lost-in-window and
+  nothing else (free, on-the-board, won, and out-of-window losses all correctly ignored).
+- 🩸 **The probe's first run "failed" on the audit — and the audit was right.** Its 5 flags were the
+  hand-written `finished` rows the abuse fixtures insert, which never went through
+  `settle_game_match`. That is exactly the class of row `game_settlement_audit()` exists to catch, so
+  the assertion was rewritten to demand it: the watchdog is now tested by proving it BITES, not by
+  proving it is quiet. (5 and not 6 — it ignores free play.)
+- 🩸 **A mutation test that silently measured nothing, and how it was caught.** Extracting the function
+  with `pg_get_functiondef` inside a heredoc produced an **empty file**, so the "mutant" run was the
+  ordinary code and passed — a green mutation test proving nothing at all. Checking that the mutant file
+  actually differed is what found it. Rewritten by hand, the real mutant (the stale sweep without its
+  `NOT EXISTS (game_ledger)` guard) **cancels a match holding 20 TRX of two players' money** and the
+  probe says so. 🎯 *Always confirm the mutant is genuinely different before trusting that it failed —
+  or that it passed.*
+- **The C# side mutation-tested too:** `DeadlineFor` ignoring the floor → 1 test red; the grace made
+  re-armable → 2 tests red. Both restored green.
+- **747 xUnit tests** (was 724), including a replay suite built on the committed fixture game in BOTH
+  transcript shapes — production's (a `roll` ply then a `move` ply) and the fixture's compact one — plus
+  every way a transcript must be refused: no opening ply, an illegal play, dice the roll did not
+  produce, an unknown ply kind, a double roll, and a stream that ends on the wrong position.
+- 🩸 A test bug worth recording: the fixture's `game.start` is the opening canonical **position**, not
+  the opening **seat**. Reading it as a seat produced a header the replay correctly refused — the code
+  caught the test.
+- `dotnet build` 0/0, `tsc --noEmit` clean, `eslint` clean on the changed files (the registry's
+  remaining `any`s are pre-existing), `next build` green, `games:verify-check` 62/62.
 
 ## Phase 7 — Admin suite: `/admin/games`
 

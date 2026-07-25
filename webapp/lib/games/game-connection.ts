@@ -118,6 +118,14 @@ export interface MatchClockView {
   reserveMsB: number
   turnStartedAt: string
   serverNow: string
+  /**
+   * Milliseconds of reconnection floor still protecting the side on roll, or 0 (Games Phase 6).
+   *
+   * The floor is spent once per match, when a player's socket drops while it is their turn and their
+   * reserve is nearly gone. The clock does not stop — the deadline is simply pushed out — so the UI
+   * says why, because a clock that appears to have frozen for no reason is worse than one that hasn't.
+   */
+  graceRemainingMs: number
 }
 
 export type ConnectionPhase = 'connecting' | 'connected' | 'reconnecting' | 'closed' | 'superseded'

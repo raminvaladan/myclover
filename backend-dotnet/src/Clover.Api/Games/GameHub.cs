@@ -112,8 +112,28 @@ public sealed class GameHub(
         foreach (var (matchId, userId) in presence.SeatsOf(Context.ConnectionId))
         {
             presence.Leave(matchId, userId, Context.ConnectionId);
-            // Best-effort: the socket is already gone, and failing to announce someone's absence must not
-            // turn into an unobserved exception in the connection teardown path.
+
+            // Best-effort throughout: the socket is already gone, and nothing in a teardown path may
+            // turn into an unobserved exception. Losing a grace floor to a transient DB error costs a
+            // player 30 seconds; throwing here would break the whole disconnect handler.
+            try
+            {
+                // Games Phase 6 — spend the match's one reconnection floor, if this drop is the kind
+                // that warrants it. The service decides (on roll? reserve nearly gone? grace unused?);
+                // the hub only knows the socket went away, which is the fact it owns.
+                //
+                // CancellationToken.None on purpose: Context.ConnectionAborted is already cancelled by
+                // the time this runs, so passing it would abort the very write that protects the player.
+                var armed = await matches.ArmGraceAsync(matchId, userId, CancellationToken.None);
+                if (armed is not null)
+                {
+                    sweeper.Observe(armed);
+                    await Clients.Group(GroupOf(matchId)).SendAsync(StateEvent, Decorate(matchId, armed), CancellationToken.None);
+                    continue;   // that broadcast already carried the new presence
+                }
+            }
+            catch (Exception e) { log.LogWarning(e, "Games: could not arm the grace floor for match {Match}", matchId); }
+
             try { await BroadcastPresenceAsync(matchId); }
             catch (Exception e) { log.LogWarning(e, "Games: presence broadcast failed for match {Match}", matchId); }
         }

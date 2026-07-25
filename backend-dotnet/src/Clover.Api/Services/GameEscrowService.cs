@@ -257,23 +257,60 @@ public sealed class GameEscrowService(
     /// No result stands: give both stakes back. Costs nothing on-chain — the coin never left either
     /// wallet — so this is two ledger rows, two released holds, and the match is done.
     /// </summary>
+    /// <remarks>
+    /// Phase 6 moved the money and the status into ONE database function, <c>void_game_match</c>, so
+    /// the admin panel's approval workflow and this service cannot drift apart about what voiding
+    /// means. Two languages hand-writing settlement is how they end up disagreeing about a balance.
+    /// </remarks>
     public async Task<string> RefundAsync(Guid matchId, string reason, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
-
         var outcome = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
-            "select outcome from public.refund_game_match(@matchId, @reason)",
-            new { matchId, reason }, tx, cancellationToken: ct)) ?? "unknown";
+            "select outcome from public.void_game_match(@matchId, @reason)",
+            new { matchId, reason }, cancellationToken: ct)) ?? "unknown";
 
-        await conn.ExecuteAsync(new CommandDefinition("""
-            update public.game_matches set status = 'voided', result_kind = 'void'
-             where id = @matchId and status not in ('voided','cancelled')
-            """, new { matchId }, tx, cancellationToken: ct));
-
-        await tx.CommitAsync(ct);
         log.LogInformation("Games: match {Match} voided and refunded — {Outcome} ({Reason})", matchId, outcome, reason);
         return outcome;
+    }
+
+    /// <summary>
+    /// Cancel challenges nobody took and matches claimed but never opened. Both are provably stake-free
+    /// — the escrow is locked in the transaction that deals the board, so a match that never dealt never
+    /// held anything, and the function refuses to touch one that somehow did.
+    /// </summary>
+    public async Task<(int Open, int Matched)> ExpireStaleAsync(int openSeconds, int matchedSeconds, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var row = await conn.QuerySingleAsync<(int CancelledOpen, int CancelledMatched)>(new CommandDefinition(
+            "select cancelled_open, cancelled_matched from public.expire_stale_game_matches(@open, @matched)",
+            new { open = openSeconds, matched = matchedSeconds }, cancellationToken: ct));
+
+        if (row.CancelledOpen + row.CancelledMatched > 0)
+            log.LogInformation("Games: expired {Open} untaken challenge(s) and {Matched} unopened match(es)",
+                row.CancelledOpen, row.CancelledMatched);
+        return (row.CancelledOpen, row.CancelledMatched);
+    }
+
+    /// <summary>Read the fair-play knobs. Defaults mirror the Phase 0 seed, field by field.</summary>
+    public async Task<(int OpenSeconds, int MatchedSeconds)> ReadStaleKnobsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select value::text from public.platform_settings where key = 'games_settings'", cancellationToken: ct));
+        if (string.IsNullOrWhiteSpace(json)) return (900, 300);
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var open = doc.RootElement.TryGetProperty("matchmaking", out var mm)
+                    && mm.TryGetProperty("challenge_expiry_seconds", out var ce) && ce.TryGetInt32(out var cev) ? cev : 900;
+            var matched = doc.RootElement.TryGetProperty("abandon_matched_seconds", out var am)
+                    && am.TryGetInt32(out var amv) ? amv : 300;
+            return (open > 0 ? open : 900, matched > 0 ? matched : 300);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return (900, 300);
+        }
     }
 
     /* ═══════════════════════════ the on-chain legs ═══════════════════════════ */

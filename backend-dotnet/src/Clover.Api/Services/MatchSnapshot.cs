@@ -99,13 +99,18 @@ public sealed record MatchMoveDto(int From, int To, int Die, bool Hit);
 /// smoothness and re-syncs on every message; it never reports time back, and nothing it believes about
 /// the clock has any effect on the result.
 /// </summary>
+/// <param name="GraceRemainingMs">
+/// Milliseconds of reconnection floor still protecting the side on roll, or 0. Games Phase 6 — the UI
+/// shows it because a clock that appears to have stopped for no reason is worse than one that says why.
+/// </param>
 public sealed record MatchClockView(
     int PerMoveMs,
     long PerMoveRemainingMs,
     long ReserveMsA,
     long ReserveMsB,
     string TurnStartedAt,
-    string ServerNow);
+    string ServerNow,
+    long GraceRemainingMs = 0);
 
 public sealed record PresenceView(bool A, bool B);
 

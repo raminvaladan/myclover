@@ -25,6 +25,113 @@ public class MatchClockTests
     private static MatchClock Fresh(int perMoveMs = 20_000, long reserveMs = 120_000)
         => MatchClock.Start(perMoveMs, reserveMs, T0);
 
+    /* ════════════════════════ the grace floor (Phase 6) ════════════════════════ */
+    //
+    // The one kindness in a policy whose whole point is that only the clock takes a game away. It has to
+    // be exactly bounded, because every millisecond of it is a millisecond the opponent waits — so these
+    // tests pin both halves: that it rescues the case it is for, and that it cannot be milked.
+
+    [Theory]
+    [MemberData(nameof(Sides))]
+    public void A_drop_with_almost_no_reserve_left_can_arm_the_grace(Side side)
+    {
+        var clock = Fresh(reserveMs: 10_000);
+        Assert.True(clock.CanArmGrace(side, side, T0, triggerMs: 15_000));
+    }
+
+    [Theory]
+    [MemberData(nameof(Sides))]
+    public void A_drop_with_a_healthy_reserve_does_not_spend_it(Side side)
+    {
+        // A player with two minutes banked does not need thirty seconds, and handing it over anyway
+        // would turn a rescue into a routine extension — and burn the match's one grace on nothing.
+        var clock = Fresh(reserveMs: 120_000);
+        Assert.False(clock.CanArmGrace(side, side, T0, triggerMs: 15_000));
+    }
+
+    [Fact]
+    public void Dropping_on_the_opponents_turn_does_not_spend_the_grace()
+    {
+        // Nothing is at risk: the clock of a player who is not on roll is not running. Arming here
+        // would consume the entitlement at a moment that could not have cost them anything.
+        var clock = Fresh(reserveMs: 5_000);
+        Assert.False(clock.CanArmGrace(Side.B, onRoll: Side.A, T0, triggerMs: 15_000));
+    }
+
+    [Fact]
+    public void The_grace_pushes_the_deadline_out_and_only_forward()
+    {
+        var clock = Fresh(reserveMs: 5_000);                       // normally flags at T0 + 25s
+        var armed = clock.ArmGrace(T0, floorMs: 30_000);           // floor to T0 + 30s
+
+        Assert.Equal(T0.AddSeconds(30), armed.DeadlineFor(Side.A));
+        Assert.False(armed.HasFlagged(Side.A, T0.AddSeconds(29.9)));
+        Assert.True(armed.HasFlagged(Side.A, T0.AddSeconds(30.1)));
+    }
+
+    [Fact]
+    public void A_grace_shorter_than_the_clock_already_allows_never_shortens_it()
+    {
+        // `DeadlineFor` takes the LATER of the two. If a floor could pull a deadline in, arming it would
+        // be a way to flag an opponent early — the exact opposite of what it is for.
+        var clock = Fresh(reserveMs: 120_000);                     // flags at T0 + 140s
+        var armed = clock.ArmGrace(T0, floorMs: 30_000);
+
+        Assert.Equal(clock.DeadlineFor(Side.A), armed.DeadlineFor(Side.A));
+    }
+
+    [Fact]
+    public void The_grace_is_spent_once_per_match_and_cannot_be_re_armed()
+    {
+        // Otherwise a player losing on time drops, gets thirty seconds, reconnects, drops again — an
+        // extension available on demand to precisely the person who should not have one.
+        var armed = Fresh(reserveMs: 5_000).ArmGrace(T0, floorMs: 30_000);
+
+        Assert.True(armed.GraceUsed);
+        Assert.False(armed.CanArmGrace(Side.A, Side.A, T0.AddSeconds(31), triggerMs: 15_000));
+    }
+
+    [Fact]
+    public void An_expired_grace_still_counts_as_spent()
+    {
+        // The floor EXPIRES; the entitlement does not. Reading "grace is over" off a past timestamp is
+        // exactly how a once-per-match rule becomes once-per-drop.
+        var armed = Fresh(reserveMs: 5_000).ArmGrace(T0, floorMs: 30_000);
+        var later = T0.AddMinutes(5);
+
+        Assert.Equal(0, armed.GraceRemainingMs(later));
+        Assert.False(armed.CanArmGrace(Side.A, Side.A, later, triggerMs: 15_000));
+    }
+
+    [Fact]
+    public void The_grace_survives_a_round_trip_through_the_stored_clock()
+    {
+        // A match in flight is read back from jsonb on every single action, so a floor that did not
+        // persist would silently protect nobody.
+        var armed = Fresh(reserveMs: 5_000).ArmGrace(T0, floorMs: 30_000);
+        var read = MatchClock.FromJson(armed.ToJson());
+
+        Assert.NotNull(read);
+        Assert.True(read!.GraceUsed);
+        Assert.Equal(armed.GraceUntil, read.GraceUntil);
+        Assert.Equal(armed.DeadlineFor(Side.A), read.DeadlineFor(Side.A));
+    }
+
+    [Fact]
+    public void A_clock_written_before_Phase_6_reads_back_with_its_grace_still_available()
+    {
+        // A match that was mid-game across the deploy has a v1 clock with no grace fields at all. It
+        // must not read as "already used" — that would quietly deny the floor to exactly the players
+        // whose connection the deploy just interrupted.
+        var v1 = """{"v":1,"perMoveMs":20000,"reserveMsA":5000,"reserveMsB":5000,"turnStartedAt":"2026-07-25T12:00:00.0000000+00:00"}""";
+        var read = MatchClock.FromJson(v1);
+
+        Assert.NotNull(read);
+        Assert.False(read!.GraceUsed);
+        Assert.Null(read.GraceUntil);
+        Assert.True(read.CanArmGrace(Side.A, Side.A, T0, triggerMs: 15_000));
+    }
+
     /* ════════════════════════ the per-move budget ════════════════════════ */
 
     [Theory]

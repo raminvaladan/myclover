@@ -1183,6 +1183,66 @@ async function execCreatorSaveMediaKit(
   return { ok: true }
 }
 
+/* ── games: disputes and verdicts (games.moderate / games.adjudicate) ── */
+//
+// Games Phase 6. Three actions, and every one of them calls a DATABASE function rather than writing
+// the match row itself. That is not ceremony: `void_game_match` and `award_game_match` refund or settle
+// AND flip the status in one transaction, and they assert the per-match ledger invariant
+// Σ(locks) = Σ(payout+rake+refund) before committing. An UPDATE written here instead would be a second
+// implementation of settlement, in a second language, that nothing holds to the first one.
+//
+// The payload carries only ids. Amounts, the rake, who the loser is — all re-derived inside the
+// function at execution time, which matters because an approval can be granted hours after it was
+// requested and the queued payload must not be able to pin a stale number.
+
+async function execGameOpenDispute(p: { matchId: string; reason: string }, actorId: string): Promise<GateResult> {
+  const reason = (p.reason || '').trim().slice(0, 500)
+  if (!reason) return { ok: false, error: 'A dispute needs a reason — it is what the verdict is judged against.' }
+  const { data, error } = await createAdminClient().rpc('open_game_dispute', { p_match_id: p.matchId, p_reason: reason })
+  if (error) return { ok: false, error: error.message }
+  // The function answers with a word rather than throwing, so an already-ended match is a clear
+  // message instead of a 500.
+  if (data !== 'disputed') return { ok: false, error: `Cannot dispute this match: ${data}` }
+  await audit(actorId, 'game.open_dispute', 'game_match', p.matchId, { reason })
+  revalidatePath('/admin/games')
+  return { ok: true }
+}
+
+/** A set-returning plpgsql function reaches supabase-js as an array of rows; take the first. */
+function firstRow<T>(data: unknown): T | undefined {
+  return Array.isArray(data) ? (data[0] as T | undefined) : (data as T | undefined) ?? undefined
+}
+
+async function execGameVoidMatch(p: { matchId: string; reason: string }, actorId: string): Promise<GateResult> {
+  const reason = (p.reason || '').trim().slice(0, 500) || 'Voided by an administrator.'
+  const { data, error } = await createAdminClient().rpc('void_game_match', { p_match_id: p.matchId, p_reason: reason })
+  if (error) return { ok: false, error: error.message }
+  const outcome = firstRow<{ outcome?: string }>(data)?.outcome
+  if (outcome?.startsWith('already_ended'))
+    return { ok: false, error: `This match has already ended (${outcome}).` }
+  await audit(actorId, 'game.void_match', 'game_match', p.matchId, { reason, outcome })
+  revalidatePath('/admin/games')
+  return { ok: true, data: { outcome } }
+}
+
+async function execGameAwardMatch(p: { matchId: string; winnerId: string; note?: string }, actorId: string): Promise<GateResult> {
+  const note = (p.note || '').trim().slice(0, 500) || null
+  const { data, error } = await createAdminClient().rpc('award_game_match', {
+    p_match_id: p.matchId, p_winner: p.winnerId, p_result_kind: 'normal', p_note: note,
+  })
+  if (error) return { ok: false, error: error.message }
+  const row = firstRow<{ outcome?: string; payout_sun?: number }>(data)
+  if (row?.outcome?.startsWith('already_ended'))
+    return { ok: false, error: `This match has already ended (${row.outcome}).` }
+  if (row?.outcome === 'winner_not_a_player')
+    return { ok: false, error: 'That user did not play in this match.' }
+  await audit(actorId, 'game.award_match', 'game_match', p.matchId, { winner: p.winnerId, note, outcome: row?.outcome })
+  revalidatePath('/admin/games')
+  // The coin has NOT moved yet, and saying so is the honest answer: the .NET settlement sweeper picks
+  // the match up within ~20s and the chain confirms about a minute after that.
+  return { ok: true, data: { outcome: row?.outcome, payoutSun: row?.payout_sun ?? null } }
+}
+
 /* ════════════════════════════ registry ════════════════════════════ */
 
 /* ── support (support.*) ── */
@@ -1620,6 +1680,33 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'creators.config',
     describe: (p) => `Update the applicant media kit${p.asset === null ? ' (remove the download)' : p.asset ? ' (new download)' : ''}`,
     execute: execCreatorSaveMediaKit,
+  },
+
+  /* ── games: disputes and verdicts (games Phase 6) ── */
+  'game.open_dispute': {
+    // Parking a match costs nobody anything — the stakes simply stay held — so this sits under live
+    // ops rather than under the money capability. It is the step that STOPS an ambiguous match from
+    // being decided by the clock while a human looks at it.
+    capability: 'games.moderate',
+    describe: (p) => `Open a dispute on backgammon match ${String(p.matchId).slice(0, 8)}`,
+    target: (p) => ({ type: 'game_match', id: p.matchId ?? null }),
+    execute: execGameOpenDispute,
+  },
+  'game.void_match': {
+    capability: 'games.moderate',
+    describe: (p) => `Void backgammon match ${String(p.matchId).slice(0, 8)} and refund both players`,
+    target: (p) => ({ type: 'game_match', id: p.matchId ?? null }),
+    execute: execGameVoidMatch,
+  },
+  'game.award_match': {
+    // Deciding who won a disputed staked match moves real TRX between two accounts, and the loser is
+    // by definition someone who believes they were robbed. `games.adjudicate` defaults to the
+    // `approval` state when granted, so this normally requires a second admin — the same treatment
+    // every other money verdict here gets.
+    capability: 'games.adjudicate',
+    describe: (p) => `Award backgammon match ${String(p.matchId).slice(0, 8)} to a player and settle the pot`,
+    target: (p) => ({ type: 'game_match', id: p.matchId ?? null }),
+    execute: execGameAwardMatch,
   },
 }
 

@@ -74,7 +74,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         // costs one balance read and spares two people a pointless match.
         if (stakeSun > 0)
         {
-            RequireStakeAllowed(await LoadPlayableGameAsync(conn, null, uid, slug, ct), stakeSun);
+            var rules = await LoadPlayableGameAsync(conn, null, uid, slug, ct);
+            RequireStakeAllowed(rules, stakeSun);
+            // Phase 6: repeatedly abandoning STAKED games is refused before the wallet is even read.
+            // Free play is deliberately untouched — a player who keeps closing the tab on a free game
+            // costs nobody anything, and banning them for it would be a punishment in search of a harm.
+            await RequireNotAbusingAsync(conn, uid, rules.SettingsJson, ct);
             await escrow.AssertCanAffordAsync(uid, stakeSun, ct);
         }
 
@@ -662,6 +667,201 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         return await SnapshotAsync(after!, ct);
     }
 
+    /* ═══════════════════════════ fair play (Phase 6) ═══════════════════════════ */
+
+    /// <summary>
+    /// A player's socket dropped. Spend the match's one reconnection floor, if it is worth spending.
+    ///
+    /// <para><b>The policy this implements is "only the clock loses games", not "disconnects are
+    /// forgiven".</b> The reserve already absorbs an ordinary drop; this exists for the one case the
+    /// reserve cannot help with — dropping with seconds left, where a flaky mobile connection and
+    /// deliberate stalling look identical and the honest player loses a staked game to their carrier.
+    /// Thirty seconds, once per match, and only for the player actually on roll: see
+    /// <see cref="MatchClock.CanArmGrace"/> for why both conditions are load-bearing.</para>
+    ///
+    /// <para>Returns null when nothing was armed, which is the ordinary case — most disconnects happen
+    /// with plenty of reserve, or on the opponent's turn where nothing is at risk.</para>
+    /// </summary>
+    public async Task<MatchSnapshot?> ArmGraceAsync(Guid matchId, Guid userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var row = await LoadAsync(conn, tx, matchId, ct);
+        if (row is null || row.Status != "in_progress" || (row.PlayerA != userId && row.PlayerB != userId))
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        var clock = MatchClock.FromJson(row.Clock);
+        BackgammonMatchState state;
+        try { state = ReadState(row); }
+        catch (Exception e) when (e is FormatException or ConflictException)
+        {
+            // An unreadable position is the recovery sweeper's problem, not the grace floor's.
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        var settings = MatchSettings.FromJson(row.Settings);
+        var now = DateTimeOffset.UtcNow;
+        var side = SideOf(row, userId);
+
+        if (clock is null || !clock.CanArmGrace(side, state.Turn, now, settings.GraceTriggerMs))
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        var armed = clock.ArmGrace(now, settings.GraceFloorMs);
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update public.game_matches set clock = @clock::jsonb where id = @matchId",
+            new { matchId, clock = armed.ToJson() }, tx, cancellationToken: ct));
+
+        var after = await LoadAsync(conn, tx, matchId, ct);
+        await tx.CommitAsync(ct);
+        log.LogInformation("Games: match {Match} — {Side} dropped on low reserve, grace floor armed for {Ms}ms",
+            matchId, side.Token(), settings.GraceFloorMs);
+        return await SnapshotAsync(after!, ct);
+    }
+
+    /// <summary>
+    /// Rebuild a match whose stored position cannot be read, from its own append-only transcript — or
+    /// void it and refund both players. Games Phase 6, driven by <c>GameRecoverySweeper</c>.
+    ///
+    /// <para><b>Voiding is the fallback, not the reflex.</b> A staked match should not be refunded
+    /// because a JSON field moved in a deploy: the transcript is the source of truth and it is still
+    /// there. Only when the replay cannot reproduce the recorded position — the transcript itself is
+    /// incomplete, or contains something the rules do not allow — is the result genuinely unknowable,
+    /// and then the only honest outcome is that nobody won and everybody gets their stake back.</para>
+    ///
+    /// <para>The rebuilt clock deliberately starts a FRESH turn at the moment of recovery. The old
+    /// <c>TurnStartedAt</c> is however long the outage lasted ago, and charging a player for a period in
+    /// which the server could not have accepted their move would be the clock taking a game away from
+    /// someone for the platform's own failure.</para>
+    /// </summary>
+    public async Task<string> RecoverAsync(Guid matchId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var row = await LoadAsync(conn, tx, matchId, ct);
+        if (row is null || row.Status != "in_progress") { await tx.RollbackAsync(ct); return "not_in_progress"; }
+
+        var plies = (await conn.QueryAsync<TranscriptRow>(new CommandDefinition("""
+            select ply as PlyNumber, kind as Kind, dice::text as DiceJson,
+                   move::text as MoveJson, state_hash_after as StateHashAfter
+              from public.game_moves where match_id = @matchId order by ply
+            """, new { matchId }, tx, cancellationToken: ct))).ToList();
+
+        var replay = BackgammonReplay.Rebuild(
+            [.. plies.Select(p => new BackgammonReplay.Ply(p.PlyNumber, p.Kind, p.DiceJson, p.MoveJson, p.StateHashAfter))]);
+
+        if (!replay.Ok || replay.State is null)
+        {
+            await tx.RollbackAsync(ct);
+            log.LogError("Games: match {Match} could NOT be rebuilt after {Plies} plies — {Problem}",
+                matchId, replay.PliesApplied, replay.Problem);
+            return $"unrebuildable:{replay.Problem}";
+        }
+
+        var settings = MatchSettings.FromJson(row.Settings);
+        var now = DateTimeOffset.UtcNow;
+        var existing = MatchClock.FromJson(row.Clock);
+        // Keep whatever reserve the players had banked if the clock survived; a clock that did not
+        // survive is restarted whole, because inventing a reserve would be inventing a result.
+        var clock = existing is null
+            ? MatchClock.Start(settings.PerMoveMs, settings.ReserveMs, now)
+            : existing with { TurnStartedAt = now };
+
+        await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_matches
+               set state = @state::jsonb, clock = @clock::jsonb, recovered_at = now()
+             where id = @matchId
+            """, new { matchId, state = replay.State.ToJson(), clock = clock.ToJson() }, tx, cancellationToken: ct));
+
+        await tx.CommitAsync(ct);
+        log.LogWarning("Games: match {Match} rebuilt from its transcript ({Plies} plies replayed)", matchId, replay.PliesApplied);
+        return "rebuilt";
+    }
+
+    /// <summary>
+    /// Matches whose stored position or clock cannot be read, so nothing is currently able to end them.
+    /// The recovery sweeper's work list — and the reason a staked match cannot quietly hang forever.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> ListUnreadableAsync(CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var rows = await conn.QueryAsync<(Guid Id, string? State, string? Clock)>(new CommandDefinition("""
+            select id as Id, state::text as State, clock::text as Clock
+              from public.game_matches where status = 'in_progress'
+            """, cancellationToken: ct));
+
+        var broken = new List<Guid>();
+        foreach (var r in rows)
+        {
+            try
+            {
+                if (r.State is null or "" or "{}") { broken.Add(r.Id); continue; }
+                _ = BackgammonMatchState.FromJson(r.State);
+                if (MatchClock.FromJson(r.Clock) is null) broken.Add(r.Id);
+            }
+            catch (FormatException)
+            {
+                broken.Add(r.Id);
+            }
+        }
+        return broken;
+    }
+
+    /// <summary>
+    /// How many staked matches this player has lost on time recently, and the limit that bars them from
+    /// staking again for a while.
+    ///
+    /// <para>Derived from the matches themselves rather than kept as a score, so it decays by
+    /// arithmetic. A stored score needs a job to wind it down, and a job that quietly stops running
+    /// turns a 24-hour ban into a permanent one that nobody chose and only the banned player notices.</para>
+    /// </summary>
+    private async Task RequireNotAbusingAsync(NpgsqlConnection conn, Guid uid, string? settingsJson, CancellationToken ct)
+    {
+        var (limit, hours) = AbuseKnobs(settingsJson);
+        if (limit <= 0) return;
+
+        var count = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+            "select public.game_staked_timeout_count(@uid, @hours)",
+            new { uid, hours }, cancellationToken: ct));
+
+        if (count >= limit)
+            throw new ConflictException(
+                $"You have lost {count} staked matches on time in the last {hours} hours, so staked play is paused for now. Free games are unaffected.");
+    }
+
+    private static (int Limit, int Hours) AbuseKnobs(string? settingsJson)
+    {
+        if (string.IsNullOrWhiteSpace(settingsJson)) return (3, 24);
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(settingsJson);
+            var limit = doc.RootElement.TryGetProperty("abuse_timeout_limit", out var l) && l.TryGetInt32(out var lv) ? lv : 3;
+            var hours = doc.RootElement.TryGetProperty("abuse_window_hours", out var h) && h.TryGetInt32(out var hv) ? hv : 24;
+            return (limit, hours > 0 ? hours : 24);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return (3, 24);
+        }
+    }
+
+    private sealed class TranscriptRow
+    {
+        public int PlyNumber { get; init; }
+        public string Kind { get; init; } = "";
+        public string? DiceJson { get; init; }
+        public string? MoveJson { get; init; }
+        public string? StateHashAfter { get; init; }
+    }
+
     /// <summary>Matches whose clock the sweeper must watch. Read once at startup and after every restart.</summary>
     public async Task<IReadOnlyList<(Guid MatchId, DateTimeOffset Deadline)>> ListRunningDeadlinesAsync(CancellationToken ct = default)
     {
@@ -964,6 +1164,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         return new PlayableGame(
             row.Id,
+            row.SettingsJson,
             MatchSettings.FromPlatform(row.SettingsJson, row.RakeBps),
             // 'live' is the ONE status that opens staking, and it is named positively on purpose. The
             // visibility rule above is a rule ("not hidden"); this is genuinely an allow-list of one,
@@ -1129,7 +1330,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             clock.ReserveRemainingMs(Side.A, onRoll, at),
             clock.ReserveRemainingMs(Side.B, onRoll, at),
             clock.TurnStartedAt.ToString("O", CultureInfo.InvariantCulture),
-            now.ToString("O", CultureInfo.InvariantCulture));
+            now.ToString("O", CultureInfo.InvariantCulture),
+            running ? clock.GraceRemainingMs(now) : 0);
     }
 
     private async Task<Dictionary<Guid, MatchPlayer>> LoadPlayersAsync(MatchRow row, CancellationToken ct)
@@ -1249,6 +1451,6 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     }
 
     private sealed record PlayableGame(
-        Guid Id, MatchSettings Settings, bool AllowsStakes,
+        Guid Id, string SettingsJson, MatchSettings Settings, bool AllowsStakes,
         long MinStakeSun, long MaxStakeSun, long DailyStakeCapSun);
 }

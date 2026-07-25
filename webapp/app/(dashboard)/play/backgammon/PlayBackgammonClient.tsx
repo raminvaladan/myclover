@@ -650,6 +650,22 @@ function Banner({
 
   const theirs = snapshot.turn !== viewer
   const away = snapshot.turn === 'a' ? !snapshot.presence.a : !snapshot.presence.b
+
+  // Games Phase 6. Said plainly and to BOTH seats, because the alternative is a clock that looks
+  // frozen: the player who dropped needs to know they have a moment, and the one waiting needs to know
+  // why the flag has not fallen. It is once per match, and saying so is what stops it reading as a bug.
+  const grace = snapshot.clock?.graceRemainingMs ?? 0
+  if (grace > 0 && away) {
+    const seconds = Math.ceil(grace / 1000)
+    return (
+      <div className="pl-banner">
+        {theirs
+          ? `Your opponent dropped with almost no time left — they have ${seconds}s to return. This happens once per match.`
+          : `You reconnected with almost no time left. You have ${seconds}s before the flag falls — once per match.`}
+      </div>
+    )
+  }
+
   if (theirs && away) return <div className="pl-banner">Your opponent is disconnected — their clock is still running.</div>
   return null
 }

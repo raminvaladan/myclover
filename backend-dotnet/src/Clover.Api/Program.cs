@@ -54,6 +54,9 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchClockSweeper>
 // The settlement sweeper needs no such trick — nothing calls into it, it only reads the database. It is
 // what pays winners, so a deploy that forgets this line settles nothing and says nothing.
 builder.Services.AddHostedService<GameSettlementSweeper>();
+// And the recovery sweeper is what stops a match holding money from sitting still forever: it expires
+// stale challenges, rebuilds unreadable positions from the transcript, and voids what it cannot.
+builder.Services.AddHostedService<GameRecoverySweeper>();
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();

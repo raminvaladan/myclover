@@ -331,6 +331,17 @@ free or for a TRX stake. What exists today:
   `Σ(stakes held) = Σ(paid out + rake + refunded)`, and that is *asserted before each write commits*
   rather than checked by a report afterwards — an unbalanced ledger cannot be written in the first
   place.
+- **fair play: only the clock takes a game away.** Losing your connection pauses nothing — the reserve
+  absorbs it, and coming back inside it costs you no penalty. The one kindness is a **grace floor**:
+  drop while it is your turn and your reserve is nearly gone, and the flag cannot fall for another
+  thirty seconds. Once per match, spent the moment it is armed, so drop‑reconnect‑drop buys nothing.
+  Everything else is machinery for the same promise — that a match holding money can always reach an
+  end. Challenges nobody took expire; a match whose stored position becomes unreadable is **rebuilt
+  from its own append‑only transcript**, replayed through the same rules engine and accepted only if it
+  reproduces the recorded position hash; and only what cannot be rebuilt is voided, with both stakes
+  returned and a human told. Anything genuinely ambiguous parks for an admin verdict with the stakes
+  still held, and awarding or voiding it is an approval‑gated action that moves the money through the
+  same settlement path ordinary play uses.
 
 The section ships with its master switch off, so it is invisible in production until it is finished.
 Progress and the phase plan live in
@@ -556,7 +567,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 724 xUnit tests — draw engine, backgammon engine + clock + fair dice + stake terms, rate limits
+dotnet test Clover.slnx # 747 xUnit tests — draw engine, backgammon engine + clock + fair dice + stakes + replay, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters
