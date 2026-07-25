@@ -14,6 +14,40 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
 ---
 
+## 🔦 What "the section is dark" means, and how to turn it on
+
+Three independent switches decide whether anyone can see or play a game. All three must be open. They
+are separate on purpose: one is "is this product live at all", one is "is this particular game ready",
+and one is "which kinds of visitor may see it".
+
+| # | Switch | Where it lives | Today | What it controls |
+|---|--------|----------------|-------|------------------|
+| 1 | **Section master** | `platform_settings.games_settings → enabled` | `false` 🔴 | Off ⇒ the whole Games section does not exist for anyone but an admin, whatever the other two say. |
+| 2 | **Per-game status** | `games.status` for `slug='backgammon'` | `hidden` 🔴 | `hidden` = invisible · `coming_soon` = visible teaser, not playable · `free_only` = playable, stake 0 · `live` = free **and** staked. |
+| 3 | **Per-group visibility** | `games.hidden_for_groups` | `[]` 🟢 | A jsonb array of `guest` / `authenticated` / `creator`. Anyone in a listed group does not see the game at all. Empty = everyone. **Already correct.** |
+
+**Right now (2 of 3 closed):** the API answers every non-admin with `{"section_enabled": false,
+"games": []}`, and `GameMatchService.LoadPlayableGameAsync` refuses to start a match for anyone who is
+not an admin. That is why the deploys changed nothing a user can see.
+
+### To open it for free play by everyone
+
+⚠️ **There is no button for this yet — the admin panel for games is Phase 7.** Until then it is one
+SQL statement on the box. Both values in one statement so the section can never be half-open:
+
+```bash
+ssh -i ~/.ssh/clover_server root@54.37.99.20 "docker exec supabase-db psql -U postgres -d postgres -c \"update public.platform_settings set value = jsonb_set(value,'{enabled}','true') where key='games_settings'; update public.games set status='free_only' where slug='backgammon';\""
+```
+
+After that: **every logged-in user** can play at `/play/backgammon`, and the registry endpoint returns
+backgammon to guests too. Staked play stays refused at the door (`stakeSun != 0` → 400) until Phase 5,
+regardless of these switches — that gate is in code, not in configuration.
+
+To close it again, set `enabled` back to `false` (switch 1 alone is enough — it overrides the rest).
+
+**What still will NOT exist after flipping it:** a public `/games` page for guests to look at, and a
+navigation entry. Those are Phase 8 and Phase 9. Today the only way in is the `/play/backgammon` URL.
+
 ## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 4)
 
 **Phases 0–4 are done AND DEPLOYED. Phase 5 (escrow / settlement / rake — the money path) is next and
@@ -104,6 +138,23 @@ instead of trying to measure it.
 - **Guests can SEE the games section; playing requires an account** (register CTA on every play affordance).
 - **Admin can hide the whole section or individual games per user group** (guest / authenticated /
   creator / admin) — visibility framework ships in Phase 0, so everything is dark-launchable.
+
+### 🔒 Access model — re-confirmed by Ramin 2026-07-26, unchanged since
+
+Stated again here because it is the thing most likely to be quietly "improved" by a later phase:
+
+1. **Guests SEE the section.** The registry endpoint is `[AllowAnonymous]` and answers a logged-out
+   visitor with the same visibility-filtered list anyone else gets. Phase 8 gives them a page to look
+   at; the API side has behaved this way since Phase 0.
+2. **Playing requires an account.** No guest play, no anonymous matches.
+3. **EVERY registered user can play.** ⚠️ This is deliberately *unlike* the lottery side, where
+   HOSTING is gated on creator status. There is no tier, no application, no quota for playing a game.
+   If a phase ever finds itself adding a creator check to a play path, it has misread this.
+4. **The admin can hide the whole section, or any individual game, from any group** — and that
+   capability is the reason switches 1–3 above are three switches rather than one.
+
+Points 1–3 are already true in code. Point 4 is true in the *data model* but has **no user interface
+yet**: Phase 7 owes the panel. Until it lands, operating any of it means SQL on the box.
 - **Stakes in native TRX** (native-coin-only pivot), USD approximation shown via the existing oracle.
   Escrow/settlement on the **internal ledger** (fast, atomic); deposits/withdrawals stay on the
   existing on-chain rails with their finality discipline. Fairness is proven by cryptography
@@ -154,6 +205,44 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
 | 8 | Public pages + SEO + guest visibility | ☐ | — |
 | 9 | Match lobby & history polish, i18n 22, tour step, launch checklist | ☐ | — |
+
+### 📒 Ledger — everything built, everything left (as of 2026-07-26)
+
+**Built, deployed, and live on the box** (all invisible to users while the section is dark):
+
+| What | Where |
+|---|---|
+| Registry / match / transcript schema + visibility framework | migration `20260725120000` |
+| Fairness columns (seed, commit, client seeds, beacon, roll index) | migration `20260726090000` |
+| Registry API, visibility-filtered, anonymous | `Clover.Api/{Controllers,Services}/Games*.cs` |
+| Backgammon rules engine (pure C#, no I/O) | `Clover.Core/Games/Backgammon/` |
+| Match clock + settings snapshot + live-turn bridge | `Clover.Core/Games/` |
+| Match lifecycle: matchmaking, turn loop, transcript, timeouts | `Clover.Api/Services/GameMatchService.cs` |
+| SignalR hub, presence, clock sweeper, hub tickets | `Clover.Api/Games/` |
+| Provably-fair dice (commit → unmined block → reveal) | `Clover.Core/Games/Backgammon/BackgammonFairness.cs` |
+| Public verification endpoint (anonymous, finished matches only) | `GET /api/v1/games/matches/{id}/verify` |
+| The SVG table: board, checkers, dice, motion, sound | `webapp/components/games/backgammon/` |
+| The live table page | `webapp/app/(dashboard)/play/backgammon/` |
+| TS rules port + public verifier + verify page | `webapp/lib/games/backgammon-{rules,verify}.ts`, `/verify/game/[id]` |
+| Cross-language contract + its gate | `backgammon-fixtures.json`, `npm run games:verify-check` |
+| Admin capability keys (`games.view/manage/moderate/adjudicate`) | `webapp/lib/admin/capabilities.ts` |
+| Review harness (admin-only) | `/admin/games/board` |
+| nginx WebSocket upgrade on `/api/v1` | box-only, snippet in the deploy record below |
+
+**Not built yet**, in the order the plan runs them:
+
+| Phase | What is missing | Why it matters |
+|---|---|---|
+| 5 | **Escrow, settlement, rake** — the money path | Staked play is refused at the door until this exists |
+| 6 | Disconnect/abandonment policy, adjudication queue, crash recovery | Today only the clock ends a game; ambiguous cases have nowhere to go |
+| 7 | **`/admin/games`** — incl. the visibility panel Ramin asked for | Every switch is SQL-only until this lands |
+| 8 | Public `/games` pages + SEO + guest-visible lobby | Guests can be served by the API but have nothing to look at |
+| 9 | Lobby & match history, i18n across 22 locales, tour step, launch checklist | The verify page and the table are English-only today |
+
+**Deliberate v1 simplifications** (recorded, not forgotten): no doubling cube · flat pot, so a gammon
+or backgammon is *recorded* but does not multiply the payout · PvP only, no AI · no tournaments · no
+spectators · the opening is a coin flip recorded as ply 0 rather than the traditional single-die
+roll-off · a challenge claimed but never joined sits at `matched` until Phase 6's recovery sweep.
 
 ---
 
@@ -663,6 +752,13 @@ killing the api mid-match (on the box, not just locally).
 
 Full management tools (Ramin's requirement — everything operable without SQL):
 
+- 🎛️ **THE VISIBILITY PANEL IS THE PART RAMIN ASKED FOR BY NAME (2026-07-26), and it is the one piece
+  of this phase that is already blocking him.** Every switch in "What 'the section is dark' means"
+  above must be operable here: the **section master toggle** (one control that hides the entire Games
+  section from everyone), **per-game status**, and **per-group visibility** for guest / authenticated /
+  creator. The data model has supported all of it since Phase 0 — what is missing is only the UI, and
+  until it exists these are SQL statements against production. Consider building this ahead of the
+  rest of Phase 7 if it is still outstanding when the section goes live.
 - **Registry:** per-game status (`hidden`/`coming_soon`/`free_only`/`live`), per-group visibility
   checkboxes, min/max stake, rake bps, sort; section master switch. Changes audit-logged.
 - **Live ops:** active-matches monitor (players, stake, clock, connection state, realtime), match
