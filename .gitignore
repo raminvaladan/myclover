@@ -101,3 +101,6 @@ supabase/.temp/
 /webapp/public/images/32906499_sl_031122_49140_19.jpg
 /webapp/public/images/58815520_2403.jpg
 /webapp/public/images/77927323_SL-031122-49140-20.jpg
+
+# local secret — never commit (Resend API key handed over manually)
+resend.txt
