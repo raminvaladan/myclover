@@ -1021,6 +1021,33 @@ killing the api mid-match (on the box, not just locally).
 - `dotnet build` 0/0, `tsc --noEmit` clean, `eslint` clean on the changed files (the registry's
   remaining `any`s are pre-existing), `next build` green, `games:verify-check` 62/62.
 
+### 🚀 Deploy record — Phase 6, 2026-07-25 16:41 UTC. Green. Section still DARK.
+
+API + web; **the wallet and umami tiers were never touched** (uptimes 2D and 5D straight through).
+Migration applied before the code, and inert until it: nothing called the new functions.
+
+- **Pre-flight:** `appsettings.json` still `https://db.myclover.win` on both after the extract; zero
+  deletions in the commit; no dependency change; `ecosystem.config.js` md5 identical before and after.
+- **Build on the box:** `dotnet build` 0/0, `games:verify-check` 62/62, `next build` clean. Restarted
+  api + worker, rolling reload for web, 8/8 online.
+  Rollback `/home/clover/deploy-backup-20260725-163711`.
+- **Marker check, read carefully rather than counted blindly** (`strings -e l`):
+  `expire_stale_game_matches`, `game_staked_timeout_count`, `void_game_match`, `recovered_at` each ×1
+  in `Clover.Api.dll`; `GraceUntil`/`GraceUsed` ×1 in `Clover.Core.dll`; the replay's refusal message
+  present. **`award_game_match` and `open_game_dispute` are 0 in the API — and that is correct**, not a
+  miss: those are called from the WEBAPP over RPC, and both (plus `game.void_match`) are present in the
+  built Next server bundle. A marker list you cannot explain the zeros in is not a verification.
+  - 🩸 `graceUntil` (camelCase) is **not** in the binary and never will be: `GameJson`'s naming policy
+    computes JSON names at runtime, so the only literal an assembly carries is the PROPERTY name. Grep
+    for what the compiler actually emitted.
+- 🔬 **The recovery sweeper was proven to be TICKING, not merely deployed** — same
+  `pg_stat_statements` technique as Phase 5's settlement sweeper: its `expire_stale_game_matches` call
+  count advanced across a 70-second window (it runs every 60s, plus once at startup).
+- **Probed with controls:** verify → **404** while an absent `/api/v1` route → **401**;
+  `/api/v1/games` → 200 dark-launch payload; `/play/backgammon` → 307; public site 200. Worker **0**
+  `tick failed`, API **0** exceptions, **0** new admin alerts.
+- **Still dark:** `enabled=false`, `status='hidden'`, 0 matches, 0 ledger rows, audit clean.
+
 ## Phase 7 — Admin suite: `/admin/games`
 
 Full management tools (Ramin's requirement — everything operable without SQL):
