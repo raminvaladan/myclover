@@ -14,10 +14,26 @@ himself and ONLY once DEPLOYED — never end a phase asking him to test.
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-25 (end of Phase 3)
+## ▶ START HERE — handoff as of 2026-07-26 (end of Phase 4)
 
-**Phases 0–3 are done. Phase 4 (provably-fair dice) is next and has not been started.** Everything
-below in this section is state a fresh session needs and cannot infer from the code.
+**Phases 0–4 are done AND DEPLOYED. Phase 5 (escrow / settlement / rake — the money path) is next and
+has not been started.** Everything below in this section is state a fresh session needs and cannot
+infer from the code.
+
+### 🚨 The five things Phase 5 must not get wrong
+
+1. **Read [[live-db-probe-techniques]] before claiming any money fix works.** A single-connection
+   test passes even with `FOR UPDATE` deleted. The real probe is two psql connections with
+   `lock_timeout`, and the probe itself must be mutation-tested.
+2. **`StartIfReadyAsync` already refuses to start an unanchored staked match.** That branch is dead
+   today and was written deliberately so the money path cannot inherit the lenient one. Do not
+   "simplify" it away when the stake becomes reachable.
+3. **`QuickMatchAsync` refuses `stakeSun != 0` at the door.** That is the gate to remove — and the
+   moment it goes, everything downstream of it is a money path.
+4. **The clock is the only thing that takes a game away** ([[games]] Phase 6 owns the rest of the
+   fairness policy). Escrow must survive a flagged clock, a resignation, and a voided match.
+5. **`Σ(locks) = Σ(payout + rake + refund)` per match** is the invariant to build the watchdog on,
+   not a per-transaction check.
 
 ### What exists right now
 
@@ -29,53 +45,42 @@ below in this section is state a fresh session needs and cannot infer from the c
 | Cross-language fixtures | `webapp/lib/games/backgammon-fixtures.json` | n/a |
 | The SVG table + motion + sound | `webapp/components/games/backgammon/`, `webapp/lib/games/backgammon-{board,motion}.ts` | ✅ live |
 | Review harness | `/admin/games/board` (admin-only, `games.view`) | ✅ live |
-| **Match loop + clock + transcript** | `Clover.Api/Services/GameMatchService.cs`, `Clover.Core/Games/{MatchClock,MatchSettings}.cs`, `…/Backgammon/BackgammonMatchState.cs` | ⛔ **NOT deployed** — Phase 3 code is committed, the box has not been updated |
-| **SignalR hub + presence + clock sweeper** | `Clover.Api/Games/` | ⛔ not deployed |
-| **The live table** | `webapp/app/(dashboard)/play/backgammon/`, `webapp/lib/games/game-connection.ts` | ⛔ not deployed |
+| **Match loop + clock + transcript** | `Clover.Api/Services/GameMatchService.cs`, `Clover.Core/Games/{MatchClock,MatchSettings}.cs`, `…/Backgammon/BackgammonMatchState.cs` | ✅ live |
+| **SignalR hub + presence + clock sweeper + hub tickets** | `Clover.Api/Games/` | ✅ live at `/api/v1/hubs/game` |
+| **The live table** | `webapp/app/(dashboard)/play/backgammon/`, `webapp/lib/games/game-connection.ts` | ✅ live |
+| **Provably-fair dice** | `Clover.Core/Games/Backgammon/BackgammonFairness.cs`, migration `20260726090000` | ✅ live |
+| **The public verifier** | `webapp/lib/games/backgammon-{rules,verify}.ts`, `/verify/game/[id]` | ✅ live + anonymous |
 
 **The section is DARK.** `platform_settings.games_settings.enabled = false` and the `backgammon` row
 is `status='hidden'`, so none of this is visible to a user. Turning it on is an admin action; do not
 flip it as a side effect of a phase.
 
-⚠️ **Consequence for testing Phase 3:** while the section is dark, only an **admin** passes the
-playability check in `GameMatchService.LoadPlayableGameAsync`, so two admin accounts are needed — or
-the section is turned on deliberately. To play with two ordinary accounts, an admin sets
+⚠️ **Consequence for testing:** while the section is dark, only an **admin** passes the playability
+check in `GameMatchService.LoadPlayableGameAsync`, so two admin accounts are needed — or the section
+is turned on deliberately. To play with two ordinary accounts, an admin sets
 `games_settings.enabled = true` **and** `games.status = 'free_only'`. Staked play is refused at the
 door regardless (`stakeSun != 0` → 400) until Phase 5 builds the escrow.
 
-### Deploying Phase 3 (this is NOT web-only)
+### Standing rules for every later phase
 
-- **`npm install` is required on the box** — `@microsoft/signalr@10.0.0` is a new webapp dependency
-  (the first since Phase 0). Phase 2's "no dependency change so no `npm install`" no longer holds.
-- Both tiers change: `clover-api` (hub, services, auth) **and** `clover-web` (the route). Rebuild the
-  web tier (`next build`) and restart the API.
-- **No migration.** Phase 3 added no schema — `state`, `clock` and `settings` were already `jsonb` on
-  `game_matches`, and the transcript shapes were already in the Phase 0 `CHECK` constraints. Verified
-  against the live schema by a rolled-back probe (see "How Phase 3 was verified" below).
-- **nginx:** the hub lives at `/api/v1/hubs/game`, so the existing `/api/v1` rule already routes it.
-  If that location block does not pass `Upgrade`/`Connection` headers, SignalR negotiates down to
-  SSE/long-polling and the game still works — adding those headers is a latency improvement, not a
-  fix. Cloudflare passes WebSockets by default.
-
-### The things that will bite Phase 4 if it does not read them
-
-1. **`server_seed` must NOT be added to `MatchSnapshot`.** The commit (its hash) may be published
-   before the first roll; the seed itself only after the match is over. The Phase 0 migration's
-   column-scoped `GRANT SELECT` keeps it out of the browser's direct reads — do not "fix" a
-   `permission denied` by granting the table. Note also that Phase 3 broadcasts ONE payload to both
-   seats; a per-viewer field would give that property up, so gate on `Over` instead.
-2. **The roll is already its own transcript ply.** `kind='roll'` is written *before* the player
-   chooses anything, with the state hash of the position it was rolled in. That is the hook Phase 4
-   needs — replace the SOURCE of the two numbers in `GameMatchService.RollAsync`, not the shape.
-3. **`BackgammonGame.ParseCanonical` exists now** (added in Phase 3) and re-derives the ending from
-   the board rather than trusting the text. The TS verifier should be held to the same standard.
-4. **RLS does not protect the API.** Every backend tier connects as `postgres`, which owns the tables
+1. **RLS does not protect the API.** Every backend tier connects as `postgres`, which owns the tables
    and bypasses RLS. Any visibility or ownership rule must be re-stated in the service's SQL.
-5. **`REVOKE` before `GRANT` on every new table**, and keep browser SELECT column-scoped — this stack
-   auto-grants `ALL` on new `public` tables to `anon`/`authenticated`. See the Phase 0 section.
-6. **Do not add a motion/animation dependency.** Phase 2 concluded none is needed and the reasoning
-   is in `games-backgammon-design.md` §3. (Phase 3's one dependency was a wire protocol, not motion —
-   the distinction is argued in `webapp/lib/games/game-connection.ts`.)
+2. **`REVOKE` before `GRANT` on every new table**, and keep browser SELECT column-scoped — this stack
+   auto-grants `ALL` on new `public` tables to `anon`/`authenticated`. See the Phase 0 section. Phase 4
+   is the proof it was worth it: `server_seed` was deny-by-default the moment it existed.
+3. **`server_seed` never reaches a live match's client.** The gate is the `WHERE` clause in
+   `GetVerificationJsonAsync` plus the column grant — do not add a conditional projection beside it,
+   and never "fix" a `permission denied` by granting the table.
+4. **One snapshot payload serves both seats.** That is what stops the two boards from ever disagreeing.
+   A per-viewer field gives it up; gate on match state instead.
+5. **Any browser WebSocket carries a hub ticket, never the JWT** — nginx logs query strings. See
+   `HubTicketStore`.
+6. **Do not add a motion/animation dependency.** Phase 2 concluded none is needed and the reasoning is
+   in `games-backgammon-design.md` §3. (Phase 3's one dependency was a wire protocol, not motion — the
+   distinction is argued in `webapp/lib/games/game-connection.ts`.)
+7. **`npm run games:verify-check` must stay green.** If it fails, the C# engine and the public verifier
+   have drifted. Do NOT regenerate the fixtures to make it pass — they are the contract; find out which
+   side moved.
 
 ### How to actually SEE a UI change in this environment
 
@@ -142,8 +147,8 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
 | 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `493af76` |
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ✅ **done + deployed** 2026-07-25 | `3f9adf5` |
-| 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done** 2026-07-25 (⛔ not deployed) | `4bde57b` |
-| 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
+| 3 | **Realtime**: SignalR hub, matchmaking, clocks, free play on the real board | ✅ **done + deployed** 2026-07-26 | `4bde57b` |
+| 4 | **Provably-fair dice**: commit-reveal + TRON anchor + /verify | ✅ **done + deployed** 2026-07-26 | `98053d9` |
 | 5 | Betting: escrow, settlement, rake (money path) | ☐ | — |
 | 6 | Fair play: disconnects, abandonment, disputes, recovery | ☐ | — |
 | 7 | Admin suite: /admin/games (registry, live ops, finance, adjudication) | ☐ | — |
@@ -499,6 +504,113 @@ Mirrors the lottery's provable fairness so "no cheating" is *checkable*, not a p
 
 **Deliverable:** finished matches independently verifiable in the browser; commit shown in-game
 before the first roll.
+
+### ✅ Shipped 2026-07-26
+
+- **Migration `20260726090000`** — `server_seed`, `server_seed_commit`, `client_seed_a/b`,
+  `beacon_network`/`beacon_block_number`/`beacon_block_hash`, `roll_index`, `fairness_version`.
+- **`Clover.Core/Games/Backgammon/BackgammonFairness.cs`** — the whole scheme, pure and tiny.
+- **`GameMatchService`** — commit at `matched`, anchor at start, derived rolls, reveal at the end, and
+  a public verification payload built in Postgres.
+- **`GET /api/v1/games/matches/{id}/verify`** — anonymous, and the only place the seed is ever served.
+- **`webapp/lib/games/backgammon-rules.ts`** — a real TypeScript port of the rules engine.
+- **`webapp/lib/games/backgammon-verify.ts`** + **`/verify/game/[id]`** — the public page.
+- **`npm run games:verify-check`** — the cross-language gate.
+
+**What was decided, and why:**
+
+- **A commitment alone is not enough, and the block is the reason.** Publishing `SHA256(seed)` stops
+  the server changing its mind *after* the fact. It does nothing about generating a thousand seeds
+  beforehand, simulating the game under each, and committing to the one that wins. Choosing a TRON
+  height that has not been produced closes that: you cannot simulate what depends on a hash nobody has
+  mined. The client seeds are the second, independent lock — a seed the server could not predict.
+- **Bytes ≥ 252 are discarded, not reduced.** 256 is not a multiple of 6, so `byte % 6` alone makes
+  faces 1–4 about 0.4% likelier than 5–6. Nobody would ever notice it in play. That is exactly why it
+  had to go: the claim being made here is not "fair enough", it is "check the arithmetic yourself".
+- **No CSPRNG fallback, ever.** A match with no commitment refuses to roll at all. A fallback that
+  quietly produces unverifiable dice after a partial failure is the shape of an excuse that cannot be
+  disproved afterwards — and it would appear precisely when something had already gone wrong.
+- **Unanchored is reported, not hidden.** If the beacon is unreachable when play begins, free play
+  proceeds and the verify page says the chain link is missing. A staked match refuses to start —
+  written now, dead until Phase 5, so the money path cannot inherit the lenient branch by default.
+- **The seed's gate is a `WHERE` clause, not a conditional column.** The verification query does not
+  match a row that is still playable, so there is no branch anywhere that could later be edited into
+  serving a live match's seed. The Phase 0 column-scoped grant keeps it out of browser reads too —
+  verified on the box: `server_seed` is SELECT-able by `postgres` and `service_role` and nobody else.
+- **The verifier is a rules engine, not a hash check wearing one's coat.** It replays every move
+  through a port of the same generator the server used. Anything less would verify that the dice were
+  fair while taking "and the moves were legal" entirely on trust.
+
+**🩸 The port's one real subtlety, and it would have made the verifier lie.** A move's canonical
+notation does not include the die: `4/off` is `4/off` whether it was borne off with a 5 or a 6. The C#
+engine de-duplicates and compares plays by that notation. The natural TypeScript port compares the
+whole move object — which is *stricter*, and a verifier stricter than the engine calls honest games
+tampered. Mirroring the engine exactly matters more than which design is nicer.
+
+**🔬 How Phase 4 was verified:**
+
+- **372 xUnit tests green** (was 356). Beyond the fixtures: that changing ANY published input changes
+  the dice (a field that is in the message but does not reach the numbers would be theatre), that the
+  faces are uniform across 60,000 dice, and that doubles come up ~1/6 — the last one catches a stream
+  that reused a byte for both dice, which every per-face test would happily pass.
+- **`npm run games:verify-check` — 52/52 on the first run**, locally and again on the box. It runs the
+  REAL verifier under `node --experimental-strip-types` against the same fixture file the C# suite is
+  held to, and includes four tamper cases: a changed die, a swapped seed, an illegal move and a forged
+  position hash are each caught, by the specific check that should catch them. *A verifier that never
+  says no has not been tested.*
+
+**Deployed 2026-07-26 (with Phase 3) — see the deploy record below.**
+
+**Known gaps for later phases:** the verify page is English-only (Phase 9 owns the 22-locale pass) and
+is deliberately not in `sitemap.ts` — there are no public matches yet, and Phase 8 owns public SEO.
+
+## 🚀 Deploy record — Phases 3 + 4, 2026-07-26
+
+Both phases shipped together. **Not web-only:** API + web + a migration + an `npm install`.
+
+- **Pre-flight** (the traps this box has taught): both `appsettings.json` CRLF-normalised **== HEAD**
+  (`08582227…` / `15605b6d…`, `SupabaseUrl: https://db.myclover.win`) so shipping them was safe;
+  `git diff 89f6295..HEAD --diff-filter=D` **empty**, so the `git archive` never-deletes trap did not
+  apply; `ecosystem.config.js` `--exclude`d and its md5 verified unchanged after the extract.
+- **Migration** applied via `docker exec supabase-db psql`. ACL probed straight afterwards:
+  `server_seed` is SELECT-able by **`postgres` and `service_role` only**, while `authenticated` holds
+  the other 24 columns including `server_seed_commit`. That is the Phase 0 column-scoped grant doing
+  exactly the job it was built for.
+- **Build**: `npm install` (first new webapp dep since Phase 0 — `@microsoft/signalr@10.0.0`),
+  `dotnet build Clover.slnx -c Debug` 0/0, `npx next build` clean. `npm run games:verify-check` was
+  re-run **on the box** — 52/52.
+- **Restart**: `pm2 restart clover-api clover-worker` + rolling `pm2 reload clover-web`.
+  **`clover-wallet` and `clover-umami` were never touched** (uptimes 2D and 5D straight through).
+  8/8 online. Rollback `/home/clover/deploy-backup-20260726-games34`.
+- **🔧 nginx now forwards WebSocket upgrades on `/api/v1`.** The block had `proxy_http_version 1.1`
+  but no `Upgrade`/`Connection` headers, so SignalR would have negotiated down to SSE. Added:
+  ```nginx
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection $connection_upgrade;
+  ```
+  The `$connection_upgrade` map already existed at `/etc/nginx/conf.d/upgrade-map.conf` (the `/`
+  block uses it). ⚠️ **The nginx config is server-only and not in this repo** — if the box is ever
+  rebuilt, this is the snippet to restore. Backup `nginx-myclover.win.bak` sits in the deploy folder.
+  - 🩸 Two lessons from doing it. A file-wide grep for `connection_upgrade` said "already present"
+    because the **`/` block** (Next.js) has it — the `/api/v1` block did not. Locate the block by
+    index and check inside it, never grep the whole file. And an **unquoted heredoc let the shell eat
+    `$http_upgrade`**, writing `proxy_set_header Upgrade ;` — `nginx -t` caught it, no reload happened,
+    and the backup restored it. *Always `<<'EOF'` when the payload contains `$`, and always `nginx -t`
+    before `reload`.*
+- **Verified with controls, because a bare status code proves nothing here:**
+  `/api/v1/games/matches/<uuid>/verify` → **404** while an absent route under `/api/v1` → **401**;
+  that difference is what proves the route exists and is anonymous. `/api/v1/games` → 200 (still the
+  dark-launch empty list), `/play/backgammon` → **307** (the auth guard, the correct answer to an
+  unauthenticated probe), `/verify/game/<uuid>` and `/fa/verify/game/<uuid>` → **200** and the page
+  renders its real states. `strings -e l` on the running `Clover.Api.dll` (.NET literals are UTF-16):
+  `matchState` ×2, `/api/v1/hubs` ×3, `server_seed` ×13, and `bgm-roll` ×1 in `Clover.Core.dll`.
+  Dll built 14:29:52 < api start 14:31:24. Worker **0 `tick failed`**, API **0** startup exceptions.
+- **Still dark, deliberately:** `games_settings.enabled=false`, `backgammon.status='hidden'`,
+  `game_matches` count **0**. Nothing about this deploy is visible to a user, and turning it on is an
+  admin action.
+
+⏭️ **To play it:** an admin sets `games_settings.enabled = true` **and** `games.status = 'free_only'`,
+then two accounts open `/play/backgammon`. Until then only an admin passes the playability check.
 
 ## Phase 5 — Betting: escrow + settlement + rake (money path)
 

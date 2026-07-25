@@ -283,9 +283,9 @@ stakes, starting with **backgammon**. It follows the same promise as the draw �
 commit‑reveal seed anchored to a TRON block, a full move transcript, and a public page where anyone
 can re‑check a finished match.
 
-**Two people can now play a full free game against each other**, live, with clocks. Money is not
-wired up: a non‑zero stake is refused at the door until the escrow layer is built, and the dice are
-not yet the verifiable commit‑reveal ones. What exists today:
+**Two people can now play a full free game against each other**, live, with clocks and provably‑fair
+dice. Money is not wired up: a non‑zero stake is refused at the door until the escrow layer is built.
+What exists today:
 
 - the registry, match and transcript tables, and a visibility framework that lets an admin hide the
   whole section — or one game — from guests, ordinary members or creators independently;
@@ -308,6 +308,17 @@ not yet the verifiable commit‑reveal ones. What exists today:
   refused rather than trusted. The clock is enforced by a sweeper as well as by play, so an
   abandoned game ends on time instead of hanging forever, and the transcript cannot be rewritten:
   the database refuses an `UPDATE` on a recorded ply.
+- **provably‑fair dice, and a page that proves it.** When two players are matched the server
+  publishes `SHA256(seed)` and commits to a TRON block height that has not been produced — so it
+  cannot generate seeds until one of them wins, because you cannot simulate what depends on a block
+  nobody has mined. Each player contributes their own seed. Every roll is an HMAC over those inputs,
+  with bytes that would skew the die discarded rather than reduced. There is deliberately **no
+  fallback**: a match without a commitment refuses to roll at all.
+  When it ends the seed is published and **[`/verify/game/{id}`](https://myclover.win)** recomputes
+  the whole match in the reader's own browser — every roll re‑derived, every move replayed through a
+  TypeScript port of the same rules engine, every position hash rebuilt. The two implementations are
+  pinned to one shared fixture file so they cannot drift, and `npm run games:verify-check` runs the
+  real verifier against it.
 
 The section ships with its master switch off, so it is invisible in production until it is finished.
 Progress and the phase plan live in
@@ -528,11 +539,12 @@ npm start
 cd webapp
 npx tsc --noEmit        # types
 npm run i18n:check      # locale key parity — 1,291 keys × 22 locales
+npm run games:verify-check  # the C# engine and the public match verifier must agree, byte for byte
 npx next build          # the real gate (Next 16 does NOT run eslint during build)
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 356 xUnit tests — draw engine, backgammon engine + match clock, rate limits
+dotnet test Clover.slnx # 372 xUnit tests — draw engine, backgammon engine + clock + fair dice, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters
@@ -621,8 +633,9 @@ denies all client access, and the API, admin panel and wallet service read them 
 **Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
 host. The native mobile app is in progress, and so is the **Games** section (backgammon first) —
-a free game is now playable end to end, but the section's master switch is off, so nothing about it
-is reachable in production until an admin turns it on.
+a free game is now playable end to end with provably‑fair dice and a public verify page, but the
+section's master switch is off, so nothing about it is reachable in production until an admin turns
+it on.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network
