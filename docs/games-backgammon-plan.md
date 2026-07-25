@@ -67,7 +67,7 @@ renumbering cost nothing). The design phase is the insertion; everything else ke
 | # | Phase | Status | Commit |
 |---|-------|--------|--------|
 | 0 | Foundations: schema, game registry, visibility framework | ✅ **done + deployed** 2026-07-25 | `83312c4` |
-| 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `d10d38f` |
+| 1 | Backgammon rules engine (pure C#) + exhaustive tests | ✅ **done** 2026-07-25 | `493af76` |
 | 2 | **Table design system**: board art, checkers, dice, motion, sound | ☐ | — |
 | 3 | Realtime: SignalR hub, matchmaking, clocks, free play on the real board | ☐ | — |
 | 4 | Provably-fair dice: commit-reveal + TRON anchor + /verify | ☐ | — |
