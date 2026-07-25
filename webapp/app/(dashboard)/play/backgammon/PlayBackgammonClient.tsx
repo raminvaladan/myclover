@@ -144,10 +144,17 @@ export default function PlayBackgammonClient() {
    * Resume whatever this player is already in — or take the challenge in `?c=`, which is what a shared
    * link is (Phase 9).
    *
-   * Resume wins when both are possible, and that ordering is deliberate: a player sitting at a live
-   * table who clicks a friend's link has a clock running, and dropping them into a second match would
-   * forfeit the first. The server refuses it anyway ("you are already at a table"); doing it in this
-   * order means they see their own game instead of an error about it.
+   * ── Which wins, and why it is not simply "resume" ────────────────────────────────────────────────
+   * 🩸 It used to be: resume always won, so a player who had pressed "find a game" and was holding an
+   * open challenge of their own opened a friend's link and was silently shown THEIR OWN challenge —
+   * same page, same "waiting for an opponent", link quietly discarded. Two people could sit in one
+   * lobby waiting for each other.
+   *
+   * The rule is about clocks, not about rows. A STARTED match wins, because it has a running clock and
+   * abandoning it would forfeit it. An open challenge of one's own does not — it is a request for a
+   * game, and an explicit invitation is a better answer to that request than the request itself. The
+   * server withdraws it as part of the join, in the same transaction, so there is never a moment where
+   * this player is waiting in two places.
    */
   useEffect(() => {
     let cancelled = false
@@ -157,7 +164,13 @@ export default function PlayBackgammonClient() {
       try {
         const active = await matchApi.active(SLUG)
         if (cancelled) return
-        if (active) { enter(active); return }
+
+        const resume = active && (
+          !invite ||
+          active.matchId === invite ||
+          active.status !== 'open_challenge'
+        )
+        if (resume) { enter(active!); return }
         if (!invite) return
 
         const joined = await matchApi.join(invite)

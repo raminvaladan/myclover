@@ -40,6 +40,18 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// <summary>Statuses a player can still be sitting in — one at a time, per game.</summary>
     private const string ActiveStatuses = "'open_challenge','matched','in_progress'";
 
+    /// <summary>
+    /// Statuses where a player has a GAME, as opposed to a request for one.
+    ///
+    /// <para>This is the distinction "one match at a time" actually rests on, and getting it wrong was
+    /// a real bug: the rule exists because two running games mean two deadlines and a player can only
+    /// answer one of them. An <c>open_challenge</c> has no clock, no opponent and no position — it is a
+    /// note pinned to a board. Treating it as "you are already at a table" meant a player who had
+    /// pressed "find a game" could not then accept a friend's link, and two people who had each posted
+    /// a challenge would wait for each other forever, each looking at their own.</para>
+    /// </summary>
+    private const string RunningStatuses = "'matched','staking','in_progress'";
+
     /* ═══════════════════════════ matchmaking ═══════════════════════════ */
 
     /// <summary>
@@ -75,17 +87,22 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             "select pg_advisory_xact_lock(hashtext('clover:matchmaking:' || @gameId::text))",
             new { gameId = game.Id }, tx, cancellationToken: ct));
 
-        // Already in something? Resume it. A player with two live matches has two clocks running and
-        // can only answer one of them, so "one at a time" is a fairness rule, not a UI convenience.
-        var mine = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
+        // Already in a GAME? Resume it — two live matches means two clocks and a player can only answer
+        // one of them, so this is a fairness rule and not a UI convenience.
+        //
+        // Deliberately NOT including this player's own open challenge. Preferring a note they pinned to
+        // the board over an opponent who is actually waiting is how two people sit in one lobby waiting
+        // for each other, each staring at their own challenge. Theirs is resumed below, but only as a
+        // fallback once nobody else turns out to be available.
+        var running = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
             select id from public.game_matches
-            where game_id = @gameId and status in ({ActiveStatuses}) and (player_a = @uid or player_b = @uid)
+            where game_id = @gameId and status in ({RunningStatuses}) and (player_a = @uid or player_b = @uid)
             order by created_at desc limit 1
             """, new { gameId = game.Id, uid }, tx, cancellationToken: ct));
 
-        if (mine is { } existing)
+        if (running is { } live)
         {
-            var resumed = await LoadAsync(conn, tx, existing, ct);
+            var resumed = await LoadAsync(conn, tx, live, ct);
             await tx.CommitAsync(ct);
             return await SnapshotAsync(resumed!, ct);
         }
@@ -117,17 +134,34 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             returning m.id
             """, new { gameId = game.Id, uid, stakeSun, mySeed }, tx, cancellationToken: ct));
 
-        var matchId = claimed ?? await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
+        // Nobody was waiting. If this player already has a challenge open AT THIS STAKE, that is the one
+        // they are waiting on — hand it back rather than posting a second. A challenge at a DIFFERENT
+        // stake is not what they just asked for, so it is withdrawn below instead.
+        var mineHere = claimed is null
+            ? await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition("""
+                select id from public.game_matches
+                where game_id = @gameId and status = 'open_challenge'
+                  and player_a = @uid and stake_sun = @stakeSun and visibility = 'public'
+                order by created_at desc limit 1
+                """, new { gameId = game.Id, uid, stakeSun }, tx, cancellationToken: ct))
+            : null;
+
+        var matchId = claimed ?? mineHere ?? await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
             insert into public.game_matches (game_id, player_a, stake_sun, status, settings, client_seed_a)
             values (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb, @mySeed)
             returning id
             """, new { gameId = game.Id, uid, stakeSun, mySeed, settings = game.Settings.ToJson() }, tx, cancellationToken: ct));
 
+        // Whatever happened, this player now has exactly ONE thing outstanding. Withdrawing the rest in
+        // the SAME transaction is what keeps "one at a time" literally true at every instant, instead of
+        // being a rule that holds only until someone uses two entry points.
+        await WithdrawOpenChallengesAsync(conn, tx, game.Id, uid, matchId, ct);
+
         var row = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
 
         log.LogInformation("Games: {User} {Action} match {Match} ({Slug})",
-            uid, claimed is null ? "opened" : "joined", matchId, slug);
+            uid, claimed is not null ? "joined" : mineHere is not null ? "resumed" : "opened", matchId, slug);
 
         // The commit is published the moment there are two players — deliberately outside the
         // transaction above, because it makes an HTTP call to the chain and a network hop must never
@@ -221,14 +255,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             "select pg_advisory_xact_lock(hashtext('clover:matchmaking:' || @gameId::text))",
             new { gameId = game.Id }, tx, cancellationToken: ct));
 
-        var busy = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
-            select id from public.game_matches
-            where game_id = @gameId and status in ({ActiveStatuses}) and (player_a = @uid or player_b = @uid)
-            order by created_at desc limit 1
-            """, new { gameId = game.Id, uid }, tx, cancellationToken: ct));
-
-        if (busy is not null)
-            throw new ConflictException("You are already at a table. Finish or leave that match first.");
+        await RequireNotInAGameAsync(conn, tx, game.Id, uid, null, ct);
 
         var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
             insert into public.game_matches
@@ -239,6 +266,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             """,
             new { gameId = game.Id, uid, stakeSun, mySeed, visibility, invited, settings = game.Settings.ToJson() },
             tx, cancellationToken: ct));
+
+        // Posting a named challenge replaces whatever this player was previously waiting on — they
+        // asked for one specific opponent, and leaving an open public challenge behind would let a
+        // stranger take them off the board while their friend is still reading the invitation.
+        await WithdrawOpenChallengesAsync(conn, tx, game.Id, uid, matchId, ct);
 
         var row = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
@@ -311,15 +343,14 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         if (row.Status != "open_challenge" || row.PlayerB is not null)
             throw new ConflictException("Someone else took this challenge first.");
 
-        var busy = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
-            select id from public.game_matches
-            where game_id = @gameId and status in ({ActiveStatuses})
-              and (player_a = @uid or player_b = @uid) and id <> @matchId
-            order by created_at desc limit 1
-            """, new { gameId = game.Id, uid, matchId }, tx, cancellationToken: ct));
+        await RequireNotInAGameAsync(conn, tx, game.Id, uid, matchId, ct);
 
-        if (busy is not null)
-            throw new ConflictException("You are already at a table. Finish or leave that match first.");
+        // 🩸 The bug this replaced: a player who had pressed "find a game" was holding an open challenge
+        // of their own, and the old guard counted that as "already at a table" — so opening a friend's
+        // link was refused, and the page silently showed them their own challenge instead. An open
+        // challenge is a request for a game, not a game. Taking a real one supersedes it, and the
+        // withdrawal happens in THIS transaction so the player is never in two places at once.
+        await WithdrawOpenChallengesAsync(conn, tx, game.Id, uid, matchId, ct);
 
         await conn.ExecuteAsync(new CommandDefinition("""
             update public.game_matches
@@ -339,6 +370,44 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         return await SnapshotAsync(joined, ct);
     }
+
+    /// <summary>
+    /// Refuse if this player already has a GAME on this board — not merely a challenge waiting.
+    ///
+    /// <para>See <see cref="RunningStatuses"/> for why that distinction is the whole rule. Called under
+    /// the matchmaking advisory lock, so "they were not in a game a moment ago" cannot go stale between
+    /// the check and the write.</para>
+    /// </summary>
+    private static async Task RequireNotInAGameAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, Guid gameId, Guid uid, Guid? exceptId, CancellationToken ct)
+    {
+        var running = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition($"""
+            select id from public.game_matches
+            where game_id = @gameId and status in ({RunningStatuses})
+              and (player_a = @uid or player_b = @uid)
+              and (@exceptId::uuid is null or id <> @exceptId::uuid)
+            order by created_at desc limit 1
+            """, new { gameId, uid, exceptId }, tx, cancellationToken: ct));
+
+        if (running is not null)
+            throw new ConflictException("You are already at a table. Finish or leave that match first.");
+    }
+
+    /// <summary>
+    /// Withdraw every OTHER challenge this player has waiting on this board.
+    ///
+    /// <para>Called in the same transaction as whatever replaced them, which is what makes
+    /// "one at a time" true at every instant rather than true only until somebody uses two entry
+    /// points. Scoped to <c>player_a</c> because an <c>open_challenge</c> never has a player B — that
+    /// is what makes it open.</para>
+    /// </summary>
+    private static Task<int> WithdrawOpenChallengesAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, Guid gameId, Guid uid, Guid keepId, CancellationToken ct)
+        => conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_matches set status = 'cancelled'
+             where game_id = @gameId and status = 'open_challenge'
+               and player_a = @uid and id <> @keepId
+            """, new { gameId, uid, keepId }, tx, cancellationToken: ct));
 
     /// <summary>
     /// May this caller take this challenge? The one place the three visibilities are interpreted for a
