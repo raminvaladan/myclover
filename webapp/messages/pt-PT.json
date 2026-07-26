@@ -1641,7 +1641,9 @@
       "link": "O seu desafio está pronto — envie esta ligação",
       "linkNote": "Só quem tiver esta ligação pode aceitar o desafio. Não aparece no salão público, e carregar em «Encontrar partida» não o entrega a um desconhecido.",
       "copy": "Copiar ligação",
-      "copied": "Copiado"
+      "copied": "Copiado",
+      "takeable": "Pode começar uma destas agora",
+      "challengedYou": "desafiou-o"
     },
     "lobby": {
       "introFree": "Uma partida em direto contra outra pessoa. Grátis — sem aposta, sem carteira. O relógio, os dados e cada jogada são decididos no servidor, e os dados são comprovadamente justos: recebe o compromisso antes do primeiro lançamento e pode recalcular cada dado no final.",

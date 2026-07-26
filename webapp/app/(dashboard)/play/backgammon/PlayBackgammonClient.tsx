@@ -614,6 +614,8 @@ export default function PlayBackgammonClient() {
               {t('table.roll')}
             </button>
           )}
+          {waiting && <WaitingRoom onJoin={joinChallenge} busy={busy} />}
+
           {myTurn && snapshot.played.length > 0 && (
             <button className="bgx-float bgx-undo" onClick={() => connection.current?.undo()}>
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -768,6 +770,69 @@ function summarise(
 }
 
 /* ═══════════════════════ small table pieces ═══════════════════════ */
+
+/**
+ * Everyone else who is waiting, shown to a player who is also waiting.
+ *
+ * 🩸 **This is the fix for two people sitting in the same empty lobby for half an hour.** Ramin posted
+ * a challenge naming My Clover; My Clover had already posted an open one of their own. Both were
+ * takeable, both were listed by the API for the other player — and neither ever SAW the other, because
+ * holding a challenge of your own seats you on this waiting screen and the waiting screen showed a
+ * spinner. The lobby's list existed the whole time, one route away, behind a Cancel button nobody had
+ * a reason to press.
+ *
+ * So the list comes here. **Not an auto-join**: taking a challenge can commit a stake, and a table that
+ * spends a player's TRX because somebody else happened to be waiting is not a convenience. One tap,
+ * with the name and the stake on it. The server withdraws this player's own challenge as part of the
+ * join, in the same transaction, so there is never a moment where they are waiting in two places.
+ */
+function WaitingRoom({ onJoin, busy }: { onJoin: (matchId: string) => void; busy: boolean }) {
+  const t = useTranslations('games')
+  const [others, setOthers] = useState<LobbyChallenge[]>([])
+
+  // Polled, because these arrive from other people and the socket here is per-MATCH — this player's
+  // own match, which by definition is the one that has not started.
+  useEffect(() => {
+    let alive = true
+    const load = () => {
+      matchApi.challenges(SLUG)
+        .then((view) => { if (alive) setOthers((view?.challenges ?? []).filter((c) => !c.mine)) })
+        .catch(() => { /* a stale list costs one failed join with a clear message */ })
+    }
+    load()
+    const id = setInterval(load, 8000)
+    return () => { alive = false; clearInterval(id) }
+  }, [busy])
+
+  if (others.length === 0) return null
+
+  return (
+    <div className="bgx-waiting">
+      <p className="bgx-waiting-head">{t('waiting.takeable')}</p>
+      <ul className="bgx-waiting-list">
+        {others.map((c) => {
+          const who = c.challenger.displayName || c.challenger.username || t('lobby.someone')
+          return (
+            <li key={c.matchId} className={c.forMe ? 'for-me' : ''}>
+              <Avatar src={c.challenger.avatarUrl} name={who} size={34} />
+              <span className="bgx-waiting-who">
+                <b>{who}</b>
+                <em>
+                  {c.forMe ? t('waiting.challengedYou') : c.stakeSun > 0
+                    ? t('lobby.forStake', { amount: trx(c.stakeSun) })
+                    : t('lobby.free')}
+                </em>
+              </span>
+              <button className="bgx-waiting-join" disabled={busy} onClick={() => onJoin(c.matchId)}>
+                {t('lobby.join')}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
 
 /**
  * A still-open challenge that was minted as a LINK needs the link, not a spinner. Compact, because it

@@ -1641,7 +1641,9 @@
       "link": "Meydan okuman hazır — bu bağlantıyı gönder",
       "linkNote": "Bu meydan okumayı yalnızca bağlantıya sahip olan kabul edebilir. Genel listede görünmez ve «Oyun bul» düğmesi onu bir yabancıya vermez.",
       "copy": "Bağlantıyı kopyala",
-      "copied": "Kopyalandı"
+      "copied": "Kopyalandı",
+      "takeable": "Bunlardan birini hemen başlatabilirsin",
+      "challengedYou": "seni davet etti"
     },
     "lobby": {
       "introFree": "Başka bir oyuncuya karşı canlı bir oyun. Ücretsiz — bahis yok, cüzdan yok. Saat, zarlar ve her hamle sunucuda kararlaştırılır ve zarlar kanıtlanabilir biçimde adildir: taahhüdü ilk atıştan önce alırsın, oyun bitince her zarı kendin yeniden hesaplayabilirsin.",

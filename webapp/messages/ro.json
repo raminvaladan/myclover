@@ -1641,7 +1641,9 @@
       "link": "Provocarea ta e gata — trimite acest link",
       "linkNote": "Doar cine are acest link poate accepta provocarea. Nu apare în lista publică, iar «Găsește o partidă» nu o va da unui necunoscut.",
       "copy": "Copiază linkul",
-      "copied": "Copiat"
+      "copied": "Copiat",
+      "takeable": "Poți începe una dintre acestea acum",
+      "challengedYou": "te-a provocat"
     },
     "lobby": {
       "introFree": "O partidă live împotriva altei persoane. Gratuită — fără miză, fără portofel. Ceasul, zarurile și fiecare mutare se decid pe server, iar zarurile sunt demonstrabil corecte: primești angajamentul înainte de prima aruncare și, la final, poți recalcula singur fiecare zar.",

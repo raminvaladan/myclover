@@ -1641,7 +1641,9 @@
       "link": "La tua sfida è pronta — invia questo link",
       "linkNote": "Solo chi ha questo link può accettare la sfida. Non compare nella lobby pubblica e premere «Trova una partita» non la darà a uno sconosciuto.",
       "copy": "Copia link",
-      "copied": "Copiato"
+      "copied": "Copiato",
+      "takeable": "Puoi iniziarne una subito",
+      "challengedYou": "ti ha sfidato"
     },
     "lobby": {
       "introFree": "Una partita dal vivo contro un'altra persona. Gratis — senza posta, senza portafoglio. Orologio, dadi e ogni mossa sono decisi sul server, e i dadi sono dimostrabilmente equi: ricevi l'impegno prima del primo lancio e a fine partita puoi ricalcolare da solo ogni dado.",

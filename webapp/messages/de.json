@@ -1641,7 +1641,9 @@
       "link": "Deine Herausforderung steht — schick diesen Link",
       "linkNote": "Nur wer diesen Link hat, kann diese Herausforderung annehmen. Sie taucht nicht in der öffentlichen Lobby auf, und „Spiel finden“ gibt sie keinem Fremden.",
       "copy": "Link kopieren",
-      "copied": "Kopiert"
+      "copied": "Kopiert",
+      "takeable": "Eines davon kannst du sofort starten",
+      "challengedYou": "hat dich herausgefordert"
     },
     "lobby": {
       "introFree": "Ein Live-Spiel gegen einen echten Gegner. Kostenlos — kein Einsatz, keine Wallet. Uhr, Würfel und jeder Zug werden auf dem Server entschieden, und die Würfel sind beweisbar fair: Du bekommst die Festlegung vor dem ersten Wurf und kannst am Ende jeden Würfel selbst nachrechnen.",

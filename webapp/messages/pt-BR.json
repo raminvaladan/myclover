@@ -1641,7 +1641,9 @@
       "link": "Seu desafio está pronto — envie este link",
       "linkNote": "Só quem tiver este link pode aceitar o desafio. Ele não aparece na sala pública, e apertar «Encontrar partida» não vai entregá-lo a um estranho.",
       "copy": "Copiar link",
-      "copied": "Copiado"
+      "copied": "Copiado",
+      "takeable": "Você pode começar uma destas agora",
+      "challengedYou": "desafiou você"
     },
     "lobby": {
       "introFree": "Uma partida ao vivo contra outra pessoa. Grátis — sem aposta, sem carteira. O relógio, os dados e cada lance são decididos no servidor, e os dados são comprovadamente justos: você recebe o compromisso antes da primeira rolagem e pode recalcular cada dado ao final.",

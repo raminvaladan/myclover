@@ -1641,7 +1641,9 @@
       "link": "Your challenge is ready — send this link",
       "linkNote": "Only someone with this link can take this challenge. It will not appear in the public lobby, and pressing “find a game” will not hand it to a stranger.",
       "copy": "Copy link",
-      "copied": "Copied"
+      "copied": "Copied",
+      "takeable": "You can start one of these right now",
+      "challengedYou": "challenged you"
     },
     "lobby": {
       "introFree": "A live game against another player. Free — no stake, no wallet. The clock, the dice and every move are decided on the server, and the dice are provably fair: you get the commitment before the first roll and can recompute every die yourself when the game ends.",

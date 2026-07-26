@@ -1641,7 +1641,9 @@
       "link": "Votre défi est prêt — envoyez ce lien",
       "linkNote": "Seule une personne disposant de ce lien peut relever ce défi. Il n'apparaît pas dans le salon public, et « Trouver une partie » ne le donnera pas à un inconnu.",
       "copy": "Copier le lien",
-      "copied": "Copié"
+      "copied": "Copié",
+      "takeable": "Vous pouvez en démarrer une tout de suite",
+      "challengedYou": "vous a défié"
     },
     "lobby": {
       "introFree": "Une partie en direct contre une autre personne. Gratuite — sans mise, sans portefeuille. La pendule, les dés et chaque coup sont décidés sur le serveur, et les dés sont vérifiablement équitables : vous recevez l'engagement avant le premier lancer et pouvez recalculer chaque dé à la fin.",
