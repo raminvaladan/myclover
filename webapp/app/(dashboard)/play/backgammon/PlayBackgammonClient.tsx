@@ -1098,13 +1098,56 @@ function Lobby({
   const [opponent, setOpponent] = useState('')
   const [challenges, setChallenges] = useState<LobbyChallenge[] | null>(null)
   const [stats, setStats] = useState<PlayerStats | null>(null)
+  /** A stake the ladder does not offer, typed by the player. Empty string = using the ladder. */
+  const [custom, setCustom] = useState('')
+  /** USD per TRX, for the hint under the amount. Null while loading, or if the oracle is down. */
+  const [usdRate, setUsdRate] = useState<number | null>(null)
+
+  /**
+   * The dashboard's header icons are dark PNGs drawn for an ivory page; on this one they are invisible.
+   * A body class rather than `:has()` — the same reason the table uses one — and removed on the way
+   * out so the rest of the app is untouched.
+   */
+  useEffect(() => {
+    document.body.classList.add('lb-dark')
+    return () => document.body.classList.remove('lb-dark')
+  }, [])
+
+  // The rate is a HINT. It is fetched once, it is allowed to fail, and no decision depends on it — the
+  // stake is denominated in TRX and the server re-reads it in sun.
+  useEffect(() => {
+    let alive = true
+    matchApi.rate('TRX')
+      .then((r) => { if (alive) setUsdRate(r) })
+      .catch(() => { /* a missing hint costs the player nothing */ })
+    return () => { alive = false }
+  }, [])
 
   // Whether stakes are offered at all is the REGISTRY's derived flag, not a status this component
   // re-interprets — see matchApi.game. With no registry (a failed fetch) the answer is free play, which
   // is the safe direction: a stake the server would refuse is worse than a stake we did not offer.
   const staking = !!game?.staking
   const options = staking && game ? stakeLadder(game) : []
-  const terms = game && stakeSun > 0 ? stakeTerms(stakeSun, game.rake_bps) : null
+
+  /**
+   * What is actually staked. A typed amount wins over the ladder while it is a usable number, so the
+   * two controls never disagree about what the button is about to do.
+   *
+   * Clamped for DISPLAY only. The server re-checks the bounds and would refuse anything outside them —
+   * this just keeps the terms line from describing a stake that will be rejected.
+   */
+  const customSun = custom.trim() === '' ? null : Math.round((Number(custom) || 0) * 1e6)
+  const effectiveSun = customSun !== null && customSun > 0 ? customSun : stakeSun
+  const minSun = game?.min_stake_sun ?? 0
+  const maxSun = game?.max_stake_sun ?? 0
+  const outOfBounds = customSun !== null && customSun > 0 && !!game &&
+    (customSun < minSun || customSun > maxSun)
+
+  const terms = game && effectiveSun > 0 && !outOfBounds ? stakeTerms(effectiveSun, game.rake_bps) : null
+
+  /** "≈ $3.32" for a sun amount, or null when the oracle did not answer. */
+  const usd = (sun: number): string | null =>
+    usdRate === null ? null : `${((sun / 1e6) * usdRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   // The lobby refreshes on a timer because challenges arrive from other people. Ten seconds is chosen
   // against what it costs to be wrong: a stale list means one failed join with a clear message, and the
@@ -1175,27 +1218,55 @@ function Lobby({
               <p className="lb-label">{t('lobby.playFor')}</p>
               <div className="lb-stakes">
                 <button
-                  className={`lb-stake ${stakeSun === 0 ? 'on' : ''}`}
-                  onClick={() => setStakeSun(0)}
-                  aria-pressed={stakeSun === 0}
+                  className={`lb-stake ${effectiveSun === 0 ? 'on' : ''}`}
+                  onClick={() => { setStakeSun(0); setCustom('') }}
+                  aria-pressed={effectiveSun === 0}
                 >
                   {t('lobby.freeOption')}
                 </button>
                 {options.map((sun) => (
                   <button
                     key={sun}
-                    className={`lb-stake ${stakeSun === sun ? 'on' : ''}`}
-                    onClick={() => setStakeSun(sun)}
-                    aria-pressed={stakeSun === sun}
+                    className={`lb-stake ${effectiveSun === sun ? 'on' : ''}`}
+                    onClick={() => { setStakeSun(sun); setCustom('') }}
+                    aria-pressed={effectiveSun === sun}
                   >
                     {trx(sun)} <em>TRX</em>
+                    {usd(sun) && <b>{usd(sun)}</b>}
                   </button>
                 ))}
               </div>
+              <div className="lb-custom">
+                <label className="lb-custom-label" htmlFor="lb-custom-stake">{t('lobby.customLabel')}</label>
+                <div className="lb-custom-row">
+                  <input
+                    id="lb-custom-stake"
+                    className="lb-input lb-custom-input"
+                    type="number"
+                    inputMode="decimal"
+                    min={minSun / 1e6}
+                    max={maxSun / 1e6}
+                    step="0.01"
+                    value={custom}
+                    placeholder={`${trx(minSun)} – ${trx(maxSun)}`}
+                    onChange={(e) => setCustom(e.target.value)}
+                  />
+                  <span className="lb-custom-unit">TRX</span>
+                  {customSun !== null && customSun > 0 && usd(customSun) && (
+                    <span className="lb-custom-usd">≈ {usd(customSun)}</span>
+                  )}
+                </div>
+                {outOfBounds && (
+                  <p className="lb-custom-bad">
+                    {t('lobby.customRange', { min: trx(minSun), max: trx(maxSun) })}
+                  </p>
+                )}
+              </div>
+
               {terms && (
                 <p className="lb-terms">
                   {t('lobby.terms', {
-                    stake: trx(stakeSun),
+                    stake: trx(effectiveSun),
                     payout: trx(terms.payoutSun),
                     rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
                   })}
@@ -1206,12 +1277,16 @@ function Lobby({
 
           {error && <p className="lb-error">{error}</p>}
 
-          <button className="lb-cta" onClick={() => onFind(stakeSun, seed || undefined)} disabled={busy}>
+          <button
+            className="lb-cta"
+            onClick={() => onFind(effectiveSun, seed || undefined)}
+            disabled={busy || outOfBounds}
+          >
             {busy
               ? t('lobby.looking')
-              : stakeSun > 0 ? t('lobby.playForStake', { amount: trx(stakeSun) }) : t('lobby.findGame')}
+              : effectiveSun > 0 ? t('lobby.playForStake', { amount: trx(effectiveSun) }) : t('lobby.findGame')}
           </button>
-          <p className="lb-note">{staking && stakeSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}</p>
+          <p className="lb-note">{staking && effectiveSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}</p>
         </section>
 
         <ChallengeList challenges={challenges} onJoin={onJoin} busy={busy} />
@@ -1232,13 +1307,13 @@ function Lobby({
             <button
               className="lb-btn"
               disabled={!canChallenge}
-              onClick={() => onChallenge(stakeSun, 'direct', opponent.trim(), seed || undefined)}
+              onClick={() => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined)}
             >
               {t('lobby.challengeThem')}
             </button>
           </div>
           <div className="lb-or">
-            <button className="lb-linkish" disabled={busy} onClick={() => onChallenge(stakeSun, 'link', undefined, seed || undefined)}>
+            <button className="lb-linkish" disabled={busy || outOfBounds} onClick={() => onChallenge(effectiveSun, 'link', undefined, seed || undefined)}>
               {t('lobby.makeLink')}
             </button>
           </div>

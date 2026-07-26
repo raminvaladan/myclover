@@ -698,8 +698,22 @@ function refreshFinance() {
 
 // audit_logs.resource_id is a uuid column → only a wallet row id is safe to pass there; tx hashes
 // and role strings go in metadata with resource_id = null (mirrors network-actions.ts).
-async function execGenerateWallet(p: { role: 'platform_fee' | 'pro'; label?: string }, actorId: string): Promise<GateResult> {
-  if (p.role !== 'platform_fee' && p.role !== 'pro') return { ok: false, error: 'Invalid role' }
+/**
+ * 🩸 `games_escrow` was refused here while the engine accepted it.
+ *
+ * `AdminFinanceController.ValidateManageableRole` has listed all three roles since staking was built,
+ * and this guard listed two — so the one wallet a staked match cannot start without was the one wallet
+ * the panel would not mint. The engine is the authority on which roles exist; this list only has to
+ * agree with it.
+ *
+ * The escrow is still absent from the SWEEP roles, and deliberately: it holds stakes in transit as
+ * well as earned rake, and sweeping it could carry away money the platform owes a winner.
+ */
+const GENERATABLE_ROLES = ['platform_fee', 'pro', 'games_escrow'] as const
+type GeneratableRole = (typeof GENERATABLE_ROLES)[number]
+
+async function execGenerateWallet(p: { role: GeneratableRole; label?: string }, actorId: string): Promise<GateResult> {
+  if (!GENERATABLE_ROLES.includes(p.role)) return { ok: false, error: 'Invalid role' }
   const r = await callEngine('admin/finance/wallets/generate', { role: p.role, label: p.label })
   if (r.ok) { await audit(actorId, 'finance.wallet_generate', 'finance', r.data?.walletId ?? null, { role: p.role, address: r.data?.address }); refreshFinance() }
   return r
@@ -1791,7 +1805,8 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   /* ── finance.settings ── */
   'finance.generate_wallet': {
     capability: 'finance.settings',
-    describe: (p) => `Generate a new ${p.role === 'pro' ? 'Pro' : 'platform-fee'} wallet`,
+    describe: (p) => `Generate a new ${
+      p.role === 'pro' ? 'Pro' : p.role === 'games_escrow' ? 'games-escrow' : 'platform-fee'} wallet`,
     execute: execGenerateWallet,
   },
   'finance.set_active_wallet': {

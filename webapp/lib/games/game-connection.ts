@@ -261,6 +261,21 @@ export const matchApi = {
 
   stats: (slug: string) =>
     get<PlayerStats>(`/api/v1/games/matches/stats?slug=${encodeURIComponent(slug)}`),
+
+  /**
+   * USD per native coin, for the "≈ $3.32" under a stake.
+   *
+   * ⚠️ **A hint, never an input.** A game's stake is denominated in TRX and settled in sun; this number
+   * exists so a player typing an amount knows roughly what they are risking. It is deliberately allowed
+   * to be null — the endpoint answers 200 with `usdPerNative: null` when the oracle is momentarily
+   * unavailable, because a missing hint should cost a player nothing, and every path that genuinely
+   * depends on a price still fails closed on its own.
+   */
+  rate: async (symbol = 'TRX'): Promise<number | null> => {
+    const r = await get<{ usdPerNative: number | null }>(
+      `/api/v1/games/rate?symbol=${encodeURIComponent(symbol)}`)
+    return r?.usdPerNative ?? null
+  },
 }
 
 /* ───────────────────────── Phase 9 payloads ───────────────────────── */

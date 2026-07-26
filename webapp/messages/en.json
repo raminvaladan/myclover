@@ -1681,7 +1681,9 @@
       "pendingStaked": "For {amount} TRX, still waiting for someone to take it.",
       "pendingOpen": "Go back to it",
       "pendingCancel": "Withdraw it",
-      "pendingNote": "Starting a new game withdraws this one automatically."
+      "pendingNote": "Starting a new game withdraws this one automatically.",
+      "customLabel": "Or type your own amount",
+      "customRange": "Stakes run from {min} to {max} TRX."
     },
     "stats": {
       "heading": "Your record",

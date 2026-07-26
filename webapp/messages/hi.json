@@ -1681,7 +1681,9 @@
       "pendingStaked": "{amount} TRX के लिए, अब भी किसी का इंतज़ार।",
       "pendingOpen": "उस पर लौटें",
       "pendingCancel": "वापस लें",
-      "pendingNote": "नया गेम शुरू करने पर यह अपने आप वापस ले लिया जाएगा।"
+      "pendingNote": "नया गेम शुरू करने पर यह अपने आप वापस ले लिया जाएगा।",
+      "customLabel": "या अपनी राशि लिखें",
+      "customRange": "दांव {min} से {max} TRX तक हैं।"
     },
     "stats": {
       "heading": "आपका रिकॉर्ड",

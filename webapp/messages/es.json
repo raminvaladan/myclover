@@ -1681,7 +1681,9 @@
       "pendingStaked": "Por {amount} TRX, aún esperando a alguien.",
       "pendingOpen": "Volver a él",
       "pendingCancel": "Retirarlo",
-      "pendingNote": "Empezar una partida nueva retira esta automáticamente."
+      "pendingNote": "Empezar una partida nueva retira esta automáticamente.",
+      "customLabel": "O escribe tu propia cantidad",
+      "customRange": "Las apuestas van de {min} a {max} TRX."
     },
     "stats": {
       "heading": "Tu historial",

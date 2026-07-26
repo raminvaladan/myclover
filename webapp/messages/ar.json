@@ -1681,7 +1681,9 @@
       "pendingStaked": "مقابل {amount} TRX، ما زالت تنتظر من يقبلها.",
       "pendingOpen": "العودة إليه",
       "pendingCancel": "سحبه",
-      "pendingNote": "بدء مباراة جديدة يسحب هذه تلقائيًا."
+      "pendingNote": "بدء مباراة جديدة يسحب هذه تلقائيًا.",
+      "customLabel": "أو اكتب مبلغك الخاص",
+      "customRange": "الرهانات من {min} إلى {max} TRX."
     },
     "stats": {
       "heading": "سجلك",

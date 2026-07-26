@@ -1681,7 +1681,9 @@
       "pendingStaked": "{amount} TRX, 아직 상대를 기다리는 중입니다.",
       "pendingOpen": "다시 돌아가기",
       "pendingCancel": "철회하기",
-      "pendingNote": "새 게임을 시작하면 이 도전은 자동으로 철회됩니다."
+      "pendingNote": "새 게임을 시작하면 이 도전은 자동으로 철회됩니다.",
+      "customLabel": "또는 직접 금액 입력",
+      "customRange": "베팅액은 {min}~{max} TRX입니다."
     },
     "stats": {
       "heading": "내 전적",

@@ -1681,7 +1681,9 @@
       "pendingStaked": "Per {amount} TRX, ancora in attesa.",
       "pendingOpen": "Torna a essa",
       "pendingCancel": "Ritirala",
-      "pendingNote": "Iniziare una nuova partita ritira questa automaticamente."
+      "pendingNote": "Iniziare una nuova partita ritira questa automaticamente.",
+      "customLabel": "Oppure scrivi un importo tuo",
+      "customRange": "Le puntate vanno da {min} a {max} TRX."
     },
     "stats": {
       "heading": "Il tuo resoconto",

@@ -1299,6 +1299,69 @@ body:has(.lb-app) .db-main { background: #0A1811; }
 
 .lb-stake.on em { opacity: 0.75; }
 
+/* The USD gloss under a ladder amount. Small and dim on purpose: the stake is the truth, the dollar
+   figure is a sense of scale — a player risks TRX, and a number that competed with it would suggest
+   otherwise. */
+.lb-stake b {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+
+.lb-stake.on b { opacity: 0.7; }
+
+/* ── an amount the ladder does not offer ── */
+
+.lb-custom { display: flex; flex-direction: column; gap: 6px; }
+
+.lb-custom-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--l-hint);
+}
+
+.lb-custom-row { display: flex; align-items: center; gap: 9px; }
+
+.lb-custom-input { flex: 0 1 160px; }
+
+.lb-custom-unit {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--l-hint);
+}
+
+.lb-custom-usd {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--l-emerald);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-custom-bad {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #E0705A;
+}
+
+/* ── the dashboard header, on a dark page ──────────────────────────────────────
+   The header icons are dark PNGs drawn for the ivory dashboard. On this page they were invisible —
+   dark on dark. Inverting them to white is the whole fix; the badge keeps its red but swaps the ring
+   that was matching the ivory background. */
+
+body.lb-dark .db-hbtn img {
+  filter: brightness(0) invert(1);
+  opacity: 0.85;
+}
+
+body.lb-dark .db-hbtn:hover img,
+body.lb-dark .db-hbtn.active img { opacity: 1; }
+
+body.lb-dark .db-badge { box-shadow: 0 0 0 2px #0A1811; }
+
 /* ── the one button that matters ── */
 
 .lb-cta {

@@ -3,7 +3,8 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  adminSetGamesSectionEnabled, adminSaveGamesSettings, adminSaveGameRegistry, type ActionResult,
+  adminSetGamesSectionEnabled, adminSaveGamesSettings, adminSaveGameRegistry,
+  adminGenerateGamesEscrow, type ActionResult,
 } from '@/lib/admin/games-actions'
 
 /* Local prop shapes — never import from the server-only data layer into a client component. */
@@ -400,6 +401,31 @@ export default function GamesRegistryClient({
   readiness: Readiness
   canManage: boolean
 }) {
+  const router = useRouter()
+  const [escrowBusy, setEscrowBusy] = useState(false)
+  const [escrowMsg, setEscrowMsg] = useState('')
+
+  /**
+   * `router.refresh()` rather than optimistically drawing the wallet in: the address comes from the
+   * engine, and the readiness card should show what the database says rather than what we hoped the
+   * call did. A queued approval returns `pending` and no wallet exists yet — saying otherwise would be
+   * the panel lying about money.
+   */
+  const mintEscrow = async () => {
+    setEscrowBusy(true)
+    setEscrowMsg('')
+    try {
+      const r = await adminGenerateGamesEscrow()
+      if (!r.ok) setEscrowMsg(r.error)
+      else if (r.pending) setEscrowMsg('Queued for a senior admin to approve.')
+      else { setEscrowMsg('Wallet generated and made active.'); router.refresh() }
+    } catch (e) {
+      setEscrowMsg(e instanceof Error ? e.message : 'Could not generate the wallet.')
+    } finally {
+      setEscrowBusy(false)
+    }
+  }
+
   return (
     <>
       {!canManage && (
@@ -426,13 +452,27 @@ export default function GamesRegistryClient({
             <span>
               {readiness.escrowWallet
                 ? <>Active on {readiness.networkLabel} — <code style={{ fontFamily: 'ui-monospace,Menlo,monospace' }}>{readiness.escrowWallet.address}</code></>
-                : <>Missing. Generate one with the role <code>games_escrow</code> in Finance → Wallets; staked matches refuse to start without it.</>}
+                : <>Missing — staked matches refuse to start without it. Generating one mints it on {readiness.networkLabel} and makes it active.</>}
             </span>
           </div>
+          {/* The button is here rather than in Finance → Wallets because this is the card that already
+              knows the wallet is missing. A screen that has diagnosed a problem and then sends you
+              somewhere else to fix it is an instruction where a control belongs. */}
+          {!readiness.escrowWallet && canManage && (
+            <button
+              type="button"
+              className="adm-actbtn"
+              disabled={escrowBusy}
+              onClick={mintEscrow}
+            >
+              {escrowBusy ? 'Generating…' : 'Generate wallet'}
+            </button>
+          )}
           <span className={readiness.escrowWallet ? 'adm-pill active' : 'adm-pill cancelled'}>
             {readiness.escrowWallet ? 'READY' : 'MISSING'}
           </span>
         </div>
+        {escrowMsg && <p className="adm-statusline" style={{ marginTop: '.6rem' }}>{escrowMsg}</p>}
         <p className="adm-statusline" style={{ marginTop: '.8rem' }}>
           The escrow wallet is deliberately <b>not swept</b> with the other platform wallets: it holds stakes in
           transit as well as earned rake, and only the ledger knows which is which.

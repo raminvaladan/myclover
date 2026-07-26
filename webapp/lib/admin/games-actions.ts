@@ -41,6 +41,21 @@ export async function adminSaveGameRegistry(gameId: string, slug: string, input:
   return gateAction('game.save_registry', { gameId, slug, ...input })
 }
 
+/**
+ * Mint the `games_escrow` wallet on the active network.
+ *
+ * It lives here rather than in the finance panel because this is where its absence is VISIBLE: the
+ * staking-readiness card already knows the wallet is missing and already explains that staked matches
+ * refuse to start without it. Telling an admin to go and find the right role in another screen, when
+ * the screen they are on has already diagnosed the problem, is a instruction where a button belongs.
+ *
+ * It is the same gated action the finance panel uses — same capability, same approval path, same audit
+ * row. Only the entry point is new.
+ */
+export async function adminGenerateGamesEscrow(): Promise<ActionResult> {
+  return gateAction('finance.generate_wallet', { role: 'games_escrow', label: 'Games escrow' })
+}
+
 /* ── live ops & adjudication (games.moderate / games.adjudicate) ── */
 
 /** Park an ambiguous match: stakes stay held, the clock stops deciding it, a human looks. */

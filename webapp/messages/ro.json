@@ -1681,7 +1681,9 @@
       "pendingStaked": "Pentru {amount} TRX, încă așteaptă pe cineva.",
       "pendingOpen": "Înapoi la ea",
       "pendingCancel": "Retrage-o",
-      "pendingNote": "Începerea unei partide noi o retrage automat."
+      "pendingNote": "Începerea unei partide noi o retrage automat.",
+      "customLabel": "Sau scrie propria sumă",
+      "customRange": "Mizele sunt între {min} și {max} TRX."
     },
     "stats": {
       "heading": "Bilanțul tău",

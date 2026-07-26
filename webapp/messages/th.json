@@ -1681,7 +1681,9 @@
       "pendingStaked": "เดิมพัน {amount} TRX ยังรอคนมารับ",
       "pendingOpen": "กลับไปที่คำท้า",
       "pendingCancel": "ถอนคำท้า",
-      "pendingNote": "การเริ่มเกมใหม่จะถอนคำท้านี้โดยอัตโนมัติ"
+      "pendingNote": "การเริ่มเกมใหม่จะถอนคำท้านี้โดยอัตโนมัติ",
+      "customLabel": "หรือพิมพ์จำนวนเอง",
+      "customRange": "เดิมพันตั้งแต่ {min} ถึง {max} TRX"
     },
     "stats": {
       "heading": "สถิติของคุณ",

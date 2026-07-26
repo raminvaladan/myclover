@@ -1681,7 +1681,9 @@
       "pendingStaked": "Um {amount} TRX, wartet noch auf jemanden.",
       "pendingOpen": "Zurück dazu",
       "pendingCancel": "Zurückziehen",
-      "pendingNote": "Ein neues Spiel zieht dieses automatisch zurück."
+      "pendingNote": "Ein neues Spiel zieht dieses automatisch zurück.",
+      "customLabel": "Oder gib einen eigenen Betrag ein",
+      "customRange": "Einsätze gehen von {min} bis {max} TRX."
     },
     "stats": {
       "heading": "Deine Bilanz",

@@ -1681,7 +1681,9 @@
       "pendingStaked": "{amount} TRX için, hâlâ birini bekliyor.",
       "pendingOpen": "Ona geri dön",
       "pendingCancel": "Geri çek",
-      "pendingNote": "Yeni bir oyun başlatmak bunu otomatik geri çeker."
+      "pendingNote": "Yeni bir oyun başlatmak bunu otomatik geri çeker.",
+      "customLabel": "Ya da kendi tutarını yaz",
+      "customRange": "Bahisler {min} ile {max} TRX arasındadır."
     },
     "stats": {
       "heading": "Karnen",

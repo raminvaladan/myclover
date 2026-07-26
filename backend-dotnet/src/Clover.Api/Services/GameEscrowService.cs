@@ -734,10 +734,23 @@ public sealed class GameEscrowService(
     /// </summary>
     private async Task<long> ReadBalanceSunAsync(string address, string network, CancellationToken ct)
     {
-        // required_usdt = 0 asks the question without asserting an amount: the answer we want is the
-        // balance itself, and the affordability decision belongs to Postgres, under the row lock.
-        var check = await wallet.CheckBalanceAsync(address, 0, network, "TRX", ct);
-        return (long)Math.Round((check.UsdtBalance ?? 0) * 1_000_000d, MidpointRounding.ToZero);
+        /*
+         * 🩸 **This asked the wrong endpoint, and it 400'd every single time.**
+         *
+         * It called `/transfer/check-balance` with `required_usdt = 0`, reasoning that a threshold of
+         * zero asks for the balance without asserting an amount. That is a sound intention and an
+         * impossible request: the Go handler binds that field `required,gt=0`, and in Go's validator
+         * `required` on a float64 means "not the zero value" — so 0 is precisely the one number it
+         * refuses. Every staked match died at the pre-flight with
+         * `Field validation for 'RequiredUSDT' failed on the 'required' tag`, which is why staked play
+         * has never once started.
+         *
+         * The endpoint that answers "what is this wallet's balance" is the balance endpoint. The STRICT
+         * variant, because a wallet service that cannot answer must not read as a zero balance — that
+         * would turn an outage into "you cannot afford this", which is a lie about the player's money.
+         */
+        var balance = await wallet.GetTreasuryBalanceStrictAsync(address, network, ct);
+        return (long)Math.Round(balance.Trx * 1_000_000d, MidpointRounding.ToZero);
     }
 
     private static Task<string?> ResolveEscrowWalletAsync(NpgsqlConnection conn, string network, CancellationToken ct)

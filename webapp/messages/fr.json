@@ -1681,7 +1681,9 @@
       "pendingStaked": "Pour {amount} TRX, toujours en attente.",
       "pendingOpen": "Y retourner",
       "pendingCancel": "Le retirer",
-      "pendingNote": "Lancer une nouvelle partie retire celle-ci automatiquement."
+      "pendingNote": "Lancer une nouvelle partie retire celle-ci automatiquement.",
+      "customLabel": "Ou saisissez votre propre montant",
+      "customRange": "Les mises vont de {min} à {max} TRX."
     },
     "stats": {
       "heading": "Votre bilan",

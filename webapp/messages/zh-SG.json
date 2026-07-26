@@ -1681,7 +1681,9 @@
       "pendingStaked": "{amount} TRX，仍在等人接受。",
       "pendingOpen": "回到它",
       "pendingCancel": "撤回",
-      "pendingNote": "开始新对局会自动撤回这一个。"
+      "pendingNote": "开始新对局会自动撤回这一个。",
+      "customLabel": "或输入自定义金额",
+      "customRange": "赌注范围为 {min} 至 {max} TRX。"
     },
     "stats": {
       "heading": "你的战绩",

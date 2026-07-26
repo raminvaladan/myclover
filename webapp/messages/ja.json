@@ -1681,7 +1681,9 @@
       "pendingStaked": "{amount} TRX。まだ相手を待っています。",
       "pendingOpen": "そこへ戻る",
       "pendingCancel": "取り下げる",
-      "pendingNote": "新しい対局を始めると、これは自動で取り下げられます。"
+      "pendingNote": "新しい対局を始めると、これは自動で取り下げられます。",
+      "customLabel": "または金額を自分で入力",
+      "customRange": "賭け金は {min}〜{max} TRX です。"
     },
     "stats": {
       "heading": "あなたの成績",

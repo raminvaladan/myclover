@@ -1681,7 +1681,9 @@
       "pendingStaked": "על {amount} TRX, עדיין מחכה למישהו.",
       "pendingOpen": "חזרה אליו",
       "pendingCancel": "למשוך אותו",
-      "pendingNote": "התחלת משחק חדש מושכת את זה אוטומטית."
+      "pendingNote": "התחלת משחק חדש מושכת את זה אוטומטית.",
+      "customLabel": "או הקלד סכום משלך",
+      "customRange": "ההימורים נעים בין {min} ל-{max} TRX."
     },
     "stats": {
       "heading": "הסטטיסטיקה שלכם",

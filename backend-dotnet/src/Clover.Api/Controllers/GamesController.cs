@@ -22,12 +22,41 @@ namespace Clover.Api.Controllers;
 [ApiController]
 [Route("games")]
 [AllowAnonymous]
-public sealed class GamesController(GamesService games) : ControllerBase
+public sealed class GamesController(GamesService games, PriceOracleService oracle) : ControllerBase
 {
     // GET /games — the visible registry + the section master switch + the caller's resolved group.
     [HttpGet]
     public async Task<IActionResult> GetRegistry(CancellationToken ct)
         => RawJson.Ok(await games.GetRegistryJsonAsync(User.UserId(), ct));
+
+    /// <summary>
+    /// GET /games/rate — what one native coin is worth in USD right now.
+    ///
+    /// <para>Games are priced in TRX, not USD — unlike a lottery ticket, whose price IS a dollar figure
+    /// converted at purchase. So this is the opposite direction to the lottery's quote: the stake is the
+    /// truth and the dollar figure is the gloss, shown so a player picking a number knows what they are
+    /// actually risking. It is <b>never</b> used for arithmetic that decides money.</para>
+    ///
+    /// <para>Answers 200 with <c>usdPerNative: null</c> rather than failing when the oracle is
+    /// momentarily unavailable: a missing hint should cost the player nothing, and every path that
+    /// really depends on a price still fails closed on its own.</para>
+    ///
+    /// <para>Route order: a literal segment, declared before <c>{slug}</c>, or it would be read as a
+    /// game called "rate".</para>
+    /// </summary>
+    [HttpGet("rate")]
+    public async Task<IActionResult> GetRate([FromQuery] string? symbol, CancellationToken ct)
+    {
+        var sym = string.IsNullOrWhiteSpace(symbol) ? "TRX" : symbol.Trim().ToUpperInvariant();
+        try
+        {
+            return Ok(new { symbol = sym, usdPerNative = await oracle.GetUsdPerNativeAsync(sym, ct) });
+        }
+        catch (Exception)
+        {
+            return Ok(new { symbol = sym, usdPerNative = (decimal?)null });
+        }
+    }
 
     // GET /games/{slug} — one game (404 when it does not exist OR is not visible to this caller).
     [HttpGet("{slug}")]

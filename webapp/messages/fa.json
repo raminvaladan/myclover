@@ -1681,7 +1681,9 @@
       "pendingStaked": "برای {amount} TRX، هنوز منتظرِ کسی که قبولش کند.",
       "pendingOpen": "برگرد به آن",
       "pendingCancel": "پسش بگیر",
-      "pendingNote": "شروعِ یک بازیِ نو، این را خودکار پس می‌گیرد."
+      "pendingNote": "شروعِ یک بازیِ نو، این را خودکار پس می‌گیرد.",
+      "customLabel": "یا مبلغ دلخواه خودت را بنویس",
+      "customRange": "شرط از {min} تا {max} TRX است."
     },
     "stats": {
       "heading": "کارنامهٔ شما",
