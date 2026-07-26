@@ -23,10 +23,15 @@
  *
  * ── The table is a full-screen application, and the lobby is a page ──────────────────────────────
  * Once a match exists the dashboard's sidebar, header and bottom nav are hidden and the table takes
- * the whole viewport with nothing to scroll (see `body:has(.bgx-app)` in play.css). That is not a
- * flourish: a board that scrolls is a board where the checker you are dragging leaves the screen, and
- * a clock you have to scroll to is a clock you will lose a match to. The lobby, which is a list and
- * genuinely wants to scroll, stays inside the dashboard.
+ * the whole viewport with nothing to scroll — the `bgx-playing` class this sets on `<body>`. That is
+ * not a flourish: a board that scrolls is a board where the checker you are dragging leaves the
+ * screen, and a clock you have to scroll to is a clock you will lose a match to. The lobby, which is
+ * a list and genuinely wants to scroll, stays inside the dashboard.
+ *
+ * ── This component owns a clock, so it must not own a render ─────────────────────────────────────
+ * It repaints five times a second. The board does not depend on the clock, so it is memoized and
+ * every prop crossing into it is stabilised; the ticks stop at its edge. That is load-bearing, not
+ * tidiness — see the note above the board's props.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
