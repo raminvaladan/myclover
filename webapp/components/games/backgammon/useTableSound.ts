@@ -24,7 +24,7 @@
  * refuses to start one outside a user gesture — and every cue is downstream of a tap.
  */
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
 export type TableCue = 'checker' | 'dice' | 'hit' | 'bearOff' | 'tick'
 
@@ -89,6 +89,30 @@ export function useTableSound(): TableSound {
     if (on) void ensureContext(ctxRef)
   }, [])
 
+  /**
+   * Unlock the audio device on the first real gesture, whatever it was.
+   *
+   * 🩸 Lazily creating the context inside `play()` is not enough, and the reason is the whole point of
+   * this hook: **most cues on a games table are not caused by the listener.** The opponent's checker
+   * lands, the opponent's dice are thrown, the clock ticks — all of those arrive down a socket, and a
+   * browser will not start an AudioContext for a socket message. It only ever grants the privilege
+   * during a gesture. So the first tap anywhere on the table buys the permission, and every cue after
+   * it is audible regardless of who caused it.
+   *
+   * Passive + once: it costs nothing and removes itself.
+   */
+  useEffect(() => {
+    if (!enabled) return
+    const unlock = () => { void ensureContext(ctxRef) }
+    const opts = { once: true, passive: true } as const
+    window.addEventListener('pointerdown', unlock, opts)
+    window.addEventListener('keydown', unlock, opts)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [enabled])
+
   useEffect(() => () => { void ctxRef.current?.close() }, [])
 
   const play = useCallback((cue: TableCue) => {
@@ -109,7 +133,13 @@ export function useTableSound(): TableSound {
     render(ctx, cue)
   }, [enabled])
 
-  return { enabled, setEnabled, play }
+  /**
+   * 🩸 A fresh object literal here is a performance bug, not a style one. Every consumer that lists
+   * `sound` in a dependency array — and every `useCallback` that closes over it — is invalidated on
+   * each render, which is how a memoized board stops being memoized: the props change every tick even
+   * though nothing about the sound did. The two members are already stable; the wrapper has to be too.
+   */
+  return useMemo(() => ({ enabled, setEnabled, play }), [enabled, setEnabled, play])
 }
 
 async function ensureContext(ref: React.RefObject<AudioContext | null>): Promise<void> {

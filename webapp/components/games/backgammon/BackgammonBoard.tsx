@@ -23,9 +23,8 @@
  * ring drawn around a triangle competes with the triangle for the same edge.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  BAR_CENTRE,
   BAR_LEFT,
   BAR_POINT,
   BAR_STACK_VISIBLE,
@@ -85,7 +84,21 @@ export interface BackgammonBoardProps {
   className?: string
 }
 
-export default function BackgammonBoard({
+/**
+ * ⚠️ **Memoized, and the page it lives on depends on that.**
+ *
+ * 🩸 The table runs a clock that repaints five times a second. This component does not depend on the
+ * clock in any way — but it is a child of the component that owns it, so every tick re-rendered the
+ * whole board: ~170 SVG nodes, thirty per-checker filters and a hundred-odd 3D-transformed dice
+ * elements, twenty times a second's worth of work for a number that changes once a second. On a real
+ * match that is what a frozen page looks like.
+ *
+ * The memo is only half of it: **every prop this takes has to be stable too**, which is why the page
+ * hands it `useCallback` handlers and memoized arrays rather than fresh literals. If someone passes an
+ * inline arrow here, the memo silently stops working and the table gets slow again with nothing in the
+ * diff that looks like a performance change.
+ */
+function BackgammonBoardInner({
   board,
   viewer,
   turn = null,
@@ -118,12 +131,20 @@ export default function BackgammonBoard({
         <Points targets={targets} onPointClick={onPointClick} board={board} viewer={viewer} />
         <Bar board={board} viewer={viewer} selected={selectedPoint === BAR_POINT} onBarClick={onBarClick} />
         <Trays board={board} viewer={viewer} target={bearOffTarget} onTrayClick={onTrayClick} />
-        <Checkers
-          board={board}
-          viewer={viewer}
-          selectedPoint={selectedPoint}
-          animating={animating}
-        />
+        {/* One filter for all thirty checkers instead of thirty filters.
+            🩸 An SVG `filter` is a raster pass: the element is drawn to an offscreen surface, blurred,
+            and composited back. Per checker that is thirty offscreen surfaces on every paint. Hung on
+            the group it is one — and it looks the same, because the checkers in a stack do not overlap
+            (the geometry leaves 3px between them), so the group's silhouette still has every disc's
+            outline in it. The lifted checker keeps its own, larger shadow: there is only ever one. */}
+        <g filter="url(#bgm-checker-shadow)">
+          <Checkers
+            board={board}
+            viewer={viewer}
+            selectedPoint={selectedPoint}
+            animating={animating}
+          />
+        </g>
         {animating && (
           <AnimatedChecker
             key={`${animating.side}-${animating.move.from}-${animating.move.to}`}
@@ -147,6 +168,9 @@ export default function BackgammonBoard({
     </div>
   )
 }
+
+const BackgammonBoard = memo(BackgammonBoardInner)
+export default BackgammonBoard
 
 /* ═══════════════════════ materials ═══════════════════════ */
 
@@ -497,7 +521,8 @@ function Checker({
   return (
     <g
       className={`bgm-checker ${isStatic ? 'bgm-checker-static' : ''} ${lifted ? 'bgm-checker-lifted' : ''}`}
-      filter={lifted ? 'url(#bgm-lift-shadow)' : 'url(#bgm-checker-shadow)'}
+      // Only the picked-up checker carries a filter of its own — the rest share the group's, above.
+      filter={lifted ? 'url(#bgm-lift-shadow)' : undefined}
       opacity={opacity}
       transform={scale === 1 ? undefined : `translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`}
       aria-hidden="true"
@@ -609,7 +634,8 @@ function AnimatedChecker({
   }, [move.from, move.to, move.hit, side, viewer])
 
   return (
-    <g className="bgm-checker-moving">
+    // Its own shadow, because it is drawn outside the group that carries everyone else's.
+    <g className="bgm-checker-moving" filter="url(#bgm-checker-shadow)">
       {blot && <Checker cx={blot.x} cy={blot.y} side={opponentOfSide(side)} static />}
       <Checker cx={pos.x} cy={pos.y} side={side} static opacity={opacity} scale={scale} />
     </g>

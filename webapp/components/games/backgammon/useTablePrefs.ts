@@ -20,7 +20,7 @@
  * preference the player actually expressed.
  */
 
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
 export interface TablePrefs {
   /** Roll as soon as it is this player's turn, instead of waiting for the button. */
@@ -89,5 +89,8 @@ export function useTablePrefs(): TablePrefs & { set: (key: TablePrefKey, value: 
   const set = useCallback((key: TablePrefKey, value: boolean) => {
     write({ ...read(), [key]: value })
   }, [])
-  return { ...prefs, set }
+  // Memoized for the same reason as the sound hook: a new object every render invalidates every
+  // dependency array that mentions it, and one of those is what keeps the board from re-rendering
+  // five times a second.
+  return useMemo(() => ({ ...prefs, set }), [prefs, set])
 }

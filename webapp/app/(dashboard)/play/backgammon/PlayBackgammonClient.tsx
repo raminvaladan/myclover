@@ -29,7 +29,7 @@
  * genuinely wants to scroll, stays inside the dashboard.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -74,6 +74,16 @@ const trx = (sun: number) => (sun / 1e6).toLocaleString(undefined, { maximumFrac
 
 /** A board to draw while the first snapshot is in flight — never a position anyone can act on. */
 const OPENING = 'pts=1:-2,6:5,8:3,12:-5,13:5,17:-3,19:-5,24:2|barA=0|barB=0|offA=0|offB=0'
+
+/**
+ * Shared empties, so "nothing to do" is the SAME array every render.
+ *
+ * A fresh `[]` is a new reference, and a new reference on a memoized child's prop is a re-render. On
+ * this page "it is not your turn" is the common case, which means the naive `: []` would defeat the
+ * board's memo exactly when the clock is ticking hardest.
+ */
+const NO_MOVES: MatchMove[] = []
+const EMPTY_TARGETS: number[] = []
 
 export default function PlayBackgammonClient() {
   const t = useTranslations('games')
@@ -206,6 +216,21 @@ export default function PlayBackgammonClient() {
 
   useEffect(() => () => { void connection.current?.stop() }, [])
 
+  /**
+   * The dashboard's chrome steps aside while a match is on screen.
+   *
+   * A class on `<body>`, set here and removed on the way out, rather than a `body:has(.bgx-app)` rule.
+   * `:has()` on the document root asks the browser to reconsider the whole page every time anything
+   * inside it mutates — and what is inside it is a board that re-renders whenever the game moves. The
+   * cleanup is what makes this safe: leaving the class behind would hide the sidebar on the next page.
+   */
+  const atTable = !!snapshot
+  useEffect(() => {
+    if (!atTable) return
+    document.body.classList.add('bgx-playing')
+    return () => document.body.classList.remove('bgx-playing')
+  }, [atTable])
+
   // A phone in portrait gets the board turned a quarter turn: upright, the checkers land at about
   // 20px, which is under a thumb. The page decides, so the board stays a pure presenter.
   useEffect(() => {
@@ -230,23 +255,25 @@ export default function PlayBackgammonClient() {
 
   /* ── who am I, and what may I do ──────────────────────────────────────────── */
 
-  // Everything below is DERIVED from the snapshot on every render, with no useMemo anywhere. That is a
-  // choice, not an oversight: the whole derivation is parsing thirty-odd integers and filtering a list
-  // that is never longer than a handful of moves, on a component that repaints five times a second at
-  // its busiest. Hand-written memo dependencies here would cost more in "which of these is stale?" than
-  // they could ever save, and the compiler memoizes what is worth memoizing anyway.
+  // Most of what follows is DERIVED from the snapshot on every render rather than memoized — the whole
+  // derivation is filtering a list that is never longer than a handful of moves, and hand-written memo
+  // dependencies for that cost more in "which of these is stale?" than they could ever save.
+  //
+  // 🩸 The EXCEPTION is anything handed to the board, and it is not a micro-optimisation. This
+  // component repaints five times a second because it owns a clock; the board does not depend on the
+  // clock at all. It is memoized so those ticks stop at its edge — and a memo is only as good as its
+  // props, so every value below that crosses into it is stabilised. An inline `{ … }` or `() => …` in
+  // that JSX silently switches the memo off and the table goes back to re-rendering ~300 nodes, thirty
+  // filters and a 3D dice subtree twenty times a second.
 
   // Which seat is mine, worked out on the CLIENT by comparing user ids. Deliberate: the snapshot is one
   // payload broadcast to both players, which is what stops the two boards from ever disagreeing about
   // what happened. A per-viewer `side` field would make it two payloads to save this comparison.
   const viewer: Side = snapshot && userId && snapshot.playerB?.id === userId ? 'b' : 'a'
-  const board: Board = parseBoardOr(snapshot?.board)
+  const board: Board = useMemo(() => parseBoardOr(snapshot?.board), [snapshot?.board])
 
   const myTurn = !!snapshot && snapshot.turn === viewer && snapshot.status === 'in_progress' && !snapshot.over
-  const legal: MatchMove[] = myTurn && snapshot ? snapshot.legalMoves : []
-
-  /** Origins the player may pick up right now. On the bar, that is the only one — the rules say so. */
-  const origins = new Set(legal.map((m) => m.from))
+  const legal: MatchMove[] = myTurn && snapshot ? snapshot.legalMoves : NO_MOVES
 
   /**
    * What is picked up. A checker on the bar must be entered before anything else can move, so there is
@@ -260,11 +287,27 @@ export default function PlayBackgammonClient() {
   const picked = selected ?? (forcedFromBar ? BAR_POINT : null)
 
   /** Targets for what is picked up. Purely for the glow; the server re-decides on arrival regardless. */
-  const targets = picked === null || !prefs.showMoves
-    ? []
-    : legal.filter((m) => m.from === picked && m.to !== OFF_POINT).map((m) => m.to)
+  const targets = useMemo(
+    () => (picked === null || !prefs.showMoves
+      ? EMPTY_TARGETS
+      : legal.filter((m) => m.from === picked && m.to !== OFF_POINT).map((m) => m.to)),
+    [picked, prefs.showMoves, legal],
+  )
 
   const canBearOff = picked !== null && legal.some((m) => m.from === picked && m.to === OFF_POINT)
+
+  /**
+   * The dice, as one object rather than a fresh literal in the board's props.
+   *
+   * Keyed on the whole `snapshot`, not on `snapshot.dice` and `snapshot.diceSpent` separately: a new
+   * snapshot is the only thing that can change either, so the finer dependency list buys nothing and
+   * the React Compiler refuses to optimise a component whose manual deps it cannot prove equivalent —
+   * trading a real optimisation for an imaginary one.
+   */
+  const diceView = useMemo(
+    () => (snapshot?.dice ? { values: snapshot.dice, spent: snapshot.diceSpent } : null),
+    [snapshot],
+  )
 
   /* ── acting ───────────────────────────────────────────────────────────────── */
 
@@ -276,7 +319,9 @@ export default function PlayBackgammonClient() {
     sound.play(move.hit ? 'hit' : to === OFF_POINT ? 'bearOff' : 'checker')
   }, [sound])
 
-  function onPointClick(point: number) {
+  // The three handlers the board holds. `useCallback` here is not ceremony: these ARE the board's
+  // props, and a fresh function on each render is what would switch its memo off.
+  const onPointClick = useCallback((point: number) => {
     if (!myTurn) return
     setError('')
 
@@ -291,17 +336,17 @@ export default function PlayBackgammonClient() {
     // nothing else to pick up and putting it down would only strand the player.
     if (picked === point) { setSelected(forcedFromBar ? BAR_POINT : null); return }
 
-    if (origins.has(point)) setSelected(point)
-  }
+    if (legal.some((m) => m.from === point)) setSelected(point)
+  }, [myTurn, picked, legal, forcedFromBar, play])
 
-  function onTrayClick() {
+  const onTrayClick = useCallback(() => {
     if (!myTurn || picked === null || !canBearOff) return
     void play(picked, OFF_POINT, legal)
-  }
+  }, [myTurn, picked, canBearOff, legal, play])
 
-  function onBarClick() {
-    if (myTurn && origins.has(BAR_POINT)) setSelected(BAR_POINT)
-  }
+  const onBarClick = useCallback(() => {
+    if (myTurn && legal.some((m) => m.from === BAR_POINT)) setSelected(BAR_POINT)
+  }, [myTurn, legal])
 
   const roll = useCallback(() => {
     setError('')
@@ -542,14 +587,16 @@ export default function PlayBackgammonClient() {
             board={board}
             viewer={viewer}
             turn={snapshot.turn}
-            dice={snapshot.dice ? { values: snapshot.dice, spent: snapshot.diceSpent } : null}
+            dice={diceView}
             legalTargets={targets}
             selectedPoint={picked}
             bearOffTarget={canBearOff}
             onPointClick={onPointClick}
             onBarClick={onBarClick}
             onTrayClick={onTrayClick}
-            onCue={(cue) => sound.play(cue)}
+            // `sound.play` is already stable; wrapping it in an arrow here is exactly the kind of
+            // innocuous-looking change that would turn the board's memo back off.
+            onCue={sound.play}
             rotated={rotated}
           />
 

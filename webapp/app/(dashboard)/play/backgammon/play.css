@@ -21,20 +21,24 @@
    THE TABLE — a full-screen application
    ══════════════════════════════════════════════════════════════════════════════ */
 
-/* The dashboard chrome steps aside while a match is on screen. `:has()` rather than a class toggled
-   from JS: the condition IS "a table is mounted", and expressing it as anything else means a code
-   path that can leave the sidebar hidden after the table unmounts. */
-body:has(.bgx-app) {
+/* The dashboard chrome steps aside while a match is on screen.
+ *
+ * 🩸 This was `body:has(.bgx-app)`, which reads better and is a performance trap. `:has()` on `body`
+ * makes the whole document a candidate for re-evaluation on **every DOM mutation inside it** — and the
+ * thing inside it is a board that React re-renders whenever the game moves. The selector was being
+ * re-checked constantly to answer a question whose answer changes twice per session. A class the table
+ * sets on mount and clears on unmount answers it once. */
+body.bgx-playing {
   overflow: hidden;
 }
 
-body:has(.bgx-app) .db-sidebar,
-body:has(.bgx-app) .db-topbar,
-body:has(.bgx-app) .db-bottomnav {
+body.bgx-playing .db-sidebar,
+body.bgx-playing .db-topbar,
+body.bgx-playing .db-bottomnav {
   display: none;
 }
 
-body:has(.bgx-app) .db-main {
+body.bgx-playing .db-main {
   margin-left: 0;
   padding-bottom: 0;
 }

@@ -22,7 +22,7 @@
  * row must not look like the dice failed to move.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 
 /** Which cube rotation brings face `n` to the front. Derived from the face transforms in board.css. */
 const FACE: Record<number, { x: number; y: number }> = {
@@ -34,7 +34,15 @@ const FACE: Record<number, { x: number; y: number }> = {
   6: { x: 0, y: 180 },
 }
 
-/** Pip cells of a 3×3 grid, 0-indexed, for each value. The classic arrangement. */
+/**
+ * Pip cells of a 3×3 grid, 0-indexed, for each value. The classic arrangement.
+ *
+ * 🩸 These used to be rendered as nine `<span>`s per face with the empty ones left blank, which is the
+ * obvious way to fill a grid and cost 9 × 6 × 2 = **108 DOM nodes per table for four visible dots**.
+ * Placing each pip by `grid-area` instead means a face carries exactly as many nodes as it has pips —
+ * 21 across all six faces rather than 54 — and every one of them is a node the browser no longer has
+ * to style, lay out and composite inside a 3D-transformed subtree on every paint.
+ */
 const PIPS: Record<number, number[]> = {
   1: [4],
   2: [0, 8],
@@ -45,11 +53,14 @@ const PIPS: Record<number, number[]> = {
 }
 
 function Face({ value, cls }: { value: number; cls: string }) {
-  const on = new Set(PIPS[value] ?? [])
   return (
     <div className={`bgd-face ${cls}`}>
-      {Array.from({ length: 9 }, (_, i) => (
-        <span key={i} className={on.has(i) ? 'bgd-pip' : ''} />
+      {(PIPS[value] ?? []).map((cell) => (
+        <span
+          key={cell}
+          className="bgd-pip"
+          style={{ gridRow: Math.floor(cell / 3) + 1, gridColumn: (cell % 3) + 1 }}
+        />
       ))}
     </div>
   )
@@ -59,7 +70,7 @@ function Face({ value, cls }: { value: number; cls: string }) {
  * One die. `spin` is a monotonically increasing counter of rolls — not the value — because what the
  * die needs in order to turn is a NEW target rotation, and a repeated value gives the same one.
  */
-function Die({
+const Die = memo(function Die({
   value, spent, dark, left, spin, lag,
 }: {
   value: number
@@ -94,7 +105,7 @@ function Die({
       </div>
     </div>
   )
-}
+})
 
 export interface Dice3DProps {
   values: [number, number] | null
@@ -110,8 +121,18 @@ export default function Dice3D({ values, spent = [], mine, onRoll }: Dice3DProps
   // The roll counter. Bumped whenever a genuinely new roll arrives, which is what drives the tumble.
   const [spin, setSpin] = useState(0)
   const last = useRef<string | null>(null)
+
+  /**
+   * The latest `onRoll`, held in a ref so the tumble effect does not list it as a dependency — the
+   * caller passes a fresh closure every render, and depending on it would re-run the effect (and
+   * re-throw the dice) on every repaint.
+   *
+   * 🩸 Written in an EFFECT, not during render. Assigning `cue.current` in the render body is a real
+   * rule violation rather than a lint opinion: React may render a component without committing it, and
+   * a ref mutated on that render keeps a value from a tree the user never saw.
+   */
   const cue = useRef(onRoll)
-  cue.current = onRoll
+  useEffect(() => { cue.current = onRoll })
 
   const key = values ? `${values[0]}-${values[1]}-${mine ? 'm' : 't'}` : null
 
