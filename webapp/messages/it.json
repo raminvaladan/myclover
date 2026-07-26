@@ -1614,7 +1614,26 @@
       "youTag": "tu",
       "wonTag": "vinta",
       "waitingOpponent": "In attesa di un avversario…",
-      "pip": "pip {count}"
+      "pip": "pip {count}",
+      "undo": "Annulla",
+      "autoRoll": "Lancio automatico",
+      "colourLight": "Chiare",
+      "colourDark": "Scure"
+    },
+    "menu": {
+      "title": "Menu",
+      "close": "Chiudi",
+      "autoRoll": "Lancia i dadi automaticamente",
+      "autoRollNote": "Lancia appena tocca a te",
+      "autoMove": "Muovi le pedine automaticamente",
+      "autoMoveNote": "Gioca la mossa quando è l’unica possibile",
+      "sound": "Effetti sonori",
+      "soundNote": "Pedine, dadi, colpi e orologio",
+      "showMoves": "Mostra le mosse possibili",
+      "showMovesNote": "Illumina dove può andare una pedina"
+    },
+    "info": {
+      "title": "Puntata ed equità"
     },
     "waiting": {
       "direct": "In attesa di {name}",
@@ -1694,7 +1713,16 @@
       "resign": "per abbandono",
       "timeout": "per tempo scaduto",
       "forfeit": "per rinuncia",
-      "over": "partita finita"
+      "over": "partita finita",
+      "victory": "Vittoria!",
+      "defeat": "Sconfitta",
+      "winnerTag": "Vincitore",
+      "playAgain": "Gioca ancora",
+      "review": "Dettagli della partita",
+      "plies": "Mosse giocate",
+      "net": "Il tuo saldo",
+      "settlement": "Liquidazione",
+      "noStake": "Nessuna puntata"
     },
     "banner": {
       "superseded": "Hai aperto questo tavolo in un'altra scheda. Questa ora è inattiva.",

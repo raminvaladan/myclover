@@ -319,29 +319,43 @@ export function validateBoard(board: Board): string | null {
  */
 export const BOARD = {
   width: 1120,
-  height: 760,
+  height: 800,
   frame: 24,
+  /**
+   * The strip inside the frame, above the top points and below the bottom ones, that carries the point
+   * numbers. Numbers cannot sit at the triangle's base — the first checker is drawn there — so the
+   * board reserves room for them instead of overlapping them.
+   */
+  labelBand: 22,
   /** Half-width of the centre bar. */
   barWidth: 56,
   trayWidth: 72,
   pointWidth: 78,
-  pointHeight: 300,
+  pointHeight: 306,
   /**
-   * 32, not 34. A checker has to clear the frame on the outermost columns (points 1, 12, 13 and 24
-   * sit hard against it) and still leave felt showing — at 34 there were five pixels of margin and
-   * the stack read as jammed into the edge.
+   * 29, and it is derived rather than chosen: a full stack of five must FIT the point without any two
+   * checkers touching, which is `5·step ≤ pointHeight` with a real gap in `step`. At radius 32 five
+   * checkers needed 320px of a 300px point, so the old geometry compressed the spacing to cope — and
+   * compressed spacing IS overlapping checkers. Sizing the checker to the point instead of patching
+   * the spacing is what removes the overlap at the source.
    */
-  checkerRadius: 32,
-  /** Above this many on one point, the top checker carries a count badge — as a real board is read. */
+  checkerRadius: 29,
+  /** Centre-to-centre spacing in a stack: a diameter plus a visible 3px of felt. */
+  checkerStep: 61,
+  /**
+   * How many checkers of a stack are DRAWN. Beyond this the top one carries a count badge instead of
+   * the column growing — which is how a physical board is read too: you count the column, and a
+   * fifteen-high tower is a number, not a picture.
+   */
   stackAtFullSize: 5,
 } as const
 
-/** Playfield bounds, i.e. inside the frame and left of the trays. */
+/** Playfield bounds, i.e. inside the frame, below the label band and left of the trays. */
 export const PLAYFIELD = {
   left: BOARD.frame,
   right: BOARD.width - BOARD.frame - BOARD.trayWidth - 8,
-  top: BOARD.frame,
-  bottom: BOARD.height - BOARD.frame,
+  top: BOARD.frame + BOARD.labelBand,
+  bottom: BOARD.height - BOARD.frame - BOARD.labelBand,
 } as const
 
 export const BAR_CENTRE = (PLAYFIELD.left + PLAYFIELD.right) / 2
@@ -398,38 +412,56 @@ export function pointGeometry(relativePoint: number): PointGeometry {
   return { point: relativePoint, x, cx: x + BOARD.pointWidth / 2, baseY, tipY, isTop }
 }
 
+/** How many of a stack of `count` are actually drawn. The rest are reported by the badge. */
+export const visibleInStack = (count: number): number => Math.min(count, BOARD.stackAtFullSize)
+
 /**
- * Centre of the nth checker (0-based, from the base outward) on a point holding `count` of them.
+ * Centre of the nth checker (0-based, from the base outward) on a point.
  *
- * Stacks compress rather than overflow: five fit at full size, and beyond that the spacing tightens
- * so a fifteen-checker point still sits inside its triangle. That is how a physical board is read
- * too — you count the column, you do not measure it.
+ * The spacing is CONSTANT — it does not depend on how many checkers are on the point. That is the
+ * whole fix for stacks that used to read as a smear: the previous version derived the spacing from
+ * the count so that any number would fit inside the triangle, which meant a six-high point drew its
+ * checkers overlapping and a fifteen-high one drew them nearly on top of each other. A board where
+ * the gap between two checkers means "how full is this point" is a board you have to decode.
+ *
+ * Instead the column stops at {@link BOARD.stackAtFullSize} and the top checker states the count.
+ * `index` is clamped so a caller asking for the 9th checker of a 9-stack gets the position of the
+ * top VISIBLE one — which is what an animation leaving that point should fly from.
  */
 export function checkerCentre(geometry: PointGeometry, index: number, count: number): { cx: number; cy: number } {
-  const d = BOARD.checkerRadius * 2
-  // Spacing that keeps the WHOLE stack inside the point, whatever the count: the last checker's far
-  // edge lands exactly on the tip. Up to four they never touch; at five they overlap slightly, which
-  // is what a real board does too. The previous version special-cased "five at full size" and then
-  // overflowed, because five 64-wide checkers do not fit in a 300-long point — the geometry, not the
-  // rule, was wrong. Deriving the spacing from the point removes the chance of them disagreeing.
-  const spacing = Math.min(d, (BOARD.pointHeight - d) / Math.max(1, count - 1))
-  const offset = BOARD.checkerRadius + index * spacing
+  const capped = Math.min(index, BOARD.stackAtFullSize - 1, Math.max(0, count - 1))
+  const offset = BOARD.checkerRadius + Math.max(0, capped) * BOARD.checkerStep
   return { cx: geometry.cx, cy: geometry.isTop ? geometry.baseY + offset : geometry.baseY - offset }
 }
 
-/** Where a checker sits while on the bar. The viewer's own bar checkers stack toward their side. */
+/**
+ * Where a checker sits while on the bar. The viewer's own bar checkers stack toward their side.
+ *
+ * Tighter than a point (the bar is a channel, not a column) and capped at three, for the same reason:
+ * a legible three-and-a-badge beats an illegible fifteen.
+ */
+export const BAR_STACK_VISIBLE = 3
+
 export function barCheckerCentre(index: number, count: number, isViewer: boolean): { cx: number; cy: number } {
-  const d = BOARD.checkerRadius * 2
-  const spacing = count <= 4 ? d * 0.92 : Math.max(d * 0.36, (BOARD.height / 2 - d) / Math.max(1, count - 1))
-  const start = BOARD.height / 2 + (isViewer ? 1 : -1) * (BOARD.checkerRadius + 18)
-  return { cx: BAR_CENTRE, cy: start + (isViewer ? 1 : -1) * index * spacing }
+  const capped = Math.min(index, BAR_STACK_VISIBLE - 1, Math.max(0, count - 1))
+  const step = BOARD.checkerRadius * 1.7
+  const start = BOARD.height / 2 + (isViewer ? 1 : -1) * (BOARD.checkerRadius + 16)
+  return { cx: BAR_CENTRE, cy: start + (isViewer ? 1 : -1) * Math.max(0, capped) * step }
 }
 
-/** The tray well for a seat: the viewer's is the lower one. */
+/**
+ * The tray well for a seat: the viewer's is the lower one.
+ *
+ * The two wells sit between the same bounds as the points and leave the same clear band between them,
+ * so the rail beside the board reads as one column with the playfield rather than as a strip that
+ * happens to be next to it. That band is where the pip counts go.
+ */
+export const TRAY_GAP = 96
+
 export function trayRect(isViewer: boolean): { x: number; y: number; width: number; height: number } {
   const x = BOARD.width - BOARD.frame - BOARD.trayWidth
-  const height = (BOARD.height - BOARD.frame * 2 - 16) / 2
-  return { x, y: isViewer ? BOARD.height - BOARD.frame - height : BOARD.frame, width: BOARD.trayWidth, height }
+  const height = (PLAYFIELD.bottom - PLAYFIELD.top - TRAY_GAP) / 2
+  return { x, y: isViewer ? PLAYFIELD.bottom - height : PLAYFIELD.top, width: BOARD.trayWidth, height }
 }
 
 /** Where a borne-off checker's slab sits in the tray (they lie flat, stacked). */

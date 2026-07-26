@@ -1614,7 +1614,26 @@
       "youTag": "나",
       "wonTag": "승",
       "waitingOpponent": "상대를 기다리는 중…",
-      "pip": "핍 {count}"
+      "pip": "핍 {count}",
+      "undo": "되돌리기",
+      "autoRoll": "자동 굴리기",
+      "colourLight": "백",
+      "colourDark": "흑"
+    },
+    "menu": {
+      "title": "메뉴",
+      "close": "닫기",
+      "autoRoll": "주사위 자동 굴리기",
+      "autoRollNote": "내 차례가 되면 바로 굴립니다",
+      "autoMove": "체커 자동 이동",
+      "autoMoveNote": "가능한 수가 하나뿐일 때 자동으로 둡니다",
+      "sound": "효과음",
+      "soundNote": "체커, 주사위, 히트, 시계",
+      "showMoves": "가능한 수 표시",
+      "showMovesNote": "체커가 갈 수 있는 곳을 밝혀줍니다"
+    },
+    "info": {
+      "title": "베팅과 공정성"
     },
     "waiting": {
       "direct": "{name} 님을 기다리는 중",
@@ -1694,7 +1713,16 @@
       "resign": "기권",
       "timeout": "시간 초과",
       "forfeit": "포기",
-      "over": "대국 종료"
+      "over": "대국 종료",
+      "victory": "승리!",
+      "defeat": "패배",
+      "winnerTag": "승자",
+      "playAgain": "다시 하기",
+      "review": "경기 상세",
+      "plies": "진행된 수",
+      "net": "내 손익",
+      "settlement": "정산",
+      "noStake": "베팅 없음"
     },
     "banner": {
       "superseded": "이 테이블을 다른 탭에서 열었습니다. 이 탭은 이제 대기 상태입니다.",

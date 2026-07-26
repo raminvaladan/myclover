@@ -1614,7 +1614,26 @@
       "youTag": "sen",
       "wonTag": "kazandı",
       "waitingOpponent": "Rakip bekleniyor…",
-      "pip": "pip {count}"
+      "pip": "pip {count}",
+      "undo": "Geri al",
+      "autoRoll": "Otomatik at",
+      "colourLight": "Açık",
+      "colourDark": "Koyu"
+    },
+    "menu": {
+      "title": "Menü",
+      "close": "Kapat",
+      "autoRoll": "Zarları otomatik at",
+      "autoRollNote": "Sıra sana gelir gelmez atar",
+      "autoMove": "Pulları otomatik oynat",
+      "autoMoveNote": "Tek bir hamle mümkünse onu oynar",
+      "sound": "Ses efektleri",
+      "soundNote": "Pullar, zarlar, vuruşlar ve saat",
+      "showMoves": "Olası hamleleri göster",
+      "showMovesNote": "Bir pulun gidebileceği yerleri aydınlatır"
+    },
+    "info": {
+      "title": "Bahis ve adalet"
     },
     "waiting": {
       "direct": "{name} bekleniyor",
@@ -1694,7 +1713,16 @@
       "resign": "terk ile",
       "timeout": "süre bitiminde",
       "forfeit": "oyunu bırakma ile",
-      "over": "oyun bitti"
+      "over": "oyun bitti",
+      "victory": "Zafer!",
+      "defeat": "Yenilgi",
+      "winnerTag": "Kazanan",
+      "playAgain": "Tekrar oyna",
+      "review": "Maç ayrıntıları",
+      "plies": "Oynanan hamle",
+      "net": "Net kazancın",
+      "settlement": "Ödeme",
+      "noStake": "Bahis yoktu"
     },
     "banner": {
       "superseded": "Bu masayı başka bir sekmede açtın. Bu sekme artık boşta.",

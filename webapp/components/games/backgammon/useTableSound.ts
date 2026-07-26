@@ -13,9 +13,15 @@
  * A dice roll built from a handful of randomised transients also never sounds like the same recording
  * twice — a looped sample on every roll is exactly what makes a game feel cheap after ten minutes.
  *
- * OFF by default and remembered. The AudioContext is created on the first real gesture, because
- * mobile browsers refuse to start one otherwise; a board that silently fails to make noise is worse
- * than one that never offered to.
+ * ── On by default, and why that changed ─────────────────────────────────────────────────────────
+ * It used to default to OFF, out of the reasonable instinct that a page which makes noise unbidden is
+ * rude. On a games table that instinct is wrong: a checker that lands in silence, dice that roll in
+ * silence and a clock that runs out in silence make a beautifully drawn board feel like a diagram.
+ * Sound here is not an announcement — it is the physical feedback that the board is a board — and a
+ * player who does not want it turns it off in the table menu, where it is one tap away.
+ *
+ * The AudioContext is created lazily on the first cue rather than up front, because a mobile browser
+ * refuses to start one outside a user gesture — and every cue is downstream of a tap.
  */
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
@@ -23,6 +29,8 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 export type TableCue = 'checker' | 'dice' | 'hit' | 'bearOff' | 'tick'
 
 const STORAGE_KEY = 'clover.games.sound'
+/** Shared by the client reader and the server snapshot, so hydration only corrects a real preference. */
+const DEFAULT_ON = true
 
 export interface TableSound {
   enabled: boolean
@@ -44,9 +52,12 @@ let cached: boolean | null = null
 function readEnabled(): boolean {
   if (cached === null) {
     try {
-      cached = window.localStorage.getItem(STORAGE_KEY) === '1'
+      const stored = window.localStorage.getItem(STORAGE_KEY)
+      // Only an EXPLICIT '0' means off. An absent key is a player who has never expressed a
+      // preference, and they get the default — not the falsy reading of "not found".
+      cached = stored === null ? DEFAULT_ON : stored === '1'
     } catch {
-      cached = false // private mode / storage disabled — sound simply stays off
+      cached = DEFAULT_ON // private mode / storage disabled — the preference just is not remembered
     }
   }
   return cached
@@ -68,7 +79,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useTableSound(): TableSound {
-  const enabled = useSyncExternalStore(subscribe, readEnabled, () => false)
+  const enabled = useSyncExternalStore(subscribe, readEnabled, () => DEFAULT_ON)
   const ctxRef = useRef<AudioContext | null>(null)
 
   const setEnabled = useCallback((on: boolean) => {
@@ -82,8 +93,18 @@ export function useTableSound(): TableSound {
 
   const play = useCallback((cue: TableCue) => {
     if (!enabled) return
+    // 🩸 This used to bail when the context did not exist yet, which — now that sound is on by
+    // default — meant it never existed and the table was silent forever: the only code that ever
+    // created one was the toggle nobody had to touch any more. Creating it here is safe because
+    // every cue is downstream of a tap (rolling, moving, or the opponent's move arriving after
+    // this player has already tapped something), which is exactly what a mobile browser wants.
+    if (!ctxRef.current) {
+      void ensureContext(ctxRef).then(() => {
+        if (ctxRef.current) render(ctxRef.current, cue)
+      })
+      return
+    }
     const ctx = ctxRef.current
-    if (!ctx) return
     if (ctx.state === 'suspended') void ctx.resume()
     render(ctx, cue)
   }, [enabled])

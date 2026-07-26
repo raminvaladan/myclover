@@ -1614,7 +1614,26 @@
       "youTag": "あなた",
       "wonTag": "勝ち",
       "waitingOpponent": "対戦相手を待っています…",
-      "pip": "ピップ {count}"
+      "pip": "ピップ {count}",
+      "undo": "取り消す",
+      "autoRoll": "自動ロール",
+      "colourLight": "白",
+      "colourDark": "黒"
+    },
+    "menu": {
+      "title": "メニュー",
+      "close": "閉じる",
+      "autoRoll": "サイコロを自動で振る",
+      "autoRollNote": "自分の手番になったらすぐ振ります",
+      "autoMove": "コマを自動で動かす",
+      "autoMoveNote": "可能な手が一つだけのとき自動で指します",
+      "sound": "効果音",
+      "soundNote": "コマ、サイコロ、ヒット、時計",
+      "showMoves": "可能な手を表示",
+      "showMovesNote": "コマが動ける場所を光らせます"
+    },
+    "info": {
+      "title": "賭け金と公正性"
     },
     "waiting": {
       "direct": "{name} さんを待っています",
@@ -1694,7 +1713,16 @@
       "resign": "投了",
       "timeout": "時間切れ",
       "forfeit": "放棄",
-      "over": "対局終了"
+      "over": "対局終了",
+      "victory": "勝利！",
+      "defeat": "敗北",
+      "winnerTag": "勝者",
+      "playAgain": "もう一度",
+      "review": "対局の詳細",
+      "plies": "指した手数",
+      "net": "収支",
+      "settlement": "精算",
+      "noStake": "賭け金なし"
     },
     "banner": {
       "superseded": "このテーブルを別のタブで開きました。こちらは待機状態になっています。",

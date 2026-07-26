@@ -1614,7 +1614,26 @@
       "youTag": "vous",
       "wonTag": "gagné",
       "waitingOpponent": "En attente d'un adversaire…",
-      "pip": "pip {count}"
+      "pip": "pip {count}",
+      "undo": "Annuler",
+      "autoRoll": "Lancer auto",
+      "colourLight": "Clairs",
+      "colourDark": "Foncés"
+    },
+    "menu": {
+      "title": "Menu",
+      "close": "Fermer",
+      "autoRoll": "Lancer les dés automatiquement",
+      "autoRollNote": "Lance dès que c’est votre tour",
+      "autoMove": "Déplacer les pions automatiquement",
+      "autoMoveNote": "Joue le coup quand il n’y en a qu’un",
+      "sound": "Effets sonores",
+      "soundNote": "Pions, dés, prises et pendule",
+      "showMoves": "Afficher les coups possibles",
+      "showMovesNote": "Éclaire les cases où un pion peut aller"
+    },
+    "info": {
+      "title": "Mise et équité"
     },
     "waiting": {
       "direct": "En attente de {name}",
@@ -1694,7 +1713,16 @@
       "resign": "par abandon",
       "timeout": "au temps",
       "forfeit": "par forfait",
-      "over": "partie terminée"
+      "over": "partie terminée",
+      "victory": "Victoire !",
+      "defeat": "Défaite",
+      "winnerTag": "Gagnant",
+      "playAgain": "Rejouer",
+      "review": "Détails de la partie",
+      "plies": "Coups joués",
+      "net": "Votre solde",
+      "settlement": "Règlement",
+      "noStake": "Aucune mise"
     },
     "banner": {
       "superseded": "Vous avez ouvert cette table dans un autre onglet. Celui-ci est désormais inactif.",

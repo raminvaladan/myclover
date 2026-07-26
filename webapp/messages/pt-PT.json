@@ -1614,7 +1614,26 @@
       "youTag": "você",
       "wonTag": "ganhou",
       "waitingOpponent": "À espera de adversário…",
-      "pip": "pip {count}"
+      "pip": "pip {count}",
+      "undo": "Anular",
+      "autoRoll": "Lançamento automático",
+      "colourLight": "Claras",
+      "colourDark": "Escuras"
+    },
+    "menu": {
+      "title": "Menu",
+      "close": "Fechar",
+      "autoRoll": "Lançar os dados automaticamente",
+      "autoRollNote": "Lança assim que for a sua vez",
+      "autoMove": "Mover peças automaticamente",
+      "autoMoveNote": "Joga a jogada quando só existe uma",
+      "sound": "Efeitos sonoros",
+      "soundNote": "Peças, dados, capturas e relógio",
+      "showMoves": "Mostrar jogadas possíveis",
+      "showMovesNote": "Ilumina para onde uma peça pode ir"
+    },
+    "info": {
+      "title": "Aposta e imparcialidade"
     },
     "waiting": {
       "direct": "À espera de {name}",
@@ -1694,7 +1713,16 @@
       "resign": "por desistência",
       "timeout": "por tempo",
       "forfeit": "por abandono",
-      "over": "fim de jogo"
+      "over": "fim de jogo",
+      "victory": "Vitória!",
+      "defeat": "Derrota",
+      "winnerTag": "Vencedor",
+      "playAgain": "Jogar outra vez",
+      "review": "Detalhes da partida",
+      "plies": "Jogadas feitas",
+      "net": "O seu saldo",
+      "settlement": "Liquidação",
+      "noStake": "Nada foi apostado"
     },
     "banner": {
       "superseded": "Abriu esta mesa noutro separador. Este está agora inativo.",

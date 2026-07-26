@@ -303,11 +303,24 @@ dealing a board it could not settle. Free play is unaffected. What exists today:
 - Positions and moves serialize to a canonical byte string that is hashed into the transcript, and a
   committed fixture file pins those exact bytes, so the public verifier — written in a different
   language — is held to the same contract rather than to a reimplementation of it.
-- the **table itself**: an SVG board drawn in the platform's own ivory/forest/gold materials, with
-  its motion and sound specified in one place so the whole surface moves like a single object. Its
-  animations are bespoke rather than borrowed from a motion library, and its sound is synthesised
-  rather than sampled, so nothing is fetched before the first click. Every point is a real focusable
-  element with a label, and `prefers-reduced-motion` is honoured throughout.
+- the **table itself**, which takes over the screen. Once a match exists the dashboard's sidebar,
+  header and bottom bar step aside and the board fills the viewport with nothing to scroll — a board
+  you have to scroll to is a board whose clock you can lose a match to. The cloth is one flat
+  emerald, the points are translucent light and dark washes over it, and there is no outline on
+  anything: what is playable is **lit** instead, with a soft same-hue glow exactly where the checker
+  would land. Stacks never overlap, because the checker is sized to the point rather than the
+  spacing squeezed to fit, and a column past five states its count instead of growing.
+  The dice are the one thing on the table that is not flat, so they are real CSS cubes in a layer
+  over the board — they tumble by interpolating to "the rotation that shows the rolled face, plus a
+  few whole turns", which is one source of truth for both the spin and where it stops. Whose turn it
+  is shows as a dashed ring rotating around that player's avatar rather than anywhere on the board,
+  which is where their eyes already are. Animations are bespoke rather than borrowed from a motion
+  library, and the sound — checkers, dice, hits, and a thin tick under ten seconds — is synthesised
+  rather than sampled, so nothing is fetched before the first click. Auto-roll, auto-move on a forced
+  play, sound and move hints are per-device switches in the table menu; none of them can affect the
+  game, because each one only asks the server for something the server had already decided was legal.
+  Every point is a real focusable element with a label, and `prefers-reduced-motion` is honoured
+  throughout.
 - a **live match** over a SignalR hub at `/play/backgammon`: matchmaking, a server‑authoritative
   clock, reconnect, and an append‑only transcript. Every roll and move is decided by the engine on
   the server — the browser renders and requests, and a client that asks for something impossible is

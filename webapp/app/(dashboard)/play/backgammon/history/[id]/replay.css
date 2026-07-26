@@ -94,19 +94,19 @@
   padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid var(--border);
-  background: var(--bg-surface, rgba(255, 255, 255, 0.02));
+  background: var(--bg-card);
   font-size: 13.5px;
   line-height: 1.6;
 }
 
-.rp-problem { color: var(--danger, #d9534f); font-weight: 700; }
+.rp-problem { color: var(--error); font-weight: 700; }
 
 .rp-warn {
   margin: 0;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid var(--danger, #d9534f);
-  color: var(--danger, #d9534f);
+  border: 1px solid var(--error);
+  color: var(--error);
   font-size: 13px;
   font-weight: 700;
 }

@@ -1,27 +1,993 @@
 /*
- * MY CLOVER — the live table's chrome (Games Phase 3).
+ * MY CLOVER — the room the backgammon table sits in.
  *
- * Everything INSIDE the board is styled by board.css with its own --bgm-* tokens (Phase 2). This file
- * is only the room the board sits in: seats, clocks, the action rail. It uses the app's brand tokens
- * so the page belongs to MY CLOVER, while the board keeps its own felt-and-brass world — the same
- * separation a real table has from the room it is in.
+ * ── The problem this file was rewritten to fix ───────────────────────────────────────────────────
+ * The board is a dark emerald cloth. The dashboard is ivory (#F6F4ED) with white cards, and this app
+ * has no dark mode — so the previous version dropped a heavy dark board into a bright page and
+ * surrounded it with the generic card token. Everything was individually fine and the whole was
+ * wrong: the table looked like a screenshot pasted into an admin panel.
+ *
+ * A table needs a room. Once a match exists this takes over the viewport — the dashboard's sidebar,
+ * header and bottom nav are hidden and nothing scrolls — and the room is the same deep forest the
+ * public /games pages already use. That is not a mood: a board you have to scroll to is a board whose
+ * clock you can lose a match to, and a bright surround next to a dark cloth costs the eye an
+ * adjustment on every glance between the board and the clocks.
+ *
+ * The LOBBY is deliberately not part of that. It is a list, it wants to scroll, and it stays inside
+ * the dashboard shell where the rest of the app's navigation still makes sense.
  */
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE TABLE — a full-screen application
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* The dashboard chrome steps aside while a match is on screen. `:has()` rather than a class toggled
+   from JS: the condition IS "a table is mounted", and expressing it as anything else means a code
+   path that can leave the sidebar hidden after the table unmounts. */
+body:has(.bgx-app) {
+  overflow: hidden;
+}
+
+body:has(.bgx-app) .db-sidebar,
+body:has(.bgx-app) .db-topbar,
+body:has(.bgx-app) .db-bottomnav {
+  display: none;
+}
+
+body:has(.bgx-app) .db-main {
+  margin-left: 0;
+  padding-bottom: 0;
+}
+
+.bgx-app {
+  --t-ink: #F6F4ED;
+  --t-muted: rgba(246, 244, 237, 0.62);
+  --t-hint: rgba(246, 244, 237, 0.42);
+  --t-ground: #0A1811;
+  --t-panel: rgba(246, 244, 237, 0.055);
+  --t-line: rgba(116, 186, 149, 0.16);
+  --t-line-2: rgba(116, 186, 149, 0.34);
+  --t-emerald: #74BA95;
+  --t-gold: #E8C578;
+  --t-red: #E0705A;
+
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  height: 100dvh;
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+
+  color: var(--t-ink);
+  background:
+    radial-gradient(120% 90% at 50% -20%, #0F2419 0%, var(--t-ground) 62%),
+    var(--t-ground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── the header: who is playing ───────────────────────────────────────────── */
+
+.bgx-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 10px clamp(10px, 2vw, 22px);
+  border-bottom: 1px solid var(--t-line);
+  background: rgba(6, 17, 13, 0.5);
+}
+
+.bgx-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bgx-brand-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.bgx-brand-stake {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--t-gold);
+  letter-spacing: 0.02em;
+}
+
+.bgx-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The opponent's chip mirrors, so both chips put the face on the OUTSIDE edge of the screen and the
+   numbers toward the middle. Symmetry here is not decoration — it is what makes the two clocks land
+   next to each other, where they can be compared. */
+.bgx-right .tc-chip {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.bgx-right .tc-who,
+.bgx-right .tc-nums {
+  align-items: flex-end;
+}
+
+.bgx-iconbtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--t-line);
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.bgx-iconbtn:hover {
+  color: var(--t-ink);
+  border-color: var(--t-line-2);
+  background: rgba(246, 244, 237, 0.09);
+}
+
+.bgx-iconbtn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  flex: none;
+}
+
+.bgx-iconbtn svg[stroke] {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 900px) {
+  .bgx-iconbtn span { display: none; }
+  .bgx-iconbtn { padding: 0 10px; }
+}
+
+/* ── the stage: nothing but the board ─────────────────────────────────────── */
+
+.bgx-stage {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(6px, 1.4vh, 16px) clamp(6px, 2vw, 20px);
+  /* A size container, so the board can be sized from the stage's HEIGHT. Fitting a fixed-ratio box
+     into a box of unknown ratio is the one layout problem plain CSS cannot express: `max-height` with
+     `aspect-ratio` clamps the height and leaves the width alone, which stretches the board. One
+     `cqh` removes the whole class of bug. */
+  container-type: size;
+}
+
+.bgx-board-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* 1120 ÷ 800 = 1.4 — the board's own ratio, from lib/games/backgammon-board.ts. */
+.bgx-board-box .bgm {
+  width: min(100%, calc(100cqh * 1.4));
+}
+
+.bgx-board-box .bgm.bgm-rotated {
+  width: min(100%, calc(100cqh * 0.7143));
+}
+
+/* ── things that float over the board ─────────────────────────────────────── */
+
+.bgx-banner {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: min(92%, 560px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(6, 17, 13, 0.88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--t-line-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--t-ink);
+  animation: bgx-drop 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.bgx-banner.error {
+  border-color: var(--t-red);
+  color: #FFD9CF;
+}
+
+@keyframes bgx-drop {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* The roll button and the take-back sit ON the board, at its centre, because both answer "what do I
+   do now" — and an answer you have to look away from the board to find is a worse answer. */
+.bgx-float {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 56px;
+  padding: 0 30px;
+  border-radius: 999px;
+  border: none;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  animation: bgx-pop 220ms cubic-bezier(0.2, 1.3, 0.4, 1);
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.bgx-float svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.bgx-roll {
+  background: linear-gradient(135deg, #E8C578, #C79226);
+  color: #1A1814;
+  box-shadow: 0 14px 34px -12px rgba(199, 146, 38, 0.9), 0 0 0 6px rgba(232, 197, 120, 0.12);
+}
+
+.bgx-undo {
+  background: rgba(6, 17, 13, 0.92);
+  color: var(--t-ink);
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.9), inset 0 0 0 1px var(--t-line-2);
+}
+
+.bgx-float:hover { transform: translate(-50%, -50%) scale(1.035); }
+.bgx-float:active { transform: translate(-50%, -50%) scale(0.98); }
+
+@keyframes bgx-pop {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.86); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ── the dock ─────────────────────────────────────────────────────────────── */
+
+.bgx-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px clamp(10px, 2vw, 22px) calc(9px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--t-line);
+  background: rgba(6, 17, 13, 0.5);
+}
+
+.bgx-hint {
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t-muted);
+}
+
+.bgx-dock-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.bgx-textbtn {
+  background: none;
+  border: none;
+  padding: 8px 4px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--t-muted);
+  cursor: pointer;
+}
+
+.bgx-textbtn:hover { color: var(--t-ink); }
+.bgx-textbtn.accent { color: var(--t-emerald); }
+
+/* Auto-roll is the one preference frequent enough to earn a permanent control: a player turns it on
+   for a fast game and off for a thoughtful one, sometimes inside the same match. */
+.bgx-autoroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--t-line);
+  background: var(--t-panel);
+  color: var(--t-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.bgx-autoroll.on { color: var(--t-ink); border-color: var(--t-line-2); }
+
+.bgx-autoroll i {
+  width: 40px;
+  height: 23px;
+  border-radius: 999px;
+  background: rgba(246, 244, 237, 0.16);
+  position: relative;
+  flex: none;
+  transition: background 0.2s ease;
+}
+
+.bgx-autoroll i::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #F6F4ED;
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.bgx-autoroll.on i { background: #2E6B50; }
+.bgx-autoroll.on i::after { transform: translateX(17px); }
+
+@media (max-width: 640px) {
+  .bgx-hint { font-size: 11.5px; }
+  .bgx-autoroll { padding-left: 10px; font-size: 11.5px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   PLAYER CHIPS
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.tc-chip {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.tc-face {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+/* The turn indicator: a dashed ring that rotates around whoever is on roll. It lives on the face and
+   not on the board, because the board is where the player is already looking and anything blinking
+   there competes with the checkers. */
+.tc-ring {
+  position: absolute;
+  inset: -7px;
+  width: calc(100% + 14px);
+  height: calc(100% + 14px);
+  pointer-events: none;
+}
+
+.tc-ring-track {
+  fill: none;
+  stroke: rgba(232, 197, 120, 0.16);
+  stroke-width: 5;
+}
+
+.tc-ring-live {
+  fill: none;
+  stroke: var(--t-gold);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 13 11;
+  transform-origin: 50% 50%;
+  animation: tc-spin 3.4s linear infinite;
+}
+
+@keyframes tc-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Presence never rests on colour alone — the dot carries a title, and an empty seat says
+   "Waiting for an opponent…" in its name. */
+.tc-presence {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #0A1811;
+}
+
+.tc-presence.on { background: #74BA95; }
+.tc-presence.off { background: #6A6558; }
+
+.tc-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tc-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tc-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+/* Which checkers you are playing, as a swatch AND a word. On a board with an ivory and a near-black
+   army, "which one am I" is the first question a new player asks and the last one they should have
+   to work out from the position. */
+.tc-colour {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 5px;
+  border-radius: 999px;
+  background: rgba(246, 244, 237, 0.09);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--t-muted);
+}
+
+.tc-colour i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.tc-colour.light i { background: #F6F4ED; }
+.tc-colour.dark i { background: #17241D; box-shadow: inset 0 0 0 1px rgba(246, 244, 237, 0.3); }
+
+.tc-you,
+.tc-won {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(246, 244, 237, 0.09);
+  color: var(--t-muted);
+}
+
+.tc-won {
+  background: #2E6B50;
+  color: #fff;
+}
+
+.tc-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin-left: 4px;
+  flex: none;
+}
+
+/* Tabular numerals, because a clock whose digits change width jitters every fifth of a second and
+   turns the most-watched number on the page into the least readable one. */
+.tc-clock {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--t-muted);
+  letter-spacing: -0.01em;
+}
+
+.tc-chip.on-roll .tc-clock { color: var(--t-ink); }
+
+.tc-clock.urgent {
+  color: var(--t-red);
+  animation: tc-pulse 900ms cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+@keyframes tc-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* The reserve carries a leading + so "0:14" and "+0:14" are never mistaken for each other — the first
+   is thinking time, the second is the bank that decides the game. */
+.tc-clock-flag {
+  font-style: normal;
+  opacity: 0.55;
+  margin-right: 1px;
+}
+
+.tc-pip {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t-hint);
+}
+
+.tc-chip.compact { gap: 8px; }
+.tc-chip.compact .tc-name { font-size: 12.5px; }
+.tc-chip.compact .tc-clock { font-size: 15px; }
+.tc-chip.compact .tc-colour,
+.tc-chip.compact .tc-pip { display: none; }
+
+@media (max-width: 720px) {
+  .bgx-brand { display: none; }
+  .bgx-top { grid-template-columns: 1fr auto; }
+  .tc-tags { flex-wrap: nowrap; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   SHEETS AND THE RESULT CARD
+   Ivory on the dark room, which is the brand's own contrast — and the same contrast a physical
+   scorecard has against a table.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.tc-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 12, 8, 0.62);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: tc-fade 180ms ease;
+}
+
+@keyframes tc-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tc-sheet,
+.tc-result {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 22px 24px 24px;
+  border-radius: 22px;
+  background: #F6F4ED;
+  color: #1A1814;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.75);
+  outline: none;
+  animation: tc-rise 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes tc-rise {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.tc-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.tc-sheet-head h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.tc-back,
+.tc-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: none;
+  background: none;
+  color: #1A1814;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.15s ease;
+}
+
+.tc-back:hover,
+.tc-close:hover { background: rgba(28, 63, 42, 0.08); }
+
+.tc-back svg,
+.tc-close svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tc-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: #6A6558;
+}
+
+/* ── switches ── */
+
+.tc-switches {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tc-switches li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 4px;
+}
+
+.tc-sw-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  flex: none;
+  color: #2E6B50;
+}
+
+.tc-sw-icon svg { width: 22px; height: 22px; }
+
+.tc-sw-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tc-sw-label { font-size: 14.5px; font-weight: 700; }
+.tc-sw-note { font-size: 12px; color: #6A6558; line-height: 1.45; }
+
+.tc-toggle {
+  flex: none;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: rgba(28, 63, 42, 0.16);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.22s ease;
+}
+
+.tc-toggle.on { background: #2E6B50; }
+
+.tc-toggle i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+  transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.tc-toggle.on i { transform: translateX(22px); }
+
+.tc-resign {
+  width: 100%;
+  min-height: 54px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 15px;
+  border: none;
+  background: #1C3F2A;
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.tc-resign:hover { background: #143020; }
+
+.tc-flag {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* ── the result ── */
+
+.tc-result {
+  position: relative;
+  max-width: 500px;
+  text-align: center;
+}
+
+.tc-verdict h2 {
+  margin: 0 0 4px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.tc-verdict.win h2 { color: #2E6B50; }
+.tc-verdict.lose h2 { color: #6A6558; }
+
+.tc-verdict p {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  color: #6A6558;
+}
+
+.tc-versus {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.tc-versus-v { color: #C9C3B2; font-weight: 800; align-self: center; }
+
+.tc-seatling {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tc-seatling.flip { flex-direction: row-reverse; }
+
+.tc-seatling-face { position: relative; flex: none; }
+
+.tc-crown {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #2E6B50;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tc-seatling-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tc-summary {
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: rgba(28, 63, 42, 0.05);
+  text-align: left;
+}
+
+.tc-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.tc-summary dt { margin: 0; color: #6A6558; }
+.tc-summary dd { margin: 0; font-weight: 700; }
+
+.tc-summary > div.strong {
+  margin-top: 5px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(28, 63, 42, 0.12);
+  font-size: 15px;
+}
+
+.tc-summary > div.strong dt { color: #1A1814; font-weight: 700; }
+
+.tc-result-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.tc-btn {
+  flex: 1 1 0;
+  min-height: 54px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 15px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1.5px solid transparent;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.tc-btn.ghost {
+  border-color: rgba(28, 63, 42, 0.22);
+  background: transparent;
+  color: #1A1814;
+}
+
+.tc-btn.ghost:hover { border-color: #2E6B50; background: rgba(28, 63, 42, 0.05); }
+
+.tc-btn.solid {
+  background: #1C3F2A;
+  color: #fff;
+}
+
+.tc-btn.solid:hover { background: #143020; }
+.tc-btn:disabled { opacity: 0.5; cursor: progress; }
+
+.tc-ico {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.tc-verify {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #2E6B50;
+  text-decoration: none;
+}
+
+.tc-verify:hover { text-decoration: underline; }
+
+/* ── the money-and-dice sheet ── */
+
+.bgx-info {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bgx-panel h3 {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #2E6B50;
+}
+
+.bgx-panel-line {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #4A463C;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bgx-panel-line code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  background: rgba(28, 63, 42, 0.08);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.bgx-panel-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #6A6558;
+}
+
+.bgx-rows { margin: 0 0 10px; }
+
+.bgx-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.bgx-rows dt { margin: 0; color: #6A6558; }
+.bgx-rows dd { margin: 0; font-weight: 700; }
+
+.bgx-rows > div.strong {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(28, 63, 42, 0.12);
+}
+
+.bgx-rows > div.strong dd { color: #2E6B50; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bgx-banner,
+  .bgx-float,
+  .tc-scrim,
+  .tc-sheet,
+  .tc-result { animation: none; }
+  .tc-ring-live { animation-duration: 8s; }
+  .tc-clock.urgent { animation: none; }
+  .bgx-float:hover { transform: translate(-50%, -50%); }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE LOBBY — a page, inside the dashboard, that scrolls
+   ══════════════════════════════════════════════════════════════════════════════ */
 
 .pl-shell {
   padding: 20px 22px 40px;
   max-width: 1320px;
   margin: 0 auto;
-}
-
-/* ── header ───────────────────────────────────────────────────────────────── */
-
-.pl-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
 }
 
 .pl-title {
@@ -31,193 +997,22 @@
   letter-spacing: -0.2px;
 }
 
-.pl-sub {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-}
-
-.pl-head-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-/* ── layout ───────────────────────────────────────────────────────────────── */
-
-.pl-table {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-
-.pl-board-col {
-  flex: 1 1 640px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pl-side {
-  flex: 0 1 260px;
-  min-width: 220px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-@media (max-width: 900px) {
-  .pl-shell { padding: 14px 12px 32px; }
-  .pl-side { flex: 1 1 100%; }
-}
-
-/* ── seats ────────────────────────────────────────────────────────────────── */
-
-.pl-seat {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 13px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  /* The transition is on the border alone: a seat that changed size when the turn passed would nudge
-     the board a few pixels twice a turn, and a board that moves under a thumb is a mis-tap. */
-  transition: border-color 220ms cubic-bezier(0, 0, 0.2, 1), box-shadow 220ms cubic-bezier(0, 0, 0.2, 1);
-}
-
-.pl-seat-active {
-  border-color: var(--bgm-gold, #c79226);
-  box-shadow: 0 0 0 1px rgba(199, 146, 38, 0.25);
-}
-
-.pl-seat-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.pl-name {
-  font-weight: 700;
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pl-you,
-.pl-won {
-  font-size: 10.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--text-secondary);
-}
-
-.pl-won {
-  background: var(--success);
-  color: #fff;
-}
-
-/* Presence never rests on colour alone — the dot carries a title, and the seat's name says
-   "Waiting for an opponent…" when there is nobody in it. */
-.pl-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-}
-
-.pl-dot.on { background: var(--success); }
-.pl-dot.off { background: var(--text-secondary); opacity: 0.45; }
-
-.pl-seat-meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-}
-
-.pl-pip {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Tabular numerals, because a clock whose digits change width jitters every tenth of a second and
-   turns the most-watched number on the page into the least readable one. */
-.pl-clock {
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  font-size: 15px;
-  color: var(--text-primary);
-  min-width: 58px;
-  text-align: right;
-}
-
-.pl-clock.live {
-  color: var(--bgm-gold-lite, #e8c578);
-}
-
-/* The reserve is shown with a leading + so "0:14" and "+0:14" are never mistaken for each other —
-   the first is thinking time, the second is the bank that decides the game. */
-.pl-clock-flag {
-  opacity: 0.6;
-  margin-right: 1px;
-}
-
-/* ── banners ──────────────────────────────────────────────────────────────── */
-
-.pl-banner {
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-
-.pl-banner.error {
-  border-color: var(--error);
-  color: var(--error);
-}
-
-.pl-banner.win {
-  border-color: var(--success);
-  color: var(--success);
-}
-
 .pl-error {
   color: var(--error);
   font-size: 13px;
   font-weight: 600;
 }
 
-/* ── actions ──────────────────────────────────────────────────────────────── */
-
-.pl-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .pl-primary,
-.pl-ghost,
-.pl-danger {
-  /* 44px minimum, per the Phase 2 touch rule. A control you tap under a running clock is the last
-     place to be clever about target size. */
+.pl-ghost {
+  /* 44px minimum: a control you tap under a running clock is the last place to be clever about
+     target size. */
   min-height: 44px;
   padding: 10px 16px;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 700;
+  font-family: inherit;
   cursor: pointer;
   border: 1px solid var(--border);
   background: var(--bg-card);
@@ -227,7 +1022,7 @@
   justify-content: center;
   gap: 6px;
   text-decoration: none;
-  transition: filter 140ms cubic-bezier(0, 0, 0.2, 1);
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .pl-primary {
@@ -236,233 +1031,21 @@
   color: #fff;
 }
 
-.pl-danger {
-  color: var(--error);
-  border-color: var(--error);
-}
+/* 🩸 The hover used to be `filter: brightness(1.08)` on every button — and the ghost button's
+   background is `--bg-card`, which is #FFFFFF. White does not get brighter, so two of the three
+   button styles had NO hover state at all. Changing the colour is the only feedback that survives
+   contact with the palette it is applied to. */
+.pl-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.pl-ghost:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-input); }
 
-.pl-primary:hover:not(:disabled),
-.pl-ghost:hover,
-.pl-danger:hover {
-  filter: brightness(1.08);
-}
-
-.pl-primary:disabled {
-  opacity: 0.55;
-  cursor: progress;
-}
-
-.pl-hint {
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: var(--text-secondary);
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-}
-
-/* ── provable fairness strip ──────────────────────────────────────────────── */
-
-.pl-fair {
-  padding: 13px 15px;
-  border-radius: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  font-size: 12.5px;
-  line-height: 1.7;
-}
-
-.pl-fair-head {
-  margin: 0 0 6px;
-  font-weight: 800;
-  font-size: 12px;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--bgm-gold-lite, #e8c578);
-}
-
-.pl-fair-line {
-  margin: 0;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-/* The commitment is elided in the middle rather than truncated: the head AND tail are what a player
-   compares against the value on the verify page, and a prefix alone proves nothing. */
-.pl-fair-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  background: var(--bg-input);
-  padding: 1px 5px;
-  border-radius: 4px;
-  color: var(--text-primary);
-}
-
-.pl-fair-note {
-  margin: 8px 0 0;
-  color: var(--text-secondary);
-  opacity: 0.85;
-}
-
-.pl-fair-link {
-  display: inline-block;
-  margin-top: 8px;
-  font-weight: 700;
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.pl-fair-link:hover { text-decoration: underline; }
-
-/* ── the pot (Phase 5) ─────────────────────────────────────────────────────
-   Same card as the fairness panel on purpose: on this table, "where the money is" and "where the dice
-   come from" are the two claims the platform makes about itself, and they should carry equal weight. */
-
-.pl-pot {
-  padding: 13px 15px;
-  border-radius: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  font-size: 12.5px;
-  line-height: 1.7;
-}
-
-.pl-pot-head {
-  margin: 0 0 8px;
-  font-weight: 800;
-  font-size: 12px;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--bgm-gold-lite, #e8c578);
-}
-
-.pl-pot-rows { margin: 0; }
-
-.pl-pot-rows > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 2px 0;
-}
-
-.pl-pot-rows dt { margin: 0; color: var(--text-secondary); }
-
-.pl-pot-rows dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-}
-
-.pl-pot-win {
-  margin-top: 4px;
-  padding-top: 6px !important;
-  border-top: 1px solid var(--border);
-  font-weight: 800;
-}
-
-.pl-pot-win dd { color: var(--bgm-gold-lite, #e8c578); }
-
-.pl-pot-state {
-  margin: 10px 0 0;
-  color: var(--text-secondary);
-}
-
-.pl-pot-note {
-  margin: 8px 0 0;
-  color: var(--text-secondary);
-  opacity: 0.8;
-  font-size: 11.5px;
-}
-
-/* ── lobby ────────────────────────────────────────────────────────────────── */
-
-.pl-stakes {
-  width: 100%;
-  max-width: 420px;
-  margin: 4px 0 2px;
-}
-
-.pl-stakes-label {
-  margin: 0 0 8px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-
-.pl-stakes-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-  margin-bottom: 10px;
-}
-
-.pl-stake {
-  /* 44px minimum touch target — the Phase 2 rule, and this is the control that decides a stake. */
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
-}
-
-.pl-stake:hover { border-color: var(--bgm-gold-lite, #e8c578); color: var(--text-primary); }
-
-.pl-stake.on {
-  border-color: var(--bgm-gold-lite, #e8c578);
-  color: var(--bgm-gold-lite, #e8c578);
-  background: color-mix(in srgb, var(--bgm-gold-lite, #e8c578) 12%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pl-stake { transition: none; }
-}
-
-
-.pl-seed {
-  width: 100%;
-  max-width: 340px;
-  text-align: left;
-}
-
-.pl-seed-label {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-secondary);
-  margin-bottom: 6px;
-}
-
-.pl-seed-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-}
+.pl-primary:disabled { opacity: 0.55; cursor: progress; }
+.pl-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .pl-linkish {
   background: none;
   border: none;
   padding: 4px;
+  font-family: inherit;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--accent);
@@ -470,10 +1053,12 @@
   text-decoration: underline;
 }
 
+.pl-linkish:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .pl-lobby {
   max-width: 520px;
-  margin: 8vh auto 0;
+  margin: 4vh auto 0;
+  padding-bottom: 40px;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -481,10 +1066,21 @@
   gap: 12px;
 }
 
+/* Was a 56px emoji. An emoji is a different picture on every operating system and cannot take the
+   colour of the brand it is standing in for — the clearest single "this is a prototype" tell a UI
+   can carry. */
 .pl-lobby-art {
-  font-size: 56px;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  color: #fff;
+  box-shadow: 0 18px 40px -18px rgba(28, 63, 42, 0.8);
 }
+
+.pl-lobby-art svg { width: 40px; height: 40px; }
 
 .pl-lobby-copy {
   margin: 0;
@@ -505,19 +1101,54 @@
   opacity: 0.8;
 }
 
-/* ── the lobby, Games Phase 9 ─────────────────────────────────────────────────
- *
- * The lobby grew from one button into the page a player lands on: their tally, whoever is waiting, and
- * two ways to invite one particular person. It stays a single centred column rather than becoming a
- * dashboard — everything here is one decision ("who am I playing?") and splitting it across panels
- * would make a two-second choice look like a form.
- */
+/* ── stakes ── */
 
-.pl-lobby {
-  /* Was 8vh: with a stat strip, a challenge list and an invite box the column is no longer short
-     enough to float in the middle of a tall screen. */
-  margin-top: 4vh;
-  padding-bottom: 40px;
+.pl-stakes {
+  width: 100%;
+  max-width: 420px;
+  margin: 4px 0 2px;
+}
+
+.pl-stakes-label,
+.pl-challenges-head,
+.pl-invite-head {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.pl-stakes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.pl-stake {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.pl-stake:hover { border-color: var(--gold); color: var(--text-primary); }
+
+.pl-stake.on {
+  border-color: var(--gold);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
 }
 
 /* ── the player's own tally ── */
@@ -530,13 +1161,21 @@
   width: 100%;
 }
 
+/* 🩸 These cards used to be `var(--bg-surface, rgba(255,255,255,0.02))` — and `--bg-surface` is
+   defined nowhere, so every one of them fell back to two-percent white ON AN IVORY PAGE. They were
+   invisible: a hairline border around nothing. Undefined token, silent fallback, flat design. */
+.pl-stat,
+.pl-challenge {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  box-shadow: 0 1px 2px rgba(28, 63, 42, 0.04);
+}
+
 .pl-stat {
   flex: 1 1 78px;
   min-width: 78px;
   padding: 10px 8px;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--bg-surface, rgba(255, 255, 255, 0.02));
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -550,7 +1189,9 @@
 }
 
 .pl-stat-n.up { color: var(--success); }
-.pl-stat-n.down { color: var(--danger, #d9534f); }
+/* Was `var(--danger, …)`, also undefined — so a loss was drawn in Bootstrap's red rather than the
+   brand's. */
+.pl-stat-n.down { color: var(--error); }
 
 .pl-stat-l {
   font-size: 10.5px;
@@ -568,16 +1209,6 @@
   margin-top: 4px;
 }
 
-.pl-challenges-head,
-.pl-invite-head {
-  margin: 0 0 8px;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-secondary);
-}
-
 .pl-challenge-list {
   list-style: none;
   margin: 0;
@@ -593,8 +1224,6 @@
   gap: 10px;
   padding: 8px 10px;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--bg-surface, rgba(255, 255, 255, 0.02));
 }
 
 /* A challenge addressed to this player is the one thing on the page they did not go looking for, so it
@@ -662,75 +1291,51 @@
   color: var(--text-secondary);
 }
 
-.pl-invite-input {
+.pl-invite-input,
+.pl-seed-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 42px;
+  padding: 9px 12px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-primary);
+  font-family: inherit;
   font-size: 13.5px;
 }
 
-/* ── a challenge that is waiting for somebody in particular ── */
+.pl-invite-input:focus,
+.pl-seed-input:focus { outline: 2px solid var(--border-focus); outline-offset: 1px; }
 
-.pl-waiting {
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-.pl-waiting-head {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.pl-waiting-note {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.pl-share {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.pl-share-url {
-  flex: 1 1 260px;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-}
-
-.pl-share-copy {
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 16px;
-}
-
-.pl-side-link {
-  align-self: flex-start;
+.pl-seed {
+  width: 100%;
+  max-width: 340px;
   text-align: left;
 }
 
+.pl-seed-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.pl-seed-input {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .pl-shell { padding: 14px 12px 32px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pl-seat,
   .pl-primary,
   .pl-ghost,
-  .pl-danger {
-    transition-duration: 1ms;
-  }
+  .pl-stake { transition-duration: 1ms; }
 }

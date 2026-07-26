@@ -1614,7 +1614,26 @@
       "youTag": "you",
       "wonTag": "won",
       "waitingOpponent": "Waiting for an opponent…",
-      "pip": "pip {count}"
+      "pip": "pip {count}",
+      "undo": "Undo",
+      "autoRoll": "Auto-roll",
+      "colourLight": "Light",
+      "colourDark": "Dark"
+    },
+    "menu": {
+      "title": "Menu",
+      "close": "Close",
+      "autoRoll": "Auto roll dice",
+      "autoRollNote": "Roll as soon as it is your turn",
+      "autoMove": "Auto move checkers",
+      "autoMoveNote": "Play a move when only one is possible",
+      "sound": "Sound effects",
+      "soundNote": "Checkers, dice, hits and the clock",
+      "showMoves": "Show possible moves",
+      "showMovesNote": "Light up where a checker can go"
+    },
+    "info": {
+      "title": "Stake & fairness"
     },
     "waiting": {
       "direct": "Waiting for {name}",
@@ -1694,7 +1713,16 @@
       "resign": "by resignation",
       "timeout": "on time",
       "forfeit": "by abandonment",
-      "over": "game over"
+      "over": "game over",
+      "victory": "Victory!",
+      "defeat": "Defeat",
+      "winnerTag": "Winner",
+      "playAgain": "Play again",
+      "review": "Match details",
+      "plies": "Moves played",
+      "net": "Your net",
+      "settlement": "Settlement",
+      "noStake": "Nothing was staked"
     },
     "banner": {
       "superseded": "You opened this table in another tab. This one is now idle.",

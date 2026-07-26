@@ -1614,7 +1614,26 @@
       "youTag": "tu",
       "wonTag": "a câștigat",
       "waitingOpponent": "Se așteaptă un adversar…",
-      "pip": "pip {count}"
+      "pip": "pip {count}",
+      "undo": "Anulează",
+      "autoRoll": "Aruncare automată",
+      "colourLight": "Deschise",
+      "colourDark": "Închise"
+    },
+    "menu": {
+      "title": "Meniu",
+      "close": "Închide",
+      "autoRoll": "Aruncă zarurile automat",
+      "autoRollNote": "Aruncă imediat ce e rândul tău",
+      "autoMove": "Mută piesele automat",
+      "autoMoveNote": "Joacă mutarea când este singura posibilă",
+      "sound": "Efecte sonore",
+      "soundNote": "Piese, zaruri, lovituri și ceas",
+      "showMoves": "Arată mutările posibile",
+      "showMovesNote": "Luminează unde poate merge o piesă"
+    },
+    "info": {
+      "title": "Miză și corectitudine"
     },
     "waiting": {
       "direct": "Se așteaptă {name}",
@@ -1694,7 +1713,16 @@
       "resign": "prin abandon",
       "timeout": "la timp",
       "forfeit": "prin părăsirea partidei",
-      "over": "partidă încheiată"
+      "over": "partidă încheiată",
+      "victory": "Victorie!",
+      "defeat": "Înfrângere",
+      "winnerTag": "Câștigător",
+      "playAgain": "Joacă din nou",
+      "review": "Detaliile partidei",
+      "plies": "Mutări jucate",
+      "net": "Bilanțul tău",
+      "settlement": "Decontare",
+      "noStake": "Nu s-a mizat nimic"
     },
     "banner": {
       "superseded": "Ai deschis această masă în altă filă. Aceasta este acum inactivă.",

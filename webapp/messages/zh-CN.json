@@ -1614,7 +1614,26 @@
       "youTag": "你",
       "wonTag": "获胜",
       "waitingOpponent": "正在等待对手…",
-      "pip": "点数 {count}"
+      "pip": "点数 {count}",
+      "undo": "撤销",
+      "autoRoll": "自动掷骰",
+      "colourLight": "白方",
+      "colourDark": "黑方"
+    },
+    "menu": {
+      "title": "菜单",
+      "close": "关闭",
+      "autoRoll": "自动掷骰子",
+      "autoRollNote": "轮到你时立即掷骰",
+      "autoMove": "自动移动棋子",
+      "autoMoveNote": "只有一种走法时自动走",
+      "sound": "音效",
+      "soundNote": "棋子、骰子、击打与计时",
+      "showMoves": "显示可走的位置",
+      "showMovesNote": "高亮棋子可以走到的位置"
+    },
+    "info": {
+      "title": "赌注与公平性"
     },
     "waiting": {
       "direct": "正在等待 {name}",
@@ -1694,7 +1713,16 @@
       "resign": "认输",
       "timeout": "超时",
       "forfeit": "弃局",
-      "over": "对局结束"
+      "over": "对局结束",
+      "victory": "胜利！",
+      "defeat": "失败",
+      "winnerTag": "获胜",
+      "playAgain": "再来一局",
+      "review": "对局详情",
+      "plies": "已走回合",
+      "net": "你的净额",
+      "settlement": "结算",
+      "noStake": "本局无赌注"
     },
     "banner": {
       "superseded": "你在另一个标签页打开了这张牌桌。这一页已经闲置。",

@@ -1614,7 +1614,26 @@
       "youTag": "du",
       "wonTag": "gewonnen",
       "waitingOpponent": "Warte auf einen Gegner…",
-      "pip": "Pip {count}"
+      "pip": "Pip {count}",
+      "undo": "Zurück",
+      "autoRoll": "Auto-Wurf",
+      "colourLight": "Hell",
+      "colourDark": "Dunkel"
+    },
+    "menu": {
+      "title": "Menü",
+      "close": "Schließen",
+      "autoRoll": "Würfel automatisch werfen",
+      "autoRollNote": "Wirft, sobald du am Zug bist",
+      "autoMove": "Steine automatisch ziehen",
+      "autoMoveNote": "Zieht, wenn nur ein Zug möglich ist",
+      "sound": "Soundeffekte",
+      "soundNote": "Steine, Würfel, Treffer und Uhr",
+      "showMoves": "Mögliche Züge anzeigen",
+      "showMovesNote": "Hebt hervor, wohin ein Stein ziehen kann"
+    },
+    "info": {
+      "title": "Einsatz & Fairness"
     },
     "waiting": {
       "direct": "Warte auf {name}",
@@ -1694,7 +1713,16 @@
       "resign": "durch Aufgabe",
       "timeout": "auf Zeit",
       "forfeit": "durch Abbruch",
-      "over": "Spiel vorbei"
+      "over": "Spiel vorbei",
+      "victory": "Sieg!",
+      "defeat": "Niederlage",
+      "winnerTag": "Sieger",
+      "playAgain": "Nochmal spielen",
+      "review": "Partiedetails",
+      "plies": "Gespielte Züge",
+      "net": "Dein Saldo",
+      "settlement": "Abrechnung",
+      "noStake": "Es wurde nichts eingesetzt"
     },
     "banner": {
       "superseded": "Du hast diesen Tisch in einem anderen Tab geöffnet. Dieser hier ist jetzt inaktiv.",

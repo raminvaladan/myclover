@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * MY CLOVER — the live backgammon table (Games Phase 3; lobby, rematch and history added in Phase 9).
+ * MY CLOVER — the live backgammon table.
  *
  * The first place a human plays a real game. It owns three things and nothing else: the socket, what
  * the player has picked up, and how to draw a clock that ticks between messages.
@@ -13,14 +13,20 @@
  * is what makes the anti-cheat story simple enough to state in a sentence: a modified client can send
  * whatever it likes and the server will refuse it, because the server never asked the client anything.
  *
- * The board itself stays a pure presenter (Phase 2). It takes a position and some callbacks; it holds
- * no game. Everything below is the layer that turns a socket into those props.
+ * The same is true of the two conveniences added with the redesign. Auto-roll presses the roll button
+ * at the moment the player would have; auto-move sends a move the server had already listed as the
+ * only legal one. Neither computes anything the server did not compute first, which is why they are
+ * device preferences rather than match settings.
  *
- * ── Phase 9: the lobby, and why the copy moved ───────────────────────────────────────────────────
- * Every string here now comes from the `games` namespace in all 22 locales. Phases 2–8 shipped inline
- * English by explicit agreement, on the grounds that copy was still moving; it stopped moving here, so
- * this is where that debt is paid. Nothing about the game changed with it — a translated hint is still
- * the same hint.
+ * The board itself stays a pure presenter. It takes a position and some callbacks; it holds no game.
+ * Everything below is the layer that turns a socket into those props.
+ *
+ * ── The table is a full-screen application, and the lobby is a page ──────────────────────────────
+ * Once a match exists the dashboard's sidebar, header and bottom nav are hidden and the table takes
+ * the whole viewport with nothing to scroll (see `body:has(.bgx-app)` in play.css). That is not a
+ * flourish: a board that scrolls is a board where the checker you are dragging leaves the screen, and
+ * a clock you have to scroll to is a clock you will lose a match to. The lobby, which is a list and
+ * genuinely wants to scroll, stays inside the dashboard.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -30,6 +36,15 @@ import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import BackgammonBoard from '@/components/games/backgammon/BackgammonBoard'
 import { useTableSound } from '@/components/games/backgammon/useTableSound'
+import { useTablePrefs } from '@/components/games/backgammon/useTablePrefs'
+import {
+  PlayerChip,
+  ResultCard,
+  Sheet,
+  TableMenu,
+  type MenuSwitch,
+  type ResultSummary,
+} from '@/components/games/backgammon/TableChrome'
 import Avatar from '@/components/ui/Avatar'
 import {
   BAR_POINT,
@@ -46,7 +61,6 @@ import {
   type GameRegistryEntry,
   type LobbyChallenge,
   type MatchMove,
-  type MatchPlayer,
   type MatchSnapshot,
   type PlayerStats,
 } from '@/lib/games/game-connection'
@@ -73,9 +87,12 @@ export default function PlayBackgammonClient() {
   const [rotated, setRotated] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [game, setGame] = useState<GameRegistryEntry | null>(null)
+  const [sheet, setSheet] = useState<'menu' | 'info' | null>(null)
+  const [resultSeen, setResultSeen] = useState<string | null>(null)
 
   const connection = useRef<GameConnection | null>(null)
   const sound = useTableSound()
+  const prefs = useTablePrefs()
 
   /**
    * The clock between messages.
@@ -117,6 +134,7 @@ export default function PlayBackgammonClient() {
     receivedAt.current = Date.now()
     setElapsed(0)
     setSnapshot(found)
+    setResultSeen(null)
     attach(found.matchId)
   }, [attach])
 
@@ -142,7 +160,7 @@ export default function PlayBackgammonClient() {
 
   /**
    * Resume whatever this player is already in — or take the challenge in `?c=`, which is what a shared
-   * link is (Phase 9).
+   * link is.
    *
    * ── Which wins, and why it is not simply "resume" ────────────────────────────────────────────────
    * 🩸 It used to be: resume always won, so a player who had pressed "find a game" and was holding an
@@ -188,10 +206,10 @@ export default function PlayBackgammonClient() {
 
   useEffect(() => () => { void connection.current?.stop() }, [])
 
-  // A phone in portrait gets the board turned a quarter turn (Phase 2): upright, the checkers land at
-  // about 22px, which is under a thumb. The page decides, so the board stays a pure presenter.
+  // A phone in portrait gets the board turned a quarter turn: upright, the checkers land at about
+  // 20px, which is under a thumb. The page decides, so the board stays a pure presenter.
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 720px) and (orientation: portrait)')
+    const media = window.matchMedia('(max-width: 820px) and (orientation: portrait)')
     const apply = () => setRotated(media.matches)
     apply()
     media.addEventListener('change', apply)
@@ -242,7 +260,7 @@ export default function PlayBackgammonClient() {
   const picked = selected ?? (forcedFromBar ? BAR_POINT : null)
 
   /** Targets for what is picked up. Purely for the glow; the server re-decides on arrival regardless. */
-  const targets = picked === null
+  const targets = picked === null || !prefs.showMoves
     ? []
     : legal.filter((m) => m.from === picked && m.to !== OFF_POINT).map((m) => m.to)
 
@@ -250,13 +268,13 @@ export default function PlayBackgammonClient() {
 
   /* ── acting ───────────────────────────────────────────────────────────────── */
 
-  async function play(from: number, to: number) {
-    const move = legal.find((m) => m.from === from && m.to === to)
+  const play = useCallback(async (from: number, to: number, moves: MatchMove[]) => {
+    const move = moves.find((m) => m.from === from && m.to === to)
     if (!move) return
     setError('')
     await connection.current?.move(from, to, move.die)
     sound.play(move.hit ? 'hit' : to === OFF_POINT ? 'bearOff' : 'checker')
-  }
+  }, [sound])
 
   function onPointClick(point: number) {
     if (!myTurn) return
@@ -265,7 +283,7 @@ export default function PlayBackgammonClient() {
     // A legal destination for what is already picked up? Play it. Checked BEFORE treating the tap as a
     // new pick-up, because a point can be both — moving 8/5 when the 5-point is also a legal origin.
     if (picked !== null && legal.some((m) => m.from === picked && m.to === point)) {
-      void play(picked, point)
+      void play(picked, point, legal)
       return
     }
 
@@ -278,12 +296,64 @@ export default function PlayBackgammonClient() {
 
   function onTrayClick() {
     if (!myTurn || picked === null || !canBearOff) return
-    void play(picked, OFF_POINT)
+    void play(picked, OFF_POINT, legal)
   }
 
   function onBarClick() {
     if (myTurn && origins.has(BAR_POINT)) setSelected(BAR_POINT)
   }
+
+  const roll = useCallback(() => {
+    setError('')
+    void connection.current?.roll()
+  }, [])
+
+  /* ── the two conveniences ─────────────────────────────────────────────────────
+   *
+   * Both are guarded by a key made of everything that would make firing again CORRECT — the match, the
+   * ply, and how much of the turn has been played. Without it an auto-action re-fires on every render
+   * caused by the clock ticking five times a second, which is a request storm rather than a
+   * convenience. The ref is compared and written in the same effect, so there is no window in which two
+   * renders both decide they are the first. */
+
+  const autoFired = useRef('')
+  const turnKey = snapshot ? `${snapshot.matchId}|${snapshot.ply}|${snapshot.played.length}` : ''
+
+  useEffect(() => {
+    if (!prefs.autoRoll || !snapshot?.canRoll || !myTurn) return
+    const key = `roll:${turnKey}`
+    if (autoFired.current === key) return
+    autoFired.current = key
+    roll()
+  }, [prefs.autoRoll, snapshot?.canRoll, myTurn, turnKey, roll])
+
+  useEffect(() => {
+    // Exactly one legal move is not a decision. More than one and this must not touch the board — the
+    // player is thinking, and a table that moves a checker while they think has stolen their turn.
+    if (!prefs.autoMove || !myTurn || snapshot?.canRoll || legal.length !== 1) return
+    const key = `move:${turnKey}`
+    if (autoFired.current === key) return
+    autoFired.current = key
+    const only = legal[0]
+    void play(only.from, only.to, legal)
+  }, [prefs.autoMove, myTurn, snapshot?.canRoll, legal, turnKey, play])
+
+  /* ── the countdown tick ────────────────────────────────────────────────────── */
+
+  const clockView = snapshot?.clock
+  const myPerMove = clockView && myTurn ? Math.max(0, clockView.perMoveRemainingMs - elapsed) : null
+  const tickAt = myPerMove === null ? -1 : Math.ceil(myPerMove / 1000)
+  const lastTick = useRef(-1)
+
+  useEffect(() => {
+    // Once a second, under ten, and only for the player who is actually on the clock. The cue is
+    // deliberately thin; anything fuller becomes unbearable in exactly the moment concentration matters.
+    if (tickAt < 0 || tickAt > 10 || tickAt === lastTick.current) { lastTick.current = tickAt; return }
+    lastTick.current = tickAt
+    if (tickAt > 0) sound.play('tick')
+  }, [tickAt, sound])
+
+  /* ── entering and leaving ─────────────────────────────────────────────────── */
 
   /** Every way into a match funnels through here so one error path serves all of them. */
   const start = useCallback(async (make: () => Promise<MatchSnapshot | null>) => {
@@ -330,9 +400,9 @@ export default function PlayBackgammonClient() {
   /**
    * Rematch: challenge the same person again, at the same stake, DIRECTLY.
    *
-   * Directed rather than a fresh public challenge on purpose — "rematch" names an opponent, and a public
-   * challenge would be taken by whoever pressed play first, which is not what either player just asked
-   * for. The opponent finds it waiting at the top of their lobby.
+   * Directed rather than a fresh public challenge on purpose — "play again" names an opponent, and a
+   * public challenge would be taken by whoever pressed play first, which is not what either player just
+   * asked for. The opponent finds it waiting at the top of their lobby.
    */
   const rematch = useCallback(async () => {
     if (!snapshot) return
@@ -366,44 +436,107 @@ export default function PlayBackgammonClient() {
   const them = viewer === 'a' ? snapshot.playerB : snapshot.playerA
   const waiting = snapshot.status === 'open_challenge'
   const ended = snapshot.over || snapshot.status === 'finished'
+  const live = snapshot.status === 'in_progress' && !snapshot.over
+
+  const switches: MenuSwitch[] = [
+    {
+      key: 'autoRoll',
+      icon: <IconDice />,
+      label: t('menu.autoRoll'),
+      note: t('menu.autoRollNote'),
+      on: prefs.autoRoll,
+      set: (on) => prefs.set('autoRoll', on),
+    },
+    {
+      key: 'autoMove',
+      icon: <IconChecker />,
+      label: t('menu.autoMove'),
+      note: t('menu.autoMoveNote'),
+      on: prefs.autoMove,
+      set: (on) => prefs.set('autoMove', on),
+    },
+    {
+      key: 'sound',
+      icon: <IconSound />,
+      label: t('menu.sound'),
+      note: t('menu.soundNote'),
+      on: sound.enabled,
+      set: sound.setEnabled,
+    },
+    {
+      key: 'showMoves',
+      icon: <IconTarget />,
+      label: t('menu.showMoves'),
+      note: t('menu.showMovesNote'),
+      on: prefs.showMoves,
+      set: (on) => prefs.set('showMoves', on),
+    },
+  ]
 
   return (
-    <div className="pl-shell">
-      <header className="pl-head">
-        <div>
-          <h1 className="pl-title">{t('backgammon')}</h1>
-          <p className="pl-sub">
-            {snapshot.stake ? t('table.eachStake', { amount: trx(snapshot.stake.stakeSun) }) : t('table.freePlay')}
-            {' · '}{t('table.serverClocks')}{' · '}
-            {t(`status.${snapshot.status}`)}
-          </p>
+    <div className="bgx-app">
+      <header className="bgx-top">
+        <PlayerChip
+          name={me?.displayName || me?.username || t('table.you')}
+          avatarUrl={me?.avatarUrl}
+          side={viewer}
+          you
+          present={viewer === 'a' ? snapshot.presence.a : snapshot.presence.b}
+          onRoll={live && snapshot.turn === viewer}
+          won={snapshot.over && snapshot.winner === viewer}
+          clock={clockFor(snapshot, viewer, elapsed, live)}
+          urgent={isUrgent(snapshot, viewer, elapsed, live)}
+          pip={pipCount(board, viewer)}
+          compact={rotated}
+        />
+
+        <div className="bgx-brand">
+          <span className="bgx-brand-name">{t('backgammon')}</span>
+          <span className="bgx-brand-stake">
+            {snapshot.stake
+              ? t('table.eachStake', { amount: trx(snapshot.stake.stakeSun) })
+              : t('table.freePlay')}
+          </span>
         </div>
-        <div className="pl-head-actions">
-          <button
-            className="pl-ghost"
-            onClick={() => sound.setEnabled(!sound.enabled)}
-            aria-label={sound.enabled ? t('table.soundOff') : t('table.soundOn')}
-          >
-            {sound.enabled ? '🔊' : '🔇'}
+
+        <div className="bgx-right">
+          {/* The money and the dice, one tap away rather than in a permanent rail. Both are claims the
+              platform makes about itself and both must stay reachable DURING the game — a rake you can
+              only read after you have lost is not a disclosure. What they must not do is occupy a
+              quarter of a table that has a running clock on it. */}
+          <button className="bgx-iconbtn" onClick={() => setSheet('info')} aria-label={t('info.title')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9">
+              <path d="M12 3l7.5 3v5.6c0 4.3-3.1 8.1-7.5 9.4-4.4-1.3-7.5-5.1-7.5-9.4V6L12 3z" />
+              <path d="M9.5 12.2l1.9 2 3.3-3.8" />
+            </svg>
           </button>
-          <Link className="pl-ghost" href="/dashboard">{t('table.exit')}</Link>
+
+          <PlayerChip
+            name={them?.displayName || them?.username || t('table.waitingOpponent')}
+            avatarUrl={them?.avatarUrl}
+            side={opponentSide}
+            you={false}
+            present={opponentSide === 'a' ? snapshot.presence.a : snapshot.presence.b}
+            onRoll={live && snapshot.turn === opponentSide}
+            won={snapshot.over && snapshot.winner === opponentSide}
+            clock={clockFor(snapshot, opponentSide, elapsed, live)}
+            urgent={isUrgent(snapshot, opponentSide, elapsed, live)}
+            pip={pipCount(board, opponentSide)}
+            compact={rotated}
+          />
+          <button className="bgx-iconbtn" onClick={() => setSheet('menu')} aria-label={t('menu.title')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+            <span>{t('menu.title')}</span>
+          </button>
+          <Link className="bgx-iconbtn" href="/dashboard" aria-label={t('table.exit')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 5H6v14h8M11 12h9m0 0l-3-3m3 3l-3 3" /></svg>
+          </Link>
         </div>
       </header>
 
-      <Banner phase={phase} snapshot={snapshot} viewer={viewer} error={error} />
-
-      {waiting && <WaitingFor snapshot={snapshot} />}
-
-      <div className="pl-table">
-        <div className="pl-board-col">
-          <Seat
-            player={them}
-            side={opponentSide}
-            snapshot={snapshot}
-            elapsed={elapsed}
-            you={false}
-            board={board}
-          />
+      <main className="bgx-stage">
+        <div className="bgx-board-box">
+          <Banner phase={phase} snapshot={snapshot} viewer={viewer} error={error} />
 
           <BackgammonBoard
             board={board}
@@ -420,80 +553,176 @@ export default function PlayBackgammonClient() {
             rotated={rotated}
           />
 
-          <Seat
-            player={me}
-            side={viewer}
-            snapshot={snapshot}
-            elapsed={elapsed}
-            you
-            board={board}
-          />
+          {/* The two controls that belong ON the board rather than beside it: both answer "what do I do
+              now", and an answer you have to look away to find is a worse answer. */}
+          {snapshot.canRoll && myTurn && (
+            <button className="bgx-float bgx-roll" onClick={roll}>
+              <IconDice />
+              {t('table.roll')}
+            </button>
+          )}
+          {myTurn && snapshot.played.length > 0 && (
+            <button className="bgx-float bgx-undo" onClick={() => connection.current?.undo()}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M4 9h11a5 5 0 010 10h-3M4 9l4-4M4 9l4 4" />
+              </svg>
+              {t('table.undo')}
+            </button>
+          )}
         </div>
+      </main>
 
-        <aside className="pl-side">
-          <div className="pl-actions">
-            {snapshot.canRoll && myTurn && (
-              <button className="pl-primary" onClick={() => connection.current?.roll()}>
-                🎲 {t('table.roll')}
-              </button>
-            )}
-            {myTurn && snapshot.played.length > 0 && (
-              <button className="pl-ghost" onClick={() => connection.current?.undo()}>
-                ↶ {t('table.takeBack')}
-              </button>
-            )}
-            {snapshot.status === 'in_progress' && !snapshot.over && (
-              <button className="pl-danger" onClick={() => connection.current?.resign()}>
-                {t('table.resign')}
-              </button>
-            )}
-            {ended && them?.username && (
-              <button className="pl-primary" onClick={rematch} disabled={busy}>
-                ↻ {t('table.rematch')}
-              </button>
-            )}
-            {(waiting || ended) && (
-              <button className="pl-ghost" onClick={leave}>
-                {waiting ? t('table.cancel') : t('table.leave')}
-              </button>
-            )}
-          </div>
+      <footer className="bgx-dock">
+        <p className="bgx-hint">{t(hintKeyFor(snapshot, myTurn, picked, canBearOff))}</p>
 
-          <div className="pl-hint">
-            {t(hintKeyFor(snapshot, myTurn, picked, canBearOff))}
-          </div>
+        <div className="bgx-dock-right">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.autoRoll}
+            className={`bgx-autoroll ${prefs.autoRoll ? 'on' : ''}`}
+            onClick={() => prefs.set('autoRoll', !prefs.autoRoll)}
+          >
+            <span>{t('table.autoRoll')}</span>
+            <i />
+          </button>
 
+          {waiting && <ShareLink snapshot={snapshot} />}
+          {(waiting || ended) && (
+            <button className="bgx-textbtn" onClick={leave}>
+              {waiting ? t('table.cancel') : t('table.leave')}
+            </button>
+          )}
+        </div>
+      </footer>
+
+      <TableMenu
+        open={sheet === 'menu'}
+        onClose={() => setSheet(null)}
+        switches={switches}
+        onResign={() => connection.current?.resign()}
+        canResign={live}
+      />
+
+      <Sheet open={sheet === 'info'} onClose={() => setSheet(null)} title={t('info.title')}>
+        <div className="bgx-info">
           <Pot snapshot={snapshot} viewer={viewer} />
           <Fairness snapshot={snapshot} />
+          <Link className="pl-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
+        </div>
+      </Sheet>
 
-          <Link className="pl-linkish pl-side-link" href="/play/backgammon/history">
-            {t('history.link')}
-          </Link>
-        </aside>
-      </div>
+      {ended && resultSeen !== snapshot.matchId && (
+        <ResultCard
+          summary={summarise(snapshot, viewer, me, them, t)}
+          canPlayAgain={!!them?.username}
+          busy={busy}
+          onPlayAgain={rematch}
+          onClose={() => setResultSeen(snapshot.matchId)}
+        />
+      )}
     </div>
   )
 }
 
+/* ═══════════════════════ derived views of the snapshot ═══════════════════════ */
+
 /**
- * What a still-open challenge is waiting FOR (Games Phase 9).
+ * A seat's clock as two facts: the text, and whether that text is the RESERVE rather than the
+ * per-move allowance. They are shown differently because "0:14" and "+0:14" mean very different
+ * things — the first is thinking time, the second is the bank that decides the game.
  *
- * Three genuinely different states hide behind one `open_challenge` status, and a player who posted a
- * share link needs the link, not a spinner. `visibility` is what tells them apart.
+ * Computed here from the last snapshot plus how long ago it arrived — the same arithmetic the server
+ * does, so the number on screen and the number that will decide the game agree. It is never counted
+ * down independently, because a tab that was asleep for a minute would come back believing a minute of
+ * thinking had happened.
  */
-function WaitingFor({ snapshot }: { snapshot: MatchSnapshot }) {
+function clockFor(snapshot: MatchSnapshot, side: Side, elapsed: number, live: boolean) {
+  const clock = snapshot.clock
+  if (!clock) return null
+  const onRoll = snapshot.turn === side && live
+  const perMove = Math.max(0, clock.perMoveRemainingMs - (onRoll ? elapsed : 0))
+  if (perMove > 0) return { text: formatMs(perMove), reserve: false }
+
+  const bank = side === 'a' ? clock.reserveMsA : clock.reserveMsB
+  const overspend = onRoll ? Math.max(0, elapsed - clock.perMoveRemainingMs) : 0
+  return { text: formatMs(Math.max(0, bank - overspend)), reserve: true }
+}
+
+/**
+ * The clock is in trouble: this seat is on roll, its per-move allowance is gone, and what is left of
+ * the reserve is under fifteen seconds. Only then — a pulsing clock that means "you have two minutes"
+ * teaches a player to ignore the pulse.
+ */
+function isUrgent(snapshot: MatchSnapshot, side: Side, elapsed: number, live: boolean): boolean {
+  if (!live || snapshot.turn !== side) return false
+  const clock = snapshot.clock
+  if (!clock) return false
+  const perMove = clock.perMoveRemainingMs - elapsed
+  if (perMove > 0) return false
+  const bank = side === 'a' ? clock.reserveMsA : clock.reserveMsB
+  return bank - Math.max(0, -perMove) < 15_000
+}
+
+/**
+ * What a finished match says about itself.
+ *
+ * Only figures the platform recorded. The obvious model to copy shows a performance rating and a
+ * blunder count, which come from a bot evaluating every position; there is no such bot here, so those
+ * rows do not exist rather than existing with invented numbers in them.
+ */
+function summarise(
+  snapshot: MatchSnapshot,
+  viewer: Side,
+  me: MatchSnapshot['playerA'],
+  them: MatchSnapshot['playerA'],
+  t: (key: string, values?: Record<string, string | number>) => string,
+): ResultSummary {
+  const won = snapshot.winner === viewer
+  const s = snapshot.stake
+  const rows: ResultSummary['rows'] = []
+
+  if (s) {
+    rows.push({ label: t('pot.yourStake'), value: `${trx(s.stakeSun)} TRX` })
+    rows.push({ label: t('pot.pot'), value: `${trx(s.potSun)} TRX` })
+    rows.push({ label: t('pot.rake', { percent: (s.rakeBps / 100).toFixed(2) }), value: `−${trx(s.rakeSun)} TRX` })
+    // The NET, not the payout. "Winner takes 19.4" is true and useless — half of it is the winner's
+    // own stake, which never left their wallet. What changed hands is the number a player wants.
+    rows.push({
+      label: t('result.net'),
+      value: `${won ? '+' : '−'}${trx(won ? s.payoutSun - s.stakeSun : s.stakeSun)} TRX`,
+      strong: true,
+    })
+    rows.push({
+      label: t('result.settlement'),
+      value: t(`pot.state.${s.paid ? (won ? 'paidWon' : 'paidLost') : s.settled ? (won ? 'settledWon' : 'settledLost') : 'settling'}`),
+    })
+  } else {
+    rows.push({ label: t('table.freePlay'), value: t('result.noStake') })
+  }
+
+  rows.push({ label: t('result.plies'), value: String(snapshot.ply) })
+
+  return {
+    won,
+    reason: t(resultKeyFor(snapshot.resultKind)),
+    me: { name: me?.displayName || me?.username || t('table.you'), avatarUrl: me?.avatarUrl },
+    them: them ? { name: them.displayName || them.username || t('table.you'), avatarUrl: them.avatarUrl } : null,
+    rows,
+    verifyHref: `/verify/game/${snapshot.matchId}`,
+    matchId: snapshot.matchId,
+  }
+}
+
+/* ═══════════════════════ small table pieces ═══════════════════════ */
+
+/**
+ * A still-open challenge that was minted as a LINK needs the link, not a spinner. Compact, because it
+ * lives in the dock beside everything else rather than in a panel of its own.
+ */
+function ShareLink({ snapshot }: { snapshot: MatchSnapshot }) {
   const t = useTranslations('games')
   const [copied, setCopied] = useState(false)
-
-  if (snapshot.visibility === 'direct') {
-    const who = snapshot.invited?.displayName || snapshot.invited?.username
-    return (
-      <div className="pl-waiting">
-        <p className="pl-waiting-head">⏳ {t('waiting.direct', { name: who ?? '' })}</p>
-        <p className="pl-waiting-note">{t('waiting.directNote')}</p>
-      </div>
-    )
-  }
 
   if (snapshot.visibility !== 'link') return null
 
@@ -509,32 +738,70 @@ function WaitingFor({ snapshot }: { snapshot: MatchSnapshot }) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      // Clipboard permission refused, or an insecure origin. The input below is selectable, so there
-      // is still a way to copy it — silently doing nothing is fine here.
+      // Clipboard permission refused, or an insecure origin. Silently doing nothing is fine here —
+      // the challenge is still live and the lobby shows it.
     }
   }
 
   return (
-    <div className="pl-waiting">
-      <p className="pl-waiting-head">🔗 {t('waiting.link')}</p>
-      <div className="pl-share">
-        <input className="pl-share-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
-        <button className="pl-primary pl-share-copy" onClick={copy}>
-          {copied ? t('waiting.copied') : t('waiting.copy')}
-        </button>
-      </div>
-      <p className="pl-waiting-note">{t('waiting.linkNote')}</p>
-    </div>
+    <button className="bgx-textbtn accent" onClick={copy}>
+      {copied ? t('waiting.copied') : t('waiting.copy')}
+    </button>
   )
 }
 
+function Banner({
+  phase, snapshot, viewer, error,
+}: {
+  phase: ConnectionPhase
+  snapshot: MatchSnapshot
+  viewer: Side
+  error: string
+}) {
+  const t = useTranslations('games')
+
+  const show = (text: string, kind = '') => <div className={`bgx-banner ${kind}`}>{text}</div>
+
+  if (error) return show(error, 'error')
+  if (phase === 'superseded') return show(t('banner.superseded'))
+  if (phase === 'reconnecting') return show(t('banner.reconnecting'))
+  if (phase === 'closed' && snapshot.status === 'in_progress') return show(t('banner.disconnected'), 'error')
+
+  // The end of the game is announced by the result card, not by a strip over the board.
+  if (snapshot.over || snapshot.status === 'finished') return null
+
+  if (snapshot.status === 'open_challenge') {
+    if (snapshot.visibility === 'direct') {
+      const who = snapshot.invited?.displayName || snapshot.invited?.username || ''
+      return show(t('waiting.direct', { name: who }))
+    }
+    return show(snapshot.visibility === 'link' ? t('waiting.link') : t('banner.waitingChallenge'))
+  }
+  if (snapshot.status === 'matched') return show(t('banner.dealing'))
+
+  const theirs = snapshot.turn !== viewer
+  const away = snapshot.turn === 'a' ? !snapshot.presence.a : !snapshot.presence.b
+
+  // Said plainly and to BOTH seats, because the alternative is a clock that looks frozen: the player
+  // who dropped needs to know they have a moment, and the one waiting needs to know why the flag has
+  // not fallen. It is once per match, and saying so is what stops it reading as a bug.
+  const grace = snapshot.clock?.graceRemainingMs ?? 0
+  if (grace > 0 && away) {
+    const seconds = Math.ceil(grace / 1000)
+    return show(theirs ? t('banner.graceThem', { seconds }) : t('banner.graceYou', { seconds }))
+  }
+
+  if (theirs && away) return show(t('banner.opponentAway'))
+  return null
+}
+
 /**
- * Where this match's dice come from, shown while it is being played.
+ * Where this match's dice come from.
  *
- * The commitment is displayed BEFORE the first roll, which is the whole mechanism: a hash published
- * up front is a promise the platform cannot quietly change its mind about. The seed itself is
- * deliberately absent until the game is over — the server does not send it, and if it did, either
- * player could compute every roll still to come.
+ * The commitment is displayed BEFORE the first roll, which is the whole mechanism: a hash published up
+ * front is a promise the platform cannot quietly change its mind about. The seed itself is deliberately
+ * absent until the game is over — the server does not send it, and if it did, either player could
+ * compute every roll still to come.
  */
 function Fairness({ snapshot }: { snapshot: MatchSnapshot }) {
   const t = useTranslations('games')
@@ -543,31 +810,31 @@ function Fairness({ snapshot }: { snapshot: MatchSnapshot }) {
   const done = snapshot.over || snapshot.status === 'finished'
 
   return (
-    <div className="pl-fair">
-      <p className="pl-fair-head">🔒 {t('fair.head')}</p>
-      <p className="pl-fair-line">
+    <section className="bgx-panel">
+      <h3>{t('fair.head')}</h3>
+      <p className="bgx-panel-line">
         {t('fair.commitment')}
-        <code className="pl-fair-code">{f.commit.slice(0, 10)}…{f.commit.slice(-6)}</code>
+        {/* Elided in the MIDDLE rather than truncated: the head AND tail are what a player compares
+            against the value on the verify page, and a prefix alone proves nothing. */}
+        <code>{f.commit.slice(0, 10)}…{f.commit.slice(-6)}</code>
       </p>
-      {f.beaconBlockHash ? (
-        <p className="pl-fair-line">
-          {t('fair.anchored', { network: f.beaconNetwork ?? 'TRON', block: f.beaconBlockNumber ?? 0 })}
-        </p>
-      ) : (
-        <p className="pl-fair-line">{t('fair.noAnchor')}</p>
-      )}
-      <p className="pl-fair-note">{done ? t('fair.sealedDone') : t('fair.sealed')}</p>
+      <p className="bgx-panel-line">
+        {f.beaconBlockHash
+          ? t('fair.anchored', { network: f.beaconNetwork ?? 'TRON', block: f.beaconBlockNumber ?? 0 })
+          : t('fair.noAnchor')}
+      </p>
+      <p className="bgx-panel-note">{done ? t('fair.sealedDone') : t('fair.sealed')}</p>
       {done && (
-        <Link className="pl-fair-link" href={`/verify/game/${snapshot.matchId}`} target="_blank" rel="noopener">
+        <Link className="pl-linkish" href={`/verify/game/${snapshot.matchId}`} target="_blank" rel="noopener">
           {t('fair.verify')} ↗
         </Link>
       )}
-    </div>
+    </section>
   )
 }
 
 /**
- * Where the money is, while it is being played for (Games Phase 5).
+ * Where the money is, while it is being played for.
  *
  * <b>It never claims more than the platform can prove.</b> The three states after a game ends are
  * genuinely different and the panel says which one it is in: the result is booked, the loser's stake is
@@ -598,31 +865,66 @@ function Pot({ snapshot, viewer }: { snapshot: MatchSnapshot; viewer: Side }) {
           : 'settling'
 
   return (
-    <div className="pl-pot">
-      <p className="pl-pot-head">💰 {t('pot.head')}</p>
-      <dl className="pl-pot-rows">
+    <section className="bgx-panel">
+      <h3>{t('pot.head')}</h3>
+      <dl className="bgx-rows">
         <div><dt>{t('pot.yourStake')}</dt><dd>{trx(s.stakeSun)} TRX</dd></div>
         <div><dt>{t('pot.pot')}</dt><dd>{trx(s.potSun)} TRX</dd></div>
         <div>
           <dt>{t('pot.rake', { percent: (s.rakeBps / 100).toFixed(2) })}</dt>
           <dd>−{trx(s.rakeSun)} TRX</dd>
         </div>
-        <div className="pl-pot-win"><dt>{t('pot.winnerTakes')}</dt><dd>{trx(s.payoutSun)} TRX</dd></div>
+        <div className="strong"><dt>{t('pot.winnerTakes')}</dt><dd>{trx(s.payoutSun)} TRX</dd></div>
       </dl>
-
-      <p className="pl-pot-state">{t(`pot.state.${state}`)}</p>
-
-      {done && !voided && <p className="pl-pot-note">{t('pot.loserOnly')}</p>}
-    </div>
+      <p className="bgx-panel-line">{t(`pot.state.${state}`)}</p>
+      {done && !voided && <p className="bgx-panel-note">{t('pot.loserOnly')}</p>}
+    </section>
   )
 }
+
+/* ═══════════════════════ icons ═══════════════════════ */
+
+/* Inline SVG rather than emoji. An emoji is a different picture on every operating system, sits on a
+   different baseline in every font, and cannot take the colour of the thing it labels — which is why a
+   UI built from them looks like a prototype however carefully the rest is drawn. */
+
+const IconDice = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+const IconChecker = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="4" />
+  </svg>
+)
+
+const IconSound = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+    <path d="M4 9v6h3.5L13 19V5L7.5 9H4z" />
+    <path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" />
+  </svg>
+)
+
+const IconTarget = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <circle cx="12" cy="12" r="8" />
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </svg>
+)
 
 /* ═══════════════════════ the lobby ═══════════════════════ */
 
 /**
  * Everything a player can do before there is a board: find a game, take a waiting challenge, call
- * somebody out by name, or mint a link to send. Games Phase 9 turned this from a single button into
- * the page a player actually lands on.
+ * somebody out by name, or mint a link to send.
  *
  * <b>What it shows about other people is a decision, not a query.</b> The list names the challenger,
  * because "play @someone" and "rematch" cannot mean anything otherwise, and a username is already
@@ -681,7 +983,7 @@ function Lobby({
 
   return (
     <div className="pl-lobby">
-      <div className="pl-lobby-art" aria-hidden="true">🎲</div>
+      <div className="pl-lobby-art" aria-hidden="true"><IconDice /></div>
       <h1 className="pl-title">{t('backgammon')}</h1>
       <p className="pl-lobby-copy">
         {staking ? t('lobby.introStaked') : t('lobby.introFree')}
@@ -863,124 +1165,15 @@ function ChallengeList({
   )
 }
 
-/* ═══════════════════════ pieces ═══════════════════════ */
-
-/**
- * A player's card: who they are, whether they are connected, their clock and their pip count.
- *
- * The clock is COMPUTED here from the last snapshot plus how long ago it arrived — the same arithmetic
- * the server does, so the number on screen and the number that will decide the game agree. It is never
- * counted down independently, because a browser tab that was asleep for a minute would come back
- * believing a minute of thinking had happened.
- */
-function Seat({
-  player, side, snapshot, elapsed, you, board,
-}: {
-  player: MatchPlayer | null
-  side: Side
-  snapshot: MatchSnapshot
-  elapsed: number
-  you: boolean
-  board: Board
-}) {
-  const t = useTranslations('games')
-  const onRoll = snapshot.turn === side && snapshot.status === 'in_progress' && !snapshot.over
-  const clock = snapshot.clock
-  const live = snapshot.status === 'in_progress' && !snapshot.over
-
-  const perMove = clock ? Math.max(0, clock.perMoveRemainingMs - (onRoll && live ? elapsed : 0)) : null
-  const bankBase = clock ? (side === 'a' ? clock.reserveMsA : clock.reserveMsB) : 0
-  const overspend = clock && onRoll && live ? Math.max(0, elapsed - clock.perMoveRemainingMs) : 0
-  const reserve = clock ? Math.max(0, bankBase - overspend) : null
-
-  const urgent = onRoll && live && perMove !== null && perMove <= 0 && (reserve ?? 0) < 15_000
-  const present = side === 'a' ? snapshot.presence.a : snapshot.presence.b
-  const won = snapshot.over && snapshot.winner === side
-
-  return (
-    <div className={`pl-seat ${onRoll ? 'pl-seat-active' : ''}`}>
-      <div className="pl-seat-who">
-        <span
-          className={`pl-dot ${present ? 'on' : 'off'}`}
-          title={present ? t('table.connected') : t('table.disconnected')}
-        />
-        <span className="pl-name">
-          {player?.displayName || player?.username || (you ? t('table.you') : t('table.waitingOpponent'))}
-        </span>
-        {you && <span className="pl-you">{t('table.youTag')}</span>}
-        {won && <span className="pl-won">{t('table.wonTag')}</span>}
-      </div>
-      <div className="pl-seat-meta">
-        <span className="pl-pip">{t('table.pip', { count: pipCount(board, side) })}</span>
-        {clock && (
-          <span className={`pl-clock ${urgent ? 'bgm-clock-urgent' : ''} ${onRoll && live ? 'live' : ''}`}>
-            {perMove !== null && perMove > 0
-              ? formatMs(perMove)
-              : <><span className="pl-clock-flag">+</span>{formatMs(reserve ?? 0)}</>}
-          </span>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function Banner({
-  phase, snapshot, viewer, error,
-}: {
-  phase: ConnectionPhase
-  snapshot: MatchSnapshot
-  viewer: Side
-  error: string
-}) {
-  const t = useTranslations('games')
-
-  if (error) return <div className="pl-banner error">{error}</div>
-  if (phase === 'superseded') return <div className="pl-banner">{t('banner.superseded')}</div>
-  if (phase === 'reconnecting') return <div className="pl-banner">{t('banner.reconnecting')}</div>
-  if (phase === 'closed' && snapshot.status === 'in_progress') {
-    return <div className="pl-banner error">{t('banner.disconnected')}</div>
-  }
-
-  if (snapshot.over || snapshot.status === 'finished') {
-    const mine = snapshot.winner === viewer
-    return (
-      <div className={`pl-banner ${mine ? 'win' : ''}`}>
-        {mine ? t('banner.youWon') : t('banner.youLost')} — {t(resultKeyFor(snapshot.resultKind))}
-      </div>
-    )
-  }
-  if (snapshot.status === 'open_challenge') return <div className="pl-banner">{t('banner.waitingChallenge')}</div>
-  if (snapshot.status === 'matched') return <div className="pl-banner">{t('banner.dealing')}</div>
-
-  const theirs = snapshot.turn !== viewer
-  const away = snapshot.turn === 'a' ? !snapshot.presence.a : !snapshot.presence.b
-
-  // Games Phase 6. Said plainly and to BOTH seats, because the alternative is a clock that looks
-  // frozen: the player who dropped needs to know they have a moment, and the one waiting needs to know
-  // why the flag has not fallen. It is once per match, and saying so is what stops it reading as a bug.
-  const grace = snapshot.clock?.graceRemainingMs ?? 0
-  if (grace > 0 && away) {
-    const seconds = Math.ceil(grace / 1000)
-    return (
-      <div className="pl-banner">
-        {theirs ? t('banner.graceThem', { seconds }) : t('banner.graceYou', { seconds })}
-      </div>
-    )
-  }
-
-  if (theirs && away) return <div className="pl-banner">{t('banner.opponentAway')}</div>
-  return null
-}
-
 /* ═══════════════════════ small helpers ═══════════════════════ */
 
 /**
  * Parse the position, falling back to the opening while the first snapshot is in flight.
  *
  * The catch is not defensive noise: `parseBoard` throws rather than guessing on anything it does not
- * fully understand, which is the right behaviour for the Phase 4 verifier and the wrong behaviour for
- * a render — a board that cannot be drawn must not take the page down with it. The snapshot's
- * `problem` field is what tells the player something is wrong.
+ * fully understand, which is the right behaviour for the verifier and the wrong behaviour for a
+ * render — a board that cannot be drawn must not take the page down with it. The snapshot's `problem`
+ * field is what tells the player something is wrong.
  */
 function parseBoardOr(canonical: string | undefined): Board {
   try { return parseBoard(canonical ?? OPENING) } catch { return parseBoard(OPENING) }
