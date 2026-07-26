@@ -389,13 +389,22 @@ dealing a board it could not settle. Free play is unaffected. What exists today:
   match thirty seconds before they open it. The lobby that lists all this is authenticated and names
   the challenger, because "play @someone" and "rematch" cannot mean anything otherwise; what it never
   shows is a user id, a balance, or somebody else's private challenge.
-- **your own record, and the game worth watching again.** A history screen with the tally that
-  matters — played, won, win rate, and what staked play did to your balance, computed by the server
-  rather than re‑derived in the browser — and a **replay viewer** for any finished match. The replay
-  is not a second implementation of the rules: it runs the same verifier the public proof page runs,
-  so a position it cannot reproduce stops the replay and says so instead of drawing a board nobody
-  played. A voided match is drawn as its own outcome rather than folded into losses, because a player
-  who was refunded did not lose.
+- **your own record, and a match you can take apart.** A history screen with the tally that matters —
+  played, won, win rate, and what staked play did to your balance, computed by the server rather than
+  re‑derived in the browser — and a **match‑details screen** for any finished game: the move list
+  beside the board, a gold arrow over the position showing where the checkers came from, and filters
+  for the turns worth finding again (hits, doubles, bear‑offs). Every figure on it is counted from the
+  transcript rather than asserted.
+  **What it deliberately does not have is an opinion.** The obvious thing to copy here is a
+  performance rating, an error count, a blunder count, and for every turn the moves you could have
+  made ranked by win probability — all of which come from a bot evaluating positions. There is no such
+  bot here, so none of those numbers appear. What replaces them is the thing a bot cannot do: expand
+  any turn and it shows the exact message that was HMAC'd to produce those dice, re‑derives them from
+  the published seeds **in your own browser**, and tells you whether the result matches what was
+  recorded. The replay itself is not a second implementation of the rules either — it runs the same
+  verifier the public proof page runs, so a position it cannot reproduce stops the replay and says so
+  instead of drawing a board nobody played. A voided match is drawn as its own outcome rather than
+  folded into losses, because a player who was refunded did not lose.
 - **the whole surface in 22 languages**, through the same gate the rest of the app passes — the table,
   the lobby, the pot, the fairness panel, the history and the replay. The app's own navigation grows a
   Games entry, and the first‑run tour a step to match, but only when the API says this viewer actually
