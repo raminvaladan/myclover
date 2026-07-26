@@ -1675,7 +1675,13 @@
       "seedNote": "会混入本局的每一次掷骰。留空则随机生成一个——关键只在于这串字节不是由我们挑的。",
       "chooseSeed": "我要自己选骰子种子",
       "waitNote": "如果没有人在等，你的挑战会一直挂着，直到有人接受。",
-      "waitNoteStake": "如果没有人在等，你的挑战会一直挂着，直到有人以同样的赌注接受。"
+      "waitNoteStake": "如果没有人在等，你的挑战会一直挂着，直到有人以同样的赌注接受。",
+      "pendingHead": "你有一个等待中的挑战",
+      "pendingFree": "一局免费对战，仍在等人接受。",
+      "pendingStaked": "{amount} TRX，仍在等人接受。",
+      "pendingOpen": "回到它",
+      "pendingCancel": "撤回",
+      "pendingNote": "开始新对局会自动撤回这一个。"
     },
     "stats": {
       "heading": "你的战绩",

@@ -1675,7 +1675,13 @@
       "seedNote": "Se mezcla en cada tirada de esta partida. Déjalo vacío y se usará una aleatoria — lo importante es solo que esos bytes no los elegimos nosotros.",
       "chooseSeed": "Elegir mi propia semilla",
       "waitNote": "Si no espera nadie, tu desafío sigue abierto hasta que alguien lo acepte.",
-      "waitNoteStake": "Si no espera nadie, tu desafío sigue abierto hasta que alguien lo acepte por la misma apuesta."
+      "waitNoteStake": "Si no espera nadie, tu desafío sigue abierto hasta que alguien lo acepte por la misma apuesta.",
+      "pendingHead": "Tienes un desafío esperando",
+      "pendingFree": "Una partida gratuita, aún esperando a alguien.",
+      "pendingStaked": "Por {amount} TRX, aún esperando a alguien.",
+      "pendingOpen": "Volver a él",
+      "pendingCancel": "Retirarlo",
+      "pendingNote": "Empezar una partida nueva retira esta automáticamente."
     },
     "stats": {
       "heading": "Tu historial",

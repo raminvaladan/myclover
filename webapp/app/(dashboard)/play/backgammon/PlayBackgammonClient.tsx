@@ -104,6 +104,8 @@ export default function PlayBackgammonClient() {
   const [game, setGame] = useState<GameRegistryEntry | null>(null)
   const [sheet, setSheet] = useState<'menu' | 'info' | null>(null)
   const [resultSeen, setResultSeen] = useState<string | null>(null)
+  /** An open challenge of this player's own, held but NOT resumed — the lobby shows it. */
+  const [pending, setPending] = useState<MatchSnapshot | null>(null)
 
   const connection = useRef<GameConnection | null>(null)
   const sound = useTableSound()
@@ -150,6 +152,7 @@ export default function PlayBackgammonClient() {
     setElapsed(0)
     setSnapshot(found)
     setResultSeen(null)
+    setPending(null)
     attach(found.matchId)
   }, [attach])
 
@@ -198,12 +201,26 @@ export default function PlayBackgammonClient() {
         const active = await matchApi.active(SLUG)
         if (cancelled) return
 
-        const resume = active && (
-          !invite ||
-          active.matchId === invite ||
-          active.status !== 'open_challenge'
-        )
-        if (resume) { enter(active!); return }
+        /**
+         * 🩸 **A challenge you are holding does not put you back on the waiting screen.**
+         *
+         * It used to. A player pressed "find a game", nobody came, they left — and every subsequent
+         * visit dropped them straight back onto the same spinner, with no way to change their mind
+         * about the stake without first finding and pressing Cancel. The lobby, which is the page that
+         * answers "what am I playing for?", had become unreachable to the one person who wanted it.
+         *
+         * The rule is the same one the invite-link case settled on, and it is about clocks: a STARTED
+         * match wins, because its clock is running and walking away from it forfeits it. An open
+         * challenge has no clock. It is a request for a game, so the answer to arriving at the lobby
+         * with one outstanding is to show the lobby — with the request listed on it, cancellable, and
+         * withdrawn by the server the moment a new one is made.
+         */
+        const started = !!active && active.status !== 'open_challenge'
+        const ownInvite = !!active && !!invite && active.matchId === invite
+        if (started || ownInvite) { enter(active!); return }
+
+        // Not resuming, but it still exists: the lobby shows it rather than pretending it does not.
+        if (active) setPending(active)
         if (!invite) return
 
         const joined = await matchApi.join(invite)
@@ -447,8 +464,16 @@ export default function PlayBackgammonClient() {
     }
     setSnapshot(null)
     setSelected(null)
+    setPending(null)
     setPhase('closed')
   }, [snapshot])
+
+  /** Withdraw the challenge the lobby is showing. Local state follows the server, not the reverse. */
+  const cancelPending = useCallback(async () => {
+    if (!pending) return
+    try { await matchApi.cancel(pending.matchId) } catch { /* it may have been taken — that is fine */ }
+    setPending(null)
+  }, [pending])
 
   /**
    * Rematch: challenge the same person again, at the same stake, DIRECTLY.
@@ -475,6 +500,9 @@ export default function PlayBackgammonClient() {
         onFind={findGame}
         onChallenge={openChallenge}
         onJoin={joinChallenge}
+        onOpenPending={() => pending && enter(pending)}
+        onCancelPending={cancelPending}
+        pending={pending}
         busy={busy}
         error={error}
         game={game}
@@ -1050,11 +1078,15 @@ const IconTarget = () => (
  * anyone else — the API does not send them, so there is no branch here that could.
  */
 function Lobby({
-  onFind, onChallenge, onJoin, busy, error, game,
+  onFind, onChallenge, onJoin, onOpenPending, onCancelPending, pending, busy, error, game,
 }: {
   onFind: (stakeSun: number, seed?: string) => void
   onChallenge: (stakeSun: number, visibility: 'link' | 'direct', username?: string, seed?: string) => void
   onJoin: (matchId: string) => void
+  onOpenPending: () => void
+  onCancelPending: () => void
+  /** A challenge this player is holding. Shown, never auto-resumed — see the note on the resume effect. */
+  pending: MatchSnapshot | null
   busy: boolean
   error: string
   game: GameRegistryEntry | null
@@ -1116,6 +1148,25 @@ function Lobby({
         </header>
 
         {stats && stats.played > 0 && <StatStrip stats={stats} />}
+
+        {/* The challenge they are already holding — stated, rather than silently reinstated. It sits
+            above the stake picker because "you already asked for a free game" is context for the very
+            next decision on the page. */}
+        {pending && (
+          <section className="lb-card lb-pending">
+            <p className="lb-label">{t('lobby.pendingHead')}</p>
+            <p className="lb-pending-body">
+              {pending.stakeSun > 0
+                ? t('lobby.pendingStaked', { amount: trx(pending.stakeSun) })
+                : t('lobby.pendingFree')}
+            </p>
+            <div className="lb-pending-row">
+              <button className="lb-btn" onClick={onOpenPending}>{t('lobby.pendingOpen')}</button>
+              <button className="lb-linkish" onClick={onCancelPending}>{t('lobby.pendingCancel')}</button>
+            </div>
+            <p className="lb-note">{t('lobby.pendingNote')}</p>
+          </section>
+        )}
 
         {/* ── the one decision: what are we playing for ── */}
         <section className="lb-card lb-play">

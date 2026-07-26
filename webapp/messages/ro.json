@@ -1675,7 +1675,13 @@
       "seedNote": "Se amestecă în fiecare aruncare din această partidă. Las-o goală și se folosește una aleatoare — ideea e doar că acei octeți nu îi alegem noi.",
       "chooseSeed": "Vreau să-mi aleg sămânța",
       "waitNote": "Dacă nu așteaptă nimeni, provocarea ta rămâne deschisă până o acceptă cineva.",
-      "waitNoteStake": "Dacă nu așteaptă nimeni, provocarea ta rămâne deschisă până o acceptă cineva la aceeași miză."
+      "waitNoteStake": "Dacă nu așteaptă nimeni, provocarea ta rămâne deschisă până o acceptă cineva la aceeași miză.",
+      "pendingHead": "Ai o provocare în așteptare",
+      "pendingFree": "O partidă gratuită, încă așteaptă pe cineva.",
+      "pendingStaked": "Pentru {amount} TRX, încă așteaptă pe cineva.",
+      "pendingOpen": "Înapoi la ea",
+      "pendingCancel": "Retrage-o",
+      "pendingNote": "Începerea unei partide noi o retrage automat."
     },
     "stats": {
       "heading": "Bilanțul tău",

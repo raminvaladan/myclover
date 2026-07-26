@@ -1675,7 +1675,13 @@
       "seedNote": "Bu maçtaki her atışa karışır. Boş bırakırsan rastgele biri kullanılır — asıl mesele, bu baytları bizim seçmiyor olmamız.",
       "chooseSeed": "Kendi zar tohumumu seçeyim",
       "waitNote": "Bekleyen yoksa, meydan okuman biri kabul edene kadar açık kalır.",
-      "waitNoteStake": "Bekleyen yoksa, meydan okuman biri aynı bahisle kabul edene kadar açık kalır."
+      "waitNoteStake": "Bekleyen yoksa, meydan okuman biri aynı bahisle kabul edene kadar açık kalır.",
+      "pendingHead": "Bekleyen bir davetin var",
+      "pendingFree": "Ücretsiz bir oyun, hâlâ birini bekliyor.",
+      "pendingStaked": "{amount} TRX için, hâlâ birini bekliyor.",
+      "pendingOpen": "Ona geri dön",
+      "pendingCancel": "Geri çek",
+      "pendingNote": "Yeni bir oyun başlatmak bunu otomatik geri çeker."
     },
     "stats": {
       "heading": "Karnen",

@@ -1675,7 +1675,13 @@
       "seedNote": "Fließt in jeden Wurf dieser Partie ein. Lass es leer und es wird ein zufälliger verwendet — es geht nur darum, dass diese Bytes nicht von uns gewählt werden.",
       "chooseSeed": "Eigenen Würfel-Seed wählen",
       "waitNote": "Wartet niemand, bleibt deine Herausforderung offen, bis jemand sie annimmt.",
-      "waitNoteStake": "Wartet niemand, bleibt deine Herausforderung offen, bis jemand sie zum selben Einsatz annimmt."
+      "waitNoteStake": "Wartet niemand, bleibt deine Herausforderung offen, bis jemand sie zum selben Einsatz annimmt.",
+      "pendingHead": "Du hast eine wartende Herausforderung",
+      "pendingFree": "Ein freies Spiel, das noch auf jemanden wartet.",
+      "pendingStaked": "Um {amount} TRX, wartet noch auf jemanden.",
+      "pendingOpen": "Zurück dazu",
+      "pendingCancel": "Zurückziehen",
+      "pendingNote": "Ein neues Spiel zieht dieses automatisch zurück."
     },
     "stats": {
       "heading": "Deine Bilanz",

@@ -1675,7 +1675,13 @@
       "seedNote": "Viene mescolato in ogni lancio di questa partita. Lascialo vuoto e ne verrà usato uno casuale — il punto è solo che quei byte non li scegliamo noi.",
       "chooseSeed": "Scegli il mio seme dei dadi",
       "waitNote": "Se non aspetta nessuno, la tua sfida resta aperta finché qualcuno non la accetta.",
-      "waitNoteStake": "Se non aspetta nessuno, la tua sfida resta aperta finché qualcuno non la accetta alla stessa posta."
+      "waitNoteStake": "Se non aspetta nessuno, la tua sfida resta aperta finché qualcuno non la accetta alla stessa posta.",
+      "pendingHead": "Hai una sfida in attesa",
+      "pendingFree": "Una partita gratuita, ancora in attesa.",
+      "pendingStaked": "Per {amount} TRX, ancora in attesa.",
+      "pendingOpen": "Torna a essa",
+      "pendingCancel": "Ritirala",
+      "pendingNote": "Iniziare una nuova partita ritira questa automaticamente."
     },
     "stats": {
       "heading": "Il tuo resoconto",

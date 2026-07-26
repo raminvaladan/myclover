@@ -1675,7 +1675,13 @@
       "seedNote": "Mixed into every roll of this match. Leave it blank and a random one is used — the point is only that these bytes are not ours to choose.",
       "chooseSeed": "Choose my own dice seed",
       "waitNote": "If nobody is waiting, your challenge stays open until someone takes it.",
-      "waitNoteStake": "If nobody is waiting, your challenge stays open until someone takes it at the same stake."
+      "waitNoteStake": "If nobody is waiting, your challenge stays open until someone takes it at the same stake.",
+      "pendingHead": "You have a challenge waiting",
+      "pendingFree": "A free game, still waiting for someone to take it.",
+      "pendingStaked": "For {amount} TRX, still waiting for someone to take it.",
+      "pendingOpen": "Go back to it",
+      "pendingCancel": "Withdraw it",
+      "pendingNote": "Starting a new game withdraws this one automatically."
     },
     "stats": {
       "heading": "Your record",

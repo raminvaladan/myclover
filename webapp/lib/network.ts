@@ -54,6 +54,7 @@ export const NETWORKS: Record<NetworkCode, NetworkConfig> = {
 
 export const DEFAULT_NETWORK: NetworkCode = 'nile'
 
+
 /** Normalize any stored value ('nile'/'mainnet' or 'tron_nile'/'tron_mainnet') to a code. */
 export function toNetworkCode(v: unknown): NetworkCode {
   return v === 'mainnet' || v === 'tron_mainnet' ? 'mainnet' : 'nile'

@@ -1675,7 +1675,13 @@
       "seedNote": "Mêlée à chaque lancer de cette partie. Laissez vide et une graine aléatoire sera utilisée — l'important est seulement que ces octets ne soient pas choisis par nous.",
       "chooseSeed": "Choisir ma propre graine",
       "waitNote": "Si personne n'attend, votre défi reste ouvert jusqu'à ce que quelqu'un le relève.",
-      "waitNoteStake": "Si personne n'attend, votre défi reste ouvert jusqu'à ce que quelqu'un le relève à la même mise."
+      "waitNoteStake": "Si personne n'attend, votre défi reste ouvert jusqu'à ce que quelqu'un le relève à la même mise.",
+      "pendingHead": "Vous avez un défi en attente",
+      "pendingFree": "Une partie gratuite, toujours en attente.",
+      "pendingStaked": "Pour {amount} TRX, toujours en attente.",
+      "pendingOpen": "Y retourner",
+      "pendingCancel": "Le retirer",
+      "pendingNote": "Lancer une nouvelle partie retire celle-ci automatiquement."
     },
     "stats": {
       "heading": "Votre bilan",

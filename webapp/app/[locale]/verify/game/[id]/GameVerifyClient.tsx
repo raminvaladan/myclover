@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react'
 import BackgammonBoard from '@/components/games/backgammon/BackgammonBoard'
 import { parseBoard, type Side } from '@/lib/games/backgammon-board'
+import { explorerBlockUrl, toNetworkCode } from '@/lib/network'
 import { verifyMatch, type Check, type VerifyPayload, type VerifyReport } from '@/lib/games/backgammon-verify'
 import './verify-game.css'
 
@@ -136,6 +137,15 @@ export default function GameVerifyClient({ id }: { id: string }) {
         <Field
           label={f.beaconBlockHash ? `TRON block ${f.beaconBlockNumber} (${f.beaconNetwork ?? 'tron'})` : 'Chain anchor'}
           value={f.beaconBlockHash ?? 'none — this match ran unanchored'}
+          // The one field on this page whose value lives somewhere else. Everything above is arithmetic
+          // the reader can redo right here; the block hash is a claim about the WORLD, and the only way
+          // to check a claim about the world is to go and look at it. Printing it as text and leaving
+          // the reader to paste it into a search box is the difference between a proof and an assertion,
+          // because nobody does that. Same helper the lottery's beacon link already uses.
+          href={f.beaconBlockHash && f.beaconBlockNumber
+            ? explorerBlockUrl(f.beaconBlockNumber, toNetworkCode(f.beaconNetwork))
+            : null}
+          hrefLabel="view on TronScan"
         />
         <p className="vg-muted vg-tight">
           Roll <em>i</em> is <code>HMAC-SHA256(serverSeed, &quot;bgm-roll|v{f.version}|matchId|blockHash|seedA|seedB|i|counter&quot;)</code>,
@@ -202,13 +212,26 @@ function CheckRow({ check }: { check: Check }) {
   )
 }
 
-function Field({ label, value }: { label: string; value: string | null }) {
+function Field({
+  label, value, href = null, hrefLabel = '',
+}: {
+  label: string
+  value: string | null
+  /** An external page where this value can be checked against the world. */
+  href?: string | null
+  hrefLabel?: string
+}) {
   const [copied, setCopied] = useState(false)
   if (!value) return null
   return (
     <div className="vg-field">
       <div className="vg-field-head">
         <span className="vg-field-label">{label}</span>
+        {href && (
+          <a className="vg-field-link" href={href} target="_blank" rel="noopener noreferrer">
+            {hrefLabel} ↗
+          </a>
+        )}
         <button
           className="vg-copy"
           onClick={() => navigator.clipboard?.writeText(value).then(

@@ -1675,7 +1675,13 @@
       "seedNote": "É misturada em cada lançamento desta partida. Deixe em branco e será usada uma aleatória — o essencial é apenas que esses bytes não sejam escolhidos por nós.",
       "chooseSeed": "Escolher a minha própria semente",
       "waitNote": "Se não houver ninguém à espera, o seu desafio fica aberto até alguém o aceitar.",
-      "waitNoteStake": "Se não houver ninguém à espera, o seu desafio fica aberto até alguém o aceitar pela mesma aposta."
+      "waitNoteStake": "Se não houver ninguém à espera, o seu desafio fica aberto até alguém o aceitar pela mesma aposta.",
+      "pendingHead": "Tem um desafio a aguardar",
+      "pendingFree": "Um jogo grátis, ainda à espera de alguém.",
+      "pendingStaked": "Por {amount} TRX, ainda à espera de alguém.",
+      "pendingOpen": "Voltar para ele",
+      "pendingCancel": "Retirar",
+      "pendingNote": "Começar um novo jogo retira este automaticamente."
     },
     "stats": {
       "heading": "O seu registo",

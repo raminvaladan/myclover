@@ -1239,6 +1239,31 @@ body:has(.lb-app) .db-main { background: #0A1811; }
   color: #E0705A;
 }
 
+/* ── a challenge this player is still holding ──────────────────────────────────
+   Gold-edged, because it is the one thing on the lobby that is already true — everything else here is
+   a choice they have not made yet. */
+
+.lb-pending {
+  border-color: var(--l-gold);
+  background: rgba(232, 197, 120, 0.08);
+}
+
+.lb-pending .lb-label { color: var(--l-gold); }
+
+.lb-pending-body {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lb-pending-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
 /* ── the stakes ── */
 
 .lb-stakes {
