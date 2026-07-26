@@ -159,7 +159,10 @@
     "ticketPurchase": "购买彩票",
     "withdrawal": "提现",
     "platformFee": "平台手续费",
-    "networkFee": "网络手续费"
+    "networkFee": "网络手续费",
+    "gameStake": "对局赌注",
+    "gamePayout": "对局奖金",
+    "gameRefund": "对局退款"
   },
   "login": {
     "title": "欢迎<em>回来</em>",
@@ -1651,7 +1654,7 @@
       "playFor": "对局赌注",
       "freeOption": "免费",
       "free": "免费",
-      "terms": "双方各下 {stake} TRX。扣除 {rake}% 抽成后，胜方拿走 {payout} TRX。你的赌注只是被锁定，并没有被转走——在对局结束前它一直在你自己的钱包里。",
+      "terms": "双方各押 {stake} TRX。赢家最终得到 {payout} TRX — 底池中扣除 {rake}% 抽成和 {fee} TRX 网络手续费。你的赌注只是被冻结，不会转出。",
       "findGame": "寻找对局",
       "playForStake": "下注 {amount} TRX 对局",
       "looking": "正在寻找对手…",
@@ -1774,7 +1777,8 @@
         "settledLost": "已结算。你的赌注正在转出；链上确认后它才会离开你的钱包。",
         "paidWon": "已支付。奖金已在你的钱包里。",
         "paidLost": "已结算。你的赌注已经转出。"
-      }
+      },
+      "networkFee": "网络手续费"
     },
     "fair": {
       "head": "可证明公平",

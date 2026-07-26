@@ -161,16 +161,41 @@ export const rakePercent = (game: Pick<GameSummary, 'rake_bps'>): number => game
  * Everything is integer sun. `Math.floor` is not a rounding preference: it is what Postgres's integer
  * division does, and the remainder staying with the player is the deliberate direction.
  */
+/**
+ * The network fee the settlement transfer costs, withheld from what is sent.
+ *
+ * 🩸 **This was missing from the terms and the money noticed.** A 10 TRX match at 5% was advertised as
+ * "the winner takes 19 TRX"; the winner ended with 18.5, because the payout leg sends
+ * `stake − rake − feeReserve` and the chain charges the sender. Ramin caught the half-TRX and was
+ * right to: a platform that states a rake to two decimal places and then quietly keeps another 0.5 is
+ * not being precise, it is being selective.
+ *
+ * The deduction itself is correct and matches the lottery, whose payouts are net of the same reserve —
+ * somebody has to pay the chain. What was wrong is that only one of the two subtractions was named.
+ * So it is named.
+ *
+ * ⚠️ Mirrors `ChainGas.For("tron_*").NativeFeeReserveSmallest` server-side. It is a DISPLAY constant:
+ * the server's value is the one that moves coin, and this only has to agree with it.
+ */
+export const NETWORK_FEE_SUN = 500_000
+
 export function stakeTerms(stakeSun: number, rakeBps: number) {
   const potSun = stakeSun * 2
   const rakeSun = Math.floor((potSun * rakeBps) / 10_000)
+  /** What actually moves on-chain — the winner's own stake never left their wallet. */
+  const transferSun = Math.max(0, stakeSun - rakeSun - NETWORK_FEE_SUN)
   return {
     potSun,
     rakeSun,
-    /** What the winner ends up with in total. */
+    networkFeeSun: NETWORK_FEE_SUN,
+    /**
+     * Gross — pot minus rake. Deliberately the SAME meaning as the server's `payout_sun` and the
+     * ledger's `payout` row: three places calling one name two different things is how a money bug
+     * gets written. The network fee is subtracted on the line below it, in the open.
+     */
     payoutSun: potSun - rakeSun,
-    /** What actually moves on-chain — the winner's own stake never left their wallet. */
-    transferSun: stakeSun - rakeSun,
+    /** What the winner is actually left holding once the chain has taken its cut. */
+    netSun: stakeSun + transferSun,
   }
 }
 

@@ -24,12 +24,20 @@ export const TX_META: Record<string, TxMeta> = {
   withdrawal:      { icon: '↑',  positive: false },
   platform_fee:    { icon: '🏛️', positive: false },
   network_fee:     { icon: '⚡', positive: false, neutral: true },
+  // 🩸 Absent until now, and the fallback is `{ icon: '↔', positive: false }` — so a winner's payout
+  // was drawn as money LEAVING, with a raw `game_payout` where its label should be. The coin had
+  // arrived on chain; the row said the opposite. A ledger that renders an unknown type as a loss is
+  // worse than one that renders it as nothing.
+  game_stake:      { icon: '🎲', positive: false },
+  game_payout:     { icon: '🎉', positive: true },
+  game_refund:     { icon: '↩️', positive: true },
 }
 
 // i18n key (namespace `tx`) for each type's label.
 export const TX_KEY: Record<string, string> = {
   deposit: 'deposit', prize: 'prize', creator_fee: 'creatorFee', refund: 'refund',
   ticket_purchase: 'ticketPurchase', withdrawal: 'withdrawal', platform_fee: 'platformFee', network_fee: 'networkFee',
+  game_stake: 'gameStake', game_payout: 'gamePayout', game_refund: 'gameRefund',
 }
 
 // A themed Lottie per type (reuses the notification / receipt animation set). Every canonical
@@ -43,6 +51,9 @@ export const TX_LOTTIE: Record<string, string> = {
   refund:          '/lottie/refund.json',
   platform_fee:    '/lottie/bank.json',
   network_fee:     '/lottie/energizing.json',
+  game_stake:      '/lottie/ticket.json',
+  game_payout:     '/lottie/gift_premium.json',
+  game_refund:     '/lottie/refund.json',
 }
 
 // Canonical display order — drives the type-filter chips so the filter bar reads the

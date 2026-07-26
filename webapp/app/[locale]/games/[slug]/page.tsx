@@ -294,9 +294,10 @@ export default async function GameLandingPage({ params }: Params) {
               <p>
                 At the minimum stake of <strong>{trx(game.min_stake_sun)}</strong> each, the pot is{' '}
                 <strong>{trx(terms.potSun)}</strong>. The house takes {rakePercent(game)}% —{' '}
-                <strong>{trx(terms.rakeSun)}</strong> — and the winner ends up with{' '}
-                <strong>{trx(terms.payoutSun)}</strong>, of which {trx(terms.transferSun)} actually moves
-                on-chain from the loser. Stakes run {stakeRangeLabel(game)}.
+                <strong>{trx(terms.rakeSun)}</strong> — and the chain takes{' '}
+                <strong>{trx(terms.networkFeeSun)}</strong> to move the coin, so the winner is left
+                holding <strong>{trx(terms.netSun)}</strong>. Their own stake never leaves their wallet;
+                what actually travels is the loser&rsquo;s. Stakes run {stakeRangeLabel(game)}.
               </p>
             </div>
           </section>

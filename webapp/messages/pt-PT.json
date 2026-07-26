@@ -159,7 +159,10 @@
     "ticketPurchase": "Compra de bilhete",
     "withdrawal": "Levantamento",
     "platformFee": "Taxa da plataforma",
-    "networkFee": "Taxa de rede"
+    "networkFee": "Taxa de rede",
+    "gameStake": "Aposta do jogo",
+    "gamePayout": "Ganhos do jogo",
+    "gameRefund": "Reembolso do jogo"
   },
   "login": {
     "title": "<em>Bem-vindo</em> de volta",
@@ -1651,7 +1654,7 @@
       "playFor": "Jogar por",
       "freeOption": "Grátis",
       "free": "Grátis",
-      "terms": "Ambos os jogadores põem {stake} TRX. O vencedor leva {payout} TRX após uma comissão de {rake} %. A sua aposta fica retida, não movida — permanece na sua própria carteira até a partida terminar.",
+      "terms": "Ambos apostam {stake} TRX. O vencedor fica com {payout} TRX — do pote saem {rake}% de comissão e {fee} TRX de taxa de rede. A sua aposta fica retida, não movida.",
       "findGame": "Encontrar partida",
       "playForStake": "Jogar por {amount} TRX",
       "looking": "À procura de adversário…",
@@ -1774,7 +1777,8 @@
         "settledLost": "Liquidada. A sua aposta está a ser transferida; sai da sua carteira assim que a cadeia confirmar.",
         "paidWon": "Pago. Os ganhos estão na sua carteira.",
         "paidLost": "Liquidada. A sua aposta foi transferida."
-      }
+      },
+      "networkFee": "Taxa de rede"
     },
     "fair": {
       "head": "Comprovadamente justo",

@@ -159,7 +159,10 @@
     "ticketPurchase": "Achat de ticket",
     "withdrawal": "Retrait",
     "platformFee": "Frais de plateforme",
-    "networkFee": "Frais de réseau"
+    "networkFee": "Frais de réseau",
+    "gameStake": "Mise de jeu",
+    "gamePayout": "Gains de jeu",
+    "gameRefund": "Remboursement de jeu"
   },
   "login": {
     "title": "<em>Bon</em> retour",
@@ -1651,7 +1654,7 @@
       "playFor": "Jouer pour",
       "freeOption": "Gratuit",
       "free": "Gratuit",
-      "terms": "Chaque joueur mise {stake} TRX. Le gagnant remporte {payout} TRX après une commission de {rake} %. Votre mise est réservée, pas déplacée — elle reste dans votre propre portefeuille jusqu'à la fin de la partie.",
+      "terms": "Les deux misent {stake} TRX. Il reste {payout} TRX au gagnant — {rake}% de commission et {fee} TRX de frais de réseau sortent du pot. Votre mise est bloquée, pas déplacée : elle reste dans votre portefeuille.",
       "findGame": "Trouver une partie",
       "playForStake": "Jouer pour {amount} TRX",
       "looking": "Recherche d'un adversaire…",
@@ -1774,7 +1777,8 @@
         "settledLost": "Réglé. Votre mise est en cours de transfert ; elle quitte votre portefeuille dès confirmation par la chaîne.",
         "paidWon": "Payé. Les gains sont dans votre portefeuille.",
         "paidLost": "Réglé. Votre mise a été transférée."
-      }
+      },
+      "networkFee": "Frais de réseau"
     },
     "fair": {
       "head": "Vérifiablement équitable",

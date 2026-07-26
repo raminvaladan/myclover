@@ -159,7 +159,10 @@
     "ticketPurchase": "티켓 구매",
     "withdrawal": "출금",
     "platformFee": "플랫폼 수수료",
-    "networkFee": "네트워크 수수료"
+    "networkFee": "네트워크 수수료",
+    "gameStake": "게임 베팅",
+    "gamePayout": "게임 상금",
+    "gameRefund": "게임 환불"
   },
   "login": {
     "title": "<em>다시 오신 것을</em> 환영합니다",
@@ -1651,7 +1654,7 @@
       "playFor": "판돈",
       "freeOption": "무료",
       "free": "무료",
-      "terms": "두 사람 모두 {stake} TRX를 겁니다. 수수료 {rake}%를 뺀 {payout} TRX를 승자가 가져갑니다. 판돈은 옮겨지지 않고 잡아두기만 하며, 대국이 끝날 때까지 본인 지갑에 남아 있습니다.",
+      "terms": "두 사람이 각각 {stake} TRX를 겁니다. 승자에게는 {payout} TRX가 남습니다 — 팟에서 {rake}% 수수료와 {fee} TRX 네트워크 수수료가 빠집니다. 당신의 베팅액은 이동하지 않고 보류됩니다.",
       "findGame": "게임 찾기",
       "playForStake": "{amount} TRX로 대국",
       "looking": "상대를 찾는 중…",
@@ -1774,7 +1777,8 @@
         "settledLost": "정산되었습니다. 판돈이 전송 중이며, 체인이 확인하면 지갑에서 빠져나갑니다.",
         "paidWon": "지급되었습니다. 상금이 지갑에 들어왔습니다.",
         "paidLost": "정산되었습니다. 판돈이 전송되었습니다."
-      }
+      },
+      "networkFee": "네트워크 수수료"
     },
     "fair": {
       "head": "증명 가능하게 공정",

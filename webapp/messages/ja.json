@@ -159,7 +159,10 @@
     "ticketPurchase": "チケット購入",
     "withdrawal": "出金",
     "platformFee": "プラットフォーム手数料",
-    "networkFee": "ネットワーク手数料"
+    "networkFee": "ネットワーク手数料",
+    "gameStake": "ゲームの賭け金",
+    "gamePayout": "ゲームの賞金",
+    "gameRefund": "ゲームの返金"
   },
   "login": {
     "title": "おかえり<em>なさい</em>",
@@ -1651,7 +1654,7 @@
       "playFor": "賭け金",
       "freeOption": "無料",
       "free": "無料",
-      "terms": "両者が {stake} TRX を出します。手数料 {rake}% を差し引き、勝者が {payout} TRX を受け取ります。あなたの賭け金は移動せず確保されるだけで、対局が終わるまであなた自身のウォレットに残ります。",
+      "terms": "両者が {stake} TRX を出します。勝者に残るのは {payout} TRX — ポットから {rake}% の手数料と {fee} TRX のネットワーク手数料が引かれます。あなたの賭け金は保留されるだけで、動きません。",
       "findGame": "対局を探す",
       "playForStake": "{amount} TRX で対局",
       "looking": "対戦相手を探しています…",
@@ -1774,7 +1777,8 @@
         "settledLost": "精算済みです。賭け金は送金中で、チェーンが承認した時点でウォレットから出ます。",
         "paidWon": "支払い済みです。勝ち分はあなたのウォレットにあります。",
         "paidLost": "精算済みです。あなたの賭け金は送金されました。"
-      }
+      },
+      "networkFee": "ネットワーク手数料"
     },
     "fair": {
       "head": "証明可能に公正",

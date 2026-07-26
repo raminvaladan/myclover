@@ -69,7 +69,7 @@ import {
   type MatchSnapshot,
   type PlayerStats,
 } from '@/lib/games/game-connection'
-import { stakeLadder, stakeTerms } from '@/lib/games/registry'
+import { NETWORK_FEE_SUN, stakeLadder, stakeTerms } from '@/lib/games/registry'
 import './play.css'
 
 const SLUG = 'backgammon'
@@ -773,7 +773,11 @@ function summarise(
     // own stake, which never left their wallet. What changed hands is the number a player wants.
     rows.push({
       label: t('result.net'),
-      value: `${won ? '+' : '−'}${trx(won ? s.payoutSun - s.stakeSun : s.stakeSun)} TRX`,
+      // 🩸 The winner's net used to read `payoutSun − stakeSun`, which is the GROSS they were owed —
+      // 0.5 TRX more than the chain actually delivers, because the settlement transfer is sent net of
+      // the network fee. Showing a player a number their wallet will not match is the one thing a
+      // result card must never do.
+      value: `${won ? '+' : '−'}${trx(won ? s.payoutSun - s.stakeSun - NETWORK_FEE_SUN : s.stakeSun)} TRX`,
       strong: true,
     })
     rows.push({
@@ -1020,7 +1024,8 @@ function Pot({ snapshot, viewer }: { snapshot: MatchSnapshot; viewer: Side }) {
           <dt>{t('pot.rake', { percent: (s.rakeBps / 100).toFixed(2) })}</dt>
           <dd>−{trx(s.rakeSun)} TRX</dd>
         </div>
-        <div className="strong"><dt>{t('pot.winnerTakes')}</dt><dd>{trx(s.payoutSun)} TRX</dd></div>
+        <div><dt>{t('pot.networkFee')}</dt><dd>−{trx(NETWORK_FEE_SUN)} TRX</dd></div>
+        <div className="strong"><dt>{t('pot.winnerTakes')}</dt><dd>{trx(s.payoutSun - NETWORK_FEE_SUN)} TRX</dd></div>
       </dl>
       <p className="bgx-panel-line">{t(`pot.state.${state}`)}</p>
       {done && !voided && <p className="bgx-panel-note">{t('pot.loserOnly')}</p>}
@@ -1267,8 +1272,9 @@ function Lobby({
                 <p className="lb-terms">
                   {t('lobby.terms', {
                     stake: trx(effectiveSun),
-                    payout: trx(terms.payoutSun),
+                    payout: trx(terms.netSun),
                     rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
+                    fee: trx(terms.networkFeeSun),
                   })}
                 </p>
               )}

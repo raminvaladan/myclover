@@ -32,7 +32,8 @@ namespace Clover.Api.Services;
 /// match that cannot hold both stakes is CANCELLED rather than started, because a game that has begun
 /// with only one player's money at risk is not the game either of them agreed to.</para>
 /// </summary>
-public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowService escrow, ILogger<GameMatchService> log)
+public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowService escrow,
+    NotificationService notifications, ILogger<GameMatchService> log)
 {
     /// <summary>The only game with an engine today. Phase 7's admin panel and chess will generalise this.</summary>
     public const string BackgammonSlug = "backgammon";
@@ -169,6 +170,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         if (row!.Status == "matched" && row.ServerSeedCommit is null)
             row = await EnsureFairnessAsync(matchId, row.Network, ct) ?? row;
 
+        // Somebody took a challenge that was sitting open — tell whoever posted it. Only on a genuine
+        // JOIN: a resume is this player arriving at their own match and needs no announcement.
+        if (claimed is not null && row.PlayerA is { } opener && opener != uid)
+            await NotifyMatchStartedAsync(conn, opener, uid, slug, matchId, ct);
+
         return await SnapshotAsync(row, ct);
     }
 
@@ -274,6 +280,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         var row = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
+
+        // A challenge with a name on it is the one kind the other player cannot discover by looking —
+        // they are not in the lobby, that is the point of naming them.
+        if (invited is Guid named)
+            await NotifyChallengedAsync(conn, named, uid, slug, stakeSun, matchId, ct);
 
         log.LogInformation("Games: {User} opened a {Visibility} challenge {Match} ({Slug})",
             uid, visibility, matchId, slug);
@@ -401,6 +412,82 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// points. Scoped to <c>player_a</c> because an <c>open_challenge</c> never has a player B — that
     /// is what makes it open.</para>
     /// </summary>
+    /* ═══════════════════════════ telling people things happened ═══════════════════════════
+     *
+     * Both of these run AFTER the transaction has committed and both swallow their own failures — a
+     * notification is a courtesy, and a courtesy that can roll back a match or throw out of a join is
+     * not one. `NotificationService.SendAsync` already swallows DB errors; the try here covers the
+     * name lookup, which is a second query and can fail on its own.
+     */
+
+    /// <summary>The display name to put in a message: username, falling back to something neutral.</summary>
+    private static async Task<string> NameOfAsync(NpgsqlConnection conn, Guid userId, CancellationToken ct)
+        => await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select coalesce(nullif(username,''), 'a player') from public.users where id = @userId",
+            new { userId }, cancellationToken: ct)) ?? "a player";
+
+    private async Task NotifyChallengedAsync(NpgsqlConnection conn, Guid invited, Guid challenger,
+        string slug, long stakeSun, Guid matchId, CancellationToken ct)
+    {
+        try
+        {
+            var who = await NameOfAsync(conn, challenger, ct);
+            await notifications.NotifyGameChallengeAsync(
+                invited.ToString(), who, GameLabel(slug), stakeSun, matchId.ToString(), ct);
+        }
+        catch (Exception) { /* a courtesy that breaks the thing it announces is not one */ }
+    }
+
+    private async Task NotifyMatchStartedAsync(NpgsqlConnection conn, Guid opener, Guid joiner,
+        string slug, Guid matchId, CancellationToken ct)
+    {
+        try
+        {
+            var who = await NameOfAsync(conn, joiner, ct);
+            await notifications.NotifyGameMatchStartedAsync(
+                opener.ToString(), who, GameLabel(slug), matchId.ToString(), ct);
+        }
+        catch (Exception) { /* same */ }
+    }
+
+    /// <summary>
+    /// Tell both seats the match is over — AFTER the commit, always.
+    ///
+    /// A notification written inside the settling transaction would survive a rollback as an
+    /// announcement of a match that never finished. It is cheap to get this wrong and expensive to
+    /// explain, so every caller here sits below its own <c>CommitAsync</c>.
+    /// </summary>
+    private async Task NotifyFinishedAsync(NpgsqlConnection conn, MatchRow? row, CancellationToken ct)
+    {
+        if (row is null || row.Status != "finished" || row.Winner is not { } winner) return;
+        // PlayerA is non-nullable — a match row cannot exist without its opener. PlayerB can be absent
+        // (a challenge nobody took), and a match with one seat has no result to announce.
+        if (row.PlayerB is not { } b) return;
+        var a = row.PlayerA;
+        var loser = winner == a ? b : a;
+
+        try
+        {
+            var game = GameLabel(await SlugOfAsync(conn, row.GameId, ct));
+            var winnerName = await NameOfAsync(conn, winner, ct);
+            var loserName = await NameOfAsync(conn, loser, ct);
+            await notifications.NotifyGameWonAsync(
+                winner.ToString(), loserName, game, row.StakeSun, row.Id.ToString(), ct);
+            await notifications.NotifyGameLostAsync(
+                loser.ToString(), winnerName, game, row.StakeSun, row.Id.ToString(), ct);
+        }
+        catch (Exception) { /* a courtesy must never break a settled match */ }
+    }
+
+    private static async Task<string> SlugOfAsync(NpgsqlConnection conn, Guid gameId, CancellationToken ct)
+        => await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select slug from public.games where id = @gameId",
+            new { gameId }, cancellationToken: ct)) ?? "";
+
+    /// <summary>A human name for a slug. Deliberately not a DB read — this is one word in a sentence.</summary>
+    private static string GameLabel(string slug) =>
+        slug.Length == 0 ? "the game" : char.ToUpperInvariant(slug[0]) + slug[1..];
+
     private static Task<int> WithdrawOpenChallengesAsync(
         NpgsqlConnection conn, NpgsqlTransaction tx, Guid gameId, Guid uid, Guid keepId, CancellationToken ct)
         => conn.ExecuteAsync(new CommandDefinition("""
@@ -1148,6 +1235,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         var after = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
         log.LogInformation("Games: match {Match} — {Loser} flagged", matchId, loser.Token());
+        await NotifyFinishedAsync(conn, after, ct);
         return await SnapshotAsync(after!, ct);
     }
 
@@ -1411,6 +1499,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
                 loser == Side.A ? row.PlayerB!.Value : row.PlayerA, "timeout", now, ct);
             var flagged = await LoadAsync(conn, tx, matchId, ct);
             await tx.CommitAsync(ct);
+            await NotifyFinishedAsync(conn, flagged, ct);
             return await SnapshotAsync(flagged!, ct);
         }
 
@@ -1449,6 +1538,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         var after = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
+        await NotifyFinishedAsync(conn, after, ct);
         return await SnapshotAsync(after!, ct);
     }
 

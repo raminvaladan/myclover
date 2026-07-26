@@ -159,7 +159,10 @@
     "ticketPurchase": "Bilet alımı",
     "withdrawal": "Para çekme",
     "platformFee": "Platform ücreti",
-    "networkFee": "Ağ ücreti"
+    "networkFee": "Ağ ücreti",
+    "gameStake": "Oyun bahsi",
+    "gamePayout": "Oyun kazancı",
+    "gameRefund": "Oyun iadesi"
   },
   "login": {
     "title": "Tekrar <em>hoş geldin</em>",
@@ -1651,7 +1654,7 @@
       "playFor": "Şunun için oyna",
       "freeOption": "Ücretsiz",
       "free": "Ücretsiz",
-      "terms": "İki oyuncu da {stake} TRX koyar. Kazanan, %{rake} komisyondan sonra {payout} TRX alır. Bahsin tutulur, taşınmaz — oyun bitene kadar kendi cüzdanında kalır.",
+      "terms": "İki oyuncu da {stake} TRX koyar. Kazanana {payout} TRX kalır — pottan %{rake} komisyon ve {fee} TRX ağ ücreti düşülür. Bahsin tutulur, taşınmaz.",
       "findGame": "Oyun bul",
       "playForStake": "{amount} TRX için oyna",
       "looking": "Rakip aranıyor…",
@@ -1774,7 +1777,8 @@
         "settledLost": "Hesaplaşıldı. Bahsin transfer ediliyor; zincir onaylayınca cüzdanından çıkar.",
         "paidWon": "Ödendi. Kazancın cüzdanında.",
         "paidLost": "Hesaplaşıldı. Bahsin transfer edildi."
-      }
+      },
+      "networkFee": "Ağ ücreti"
     },
     "fair": {
       "head": "Kanıtlanabilir adil",

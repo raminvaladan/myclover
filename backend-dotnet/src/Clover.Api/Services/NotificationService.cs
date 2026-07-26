@@ -48,6 +48,78 @@ public sealed class NotificationService(Db db)
     // 60-char preview used by the comment notifications (mirrors NestJS: >60 → slice(0,60)+'...').
     private static string Preview(string body) => body.Length > 60 ? body[..60] + "..." : body;
 
+    /* ═══════════════════════════ games ═══════════════════════════
+     *
+     * The section shipped with none of these. A player challenged by name, or whose open challenge was
+     * taken while they were on another page, or whose staked match settled on-chain, was told nothing —
+     * and every one of those is something that happened TO them while they were not looking, which is
+     * what a notification is for.
+     *
+     * `game_match_won` and `game_payout_paid` are deliberately two events rather than one. Booking a
+     * result and moving coin are different facts, and this codebase has already paid once for treating
+     * a broadcast as a settlement on the deposit path. The first says who won; only the second says the
+     * money is yours.
+     */
+
+    private static string TrxText(long sun) =>
+        (sun / 1_000_000m).ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>Somebody called this player out by name. They are, by definition, not looking at the lobby.</summary>
+    public Task NotifyGameChallengeAsync(string userId, string challengerName, string gameName,
+        long stakeSun, string matchId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "game_challenge_received",
+            Title: "🎲 You have been challenged",
+            Body: stakeSun > 0
+                ? $"@{challengerName} challenged you to {gameName} for {TrxText(stakeSun)} TRX."
+                : $"@{challengerName} challenged you to a free game of {gameName}.",
+            DataJson: JsonSerializer.Serialize(new { match_id = matchId, stake_sun = stakeSun })), ct);
+
+    /// <summary>Their challenge was taken. The clock starts whether or not they are on the page.</summary>
+    public Task NotifyGameMatchStartedAsync(string userId, string opponentName, string gameName,
+        string matchId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "game_match_started",
+            Title: "▶️ Your match has started",
+            Body: $"@{opponentName} took your {gameName} challenge — it is on now, and the clock is running.",
+            DataJson: JsonSerializer.Serialize(new { match_id = matchId })), ct);
+
+    /// <summary>The result, to the winner. For a staked match this is a claim, not a receipt.</summary>
+    public Task NotifyGameWonAsync(string userId, string opponentName, string gameName,
+        long stakeSun, string matchId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "game_match_won",
+            Title: "🏆 You won",
+            Body: stakeSun > 0
+                ? $"You beat @{opponentName} at {gameName}. Your winnings are being settled on-chain."
+                : $"You beat @{opponentName} at {gameName}.",
+            DataJson: JsonSerializer.Serialize(new { match_id = matchId, stake_sun = stakeSun })), ct);
+
+    /// <summary>The same event from the other seat. Said plainly — a stake left their wallet.</summary>
+    public Task NotifyGameLostAsync(string userId, string opponentName, string gameName,
+        long stakeSun, string matchId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "game_match_lost",
+            Title: "🎲 Match over",
+            Body: stakeSun > 0
+                ? $"@{opponentName} won your {gameName} match. Your {TrxText(stakeSun)} TRX stake has gone to settle it."
+                : $"@{opponentName} won your {gameName} match.",
+            DataJson: JsonSerializer.Serialize(new { match_id = matchId, stake_sun = stakeSun })), ct);
+
+    /// <summary>The chain confirmed. The ONLY message here that means the coin has actually arrived.</summary>
+    public Task NotifyGamePayoutPaidAsync(string userId, long amountSun, string txHash,
+        string matchId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "game_payout_paid",
+            Title: "💰 Winnings received",
+            Body: $"{TrxText(amountSun)} TRX has landed in your wallet — confirmed on-chain.",
+            DataJson: JsonSerializer.Serialize(new { match_id = matchId, amount_sun = amountSun, tx_hash = txHash })), ct);
+
     /// <summary>Port of NestJS <c>notifyCommentPosted</c> — creator gets "🗨️ New Comment".</summary>
     public Task NotifyCommentPostedAsync(string creatorId, string commenterUsername, string lotteryTitle,
         string lotteryId, string commentId, string commentBody, CancellationToken ct = default)

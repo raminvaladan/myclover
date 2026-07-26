@@ -159,7 +159,10 @@
     "ticketPurchase": "Achiziție bilet",
     "withdrawal": "Retragere",
     "platformFee": "Comision de platformă",
-    "networkFee": "Comision de rețea"
+    "networkFee": "Comision de rețea",
+    "gameStake": "Miză de joc",
+    "gamePayout": "Câștig din joc",
+    "gameRefund": "Rambursare joc"
   },
   "login": {
     "title": "Bine ați <em>revenit</em>",
@@ -1651,7 +1654,7 @@
       "playFor": "Joacă pentru",
       "freeOption": "Gratuit",
       "free": "Gratuit",
-      "terms": "Ambii jucători pun {stake} TRX. Câștigătorul ia {payout} TRX după un comision de {rake} %. Miza ta este reținută, nu mutată — rămâne în propriul tău portofel până la finalul partidei.",
+      "terms": "Ambii pun {stake} TRX. Câștigătorului îi rămân {payout} TRX — din pot se scad {rake}% comision și {fee} TRX taxă de rețea. Miza ta este reținută, nu mutată.",
       "findGame": "Găsește o partidă",
       "playForStake": "Joacă pentru {amount} TRX",
       "looking": "Se caută un adversar…",
@@ -1774,7 +1777,8 @@
         "settledLost": "Decontat. Miza ta se transferă; îți părăsește portofelul de îndată ce lanțul confirmă.",
         "paidWon": "Plătit. Câștigurile sunt în portofelul tău.",
         "paidLost": "Decontat. Miza ta a fost transferată."
-      }
+      },
+      "networkFee": "Taxă de rețea"
     },
     "fair": {
       "head": "Demonstrabil corect",

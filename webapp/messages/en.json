@@ -159,7 +159,10 @@
     "ticketPurchase": "Ticket Purchase",
     "withdrawal": "Withdrawal",
     "platformFee": "Platform Fee",
-    "networkFee": "Network Fee"
+    "networkFee": "Network Fee",
+    "gameStake": "Game stake",
+    "gamePayout": "Game winnings",
+    "gameRefund": "Game refund"
   },
   "login": {
     "title": "Welcome <em>back</em>",
@@ -1651,7 +1654,7 @@
       "playFor": "Play for",
       "freeOption": "Free",
       "free": "Free",
-      "terms": "Both players put up {stake} TRX. The winner takes {payout} TRX after a {rake}% rake. Your stake is held, not moved — it stays in your own wallet until the game ends.",
+      "terms": "Both players put up {stake} TRX. The winner is left with {payout} TRX — a {rake}% rake and a {fee} TRX network fee come out of the pot. Your stake is held, not moved: it stays in your own wallet until the game ends.",
       "findGame": "Find a game",
       "playForStake": "Play for {amount} TRX",
       "looking": "Looking for an opponent…",
@@ -1774,7 +1777,8 @@
         "settledLost": "Settled. Your stake is being transferred; it leaves your wallet once the chain confirms it.",
         "paidWon": "Paid. The winnings are in your wallet.",
         "paidLost": "Settled. Your stake has been transferred."
-      }
+      },
+      "networkFee": "Network fee"
     },
     "fair": {
       "head": "Provably fair",

@@ -38,6 +38,7 @@ public sealed class GameEscrowService(
     Db db,
     WalletServiceClient wallet,
     AlertsService alerts,
+    NotificationService notifications,
     ILogger<GameEscrowService> log)
 {
     /// <summary>The <c>platform_wallets</c> role that holds stakes in transit and accrues the rake.</summary>
@@ -611,6 +612,8 @@ public sealed class GameEscrowService(
         var rows = (await conn.QueryAsync<GameTx>(new CommandDefinition("""
             select t.id as Id, t.tx_hash as TxHash, t.type::text as TxType, t.network as Network,
                    t.amount as Amount, t.created_at as CreatedAt,
+                   -- the payout row's owner IS the winner; carried so the confirmation can tell them
+                   t.user_id as UserId,
                    m.id as MatchId
               from public.transactions t
               join public.game_matches m
@@ -692,6 +695,19 @@ public sealed class GameEscrowService(
 
         await dbTx.CommitAsync(ct);
         log.LogInformation("Games: match {Match} {Type} confirmed on-chain ({Hash})", tx.MatchId, tx.TxType, tx.TxHash);
+
+        // The one message that means the coin is actually theirs. Deliberately here — at the CONFIRMATION
+        // — and not where the result was booked: this codebase has already paid once for treating a
+        // broadcast as a settlement, and "you won" and "the money arrived" are two different facts.
+        if (tx.TxType != "game_stake" && tx.UserId is { } winner)
+        {
+            try
+            {
+                await notifications.NotifyGamePayoutPaidAsync(
+                    winner.ToString(), tx.Amount, tx.TxHash ?? "", tx.MatchId.ToString(), ct);
+            }
+            catch (Exception) { /* a courtesy must never break a settlement */ }
+        }
     }
 
     /// <summary>
@@ -799,6 +815,8 @@ public sealed class GameEscrowService(
         public long Amount { get; init; }
         public DateTime CreatedAt { get; init; }
         public Guid MatchId { get; init; }
+        /// <summary>Whose transaction this is. On a payout row that is the winner.</summary>
+        public Guid? UserId { get; init; }
     }
 }
 
