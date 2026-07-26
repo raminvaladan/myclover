@@ -310,9 +310,7 @@ dealing a board it could not settle. Free play is unaffected. What exists today:
   anything: what is playable is **lit** instead, with a soft same-hue glow exactly where the checker
   would land. Stacks never overlap, because the checker is sized to the point rather than the
   spacing squeezed to fit, and a column past five states its count instead of growing.
-  The dice are the one thing on the table that is not flat, so they are real CSS cubes in a layer
-  over the board — they tumble by interpolating to "the rotation that shows the rolled face, plus a
-  few whole turns", which is one source of truth for both the spin and where it stops. Whose turn it
+  The dice are thrown with a spin‑and‑settle in the board's own SVG. Whose turn it
   is shows as a dashed ring rotating around that player's avatar rather than anywhere on the board,
   which is where their eyes already are. Animations are bespoke rather than borrowed from a motion
   library, and the sound — checkers, dice, hits, and a thin tick under ten seconds — is synthesised
