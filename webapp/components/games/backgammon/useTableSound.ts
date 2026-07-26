@@ -248,9 +248,14 @@ function render(ctx: AudioContext, cue: TableCue): void {
       break
 
     case 'tick':
-      // Deliberately thin and quiet. It fires once a second under ten seconds; anything fuller becomes
-      // unbearable in exactly the moment the player most needs to concentrate.
-      tone(ctx, t, 880, 45, 0.035, 'square')
+      // 🩸 This was an 880Hz SQUARE wave, and Ramin heard it for what it was: the system beep. A
+      // square is the harshest timbre there is — all odd harmonics, no decay shape — and firing one
+      // once a second at a player who is already out of time is the opposite of helping them.
+      //
+      // A wood block instead: a very short filtered click with a low body under it, at a third of the
+      // volume. It reads as a clock, not as an error.
+      noiseBurst(ctx, t, 14, 0.055, 1400, 2.4)
+      tone(ctx, t, 320, 55, 0.022)
       break
   }
 }

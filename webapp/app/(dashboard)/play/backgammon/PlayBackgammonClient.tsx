@@ -396,9 +396,12 @@ export default function PlayBackgammonClient() {
   const lastTick = useRef(-1)
 
   useEffect(() => {
-    // Once a second, under ten, and only for the player who is actually on the clock. The cue is
-    // deliberately thin; anything fuller becomes unbearable in exactly the moment concentration matters.
-    if (tickAt < 0 || tickAt > 10 || tickAt === lastTick.current) { lastTick.current = tickAt; return }
+    // Once a second, under FIVE, and only for the player who is actually on the clock.
+    //
+    // 🩸 It was ten, which meant ten ticks in the closing seconds of every single turn — a metronome
+    // running for a fifth of the game. Five is the window where the sound is information rather than
+    // pressure: it says "now", not "soon".
+    if (tickAt < 0 || tickAt > 5 || tickAt === lastTick.current) { lastTick.current = tickAt; return }
     lastTick.current = tickAt
     if (tickAt > 0) sound.play('tick')
   }, [tickAt, sound])

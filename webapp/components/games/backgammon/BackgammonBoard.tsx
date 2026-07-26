@@ -155,7 +155,7 @@ function BackgammonBoardInner({
             onCue={onCue}
           />
         )}
-        <Dice dice={dice} mine={(turn ?? viewer) === viewer} onCue={onCue} />
+        <Dice dice={dice} roller={turn ?? viewer} viewer={viewer} onCue={onCue} />
         <Pips board={board} viewer={viewer} opponent={opponent} />
       </svg>
     </div>
@@ -698,10 +698,13 @@ const PIP_LAYOUT: Record<number, [number, number][]> = {
  * is still part of the roll, it is just spent.
  */
 function Dice({
-  dice, mine, onCue,
+  dice, roller, viewer, onCue,
 }: {
   dice: { values: [number, number]; spent?: number[] } | null
-  mine: boolean
+  /** Which SEAT rolled. Decides the dice's colour — they wear that player's checkers. */
+  roller: Side
+  /** Which seat we are drawing for. Decides which HALF the dice land in. */
+  viewer: Side
   onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
 }) {
   // A counter of THROWS, not of values: a repeated double-six is a new throw and has to move, and
@@ -711,7 +714,7 @@ function Dice({
   const cue = useRef(onCue)
   useEffect(() => { cue.current = onCue })
 
-  const key = dice ? `${dice.values[0]}-${dice.values[1]}-${mine ? 'm' : 't'}` : null
+  const key = dice ? `${dice.values[0]}-${dice.values[1]}-${roller}` : null
 
   useEffect(() => {
     if (key === null || key === last.current) return
@@ -723,6 +726,19 @@ function Dice({
   }, [key])
 
   if (!dice) return null
+
+  /**
+   * 🩸 **Colour follows the ROLLER's seat; position follows the VIEWER's.** They are two different
+   * questions and I collapsed them into one boolean, which produced a bug that looked like the dice
+   * were broken: a player whose checkers are dark rolled and got IVORY dice, because the code was
+   * asking "is this my roll?" instead of "whose checkers are these?". On the other screen the same
+   * roll came out dark, so the two players disagreed about what colour the dice were.
+   *
+   * A die wears its owner's checkers. That is what makes whose roll it is readable without a caption,
+   * and it has to mean the same thing on both screens.
+   */
+  const light = roller === 'a'
+  const mine = roller === viewer
 
   const size = 62
   const gap = 18
@@ -753,7 +769,7 @@ function Dice({
           >
             <rect
               x={x} y={y} width={size} height={size} rx={13}
-              fill={mine ? 'url(#bgm-checker-a)' : 'url(#bgm-checker-b)'}
+              fill={light ? 'url(#bgm-checker-a)' : 'url(#bgm-checker-b)'}
             />
             {(PIP_LAYOUT[value] ?? []).map(([px, py], k) => (
               <circle
@@ -761,7 +777,7 @@ function Dice({
                 cx={x + px * size}
                 cy={y + py * size}
                 r={size * 0.082}
-                fill={mine ? 'var(--bgm-checker-a-ink, #1A1814)' : 'var(--bgm-checker-b-ink, #F6F4ED)'}
+                fill={light ? 'var(--bgm-checker-a-ink, #1A1814)' : 'var(--bgm-checker-b-ink, #F6F4ED)'}
               />
             ))}
           </g>
