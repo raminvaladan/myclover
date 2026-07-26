@@ -90,18 +90,6 @@
   transform: translate(-50%, -50%) rotate(90deg);
 }
 
-/* The dice layer is laid out in BOARD coordinates, so when the board turns the layer has to become
-   the same box the SVG became — not merely rotate in place. Given the identical width/height/rotate
-   as the rule above, a percentage inside the layer means exactly what it means inside the SVG. */
-.bgm-rotated .bgm-dice-layer {
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  width: calc(100% * 1120 / 800);
-  height: calc(100% * 800 / 1120);
-  transform: translate(-50%, -50%) rotate(90deg);
-}
-
 /* ── points ───────────────────────────────────────────────────────────────── */
 
 .bgm-point-hit {
@@ -167,7 +155,20 @@
 
 /* ── checkers ─────────────────────────────────────────────────────────────── */
 
+/**
+ * 🩸 **`pointer-events: none` is what makes the board playable, and its absence is why it was not.**
+ *
+ * SVG has no z-index: paint order IS hit-test order, and the checkers are painted after the points so
+ * that they sit on top of them. That also meant they RECEIVED the tap — and a checker has no click
+ * handler, so tapping one did exactly nothing. The board's own hint says "tap one of your checkers to
+ * pick it up", and that was the one gesture that did not work; you had to find the bare tip of the
+ * triangle below the stack. It reads as a frozen page, which is what it was reported as.
+ *
+ * The checkers are decoration over a hit area, so they say so and the tap falls through to the point
+ * underneath. `cursor` still belongs here — the pointer must still look grabbable over a checker.
+ */
 .bgm-checker {
+  pointer-events: none;
   cursor: pointer;
   transform-box: fill-box;
   transform-origin: center;
@@ -194,110 +195,39 @@
   animation: bgm-breathe 2600ms cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 
-/* ── the dice, in three dimensions ────────────────────────────────────────────
+/* ── the dice ─────────────────────────────────────────────────────────────────
  *
- * HTML rather than SVG, and that is the whole reason they exist as a separate layer: a die that
- * tumbles is a rigid body turning about two axes, which `transform-style: preserve-3d` expresses in
- * six declarations and SVG cannot express at all without re-projecting every face by hand.
- *
- * The tumble itself is a TRANSITION, not a keyframe animation. The cube's transform is always
- * "whatever rotation shows the rolled face, plus a few whole turns", and the accumulated turns grow
- * with every roll — so the browser interpolates through the spin and lands exactly on the face, with
- * no chance of the animation's end and the resting position disagreeing. A keyframed spin followed by
- * a snap is how dice end up visibly correcting themselves.
+ * Flat, in the SVG, thrown with a spin-and-settle rather than a rotation in depth. The element is
+ * re-keyed on every throw so the animation restarts — a CSS animation on an element that never left
+ * the document plays exactly once, which would make the second roll of a match silent.
  */
 
-.bgm-dice-layer {
-  position: absolute;
-  inset: 0;
+.bgm-dice {
+  /* They sit in the clear band, but they sit ON the board — a die must never eat a tap meant for the
+     point underneath it. */
   pointer-events: none;
-  display: block;
-  /* The layer is the query container, so a die's SIZE and its faces' Z offset are both expressed in
-     the same unit — one percentage of the board's width. That is what keeps a die a cube at every
-     scale: derive the two numbers from one source and they cannot fall out of step. */
-  container-type: inline-size;
 }
 
-.bgd {
-  position: absolute;
-  width: 6.1cqw;
-  aspect-ratio: 1;
-  transform: translateY(-50%);
-  perspective: 620px;
+.bgm-die {
+  animation: bgm-throw 620ms cubic-bezier(0.16, 0.9, 0.3, 1) both;
+  filter: drop-shadow(0 3px 5px rgba(4, 18, 11, 0.55));
 }
 
-.bgd-tilt {
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  /* A fixed three-quarter tilt of the whole scene. The cube's own rotation then only has to bring the
-     rolled face forward, and the tilt is what makes the top and right faces catch light — without it
-     a "3D" die is a square with dots on it. */
-  transform: rotateX(-17deg) rotateY(19deg);
+/* The second die lands a beat after the first. Two dice that land together read as one object. */
+.bgm-die.b {
+  animation-delay: 90ms;
 }
 
-.bgd-cube {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 820ms cubic-bezier(0.16, 0.84, 0.3, 1);
-  /* ⚠️ NO `filter` here, ever. Per CSS Transforms 2 a filter is a "grouping property" and forces
-     `transform-style: flat` on the element it is set on — so a drop-shadow for depth is exactly the
-     declaration that would flatten the cube it is trying to make look solid. It is also a raster pass
-     on a subtree that is already re-composited for the whole 820ms of a tumble. The die reads as solid
-     from the tilt and the face shading; it does not need a shadow to. */
+@keyframes bgm-throw {
+  0%   { transform: scale(0.5) rotate(-140deg); opacity: 0; }
+  55%  { transform: scale(1.12) rotate(12deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 
-.bgd-face {
-  position: absolute;
-  inset: 0;
-  border-radius: 18%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  padding: 13%;
-  gap: 4%;
-  background: linear-gradient(150deg, #FFFEFA 0%, #EDE9DC 62%, #DCD6C4 100%);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.10);
-}
-
-/* The rolling player's own dice are dark, so whose roll it is never needs a caption. */
-.bgd-b .bgd-face {
-  background: linear-gradient(150deg, #2A3A31 0%, #17241D 62%, #0B120E 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
-}
-
-/* Each face is pushed out by HALF the die's width — 3.05cqw against the die's own 6.1cqw. Opposite
-   faces sum to seven, as on a real die, which is what makes the tumble read as one solid object. */
-.bgd-f1 { transform: translateZ(3.05cqw); }
-.bgd-f6 { transform: rotateY(180deg) translateZ(3.05cqw); }
-.bgd-f2 { transform: rotateY(90deg) translateZ(3.05cqw); }
-.bgd-f5 { transform: rotateY(-90deg) translateZ(3.05cqw); }
-.bgd-f3 { transform: rotateX(90deg) translateZ(3.05cqw); }
-.bgd-f4 { transform: rotateX(-90deg) translateZ(3.05cqw); }
-
-/* Placed by `grid-row`/`grid-column` from the markup, so a face has one node per pip and none for the
-   blanks. Squared off by aspect-ratio and centred, because a grid cell on a tilted face is not square
-   and an oval pip is the tell that a die is really a rectangle. */
-.bgd-pip {
-  aspect-ratio: 1;
-  align-self: center;
-  justify-self: center;
-  width: 100%;
-  border-radius: 50%;
-  background: #1A1814;
-}
-
-.bgd-b .bgd-pip {
-  background: #F6F4ED;
-}
-
-/* A die whose value has already been played fades back rather than vanishing — it is still part of
-   the roll, it is just spent. */
-.bgd-spent {
-  opacity: 0.3;
+/* A die whose value has been played fades back rather than vanishing — it is still part of the roll,
+   it is just spent. */
+.bgm-die-spent {
+  opacity: 0.32;
   transition: opacity 260ms cubic-bezier(0, 0, 0.2, 1);
 }
 
@@ -310,11 +240,11 @@
   .bgm-point-wash,
   .bgm-target-glow,
   .bgm-checker,
-  .bgd-spent {
+  .bgm-die-spent {
     transition-duration: 1ms !important;
   }
-  .bgd-cube {
-    transition-duration: 120ms !important;
+  .bgm-die {
+    animation-duration: 1ms !important;
   }
   .bgm-point-target .bgm-target-glow,
   .bgm-tray-target .bgm-tray-well {

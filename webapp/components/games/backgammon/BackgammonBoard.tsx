@@ -8,10 +8,9 @@
  * highlights targets it was handed. Keeping that line sharp is what lets a live match drop in behind
  * the same props, and what lets this same markup be the hero image on the public landing page.
  *
- * Rendered as inline SVG: crisp at any DPI, every point and checker is a real element that can take a
- * focus ring and an aria-label, and the colours come from CSS custom properties so theming and reduced
- * motion cost nothing. The one exception is the dice, which are HTML cubes in a layer over the board —
- * see Dice3D for why.
+ * Rendered as inline SVG, all of it: crisp at any DPI, every point and checker is a real element that
+ * can take a focus ring and an aria-label, and the colours come from CSS custom properties so theming
+ * and reduced motion cost nothing.
  *
  * Everything is drawn from the VIEWER's seat — their home board bottom-right — so neither player is
  * ever asked to read the board upside-down.
@@ -25,6 +24,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  BAR_CENTRE,
   BAR_LEFT,
   BAR_POINT,
   BAR_STACK_VISIBLE,
@@ -45,7 +45,6 @@ import {
   type Side,
 } from '@/lib/games/backgammon-board'
 import { DURATION, hitArcPoint, motionDuration, prefersReducedMotion } from '@/lib/games/backgammon-motion'
-import Dice3D from './Dice3D'
 import './board.css'
 
 export interface BackgammonBoardProps {
@@ -156,15 +155,9 @@ function BackgammonBoardInner({
             onCue={onCue}
           />
         )}
+        <Dice dice={dice} mine={(turn ?? viewer) === viewer} onCue={onCue} />
         <Pips board={board} viewer={viewer} opponent={opponent} />
       </svg>
-
-      <Dice3D
-        values={dice?.values ?? null}
-        spent={dice?.spent}
-        mine={(turn ?? viewer) === viewer}
-        onRoll={() => onCue?.('dice')}
-      />
     </div>
   )
 }
@@ -676,6 +669,107 @@ function endPoint(move: CheckerMove, side: Side, viewer: Side, board: Board) {
 }
 
 const xy = (c: { cx: number; cy: number }) => ({ x: c.cx, y: c.cy })
+
+/* ═══════════════════════ dice ═══════════════════════ */
+
+/** Pip positions on a unit face, as fractions. The classic arrangement. */
+const PIP_LAYOUT: Record<number, [number, number][]> = {
+  1: [[0.5, 0.5]],
+  2: [[0.28, 0.28], [0.72, 0.72]],
+  3: [[0.26, 0.26], [0.5, 0.5], [0.74, 0.74]],
+  4: [[0.29, 0.29], [0.71, 0.29], [0.29, 0.71], [0.71, 0.71]],
+  5: [[0.28, 0.28], [0.72, 0.28], [0.5, 0.5], [0.28, 0.72], [0.72, 0.72]],
+  6: [[0.29, 0.24], [0.71, 0.24], [0.29, 0.5], [0.71, 0.5], [0.29, 0.76], [0.71, 0.76]],
+}
+
+/**
+ * The dice — flat, in the SVG, where the rest of the board is.
+ *
+ * ── This replaced a real 3D cube, on purpose ─────────────────────────────────────────────────────
+ * The cubes worked: six HTML faces under `transform-style: preserve-3d`, tumbling by interpolating to
+ * "the rolled face plus a few whole turns". They were also 120 DOM nodes in a 3D-transformed subtree
+ * layered over an SVG board, in their own container-query context, and every one of those is a thing
+ * that has to be right on every browser and stay right on every repaint. Ramin looked at the result
+ * and said: if 3D is hard, flat is fine — it looks the same anyway. He was right, and the model he
+ * asked for has flat dice too.
+ *
+ * So: two rounded squares, a throw that is a short spin-and-settle rather than a rotation in depth,
+ * and no layer over the board at all. The die that has been played fades rather than vanishing — it
+ * is still part of the roll, it is just spent.
+ */
+function Dice({
+  dice, mine, onCue,
+}: {
+  dice: { values: [number, number]; spent?: number[] } | null
+  mine: boolean
+  onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
+}) {
+  // A counter of THROWS, not of values: a repeated double-six is a new throw and has to move, and
+  // spending a die is not a throw and must not restart the animation.
+  const [throwId, setThrowId] = useState(0)
+  const last = useRef<string | null>(null)
+  const cue = useRef(onCue)
+  useEffect(() => { cue.current = onCue })
+
+  const key = dice ? `${dice.values[0]}-${dice.values[1]}-${mine ? 'm' : 't'}` : null
+
+  useEffect(() => {
+    if (key === null || key === last.current) return
+    const first = last.current === null
+    last.current = key
+    setThrowId((n) => n + 1)
+    // Arriving at a table where the dice are already down is not somebody rolling.
+    if (!first) cue.current?.('dice')
+  }, [key])
+
+  if (!dice) return null
+
+  const size = 62
+  const gap = 18
+  // The clear band between the two rows of point tips, nudged toward whoever rolled. Putting them in
+  // the roller's quadrant — where they land on a real board — means they sit on top of a checker
+  // column whenever that column is full, and a die you cannot read is worse than a die in a slightly
+  // unrealistic place.
+  const band = (PLAYFIELD.top + BOARD.pointHeight + (PLAYFIELD.bottom - BOARD.pointHeight)) / 2
+  const startX = BAR_CENTRE - (size * 2 + gap) / 2 + (mine ? 150 : -150)
+
+  const spent = dice.spent ?? []
+  const usedBefore = (value: number, index: number) =>
+    dice.values.slice(0, index).filter((v) => v === value).length
+
+  return (
+    <g className="bgm-dice">
+      {dice.values.map((value, i) => {
+        const x = startX + i * (size + gap)
+        const y = band - size / 2
+        const isSpent = spent.filter((s) => s === value).length > usedBefore(value, i)
+        return (
+          <g
+            // Re-keying on the throw restarts the CSS animation; without it a second roll is silent
+            // movement-wise, because the element never left the document.
+            key={`${throwId}-${i}`}
+            className={`bgm-die ${isSpent ? 'bgm-die-spent' : ''} ${i === 0 ? 'a' : 'b'}`}
+            style={{ transformOrigin: `${x + size / 2}px ${y + size / 2}px` }}
+          >
+            <rect
+              x={x} y={y} width={size} height={size} rx={13}
+              fill={mine ? 'url(#bgm-checker-a)' : 'url(#bgm-checker-b)'}
+            />
+            {(PIP_LAYOUT[value] ?? []).map(([px, py], k) => (
+              <circle
+                key={k}
+                cx={x + px * size}
+                cy={y + py * size}
+                r={size * 0.082}
+                fill={mine ? 'var(--bgm-checker-a-ink, #1A1814)' : 'var(--bgm-checker-b-ink, #F6F4ED)'}
+              />
+            ))}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
 
 /* ═══════════════════════ pip counts ═══════════════════════ */
 

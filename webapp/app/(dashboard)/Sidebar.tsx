@@ -37,7 +37,7 @@ export default function Sidebar() {
         // Between "Lotteries" and "Wallet": it is a place to go and do something, which is what the
         // items above it are, and it is not a money screen, which is what the ones below are.
         ...NAV.slice(0, 7),
-        { key: 'games', tkey: 'games', icon: 'dice.svg', href: games.playHref },
+        { key: 'games', tkey: 'games', icon: 'games.png', href: games.playHref },
         ...NAV.slice(7),
       ]
     : NAV

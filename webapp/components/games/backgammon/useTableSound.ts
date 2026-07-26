@@ -115,22 +115,29 @@ export function useTableSound(): TableSound {
 
   useEffect(() => () => { void ctxRef.current?.close() }, [])
 
+  /**
+   * 🩸 Rewritten twice, and the second time is the one that matters: **nothing is scheduled until the
+   * context is actually RUNNING.**
+   *
+   * The first version bailed when no context existed — and since sound became on-by-default, the only
+   * code that ever created one was a toggle nobody had to touch, so the table was silent forever. The
+   * second created one on demand and then scheduled immediately. That is still wrong: a context created
+   * outside a gesture starts SUSPENDED, `resume()` is asynchronous, and `ctx.currentTime` does not
+   * advance while suspended — so every node was scheduled against a clock that was not moving, and the
+   * cue was lost rather than delayed. Awaiting the resume and checking the state is the difference
+   * between "the sound is late" and "there is no sound".
+   */
   const play = useCallback((cue: TableCue) => {
     if (!enabled) return
-    // 🩸 This used to bail when the context did not exist yet, which — now that sound is on by
-    // default — meant it never existed and the table was silent forever: the only code that ever
-    // created one was the toggle nobody had to touch any more. Creating it here is safe because
-    // every cue is downstream of a tap (rolling, moving, or the opponent's move arriving after
-    // this player has already tapped something), which is exactly what a mobile browser wants.
-    if (!ctxRef.current) {
-      void ensureContext(ctxRef).then(() => {
-        if (ctxRef.current) render(ctxRef.current, cue)
-      })
-      return
-    }
-    const ctx = ctxRef.current
-    if (ctx.state === 'suspended') void ctx.resume()
-    render(ctx, cue)
+    void (async () => {
+      await ensureContext(ctxRef)
+      const ctx = ctxRef.current
+      if (!ctx) return
+      if (ctx.state !== 'running') {
+        try { await ctx.resume() } catch { return }
+      }
+      if (ctx.state === 'running') render(ctx, cue)
+    })()
   }, [enabled])
 
   /**

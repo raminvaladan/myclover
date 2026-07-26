@@ -47,7 +47,7 @@ export default function MobileNav() {
   // newest thing here and the only one that is not a lottery screen.
   const games = useGamesNav()
   const more: Item[] = games.playHref
-    ? [{ key: 'games', tkey: 'games', icon: 'dice.svg', href: games.playHref }, ...MORE]
+    ? [{ key: 'games', tkey: 'games', icon: 'games.png', href: games.playHref }, ...MORE]
     : MORE
 
   useEffect(() => {
