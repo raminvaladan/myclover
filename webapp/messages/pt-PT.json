@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} desistiu.",
       "ply_timeout": "{who} ficou sem tempo.",
       "foot": "Cada posição aqui é reconstruída no seu próprio navegador a partir do registo publicado — o mesmo código que prova que a partida foi justa."
+    },
+    "details": {
+      "title": "Detalhes da partida",
+      "stats": "Confronto direto",
+      "outcome": "Resultado",
+      "won": "Venceu",
+      "hitsMade": "Capturas",
+      "doubles": "Duplas",
+      "borneOff": "Retiradas",
+      "pipsLeft": "Pips restantes",
+      "plies": "Turnos jogados",
+      "duration": "Duração",
+      "ended": "Terminou",
+      "stake": "Aposta",
+      "verified": "Justiça comprovável",
+      "verifiedYes": "Recalculado no seu navegador agora — está tudo certo.",
+      "verifiedNo": "Algo não bate. A verificação que falhou está marcada abaixo.",
+      "checkedCounts": "{rolls} lançamentos e {moves} jogadas re-derivados.",
+      "moves": "Jogadas",
+      "filter": {
+        "all": "Todas",
+        "hits": "Capturas",
+        "doubles": "Duplas",
+        "bearoff": "Retiradas"
+      },
+      "noneMatch": "Nenhum turno corresponde a este filtro.",
+      "jump": "Ir para este turno",
+      "howRolled": "Como este lançamento foi derivado",
+      "recomputing": "A recalcular…",
+      "recomputed": "Recalculado aqui: {dice}",
+      "matchesRecord": "corresponde ao lançamento registado",
+      "differsFromRecord": "NÃO corresponde ao lançamento registado",
+      "noProof": "Este lançamento não pode ser re-derivado — a semente não foi publicada.",
+      "kind": {
+        "pass": "sem jogada legal",
+        "resign": "desistiu",
+        "timeout": "ficou sem tempo",
+        "roll": "lançou",
+        "move": "moveu",
+        "system": "posição inicial"
+      }
     }
   }
 }

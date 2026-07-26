@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} ha abbandonato.",
       "ply_timeout": "{who} ha esaurito il tempo.",
       "foot": "Ogni posizione che vedi qui viene ricostruita nel tuo browser a partire dal registro pubblicato — lo stesso codice che dimostra l'equità della partita."
+    },
+    "details": {
+      "title": "Dettagli della partita",
+      "stats": "Testa a testa",
+      "outcome": "Risultato",
+      "won": "Vinto",
+      "hitsMade": "Colpi",
+      "doubles": "Doppi",
+      "borneOff": "Portate fuori",
+      "pipsLeft": "Pip rimasti",
+      "plies": "Turni giocati",
+      "duration": "Durata",
+      "ended": "Finita",
+      "stake": "Puntata",
+      "verified": "Equità dimostrabile",
+      "verifiedYes": "Ricalcolato nel tuo browser adesso: torna tutto.",
+      "verifiedNo": "Qualcosa non torna. Il controllo fallito è segnato sotto.",
+      "checkedCounts": "{rolls} lanci e {moves} mosse ricalcolati.",
+      "moves": "Mosse",
+      "filter": {
+        "all": "Tutte",
+        "hits": "Colpi",
+        "doubles": "Doppi",
+        "bearoff": "Uscite"
+      },
+      "noneMatch": "Nessun turno corrisponde a questo filtro.",
+      "jump": "Vai a questo turno",
+      "howRolled": "Come è stato derivato questo lancio",
+      "recomputing": "Ricalcolo…",
+      "recomputed": "Ricalcolato qui: {dice}",
+      "matchesRecord": "corrisponde al lancio registrato",
+      "differsFromRecord": "NON corrisponde al lancio registrato",
+      "noProof": "Questo lancio non può essere ricalcolato: il seed non è stato pubblicato.",
+      "kind": {
+        "pass": "nessuna mossa legale",
+        "resign": "ha abbandonato",
+        "timeout": "tempo scaduto",
+        "roll": "ha lanciato",
+        "move": "ha mosso",
+        "system": "posizione iniziale"
+      }
     }
   }
 }

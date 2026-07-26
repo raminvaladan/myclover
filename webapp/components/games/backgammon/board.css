@@ -44,6 +44,9 @@
   --bgm-pick: rgba(232, 197, 120, 0.85);
   --bgm-label: rgba(246, 244, 237, 0.52);
   --bgm-gold-lite: #E8C578;
+  /* Gold is spent on exactly two things: what you may do next, and — on a review screen — what was
+     just done. Both are "look here"; nothing else on the board is allowed to say that. */
+  --bgm-arrow: #E8C578;
 
   display: block;
   width: 100%;
@@ -193,6 +196,19 @@
 
 .bgm-tray-target .bgm-tray-well {
   animation: bgm-breathe 2600ms cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+/* ── move arrows (review screens only) ────────────────────────────────────── */
+
+.bgm-arrows {
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(4, 18, 11, 0.6));
+  animation: bgm-arrow-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes bgm-arrow-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* ── the dice ─────────────────────────────────────────────────────────────────

@@ -973,6 +973,24 @@ body.bgx-playing .db-main {
 
 .bgx-rows > div.strong dd { color: #2E6B50; }
 
+/* Links inside the ivory sheets — the panels are light, so the accent has to be the dark forest
+   rather than the table's emerald, which would vanish against them. */
+.bgx-link {
+  display: inline-block;
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #2E6B50;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bgx-link:hover { color: #1C3F2A; }
+
 @media (prefers-reduced-motion: reduce) {
   .bgx-banner,
   .bgx-float,
@@ -985,361 +1003,346 @@ body.bgx-playing .db-main {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
-   THE LOBBY — a page, inside the dashboard, that scrolls
+   THE LOBBY — one decision, in the same room as the table
+
+   It stays a page rather than becoming an application: it is a list, it wants to scroll, and the
+   dashboard's navigation still makes sense around it. But it wears the table's colours, because
+   walking from the lobby into a match should not feel like changing product — which is exactly what
+   an ivory page handing over to a dark board felt like.
    ══════════════════════════════════════════════════════════════════════════════ */
 
-.pl-shell {
-  padding: 20px 22px 40px;
-  max-width: 1320px;
+.lb-app {
+  --l-ink: #F6F4ED;
+  --l-muted: rgba(246, 244, 237, 0.62);
+  --l-hint: rgba(246, 244, 237, 0.40);
+  --l-ground: #0A1811;
+  --l-card: rgba(246, 244, 237, 0.045);
+  --l-line: rgba(116, 186, 149, 0.16);
+  --l-line-2: rgba(116, 186, 149, 0.34);
+  --l-emerald: #74BA95;
+  --l-gold: #E8C578;
+
+  min-height: 100dvh;
+  padding: clamp(18px, 4vh, 40px) clamp(12px, 3vw, 24px) 60px;
+  color: var(--l-ink);
+  background:
+    radial-gradient(120% 70% at 50% -10%, #0F2419 0%, var(--l-ground) 60%),
+    var(--l-ground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The lobby fills the dashboard's content area rather than sitting in a card inside it — a dark panel
+   with an ivory margin around it reads as a mistake rather than as a design. */
+body:has(.lb-app) .db-main { background: #0A1811; }
+
+.lb-inner {
+  max-width: 560px;
   margin: 0 auto;
-}
-
-.pl-title {
-  font-size: 24px;
-  font-weight: 800;
-  margin: 0;
-  letter-spacing: -0.2px;
-}
-
-.pl-error {
-  color: var(--error);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.pl-primary,
-.pl-ghost {
-  /* 44px minimum: a control you tap under a running clock is the last place to be clever about
-     target size. */
-  min-height: 44px;
-  padding: 10px 16px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 700;
-  font-family: inherit;
-  cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.pl-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-/* 🩸 The hover used to be `filter: brightness(1.08)` on every button — and the ghost button's
-   background is `--bg-card`, which is #FFFFFF. White does not get brighter, so two of the three
-   button styles had NO hover state at all. Changing the colour is the only feedback that survives
-   contact with the palette it is applied to. */
-.pl-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.pl-ghost:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-input); }
-
-.pl-primary:disabled { opacity: 0.55; cursor: progress; }
-.pl-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.pl-linkish {
-  background: none;
-  border: none;
-  padding: 4px;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--accent);
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.pl-linkish:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.pl-lobby {
-  max-width: 520px;
-  margin: 4vh auto 0;
-  padding-bottom: 40px;
-  text-align: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
-/* Was a 56px emoji. An emoji is a different picture on every operating system and cannot take the
-   colour of the brand it is standing in for — the clearest single "this is a prototype" tell a UI
-   can carry. */
-.pl-lobby-art {
+/* ── header ── */
+
+.lb-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+
+.lb-mark {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 76px;
-  border-radius: 24px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
-  color: #fff;
-  box-shadow: 0 18px 40px -18px rgba(28, 63, 42, 0.8);
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: linear-gradient(140deg, #2E6B50, #1C3F2A);
+  color: var(--l-gold);
+  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px var(--l-line-2);
 }
 
-.pl-lobby-art svg { width: 40px; height: 40px; }
+.lb-mark svg { width: 30px; height: 30px; }
 
-.pl-lobby-copy {
+.lb-head > div { flex: 1 1 auto; min-width: 0; }
+
+.lb-title {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: clamp(22px, 4vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
 }
 
-.pl-lobby-cta {
-  margin-top: 8px;
-  min-width: 220px;
+.lb-lede {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--l-muted);
 }
 
-.pl-lobby-note {
+.lb-exit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  border: 1px solid var(--l-line);
+  color: var(--l-muted);
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.lb-exit:hover { color: var(--l-ink); border-color: var(--l-line-2); background: rgba(246, 244, 237, 0.06); }
+.lb-exit svg { width: 20px; height: 20px; }
+
+/* ── cards ── */
+
+.lb-card {
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--l-line);
+  background: var(--l-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lb-quiet {
+  background: none;
+  border-style: dashed;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.lb-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--l-hint);
+}
+
+.lb-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--l-hint);
+}
+
+.lb-terms {
   margin: 0;
   font-size: 12px;
-  color: var(--text-secondary);
-  opacity: 0.8;
+  line-height: 1.6;
+  color: var(--l-muted);
 }
 
-/* ── stakes ── */
-
-.pl-stakes {
-  width: 100%;
-  max-width: 420px;
-  margin: 4px 0 2px;
-}
-
-.pl-stakes-label,
-.pl-challenges-head,
-.pl-invite-head {
-  margin: 0 0 8px;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-
-.pl-stakes-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-  margin-bottom: 10px;
-}
-
-.pl-stake {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font-family: inherit;
+.lb-error {
+  margin: 0;
   font-size: 13px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  color: #E0705A;
+}
+
+/* ── the stakes ── */
+
+.lb-stakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.lb-stake {
+  min-height: 46px;
+  padding: 0 15px;
+  border-radius: 13px;
+  border: 1px solid var(--l-line);
+  background: rgba(246, 244, 237, 0.03);
+  color: var(--l-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
-.pl-stake:hover { border-color: var(--gold); color: var(--text-primary); }
+.lb-stake em { font-style: normal; font-size: 10.5px; font-weight: 700; opacity: 0.65; margin-left: 2px; }
+.lb-stake:hover { color: var(--l-ink); border-color: var(--l-line-2); }
 
-.pl-stake.on {
-  border-color: var(--gold);
-  color: var(--accent);
-  background: color-mix(in srgb, var(--gold) 16%, transparent);
+/* The chosen stake is the only gold thing on the page, because it is the only choice on it. */
+.lb-stake.on {
+  color: #1A1814;
+  background: linear-gradient(135deg, #E8C578, #C79226);
+  border-color: transparent;
+  box-shadow: 0 10px 24px -12px rgba(199, 146, 38, 0.85);
 }
+
+.lb-stake.on em { opacity: 0.75; }
+
+/* ── the one button that matters ── */
+
+.lb-cta {
+  min-height: 56px;
+  margin-top: 2px;
+  border: none;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #2E6B50, #1C3F2A);
+  color: #fff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 16px 34px -16px rgba(46, 107, 80, 0.95);
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.lb-cta:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 20px 40px -16px rgba(46, 107, 80, 1); }
+.lb-cta:active:not(:disabled) { transform: translateY(0); }
+.lb-cta:disabled { opacity: 0.6; cursor: progress; }
+
+/* ── inputs ── */
+
+.lb-invite { display: flex; align-items: center; gap: 8px; }
+
+.lb-at { font-size: 16px; font-weight: 800; color: var(--l-hint); flex: none; }
+
+.lb-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--l-line);
+  background: rgba(4, 12, 8, 0.45);
+  color: var(--l-ink);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.lb-input::placeholder { color: rgba(246, 244, 237, 0.32); }
+.lb-input:focus { outline: 2px solid var(--l-emerald); outline-offset: 1px; border-color: transparent; }
+.lb-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; width: 100%; }
+
+.lb-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--l-line-2);
+  background: rgba(246, 244, 237, 0.05);
+  color: var(--l-ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.lb-btn:hover:not(:disabled) { background: rgba(246, 244, 237, 0.1); }
+.lb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.lb-or { display: flex; }
+
+.lb-linkish {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--l-emerald);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lb-linkish:hover { color: var(--l-gold); }
+.lb-linkish:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* ── the player's own tally ── */
 
-.pl-statstrip {
-  display: flex;
+.lb-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-  width: 100%;
 }
 
-/* 🩸 These cards used to be `var(--bg-surface, rgba(255,255,255,0.02))` — and `--bg-surface` is
-   defined nowhere, so every one of them fell back to two-percent white ON AN IVORY PAGE. They were
-   invisible: a hairline border around nothing. Undefined token, silent fallback, flat design. */
-.pl-stat,
-.pl-challenge {
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  box-shadow: 0 1px 2px rgba(28, 63, 42, 0.04);
-}
-
-.pl-stat {
-  flex: 1 1 78px;
-  min-width: 78px;
-  padding: 10px 8px;
-  border-radius: 12px;
+.lb-stat {
+  padding: 12px 10px;
+  border-radius: 15px;
+  border: 1px solid var(--l-line);
+  background: var(--l-card);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
-.pl-stat-n {
-  font-size: 19px;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
+.lb-stat-n { font-size: 21px; font-weight: 800; line-height: 1.05; }
+.lb-stat-n.up { color: var(--l-emerald); }
+.lb-stat-n.down { color: #E0705A; }
 
-.pl-stat-n.up { color: var(--success); }
-/* Was `var(--danger, …)`, also undefined — so a loss was drawn in Bootstrap's red rather than the
-   brand's. */
-.pl-stat-n.down { color: var(--error); }
-
-.pl-stat-l {
-  font-size: 10.5px;
+.lb-stat-l {
+  font-size: 10px;
   font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--text-secondary);
+  color: var(--l-hint);
 }
 
 /* ── who is waiting ── */
 
-.pl-challenges {
-  width: 100%;
-  text-align: left;
-  margin-top: 4px;
-}
+.lb-challenges { display: flex; flex-direction: column; gap: 8px; }
 
-.pl-challenge-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pl-challenge {
+.lb-ch {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  border: 1px solid var(--l-line);
+  background: var(--l-card);
 }
 
-/* A challenge addressed to this player is the one thing on the page they did not go looking for, so it
-   gets the accent border. `mine` is dimmed instead: it is information, not an invitation to act. */
-.pl-challenge.for-me { border-color: var(--accent); }
-.pl-challenge.mine { opacity: 0.72; }
+/* A challenge addressed to this player is the one thing here they did not go looking for, so it gets
+   the gold. `mine` is dimmed instead: it is information, not an invitation to act. */
+.lb-ch.for-me { border-color: var(--l-gold); background: rgba(232, 197, 120, 0.09); }
+.lb-ch.mine { opacity: 0.62; }
 
-.pl-challenge-who {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
+.lb-ch-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lb-ch-name { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-ch-meta { font-size: 11.5px; color: var(--l-hint); }
 
-.pl-challenge-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pl-challenge-meta {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-}
-
-.pl-challenge-join {
-  flex: 0 0 auto;
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 12.5px;
-}
-
-.pl-empty {
-  padding: 10px 0;
-  font-style: italic;
-}
-
-/* ── inviting one person ── */
-
-.pl-invite {
-  width: 100%;
-  text-align: left;
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px dashed var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
-}
-
-.pl-invite-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.pl-invite-at {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text-secondary);
-}
-
-.pl-invite-input,
-.pl-seed-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 42px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-input);
-  color: var(--text-primary);
+.lb-ch-join {
+  flex: none;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 11px;
+  border: none;
+  background: linear-gradient(135deg, #E8C578, #C79226);
+  color: #1A1814;
   font-family: inherit;
-  font-size: 13.5px;
-}
-
-.pl-invite-input:focus,
-.pl-seed-input:focus { outline: 2px solid var(--border-focus); outline-offset: 1px; }
-
-.pl-seed {
-  width: 100%;
-  max-width: 340px;
-  text-align: left;
-}
-
-.pl-seed-label {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-secondary);
-  margin-bottom: 6px;
-}
-
-.pl-seed-input {
-  width: 100%;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
-@media (max-width: 900px) {
-  .pl-shell { padding: 14px 12px 32px; }
+.lb-ch-join:disabled { opacity: 0.5; cursor: progress; }
+
+.lb-empty {
+  margin: 0;
+  padding: 4px 2px;
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--l-hint);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pl-primary,
-  .pl-ghost,
-  .pl-stake { transition-duration: 1ms; }
+  .lb-cta, .lb-stake, .lb-btn, .lb-exit { transition-duration: 1ms; }
+  .lb-cta:hover:not(:disabled) { transform: none; }
 }

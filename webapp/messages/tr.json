@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} terk etti.",
       "ply_timeout": "{who} süresini doldurdu.",
       "foot": "Buradaki her konum, yayımlanan kayıttan senin tarayıcında yeniden kurulur — maçın adil olduğunu kanıtlayan kodun aynısıyla."
+    },
+    "details": {
+      "title": "Maç ayrıntıları",
+      "stats": "Karşılaştırma",
+      "outcome": "Sonuç",
+      "won": "Kazandı",
+      "hitsMade": "Vuruşlar",
+      "doubles": "Çiftler",
+      "borneOff": "Toplanan",
+      "pipsLeft": "Kalan pip",
+      "plies": "Oynanan tur",
+      "duration": "Süre",
+      "ended": "Bitiş",
+      "stake": "Bahis",
+      "verified": "Kanıtlanabilir adalet",
+      "verifiedYes": "Az önce tarayıcında yeniden hesaplandı — her şey tutuyor.",
+      "verifiedNo": "Bir şey tutmuyor. Başarısız kontrol aşağıda işaretli.",
+      "checkedCounts": "{rolls} atış ve {moves} hamle yeniden türetildi.",
+      "moves": "Hamleler",
+      "filter": {
+        "all": "Tümü",
+        "hits": "Vuruşlar",
+        "doubles": "Çiftler",
+        "bearoff": "Toplama"
+      },
+      "noneMatch": "Bu filtreye uyan tur yok.",
+      "jump": "Bu tura atla",
+      "howRolled": "Bu atış nasıl türetildi",
+      "recomputing": "Yeniden hesaplanıyor…",
+      "recomputed": "Burada yeniden hesaplandı: {dice}",
+      "matchesRecord": "kayıtlı atışla eşleşiyor",
+      "differsFromRecord": "kayıtlı atışla eşleşMİYOR",
+      "noProof": "Bu atış yeniden türetilemez — tohum yayımlanmadı.",
+      "kind": {
+        "pass": "geçerli hamle yok",
+        "resign": "çekildi",
+        "timeout": "süresi doldu",
+        "roll": "attı",
+        "move": "oynadı",
+        "system": "başlangıç dizilişi"
+      }
     }
   }
 }

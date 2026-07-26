@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} a abandonné.",
       "ply_timeout": "{who} a dépassé le temps.",
       "foot": "Chaque position affichée ici est reconstruite dans votre propre navigateur à partir de la trace publiée — le code même qui prouve l'équité de la partie."
+    },
+    "details": {
+      "title": "Détails de la partie",
+      "stats": "Face à face",
+      "outcome": "Résultat",
+      "won": "Gagné",
+      "hitsMade": "Prises",
+      "doubles": "Doubles",
+      "borneOff": "Sorties",
+      "pipsLeft": "Pips restants",
+      "plies": "Tours joués",
+      "duration": "Durée",
+      "ended": "Fin",
+      "stake": "Mise",
+      "verified": "Équité prouvable",
+      "verifiedYes": "Recalculé dans votre navigateur à l’instant — tout concorde.",
+      "verifiedNo": "Quelque chose ne concorde pas. La vérification en échec est signalée ci-dessous.",
+      "checkedCounts": "{rolls} lancers et {moves} coups redérivés.",
+      "moves": "Coups",
+      "filter": {
+        "all": "Tous",
+        "hits": "Prises",
+        "doubles": "Doubles",
+        "bearoff": "Sorties"
+      },
+      "noneMatch": "Aucun tour ne correspond à ce filtre.",
+      "jump": "Aller à ce tour",
+      "howRolled": "Comment ce lancer a été dérivé",
+      "recomputing": "Recalcul…",
+      "recomputed": "Recalculé ici : {dice}",
+      "matchesRecord": "correspond au lancer enregistré",
+      "differsFromRecord": "ne correspond PAS au lancer enregistré",
+      "noProof": "Ce lancer ne peut pas être redérivé — la graine n’a pas été publiée.",
+      "kind": {
+        "pass": "aucun coup légal",
+        "resign": "a abandonné",
+        "timeout": "a manqué de temps",
+        "roll": "a lancé",
+        "move": "a joué",
+        "system": "position de départ"
+      }
     }
   }
 }

@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} が投了しました。",
       "ply_timeout": "{who} が時間切れになりました。",
       "foot": "ここに表示されるすべての局面は、公開された棋譜からあなた自身のブラウザで再構成されています — 対局の公正さを証明するのと同じコードによって。"
+    },
+    "details": {
+      "title": "対局の詳細",
+      "stats": "直接対決",
+      "outcome": "結果",
+      "won": "勝ち",
+      "hitsMade": "ヒット",
+      "doubles": "ゾロ目",
+      "borneOff": "上がり",
+      "pipsLeft": "残りピップ",
+      "plies": "手数",
+      "duration": "所要時間",
+      "ended": "終局",
+      "stake": "賭け金",
+      "verified": "証明可能な公正性",
+      "verifiedYes": "たった今あなたのブラウザで再計算しました — すべて一致します。",
+      "verifiedNo": "一致しない点があります。失敗した検査を下に示します。",
+      "checkedCounts": "{rolls} 回のロールと {moves} 手を再導出しました。",
+      "moves": "手順",
+      "filter": {
+        "all": "すべて",
+        "hits": "ヒット",
+        "doubles": "ゾロ目",
+        "bearoff": "上がり"
+      },
+      "noneMatch": "この絞り込みに該当する手はありません。",
+      "jump": "この手へ移動",
+      "howRolled": "このロールの導出方法",
+      "recomputing": "再計算中…",
+      "recomputed": "ここで再計算: {dice}",
+      "matchesRecord": "記録されたロールと一致",
+      "differsFromRecord": "記録されたロールと一致しません",
+      "noProof": "このロールは再導出できません — シードが公開されていません。",
+      "kind": {
+        "pass": "合法手なし",
+        "resign": "投了",
+        "timeout": "時間切れ",
+        "roll": "ロール",
+        "move": "着手",
+        "system": "初期配置"
+      }
     }
   }
 }

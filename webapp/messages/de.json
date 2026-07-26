@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} hat aufgegeben.",
       "ply_timeout": "{who} hat die Zeit überschritten.",
       "foot": "Jede Stellung hier wird aus dem veröffentlichten Protokoll in deinem eigenen Browser rekonstruiert — mit demselben Code, der die Fairness der Partie beweist."
+    },
+    "details": {
+      "title": "Partiedetails",
+      "stats": "Direkter Vergleich",
+      "outcome": "Ergebnis",
+      "won": "Gewonnen",
+      "hitsMade": "Treffer",
+      "doubles": "Paschs",
+      "borneOff": "Ausgewürfelt",
+      "pipsLeft": "Restpunkte",
+      "plies": "Gespielte Züge",
+      "duration": "Dauer",
+      "ended": "Beendet",
+      "stake": "Einsatz",
+      "verified": "Beweisbar fair",
+      "verifiedYes": "Soeben in deinem Browser neu berechnet — alles stimmt.",
+      "verifiedNo": "Etwas stimmt nicht überein. Die fehlgeschlagene Prüfung ist unten markiert.",
+      "checkedCounts": "{rolls} Würfe und {moves} Züge neu abgeleitet.",
+      "moves": "Züge",
+      "filter": {
+        "all": "Alle",
+        "hits": "Treffer",
+        "doubles": "Paschs",
+        "bearoff": "Auswürfe"
+      },
+      "noneMatch": "Kein Zug passt zu diesem Filter.",
+      "jump": "Zu diesem Zug springen",
+      "howRolled": "Wie dieser Wurf entstand",
+      "recomputing": "Wird neu berechnet…",
+      "recomputed": "Hier neu berechnet: {dice}",
+      "matchesRecord": "stimmt mit dem aufgezeichneten Wurf überein",
+      "differsFromRecord": "stimmt NICHT mit dem aufgezeichneten Wurf überein",
+      "noProof": "Dieser Wurf lässt sich nicht neu ableiten — der Seed wurde nicht veröffentlicht.",
+      "kind": {
+        "pass": "kein legaler Zug",
+        "resign": "aufgegeben",
+        "timeout": "Zeit abgelaufen",
+        "roll": "gewürfelt",
+        "move": "gezogen",
+        "system": "Ausgangsstellung"
+      }
     }
   }
 }

@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} resigned.",
       "ply_timeout": "{who} ran out of time.",
       "foot": "Every position here is rebuilt from the published transcript in your own browser — the same code that proves the match was fair."
+    },
+    "details": {
+      "title": "Match details",
+      "stats": "Head to head",
+      "outcome": "Result",
+      "won": "Won",
+      "hitsMade": "Hits",
+      "doubles": "Doubles rolled",
+      "borneOff": "Borne off",
+      "pipsLeft": "Pips left",
+      "plies": "Turns played",
+      "duration": "Duration",
+      "ended": "Ended",
+      "stake": "Stake",
+      "verified": "Provably fair",
+      "verifiedYes": "Recomputed in your browser just now — everything checks out.",
+      "verifiedNo": "Something does not reconcile. The failing check is marked below.",
+      "checkedCounts": "{rolls} rolls and {moves} moves re-derived.",
+      "moves": "Moves",
+      "filter": {
+        "all": "All",
+        "hits": "Hits",
+        "doubles": "Doubles",
+        "bearoff": "Bear-offs"
+      },
+      "noneMatch": "No turns match this filter.",
+      "jump": "Jump to this turn",
+      "howRolled": "How this roll was derived",
+      "recomputing": "Recomputing…",
+      "recomputed": "Recomputed here: {dice}",
+      "matchesRecord": "matches the recorded roll",
+      "differsFromRecord": "DOES NOT match the recorded roll",
+      "noProof": "This roll cannot be re-derived — the seed was not published.",
+      "kind": {
+        "pass": "no legal move",
+        "resign": "resigned",
+        "timeout": "ran out of time",
+        "roll": "rolled",
+        "move": "moved",
+        "system": "opening position"
+      }
     }
   }
 }

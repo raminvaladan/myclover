@@ -70,6 +70,11 @@ export interface BackgammonBoardProps {
   onTrayClick?: () => void
   /** A move being played out, so the board can animate it. Set to null when the animation is done. */
   animating?: { move: CheckerMove; side: Side } | null
+  /**
+   * Moves to draw as arrows over the board — what a review screen needs and a live table never does.
+   * In the MOVER's own numbering, with their side, exactly as the transcript records them.
+   */
+  arrows?: { moves: CheckerMove[]; side: Side } | null
   onPointClick?: (relativePoint: number) => void
   onAnimationEnd?: () => void
   /** Fires when a checker lands, is hit, bears off, or the dice are thrown — the sound layer's hook. */
@@ -106,6 +111,7 @@ function BackgammonBoardInner({
   selectedPoint = null,
   bearOffTarget = false,
   animating = null,
+  arrows = null,
   onPointClick,
   onBarClick,
   onTrayClick,
@@ -155,6 +161,7 @@ function BackgammonBoardInner({
             onCue={onCue}
           />
         )}
+        {arrows && <Arrows moves={arrows.moves} side={arrows.side} viewer={viewer} />}
         <Dice dice={dice} roller={turn ?? viewer} viewer={viewer} onCue={onCue} />
         <Pips board={board} viewer={viewer} opponent={opponent} />
       </svg>
@@ -669,6 +676,79 @@ function endPoint(move: CheckerMove, side: Side, viewer: Side, board: Board) {
 }
 
 const xy = (c: { cx: number; cy: number }) => ({ x: c.cx, y: c.cy })
+
+/* ═══════════════════════ move arrows ═══════════════════════ */
+
+/**
+ * The turn that was just played, drawn over the position it produced.
+ *
+ * A review screen has a problem a live table does not: the board shows where the checkers ARE, and
+ * the question being asked is where they CAME FROM. Stepping back and forth to work that out is the
+ * reader doing the diffing by hand. An arrow answers it in the same glance as the position.
+ *
+ * Curved, not straight — a straight line between two points on the same row runs along the row and is
+ * hard to tell from the board's own geometry, while an arc leaves the surface and reads as a path.
+ * They are drawn ABOVE the checkers and take no pointer events, so they never cost a tap.
+ */
+function Arrows({
+  moves, side, viewer,
+}: {
+  moves: CheckerMove[]
+  side: Side
+  viewer: Side
+}) {
+  if (moves.length === 0) return null
+
+  const anchor = (point: number, fromEnd: boolean) => {
+    if (point === BAR_POINT) return { x: BAR_CENTRE, y: BOARD.height / 2 }
+    if (point === 0) {
+      const r = trayRect(side === viewer)
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    }
+    const g = pointGeometry(relativeForViewer(point, side, viewer))
+    // The far end of the arrow points at the tip of the triangle rather than the stack, so it does
+    // not disappear under the checkers it is describing.
+    const t = fromEnd ? 0.42 : 0.62
+    return { x: g.cx, y: g.baseY + (g.tipY - g.baseY) * t }
+  }
+
+  return (
+    <g className="bgm-arrows" aria-hidden="true">
+      <defs>
+        <marker id="bgm-arrowhead" viewBox="0 0 10 10" refX="8" refY="5"
+                markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--bgm-arrow, #E8C578)" />
+        </marker>
+      </defs>
+      {moves.map((m, i) => {
+        const from = anchor(m.from, true)
+        const to = anchor(m.to, false)
+        // Bow the curve perpendicular to the travel, scaled to its length so short hops stay flat and
+        // long ones lift clear of the board.
+        const dx = to.x - from.x
+        const dy = to.y - from.y
+        const len = Math.hypot(dx, dy) || 1
+        const lift = Math.min(90, len * 0.22)
+        const mx = (from.x + to.x) / 2 - (dy / len) * lift
+        const my = (from.y + to.y) / 2 + (dx / len) * lift
+        return (
+          <g key={`${m.from}-${m.to}-${i}`}>
+            <path
+              d={`M ${from.x} ${from.y} Q ${mx} ${my} ${to.x} ${to.y}`}
+              fill="none"
+              stroke="var(--bgm-arrow, #E8C578)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              markerEnd="url(#bgm-arrowhead)"
+              opacity={0.95 - i * 0.14}
+            />
+            <circle cx={from.x} cy={from.y} r="5.5" fill="var(--bgm-arrow, #E8C578)" opacity={0.95 - i * 0.14} />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
 
 /* ═══════════════════════ dice ═══════════════════════ */
 

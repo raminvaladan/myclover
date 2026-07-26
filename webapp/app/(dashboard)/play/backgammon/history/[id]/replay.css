@@ -1,126 +1,684 @@
 /*
- * MY CLOVER — the match replay (Games Phase 9).
+ * MY CLOVER — match details.
  *
- * A viewer, so the board gets the room and everything else is a strip under it. Deliberately quieter
- * than the verify page's chrome: that page has a verdict to deliver, this one has a game to show.
+ * The same room as the live table: the dashboard's chrome steps aside, nothing scrolls except the
+ * panel that is meant to, and the board keeps the whole right-hand side. A review screen and the game
+ * it reviews should not feel like two different products.
+ *
+ * The split is the point. The list is a column of small facts you scan; the board is one large thing
+ * you look at. Stacking them means scrolling away from the board to read the move that describes it —
+ * exactly the work the arrow on the board was drawn to save.
  */
 
-.rp-shell {
-  padding: 20px 22px 48px;
-  max-width: 900px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+body:has(.md-app) {
+  overflow: hidden;
 }
 
-.rp-head {
+body:has(.md-app) .db-sidebar,
+body:has(.md-app) .db-topbar,
+body:has(.md-app) .db-bottomnav {
+  display: none;
+}
+
+body:has(.md-app) .db-main {
+  margin-left: 0;
+  padding-bottom: 0;
+}
+
+.md-app {
+  --d-ink: #F6F4ED;
+  --d-muted: rgba(246, 244, 237, 0.62);
+  --d-ground: #0A1811;
+  --d-line: rgba(116, 186, 149, 0.16);
+  --d-line-2: rgba(116, 186, 149, 0.34);
+  --d-gold: #E8C578;
+  --d-red: #E0705A;
+
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(340px, 30%) 1fr;
+  overflow: hidden;
+  color: var(--d-ink);
+  background:
+    radial-gradient(120% 90% at 70% -20%, #0F2419 0%, var(--d-ground) 62%),
+    var(--d-ground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── the panel ────────────────────────────────────────────────────────────── */
+
+.md-panel {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 40px;
+  background: #F6F4ED;
+  color: #1A1814;
+  border-right: 1px solid rgba(28, 63, 42, 0.14);
+}
+
+.md-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  position: sticky;
+  top: 0;
+  padding: 16px 0 10px;
+  background: #F6F4ED;
+  z-index: 2;
+}
+
+.md-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.md-back,
+.md-auto {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 12px;
+  border: none;
+  background: none;
+  color: #1A1814;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.md-back:hover { background: rgba(28, 63, 42, 0.08); }
+
+.md-back svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md-auto {
+  background: #1C3F2A;
+  color: #fff;
+  border-radius: 50%;
+}
+
+.md-auto:hover { background: #2E6B50; }
+.md-auto svg { width: 20px; height: 20px; fill: currentColor; }
+
+.md-h2 {
+  margin: 22px 0 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #2E6B50;
+}
+
+.md-muted { color: #6A6558; font-size: 13px; }
+.md-empty { padding: 18px 0; font-style: italic; }
+
+/* ── the two players ──────────────────────────────────────────────────────── */
+
+.md-versus {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.rp-title {
-  font-size: 21px;
+.md-seatling { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.md-seatling.flip { flex-direction: row-reverse; text-align: right; }
+.md-seatling-face { position: relative; flex: none; }
+
+.md-crown {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #2E6B50;
+  color: #fff;
+  font-size: 9px;
   font-weight: 800;
-  margin: 0;
-  letter-spacing: -0.2px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.rp-muted {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
+.md-seatling-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.md-seatling-who b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.rp-btn {
+.md-swatch {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 38px;
-  min-width: 42px;
-  padding: 0 13px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 13px;
+  gap: 5px;
+  font-size: 10px;
   font-weight: 700;
-  cursor: pointer;
-  text-decoration: none;
-  transition: border-color 0.16s ease;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #6A6558;
 }
 
-.rp-btn:hover:not(:disabled) { border-color: var(--accent); }
-.rp-btn:disabled { opacity: 0.4; cursor: default; }
+.md-seatling.flip .md-swatch { flex-direction: row-reverse; }
 
-.rp-play {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+.md-swatch i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
 }
 
-/* ── transport ── */
+.md-swatch.light i { background: #F6F4ED; box-shadow: inset 0 0 0 1px rgba(28, 63, 42, 0.3); }
+.md-swatch.dark i { background: #17241D; }
 
-.rp-controls {
-  display: flex;
+/* ── the head-to-head stats ───────────────────────────────────────────────── */
+
+.md-stats { margin: 0; }
+
+.md-stat {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(28, 63, 42, 0.07);
 }
 
-.rp-scrub {
-  flex: 1 1 180px;
-  min-width: 120px;
-  accent-color: var(--accent);
-  height: 38px;
-}
+.md-stat:last-child { border-bottom: none; }
 
-.rp-step {
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-  min-width: 62px;
+.md-stat dt {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #6A6558;
   text-align: center;
 }
 
-/* ── narration ── */
-
-.rp-caption {
+.md-stat dd {
   margin: 0;
-  min-height: 40px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.md-stat dd.a { text-align: left; }
+.md-stat dd.b { text-align: right; }
+
+.md-facts {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(28, 63, 42, 0.05);
+}
+
+.md-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 12.5px;
+}
+
+.md-facts dt { margin: 0; color: #6A6558; }
+.md-facts dd { margin: 0; font-weight: 700; }
+
+/* ── the verdict ──────────────────────────────────────────────────────────── */
+
+.md-verdict {
+  margin-top: 22px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(46, 107, 80, 0.3);
+  background: rgba(46, 107, 80, 0.06);
+}
+
+.md-verdict.bad {
+  border-color: rgba(192, 73, 47, 0.4);
+  background: rgba(192, 73, 47, 0.06);
+}
+
+.md-verdict .md-h2 { margin-top: 0; }
+
+.md-verdict-lead {
+  margin: 0 0 10px;
   font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.md-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.md-checks li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.md-checks b { display: block; font-weight: 700; }
+.md-checks em { display: block; font-style: normal; color: #6A6558; }
+
+.md-check-mark {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  background: #2E6B50;
+}
+
+.md-checks li.fail .md-check-mark { background: #C0492F; }
+.md-checks li.note .md-check-mark { background: #A08A4B; }
+
+.md-verdict-foot {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: #6A6558;
+}
+
+/* ── the move list ────────────────────────────────────────────────────────── */
+
+.md-moves-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.md-seat {
+  border: none;
+  background: none;
+  padding: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2E6B50;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.md-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.md-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 63, 42, 0.18);
+  background: transparent;
+  color: #6A6558;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.md-chip:hover { color: #1A1814; border-color: #2E6B50; }
+.md-chip.on { background: #1C3F2A; border-color: #1C3F2A; color: #fff; }
+
+.md-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-row {
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.md-row:hover { background: rgba(28, 63, 42, 0.045); }
+.md-row.current { background: rgba(232, 197, 120, 0.2); border-color: rgba(199, 146, 38, 0.5); }
+.md-row.open { background: rgba(28, 63, 42, 0.045); }
+
+.md-row-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+}
+
+.md-ply {
+  flex: none;
+  min-width: 22px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #9A9486;
+  text-align: right;
+}
+
+.md-side {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+
+.md-side.light { background: #F6F4ED; box-shadow: inset 0 0 0 1px rgba(28, 63, 42, 0.35); }
+.md-side.dark { background: #17241D; }
+
+/* ── the little dice in a row ── */
+
+.md-dice { display: inline-flex; gap: 4px; flex: none; }
+
+.md-die {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 3px;
+  gap: 1px;
+}
+
+.md-die.light { background: linear-gradient(150deg, #FFFEFA, #E4DFCF); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.md-die.dark { background: linear-gradient(150deg, #2A3A31, #101A15); }
+
+.md-die i {
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #1A1814;
+}
+
+.md-die.dark i { background: #F6F4ED; }
+
+/* ── the notation ── */
+
+.md-play {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.md-play code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(28, 63, 42, 0.08);
+  color: #1A1814;
+  white-space: nowrap;
+}
+
+/* A hit and a bear-off are the two moves that change the shape of a game, so they are the two the eye
+   should find while scrolling. Nothing else in the list is coloured. */
+.md-play code.hit { background: rgba(192, 73, 47, 0.14); color: #8E3520; }
+.md-play code.off { background: rgba(46, 107, 80, 0.16); color: #1C3F2A; }
+.md-play code.pass { background: none; color: #9A9486; font-style: italic; }
+
+.md-jump,
+.md-expand {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #6A6558;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.18s ease;
+}
+
+.md-jump:hover,
+.md-expand:hover { background: rgba(28, 63, 42, 0.1); color: #1A1814; }
+
+.md-jump svg { width: 15px; height: 15px; fill: currentColor; }
+
+.md-expand svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md-expand.on { transform: rotate(180deg); }
+
+/* ── the roll proof ── */
+
+.md-proof {
+  padding: 2px 10px 12px 38px;
+  font-size: 11.5px;
   line-height: 1.6;
 }
 
-.rp-problem { color: var(--error); font-weight: 700; }
+.md-proof-head {
+  margin: 0 0 6px;
+  font-weight: 800;
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #2E6B50;
+}
 
-.rp-warn {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--error);
-  color: var(--error);
-  font-size: 13px;
+/* The HMAC message, whole. Elided it would be useless — the reader is meant to be able to paste it
+   into their own tooling, which is the entire reason it is on the page. */
+.md-proof-msg {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  line-height: 1.55;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(28, 63, 42, 0.07);
+  color: #4A463C;
+  word-break: break-all;
+  user-select: all;
+}
+
+.md-proof-line {
+  margin: 8px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 700;
 }
 
-.rp-foot {
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-secondary);
+.md-proof-line.ok { color: #2E6B50; }
+.md-proof-line.bad { color: #C0492F; }
+
+.md-proof-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
 }
 
-.rp-link { color: var(--accent); font-weight: 700; }
-.rp-link:hover { text-decoration: underline; }
+.md-proof-line.ok .md-proof-mark { background: #2E6B50; color: #fff; }
+.md-proof-line.bad .md-proof-mark { background: #C0492F; color: #fff; }
 
-@media (max-width: 640px) {
-  .rp-shell { padding: 16px 14px 40px; }
-  .rp-step { min-width: 52px; }
+/* ── the stage ────────────────────────────────────────────────────────────── */
+
+.md-stage {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  padding: clamp(8px, 1.6vh, 18px) clamp(10px, 2vw, 22px) 16px;
+}
+
+.md-board-box {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+/* 1120 ÷ 800 = 1.4 — the board's own ratio, from lib/games/backgammon-board.ts. */
+.md-board-box .bgm { width: min(100%, calc(100cqh * 1.4)); }
+.md-board-box .bgm.bgm-rotated { width: min(100%, calc(100cqh * 0.7143)); }
+
+.md-warn {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(6, 17, 13, 0.9);
+  border: 1px solid var(--d-red);
+  color: #FFD9CF;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.md-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+
+.md-tbtn {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  border: 1px solid var(--d-line);
+  background: rgba(246, 244, 237, 0.05);
+  color: var(--d-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.md-tbtn:hover:not(:disabled) { color: var(--d-ink); border-color: var(--d-line-2); }
+.md-tbtn:disabled { opacity: 0.35; cursor: default; }
+
+.md-tbtn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md-scrub {
+  flex: 1 1 auto;
+  max-width: 460px;
+  accent-color: var(--d-gold);
+}
+
+.md-step {
+  flex: none;
+  min-width: 66px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--d-muted);
+}
+
+.md-caption {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--d-muted);
+}
+
+.md-problem { color: var(--d-red); font-weight: 700; }
+
+/* ── the loading / not-found shell ────────────────────────────────────────── */
+
+.md-app-plain { grid-template-columns: 1fr; }
+
+.md-plain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: 24px;
+}
+
+.md-plain .md-title { color: var(--d-ink); }
+.md-plain .md-muted { color: var(--d-muted); }
+
+.md-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--d-line-2);
+  color: var(--d-ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.md-btn:hover { background: rgba(246, 244, 237, 0.07); }
+
+/* ── narrow: the board on top, the panel a sheet under it ─────────────────── */
+
+@media (max-width: 940px) {
+  .md-app {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 46%);
+  }
+  .md-panel {
+    border-right: none;
+    border-top: 1px solid rgba(28, 63, 42, 0.14);
+    order: 2;
+  }
+  .md-stage { order: 1; }
+  .md-head { position: static; padding-top: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-row, .md-chip, .md-tbtn, .md-jump, .md-expand { transition-duration: 1ms; }
 }

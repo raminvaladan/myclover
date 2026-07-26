@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} abandonó.",
       "ply_timeout": "{who} se quedó sin tiempo.",
       "foot": "Cada posición que ves aquí se reconstruye en tu propio navegador a partir del registro publicado — el mismo código que demuestra que la partida fue justa."
+    },
+    "details": {
+      "title": "Detalles de la partida",
+      "stats": "Cara a cara",
+      "outcome": "Resultado",
+      "won": "Ganó",
+      "hitsMade": "Golpes",
+      "doubles": "Dobles",
+      "borneOff": "Retiradas",
+      "pipsLeft": "Pips restantes",
+      "plies": "Turnos jugados",
+      "duration": "Duración",
+      "ended": "Terminó",
+      "stake": "Apuesta",
+      "verified": "Justicia demostrable",
+      "verifiedYes": "Recalculado en tu navegador ahora mismo: todo cuadra.",
+      "verifiedNo": "Algo no cuadra. La comprobación fallida está marcada abajo.",
+      "checkedCounts": "{rolls} tiradas y {moves} movimientos vueltos a derivar.",
+      "moves": "Movimientos",
+      "filter": {
+        "all": "Todos",
+        "hits": "Golpes",
+        "doubles": "Dobles",
+        "bearoff": "Retiradas"
+      },
+      "noneMatch": "Ningún turno coincide con este filtro.",
+      "jump": "Ir a este turno",
+      "howRolled": "Cómo se derivó esta tirada",
+      "recomputing": "Recalculando…",
+      "recomputed": "Recalculado aquí: {dice}",
+      "matchesRecord": "coincide con la tirada registrada",
+      "differsFromRecord": "NO coincide con la tirada registrada",
+      "noProof": "Esta tirada no se puede volver a derivar: la semilla no se publicó.",
+      "kind": {
+        "pass": "sin jugada legal",
+        "resign": "abandonó",
+        "timeout": "se quedó sin tiempo",
+        "roll": "tiró",
+        "move": "movió",
+        "system": "posición inicial"
+      }
     }
   }
 }

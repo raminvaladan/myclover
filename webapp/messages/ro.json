@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} a abandonat.",
       "ply_timeout": "{who} a rămas fără timp.",
       "foot": "Fiecare poziție de aici este reconstruită din înregistrarea publicată chiar în browserul tău — cu același cod care dovedește că partida a fost corectă."
+    },
+    "details": {
+      "title": "Detaliile partidei",
+      "stats": "Față în față",
+      "outcome": "Rezultat",
+      "won": "A câștigat",
+      "hitsMade": "Lovituri",
+      "doubles": "Duble",
+      "borneOff": "Scoase",
+      "pipsLeft": "Pipuri rămase",
+      "plies": "Ture jucate",
+      "duration": "Durată",
+      "ended": "S-a încheiat",
+      "stake": "Miză",
+      "verified": "Corectitudine dovedibilă",
+      "verifiedYes": "Recalculat în browserul tău chiar acum — totul se verifică.",
+      "verifiedNo": "Ceva nu se potrivește. Verificarea eșuată este marcată mai jos.",
+      "checkedCounts": "{rolls} aruncări și {moves} mutări rederivate.",
+      "moves": "Mutări",
+      "filter": {
+        "all": "Toate",
+        "hits": "Lovituri",
+        "doubles": "Duble",
+        "bearoff": "Scoateri"
+      },
+      "noneMatch": "Nicio tură nu se potrivește cu acest filtru.",
+      "jump": "Sari la această tură",
+      "howRolled": "Cum a fost derivată această aruncare",
+      "recomputing": "Se recalculează…",
+      "recomputed": "Recalculat aici: {dice}",
+      "matchesRecord": "se potrivește cu aruncarea înregistrată",
+      "differsFromRecord": "NU se potrivește cu aruncarea înregistrată",
+      "noProof": "Această aruncare nu poate fi rederivată — sămânța nu a fost publicată.",
+      "kind": {
+        "pass": "nicio mutare legală",
+        "resign": "a abandonat",
+        "timeout": "a rămas fără timp",
+        "roll": "a aruncat",
+        "move": "a mutat",
+        "system": "poziția inițială"
+      }
     }
   }
 }

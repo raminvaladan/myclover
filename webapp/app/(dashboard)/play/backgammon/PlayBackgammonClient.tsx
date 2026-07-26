@@ -471,16 +471,14 @@ export default function PlayBackgammonClient() {
 
   if (!snapshot) {
     return (
-      <div className="pl-shell">
-        <Lobby
-          onFind={findGame}
-          onChallenge={openChallenge}
-          onJoin={joinChallenge}
-          busy={busy}
-          error={error}
-          game={game}
-        />
-      </div>
+      <Lobby
+        onFind={findGame}
+        onChallenge={openChallenge}
+        onJoin={joinChallenge}
+        busy={busy}
+        error={error}
+        game={game}
+      />
     )
   }
 
@@ -663,7 +661,7 @@ export default function PlayBackgammonClient() {
         <div className="bgx-info">
           <Pot snapshot={snapshot} viewer={viewer} />
           <Fairness snapshot={snapshot} />
-          <Link className="pl-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
+          <Link className="bgx-link" href="/play/backgammon/history">{t('history.link')}</Link>
         </div>
       </Sheet>
 
@@ -880,7 +878,7 @@ function Fairness({ snapshot }: { snapshot: MatchSnapshot }) {
       </p>
       <p className="bgx-panel-note">{done ? t('fair.sealedDone') : t('fair.sealed')}</p>
       {done && (
-        <Link className="pl-linkish" href={`/verify/game/${snapshot.matchId}`} target="_blank" rel="noopener">
+        <Link className="bgx-link" href={`/verify/game/${snapshot.matchId}`} target="_blank" rel="noopener">
           {t('fair.verify')} ↗
         </Link>
       )}
@@ -1037,115 +1035,123 @@ function Lobby({
   const canChallenge = opponent.trim().length > 0 && !busy
 
   return (
-    <div className="pl-lobby">
-      <div className="pl-lobby-art" aria-hidden="true"><IconDice /></div>
-      <h1 className="pl-title">{t('backgammon')}</h1>
-      <p className="pl-lobby-copy">
-        {staking ? t('lobby.introStaked') : t('lobby.introFree')}
-      </p>
-
-      {stats && stats.played > 0 && <StatStrip stats={stats} />}
-
-      {staking && (
-        <div className="pl-stakes">
-          <p className="pl-stakes-label">{t('lobby.playFor')}</p>
-          <div className="pl-stakes-row">
-            <button
-              className={`pl-stake ${stakeSun === 0 ? 'on' : ''}`}
-              onClick={() => setStakeSun(0)}
-              aria-pressed={stakeSun === 0}
-            >
-              {t('lobby.freeOption')}
-            </button>
-            {options.map((sun) => (
-              <button
-                key={sun}
-                className={`pl-stake ${stakeSun === sun ? 'on' : ''}`}
-                onClick={() => setStakeSun(sun)}
-                aria-pressed={stakeSun === sun}
-              >
-                {trx(sun)} TRX
-              </button>
-            ))}
+    <div className="lb-app">
+      <div className="lb-inner">
+        <header className="lb-head">
+          <div className="lb-mark" aria-hidden="true"><IconDice /></div>
+          <div>
+            <h1 className="lb-title">{t('backgammon')}</h1>
+            <p className="lb-lede">{staking ? t('lobby.introStaked') : t('lobby.introFree')}</p>
           </div>
-          {terms && (
-            <p className="pl-lobby-note">
-              {t('lobby.terms', {
-                stake: trx(stakeSun),
-                payout: trx(terms.payoutSun),
-                rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
-              })}
-            </p>
+          <Link className="lb-exit" href="/dashboard" aria-label={t('table.exit')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 5H6v14h8M11 12h9m0 0l-3-3m3 3l-3 3" />
+            </svg>
+          </Link>
+        </header>
+
+        {stats && stats.played > 0 && <StatStrip stats={stats} />}
+
+        {/* ── the one decision: what are we playing for ── */}
+        <section className="lb-card lb-play">
+          {staking && (
+            <>
+              <p className="lb-label">{t('lobby.playFor')}</p>
+              <div className="lb-stakes">
+                <button
+                  className={`lb-stake ${stakeSun === 0 ? 'on' : ''}`}
+                  onClick={() => setStakeSun(0)}
+                  aria-pressed={stakeSun === 0}
+                >
+                  {t('lobby.freeOption')}
+                </button>
+                {options.map((sun) => (
+                  <button
+                    key={sun}
+                    className={`lb-stake ${stakeSun === sun ? 'on' : ''}`}
+                    onClick={() => setStakeSun(sun)}
+                    aria-pressed={stakeSun === sun}
+                  >
+                    {trx(sun)} <em>TRX</em>
+                  </button>
+                ))}
+              </div>
+              {terms && (
+                <p className="lb-terms">
+                  {t('lobby.terms', {
+                    stake: trx(stakeSun),
+                    payout: trx(terms.payoutSun),
+                    rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
+                  })}
+                </p>
+              )}
+            </>
           )}
-        </div>
-      )}
 
-      {error && <p className="pl-error">{error}</p>}
+          {error && <p className="lb-error">{error}</p>}
 
-      <button className="pl-primary pl-lobby-cta" onClick={() => onFind(stakeSun, seed || undefined)} disabled={busy}>
-        {busy
-          ? t('lobby.looking')
-          : stakeSun > 0 ? t('lobby.playForStake', { amount: trx(stakeSun) }) : t('lobby.findGame')}
-      </button>
-
-      <ChallengeList challenges={challenges} onJoin={onJoin} busy={busy} />
-
-      {/* ── invite somebody in particular ── */}
-      <div className="pl-invite">
-        <p className="pl-invite-head">{t('lobby.inviteHead')}</p>
-        <div className="pl-invite-row">
-          <span className="pl-invite-at" aria-hidden="true">@</span>
-          <input
-            className="pl-invite-input"
-            value={opponent}
-            maxLength={40}
-            placeholder={t('lobby.usernamePlaceholder')}
-            onChange={(e) => setOpponent(e.target.value)}
-            aria-label={t('lobby.usernameLabel')}
-          />
-          <button
-            className="pl-ghost"
-            disabled={!canChallenge}
-            onClick={() => onChallenge(stakeSun, 'direct', opponent.trim(), seed || undefined)}
-          >
-            {t('lobby.challengeThem')}
+          <button className="lb-cta" onClick={() => onFind(stakeSun, seed || undefined)} disabled={busy}>
+            {busy
+              ? t('lobby.looking')
+              : stakeSun > 0 ? t('lobby.playForStake', { amount: trx(stakeSun) }) : t('lobby.findGame')}
           </button>
-        </div>
-        <button
-          className="pl-linkish"
-          disabled={busy}
-          onClick={() => onChallenge(stakeSun, 'link', undefined, seed || undefined)}
-        >
-          {t('lobby.makeLink')}
-        </button>
-        <p className="pl-lobby-note">{t('lobby.inviteNote')}</p>
+          <p className="lb-note">{staking && stakeSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}</p>
+        </section>
+
+        <ChallengeList challenges={challenges} onJoin={onJoin} busy={busy} />
+
+        {/* ── inviting one person in particular ── */}
+        <section className="lb-card">
+          <p className="lb-label">{t('lobby.inviteHead')}</p>
+          <div className="lb-invite">
+            <span className="lb-at" aria-hidden="true">@</span>
+            <input
+              className="lb-input"
+              value={opponent}
+              maxLength={40}
+              placeholder={t('lobby.usernamePlaceholder')}
+              onChange={(e) => setOpponent(e.target.value)}
+              aria-label={t('lobby.usernameLabel')}
+            />
+            <button
+              className="lb-btn"
+              disabled={!canChallenge}
+              onClick={() => onChallenge(stakeSun, 'direct', opponent.trim(), seed || undefined)}
+            >
+              {t('lobby.challengeThem')}
+            </button>
+          </div>
+          <div className="lb-or">
+            <button className="lb-linkish" disabled={busy} onClick={() => onChallenge(stakeSun, 'link', undefined, seed || undefined)}>
+              {t('lobby.makeLink')}
+            </button>
+          </div>
+          <p className="lb-note">{t('lobby.inviteNote')}</p>
+        </section>
+
+        {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it
+            should be available; making everyone step past it before they can play would be theatre,
+            since the random one they get otherwise is equally unpredictable to us. */}
+        <section className="lb-card lb-quiet">
+          {showSeed ? (
+            <>
+              <label className="lb-label" htmlFor="lb-seed-input">{t('lobby.seedLabel')}</label>
+              <input
+                id="lb-seed-input"
+                className="lb-input lb-mono"
+                value={seed}
+                maxLength={64}
+                placeholder={t('lobby.seedPlaceholder')}
+                onChange={(e) => setSeed(e.target.value)}
+              />
+              <p className="lb-note">{t('lobby.seedNote')}</p>
+            </>
+          ) : (
+            <button className="lb-linkish" onClick={() => setShowSeed(true)}>{t('lobby.chooseSeed')}</button>
+          )}
+          <Link className="lb-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
+        </section>
       </div>
-
-      {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it should
-          be available; making everyone step past it before they can play would be theatre, since the
-          random one they get otherwise is equally unpredictable to us. */}
-      {showSeed ? (
-        <div className="pl-seed">
-          <label className="pl-seed-label" htmlFor="pl-seed-input">{t('lobby.seedLabel')}</label>
-          <input
-            id="pl-seed-input"
-            className="pl-seed-input"
-            value={seed}
-            maxLength={64}
-            placeholder={t('lobby.seedPlaceholder')}
-            onChange={(e) => setSeed(e.target.value)}
-          />
-          <p className="pl-lobby-note">{t('lobby.seedNote')}</p>
-        </div>
-      ) : (
-        <button className="pl-linkish" onClick={() => setShowSeed(true)}>{t('lobby.chooseSeed')}</button>
-      )}
-
-      <p className="pl-lobby-note">
-        {staking && stakeSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}
-      </p>
-
-      <Link className="pl-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
     </div>
   )
 }
@@ -1156,16 +1162,16 @@ function StatStrip({ stats }: { stats: PlayerStats }) {
   const rate = stats.played > 0 ? Math.round((stats.won / stats.played) * 100) : 0
 
   return (
-    <div className="pl-statstrip">
-      <div className="pl-stat"><span className="pl-stat-n">{stats.played}</span><span className="pl-stat-l">{t('stats.played')}</span></div>
-      <div className="pl-stat"><span className="pl-stat-n">{stats.won}</span><span className="pl-stat-l">{t('stats.won')}</span></div>
-      <div className="pl-stat"><span className="pl-stat-n">{rate}%</span><span className="pl-stat-l">{t('stats.winRate')}</span></div>
+    <div className="lb-stats">
+      <div className="lb-stat"><span className="lb-stat-n">{stats.played}</span><span className="lb-stat-l">{t('stats.played')}</span></div>
+      <div className="lb-stat"><span className="lb-stat-n">{stats.won}</span><span className="lb-stat-l">{t('stats.won')}</span></div>
+      <div className="lb-stat"><span className="lb-stat-n">{rate}%</span><span className="lb-stat-l">{t('stats.winRate')}</span></div>
       {stats.stakedPlayed > 0 && (
-        <div className="pl-stat">
-          <span className={`pl-stat-n ${stats.netSun >= 0 ? 'up' : 'down'}`}>
+        <div className="lb-stat">
+          <span className={`lb-stat-n ${stats.netSun >= 0 ? 'up' : 'down'}`}>
             {stats.netSun >= 0 ? '+' : '−'}{trx(Math.abs(stats.netSun))}
           </span>
-          <span className="pl-stat-l">{t('stats.netTrx')}</span>
+          <span className="lb-stat-l">{t('stats.netTrx')}</span>
         </div>
       )}
     </div>
@@ -1186,21 +1192,21 @@ function ChallengeList({
   // spinner that never resolves into "nobody is waiting" is how a working lobby looks broken.
   if (challenges === null) return null
   if (challenges.length === 0) {
-    return <p className="pl-lobby-note pl-empty">{t('lobby.nobodyWaiting')}</p>
+    return <p className="lb-empty">{t('lobby.nobodyWaiting')}</p>
   }
 
   return (
-    <div className="pl-challenges">
-      <p className="pl-challenges-head">{t('lobby.waitingHead', { count: challenges.length })}</p>
-      <ul className="pl-challenge-list">
+    <section className="lb-card">
+      <p className="lb-label">{t('lobby.waitingHead', { count: challenges.length })}</p>
+      <ul className="lb-challenges">
         {challenges.map((c) => {
           const who = c.challenger.displayName || c.challenger.username || t('lobby.someone')
           return (
-            <li key={c.matchId} className={`pl-challenge ${c.forMe ? 'for-me' : ''} ${c.mine ? 'mine' : ''}`}>
-              <Avatar src={c.challenger.avatarUrl} name={who} size={34} />
-              <div className="pl-challenge-who">
-                <span className="pl-challenge-name">{c.mine ? t('lobby.yours') : who}</span>
-                <span className="pl-challenge-meta">
+            <li key={c.matchId} className={`lb-ch ${c.forMe ? 'for-me' : ''} ${c.mine ? 'mine' : ''}`}>
+              <Avatar src={c.challenger.avatarUrl} name={who} size={36} />
+              <div className="lb-ch-who">
+                <span className="lb-ch-name">{c.mine ? t('lobby.yours') : who}</span>
+                <span className="lb-ch-meta">
                   {c.stakeSun > 0 ? t('lobby.forStake', { amount: trx(c.stakeSun) }) : t('lobby.free')}
                   {c.forMe && ` · ${t('lobby.forYou')}`}
                   {c.mine && c.visibility === 'link' && ` · ${t('lobby.byLink')}`}
@@ -1208,7 +1214,7 @@ function ChallengeList({
                 </span>
               </div>
               {!c.mine && (
-                <button className="pl-primary pl-challenge-join" disabled={busy} onClick={() => onJoin(c.matchId)}>
+                <button className="lb-ch-join" disabled={busy} onClick={() => onJoin(c.matchId)}>
                   {t('lobby.join')}
                 </button>
               )}
@@ -1216,7 +1222,7 @@ function ChallengeList({
           )
         })}
       </ul>
-    </div>
+    </section>
   )
 }
 

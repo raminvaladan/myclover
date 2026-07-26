@@ -1800,6 +1800,47 @@
       "ply_resign": "{who} 认输了。",
       "ply_timeout": "{who} 超时了。",
       "foot": "这里的每一个局面，都是在你自己的浏览器里由公开棋谱重建出来的——用的正是证明这局公平的那段代码。"
+    },
+    "details": {
+      "title": "对局详情",
+      "stats": "正面对比",
+      "outcome": "结果",
+      "won": "胜",
+      "hitsMade": "击打",
+      "doubles": "掷出对子",
+      "borneOff": "已归家",
+      "pipsLeft": "剩余点数",
+      "plies": "已进行回合",
+      "duration": "时长",
+      "ended": "结束方式",
+      "stake": "赌注",
+      "verified": "可验证公平",
+      "verifiedYes": "刚刚在你的浏览器中重新计算 — 全部吻合。",
+      "verifiedNo": "有对不上的地方。未通过的检查已在下方标出。",
+      "checkedCounts": "已重新推导 {rolls} 次掷骰与 {moves} 步走法。",
+      "moves": "走法",
+      "filter": {
+        "all": "全部",
+        "hits": "击打",
+        "doubles": "对子",
+        "bearoff": "归家"
+      },
+      "noneMatch": "没有符合该筛选的回合。",
+      "jump": "跳到该回合",
+      "howRolled": "这次掷骰是如何推导的",
+      "recomputing": "重新计算中…",
+      "recomputed": "在此重新计算：{dice}",
+      "matchesRecord": "与记录的掷骰一致",
+      "differsFromRecord": "与记录的掷骰不一致",
+      "noProof": "这次掷骰无法重新推导 — 种子未公开。",
+      "kind": {
+        "pass": "无合法走法",
+        "resign": "认输",
+        "timeout": "超时",
+        "roll": "掷骰",
+        "move": "走子",
+        "system": "初始局面"
+      }
     }
   }
 }
