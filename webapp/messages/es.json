@@ -1855,6 +1855,31 @@
         "move": "movió",
         "system": "posición inicial"
       }
+    },
+    "hub": {
+      "title": "Juegos",
+      "lede": "Juegos de habilidad contra una persona real: gratis o apostando TRX. Elige un juego para abrir su sala, donde decides a qué juegas y contra quién.",
+      "badgeStaked": "Gratis y con apuesta",
+      "badgeFree": "Juego gratis",
+      "badgeSoon": "Muy pronto",
+      "factPlayers": "Jugadores",
+      "factStakes": "Apuestas",
+      "factRake": "Comisión",
+      "ctaPlay": "Abrir la sala",
+      "ctaSoon": "Aún no está abierto",
+      "nowWaiting": "{count} esperando rival",
+      "nowPlaying": "{count} en curso",
+      "nowIdle": "No hay nadie esperando: sé el primero",
+      "emptyTitle": "Aquí todavía no hay nada",
+      "emptyBody": "La sección de juegos no está abierta para tu cuenta ahora mismo. Aparecerá aquí en cuanto lo esté.",
+      "moreTitle": "Vienen más juegos",
+      "moreBody": "Las mismas reglas valdrán para todos: dos personas, un servidor que decide y un resultado que cualquiera puede recalcular.",
+      "trust1Title": "Dados que puedes comprobar",
+      "trust1Body": "El servidor se compromete con su semilla antes de la primera tirada y ancla la partida a un bloque que nadie ha minado todavía. Al terminar, puedes recalcular cada tirada.",
+      "trust2Title": "Decide el servidor, no tu navegador",
+      "trust2Body": "Cada tirada, cada movimiento legal y cada tic del reloj se calculan en el servidor. Un cliente que pide algo ilegal es rechazado, no creído.",
+      "trust3Title": "Tu apuesta se queda en tu cartera",
+      "trust3Body": "Una partida con apuesta la retiene en su sitio en lugar de moverla. Al final ocurre una sola transferencia, la del perdedor, y una partida que no puede terminarse se anula sin transferencia alguna."
     }
   }
 }

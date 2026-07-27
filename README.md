@@ -401,13 +401,23 @@ game's money is never mixed with the first's. What exists today:
   colouring a silent answer red.
 
 - **a public face that stays invisible until it is opened.** `/games` and `/games/backgammon` explain
-  the section to logged‑out visitors and to search engines: the board as a hero, how the dice are
-  proven fair with a link to a real finished match, a rules primer, a worked stake example computed
-  by the same function that pays the winner, and an activity strip that reports counts and never
-  names anyone. Visibility is not re‑implemented there — the pages ask the API with no credentials at
-  all, exactly as a crawler does, so a hidden section comes back empty and every one of them 404s.
-  The same read gates the sitemap, the AI‑crawler guide and the link from the lottery browser, so a
-  section that has not been launched is silent everywhere rather than merely unlinked.
+  the section to logged‑out visitors and to search engines: the game's own artwork as a hero, how the
+  dice are proven fair with a link to a real finished match, a rules primer, a worked stake example
+  computed by the same function that pays the winner, and an activity strip that reports counts and
+  never names anyone. Visibility is not re‑implemented there — the pages ask the API with no
+  credentials at all, exactly as a crawler does, so a hidden section comes back empty and every one of
+  them 404s. The same read gates the sitemap, the AI‑crawler guide and the link from the lottery
+  browser, so a section that has not been launched is silent everywhere rather than merely unlinked.
+
+- **a showcase you arrive in, not a table you are dropped at.** Signed in, **Games** opens `/play`: a
+  card per game — artwork, what it costs, the house cut, and whether anybody is waiting for an
+  opponent right now — and clicking one opens that game's lobby, where the stake and the opponent are
+  chosen. It exists because the menu used to point straight at the backgammon table, which is correct
+  for exactly as long as there is one game. **The same card component draws the public hub**, so the
+  tile someone clicks before registering is the tile they meet again afterwards. The picture itself is
+  registry data (`games.cover_image_url`), which means **a second game arrives with its own artwork by
+  being a row** — no component to edit, no deploy — and a game with no picture yet gets a designed
+  fallback rather than a hole.
 
 - **a lobby that knows who a challenge is for.** Pressing "find a game" still takes whoever is
   waiting, but a challenge can now also be addressed: to one player by username, or to whoever holds
@@ -584,8 +594,10 @@ amount per ticket varies with the market — that is intended.
 ```
 lottery-app/
 ├─ webapp/                 # Next.js web app — public site, creator dashboard, admin panel
-│  └─ public/email/        #   branded auth email templates — served over HTTPS because
-│                          #   self-hosted GoTrue fetches them by URL (docs/email-templates.md)
+│  ├─ public/email/        #   branded auth email templates — served over HTTPS because
+│  │                       #   self-hosted GoTrue fetches them by URL (docs/email-templates.md)
+│  └─ public/game-art/     #   game card + link-preview artwork, pointed at by games.cover_image_url
+│                          #   (deliberately NOT /games/, which is a route)
 ├─ backend-dotnet/         # ASP.NET Core (.NET 10)
 │  ├─ src/Clover.Api/      #   HTTP API
 │  ├─ src/Clover.Core/     #   pure domain (the provably-fair draw engine, the backgammon rules

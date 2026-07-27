@@ -1855,6 +1855,31 @@
         "move": "ha mosso",
         "system": "posizione iniziale"
       }
+    },
+    "hub": {
+      "title": "Giochi",
+      "lede": "Giochi di abilità contro una persona vera — gratis o con una posta in TRX. Scegli un gioco per aprire la sua lobby: lì decidi per cosa giochi e contro chi.",
+      "badgeStaked": "Gratis e con posta",
+      "badgeFree": "Gioco gratuito",
+      "badgeSoon": "In arrivo",
+      "factPlayers": "Giocatori",
+      "factStakes": "Poste",
+      "factRake": "Quota della casa",
+      "ctaPlay": "Apri la lobby",
+      "ctaSoon": "Non ancora aperto",
+      "nowWaiting": "{count} in attesa di un avversario",
+      "nowPlaying": "{count} in corso",
+      "nowIdle": "Non sta aspettando nessuno — sii il primo",
+      "emptyTitle": "Qui non c’è ancora nulla",
+      "emptyBody": "La sezione Giochi al momento non è aperta per il tuo account. Comparirà qui appena lo sarà.",
+      "moreTitle": "Stanno arrivando altri giochi",
+      "moreBody": "Per ognuno varranno le stesse regole: due persone, un server che decide e un risultato che chiunque può ricalcolare.",
+      "trust1Title": "Dadi che puoi verificare",
+      "trust1Body": "Il server si impegna sul proprio seed prima del primo lancio e ancora la partita a un blocco che nessuno ha ancora minato. Alla fine puoi ricalcolare ogni lancio.",
+      "trust2Title": "Decide il server, non il tuo browser",
+      "trust2Body": "Ogni lancio, ogni mossa legale e ogni scatto dell’orologio sono calcolati sul server. Un client che chiede qualcosa di illegale viene rifiutato, non creduto.",
+      "trust3Title": "La tua posta resta nel tuo wallet",
+      "trust3Body": "Una partita con posta la blocca sul posto invece di spostarla. Alla fine avviene un solo trasferimento, dal perdente — e una partita che non può concludersi viene annullata senza alcun trasferimento."
     }
   }
 }

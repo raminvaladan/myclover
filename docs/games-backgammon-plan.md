@@ -1657,6 +1657,51 @@ then rematch and stats, then the tour step, then the locale pass, then the launc
 
 ---
 
+## Post-phase — the Games showcase: a hub you arrive in, and cards with real art ✅ 2026-07-27
+
+Not a plan phase. Ramin asked for the Games page to look like a product rather than a list, and for a
+picture per game — because the section is about to hold more than one.
+
+**The structural problem, which the pictures only made obvious.** The app's own Games menu entry
+pointed **straight at `/play/backgammon`**. That is exactly right while there is one game and wrong
+the moment there are two: a menu aimed at a table has to pick a favourite, and it would still be
+pointing at yesterday's favourite after chess shipped. There was no room to arrive in. So:
+
+- **`/play` is now the signed-in hub** (`page.tsx` + `PlayHubClient.tsx` + `hub.css`). It asks
+  `GET /api/v1/games` with the browser's own token — it does not re-implement the visibility rule, so
+  an admin previewing a dark game sees it and nobody else does — draws a card per game, and each card
+  opens that game's lobby at `/play/{slug}`. `useGamesNav` grew a `hubHref` alongside `playHref`, and
+  the sidebar + mobile "More" sheet now use it. The lobby's exit arrow goes back to `/play`, because
+  "out of backgammon" and "out of games" stopped being the same door.
+- **One card component, both sides of registration** — `components/games/GameCard.tsx` +
+  `game-card.css`. It is presentational (no hooks, no `'use client'`) so the SAME file renders inside
+  the server-rendered public hub and the client-rendered authed one; each caller passes finished
+  strings, because the two disagree about the words (English marketing vs 22-locale app copy) and must
+  agree about the picture.
+- **The art is registry data.** `games.cover_image_url` has existed since Phase 0 ("hub card + OG art")
+  and had been NULL ever since. Migration `20260727200000` fills it for backgammon; **chess gets its
+  own picture by being a row, with no component edit and no deploy.** A row with no art gets a designed
+  fallback (emerald wash + the game's own icon), not a hole — `coming_soon` games are precisely the
+  ones that will not have a photograph yet.
+- The art doubles as the **link preview**: `/games/{slug}` now emits `og:image`/`twitter:image`, so a
+  `summary_large_image` card finally has a large image, and the same file is the page's hero.
+- 23 new keys under `games.hub`, all **22 locales**, `i18n:check` green. No ICU plurals in the live
+  counts (`{count} waiting for an opponent`) — plural categories differ per language and the checker
+  only compares variable names, so a form that reads correctly at any count is the safer contract.
+
+**Where the picture came from.** `C:\Ramin\Create_image` (GapGPT), `--format cover` (1.91:1, the OG
+ratio), `--no-logo`, four candidates across `gemini-3-pro-image-preview` and `gpt-image-2`. The
+gemini frames were the most luxurious and the least *legible* — beautiful abstract velvet that does
+not say "backgammon" at 350 px. Shipped file: `webapp/public/game-art/backgammon.webp`, 1400×733,
+99 KB.
+
+🩸 **The asset is under `/game-art/`, deliberately NOT `/games/`.** `/games/{slug}` is a real route.
+An asset sharing that prefix is served by the static handler only for as long as the file exists — the
+day it goes missing the dynamic route answers instead, and **this stack serves a missing page as 200**,
+so the broken image would arrive as HTML and pass every check that reads only the status code.
+
+---
+
 ## Deferred (explicitly out of v1 — decide later)
 
 - Doubling cube (escrow interaction is non-trivial: needs max-exposure locking).

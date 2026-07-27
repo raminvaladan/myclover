@@ -1855,6 +1855,31 @@
         "move": "a joué",
         "system": "position de départ"
       }
+    },
+    "hub": {
+      "title": "Jeux",
+      "lede": "Des jeux d'adresse face à une vraie personne — gratuitement ou avec une mise en TRX. Choisissez un jeu pour ouvrir son salon : c'est là que vous décidez de l'enjeu et de l'adversaire.",
+      "badgeStaked": "Gratuit et misé",
+      "badgeFree": "Jeu gratuit",
+      "badgeSoon": "Bientôt",
+      "factPlayers": "Joueurs",
+      "factStakes": "Mises",
+      "factRake": "Part de la plateforme",
+      "ctaPlay": "Ouvrir le salon",
+      "ctaSoon": "Pas encore ouvert",
+      "nowWaiting": "{count} en attente d'un adversaire",
+      "nowPlaying": "{count} en cours",
+      "nowIdle": "Personne n'attend — soyez le premier",
+      "emptyTitle": "Rien ici pour l'instant",
+      "emptyBody": "La section Jeux n'est pas ouverte à votre compte pour le moment. Elle apparaîtra ici dès qu'elle le sera.",
+      "moreTitle": "D'autres jeux arrivent",
+      "moreBody": "Les mêmes règles vaudront pour chacun : deux personnes, un serveur qui tranche, et un résultat que n'importe qui peut recalculer.",
+      "trust1Title": "Des dés vérifiables",
+      "trust1Body": "Le serveur s'engage sur sa graine avant le premier lancer et rattache la partie à un bloc que personne n'a encore miné. À la fin, vous pouvez recalculer chaque lancer.",
+      "trust2Title": "C'est le serveur qui décide, pas votre navigateur",
+      "trust2Body": "Chaque lancer, chaque coup légal et chaque tic d'horloge sont calculés côté serveur. Un client qui demande quelque chose d'illégal est refusé, pas cru sur parole.",
+      "trust3Title": "Votre mise reste dans votre portefeuille",
+      "trust3Body": "Une partie misée immobilise votre mise au lieu de la déplacer. Un seul transfert a lieu à la fin, depuis le perdant — et une partie impossible à terminer est annulée sans aucun transfert."
     }
   }
 }

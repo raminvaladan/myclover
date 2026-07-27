@@ -69,13 +69,25 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description = gameDescription(game, 'en').slice(0, 300)
   const alternates = localizedAlternates(locale, `/games/${slug}`)
 
+  // The card art doubles as the link preview. It is authored at 1.91:1 — the OG ratio — so the same
+  // file serves both, and a `summary_large_image` card finally has a large image to show. A game with
+  // no art in its row simply ships no image rather than a placeholder nobody chose.
+  const cover = absolute(game.cover_image_url)
+  const images = cover ? [{ url: cover, width: 1400, height: 733, alt: name }] : undefined
+
   return {
     title,
     description,
     alternates,
-    openGraph: { title, description, url: alternates.canonical as string, type: 'website', siteName: 'MY CLOVER' },
-    twitter: { card: 'summary_large_image', title, description },
+    openGraph: { title, description, url: alternates.canonical as string, type: 'website', siteName: 'MY CLOVER', images },
+    twitter: { card: 'summary_large_image', title, description, images: cover ? [cover] : undefined },
   }
+}
+
+/** Registry art may be a site-relative path or a full URL; link previews need it absolute. */
+function absolute(url: string | null): string | null {
+  if (!url) return null
+  return /^https?:\/\//i.test(url) ? url : `${SITE_URL}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
 const num = (n: number) => n.toLocaleString('en-US')
@@ -161,8 +173,21 @@ export default async function GameLandingPage({ params }: Params) {
                 : 'Free play only right now — staking is not open on this game.'}
             </p>
           </div>
+          {/* The game's own art when the row has it, and the server-rendered board when it does not.
+              Both are static markup — no client component, so the body above may keep awaiting. */}
           <div className="gx-hero-board">
-            <SsrBoard ariaLabel={`A ${name.toLowerCase()} board in its opening position`} />
+            {game.cover_image_url
+              ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  className="gx-hero-art"
+                  src={game.cover_image_url}
+                  alt={`${name} on MY CLOVER`}
+                  width={1400}
+                  height={733}
+                />
+              )
+              : <SsrBoard ariaLabel={`A ${name.toLowerCase()} board in its opening position`} />}
           </div>
         </section>
 

@@ -1855,6 +1855,31 @@
         "move": "oynadı",
         "system": "başlangıç dizilişi"
       }
+    },
+    "hub": {
+      "title": "Oyunlar",
+      "lede": "Gerçek bir insana karşı beceri oyunları — ücretsiz ya da TRX bahsiyle. Bir oyun seçip lobisini açın; neyin üzerine ve kiminle oynayacağınıza orada karar verirsiniz.",
+      "badgeStaked": "Ücretsiz ve bahisli",
+      "badgeFree": "Ücretsiz oyun",
+      "badgeSoon": "Yakında",
+      "factPlayers": "Oyuncu",
+      "factStakes": "Bahisler",
+      "factRake": "Platform payı",
+      "ctaPlay": "Lobiyi aç",
+      "ctaSoon": "Henüz açık değil",
+      "nowWaiting": "{count} rakip bekliyor",
+      "nowPlaying": "{count} devam ediyor",
+      "nowIdle": "Bekleyen kimse yok — ilk siz olun",
+      "emptyTitle": "Burada henüz bir şey yok",
+      "emptyBody": "Oyunlar bölümü şu anda hesabınıza açık değil. Açıldığı anda burada görünecek.",
+      "moreTitle": "Daha fazla oyun geliyor",
+      "moreBody": "Hepsinde aynı kurallar geçerli olacak: iki kişi, karar veren bir sunucu ve herkesin yeniden hesaplayabileceği bir sonuç.",
+      "trust1Title": "Kontrol edebileceğiniz zarlar",
+      "trust1Body": "Sunucu ilk atıştan önce tohumuna bağlanır ve maçı henüz kimsenin kazmadığı bir blok zinciri bloğuna sabitler. Maç bitince her atışı yeniden hesaplayabilirsiniz.",
+      "trust2Title": "Tarayıcınız değil, sunucu karar verir",
+      "trust2Body": "Her atış, her kurallı hamle ve saatin her tıkı sunucuda hesaplanır. Kurallara aykırı bir şey isteyen istemciye güvenilmez, reddedilir.",
+      "trust3Title": "Bahsiniz kendi cüzdanınızda kalır",
+      "trust3Body": "Bahisli maç, tutarınızı taşımak yerine yerinde tutar. Sonunda yalnızca tek bir transfer olur, kaybedenden — ve tamamlanamayan bir maç hiçbir transfer olmadan iptal edilir."
     }
   }
 }

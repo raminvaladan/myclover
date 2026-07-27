@@ -1855,6 +1855,31 @@
         "move": "moveu",
         "system": "posição inicial"
       }
+    },
+    "hub": {
+      "title": "Jogos",
+      "lede": "Jogos de perícia contra uma pessoa real — grátis ou com uma aposta em TRX. Escolha um jogo para abrir o seu lobby, onde decide a valer o quê e contra quem joga.",
+      "badgeStaked": "Grátis e com aposta",
+      "badgeFree": "Jogo grátis",
+      "badgeSoon": "Em breve",
+      "factPlayers": "Jogadores",
+      "factStakes": "Apostas",
+      "factRake": "Comissão da casa",
+      "ctaPlay": "Abrir o lobby",
+      "ctaSoon": "Ainda não aberto",
+      "nowWaiting": "{count} à espera de adversário",
+      "nowPlaying": "{count} a decorrer",
+      "nowIdle": "Não está ninguém à espera — seja o primeiro",
+      "emptyTitle": "Ainda não há nada aqui",
+      "emptyBody": "A secção de jogos não está aberta para a sua conta neste momento. Aparecerá aqui assim que estiver.",
+      "moreTitle": "Estão a chegar mais jogos",
+      "moreBody": "As mesmas regras valerão para todos: duas pessoas, um servidor que decide e um resultado que qualquer pessoa pode recalcular.",
+      "trust1Title": "Dados que pode verificar",
+      "trust1Body": "O servidor compromete-se com a sua semente antes do primeiro lançamento e prende a partida a um bloco que ainda ninguém minerou. No fim, pode recalcular cada lançamento.",
+      "trust2Title": "Quem decide é o servidor, não o seu navegador",
+      "trust2Body": "Cada lançamento, cada jogada legal e cada tique do relógio são calculados no servidor. Um cliente que peça algo ilegal é recusado, não acreditado.",
+      "trust3Title": "A sua aposta fica na sua carteira",
+      "trust3Body": "Uma partida apostada retém o valor no lugar em vez de o mover. No fim há uma única transferência, a do perdedor — e uma partida que não possa terminar é anulada sem transferência alguma."
     }
   }
 }

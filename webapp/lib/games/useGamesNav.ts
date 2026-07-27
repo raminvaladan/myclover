@@ -18,9 +18,15 @@
  *
  * ── Two different questions, which is why there are two fields ──────────────────────────────────
  * `visible` is "does the section exist for you" and governs the marketing link into `/games`, where a
- * `coming_soon` teaser is a perfectly good destination. `playHref` is "is there a table you can sit
- * at", and it is null for a section that is visible but has nothing playable — the app's own menu must
- * not send someone to a game that will refuse to deal.
+ * `coming_soon` teaser is a perfectly good destination. `hubHref`/`playHref` answer "is there a table
+ * you can sit at", and are null for a section that is visible but has nothing playable — the app's own
+ * menu must not send someone to a game that will refuse to deal.
+ *
+ * ── Why the menu points at the hub and not at a table ───────────────────────────────────────────
+ * `hubHref` is `/play`, the room that lists every game; `playHref` is the first playable game's own
+ * table. The in-app menu uses the former, because the moment there are two games a menu entry that
+ * goes straight to a table has to pick a favourite — and would keep pointing at yesterday's favourite
+ * after the second game shipped. `playHref` stays for the callers that genuinely mean "the table".
  *
  * ── Why a client-side check on the landing page ─────────────────────────────────────────────────
  * The landing page's body already awaits `getTranslations` and renders a CLIENT component. Adding a
@@ -39,12 +45,14 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
 export interface GamesNavState {
   /** The section has at least one game this viewer may see. Governs the public `/games` link. */
   visible: boolean
+  /** The in-app Games hub (`/play`) when there is something playable, else null. */
+  hubHref: string | null
   /** A table this viewer may actually sit at, e.g. `/play/backgammon`, or null. */
   playHref: string | null
   slug: string | null
 }
 
-const NOTHING: GamesNavState = { visible: false, playHref: null, slug: null }
+const NOTHING: GamesNavState = { visible: false, hubHref: null, playHref: null, slug: null }
 
 export function useGamesNav(): GamesNavState {
   const [state, setState] = useState<GamesNavState>(NOTHING)
@@ -70,6 +78,7 @@ export function useGamesNav(): GamesNavState {
         const playable = games.find(canPlay)
         setState({
           visible: games.length > 0,
+          hubHref: playable ? '/play' : null,
           playHref: playable ? `/play/${playable.slug}` : null,
           slug: playable?.slug ?? null,
         })

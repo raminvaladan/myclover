@@ -30,14 +30,16 @@ export default function Sidebar() {
   const [me, setMe] = useState<{ name: string; email: string; avatar: string | null } | null>(null)
 
   // Games Phase 9. Present only when the API says this viewer has a playable game — so the entry
-  // appears the moment an admin opens the section, and never points at a dark one.
+  // appears the moment an admin opens the section, and never points at a dark one. It leads to the
+  // hub rather than to a table: with more than one game, a menu entry aimed at a table has to pick a
+  // favourite, and would still be pointing at it after the second game shipped.
   const games = useGamesNav()
-  const items: NavItem[] = games.playHref
+  const items: NavItem[] = games.hubHref
     ? [
         // Between "Lotteries" and "Wallet": it is a place to go and do something, which is what the
         // items above it are, and it is not a money screen, which is what the ones below are.
         ...NAV.slice(0, 7),
-        { key: 'games', tkey: 'games', icon: 'games.png', href: games.playHref },
+        { key: 'games', tkey: 'games', icon: 'games.png', href: games.hubHref },
         ...NAV.slice(7),
       ]
     : NAV

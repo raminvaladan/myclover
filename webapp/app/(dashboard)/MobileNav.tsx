@@ -46,8 +46,8 @@ export default function MobileNav() {
   // and only when the API says this viewer actually has a playable game. First in the sheet: it is the
   // newest thing here and the only one that is not a lottery screen.
   const games = useGamesNav()
-  const more: Item[] = games.playHref
-    ? [{ key: 'games', tkey: 'games', icon: 'games.png', href: games.playHref }, ...MORE]
+  const more: Item[] = games.hubHref
+    ? [{ key: 'games', tkey: 'games', icon: 'games.png', href: games.hubHref }, ...MORE]
     : MORE
 
   useEffect(() => {

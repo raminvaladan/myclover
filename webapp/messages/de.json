@@ -1855,6 +1855,31 @@
         "move": "gezogen",
         "system": "Ausgangsstellung"
       }
+    },
+    "hub": {
+      "title": "Spiele",
+      "lede": "Geschicklichkeitsspiele gegen einen echten Menschen — kostenlos oder um einen TRX-Einsatz. Wähle ein Spiel, um seine Lobby zu öffnen: dort entscheidest du, worum und gegen wen du spielst.",
+      "badgeStaked": "Gratis & mit Einsatz",
+      "badgeFree": "Kostenlos spielen",
+      "badgeSoon": "Demnächst",
+      "factPlayers": "Spieler",
+      "factStakes": "Einsatz",
+      "factRake": "Hausanteil",
+      "ctaPlay": "Lobby öffnen",
+      "ctaSoon": "Noch nicht offen",
+      "nowWaiting": "{count} warten auf Gegner",
+      "nowPlaying": "{count} laufen gerade",
+      "nowIdle": "Niemand wartet — sei die erste Person",
+      "emptyTitle": "Hier ist noch nichts",
+      "emptyBody": "Der Spielebereich ist für dein Konto derzeit nicht geöffnet. Sobald er es ist, erscheint er hier.",
+      "moreTitle": "Weitere Spiele kommen",
+      "moreBody": "Für jedes gelten dieselben Regeln: zwei Menschen, ein Server, der entscheidet, und ein Ergebnis, das jeder nachrechnen kann.",
+      "trust1Title": "Würfel, die du prüfen kannst",
+      "trust1Body": "Der Server legt sich vor dem ersten Wurf auf seinen Seed fest und bindet die Partie an einen Blockchain-Block, den noch niemand geschürft hat. Am Ende kannst du jeden Wurf nachrechnen.",
+      "trust2Title": "Der Server entscheidet, nicht dein Browser",
+      "trust2Body": "Jeder Wurf, jeder legale Zug und jeder Uhrentakt wird serverseitig berechnet. Ein Client, der etwas Unerlaubtes verlangt, wird abgewiesen statt geglaubt.",
+      "trust3Title": "Dein Einsatz bleibt in deiner Wallet",
+      "trust3Body": "Bei einer Partie um Einsatz wird dein Betrag nur festgehalten, nicht bewegt. Am Ende gibt es genau eine Überweisung, vom Verlierer — und eine Partie, die nicht beendet werden kann, wird ohne jede Überweisung annulliert."
     }
   }
 }

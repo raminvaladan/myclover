@@ -1855,6 +1855,31 @@
         "move": "a mutat",
         "system": "poziția inițială"
       }
+    },
+    "hub": {
+      "title": "Jocuri",
+      "lede": "Jocuri de îndemânare împotriva unei persoane reale — gratis sau pe o miză în TRX. Alege un joc ca să-i deschizi lobby-ul, unde stabilești pe ce joci și cu cine.",
+      "badgeStaked": "Gratis și pe miză",
+      "badgeFree": "Joc gratuit",
+      "badgeSoon": "În curând",
+      "factPlayers": "Jucători",
+      "factStakes": "Mize",
+      "factRake": "Comisionul casei",
+      "ctaPlay": "Deschide lobby-ul",
+      "ctaSoon": "Încă nu e deschis",
+      "nowWaiting": "{count} așteaptă un adversar",
+      "nowPlaying": "{count} în desfășurare",
+      "nowIdle": "Nu așteaptă nimeni — fii primul",
+      "emptyTitle": "Încă nu e nimic aici",
+      "emptyBody": "Secțiunea de jocuri nu este deschisă pentru contul tău deocamdată. Va apărea aici imediat ce va fi.",
+      "moreTitle": "Urmează și alte jocuri",
+      "moreBody": "Aceleași reguli vor fi valabile pentru fiecare: doi oameni, un server care decide și un rezultat pe care oricine îl poate recalcula.",
+      "trust1Title": "Zaruri pe care le poți verifica",
+      "trust1Body": "Serverul se angajează la sămânța lui înainte de prima aruncare și leagă partida de un bloc pe care nu l-a minat încă nimeni. La final poți recalcula fiecare aruncare.",
+      "trust2Title": "Decide serverul, nu browserul tău",
+      "trust2Body": "Fiecare aruncare, fiecare mutare legală și fiecare tic al ceasului sunt calculate pe server. Un client care cere ceva nepermis este refuzat, nu crezut pe cuvânt.",
+      "trust3Title": "Miza rămâne în portofelul tău",
+      "trust3Body": "O partidă pe miză o blochează pe loc în loc s-o mute. La final are loc un singur transfer, de la cel care pierde — iar o partidă care nu poate fi terminată este anulată fără niciun transfer."
     }
   }
 }

@@ -1188,7 +1188,10 @@ function Lobby({
             <h1 className="lb-title">{t('backgammon')}</h1>
             <p className="lb-lede">{staking ? t('lobby.introStaked') : t('lobby.introFree')}</p>
           </div>
-          <Link className="lb-exit" href="/dashboard" aria-label={t('table.exit')}>
+          {/* Back to the hub, not to the dashboard: the hub is where this lobby is reached from, and
+              with more than one game "out of backgammon" and "out of games" stopped being the same
+              door. */}
+          <Link className="lb-exit" href="/play" aria-label={t('table.exit')}>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M14 5H6v14h8M11 12h9m0 0l-3-3m3 3l-3 3" />
             </svg>

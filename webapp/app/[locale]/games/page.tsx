@@ -6,9 +6,11 @@ import { localizedAlternates } from '@/lib/seo/hreflang'
 import JsonLd from '@/components/seo/JsonLd'
 import { gamesHubJsonLd } from '@/lib/seo/jsonld'
 import { getPublicRegistry } from '@/lib/games/public'
-import { gameName, gameDescription, stakeRangeLabel, rakePercent } from '@/lib/games/registry'
+import { canPlay, gameName, gameDescription, stakeRangeLabel, rakePercent } from '@/lib/games/registry'
 import SsrBoard from '@/components/games/backgammon/SsrBoard'
+import GameCard from '@/components/games/GameCard'
 import GamesChrome from './GamesChrome'
+import '@/components/games/game-card.css'
 import './games.css'
 
 /**
@@ -107,29 +109,48 @@ export default async function GamesHubPage() {
           </div>
         </section>
 
+        {/* The card is `components/games/GameCard`, the same component the signed-in hub at /play
+            draws — so the tile someone clicks before registering is the tile they meet again after.
+            The art is `cover_image_url` from the registry row: a new game arrives with its own
+            picture by being a row, and a row with no picture gets a designed fallback rather than a
+            hole. */}
         <section className="gx-section">
           <h2>Available now</h2>
-          <div className="gx-cards">
+          <div className="gc-grid">
             {games.map((g) => (
-              <a key={g.id} className="gx-card" href={`${lp}/games/${g.slug}`}>
-                <div className="gx-card-top">
-                  <span className="gx-card-icon" aria-hidden="true">{g.icon || '🎲'}</span>
-                  <h3>{gameName(g, 'en')}</h3>
-                  {g.staking
-                    ? <span className="gx-tag gx-tag-live">Free &amp; staked</span>
+              <GameCard
+                key={g.id}
+                href={`${lp}/games/${g.slug}`}
+                name={gameName(g, 'en')}
+                description={gameDescription(g, 'en')}
+                icon={g.icon}
+                cover={g.cover_image_url}
+                badge={
+                  g.staking
+                    ? { label: 'Free & staked', tone: 'live' }
                     : g.free_play
-                      ? <span className="gx-tag gx-tag-free">Free play</span>
-                      : <span className="gx-tag">Coming soon</span>}
-                </div>
-                <p>{gameDescription(g, 'en')}</p>
-                <dl className="gx-facts">
-                  <div><dt>Players</dt><dd>2</dd></div>
-                  {g.staking && <div><dt>Stakes</dt><dd>{stakeRangeLabel(g)}</dd></div>}
-                  {g.staking && <div><dt>House cut</dt><dd>{rakePercent(g)}% of the pot</dd></div>}
-                </dl>
-                <span className="gx-card-more">Read more →</span>
-              </a>
+                      ? { label: 'Free play', tone: 'free' }
+                      : { label: 'Coming soon', tone: 'soon' }
+                }
+                facts={[
+                  { label: 'Players', value: '2' },
+                  ...(g.staking
+                    ? [
+                        { label: 'Stakes', value: stakeRangeLabel(g) },
+                        { label: 'House cut', value: `${rakePercent(g)}%` },
+                      ]
+                    : []),
+                ]}
+                cta={canPlay(g) ? 'Read more and play' : 'Read more'}
+                umamiEvent={`games-hub-card-${g.slug}`}
+              />
             ))}
+
+            <div className="gc-soon">
+              <span className="gc-soon-mark" aria-hidden="true">✦</span>
+              <h3>More games are coming</h3>
+              <p>The same rules apply to every one of them: two people, a server that decides, and a result anyone can recompute.</p>
+            </div>
           </div>
         </section>
 

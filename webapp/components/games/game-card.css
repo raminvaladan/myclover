@@ -1,0 +1,338 @@
+/*
+ * MY CLOVER — one game, one card. Shared by the PUBLIC hub (/games) and the AUTHED hub (/play).
+ *
+ * ── Why the card has its own stylesheet ──────────────────────────────────────────────────────────
+ * The two hubs live in different route groups, on different surfaces, with different token sets
+ * (`gx-*` for the marketing pages, `hub-*` inside the dashboard). The card is the one thing that must
+ * look IDENTICAL in both — a visitor who signs up should recognise the tile they clicked. So the card
+ * owns its own `gc-*` namespace and declares every colour it uses, rather than inheriting from
+ * whichever page happens to host it. Drop it on any dark surface and it renders the same.
+ *
+ * ── The art is data, not code ────────────────────────────────────────────────────────────────────
+ * `cover_image_url` comes from the registry row, so chess gets its own art by having a row — no
+ * component edit, no deploy. A row with no art is a first-class case, not a broken one: `.gc-art-fb`
+ * is a real design (crest, emerald wash, the game's own icon), because "coming soon" games are
+ * exactly the ones that will not have a photograph yet.
+ */
+
+.gc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: clamp(14px, 2vw, 20px);
+}
+
+/* ── the card ─────────────────────────────────────────────────────────────── */
+
+.gc {
+  --gc-ink: #F6F4ED;
+  --gc-muted: rgba(246, 244, 237, 0.64);
+  --gc-hint: rgba(246, 244, 237, 0.42);
+  --gc-panel: rgba(246, 244, 237, 0.045);
+  --gc-panel-2: rgba(246, 244, 237, 0.075);
+  --gc-line: rgba(116, 186, 149, 0.16);
+  --gc-line-2: rgba(116, 186, 149, 0.42);
+  --gc-emerald: #74BA95;
+  --gc-gold: #E8C578;
+  --gc-ground: #0A1811;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--gc-panel);
+  border: 1px solid var(--gc-line);
+  color: var(--gc-ink) !important;
+  text-decoration: none;
+  isolation: isolate;
+  transition: border-color .22s ease, background .22s ease, transform .18s ease, box-shadow .22s ease;
+}
+
+a.gc:hover {
+  color: var(--gc-ink) !important;
+  border-color: var(--gc-line-2);
+  background: var(--gc-panel-2);
+  transform: translateY(-3px);
+  box-shadow: 0 26px 50px -30px rgba(0, 0, 0, 0.95);
+}
+
+a.gc:focus-visible {
+  outline: 2px solid var(--gc-emerald);
+  outline-offset: 3px;
+}
+
+/* A card for something you cannot start yet still gets the full treatment — it is a teaser, not an
+   error — but it must not pretend to be a button. */
+.gc-locked { cursor: default; }
+
+/* ── the art ──────────────────────────────────────────────────────────────── */
+
+.gc-art {
+  position: relative;
+  aspect-ratio: 1.91 / 1;
+  overflow: hidden;
+  background: linear-gradient(150deg, #12301F, #061410);
+}
+
+.gc-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .5s cubic-bezier(.2, .7, .3, 1);
+}
+
+a.gc:hover .gc-art img { transform: scale(1.045); }
+
+@media (prefers-reduced-motion: reduce) {
+  a.gc:hover { transform: none; }
+  a.gc:hover .gc-art img { transform: none; }
+  .gc, .gc-art img { transition: none; }
+}
+
+/* No photograph yet: an emerald wash, a faint point-pattern nodding at a board, and the game's own
+   icon at size. Deliberately handsome so an art-less row never looks like a load failure. */
+.gc-art-fb {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(115deg, rgba(116, 186, 149, .07) 0 2px, transparent 2px 26px),
+    radial-gradient(90% 120% at 25% 0%, #1B4630 0%, #0A1811 70%);
+}
+
+.gc-art-fb span { font-size: clamp(38px, 7vw, 54px); line-height: 1; filter: saturate(1.1); }
+
+/* The scrim exists so the title is legible on ANY artwork, including a bright one we have not seen
+   yet. It is part of the card, not a property of the current image. */
+.gc-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--gc-ground) 0%, rgba(10, 24, 17, .82) 22%, rgba(10, 24, 17, .12) 55%, transparent 78%);
+  pointer-events: none;
+}
+
+/* ── badge ────────────────────────────────────────────────────────────────── */
+
+.gc-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  background: rgba(6, 17, 13, .66);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(246, 244, 237, .14);
+  color: var(--gc-hint);
+}
+
+.gc-badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.gc-badge-live { color: var(--gc-gold); border-color: rgba(232, 197, 120, .38); }
+.gc-badge-free { color: var(--gc-emerald); border-color: rgba(116, 186, 149, .38); }
+.gc-badge-soon { color: var(--gc-hint); }
+
+/* ── title, sitting on the art ────────────────────────────────────────────── */
+
+.gc-head {
+  position: absolute;
+  z-index: 2;
+  left: clamp(14px, 2.4vw, 20px);
+  right: clamp(14px, 2.4vw, 20px);
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gc-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  font-size: 21px;
+  line-height: 1;
+  background: linear-gradient(140deg, rgba(46, 107, 80, .92), rgba(28, 63, 42, .92));
+  box-shadow: inset 0 0 0 1px rgba(116, 186, 149, .34), 0 10px 22px -14px rgba(0, 0, 0, .9);
+}
+
+.gc-name {
+  margin: 0;
+  font-size: clamp(18px, 2.4vw, 21px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── body ─────────────────────────────────────────────────────────────────── */
+
+.gc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  padding: 14px clamp(14px, 2.4vw, 20px) clamp(14px, 2.4vw, 18px);
+}
+
+.gc-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--gc-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.gc-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: rgba(246, 244, 237, .045);
+  border: 1px solid rgba(246, 244, 237, .07);
+}
+
+.gc-fact dt {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--gc-hint);
+}
+
+.gc-fact dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── live strip: what is happening in this game right now ─────────────────── */
+
+.gc-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gc-hint);
+  min-height: 18px;
+}
+
+.gc-pulse {
+  position: relative;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gc-emerald);
+}
+
+.gc-pulse::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid var(--gc-emerald);
+  opacity: .55;
+  animation: gc-ping 2.2s ease-out infinite;
+}
+
+.gc-now-hot { color: var(--gc-gold); font-weight: 600; }
+.gc-now-hot .gc-pulse { background: var(--gc-gold); }
+.gc-now-hot .gc-pulse::after { border-color: var(--gc-gold); }
+.gc-now-idle .gc-pulse { background: var(--gc-hint); }
+.gc-now-idle .gc-pulse::after { display: none; }
+
+@keyframes gc-ping {
+  0% { transform: scale(.7); opacity: .7; }
+  70% { transform: scale(1.7); opacity: 0; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) { .gc-pulse::after { animation: none; opacity: .45; } }
+
+/* ── the call to action ───────────────────────────────────────────────────── */
+
+.gc-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 2px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--gc-emerald);
+}
+
+.gc-locked .gc-cta { color: var(--gc-hint); }
+
+.gc-cta svg { width: 17px; height: 17px; transition: transform .2s ease; }
+a.gc:hover .gc-cta svg { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { a.gc:hover .gc-cta svg { transform: none; } }
+
+/* ── the "more to come" tile ──────────────────────────────────────────────── */
+
+/* Not a game and never dressed as one: no art, no facts, no arrow. It says the section is going to
+   grow without naming a game we have not built, which is the only honest version of this tile. */
+.gc-soon {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 180px;
+  padding: clamp(18px, 3vw, 26px);
+  border-radius: 18px;
+  border: 1px dashed rgba(116, 186, 149, .26);
+  background: rgba(246, 244, 237, .02);
+  text-align: center;
+}
+
+.gc-soon-mark { font-size: 24px; line-height: 1; opacity: .8; }
+
+.gc-soon h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: rgba(246, 244, 237, .82);
+}
+
+.gc-soon p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgba(246, 244, 237, .42);
+}

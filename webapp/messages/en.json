@@ -1855,6 +1855,31 @@
         "move": "moved",
         "system": "opening position"
       }
+    },
+    "hub": {
+      "title": "Games",
+      "lede": "Skill games against another person — free, or for a stake in TRX. Pick a game to open its lobby, where you choose what you are playing for and who you are playing.",
+      "badgeStaked": "Free & staked",
+      "badgeFree": "Free play",
+      "badgeSoon": "Coming soon",
+      "factPlayers": "Players",
+      "factStakes": "Stakes",
+      "factRake": "House cut",
+      "ctaPlay": "Open the lobby",
+      "ctaSoon": "Not open yet",
+      "nowWaiting": "{count} waiting for an opponent",
+      "nowPlaying": "{count} in progress",
+      "nowIdle": "Nobody is waiting — be the first",
+      "emptyTitle": "Nothing here yet",
+      "emptyBody": "The games section is not open for your account right now. It will show up here the moment it is.",
+      "moreTitle": "More games are coming",
+      "moreBody": "The same rules will apply to every one: two people, a server that decides, and a result anyone can recompute.",
+      "trust1Title": "Dice you can check",
+      "trust1Body": "The server commits to its seed before the first roll and pins the match to a blockchain block nobody has mined yet. When it ends, you can recompute every roll.",
+      "trust2Title": "The server decides, not your browser",
+      "trust2Body": "Every roll, every legal move and every clock tick is computed server-side. A client that asks for something illegal is refused rather than trusted.",
+      "trust3Title": "Your stake stays in your wallet",
+      "trust3Body": "A staked match holds your stake in place instead of moving it. One transfer happens at the end, from the loser — and a match that cannot be finished is voided with no transfer at all."
     }
   }
 }
