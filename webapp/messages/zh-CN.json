@@ -1698,7 +1698,14 @@
       "settingUp": "正在准备",
       "creating": "正在生成你的约战…",
       "colStake": "赌注",
-      "colWin": "你赢得"
+      "colWin": "你赢得",
+      "speedTitle": "对局节奏",
+      "speedNote": "时钟随邀请一起发出——接受邀请的人使用同一个时钟。快速对局始终使用标准节奏。",
+      "speedTerms": "每步 {perMove} 秒，之后有 {reserve} 秒储备时间",
+      "speedUsual": "默认",
+      "speedFast": "快速",
+      "speedStandard": "标准",
+      "speedCasual": "轻松"
     },
     "stats": {
       "heading": "你的战绩",

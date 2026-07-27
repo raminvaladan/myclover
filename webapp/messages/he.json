@@ -1698,7 +1698,14 @@
       "settingUp": "מתכוננים",
       "creating": "יוצרים את ההזמנה שלכם…",
       "colStake": "הימור",
-      "colWin": "תזכו ב־"
+      "colWin": "תזכו ב־",
+      "speedTitle": "קצב המשחק",
+      "speedNote": "השעון הוא חלק מההזמנה — מי שייקח אותה ישחק עם אותו שעון. משחקים מהירים תמיד משתמשים בקצב הרגיל.",
+      "speedTerms": "{perMove} שניות למהלך, ואז מאגר של {reserve} שניות",
+      "speedUsual": "הרגיל",
+      "speedFast": "מהיר",
+      "speedStandard": "רגיל",
+      "speedCasual": "נינוח"
     },
     "stats": {
       "heading": "הסטטיסטיקה שלכם",

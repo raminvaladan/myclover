@@ -147,6 +147,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
                 """, new { gameId = game.Id, uid, stakeSun }, tx, cancellationToken: ct))
             : null;
 
+        // ⚠️ Snapshot site 1 of 2 (the other is in ChallengeAsync). This one takes NO speed, and that is
+        // the whole pairing guarantee: the row it writes is `visibility = 'public'`, and a public
+        // challenge is claimed by whoever presses play next — two strangers who never negotiated a
+        // clock. So quick match is always the section's own, and speed is choosable only on a challenge
+        // somebody accepts by taking it. Do not "improve" this into a speed filter on the queue.
         var matchId = claimed ?? mineHere ?? await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
             insert into public.game_matches (game_id, player_a, stake_sun, status, settings, client_seed_a)
             values (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb, @mySeed)
@@ -220,10 +225,16 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// player already in one and returning it is exactly right. This answers "challenge <i>that person</i>",
     /// and silently handing back an unrelated match in progress would not be that. A player already at a
     /// table is told so.</para>
+    ///
+    /// <para><b>It is also the only entry point that takes a speed</b> (lobby redesign Phase 4), because
+    /// it is the only one where the other player accepts the terms by taking the invitation. The
+    /// parameter is a preset NAME resolved against <see cref="MatchSettings.SpeedsFrom"/>; a number from
+    /// the client would be a client-supplied stake term, since the clock decides when a staked match
+    /// times out.</para>
     /// </summary>
     public async Task<MatchSnapshot> ChallengeAsync(
         string userId, string slug, long stakeSun, string visibility, string? invitedUsername,
-        string? clientSeed = null, CancellationToken ct = default)
+        string? clientSeed = null, string? speed = null, CancellationToken ct = default)
     {
         if (stakeSun < 0) throw new BadRequestException("A stake cannot be negative.");
         if (visibility is not ("link" or "direct"))
@@ -254,6 +265,13 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         await using var tx = await conn.BeginTransactionAsync(ct);
         var game = await LoadPlayableGameAsync(conn, tx, uid, slug, ct);
 
+        // The speed is resolved HERE, against the platform's own allow-list, and an unrecognised name is
+        // refused rather than quietly played as standard. Silently substituting would mean the invitation
+        // says one clock and the match runs another — and on a staked match the clock is a term of the
+        // bet. `game.Settings` is already the standard clock, so this only ever re-cuts it.
+        var settings = game.Settings.WithSpeed(game.SettingsJson, speed)
+            ?? throw new BadRequestException("That is not a speed this game offers.");
+
         // The same lock quick match takes, for the same reason: the "am I already in a match" check and
         // the row that would make it true must not be able to interleave. Two paths creating matches for
         // one player need one gate, not two.
@@ -263,6 +281,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         await RequireNotInAGameAsync(conn, tx, game.Id, uid, null, ct);
 
+        // ⚠️ Snapshot site 2 of 2 (the other is in QuickMatchAsync). This is the one that carries the
+        // chosen speed; miss it and half the matches on this platform would ignore the choice.
         var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
             insert into public.game_matches
               (game_id, player_a, stake_sun, status, settings, client_seed_a, visibility, invited_player)
@@ -270,7 +290,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
               (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb, @mySeed, @visibility, @invited)
             returning id
             """,
-            new { gameId = game.Id, uid, stakeSun, mySeed, visibility, invited, settings = game.Settings.ToJson() },
+            new { gameId = game.Id, uid, stakeSun, mySeed, visibility, invited, settings = settings.ToJson() },
             tx, cancellationToken: ct));
 
         // Posting a named challenge replaces whatever this player was previously waiting on — they
@@ -286,8 +306,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         if (invited is Guid named)
             await NotifyChallengedAsync(conn, named, uid, slug, stakeSun, matchId, ct);
 
-        log.LogInformation("Games: {User} opened a {Visibility} challenge {Match} ({Slug})",
-            uid, visibility, matchId, slug);
+        log.LogInformation("Games: {User} opened a {Visibility} challenge {Match} ({Slug}) at speed {Speed}",
+            uid, visibility, matchId, slug, settings.Speed);
 
         return await SnapshotAsync(row!, ct);
     }

@@ -44,11 +44,60 @@ public sealed class GamesService(Db db)
             end as grp
           from viewer
         ),
+        games_cfg as (
+          -- The settings blob, read ONCE and never null: a section nobody has configured yet must
+          -- answer every question below with a default rather than with no row at all.
+          select coalesce(s.value, '{}'::jsonb) as v
+            from (select 1) o
+            left join public.platform_settings s on s.key = 'games_settings'
+        ),
         settings as (
-          select coalesce(
-            (select (value ->> 'enabled')::boolean from public.platform_settings where key = 'games_settings'),
-            false
-          ) as section_enabled
+          select coalesce((v ->> 'enabled')::boolean, false) as section_enabled from games_cfg
+        ),
+        speed_standard as (
+          -- 'standard' is the section's own clock and is NEVER read from `presets`, so "the default"
+          -- and "the clock this platform plays" cannot drift into two numbers. Mirrors
+          -- MatchSettings.StandardSpeed in C# — the two must agree, and the C# side is the one that
+          -- decides what a match is actually created with.
+          select coalesce(n.per_move, 20) as per_move, coalesce(n.reserve, 120) as reserve
+            from games_cfg c
+            cross join lateral (select
+              case when jsonb_typeof(c.v #> '{clock,per_move_seconds}') = 'number'
+                     and (c.v #>> '{clock,per_move_seconds}')::numeric > 0
+                   then floor((c.v #>> '{clock,per_move_seconds}')::numeric)::int end as per_move,
+              case when jsonb_typeof(c.v #> '{clock,reserve_seconds}') = 'number'
+                     and (c.v #>> '{clock,reserve_seconds}')::numeric > 0
+                   then floor((c.v #>> '{clock,reserve_seconds}')::numeric)::int end as reserve) n
+        ),
+        speeds as (
+          -- The clocks a player may choose, fastest first. This is a PROJECTION of the same allow-list
+          -- `MatchSettings.SpeedsFrom` enforces, published so the lobby states the clock that will
+          -- actually be played instead of a copy of it — the clock decides when a staked match times
+          -- out, so a UI saying 10s while the server plays 20s would be misquoting a term of the bet.
+          --
+          -- Every value is guarded by `jsonb_typeof`: a hand-edited blob with a string where a number
+          -- belongs must degrade one preset to standard's numbers, not 500 the whole registry.
+          select coalesce(json_agg(json_build_object(
+                   'name', x.name, 'per_move_seconds', x.per_move, 'reserve_seconds', x.reserve
+                 ) order by x.per_move, x.name), '[]'::json) as list
+          from (
+            select 'standard'::text as name, d.per_move, d.reserve from speed_standard d
+            union all
+            select p.key, coalesce(n.per_move, d.per_move), coalesce(n.reserve, d.reserve)
+              from games_cfg c, speed_standard d,
+                   lateral jsonb_each(case when jsonb_typeof(c.v #> '{clock,presets}') = 'object'
+                                           then c.v #> '{clock,presets}' else '{}'::jsonb end) as p(key, value),
+                   lateral (select
+                     case when jsonb_typeof(p.value -> 'per_move_seconds') = 'number'
+                            and (p.value ->> 'per_move_seconds')::numeric > 0
+                          then floor((p.value ->> 'per_move_seconds')::numeric)::int end as per_move,
+                     case when jsonb_typeof(p.value -> 'reserve_seconds') = 'number'
+                            and (p.value ->> 'reserve_seconds')::numeric > 0
+                          then floor((p.value ->> 'reserve_seconds')::numeric)::int end as reserve) n
+             -- The reserved name, refused here as it is in C#. Without this a blob that redefines
+             -- `standard` would emit it TWICE and the faster copy would sort first.
+             where p.key <> 'standard'
+          ) x
         ),
         visible as (
           select g.*
@@ -67,6 +116,10 @@ public sealed class GamesService(Db db)
     /// configuration, and the Phase 7 panel reads it with the service-role client. The derived
     /// <c>playable</c>/<c>free_play</c>/<c>staking</c> flags exist so no client has to re-implement
     /// what a status means; adding a status later changes this projection and nothing else.
+    ///
+    /// <para><c>speed_presets</c> is section-wide rather than per-game, and appears here because this is
+    /// the payload a lobby already fetches to learn the terms of a match — the same place the stake
+    /// bounds and the rake live. When a second game needs its own clock it moves onto the games row.</para>
     /// </summary>
     private const string GameJson = """
         json_build_object(
@@ -84,6 +137,7 @@ public sealed class GamesService(Db db)
           'max_stake_sun',   v.max_stake_sun,
           'rake_bps',        v.rake_bps,
           'sort_order',      v.sort_order,
+          'speed_presets',   (select list from speeds),
           'meta',            v.meta
         )
         """;

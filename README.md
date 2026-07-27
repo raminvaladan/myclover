@@ -286,7 +286,8 @@ own format, since one chain's rule says nothing about another's.
 - **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
   outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve
 - **Games** — the section master switch, each game's status and per‑group visibility, stake bounds,
-  rake and the clock/fair‑play knobs; a live‑match monitor with real connection state; a match
+  rake, the clock/fair‑play knobs and the two choosable speed presets; a live‑match monitor with real
+  connection state; a match
   inspector showing the position, the transcript and the money; the disputed‑match queue with its
   verdicts; the escrow ledger and settlement audit; and usage metrics
 - **Network** — switch the platform between testnet and mainnet
@@ -435,6 +436,15 @@ game's money is never mixed with the first's. What exists today:
   browser: the server's own check subtracts your admin freeze, in-flight withdrawals, existing game
   holds and the chain's fee reserve, and refuses with the exact figures. A looser copy of that rule in
   the page would say yes and then be overruled.
+  Inviting a friend adds one more step — the **clock**: Speed, Standard or Casual, with the seconds
+  spelled out beside each name. The browser sends the preset's *name*, never a number of milliseconds,
+  and the server resolves it against its own list; anything else is refused rather than quietly played
+  as Standard. That is not ceremony — the clock is what decides when a staked match times out, so a
+  clock chosen in a browser would be one player setting a term of the bet. The seconds on screen are
+  the server's own, published from the same list it enforces, so the invitation cannot advertise a game
+  it would not play. **Quick match never offers the choice, and the endpoint does not even accept
+  one**: it posts a challenge whoever presses play next can claim, and two strangers cannot have agreed
+  a clock between them. A speed is choosable exactly where somebody accepts it by taking the invitation.
 
 - **a lobby that knows who a challenge is for.** Pressing "find a game" still takes whoever is
   waiting, but a challenge can now also be addressed: to one player by username, or to whoever holds
@@ -692,7 +702,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 747 xUnit tests — draw engine, backgammon engine + clock + fair dice + stakes + replay, rate limits
+dotnet test Clover.slnx # 785 xUnit tests — draw engine, backgammon engine + clock + speed presets + fair dice + stakes + replay, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters

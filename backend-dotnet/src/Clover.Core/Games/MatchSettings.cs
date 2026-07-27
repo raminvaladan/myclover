@@ -15,7 +15,19 @@ namespace Clover.Core.Games;
 /// </summary>
 public sealed record MatchSettings
 {
-    public const int Version = 1;
+    /// <summary>
+    /// Bumped when the serialized shape changes. v2 appended <see cref="Speed"/>; a v1 blob — a match
+    /// created before speed presets existed — reads back as <see cref="StandardSpeed"/>, which is
+    /// exactly right, because the only clock on offer then was the platform's.
+    /// </summary>
+    public const int Version = 2;
+
+    /// <summary>
+    /// The preset every match played under until Speed shipped, and the one a player who chooses
+    /// nothing still gets. It is a RESERVED name: it never comes out of the settings blob, it IS the
+    /// platform clock, so "the default" and "the section's clock" cannot drift into two numbers.
+    /// </summary>
+    public const string StandardSpeed = "standard";
 
     /// <summary>Free thinking time per turn, before the reserve is touched.</summary>
     public required int PerMoveMs { get; init; }
@@ -27,6 +39,12 @@ public sealed record MatchSettings
     public required int GraceFloorMs { get; init; }
     /// <summary>Basis points of the pot taken on a staked match (Phase 5 spends it; recorded from day one).</summary>
     public required int RakeBps { get; init; }
+
+    /// <summary>
+    /// Which speed preset these terms came from. Recorded rather than derived: a match tells you the
+    /// name it was created under even after an operator has retuned what that name means.
+    /// </summary>
+    public string Speed { get; init; } = StandardSpeed;
 
     /// <summary>
     /// Sane terms for a match created before anyone configured anything. Deliberately identical to the
@@ -75,8 +93,88 @@ public sealed record MatchSettings
     /// <summary>A non-positive or absent value is not a valid clock — it is a missing one.</summary>
     private static int Seconds(int? value, int fallbackMs) => value is > 0 ? value.Value * 1000 : fallbackMs;
 
+    /* ───────────────────────── speed presets (lobby redesign Phase 4) ───────────────────────── */
+
+    /// <summary>One choosable clock, by name. Seconds, because that is the shape the operator types.</summary>
+    public sealed record SpeedOption(string Name, int PerMoveSeconds, int ReserveSeconds);
+
+    /// <summary>
+    /// Every speed this platform offers, fastest first: <see cref="StandardSpeed"/> — which is the
+    /// section's own clock — followed by whatever <c>clock.presets</c> defines.
+    ///
+    /// <para><b>This is the allow-list.</b> The client sends a NAME and the server looks it up here; a
+    /// client-supplied number would be a client-supplied stake term, because the clock is what decides
+    /// when a STAKED match times out. It is also what the registry endpoint projects to the browser, so
+    /// the lobby states the clock that will actually be played rather than a copy of it.</para>
+    ///
+    /// <para>A preset's missing or nonsensical field falls back to standard's, field by field — the same
+    /// posture as <see cref="FromPlatform"/>, so a half-edited preset degrades one knob rather than
+    /// offering a one-millisecond clock. A blob that tries to redefine <c>standard</c> is ignored.</para>
+    /// </summary>
+    public static IReadOnlyList<SpeedOption> SpeedsFrom(string? platformJson)
+    {
+        var standardSettings = FromPlatform(platformJson, 0);
+        var standard = new SpeedOption(StandardSpeed,
+            standardSettings.PerMoveMs / 1000, (int)(standardSettings.ReserveMs / 1000));
+
+        var options = new List<SpeedOption> { standard };
+
+        if (!string.IsNullOrWhiteSpace(platformJson))
+        {
+            try
+            {
+                var presets = JsonSerializer.Deserialize<PlatformDto>(platformJson)?.Clock?.Presets;
+                if (presets is not null)
+                {
+                    foreach (var (name, values) in presets)
+                    {
+                        var key = name.Trim().ToLowerInvariant();
+                        if (key.Length == 0 || key == StandardSpeed) continue;
+                        options.Add(new SpeedOption(key,
+                            values?.PerMoveSeconds is > 0 ? values.PerMoveSeconds.Value : standard.PerMoveSeconds,
+                            values?.ReserveSeconds is > 0 ? values.ReserveSeconds.Value : standard.ReserveSeconds));
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // An unreadable blob offers standard alone. It is the one clock that cannot be wrong,
+                // because it is the clock every match on this platform has already been played on.
+            }
+        }
+
+        // Fastest first, by the number that actually differs. A dictionary's key order is not an
+        // ordering anyone chose, and the browser must not have to invent one either.
+        return options.OrderBy(o => o.PerMoveSeconds).ThenBy(o => o.Name, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// These terms, re-cut to a named speed. <b>Null when the name is not on the allow-list</b> — the
+    /// caller turns that into a refusal, so nothing in the core has to know what an HTTP status is.
+    ///
+    /// <para>Null, empty and <see cref="StandardSpeed"/> all mean "the section's clock", which is what
+    /// <c>this</c> already carries: the only thing that changes is that the choice gets recorded.</para>
+    /// </summary>
+    public MatchSettings? WithSpeed(string? platformJson, string? speed)
+    {
+        var wanted = (speed ?? "").Trim().ToLowerInvariant();
+        if (wanted.Length == 0 || wanted == StandardSpeed) return this with { Speed = StandardSpeed };
+
+        var option = SpeedsFrom(platformJson).FirstOrDefault(o => o.Name == wanted);
+        if (option is null) return null;
+
+        // Grace is untouched on purpose: it is a fair-play knob, not a speed dial. A dropped player's
+        // one rescue should not be shorter because their opponent liked a faster game.
+        return this with
+        {
+            PerMoveMs = option.PerMoveSeconds * 1000,
+            ReserveMs = option.ReserveSeconds * 1000L,
+            Speed = option.Name,
+        };
+    }
+
     public string ToJson() => GameJson.Serialize(new SettingsDto(
-        Version, PerMoveMs, ReserveMs, GraceTriggerMs, GraceFloorMs, RakeBps));
+        Version, PerMoveMs, ReserveMs, GraceTriggerMs, GraceFloorMs, RakeBps, Speed));
 
     public static MatchSettings FromJson(string? json)
     {
@@ -92,6 +190,7 @@ public sealed record MatchSettings
                 GraceTriggerMs = dto.GraceTriggerMs,
                 GraceFloorMs = dto.GraceFloorMs,
                 RakeBps = dto.RakeBps,
+                Speed = string.IsNullOrWhiteSpace(dto.Speed) ? StandardSpeed : dto.Speed,
             };
         }
         catch (JsonException)
@@ -100,8 +199,14 @@ public sealed record MatchSettings
         }
     }
 
+    /// <summary>
+    /// The stored shape. <c>Speed</c> is APPENDED, so a match created before Phase 4 deserializes with
+    /// it at its default and reads as standard — which is the clock it was in fact played on. Adding it
+    /// anywhere but the end would change how an existing row reads.
+    /// </summary>
     private sealed record SettingsDto(
-        int V, int PerMoveMs, long ReserveMs, int GraceTriggerMs, int GraceFloorMs, int RakeBps);
+        int V, int PerMoveMs, long ReserveMs, int GraceTriggerMs, int GraceFloorMs, int RakeBps,
+        string Speed = StandardSpeed);
 
     /// <summary>
     /// The operator-facing blob at <c>platform_settings['games_settings']</c>. Its keys are snake_case
@@ -119,5 +224,18 @@ public sealed record MatchSettings
         [JsonPropertyName("reserve_seconds")] public int? ReserveSeconds { get; init; }
         [JsonPropertyName("grace_trigger_seconds")] public int? GraceTriggerSeconds { get; init; }
         [JsonPropertyName("grace_floor_seconds")] public int? GraceFloorSeconds { get; init; }
+
+        /// <summary>
+        /// The alternative clocks, by name — <c>{"speed":{"per_move_seconds":10,…}}</c>. Absent is a
+        /// legitimate state and means this platform offers standard alone; see
+        /// <see cref="SpeedsFrom"/>. Grace is deliberately not per-preset.
+        /// </summary>
+        [JsonPropertyName("presets")] public Dictionary<string, PresetDto?>? Presets { get; init; }
+    }
+
+    private sealed record PresetDto
+    {
+        [JsonPropertyName("per_move_seconds")] public int? PerMoveSeconds { get; init; }
+        [JsonPropertyName("reserve_seconds")] public int? ReserveSeconds { get; init; }
     }
 }

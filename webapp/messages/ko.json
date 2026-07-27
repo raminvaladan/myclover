@@ -1698,7 +1698,14 @@
       "settingUp": "준비 중",
       "creating": "대국 신청을 만드는 중…",
       "colStake": "베팅액",
-      "colWin": "획득액"
+      "colWin": "획득액",
+      "speedTitle": "경기 속도",
+      "speedNote": "시계는 초대장과 함께 전달됩니다. 초대를 받은 사람도 같은 시계로 둡니다. 빠른 대국은 항상 표준입니다.",
+      "speedTerms": "한 수당 {perMove}초, 이후 {reserve}초 예비 시간",
+      "speedUsual": "기본",
+      "speedFast": "빠름",
+      "speedStandard": "표준",
+      "speedCasual": "여유"
     },
     "stats": {
       "heading": "내 전적",

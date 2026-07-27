@@ -1698,7 +1698,14 @@
       "settingUp": "Wird vorbereitet",
       "creating": "Deine Herausforderung wird erstellt…",
       "colStake": "Einsatz",
-      "colWin": "Du gewinnst"
+      "colWin": "Du gewinnst",
+      "speedTitle": "Spieltempo",
+      "speedNote": "Die Uhr gehört zur Einladung — wer sie annimmt, spielt mit derselben. Schnelle Partien laufen immer auf Standard.",
+      "speedTerms": "{perMove} s pro Zug, danach {reserve} s Reserve",
+      "speedUsual": "Üblich",
+      "speedFast": "Schnell",
+      "speedStandard": "Standard",
+      "speedCasual": "Gemütlich"
     },
     "stats": {
       "heading": "Deine Bilanz",

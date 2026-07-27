@@ -1344,6 +1344,11 @@ export interface GamesSettingsInput {
   reserveSeconds?: number
   graceTriggerSeconds?: number
   graceFloorSeconds?: number
+  /** The two choosable clocks (lobby redesign Phase 4). Standard is the pair above — never stored twice. */
+  speedPerMoveSeconds?: number
+  speedReserveSeconds?: number
+  casualPerMoveSeconds?: number
+  casualReserveSeconds?: number
   dailyStakeCapSun?: number
   abuseTimeoutLimit?: number
   abuseWindowHours?: number
@@ -1424,6 +1429,14 @@ async function execGameSaveSettings(p: { input: GamesSettingsInput }, actorId: s
     check(input.reserveSeconds, 10, 7200, 'Reserve time') ||
     check(input.graceTriggerSeconds, 0, 600, 'Grace trigger') ||
     check(input.graceFloorSeconds, 0, 300, 'Grace floor') ||
+    // The presets are bounded by the SAME rule as the clock they are alternatives to. This action is
+    // the only writer, and both readers of the blob — MatchSettings.SpeedsFrom and the registry's SQL
+    // projection — treat a nonsensical value as missing, so the bound is enforced where it can produce
+    // a sentence instead of silently degrading a preset back to standard.
+    check(input.speedPerMoveSeconds, 5, 600, 'Speed per-move time') ||
+    check(input.speedReserveSeconds, 10, 7200, 'Speed reserve') ||
+    check(input.casualPerMoveSeconds, 5, 600, 'Casual per-move time') ||
+    check(input.casualReserveSeconds, 10, 7200, 'Casual reserve') ||
     check(input.dailyStakeCapSun, 0, 1_000_000_000_000, 'Daily stake cap') ||
     check(input.abuseTimeoutLimit, 1, 100, 'Timeout limit') ||
     check(input.abuseWindowHours, 1, 720, 'Abuse window') ||
@@ -1435,6 +1448,23 @@ async function execGameSaveSettings(p: { input: GamesSettingsInput }, actorId: s
   if (input.reserveSeconds !== undefined) clock.reserve_seconds = input.reserveSeconds
   if (input.graceTriggerSeconds !== undefined) clock.grace_trigger_seconds = input.graceTriggerSeconds
   if (input.graceFloorSeconds !== undefined) clock.grace_floor_seconds = input.graceFloorSeconds
+
+  // Lobby redesign Phase 4. Merged into whatever `presets` already holds rather than replaced, so a
+  // preset added by hand is not silently dropped by a form that has never heard of it — and `standard`
+  // is deleted rather than written, because it is the clock above and must not exist twice.
+  const presets: Record<string, unknown> =
+    clock.presets && typeof clock.presets === 'object' ? { ...(clock.presets as Record<string, unknown>) } : {}
+  const preset = (name: string, perMove?: number, reserve?: number) => {
+    if (perMove === undefined && reserve === undefined) return
+    const cur = presets[name] && typeof presets[name] === 'object' ? { ...(presets[name] as Record<string, unknown>) } : {}
+    if (perMove !== undefined) cur.per_move_seconds = perMove
+    if (reserve !== undefined) cur.reserve_seconds = reserve
+    presets[name] = cur
+  }
+  preset('speed', input.speedPerMoveSeconds, input.speedReserveSeconds)
+  preset('casual', input.casualPerMoveSeconds, input.casualReserveSeconds)
+  delete presets.standard
+  if (Object.keys(presets).length > 0) clock.presets = presets
   if (input.challengeExpirySeconds !== undefined) matchmaking.challenge_expiry_seconds = input.challengeExpirySeconds
   if (input.dailyStakeCapSun !== undefined) value.daily_stake_cap_sun = input.dailyStakeCapSun
   if (input.abuseTimeoutLimit !== undefined) value.abuse_timeout_limit = input.abuseTimeoutLimit

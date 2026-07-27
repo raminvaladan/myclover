@@ -13,7 +13,12 @@ type VisibilityGroup = 'guest' | 'authenticated' | 'creator'
 
 interface Settings {
   enabled: boolean
-  clock: { perMoveSeconds: number; reserveSeconds: number; graceTriggerSeconds: number; graceFloorSeconds: number }
+  clock: {
+    perMoveSeconds: number; reserveSeconds: number; graceTriggerSeconds: number; graceFloorSeconds: number
+    /** The two choosable alternatives; standard is the pair above. Lobby redesign Phase 4. */
+    speedPerMoveSeconds: number; speedReserveSeconds: number
+    casualPerMoveSeconds: number; casualReserveSeconds: number
+  }
   dailyStakeCapSun: number
   abuseTimeoutLimit: number
   abuseWindowHours: number
@@ -298,6 +303,10 @@ function FairPlayEditor({ settings, canManage }: { settings: Settings; canManage
   const [reserve, setReserve] = useState(String(settings.clock.reserveSeconds))
   const [graceTrigger, setGraceTrigger] = useState(String(settings.clock.graceTriggerSeconds))
   const [graceFloor, setGraceFloor] = useState(String(settings.clock.graceFloorSeconds))
+  const [speedPerMove, setSpeedPerMove] = useState(String(settings.clock.speedPerMoveSeconds))
+  const [speedReserve, setSpeedReserve] = useState(String(settings.clock.speedReserveSeconds))
+  const [casualPerMove, setCasualPerMove] = useState(String(settings.clock.casualPerMoveSeconds))
+  const [casualReserve, setCasualReserve] = useState(String(settings.clock.casualReserveSeconds))
   const [cap, setCap] = useState(String(toTrx(settings.dailyStakeCapSun)))
   const [abuseLimit, setAbuseLimit] = useState(String(settings.abuseTimeoutLimit))
   const [abuseWindow, setAbuseWindow] = useState(String(settings.abuseWindowHours))
@@ -309,6 +318,10 @@ function FairPlayEditor({ settings, canManage }: { settings: Settings; canManage
     reserveSeconds: Number(reserve),
     graceTriggerSeconds: Number(graceTrigger),
     graceFloorSeconds: Number(graceFloor),
+    speedPerMoveSeconds: Number(speedPerMove),
+    speedReserveSeconds: Number(speedReserve),
+    casualPerMoveSeconds: Number(casualPerMove),
+    casualReserveSeconds: Number(casualReserve),
     dailyStakeCapSun: toSun(cap),
     abuseTimeoutLimit: Number(abuseLimit),
     abuseWindowHours: Number(abuseWindow),
@@ -365,7 +378,36 @@ function FairPlayEditor({ settings, canManage }: { settings: Settings; canManage
         </label>
       </div>
 
-      <button type="button" className="adm-btn primary" disabled={!canManage || pending || busy} onClick={save}>
+      {/* ── the two choosable clocks ──
+          Standard is deliberately not editable here: standard IS the per-move/reserve pair above, so
+          there is one number per knob rather than two that can drift apart. A player who chooses
+          nothing plays exactly the clock this section plays. */}
+      <div className="adm-panel-h" style={{ marginTop: '1.2rem' }}><h3 style={{ fontSize: '.86rem' }}>Speed presets</h3></div>
+      <p className="adm-statusline" style={{ marginTop: 0, marginBottom: '.6rem' }}>
+        The two alternatives a player may pick when they invite a friend by <b>link</b> or <b>username</b>.
+        <b> Standard</b> is the clock above and is always offered. Quick match never offers a choice — two
+        strangers paired by the queue cannot have agreed a clock, so it is always Standard.
+      </p>
+      <div className="adm-balgrid">
+        <label className="adm-field" style={{ margin: 0 }}>
+          <span>Speed — per-move (seconds)</span>
+          <input className="adm-input" type="number" min={5} max={600} value={speedPerMove} disabled={!canManage} onChange={(e) => setSpeedPerMove(e.target.value)} />
+        </label>
+        <label className="adm-field" style={{ margin: 0 }}>
+          <span>Speed — reserve (seconds)</span>
+          <input className="adm-input" type="number" min={10} max={7200} value={speedReserve} disabled={!canManage} onChange={(e) => setSpeedReserve(e.target.value)} />
+        </label>
+        <label className="adm-field" style={{ margin: 0 }}>
+          <span>Casual — per-move (seconds)</span>
+          <input className="adm-input" type="number" min={5} max={600} value={casualPerMove} disabled={!canManage} onChange={(e) => setCasualPerMove(e.target.value)} />
+        </label>
+        <label className="adm-field" style={{ margin: 0 }}>
+          <span>Casual — reserve (seconds)</span>
+          <input className="adm-input" type="number" min={10} max={7200} value={casualReserve} disabled={!canManage} onChange={(e) => setCasualReserve(e.target.value)} />
+        </label>
+      </div>
+
+      <button type="button" className="adm-btn primary" style={{ marginTop: '.8rem' }} disabled={!canManage || pending || busy} onClick={save}>
         {busy ? 'Saving…' : 'Save fair-play settings'}
       </button>
 
@@ -382,6 +424,10 @@ function FairPlayEditor({ settings, canManage }: { settings: Settings; canManage
           (not snapshotted), so lowering it takes effect on the next staked match anyone starts.</li>
         <li><b>Timeout strikes</b> — losing this many <i>staked</i> matches on the clock inside the window pauses staked
           play for that user. It is counted by query, never stored, so it decays on its own.</li>
+        <li><b>Speed presets</b> — the player sends the preset’s <i>name</i> and the server resolves it here; a clock
+          chosen in the browser would be a player setting a term of a staked bet, since the clock is what decides a
+          timeout. Grace is not per-preset on purpose: a dropped player’s one rescue should not shrink because their
+          opponent liked a faster game.</li>
       </ul>
       <p className="adm-statusline" style={{ marginTop: '.7rem' }}>
         The clock is <b>snapshotted into each match at creation</b>: retuning it never changes the terms of a game

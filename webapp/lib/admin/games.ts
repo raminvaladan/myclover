@@ -34,6 +34,18 @@ export interface GamesClockKnobs {
   reserveSeconds: number
   graceTriggerSeconds: number
   graceFloorSeconds: number
+  /**
+   * The two alternative clocks a player may choose when they create a challenge (lobby redesign
+   * Phase 4). **Standard is deliberately absent**: standard IS `perMoveSeconds`/`reserveSeconds`
+   * above, so there is one number per knob rather than two that can disagree.
+   *
+   * Fixed names rather than a free list, because the lobby carries a translated label per name in 22
+   * locales — a preset an operator invented would render as its own raw name.
+   */
+  speedPerMoveSeconds: number
+  speedReserveSeconds: number
+  casualPerMoveSeconds: number
+  casualReserveSeconds: number
 }
 
 export interface GamesSettingsView {
@@ -108,6 +120,13 @@ export function parseGamesSettings(value: any, updatedAt: string | null = null):
   const v = (value && typeof value === 'object' ? value : {}) as Record<string, any>
   const c = (v.clock && typeof v.clock === 'object' ? v.clock : {}) as Record<string, any>
   const mm = (v.matchmaking && typeof v.matchmaking === 'object' ? v.matchmaking : {}) as Record<string, any>
+  // Same rule as the knobs above: an absent preset shows the number the Phase 4 migration seeds, so
+  // the operator is looking at what the engine would use rather than at a zero that looks like a
+  // setting. A platform whose blob really has no presets simply offers standard alone until this form
+  // is saved, which is what writes them.
+  const pre = (c.presets && typeof c.presets === 'object' ? c.presets : {}) as Record<string, any>
+  const speed = (pre.speed && typeof pre.speed === 'object' ? pre.speed : {}) as Record<string, any>
+  const casual = (pre.casual && typeof pre.casual === 'object' ? pre.casual : {}) as Record<string, any>
   return {
     enabled: v.enabled === true,
     clock: {
@@ -115,6 +134,10 @@ export function parseGamesSettings(value: any, updatedAt: string | null = null):
       reserveSeconds: int(c.reserve_seconds, 120),
       graceTriggerSeconds: int(c.grace_trigger_seconds, 15),
       graceFloorSeconds: int(c.grace_floor_seconds, 30),
+      speedPerMoveSeconds: int(speed.per_move_seconds, 10),
+      speedReserveSeconds: int(speed.reserve_seconds, 60),
+      casualPerMoveSeconds: int(casual.per_move_seconds, 30),
+      casualReserveSeconds: int(casual.reserve_seconds, 180),
     },
     dailyStakeCapSun: int(v.daily_stake_cap_sun, 0),
     abuseTimeoutLimit: int(v.abuse_timeout_limit, 3),

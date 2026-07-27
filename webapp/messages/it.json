@@ -1698,7 +1698,14 @@
       "settingUp": "Preparazione",
       "creating": "Sto creando la tua sfida…",
       "colStake": "Posta",
-      "colWin": "Vinci"
+      "colWin": "Vinci",
+      "speedTitle": "Ritmo della partita",
+      "speedNote": "L'orologio fa parte dell'invito: chi lo accetta gioca con lo stesso. Le partite rapide usano sempre il ritmo standard.",
+      "speedTerms": "{perMove} s a mossa, poi {reserve} s di riserva",
+      "speedUsual": "Solito",
+      "speedFast": "Veloce",
+      "speedStandard": "Standard",
+      "speedCasual": "Rilassato"
     },
     "stats": {
       "heading": "Il tuo resoconto",

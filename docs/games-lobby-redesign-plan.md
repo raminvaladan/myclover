@@ -11,23 +11,24 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-27, end of Phase 3
+## ▶ START HERE — handoff as of 2026-07-27, end of Phase 4
 
-**Phases 1–3 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`; HEAD == `origin/master`,
-working tree clean). The lobby today: a page that uses its width, **two entry buttons** for the one
-decision that has consequences outside the game, and a **guided dialog** holding every step after it —
-stake table → quick-or-friend → link-or-username → a waiting step that hands over to the match.
+**Phases 1–4 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, and this commit). The lobby
+today: a page that uses its width, **two entry buttons** for the one decision that has consequences
+outside the game, and a **guided dialog** holding every step after it — stake table → quick-or-friend →
+link-or-username → **clock** → a waiting step that hands over to the match.
 
-**⏭️ NEXT IS PHASE 4 — Speed presets.** It is the **only phase that touches the server**, and it has one
-security rule (below). Everything it needs to know is in this document; the facts were re-read from the
-code and the live DB on 2026-07-27, not remembered.
+**⏭️ NEXT IS PHASE 5 — the share link.** It is the phase that answers Ramin's original complaint
+(*"من الان کلی گشتم تا پیداش کردم"*), and Phase 2 could not, for the architectural reason in its
+section: once a challenge exists the parent swaps the whole lobby for its own waiting view, so the
+dialog never owns that screen. Phase 5's subject is the **waiting screen**, not the dialog. It is a
+**web-only** phase — Phase 4 was the one that touched .NET.
 
 **Decisions already taken by Ramin, do not re-open:**
-- 🚫 **Match length is OUT.** Phase 4 ships Speed only. Why: the "🚫 Match length is not a phase here"
-  section below.
+- 🚫 **Match length is OUT.** Why: the "🚫 Match length is not a phase here" section below.
 - 🚫 **No client-side affordability check.** Why: the Phase 3 section below.
-- 🎯 **Quick game gets no settings step.** Ramin's instruction, and it is also what keeps the queue from
-  pairing mismatched clocks — see "the pairing guarantee" in Phase 4.
+- 🎯 **Quick game gets no settings step**, and after Phase 4 the `quick` endpoint does not even *accept*
+  a speed — see "the pairing guarantee" in Phase 4.
 
 **Standing:** one phase at a time → `.lotto_context.md` + `README.md` → commit → push → deploy → **wait
 for Ramin's approval before the next phase**. He tests himself and only once deployed. Every phase ships
@@ -41,8 +42,8 @@ English-inline is not acceptable here.
 | 1 | The room: desktop layout that fills the width, two entry buttons | ✅ **deployed** `5d3d074` |
 | 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **deployed** `575698d` |
 | 3 | The staked flow: the stake table with the TRX mark | ✅ **deployed** `8134f3a` |
-| 4 | **Speed** presets — server-validated, per match | ⏭️ **NEXT** |
-| 5 | The share link, made impossible to miss (lobby + table) | ⏳ |
+| 4 | **Speed** presets — server-validated, per match | ✅ **deployed** — hash recorded in the handoff commit below |
+| 5 | The share link, made impossible to miss (lobby + table) | ⏭️ **NEXT** |
 | 6 | Edge states, accessibility sweep, tour anchors, polish | ⏳ |
 | — | **Match play (first to N points)** — its own initiative, not a phase here | 🚫 out of scope, see below |
 
@@ -53,15 +54,18 @@ English-inline is not acceptable here.
 | The lobby (page + step machine) | `webapp/app/(dashboard)/play/backgammon/PlayBackgammonClient.tsx` — `Lobby()` |
 | Its stylesheet | `…/play/backgammon/play.css` — `.lb-*` |
 | The dialog primitive | `webapp/components/games/GameDialog.tsx` + `game-dialog.css` — `.gd-*` |
-| The step state | one `step` in `Lobby`: `null \| 'stake' \| 'how' \| 'friend' \| 'quick' \| 'invite'` |
+| The step state | one `step` in `Lobby`: `null \| 'stake' \| 'how' \| 'friend' \| 'speed' \| 'quick' \| 'invite'` |
+| The speed allow-list | `Clover.Core/Games/MatchSettings.cs` — `SpeedsFrom` / `WithSpeed` |
+| Its projection to the browser | `Clover.Api/Services/GamesService.cs` — the `speeds` CTE → `speed_presets` |
 | Copy | `games.lobby.*` in `webapp/messages/*.json`, 22 locales |
 
 ### Live state, read 2026-07-27 (do not trust this table — re-query it)
 
 `games_settings.clock` = `per_move_seconds 20`, `reserve_seconds 120`, `grace_trigger_seconds 15`,
-`grace_floor_seconds 30`. `games` row: `backgammon`, status `live`, stakes 10–1000 TRX, rake 500 bps,
-cover `/game-art/backgammon.webp`. **`current_network` = `nile`.** The game wallet exists on Nile and
-**not** on mainnet, so a network switch is a wallet prerequisite.
+`grace_floor_seconds 30`, and since Phase 4 `presets = {speed: 10/60, casual: 30/180}`. `games` row:
+`backgammon`, status `live`, stakes 10–1000 TRX, rake 500 bps, cover `/game-art/backgammon.webp`.
+**`current_network` = `nile`.** The game wallet exists on Nile and **not** on mainnet, so a network
+switch is a wallet prerequisite.
 
 ---
 
@@ -324,7 +328,7 @@ Two keys added (`colStake`, `colWin`) — everything else the table says already
 retired from `play.css` (`lb-stakes`, `lb-stake*`, `lb-custom*`, `lb-amount`, `lb-terms`) and one dead
 class removed (`lb-play` styled nothing and nothing referenced it).
 
-## Phase 4 — Speed presets (server + UI) ⏭️ NEXT
+## Phase 4 — Speed presets (server + UI)
 
 `game_matches.settings` is **already a per-match snapshot** of the clock and rake, taken at creation
 precisely so retuning the platform cannot change a match in flight. Speed rides that machinery — this
@@ -383,6 +387,78 @@ there is a reason, and if a preset does override them, say so in the admin copy.
   ([[live-db-probe-techniques]])
 - post-deploy: .NET string markers need `strings -a -e l` (UTF-16), paired with a misspelled control
   **and** a known-good old string, and aimed at the **right assembly**
+
+### ✅ Shipped 2026-07-27
+
+The clock is now a choice on the friend branch, and it is a **name** the whole way down: the browser
+sends `speed: "casual"`, the server resolves it against its own list, and an unrecognised name is a 400
+rather than a quiet fall-back to standard. *Substituting silently would mean the invitation says one
+clock and the match runs another — and on a staked match the clock is a term of the bet.*
+
+**One list, two readers.** `clock.presets` in `games_settings` is the allow-list.
+`MatchSettings.SpeedsFrom` **enforces** it; a `speeds` CTE in `GamesService` **publishes** it as
+`speed_presets` on the registry payload the lobby already fetches. So the seconds printed next to
+"Speed" are the server's own numbers, not a second copy that can drift — which matters, because those
+seconds are when somebody loses on time.
+
+🎯 **`standard` is a reserved name and is never stored.** Standard *is*
+`clock.per_move_seconds`/`reserve_seconds` — the clock every match on this platform has already been
+played on. Storing it a second time inside `presets` would be two numbers that can disagree about what
+"the default" means. Both readers ignore a blob that defines it, and the migration deletes it. The
+mutation test below is what proves that guard is doing work rather than sitting there.
+
+🚫 **Three deviations from the plan above, all deliberate:**
+
+1. **`quick` does NOT gain a `speed` parameter** (touch point 2 said both endpoints would). The pairing
+   guarantee is stated one section up as structural — so the honest implementation is for the endpoint
+   that mints `public` challenges to have no way to express a clock at all, not to accept one and be
+   trusted to ignore it. `QuickMatchAsync`'s snapshot site is unchanged and now carries a comment
+   saying why.
+2. **Grace stays section-wide**, as the plan suggested it should, and is asserted by a test rather than
+   left to habit: a dropped player's one rescue must not shrink because their opponent liked a faster
+   game.
+3. **The migration is not optional.** With `presets` absent both readers correctly degrade to "standard
+   only" — which is a lobby with one clock and no choice. The seed is what makes the feature exist.
+
+**Where it landed, file by file:**
+
+| File | What changed |
+|---|---|
+| `Clover.Core/Games/MatchSettings.cs` | `Speed` field (appended to the DTO ⇒ a pre-Phase-4 row reads back as `standard`), `Version` → 2, `SpeedsFrom`, `WithSpeed` |
+| `Clover.Api/Services/GameMatchService.cs` | `ChallengeAsync(… speed)`; resolve-or-400; snapshot site **2** carries it, site **1** is commented as deliberately standard |
+| `Clover.Api/Controllers/GameMatchesController.cs` | `ChallengeRequest.Speed` |
+| `Clover.Api/Services/GamesService.cs` | `games_cfg` / `speed_standard` / `speeds` CTEs → `speed_presets` |
+| `supabase/migrations/20260727220000_games_speed_presets.sql` | seeds `speed` 10/60 and `casual` 30/180, deletes a stored `standard` |
+| `webapp/…/PlayBackgammonClient.tsx` | the `speed` step, `inviteVia`/`sendInvite`, `SPEED_LABEL_KEYS` |
+| `webapp/components/games/game-dialog.css` | `.gd-speed*` — emerald, not gold: this step is on **both** the free and staked branches |
+| `webapp/…/admin/games/GamesRegistryClient.tsx` + `lib/admin/{games,registry}.ts` | four numbers, bounded by the same rule as the clock they are alternatives to |
+
+🩸 **The friend step stopped creating things.** Both its actions used to fire the challenge; now they
+choose a recipient and walk forward, and the **speed step is the last press**. That keeps Phase 2's
+invariant — closing the dialog at any point leaves nothing behind — literally true, and it is why
+`inviteKind` is held for exactly one step. When the platform offers only one clock the step is skipped
+entirely rather than shown with a single option, which is a press that decides nothing.
+
+**Verified:**
+
+- **785 contract tests green**, 21 of them new. The refusals are paired with acceptances, and the
+  control is `A_preset_this_platform_does_not_offer_is_refused_even_though_another_one_might` — the
+  *same* name resolves on a platform that defines it, so a null means "not on this list" and not "the
+  resolver is dead".
+- 🔬 **Mutated the resolver** to fall back to standard instead of refusing: **5 tests failed**, all of
+  them the refusals. Reverted, 785 green again. Without that run, "the tests pass" would have been a
+  sentence about a validator nobody proved was reachable.
+- 🔬 **Rolled-back live-DB probe** of the projection with a blob holding `speed`, `casual`, a
+  deliberately broken preset (`"fast"` as a string, `0` reserve) and a hostile `standard` at 1s/1s.
+  Result: `speed` 10/60, `casual` 30/180, broken → **20/120 field by field**, `standard` → **20/120,
+  emitted once**, ordered fastest-first. Then **mutated the SQL** to drop `where p.key <> 'standard'`:
+  the hostile 1s/1s row appeared *and sorted first*. The guard is load-bearing. `clock` re-read after
+  rollback: no `presets` key, DB untouched.
+- `npm run i18n:check` green — 1573 keys × 22 locales, 7 new (`speedTitle`, `speedNote`, `speedTerms`,
+  `speedUsual`, `speedFast`, `speedStandard`, `speedCasual`). `tsc --noEmit` clean; eslint on the
+  touched files adds **0** new problems (the 5 in `lib/admin/registry.ts` are on HEAD too).
+- One line of dead code removed on the way past: `const terms` in `Lobby` had been unused since
+  Phase 3 retired `.lb-terms`.
 
 ## Phase 5 — The share link, made impossible to miss
 

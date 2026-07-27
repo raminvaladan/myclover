@@ -234,6 +234,12 @@ export const matchApi = {
    * invitation; `direct` names one player. Unlike `quick`, this refuses when the player is already at a
    * table rather than resuming — asking to challenge someone and being handed an unrelated game in
    * progress is not an answer to the question.
+   *
+   * ⚠️ `speed` is a preset NAME — one of `SpeedPreset.name` — and never a number. The server resolves it
+   * against its own allow-list and refuses anything else; sending milliseconds from here would be this
+   * browser setting a term of a staked match, since the clock is what decides a timeout. It is also the
+   * only entry point that takes one: `quick` posts a public challenge that a stranger claims, and two
+   * strangers cannot have agreed a clock.
    */
   challenge: (
     slug: string,
@@ -241,6 +247,7 @@ export const matchApi = {
     visibility: 'link' | 'direct',
     invitedUsername?: string,
     clientSeed?: string,
+    speed?: string,
   ) =>
     post<MatchSnapshot>('/api/v1/games/matches/challenge', {
       slug,
@@ -248,6 +255,7 @@ export const matchApi = {
       visibility,
       invitedUsername: invitedUsername || null,
       clientSeed: clientSeed || null,
+      speed: speed || null,
     }),
 
   /** Take one named challenge — the lobby's join button, a shared link, an accepted rematch. */
@@ -345,6 +353,20 @@ export interface PlayerStats {
   lastPlayedAt: string | null
 }
 
+/**
+ * One clock a player may choose when they create a challenge. Lobby redesign Phase 4.
+ *
+ * `name` is the token the server resolves — it is what gets sent back on `challenge`, and the only
+ * thing that may be. The two numbers are for DISPLAY: they come from the server so the lobby states the
+ * clock that will actually be played rather than a copy of it, which matters because the clock decides
+ * when a staked match times out.
+ */
+export interface SpeedPreset {
+  name: string
+  per_move_seconds: number
+  reserve_seconds: number
+}
+
 /** The subset of the registry payload the table needs. Full shape: `lib/games/registry.ts`. */
 export interface GameRegistryEntry {
   slug: string
@@ -354,6 +376,8 @@ export interface GameRegistryEntry {
   min_stake_sun: number
   max_stake_sun: number
   rake_bps: number
+  /** Fastest first, `standard` always present. Absent on an API that predates Phase 4. */
+  speed_presets?: SpeedPreset[]
 }
 
 /* ───────────────────────── the socket ───────────────────────── */

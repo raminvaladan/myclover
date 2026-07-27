@@ -1698,7 +1698,14 @@
       "settingUp": "Préparation",
       "creating": "Création de votre défi…",
       "colStake": "Mise",
-      "colWin": "Vous gagnez"
+      "colWin": "Vous gagnez",
+      "speedTitle": "Rythme de la partie",
+      "speedNote": "La pendule fait partie de l'invitation : qui l'accepte joue avec la même. Les parties rapides utilisent toujours le rythme standard.",
+      "speedTerms": "{perMove} s par coup, puis {reserve} s de réserve",
+      "speedUsual": "Habituel",
+      "speedFast": "Rapide",
+      "speedStandard": "Standard",
+      "speedCasual": "Tranquille"
     },
     "stats": {
       "heading": "Votre bilan",

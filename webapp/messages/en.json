@@ -1698,7 +1698,14 @@
       "settingUp": "Setting up",
       "creating": "Creating your challenge…",
       "colStake": "Stake",
-      "colWin": "You win"
+      "colWin": "You win",
+      "speedTitle": "Game speed",
+      "speedNote": "The clock travels with the invitation — whoever takes it plays on the same one. Quick games always use Standard.",
+      "speedTerms": "{perMove}s a move, then a {reserve}s reserve",
+      "speedUsual": "Usual",
+      "speedFast": "Speed",
+      "speedStandard": "Standard",
+      "speedCasual": "Casual"
     },
     "stats": {
       "heading": "Your record",

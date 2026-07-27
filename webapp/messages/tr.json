@@ -1698,7 +1698,14 @@
       "settingUp": "Hazırlanıyor",
       "creating": "Davetin oluşturuluyor…",
       "colStake": "Bahis",
-      "colWin": "Kazancın"
+      "colWin": "Kazancın",
+      "speedTitle": "Oyun temposu",
+      "speedNote": "Saat davetle birlikte gider — daveti alan da aynı saatle oynar. Hızlı oyunlar her zaman standart tempoda olur.",
+      "speedTerms": "Hamle başına {perMove} sn, ardından {reserve} sn yedek",
+      "speedUsual": "Her zamanki",
+      "speedFast": "Hızlı",
+      "speedStandard": "Standart",
+      "speedCasual": "Rahat"
     },
     "stats": {
       "heading": "Karnen",

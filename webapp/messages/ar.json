@@ -1698,7 +1698,14 @@
       "settingUp": "جارٍ التجهيز",
       "creating": "جارٍ إنشاء تحديك…",
       "colStake": "الرهان",
-      "colWin": "ستربح"
+      "colWin": "ستربح",
+      "speedTitle": "سرعة اللعبة",
+      "speedNote": "الساعة جزء من الدعوة — من يقبلها يلعب بالساعة نفسها. المباريات السريعة تستخدم دائمًا الإعداد القياسي.",
+      "speedTerms": "{perMove} ثانية لكل نقلة، ثم رصيد {reserve} ثانية",
+      "speedUsual": "المعتاد",
+      "speedFast": "سريع",
+      "speedStandard": "قياسي",
+      "speedCasual": "مريح"
     },
     "stats": {
       "heading": "سجلك",

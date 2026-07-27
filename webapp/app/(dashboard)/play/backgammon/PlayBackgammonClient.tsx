@@ -92,6 +92,20 @@ const OPENING = 'pts=1:-2,6:5,8:3,12:-5,13:5,17:-3,19:-5,24:2|barA=0|barB=0|offA
 const NO_MOVES: MatchMove[] = []
 const EMPTY_TARGETS: number[] = []
 
+/**
+ * Translated names for the speed presets this platform ships. Lobby redesign Phase 4.
+ *
+ * A MAP rather than a translated list, because the list itself comes from the server and an operator
+ * can add a preset this build has never heard of. An unknown name is shown as its own name — which is
+ * honest and readable — instead of rendering a missing translation key at somebody mid-invitation.
+ * `standard` is always present; the other two are what the Phase 4 migration seeds.
+ */
+const SPEED_LABEL_KEYS: Record<string, string> = {
+  speed: 'lobby.speedFast',
+  standard: 'lobby.speedStandard',
+  casual: 'lobby.speedCasual',
+}
+
 export default function PlayBackgammonClient() {
   const t = useTranslations('games')
   const params = useSearchParams()
@@ -446,9 +460,14 @@ export default function PlayBackgammonClient() {
     [start],
   )
 
+  /**
+   * `speed` is a preset NAME the server resolves against its own allow-list — never a number of
+   * milliseconds. Omitted here by the rematch below, which means standard, because a rematch repeats a
+   * stake and an opponent, not a clock nobody re-chose.
+   */
   const openChallenge = useCallback(
-    (stakeSun: number, visibility: 'link' | 'direct', username?: string, clientSeed?: string) =>
-      start(() => matchApi.challenge(SLUG, stakeSun, visibility, username, clientSeed)),
+    (stakeSun: number, visibility: 'link' | 'direct', username?: string, clientSeed?: string, speed?: string) =>
+      start(() => matchApi.challenge(SLUG, stakeSun, visibility, username, clientSeed, speed)),
     [start],
   )
 
@@ -1104,7 +1123,9 @@ function Lobby({
   onFind, onChallenge, onJoin, onOpenPending, onCancelPending, pending, busy, error, game,
 }: {
   onFind: (stakeSun: number, seed?: string) => void
-  onChallenge: (stakeSun: number, visibility: 'link' | 'direct', username?: string, seed?: string) => void
+  onChallenge: (
+    stakeSun: number, visibility: 'link' | 'direct', username?: string, seed?: string, speed?: string,
+  ) => void
   onJoin: (matchId: string) => void
   onOpenPending: () => void
   onCancelPending: () => void
@@ -1137,8 +1158,25 @@ function Lobby({
    * owns a copy of them: closing at any point simply sets this to null, and **nothing has been
    * created**, because every step that creates something is the last one before the parent takes over.
    */
-  const [step, setStep] = useState<null | 'stake' | 'how' | 'friend' | 'quick' | 'invite'>(null)
+  const [step, setStep] = useState<null | 'stake' | 'how' | 'friend' | 'speed' | 'quick' | 'invite'>(null)
   const [opponent, setOpponent] = useState('')
+  /**
+   * Which invitation the SPEED step is about to send. Lobby redesign Phase 4.
+   *
+   * The friend step stopped creating anything: both of its actions now choose a recipient and walk
+   * forward, and the speed step is the one that fires. So this is the recipient, held for exactly one
+   * step — closing the dialog still leaves nothing behind, because nothing was created.
+   */
+  const [inviteKind, setInviteKind] = useState<'link' | 'direct'>('link')
+  /**
+   * The chosen clock, as the server's preset NAME — never a number.
+   *
+   * ⚠️ The seconds this UI prints come from the registry (`game.speed_presets`), which is the server
+   * projecting the same allow-list it resolves against. They are display only: what gets sent is
+   * `name`, and the server refuses a name it does not offer. A clock chosen in the browser would be a
+   * term of a staked bet chosen by one of the players, since the clock decides when a match times out.
+   */
+  const [speed, setSpeed] = useState('standard')
   const [challenges, setChallenges] = useState<LobbyChallenge[] | null>(null)
   const [stats, setStats] = useState<PlayerStats | null>(null)
   /** A stake the ladder does not offer, typed by the player. Empty string = using the ladder. */
@@ -1232,7 +1270,44 @@ function Lobby({
   const fire = (kind: 'quick' | 'invite', run: () => void) => { setStep(kind); run() }
   const working = step === 'quick' || step === 'invite'
 
-  const terms = game && effectiveSun > 0 && !outOfBounds ? stakeTerms(effectiveSun, game.rake_bps) : null
+  /**
+   * The clocks on offer, fastest first, exactly as the server lists them — see `SpeedPreset`. An API
+   * that predates Phase 4 sends nothing, and a platform with no presets configured sends `standard`
+   * alone; both mean there is nothing to choose, and the step is skipped rather than shown with one
+   * option, which is a press that decides nothing.
+   */
+  const speeds = game?.speed_presets ?? []
+  const canChooseSpeed = speeds.length > 1
+  /**
+   * Never send a name this platform does not offer: the remembered choice could have been retired by an
+   * operator between two visits, and the server would (correctly) refuse it.
+   */
+  const speedName = speeds.some((s) => s.name === speed) ? speed : 'standard'
+
+  /** A translated name for the presets we ship; anything an operator adds is shown as its own name. */
+  const speedLabel = (name: string) => {
+    const key = SPEED_LABEL_KEYS[name]
+    return key ? t(key) : name.charAt(0).toUpperCase() + name.slice(1)
+  }
+
+  /**
+   * Send the invitation. The LAST press of the friend branch, whichever way it got here — so closing
+   * the dialog at any earlier point still leaves nothing behind.
+   */
+  const sendInvite = (kind: 'link' | 'direct', chosen: string) => fire('invite', () => onChallenge(
+    effectiveSun,
+    kind,
+    kind === 'direct' ? opponent.trim() : undefined,
+    seed || undefined,
+    chosen,
+  ))
+
+  /** Pick who the invitation is for, then choose a clock — or skip straight past a one-option step. */
+  const inviteVia = (kind: 'link' | 'direct') => {
+    setInviteKind(kind)
+    if (canChooseSpeed) setStep('speed')
+    else sendInvite(kind, 'standard')
+  }
 
   /** "≈ $3.32" for a sun amount, or null when the oracle did not answer. */
   const usd = (sun: number): string | null =>
@@ -1410,14 +1485,16 @@ function Lobby({
           stepKey={step ?? ''}
           onBack={
             step === 'friend' ? () => setStep('how')
-              : step === 'how' && mode === 'stake' ? () => setStep('stake')
-                : undefined
+              : step === 'speed' ? () => setStep('friend')
+                : step === 'how' && mode === 'stake' ? () => setStep('stake')
+                  : undefined
           }
           title={
             step === 'stake' ? t('lobby.chooseAmount')
               : step === 'friend' ? t('lobby.playFriend')
-                : working ? t('lobby.settingUp')
-                  : t('lobby.howTitle')
+                : step === 'speed' ? t('lobby.speedTitle')
+                  : working ? t('lobby.settingUp')
+                    : t('lobby.howTitle')
           }
           subtitle={effectiveSun > 0
             ? t('lobby.playForStake', { amount: trx(effectiveSun) })
@@ -1526,7 +1603,7 @@ function Lobby({
                 icon={<IconLink />}
                 title={t('lobby.createLink')}
                 note={t('lobby.inviteNote')}
-                onClick={() => fire('invite', () => onChallenge(effectiveSun, 'link', undefined, seed || undefined))}
+                onClick={() => inviteVia('link')}
                 disabled={busy || outOfBounds}
               />
 
@@ -1541,22 +1618,60 @@ function Lobby({
                   placeholder={t('lobby.usernamePlaceholder')}
                   aria-label={t('lobby.usernameLabel')}
                   onChange={(e) => setOpponent(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && canChallenge) {
-                      fire('invite', () => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined))
-                    }
-                  }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && canChallenge) inviteVia('direct') }}
                 />
                 <button
                   type="button"
                   className="gd-btn"
                   disabled={!canChallenge}
-                  onClick={() => fire('invite', () => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined))}
+                  onClick={() => inviteVia('direct')}
                 >
-                  {t('lobby.challengeThem')}
+                  {canChooseSpeed ? tc('next') : t('lobby.challengeThem')}
                 </button>
               </div>
               <p className="gd-note">{t('lobby.orUsername')}</p>
+            </>
+          )}
+
+          {/* ── the clock, chosen by NAME ──
+              The seconds printed here are the server's own — it projects the same allow-list it
+              resolves against — so the invitation cannot advertise a clock the match would not be
+              played on. Which matters: on a staked match, the clock decides when somebody loses. */}
+          {step === 'speed' && (
+            <>
+              <div className="gd-speeds" role="group" aria-label={t('lobby.speedTitle')}>
+                {speeds.map((s) => {
+                  const on = s.name === speedName
+                  return (
+                    <button
+                      key={s.name}
+                      type="button"
+                      className={`gd-speed ${on ? 'on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => setSpeed(s.name)}
+                    >
+                      <span className="gd-speed-t">
+                        {speedLabel(s.name)}
+                        {s.name === 'standard' && <em>{t('lobby.speedUsual')}</em>}
+                      </span>
+                      <span className="gd-speed-n">
+                        {t('lobby.speedTerms', { perMove: s.per_move_seconds, reserve: s.reserve_seconds })}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <p className="gd-note">{t('lobby.speedNote')}</p>
+
+              <button
+                type="button"
+                className="gd-cta"
+                onClick={() => sendInvite(inviteKind, speedName)}
+                disabled={busy || outOfBounds || (inviteKind === 'direct' && !canChallenge)}
+              >
+                {inviteKind === 'link' ? t('lobby.createLink') : t('lobby.challengeThem')}
+              </button>
             </>
           )}
 

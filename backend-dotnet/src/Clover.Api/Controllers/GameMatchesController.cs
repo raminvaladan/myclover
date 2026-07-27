@@ -43,7 +43,7 @@ public sealed class GameMatchesController(GameMatchService matches, HubTicketSto
     public async Task<ActionResult<MatchSnapshot>> Challenge([FromBody] ChallengeRequest body, CancellationToken ct)
         => Ok(await matches.ChallengeAsync(
             User.RequireUserId(), body.Slug, body.StakeSun ?? 0,
-            body.Visibility, body.InvitedUsername, body.ClientSeed, ct));
+            body.Visibility, body.InvitedUsername, body.ClientSeed, body.Speed, ct));
 
     /// <summary>
     /// Take one named challenge: the lobby's join button, a shared link, an accepted rematch.
@@ -130,15 +130,22 @@ public sealed class GameMatchesController(GameMatchService matches, HubTicketSto
 /// `stakeSun` is accepted so the shape does not change in Phase 5; anything but 0 is refused today.
 /// `clientSeed` is this player's own contribution to the dice — optional, and a fresh random one is
 /// used when it is absent, so a player who does not care still gets bytes nobody chose for them.
+///
+/// <para>Deliberately NO `speed`: quick match posts a `public` challenge, which is claimed by whoever
+/// presses play next, and two strangers cannot have agreed a clock. See `GameMatchService.QuickMatchAsync`.</para>
 /// </summary>
 public sealed record QuickMatchRequest(string Slug, long? StakeSun, string? ClientSeed);
 
 /// <summary>
 /// `Visibility` is `link` or `direct` — `public` is refused, because that is what `quick` already posts.
 /// `InvitedUsername` is required for `direct` and ignored otherwise. Games Phase 9.
+///
+/// <para>`Speed` is a preset NAME — never milliseconds — resolved server-side against the platform's
+/// allow-list; absent means standard. Lobby redesign Phase 4.</para>
 /// </summary>
 public sealed record ChallengeRequest(
-    string Slug, long? StakeSun, string Visibility, string? InvitedUsername, string? ClientSeed);
+    string Slug, long? StakeSun, string Visibility, string? InvitedUsername, string? ClientSeed,
+    string? Speed);
 
 /// <summary>The joiner's own contribution to the dice, exactly as on `quick`. Optional.</summary>
 public sealed record JoinRequest(string? ClientSeed);

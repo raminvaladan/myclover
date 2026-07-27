@@ -1698,7 +1698,14 @@
       "settingUp": "Se pregătește",
       "creating": "Se creează provocarea ta…",
       "colStake": "Miză",
-      "colWin": "Câștigi"
+      "colWin": "Câștigi",
+      "speedTitle": "Ritmul partidei",
+      "speedNote": "Ceasul face parte din invitație — cine o acceptă joacă cu același ceas. Partidele rapide folosesc mereu ritmul standard.",
+      "speedTerms": "{perMove} s pe mutare, apoi o rezervă de {reserve} s",
+      "speedUsual": "Obișnuit",
+      "speedFast": "Rapid",
+      "speedStandard": "Standard",
+      "speedCasual": "Relaxat"
     },
     "stats": {
       "heading": "Bilanțul tău",

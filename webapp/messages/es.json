@@ -1698,7 +1698,14 @@
       "settingUp": "Preparando",
       "creating": "Creando tu desafío…",
       "colStake": "Apuesta",
-      "colWin": "Ganas"
+      "colWin": "Ganas",
+      "speedTitle": "Ritmo de la partida",
+      "speedNote": "El reloj viaja con la invitación: quien la acepte juega con el mismo. Las partidas rápidas usan siempre el estándar.",
+      "speedTerms": "{perMove} s por jugada y luego {reserve} s de reserva",
+      "speedUsual": "Habitual",
+      "speedFast": "Rápido",
+      "speedStandard": "Estándar",
+      "speedCasual": "Tranquilo"
     },
     "stats": {
       "heading": "Tu historial",
