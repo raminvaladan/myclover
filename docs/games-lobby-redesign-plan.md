@@ -13,7 +13,7 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 
 ## ▶ START HERE — handoff as of 2026-07-27, end of Phase 4
 
-**Phases 1–4 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, and this commit). The lobby
+**Phases 1–4 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, `2b8ce2d`). The lobby
 today: a page that uses its width, **two entry buttons** for the one decision that has consequences
 outside the game, and a **guided dialog** holding every step after it — stake table → quick-or-friend →
 link-or-username → **clock** → a waiting step that hands over to the match.
@@ -42,7 +42,7 @@ English-inline is not acceptable here.
 | 1 | The room: desktop layout that fills the width, two entry buttons | ✅ **deployed** `5d3d074` |
 | 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **deployed** `575698d` |
 | 3 | The staked flow: the stake table with the TRX mark | ✅ **deployed** `8134f3a` |
-| 4 | **Speed** presets — server-validated, per match | ✅ **deployed** — hash recorded in the handoff commit below |
+| 4 | **Speed** presets — server-validated, per match | ✅ **deployed** `2b8ce2d` |
 | 5 | The share link, made impossible to miss (lobby + table) | ⏭️ **NEXT** |
 | 6 | Edge states, accessibility sweep, tour anchors, polish | ⏳ |
 | — | **Match play (first to N points)** — its own initiative, not a phase here | 🚫 out of scope, see below |
@@ -459,6 +459,42 @@ entirely rather than shown with a single option, which is a press that decides n
   touched files adds **0** new problems (the 5 in `lib/admin/registry.ts` are on HEAD too).
 - One line of dead code removed on the way past: `const terms` in `Lobby` had been unused since
   Phase 3 retired `.lb-terms`.
+
+**🚀 Deployed 2026-07-27 ~17:50 UTC — `2b8ce2d`. The first phase of this redesign to touch .NET, so
+api + worker + web, and the migration.** Backup `/home/clover/deploy-backup-20260727-173955`
+(`dotnet-bin.tgz` + `next.tgz` + both `appsettings` + ecosystem + `dump.pm2` + **the pre-migration
+`games_settings` blob**). Order: backup → migration → `git archive HEAD -- webapp backend-dotnet
+supabase | tar -x` → chown → `dotnet build -c Debug` → `next build` → `pm2 restart clover-api
+clover-worker` + rolling `pm2 reload clover-web`.
+
+- Pre-flight: commit **deletes nothing** (no `git archive` no-delete trap), **no dep change** (no
+  `npm install`), box source == `HEAD~1` on every changed file, and **both `appsettings.json` matched
+  HEAD** CRLF-normalised — they are tracked and *are* overwritten by the extract, and `SupabaseUrl` on
+  both still reads `https://db.myclover.win` afterwards. `ecosystem.config.js` lives at the repo root
+  so a scoped archive never carries it.
+- Migration applied via `docker exec supabase-db psql`, then **run a second time**: byte-identical
+  blob, so it is genuinely idempotent rather than merely written to be.
+- **785 tests green on the box** (`--no-build`, against the binaries that are now running).
+- 🩸 **`strings -e l` is not the whole story.** The refusal `That is not a speed this game offers.` is
+  UTF-16 ×1 in `Clover.Api.dll` (misspelled control ×0, known-good old string `A challenge is either
+  for a link` ×1). But `presets` read **0** in UTF-16 and briefly looked like a failed build — a
+  `[JsonPropertyName]` argument is a *custom-attribute blob*, stored **UTF-8**. Plain `strings`:
+  `presets` ×1, and the pre-existing `grace_floor_seconds` ×1 too, which is what proves the encoding
+  is the explanation and not the new code. Method names (`SpeedsFrom` ×3, `WithSpeed` ×2,
+  `SpeedOption` ×1; control `SpeedsFrmo` ×0) are UTF-8 as well.
+- **The two readers agree on live data**, which is the check the whole design is for: the anonymous
+  `GET /api/v1/games/backgammon` returns `speed_presets` = Speed 10/60, **Standard 20/120**, Casual
+  30/180, fastest-first — resolved from the same row `MatchSettings.SpeedsFrom` enforces against.
+  Same list on `GET /api/v1/games`.
+- Nothing else on the shared CTE broke: `/games/backgammon/lobby` **200**, `/games/nosuchgame`
+  **404** (the visibility rule is untouched), `POST /games/matches/challenge` **401** not 404.
+- Web: BUILD_ID `fv0GR94QmbEYS5uLaRzpt`; `gd-speed` in **4** `.next` files — the same count as the
+  Phase 3 control `gd-stake-row`, with `gd-spede` at 0 — and `speedTerms`/`speedUsual` in **47**,
+  matching the control `colWin`. Persian copy present in `messages/fa.json` on the box.
+- Health: worker **0** `tick failed`, api **0** startup exceptions, `myclover.win` **200**,
+  `/games/backgammon` **200**, local :3001 **200**, **8/8** PM2 online. `Clover.Api.dll` mtime
+  17:42:25 < api process start 17:50:19. No `pm2 save` (no topology change); wallet and umami never
+  touched.
 
 ## Phase 5 — The share link, made impossible to miss
 
