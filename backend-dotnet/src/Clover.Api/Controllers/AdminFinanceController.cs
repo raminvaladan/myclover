@@ -22,7 +22,7 @@ namespace Clover.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("admin/finance")]
-public sealed class AdminFinanceController(AdminAccessService access, AdminFinanceService svc) : ControllerBase
+public sealed partial class AdminFinanceController(AdminAccessService access, AdminFinanceService svc) : ControllerBase
 {
     private const string Capability = "finance.settings";
 
@@ -76,15 +76,42 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
         return Ok(await svc.SweepAsync(d.Role ?? "platform_fee", d.AmountUsdt, ct));
     }
 
+    // GET /api/v1/admin/finance/wallets/games — every per-game wallet on the active network with its
+    // balance split into what the platform owns and what it owes. This is the read the sweep below gates
+    // on, exposed so the admin screen shows the operator the SAME numbers the refusal would quote.
+    [HttpGet("wallets/games")]
+    public async Task<IActionResult> GameWallets(CancellationToken ct)
+    {
+        await GateAsync(ct);
+        return Ok(new { data = await svc.ListGameWalletsAsync(ct) });
+    }
+
+    // POST /api/v1/admin/finance/sweep/game — move a game wallet's accrued rake, and only that.
+    // Separate from `sweep` on purpose: the two have different safety rules, and one route with a
+    // branch inside it is one edit away from applying the wrong rule to the wrong wallet.
+    [HttpPost("sweep/game")]
+    public async Task<IActionResult> SweepGame([FromBody] SweepGameDto? dto, CancellationToken ct)
+    {
+        await GateAsync(ct);
+        var d = dto ?? new SweepGameDto();
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(d.Game)) errors.Add("game must be a non-empty string");
+        if (d.Amount is <= 0) errors.Add("amount must be greater than 0");
+        if (errors.Count > 0) throw new ValidationException([.. errors]);
+        return Ok(await svc.SweepGameWalletAsync(d.Game!.Trim(), d.Amount, ct));
+    }
+
     // ── DTO validation: mirror class-validator messages (property → decorator order) ──
 
     /// <summary>
-    /// Roles that may be SWEPT to cold storage. Deliberately NOT the same set as the manageable roles
-    /// below: <c>games_escrow</c> holds stakes in transit — coin the platform owes a winner it has not
-    /// paid yet — so a sweep of it could carry away somebody else's money between the two settlement
-    /// legs. Its accrued rake is real revenue and will get a sweep of its own once the finance panel can
-    /// tell the rake apart from the float (games Phase 7). Until then it is not sweepable at all, which
-    /// is the safe direction.
+    /// Roles the GENERIC sweep route may move. Still only the two pure-revenue wallets: everything in a
+    /// <c>platform_fee</c> or <c>pro</c> wallet is the platform's, so "sweep the balance" is a safe
+    /// instruction there.
+    ///
+    /// <para>A per-game wallet is NOT here, and must never be added — it is mixed, holding stakes in
+    /// transit alongside earned rake, and a route whose rule is "move the balance" cannot be told the
+    /// difference. Game wallets sweep through <c>sweep/game</c>, which subtracts what is owed before it
+    /// moves anything (games Phase 10).</para>
     /// </summary>
     private static void ValidateRole(string? role, List<string> errors)
     {
@@ -92,12 +119,22 @@ public sealed class AdminFinanceController(AdminAccessService access, AdminFinan
             errors.Add("role must be one of the following values: platform_fee, pro");
     }
 
-    /// <summary>Roles an admin may generate, retire or activate. Includes the games escrow wallet.</summary>
+    /// <summary>
+    /// Roles an admin may generate, retire or activate. Per-game wallets are matched by SHAPE
+    /// (<c>{game_slug}_wallet</c>) rather than listed, so shipping a new game needs no edit here — the
+    /// same reasoning as the <c>platform_wallets</c> CHECK constraint. The pattern is deliberately tight:
+    /// lowercase, no leading digit, and it must END in <c>_wallet</c>, so a typo becomes a 400 rather
+    /// than a brand-new orphan role nothing knows how to sweep.
+    /// </summary>
     private static void ValidateManageableRole(string? role, List<string> errors)
     {
-        if (role is not ("platform_fee" or "pro" or GameEscrowService.EscrowRole))
-            errors.Add($"role must be one of the following values: platform_fee, pro, {GameEscrowService.EscrowRole}");
+        if (role is "platform_fee" or "pro") return;
+        if (role is not null && GameWalletRole().IsMatch(role)) return;
+        errors.Add("role must be platform_fee, pro, or a per-game wallet named {game_slug}_wallet");
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[a-z][a-z0-9_]*_wallet$")]
+    private static partial System.Text.RegularExpressions.Regex GameWalletRole();
 
     private static void ValidateGenerate(GenerateWalletDto dto)
     {
@@ -145,6 +182,17 @@ public sealed class DeleteWalletDto
 {
     public string? Id { get; set; }
     public string? Role { get; set; }
+}
+
+/// <summary>
+/// POST /admin/finance/sweep/game body — { game: 'backgammon', amount? }. Omit <c>amount</c> to sweep
+/// everything the platform owns in that wallet. As with every sweep, there is no destination field: it
+/// comes from <c>platform_settings</c>, written ahead of time.
+/// </summary>
+public sealed class SweepGameDto
+{
+    public string? Game { get; set; }
+    public double? Amount { get; set; }
 }
 
 /// <summary>POST /admin/finance/sweep body — { role?: 'platform_fee'|'pro', amountUsdt? }. Omit role for

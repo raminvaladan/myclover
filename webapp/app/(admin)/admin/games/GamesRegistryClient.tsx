@@ -227,7 +227,7 @@ function GameEditor({ game, canManage, readiness }: { game: GameRow; canManage: 
       {stakingBlocked && (
         <div className="adm-warn" style={{ marginBottom: '.9rem' }}>
           <b>There is no active games-escrow wallet on {readiness.networkLabel}.</b> A staked match will refuse to
-          start and raise a critical alert. Generate one in <b>Finance → Wallets</b> (role <code>games_escrow</code>)
+          start and raise a critical alert. Generate one in <b>Finance → Settings</b> (role <code>backgammon_wallet</code>)
           before setting this game live, or use <b>free play only</b>.
         </div>
       )}

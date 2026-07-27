@@ -265,7 +265,11 @@ own format, since one chain's rule says nothing about another's.
   retune the draw knobs
 - **Creators** — application review queue, plan catalog, intake/invite policy, welcome bonus
 - **Support** — ticket queue, triage, categories
-- **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, and native‑coin P&L accounting (all figures in TRX, scoped to the active network)
+- **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, and native‑coin P&L accounting
+  (all figures in TRX, scoped to the active network). Per‑game wallets appear here too, each showing
+  what the platform owns versus what it owes settling winners, with its own sweep threshold and
+  destination. The ≈USD figures come from the **live price oracle** — the same one that prices tickets
+  — and fall back to a stored rate only when it cannot be reached, saying so when they do
 - **Comments** — global feed, bulk delete, timed mutes, content filter
 - **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
   outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve
@@ -280,7 +284,7 @@ own format, since one chain's rule says nothing about another's.
   payload can never be replayed.
 - **Audit log** — append‑only record of every administrative action
 
-### Games — live; free play works, staked play needs its escrow wallet generated
+### Games — live, and staked play has settled a real match end to end
 
 A second surface alongside the lottery: skill games playable free or for native‑TRX stakes, starting
 with **backgammon**. It follows the same promise as the draw — dice from a commit‑reveal seed
@@ -288,10 +292,11 @@ anchored to a TRON block, a full move transcript, and a public page where anyone
 finished match.
 
 **Any signed‑in member can play a full game against another person right now** — live, with clocks
-and provably‑fair dice. The game's status is set to *live*, so the lobby also offers TRX stakes;
-**one admin step is still outstanding for those to work** — the `games_escrow` wallet has not been
-generated on the current network, and a staked match refuses to start without one rather than
-dealing a board it could not settle. Free play is unaffected. What exists today:
+and provably‑fair dice. The game's status is *live*, the lobby offers TRX stakes, and a **staked
+match has completed the whole money path**: both stakes held, the result and the accounting booked in
+one transaction, the loser's stake collected on‑chain, the winner paid on confirmation, and the
+settlement audit clean afterwards. Each game has **its own wallet** (`backgammon_wallet`), so a second
+game's money is never mixed with the first's. What exists today:
 
 - the registry, match and transcript tables, and a visibility framework that lets an admin hide the
   whole section — or one game — from guests, ordinary members or creators independently;
@@ -349,6 +354,16 @@ dealing a board it could not settle. Free play is unaffected. What exists today:
   `Σ(stakes held) = Σ(paid out + rake + refunded)`, and that is *asserted before each write commits*
   rather than checked by a report afterwards — an unbalanced ledger cannot be written in the first
   place.
+- **a mixed wallet that can say which part is whose.** A game's wallet is the one treasury wallet
+  whose balance is not all the platform's: between a settlement's two legs it holds a loser's stake
+  that is owed to the winner, and the platform's rake is simply what does not leave. That made it
+  unsweepable for a while, which was safe and left real revenue with no exit. It is sweepable now —
+  but only down to what it owes. The admin panel shows the balance split three ways (the platform's,
+  owed to settling winners, operating reserve), and a sweep recomputes that split *at the moment it
+  runs* from the same match rows the settlement path writes, refusing anything larger. So a match that
+  settles between pressing the button and the transfer going out makes the sweep send **less**, never
+  take a player's stake. The destination is registered in advance and is never part of the request,
+  exactly like every other treasury exit.
 - **fair play: only the clock takes a game away.** Losing your connection pauses nothing — the reserve
   absorbs it, and coming back inside it costs you no penalty. The one kindness is a **grace floor**:
   drop while it is your turn and your reserve is nearly gone, and the flag cannot fall for another
@@ -726,10 +741,11 @@ denies all client access, and the API, admin panel and wallet service read them 
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
 host. The native mobile app is in progress. The **Games** section (backgammon first) is **open**: the
 section master switch is on and backgammon's status is *live*, so any signed‑in member can sit down at
-a table and the public pages, the sitemap and the AI‑crawler guide all list it. ⚠️ **One admin step is
-outstanding:** no `games_escrow` wallet exists on the live network, so while the lobby offers TRX
-stakes, a staked match refuses to start until one is generated. Free play is unaffected, and nothing
-can move money in the meantime — the refusal is fail‑closed by design.
+a table and the public pages, the sitemap and the AI‑crawler guide all list it. Staked play is
+working — a real staked match has run the whole money path and settled with a clean audit. Each game
+holds its money in its own wallet, so a game wallet must exist **on the network in use**; without one a
+staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
+design and leaves free play unaffected.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

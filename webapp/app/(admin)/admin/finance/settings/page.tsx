@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { getSettings, getPlatformWallets, SWEEP_ROLES, type SweepRole } from '@/lib/admin/finance'
+import { getSettings, getPlatformWallets, getGameWallets, SWEEP_ROLES, type SweepRole } from '@/lib/admin/finance'
 import { requireCapability } from '@/lib/admin/guard'
 import { canSee } from '@/lib/admin/capabilities'
 import SettingsClient from './SettingsClient'
@@ -12,7 +12,7 @@ export default async function FinanceSettingsPage() {
   // form (block ⇒ bounce back to the read-only finance overview).
   const { access } = await requireCapability('finance.view')
   if (!canSee(access, 'finance.settings')) redirect('/admin/finance')
-  const [settings, wallets] = await Promise.all([getSettings(), getPlatformWallets()])
+  const [settings, wallets, games] = await Promise.all([getSettings(), getPlatformWallets(), getGameWallets()])
 
   // Only the money-holding roles are configurable here; `cold_external` rows are external addresses
   // with no key on file, so they never appear as a source.
@@ -37,7 +37,7 @@ export default async function FinanceSettingsPage() {
           <p>Treasury wallets, cold storage &amp; sweep policy</p>
         </div>
       </header>
-      <SettingsClient settings={settings} wallets={lite} />
+      <SettingsClient settings={settings} wallets={lite} games={games} />
     </>
   )
 }

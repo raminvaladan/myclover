@@ -684,6 +684,9 @@ export interface RoleSettingsInput {
 export interface SaveSettingsInput {
   platform_fee?: RoleSettingsInput
   pro?: RoleSettingsInput
+  /** Per-game wallet sweep policy, keyed by game SLUG (e.g. `backgammon`). Keys are derived, not listed,
+   *  so a game shipped later needs no change here. */
+  games?: Record<string, RoleSettingsInput>
   gasLowThresholdTrx?: number
   trxUsdRate?: number
   autoAlertEnabled?: boolean
@@ -699,21 +702,24 @@ function refreshFinance() {
 // audit_logs.resource_id is a uuid column → only a wallet row id is safe to pass there; tx hashes
 // and role strings go in metadata with resource_id = null (mirrors network-actions.ts).
 /**
- * 🩸 `games_escrow` was refused here while the engine accepted it.
- *
- * `AdminFinanceController.ValidateManageableRole` has listed all three roles since staking was built,
- * and this guard listed two — so the one wallet a staked match cannot start without was the one wallet
- * the panel would not mint. The engine is the authority on which roles exist; this list only has to
+ * 🩸 `games_escrow` was once refused here while the engine accepted it — this guard listed two roles
+ * and the controller listed three, so the one wallet a staked match cannot start without was the one
+ * wallet the panel would not mint. The engine is the authority on which roles exist; this only has to
  * agree with it.
  *
- * The escrow is still absent from the SWEEP roles, and deliberately: it holds stakes in transit as
- * well as earned rake, and sweeping it could carry away money the platform owes a winner.
+ * Phase 10 replaced the enumeration with the same SHAPE the engine and the DB CHECK now use, which is
+ * what stops the two lists from drifting again: a per-game wallet is `{game_slug}_wallet`, so shipping
+ * chess needs no edit in any of the three places.
+ *
+ * Game wallets remain absent from `SWEEP_ROLES`, and must stay absent: that route's rule is "move the
+ * balance", which is true of a platform-fee wallet and false of one holding stakes in transit. They
+ * sweep through `finance.sweep_game`, which subtracts what is owed first.
  */
-const GENERATABLE_ROLES = ['platform_fee', 'pro', 'games_escrow'] as const
-type GeneratableRole = (typeof GENERATABLE_ROLES)[number]
+const GAME_WALLET_ROLE = /^[a-z][a-z0-9_]*_wallet$/
+const isGeneratableRole = (r: string) => r === 'platform_fee' || r === 'pro' || GAME_WALLET_ROLE.test(r)
 
-async function execGenerateWallet(p: { role: GeneratableRole; label?: string }, actorId: string): Promise<GateResult> {
-  if (!GENERATABLE_ROLES.includes(p.role)) return { ok: false, error: 'Invalid role' }
+async function execGenerateWallet(p: { role: string; label?: string }, actorId: string): Promise<GateResult> {
+  if (!p.role || !isGeneratableRole(p.role)) return { ok: false, error: 'Invalid role' }
   const r = await callEngine('admin/finance/wallets/generate', { role: p.role, label: p.label })
   if (r.ok) { await audit(actorId, 'finance.wallet_generate', 'finance', r.data?.walletId ?? null, { role: p.role, address: r.data?.address }); refreshFinance() }
   return r
@@ -741,6 +747,26 @@ async function execSweepNow(p: { role?: SweepRole; amountUsdt?: number }, actorI
   if (p.amountUsdt != null && (!Number.isFinite(p.amountUsdt) || p.amountUsdt <= 0)) return { ok: false, error: 'Invalid amount' }
   const r = await callEngine('admin/finance/sweep', p.amountUsdt != null ? { role, amountUsdt: p.amountUsdt } : { role })
   if (r.ok) { await audit(actorId, 'finance.sweep', 'finance', null, { role, txHash: r.data?.tx_hash, amount: r.data?.amount_usdt, to: r.data?.to }); refreshFinance() }
+  return r
+}
+
+/**
+ * Sweep a per-game wallet's accrued rake. Separate action from `finance.sweep` because the two obey
+ * different rules, and an approval queue entry should say which one it is: this one can only ever move
+ * the part of the balance that is above what the wallet owes settling winners, computed server-side
+ * from `game_wallet_accounting()`. Neither the amount nor the destination in this payload can widen
+ * that — the destination is not in the payload at all.
+ */
+async function execSweepGameNow(p: { game: string; amount?: number }, actorId: string): Promise<GateResult> {
+  const game = (p.game || '').trim()
+  if (!game || !/^[a-z][a-z0-9_]*$/.test(game)) return { ok: false, error: 'Invalid game' }
+  if (p.amount != null && (!Number.isFinite(p.amount) || p.amount <= 0)) return { ok: false, error: 'Invalid amount' }
+  const r = await callEngine('admin/finance/sweep/game', p.amount != null ? { game, amount: p.amount } : { game })
+  if (r.ok) {
+    await audit(actorId, 'finance.sweep_game', 'finance', null, { game, txHash: r.data?.tx_hash, amount: r.data?.amount, to: r.data?.to })
+    refreshFinance()
+    revalidatePath('/admin/games/finance')
+  }
   return r
 }
 
@@ -807,6 +833,49 @@ async function execSaveSettings(p: { input: SaveSettingsInput }, actorId: string
     }
 
     if (r.autoSweepEnabled !== undefined) updates.push({ key: k.auto, value: !!r.autoSweepEnabled })
+  }
+
+  // ── per-game wallets ──
+  // Same four knobs and the same alert-before-write rule as a treasury role: re-pointing where money
+  // ends up is the write worth announcing, whichever wallet it is.
+  for (const [slug, r] of Object.entries(input.games || {})) {
+    if (!/^[a-z][a-z0-9_]*$/.test(slug)) return { ok: false, error: `Invalid game slug "${slug}"` }
+    const role = `${slug}_wallet`
+
+    if (r.coldWalletAddress !== undefined) {
+      const addr = (r.coldWalletAddress || '').trim()
+      if (addr && !TRON_ADDR.test(addr)) return { ok: false, error: `Invalid TRON address for the ${slug} wallet destination` }
+      const key = `${role}_cold_wallet_address`
+      const { data: cur } = await db.from('platform_settings').select('value').eq('key', key).maybeSingle()
+      const prev = typeof cur?.value === 'string' && cur.value.trim() ? cur.value.trim() : null
+      if (prev !== (addr || null)) {
+        const { error } = await db.from('admin_alerts').insert({
+          level: prev ? 'crit' : 'info',
+          category: 'security',
+          source: 'manual',
+          title: prev ? `🔐 ${slug} wallet sweep destination CHANGED` : `🔐 ${slug} wallet sweep destination set`,
+          detail: prev
+            ? `The sweep destination for the ${slug} wallet was re-pointed from ${prev} to ${addr || '(cleared)'}. If you did not do this, treat the admin account as compromised: every future rake sweep pays the new address.`
+            : `The sweep destination for the ${slug} wallet is now ${addr}.`,
+          data: { role, from: prev, to: addr, changed_by: actorId },
+        })
+        if (error) return { ok: false, error: `Could not record the security alert (${error.message}) — the destination was NOT changed.` }
+        updates.push({ key, value: addr })
+      }
+    }
+
+    for (const [field, key] of [
+      ['sweepThreshold', `${role}_sweep_threshold`],
+      ['sweepReserve', `${role}_sweep_reserve`],
+    ] as [keyof RoleSettingsInput, string][]) {
+      const v = r[field]
+      if (v === undefined) continue
+      const n = Number(v)
+      if (!Number.isFinite(n) || n < 0 || n > 1e12) return { ok: false, error: `Invalid value for ${key.replace(/_/g, ' ')}` }
+      updates.push({ key, value: n })
+    }
+
+    if (r.autoSweepEnabled !== undefined) updates.push({ key: `${role}_auto_sweep_enabled`, value: !!r.autoSweepEnabled })
   }
 
   // ── platform-wide ──
@@ -1806,7 +1875,9 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   'finance.generate_wallet': {
     capability: 'finance.settings',
     describe: (p) => `Generate a new ${
-      p.role === 'pro' ? 'Pro' : p.role === 'games_escrow' ? 'games-escrow' : 'platform-fee'} wallet`,
+      p.role === 'pro' ? 'Pro'
+        : p.role === 'platform_fee' ? 'platform-fee'
+        : String(p.role ?? '').replace(/_wallet$/, '').replace(/_/g, ' ')} wallet`,
     execute: execGenerateWallet,
   },
   'finance.set_active_wallet': {
@@ -1825,6 +1896,15 @@ export const REGISTRY: Record<string, RegistryEntry> = {
       `Sweep ${p.amountUsdt != null ? p.amountUsdt + ' ' + PLATFORM_NATIVE_SYMBOL : 'the full balance'} ` +
       `from the ${ROLE_LABEL[(p.role ?? 'platform_fee') as SweepRole] ?? 'platform-fee'} wallet to cold storage`,
     execute: execSweepNow,
+  },
+  'finance.sweep_game': {
+    capability: 'finance.settings',
+    // Deliberately spells out the guarantee in the approval queue itself: an approver reading "sweep the
+    // backgammon wallet" should not have to remember whether that can take a winner's stake.
+    describe: (p) =>
+      `Sweep ${p.amount != null ? p.amount + ' ' + PLATFORM_NATIVE_SYMBOL : 'the accrued rake'} ` +
+      `from the ${String(p.game ?? 'game')} wallet (money owed to settling winners is excluded)`,
+    execute: execSweepGameNow,
   },
   'finance.save_settings': {
     capability: 'finance.settings',

@@ -42,7 +42,7 @@ export async function adminSaveGameRegistry(gameId: string, slug: string, input:
 }
 
 /**
- * Mint the `games_escrow` wallet on the active network.
+ * Mint a game's own wallet on the active network.
  *
  * It lives here rather than in the finance panel because this is where its absence is VISIBLE: the
  * staking-readiness card already knows the wallet is missing and already explains that staked matches
@@ -51,9 +51,14 @@ export async function adminSaveGameRegistry(gameId: string, slug: string, input:
  *
  * It is the same gated action the finance panel uses — same capability, same approval path, same audit
  * row. Only the entry point is new.
+ *
+ * Phase 10: the role is `{slug}_wallet`, so each game's money is its own. Defaulted to backgammon
+ * because that is the only game with stakes today, and named explicitly so the second one cannot
+ * silently inherit the first one's wallet.
  */
-export async function adminGenerateGamesEscrow(): Promise<ActionResult> {
-  return gateAction('finance.generate_wallet', { role: 'games_escrow', label: 'Games escrow' })
+export async function adminGenerateGamesEscrow(slug = 'backgammon'): Promise<ActionResult> {
+  const name = slug.charAt(0).toUpperCase() + slug.slice(1).replace(/_/g, ' ')
+  return gateAction('finance.generate_wallet', { role: `${slug}_wallet`, label: `${name} wallet` })
 }
 
 /* ── live ops & adjudication (games.moderate / games.adjudicate) ── */

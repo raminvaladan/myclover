@@ -3,8 +3,8 @@
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  adminGenerateWallet, adminSetActiveWallet, adminDeleteWallet, adminSweepNow, adminSaveSettings,
-  type ActionResult,
+  adminGenerateWallet, adminSetActiveWallet, adminDeleteWallet, adminSweepNow, adminSweepGameNow,
+  adminSaveSettings, type ActionResult,
 } from '@/lib/admin/finance-actions'
 import { PLATFORM_NATIVE_SYMBOL, PLATFORM_NATIVE_SWEEP_HEADROOM } from '@/lib/chains'
 
@@ -43,6 +43,30 @@ interface Settings {
   autoAlertEnabled: boolean
 }
 
+/**
+ * A per-game wallet, as this screen needs it.
+ *
+ * <b>The one thing that makes it different from a treasury wallet, and the reason it gets its own
+ * section rather than a third entry in ROLES:</b> its balance is not all the platform's. Between a
+ * match's two settlement legs it holds a loser's stake that is owed to a winner. So the numbers this
+ * screen shows — and the sweep it offers — are built around `sweepable`, never around `balance`.
+ */
+interface GameWalletLite {
+  gameSlug: string
+  gameName: string
+  address: string
+  balance: number | null
+  owedToWinners: number
+  matchesInFlight: number
+  rakeEarned: number
+  rakeSwept: number
+  reserve: number
+  threshold: number
+  destination: string | null
+  autoSweepEnabled: boolean
+  sweepable: number | null
+}
+
 const TRON_ADDR = /^T[1-9A-HJ-NP-Za-km-z]{33}$/
 const N = PLATFORM_NATIVE_SYMBOL
 
@@ -57,7 +81,7 @@ const sweepable = (native: number | null, reserve: number) =>
 
 /* ───────────────────────────── small parts ───────────────────────────── */
 
-function Icon({ name }: { name: 'fee' | 'pro' | 'snow' | 'shield' | 'copy' | 'check' }) {
+function Icon({ name }: { name: 'fee' | 'pro' | 'snow' | 'shield' | 'copy' | 'check' | 'dice' }) {
   const p: Record<typeof name, string> = {
     fee: 'M3 10h18M7 15h4m-6 5h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
     pro: 'M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6.1L12 16.8 6.6 19.7l1.2-6.1L3.3 9.4l6.1-.8L12 3z',
@@ -65,6 +89,7 @@ function Icon({ name }: { name: 'fee' | 'pro' | 'snow' | 'shield' | 'copy' | 'ch
     shield: 'M12 3l7 3v6c0 4.4-3 8.2-7 9-4-.8-7-4.6-7-9V6l7-3z',
     copy: 'M8 8V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-3M5 8h9a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9a2 2 0 012-2z',
     check: 'M20 6L9 17l-5-5',
+    dice: 'M4 4h16v16H4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01',
   }
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -139,11 +164,15 @@ function Dialog({ title, danger, phrase, phraseHint, confirmLabel, busy, onCance
 /* ───────────────────────────── page ───────────────────────────── */
 
 interface Draft { cold: string; threshold: string; reserve: string; auto: boolean }
-type Drafts = Record<Role, Draft> & { rate: string }
+type Drafts = Record<Role, Draft> & { rate: string; games: Record<string, Draft> }
 
 /** Structural mirror of the server's SaveSettingsInput — only the changed fields are sent. */
 interface RolePatch { coldWalletAddress?: string; sweepThreshold?: number; sweepReserve?: number; autoSweepEnabled?: boolean }
-interface SavePayload { platform_fee?: RolePatch; pro?: RolePatch; trxUsdRate?: number }
+interface SavePayload {
+  platform_fee?: RolePatch; pro?: RolePatch
+  games?: Record<string, RolePatch>
+  trxUsdRate?: number
+}
 
 const toDraft = (r: RoleSettings): Draft => ({
   cold: r.coldWalletAddress ?? '',
@@ -152,12 +181,22 @@ const toDraft = (r: RoleSettings): Draft => ({
   auto: r.autoSweepEnabled,
 })
 
+const gameToDraft = (g: GameWalletLite): Draft => ({
+  cold: g.destination ?? '',
+  threshold: String(g.threshold),
+  reserve: String(g.reserve),
+  auto: g.autoSweepEnabled,
+})
+
 type Confirm =
-  | { kind: 'save'; changes: { role: Role; from: string | null; to: string }[] }
+  | { kind: 'save'; changes: { role: string; from: string | null; to: string }[] }
   | { kind: 'sweep'; role: Role; amount: number; to: string }
+  | { kind: 'sweepGame'; game: GameWalletLite; amount: number; to: string }
   | { kind: 'delete'; wallet: WalletLite }
 
-export default function SettingsClient({ settings, wallets }: { settings: Settings; wallets: WalletLite[] }) {
+export default function SettingsClient(
+  { settings, wallets, games }: { settings: Settings; wallets: WalletLite[]; games: GameWalletLite[] },
+) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [busy, setBusy] = useState('')
@@ -168,13 +207,14 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
     platform_fee: toDraft(settings.roles.platform_fee),
     pro: toDraft(settings.roles.pro),
     rate: String(settings.trxUsdRate),
-  }), [settings])
+    games: Object.fromEntries(games.map((g) => [g.gameSlug, gameToDraft(g)])),
+  }), [settings, games])
 
   const [base, setBase] = useState<Drafts>(baseline)
   const [draft, setDraft] = useState<Drafts>(baseline)
   // Which cold-address inputs the admin has deliberately unlocked. A registered address is read-only
   // until then, so it can't be edited by a stray click or an autofill.
-  const [unlocked, setUnlocked] = useState<Record<Role, boolean>>({ platform_fee: false, pro: false })
+  const [unlocked, setUnlocked] = useState<Record<string, boolean>>({ platform_fee: false, pro: false })
 
   const active = (role: Role) => wallets.find((w) => w.role === role && w.isActive)
   const previous = (role: Role) => wallets.filter((w) => w.role === role && !w.isActive)
@@ -182,7 +222,12 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
   const setRole = (role: Role, patch: Partial<Draft>) =>
     setDraft((d) => ({ ...d, [role]: { ...d[role], ...patch } } as Drafts))
 
+  const setGame = (slug: string, patch: Partial<Draft>) =>
+    setDraft((d) => ({ ...d, games: { ...d.games, [slug]: { ...d.games[slug], ...patch } } }))
+
   const coldDirty = (role: Role) => draft[role].cold.trim() !== base[role].cold.trim()
+  const gameColdDirty = (slug: string) =>
+    (draft.games[slug]?.cold ?? '').trim() !== (base.games[slug]?.cold ?? '').trim()
   const dirty = JSON.stringify(draft) !== JSON.stringify(base)
   const offline = wallets.some((w) => w.native === null)
 
@@ -223,24 +268,50 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
       if (!validNum(d.reserve)) return `${TITLE[role]}: sweep reserve must be a number ≥ 0.`
       if (d.auto && !cold) return `${TITLE[role]}: auto-sweep needs a cold address.`
     }
-    if (!validNum(draft.rate)) return 'TRX price must be a number ≥ 0.'
+    for (const g of games) {
+      const d = draft.games[g.gameSlug]
+      if (!d) continue
+      const cold = d.cold.trim()
+      if (cold && !TRON_ADDR.test(cold)) return `The ${g.gameName} wallet destination is not a valid TRON address.`
+      if (cold === g.address) return `The ${g.gameName} destination cannot be the wallet's own address.`
+      if (!validNum(d.threshold)) return `${g.gameName}: sweep threshold must be a number ≥ 0.`
+      if (!validNum(d.reserve)) return `${g.gameName}: reserve must be a number ≥ 0.`
+      if (d.auto && !cold) return `${g.gameName}: auto-sweep needs a destination address.`
+    }
+    if (!validNum(draft.rate)) return 'Fallback price must be a number ≥ 0.'
     return null
   }
 
-  const coldChanges = () =>
-    ROLES.filter((r) => coldDirty(r)).map((r) => ({ role: r, from: base[r].cold.trim() || null, to: draft[r].cold.trim() }))
+  const coldChanges = () => [
+    ...ROLES.filter((r) => coldDirty(r)).map((r) => ({ role: TITLE[r], from: base[r].cold.trim() || null, to: draft[r].cold.trim() })),
+    ...games.filter((g) => gameColdDirty(g.gameSlug)).map((g) => ({
+      role: g.gameName, from: (base.games[g.gameSlug]?.cold ?? '').trim() || null, to: draft.games[g.gameSlug].cold.trim(),
+    })),
+  ]
+
+  const diffDraft = (d: Draft, b: Draft): RolePatch => {
+    const r: RolePatch = {}
+    if (d.cold.trim() !== b.cold.trim()) r.coldWalletAddress = d.cold.trim()
+    if (d.threshold !== b.threshold) r.sweepThreshold = num(d.threshold)
+    if (d.reserve !== b.reserve) r.sweepReserve = num(d.reserve)
+    if (d.auto !== b.auto) r.autoSweepEnabled = d.auto
+    return r
+  }
 
   const buildPayload = (): SavePayload => {
     const out: SavePayload = {}
     for (const role of ROLES) {
-      const d = draft[role], b = base[role]
-      const r: RolePatch = {}
-      if (d.cold.trim() !== b.cold.trim()) r.coldWalletAddress = d.cold.trim()
-      if (d.threshold !== b.threshold) r.sweepThreshold = num(d.threshold)
-      if (d.reserve !== b.reserve) r.sweepReserve = num(d.reserve)
-      if (d.auto !== b.auto) r.autoSweepEnabled = d.auto
+      const r = diffDraft(draft[role], base[role])
       if (Object.keys(r).length) out[role] = r
     }
+    const gamePatch: Record<string, RolePatch> = {}
+    for (const g of games) {
+      const d = draft.games[g.gameSlug], b = base.games[g.gameSlug]
+      if (!d || !b) continue
+      const r = diffDraft(d, b)
+      if (Object.keys(r).length) gamePatch[g.gameSlug] = r
+    }
+    if (Object.keys(gamePatch).length) out.games = gamePatch
     if (draft.rate !== base.rate) out.trxUsdRate = num(draft.rate)
     return out
   }
@@ -248,7 +319,7 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
   const commit = () =>
     run('save', () => adminSaveSettings(buildPayload()), 'Settings saved.', () => {
       setBase(draft)
-      setUnlocked({ platform_fee: false, pro: false })
+      setUnlocked({})
     })
 
   const onSave = () => {
@@ -261,7 +332,7 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
 
   const discard = () => {
     setDraft(base)
-    setUnlocked({ platform_fee: false, pro: false })
+    setUnlocked({})
     setMsg(null)
   }
 
@@ -444,14 +515,14 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
                       onChange={(e) => setRole(role, { cold: e.target.value })}
                     />
                     {registered && !editable && (
-                      <button type="button" className="adm-rowbtn" onClick={() => setUnlocked((u) => ({ ...u, [role]: true } as Record<Role, boolean>))}>
+                      <button type="button" className="adm-rowbtn" onClick={() => setUnlocked((u) => ({ ...u, [role]: true }))}>
                         Change
                       </button>
                     )}
                     {registered && editable && (
                       <button
                         type="button" className="adm-rowbtn"
-                        onClick={() => { setRole(role, { cold: base[role].cold }); setUnlocked((u) => ({ ...u, [role]: false } as Record<Role, boolean>)) }}
+                        onClick={() => { setRole(role, { cold: base[role].cold }); setUnlocked((u) => ({ ...u, [role]: false })) }}
                       >
                         Keep current
                       </button>
@@ -505,9 +576,163 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
         </div>
       </div>
 
+      {/* ── game wallets ── */}
+      {games.length > 0 && (
+        <div className="adm-panel adm-mb">
+          <div className="adm-panel-h">
+            <h3><span className="fs-h-ic"><Icon name="dice" /></span>Game wallets</h3>
+            <span>one per game · rake only, never a player’s stake</span>
+          </div>
+
+          <div className="fs-note" style={{ marginBottom: '1rem' }}>
+            <span className="fs-note-ic"><Icon name="shield" /></span>
+            <p>
+              <b>A game wallet is the one treasury wallet whose balance isn’t all yours.</b> Between a
+              match’s two settlement legs it holds the loser’s stake, which is owed to the winner. Sweeping
+              here can only ever move the balance <b>above</b> what’s owed — the backend recomputes that
+              from the match ledger and refuses anything larger, so a stake in transit can’t be swept even
+              by mistake.
+            </p>
+          </div>
+
+          <div className="fs-policies">
+            {games.map((g) => {
+              const d = draft.games[g.gameSlug]
+              if (!d) return null
+              const registered = !!(base.games[g.gameSlug]?.cold ?? '')
+              const editable = !registered || unlocked[g.gameSlug]
+              const badAddr = !!d.cold.trim() && !TRON_ADDR.test(d.cold.trim())
+              const canSend = g.sweepable ?? 0
+              // Deliberately mirrors sweepBlocker's shape: the reason a button is disabled belongs next
+              // to the button, in the operator's words, not in a failed request.
+              const blocker =
+                g.balance === null ? 'The wallet service is unreachable — balances are unknown.'
+                : !registered ? 'Register a destination below before you can sweep.'
+                : gameColdDirty(g.gameSlug) ? 'Save the new destination before sweeping.'
+                : canSend <= 0 ? `Nothing of the platform’s is free to move${g.owedToWinners > 0 ? ` — ${amt(g.owedToWinners)} ${N} is owed to settling winners` : ''}.`
+                : null
+
+              return (
+                <fieldset className="fs-policy" key={g.gameSlug} disabled={pending}>
+                  <legend>
+                    <span className="fs-dot pro" />{g.gameName}
+                    {gameColdDirty(g.gameSlug) && <em className="fs-tag">destination changed</em>}
+                  </legend>
+
+                  <div className="fs-bal">
+                    <span className="fs-bal-v">{g.balance === null ? '—' : amt(g.balance)}</span>
+                    <span className="fs-bal-u">{N}</span>
+                    <span className="fs-bal-usd">balance</span>
+                  </div>
+
+                  {/* The split, stated as three plain rows. This is the whole safety story on screen. */}
+                  <dl className="fs-facts">
+                    <div>
+                      <dt>Platform’s — free to sweep</dt>
+                      <dd><b className="on">{g.balance === null ? '—' : `${amt(canSend)} ${N}`}</b></dd>
+                    </div>
+                    <div>
+                      <dt>Owed to winners</dt>
+                      <dd>{amt(g.owedToWinners)} {N}{g.matchesInFlight > 0 && ` · ${g.matchesInFlight} settling`}</dd>
+                    </div>
+                    <div>
+                      <dt>Rake earned / swept</dt>
+                      <dd>{amt(g.rakeEarned)} / {amt(g.rakeSwept)} {N}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="fs-addr">
+                    <code>{g.address}</code>
+                    <CopyBtn value={g.address} label="wallet address" />
+                  </div>
+
+                  <label className="adm-field">
+                    <span>Send the rake to — the only place funds can go</span>
+                    <div className="fs-lockrow">
+                      <input
+                        className={`adm-input mono ${badAddr ? 'bad' : ''}`}
+                        value={d.cold} readOnly={!editable} spellCheck={false} autoComplete="off"
+                        placeholder="T… destination address"
+                        aria-invalid={badAddr}
+                        onChange={(e) => setGame(g.gameSlug, { cold: e.target.value })}
+                      />
+                      {registered && !editable && (
+                        <button type="button" className="adm-rowbtn" onClick={() => setUnlocked((u) => ({ ...u, [g.gameSlug]: true }))}>
+                          Change
+                        </button>
+                      )}
+                      {registered && editable && (
+                        <button
+                          type="button" className="adm-rowbtn"
+                          onClick={() => { setGame(g.gameSlug, { cold: base.games[g.gameSlug].cold }); setUnlocked((u) => ({ ...u, [g.gameSlug]: false })) }}
+                        >
+                          Keep current
+                        </button>
+                      )}
+                    </div>
+                    {badAddr
+                      ? <span className="fs-fielderr">Not a valid TRON address (T… , 34 characters).</span>
+                      : <span className="fs-fieldhint">Every sweep of this wallet pays this address, and nothing else.</span>}
+                  </label>
+
+                  <div className="fs-two">
+                    <label className="adm-field">
+                      <span>Sweep when the rake reaches ({N})</span>
+                      <input
+                        className={`adm-input ${validNum(d.threshold) ? '' : 'bad'}`} type="number" min="0" inputMode="decimal"
+                        value={d.threshold} onChange={(e) => setGame(g.gameSlug, { threshold: e.target.value })}
+                      />
+                      <span className="fs-fieldhint">Measured against the platform’s share, not the balance.</span>
+                    </label>
+                    <label className="adm-field">
+                      <span>Operating reserve ({N})</span>
+                      <input
+                        className={`adm-input ${validNum(d.reserve) ? '' : 'bad'}`} type="number" min="0" inputMode="decimal"
+                        value={d.reserve} onChange={(e) => setGame(g.gameSlug, { reserve: e.target.value })}
+                      />
+                      <span className="fs-fieldhint">Left behind so a match settling mid-sweep can still pay its network fee.</span>
+                    </label>
+                  </div>
+
+                  <div className="adm-toggle-row">
+                    <div className="adm-toggle-txt">
+                      <b>Auto-sweep the rake</b>
+                      <span>
+                        {d.cold.trim()
+                          ? `The backend sweeps automatically once the platform’s share reaches ${validNum(d.threshold) ? amt(num(d.threshold)) : '—'} ${N}.`
+                          : 'Register a destination to enable automatic sweeping.'}
+                      </span>
+                    </div>
+                    <button
+                      type="button" className="adm-switch" data-on={d.auto} aria-pressed={d.auto}
+                      aria-label={`Auto-sweep the ${g.gameName} wallet`}
+                      disabled={pending || !d.cold.trim()}
+                      onClick={() => setGame(g.gameSlug, { auto: !d.auto })}
+                    />
+                  </div>
+
+                  <div className="fs-vault-act">
+                    <button
+                      type="button" className="adm-btn primary" disabled={pending || !!blocker}
+                      onClick={() => setConfirming({ kind: 'sweepGame', game: g, amount: canSend, to: base.games[g.gameSlug].cold })}
+                    >
+                      {busy === `sweep-game-${g.gameSlug}` ? 'Sweeping…' : 'Sweep the rake'}
+                    </button>
+                    {blocker && <span className="fs-blocker">{blocker}</span>}
+                  </div>
+                </fieldset>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* ── accounting ── */}
       <div className="adm-panel" style={{ marginBottom: dirty ? '5.5rem' : 0 }}>
-        <div className="adm-panel-h"><h3>Reference rate</h3><span>only the ≈ USD balance hint · the P&amp;L is in {N}</span></div>
+        <div className="adm-panel-h">
+          <h3>Fallback price</h3>
+          <span>only used when the live oracle can’t be reached</span>
+        </div>
         <div className="fs-two" style={{ maxWidth: 420 }}>
           <label className="adm-field" style={{ marginBottom: 0 }}>
             <span>{N} price (USD)</span>
@@ -515,6 +740,11 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
               className={`adm-input ${validNum(draft.rate) ? '' : 'bad'}`} type="number" step="0.001" min="0" inputMode="decimal"
               value={draft.rate} disabled={pending} onChange={(e) => setDraft((d) => ({ ...d, rate: e.target.value }))}
             />
+            <span className="fs-fieldhint">
+              ≈$ figures across Finance now come from the <b>live</b> price oracle — the same one that prices
+              tickets. This number is only the fallback for when it is unreachable, and the screens label it
+              as such when they use it.
+            </span>
           </label>
         </div>
       </div>
@@ -546,7 +776,7 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
           </p>
           {confirming.changes.map((c) => (
             <div className="fs-diff" key={c.role}>
-              <span className="fs-diff-r">{TITLE[c.role]}</span>
+              <span className="fs-diff-r">{c.role}</span>
               <div>
                 <div className="fs-diff-old mono">{c.from ?? '(none registered)'}</div>
                 <div className="fs-diff-new mono">{c.to || '(cleared — sweeping disabled)'}</div>
@@ -578,6 +808,34 @@ export default function SettingsClient({ settings, wallets }: { settings: Settin
           <p className="fs-dlg-fine">
             The wallet keeps its reserve plus a {PLATFORM_NATIVE_SWEEP_HEADROOM} {N} headroom to pay the transfer’s own network fee, so the final
             amount may differ slightly.
+          </p>
+        </Dialog>
+      )}
+
+      {confirming?.kind === 'sweepGame' && (
+        <Dialog
+          title="Sweep the rake" busy={pending}
+          phrase={confirming.to.slice(-6)}
+          phraseHint={`Type the destination’s last 6 characters (${confirming.to.slice(-6)}) to confirm`}
+          confirmLabel={`Send ${amt(confirming.amount)} ${N}`}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            const slug = confirming.game.gameSlug
+            run(`sweep-game-${slug}`, () => adminSweepGameNow(slug), 'Sweep submitted.')
+          }}
+        >
+          <p>This moves real funds on-chain and cannot be undone.</p>
+          <dl className="fs-dlg-facts">
+            <div><dt>From</dt><dd>{confirming.game.gameName} wallet</dd></div>
+            <div><dt>Balance</dt><dd>{confirming.game.balance === null ? '—' : `${amt(confirming.game.balance)} ${N}`}</dd></div>
+            <div><dt>Owed to winners</dt><dd><b>{amt(confirming.game.owedToWinners)} {N}</b> — stays</dd></div>
+            <div><dt>Sending</dt><dd><b>{amt(confirming.amount)} {N}</b></dd></div>
+            <div><dt>To</dt><dd className="mono">{confirming.to}</dd></div>
+          </dl>
+          <p className="fs-dlg-fine">
+            The backend recomputes what’s owed at the moment it runs and refuses to send more than the
+            platform’s own share — so if a match settles between now and then, it sends less rather than
+            touching a winner’s stake.
           </p>
         </Dialog>
       )}

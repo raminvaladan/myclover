@@ -66,7 +66,10 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
                         {
                             "platform_fee" => "Platform fee wallet",
                             "pro" => "Pro wallet",
-                            GameEscrowService.EscrowRole => "Games escrow wallet",
+                            // A game wallet's role IS `{slug}_wallet`, so the readable label is the slug
+                            // with the suffix put back in words — "backgammon_wallet" → "Backgammon wallet".
+                            _ when role.EndsWith("_wallet", StringComparison.Ordinal) =>
+                                char.ToUpperInvariant(role[0]) + role[1..^"_wallet".Length].Replace('_', ' ') + " wallet",
                             _ => $"{role} wallet",
                         }
                         : label.Trim(),
@@ -214,6 +217,157 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
 
     private sealed record SweepOutcome(string? TxHash, double Amount, string Cold);
 
+    /* ═══════════════════ per-game wallet: accounting + the obligation-gated sweep ═══════════════════ */
+
+    /// <summary>
+    /// What a game's wallet holds, split into what the platform owns and what it owes. Every figure is in
+    /// the chain's smallest unit; <see cref="GameWalletSplit"/> turns it into whole coins against a live
+    /// balance.
+    /// </summary>
+    public sealed record GameWalletAccounting(
+        long OwedToWinnersSun, int MatchesInFlight, long LiveHoldsSun,
+        long RakeEarnedSun, long RakeSweptSun, long StakesCollectedSun, long PayoutsSentSun);
+
+    /// <summary>
+    /// The whole answer to "how much of this wallet is mine": a live balance, what it owes, the operating
+    /// reserve, and what is therefore free to move.
+    /// </summary>
+    public sealed record GameWalletSplit(
+        string GameSlug, string Role, string Address, string Network,
+        double BalanceNative, double OwedToWinnersNative, double ReserveNative,
+        double SweepableNative, double ThresholdNative, string? Destination,
+        bool AutoSweepEnabled, GameWalletAccounting Ledger);
+
+    public async Task<GameWalletAccounting> GetGameWalletAccountingAsync(string gameSlug, string network, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        return await conn.QuerySingleAsync<GameWalletAccounting>(new CommandDefinition("""
+            select owed_to_winners_sun  as OwedToWinnersSun,
+                   matches_in_flight    as MatchesInFlight,
+                   live_holds_sun       as LiveHoldsSun,
+                   rake_earned_sun      as RakeEarnedSun,
+                   rake_swept_sun       as RakeSweptSun,
+                   stakes_collected_sun as StakesCollectedSun,
+                   payouts_sent_sun     as PayoutsSentSun
+              from public.game_wallet_accounting(@gameSlug, @network)
+            """, new { gameSlug, network }, cancellationToken: ct));
+    }
+
+    /// <summary>Every game that has an active wallet on the active network, with its money split out.</summary>
+    public async Task<IReadOnlyList<GameWalletSplit>> ListGameWalletsAsync(CancellationToken ct = default)
+    {
+        var (network, _, decimals) = await ActiveNativeAsync(ct);
+        await using var conn = await db.OpenAsync(ct);
+        var rows = (await conn.QueryAsync<(string GameSlug, string GameName, string Role, string Address, Guid? WalletId, string? Label)>(
+            new CommandDefinition(
+                "select game_slug, game_name, role, address, wallet_id, label from public.game_wallets_on_network(@network)",
+                new { network }, cancellationToken: ct))).ToList();
+
+        var settings = await GetSettingsMapAsync(ct);
+        var scale = Math.Pow(10, decimals);
+        var outp = new List<GameWalletSplit>();
+        foreach (var r in rows)
+        {
+            var acct = await GetGameWalletAccountingAsync(r.GameSlug, network, ct);
+            var cfg = settings.ForGame(r.Role);
+            // A balance we could not read must not present as 0 — that would report the whole float as
+            // "owed more than we hold" and, worse, could read as a healthy empty wallet. Null means unknown.
+            var bal = await wallet.GetTreasuryBalanceOrNullAsync(r.Address, ct: ct);
+            var owed = acct.OwedToWinnersSun / scale;
+            var balance = bal?.Trx ?? double.NaN;
+            outp.Add(new GameWalletSplit(
+                r.GameSlug, r.Role, r.Address, network,
+                balance, owed, cfg.Reserve,
+                double.IsNaN(balance) ? double.NaN : Math.Max(0, balance - owed - cfg.Reserve),
+                cfg.Threshold, cfg.Cold, cfg.AutoSweep, acct));
+        }
+        return outp;
+    }
+
+    /// <summary>
+    /// Move a game wallet's accrued rake out — and NOTHING else.
+    ///
+    /// <para><b>The rule this enforces, stated once:</b> a game wallet is mixed. At any moment it can hold
+    /// the platform's earned rake AND a loser's stake that is already owed to a winner who has not been
+    /// paid. Phase 5 concluded from that "never sweep it", which was safe and left real revenue with no
+    /// exit. The correct conclusion is that the wallet must be able to ANSWER the question — so this does
+    /// not sweep a balance, it sweeps the part of the balance that is provably above what is owed.</para>
+    ///
+    /// <para>Three subtractions, and each one is load-bearing:</para>
+    /// <list type="number">
+    /// <item><c>owed_to_winners</c> from <c>game_wallet_accounting()</c> — every match settled but not yet
+    /// disbursed, valued at the PRE-fee payout. Computed from the very rows the settlement path writes, so
+    /// it cannot drift from what the winners are actually owed.</item>
+    /// <item>the admin's operating reserve — a settlement landing one second after this transfer still has
+    /// to pay its own network burn, and a wallet swept to exactly its obligations cannot.</item>
+    /// <item>the chain's own burn headroom for THIS transfer, same as the treasury sweep.</item>
+    /// </list>
+    ///
+    /// <para>The destination comes from <c>platform_settings</c>, never from the request — identical to the
+    /// treasury sweep, and for the identical reason: a compromised admin session must not be able to name
+    /// where money goes in a single call.</para>
+    /// </summary>
+    public async Task<object> SweepGameWalletAsync(string gameSlug, double? amountOverride, CancellationToken ct = default)
+    {
+        var r = await SweepGameCoreAsync(gameSlug, amountOverride, ct);
+        return new { ok = true, tx_hash = r.TxHash, amount = r.Amount, to = r.Cold, game = gameSlug };
+    }
+
+    private async Task<SweepOutcome> SweepGameCoreAsync(string gameSlug, double? amountOverride, CancellationToken ct)
+    {
+        var role = GameEscrowService.RoleFor(gameSlug);
+        var cfg = (await GetSettingsMapAsync(ct)).ForGame(role);
+        if (string.IsNullOrEmpty(cfg.Cold))
+            throw new BadRequestException($"No destination address configured for the {gameSlug} wallet (set one in Finance → Settings)");
+
+        var (network, nativeSymbol, decimals) = await ActiveNativeAsync(ct);
+        var reg = await GetActiveAsync(role, network, ct);
+        if (reg is null || reg.Value.WalletId is null)
+            throw new BadRequestException($"No active {gameSlug} wallet on {network} — generate one first");
+        var (_, walletId, address, _) = reg.Value;
+        if (string.Equals(cfg.Cold, address, StringComparison.Ordinal))
+            throw new BadRequestException("The destination is the wallet's own address — sweeping would be a no-op");
+
+        var acct = await GetGameWalletAccountingAsync(gameSlug, network, ct);
+        var scale = Math.Pow(10, decimals);
+        var owed = acct.OwedToWinnersSun / scale;
+
+        // STRICT: an unreachable wallet service must not read as a zero balance. Zero would make
+        // `available` negative and refuse — safe — but the error would blame the operator's reserve
+        // settings for what is actually an outage.
+        var bal = await wallet.GetTreasuryBalanceStrictAsync(address, network, ct);
+        var burnHeadroom = ChainGas.For(network).NativePerTransferSmallest / scale;
+        var available = bal.Trx - owed - cfg.Reserve - burnHeadroom;
+        var amount = amountOverride ?? available;
+
+        if (amount <= 0)
+            throw new BadRequestException(
+                $"Nothing the platform owns is free to move. Balance {bal.Trx.ToString("F6", CultureInfo.InvariantCulture)} {nativeSymbol}, " +
+                $"owed to winners {owed.ToString("F6", CultureInfo.InvariantCulture)} ({acct.MatchesInFlight} match(es) settling), " +
+                $"reserve {cfg.Reserve.ToString(CultureInfo.InvariantCulture)} + {burnHeadroom.ToString(CultureInfo.InvariantCulture)} gas headroom.");
+        // An explicit amount is still bounded by the same figure — the override chooses how much of the
+        // platform's own share to move, never whether the rule applies.
+        if (amount > available + 1e-9)
+            throw new BadRequestException(
+                $"Amount {amount.ToString(CultureInfo.InvariantCulture)} exceeds the {available.ToString("F6", CultureInfo.InvariantCulture)} {nativeSymbol} " +
+                $"the platform owns here ({owed.ToString("F6", CultureInfo.InvariantCulture)} is owed to winners and can never be swept).");
+
+        var amountSmallest = (long)Math.Round(amount * scale, MidpointRounding.ToZero);
+        var hash = await wallet.TreasuryPostAsync("/transfer/trx", new
+        {
+            from_wallet_id = walletId!.Value,
+            from_wallet_address = address,
+            to_address = cfg.Cold,
+            amount_smallest = amountSmallest.ToString(CultureInfo.InvariantCulture),
+            network,
+        }, ct);
+        await RecordTxAsync("sweep", walletId.Value, amountSmallest, nativeSymbol, address, cfg.Cold!, hash,
+            $"Sweep {gameSlug} rake to cold storage", ct);
+        logger.LogInformation("Swept {Amount} {Sym} of {Game} rake → {Cold} ({Tx}); {Owed} left owed to winners",
+            amount, nativeSymbol, gameSlug, cfg.Cold, hash, owed);
+        return new SweepOutcome(hash, amount, cfg.Cold!);
+    }
+
     // ── helpers ────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -285,6 +439,15 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
 
         bool Bool(string k) => elems.TryGetValue(k, out var e) && e.ValueKind == JsonValueKind.True;
 
+        // Game wallets are resolved by NAME rather than enumerated, because their set grows: the role is
+        // `{slug}_wallet` and its four keys are `{role}_*`. Adding chess means four rows in
+        // platform_settings and no change here — the same reason the role CHECK matches a shape.
+        RoleSweep Game(string role) => new(
+            Cold: Str($"{role}_cold_wallet_address"),
+            Reserve: Num($"{role}_sweep_reserve", 5),
+            Threshold: Num($"{role}_sweep_threshold", 50),
+            AutoSweep: Bool($"{role}_auto_sweep_enabled"));
+
         return new SettingsMap(
             Fee: new RoleSweep(
                 Cold: Str("cold_wallet_address"),
@@ -295,7 +458,8 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
                 Cold: Str("pro_cold_wallet_address"),
                 Reserve: Num("pro_sweep_reserve_usdt", 0),
                 Threshold: Num("pro_sweep_threshold_usdt", 20000),
-                AutoSweep: Bool("pro_auto_sweep_enabled")));
+                AutoSweep: Bool("pro_auto_sweep_enabled")),
+            GameResolver: Game);
     }
 
     /* ───────────────── automation (driven by the worker's TreasuryScheduler) ───────────────── */
@@ -360,6 +524,69 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
                     DedupKey = SweepFailedKey(role), Source = "treasury",
                 }, ct);
                 logger.LogError("Auto-sweep failed for {Role}: {Message}", role, e.Message);
+            }
+        }
+
+        await RunGameWalletAutomationsAsync(nativeSymbol, ct);
+    }
+
+    /// <summary>
+    /// The same automation for every per-game wallet, with ONE difference that is the whole point: the
+    /// threshold is compared against what the platform OWNS, not against the balance. A wallet holding
+    /// 900 TRX of a winner's stake mid-settlement is not "ready to sweep", and a threshold read off the
+    /// raw balance would say it is — every time a big match settles.
+    ///
+    /// <para>Discovered from the database, so a game added later is monitored without a code change.</para>
+    /// </summary>
+    private async Task RunGameWalletAutomationsAsync(string nativeSymbol, CancellationToken ct)
+    {
+        IReadOnlyList<GameWalletSplit> wallets;
+        try { wallets = await ListGameWalletsAsync(ct); }
+        catch (Exception e) { logger.LogWarning("Game wallet automations skipped: {Message}", e.Message); return; }
+
+        foreach (var w in wallets)
+        {
+            var key = $"game_sweep_needed_{w.GameSlug}";
+            // NaN = the balance could not be read. Neither "ready" nor "not ready" — leave the alert as it
+            // is rather than resolving it on the strength of a number we do not have.
+            if (double.IsNaN(w.SweepableNative)) continue;
+
+            var ready = !string.IsNullOrEmpty(w.Destination) && w.SweepableNative >= w.ThresholdNative && w.SweepableNative > 0;
+            if (!ready) { await alerts.ResolveAsync(key, ct); continue; }
+
+            if (!w.AutoSweepEnabled)
+            {
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "info", Category = "treasury", Title = $"💰 {w.GameSlug} rake ready to sweep",
+                    Detail = $"{w.SweepableNative.ToString("F2", CultureInfo.InvariantCulture)} {nativeSymbol} of the {w.GameSlug} wallet is the platform's own (balance {w.BalanceNative.ToString("F2", CultureInfo.InvariantCulture)}, {w.OwedToWinnersNative.ToString("F2", CultureInfo.InvariantCulture)} owed to winners, {w.ReserveNative.ToString(CultureInfo.InvariantCulture)} reserve). Threshold {w.ThresholdNative.ToString(CultureInfo.InvariantCulture)}. Sweep it from Finance → Settings.",
+                    Data = new { game = w.GameSlug, sweepable = w.SweepableNative, owed = w.OwedToWinnersNative, threshold = w.ThresholdNative },
+                    DedupKey = key, Source = "treasury",
+                }, ct);
+                continue;
+            }
+
+            await alerts.ResolveAsync(key, ct);
+            try
+            {
+                var r = await SweepGameCoreAsync(w.GameSlug, null, ct);
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "info", Category = "treasury", Title = "✅ Auto-sweep complete",
+                    Detail = $"Swept {r.Amount.ToString("F6", CultureInfo.InvariantCulture)} {nativeSymbol} of {w.GameSlug} rake to cold storage. Nothing owed to a winner was touched.",
+                    Data = new { game = w.GameSlug, tx = r.TxHash, amount = r.Amount }, Source = "treasury",
+                }, ct);
+                await alerts.ResolveAsync($"game_sweep_failed_{w.GameSlug}", ct);
+            }
+            catch (Exception e)
+            {
+                await alerts.RaiseAsync(new RaiseAlert
+                {
+                    Level = "crit", Category = "treasury", Title = "❌ Auto-sweep failed",
+                    Detail = $"Could not sweep the {w.GameSlug} wallet: {e.Message}",
+                    DedupKey = $"game_sweep_failed_{w.GameSlug}", Source = "treasury",
+                }, ct);
+                logger.LogError("Auto-sweep failed for {Game}: {Message}", w.GameSlug, e.Message);
             }
         }
     }
@@ -435,8 +662,10 @@ public sealed class AdminFinanceService(Db db, WalletServiceClient wallet, Alert
     /// <summary>Cold-storage config for one sweepable role.</summary>
     private sealed record RoleSweep(string? Cold, double Reserve, double Threshold, bool AutoSweep);
 
-    private sealed record SettingsMap(RoleSweep Fee, RoleSweep Pro)
+    private sealed record SettingsMap(RoleSweep Fee, RoleSweep Pro, Func<string, RoleSweep> GameResolver)
     {
         public RoleSweep For(string role) => role == "pro" ? Pro : Fee;
+        /// <summary>Sweep policy for a per-game wallet role (e.g. <c>backgammon_wallet</c>).</summary>
+        public RoleSweep ForGame(string role) => GameResolver(role);
     }
 }

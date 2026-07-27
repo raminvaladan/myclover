@@ -26,7 +26,8 @@ export type ActionResult = { ok: true; data?: any; pending?: boolean } | { ok: f
 
 /* ───────────────── on-chain (delegated to NestJS) ───────────────── */
 
-export async function adminGenerateWallet(role: 'platform_fee' | 'pro', label?: string): Promise<ActionResult> {
+/** `role` also accepts a per-game wallet (`{game_slug}_wallet`) — validated by shape in the registry. */
+export async function adminGenerateWallet(role: string, label?: string): Promise<ActionResult> {
   return gateAction('finance.generate_wallet', { role, label })
 }
 
@@ -40,6 +41,15 @@ export async function adminDeleteWallet(id: string, role: 'platform_fee' | 'pro'
 
 export async function adminSweepNow(role: SweepRole, amountUsdt?: number): Promise<ActionResult> {
   return gateAction('finance.sweep', { role, amountUsdt })
+}
+
+/**
+ * Sweep ONE game's accrued rake. Separate from `adminSweepNow` because the wallet is mixed: the backend
+ * subtracts what settling winners are owed and refuses anything above the remainder, so this can never
+ * move a player's stake. Omitting `amount` sweeps the platform's whole share.
+ */
+export async function adminSweepGameNow(game: string, amount?: number): Promise<ActionResult> {
+  return gateAction('finance.sweep_game', { game, amount })
 }
 
 /* ───────────────── settings (direct DB) ───────────────── */

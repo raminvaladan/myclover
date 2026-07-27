@@ -111,19 +111,20 @@ export default async function GamesFinancePage() {
         {f.escrow ? (
           <>
             <div className="adm-wallet-addr">
-              <span>{f.escrow.label || 'games_escrow'} — active</span>
+              <span>{f.escrow.label || 'backgammon_wallet'} — active</span>
               <code>{f.escrow.address}</code>
             </div>
             <p className="adm-statusline">
-              Its balance is <b>not</b> the platform’s profit: it holds stakes in transit as well as earned rake, and
-              it is deliberately excluded from the treasury sweep. Anything swept out of it has to be the balance
-              <b> above</b> the outstanding float, and the ledger above is what knows the difference.
+              Its balance is <b>not</b> the platform’s profit: it holds stakes in transit as well as earned rake.
+              Since Phase 10 it <b>is</b> sweepable — but only down to what it owes, computed by
+              <code> game_wallet_accounting()</code> at the moment the sweep runs. The split, the destination and
+              the threshold live in <Link className="adm-tlink" href="/admin/finance/settings">Finance → Settings</Link>.
             </p>
           </>
         ) : (
           <div className="adm-warn">
-            No active <code>games_escrow</code> wallet on {f.networkLabel}. Staked matches refuse to start and raise a
-            critical alert until one exists — generate it in <b>Finance → Wallets</b>.
+            No active <code>backgammon_wallet</code> on {f.networkLabel}. Staked matches refuse to start and raise a
+            critical alert until one exists — generate it in <b>Finance → Settings</b>.
           </div>
         )}
       </div>

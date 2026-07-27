@@ -41,8 +41,17 @@ public sealed class GameEscrowService(
     NotificationService notifications,
     ILogger<GameEscrowService> log)
 {
-    /// <summary>The <c>platform_wallets</c> role that holds stakes in transit and accrues the rake.</summary>
-    public const string EscrowRole = "games_escrow";
+    /// <summary>
+    /// The <c>platform_wallets</c> role that holds THIS GAME's stakes in transit and accrues its rake.
+    ///
+    /// <para>Derived from the game's slug rather than fixed, because "one wallet for all games" is a
+    /// decision that can only be unmade by moving money. Backgammon is the first game, not the last; the
+    /// day chess ships, the question "what did chess earn" has to have an answer that is not "it is
+    /// mixed in with backgammon". A slug-derived role means a new game gets its own wallet with no
+    /// migration and no change here — the <c>platform_wallets</c> CHECK matches the SHAPE
+    /// <c>{slug}_wallet</c>, not a list.</para>
+    /// </summary>
+    public static string RoleFor(string gameSlug) => $"{gameSlug}_wallet";
 
     /* ═══════════════════════════ before the first roll ═══════════════════════════ */
 
@@ -123,11 +132,13 @@ public sealed class GameEscrowService(
                    m.network::text     as Network,
                    m.player_a          as PlayerA,
                    m.player_b          as PlayerB,
+                   g.slug              as GameSlug,
                    wa.id               as WalletA,
                    wa.deposit_address  as AddressA,
                    wb.id               as WalletB,
                    wb.deposit_address  as AddressB
               from public.game_matches m
+              join public.games g on g.id = m.game_id
               left join public.wallets wa on wa.user_id = m.player_a and wa.network = m.network::text and wa.is_active
               left join public.wallets wb on wb.user_id = m.player_b and wb.network = m.network::text and wb.is_active
              where m.id = @matchId
@@ -139,17 +150,20 @@ public sealed class GameEscrowService(
         if (row.WalletA is null || row.WalletB is null || row.AddressA is null || row.AddressB is null)
             return StakePreparation.Refuse("A player has no wallet on this network yet, so the stake cannot be held.");
 
-        var escrow = await ResolveEscrowWalletAsync(conn, row.Network, ct);
+        var role = RoleFor(row.GameSlug);
+        var escrow = await ResolveEscrowWalletAsync(conn, role, row.Network, ct);
         if (escrow is null)
         {
             // An operational gap, not a player's problem — and it is invisible until someone tries to
             // play for money, so it has to shout rather than fail quietly into a refused match.
+            // Dedup per (game, network): two games missing their wallets are two separate ops tasks, and
+            // coalescing them would let the second hide behind the first's acknowledged alert.
             await alerts.RaiseAsync(new RaiseAlert
             {
-                Level = "crit", Category = "treasury", Title = "No games escrow wallet",
-                Detail = $"A staked match tried to start on {row.Network} but there is no active '{EscrowRole}' row in platform_wallets. Staked play is refused until one is generated (admin → finance → wallets). Free play is unaffected.",
-                Data = new { network = row.Network, match_id = matchId },
-                DedupKey = $"games_escrow_missing_{row.Network}", Source = "games",
+                Level = "crit", Category = "treasury", Title = $"No {row.GameSlug} wallet",
+                Detail = $"A staked {row.GameSlug} match tried to start on {row.Network} but there is no active '{role}' row in platform_wallets. Staked play is refused until one is generated (admin → finance → wallets). Free play is unaffected.",
+                Data = new { network = row.Network, match_id = matchId, game = row.GameSlug, role },
+                DedupKey = $"game_wallet_missing_{row.GameSlug}_{row.Network}", Source = "games",
             }, ct);
             return StakePreparation.Refuse("Staked play is not available right now.");
         }
@@ -329,12 +343,14 @@ public sealed class GameEscrowService(
                    m.stake_sun       as StakeSun,
                    m.rake_sun        as RakeSun,
                    m.winner          as WinnerId,
+                   g.slug            as GameSlug,
                    case when m.winner = m.player_a then m.player_b else m.player_a end as LoserId,
                    m.collect_tx_id   as CollectTxId,
                    m.payout_tx_id    as PayoutTxId,
                    ct.status::text   as CollectStatus,
                    pt.status::text   as PayoutStatus
               from public.game_matches m
+              join public.games g on g.id = m.game_id
               left join public.transactions ct on ct.id = m.collect_tx_id
               left join public.transactions pt on pt.id = m.payout_tx_id
              where m.stake_sun > 0 and m.settled_at is not null and m.disbursed_at is null
@@ -392,11 +408,11 @@ public sealed class GameEscrowService(
               ) pw
              where lw.user_id = @loser and lw.network = @network and lw.is_active
              limit 1
-            """, new { loser = m.LoserId, network = m.Network, role = EscrowRole }, cancellationToken: ct));
+            """, new { loser = m.LoserId, network = m.Network, role = RoleFor(m.GameSlug) }, cancellationToken: ct));
 
         if (wallets is null)
         {
-            await AlertStuckAsync(m, "the loser's wallet or the games escrow wallet could not be resolved", ct);
+            await AlertStuckAsync(m, $"the loser's wallet or the {m.GameSlug} wallet could not be resolved", ct);
             return;
         }
 
@@ -468,11 +484,11 @@ public sealed class GameEscrowService(
               ) ww
              where pw.role = @role and pw.network = @network and pw.is_active
              limit 1
-            """, new { winner = m.WinnerId, network = m.Network, role = EscrowRole }, cancellationToken: ct));
+            """, new { winner = m.WinnerId, network = m.Network, role = RoleFor(m.GameSlug) }, cancellationToken: ct));
 
         if (wallets is null || wallets.ToWalletId is null)
         {
-            await AlertStuckAsync(m, "the winner's wallet or the games escrow wallet could not be resolved", ct);
+            await AlertStuckAsync(m, $"the winner's wallet or the {m.GameSlug} wallet could not be resolved", ct);
             return;
         }
 
@@ -769,10 +785,10 @@ public sealed class GameEscrowService(
         return (long)Math.Round(balance.Trx * 1_000_000d, MidpointRounding.ToZero);
     }
 
-    private static Task<string?> ResolveEscrowWalletAsync(NpgsqlConnection conn, string network, CancellationToken ct)
+    private static Task<string?> ResolveEscrowWalletAsync(NpgsqlConnection conn, string role, string network, CancellationToken ct)
         => conn.ExecuteScalarAsync<string?>(new CommandDefinition(
             "select address from public.platform_wallets where role = @role and network = @network and is_active limit 1",
-            new { role = EscrowRole, network }, cancellationToken: ct));
+            new { role, network }, cancellationToken: ct));
 
     private Task AlertStuckAsync(SettlingMatch m, string why, CancellationToken ct)
         => alerts.RaiseAsync(new RaiseAlert
@@ -790,6 +806,7 @@ public sealed class GameEscrowService(
         public Guid MatchId { get; init; }
         public long StakeSun { get; init; }
         public string Network { get; init; } = "";
+        public string GameSlug { get; init; } = "";
         public Guid PlayerA { get; init; }
         public Guid? PlayerB { get; init; }
         public Guid? WalletA { get; init; }
@@ -883,6 +900,8 @@ public sealed class SettlingMatch
 {
     public Guid MatchId { get; init; }
     public string Network { get; init; } = "";
+    /// <summary>Which game this match belongs to — decides WHICH wallet's money this is.</summary>
+    public string GameSlug { get; init; } = "";
     public long StakeSun { get; init; }
     public long RakeSun { get; init; }
     public Guid WinnerId { get; init; }

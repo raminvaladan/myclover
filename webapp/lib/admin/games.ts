@@ -72,7 +72,7 @@ export interface GamesReadiness {
   networkLabel: string
   networkDbValue: string
   isTestnet: boolean
-  /** An active `games_escrow` platform wallet on the active network. Staked play refuses without it. */
+  /** The active per-game wallet (`{slug}_wallet`) on the active network. Staked play refuses without it. */
   escrowWallet: { address: string; label: string | null } | null
   /** Matches sitting in adjudication with stakes still held. */
   disputes: number
@@ -139,7 +139,10 @@ export async function getGamesOverview(): Promise<GamesOverview> {
     // One scan of the open matches rather than three counts per game: the table is small by
     // construction (everything terminal leaves these statuses) and this keeps it to a single round trip.
     db.from('game_matches').select('game_id, status').in('status', OPEN_STATUSES as unknown as string[]),
-    db.from('platform_wallets').select('address, label').eq('role', 'games_escrow').eq('network', network.dbValue).eq('is_active', true).maybeSingle(),
+    // Phase 10: one wallet PER GAME, role `{slug}_wallet`. Backgammon is still the only game with money,
+    // so this screen reads its wallet by name; when a second staking game ships this becomes the
+    // `game_wallets_on_network()` listing that Finance already uses.
+    db.from('platform_wallets').select('address, label').eq('role', 'backgammon_wallet').eq('network', network.dbValue).eq('is_active', true).maybeSingle(),
     db.rpc('game_settlement_audit'),
   ])
 
@@ -482,7 +485,10 @@ export async function getGamesFinance(days = 30): Promise<GamesFinance> {
     // The whole ledger. It has one row per (match, kind, user) and only staked matches write to it, so
     // it stays small for a long time; when it stops being small this becomes a SQL aggregate.
     db.from('game_ledger').select('id, match_id, kind, user_id, amount_sun, released_at, transaction_id, note, created_at').order('created_at', { ascending: false }),
-    db.from('platform_wallets').select('address, label').eq('role', 'games_escrow').eq('network', network.dbValue).eq('is_active', true).maybeSingle(),
+    // Phase 10: one wallet PER GAME, role `{slug}_wallet`. Backgammon is still the only game with money,
+    // so this screen reads its wallet by name; when a second staking game ships this becomes the
+    // `game_wallets_on_network()` listing that Finance already uses.
+    db.from('platform_wallets').select('address, label').eq('role', 'backgammon_wallet').eq('network', network.dbValue).eq('is_active', true).maybeSingle(),
     db.rpc('game_settlement_audit'),
     db.from('game_matches').select('id', { count: 'exact', head: true }).not('settled_at', 'is', null).is('disbursed_at', null),
   ])

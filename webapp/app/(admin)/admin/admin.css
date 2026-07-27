@@ -285,6 +285,7 @@
 .adm-ministat-v { font-size:1.05rem; font-weight:700; color:var(--txt); font-variant-numeric:tabular-nums }
 .adm-ministat-v.gold { color:var(--gold) }
 .adm-ministat-v i { font-size:.66rem; font-weight:600; color:var(--muted); font-style:normal; margin-left:.2rem }
+.adm-ministat-usd { font-size:.7rem; color:var(--hint); font-variant-numeric:tabular-nums }
 
 /* ── wallet card ── */
 .adm-wallet-addr { display:flex; flex-direction:column; gap:.2rem; margin-bottom:.4rem }
@@ -421,6 +422,17 @@ select.adm-input { cursor:pointer }
 .adm-wcard-bal .b .v.gold { color:var(--gold) }
 .adm-wcard-bal .b .v.dim { color:var(--hint) }
 .adm-wcard-bal .b .l { font-size:.64rem; color:var(--muted); font-weight:600; letter-spacing:.05em; text-transform:uppercase }
+.adm-wbadge.game_wallet { background:rgba(199,146,38,.1); color:var(--gr2); border:1px solid rgba(46,107,80,.22) }
+/* The ≈$ line sits under the coin figure, deliberately smaller: the coin amount is the fact, the dollar
+   value is a conversion that was true a minute ago. */
+.adm-wcard-usd { align-self:flex-end; font-size:.74rem; color:var(--muted); font-variant-numeric:tabular-nums }
+/* ── finance: the game-wallet ownership split ──
+   Only game wallets get this block, because they are the only wallets whose balance is not entirely the
+   platform's. It reads top-down as "what you may take / what you may not / what stays behind". */
+.adm-wsplit { display:flex; flex-direction:column; gap:.3rem; padding:.6rem .7rem; border-radius:10px; background:rgba(46,107,80,.045); border:1px solid rgba(46,107,80,.12) }
+.adm-wsplit-row { display:flex; align-items:baseline; justify-content:space-between; gap:.8rem; font-size:.74rem; color:var(--muted) }
+.adm-wsplit-row b { font-weight:700; font-variant-numeric:tabular-nums; color:var(--txt); white-space:nowrap }
+.adm-wsplit-row b i { font-style:normal; font-weight:600; color:var(--hint); font-size:.92em }
 .adm-wcard-addr { font-family:ui-monospace,Menlo,monospace; font-size:.72rem; color:var(--muted); word-break:break-all }
 .adm-wcard-meta { display:flex; gap:1.1rem; flex-wrap:wrap; font-size:.72rem; color:var(--hint); border-top:1px solid var(--bd); padding-top:.6rem }
 .adm-wcard-meta b { color:var(--txt); font-weight:600 }

@@ -25,12 +25,65 @@ import { walletInternalKey } from '@/lib/internal-key'
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001'
 const WALLET_SERVICE = process.env.WALLET_SERVICE_URL || 'http://localhost:8080'
 
-export type WalletRole = 'platform_fee' | 'pro' | 'cold_external'
-/** The roles that hold accrued money and can therefore be swept out. */
+/** `{game_slug}_wallet` rows are per-game wallets — see GAME_WALLET_ROLE. */
+export type WalletRole = 'platform_fee' | 'pro' | 'cold_external' | (string & {})
+/** The roles whose ENTIRE balance is the platform's, and can therefore be swept wholesale. */
 export type SweepRole = 'platform_fee' | 'pro'
 
 export const SWEEP_ROLES: SweepRole[] = ['platform_fee', 'pro']
 export const ROLE_TITLE: Record<SweepRole, string> = { platform_fee: 'Platform fee', pro: 'Pro' }
+
+/** A per-game wallet's role. Matched by shape in all three places that care — here, the engine's
+ *  ValidateManageableRole, and the platform_wallets CHECK — so a new game needs no edit. */
+export const GAME_WALLET_ROLE = /^[a-z][a-z0-9_]*_wallet$/
+export const isGameWalletRole = (r: string) => GAME_WALLET_ROLE.test(r)
+export const gameSlugOfRole = (r: string) => r.replace(/_wallet$/, '')
+
+/** "backgammon_wallet" → "Backgammon". Used wherever a wallet needs a human name. */
+export function roleDisplayName(role: string): string {
+  if (role === 'platform_fee') return 'Platform fee'
+  if (role === 'pro') return 'Pro'
+  if (role === 'cold_external') return 'Cold storage'
+  const slug = gameSlugOfRole(role).replace(/_/g, ' ')
+  return slug.charAt(0).toUpperCase() + slug.slice(1)
+}
+
+/* ───────────────────────────── the USD rate ───────────────────────────── */
+
+/**
+ * What one native coin is worth in USD, for the ≈$ figures on the finance screens.
+ *
+ * 🩸 This used to be `platform_settings.trx_usd_rate`, a number seeded '0.12' in June and never touched
+ * again. Every treasury balance in the admin panel was multiplied by it, so against a real TRX price of
+ * ~0.33 the whole treasury was displayed at roughly a THIRD of its value — and displayed confidently,
+ * which is the part that makes a stale constant worse than no figure at all.
+ *
+ * The platform already runs a live, cached, fail-closed oracle for ticket pricing. This asks THAT, and
+ * falls back to the stored number only when it cannot be reached — reporting which one it used, so the
+ * UI can mark a fallback figure as approximate instead of passing it off as current.
+ */
+export interface UsdRate {
+  usdPerNative: number | null
+  source: 'oracle' | 'fallback' | 'none'
+}
+
+export async function getUsdRate(fallback: number): Promise<UsdRate> {
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
+  try {
+    const res = await fetch(`${base}/api/v1/games/rate?symbol=${PLATFORM_NATIVE_SYMBOL}`, {
+      // 60s matches the oracle's own cache TTL: asking more often cannot produce a fresher number.
+      next: { revalidate: 60 },
+    })
+    if (res.ok) {
+      const d = await res.json()
+      const n = Number(d?.usdPerNative)
+      if (Number.isFinite(n) && n > 0) return { usdPerNative: n, source: 'oracle' }
+    }
+  } catch { /* fall through — a missing rate must never break the finance page */ }
+  return Number.isFinite(fallback) && fallback > 0
+    ? { usdPerNative: fallback, source: 'fallback' }
+    : { usdPerNative: null, source: 'none' }
+}
 
 /* ───────────────────────────── settings ───────────────────────────── */
 
@@ -176,6 +229,91 @@ export async function getPlatformWallets(): Promise<PlatformWallet[]> {
       balance, offline: balance === null, inUsdt, outUsdt, txCount,
     }
   })
+}
+
+/* ─────────────────────── per-game wallets: whose money is it ─────────────────────── */
+
+/**
+ * A game wallet's balance, split into the part the platform owns and the part it owes.
+ *
+ * <b>Why this exists at all:</b> a game wallet is the only treasury wallet whose balance is not simply
+ * the platform's. Between a match's two settlement legs it holds a loser's stake that is already owed
+ * to a winner. "Sweep the balance" is therefore a wrong instruction here, and a screen that only showed
+ * a balance would be inviting exactly that mistake — so the screen shows the split, and the sweep is
+ * gated on the same number server-side.
+ *
+ * Everything is native whole coins. `balance === null` means the wallet service did not answer; that is
+ * NOT zero, and the UI must not render it as a healthy empty wallet.
+ */
+export interface GameWalletSplit {
+  gameSlug: string
+  gameName: string
+  role: string
+  address: string
+  walletId: string | null
+  balance: number | null
+  owedToWinners: number
+  matchesInFlight: number
+  liveHolds: number
+  rakeEarned: number
+  rakeSwept: number
+  stakesCollected: number
+  payoutsSent: number
+  reserve: number
+  threshold: number
+  destination: string | null
+  autoSweepEnabled: boolean
+  /** balance − owed − reserve, floored at 0. null when the balance is unknown. */
+  sweepable: number | null
+}
+
+const sun = (v: unknown) => Number(v ?? 0) / 1e6
+
+export async function getGameWallets(): Promise<GameWalletSplit[]> {
+  const db = createAdminClient()
+  const network = (await getActiveNetwork()).dbValue
+
+  const { data: regs } = await db.rpc('game_wallets_on_network', { p_network: network })
+  const rows = (regs || []) as { game_slug: string; game_name: string; role: string; address: string; wallet_id: string | null; label: string | null }[]
+  if (rows.length === 0) return []
+
+  // The four sweep knobs live under `{role}_*`, derived rather than listed — same reason as everywhere
+  // else in this feature: a game added later must not need an edit here.
+  const { data: settingRows } = await db.from('platform_settings').select('key, value')
+  const s = new Map<string, unknown>(((settingRows || []) as { key: string; value: unknown }[]).map((r) => [r.key, r.value]))
+  const sNum = (k: string, d: number) => { const n = Number(s.get(k)); return Number.isFinite(n) ? n : d }
+  const sStr = (k: string) => { const v = s.get(k); return typeof v === 'string' && v.trim() ? v.trim() : null }
+
+  return Promise.all(rows.map(async (r) => {
+    const [{ data: acctRows }, bal] = await Promise.all([
+      db.rpc('game_wallet_accounting', { p_game_slug: r.game_slug, p_network: network }),
+      getWalletBalance(r.address, SYSTEM_USER_ID),
+    ])
+    const a = (Array.isArray(acctRows) ? acctRows[0] : acctRows) || {}
+    const owed = sun(a.owed_to_winners_sun)
+    const reserve = sNum(`${r.role}_sweep_reserve`, 5)
+    const balance = bal ? bal.trx : null
+    return {
+      gameSlug: r.game_slug,
+      gameName: r.game_name,
+      role: r.role,
+      address: r.address,
+      walletId: r.wallet_id,
+      balance,
+      owedToWinners: owed,
+      matchesInFlight: Number(a.matches_in_flight ?? 0),
+      liveHolds: sun(a.live_holds_sun),
+      rakeEarned: sun(a.rake_earned_sun),
+      rakeSwept: sun(a.rake_swept_sun),
+      stakesCollected: sun(a.stakes_collected_sun),
+      payoutsSent: sun(a.payouts_sent_sun),
+      reserve,
+      threshold: sNum(`${r.role}_sweep_threshold`, 50),
+      destination: sStr(`${r.role}_cold_wallet_address`),
+      autoSweepEnabled: s.get(`${r.role}_auto_sweep_enabled`) === true,
+      sweepable: balance === null ? null : Math.max(0, balance - owed - reserve),
+    }
+  }))
 }
 
 /* ─────────────────────────── wallet ledger ─────────────────────────── */
