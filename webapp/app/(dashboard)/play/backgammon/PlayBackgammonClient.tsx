@@ -1101,6 +1101,16 @@ function Lobby({
   const [seed, setSeed] = useState('')
   const [showSeed, setShowSeed] = useState(false)
   const [stakeSun, setStakeSun] = useState(0)
+  /**
+   * What we are playing for, as a MODE rather than as "is the amount zero". Lobby redesign Phase 1.
+   *
+   * It used to be inferred: a `Free` chip sat in the same row as 10 / 20 / 50 / 100 TRX, so the most
+   * consequential choice on the page — money or not — looked like the smallest of five amounts. Now it
+   * is the first decision, made by two large buttons, and the amount picker is something the staked
+   * branch reveals. Phase 2 turns these two buttons into the entrance of the guided dialog; keeping the
+   * state here rather than in the markup is what lets that happen without re-deciding this.
+   */
+  const [mode, setMode] = useState<'free' | 'stake'>('free')
   const [opponent, setOpponent] = useState('')
   const [challenges, setChallenges] = useState<LobbyChallenge[] | null>(null)
   const [stats, setStats] = useState<PlayerStats | null>(null)
@@ -1137,11 +1147,23 @@ function Lobby({
    * this just keeps the terms line from describing a stake that will be rejected.
    */
   const customSun = custom.trim() === '' ? null : Math.round((Number(custom) || 0) * 1e6)
-  const effectiveSun = customSun !== null && customSun > 0 ? customSun : stakeSun
+  const pickedSun = customSun !== null && customSun > 0 ? customSun : stakeSun
+  /** Free mode is zero whatever the picker below happens to remember. The mode is the authority. */
+  const effectiveSun = mode === 'stake' ? pickedSun : 0
   const minSun = game?.min_stake_sun ?? 0
   const maxSun = game?.max_stake_sun ?? 0
-  const outOfBounds = customSun !== null && customSun > 0 && !!game &&
+  const outOfBounds = mode === 'stake' && customSun !== null && customSun > 0 && !!game &&
     (customSun < minSun || customSun > maxSun)
+
+  /**
+   * Switching to the staked branch with nothing chosen lands on the smallest amount rather than on
+   * "0 TRX", which would be a staked match for nothing — a state the server refuses and the player did
+   * not ask for.
+   */
+  const chooseStake = () => {
+    setMode('stake')
+    if (stakeSun === 0 && custom.trim() === '' && options.length > 0) setStakeSun(options[0])
+  }
 
   const terms = game && effectiveSun > 0 && !outOfBounds ? stakeTerms(effectiveSun, game.rake_bps) : null
 
@@ -1176,13 +1198,15 @@ function Lobby({
 
   return (
     <div className="lb-app">
-      <div className="lb-inner">
+      <div className="lb-shell">
+        {/* ── the band across the top: who you are here to be, and how you have done ── */}
         <header className="lb-head">
           <div className="lb-mark" aria-hidden="true"><IconDice /></div>
-          <div>
+          <div className="lb-head-txt">
             <h1 className="lb-title">{t('backgammon')}</h1>
             <p className="lb-lede">{staking ? t('lobby.introStaked') : t('lobby.introFree')}</p>
           </div>
+          {stats && stats.played > 0 && <StatStrip stats={stats} />}
           {/* Back to the hub, not to the dashboard: the hub is where this lobby is reached from, and
               with more than one game "out of backgammon" and "out of games" stopped being the same
               door. */}
@@ -1193,158 +1217,203 @@ function Lobby({
           </Link>
         </header>
 
-        {stats && stats.played > 0 && <StatStrip stats={stats} />}
-
-        {/* The challenge they are already holding — stated, rather than silently reinstated. It sits
-            above the stake picker because "you already asked for a free game" is context for the very
-            next decision on the page. */}
-        {pending && (
-          <section className="lb-card lb-pending">
-            <p className="lb-label">{t('lobby.pendingHead')}</p>
-            <p className="lb-pending-body">
-              {pending.stakeSun > 0
-                ? t('lobby.pendingStaked', { amount: trx(pending.stakeSun) })
-                : t('lobby.pendingFree')}
-            </p>
-            <div className="lb-pending-row">
-              <button className="lb-btn" onClick={onOpenPending}>{t('lobby.pendingOpen')}</button>
-              <button className="lb-linkish" onClick={onCancelPending}>{t('lobby.pendingCancel')}</button>
-            </div>
-            <p className="lb-note">{t('lobby.pendingNote')}</p>
-          </section>
-        )}
-
-        {/* ── the one decision: what are we playing for ── */}
-        <section className="lb-card lb-play">
-          {staking && (
-            <>
-              <p className="lb-label">{t('lobby.playFor')}</p>
-              <div className="lb-stakes">
-                <button
-                  className={`lb-stake ${effectiveSun === 0 ? 'on' : ''}`}
-                  onClick={() => { setStakeSun(0); setCustom('') }}
-                  aria-pressed={effectiveSun === 0}
-                >
-                  {t('lobby.freeOption')}
-                </button>
-                {options.map((sun) => (
-                  <button
-                    key={sun}
-                    className={`lb-stake ${effectiveSun === sun ? 'on' : ''}`}
-                    onClick={() => { setStakeSun(sun); setCustom('') }}
-                    aria-pressed={effectiveSun === sun}
-                  >
-                    {trx(sun)} <em>TRX</em>
-                    {usd(sun) && <b>{usd(sun)}</b>}
-                  </button>
-                ))}
-              </div>
-              <div className="lb-custom">
-                <label className="lb-custom-label" htmlFor="lb-custom-stake">{t('lobby.customLabel')}</label>
-                <div className="lb-custom-row">
-                  <input
-                    id="lb-custom-stake"
-                    className="lb-input lb-custom-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={minSun / 1e6}
-                    max={maxSun / 1e6}
-                    step="0.01"
-                    value={custom}
-                    placeholder={`${trx(minSun)} – ${trx(maxSun)}`}
-                    onChange={(e) => setCustom(e.target.value)}
-                  />
-                  <span className="lb-custom-unit">TRX</span>
-                  {customSun !== null && customSun > 0 && usd(customSun) && (
-                    <span className="lb-custom-usd">≈ {usd(customSun)}</span>
-                  )}
+        {/* Two columns from 1060px up. The rail is not filler: it holds the only thing on this page
+            that is about OTHER PEOPLE, which used to sit below the fold — and an empty lobby where
+            somebody was in fact waiting one scroll away is a bug this codebase has already paid for. */}
+        <div className="lb-grid">
+          <div className="lb-col">
+            {/* The challenge they are already holding — stated, rather than silently reinstated. It
+                sits above the choice because "you already asked for a free game" is context for the
+                very next decision on the page. */}
+            {pending && (
+              <section className="lb-card lb-pending">
+                <p className="lb-label">{t('lobby.pendingHead')}</p>
+                <p className="lb-pending-body">
+                  {pending.stakeSun > 0
+                    ? t('lobby.pendingStaked', { amount: trx(pending.stakeSun) })
+                    : t('lobby.pendingFree')}
+                </p>
+                <div className="lb-pending-row">
+                  <button className="lb-btn" onClick={onOpenPending}>{t('lobby.pendingOpen')}</button>
+                  <button className="lb-linkish" onClick={onCancelPending}>{t('lobby.pendingCancel')}</button>
                 </div>
-                {outOfBounds && (
-                  <p className="lb-custom-bad">
-                    {t('lobby.customRange', { min: trx(minSun), max: trx(maxSun) })}
-                  </p>
+                <p className="lb-note">{t('lobby.pendingNote')}</p>
+              </section>
+            )}
+
+            {/* ── the first decision: money or not ── */}
+            <section className="lb-card lb-play">
+              <div className="lb-modes" role="group" aria-label={t('lobby.playFor')}>
+                <button
+                  type="button"
+                  className={`lb-mode ${mode === 'free' ? 'on' : ''}`}
+                  onClick={() => setMode('free')}
+                  aria-pressed={mode === 'free'}
+                >
+                  <span className="lb-mode-ic" aria-hidden="true"><IconDice /></span>
+                  <span className="lb-mode-t">{t('lobby.modeFree')}</span>
+                  <span className="lb-mode-s">{t('lobby.modeFreeNote')}</span>
+                </button>
+
+                {/* Absent, not disabled, when the registry says this game takes no stakes — an offer
+                    the server would refuse is worse than an offer we never made. */}
+                {staking && (
+                  <button
+                    type="button"
+                    className={`lb-mode lb-mode-trx ${mode === 'stake' ? 'on' : ''}`}
+                    onClick={chooseStake}
+                    aria-pressed={mode === 'stake'}
+                  >
+                    <span className="lb-mode-ic" aria-hidden="true">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/icons/tron.png" alt="" width={26} height={26} />
+                    </span>
+                    <span className="lb-mode-t">{t('lobby.modeStake')}</span>
+                    <span className="lb-mode-s">{t('lobby.modeStakeNote', { min: trx(minSun), max: trx(maxSun) })}</span>
+                  </button>
                 )}
               </div>
 
-              {terms && (
-                <p className="lb-terms">
-                  {t('lobby.terms', {
-                    stake: trx(effectiveSun),
-                    payout: trx(terms.netSun),
-                    rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
-                    fee: trx(terms.networkFeeSun),
-                  })}
-                </p>
+              {mode === 'stake' && staking && (
+                <div className="lb-amount">
+                  <p className="lb-label">{t('lobby.chooseAmount')}</p>
+                  <div className="lb-stakes">
+                    {options.map((sun) => (
+                      <button
+                        key={sun}
+                        className={`lb-stake ${customSun === null && stakeSun === sun ? 'on' : ''}`}
+                        onClick={() => { setStakeSun(sun); setCustom('') }}
+                        aria-pressed={customSun === null && stakeSun === sun}
+                      >
+                        {trx(sun)} <em>TRX</em>
+                        {usd(sun) && <b>{usd(sun)}</b>}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="lb-custom">
+                    <label className="lb-custom-label" htmlFor="lb-custom-stake">{t('lobby.customLabel')}</label>
+                    <div className="lb-custom-row">
+                      <input
+                        id="lb-custom-stake"
+                        className="lb-input lb-custom-input"
+                        type="number"
+                        inputMode="decimal"
+                        min={minSun / 1e6}
+                        max={maxSun / 1e6}
+                        step="0.01"
+                        value={custom}
+                        placeholder={`${trx(minSun)} – ${trx(maxSun)}`}
+                        onChange={(e) => setCustom(e.target.value)}
+                      />
+                      <span className="lb-custom-unit">TRX</span>
+                      {customSun !== null && customSun > 0 && usd(customSun) && (
+                        <span className="lb-custom-usd">≈ {usd(customSun)}</span>
+                      )}
+                    </div>
+                    {outOfBounds && (
+                      <p className="lb-custom-bad">
+                        {t('lobby.customRange', { min: trx(minSun), max: trx(maxSun) })}
+                      </p>
+                    )}
+                  </div>
+
+                  {terms && (
+                    <p className="lb-terms">
+                      {t('lobby.terms', {
+                        stake: trx(effectiveSun),
+                        payout: trx(terms.netSun),
+                        rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
+                        fee: trx(terms.networkFeeSun),
+                      })}
+                    </p>
+                  )}
+                </div>
               )}
-            </>
-          )}
 
-          {error && <p className="lb-error">{error}</p>}
+              {error && <p className="lb-error">{error}</p>}
 
-          <button
-            className="lb-cta"
-            onClick={() => onFind(effectiveSun, seed || undefined)}
-            disabled={busy || outOfBounds}
-          >
-            {busy
-              ? t('lobby.looking')
-              : effectiveSun > 0 ? t('lobby.playForStake', { amount: trx(effectiveSun) }) : t('lobby.findGame')}
-          </button>
-          <p className="lb-note">{staking && effectiveSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}</p>
-        </section>
+              <button
+                className="lb-cta"
+                onClick={() => onFind(effectiveSun, seed || undefined)}
+                disabled={busy || outOfBounds}
+              >
+                {busy
+                  ? t('lobby.looking')
+                  : effectiveSun > 0 ? t('lobby.playForStake', { amount: trx(effectiveSun) }) : t('lobby.findGame')}
+              </button>
+              <p className="lb-note">{effectiveSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}</p>
+            </section>
 
-        <ChallengeList challenges={challenges} onJoin={onJoin} busy={busy} />
+            {/* ── inviting one person in particular ── */}
+            <section className="lb-card">
+              <p className="lb-label">{t('lobby.inviteHead')}</p>
+              <div className="lb-invite">
+                <span className="lb-at" aria-hidden="true">@</span>
+                <input
+                  className="lb-input"
+                  value={opponent}
+                  maxLength={40}
+                  placeholder={t('lobby.usernamePlaceholder')}
+                  onChange={(e) => setOpponent(e.target.value)}
+                  aria-label={t('lobby.usernameLabel')}
+                />
+                <button
+                  className="lb-btn"
+                  disabled={!canChallenge}
+                  onClick={() => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined)}
+                >
+                  {t('lobby.challengeThem')}
+                </button>
+              </div>
+              <div className="lb-or">
+                <button className="lb-linkish" disabled={busy || outOfBounds} onClick={() => onChallenge(effectiveSun, 'link', undefined, seed || undefined)}>
+                  {t('lobby.makeLink')}
+                </button>
+              </div>
+              <p className="lb-note">{t('lobby.inviteNote')}</p>
+            </section>
 
-        {/* ── inviting one person in particular ── */}
-        <section className="lb-card">
-          <p className="lb-label">{t('lobby.inviteHead')}</p>
-          <div className="lb-invite">
-            <span className="lb-at" aria-hidden="true">@</span>
-            <input
-              className="lb-input"
-              value={opponent}
-              maxLength={40}
-              placeholder={t('lobby.usernamePlaceholder')}
-              onChange={(e) => setOpponent(e.target.value)}
-              aria-label={t('lobby.usernameLabel')}
-            />
-            <button
-              className="lb-btn"
-              disabled={!canChallenge}
-              onClick={() => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined)}
-            >
-              {t('lobby.challengeThem')}
-            </button>
+            {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it
+                should be available; making everyone step past it before they can play would be theatre,
+                since the random one they get otherwise is equally unpredictable to us. */}
+            <section className="lb-card lb-quiet">
+              {showSeed ? (
+                <>
+                  <label className="lb-label" htmlFor="lb-seed-input">{t('lobby.seedLabel')}</label>
+                  <input
+                    id="lb-seed-input"
+                    className="lb-input lb-mono"
+                    value={seed}
+                    maxLength={64}
+                    placeholder={t('lobby.seedPlaceholder')}
+                    onChange={(e) => setSeed(e.target.value)}
+                  />
+                  <p className="lb-note">{t('lobby.seedNote')}</p>
+                </>
+              ) : (
+                <button className="lb-linkish" onClick={() => setShowSeed(true)}>{t('lobby.chooseSeed')}</button>
+              )}
+              <Link className="lb-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
+            </section>
           </div>
-          <div className="lb-or">
-            <button className="lb-linkish" disabled={busy || outOfBounds} onClick={() => onChallenge(effectiveSun, 'link', undefined, seed || undefined)}>
-              {t('lobby.makeLink')}
-            </button>
-          </div>
-          <p className="lb-note">{t('lobby.inviteNote')}</p>
-        </section>
 
-        {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it
-            should be available; making everyone step past it before they can play would be theatre,
-            since the random one they get otherwise is equally unpredictable to us. */}
-        <section className="lb-card lb-quiet">
-          {showSeed ? (
-            <>
-              <label className="lb-label" htmlFor="lb-seed-input">{t('lobby.seedLabel')}</label>
-              <input
-                id="lb-seed-input"
-                className="lb-input lb-mono"
-                value={seed}
-                maxLength={64}
-                placeholder={t('lobby.seedPlaceholder')}
-                onChange={(e) => setSeed(e.target.value)}
-              />
-              <p className="lb-note">{t('lobby.seedNote')}</p>
-            </>
-          ) : (
-            <button className="lb-linkish" onClick={() => setShowSeed(true)}>{t('lobby.chooseSeed')}</button>
-          )}
-          <Link className="lb-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
+          <aside className="lb-col lb-rail">
+            <section className="lb-card lb-railcard">
+              <p className="lb-label lb-railhead">
+                {t('lobby.openChallenges')}
+                {!!challenges?.length && <span className="lb-count">{challenges.length}</span>}
+              </p>
+              <ChallengeList challenges={challenges} onJoin={onJoin} busy={busy} />
+            </section>
+          </aside>
+        </div>
+
+        {/* The same three promises the hub makes, in the same words — a player who read them one screen
+            ago should not meet a paraphrase here. */}
+        <section className="lb-trust">
+          <div className="lb-trust-tile"><h2>{t('hub.trust1Title')}</h2><p>{t('hub.trust1Body')}</p></div>
+          <div className="lb-trust-tile"><h2>{t('hub.trust2Title')}</h2><p>{t('hub.trust2Body')}</p></div>
+          <div className="lb-trust-tile"><h2>{t('hub.trust3Title')}</h2><p>{t('hub.trust3Body')}</p></div>
         </section>
       </div>
     </div>
@@ -1390,9 +1459,10 @@ function ChallengeList({
     return <p className="lb-empty">{t('lobby.nobodyWaiting')}</p>
   }
 
+  // No card and no heading of its own since Phase 1 of the lobby redesign: it lives inside the rail,
+  // which supplies both. A component that draws its own chrome cannot be placed.
   return (
-    <section className="lb-card">
-      <p className="lb-label">{t('lobby.waitingHead', { count: challenges.length })}</p>
+    <>
       <ul className="lb-challenges">
         {challenges.map((c) => {
           const who = c.challenger.displayName || c.challenger.username || t('lobby.someone')
@@ -1417,7 +1487,7 @@ function ChallengeList({
           )
         })}
       </ul>
-    </section>
+    </>
   )
 }
 

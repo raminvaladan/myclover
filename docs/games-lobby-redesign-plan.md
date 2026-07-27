@@ -13,9 +13,12 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 
 ## 📍 STATUS
 
+**Decisions taken 2026-07-27 (Ramin):** Match length is **out** — Phase 4 ships Speed only. Build
+Phase 1 first.
+
 | Phase | What it delivers | State |
 |---|---|---|
-| 1 | The room: desktop layout that fills the width, two entry buttons | ⏳ not started |
+| 1 | The room: desktop layout that fills the width, two entry buttons | ✅ **done, deployed** |
 | 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ⏳ |
 | 3 | The staked flow: the stake table with the TRX mark | ⏳ |
 | 4 | **Speed** presets — server-validated, per match | ⏳ |
@@ -132,6 +135,39 @@ revertable.
 **Deliverables:** `lobby.css` restructure, the two entry buttons (inert-ish: free button = today's free
 path, TRX button reveals today's picker until Phase 3 replaces it), the record strip, the right rail,
 22 locales for any new string.
+
+### ✅ Shipped 2026-07-27
+
+Measured before and after, at four viewports, against the real stylesheet:
+
+| viewport | row used by content | grid | mode buttons | overlap with the fixed header |
+|---|---|---|---|---|
+| 1920 | **30% → 72%** | 946 + 360 rail | 2 × 449 | none |
+| 1280 | → 96% | 784 + 360 rail | 2 × 368 | none |
+| 1000 | → one column | 878 | 2 × 415 | none |
+| 375 | → one column | 351 | 1 × 314 | none |
+
+- 🎯 **The free/staked choice stopped being an amount.** A `Free` chip used to sit in the same row as
+  10 / 20 / 50 / 100 TRX, so the only decision on the page with consequences outside the game looked
+  like the smallest of five amounts. It is now two large buttons — one of which mentions money — and
+  the amount picker is something the staked branch *reveals*. The mode lives in state rather than
+  being inferred from `amount === 0`, which is what lets Phase 2 turn these buttons into the dialog's
+  entrance without re-deciding it.
+- 🎯 **The rail is a fixed 360px, not a fraction.** A challenge row is a name, a stake and a button; it
+  does not improve at 500px, it just gets emptier — which is the complaint this phase answers. The
+  spare width goes to the column that can use it.
+- 🎯 **The open-challenge list moved above the fold.** It is the only thing on this page about *other
+  people*, and it used to be below three cards — the exact shape of the bug where two players sat in
+  the same "empty" lobby while each was listed one scroll away.
+- 🩸 **`.db-topbar` is `position: fixed` and the lobby header's exit button sits exactly where its
+  icons are.** It only misses on a very wide screen: with the shell centred at max-width 1320, the two
+  overlap below roughly 1714px — so the clearance is unconditional rather than behind a breakpoint
+  tuned to today's max-width. Ramin's own screenshot was wide enough to hide this.
+- 🩸 **Filling the width required capping the text.** An uncapped `.lb-note` in a 946px column runs to
+  ~120 characters. Capped in `ch`, not pixels.
+- `ChallengeList` lost its own `<section>` and heading — a component that draws its own chrome cannot
+  be placed. The rail supplies both, plus a count.
+- Two message keys retired (`lobby.waitingHead`, `lobby.freeOption`), six added, 22 locales, gate green.
 
 ## Phase 2 — The free flow, in one pop-up
 

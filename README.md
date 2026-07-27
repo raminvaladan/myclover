@@ -419,6 +419,12 @@ game's money is never mixed with the first's. What exists today:
   being a row** — no component to edit, no deploy — and a game with no picture yet gets a designed
   fallback rather than a hole.
 
+- **a lobby that asks the money question first.** The opening choice is two buttons — play for free, or
+  play for TRX — and the amount picker is something the staked branch reveals. It used to be inferred:
+  a *Free* chip sat in the same row as 10 / 20 / 50 / 100 TRX, so the only decision on the page with
+  consequences outside the game looked like the smallest of five amounts. The page also uses its width
+  now, with the list of people waiting for an opponent beside the choice rather than below it.
+
 - **a lobby that knows who a challenge is for.** Pressing "find a game" still takes whoever is
   waiting, but a challenge can now also be addressed: to one player by username, or to whoever holds
   a link you send. Those are not the same thing as an unlisted match id — the claim path stores who
