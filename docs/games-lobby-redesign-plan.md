@@ -13,7 +13,7 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 
 ## ▶ START HERE — handoff as of 2026-07-27, end of Phase 5
 
-**Phases 1–5 are built, pushed and DEPLOYED.** The lobby today: a page that uses its width, **two entry
+**Phases 1–5 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, `2b8ce2d`, `2a8a598`). The lobby today: a page that uses its width, **two entry
 buttons** for the one decision that has consequences outside the game, a **guided dialog** holding every
 step after it — stake table → quick-or-friend → link-or-username → **clock** — and a **waiting screen
 whose subject is the invitation**: the URL in a field, a full-width Copy button, share targets, and the
@@ -44,7 +44,7 @@ English-inline is not acceptable here.
 | 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **deployed** `575698d` |
 | 3 | The staked flow: the stake table with the TRX mark | ✅ **deployed** `8134f3a` |
 | 4 | **Speed** presets — server-validated, per match | ✅ **deployed** `2b8ce2d` |
-| 5 | The share link, made impossible to miss (lobby + table) | ✅ **deployed** — hash in the handoff commit |
+| 5 | The share link, made impossible to miss (lobby + table) | ✅ **deployed** `2a8a598` |
 | 6 | Edge states, accessibility sweep, tour anchors, polish | ⏭️ **NEXT** |
 | — | **Match play (first to N points)** — its own initiative, not a phase here | 🚫 out of scope, see below |
 
@@ -577,6 +577,29 @@ focus events never fire and the field's select-on-focus could not be driven — 
 behaved identically, which is what identified it as the environment rather than the code. What *is*
 proven: the handler exists in the source, and `select()` — the exact call it makes — selects all 75
 characters, as does the refusal path running the lifted component code.
+
+**🚀 Deployed 2026-07-27 ~18:37 UTC — `2a8a598`. Web-only.** Backup
+`/home/clover/deploy-backup-20260727-183421` (`next.tgz` + package + ecosystem + `dump.pm2`). Recipe:
+`git archive HEAD -- webapp | tar -x` → `chown -R clover:clover webapp` → `rm -rf .next/types` →
+`npx next build` as clover (**detached**) → rolling `pm2 reload clover-web`. **.NET, the Go wallet and
+umami were never touched** — no deletions, no dependency change, `ecosystem.config.js` lives at the
+repo root so a `-- webapp` archive never carries it (md5 unchanged).
+
+- BUILD_ID `fv0GR94QmbEYS5uLaRzpt` → **`e-OwqoCK9lMmuf2P6scWW`**. All three shipped files == HEAD on the
+  box, CRLF-normalised.
+- Markers, all in **4** `.next` files — the same count as the positive controls `gd-stake-row`,
+  `gd-speed`, `bgx-textbtn` and `bgx-waiting-join`: `bgx-overlay`, `bgx-share-copy`, `bgx-share-url`,
+  `bgx-share-apps`, `bgx-share-note`, `bgx-share-manual`. Negative control `gd-stake-rowe` = 0.
+  `ShareLink` = **0** occurrences in the box's source, `ShareInvite` = 3.
+- The copy is in the bundle in both directions: the English *"would not let us copy"* and the Persian
+  *«اجازهٔ کپی نداد»* in 2 files each, with a never-written control string at 0. `/icons/telegram.png`,
+  `whatsapp.png`, `x-twitter.png` all **200**.
+- 🩸 **My first control was a misspelling and I nearly read it as a signal.** `bgx-stake-row` came back
+  0 — because the Phase 3 class is `gd-stake-row`; the `bgx-` version never existed. It sat in the
+  output looking exactly like a regression. *A control you have not confirmed matches something is not
+  a control.* (Same family as the `findGame` source-map hit in Phase 2.)
+- Health: `myclover.win` **200**, `/games/backgammon` **200**, local :3001 **200**, `/play` **307**
+  (the auth redirect), worker **0** `tick failed`, **8/8** PM2 online. No `pm2 save` — no topology change.
 
 ## Phase 6 — The states nobody demos, plus the sweep
 
