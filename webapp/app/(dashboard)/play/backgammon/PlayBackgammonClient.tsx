@@ -70,6 +70,7 @@ import {
   type PlayerStats,
 } from '@/lib/games/game-connection'
 import { NETWORK_FEE_SUN, stakeLadder, stakeTerms } from '@/lib/games/registry'
+import GameDialog, { GameDialogChoice } from '@/components/games/GameDialog'
 import { useDarkDashboard } from '../../useDarkDashboard'
 import './play.css'
 
@@ -1072,6 +1073,22 @@ const IconTarget = () => (
   </svg>
 )
 
+const IconUsers = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="9" cy="8" r="3.4" />
+    <path d="M2.8 20a6.2 6.2 0 0112.4 0" />
+    <path d="M16.4 5.4a3.4 3.4 0 010 5.9M18 14.4a6.2 6.2 0 013.2 5.6" />
+  </svg>
+)
+
+const IconLink = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9.6 14.4l4.8-4.8" />
+    <path d="M13.2 6.9l1.5-1.5a3.6 3.6 0 015.1 5.1l-1.5 1.5" />
+    <path d="M10.8 17.1l-1.5 1.5a3.6 3.6 0 01-5.1-5.1l1.5-1.5" />
+  </svg>
+)
+
 /* ═══════════════════════ the lobby ═══════════════════════ */
 
 /**
@@ -1098,6 +1115,8 @@ function Lobby({
   game: GameRegistryEntry | null
 }) {
   const t = useTranslations('games')
+  /** `common` already carries or/retry/back/close — the dialog needs no words of its own for those. */
+  const tc = useTranslations('common')
   const [seed, setSeed] = useState('')
   const [showSeed, setShowSeed] = useState(false)
   const [stakeSun, setStakeSun] = useState(0)
@@ -1111,6 +1130,14 @@ function Lobby({
    * state here rather than in the markup is what lets that happen without re-deciding this.
    */
   const [mode, setMode] = useState<'free' | 'stake'>('free')
+  /**
+   * Which step of the setup dialog is on screen, or null for "closed". Lobby redesign Phase 2.
+   *
+   * The whole flow is one piece of state in the page that owns the actions, rather than a dialog that
+   * owns a copy of them: closing at any point simply sets this to null, and **nothing has been
+   * created**, because every step that creates something is the last one before the parent takes over.
+   */
+  const [step, setStep] = useState<null | 'how' | 'friend' | 'quick' | 'invite'>(null)
   const [opponent, setOpponent] = useState('')
   const [challenges, setChallenges] = useState<LobbyChallenge[] | null>(null)
   const [stats, setStats] = useState<PlayerStats | null>(null)
@@ -1164,6 +1191,18 @@ function Lobby({
     setMode('stake')
     if (stakeSun === 0 && custom.trim() === '' && options.length > 0) setStakeSun(options[0])
   }
+
+  /**
+   * Every action that creates something moves the dialog to its own waiting step and then gets out of
+   * the way: on success the PARENT swaps the whole lobby for the match, unmounting this; on failure it
+   * sets `error`, which that step renders with a way back. Two outcomes, one place each.
+   *
+   * `quick` and `invite` are separate steps rather than one `working` because they are waiting for
+   * different things — "looking for an opponent" is a lie while a link is being minted, and a spinner
+   * that describes the wrong operation is worse than one with no words at all.
+   */
+  const fire = (kind: 'quick' | 'invite', run: () => void) => { setStep(kind); run() }
+  const working = step === 'quick' || step === 'invite'
 
   const terms = game && effectiveSun > 0 && !outOfBounds ? stakeTerms(effectiveSun, game.rake_bps) : null
 
@@ -1244,10 +1283,13 @@ function Lobby({
             {/* ── the first decision: money or not ── */}
             <section className="lb-card lb-play">
               <div className="lb-modes" role="group" aria-label={t('lobby.playFor')}>
+                {/* Pressing it BOTH selects the mode and opens the dialog — Ramin's flow. The mode is
+                    still state, so closing the dialog leaves the page in a coherent place with a CTA
+                    that opens it again, rather than in a mode with nothing left to press. */}
                 <button
                   type="button"
                   className={`lb-mode ${mode === 'free' ? 'on' : ''}`}
-                  onClick={() => setMode('free')}
+                  onClick={() => { setMode('free'); setStep('how') }}
                   aria-pressed={mode === 'free'}
                 >
                   <span className="lb-mode-ic" aria-hidden="true"><IconDice /></span>
@@ -1330,47 +1372,16 @@ function Lobby({
                 </div>
               )}
 
-              {error && <p className="lb-error">{error}</p>}
+              {/* The error is shown here only when the dialog is closed — while it is open it belongs
+                  inside it, next to the button that caused it. */}
+              {error && !step && <p className="lb-error">{error}</p>}
 
-              <button
-                className="lb-cta"
-                onClick={() => onFind(effectiveSun, seed || undefined)}
-                disabled={busy || outOfBounds}
-              >
-                {busy
-                  ? t('lobby.looking')
-                  : effectiveSun > 0 ? t('lobby.playForStake', { amount: trx(effectiveSun) }) : t('lobby.findGame')}
+              {/* The way back in after closing the dialog. It repeats what the mode above already
+                  says, on purpose: a page whose only entrance is a button you have already pressed is
+                  a page you can get stuck on. */}
+              <button className="lb-cta" onClick={() => setStep('how')} disabled={busy || outOfBounds}>
+                {effectiveSun > 0 ? t('lobby.playForStake', { amount: trx(effectiveSun) }) : t('lobby.startFree')}
               </button>
-              <p className="lb-note">{effectiveSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}</p>
-            </section>
-
-            {/* ── inviting one person in particular ── */}
-            <section className="lb-card">
-              <p className="lb-label">{t('lobby.inviteHead')}</p>
-              <div className="lb-invite">
-                <span className="lb-at" aria-hidden="true">@</span>
-                <input
-                  className="lb-input"
-                  value={opponent}
-                  maxLength={40}
-                  placeholder={t('lobby.usernamePlaceholder')}
-                  onChange={(e) => setOpponent(e.target.value)}
-                  aria-label={t('lobby.usernameLabel')}
-                />
-                <button
-                  className="lb-btn"
-                  disabled={!canChallenge}
-                  onClick={() => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined)}
-                >
-                  {t('lobby.challengeThem')}
-                </button>
-              </div>
-              <div className="lb-or">
-                <button className="lb-linkish" disabled={busy || outOfBounds} onClick={() => onChallenge(effectiveSun, 'link', undefined, seed || undefined)}>
-                  {t('lobby.makeLink')}
-                </button>
-              </div>
-              <p className="lb-note">{t('lobby.inviteNote')}</p>
             </section>
 
             {/* Tucked behind a toggle on purpose. Supplying your own bytes is a real guarantee and it
@@ -1407,6 +1418,110 @@ function Lobby({
             </section>
           </aside>
         </div>
+
+        {/* ── the guided setup ──────────────────────────────────────────────────────────────────
+            Three steps and no more: how you want to play, who with, and a working state that hands
+            over to the parent. Everything it can create is created by the LAST press in a branch, so
+            closing at any point leaves nothing behind — which is what makes the back arrow and the ×
+            equally safe. */}
+        <GameDialog
+          open={step !== null}
+          onClose={() => setStep(null)}
+          stepKey={step ?? ''}
+          onBack={step === 'friend' ? () => setStep('how') : undefined}
+          title={step === 'friend' ? t('lobby.playFriend') : working ? t('lobby.settingUp') : t('lobby.howTitle')}
+          subtitle={effectiveSun > 0
+            ? t('lobby.playForStake', { amount: trx(effectiveSun) })
+            : t('lobby.modeFree')}
+        >
+          {step === 'how' && (
+            <>
+              <GameDialogChoice
+                tone="primary"
+                icon={<IconTarget />}
+                title={t('lobby.quickGame')}
+                note={effectiveSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote')}
+                onClick={() => fire('quick', () => onFind(effectiveSun, seed || undefined))}
+                disabled={busy || outOfBounds}
+              />
+              <GameDialogChoice
+                icon={<IconUsers />}
+                title={t('lobby.playFriend')}
+                note={t('lobby.playFriendNote')}
+                onClick={() => setStep('friend')}
+                disabled={busy || outOfBounds}
+              />
+            </>
+          )}
+
+          {step === 'friend' && (
+            <>
+              {/* A link first: it is the one that needs nothing from the other person up front. The
+                  "join by 8-digit code" half of the shape this borrows from is deliberately absent —
+                  a link is what we already mint, and a second namespace to guess at is not free. */}
+              <GameDialogChoice
+                tone="primary"
+                icon={<IconLink />}
+                title={t('lobby.createLink')}
+                note={t('lobby.inviteNote')}
+                onClick={() => fire('invite', () => onChallenge(effectiveSun, 'link', undefined, seed || undefined))}
+                disabled={busy || outOfBounds}
+              />
+
+              <p className="gd-or">{tc('or')}</p>
+
+              <div className="gd-row">
+                <span className="gd-at" aria-hidden="true">@</span>
+                <input
+                  className="gd-input"
+                  value={opponent}
+                  maxLength={40}
+                  placeholder={t('lobby.usernamePlaceholder')}
+                  aria-label={t('lobby.usernameLabel')}
+                  onChange={(e) => setOpponent(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && canChallenge) {
+                      fire('invite', () => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined))
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="gd-btn"
+                  disabled={!canChallenge}
+                  onClick={() => fire('invite', () => onChallenge(effectiveSun, 'direct', opponent.trim(), seed || undefined))}
+                >
+                  {t('lobby.challengeThem')}
+                </button>
+              </div>
+              <p className="gd-note">{t('lobby.orUsername')}</p>
+            </>
+          )}
+
+          {working && (
+            error
+              ? (
+                <>
+                  <p className="gd-error">{error}</p>
+                  {/* Back to the choice, not a blind repeat: whatever was refused, pressing the same
+                      button again is rarely the answer, and the step it returns to is one press from
+                      every alternative. */}
+                  <button type="button" className="gd-btn" onClick={() => setStep('how')}>{tc('retry')}</button>
+                </>
+              )
+              : (
+                <div className="gd-working">
+                  <div className="gd-spin" aria-hidden="true" />
+                  <p className="gd-working-t">{step === 'quick' ? t('lobby.looking') : t('lobby.creating')}</p>
+                  <p className="gd-working-n">
+                    {step === 'quick'
+                      ? (effectiveSun > 0 ? t('lobby.waitNoteStake') : t('lobby.waitNote'))
+                      : t('lobby.inviteNote')}
+                  </p>
+                </div>
+              )
+          )}
+        </GameDialog>
 
         {/* The same three promises the hub makes, in the same words — a player who read them one screen
             ago should not meet a paraphrase here. */}

@@ -424,6 +424,10 @@ game's money is never mixed with the first's. What exists today:
   a *Free* chip sat in the same row as 10 / 20 / 50 / 100 TRX, so the only decision on the page with
   consequences outside the game looked like the smallest of five amounts. The page also uses its width
   now, with the list of people waiting for an opponent beside the choice rather than below it.
+  Pressing either button opens a guided dialog — quick game, or play a friend by link or by username —
+  which is a **bottom sheet on a phone**, traps focus, closes on Escape and hands focus back to the
+  button that opened it. Closing it at any step creates nothing, because every branch makes its
+  challenge on its last press.
 
 - **a lobby that knows who a challenge is for.** Pressing "find a game" still takes whoever is
   waiting, but a challenge can now also be addressed: to one player by username, or to whoever holds

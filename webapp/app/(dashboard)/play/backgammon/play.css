@@ -1404,11 +1404,10 @@ body:has(.lb-app) .db-main { background: #0A1811; }
 .lb-cta:active:not(:disabled) { transform: translateY(0); }
 .lb-cta:disabled { opacity: 0.6; cursor: progress; }
 
-/* ── inputs ── */
-
-.lb-invite { display: flex; align-items: center; gap: 8px; }
-
-.lb-at { font-size: 16px; font-weight: 800; color: var(--l-hint); flex: none; }
+/* ── inputs ──
+   The username row that used to live here moved into the setup dialog in Phase 2 and took `.lb-invite`
+   / `.lb-at` / `.lb-or` with it as `.gd-row` / `.gd-at` / `.gd-or`. What is left is the custom stake
+   amount and the dice seed. */
 
 .lb-input {
   flex: 1 1 auto;
@@ -1444,8 +1443,6 @@ body:has(.lb-app) .db-main { background: #0A1811; }
 
 .lb-btn:hover:not(:disabled) { background: rgba(246, 244, 237, 0.1); }
 .lb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.lb-or { display: flex; }
 
 .lb-linkish {
   background: none;
@@ -1504,8 +1501,8 @@ body:has(.lb-app) .db-main { background: #0A1811; }
 /* ── the first decision: money or not ─────────────────────────────────────────────────────────────
    🎯 It used to be inferred. A `Free` chip sat in the same row as 10 / 20 / 50 / 100 TRX, so the only
    choice on this page with consequences outside the game looked like the smallest of five amounts.
-   Two buttons, one of which mentions money, is the honest shape — and it is the entrance the guided
-   dialog will open from in Phase 2. */
+   Two buttons, one of which mentions money, is the honest shape — and since Phase 2 they are the
+   entrance the guided dialog opens from. */
 
 .lb-modes { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 620px) { .lb-modes { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }

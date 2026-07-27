@@ -19,7 +19,7 @@ Phase 1 first.
 | Phase | What it delivers | State |
 |---|---|---|
 | 1 | The room: desktop layout that fills the width, two entry buttons | ✅ **done, deployed** |
-| 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ⏳ |
+| 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **done, deployed** |
 | 3 | The staked flow: the stake table with the TRX mark | ⏳ |
 | 4 | **Speed** presets — server-validated, per match | ⏳ |
 | 5 | The share link, made impossible to miss (lobby + table) | ⏳ |
@@ -191,6 +191,47 @@ step rather than a separate section.
 ⚠️ The **`?c=` deep link must keep landing correctly** — someone opening a shared link should never see
 the wizard, and the "you already have a challenge open" case must be reachable *from inside* the new
 entry rather than only from the old card.
+
+### ✅ Shipped 2026-07-27
+
+`components/games/GameDialog.tsx` + `game-dialog.css` — a titled, escapable, focus-trapped container
+with an optional back arrow. It knows nothing about backgammon; the step machine lives in the lobby, in
+**one** piece of state (`step`), which is what makes closing safe at every point: every branch creates
+its thing on its **last** press, so there is never a half-made challenge to clean up.
+
+Steps: **HOW** (Quick game · Play a friend) → **FRIEND** (Create a link · or @username) → **QUICK** /
+**INVITE** waiting states. `quick` and `invite` are separate steps rather than one `working` because
+they wait for different things — *"looking for an opponent"* is a lie while a link is being minted.
+
+🩸 **The trap had a hole, and it was the step change that opened it.** Moving to the next step unmounts
+the button that had focus; focus falls back to `<body>`, which is **outside** the panel, so the Tab
+handler bound to the panel never fires again and the next Tab walks into the page behind the overlay.
+Fixed with a `stepKey` prop that re-places focus on every change of the body — hence two effects
+(session vs focus placement) rather than one, since re-running the session effect would return focus to
+the opener mid-flow.
+
+🩸 **Escape listens on the `document`, not on the panel.** A handler bound to the panel only fires while
+focus is inside it — which is precisely the state that fails when something steals focus, i.e. the case
+you most want Escape to rescue.
+
+🩸 **`overflow` is saved and restored, not assumed to be `visible`** — the table sets `overflow: hidden`
+on the body while a match is on screen, and stomping it would silently unlock the page behind it.
+
+**Verified by driving it, not by asserting:** the harness lifts the component's own `FOCUSABLE` selector
+and Tab algorithm out of the source so it cannot drift. Step HOW: 3 focusables, **0 escapes in 24 tabs**
+both directions, all stops reached. Step FRIEND after a step change: focus **placed inside**, 5
+focusables, **0 escapes in 32 tabs**, the input reachable. **The control that makes those zeros mean
+something: the page behind the overlay really does hold 2 focusable elements to escape to.** Desktop =
+centred 466px card; 375px = bottom sheet, full width, rounded top only, touching the bottom edge, grab
+handle drawn, no horizontal overflow.
+
+⚠️ **What Phase 2 does NOT do, by design:** once a match or challenge exists the parent swaps the whole
+lobby for its own waiting/table view, so the dialog cannot own the LINK READY screen. That screen is
+Phase 5's subject, and it is still today's small text button.
+
+Nine keys added, three retired (`findGame`, `makeLink`, `inviteHead`), 22 locales; `common` already
+carried or/retry/back/close so the dialog needed no words of its own for those. A key audit confirms
+all **116** message keys the lobby references resolve, and no `games.lobby` key is now unused.
 
 ## Phase 3 — The staked flow: the amount, stated properly
 

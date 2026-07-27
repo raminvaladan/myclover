@@ -1,0 +1,309 @@
+/*
+ * MY CLOVER — the games setup dialog. Lobby redesign Phase 2.
+ *
+ * Its own `gd-*` namespace and its own colours, like the game card: it is portalled into `<body>`, so
+ * it inherits nothing from the page that opened it and must not depend on doing so.
+ *
+ * Two shapes, one component. A centred card on a pointer, a bottom sheet on a phone — because a
+ * centred dialog at 375px is a small box in the middle of a screen whose thumb is at the bottom.
+ */
+
+.gd-overlay {
+  --gd-ink: #F6F4ED;
+  --gd-muted: rgba(246, 244, 237, 0.64);
+  --gd-hint: rgba(246, 244, 237, 0.42);
+  --gd-ground: #0C1C14;
+  --gd-line: rgba(116, 186, 149, 0.18);
+  --gd-line-2: rgba(116, 186, 149, 0.4);
+  --gd-emerald: #74BA95;
+  --gd-gold: #E8C578;
+
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: rgba(3, 9, 6, 0.66);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: gd-fade 0.18s ease-out;
+}
+
+@media (min-width: 641px) {
+  .gd-overlay { align-items: center; padding: 24px; }
+}
+
+.gd-panel {
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px 22px 0 0;
+  border: 1px solid var(--gd-line);
+  border-bottom: none;
+  background:
+    radial-gradient(120% 90% at 50% 0%, #16301F 0%, var(--gd-ground) 62%),
+    var(--gd-ground);
+  color: var(--gd-ink);
+  font-family: var(--font-dmsans), 'DM Sans', system-ui, sans-serif;
+  box-shadow: 0 -30px 70px -30px rgba(0, 0, 0, 0.95);
+  animation: gd-rise 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@media (min-width: 641px) {
+  .gd-panel {
+    max-width: 480px;
+    max-height: min(86dvh, 720px);
+    border-radius: 22px;
+    border-bottom: 1px solid var(--gd-line);
+    box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.95);
+    animation: gd-pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+.gd-panel:focus { outline: none; }
+
+@keyframes gd-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gd-rise { from { transform: translateY(18px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@keyframes gd-pop { from { transform: scale(0.97); opacity: 0.4; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-overlay, .gd-panel { animation: none; }
+}
+
+/* ── head ─────────────────────────────────────────────────────────────────── */
+
+.gd-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--gd-line);
+}
+
+/* The sheet gets a grab handle above its header — the affordance that says "this came from the
+   bottom and goes back there". */
+@media (max-width: 640px) {
+  .gd-panel::before {
+    content: '';
+    flex: none;
+    width: 38px;
+    height: 4px;
+    margin: 9px auto 0;
+    border-radius: 999px;
+    background: rgba(246, 244, 237, 0.22);
+  }
+}
+
+.gd-titles { flex: 1 1 auto; min-width: 0; text-align: center; }
+
+.gd-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.gd-sub {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--gd-hint);
+}
+
+.gd-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: rgba(246, 244, 237, 0.05);
+  color: var(--gd-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.gd-icon:hover { color: var(--gd-ink); background: rgba(246, 244, 237, 0.11); }
+.gd-icon:focus-visible { outline: 2px solid var(--gd-emerald); outline-offset: 2px; }
+.gd-icon svg { width: 19px; height: 19px; }
+
+/* Keeps the title optically centred on a step with no back arrow, without a second layout. */
+.gd-icon-ghost { background: none; pointer-events: none; }
+
+/* ── body ─────────────────────────────────────────────────────────────────── */
+
+.gd-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px 15px calc(18px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 641px) { .gd-body { padding: 16px 18px 20px; } }
+
+/* ── a big choice ─────────────────────────────────────────────────────────── */
+
+.gd-choice {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 15px;
+  border-radius: 16px;
+  border: 1px solid var(--gd-line);
+  background: rgba(246, 244, 237, 0.04);
+  color: var(--gd-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+}
+
+.gd-choice:hover:not(:disabled) { border-color: var(--gd-line-2); background: rgba(246, 244, 237, 0.08); transform: translateY(-1px); }
+.gd-choice:focus-visible { outline: 2px solid var(--gd-emerald); outline-offset: 2px; }
+.gd-choice:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .gd-choice:hover:not(:disabled) { transform: none; } }
+
+/* The first thing on a step is usually the thing to press. It is stated, not implied by order. */
+.gd-choice-primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #2E6B50, #1C3F2A);
+  box-shadow: 0 16px 34px -20px rgba(46, 107, 80, 0.95);
+}
+
+.gd-choice-primary:hover:not(:disabled) { border-color: transparent; background: linear-gradient(135deg, #35795b, #21492f); }
+
+.gd-choice-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: rgba(4, 12, 8, 0.42);
+  box-shadow: inset 0 0 0 1px var(--gd-line);
+  color: var(--gd-emerald);
+}
+
+.gd-choice-primary .gd-choice-ic { background: rgba(4, 12, 8, 0.3); color: var(--gd-gold); }
+.gd-choice-ic svg { width: 22px; height: 22px; }
+.gd-choice-ic img { display: block; width: 24px; height: 24px; object-fit: contain; }
+
+.gd-choice-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gd-choice-t { font-size: 15px; font-weight: 700; }
+.gd-choice-n { font-size: 11.5px; line-height: 1.5; color: var(--gd-hint); }
+.gd-choice-primary .gd-choice-n { color: rgba(246, 244, 237, 0.62); }
+.gd-choice-go { flex: none; width: 18px; height: 18px; color: var(--gd-hint); }
+
+/* ── the rest of a step's furniture ───────────────────────────────────────── */
+
+.gd-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 1px 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gd-hint);
+}
+
+.gd-or::before, .gd-or::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--gd-line); }
+
+.gd-row { display: flex; align-items: center; gap: 8px; }
+
+.gd-at { flex: none; font-size: 15px; font-weight: 800; color: var(--gd-hint); }
+
+.gd-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 46px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--gd-line);
+  background: rgba(4, 12, 8, 0.45);
+  color: var(--gd-ink);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.gd-input::placeholder { color: rgba(246, 244, 237, 0.32); }
+.gd-input:focus { outline: 2px solid var(--gd-emerald); outline-offset: 1px; border-color: transparent; }
+
+.gd-btn {
+  flex: none;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 13px;
+  border: 1px solid var(--gd-line-2);
+  background: rgba(246, 244, 237, 0.06);
+  color: var(--gd-ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gd-btn:hover:not(:disabled) { background: rgba(246, 244, 237, 0.12); }
+.gd-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.gd-btn:focus-visible { outline: 2px solid var(--gd-emerald); outline-offset: 2px; }
+
+.gd-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--gd-hint);
+}
+
+.gd-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(224, 112, 90, 0.42);
+  background: rgba(224, 112, 90, 0.12);
+  color: #F0B3A4;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* ── working ──────────────────────────────────────────────────────────────── */
+
+.gd-working {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  padding: 26px 10px 20px;
+  text-align: center;
+}
+
+.gd-spin {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(116, 186, 149, 0.2);
+  border-top-color: var(--gd-emerald);
+  animation: gd-spin 0.9s linear infinite;
+}
+
+@keyframes gd-spin { to { transform: rotate(360deg); } }
+
+/* Not `animation: none` — a spinner that stops looks broken. Slower and non-rotating instead. */
+@media (prefers-reduced-motion: reduce) {
+  .gd-spin { animation: gd-pulse 1.6s ease-in-out infinite; }
+  @keyframes gd-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+}
+
+.gd-working-t { margin: 0; font-size: 14.5px; font-weight: 700; }
+.gd-working-n { margin: 0; max-width: 40ch; font-size: 11.5px; line-height: 1.6; color: var(--gd-hint); }
