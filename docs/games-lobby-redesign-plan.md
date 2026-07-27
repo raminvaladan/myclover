@@ -20,9 +20,10 @@ stake table → quick-or-friend → link-or-username → **clock** — and a **w
 the invitation**: the URL in a field, a full-width Copy button, share targets, and the two lines saying
 what happens next and that nobody else can take it.
 
-**⏭️ NOTHING IS NEXT — this tracker is closed.** What remains is **Ramin's own E2E** on the deployed
-site ([[final-testing-policy]]). If new work arrives for this area, read the ✅ Shipped block of each
-phase before touching it: between them they hold every trap this initiative has already paid for.
+**⏭️ NOTHING IS NEXT — this tracker is closed, and 🏁 Ramin's own E2E on the deployed site PASSED**
+(2026-07-27, all six phases: *"کار کرد، اوکیه همه چی"*). If new work arrives for this area, read the
+✅ Shipped block of each phase before touching it: between them they hold every trap this initiative
+has already paid for.
 
 **Follow-ups that were deliberately NOT built** are listed at the bottom of this document — join by
 short code, match play + the doubling cube, play vs AI, a rematch button in the result card. Each is
