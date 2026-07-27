@@ -1645,6 +1645,10 @@
       "linkNote": "Solo chi ha questo link può accettare la sfida. Non compare nella lobby pubblica e premere «Trova una partita» non la darà a uno sconosciuto.",
       "copy": "Copia link",
       "copied": "Copiato",
+      "copyManual": "Il tuo browser non ci ha lasciato copiarlo. Il link è selezionato qui sopra: copialo tu.",
+      "linkNext": "Nel momento in cui lo apre, questa schermata diventa il tavoliere.",
+      "shareText": "Vieni a giocare a backgammon con me su MY CLOVER",
+      "shareVia": "Condividi via {app}",
       "takeable": "Puoi iniziarne una subito",
       "challengedYou": "ti ha sfidato"
     },

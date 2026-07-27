@@ -11,18 +11,19 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-27, end of Phase 4
+## ▶ START HERE — handoff as of 2026-07-27, end of Phase 5
 
-**Phases 1–4 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, `2b8ce2d`). The lobby
-today: a page that uses its width, **two entry buttons** for the one decision that has consequences
-outside the game, and a **guided dialog** holding every step after it — stake table → quick-or-friend →
-link-or-username → **clock** → a waiting step that hands over to the match.
+**Phases 1–5 are built, pushed and DEPLOYED.** The lobby today: a page that uses its width, **two entry
+buttons** for the one decision that has consequences outside the game, a **guided dialog** holding every
+step after it — stake table → quick-or-friend → link-or-username → **clock** — and a **waiting screen
+whose subject is the invitation**: the URL in a field, a full-width Copy button, share targets, and the
+two lines saying what happens next and that nobody else can take it.
 
-**⏭️ NEXT IS PHASE 5 — the share link.** It is the phase that answers Ramin's original complaint
-(*"من الان کلی گشتم تا پیداش کردم"*), and Phase 2 could not, for the architectural reason in its
-section: once a challenge exists the parent swaps the whole lobby for its own waiting view, so the
-dialog never owns that screen. Phase 5's subject is the **waiting screen**, not the dialog. It is a
-**web-only** phase — Phase 4 was the one that touched .NET.
+**⏭️ NEXT IS PHASE 6 — the states nobody demos, plus the sweep.** Web-only. Its own section below lists
+the states, the a11y items and the nits deliberately carried here rather than forgotten. Two things
+already learned that belong to it: `document.hasFocus()` is **false** in the headless pane, so any
+focus-event claim has to be proven another way (Phase 5's section shows how), and the tour anchors have
+bitten once already.
 
 **Decisions already taken by Ramin, do not re-open:**
 - 🚫 **Match length is OUT.** Why: the "🚫 Match length is not a phase here" section below.
@@ -43,8 +44,8 @@ English-inline is not acceptable here.
 | 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **deployed** `575698d` |
 | 3 | The staked flow: the stake table with the TRX mark | ✅ **deployed** `8134f3a` |
 | 4 | **Speed** presets — server-validated, per match | ✅ **deployed** `2b8ce2d` |
-| 5 | The share link, made impossible to miss (lobby + table) | ⏭️ **NEXT** |
-| 6 | Edge states, accessibility sweep, tour anchors, polish | ⏳ |
+| 5 | The share link, made impossible to miss (lobby + table) | ✅ **deployed** — hash in the handoff commit |
+| 6 | Edge states, accessibility sweep, tour anchors, polish | ⏭️ **NEXT** |
 | — | **Match play (first to N points)** — its own initiative, not a phase here | 🚫 out of scope, see below |
 
 ### What exists now, in files
@@ -57,7 +58,8 @@ English-inline is not acceptable here.
 | The step state | one `step` in `Lobby`: `null \| 'stake' \| 'how' \| 'friend' \| 'speed' \| 'quick' \| 'invite'` |
 | The speed allow-list | `Clover.Core/Games/MatchSettings.cs` — `SpeedsFrom` / `WithSpeed` |
 | Its projection to the browser | `Clover.Api/Services/GamesService.cs` — the `speeds` CTE → `speed_presets` |
-| Copy | `games.lobby.*` in `webapp/messages/*.json`, 22 locales |
+| The waiting screen | `ShareInvite()` + `WaitingRoom()` inside `.bgx-overlay` — a centred column over the board |
+| Copy | `games.lobby.*` + `games.waiting.*` in `webapp/messages/*.json`, 22 locales |
 
 ### Live state, read 2026-07-27 (do not trust this table — re-query it)
 
@@ -502,7 +504,7 @@ Ramin: *"من الان کلی گشتم تا پیداش کردم"* — he had to 
 complaint**; Phase 2 could not, for the architectural reason recorded in its section (once a challenge
 exists the parent swaps the whole lobby for its own waiting view, so the dialog never owns that screen).
 
-**Where it lives today:** `ShareLink()` in `PlayBackgammonClient.tsx` (~line 874) — a single
+**Where it lived before this phase:** `ShareLink()` in `PlayBackgammonClient.tsx` — a single
 `bgx-textbtn accent` in the table's dock, rendered only when `snapshot.visibility === 'link'`. The URL is
 built in the browser (`${window.location.origin}/play/backgammon?c=${matchId}`) deliberately, because the
 origin worth sharing is the one the player is looking at.
@@ -516,10 +518,71 @@ origin worth sharing is the one the player is looking at.
 - keep the `?c=` arrival working: someone opening a shared link must land in the match, never in the
   wizard
 
+### ✅ Shipped 2026-07-27
+
+The link stopped being a footnote. `ShareLink` — a `bgx-textbtn` in the dock, between an auto-roll
+switch and "cancel" — is now **`ShareInvite`, a card in the middle of the board**: the URL in a real
+field, a full-width Copy button that turns gold on success, Telegram / WhatsApp / X, and two lines
+saying what happens next and that nobody else can take it. Measured: **the element at the visual centre
+of the board is the share card**, at 1920 and at 375. *That is the whole phase — the answer to "کلی
+گشتم تا پیداش کردم" is not a better button, it is a button that is where you are already looking.*
+
+🩸 **The clipboard's refusal was a silent failure, and now it is the fallback.** The old `catch` was
+empty — an insecure origin (no `navigator.clipboard` at all), Safari outside a gesture it recognises,
+or a denied permission all produced a button that did nothing. It now **selects the whole URL and says
+so**, which is what the player was about to do anyway.
+
+🎯 **One centred column, not two centred cards.** `.bgx-waiting` and the new `.bgx-share` would both
+have claimed `top: 50%`. They now live in a `.bgx-overlay` flex column — invitation first, because it
+is the only thing on this screen the player can act on. The column is `pointer-events: none` with
+`auto` on its children: a public challenge with nobody else waiting renders an *empty* column, and
+without that it would be an invisible box eating clicks over the middle of the board.
+
+Two message keys that had been **defined and never rendered** are now used: `waiting.linkNote` (nobody
+else can take it) and `waiting.directNote` (a named challenge gets the promise, not a URL — it is
+already at the top of that person's lobby). The banner stopped repeating `waiting.link`, which the card
+now says: the same sentence twice on one screen is not emphasis.
+
+`useSyncExternalStore` reads the origin, rather than `typeof window === 'undefined'` during a render.
+This subtree is client-only today, so the mismatch is theoretical — but it is the difference between a
+component that is correct and one that happens not to be rendered on the server yet.
+
+**Verified by driving the real code, not a copy of it.** The harness **extracts `copy()` from the source
+file** and evaluates it, so a change to the component's clipboard handling that this stops agreeing with
+is a real failure rather than harness drift:
+
+| clipboard | wrote | button | manual line | selection |
+|---|---|---|---|---|
+| works | the exact 75-char URL | **Copied** (gold) | hidden | — |
+| permission denied | nothing | Copy link | **shown** | **0–75, the whole URL** |
+| absent (insecure origin) | nothing | Copy link | **shown** | **0–75** |
+| **control: works again** | the URL | **Copied** (gold) | hidden | — |
+
+That last row is the point: without it, "manual" would be indistinguishable from *whatever this harness
+always does*. Layout at 1920 and 375: card centred on the board, share above the waiting list, Copy
+button exactly the field's width, all three share targets **44 px**, no horizontal overflow, nothing
+wider than the card that holds it. And the control for the pointer-events claim — with the panel
+present `elementFromPoint` at the board's centre returns `bgx-share`; with an empty column it returns
+the board.
+
+🩸 **Two harness bugs that reported the product as broken, both recorded because the next phase will hit
+them.** (1) The first run measured a 66 px-tall input and a field wider than its card — the harness was
+missing the app's global `* { box-sizing: border-box }`. (2) The board box measured **0 tall**, because
+`.bgx-app` is a three-row grid (`auto / minmax(0,1fr) / auto`) and a harness with only a `<main>` puts
+it in the auto row, so the overlay's `max-height: 88%` resolved against nothing. *A harness that omits
+the shell is not measuring the component, it is measuring the harness.*
+
+⚠️ **What this environment cannot exercise:** `document.hasFocus()` is **false** in the headless pane, so
+focus events never fire and the field's select-on-focus could not be driven — a plain control input
+behaved identically, which is what identified it as the environment rather than the code. What *is*
+proven: the handler exists in the source, and `select()` — the exact call it makes — selects all 75
+characters, as does the refusal path running the lifted component code.
+
 ## Phase 6 — The states nobody demos, plus the sweep
 
 - every state drawn on purpose: loading, nobody waiting, you already have a challenge, staking closed,
-  API unreachable, clipboard refused, challenge expired while the dialog was open
+  API unreachable, challenge expired while the dialog was open. (**Clipboard refused is done** —
+  Phase 5 turned it from a silent no-op into the manual-copy fallback.)
 - a11y sweep of the whole flow (tab order, labels, contrast against the dark surface — the header
   already taught us what black-on-black costs)
 - `data-tour` / `data-mtour` anchors re-checked: the first-run tour points into this area and a fixed

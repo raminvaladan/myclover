@@ -1645,6 +1645,10 @@
       "linkNote": "Doar cine are acest link poate accepta provocarea. Nu apare în lista publică, iar «Găsește o partidă» nu o va da unui necunoscut.",
       "copy": "Copiază linkul",
       "copied": "Copiat",
+      "copyManual": "Browserul nu ne-a lăsat să copiem. Linkul este selectat mai sus — copiază-l tu.",
+      "linkNext": "În clipa în care îl deschid, ecranul acesta devine tabla.",
+      "shareText": "Hai să jucăm table pe MY CLOVER",
+      "shareVia": "Distribuie prin {app}",
       "takeable": "Poți începe una dintre acestea acum",
       "challengedYou": "te-a provocat"
     },

@@ -34,7 +34,7 @@
  * tidiness — see the note above the board's props.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -91,6 +91,14 @@ const OPENING = 'pts=1:-2,6:5,8:3,12:-5,13:5,17:-3,19:-5,24:2|barA=0|barB=0|offA
  */
 const NO_MOVES: MatchMove[] = []
 const EMPTY_TARGETS: number[] = []
+
+/**
+ * A `useSyncExternalStore` subscription to something that cannot change: the page's own origin.
+ *
+ * Module-level so the reference is stable — an inline `() => () => {}` would re-subscribe on every
+ * render, which is the one way to make a store this static expensive. Lobby redesign Phase 5.
+ */
+const NEVER_CHANGES = () => () => {}
 
 /**
  * Translated names for the speed presets this platform ships. Lobby redesign Phase 4.
@@ -663,7 +671,17 @@ export default function PlayBackgammonClient() {
               {t('table.roll')}
             </button>
           )}
-          {waiting && <WaitingRoom onJoin={joinChallenge} busy={busy} />}
+          {/* ── the waiting screen ──
+              One centred column rather than two cards each claiming the middle of the board: the
+              invitation first, because it is the only thing here the player can act on, and the list
+              of other takeable challenges under it. The wrapper takes no clicks of its own so the
+              board behind it is never blocked by an empty box. */}
+          {waiting && (
+            <div className="bgx-overlay">
+              <ShareInvite snapshot={snapshot} />
+              <WaitingRoom onJoin={joinChallenge} busy={busy} />
+            </div>
+          )}
 
           {myTurn && snapshot.played.length > 0 && (
             <button className="bgx-float bgx-undo" onClick={() => connection.current?.undo()}>
@@ -691,7 +709,7 @@ export default function PlayBackgammonClient() {
             <i />
           </button>
 
-          {waiting && <ShareLink snapshot={snapshot} />}
+          {/* The copy-link button used to live here, and being here was the bug — see `ShareInvite`. */}
           {(waiting || ended) && (
             <button className="bgx-textbtn" onClick={leave}>
               {waiting ? t('table.cancel') : t('table.leave')}
@@ -888,36 +906,115 @@ function WaitingRoom({ onJoin, busy }: { onJoin: (matchId: string) => void; busy
 }
 
 /**
- * A still-open challenge that was minted as a LINK needs the link, not a spinner. Compact, because it
- * lives in the dock beside everything else rather than in a panel of its own.
+ * The invitation, on the screen it actually belongs to. Lobby redesign Phase 5.
+ *
+ * 🩸 **Ramin's complaint was that he had to hunt for it** — the link used to be a small text button in
+ * the dock, between an auto-roll switch and "cancel", while a board nobody could play on filled the
+ * screen above it. The guided dialog could not fix that: the moment a challenge exists the parent swaps
+ * the whole lobby for this table view, so the dialog never owns this screen. The link's home is here,
+ * over a board that is decoration until somebody arrives.
  */
-function ShareLink({ snapshot }: { snapshot: MatchSnapshot }) {
+function ShareInvite({ snapshot }: { snapshot: MatchSnapshot }) {
   const t = useTranslations('games')
-  const [copied, setCopied] = useState(false)
+  /** `manual` is the clipboard having refused — see `copy`. */
+  const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle')
+  const field = useRef<HTMLInputElement>(null)
 
+  /**
+   * The origin, read the one way React sanctions reading a browser-only value.
+   *
+   * It is built in the browser rather than sent by the API on purpose: the origin worth sharing is the
+   * one the player is looking at, and an API guessing it would be wrong behind any proxy or alternate
+   * domain. But `typeof window === 'undefined' ? '' : window.location.origin` **during a render** is a
+   * hydration mismatch waiting for the day this subtree gets server-rendered — the server would emit an
+   * empty field and the client a full one. `useSyncExternalStore` makes that a controlled re-render
+   * instead of a mismatch: the server snapshot is empty, the client snapshot is real, and the store
+   * never changes during a session, so the subscribe is a no-op.
+   */
+  const origin = useSyncExternalStore(NEVER_CHANGES, () => window.location.origin, () => '')
+  const url = origin ? `${origin}/play/backgammon?c=${snapshot.matchId}` : ''
+
+  // A challenge with a name on it needs no link: it is already at the top of that person's lobby, and
+  // nobody else could take it even holding the id. It gets the promise, not the URL.
+  if (snapshot.visibility === 'direct') {
+    return (
+      <div className="bgx-share">
+        <p className="bgx-share-note">{t('waiting.directNote')}</p>
+      </div>
+    )
+  }
+  // Quick match posts a public challenge — there is nothing to send, the queue is the invitation.
   if (snapshot.visibility !== 'link') return null
 
-  // Built in the browser rather than sent by the API: the origin a player should share is the one they
-  // are looking at, and an API that guessed it would be wrong behind any proxy or alternate domain.
-  const url = typeof window === 'undefined'
-    ? ''
-    : `${window.location.origin}/play/backgammon?c=${snapshot.matchId}`
-
+  /**
+   * 🩸 **The clipboard can refuse, and it used to fail silently.**
+   *
+   * An insecure origin has no `navigator.clipboard` at all, Safari grants it only inside a gesture it
+   * recognises, and a player can deny the permission outright. The old `catch` was empty, so the button
+   * looked broken — the one outcome worse than not offering it. Now the refusal selects the URL instead
+   * and says so, which is the thing the player was going to do anyway.
+   */
   const copy = async () => {
     try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard here')
       await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setState('copied')
+      setTimeout(() => setState('idle'), 2200)
     } catch {
-      // Clipboard permission refused, or an insecure origin. Silently doing nothing is fine here —
-      // the challenge is still live and the lobby shows it.
+      setState('manual')
+      field.current?.select()
     }
   }
 
+  const share = t('waiting.shareText')
+  const targets = [
+    { id: 'Telegram', icon: '/icons/telegram.png', href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(share)}` },
+    { id: 'WhatsApp', icon: '/icons/whatsapp.png', href: `https://wa.me/?text=${encodeURIComponent(`${share} ${url}`)}` },
+    { id: 'X', icon: '/icons/x-twitter.png', href: `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(share)}` },
+  ]
+
   return (
-    <button className="bgx-textbtn accent" onClick={copy}>
-      {copied ? t('waiting.copied') : t('waiting.copy')}
-    </button>
+    <div className="bgx-share">
+      <p className="bgx-share-head">{t('waiting.link')}</p>
+
+      {/* A real field, not a paragraph: it is selectable, it does not wrap mid-uuid, and it is what the
+          player falls back to when the clipboard says no. Read-only — the URL is not editable, but it
+          must stay focusable, which `disabled` would take away. */}
+      <input
+        ref={field}
+        className="bgx-share-url"
+        value={url}
+        readOnly
+        aria-label={t('waiting.link')}
+        onFocus={(e) => e.currentTarget.select()}
+      />
+
+      <button type="button" className={`bgx-share-copy ${state === 'copied' ? 'done' : ''}`} onClick={copy}>
+        {state === 'copied' ? t('waiting.copied') : t('waiting.copy')}
+      </button>
+
+      {state === 'manual' && <p className="bgx-share-manual">{t('waiting.copyManual')}</p>}
+
+      <div className="bgx-share-apps">
+        {targets.map((s) => (
+          <a
+            key={s.id}
+            className="bgx-share-app"
+            href={s.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('waiting.shareVia', { app: s.id })}
+            title={t('waiting.shareVia', { app: s.id })}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.icon} alt="" width={22} height={22} />
+          </a>
+        ))}
+      </div>
+
+      <p className="bgx-share-note">{t('waiting.linkNext')}</p>
+      <p className="bgx-share-note">{t('waiting.linkNote')}</p>
+    </div>
   )
 }
 
@@ -946,7 +1043,10 @@ function Banner({
       const who = snapshot.invited?.displayName || snapshot.invited?.username || ''
       return show(t('waiting.direct', { name: who }))
     }
-    return show(snapshot.visibility === 'link' ? t('waiting.link') : t('banner.waitingChallenge'))
+    // A link challenge says everything it has to say in the share card over the board (Phase 5).
+    // A pill repeating its heading would be the same sentence twice on one screen.
+    if (snapshot.visibility === 'link') return null
+    return show(t('banner.waitingChallenge'))
   }
   if (snapshot.status === 'matched') return show(t('banner.dealing'))
 

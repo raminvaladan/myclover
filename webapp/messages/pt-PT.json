@@ -1645,6 +1645,10 @@
       "linkNote": "Só quem tiver esta ligação pode aceitar o desafio. Não aparece no salão público, e carregar em «Encontrar partida» não o entrega a um desconhecido.",
       "copy": "Copiar ligação",
       "copied": "Copiado",
+      "copyManual": "O seu navegador não permitiu copiar. O link está selecionado acima — copie-o você mesmo.",
+      "linkNext": "Assim que o abrirem, este ecrã passa a ser o tabuleiro.",
+      "shareText": "Anda jogar gamão comigo no MY CLOVER",
+      "shareVia": "Partilhar via {app}",
       "takeable": "Pode começar uma destas agora",
       "challengedYou": "desafiou-o"
     },

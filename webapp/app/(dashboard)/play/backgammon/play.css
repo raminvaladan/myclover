@@ -283,19 +283,41 @@ body.bgx-playing .db-main {
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
-/* ── who else is waiting, shown while YOU are waiting ─────────────────────────
-   Over the board, because while a challenge is open the board is decoration and this is the only
-   thing on screen anyone can act on. */
+/* ── the waiting screen ───────────────────────────────────────────────────────
+   Over the board, because while a challenge is open the board is decoration and everything here is
+   the only thing on screen anyone can act on.
 
-.bgx-waiting {
+   ONE centred column holds both cards. They used to be two independently-centred absolutes, which was
+   fine only while one of them existed at a time; Phase 5 put the invitation above the list, and two
+   things claiming `top: 50%` would have stacked on top of each other. */
+
+.bgx-overlay {
   position: absolute;
   z-index: 5;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(94%, 420px);
-  max-height: 78%;
+  max-height: 88%;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* The column is layout, not a surface. Without this an empty one — a public challenge with nobody
+     else waiting — would be an invisible box swallowing clicks over the middle of the board. */
+  pointer-events: none;
+  animation: bgx-pop-plain 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.bgx-overlay > * { pointer-events: auto; }
+
+@keyframes bgx-pop-plain {
+  from { opacity: 0; transform: translate(-50%, -46%); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+.bgx-waiting {
+  flex: none;
   padding: 16px 18px;
   border-radius: 20px;
   background: rgba(6, 17, 13, 0.94);
@@ -303,12 +325,107 @@ body.bgx-playing .db-main {
   backdrop-filter: blur(12px);
   border: 1px solid var(--t-line-2);
   box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.95);
-  animation: bgx-pop-plain 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
-@keyframes bgx-pop-plain {
-  from { opacity: 0; transform: translate(-50%, -46%); }
-  to { opacity: 1; transform: translate(-50%, -50%); }
+/* ── the invitation ───────────────────────────────────────────────────────────
+   The link is the subject of this screen, not a footnote under it. It sits first in the column and it
+   is the widest thing on the board, because the one job of a waiting player is to send it. */
+
+.bgx-share {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: rgba(6, 17, 13, 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--t-line-2);
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.95);
+}
+
+.bgx-share-head {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--t-emerald);
+}
+
+/* A real input: selectable, focusable, and it does not wrap in the middle of a uuid. `direction: ltr`
+   because a URL is a URL in every locale — on an RTL page an unpinned one renders with its parts in
+   an order nobody can read back. */
+.bgx-share-url {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--t-line-2);
+  background: rgba(3, 10, 7, 0.7);
+  color: var(--t-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  direction: ltr;
+  text-overflow: ellipsis;
+}
+
+.bgx-share-url:focus { outline: 2px solid var(--t-emerald); outline-offset: 1px; border-color: transparent; }
+
+.bgx-share-copy {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #2E6B50, #1C3F2A);
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 16px 34px -18px rgba(46, 107, 80, 0.95);
+  transition: transform 0.14s ease, background 0.18s ease;
+}
+
+.bgx-share-copy:hover { transform: translateY(-1px); }
+.bgx-share-copy:focus-visible { outline: 2px solid var(--t-emerald); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bgx-share-copy:hover { transform: none; } }
+
+/* Confirmation is a state of the button itself — a toast for "copied" is a notification about a thing
+   the player is already looking at. */
+.bgx-share-copy.done { background: linear-gradient(135deg, #E8C578, #C79226); color: #1A1814; }
+
+.bgx-share-manual {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #E8C578;
+}
+
+.bgx-share-apps { display: flex; gap: 8px; }
+
+.bgx-share-app {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--t-line);
+  background: rgba(246, 244, 237, 0.05);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.bgx-share-app:hover { border-color: var(--t-line-2); background: rgba(246, 244, 237, 0.11); }
+.bgx-share-app:focus-visible { outline: 2px solid var(--t-emerald); outline-offset: 2px; }
+.bgx-share-app img { display: block; width: 22px; height: 22px; object-fit: contain; }
+
+.bgx-share-note {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--t-hint);
 }
 
 .bgx-waiting-head {
@@ -1084,6 +1201,7 @@ body.bgx-playing .db-main {
 @media (prefers-reduced-motion: reduce) {
   .bgx-banner,
   .bgx-float,
+  .bgx-overlay,
   .tc-scrim,
   .tc-sheet,
   .tc-result { animation: none; }

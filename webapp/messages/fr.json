@@ -1645,6 +1645,10 @@
       "linkNote": "Seule une personne disposant de ce lien peut relever ce défi. Il n'apparaît pas dans le salon public, et « Trouver une partie » ne le donnera pas à un inconnu.",
       "copy": "Copier le lien",
       "copied": "Copié",
+      "copyManual": "Votre navigateur n'a pas autorisé la copie. Le lien est sélectionné ci-dessus : copiez-le vous-même.",
+      "linkNext": "Dès qu'il l'ouvre, cet écran devient le plateau.",
+      "shareText": "Viens jouer au backgammon avec moi sur MY CLOVER",
+      "shareVia": "Partager via {app}",
       "takeable": "Vous pouvez en démarrer une tout de suite",
       "challengedYou": "vous a défié"
     },

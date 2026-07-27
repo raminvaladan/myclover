@@ -1645,6 +1645,10 @@
       "linkNote": "Nur wer diesen Link hat, kann diese Herausforderung annehmen. Sie taucht nicht in der öffentlichen Lobby auf, und „Spiel finden“ gibt sie keinem Fremden.",
       "copy": "Link kopieren",
       "copied": "Kopiert",
+      "copyManual": "Dein Browser hat das Kopieren nicht erlaubt. Der Link ist oben markiert — kopiere ihn selbst.",
+      "linkNext": "Sobald sie ihn öffnen, wird aus diesem Bildschirm das Brett.",
+      "shareText": "Spiel eine Partie Backgammon mit mir auf MY CLOVER",
+      "shareVia": "Teilen über {app}",
       "takeable": "Eines davon kannst du sofort starten",
       "challengedYou": "hat dich herausgefordert"
     },

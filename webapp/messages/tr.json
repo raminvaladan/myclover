@@ -1645,6 +1645,10 @@
       "linkNote": "Bu meydan okumayı yalnızca bağlantıya sahip olan kabul edebilir. Genel listede görünmez ve «Oyun bul» düğmesi onu bir yabancıya vermez.",
       "copy": "Bağlantıyı kopyala",
       "copied": "Kopyalandı",
+      "copyManual": "Tarayıcın kopyalamaya izin vermedi. Bağlantı yukarıda seçili — kendin kopyala.",
+      "linkNext": "Açtıkları anda bu ekran tahtaya dönüşür.",
+      "shareText": "MY CLOVER'da benimle tavla oyna",
+      "shareVia": "{app} ile paylaş",
       "takeable": "Bunlardan birini hemen başlatabilirsin",
       "challengedYou": "seni davet etti"
     },

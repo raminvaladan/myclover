@@ -1645,6 +1645,10 @@
       "linkNote": "Only someone with this link can take this challenge. It will not appear in the public lobby, and pressing “find a game” will not hand it to a stranger.",
       "copy": "Copy link",
       "copied": "Copied",
+      "copyManual": "Your browser would not let us copy it. The link is selected above — copy it yourself.",
+      "linkNext": "The moment they open it, this screen becomes the board.",
+      "shareText": "Play me at backgammon on MY CLOVER",
+      "shareVia": "Share via {app}",
       "takeable": "You can start one of these right now",
       "challengedYou": "challenged you"
     },

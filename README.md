@@ -453,6 +453,13 @@ game's money is never mixed with the first's. What exists today:
   match thirty seconds before they open it. The lobby that lists all this is authenticated and names
   the challenger, because "play @someone" and "rematch" cannot mean anything otherwise; what it never
   shows is a user id, a balance, or somebody else's private challenge.
+  Once you have made one, **the invitation is the screen** — not a text button beside a settings
+  toggle. The waiting board carries the link in a real field, a full-width Copy button, Telegram,
+  WhatsApp and X, and two lines saying what happens next and that nobody else can take it. If the
+  clipboard refuses — an insecure origin, Safari outside a gesture it trusts, a denied permission — the
+  whole URL is selected for you and the page says so, instead of a button that appears to do nothing.
+  A challenge addressed to one person shows no link at all: it is already at the top of their lobby,
+  and nobody else could take it holding the id.
 - **your own record, and a match you can take apart.** A history screen with the tally that matters —
   played, won, win rate, and what staked play did to your balance, computed by the server rather than
   re‑derived in the browser — and a **match‑details screen** for any finished game: the move list
