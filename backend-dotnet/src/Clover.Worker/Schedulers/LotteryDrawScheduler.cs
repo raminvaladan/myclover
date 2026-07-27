@@ -108,9 +108,10 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
     ///
     /// <para>The value of a bound is not the saved requests — it is that <b>a loop which never stops
     /// never says it is stuck.</b> An unbounded retry looks exactly like a working one from the outside,
-    /// and that is precisely how this went unnoticed for five days. Past the bound the claim keeps its
-    /// <c>pending</c> status (so the admin retry button still works and nothing is written off), it is
-    /// simply no longer swept up automatically — and it raises an alert saying so.</para>
+    /// and that is precisely how this went unnoticed for five days.</para>
+    ///
+    /// <para>Past the bound the claim moves to <c>stalled</c>: not retried, not re-alerted, and visibly
+    /// not "pending" on the screens that show it. Only the admin retry brings it back.</para>
     /// </summary>
     private const int MaxAutoFeeRetries = 20;
 
@@ -127,20 +128,35 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
                     "select distinct lottery_id from fee_claims where status = 'pending' and attempts < @max",
                     new { max = MaxAutoFeeRetries }, cancellationToken: ct))).ToList();
 
-                // Say so, once, when a claim crosses the line — otherwise "we quietly stopped trying" is
-                // just a slower version of the same silence.
-                var giveUps = (await conn.QueryAsync<(Guid Id, Guid LotteryId, string FeeType, long Amount, string? LastError)>(new CommandDefinition(
-                    "select id, lottery_id, fee_type, amount, last_error from fee_claims where status = 'pending' and attempts >= @max",
+                // 🩸 ALERT ON THE TRANSITION, NEVER ON THE STATE.
+                //
+                // The first version of this selected every claim already past the cap and raised an alert
+                // for each, every tick. The condition is PERMANENT, so the alert came back within a minute
+                // of being resolved — three copies in three hours, twice cleared by hand. An alert that
+                // re-raises after a human resolves it makes the Resolve button a lie, and teaches people
+                // to ignore the list that has to work on the day something real fires.
+                //
+                // A permanent condition cannot be the trigger. The MOVE into it happens exactly once, so
+                // the UPDATE is the trigger: `returning` yields only the rows this call actually changed,
+                // and a second tick finds nothing left to change and says nothing.
+                var justStalled = (await conn.QueryAsync<(Guid Id, Guid LotteryId, string FeeType, long Amount, string? LastError)>(new CommandDefinition(
+                    """
+                    update fee_claims set status = 'stalled', updated_at = now()
+                     where status = 'pending' and attempts >= @max
+                    returning id, lottery_id, fee_type, amount, last_error
+                    """,
                     new { max = MaxAutoFeeRetries }, cancellationToken: ct))).ToList();
-                foreach (var g in giveUps)
+
+                foreach (var g in justStalled)
                 {
                     await alerts.RaiseAsync(new RaiseAlert
                     {
                         Level = "warn", Category = "payout", Title = $"{g.FeeType} needs a human",
-                        Detail = $"The {g.FeeType} for lottery {g.LotteryId} ({g.Amount / 1e6:0.######} native) has failed {MaxAutoFeeRetries}+ automatic retries and is no longer being retried on a timer. Last error: {g.LastError}. The claim is still pending — check the lottery wallet's on-chain balance, then use the admin retry once the cause is fixed.",
+                        Detail = $"The {g.FeeType} for lottery {g.LotteryId} ({g.Amount / 1e6:0.######} native) failed {MaxAutoFeeRetries} automatic retries and has been parked as STALLED — it will not be retried on a timer and this alert will not come back. Last error: {g.LastError}. Check the lottery wallet's on-chain balance; the admin retry on that lottery revives the claim once the cause is fixed.",
                         Data = new { claim_id = g.Id, lottery_id = g.LotteryId, fee_type = g.FeeType, amount_sun = g.Amount },
                         DedupKey = $"fee_claim_exhausted_{g.Id}", Source = "draw",
                     }, ct);
+                    logger.LogWarning("Fee claim {Id} ({Type}) parked as stalled after {N} attempts", g.Id, g.FeeType, MaxAutoFeeRetries);
                 }
             }
             foreach (var lid in feeLotteries)

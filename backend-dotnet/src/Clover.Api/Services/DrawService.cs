@@ -441,7 +441,14 @@ public sealed class DrawService(
     /// already_paid, never a second send). Success → the row is marked paid and the lottery wallet drains
     /// toward ~0; a still-missing wallet or a transient failure releases the row back to pending.
     /// </summary>
-    public async Task<object> RetryPendingFeePayoutsAsync(string lotteryId, CancellationToken ct = default)
+    /// <param name="reviveStalled">
+    /// True only when a HUMAN pressed retry. A claim parked as <c>stalled</c> is out of automatic
+    /// retries by design, so the scheduler passes false and never resurrects one — otherwise the cap
+    /// would undo itself on the next tick and the alert would start recurring again, which is the exact
+    /// bug parking was introduced to fix. An admin pressing the button is a decision, and it resets the
+    /// attempt counter so the claim gets a genuinely fresh run at the cap.
+    /// </param>
+    public async Task<object> RetryPendingFeePayoutsAsync(string lotteryId, CancellationToken ct = default, bool reviveStalled = false)
     {
         await using var conn = await db.OpenAsync(ct);
 
@@ -451,6 +458,15 @@ public sealed class DrawService(
         if (lot is null) throw new NotFoundException("Lottery not found");
         if (lot.Value.WalletId is null || string.IsNullOrEmpty(lot.Value.WalletAddr))
             throw new BadRequestException("Lottery wallet not configured");
+
+        var revived = 0;
+        if (reviveStalled)
+        {
+            revived = await conn.ExecuteAsync(new CommandDefinition(
+                "update fee_claims set status = 'pending', attempts = 0, updated_at = now() where lottery_id = @id::uuid and status = 'stalled'",
+                new { id = lotteryId }, cancellationToken: ct));
+            if (revived > 0) logger.LogInformation("Admin retry revived {N} stalled fee claim(s) for {Id}", revived, lotteryId);
+        }
 
         var pending = (await conn.QueryAsync<(Guid Id, string FeeType, Guid RecipientUserId, long Amount)>(new CommandDefinition(
             "select id, fee_type, recipient_user_id, amount from fee_claims where lottery_id = @id::uuid and status = 'pending' order by amount desc",

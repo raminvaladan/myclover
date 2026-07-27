@@ -46,13 +46,18 @@ public sealed class AdminDrawController(AdminAccessService access, DrawService d
     /// (winners who had no wallet on the lottery's chain at draw time) AND fee claims (a platform/creator
     /// fee whose on-chain transfer failed during the draw). Pays each once the recipient wallet exists /
     /// the wallet service recovers; atomic pending→claiming on both makes it double-pay-safe.
+    ///
+    /// <para>This is also the ONLY way a <c>stalled</c> fee claim comes back — one that exhausted its
+    /// automatic retries and was parked for a human. Reviving it here is safe precisely because it is a
+    /// person deciding, having presumably fixed whatever the claim kept failing on; the scheduler passes
+    /// <c>reviveStalled: false</c> so the cap can never quietly undo itself.</para>
     /// </summary>
     [HttpPost("{id}/retry-payouts")]
     public async Task<IActionResult> RetryPayouts(string id, CancellationToken ct)
     {
         await GateAsync(ct);
         var prizes = await draws.RetryPendingPayoutsAsync(id, CancellationToken.None);
-        var fees = await draws.RetryPendingFeePayoutsAsync(id, CancellationToken.None);
+        var fees = await draws.RetryPendingFeePayoutsAsync(id, CancellationToken.None, reviveStalled: true);
         return Ok(new { prizes, fees });
     }
 }
