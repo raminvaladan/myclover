@@ -27,8 +27,16 @@
 }
 
 /* The hub fills the content area rather than sitting in a card inside it — an ivory margin around a
-   dark panel reads as a mistake rather than as a design. Mirrors `body:has(.lb-app)`. */
+   dark panel reads as a mistake rather than as a design. Mirrors `body:has(.lb-app)`.
+   (The header's own dark-page correction is `body.db-dark` in `dashboard.css`, set by
+   `useDarkDashboard()` — a class rather than `:has()`, for the reason stated there.) */
 body:has(.hub) .db-main { background: #0A1811; }
+
+/* Below 900px the sidebar goes away and `.db-topbar` stays pinned top-right, over this page. Clear
+   it, or the title sits under the notification and chat buttons. */
+@media (max-width: 900px) {
+  .hub { padding-top: 68px; }
+}
 
 .hub-in {
   max-width: 1080px;

@@ -70,6 +70,7 @@ import {
   type PlayerStats,
 } from '@/lib/games/game-connection'
 import { NETWORK_FEE_SUN, stakeLadder, stakeTerms } from '@/lib/games/registry'
+import { useDarkDashboard } from '../../useDarkDashboard'
 import './play.css'
 
 const SLUG = 'backgammon'
@@ -1108,15 +1109,9 @@ function Lobby({
   /** USD per TRX, for the hint under the amount. Null while loading, or if the oracle is down. */
   const [usdRate, setUsdRate] = useState<number | null>(null)
 
-  /**
-   * The dashboard's header icons are dark PNGs drawn for an ivory page; on this one they are invisible.
-   * A body class rather than `:has()` — the same reason the table uses one — and removed on the way
-   * out so the rest of the app is untouched.
-   */
-  useEffect(() => {
-    document.body.classList.add('lb-dark')
-    return () => document.body.classList.remove('lb-dark')
-  }, [])
+  // The dashboard's header icons are dark PNGs drawn for an ivory page; on this one they would be
+  // invisible. Shared with the games hub — see `useDarkDashboard`.
+  useDarkDashboard()
 
   // The rate is a HINT. It is fetched once, it is allowed to fail, and no decision depends on it — the
   // stake is denominated in TRX and the server re-reads it in sun.

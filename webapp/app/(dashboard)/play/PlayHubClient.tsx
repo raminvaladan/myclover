@@ -22,6 +22,7 @@ import { useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import GameCard from '@/components/games/GameCard'
+import { useDarkDashboard } from '../useDarkDashboard'
 import {
   EMPTY_REGISTRY, canPlay, gameDescription, gameName, rakePercent, stakeRangeLabel,
   type GameSummary, type GamesRegistry,
@@ -46,6 +47,9 @@ export default function PlayHubClient() {
   const [registry, setRegistry] = useState<GamesRegistry>(EMPTY_REGISTRY)
   const [counts, setCounts] = useState<Record<string, LobbyCounts>>({})
   const [phase, setPhase] = useState<Load>('loading')
+
+  // This page paints its own deep forest, which leaves the dashboard header's dark icons invisible.
+  useDarkDashboard()
 
   useEffect(() => {
     let alive = true
