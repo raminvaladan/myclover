@@ -11,7 +11,10 @@
 .gd-overlay {
   --gd-ink: #F6F4ED;
   --gd-muted: rgba(246, 244, 237, 0.64);
-  --gd-hint: rgba(246, 244, 237, 0.42);
+  /* 0.42 → 0.50. At 0.42 this measured **3.79:1** on the dialog ground, under the 4.5:1 AA needs —
+     and this tier draws the note under every choice, the ≈USD beside a stake and the seconds beside a
+     speed. 0.50 measures 4.77:1. Same correction as --l-hint / --t-hint. Lobby redesign Phase 6. */
+  --gd-hint: rgba(246, 244, 237, 0.5);
   --gd-ground: #0C1C14;
   --gd-line: rgba(116, 186, 149, 0.18);
   --gd-line-2: rgba(116, 186, 149, 0.4);

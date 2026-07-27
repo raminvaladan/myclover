@@ -83,11 +83,20 @@ export default function GameDialog({ open, onClose, title, subtitle, onBack, ste
   }, [open])
 
   // ── focus placement: on open AND on every step ──
+  //
+  // The BODY first, then the panel. Searching the whole panel put focus on the back arrow on every
+  // step that has one, because the header comes first in the DOM — predictable, but it means arriving
+  // at a step already pointed at the way out. The body's first control is what the step is FOR.
+  //
+  // The panel itself is focusable (tabIndex -1), so a step with no controls at all still lands focus
+  // inside the trap and announces its title, instead of leaving it on whatever the overlay covered.
+  // 🩸 That fallback is load-bearing: focus outside the panel is exactly the hole the Tab handler
+  // cannot close, which is why this effect re-runs on every `stepKey`.
   useEffect(() => {
     if (!open) return
-    const first = panel.current?.querySelector<HTMLElement>(FOCUSABLE)
-    // The panel itself is focusable (tabIndex -1), so a step with no controls still lands focus inside
-    // the trap and announces its title, instead of leaving it on whatever the overlay covered.
+    const body = panel.current?.querySelector<HTMLElement>('.gd-body')
+    const first = body?.querySelector<HTMLElement>(FOCUSABLE)
+      ?? panel.current?.querySelector<HTMLElement>(FOCUSABLE)
     ;(first ?? panel.current)?.focus()
   }, [open, stepKey])
 
@@ -113,7 +122,10 @@ export default function GameDialog({ open, onClose, title, subtitle, onBack, ste
     const lastEl = items[items.length - 1]
     if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus() }
     else if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus() }
-  }, [onClose])
+    // No dependencies: this reads only the DOM and its own event. `onClose` was listed and never used,
+    // and because the caller passes an inline arrow that meant re-creating the handler on every render
+    // of the page behind the dialog.
+  }, [])
 
   if (!mounted || !open) return null
 

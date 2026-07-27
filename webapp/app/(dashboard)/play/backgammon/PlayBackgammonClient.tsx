@@ -126,6 +126,10 @@ export default function PlayBackgammonClient() {
   const [rotated, setRotated] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [game, setGame] = useState<GameRegistryEntry | null>(null)
+  /** Which of the registry's three answers we have — see the fetch below. Phase 6. */
+  const [gameState, setGameState] = useState<'loading' | 'ready' | 'unreachable'>('loading')
+  /** Bumped by the lobby's Retry. A counter rather than a boolean, so a second press re-runs. */
+  const [registryAttempt, setRegistryAttempt] = useState(0)
   const [sheet, setSheet] = useState<'menu' | 'info' | null>(null)
   const [resultSeen, setResultSeen] = useState<string | null>(null)
   /** An open challenge of this player's own, held but NOT resumed — the lobby shows it. */
@@ -190,15 +194,22 @@ export default function PlayBackgammonClient() {
     return () => { cancelled = true }
   }, [])
 
-  // The registry, for the stake options. A failure here is not fatal: `game` stays null, the lobby
-  // offers free play only, and the server would have refused a stake anyway.
+  /**
+   * The registry, for the stake options — and, since Phase 6, WHICH of its three answers we have.
+   *
+   * 🩸 `game === null` used to mean three different things at once: still loading, this game takes no
+   * stakes, and the API could not be reached. All three rendered identically as "free play only", so a
+   * player whose connection had dropped was quietly told the platform does not do stakes. A failure
+   * here is still not fatal — free play works and the server is the authority on stakes either way —
+   * but the lobby now says which of the three it is.
+   */
   useEffect(() => {
     let cancelled = false
     matchApi.game(SLUG)
-      .then((found) => { if (!cancelled) setGame(found) })
-      .catch(() => { /* free play still works */ })
+      .then((found) => { if (!cancelled) { setGame(found); setGameState('ready') } })
+      .catch(() => { if (!cancelled) setGameState('unreachable') })
     return () => { cancelled = true }
-  }, [])
+  }, [registryAttempt])
 
   /**
    * Resume whatever this player is already in — or take the challenge in `?c=`, which is what a shared
@@ -535,6 +546,10 @@ export default function PlayBackgammonClient() {
         busy={busy}
         error={error}
         game={game}
+        gameState={gameState}
+        // Back to `loading` HERE rather than at the top of the effect: this is the event that means
+        // "try again", and an effect body that resets state on every run is a cascading render.
+        onRetryRegistry={() => { setGameState('loading'); setRegistryAttempt((n) => n + 1) }}
       />
     )
   }
@@ -1221,6 +1236,7 @@ const IconLink = () => (
  */
 function Lobby({
   onFind, onChallenge, onJoin, onOpenPending, onCancelPending, pending, busy, error, game,
+  gameState, onRetryRegistry,
 }: {
   onFind: (stakeSun: number, seed?: string) => void
   onChallenge: (
@@ -1234,6 +1250,9 @@ function Lobby({
   busy: boolean
   error: string
   game: GameRegistryEntry | null
+  /** Which of the registry's three answers we have. Three different situations, three different pages. */
+  gameState: 'loading' | 'ready' | 'unreachable'
+  onRetryRegistry: () => void
 }) {
   const t = useTranslations('games')
   /** `common` already carries or/retry/back/close — the dialog needs no words of its own for those. */
@@ -1299,9 +1318,10 @@ function Lobby({
   }, [])
 
   // Whether stakes are offered at all is the REGISTRY's derived flag, not a status this component
-  // re-interprets — see matchApi.game. With no registry (a failed fetch) the answer is free play, which
-  // is the safe direction: a stake the server would refuse is worse than a stake we did not offer.
-  const staking = !!game?.staking
+  // re-interprets — see matchApi.game. Anything but a loaded registry means free play, which is the
+  // safe direction: a stake the server would refuse is worse than a stake we did not offer. What
+  // changed in Phase 6 is that the page now says WHICH of the three reasons applies.
+  const staking = gameState === 'ready' && !!game?.staking
   const options = staking && game ? stakeLadder(game) : []
 
   /**
@@ -1517,7 +1537,32 @@ function Lobby({
                     <span className="lb-mode-s">{t('lobby.modeStakeNote', { min: trx(minSun), max: trx(maxSun) })}</span>
                   </button>
                 )}
+
+                {/* Whether the TRX option exists takes a moment to find out. Holding its place while we
+                    do is not decoration: a second button appearing a beat later moves the one the
+                    player was already reaching for. Inert and hidden from the accessibility tree —
+                    it is a shape, not an option. */}
+                {gameState === 'loading' && (
+                  <div className="lb-mode lb-mode-skel" aria-hidden="true">
+                    <span className="lb-mode-ic" />
+                    <span className="lb-mode-t" />
+                    <span className="lb-mode-s" />
+                  </div>
+                )}
               </div>
+
+              {/* ── the two answers that are not "here are your stakes" ──
+                  Both used to render as an absent button and nothing else, which reads as "this
+                  platform does not do stakes" whichever one it really was. */}
+              {gameState === 'unreachable' && (
+                <p className="lb-warn" role="status">
+                  {t('lobby.registryDown')}{' '}
+                  <button type="button" className="lb-linkish" onClick={onRetryRegistry}>{tc('retry')}</button>
+                </p>
+              )}
+              {gameState === 'ready' && !staking && (
+                <p className="lb-warn" role="status">{t('lobby.stakingClosed')}</p>
+              )}
 
               {/* The amount picker used to live here. Since Phase 3 it is the dialog's first staked
                   step, so the page holds the DECISION (money or not) and the dialog holds every detail
@@ -1844,9 +1889,11 @@ function ChallengeList({
 }) {
   const t = useTranslations('games')
 
-  // null = the first request has not answered yet. An empty list is a real answer and says so; a
-  // spinner that never resolves into "nobody is waiting" is how a working lobby looks broken.
-  if (challenges === null) return null
+  // null = the first request has not answered yet, and it says so in words. A LINE rather than a
+  // spinner, deliberately: the thing that makes a lobby look broken is a spinner that never resolves
+  // into "nobody is waiting", and a sentence replaced by either the list or that sentence cannot.
+  // Before Phase 6 this branch rendered nothing at all, so a heading sat over an empty box.
+  if (challenges === null) return <p className="lb-empty">{t('lobby.loadingChallenges')}</p>
   if (challenges.length === 0) {
     return <p className="lb-empty">{t('lobby.nobodyWaiting')}</p>
   }

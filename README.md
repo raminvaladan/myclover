@@ -460,6 +460,17 @@ game's money is never mixed with the first's. What exists today:
   whole URL is selected for you and the page says so, instead of a button that appears to do nothing.
   A challenge addressed to one person shows no link at all: it is already at the top of their lobby,
   and nobody else could take it holding the id.
+
+- **the states nobody demos, drawn on purpose.** Whether this game takes stakes at all is a question
+  with three answers — still loading, no, and *we could not ask* — and they used to render as the same
+  page, so a player whose connection had dropped was quietly told the platform does not do stakes. Each
+  one now says which it is, the unreachable case offers a retry, and the stake button's place is held
+  while the answer arrives so nothing moves under a thumb that was already reaching for it. The text on
+  these dark surfaces was measured rather than eyeballed: the quietest tier — the one that draws the
+  stake terms, the dollar value and the clock — was at **3.4:1** against its real composited backdrop,
+  under the 4.5:1 that WCAG AA asks for text that size, and is now comfortably over it. Every control
+  in the flow is a 44 px target, and opening the setup dialog puts the caret on what the step is *for*
+  rather than on the way back out of it.
 - **your own record, and a match you can take apart.** A history screen with the tally that matters —
   played, won, win rate, and what staked play did to your balance, computed by the server rather than
   re‑derived in the browser — and a **match‑details screen** for any finished game: the move list

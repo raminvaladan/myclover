@@ -11,30 +11,30 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-27, end of Phase 5
+## ▶ START HERE — handoff as of 2026-07-27, end of Phase 6 — THE PLAN IS COMPLETE
 
-**Phases 1–5 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, `2b8ce2d`, `2a8a598`). The lobby today: a page that uses its width, **two entry
-buttons** for the one decision that has consequences outside the game, a **guided dialog** holding every
-step after it — stake table → quick-or-friend → link-or-username → **clock** — and a **waiting screen
-whose subject is the invitation**: the URL in a field, a full-width Copy button, share targets, and the
-two lines saying what happens next and that nobody else can take it.
+**All six phases are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, `2b8ce2d`,
+`2a8a598`, `d4ba4a7`). The lobby today: a page that uses its width, **two entry buttons** for the one
+decision that has consequences outside the game, a **guided dialog** holding every step after it —
+stake table → quick-or-friend → link-or-username → **clock** — and a **waiting screen whose subject is
+the invitation**: the URL in a field, a full-width Copy button, share targets, and the two lines saying
+what happens next and that nobody else can take it.
 
-**⏭️ NEXT IS PHASE 6 — the states nobody demos, plus the sweep.** Web-only. Its own section below lists
-the states, the a11y items and the nits deliberately carried here rather than forgotten. Two things
-already learned that belong to it: `document.hasFocus()` is **false** in the headless pane, so any
-focus-event claim has to be proven another way (Phase 5's section shows how), and the tour anchors have
-bitten once already.
+**⏭️ NOTHING IS NEXT — this tracker is closed.** What remains is **Ramin's own E2E** on the deployed
+site ([[final-testing-policy]]). If new work arrives for this area, read the ✅ Shipped block of each
+phase before touching it: between them they hold every trap this initiative has already paid for.
 
-**Decisions already taken by Ramin, do not re-open:**
+**Follow-ups that were deliberately NOT built** are listed at the bottom of this document — join by
+short code, match play + the doubling cube, play vs AI, a rematch button in the result card. Each is
+its own initiative, not a phase here.
+
+**Decisions taken by Ramin, do not re-open:**
 - 🚫 **Match length is OUT.** Why: the "🚫 Match length is not a phase here" section below.
 - 🚫 **No client-side affordability check.** Why: the Phase 3 section below.
 - 🎯 **Quick game gets no settings step**, and after Phase 4 the `quick` endpoint does not even *accept*
   a speed — see "the pairing guarantee" in Phase 4.
-
-**Standing:** one phase at a time → `.lotto_context.md` + `README.md` → commit → push → deploy → **wait
-for Ramin's approval before the next phase**. He tests himself and only once deployed. Every phase ships
-its own 22 locales (`npm run i18n:check` gates it); the lobby is already fully translated, so
-English-inline is not acceptable here.
+- 🎯 **The mobile bottom nav stays white on the lobby.** A second dark page is what would change it —
+  see Phase 6.
 
 ## 📍 STATUS
 
@@ -45,7 +45,7 @@ English-inline is not acceptable here.
 | 3 | The staked flow: the stake table with the TRX mark | ✅ **deployed** `8134f3a` |
 | 4 | **Speed** presets — server-validated, per match | ✅ **deployed** `2b8ce2d` |
 | 5 | The share link, made impossible to miss (lobby + table) | ✅ **deployed** `2a8a598` |
-| 6 | Edge states, accessibility sweep, tour anchors, polish | ⏭️ **NEXT** |
+| 6 | Edge states, accessibility sweep, tour anchors, polish | ✅ **deployed** — hash in the handoff commit |
 | — | **Match play (first to N points)** — its own initiative, not a phase here | 🚫 out of scope, see below |
 
 ### What exists now, in files
@@ -620,6 +620,80 @@ repo root so a `-- webapp` archive never carries it (md5 unchanged).
     focusable. Predictable, but the primary action might be the better landing.
   - the mobile bottom nav stays `rgba(255,255,255,.94)` on these dark pages — a deliberate choice so
     far, worth a second look with fresh eyes
+
+### ✅ Shipped 2026-07-27
+
+**The headline is a measurement, not a polish.** The `--*-hint` tier — the colour that draws the stake
+terms, the ≈USD, the clock seconds and every note in this flow — measured **3.41:1** against the live
+composited backdrop of a challenge row. WCAG AA wants 4.5:1 for text that size. It failed in all three
+namespaces (lobby, table, dialog) and had failed since Phase 1. *The header taught this codebase what
+black-on-black costs; this was the same lesson one notch quieter, which is why nobody saw it.*
+
+| tier | was | measured | now | measured |
+|---|---|---|---|---|
+| `--l-hint` (lobby) | 0.40 | **3.41** on a challenge row | **0.52** | 4.74 |
+| `--t-hint` (table) | 0.42 | **3.81** on the share card | **0.50** | 4.84 |
+| `--gd-hint` (dialog) | 0.42 | **3.79** on the dialog ground | **0.50** | 4.84 |
+
+The lobby needed 0.52 rather than 0.50 because a challenge row stacks its own surface on top of the
+card, and that deeper stack put 0.50 on **exactly 4.50** — passing by nothing. Everything else in the
+palette already passed and is untouched: `--*-muted` 6.1–7.1, emerald 7.7, gold 11.0.
+
+**Three states that used to render as nothing:**
+
+1. 🩸 **`game === null` meant three different things at once** — still loading, this game takes no
+   stakes, and the API is unreachable — and all three drew the same page. *A player whose connection
+   had dropped was quietly told the platform does not do stakes.* There is now a `gameState`, a warning
+   line with a **Retry** for the unreachable case, and a sentence for staking-closed.
+2. **The TRX button's place is held while we find out whether there is one.** A second button
+   appearing a beat later moves the one the player was already reaching for. The placeholder is inert
+   by construction — `aria-hidden`, `pointer-events: none`, **0 focusable descendants**, asserted.
+3. **The challenge rail said nothing at all** until the first response. It now says it is looking. A
+   line rather than a spinner, deliberately: the failure mode Phase 1 was avoiding is a spinner that
+   never resolves into "nobody is waiting", and a sentence replaced by either outcome cannot be that.
+
+**Both carried nits, fixed:**
+
+- `.lb-ch-join` and `.bgx-waiting-join` — the same Join button in two places, and the one that can
+  commit a stake — went **38 → 44 px**. `.bgx-textbtn` (the dock's "cancel" / "leave") was a 35 px
+  target and is now 44.
+- **Focus lands in the dialog's BODY**, not on its back arrow. The placement now searches `.gd-body`
+  first and falls back to the panel-wide query. 🩸 The fallback is load-bearing — a step with no
+  controls must still land focus inside the panel, which is the Phase 2 hole — and scoping the
+  *placement* must not scope the *trap*: the Tab cycle still contains `back` and `close`.
+
+**The third nit is a decision, not a fix.** The mobile bottom nav stays white on the lobby. It is
+hidden at the table already (`body.bgx-playing`), so this is one route, and `.db-main` already reserves
+84 px so nothing hides behind it. Making persistent navigation change colour by route is a whole-app
+decision and a worse default than a seam. What would change the answer: a **second** dark page, at
+which point it stops being an exception and becomes a pattern.
+
+**Tour anchors: checked, nothing to do.** `git log` over the whole initiative shows `Sidebar.tsx`,
+`MobileNav.tsx` and `DashboardTour.tsx` **untouched** — the anchors live in the persistent dashboard
+layout, not in the lobby, which is exactly why the tour survived five phases of surgery here. The
+`games` anchor is still `data-tour="games"` on the sidebar item pointing at `games.hubHref`, and the
+tour still filters its static list against the DOM before it starts.
+
+**Verified.** The harness lifts `FOCUSABLE` out of `GameDialog.tsx` and asserts in the page that the
+component really scopes to `.gd-body`, and contrast is computed from `getComputedStyle` with the full
+ancestor stack composited — not from the numbers in the CSS comment, which would only agree with
+themselves.
+
+- Focus: scoped → **`firstBody`**; **control**, the old panel-wide query → **`back`** (so the change
+  did something); empty body → falls back and still lands **inside the panel**; Tab cycle still
+  `back, close, firstBody, …, cta`.
+- Contrast: all seven sampled elements PASS, tightest margin **+0.24**. **Controls**: the same element
+  set back to the old `0.40` reports **3.41 FAIL**, and at opaque ink **13.46 PASS** — so the
+  measurement discriminates rather than always saying yes.
+- Targets: Join **44**, dock text button **44**, dialog CTA **52**. Skeleton: `aria-hidden="true"`,
+  `pointer-events: none`, **0** focusables inside.
+- `npm run i18n:check` green — 1580 keys × 22 locales, 3 new. `tsc` clean; eslint on the lobby is
+  **clean** (the one error in `GameDialog.tsx` is the pre-existing `setMounted`, on HEAD too).
+- One lint error I introduced and removed rather than suppressed: `setGameState('loading')` in the
+  effect body is a cascading render — it belongs in the retry *handler*, which is the event that means
+  "try again". And `onKeyDown`'s dependency array listed `onClose`, which it never reads; since the
+  caller passes an inline arrow, that was re-creating the Tab handler on every render of the page
+  behind the dialog.
 
 ---
 
