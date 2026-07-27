@@ -1422,7 +1422,25 @@ public sealed class DrawService(
                 "select tx_hash, status::text as Status from transactions where lottery_id = @lid::uuid and type = @type::tx_type and status <> 'failed'::tx_status limit 1",
                 new { lid = o.LotteryId, type = o.TxType }, cancellationToken: ct));
             if (feeTx is not null)
+            {
+                // A row with NO hash is the "we sent something and never learned the outcome" state — see
+                // the pre-transfer insert below. It is NOT a success and must never be re-sent: it needs a
+                // human to resolve it against the chain. Saying so out loud, because the previous shape of
+                // this branch would have reported it as healthily in-flight.
+                if (string.IsNullOrEmpty(feeTx.Value.TxHash))
+                {
+                    logger.LogError("{Type} for lottery {Lid} has a claimed row with no tx hash — NOT re-sending; needs reconcile", o.TxType, o.LotteryId);
+                    await alerts.RaiseAsync(new RaiseAlert
+                    {
+                        Level = "crit", Category = "payout", Title = "Fee transfer outcome unknown",
+                        Detail = $"The {o.TxType} for lottery {o.LotteryId} has a ledger row with no transaction hash: a transfer was attempted and we never learned whether it landed. It will NOT be re-sent automatically — re-sending a transfer that may have moved is how a fee gets paid twice. Check the lottery wallet on-chain and resolve it by hand.",
+                        Data = new { lottery_id = o.LotteryId, fee_type = o.TxType, amount_sun = o.PrizeSun },
+                        DedupKey = $"fee_unresolved_{o.LotteryId}_{o.TxType}", Source = "draw",
+                    }, ct);
+                    return new PayResult("needs_reconcile", Reason: "a prior attempt's outcome is unknown");
+                }
                 return new PayResult(feeTx.Value.Status == "completed" ? "already_paid" : "already_confirming", TxHash: feeTx.Value.TxHash);
+            }
         }
 
         // Native-coin-only (Phase 3): the gas wallet is retired, so the LOTTERY wallet pays this transfer's
@@ -1445,21 +1463,72 @@ public sealed class DrawService(
                 new { lid = o.LotteryId, place = o.WinnerPlace }, cancellationToken: ct));
         }
 
+        // 🩸 A FEE'S LEDGER ROW IS NOW WRITTEN *BEFORE* THE TRANSFER, AND IT IS THE GATE.
+        //
+        // It used to be written after, and that ordering paid a platform fee TWICE on 2026-07-22. The
+        // sequence was: broadcast succeeds → the coin moves → the `transactions` insert throws (its
+        // user_id FK pointed at a system-user row a data migration had removed) → PayFeeWithRetryAsync
+        // catches, waits, and retries → the idempotency gate above looks for a row → the row that would
+        // have stopped it is the exact row that failed to write → it broadcasts again.
+        //
+        // The lesson generalises past that one FK: **a gate that reads a row written after the side
+        // effect cannot guard the side effect.** Any post-broadcast failure — a constraint, a dropped
+        // connection, a process kill — re-sends real money. Writing first inverts every one of those:
+        // if the row cannot be written, nothing is sent; if it is written, nothing sends it twice.
+        //
+        // The prize path has always had this protection under a different name (`payout_attempted_at`,
+        // stamped just above). This closes the same hole for fees, and deliberately mirrors
+        // GameEscrowService.CollectAsync, which documents the identical pattern for stake collection.
+        Guid? feeRowId = null;
+        if (o.TxType != "prize")
+        {
+            feeRowId = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
+                """
+                insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
+                values (@uid::uuid, @wid::uuid, @type::tx_type, 'pending'::tx_status, @amount, @currency, @network, @from, @to, null, @lid::uuid, @note, null)
+                returning id
+                """,
+                new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = sendAmount, currency = o.Token, network = o.Network, from = o.LotteryWalletAddress, to = o.WalletAddress, lid = o.LotteryId, note = o.Note },
+                cancellationToken: ct));
+        }
+
         // Send the NATIVE prize/fee, NET of the fee-reserve. amount_smallest is the native smallest-unit
         // integer as a string (overflow-safe); the Go native endpoint parses it as a big integer.
-        var txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+        string? txHash;
+        try
         {
-            from_wallet_id = o.LotteryWalletId,
-            from_wallet_address = o.LotteryWalletAddress,
-            to_address = o.WalletAddress,
-            amount_smallest = sendAmount.ToString(CultureInfo.InvariantCulture),
-            network = o.Network,
-            // Opt in to Go's "the broadcast reply was lost, but here is the hash" answer (202). Safe to ask
-            // for ONLY because everything below records the hash as unconfirmed and the reconciler resolves
-            // it — the flag is off by default precisely so the flows that book their side effect on a 2xx
-            // (ticket purchase, refunds, plans) never receive it.
-            accept_unconfirmed = true,
-        }, ct);
+            txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+            {
+                from_wallet_id = o.LotteryWalletId,
+                from_wallet_address = o.LotteryWalletAddress,
+                to_address = o.WalletAddress,
+                amount_smallest = sendAmount.ToString(CultureInfo.InvariantCulture),
+                network = o.Network,
+                // Opt in to Go's "the broadcast reply was lost, but here is the hash" answer (202). Safe to ask
+                // for ONLY because everything below records the hash as unconfirmed and the reconciler resolves
+                // it — the flag is off by default precisely so the flows that book their side effect on a 2xx
+                // (ticket purchase, refunds, plans) never receive it.
+                accept_unconfirmed = true,
+            }, ct);
+        }
+        catch (BadRequestException) when (feeRowId is not null)
+        {
+            // The wallet service ANSWERED and refused (non-2xx, no hash): nothing was signed and nothing
+            // moved, so releasing the claim is safe — and necessary, or one refusal would block this fee
+            // forever. 'failed' is exactly what the gate above skips, so the retry builds a NEW transfer.
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update transactions set status = 'failed'::tx_status where id = @id and status = 'pending'::tx_status",
+                new { id = feeRowId }, cancellationToken: ct));
+            throw;
+        }
+        catch when (feeRowId is not null)
+        {
+            // Anything else — a timeout, a dropped connection — means we did NOT hear back, which is not
+            // the same as "it did not happen". The row stays `pending` with no hash: the gate reads that
+            // as "needs a human" and refuses to re-send. Leaving money unmoved is recoverable; sending it
+            // twice is not.
+            throw;
+        }
 
         // ── record it as SENT, not as PAID ──
         // We are here because the node accepted the broadcast. That is not the same fact as "the money
@@ -1492,13 +1561,25 @@ public sealed class DrawService(
         // 'confirming' + confirmed_at null: the row exists (so nothing re-sends it) but claims nothing about
         // delivery. Accounting only counts 'completed', so an unconfirmed payout is no longer booked as
         // revenue/cost before it has provably moved.
-        await conn.ExecuteAsync(new CommandDefinition(
-            """
-            insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
-            values (@uid::uuid, @wid::uuid, @type::tx_type, 'confirming'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, null)
-            """,
-            new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = sendAmount, currency = o.Token, network = o.Network, from = o.LotteryWalletAddress, to = o.WalletAddress, tx = txHash, lid = o.LotteryId, note = o.Note },
-            cancellationToken: ct));
+        //
+        // A fee's row already exists — it was written before the transfer as the gate — so this stamps the
+        // hash onto it. A prize's row is inserted here as before.
+        if (feeRowId is not null)
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update transactions set status = 'confirming'::tx_status, tx_hash = @tx where id = @id and status = 'pending'::tx_status",
+                new { id = feeRowId, tx = txHash }, cancellationToken: ct));
+        }
+        else
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into transactions (user_id, wallet_id, type, status, amount, currency, network, from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
+                values (@uid::uuid, @wid::uuid, @type::tx_type, 'confirming'::tx_status, @amount, @currency, @network, @from, @to, @tx, @lid::uuid, @note, null)
+                """,
+                new { uid = o.UserId, wid = o.WalletId, type = o.TxType, amount = sendAmount, currency = o.Token, network = o.Network, from = o.LotteryWalletAddress, to = o.WalletAddress, tx = txHash, lid = o.LotteryId, note = o.Note },
+                cancellationToken: ct));
+        }
 
         // Pace successive on-chain transfers from the lottery wallet. (No separate network-fee row: a native
         // transfer burns its gas from the very coin being sent, so — unlike a token transfer whose TRX gas

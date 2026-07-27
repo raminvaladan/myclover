@@ -31,7 +31,7 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
         // even on a tick with no draw candidates): a transient on-chain hiccup during a draw records the fee
         // as pending instead of stranding it in the lottery wallet, and this retries it until it lands.
         // Cheap index-only probe (idx_fee_claims_pending); usually 0 rows.
-        await DrainPendingFeesAsync(db, draws, ct);
+        await DrainPendingFeesAsync(db, draws, scope.ServiceProvider.GetRequiredService<AlertsService>(), ct);
 
         List<Candidate> candidates;
         await using (var conn = await db.OpenAsync(ct))
@@ -98,16 +98,51 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
             logger.LogInformation("This tick: {S} sealed + {D} reveal(s) + {R} refund(s)", sealedCount, drawsQueued, refundsQueued);
     }
 
+    /// <summary>
+    /// How many times the scheduler will retry a fee claim before it stops trying and asks for a human.
+    ///
+    /// <para>🩸 There was no bound, and two claims reached <b>6,400 attempts over five days</b> — one
+    /// every 60 seconds, each one a failed on-chain call, each one overwriting <c>last_error</c> with the
+    /// same sentence. The retry was not converging on anything: the money it was trying to send had
+    /// already left the lottery wallet, so no number of attempts could have worked.</para>
+    ///
+    /// <para>The value of a bound is not the saved requests — it is that <b>a loop which never stops
+    /// never says it is stuck.</b> An unbounded retry looks exactly like a working one from the outside,
+    /// and that is precisely how this went unnoticed for five days. Past the bound the claim keeps its
+    /// <c>pending</c> status (so the admin retry button still works and nothing is written off), it is
+    /// simply no longer swept up automatically — and it raises an alert saying so.</para>
+    /// </summary>
+    private const int MaxAutoFeeRetries = 20;
+
     // Retry pending platform/creator fee claims for every lottery that has one. Best-effort + isolated:
     // one lottery's failure never blocks the others or the draw lifecycle.
-    private async Task DrainPendingFeesAsync(Db db, DrawService draws, CancellationToken ct)
+    private async Task DrainPendingFeesAsync(Db db, DrawService draws, AlertsService alerts, CancellationToken ct)
     {
         try
         {
             List<Guid> feeLotteries;
             await using (var conn = await db.OpenAsync(ct))
+            {
                 feeLotteries = (await conn.QueryAsync<Guid>(new CommandDefinition(
-                    "select distinct lottery_id from fee_claims where status = 'pending'", cancellationToken: ct))).ToList();
+                    "select distinct lottery_id from fee_claims where status = 'pending' and attempts < @max",
+                    new { max = MaxAutoFeeRetries }, cancellationToken: ct))).ToList();
+
+                // Say so, once, when a claim crosses the line — otherwise "we quietly stopped trying" is
+                // just a slower version of the same silence.
+                var giveUps = (await conn.QueryAsync<(Guid Id, Guid LotteryId, string FeeType, long Amount, string? LastError)>(new CommandDefinition(
+                    "select id, lottery_id, fee_type, amount, last_error from fee_claims where status = 'pending' and attempts >= @max",
+                    new { max = MaxAutoFeeRetries }, cancellationToken: ct))).ToList();
+                foreach (var g in giveUps)
+                {
+                    await alerts.RaiseAsync(new RaiseAlert
+                    {
+                        Level = "warn", Category = "payout", Title = $"{g.FeeType} needs a human",
+                        Detail = $"The {g.FeeType} for lottery {g.LotteryId} ({g.Amount / 1e6:0.######} native) has failed {MaxAutoFeeRetries}+ automatic retries and is no longer being retried on a timer. Last error: {g.LastError}. The claim is still pending — check the lottery wallet's on-chain balance, then use the admin retry once the cause is fixed.",
+                        Data = new { claim_id = g.Id, lottery_id = g.LotteryId, fee_type = g.FeeType, amount_sun = g.Amount },
+                        DedupKey = $"fee_claim_exhausted_{g.Id}", Source = "draw",
+                    }, ct);
+                }
+            }
             foreach (var lid in feeLotteries)
             {
                 try { await draws.RetryPendingFeePayoutsAsync(lid.ToString(), ct); }

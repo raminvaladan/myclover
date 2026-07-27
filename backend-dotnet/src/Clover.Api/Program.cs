@@ -191,6 +191,34 @@ app.UseAuthentication();
 if (clover.Throttle.Enabled) app.UseRateLimiter();
 app.UseAuthorization();
 
+// ── the platform system user must exist before any money moves ──────────────
+//
+// 🩸 Every platform-owned ledger row (platform fee, residual sweep, treasury sweep) is booked against
+// the system user 000…001, and `transactions.user_id` has a FOREIGN KEY to `users`. When that row is
+// missing, the insert throws AFTER the on-chain transfer has already gone out — and on 2026-07-22 the
+// self-host data migration removed it, which paid a platform fee twice on two lotteries before the
+// lottery wallet ran dry and stranded both creator fees for five days.
+//
+// A migration already existed to create it (20260713120100) and a comment already warned that any wipe
+// must re-run it. That warning was addressed to a human, and the human it needed to reach was doing a
+// database migration eight days later. So it is enforced HERE instead: the process that spends the
+// money checks, at startup, that it can book what it spends. Idempotent, and a failure is logged
+// loudly rather than thrown — a database that is briefly unreachable at boot must not stop the API,
+// but it must not do so quietly either.
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var startupDb = scope.ServiceProvider.GetRequiredService<Clover.Core.Data.Db>();
+    await using var startupConn = await startupDb.OpenAsync();
+    await Dapper.SqlMapper.ExecuteAsync(startupConn, "select public.ensure_system_user()");
+    app.Logger.LogInformation("System user ensured — platform fee/sweep ledger rows can be booked");
+}
+catch (Exception e)
+{
+    app.Logger.LogError(e,
+        "Could not ensure the platform system user at startup. Platform-fee and sweep ledger writes may fail their FK — which, mid-payout, is how a fee gets sent twice. Run: select public.ensure_system_user();");
+}
+
 // Liveness probe (not under /api/v1; mirrors the Go service /health).
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "clover-api" })).AllowAnonymous();
 

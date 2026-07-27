@@ -142,6 +142,14 @@ func (c *Client) TransferTRXNative(ctx context.Context, fromAddress, toAddress s
 // forward the request — most importantly 429, which TronGrid does hand out under load, and which we must
 // keep treating as a clean, retryable failure rather than a maybe-sent transfer.
 func broadcastMayHaveLanded(err error) bool {
+	// The node answered 200 and said no. A refusal is a decision, not a partial success: nothing was
+	// accepted, so this hash cannot exist on-chain. Named explicitly rather than left to the fallback
+	// below, because the fallback's answer ("we do not know") would strand every refused broadcast in
+	// the reconciler waiting on a transaction that was never sent.
+	var nr *NodeRefusedError
+	if errors.As(err, &nr) {
+		return false
+	}
 	var se *HTTPStatusError
 	if errors.As(err, &se) {
 		return se.StatusCode >= 500 // 5xx: the node may have processed it before failing to answer
@@ -233,12 +241,67 @@ func (c *Client) post(ctx context.Context, path string, payload, result any) err
 	// Harmless: GetLatestBlock reads nothing from it but len(). Worth naming rather than waving at,
 	// because "this changes nothing for other callers" was the first draft of this sentence and it was
 	// not true.
+	// 🩸 java-tron reports a REFUSAL as HTTP 200 with an "Error" field, not as a status code.
+	//
+	// This was silently discarded, and the cost was not cosmetic. `/wallet/createtransaction` refusing
+	// for insufficient balance returned 200 + {"Error":"...ContractValidateException..."}, post() said
+	// "no error", and the caller handed a body with no raw_data to the signer — which refused with
+	// "unsigned transaction has no raw_data object — nothing to verify". True, and about the wrong
+	// thing: it reads as a malformed-transaction bug in our own signer when the node was plainly saying
+	// "this account cannot afford it". Two stranded creator fees were diagnosed from the wrong end for
+	// five days because of this one unchecked field.
+	//
+	// Checked HERE rather than at each call site so every java-tron endpoint gets it: they all share
+	// this convention, and a per-caller check is a check someone forgets on the next endpoint.
+	if e := tronErrorField(body); e != "" {
+		return &NodeRefusedError{Path: path, Reason: e}
+	}
+
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	if err := dec.Decode(result); err != nil {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil
+}
+
+// NodeRefusedError is java-tron answering 200 and declining to do the thing. It is a DEFINITE refusal —
+// nothing was built, nothing was signed, nothing was broadcast — which is what makes it safe for a
+// caller to retry with a fresh transaction, and unsafe to treat as "outcome unknown".
+type NodeRefusedError struct {
+	Path   string
+	Reason string
+}
+
+func (e *NodeRefusedError) Error() string {
+	return fmt.Sprintf("tron node refused %s: %s", e.Path, e.Reason)
+}
+
+// tronErrorField extracts java-tron's "Error" field, returning "" when the reply is a normal one.
+//
+// The value is usually hex-encoded ASCII (the node hexes its exception text); decoded when it plausibly
+// is, left alone when it is not, because a readable reason is the entire point of surfacing this.
+func tronErrorField(body []byte) string {
+	var probe struct {
+		Error string `json:"Error"`
+	}
+	// A body that is not an object, or has no Error key, leaves Error empty — no error either way.
+	if err := json.Unmarshal(body, &probe); err != nil || probe.Error == "" {
+		return ""
+	}
+	if decoded, err := hex.DecodeString(probe.Error); err == nil && len(decoded) > 0 && isMostlyPrintable(decoded) {
+		return string(decoded)
+	}
+	return probe.Error
+}
+
+func isMostlyPrintable(b []byte) bool {
+	for _, c := range b {
+		if c < 0x20 || c > 0x7e {
+			return false
+		}
+	}
+	return true
 }
 
 // ─── Account ──────────────────────────────────────────────────────────────────

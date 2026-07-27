@@ -156,6 +156,18 @@ rather than *"failed"* — which is what previously caused a landed transfer to 
 that answers and **rejects** a transfer is a different, honest answer: nothing was broadcast, and it is
 retried cleanly.
 
+**What a payout records, it records first.** The paragraph above was true of prizes and, until recently,
+not of platform and creator fees: a fee was broadcast and *then* written to the ledger, while the retry
+that guards against double-paying decided by reading that same ledger row. Anything that failed in
+between — and on this platform it was a foreign key, after a data migration removed the internal account
+those rows are booked against — left the retry blind, and it sent the money a second time. The general
+form is worth stating because it outlives the particular bug: **a gate that reads a row written after
+the side effect cannot guard the side effect.** So the row is written first and *is* the claim. If it
+cannot be written, nothing is sent; if it is written, nothing sends it twice; and a transfer whose
+outcome was never learned keeps its unfinished row, refuses to re-send, and asks for a human. The
+automatic retries are also bounded now — an unbounded retry loop looks exactly like a working one from
+the outside, which is the real reason the original fault went unnoticed for five days.
+
 ### Wallets & payments
 - Custodial HD wallets managed by an isolated Go service — **private keys never leave it**
 - One wallet per user per network, plus a dedicated wallet per lottery
