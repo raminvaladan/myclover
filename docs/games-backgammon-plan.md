@@ -1700,6 +1700,25 @@ An asset sharing that prefix is served by the static handler only for as long as
 day it goes missing the dynamic route answers instead, and **this stack serves a missing page as 200**,
 so the broken image would arrive as HTML and pass every check that reads only the status code.
 
+### Follow-up the same day — the header icons were invisible (`00a7552`)
+
+Ramin reported the notification and chat buttons could not be seen on `/play`. They could not: the
+dashboard header's icons are **PNGs drawn for the ivory dashboard** — measured, the source art is
+**pure black** (mean luminance 0 over 1213 opaque pixels) — and this app has **no dark mode**, so on
+`#0A1811` the contrast was **1.12** against a 3.0 minimum for a UI control. Inverted: **13.28**.
+
+🎯 **The fix already existed and could not reach the second page.** It lived in `play.css` as
+`body.lb-dark`, and `play.css` is imported only by `/play/backgammon`. Moved to **`dashboard.css` as
+`body.db-dark`** — beside the `.db-hbtn` it corrects, inside the stylesheet the whole route group
+loads — with one spelling of the class in **`useDarkDashboard()`**. A magic string copied per page is
+how a third dark page ends up half-fixed. Post-deploy control: `lb-dark` appears in **0** built files,
+which proves the rename shipped rather than merely the addition.
+
+⚠️ **`.db-topbar` is `position: fixed` and stays pinned on ≤900px, where the sidebar disappears.** Any
+dashboard page that paints itself full-bleed needs top clearance or its own title sits under those
+buttons. The hub takes `padding-top: 68px` there — measured at 375 px: topbar bottom 54, title top 68,
+zero overlap on all three header elements.
+
 ---
 
 ## Deferred (explicitly out of v1 — decide later)
