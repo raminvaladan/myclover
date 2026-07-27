@@ -11,20 +11,57 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 
 ---
 
-## 📍 STATUS
+## ▶ START HERE — handoff as of 2026-07-27, end of Phase 3
 
-**Decisions taken 2026-07-27 (Ramin):** Match length is **out** — Phase 4 ships Speed only. Build
-Phase 1 first.
+**Phases 1–3 are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`; HEAD == `origin/master`,
+working tree clean). The lobby today: a page that uses its width, **two entry buttons** for the one
+decision that has consequences outside the game, and a **guided dialog** holding every step after it —
+stake table → quick-or-friend → link-or-username → a waiting step that hands over to the match.
+
+**⏭️ NEXT IS PHASE 4 — Speed presets.** It is the **only phase that touches the server**, and it has one
+security rule (below). Everything it needs to know is in this document; the facts were re-read from the
+code and the live DB on 2026-07-27, not remembered.
+
+**Decisions already taken by Ramin, do not re-open:**
+- 🚫 **Match length is OUT.** Phase 4 ships Speed only. Why: the "🚫 Match length is not a phase here"
+  section below.
+- 🚫 **No client-side affordability check.** Why: the Phase 3 section below.
+- 🎯 **Quick game gets no settings step.** Ramin's instruction, and it is also what keeps the queue from
+  pairing mismatched clocks — see "the pairing guarantee" in Phase 4.
+
+**Standing:** one phase at a time → `.lotto_context.md` + `README.md` → commit → push → deploy → **wait
+for Ramin's approval before the next phase**. He tests himself and only once deployed. Every phase ships
+its own 22 locales (`npm run i18n:check` gates it); the lobby is already fully translated, so
+English-inline is not acceptable here.
+
+## 📍 STATUS
 
 | Phase | What it delivers | State |
 |---|---|---|
-| 1 | The room: desktop layout that fills the width, two entry buttons | ✅ **done, deployed** |
-| 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **done, deployed** |
-| 3 | The staked flow: the stake table with the TRX mark | ✅ **done, deployed** |
-| 4 | **Speed** presets — server-validated, per match | ⏳ |
+| 1 | The room: desktop layout that fills the width, two entry buttons | ✅ **deployed** `5d3d074` |
+| 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **deployed** `575698d` |
+| 3 | The staked flow: the stake table with the TRX mark | ✅ **deployed** `8134f3a` |
+| 4 | **Speed** presets — server-validated, per match | ⏭️ **NEXT** |
 | 5 | The share link, made impossible to miss (lobby + table) | ⏳ |
 | 6 | Edge states, accessibility sweep, tour anchors, polish | ⏳ |
 | — | **Match play (first to N points)** — its own initiative, not a phase here | 🚫 out of scope, see below |
+
+### What exists now, in files
+
+| Thing | Where |
+|---|---|
+| The lobby (page + step machine) | `webapp/app/(dashboard)/play/backgammon/PlayBackgammonClient.tsx` — `Lobby()` |
+| Its stylesheet | `…/play/backgammon/play.css` — `.lb-*` |
+| The dialog primitive | `webapp/components/games/GameDialog.tsx` + `game-dialog.css` — `.gd-*` |
+| The step state | one `step` in `Lobby`: `null \| 'stake' \| 'how' \| 'friend' \| 'quick' \| 'invite'` |
+| Copy | `games.lobby.*` in `webapp/messages/*.json`, 22 locales |
+
+### Live state, read 2026-07-27 (do not trust this table — re-query it)
+
+`games_settings.clock` = `per_move_seconds 20`, `reserve_seconds 120`, `grace_trigger_seconds 15`,
+`grace_floor_seconds 30`. `games` row: `backgammon`, status `live`, stakes 10–1000 TRX, rake 500 bps,
+cover `/game-art/backgammon.webp`. **`current_network` = `nile`.** The game wallet exists on Nile and
+**not** on mainnet, so a network switch is a wallet prerequisite.
 
 ---
 
@@ -287,39 +324,85 @@ Two keys added (`colStake`, `colWin`) — everything else the table says already
 retired from `play.css` (`lb-stakes`, `lb-stake*`, `lb-custom*`, `lb-amount`, `lb-terms`) and one dead
 class removed (`lb-play` styled nothing and nothing referenced it).
 
-## Phase 4 — Speed presets (server + UI)
+## Phase 4 — Speed presets (server + UI) ⏭️ NEXT
 
 `game_matches.settings` is **already a per-match snapshot** of the clock and rake, taken at creation
-(`MatchSettings.FromPlatform` → `ToJson`) precisely so retuning the platform cannot change a match in
-flight. Speed rides that machinery.
+precisely so retuning the platform cannot change a match in flight. Speed rides that machinery — this
+phase adds a *choice of which terms get snapshotted*, not a new mechanism.
 
-🚨 **The client sends a preset NAME, never milliseconds.** `speed: "casual"`, resolved server-side
-against an allow-list. The clock is an input to the money path — a longer clock changes when a staked
-match times out — so a client-supplied number would be a client-supplied stake term. This is the whole
-security content of the phase.
+### 🚨 The one security rule
 
-- `games_settings.clock` grows a `presets` map (operator-editable from `/admin/games`), with today's
-  values as **Standard** so nothing changes for anyone who does not choose
-- `QuickMatchRequest` / `ChallengeRequest` gain an optional `Speed`; **quick match ignores it** (see the
-  flow note above) and challenges honour it
-- an unknown/absent preset resolves to Standard rather than erroring — the safe direction
-- tests: preset resolution, an out-of-list value refused, and the snapshot proving a match plays on the
-  clock it was created with
+**The client sends a preset NAME, never milliseconds.** `speed: "casual"`, resolved server-side against
+an allow-list. The clock is an input to the money path — a longer clock changes when a staked match
+times out — so a client-supplied number would be a client-supplied stake term. Everything else in this
+phase is presentation.
+
+### 🎯 The pairing guarantee, and why it is already structural
+
+Quick game gets **no settings step**, so quick match always uses **Standard**. That is not just Ramin's
+instruction — it is what stops the queue pairing a 10-second clock with a 30-second one, which nobody
+would have negotiated.
+
+And the guarantee holds by construction, not by a check: `QuickMatchAsync` claims only
+`visibility='public'` challenges, and **public challenges are minted by quick match alone** (Games
+Phase 9 refuses `public` on the challenge endpoint — `link` and `direct` are the only values it takes).
+So every public challenge already carries the Standard clock. **Speed is choosable only on a challenge
+you create for a link or a named person, where the other side accepts your terms by taking it.** Do not
+add a speed filter to the queue to "fix" a problem the visibility predicate already prevents.
+
+### Every touch point, as of 2026-07-27
+
+| # | File | What changes |
+|---|---|---|
+| 1 | `Clover.Core/Games/MatchSettings.cs` | `PerMoveMs · ReserveMs · GraceTriggerMs · GraceFloorMs · RakeBps`, `Version = 1`, `Defaults` = 20 s / 120 s / 15 s / 30 s / rake 0. `FromPlatform(platformJson, rakeBps)` reads the snake_case **seconds** blob and falls back to `Defaults` **field by field**. Give it a preset name and a `presets` map; keep the field-by-field fallback. |
+| 2 | `Clover.Api/Controllers/GameMatchesController.cs` | `QuickMatchRequest(Slug, StakeSun, ClientSeed)` and `ChallengeRequest(Slug, StakeSun, Visibility, InvitedUsername, ClientSeed)` each gain an optional `Speed`. |
+| 3 | `Clover.Api/Services/GameMatchService.cs` | **TWO** snapshot sites, both `settings = game.Settings.ToJson()` — the quick-match post (~line 154) and the challenge insert (~line 273). `game.Settings` is built once at ~line 1745 via `MatchSettings.FromPlatform(row.SettingsJson, row.RakeBps)`. Miss one site and half the matches ignore the choice. |
+| 4 | `platform_settings['games_settings'].clock` | Gains `presets`. Today's four values become **Standard**, so a player who chooses nothing plays exactly the game they play now. An **absent** `presets` key must degrade to "Standard only" rather than throwing — the same posture as the existing per-field fallback. A migration seeding it is optional (it is a settings blob, not DDL) but worth writing for parity. |
+| 5 | `webapp/app/(admin)/admin/games/GamesRegistryClient.tsx` | Already edits the four clock numbers (~lines 281–300) and already tells the operator *"the rake and the clock are snapshotted into each match when it is created"*. Presets belong beside them. |
+| 6 | `webapp/…/PlayBackgammonClient.tsx` | A `settings` step between FRIEND and the invite action — **only** on the friend branch. The dialog already supports it: add the step to the `step` union and keep `stepKey` accurate, or [[the focus trap breaks]] (see Phase 2). |
+
+### Suggested presets
+
+Standard is today's numbers and must stay the default. Speed and Casual are new:
+
+| Preset | per move | reserve |
+|---|---|---|
+| Speed | 10 s | 60 s |
+| **Standard** (default) | **20 s** | **120 s** |
+| Casual | 30 s | 180 s |
+
+`grace_trigger` / `grace_floor` are fair-play knobs, not a speed dial — leave them platform-wide unless
+there is a reason, and if a preset does override them, say so in the admin copy.
+
+### Proof this phase owes
+
+- unit tests: preset resolution, an out-of-list value refused, an absent value resolving to Standard,
+  and the snapshot proving a match plays on the clock it was created with
 - a live-DB rollback probe that a bogus preset cannot reach `settings`, **with a mutation test** — a
   validator that rejects everything and one that is dead look identical from outside
+  ([[live-db-probe-techniques]])
+- post-deploy: .NET string markers need `strings -a -e l` (UTF-16), paired with a misspelled control
+  **and** a known-good old string, and aimed at the **right assembly**
 
 ## Phase 5 — The share link, made impossible to miss
 
-Ramin: *"من الان کلی گشتم تا پیداش کردم"* — he had to hunt for it. Today it is
-`bgx-textbtn` inside the table's dock and nothing else.
+Ramin: *"من الان کلی گشتم تا پیداش کردم"* — he had to hunt for it. **This is the phase that answers that
+complaint**; Phase 2 could not, for the architectural reason recorded in its section (once a challenge
+exists the parent swaps the whole lobby for its own waiting view, so the dialog never owns that screen).
 
-- **LINK READY** step: the URL in a real field, a full-width **Copy link** button, confirmation on copy,
-  and share targets from the icons we already ship (Telegram, WhatsApp, X)
-- **in the table**: while the match is still an unclaimed link challenge, a persistent, visible
-  copy-link affordance — not a text button in a dock
-- the copy path must survive a refused clipboard permission (insecure origin, Safari) — show the URL
-  selectable rather than failing silently, which is what it does today
-- the "waiting for your friend" state should say *what happens next* and that nobody else can take it
+**Where it lives today:** `ShareLink()` in `PlayBackgammonClient.tsx` (~line 874) — a single
+`bgx-textbtn accent` in the table's dock, rendered only when `snapshot.visibility === 'link'`. The URL is
+built in the browser (`${window.location.origin}/play/backgammon?c=${matchId}`) deliberately, because the
+origin worth sharing is the one the player is looking at.
+
+- the **waiting screen** (not the dialog) is the subject: the URL in a real field, a full-width **Copy
+  link** button, confirmation on copy, share targets from icons we already ship
+  (`telegram.png`, `whatsapp.png`, `x-twitter.png`), and a line saying what happens next and that
+  nobody else can take it
+- 🩸 **the clipboard can refuse** — insecure origin, Safari, a denied permission. Today the `catch` is
+  empty, so the button silently does nothing. Show the URL selectable instead of failing quietly.
+- keep the `?c=` arrival working: someone opening a shared link must land in the match, never in the
+  wizard
 
 ## Phase 6 — The states nobody demos, plus the sweep
 
@@ -328,9 +411,17 @@ Ramin: *"من الان کلی گشتم تا پیداش کردم"* — he had to 
 - a11y sweep of the whole flow (tab order, labels, contrast against the dark surface — the header
   already taught us what black-on-black costs)
 - `data-tour` / `data-mtour` anchors re-checked: the first-run tour points into this area and a fixed
-  step list breaks on a moved anchor
+  step list breaks on a moved anchor. 🩸 It has bitten once already — a conditional nav item made the
+  spotlight's "anchor not found" path hide the coach behind a blocking overlay with no way out but
+  Escape.
 - `npm run i18n:check` green; **every phase ships its own 22 locales** — the lobby is already fully
   translated, so English-inline is not acceptable here the way it was during the original Phases 2–8
+- known nits carried from earlier phases, deliberately deferred to here rather than forgotten:
+  - `.lb-ch-join` is **38 px** tall, under the 44 px touch target — pre-existing, not a regression
+  - focus lands on the dialog's **back arrow** on a step that has one, because it is the first
+    focusable. Predictable, but the primary action might be the better landing.
+  - the mobile bottom nav stays `rgba(255,255,255,.94)` on these dark pages — a deliberate choice so
+    far, worth a second look with fresh eyes
 
 ---
 
