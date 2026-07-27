@@ -1696,7 +1696,9 @@
       "createLink": "生成可分享的链接",
       "orUsername": "约战会出现在对方大厅的最上面。",
       "settingUp": "正在准备",
-      "creating": "正在生成你的约战…"
+      "creating": "正在生成你的约战…",
+      "colStake": "赌注",
+      "colWin": "你赢得"
     },
     "stats": {
       "heading": "你的战绩",

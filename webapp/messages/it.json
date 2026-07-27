@@ -1696,7 +1696,9 @@
       "createLink": "Crea un link da inviare",
       "orUsername": "Troverà la sfida in cima alla sua lobby.",
       "settingUp": "Preparazione",
-      "creating": "Sto creando la tua sfida…"
+      "creating": "Sto creando la tua sfida…",
+      "colStake": "Posta",
+      "colWin": "Vinci"
     },
     "stats": {
       "heading": "Il tuo resoconto",

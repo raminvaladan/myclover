@@ -1696,7 +1696,9 @@
       "createLink": "보낼 링크 만들기",
       "orUsername": "상대 로비 맨 위에서 기다립니다.",
       "settingUp": "준비 중",
-      "creating": "대국 신청을 만드는 중…"
+      "creating": "대국 신청을 만드는 중…",
+      "colStake": "베팅액",
+      "colWin": "획득액"
     },
     "stats": {
       "heading": "내 전적",

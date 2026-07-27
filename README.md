@@ -428,6 +428,13 @@ game's money is never mixed with the first's. What exists today:
   which is a **bottom sheet on a phone**, traps focus, closes on Escape and hands focus back to the
   button that opened it. Closing it at any step creates nothing, because every branch makes its
   challenge on its last press.
+  The staked branch opens on an amount **table** rather than a row of chips: every row carries the live
+  dollar value and **what the winner is actually left holding** once the rake and the chain have taken
+  theirs — computed by the same function that pays them — with the full terms restated underneath
+  whenever the amount changes. Whether you can *afford* an amount is deliberately not re-checked in the
+  browser: the server's own check subtracts your admin freeze, in-flight withdrawals, existing game
+  holds and the chain's fee reserve, and refuses with the exact figures. A looser copy of that rule in
+  the page would say yes and then be overruled.
 
 - **a lobby that knows who a challenge is for.** Pressing "find a game" still takes whoever is
   waiting, but a challenge can now also be addressed: to one player by username, or to whoever holds

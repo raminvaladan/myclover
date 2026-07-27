@@ -1696,7 +1696,9 @@
       "createLink": "Crear un enlace para enviar",
       "orUsername": "Encontrará el desafío arriba en su sala.",
       "settingUp": "Preparando",
-      "creating": "Creando tu desafío…"
+      "creating": "Creando tu desafío…",
+      "colStake": "Apuesta",
+      "colWin": "Ganas"
     },
     "stats": {
       "heading": "Tu historial",

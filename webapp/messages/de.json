@@ -1696,7 +1696,9 @@
       "createLink": "Link zum Verschicken erstellen",
       "orUsername": "Die Herausforderung wartet oben in ihrer Lobby.",
       "settingUp": "Wird vorbereitet",
-      "creating": "Deine Herausforderung wird erstellt…"
+      "creating": "Deine Herausforderung wird erstellt…",
+      "colStake": "Einsatz",
+      "colWin": "Du gewinnst"
     },
     "stats": {
       "heading": "Deine Bilanz",

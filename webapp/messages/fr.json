@@ -1696,7 +1696,9 @@
       "createLink": "Créer un lien à envoyer",
       "orUsername": "Le défi l’attendra en haut de son salon.",
       "settingUp": "Préparation",
-      "creating": "Création de votre défi…"
+      "creating": "Création de votre défi…",
+      "colStake": "Mise",
+      "colWin": "Vous gagnez"
     },
     "stats": {
       "heading": "Votre bilan",

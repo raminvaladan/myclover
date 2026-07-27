@@ -1137,7 +1137,7 @@ function Lobby({
    * owns a copy of them: closing at any point simply sets this to null, and **nothing has been
    * created**, because every step that creates something is the last one before the parent takes over.
    */
-  const [step, setStep] = useState<null | 'how' | 'friend' | 'quick' | 'invite'>(null)
+  const [step, setStep] = useState<null | 'stake' | 'how' | 'friend' | 'quick' | 'invite'>(null)
   const [opponent, setOpponent] = useState('')
   const [challenges, setChallenges] = useState<LobbyChallenge[] | null>(null)
   const [stats, setStats] = useState<PlayerStats | null>(null)
@@ -1191,6 +1191,34 @@ function Lobby({
     setMode('stake')
     if (stakeSun === 0 && custom.trim() === '' && options.length > 0) setStakeSun(options[0])
   }
+
+  /**
+   * There is deliberately no "can you afford this" check on this side. Lobby redesign Phase 3.
+   *
+   * The server already has one — `GameEscrowService.AssertCanAffordAsync` — and it subtracts the admin
+   * freeze, in-flight withdrawals, **existing game holds** and the chain's fee reserve, then refuses
+   * with the exact numbers ("you have X available, this match needs Y; Z is held by a match you are
+   * already in"). `/api/balance`, the only figure this component could reach, knows about **none** of
+   * those four. Re-checking here would therefore be the laxer rule that service's own comment warns
+   * about: it would say yes and then have the server say no, which is worse than not asking.
+   *
+   * So a refusal arrives through the dialog's error step, in the server's words. The same goes for a
+   * missing game wallet on the current network: staking fails closed at creation, with its reason.
+   */
+  const stakeTermsLine = (sun: number) => {
+    const terms = game && sun > 0 ? stakeTerms(sun, game.rake_bps) : null
+    return terms
+      ? t('lobby.terms', {
+        stake: trx(sun),
+        payout: trx(terms.netSun),
+        rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
+        fee: trx(terms.networkFeeSun),
+      })
+      : null
+  }
+
+  /** What the winner is actually left holding — the number the amount alone does not tell you. */
+  const netOf = (sun: number) => (game ? trx(stakeTerms(sun, game.rake_bps).netSun) : trx(sun))
 
   /**
    * Every action that creates something moves the dialog to its own waiting step and then gets out of
@@ -1281,7 +1309,7 @@ function Lobby({
             )}
 
             {/* ── the first decision: money or not ── */}
-            <section className="lb-card lb-play">
+            <section className="lb-card">
               <div className="lb-modes" role="group" aria-label={t('lobby.playFor')}>
                 {/* Pressing it BOTH selects the mode and opens the dialog — Ramin's flow. The mode is
                     still state, so closing the dialog leaves the page in a coherent place with a CTA
@@ -1303,7 +1331,7 @@ function Lobby({
                   <button
                     type="button"
                     className={`lb-mode lb-mode-trx ${mode === 'stake' ? 'on' : ''}`}
-                    onClick={chooseStake}
+                    onClick={() => { chooseStake(); setStep('stake') }}
                     aria-pressed={mode === 'stake'}
                   >
                     <span className="lb-mode-ic" aria-hidden="true">
@@ -1316,61 +1344,9 @@ function Lobby({
                 )}
               </div>
 
-              {mode === 'stake' && staking && (
-                <div className="lb-amount">
-                  <p className="lb-label">{t('lobby.chooseAmount')}</p>
-                  <div className="lb-stakes">
-                    {options.map((sun) => (
-                      <button
-                        key={sun}
-                        className={`lb-stake ${customSun === null && stakeSun === sun ? 'on' : ''}`}
-                        onClick={() => { setStakeSun(sun); setCustom('') }}
-                        aria-pressed={customSun === null && stakeSun === sun}
-                      >
-                        {trx(sun)} <em>TRX</em>
-                        {usd(sun) && <b>{usd(sun)}</b>}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="lb-custom">
-                    <label className="lb-custom-label" htmlFor="lb-custom-stake">{t('lobby.customLabel')}</label>
-                    <div className="lb-custom-row">
-                      <input
-                        id="lb-custom-stake"
-                        className="lb-input lb-custom-input"
-                        type="number"
-                        inputMode="decimal"
-                        min={minSun / 1e6}
-                        max={maxSun / 1e6}
-                        step="0.01"
-                        value={custom}
-                        placeholder={`${trx(minSun)} – ${trx(maxSun)}`}
-                        onChange={(e) => setCustom(e.target.value)}
-                      />
-                      <span className="lb-custom-unit">TRX</span>
-                      {customSun !== null && customSun > 0 && usd(customSun) && (
-                        <span className="lb-custom-usd">≈ {usd(customSun)}</span>
-                      )}
-                    </div>
-                    {outOfBounds && (
-                      <p className="lb-custom-bad">
-                        {t('lobby.customRange', { min: trx(minSun), max: trx(maxSun) })}
-                      </p>
-                    )}
-                  </div>
-
-                  {terms && (
-                    <p className="lb-terms">
-                      {t('lobby.terms', {
-                        stake: trx(effectiveSun),
-                        payout: trx(terms.netSun),
-                        rake: ((game?.rake_bps ?? 0) / 100).toFixed(2),
-                        fee: trx(terms.networkFeeSun),
-                      })}
-                    </p>
-                  )}
-                </div>
-              )}
+              {/* The amount picker used to live here. Since Phase 3 it is the dialog's first staked
+                  step, so the page holds the DECISION (money or not) and the dialog holds every detail
+                  that follows from it. */}
 
               {/* The error is shown here only when the dialog is closed — while it is open it belongs
                   inside it, next to the button that caused it. */}
@@ -1379,7 +1355,11 @@ function Lobby({
               {/* The way back in after closing the dialog. It repeats what the mode above already
                   says, on purpose: a page whose only entrance is a button you have already pressed is
                   a page you can get stuck on. */}
-              <button className="lb-cta" onClick={() => setStep('how')} disabled={busy || outOfBounds}>
+              <button
+                className="lb-cta"
+                onClick={() => setStep(mode === 'stake' ? 'stake' : 'how')}
+                disabled={busy}
+              >
                 {effectiveSun > 0 ? t('lobby.playForStake', { amount: trx(effectiveSun) }) : t('lobby.startFree')}
               </button>
             </section>
@@ -1428,12 +1408,94 @@ function Lobby({
           open={step !== null}
           onClose={() => setStep(null)}
           stepKey={step ?? ''}
-          onBack={step === 'friend' ? () => setStep('how') : undefined}
-          title={step === 'friend' ? t('lobby.playFriend') : working ? t('lobby.settingUp') : t('lobby.howTitle')}
+          onBack={
+            step === 'friend' ? () => setStep('how')
+              : step === 'how' && mode === 'stake' ? () => setStep('stake')
+                : undefined
+          }
+          title={
+            step === 'stake' ? t('lobby.chooseAmount')
+              : step === 'friend' ? t('lobby.playFriend')
+                : working ? t('lobby.settingUp')
+                  : t('lobby.howTitle')
+          }
           subtitle={effectiveSun > 0
             ? t('lobby.playForStake', { amount: trx(effectiveSun) })
             : t('lobby.modeFree')}
         >
+          {/* ── the amount, as a table rather than a row of chips ──
+              Every row carries what the amount does NOT say: the live ≈USD, and what the winner is
+              actually left holding once the rake and the chain have taken theirs. A picker that shows
+              a stake without its terms is a rake you can only read after losing. */}
+          {step === 'stake' && (
+            <>
+              <div className="gd-stake-table" role="group" aria-label={t('lobby.chooseAmount')}>
+                <div className="gd-stake-head" aria-hidden="true">
+                  <span>{t('lobby.colStake')}</span>
+                  <span>{t('lobby.colWin')}</span>
+                </div>
+                {options.map((sun) => {
+                  const on = customSun === null && stakeSun === sun
+                  return (
+                    <button
+                      key={sun}
+                      type="button"
+                      className={`gd-stake-row ${on ? 'on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => { setStakeSun(sun); setCustom('') }}
+                    >
+                      <span className="gd-stake-mark" aria-hidden="true">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src="/icons/tron.png" alt="" width={22} height={22} />
+                      </span>
+                      <span className="gd-stake-amt">
+                        <b>{trx(sun)}</b> <em>TRX</em>
+                        {usd(sun) && <i>≈ ${usd(sun)}</i>}
+                      </span>
+                      <span className="gd-stake-win">{netOf(sun)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="gd-custom">
+                <label className="gd-custom-label" htmlFor="gd-custom-stake">{t('lobby.customLabel')}</label>
+                <div className="gd-row">
+                  <input
+                    id="gd-custom-stake"
+                    className="gd-input"
+                    type="number"
+                    inputMode="decimal"
+                    min={minSun / 1e6}
+                    max={maxSun / 1e6}
+                    step="0.01"
+                    value={custom}
+                    placeholder={`${trx(minSun)} – ${trx(maxSun)}`}
+                    onChange={(e) => setCustom(e.target.value)}
+                  />
+                  <span className="gd-unit">TRX</span>
+                </div>
+                {customSun !== null && customSun > 0 && !outOfBounds && usd(customSun) && (
+                  <p className="gd-note">≈ ${usd(customSun)} · {t('lobby.colWin')} {netOf(customSun)} TRX</p>
+                )}
+                {outOfBounds && (
+                  <p className="gd-bad">{t('lobby.customRange', { min: trx(minSun), max: trx(maxSun) })}</p>
+                )}
+              </div>
+
+              {stakeTermsLine(effectiveSun) && <p className="gd-terms">{stakeTermsLine(effectiveSun)}</p>}
+
+              <button
+                type="button"
+                className="gd-cta"
+                onClick={() => setStep('how')}
+                disabled={outOfBounds || effectiveSun <= 0}
+              >
+                {tc('next')}
+              </button>
+            </>
+          )}
+
           {step === 'how' && (
             <>
               <GameDialogChoice

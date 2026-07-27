@@ -1696,7 +1696,9 @@
       "createLink": "Create a link to send",
       "orUsername": "They will find it waiting at the top of their lobby.",
       "settingUp": "Setting up",
-      "creating": "Creating your challenge…"
+      "creating": "Creating your challenge…",
+      "colStake": "Stake",
+      "colWin": "You win"
     },
     "stats": {
       "heading": "Your record",

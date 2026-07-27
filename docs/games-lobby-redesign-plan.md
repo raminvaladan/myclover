@@ -20,7 +20,7 @@ Phase 1 first.
 |---|---|---|
 | 1 | The room: desktop layout that fills the width, two entry buttons | ✅ **done, deployed** |
 | 2 | The free flow, in a pop-up (Quick game / Play a friend / link) | ✅ **done, deployed** |
-| 3 | The staked flow: the stake table with the TRX mark | ⏳ |
+| 3 | The staked flow: the stake table with the TRX mark | ✅ **done, deployed** |
 | 4 | **Speed** presets — server-validated, per match | ⏳ |
 | 5 | The share link, made impossible to miss (lobby + table) | ⏳ |
 | 6 | Edge states, accessibility sweep, tour anchors, polish | ⏳ |
@@ -247,6 +247,45 @@ only read after losing.
   visibly, with the reason — never a stake button that deals a board it could not settle
 - balance awareness: an amount you cannot cover should say so *before* the settings step, not after
 - then the flow rejoins Phase 2's HOW step
+
+### ✅ Shipped 2026-07-27
+
+The picker left the page. The page now holds only the **decision** — money or not — and every detail
+that follows from it belongs to the dialog, which opens at a new **STAKE** step for the TRX branch and
+hands over to HOW when the amount is chosen (with a back arrow that returns to it).
+
+**Rows, not chips, because a chip can only carry an amount.** Each row is the TRX mark, the amount,
+the live ≈USD beneath it, and — the point of the whole phase — **what the winner is actually left
+holding**, from the same `stakeTerms()` the settlement SQL and the C# suite are pinned to. The terms
+sentence sits under the table and restates itself when the amount changes. *A picker that shows a
+stake without its terms is a rake you can only read after losing.*
+
+| Stake | ≈ USD | You win |
+|---|---|---|
+| 10 TRX | $3.31 | **18.5** |
+| 20 | $6.62 | 37.5 |
+| 50 | $16.54 | 94.5 |
+| 100 | $33.08 | 189.5 |
+
+🚫 **The balance-awareness bullet was dropped on purpose, and this is the interesting part.** The
+server already has the check — `GameEscrowService.AssertCanAffordAsync` — and it subtracts the admin
+freeze, in-flight withdrawals, **existing game holds** and the chain's fee reserve, then refuses with
+the exact numbers: *"you have X available, this match needs Y (Z is held by a match you are already
+in)"*. `/api/balance`, the only figure the browser can reach, knows about **none of those four**. A
+client-side gate would therefore be precisely the laxer rule that service's own comment warns against —
+*"a pre-check that used a laxer rule than the gate would tell people yes and then refuse them, which
+is worse than not asking."* So the refusal arrives through the dialog's error step, in the server's
+words. The same mechanism covers a missing game wallet on the current network.
+
+**Verified:** the harness lifts `NETWORK_FEE_SUN` out of `registry.ts` and recomputes the column with
+the same arithmetic, so a wrong column would show as a wrong number — 10 → 18.5 reproduces the worked
+example in the README and on `/games/backgammon` exactly. Picking 50 restates the terms as 94.5 and
+moves the gold selection; Next reaches HOW with a back arrow; the widest row (100 → 189.5) does not
+collide at 375px, where the sheet is full-width and the body scrolls rather than clips.
+
+Two keys added (`colStake`, `colWin`) — everything else the table says already existed. Five CSS blocks
+retired from `play.css` (`lb-stakes`, `lb-stake*`, `lb-custom*`, `lb-amount`, `lb-terms`) and one dead
+class removed (`lb-play` styled nothing and nothing referenced it).
 
 ## Phase 4 — Speed presets (server + UI)
 

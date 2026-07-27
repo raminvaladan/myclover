@@ -1696,7 +1696,9 @@
       "createLink": "Creează un link de trimis",
       "orUsername": "Va găsi provocarea în capul lobby-ului său.",
       "settingUp": "Se pregătește",
-      "creating": "Se creează provocarea ta…"
+      "creating": "Se creează provocarea ta…",
+      "colStake": "Miză",
+      "colWin": "Câștigi"
     },
     "stats": {
       "heading": "Bilanțul tău",

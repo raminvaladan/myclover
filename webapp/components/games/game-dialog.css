@@ -277,6 +277,137 @@
   line-height: 1.55;
 }
 
+/* ── the stake table ──────────────────────────────────────────────────────────────────────────────
+   Rows rather than chips. A chip can only carry an amount; the two things an amount does not tell you
+   — what it is worth in dollars today, and what the winner is actually LEFT with once the rake and the
+   chain have taken theirs — need a column each. The last one is the point: a picker that shows a stake
+   without its terms is a rake you can only read after losing. */
+
+.gd-stake-table { display: flex; flex-direction: column; gap: 7px; }
+
+.gd-stake-head {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  gap: 11px;
+  padding: 0 13px 1px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gd-hint);
+}
+
+.gd-stake-head > :first-child { grid-column: 2; }
+
+.gd-stake-row {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 58px;
+  padding: 9px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--gd-line);
+  background: rgba(246, 244, 237, 0.035);
+  color: var(--gd-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.gd-stake-row:hover { border-color: var(--gd-line-2); background: rgba(246, 244, 237, 0.075); }
+.gd-stake-row:focus-visible { outline: 2px solid var(--gd-emerald); outline-offset: 2px; }
+
+/* Gold for the chosen amount, matching the TRX button that opened this step — the staked branch keeps
+   one colour from the page into the dialog, so it is obvious which branch you are in. */
+.gd-stake-row.on {
+  border-color: var(--gd-gold);
+  background: linear-gradient(120deg, rgba(199, 146, 38, 0.22), rgba(120, 86, 20, 0.14));
+}
+
+.gd-stake-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(4, 12, 8, 0.42);
+  box-shadow: inset 0 0 0 1px var(--gd-line);
+}
+
+.gd-stake-mark img { display: block; width: 22px; height: 22px; object-fit: contain; }
+
+.gd-stake-amt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; min-width: 0; }
+.gd-stake-amt b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gd-stake-amt em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--gd-hint); }
+.gd-stake-amt i { flex-basis: 100%; font-style: normal; font-size: 10.5px; color: var(--gd-hint); }
+
+.gd-stake-win {
+  font-size: 14.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gd-emerald);
+  white-space: nowrap;
+}
+
+.gd-stake-row.on .gd-stake-win { color: var(--gd-gold); }
+
+/* ── the amount nobody put on the ladder ──────────────────────────────────── */
+
+.gd-custom { display: flex; flex-direction: column; gap: 7px; }
+
+.gd-custom-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gd-hint);
+}
+
+.gd-unit { flex: none; font-size: 12.5px; font-weight: 700; color: var(--gd-hint); }
+
+.gd-bad {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #E0A08F;
+}
+
+.gd-terms {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(232, 197, 120, 0.2);
+  background: rgba(199, 146, 38, 0.07);
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--gd-muted);
+}
+
+/* ── the step's own primary button ────────────────────────────────────────── */
+
+.gd-cta {
+  min-height: 52px;
+  margin-top: 2px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2E6B50, #1C3F2A);
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 16px 34px -18px rgba(46, 107, 80, 0.95);
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.gd-cta:hover:not(:disabled) { transform: translateY(-1px); }
+.gd-cta:disabled { opacity: 0.5; cursor: not-allowed; }
+.gd-cta:focus-visible { outline: 2px solid var(--gd-emerald); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .gd-cta:hover:not(:disabled) { transform: none; } }
+
 /* ── working ──────────────────────────────────────────────────────────────── */
 
 .gd-working {

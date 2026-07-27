@@ -1696,7 +1696,9 @@
       "createLink": "送るためのリンクを作る",
       "orUsername": "相手のロビーの一番上に表示されます。",
       "settingUp": "準備中",
-      "creating": "対戦の申し込みを作成中…"
+      "creating": "対戦の申し込みを作成中…",
+      "colStake": "賭け金",
+      "colWin": "獲得額"
     },
     "stats": {
       "heading": "あなたの成績",

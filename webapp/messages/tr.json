@@ -1696,7 +1696,9 @@
       "createLink": "Gönderilecek bir bağlantı oluştur",
       "orUsername": "Daveti kendi lobisinin en üstünde bulacak.",
       "settingUp": "Hazırlanıyor",
-      "creating": "Davetin oluşturuluyor…"
+      "creating": "Davetin oluşturuluyor…",
+      "colStake": "Bahis",
+      "colWin": "Kazancın"
     },
     "stats": {
       "heading": "Karnen",

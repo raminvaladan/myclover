@@ -1696,7 +1696,9 @@
       "createLink": "Criar um link para enviar",
       "orUsername": "O desafio ficará à espera no topo do lobby dele.",
       "settingUp": "A preparar",
-      "creating": "A criar o seu desafio…"
+      "creating": "A criar o seu desafio…",
+      "colStake": "Aposta",
+      "colWin": "Ganha"
     },
     "stats": {
       "heading": "O seu registo",
