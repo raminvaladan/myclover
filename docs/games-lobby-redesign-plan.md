@@ -14,7 +14,7 @@ himself and only once DEPLOYED — never end a phase asking him to test.
 ## ▶ START HERE — handoff as of 2026-07-27, end of Phase 6 — THE PLAN IS COMPLETE
 
 **All six phases are built, pushed and DEPLOYED** (`5d3d074`, `575698d`, `8134f3a`, `2b8ce2d`,
-`2a8a598`, `d4ba4a7`). The lobby today: a page that uses its width, **two entry buttons** for the one
+`2a8a598`, `e9737d8`). The lobby today: a page that uses its width, **two entry buttons** for the one
 decision that has consequences outside the game, a **guided dialog** holding every step after it —
 stake table → quick-or-friend → link-or-username → **clock** — and a **waiting screen whose subject is
 the invitation**: the URL in a field, a full-width Copy button, share targets, and the two lines saying
@@ -45,7 +45,7 @@ its own initiative, not a phase here.
 | 3 | The staked flow: the stake table with the TRX mark | ✅ **deployed** `8134f3a` |
 | 4 | **Speed** presets — server-validated, per match | ✅ **deployed** `2b8ce2d` |
 | 5 | The share link, made impossible to miss (lobby + table) | ✅ **deployed** `2a8a598` |
-| 6 | Edge states, accessibility sweep, tour anchors, polish | ✅ **deployed** — hash in the handoff commit |
+| 6 | Edge states, accessibility sweep, tour anchors, polish | ✅ **deployed** `e9737d8` |
 | — | **Match play (first to N points)** — its own initiative, not a phase here | 🚫 out of scope, see below |
 
 ### What exists now, in files
@@ -694,6 +694,27 @@ themselves.
   "try again". And `onKeyDown`'s dependency array listed `onClose`, which it never reads; since the
   caller passes an inline arrow, that was re-creating the Tab handler on every render of the page
   behind the dialog.
+
+**🚀 Deployed 2026-07-27 ~19:05 UTC — `e9737d8`. Web-only.** Backup
+`/home/clover/deploy-backup-20260727-190035`. BUILD_ID `e-OwqoCK9lMmuf2P6scWW` →
+**`Lqt1Mjn-c-g583hX8X2KB`**. Same recipe as Phase 5; **.NET, the Go wallet and umami never touched**.
+Health: `myclover.win` **200**, `/games/backgammon` **200**, local **200**, worker **0** `tick failed`,
+**8/8** PM2 online. `lb-mode-skel` and `lb-warn` in **4** `.next` files (control `lb-mode-skal` = 0);
+the three new keys in **47**, matching the control `nobodyWaiting`.
+
+🩸 **The verification grep found nothing — old value OR new — and that was the grep, not the CSS.**
+The minifier rewrites `rgba(246,244,237,0.52)` as the 8-digit hex **`#f6f4ed85`**, so a pattern written
+in `rgba()` form matches neither. *A check that returns 0 for the thing you removed **and** the thing
+you added is not evidence of anything.* Re-run against the real form: `--l-hint:#f6f4ed85` present,
+`--t-hint:#f6f4ed80` present, `--gd-hint:#f6f4ed80` present; the retired `#f6f4ed6b` (0.42) gone from
+both; control `#f6f4edff` = 0.
+
+⚠️ **And that re-run surfaced something real:** one `--l-hint:#f6f4ed66` — the **old, failing 0.40** —
+is still in the bundle. It is **`.legal{…}`**, not `.lb-app{…}`: `webapp/app/legal.css` declares its own
+`--l-hint` at 0.40 for the Terms and Privacy pages, scoped separately, so there is no leak either way.
+But it is the **same defect on another dark surface**, measuring ~3.5:1. Deliberately **not** fixed
+here — `.legal` is a different surface with its own palette and history, and patching it blind is the
+partial-patching this project keeps paying for. Flagged as its own task.
 
 ---
 
