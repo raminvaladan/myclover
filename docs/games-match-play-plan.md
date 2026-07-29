@@ -995,6 +995,36 @@ long as it exists, and a probe that keeps talking is one somebody will mistake f
 double+take only. The C# side covers drop (`BackgammonReplayTests`, and the probe above), so the risk
 is one-sided drift in the public verifier. **A drop-ended fixture in the .mjs harness is the follow-up.**
 
+### 1b. 🩸🩸 THE WORSE BUG — Phase 9 made the table unopenable, and `npm run lint` knew
+
+Found by Ramin the moment he pressed **Go back to it**: the page died to
+*"This page couldn't load"*. Not a Phase 10 regression — **Phase 9's**, live for hours, and it broke
+**every** entry into the table, not just that button.
+
+`PlayBackgammonClient` returns early twice — `if (!snapshot)` (the lobby) and `if (!seat)`. Phase 9
+wrote `cubeAction`'s `useMemo` **below** them, beside the markup that consumes it. So a lobby render
+called N hooks and the first table render called N+1, and React threw *"Rendered more hooks than
+during the previous render"* straight into the error boundary. `cubeAction` was the **only** hook in
+the file below those returns.
+
+🎯 **The lesson is the gate, not the hook.** Phase 9 verified itself with `tsc`, `next build`, the i18n
+key gate and a CSS-in-bundle grep — and **none of those run ESLint**. `next build` does not lint in
+Next 16. The project already owned the rule that catches this exactly:
+
+```
+666:22  error  React Hook "useMemo" is called conditionally. React Hooks must be called in the exact
+               same order in every component render. Did you accidentally call a React Hook after an
+               early return?   react-hooks/rules-of-hooks
+```
+
+**`npm run lint` is not optional on a phase that touches a component.** A clean `tsc` says nothing
+about hook order, and a clean `next build` says nothing at all about it. After the fix:
+`react-hooks/rules-of-hooks` = **0 across the whole webapp**.
+
+⚠️ **Nothing above the early returns may be conditional, and nothing below them may be a hook.**
+`cubeAction` now sits with the other memos and recomputes `live` itself, because reaching for the
+`live` defined in the table body is precisely what dragged it down there.
+
 ### 2. 🩸 THE BUG — the clock sweeper watched the wrong seat during a double
 
 `MatchClockSweeper.DeadlineOf` computed the deadline from **`snapshot.Turn`** — the side on roll. With

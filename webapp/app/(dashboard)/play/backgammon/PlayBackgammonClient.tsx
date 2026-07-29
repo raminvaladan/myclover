@@ -404,6 +404,39 @@ export default function PlayBackgammonClient() {
   const legal: MatchMove[] = myTurn && snapshot ? snapshot.legalMoves : NO_MOVES
 
   /**
+   * The double affordance: whether this seat may turn the cube, and — when not — the reason to SAY.
+   *
+   * Null means draw nothing at all, and it means exactly one thing: this match has no cube. Every
+   * other unavailability is a rule the player is entitled to be told about, so it renders disabled
+   * with `reason` on it rather than disappearing.
+   *
+   * ⚠️ Legality is the SERVER's. `canDoubleA`/`canDoubleB` and `veto` are computed by the engine and
+   * projected onto the snapshot; nothing here recomputes them, because a browser that decided when a
+   * double was allowed is a browser that can be edited into deciding differently.
+   *
+   * 🩸 **It lives HERE, above the early returns, because it is a HOOK.** Phase 9 wrote it down beside
+   * the table markup that consumes it — which is below `if (!snapshot)` and `if (!seat)` — so it was
+   * the only hook in this component that some renders called and others did not. The moment a lobby
+   * render (no snapshot) was followed by a table render, React saw the hook count go up and threw
+   * *"Rendered more hooks than during the previous render"*, and the error boundary turned the whole
+   * page into "This page couldn't load". **Every** entry into the table hit it. Nothing above the
+   * returns may be conditional, and nothing below them may be a hook.
+   *
+   * `live` is recomputed here rather than read from the table body for the same reason: that variable
+   * is defined after the returns, and reaching for it is what pulled this down there in the first place.
+   */
+  const cubeAction = useMemo(() => {
+    const cube = snapshot?.cube
+    const live = snapshot?.status === 'in_progress' && !snapshot.over
+    if (!cube || !live) return null
+    const allowed = viewer === 'a' ? cube.canDoubleA : cube.canDoubleB
+    if (allowed) return { allowed: true, reason: t('cube.doubleTo', { value: cube.value * 2 }) }
+    // `veto` is the reason for whoever is ON ROLL, which is this seat whenever the button is drawn.
+    const key = cube.veto ? `cube.veto.${cube.veto}` : 'cube.veto.unavailable'
+    return { allowed: false, reason: t.has(key) ? t(key) : t('cube.veto.unavailable') }
+  }, [snapshot?.cube, snapshot?.status, snapshot?.over, viewer, t])
+
+  /**
    * What is picked up. A checker on the bar must be entered before anything else can move, so there is
    * nothing to choose and it is picked up for you.
    *
@@ -651,27 +684,6 @@ export default function PlayBackgammonClient() {
   const waiting = snapshot.status === 'open_challenge'
   const ended = snapshot.over || snapshot.status === 'finished'
   const live = snapshot.status === 'in_progress' && !snapshot.over
-
-  /**
-   * The double affordance: whether this seat may turn the cube, and — when not — the reason to SAY.
-   *
-   * Null means draw nothing at all, and it means exactly one thing: this match has no cube. Every
-   * other unavailability is a rule the player is entitled to be told about, so it renders disabled
-   * with `reason` on it rather than disappearing.
-   *
-   * ⚠️ Legality is the SERVER's. `canDoubleA`/`canDoubleB` and `veto` are computed by the engine and
-   * projected onto the snapshot; nothing here recomputes them, because a browser that decided when a
-   * double was allowed is a browser that can be edited into deciding differently.
-   */
-  const cubeAction = useMemo(() => {
-    const cube = snapshot.cube
-    if (!cube || !live) return null
-    const allowed = viewer === 'a' ? cube.canDoubleA : cube.canDoubleB
-    if (allowed) return { allowed: true, reason: t('cube.doubleTo', { value: cube.value * 2 }) }
-    // `veto` is the reason for whoever is ON ROLL, which is this seat whenever the button is drawn.
-    const key = cube.veto ? `cube.veto.${cube.veto}` : 'cube.veto.unavailable'
-    return { allowed: false, reason: t.has(key) ? t(key) : t('cube.veto.unavailable') }
-  }, [snapshot.cube, live, viewer, t])
 
   const switches: MenuSwitch[] = [
     {
