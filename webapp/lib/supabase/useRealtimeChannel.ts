@@ -44,11 +44,11 @@ export function useRealtimeChannel<T = Record<string, unknown>>(
   onResync?: () => void,
 ) {
   // Handlers are rebuilt on every render; holding them in a ref means the channel is created once
-  // per mount instead of being torn down and re-joined whenever the parent re-renders.
+  // per mount instead of being torn down and re-joined whenever the parent re-renders. Written in an
+  // effect rather than during render, and declared FIRST so it lands before the subscribe effect.
   const bindingsRef = useRef(bindings)
-  bindingsRef.current = bindings
   const resyncRef = useRef(onResync)
-  resyncRef.current = onResync
+  useEffect(() => { bindingsRef.current = bindings; resyncRef.current = onResync })
 
   useEffect(() => {
     if (!enabled) return
@@ -77,7 +77,7 @@ export function useRealtimeChannel<T = Record<string, unknown>>(
       })
       ch = chan
 
-      chan.subscribe(status => {
+      chan.subscribe((status, err) => {
         if (cancelled || gen !== generation) return
         if (status === 'SUBSCRIBED') {
           attempts = 0
@@ -87,9 +87,17 @@ export function useRealtimeChannel<T = Record<string, unknown>>(
         }
         if (status !== 'CHANNEL_ERROR' && status !== 'TIMED_OUT' && status !== 'CLOSED') return
         if (retry) return
+        // Realtime kills the channel the moment the JWT expires ("InvalidJWTToken: Token has
+        // expired"). Simply re-reading the session is not enough to recover: getSession() only
+        // refreshes once the *client's* clock says the token is stale, so on a machine whose clock
+        // runs behind the server the token is dead for minutes before the client will admit it.
+        // Force the refresh when the server tells us the token is the problem.
+        const jwtProblem = /jwt|token/i.test(String(err ?? ''))
         const delay = Math.min(30_000, 1_000 * 2 ** attempts++)
         retry = setTimeout(async () => {
           retry = null
+          if (cancelled || gen !== generation) return
+          if (jwtProblem) { try { await supabase.auth.refreshSession() } catch { } }
           if (cancelled || gen !== generation) return
           generation++ // orphan the dead channel's callbacks before touching it
           const dead = ch
@@ -120,7 +128,7 @@ export function useRealtimeChannel<T = Record<string, unknown>>(
  */
 export function useResyncOnVisible(enabled: boolean, resync: () => void, minGapMs = 5_000) {
   const resyncRef = useRef(resync)
-  resyncRef.current = resync
+  useEffect(() => { resyncRef.current = resync })
   const lastRef = useRef(0)
 
   const fire = useCallback(() => {

@@ -63,21 +63,6 @@ function MessagesInner() {
     return () => { alive = false }
   }, [conversations, activeOther])
 
-  // ── init ────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    const init = async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-      setMyId(user.id)
-      await loadConversations()
-      const userId = searchParams.get('userId')
-      if (userId) startOrOpenConversation(userId, user.id)
-    }
-    init()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   // `silent` = refresh in place, no skeleton — a realtime-driven refresh must not flash the inbox
   // back to a loading state under the user.
   const loadConversations = useCallback(async (silent = false) => {
@@ -117,6 +102,22 @@ function MessagesInner() {
       setLoadingMsgs(false)
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
     }
+  }, [])
+
+  // ── init ────────────────────────────────────────────────────────────────
+  // Declared after the callbacks it calls, so neither is referenced before it exists.
+  useEffect(() => {
+    const init = async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { router.push('/login'); return }
+      setMyId(user.id)
+      await loadConversations()
+      const userId = searchParams.get('userId')
+      if (userId) startOrOpenConversation(userId, user.id)
+    }
+    init()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // ── Realtime ────────────────────────────────────────────────────────────
