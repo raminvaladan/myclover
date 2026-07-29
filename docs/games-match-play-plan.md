@@ -11,142 +11,106 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-29, end of Phase 6 + two live fixes
+## ▶ START HERE — handoff as of 2026-07-29, end of Phase 9
 
-**State: Phases 0–6 DONE and DEPLOYED. 🎉 MATCH PLAY IS LIVE, CREATABLE AND LEGIBLE — without the
-cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.**
+**🎲 THE DOUBLING CUBE IS LIVE.** Phases 0–9 are built, deployed and switched on. A MY CLOVER
+backgammon match is now a match to N points with gammon/backgammon scoring, the doubling cube and
+Crawford. **▶ THE NEXT SESSION STARTS AT PHASE 10 — edge, recovery, abuse, admin.**
 
-| # | What it delivers | Commit |
-|---|---|---|
-| 0 | Ground truth from the live DB | `3b9c55e` |
-| 1 | Series columns, inert (`match_to` default 1) | `55fe550` |
-| 2 | `BackgammonMatchScore` — the engine scores a match | `949a018` |
-| 3 | The server plays a match through, one settlement | `86dae91` |
-| 6 | Both replayers recompute a match's score | `afe218c` |
-| 4 | The lobby's Match length rail, server allow-listed | `7f9104e` |
-| 5 | The score on the table, the moment between games | `e5be9ce` |
-| 🩸 | The table drew the board from a **guessed seat** | `3642eee` |
-| 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
-| 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` |
-| 8 | The cube on the server, in the transcript and in both replayers | `c9e3dd6` |
-| 9 | The cube on the board, and the switch turned ON | `149e144` |
+### What is done
 
-**🎲 THE DOUBLING CUBE IS LIVE.** Phases 7–9 are deployed and `games_settings.match.cube` is **true**,
-so a match created from now on is played with a cube: offer it beside Roll, take it or drop it, with
-Crawford enforced. **▶ NEXT SESSION STARTS AT PHASE 10 — edge, recovery, abuse, admin.**
+| # | What it delivers | Commit | State |
+|---|---|---|---|
+| 0 | Ground truth from the live DB | `3b9c55e` | ✅ |
+| 1 | Series columns, inert (`match_to` default 1) | `55fe550` | ✅ applied to prod |
+| 2 | `BackgammonMatchScore` — the engine scores a match | `949a018` | ✅ |
+| 3 | The server plays a match through, one settlement | `86dae91` | ✅ deployed |
+| 6 | Both replayers recompute a match's score | `afe218c` | ✅ deployed |
+| 4 | The lobby's Match length rail, server allow-listed | `7f9104e` | ✅ deployed |
+| 5 | The score on the table, the moment between games | `e5be9ce` | ✅ deployed |
+| 🩸 | Live fix — the table drew the board from a **guessed seat** | `3642eee` | ✅ |
+| 🩸 | Live fix — the hub ticket **expired mid-match, every match** | `fec70c2` + nginx | ✅ |
+| 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` | ✅ engine-only |
+| 8 | The cube on the server, the transcript and both replayers | `c9e3dd6` | ✅ deployed |
+| 9 | The cube on the board, and the switch turned **ON** | `149e144` | ✅ deployed |
 
-### ⚠️ Three things Phase 10 inherits
+🏁 **Ramin played match play on the live site through Phase 6 and confirmed it: _«درست شد»_.**
+⏳ **He has not yet played a CUBED match** — that is the outstanding end-to-end for Phases 7–9.
+
+### What remains
+
+**Phase 10 is the only phase left in this plan**, and its full brief is at the bottom of this file.
+Its four parts, shortest first:
+
+1. **Admin knobs** — match lengths and the cube toggle beside the speed presets in `/admin`. Today
+   both are edited by hand in `games_settings`.
+2. **Abuse and the timing windows.** `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900,
+   `queue_timeout_seconds` 120, `abuse_timeout_limit` 3/24 h, `daily_stake_cap_sun` 2000 TRX. **A
+   15-point match outlives every one of them**, and a cube can now make a match end in three games or
+   drag one out. Write down what each means for a long match rather than finding out from a ticket.
+3. **Disconnect and reconnect BETWEEN games**, not only mid-game. Grace is per match, not per game
+   (`GraceUsed` is carried across the boundary on purpose) — confirm that is still right at 15 points
+   and record the answer either way.
+4. 🚨 **`RecoverAsync` against a real transcript containing cube plies.** Phase 8 taught
+   `BackgammonReplay` the three kinds and unit-tested them, but **nobody has corrupted a live cubed
+   match's state blob and watched it rebuild**. This is the item that decides whether a doubled match
+   survives a deploy, and it is the one to do first.
+
+**Deliberately NOT in this plan** (each is its own change, with its own reasons at the bottom of this
+file): a money-multiplying cube · match-length choice on quick match · beavers, raccoons, the Jacoby
+rule · Elo / match-equity ratings · **a provably-fair opening roll** (today each game's opener is
+`RandomNumberGenerator`, recorded in the transcript; making it derive from the commitment must cover
+every game at once, shifts which index the first real roll uses, and has to be taught to both
+replayers).
+
+**Also open, outside this plan:** the 20 AI-translated locales still await native review — Phase 9
+added 31 keys to each of them.
+
+### ⚠️ What Phase 10 must not rediscover
 
 1. **The cube is ON in production, so Phase 10 is the first phase whose bugs can cost a real match.**
-   The switch was flipped at the end of Phase 9 (`jsonb_set(value,'{match,cube}','true')`). It is
-   snapshotted per match, so flipping it back only affects matches created afterwards — **an
-   in-flight cubed match keeps its cube**, which is the correct behaviour and also means "turn it off"
-   is not a rollback.
-2. **`RecoverAsync` against a transcript with cube plies is still untested end to end.** Phase 8 taught
-   `BackgammonReplay` the three kinds and covered them in unit tests, but nobody has yet corrupted a
-   real cubed match's state blob and watched it rebuild. That is Phase 10's first item and it is the
-   one that decides whether a doubled match survives a deploy.
-3. **Every timing window still assumes a short match.** `abandon_matched_seconds` 300,
-   `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120, `abuse_timeout_limit` 3/24h,
-   `daily_stake_cap_sun` 2000 TRX — a 15-point match outlives all of them, and now a cube can make one
-   end in three games or drag one out. Say what each means for a long match rather than finding out
-   from a support ticket.
+   `games_settings.match.cube = true`, flipped at the end of Phase 9. It is snapshotted **per match**
+   at creation, so setting it back to false only affects matches created afterwards — an in-flight
+   cubed match keeps its cube. **"Turn it off" is therefore not a rollback.**
+2. **A NEW PLY KIND IS A RECOVERY CHANGE BEFORE IT IS A FEATURE** (trap 12 below). `BackgammonReplay`
+   refuses an unknown kind, and an unrebuildable transcript is *voided and refunded*. Nothing may
+   write a ply kind the replayers have not shipped support for — and "the replayers" is always two,
+   one of them in TypeScript.
+3. **While a double is pending the ANSWERER is on the clock, not the side on roll.** Everything
+   routes through `OnClock(state, cube)` server-side and `snapshot.cube.answerer ?? snapshot.turn` on
+   the table. Any new code asking "whose turn is it" for a CLOCK purpose must ask the same question.
+4. **Trap 1 is dead and must stay dead.** Neither `BackgammonGame.CanonicalVersion` nor
+   `BackgammonMatchState.Version` was ever bumped, because a bump is *retroactive*: `state_hash_after`
+   is the hash of the emitted text, so new bytes for an old position invalidate every hash ever
+   recorded, in both replayers at once. The series and the cube both live in COLUMNS for this reason.
+   See the Phase 7 section for the full finding.
+5. **The 12 cube veto tokens live in two places** — `VetoToken` in `GameMatchService` and
+   `games.cube.veto.*` in 22 locale files — and nothing forces them to agree. Diff them by hand when
+   either changes; a renamed token degrades to `veto.unavailable` rather than crashing.
+6. ⚠️ **Ask whether anyone is playing before restarting anything.** Deploying during a live match is
+   what mixed up the signals on both of the live bugs above. `select count(*) from game_matches where
+   status = 'in_progress'` takes a second.
+7. 🩸 **On the box, «✓ Compiled successfully» is NOT the end of `next build`.** Reloading pm2 on it
+   put the site into a 502 crash-loop during Phase 9's deploy. Wait for `.next/BUILD_ID` to exist.
+   Full write-up in the `production-server-launch` memory note.
 
-### ✅ Trap 1 is now dead for the rest of this initiative — and here is the finding that killed it
+### Where everything is
 
-Phase 7 was the one phase that could have brought Trap 1 back, so the first thing it did was answer
-the question the handoff posed. **The cube does NOT go into `BackgammonGame.Canonical()` and does NOT
-go into the state blob. It lives in COLUMNS, exactly where the series lives.** The reasoning, checked
-against the code rather than recalled:
+| Thing | Where |
+|---|---|
+| The cube's rules | `Clover.Core/Games/Backgammon/BackgammonCube.cs` |
+| The series arithmetic + Crawford | `…/Backgammon/BackgammonMatchScore.cs` |
+| The three cube actions, `OnClock` | `Clover.Api/Services/GameMatchService.cs` |
+| What the client is told | `…/Services/MatchSnapshot.cs` — `CubeView`, `FinishedGameView` |
+| Recovery replayer | `…/Backgammon/BackgammonReplay.cs` |
+| Public replayer | `webapp/lib/games/backgammon-verify.ts` (+ `games-verify-check.mjs`) |
+| The table | `webapp/app/(dashboard)/play/backgammon/PlayBackgammonClient.tsx` + `play.css` |
+| The money proof | `supabase/probes/games_cube_money_proof.sql` (rolls itself back) |
+| Schema | `supabase/migrations/20260729160000_…p1_series_columns.sql`, `…20260729190000_…p8_cube.sql` |
 
-- `BackgammonGame.ParseCanonical` demands `version == CanonicalVersion` (`BackgammonGame.cs:188`), and
-  `BackgammonMatchState.FromJson` parses the stored game through it — so a bump makes every match in
-  flight unreadable, which the platform answers by voiding and refunding it. That much the handoff
-  already knew.
-- **The part the handoff did not know, and it is worse: a `CanonicalVersion` bump is RETROACTIVE.**
-  `game_moves.state_hash_after` is the SHA-256 of the emitted text. Emitting different bytes for the
-  same position therefore invalidates *every hash ever recorded*, in both replayers at once —
-  `BackgammonReplay.Rebuild` compares the rebuilt hash to the last recorded one
-  (`BackgammonReplay.cs:166`) and the public verifier builds the identical string in TypeScript
-  (`webapp/lib/games/backgammon-rules.ts:316`). Recovery would stop rebuilding finished matches and
-  `/verify/game/:id` would start calling honest historical matches invalid. A tolerant *reader* does
-  not save you from this, because the damage is done by the *writer*.
-- So the cube is stored the way Phase 2 stored the series, for the reason Phase 2 gave: one truth,
-  in columns, written in the same transaction. **No version was bumped in Phase 7 except
-  `MatchSettings`, whose reader has never compared versions.**
-
-### ⚠️ Three things Phase 8 inherits — do not rediscover them
-
-1. **Phase 5's debt is still unpaid, and Phase 8 is where it comes due.** The between-games panel
-   names the result from the POINTS (1/2/3 → normal/gammon/backgammon). Phase 7 did not pay it: its
-   own contract is "nothing outside `Clover.Core` changes", and paying it means `MatchSnapshot` and a
-   webapp file. **It cannot bite before Phase 8** — nothing can multiply points until a double can be
-   played — but the moment Phase 8 lets one through, a 2-point win reads as "gammon" on the panel.
-   The engine now hands the fix over on a plate: the kind is `BackgammonGame.Result` and the
-   multiplier is `BackgammonCube.Value`, both already in scope at `FinishGameAsync`.
-2. **The offer needs a FOURTH column.** Phase 8's list said `cube_value`, `cube_owner`,
-   `crawford_done`. A *pending* double is durable state too — both players may reconnect while it sits
-   on the table — so it needs `cube_offer` (`'a'`/`'b'`/null) beside them. It is deliberately a column
-   and not a state-blob field: that is what keeps the finding above true and the blob at `Version = 1`.
-   `BackgammonCube.OwnerToken` / `.OfferToken` emit exactly the tokens the columns want.
-3. **The cube ships OFF and stays off until an operator turns it on.** `MatchSettings.Cube` defaults
-   to `false` and is read from `games_settings` → `match.cube`. The plumbing is already complete —
-   `GameMatchService.cs:2009` builds every match's settings through `MatchSettings.FromPlatform`, so
-   the flag is snapshotted per match with **no service change at all**. Nothing turns it on by
-   accident, and nothing turns it on for a match already in flight.
-
-### 🩸 Two live bugs found by Ramin playing, and fixed — the lessons outlive them
-
-Both were found by an actual match falling apart, not by a test. Full write-up in the memory note
-`games-live-match-bugs`; the parts worth carrying into any future games work:
-
-- **The seat was a guess.** `viewer` fell back to `'a'` whenever the user id was unknown, and the id
-  came from `auth.getUser()` — a **network** call, despite a comment claiming it was local
-  (`getSession()` is the local one). Player B therefore saw a mirrored board, dice in the wrong
-  colour and the opponent's Roll button. **The server was never fooled** — it reads the seat from the
-  JWT — so the record stayed correct while the screen lied. The table now refuses to draw until the
-  seat is established.
-- **The hub ticket was a per-request bearer with a 120-second fuse.** Redemption runs on *every*
-  request to the hub path, so on long polling the socket could not outlive two minutes. Now a
-  **sliding idle window capped by the JWT's own `exp`**. The nginx side matters just as much and is
-  **not in this repo**: `location /api/v1/hubs/` with a `noargs` log format (the ticket no longer
-  reaches disk, which was the only reason its life was short) and `proxy_read_timeout 1h` +
-  `proxy_buffering off` — the default 60-second read timeout was very likely what killed the
-  WebSocket and forced the long-polling fallback in the first place.
-
-⚠️ **Deploying during a live match is what mixed these signals up.** Ask whether anyone is playing
-before restarting anything.
-
-Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
-(it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
-then `docs/games-lobby-redesign-plan.md` (the lobby this plugs into — it is CLOSED and its
-"🚫 Match length is not a phase here" section is the reason this document exists), then
-`docs/games-backgammon-plan.md` (the section itself).
-
-**✅ THE ORDERING GATE IS CLEARED.** Phase 6 shipped, so Phase 4 is now safe to build. The gate as it
-stood is kept below because it is the reason the phases ran out of order, and because it is exactly
-the check to repeat if anything else ever changes the transcript's shape.
-
-> **⛔ (CLEARED 2026-07-29) HARD ORDERING GATE, discovered in Phase 3: PHASE 4 MUST NOT DEPLOY BEFORE PHASE 6.**
-
-Phase 4 is what makes a multi-game transcript *possible*, and **neither replayer can read one yet**.
-Verified by reading both: `BackgammonReplay` tolerates the new `system` plies (they hit its
-`resign/timeout/system` case) but finishes on the previous game's position while the last recorded
-hash is the *new* game's opening, so the rebuild is rejected — a match needing recovery would be
-logged unrebuildable instead of restored. `backgammon-verify.ts` gets further and fails worse: it
-reaches game 2's first `roll` with `game.over === true`, the board never resets, and every subsequent
-play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
-teaches both. Until it has, the lobby must not be able to create a match longer than one game.
-
-**⏭️ NEXT IS PHASE 10** — edge, recovery, abuse, admin. Phases 7–9 shipped the rules, the columns,
-the three actions, the transcript, both replayers and the board — and the switch is **ON**, so the
-cube is live. The money was proved unmoved on the live database before any of it was reachable.
-
-✅ **Trap 1 no longer fires anywhere in this initiative.** Phase 2 found that putting the series in the
-Phase 1 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight
-match can be voided by this initiative's deploys. **Phase 7 made the same call for the cube**, having
-first established that a `CanonicalVersion` bump would not only void the matches in flight but
-retroactively invalidate every state hash ever recorded. Both readers stayed untouched.
+Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below,
+then this file's **Decisions** and **The traps** sections, then `docs/games-lobby-redesign-plan.md`
+(the lobby this plugs into — CLOSED), then `docs/games-backgammon-plan.md` (the section itself).
 
 🚨 **Migrations on this box are applied BY HAND.** There is no
 `supabase_migrations.schema_migrations` table on the self-hosted DB — `supabase/migrations/` is the
@@ -218,7 +182,8 @@ your stake."*
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ✅ **done** 2026-07-29 (not deployed — no callers) |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ✅ **deployed** 2026-07-29 |
 | 9 | Cube — the UI on the board | ✅ **deployed + switched ON** 2026-07-29 |
-| 10 | Edge states, recovery, abuse, admin knobs, **the live money proof** | ⬜ |
+| 10 | Edge states, recovery, abuse windows, admin knobs | ⬜ **the only phase left** |
+| 💰 | The live money proof — a cube of 8 books what a cube of 1 books | ✅ **done in P8**, `supabase/probes/` |
 | 🩸 | **Live fix** — the table drew the board from a guessed seat | ✅ `3642eee` |
 | 🩸 | **Live fix** — the hub ticket expired mid-match (+ nginx hub location) | ✅ `fec70c2` |
 
@@ -670,15 +635,18 @@ with Phase 3, so no backend changed.
 - **The result card leads with the match** — the final score and the games played, above the money.
   The last game's result is only the final line of a longer story.
 
-**How the panel knows what happened, and the one thing to fix in Phase 7.** The client compares the
+**How the panel knew what happened, and the debt it left. ✅ PAID IN PHASE 8.** The client compared the
 incoming snapshot with the last one: `gameIndex` moved on ⇒ a game ended; the winner is whichever
-score rose and the points are the delta. That needs **no extra query per move**, which a per-snapshot
-lookup of the last `game_end` ply would have cost. The result is *named* from the points (1/2/3 →
-normal/gammon/backgammon), which is exact only while nothing multiplies them — **when Phase 7 lands
-the cube, 2 stops being unambiguous and the server must send the kind**. The points themselves stay
-correct either way, which is why the panel leads with them.
+score rose and the points are the delta. That needed **no extra query per move**, which a per-snapshot
+lookup of the last `game_end` ply would have cost. But the result was *named* from the points (1/2/3 →
+normal/gammon/backgammon), which is exact only while nothing multiplies them — and the cube made 2
+mean either "a gammon" or "a normal game doubled once", which no arithmetic on the client can tell
+apart. **Phase 8's `MatchSnapshot.LastGame` sends the kind, the cube and the points on the message
+that announces the ending**, and the whole score-delta inference below — including the ref — was
+deleted with it.
 
-Detected in the socket's event handler against a ref, never derived during render — otherwise the
+The original mechanism, kept because the reasoning is reusable: detected in the socket's event handler
+against a ref, never derived during render — otherwise the
 panel would re-fire on every unrelated re-render. Seeded on entering a match, so re-opening one that
 is already several games in does not announce a game that ended while nobody was looking. And it is
 suppressed when the match is over, because the result card owns that moment.
@@ -756,21 +724,23 @@ which needs Phase 4.
 
 ## ▶ WHAT REMAINS, in one place
 
-Four phases, and they are not equal in risk. Read this before planning the next one.
+**One phase.** The row below is kept alongside the finished ones because the "what will bite"
+column is the record of what each phase actually cost.
 
 | Phase | Shape | The thing that will bite |
 |---|---|---|
 | ~~**7**~~ | ✅ **DONE.** Pure `Clover.Core`: cube value + ownership, take/drop, Crawford, `MatchSettings` v3. No deploy — nothing calls it. | Both risks were real and both were caught: the cube stayed OUT of `Canonical()` (Trap 1 closed), and Crawford is three states with `CrawfordDone` read first. |
 | ~~**8**~~ | ✅ **DONE + DEPLOYED.** Migration, the three actions, both replayers, the snapshot, the money proof. | The risk nobody had listed was the biggest: a cube ply made a transcript **unrebuildable**, and the sweeper voids and refunds those. `OnClock` was the second. |
 | ~~**9**~~ | ✅ **DONE + DEPLOYED + SWITCHED ON.** The rail, Roll-and-Double side by side, the exchange, Crawford, 22 locales. | Web-only. The 12 veto tokens live in two places and nothing forces them to agree — diffed by hand. |
-| **10** | Edge, recovery, abuse windows, admin knobs, **the live money proof**. | A 15-point match **outlives every timing window the section has** — `daily_stake_cap_sun`, `abuse_timeout_limit` 3/24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120. Say what each means for a long match rather than discovering it. |
+| **10** | Edge, recovery, abuse windows, admin knobs. ⚠️ **The live money proof is NOT part of it — Phase 8 did it** (`supabase/probes/games_cube_money_proof.sql`). | `RecoverAsync` has never met a real cubed transcript. And a 15-point match **outlives every timing window the section has** — `daily_stake_cap_sun`, `abuse_timeout_limit` 3/24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120. Say what each means for a long match rather than discovering it. |
 
 Also still open, and deliberately not phases here:
 - **A provably-fair opening roll.** Each game's opener is drawn with `RandomNumberGenerator` and
   recorded in the transcript — game one always was. Making it derive from the commitment must cover
   **every** game at once, shifts which index the first real roll uses, and has to be taught to both
   replayers. Its own change, with its own fixtures.
-- **Ramin's own E2E of the cube**, once 7–9 land.
+- **Ramin's own E2E of the cube.** 7–9 have landed and the cube is switched on, so this is now
+  simply waiting on him playing a cubed match.
 
 ---
 
@@ -970,23 +940,53 @@ mobile (the ≤720px block moves the cube in and shrinks both buttons).
 
 ---
 
-## Phase 10 — Edge, recovery, abuse, admin, and the money proof
+## Phase 10 — Edge, recovery, abuse, admin ⬜ THE ONLY PHASE LEFT
 
-- `RecoverAsync` / `ListUnreadableAsync` against a transcript containing several games **and** cube
-  plies; a match that cannot be rebuilt is still voided and refunded, not guessed at.
-- Disconnect and reconnect **between** games, not just mid-game. Grace is per match, not per game —
-  confirm that is still what we want at 15 points, and write down the answer.
-- Abandonment, the daily cap and the timing windows Phase 0 wrote down: `daily_stake_cap_sun` 2000
-  TRX, `abuse_timeout_limit` 3 / 24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900,
-  `queue_timeout_seconds` 120. **A 15-point match outlives every one of them.** Say what each means
-  for a long match rather than finding out from a support ticket.
-- Admin panel: match lengths and the cube toggle beside the speed presets.
-- 🚨 **The live proof**: a staked 5-point match on the box, played through at least one gammon and one
-  cube, showing one hold pair, one settlement, correct rake, and
-  `select * from public.game_settlement_audit()` returning no rows — probed from the box,
-  mutation-tested.
+⚠️ **The money proof moved out of this phase.** Phase 8 did it, on production and mutation-tested —
+`supabase/probes/games_cube_money_proof.sql`. Do not redo it; re-run it if the escrow path changes.
 
-**Done when** the money proof passes and Ramin's own E2E on the deployed site passes.
+🚨 **This is the first phase whose bugs can cost a REAL match**, because the cube is switched on in
+production. Everything before it was inert, off, or unreachable when it shipped.
+
+### 1. Recovery against a cubed transcript — do this first
+
+`RecoverAsync` / `ListUnreadableAsync` against a transcript containing several games **and** cube
+plies. Phase 8 taught `BackgammonReplay` the three kinds and unit-tested them
+(`BackgammonReplayTests`, 11 cases), so the unit level is covered — **what has never happened is a
+real match**: corrupt a live cubed match's `state` blob on the box, let the sweeper find it, and watch
+it rebuild. A match that genuinely cannot be rebuilt must still be voided and refunded, not guessed at.
+
+Two things to check while there, both cheap and both currently unproven end to end:
+- The rebuild **keeps** the cube columns (they are written in the same transaction as the state, so
+  they were never the thing that failed) — `RecoverAsync` deliberately does not rewrite them.
+- `replay.Score` still refuses a rebuild when the transcript's score disagrees with the columns, with
+  a cube in the mix — the `claimedCube != cube.Value` check is what makes the multiplier part of that
+  verdict.
+
+### 2. Disconnect and reconnect BETWEEN games
+
+Not just mid-game. Grace is per MATCH, not per game — `NextGameAsync` carries `GraceUsed` across the
+boundary on purpose, because a fresh clock per game would hand a 15-point match fifteen reconnection
+floors, which is the drop-reconnect-drop exploit. **Confirm that is still what we want at 15 points
+and write the answer down either way.** Also: a drop while a double is pending is the new case — the
+answerer is the one on the clock, so `ArmGraceAsync` arms for them (it already asks `OnClock`).
+
+### 3. The timing windows, against a long match
+
+`daily_stake_cap_sun` 2000 TRX · `abuse_timeout_limit` 3 / 24 h · `abandon_matched_seconds` 300 ·
+`challenge_expiry_seconds` 900 · `queue_timeout_seconds` 120. **A 15-point match outlives every one of
+them**, and the cube now cuts both ways — it can end a match in three games or stretch the wall-clock
+of one. Say what each means for a long match rather than finding out from a support ticket.
+
+### 4. Admin knobs
+
+Match lengths and the cube toggle beside the speed presets in `/admin`. Today both are edited by hand:
+`update platform_settings set value = jsonb_set(value,'{match,cube}','true'::jsonb,true) where key =
+'games_settings'`. ⚠️ The cube flag is **snapshotted per match at creation**, so an admin toggle
+changes future matches only — the UI must say so, or an operator will think it did nothing.
+
+**Done when** a cubed match survives a forced recovery on the box, the grace and timing answers are
+written down, the admin panel can set both knobs, and Ramin's own E2E on the deployed site passes.
 
 ---
 

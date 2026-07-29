@@ -1357,10 +1357,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// <summary>
     /// Concede THIS GAME. The opponent scores it and the match plays on.
     ///
-    /// <para>Scored as a normal loss — 1 point, times the cube once Phase 7 lands. There is no
-    /// separate arithmetic for a concession, and this version does not offer conceding at a higher
-    /// level, so the only thing that differs from a game played out is what <c>result_kind</c> would
-    /// record if this happened to be the game that decided the match.</para>
+    /// <para>Scored as a normal loss — 1 point <b>times the cube</b>, so conceding a game that has been
+    /// doubled to 4 concedes 4 points, which is what the doubling was for. There is no separate
+    /// arithmetic for a concession, and this version does not offer conceding at a higher level, so
+    /// the only thing that differs from a game played out is what <c>result_kind</c> would record if
+    /// this happened to be the game that decided the match.</para>
     ///
     /// <para>On a one-point match it is exactly <see cref="ResignAsync"/> — the award ends the match on
     /// the spot — so a client may offer whichever of the two it likes without special-casing.</para>
