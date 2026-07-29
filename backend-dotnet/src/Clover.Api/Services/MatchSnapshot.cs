@@ -47,9 +47,22 @@ public sealed record MatchSnapshot
     public required string Board { get; init; }
     public string? Turn { get; init; }
     public int Ply { get; init; }
+    /// <summary>Is the GAME on the board over? In a match to N this is not the same as the match being
+    /// over — see <see cref="MatchOver"/>, and note that between games this is false because a new
+    /// game has already been dealt in the same transaction that ended the last one.</summary>
     public bool Over { get; init; }
     public string? Winner { get; init; }
     public string? ResultKind { get; init; }
+
+    /// <summary>Points that win the MATCH. 1 = a single game, which is every match played before match
+    /// play existed and every one created until the lobby offers a choice.</summary>
+    public int MatchTo { get; init; } = 1;
+    public int ScoreA { get; init; }
+    public int ScoreB { get; init; }
+    /// <summary>Which game inside the match is on the board, 0-based.</summary>
+    public int GameIndex { get; init; }
+    /// <summary>The MATCH is decided. Distinct from <see cref="Over"/>, which is about one game.</summary>
+    public bool MatchOver { get; init; }
 
     public int[]? Dice { get; init; }
     /// <summary>Die VALUES already spent this turn, so the UI can grey the right pips.</summary>

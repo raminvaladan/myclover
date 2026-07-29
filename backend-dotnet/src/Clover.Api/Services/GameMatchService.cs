@@ -1084,7 +1084,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             beaconNetwork = row.BeaconNetwork,
             beaconBlock = row.BeaconBlockNumber,
             beaconHash = anchor,
-        }, state.Game.StateHash(), ct);
+            matchTo = row.MatchTo,
+        }, state.Game.StateHash(), 0, ct);
 
         var after = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
@@ -1119,7 +1120,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         try
         {
             await WritePlyAsync(conn, tx, matchId, 0, "system", null, "system", null,
-                new { @event = "stake_failed", reason }, null, ct);
+                new { @event = "stake_failed", reason }, null, 0, ct);
         }
         catch (PostgresException e) when (e.SqlState == "23505")
         {
@@ -1220,12 +1221,40 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             ctx.State = ctx.State.Undo();
         }, ct);
 
-    /// <summary>Concede. Recorded as a ply so the transcript explains the result without a footnote.</summary>
+    /// <summary>
+    /// Concede the whole MATCH. Recorded as a ply so the transcript explains the result without a
+    /// footnote.
+    ///
+    /// <para>No points are awarded: the match was not won on the board, and a score claiming otherwise
+    /// would be a lie about what was played. In a one-point match this is indistinguishable from
+    /// <see cref="ResignGameAsync"/>, which is why the existing endpoint keeps this meaning — "I give
+    /// up" has always ended the whole thing here, and it still does.</para>
+    /// </summary>
     public Task<MatchSnapshot> ResignAsync(Guid matchId, string userId, CancellationToken ct = default)
         => MutateAsync(matchId, userId, static (ctx) =>
         {
-            ctx.Plies.Add(new PendingPly("resign", null, null, ctx.State.Game.StateHash()));
-            ctx.Finish(ctx.Mover.Opponent(), "resign");
+            ctx.Plies.Add(new PendingPly("resign", null, new { @event = "resign", scope = "match" },
+                ctx.State.Game.StateHash()));
+            ctx.FinishMatch(ctx.Mover.Opponent(), "resign");
+        }, ct, requireTurn: false);
+
+    /// <summary>
+    /// Concede THIS GAME. The opponent scores it and the match plays on.
+    ///
+    /// <para>Scored as a normal loss — 1 point, times the cube once Phase 7 lands. There is no
+    /// separate arithmetic for a concession, and this version does not offer conceding at a higher
+    /// level, so the only thing that differs from a game played out is what <c>result_kind</c> would
+    /// record if this happened to be the game that decided the match.</para>
+    ///
+    /// <para>On a one-point match it is exactly <see cref="ResignAsync"/> — the award ends the match on
+    /// the spot — so a client may offer whichever of the two it likes without special-casing.</para>
+    /// </summary>
+    public Task<MatchSnapshot> ResignGameAsync(Guid matchId, string userId, CancellationToken ct = default)
+        => MutateAsync(matchId, userId, static (ctx) =>
+        {
+            ctx.Plies.Add(new PendingPly("resign", null, new { @event = "resign", scope = "game" },
+                ctx.State.Game.StateHash()));
+            ctx.FinishGame(ctx.Mover.Opponent(), BackgammonResult.Normal, "resign");
         }, ct, requireTurn: false);
 
     /// <summary>
@@ -1249,8 +1278,13 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         var loser = state.Turn;
         var winnerId = loser == Side.A ? row.PlayerB!.Value : row.PlayerA;
         await WritePlyAsync(conn, tx, matchId, row.PlyCount, loser.Token(), PlayerIdOf(row, loser),
-            "timeout", null, new { @event = "timeout" }, state.Game.StateHash(), ct);
-        await FinishAsync(conn, tx, matchId, row.PlyCount + 1, state, clock.EndTurn(loser, now), winnerId, "timeout", now, ct);
+            "timeout", null, new { @event = "timeout" }, state.Game.StateHash(), row.GameIndex, ct);
+        // 🩸 A flag ends the MATCH, not the game, and the score is NOT awarded for it. Two reasons, and
+        // both are decisions rather than shortcuts: the match was won on the clock rather than on
+        // points, so recording points would be a lie; and if a flag only ended the game, abandoning a
+        // 15-point match would force the opponent to sit through fifteen consecutive timeouts.
+        await FinishAsync(conn, tx, matchId, row.PlyCount + 1, state, clock.EndTurn(loser, now), winnerId,
+            "timeout", ScoreOf(row), now, ct);
 
         var after = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
@@ -1514,9 +1548,9 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         {
             var loser = state.Turn;
             await WritePlyAsync(conn, tx, matchId, row.PlyCount, loser.Token(), PlayerIdOf(row, loser),
-                "timeout", null, new { @event = "timeout" }, state.Game.StateHash(), ct);
+                "timeout", null, new { @event = "timeout" }, state.Game.StateHash(), row.GameIndex, ct);
             await FinishAsync(conn, tx, matchId, row.PlyCount + 1, state, clock.EndTurn(loser, now),
-                loser == Side.A ? row.PlayerB!.Value : row.PlayerA, "timeout", now, ct);
+                loser == Side.A ? row.PlayerB!.Value : row.PlayerA, "timeout", ScoreOf(row), now, ct);
             var flagged = await LoadAsync(conn, tx, matchId, ct);
             await tx.CommitAsync(ct);
             await NotifyFinishedAsync(conn, flagged, ct);
@@ -1532,13 +1566,32 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         foreach (var pending in ctx.Plies)
         {
             await WritePlyAsync(conn, tx, matchId, ply++, ctx.Mover.Token(), PlayerIdOf(row, ctx.Mover),
-                pending.Kind, pending.Dice, pending.Payload ?? new { }, pending.StateHash, ct);
+                pending.Kind, pending.Dice, pending.Payload ?? new { }, pending.StateHash, row.GameIndex, ct);
         }
 
-        if (ctx.WinnerSide is { } winnerSide)
+        // ── the three ways out, in the order of how much they end ──
+        //
+        // A MATCH ending (resign the match, and the flagged clock above) does NOT award points: it was
+        // not won on the board, and the score must not claim otherwise. A GAME ending awards, and only
+        // then is it asked whether that decided the match.
+        if (ctx.MatchWinner is { } matchWinner)
         {
             await FinishAsync(conn, tx, matchId, ply, ctx.State, ctx.Clock,
-                PlayerIdOf(row, winnerSide)!.Value, ctx.ResultKind!, now, ct);
+                PlayerIdOf(row, matchWinner)!.Value, ctx.MatchResultKind!, ScoreOf(row), now, ct);
+        }
+        else if (ctx.GameWinner is { } gameWinner)
+        {
+            var scored = ScoreOf(row).Award(gameWinner, ctx.GameResult!.Value);
+
+            if (scored.IsOver)
+            {
+                await FinishAsync(conn, tx, matchId, ply, ctx.State, ctx.Clock,
+                    PlayerIdOf(row, gameWinner)!.Value, ctx.GameResultKind!, scored, now, ct);
+            }
+            else
+            {
+                ply = await NextGameAsync(conn, tx, row, ply, gameWinner, ctx, scored, now, ct);
+            }
         }
         else
         {
@@ -1574,8 +1627,28 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         public MatchClock Clock { get; private set; } = clock;
         public Side Mover { get; } = mover;
         public List<PendingPly> Plies { get; } = [];
-        public Side? WinnerSide { get; private set; }
-        public string? ResultKind { get; private set; }
+
+        /// <summary>
+        /// Set when a GAME ended. In a single-game match that is also the end of the match, but the two
+        /// are recorded separately because in a match to N they are different events — and conflating
+        /// them is exactly how "first to 5" would quietly become "first to 1, played five times".
+        /// </summary>
+        public Side? GameWinner { get; private set; }
+
+        /// <summary>What the game was worth, for the score. Null unless <see cref="GameWinner"/> is set.</summary>
+        public BackgammonResult? GameResult { get; private set; }
+
+        /// <summary>
+        /// What <c>result_kind</c> records if this game turns out to end the match. Usually the result's
+        /// own token — but a conceded game is scored as <c>Normal</c> and recorded as <c>resign</c>,
+        /// because those are two different questions about the same event.
+        /// </summary>
+        public string? GameResultKind { get; private set; }
+
+        /// <summary>Set when the MATCH ended outright, with no points awarded — a resignation of the
+        /// whole match. The flagged clock takes the same path, in <c>MutateAsync</c>.</summary>
+        public Side? MatchWinner { get; private set; }
+        public string? MatchResultKind { get; private set; }
 
         /// <summary>The published inputs every roll derives from, or null on a match with no commitment.</summary>
         public FairnessInputs? Fairness { get; } = fairness;
@@ -1602,14 +1675,28 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             State = next;
             Clock = Clock.EndTurn(Mover, now);
             if (next.Game.IsOver)
-                Finish(next.Game.Winner!.Value, BackgammonGame.ResultToken(next.Game.Result!.Value));
+            {
+                var result = next.Game.Result!.Value;
+                FinishGame(next.Game.Winner!.Value, result, BackgammonGame.ResultToken(result));
+            }
         }
 
-        /// <summary>End the match. The clock stops where it is — a finished match's clock is evidence.</summary>
-        public void Finish(Side winner, string resultKind)
+        /// <summary>
+        /// A game ended on the board — or was conceded. The clock stops where it is; a finished game's
+        /// clock is evidence.
+        /// </summary>
+        public void FinishGame(Side winner, BackgammonResult result, string resultKind)
         {
-            WinnerSide = winner;
-            ResultKind = resultKind;
+            GameWinner = winner;
+            GameResult = result;
+            GameResultKind = resultKind;
+        }
+
+        /// <summary>The whole match is over with no points awarded — see <see cref="MatchWinner"/>.</summary>
+        public void FinishMatch(Side winner, string resultKind)
+        {
+            MatchWinner = winner;
+            MatchResultKind = resultKind;
         }
     }
 
@@ -1617,13 +1704,18 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
     /* ═══════════════════════════ persistence helpers ═══════════════════════════ */
 
+    /// <summary>
+    /// Append one ply. <paramref name="gameIndex"/> says which game INSIDE the match it belongs to;
+    /// <paramref name="ply"/> stays match-wide and monotonic, which is what keeps
+    /// <c>UNIQUE (match_id, ply)</c> and the append-only trigger exactly as they were.
+    /// </summary>
     private static async Task WritePlyAsync(
         NpgsqlConnection conn, NpgsqlTransaction tx, Guid matchId, int ply, string side, Guid? player,
-        string kind, DiceRoll? dice, object move, string? stateHash, CancellationToken ct)
+        string kind, DiceRoll? dice, object move, string? stateHash, int gameIndex, CancellationToken ct)
     {
         await conn.ExecuteAsync(new CommandDefinition("""
-            insert into public.game_moves (match_id, ply, side, player, kind, dice, move, state_hash_after)
-            values (@matchId, @ply, @side, @player, @kind, @dice::jsonb, @move::jsonb, @stateHash)
+            insert into public.game_moves (match_id, ply, side, player, kind, dice, move, state_hash_after, game_index)
+            values (@matchId, @ply, @side, @player, @kind, @dice::jsonb, @move::jsonb, @stateHash, @gameIndex)
             """, new
         {
             matchId,
@@ -1634,6 +1726,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             dice = dice is null ? null : GameJson.Serialize(new[] { dice.Value.D1, dice.Value.D2 }),
             move = GameJson.Serialize(move),
             stateHash,
+            gameIndex,
         }, tx, cancellationToken: ct));
     }
 
@@ -1650,12 +1743,13 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     private async Task FinishAsync(
         NpgsqlConnection conn, NpgsqlTransaction tx, Guid matchId, int plyCount,
         BackgammonMatchState state, MatchClock clock, Guid winnerId, string resultKind,
-        DateTimeOffset now, CancellationToken ct)
+        BackgammonMatchScore score, DateTimeOffset now, CancellationToken ct)
     {
         await conn.ExecuteAsync(new CommandDefinition("""
             update public.game_matches
                set status = 'finished', winner = @winnerId, result_kind = @resultKind,
-                   state = @state::jsonb, clock = @clock::jsonb, ply_count = @plyCount, finished_at = @now
+                   state = @state::jsonb, clock = @clock::jsonb, ply_count = @plyCount, finished_at = @now,
+                   score_a = @scoreA, score_b = @scoreB, game_index = @gameIndex
              where id = @matchId
             """, new
         {
@@ -1666,10 +1760,106 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             clock = clock.ToJson(),
             plyCount,
             now = now.UtcDateTime,
+            scoreA = score.ScoreA,
+            scoreB = score.ScoreB,
+            gameIndex = score.GameIndex,
         }, tx, cancellationToken: ct));
 
+        // Unchanged, and that is the headline of this whole initiative: ONE settlement, at the end of
+        // the MATCH, on a flat pot. Points and the cube multiply the score, never the stake, so
+        // settle_game_match did not have to learn that matches can now take several games.
         await escrow.SettleAsync(conn, tx, matchId, winnerId, ct);
     }
+
+    /// <summary>
+    /// A game ended and the match did not. Close the game in the transcript, deal the next one, and
+    /// leave the match <c>in_progress</c> — which is what keeps the dice secret sealed (see
+    /// <see cref="ProjectFairness"/>: the gate is the MATCH's status, and between games it has not
+    /// moved).
+    ///
+    /// <para>Returns the new ply count. Everything here happens in the caller's transaction, so a
+    /// crash between "game 2 is over" and "game 3 is dealt" cannot exist.</para>
+    /// </summary>
+    private async Task<int> NextGameAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, MatchRow row, int ply, Side gameWinner,
+        TurnContext ctx, BackgammonMatchScore scored, DateTimeOffset now, CancellationToken ct)
+    {
+        // The game that just ended, with what it was worth and the running score after it. This is what
+        // Phase 6's replayers read to reconstruct the score without trusting the columns.
+        await WritePlyAsync(conn, tx, row.Id, ply++, "system", null, "system", null, new
+        {
+            @event = "game_end",
+            gameIndex = row.GameIndex,
+            winner = gameWinner.Token(),
+            resultKind = ctx.GameResultKind,
+            points = BackgammonMatchScore.PointsFor(ctx.GameResult!.Value),
+            cube = BackgammonMatchScore.MinCube,
+            scoreA = scored.ScoreA,
+            scoreB = scored.ScoreB,
+            matchTo = row.MatchTo,
+        }, ctx.State.Game.StateHash(), row.GameIndex, ct);
+
+        var settings = MatchSettings.FromJson(row.Settings);
+        // Who opens the next game, drawn exactly the way game one is drawn and recorded in the
+        // transcript for the same reason. ⚠️ It is NOT taken from the fairness stream: game one's
+        // opener is not either, and making the opening provable is a change that must be made for ALL
+        // games at once and taught to both replayers — see the plan's Phase 6 note.
+        var first = RandomNumberGenerator.GetInt32(0, 2) == 0 ? Side.A : Side.B;
+        var state = BackgammonMatchState.New(first);
+
+        // A fresh reserve each game — otherwise a fifteen-point match is decided by whoever still had
+        // reserve left in game one.
+        //
+        // 🩸 But GraceUsed is CARRIED, not reset. The reconnection floor is a MATCH-level entitlement,
+        // spent once; a fresh clock per game would hand a fifteen-point match fifteen of them, which is
+        // precisely the drop-reconnect-drop exploit the once-per-match rule exists to prevent.
+        var clock = MatchClock.Start(settings.PerMoveMs, settings.ReserveMs, now)
+            with { GraceUsed = ctx.Clock.GraceUsed };
+
+        await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_matches
+               set state = @state::jsonb, clock = @clock::jsonb, ply_count = @plyCount,
+                   roll_index = @rollIndex, score_a = @scoreA, score_b = @scoreB, game_index = @gameIndex
+             where id = @matchId
+            """, new
+        {
+            matchId = row.Id,
+            state = state.ToJson(),
+            clock = clock.ToJson(),
+            plyCount = ply + 1,
+            // 🩸 The dice stream CONTINUES across games — it is one commitment for the whole match.
+            // Resetting this to 0 would replay game one's dice in game two, and the seed is not
+            // published until the match is over, so nobody would notice until the verifier ran.
+            rollIndex = ctx.NextRollIndex,
+            scoreA = scored.ScoreA,
+            scoreB = scored.ScoreB,
+            gameIndex = scored.GameIndex,
+        }, tx, cancellationToken: ct));
+
+        await WritePlyAsync(conn, tx, row.Id, ply, "system", null, "system", null, new
+        {
+            @event = "game_start",
+            gameIndex = scored.GameIndex,
+            first = first.Token(),
+            scoreA = scored.ScoreA,
+            scoreB = scored.ScoreB,
+            matchTo = row.MatchTo,
+        }, state.Game.StateHash(), scored.GameIndex, ct);
+
+        log.LogInformation(
+            "Games: match {Match} — game {Game} to {Winner}, score {A}–{B} of {To}, {First} opens next",
+            row.Id, row.GameIndex, gameWinner.Token(), scored.ScoreA, scored.ScoreB, row.MatchTo, first.Token());
+
+        return ply + 1;
+    }
+
+    /// <summary>
+    /// The series, as the columns have it. Throws when they cannot have been produced by play — which
+    /// the recovery sweeper turns into the unreadable-match path, exactly as an unreadable state blob
+    /// already does. See <see cref="BackgammonMatchScore.Resume"/> for why guessing is worse.
+    /// </summary>
+    private static BackgammonMatchScore ScoreOf(MatchRow row)
+        => BackgammonMatchScore.Resume(row.MatchTo, row.ScoreA, row.ScoreB, row.GameIndex);
 
     private static async Task<MatchRow?> LoadAsync(
         NpgsqlConnection conn, NpgsqlTransaction? tx, Guid matchId, CancellationToken ct)
@@ -1692,6 +1882,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
                    m.ply_count           as PlyCount,
                    m.winner              as Winner,
                    m.result_kind         as ResultKind,
+                   -- Match play. `match_to = 1` on every row that predates it, which reads as the
+                   -- single game the section has always played.
+                   m.match_to            as MatchTo,
+                   m.score_a             as ScoreA,
+                   m.score_b             as ScoreB,
+                   m.game_index          as GameIndex,
                    m.fairness_version    as FairnessVersion,
                    m.server_seed         as ServerSeed,
                    m.server_seed_commit  as ServerSeedCommit,
@@ -1855,6 +2051,14 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             Over = state?.IsOver ?? false,
             Winner = row.Winner is { } w ? (w == row.PlayerA ? "a" : "b") : null,
             ResultKind = row.ResultKind,
+            MatchTo = row.MatchTo,
+            ScoreA = row.ScoreA,
+            ScoreB = row.ScoreB,
+            GameIndex = row.GameIndex,
+            // Read off the STATUS, not off the score. A match can end without anyone reaching the
+            // target — a flagged clock, a resignation, an admin void — and in those the score stands
+            // where it was, which is the honest record of what was played.
+            MatchOver = row.Status is not ("open_challenge" or "matched" or "staking" or "in_progress"),
             Dice = state?.Dice is { } d ? [d.D1, d.D2] : null,
             DiceSpent = [.. state?.DiceSpent() ?? []],
             Played = [.. (state?.Played ?? []).Select(m => new MatchMoveDto(m.From, m.To, m.Die, m.Hit))],
@@ -2006,6 +2210,14 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         public Guid? Winner { get; init; }
         public string? ResultKind { get; init; }
         public string GameSlug { get; init; } = "";
+
+        // Match play. The SERIES lives in these columns rather than in the state blob — one truth,
+        // written in the same transaction as the blob, and the blob's version therefore never had to
+        // change for match play. See docs/games-match-play-plan.md, Phase 2.
+        public int MatchTo { get; init; } = 1;
+        public int ScoreA { get; init; }
+        public int ScoreB { get; init; }
+        public int GameIndex { get; init; }
 
         // Phase 4. ServerSeed is the one field on this row that must never reach a client while the
         // match is running — see FairnessOf/SnapshotAsync for the single place it is allowed out.

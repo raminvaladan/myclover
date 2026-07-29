@@ -102,8 +102,17 @@ public sealed class GameHub(
     public Task<MatchSnapshot> Undo(string matchId)
         => ActAsync(matchId, (id, uid) => matches.UndoAsync(id, uid, Context.ConnectionAborted));
 
+    /// <summary>Concede the whole match. Unchanged meaning — "I give up" has always ended everything.</summary>
     public Task<MatchSnapshot> Resign(string matchId)
         => ActAsync(matchId, (id, uid) => matches.ResignAsync(id, uid, Context.ConnectionAborted));
+
+    /// <summary>
+    /// Concede this game only; the match plays on. A SECOND method rather than an optional argument on
+    /// <see cref="Resign"/>: SignalR binds hub arguments positionally, so adding a parameter to a method
+    /// clients already call is a compatibility question nobody needs to have.
+    /// </summary>
+    public Task<MatchSnapshot> ResignGame(string matchId)
+        => ActAsync(matchId, (id, uid) => matches.ResignGameAsync(id, uid, Context.ConnectionAborted));
 
     /* ═══════════════════════════ lifecycle ═══════════════════════════ */
 

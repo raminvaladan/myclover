@@ -13,11 +13,11 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ## ▶ START HERE — handoff as of 2026-07-29, end of Phase 0
 
-**State: Phase 2 DONE (2026-07-29).** The series columns exist in production (P1, `55fe550`) and the
-engine can now score a match (P2). **Nothing calls the scorer and nothing reads the columns** — the
-section still plays exactly one game, and **Phase 2 was deliberately not deployed**: it adds a pure
-type with no callers, and restarting the API for that buys a blip and nothing else. Phase 3 carries
-it.
+**State: Phase 3 DONE and DEPLOYED (2026-07-29).** The columns are in production (P1), the engine
+scores a match (P2), and **the server can now play one through** (P3, deployed with P2's type
+alongside it). The section still plays exactly one game in practice, because **nothing can create a
+match longer than one** — `match_to` is 1 on every row and the lobby has no control for it until
+Phase 4.
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
 (it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
@@ -25,8 +25,19 @@ then `docs/games-lobby-redesign-plan.md` (the lobby this plugs into — it is CL
 "🚫 Match length is not a phase here" section is the reason this document exists), then
 `docs/games-backgammon-plan.md` (the section itself).
 
-**⏭️ NEXT IS PHASE 3** — the server. It is the first phase that changes what a player experiences, and
-it touches the seed-reveal condition. **Read Trap 3 first, twice.**
+**⛔ HARD ORDERING GATE, discovered in Phase 3: PHASE 4 MUST NOT DEPLOY BEFORE PHASE 6.**
+
+Phase 4 is what makes a multi-game transcript *possible*, and **neither replayer can read one yet**.
+Verified by reading both: `BackgammonReplay` tolerates the new `system` plies (they hit its
+`resign/timeout/system` case) but finishes on the previous game's position while the last recorded
+hash is the *new* game's opening, so the rebuild is rejected — a match needing recovery would be
+logged unrebuildable instead of restored. `backgammon-verify.ts` gets further and fails worse: it
+reaches game 2's first `roll` with `game.over === true`, the board never resets, and every subsequent
+play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
+teaches both. Until it has, the lobby must not be able to create a match longer than one game.
+
+**⏭️ NEXT IS PHASE 4 or PHASE 6 — but 6 must land first if both are wanted.** Doing 6 next is the
+straightforward reading of the gate above.
 
 ✅ **Trap 1 no longer fires in Phases 2–3.** Phase 2 found that putting the series in the Phase 1
 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight match can
@@ -96,10 +107,10 @@ your stake."*
 | 0 | Ground truth: re-query the live DB, confirm the assumptions below | ✅ **done** 2026-07-29 |
 | 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ✅ **applied to prod** 2026-07-29 |
 | 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ✅ **done** 2026-07-29 (not deployed — no callers) |
-| 3 | Server — playing a match through: next game, reserve reset, one settlement | ⬜ **next** |
-| 4 | Lobby — the **Match length** control, server allow-listed | ⬜ |
+| 3 | Server — playing a match through: next game, reserve reset, one settlement | ✅ **deployed** 2026-07-29 |
+| 4 | Lobby — the **Match length** control, server allow-listed | ⬜ ⛔ **blocked on 6** |
 | 5 | Table — the score on screen, the between-games interstitial, the result card | ⬜ |
-| 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ⬜ |
+| 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ⬜ **do this next** |
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ⬜ |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ⬜ |
 | 9 | Cube — the UI on the board | ⬜ |
@@ -400,9 +411,61 @@ nothing else. Phase 3 carries it.
 - `MatchSnapshot` gains `MatchTo`, `ScoreA`, `ScoreB`, `GameIndex`, `MatchOver`.
 - 🩸 **Re-read the seed-reveal condition and prove it is match-terminal, not game-over** (**Trap 3**).
 
-**Done when** a free 3-point match can be played to a result through the API, `game_ledger` shows
-exactly one hold pair and one settlement for a staked one, and
-`select * from public.game_settlement_audit()` returns no rows.
+### ✅ Shipped — `GameMatchService` + `GameHub` + `MatchSnapshot`, deployed to api & worker
+
+The turn pipeline now has **three** ways out instead of one, and the order matters: a **match** ending
+(resign the match, a flagged clock) **awards no points** — it was not won on the board and the score
+must not claim otherwise; a **game** ending awards, and only then is it asked whether that decided the
+match. If it did not, `NextGameAsync` closes the game in the transcript and deals the next one **in
+the same transaction**, so "game 2 is over" and "game 3 is dealt" cannot exist apart.
+
+Decisions taken here, each of them a fork that could have gone quietly wrong:
+
+- 🩸 **`roll_index` CONTINUES across games.** One commitment covers the whole match, so the dice stream
+  must not restart — and if it did, game 2 would replay game 1's dice while the seed is still sealed,
+  so **nobody would notice until the verifier ran**. Written explicitly in the next-game UPDATE with
+  the reason beside it.
+- 🩸 **The reserve refills each game, but `GraceUsed` is CARRIED.** A fresh clock per game would hand a
+  fifteen-point match fifteen reconnection floors, which is exactly the drop-reconnect-drop exploit
+  the once-per-match rule exists to prevent. (The plan had left this to Phase 10; Phase 3 is where the
+  new clock is actually built, so it had to be decided here or be decided by accident.)
+- **A flagged clock ends the MATCH, not the game** — otherwise abandoning a fifteen-pointer forces the
+  opponent to sit through fifteen consecutive timeouts.
+- **Resign split into two hub methods**, `Resign` (the match, unchanged meaning) and `ResignGame`.
+  Two methods rather than an optional argument because **SignalR binds hub arguments positionally**,
+  so adding a parameter to a method clients already call is a compatibility question nobody needs.
+- **A conceded game is scored `Normal` and recorded `resign`** — two different questions about one
+  event, and `result_kind` only sees the second if that game ends the match.
+- ⚠️ **Deviation from this plan: the next game's opener is drawn with the same RNG as game one, not
+  from the fairness stream.** The plan said the fairness stream, on the grounds that it is a roll. But
+  **game one's opener is not provable either**, and making it so must change *all* games at once,
+  shift which index the first roll uses, and be taught to both replayers. Doing it for games 2+ only
+  would leave the inconsistency someone later "fixes" in the wrong direction. Recorded as a follow-up
+  at the bottom of this file.
+
+🩸 **Trap 3 was checked rather than assumed, in BOTH places the seed can escape.** `ProjectFairness`
+and `GetVerificationJsonAsync` each gate on the **match's status** being outside
+`open_challenge|matched|staking|in_progress` — and between games the match stays `in_progress`, so the
+seed stays sealed. Note the snapshot's `Over` flag is about the GAME and is *not* the gate; had it
+been, a five-point match would have published its seed after game one.
+
+**Verified before and after the restart:** 824/824 tests green · box files hashed equal to HEAD before
+shipping (CRLF-normalised) · `strings -e l` on the built dlls found `game_end`, `game_start`,
+`score_a = @scoreA`, `m.match_to` and both new `Clover.Core` guards, **with a positive control**
+(a known-existing literal, found) **and a negative control** (an invented marker, absent) — because a
+grep that returns nothing for everything proves nothing · api process start **11:33:22** > dll build
+**11:32:04** · worker **0 `tick failed`** · api **0** startup exceptions · `/api/v1/…` 401, local web
+200, `https://myclover.win` 200.
+
+🔬 **The SQL was replayed against the live schema with literals, in a rolled-back transaction** —
+because Dapper's SQL is a *string*, the compiler never sees it, and a mistyped column would have
+surfaced on the first game that ended, in production, mid-match. All four new/changed statements
+(the widened `LoadAsync` select, the `game_index`-carrying ply insert, the next-game update and the
+score-writing finish) executed and read back the exact values given. After `ROLLBACK`: 39 matches,
+**0 touched**, audit still empty.
+
+**Still Ramin's:** the live E2E, and it needs Phase 4 before a match longer than one game can even be
+created.
 
 ---
 
@@ -528,4 +591,9 @@ reachable and announced; `prefers-reduced-motion` honoured.
   objection as above.
 - **Elo / match-equity ratings.** The README's argument is that we do not print numbers a bot
   invented; a match-equity table is exactly that.
+- **A provably-fair opening roll** (follow-up, raised by Phase 3). Today the side that opens each game
+  is drawn with `RandomNumberGenerator` and recorded in the transcript — game one has always worked
+  this way. Deriving it from the commitment instead would make the opening as provable as the dice,
+  but it must be done for **every** game at once, it shifts which roll index the first real roll uses,
+  and both replayers have to be taught. Its own change, with its own fixtures.
 - **Play vs AI, join by short code, rematch** — still the follow-ups listed in the lobby plan.

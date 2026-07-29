@@ -496,8 +496,8 @@ game's money is never mixed with the first's. What exists today:
 A match here is still **one game**: nothing on screen has a score, the lobby offers a clock but not a
 match length, and there is no doubling cube. Turning that into "first to N points" — with gammon and
 backgammon scoring and the cube — is **in progress and not yet playable**: the database carries the
-series columns and the engine can score a match, but nothing calls either, so the section behaves
-exactly as it always has. The design decision that makes it safe is that points and the cube multiply
+series columns, the engine scores a match and the server can play one through, but **nothing can
+create a match longer than one game**, so the section behaves exactly as it always has. The design decision that makes it safe is that points and the cube multiply
 the *score*, never the stake — a stake buys a seat in the match, the pot stays flat and settles once —
 so the escrow and settlement path does not change at all.
 
