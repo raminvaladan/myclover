@@ -34,7 +34,7 @@ recovery sweeper. **▶ NOTHING IS LEFT IN THIS PLAN. The remaining checks are R
 | 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` | ✅ engine-only |
 | 8 | The cube on the server, the transcript and both replayers | `c9e3dd6` | ✅ deployed |
 | 9 | The cube on the board, and the switch turned **ON** | `149e144` | ✅ deployed |
-| 10 | Recovery proved on prod · the clock-sweeper bug · grace + timing answers · admin knobs | `915257e` | ✅ deployed |
+| 10 | Recovery proved on prod · the clock-sweeper bug · grace + timing answers · admin knobs | `661d264` | ✅ deployed |
 
 🏁 **Ramin played match play on the live site through Phase 6 and confirmed it: _«درست شد»_.**
 ⏳ **He has not yet played a CUBED match** — that is the outstanding end-to-end for Phases 7–10.
