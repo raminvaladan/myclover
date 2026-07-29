@@ -28,7 +28,7 @@ cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.*
 | 🩸 | The table drew the board from a **guessed seat** | `3642eee` |
 | 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
 | 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` |
-| 8 | The cube on the server, in the transcript and in both replayers | `PHASE8` |
+| 8 | The cube on the server, in the transcript and in both replayers | `c9e3dd6` |
 
 **▶ NEXT SESSION STARTS AT PHASE 9 — the cube on the board.** Phases 7 and 8 are done and **deployed**:
 a double can be offered, taken and dropped over the hub, it is transcribed, both replayers recompute
