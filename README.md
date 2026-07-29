@@ -286,7 +286,8 @@ own format, since one chain's rule says nothing about another's.
 - **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
   outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve
 - **Games** — the section master switch, each game's status and per‑group visibility, stake bounds,
-  rake, the clock/fair‑play knobs and the two choosable speed presets; a live‑match monitor with real
+  rake, the clock/fair‑play knobs, the two choosable speed presets, the match lengths the lobby offers
+  and whether the section plays with the **doubling cube**; a live‑match monitor with real
   connection state; a match
   inspector showing the position, the transcript and the money; the disputed‑match queue with its
   verdicts; the escrow ledger and settlement audit; and usage metrics
@@ -305,7 +306,8 @@ anchored to a TRON block, a full move transcript, and a public page where anyone
 finished match.
 
 **Any signed‑in member can play a full match against another person right now** — live, with clocks
-and provably‑fair dice, as a single game or as a match to 3, 5, 7 … up to 15 points. The game's status is *live*, the lobby offers TRX stakes, and a **staked
+and provably‑fair dice, as a single game or as a match to 3, 5, 7 … up to 15 points, **with the
+doubling cube**. The game's status is *live*, the lobby offers TRX stakes, and a **staked
 match has completed the whole money path**: both stakes held, the result and the accounting booked in
 one transaction, the loser's stake collected on‑chain, the winner paid on confirmation, and the
 settlement audit clean afterwards. Each game has **its own wallet** (`backgammon_wallet`), so a second
@@ -337,6 +339,17 @@ game's money is never mixed with the first's. What exists today:
   game, because each one only asks the server for something the server had already decided was legal.
   Every point is a real focusable element with a label, and `prefers-reduced-motion` is honoured
   throughout.
+- **match play and the doubling cube.** A match is played to N points: a game is worth 1, a gammon 2
+  and a backgammon 3, and either player may turn the cube to double what the *game* is worth. Taking a
+  double doubles the value **and hands the cube to the taker**, who alone may turn it next — that
+  transfer is the whole strategic content of it. Dropping ends the game at the value *before* the
+  double, so a dropped 2 is worth 2 and not 4. **Crawford** is honoured: the one game after either side
+  reaches match point has no doubling, or the trailer would double for free every game.
+  **The cube multiplies points, never money.** A stake buys a seat in the *match*: the pot is both
+  stakes, the rake comes off once, and a match won at a cube of 64 moves exactly the coin a match at 1
+  does. That is why adding all of this changed the escrow, the settlement and the ledger by **zero
+  lines** — and it was proved on production rather than argued, with a probe that books a 5‑point match
+  won by a gammon at a cube of 8 and asserts it pays what a single game pays.
 - a **live match** over a SignalR hub at `/play/backgammon`: matchmaking, a server‑authoritative
   clock, reconnect, and an append‑only transcript. Every roll and move is decided by the engine on
   the server — the browser renders and requests, and a client that asks for something impossible is
@@ -385,7 +398,10 @@ game's money is never mixed with the first's. What exists today:
   end. Challenges nobody took expire; a match whose stored position becomes unreadable is **rebuilt
   from its own append‑only transcript**, replayed through the same rules engine and accepted only if it
   reproduces the recorded position hash; and only what cannot be rebuilt is voided, with both stakes
-  returned and a human told. Anything genuinely ambiguous parks for an admin verdict with the stakes
+  returned and a human told. That is not a claim on paper: a multi‑game match carrying real cube
+  actions has been corrupted **on the production database** and rebuilt by the running server, while a
+  second copy of the same transcript whose recorded score had been altered by one point was **refused**
+  — because a position restored under a score nobody can justify is worse than a match left for a human. Anything genuinely ambiguous parks for an admin verdict with the stakes
   still held, and awarding or voiding it is an approval‑gated action that moves the money through the
   same settlement path ordinary play uses.
 

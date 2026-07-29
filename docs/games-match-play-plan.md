@@ -11,11 +11,12 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-29, end of Phase 9
+## ▶ START HERE — handoff as of 2026-07-29, **this plan is CLOSED**
 
-**🎲 THE DOUBLING CUBE IS LIVE.** Phases 0–9 are built, deployed and switched on. A MY CLOVER
-backgammon match is now a match to N points with gammon/backgammon scoring, the doubling cube and
-Crawford. **▶ THE NEXT SESSION STARTS AT PHASE 10 — edge, recovery, abuse, admin.**
+**🎲 THE DOUBLING CUBE IS LIVE, AND ALL ELEVEN PHASES ARE DONE.** A MY CLOVER backgammon match is a
+match to N points with gammon/backgammon scoring, the doubling cube and Crawford; the operator can set
+both from `/admin/games`; and a cubed match has been corrupted on production and rebuilt by the real
+recovery sweeper. **▶ NOTHING IS LEFT IN THIS PLAN. The remaining checks are Ramin's own play.**
 
 ### What is done
 
@@ -33,28 +34,21 @@ Crawford. **▶ THE NEXT SESSION STARTS AT PHASE 10 — edge, recovery, abuse, a
 | 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` | ✅ engine-only |
 | 8 | The cube on the server, the transcript and both replayers | `c9e3dd6` | ✅ deployed |
 | 9 | The cube on the board, and the switch turned **ON** | `149e144` | ✅ deployed |
+| 10 | Recovery proved on prod · the clock-sweeper bug · grace + timing answers · admin knobs | `915257e` | ✅ deployed |
 
 🏁 **Ramin played match play on the live site through Phase 6 and confirmed it: _«درست شد»_.**
-⏳ **He has not yet played a CUBED match** — that is the outstanding end-to-end for Phases 7–9.
+⏳ **He has not yet played a CUBED match** — that is the outstanding end-to-end for Phases 7–10.
 
 ### What remains
 
-**Phase 10 is the only phase left in this plan**, and its full brief is at the bottom of this file.
-Its four parts, shortest first:
+**Nothing in this plan.** What is left is Ramin's own play of a cubed match on the deployed site, and
+two things that were named rather than glossed:
 
-1. **Admin knobs** — match lengths and the cube toggle beside the speed presets in `/admin`. Today
-   both are edited by hand in `games_settings`.
-2. **Abuse and the timing windows.** `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900,
-   `queue_timeout_seconds` 120, `abuse_timeout_limit` 3/24 h, `daily_stake_cap_sun` 2000 TRX. **A
-   15-point match outlives every one of them**, and a cube can now make a match end in three games or
-   drag one out. Write down what each means for a long match rather than finding out from a ticket.
-3. **Disconnect and reconnect BETWEEN games**, not only mid-game. Grace is per match, not per game
-   (`GraceUsed` is carried across the boundary on purpose) — confirm that is still right at 15 points
-   and record the answer either way.
-4. 🚨 **`RecoverAsync` against a real transcript containing cube plies.** Phase 8 taught
-   `BackgammonReplay` the three kinds and unit-tested them, but **nobody has corrupted a live cubed
-   match's state blob and watched it rebuild**. This is the item that decides whether a doubled match
-   survives a deploy, and it is the one to do first.
+- 🩸 **The TypeScript verifier's `drop` branch is never exercised by `games-verify-check.mjs`** — its
+  cubed case is double+take only. The C# replayer covers drop and the production probe proved it, so
+  the exposure is one-sided drift in the *public* verifier. A drop-ended fixture in the .mjs harness is
+  the follow-up. See Phase 10 §1.
+- The 20 AI-translated locales still await native review — Phase 9 added 31 keys to each of them.
 
 **Deliberately NOT in this plan** (each is its own change, with its own reasons at the bottom of this
 file): a money-multiplying cube · match-length choice on quick match · beavers, raccoons, the Jacoby
@@ -63,10 +57,7 @@ rule · Elo / match-equity ratings · **a provably-fair opening roll** (today ea
 every game at once, shifts which index the first real roll uses, and has to be taught to both
 replayers).
 
-**Also open, outside this plan:** the 20 AI-translated locales still await native review — Phase 9
-added 31 keys to each of them.
-
-### ⚠️ What Phase 10 must not rediscover
+### ⚠️ What anyone touching this again must not rediscover
 
 1. **The cube is ON in production, so Phase 10 is the first phase whose bugs can cost a real match.**
    `games_settings.match.cube = true`, flipped at the end of Phase 9. It is snapshotted **per match**
@@ -76,9 +67,12 @@ added 31 keys to each of them.
    refuses an unknown kind, and an unrebuildable transcript is *voided and refunded*. Nothing may
    write a ply kind the replayers have not shipped support for — and "the replayers" is always two,
    one of them in TypeScript.
-3. **While a double is pending the ANSWERER is on the clock, not the side on roll.** Everything
+3. 🩸 **While a double is pending the ANSWERER is on the clock, not the side on roll.** Everything
    routes through `OnClock(state, cube)` server-side and `snapshot.cube.answerer ?? snapshot.turn` on
-   the table. Any new code asking "whose turn is it" for a CLOCK purpose must ask the same question.
+   the table and in `MatchClockSweeper`. Any new code asking "whose turn is it" for a CLOCK purpose
+   must ask the same question — **including code that asks a PROJECTION rather than the state.** That
+   is exactly where Phase 8 missed one and Phase 10 found it: the sweeper reads a `MatchSnapshot`, so
+   it never mentioned `state.Turn` and a grep for the thing being fixed could not see it.
 4. **Trap 1 is dead and must stay dead.** Neither `BackgammonGame.CanonicalVersion` nor
    `BackgammonMatchState.Version` was ever bumped, because a bump is *retroactive*: `state_hash_after`
    is the hash of the emitted text, so new bytes for an old position invalidate every hash ever
@@ -106,6 +100,8 @@ added 31 keys to each of them.
 | Public replayer | `webapp/lib/games/backgammon-verify.ts` (+ `games-verify-check.mjs`) |
 | The table | `webapp/app/(dashboard)/play/backgammon/PlayBackgammonClient.tsx` + `play.css` |
 | The money proof | `supabase/probes/games_cube_money_proof.sql` (rolls itself back) |
+| The recovery proof | `supabase/probes/games_cube_recovery_{proof,cleanup}.sql` + `…_gen.cs` (⚠️ **COMMITS** — the sweeper is another process) |
+| The clock sweeper | `…/Games/MatchClockSweeper.cs` — `DeadlineOf`, and `MatchClockDeadlineTests` |
 | Schema | `supabase/migrations/20260729160000_…p1_series_columns.sql`, `…20260729190000_…p8_cube.sql` |
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below,
@@ -182,7 +178,7 @@ your stake."*
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ✅ **done** 2026-07-29 (not deployed — no callers) |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ✅ **deployed** 2026-07-29 |
 | 9 | Cube — the UI on the board | ✅ **deployed + switched ON** 2026-07-29 |
-| 10 | Edge states, recovery, abuse windows, admin knobs | ⬜ **the only phase left** |
+| 10 | Edge states, recovery, abuse windows, admin knobs | ✅ **deployed** 2026-07-29 |
 | 💰 | The live money proof — a cube of 8 books what a cube of 1 books | ✅ **done in P8**, `supabase/probes/` |
 | 🩸 | **Live fix** — the table drew the board from a guessed seat | ✅ `3642eee` |
 | 🩸 | **Live fix** — the hub ticket expired mid-match (+ nginx hub location) | ✅ `fec70c2` |
@@ -380,8 +376,12 @@ what makes it safe either way.
 
 `daily_stake_cap_sun` 2 000 000 000 (2000 TRX/day/user) · `abuse_timeout_limit` 3 per
 `abuse_window_hours` 24 · `abandon_matched_seconds` 300 · `challenge_expiry_seconds` 900 ·
-`queue_timeout_seconds` 120. A 15-point match runs far longer than any of these windows were sized
-for; Phase 10 has to say what that means rather than discover it.
+`queue_timeout_seconds` 120. A 15-point match runs far longer than any of these windows were sized for.
+
+✅ **Answered in Phase 10 §4, from code**: **none of the five can touch a match that is being played.**
+Two of them only see `open_challenge`/`matched`, one is read by nothing, one counts matches and not
+games, and the cap is charged once at creation. What a long match changes is the *duration of the
+hold*, never the arithmetic of a window.
 
 ---
 
@@ -940,53 +940,152 @@ mobile (the ≤720px block moves the cube in and shrinks both buttons).
 
 ---
 
-## Phase 10 — Edge, recovery, abuse, admin ⬜ THE ONLY PHASE LEFT
+## Phase 10 — Edge, recovery, abuse, admin ✅
 
-⚠️ **The money proof moved out of this phase.** Phase 8 did it, on production and mutation-tested —
-`supabase/probes/games_cube_money_proof.sql`. Do not redo it; re-run it if the escrow path changes.
+**Done 2026-07-29.** ⚠️ The money proof was NOT redone — Phase 8 did it, on production and
+mutation-tested (`supabase/probes/games_cube_money_proof.sql`). Re-run it if the escrow path changes.
 
-🚨 **This is the first phase whose bugs can cost a REAL match**, because the cube is switched on in
-production. Everything before it was inert, off, or unreachable when it shipped.
+🚨 **This was the first phase whose bugs could cost a REAL match**, because the cube is switched on in
+production. Everything before it was inert, off, or unreachable when it shipped. **It found one, and
+it was in the one clock path Phase 8 did not touch** — see §2.
 
-### 1. Recovery against a cubed transcript — do this first
+### 1. Recovery against a cubed transcript — proved on production ✅
 
-`RecoverAsync` / `ListUnreadableAsync` against a transcript containing several games **and** cube
-plies. Phase 8 taught `BackgammonReplay` the three kinds and unit-tested them
-(`BackgammonReplayTests`, 11 cases), so the unit level is covered — **what has never happened is a
-real match**: corrupt a live cubed match's `state` blob on the box, let the sweeper find it, and watch
-it rebuild. A match that genuinely cannot be rebuilt must still be voided and refunded, not guessed at.
+**A real cubed match was planted on the live box, corrupted, and rebuilt by the production recovery
+sweeper.** Nobody had done this: Phase 8 unit-tested the three ply kinds, but no cubed transcript had
+ever been through `GameRecoverySweeper` on a running server.
 
-Two things to check while there, both cheap and both currently unproven end to end:
-- The rebuild **keeps** the cube columns (they are written in the same transaction as the state, so
-  they were never the thing that failed) — `RecoverAsync` deliberately does not rewrite them.
-- `replay.Score` still refuses a rebuild when the transcript's score disagrees with the columns, with
-  a cube in the mix — the `claimedCube != cube.Value` check is what makes the multiplier part of that
-  verdict.
+`supabase/probes/games_cube_recovery_proof.sql` plants **two** free (`stake_sun = 0`) matches carrying
+the **same** 27-ply transcript — two games, `double`/`take`/`double`/`drop`, a `game_end` at a cube of
+2, a `game_start`, and a second game still in flight at a cube of 2 owned by A — and differing in one
+column. Both states are corrupted the realistic way, `{"v": 2, …}`: a blob written by a build that
+bumped the version, which is exactly what `ListUnreadableAsync` looks for.
 
-### 2. Disconnect and reconnect BETWEEN games
+The transcript is not hand-written. `supabase/probes/games_cube_recovery_gen.cs` is a .NET 10
+file-based app that **references `Clover.Core` and plays the match through the real engine**, so every
+`state_hash_after` and every `{"play": …}` is the byte the server itself would have written. It asserts
+the replay before emitting anything, and mutation-tests itself four ways (unknown kind · forged
+`game_end.cube` · a take by the doubler · a double while one is pending) — all four refused.
 
-Not just mid-game. Grace is per MATCH, not per game — `NextGameAsync` carries `GraceUsed` across the
-boundary on purpose, because a fresh clock per game would hand a 15-point match fifteen reconnection
-floors, which is the drop-reconnect-drop exploit. **Confirm that is still what we want at 15 points
-and write the answer down either way.** Also: a drop while a double is pending is the new case — the
-answerer is the one on the clock, so `ArmGraceAsync` arms for them (it already asks `OnClock`).
+What production did, from `pm2 logs clover-api`:
 
-### 3. The timing windows, against a long match
+```
+Games: match …c10a has unreadable state — not being clocked
+Games: match …c10b has unreadable state — not being clocked
+Games: match …c10a rebuilt from its transcript (26 plies replayed)
+Games: match …c10b rebuild REFUSED — the transcript scores 0–2 but the row says 0–1
+```
 
-`daily_stake_cap_sun` 2000 TRX · `abuse_timeout_limit` 3 / 24 h · `abandon_matched_seconds` 300 ·
-`challenge_expiry_seconds` 900 · `queue_timeout_seconds` 120. **A 15-point match outlives every one of
-them**, and the cube now cuts both ways — it can end a match in three games or stretch the wall-clock
-of one. Say what each means for a long match rather than finding out from a support ticket.
+- **…c10a rebuilt.** `state` went from `v2` to `v1`, the position was reproduced, `recovered_at` set —
+  and **`cube_value = 2`, `cube_owner = 'a'` came through untouched**, which is the claim `RecoverAsync`
+  makes by deliberately not rewriting them.
+- **…c10b was refused, and deliberately NOT voided.** `score_mismatch` is not `unrebuildable`, so the
+  sweeper leaves it for a human — the right verdict, because restoring a position while the score
+  behind it is disputed hands the settlement a number nobody can justify. This is the mutation test:
+  **a recovery that "worked" on both would not be checking the score at all.**
+- 🔑 **An unreadable match is not clocked, and that is load-bearing.** `ListRunningDeadlinesAsync`
+  skips it, so the clock sweeper cannot flag a match the recovery sweeper has not repaired yet.
 
-### 4. Admin knobs
+Cleaned up with `games_cube_recovery_cleanup.sql`, which refuses to run if any `game_ledger` row exists
+against either id. **Run it promptly**: the refused match logs "not being clocked" every minute for as
+long as it exists, and a probe that keeps talking is one somebody will mistake for an incident.
 
-Match lengths and the cube toggle beside the speed presets in `/admin`. Today both are edited by hand:
-`update platform_settings set value = jsonb_set(value,'{match,cube}','true'::jsonb,true) where key =
-'games_settings'`. ⚠️ The cube flag is **snapshotted per match at creation**, so an admin toggle
-changes future matches only — the UI must say so, or an operator will think it did nothing.
+🩸 **Not proved, and named rather than glossed:** the TypeScript verifier's `drop` branch exists
+(`backgammon-verify.ts:415`) but `games-verify-check.mjs` never exercises it — its cubed case is
+double+take only. The C# side covers drop (`BackgammonReplayTests`, and the probe above), so the risk
+is one-sided drift in the public verifier. **A drop-ended fixture in the .mjs harness is the follow-up.**
 
-**Done when** a cubed match survives a forced recovery on the box, the grace and timing answers are
-written down, the admin panel can set both knobs, and Ramin's own E2E on the deployed site passes.
+### 2. 🩸 THE BUG — the clock sweeper watched the wrong seat during a double
+
+`MatchClockSweeper.DeadlineOf` computed the deadline from **`snapshot.Turn`** — the side on roll. With
+a double on the table the side on roll is the DOUBLER; the one whose clock is running is the
+**ANSWERER**. Fixed to `snapshot.Cube?.Answerer ?? snapshot.Turn`, with
+`MatchClockDeadlineTests` (4 cases, mutation-tested: reverting the fix fails exactly 2 of them).
+
+**Why Phase 8 missed it, and the lesson.** Phase 8 routed the mutation guard, `FlagTimeoutAsync`,
+`ListRunningDeadlinesAsync`, `ArmGraceAsync` and the snapshot through one `OnClock(state, cube)`. This
+sweeper reads a **`MatchSnapshot`, not the state** — so it never mentioned `state.Turn` and a grep for
+the thing being fixed could not find it. 🔑 **"Everything that asks whose clock it is" includes the
+code that asks a projection.**
+
+Both directions cost something real, which is why the test asserts both:
+
+| the doubler's reserve is… | what happens |
+|---|---|
+| **smaller** than the answerer's | the cached deadline is already past ⇒ the sweeper flags, the DB correctly refuses, `Observe` re-registers the same past deadline, and the two repeat **every 500 ms** for as long as the double sits unanswered |
+| **larger** than the answerer's | the answerer is **never flagged on their own clock** — they get their opponent's bank as extra thinking time, on a staked match. `ResyncAsync` cannot correct it: it uses `TryAdd`, which only fills gaps |
+
+The second is the expensive one: a player could sit on an unanswered double well past their own flag.
+
+### 3. Disconnect and reconnect across a game boundary ✅ — kept as it is, and here is why
+
+**`GraceUsed` stays carried across `NextGameAsync`.** The answer is written down rather than assumed:
+
+- The reserve **refills** each game; the grace floor does **not**. That asymmetry is the design, and it
+  is right: the reserve is what a long match needs, and a fresh reserve every game is already the
+  generous half of the pair.
+- `CanArmGrace` fires only when the dropped player is **on the clock** *and* their reserve is already
+  under the trigger (15 s of 120 s). In a 15-point match that means they have burned nearly a whole
+  reserve **in that game**. Per-game grace would therefore not be a free half-minute fifteen times —
+  but it would be fifteen chances at one, and there is no evidence yet that one is too few.
+- 🔑 **The boundary itself needs no grace.** There is no between-games state on the server —
+  `NextGameAsync` deals the next board in the same transaction that closed the last one — so a socket
+  dropping "between games" is dropping into a game with a **full** reserve, and `CanArmGrace` correctly
+  refuses. The moment the panel shows is a client-side announcement, not a server state.
+- ✅ **A drop while a double is pending arms for the ANSWERER.** `ArmGraceAsync` already asks
+  `OnClock(state, CubeOf(row))`, so the seat with something to lose is the seat protected. Checked in
+  code, not assumed.
+- ✅ **The between-games panel blocks nothing.** `.bgx-gameend` is `pointer-events: none` with only the
+  card clickable, and it self-dismisses after 5.2 s. That matters more than it looks: the next game's
+  clock is **already running** while it is on screen, and on the `speed` preset 5.2 s is over half a
+  per-move budget. Phase 5 got this right; Phase 10 confirms it because the cost of it being wrong
+  changed when matches got longer.
+
+**If it ever needs revisiting**, the number to change is `GraceUsed`'s carry in `NextGameAsync` — and
+the evidence to look for first is matches where a player flagged with `graceUsed` already true.
+
+### 4. The timing windows, against a long match ✅ — read from code, not from the seed
+
+**None of the five can touch a match that is being played.** That is the headline, and it is a fact
+about `expire_stale_game_matches`, not a hope:
+
+| knob | default | what it actually bounds | a 15-point match |
+|---|---|---|---|
+| `challenge_expiry_seconds` | 900 | `status = 'open_challenge'` only, by `created_at` | **untouched.** Bounds how long an *unaccepted invitation* waits, which is the same question at 1 point and at 15 |
+| `abandon_matched_seconds` | 300 | `status = 'matched'` only, by `updated_at` | **untouched.** Both statuses are provably stake-free — the escrow is locked in the transaction that deals the board — and the function's `NOT EXISTS (… game_ledger …)` refuses to touch one that somehow is not |
+| `queue_timeout_seconds` | 120 | **nothing reads it.** Dead config, and `/admin` deliberately does not surface it | irrelevant: `quick` takes no length and is always `match_to = 1`, so a long match can never be in the queue |
+| `abuse_timeout_limit` | 3 / 24 h | STAKED matches lost on time, counted by query | **one strike per match, not per game** — a flag ends the MATCH (`FinishAsync`, no points awarded). A 15-pointer is one row in `game_staked_timeout_count`, exactly like a 1-pointer. If anything it is *harder* to accrue three, since each takes longer |
+| `daily_stake_cap_sun` | 2000 TRX | per user per 24 h, read **live at creation** and never snapshotted | counts the stake **once, when the match is created**, not per game. A long match therefore consumes the cap no faster — but it **holds** that stake for far longer, so the cap now behaves more like a concurrency limit than a daily volume limit. That is a product judgement, not a bug: nothing in it can be reached by playing more games |
+
+🔑 **What a long match actually changes is duration of the HOLD, not the arithmetic of any window.**
+The one thing that ends a running match is the clock, and the clock is per-turn — so wall-clock length
+is bounded by the players, not by any of the five. That is why the bug worth finding in this phase was
+in the clock sweeper and not in these.
+
+### 5. Admin knobs ✅
+
+`/admin/games` gained a **Match play & the doubling cube** panel, above the clock and deliberately not
+inside it: the clock retunes a match, these two decide what a match *is*.
+
+- **Match lengths** are the ladder as toggle chips, not a free list — a length nobody can express in
+  the UI is a length nobody can mistype into production. **1 is always on and cannot be turned off**
+  (both readers add it back regardless, so a switch that appeared to remove it would be a lie), and
+  anything already configured outside the ladder is shown so saving cannot silently drop it.
+- The normalisation is a **third** implementation of one allow-list (`MatchSettings.MatchLengthsFrom`
+  in C#, the `match_lengths` CTE in SQL, `matchLengthsOf` in `lib/admin/games.ts`) and is written to
+  match them field for field. The WRITE side is stricter on purpose: the readers are forgiving because
+  they run on every lobby load and must not take the section down over a typo; `checkLengths` can
+  return a sentence instead, so it does.
+- **The cube toggle says what it does and what it does not.** The panel states outright that it is
+  snapshotted per match, that turning it off is **not a rollback**, and how many matches are running
+  right now that will finish under the old setting.
+- It rides on the existing `game.save_settings` rather than a fourth action — "the rules the next match
+  is played under" is one decision for an approver — but the approval description and the audit line
+  **name the cube in words** instead of leaving `cubeEnabled` in a comma-separated key list.
+
+**Done when** — met: a cubed match survived a forced recovery on production, the grace and timing
+answers are written down above, the admin panel can set both knobs, and one real bug was found and
+fixed. **Ramin's own E2E on the deployed site is the remaining check.**
 
 ---
 

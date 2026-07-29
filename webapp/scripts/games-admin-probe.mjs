@@ -60,7 +60,11 @@ let firstMatchId = null
 await step('getGamesOverview', async () => {
   const o = await games.getGamesOverview()
   const g = o.games.map((x) => `${x.slug}=${x.status}`).join(', ') || 'no games'
-  return `section ${o.settings.enabled ? 'ON' : 'OFF'} · clock ${o.settings.clock.perMoveSeconds}s+${o.settings.clock.reserveSeconds}s · ${g} · escrow ${o.readiness.escrowWallet ? 'ready' : 'MISSING'} · ${o.readiness.disputes} disputed · ${o.readiness.ledgerProblems} unbalanced`
+  // Match play Phase 10: the lengths and the cube go through `matchLengthsOf`, which is a THIRD
+  // implementation of an allow-list that also exists in C# and in SQL. Printing what it made of the
+  // live blob is how a drift between the three shows up here rather than in the lobby.
+  const m = `match to ${o.settings.matchLengths.join('/')} · cube ${o.settings.cubeEnabled ? 'ON' : 'off'}`
+  return `section ${o.settings.enabled ? 'ON' : 'OFF'} · clock ${o.settings.clock.perMoveSeconds}s+${o.settings.clock.reserveSeconds}s · ${m} · ${g} · escrow ${o.readiness.escrowWallet ? 'ready' : 'MISSING'} · ${o.readiness.disputes} disputed · ${o.readiness.ledgerProblems} unbalanced`
 })
 
 for (const filter of ['live', 'disputed', 'open', 'recent', 'all']) {

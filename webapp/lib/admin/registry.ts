@@ -1354,6 +1354,17 @@ export interface GamesSettingsInput {
   abuseWindowHours?: number
   abandonMatchedSeconds?: number
   challengeExpirySeconds?: number
+  /**
+   * Match play's two operator knobs (Phase 10) — `games_settings.match.{lengths,cube}`.
+   *
+   * They ride on THIS action rather than getting a fourth one of their own, and the reason is the same
+   * one that split the master switch off in the first place: what an approver needs to read. Both are
+   * terms of the next match, snapshotted into it at creation exactly as the clock is, and "the rules
+   * the next match is played under" is one decision. The master switch is separate because it decides
+   * whether the section exists at all, which is a different question.
+   */
+  matchLengths?: number[]
+  cubeEnabled?: boolean
 }
 
 export interface GameRegistryInput {
@@ -1367,6 +1378,27 @@ export interface GameRegistryInput {
 
 const GAME_STATUSES = ['hidden', 'coming_soon', 'free_only', 'live']
 const GAME_GROUPS = ['guest', 'authenticated', 'creator']
+
+/**
+ * The offered match lengths, refused rather than repaired.
+ *
+ * `MatchSettings.MatchLengthsFrom` is deliberately forgiving — it drops a nonsensical entry and falls
+ * back to the defaults — because it runs on every lobby load and must never take the section down over
+ * a typo. This is the WRITE side, where the same input can produce a sentence instead, so it does: an
+ * operator who typed 100 should be told, not silently given the ladder back.
+ *
+ * 99 is `BackgammonMatchScore.MaxMatchTo` and the CHECK on `game_matches.match_to`. An empty list is
+ * refused rather than stored, because a stored empty list reads as "the defaults" — which is a form
+ * that appears to have saved something and did not.
+ */
+function checkLengths(lengths: number[] | undefined): string | null {
+  if (lengths === undefined) return null
+  if (!Array.isArray(lengths) || lengths.length === 0) return 'Offer at least one match length.'
+  for (const n of lengths) {
+    if (!Number.isInteger(n) || n < 1 || n > 99) return `${n} is not a match length — it must be a whole number from 1 to 99.`
+  }
+  return null
+}
 
 /** Read the settings blob for a merge. Returns a fresh object so the caller can mutate it freely. */
 async function readGamesSettings(db: ReturnType<typeof createAdminClient>): Promise<Record<string, unknown>> {
@@ -1441,7 +1473,8 @@ async function execGameSaveSettings(p: { input: GamesSettingsInput }, actorId: s
     check(input.abuseTimeoutLimit, 1, 100, 'Timeout limit') ||
     check(input.abuseWindowHours, 1, 720, 'Abuse window') ||
     check(input.abandonMatchedSeconds, 30, 86_400, 'Abandon timeout') ||
-    check(input.challengeExpirySeconds, 30, 86_400, 'Challenge expiry')
+    check(input.challengeExpirySeconds, 30, 86_400, 'Challenge expiry') ||
+    checkLengths(input.matchLengths)
   if (err) return { ok: false, error: err }
 
   if (input.perMoveSeconds !== undefined) clock.per_move_seconds = input.perMoveSeconds
@@ -1470,12 +1503,32 @@ async function execGameSaveSettings(p: { input: GamesSettingsInput }, actorId: s
   if (input.abuseTimeoutLimit !== undefined) value.abuse_timeout_limit = input.abuseTimeoutLimit
   if (input.abuseWindowHours !== undefined) value.abuse_window_hours = input.abuseWindowHours
   if (input.abandonMatchedSeconds !== undefined) value.abandon_matched_seconds = input.abandonMatchedSeconds
+
+  // Match play, Phase 10. Merged into whatever `match` already holds, for the same reason `presets`
+  // is: a key added by hand must not be dropped by a form that has never heard of it. The two knobs
+  // are written independently, so saving one cannot clear the other.
+  const match: Record<string, unknown> =
+    value.match && typeof value.match === 'object' ? { ...(value.match as Record<string, unknown>) } : {}
+  if (input.matchLengths !== undefined) {
+    // Stored the way both readers normalise it — ascending, deduplicated, 1 always present — so what
+    // the blob says and what the lobby offers are the same list rather than two that happen to agree.
+    match.lengths = Array.from(new Set([...input.matchLengths.map((n) => Math.trunc(Number(n))), 1])).sort((a, b) => a - b)
+  }
+  if (input.cubeEnabled !== undefined) match.cube = !!input.cubeEnabled
+  if (Object.keys(match).length > 0) value.match = match
+
   value.clock = clock
   value.matchmaking = matchmaking
 
   const writeErr = await writeGamesSettings(db, value, actorId)
   if (writeErr) return { ok: false, error: writeErr }
-  await audit(actorId, 'game.settings_update', 'game', null, { keys: Object.keys(input) })
+  await audit(actorId, 'game.settings_update', 'game', null, {
+    keys: Object.keys(input),
+    // Recorded as its own field, not just as a key name: "who turned the cube on, and when" is a
+    // question the audit log should answer without anyone reading the payload.
+    ...(input.cubeEnabled === undefined ? {} : { cube: !!input.cubeEnabled }),
+    ...(input.matchLengths === undefined ? {} : { lengths: match.lengths }),
+  })
   revalidatePath('/admin/games')
   return { ok: true }
 }
@@ -2029,7 +2082,15 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   },
   'game.save_settings': {
     capability: 'games.manage',
-    describe: (p) => `Update the games clock / fair-play settings (${Object.keys(p.input || {}).join(', ') || 'no changes'})`,
+    // The cube is named outright rather than left inside the key list: "cubeEnabled" in a comma
+    // separated string is not something a second admin should have to decode before agreeing that
+    // every future match changes its rules.
+    describe: (p) => {
+      const keys = Object.keys(p.input || {})
+      const cube = p.input?.cubeEnabled === undefined ? null
+        : p.input.cubeEnabled ? 'turn the doubling cube ON' : 'turn the doubling cube OFF'
+      return `Update the games clock / match / fair-play settings (${keys.join(', ') || 'no changes'})${cube ? ` — ${cube} for future matches` : ''}`
+    },
     execute: execGameSaveSettings,
   },
   'game.save_registry': {

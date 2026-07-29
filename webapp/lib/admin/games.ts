@@ -58,8 +58,23 @@ export interface GamesSettingsView {
   abuseWindowHours: number
   abandonMatchedSeconds: number
   challengeExpirySeconds: number
+  /**
+   * The match lengths the lobby offers, ascending — `games_settings.match.lengths`. Match play Phase 10.
+   *
+   * Normalised exactly the way `MatchSettings.MatchLengthsFrom` normalises it in C# and the registry's
+   * `match_lengths` CTE normalises it in SQL, because this is the third reader of one allow-list and a
+   * panel showing a fourth answer would be the place an operator learns the wrong thing.
+   */
+  matchLengths: number[]
+  /** Does the section play with the doubling cube? `games_settings.match.cube`, absent meaning no. */
+  cubeEnabled: boolean
   updatedAt: string | null
 }
+
+/** Ramin's ladder — the same list `MatchSettings.DefaultMatchLengths` falls back to. */
+export const DEFAULT_MATCH_LENGTHS = [1, 3, 5, 7, 9, 11, 13, 15]
+/** The CHECK on `game_matches.match_to`, and `BackgammonMatchScore.MaxMatchTo`. */
+export const MAX_MATCH_TO = 99
 
 export interface AdminGameRow {
   id: string
@@ -127,6 +142,7 @@ export function parseGamesSettings(value: any, updatedAt: string | null = null):
   const pre = (c.presets && typeof c.presets === 'object' ? c.presets : {}) as Record<string, any>
   const speed = (pre.speed && typeof pre.speed === 'object' ? pre.speed : {}) as Record<string, any>
   const casual = (pre.casual && typeof pre.casual === 'object' ? pre.casual : {}) as Record<string, any>
+  const match = (v.match && typeof v.match === 'object' ? v.match : {}) as Record<string, any>
   return {
     enabled: v.enabled === true,
     clock: {
@@ -144,8 +160,33 @@ export function parseGamesSettings(value: any, updatedAt: string | null = null):
     abuseWindowHours: int(v.abuse_window_hours, 24),
     abandonMatchedSeconds: int(v.abandon_matched_seconds, 300),
     challengeExpirySeconds: int(mm.challenge_expiry_seconds, 900),
+    matchLengths: matchLengthsOf(match.lengths),
+    cubeEnabled: match.cube === true,
     updatedAt,
   }
+}
+
+/**
+ * The offered lengths, normalised — a port of `MatchSettings.MatchLengthsFrom`.
+ *
+ * Three rules, all of them load-bearing and none of them this panel's invention: **1 is always
+ * offered** (it is the single game the platform played before match play existed, and the one option
+ * that cannot be wrong), a value outside 1–99 is DROPPED rather than fatal, and a list with nothing
+ * usable in it reads as the defaults — because an empty list is a mistake, not an instruction to offer
+ * one length. Change any of them here and the panel starts showing an operator something the lobby and
+ * the server do not agree with.
+ */
+function matchLengthsOf(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return DEFAULT_MATCH_LENGTHS
+  const usable = Array.from(
+    new Set(
+      raw
+        .map((n) => Math.trunc(Number(n)))
+        .filter((n) => Number.isFinite(n) && n >= 1 && n <= MAX_MATCH_TO)
+        .concat(1),
+    ),
+  ).sort((a, b) => a - b)
+  return usable.length > 1 ? usable : DEFAULT_MATCH_LENGTHS
 }
 
 const asGroups = (v: unknown): VisibilityGroup[] =>

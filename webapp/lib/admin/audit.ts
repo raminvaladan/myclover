@@ -147,7 +147,13 @@ function summarize(action: string, m: Meta): string {
     case 'finance.gas_topup': return `${x.amountTrx ?? '?'} TRX → ${short(x.to)}`
     case 'finance.settings_update': return `keys: ${(x.keys || []).join(', ') || '—'}`
     case 'game.section_toggle': return x.enabled ? 'Games section turned ON' : 'Games section turned OFF'
-    case 'game.settings_update': return `clock / fair play: ${(x.keys || []).join(', ') || '—'}`
+    // Match play Phase 10 put the cube on this action. It is the one key here that changes the RULES
+    // rather than a number, so the log says so in words instead of leaving `cubeEnabled` in a list.
+    case 'game.settings_update': {
+      const keys: string[] = x.keys || []
+      const cube = x.cube === undefined ? '' : ` · cube ${x.cube ? 'ON' : 'OFF'}`
+      return `clock / match / fair play: ${keys.join(', ') || '—'}${cube}`
+    }
     case 'game.registry_update': {
       const bits: string[] = []
       if (x.status) bits.push(`status → ${x.status}`)

@@ -59,13 +59,31 @@ public sealed class MatchClockSweeper(
     }
 
     /// <summary>
-    /// When the side on roll flags, computed from the SERVER's own numbers in the snapshot: the per-move
-    /// time still unspent plus that side's remaining reserve, measured from the server's clock reading.
+    /// When the side ON THE CLOCK flags, computed from the SERVER's own numbers in the snapshot: the
+    /// per-move time still unspent plus that side's remaining reserve, measured from the server's clock
+    /// reading.
+    ///
+    /// <para>🩸 <b>Not <c>snapshot.Turn</c>: with a double on the table the ANSWERER is the one
+    /// thinking</b>, and it is their reserve that decides when the flag falls — the same question
+    /// <c>GameMatchService.OnClock</c> answers for every other clock path, asked here of the snapshot
+    /// because that is all this class sees. Match play Phase 8 routed the server's paths through
+    /// <c>OnClock</c> and missed this one, because it reads a projection rather than the state.</para>
+    ///
+    /// <para>Getting it wrong is not cosmetic in either direction. Reading the doubler's reserve when
+    /// theirs is the SMALLER of the two wakes this loop early, <see cref="GameMatchService.FlagTimeoutAsync"/>
+    /// correctly refuses to flag, <see cref="Observe"/> re-registers the same past deadline, and the
+    /// pair repeat every tick until the double is answered. When theirs is the LARGER, the answerer is
+    /// not flagged on their own clock at all — they get their opponent's reserve as extra thinking time,
+    /// and <see cref="ResyncAsync"/> cannot correct it because it only fills gaps.</para>
+    ///
+    /// <para>Public because it is a pure function of a snapshot and it is worth a test — the failure
+    /// modes above are both invisible from the outside of this class.</para>
     /// </summary>
-    private static DateTimeOffset DeadlineOf(MatchSnapshot snapshot)
+    public static DateTimeOffset DeadlineOf(MatchSnapshot snapshot)
     {
         var clock = snapshot.Clock!;
-        var reserve = snapshot.Turn == "a" ? clock.ReserveMsA : clock.ReserveMsB;
+        var onClock = snapshot.Cube?.Answerer ?? snapshot.Turn;
+        var reserve = onClock == "a" ? clock.ReserveMsA : clock.ReserveMsB;
         var serverNow = DateTimeOffset.Parse(clock.ServerNow, CultureInfo.InvariantCulture,
             DateTimeStyles.RoundtripKind | DateTimeStyles.AdjustToUniversal);
         return serverNow.AddMilliseconds(clock.PerMoveRemainingMs + reserve);

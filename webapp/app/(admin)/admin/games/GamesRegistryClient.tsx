@@ -24,6 +24,9 @@ interface Settings {
   abuseWindowHours: number
   abandonMatchedSeconds: number
   challengeExpirySeconds: number
+  /** The lengths the lobby offers, ascending — always containing 1. Match play Phase 10. */
+  matchLengths: number[]
+  cubeEnabled: boolean
   updatedAt: string | null
 }
 interface GameRow {
@@ -302,6 +305,136 @@ function GameEditor({ game, canManage, readiness }: { game: GameRow; canManage: 
   )
 }
 
+/* ═══════════════════════ match play + the cube ═══════════════════════ */
+
+/**
+ * Ramin's ladder. The rail in the lobby offers whatever the server projects, so these are the boxes an
+ * operator ticks rather than a free list — a length nobody can express in the UI is a length nobody can
+ * mistype into production. Anything already configured outside the ladder is shown alongside so saving
+ * cannot silently drop it, which is the same promise the settings executor makes about the blob.
+ */
+const LENGTH_LADDER = [1, 3, 5, 7, 9, 11, 13, 15]
+
+/**
+ * The two knobs that decide what a MATCH is, and until now both were `update platform_settings …`
+ * typed against production by hand.
+ *
+ * <b>They are separated from the clock above deliberately.</b> The clock retunes a match; these two
+ * change what a match IS — how many games it takes to win one, and whether the cube is in play at all.
+ * An operator reading the panel should not have to find "the doubling cube" between two reserve-time
+ * boxes.
+ */
+function MatchPlayEditor({
+  settings, canManage, liveMatches,
+}: {
+  settings: Settings
+  canManage: boolean
+  liveMatches: number
+}) {
+  const { pending, busy, msg, run } = useSaver()
+
+  const [lengths, setLengths] = useState<number[]>(settings.matchLengths)
+  const [cube, setCube] = useState(settings.cubeEnabled)
+
+  // Whatever is configured beyond the ladder stays offerable — see LENGTH_LADDER.
+  const options = Array.from(new Set([...LENGTH_LADDER, ...settings.matchLengths])).sort((a, b) => a - b)
+  const toggle = (n: number) =>
+    setLengths((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n].sort((a, b) => a - b)))
+
+  const same = (x: number[], y: number[]) => x.length === y.length && x.every((n, i) => n === y[i])
+  const dirty = !same(lengths, settings.matchLengths) || cube !== settings.cubeEnabled
+
+  const save = () => run(
+    () => adminSaveGamesSettings({ matchLengths: lengths, cubeEnabled: cube }),
+    'Match settings saved — they apply to the next match created.',
+  )
+
+  return (
+    <div className="adm-panel adm-mb">
+      <div className="adm-panel-h">
+        <h3>Match play &amp; the doubling cube</h3>
+        <span className={settings.cubeEnabled ? 'adm-pill active' : 'adm-pill cancelled'}>
+          CUBE {settings.cubeEnabled ? 'ON' : 'OFF'}
+        </span>
+      </div>
+
+      {msg && <div className={msg.kind === 'ok' ? 'adm-ok' : 'adm-err'} style={{ marginBottom: '.6rem' }}>{msg.text}</div>}
+
+      <p className="adm-statusline" style={{ marginTop: 0, marginBottom: '.6rem' }}>
+        The <b>match lengths</b> a player may choose when they invite a friend by link or username. Quick match
+        never offers a choice — two strangers paired by the queue cannot have agreed to a 15-point commitment,
+        so it is always a single game.
+      </p>
+
+      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', margin: '.2rem 0 .6rem' }}>
+        {options.map((n) => {
+          const on = n === 1 || lengths.includes(n)
+          return (
+            <button
+              key={n}
+              type="button"
+              className={on ? 'adm-btn primary' : 'adm-btn ghost'}
+              // 1 is always offered and cannot be turned off: it is the single game this platform played
+              // before match play existed, and the one length that cannot be wrong. Both readers of the
+              // blob add it back regardless, so a switch that appeared to remove it would be a lie.
+              disabled={!canManage || n === 1}
+              aria-pressed={on}
+              style={{ minWidth: 52 }}
+              onClick={() => toggle(n)}
+            >
+              {n}{n === 1 ? ' ·' : ''}
+            </button>
+          )
+        })}
+      </div>
+      <p className="adm-statusline" style={{ marginTop: 0, marginBottom: '1rem' }}>
+        <b>1 is always offered</b> and means today’s single game. A length not on this list is <b>refused</b> by
+        the server rather than rounded, so the lobby only ever shows what a match can actually be created at.
+      </p>
+
+      <div className="adm-toggle-row">
+        <div className="adm-toggle-txt">
+          <b>Play with the doubling cube</b>
+          <span>
+            Either player may double the stakes of a <i>game</i>; the other takes or drops. The cube multiplies
+            the <b>points</b> a game is worth inside the match — it never multiplies the TRX. The pot is still both
+            stakes, the rake still comes off once, and a match at a cube of 64 moves exactly the coin a match at 1 does.
+          </span>
+        </div>
+        <button
+          type="button" className="adm-switch" data-on={cube} aria-pressed={cube}
+          disabled={!canManage || pending || busy}
+          onClick={() => setCube((c) => !c)}
+        />
+      </div>
+
+      <div className="adm-warn" style={{ marginTop: '.9rem' }}>
+        <b>Both settings are snapshotted into each match when it is created.</b> Turning the cube off therefore
+        changes the <b>next</b> match and nothing already in flight — a match that started with a cube keeps it to
+        the end. <b>It is not a rollback.</b>
+        {liveMatches > 0 && <> Right now <b>{liveMatches} {liveMatches === 1 ? 'match is' : 'matches are'} running</b> and will finish under the settings they started with.</>}
+      </div>
+
+      <button type="button" className="adm-btn primary" style={{ marginTop: '.8rem' }} disabled={!canManage || !dirty || pending || busy} onClick={save}>
+        {busy ? 'Saving…' : dirty ? 'Save match settings' : 'No changes'}
+      </button>
+
+      <div className="adm-panel-h" style={{ marginTop: '1.2rem' }}><h3 style={{ fontSize: '.86rem' }}>What the cube does</h3></div>
+      <ul className="adm-statusline" style={{ margin: 0, paddingLeft: '1.1rem', lineHeight: 1.9 }}>
+        <li><b>Double / take / drop</b> — doubling offers to play the game for twice the points. Taking doubles the
+          value <i>and hands the cube to the taker</i>, who alone may turn it next. Dropping ends the game at the value
+          <b> before</b> the double: a dropped 2 is worth 2, not 4.</li>
+        <li><b>No cube in a one-game match</b> — doubling cannot change a match that a single game decides, so it is
+          not offered there however this switch is set.</li>
+        <li><b>Crawford</b> — the one game played after either side reaches match point has no doubling; doubling
+          resumes after it. Without it the trailer, who has nothing to lose, doubles for free every game.</li>
+        <li><b>Gammons and backgammons</b> multiply points too (×2 and ×3), and always have — the cube multiplies on
+          top of them.</li>
+      </ul>
+    </div>
+  )
+}
+
 /* ═══════════════════════ fair-play knobs ═══════════════════════ */
 
 function FairPlayEditor({ settings, canManage }: { settings: Settings; canManage: boolean }) {
@@ -495,6 +628,12 @@ export default function GamesRegistryClient({
       ) : (
         games.map((g) => <GameEditor key={g.id} game={g} canManage={canManage} readiness={readiness} />)
       )}
+
+      <MatchPlayEditor
+        settings={settings}
+        canManage={canManage}
+        liveMatches={games.reduce((s, g) => s + g.liveMatches, 0)}
+      />
 
       <FairPlayEditor settings={settings} canManage={canManage} />
 
