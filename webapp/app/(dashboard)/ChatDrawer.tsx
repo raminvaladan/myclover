@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
-import { createClient, authedRealtime } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
+import { useRealtimeChannel, useResyncOnVisible } from '@/lib/supabase/useRealtimeChannel'
 import { messageApi, followApi, blockApi } from '@/lib/api'
 import LottieIcon from '@/components/LottieIcon'
 import ProBadge from '@/components/ui/ProBadge'
@@ -102,12 +103,14 @@ export default function ChatDrawer({
     return () => document.body.classList.remove('db-chat-open')
   }, [open])
 
-  const loadConversations = useCallback(async () => {
-    setLoadingConvs(true)
+  // `silent` = refresh in place, no skeleton. Realtime-driven refreshes must not flash the inbox
+  // back to a loading state under the user.
+  const loadConversations = useCallback(async (silent = false) => {
+    if (!silent) setLoadingConvs(true)
     try {
       const res = await messageApi.getConversations()
       setConversations(res.data)
-    } catch { } finally { setLoadingConvs(false) }
+    } catch { } finally { if (!silent) setLoadingConvs(false) }
   }, [])
 
   // init: who am I + conversations
@@ -184,58 +187,114 @@ export default function ChatDrawer({
     return () => clearTimeout(timer)
   }, [searchQ, searching])
 
-  // realtime — always on while mounted
-  useEffect(() => {
-    if (!myId) return
-    const supabase = createClient()
-    let ch: ReturnType<typeof supabase.channel> | null = null
-    let cancelled = false
-    ;(async () => {
-      // setAuth before subscribe — otherwise the channel can join as anon (RLS then hides the
-      // participant's own messages) and chat isn't live: messages/unread badge lag until a reload.
-      await authedRealtime(supabase)
-      if (cancelled) return
-      ch = supabase.channel('chatdrawer-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
-        const msg = p.new as Message
-        const currentConvId = activeConvIdRef.current
-        if (msg.conversation_id === currentConvId) {
-          setMessages(prev => prev.find(m => m.id === msg.id) ? prev : [...prev, msg])
-          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
-        }
-        if (msg.sender_id !== myId) {
-          setConversations(prev => prev.map(c =>
-            c.id === msg.conversation_id
-              ? {
-                  ...c,
-                  last_message: msg.body,
-                  last_message_at: msg.created_at,
-                  unread_count: msg.conversation_id === currentConvId ? c.unread_count : c.unread_count + 1,
-                }
-              : c
-          ))
-        }
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => {
-        const updated = p.new as Message
-        if (updated.conversation_id === activeConvIdRef.current) {
-          setMessages(prev => prev.map(m => m.id === updated.id ? updated : m))
-        }
-        setConversations(prev => prev.map(c =>
-          c.id === updated.conversation_id && c.last_message !== updated.body
-            ? { ...c, last_message: updated.body }
-            : c
-        ))
-      })
-      .subscribe()
-    })()
-    return () => { cancelled = true; if (ch) supabase.removeChannel(ch) }
-  }, [myId])
+  // ── realtime ────────────────────────────────────────────────────────────────
+  // Mounted is not the same as on-screen: `onClose` leaves activeConvId set, and a background tab
+  // isn't being read either. Unread accounting used to key off activeConvId alone, so every message
+  // that landed with the drawer shut was filed as "already read" and the badge only turned up after
+  // a reload — which is exactly how this was reported.
+  const openRef = useRef(open)
+  useEffect(() => { openRef.current = open }, [open])
+
+  const knownConvIds = useRef<Set<string>>(new Set())
+  useEffect(() => { knownConvIds.current = new Set(conversations.map(c => c.id)) }, [conversations])
+  const lastConvFetch = useRef(0)
+
+  const isReading = useCallback((convId?: string) =>
+    openRef.current && !!convId && activeConvIdRef.current === convId
+    && (typeof document === 'undefined' || document.visibilityState === 'visible'), [])
+
+  // Re-reading the open conversation is also what marks the other side's messages read server-side
+  // (GET /messages/:id does it), so this keeps the stored unread count honest — otherwise a chat you
+  // watched live still came back with a badge on the next load. Debounced: a burst costs one call.
+  const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const syncOpenConversation = useCallback((convId: string) => {
+    if (readTimer.current) return
+    readTimer.current = setTimeout(async () => {
+      readTimer.current = null
+      if (activeConvIdRef.current !== convId) return
+      try {
+        const res = await messageApi.getMessages(convId)
+        setMessages(res.data)
+        setConversations(prev => prev.map(c => c.id === convId ? { ...c, unread_count: 0 } : c))
+      } catch { }
+    }, 1200)
+  }, [])
+  useEffect(() => () => { if (readTimer.current) clearTimeout(readTimer.current) }, [])
+
+  const onMessageInsert = useCallback((msg: Message) => {
+    const convId = msg.conversation_id
+    if (convId && convId === activeConvIdRef.current) {
+      setMessages(prev => prev.find(m => m.id === msg.id) ? prev : [...prev, msg])
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+    }
+    if (msg.sender_id === myId) return
+    // First message of a brand-new chat: the conversation isn't in the inbox yet, and patching a
+    // list with .map() can't add a row — so the whole thread AND its badge stayed invisible until a
+    // reload. Nothing local to patch, so go get it. Coalesced: knownConvIds only catches up once the
+    // refetch lands, and a burst of opening messages would otherwise fire one request each.
+    if (!convId || !knownConvIds.current.has(convId)) {
+      const now = Date.now()
+      if (now - lastConvFetch.current > 1500) { lastConvFetch.current = now; loadConversations(true) }
+      return
+    }
+    const reading = isReading(convId)
+    setConversations(prev => prev.map(c =>
+      c.id === convId
+        ? {
+            ...c,
+            last_message: msg.body,
+            last_message_at: msg.created_at,
+            unread_count: reading ? c.unread_count : c.unread_count + 1,
+          }
+        : c
+    ))
+    if (reading) syncOpenConversation(convId)
+  }, [myId, isReading, loadConversations, syncOpenConversation])
+
+  const onMessageUpdate = useCallback((msg: Message) => {
+    if (msg.conversation_id === activeConvIdRef.current) {
+      setMessages(prev => prev.map(m => m.id === msg.id ? msg : m))
+    }
+    setConversations(prev => prev.map(c =>
+      c.id === msg.conversation_id && c.last_message !== msg.body ? { ...c, last_message: msg.body } : c
+    ))
+  }, [])
+
+  // Realtime has no replay, so anything that happened while the channel was down (or the tab asleep)
+  // is only recoverable by refetching.
+  const resync = useCallback(() => {
+    lastConvFetch.current = Date.now()
+    loadConversations(true)
+    const convId = activeConvIdRef.current
+    if (convId) messageApi.getMessages(convId).then(r => setMessages(r.data)).catch(() => { })
+  }, [loadConversations])
+
+  useRealtimeChannel<Message>('chatdrawer-realtime', !!myId, [
+    { event: 'INSERT', table: 'messages', handler: p => onMessageInsert(p.new) },
+    { event: 'UPDATE', table: 'messages', handler: p => onMessageUpdate(p.new) },
+  ], resync)
+
+  useResyncOnVisible(!!myId, resync)
 
   // focus message input when a conversation opens (no-op if blocked/select — input unmounted)
   useEffect(() => {
     if (open && activeConvId) setTimeout(() => inputRef.current?.focus(), 120)
   }, [open, activeConvId])
+
+  // Reopening the drawer onto a conversation that received messages while it was shut: refetch, so
+  // the thread is complete and the server drops its unread rows (GET /messages/:id marks read).
+  // Only on the closed→open edge — picking a conversation already fetches it.
+  const wasOpen = useRef(open)
+  useEffect(() => {
+    const reopened = open && !wasOpen.current
+    wasOpen.current = open
+    const convId = activeConvIdRef.current
+    if (!reopened || !convId) return
+    messageApi.getMessages(convId).then(r => {
+      setMessages(r.data)
+      setConversations(prev => prev.map(c => c.id === convId ? { ...c, unread_count: 0 } : c))
+    }).catch(() => { })
+  }, [open])
 
   // ESC closes menu → select mode → drawer (in that order)
   useEffect(() => {
@@ -260,22 +319,34 @@ export default function ChatDrawer({
     setInput('')
     setSending(true)
     try {
-      await messageApi.send(activeConvId, body)
+      // Render from the POST response rather than waiting for the realtime echo. The echo is the
+      // nicety; the response is the fact — and when the socket was degraded the sender used to be
+      // left staring at an empty thread, sure the message hadn't sent.
+      const res = await messageApi.send(activeConvId, body)
+      const sent = res.data as Message | null
+      if (sent?.id) setMessages(prev => prev.find(m => m.id === sent.id) ? prev : [...prev, sent])
       setConversations(prev => prev.map(c =>
-        c.id === activeConvId ? { ...c, last_message: body, last_message_at: new Date().toISOString() } : c
+        c.id === activeConvId
+          ? { ...c, last_message: body, last_message_at: sent?.created_at ?? new Date().toISOString() }
+          : c
       ))
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
     } catch (e: any) { setInput(body); notify(e?.response?.data?.message || t('chat.errSend'), false) }
     finally { setSending(false); inputRef.current?.focus() }
   }
 
+  // Edit/delete apply the row the API returns for the same reason as send: the realtime UPDATE is
+  // the second copy, not the only one.
+  const applyUpdated = (row: Message | null) => {
+    if (row?.id) setMessages(prev => prev.map(m => m.id === row.id ? row : m))
+  }
   const handleEdit = async (msgId: string) => {
     if (!editBody.trim()) return
-    try { await messageApi.edit(msgId, editBody); setEditingId(null) } catch { }
+    try { applyUpdated((await messageApi.edit(msgId, editBody)).data); setEditingId(null) } catch { }
   }
   const handleDelete = async (msgId: string) => {
     if (!confirm(t('confirmDelete'))) return
-    try { await messageApi.delete(msgId) } catch { }
+    try { applyUpdated((await messageApi.delete(msgId)).data) } catch { }
   }
 
   // ── multi-select ────────────────────────────────────────────────────────────

@@ -553,6 +553,11 @@ Progress and the phase plan live in
   (chat, notifications, wallet) straight to the browser. The **SignalR hub** in `Clover.Api` carries
   live game state, and is mounted under `/api/v1/hubs/` so the same reverse‑proxy rule that routes
   the API also routes the socket. It needs no Redis backplane while the API runs as a single fork.
+  Realtime is treated as the **fast path, never the only path**: a `postgres_changes` stream has no
+  replay, so anything that happens while a socket is down is simply lost. Chat subscribes through
+  `webapp/lib/supabase/useRealtimeChannel.ts`, which re‑authenticates and re‑subscribes on channel
+  error and refetches from the REST API on every reconnect, on tab focus and when the network
+  returns — and every write renders from its own API response rather than waiting for the echo.
 - **Async work** — `Clover.Worker` drains a **pgmq** queue (draws, payouts, ticket buys, plan and
   invite payments) with idempotent handlers and crash recovery, plus interval schedulers. It runs
   as **exactly one instance** — it is the sole consumer. One of those schedulers is the payout
