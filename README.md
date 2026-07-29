@@ -493,8 +493,16 @@ game's money is never mixed with the first's. What exists today:
   has a game to play: the menu asks rather than knowing the rule, so closing the section removes the
   entry with nothing to deploy.
 
-Progress and the phase plan live in
-[`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md).
+A match here is **one game**: there is no score, no series and no doubling cube yet, and the lobby
+offers a clock but not a match length. Turning that into "first to N points" — with gammon and
+backgammon scoring and the cube — is planned and **not built**; the design decision that makes it
+safe is that points and the cube multiply the *score*, never the stake, so the escrow and settlement
+path stays exactly what it is today.
+
+Progress and the phase plans live in
+[`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md) (the section),
+[`docs/games-lobby-redesign-plan.md`](docs/games-lobby-redesign-plan.md) (the entry flow, closed) and
+[`docs/games-match-play-plan.md`](docs/games-match-play-plan.md) (match play + the cube, planned).
 
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
