@@ -493,11 +493,13 @@ game's money is never mixed with the first's. What exists today:
   has a game to play: the menu asks rather than knowing the rule, so closing the section removes the
   entry with nothing to deploy.
 
-A match here is **one game**: there is no score, no series and no doubling cube yet, and the lobby
-offers a clock but not a match length. Turning that into "first to N points" — with gammon and
-backgammon scoring and the cube — is planned and **not built**; the design decision that makes it
-safe is that points and the cube multiply the *score*, never the stake, so the escrow and settlement
-path stays exactly what it is today.
+A match here is still **one game**: nothing on screen has a score, the lobby offers a clock but not a
+match length, and there is no doubling cube. Turning that into "first to N points" — with gammon and
+backgammon scoring and the cube — is **in progress and not yet playable**: the database carries the
+series columns and the engine can score a match, but nothing calls either, so the section behaves
+exactly as it always has. The design decision that makes it safe is that points and the cube multiply
+the *score*, never the stake — a stake buys a seat in the match, the pot stays flat and settles once —
+so the escrow and settlement path does not change at all.
 
 Progress and the phase plans live in
 [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md) (the section),
@@ -735,7 +737,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 785 xUnit tests — draw engine, backgammon engine + clock + speed presets + fair dice + stakes + replay, rate limits
+dotnet test Clover.slnx # 824 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + fair dice + stakes + replay, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters

@@ -13,9 +13,11 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ## ▶ START HERE — handoff as of 2026-07-29, end of Phase 0
 
-**State: Phase 1 DONE and APPLIED to the live DB (2026-07-29).** The series columns exist in
-production and **nothing reads them** — the section still plays exactly one game. No application code
-has changed yet.
+**State: Phase 2 DONE (2026-07-29).** The series columns exist in production (P1, `55fe550`) and the
+engine can now score a match (P2). **Nothing calls the scorer and nothing reads the columns** — the
+section still plays exactly one game, and **Phase 2 was deliberately not deployed**: it adds a pure
+type with no callers, and restarting the API for that buys a blip and nothing else. Phase 3 carries
+it.
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
 (it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
@@ -23,8 +25,13 @@ then `docs/games-lobby-redesign-plan.md` (the lobby this plugs into — it is CL
 "🚫 Match length is not a phase here" section is the reason this document exists), then
 `docs/games-backgammon-plan.md` (the section itself).
 
-**⏭️ NEXT IS PHASE 2** — the engine. It is the first phase that can break a live match, because it
-bumps the state blob's version. **Read Trap 1 first, twice.**
+**⏭️ NEXT IS PHASE 3** — the server. It is the first phase that changes what a player experiences, and
+it touches the seed-reveal condition. **Read Trap 3 first, twice.**
+
+✅ **Trap 1 no longer fires in Phases 2–3.** Phase 2 found that putting the series in the Phase 1
+COLUMNS instead of the state blob means the blob's version never changes — so no in-flight match can
+be voided by this initiative's deploys. It stays live for Phase 7 only if the cube goes into
+`BackgammonGame.Canonical()`; see the amended Trap 1 below.
 
 🚨 **Migrations on this box are applied BY HAND.** There is no
 `supabase_migrations.schema_migrations` table on the self-hosted DB — `supabase/migrations/` is the
@@ -88,8 +95,8 @@ your stake."*
 |---|---|---|
 | 0 | Ground truth: re-query the live DB, confirm the assumptions below | ✅ **done** 2026-07-29 |
 | 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ✅ **applied to prod** 2026-07-29 |
-| 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ⬜ **next** |
-| 3 | Server — playing a match through: next game, reserve reset, one settlement | ⬜ |
+| 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ✅ **done** 2026-07-29 (not deployed — no callers) |
+| 3 | Server — playing a match through: next game, reserve reset, one settlement | ⬜ **next** |
 | 4 | Lobby — the **Match length** control, server allow-listed | ⬜ |
 | 5 | Table — the score on screen, the between-games interstitial, the result card | ⬜ |
 | 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ⬜ |
@@ -161,10 +168,14 @@ exactly today. The feature is **born inert** and each phase turns on one more pi
 
 ## The traps — each one already cost this project something, or will
 
-1. 🩸 **`BackgammonMatchState.FromJson` THROWS on a version mismatch** (`…State.cs:131`), and a match
-   whose state cannot be read is *voided and refunded* by design. Bumping the state to v2 without
-   teaching it to read a v1 blob would **void every match in flight at the moment of deploy**.
-   Phase 2 must accept v1 and default the new fields. There is a test for this or it is not done.
+1. ✅ **DODGED, not solved — `BackgammonMatchState.FromJson` THROWS on a version mismatch**
+   (`…State.cs:131`), and a match whose state cannot be read is *voided and refunded* by design.
+   Bumping the state blob would **void every match in flight at the moment of deploy**.
+   **Phase 2 removed the need to bump it**: the series lives in the Phase 1 COLUMNS, so the blob is
+   untouched by match play and Phases 2–3 cannot void anything. ⚠️ **It comes back in Phase 7** if the
+   cube is written into `BackgammonGame.Canonical()` — which is a different version
+   (`CanonicalVersion`) with its own reader, and that reader must be checked before it is bumped, not
+   after.
 2. ⚠️ **New columns are NOT covered by the existing grants** — `game_matches` carries a
    *column-scoped* `GRANT SELECT (…) TO authenticated` (`20260725120000_…sql:232`), and that
    migration's own header records the probe: once an ungranted column exists, `SELECT *` fails
@@ -334,19 +345,45 @@ rejections prove only that inserts fail, and it also proves the bounds are not o
 
 `Clover.Core`, pure, no I/O, no database.
 
-- Match-level state alongside the in-flight turn: `MatchTo`, `ScoreA`, `ScoreB`, `GameIndex`, and
-  later the cube. Serialization **v2 that reads v1** (**Trap 1**).
-- `PointsFor(result, cube)` → 1 / 2 / 3, multiplied.
-- `MatchOver` ⇔ `max(ScoreA, ScoreB) >= MatchTo`. A game ending is no longer a match ending, and the
-  two must be separately answerable — that distinction is the whole phase.
-- `StartNextGame(firstMover)` → a fresh board, score carried, `GameIndex + 1`.
+### ✅ Shipped — `Clover.Core/Games/Backgammon/BackgammonMatchScore.cs` (+ 39 tests)
 
-Tests: scoring for all three results, a 5-point match reaching exactly 5 and overshooting it (a
-gammon at 4–0 in a 5-pointer ends it at 6), v1 blobs reading back as a 1-point match, and the
-existing `Backgammon*Tests` still green.
+**The plan said "serialization v2 that reads v1". That turned out to be the wrong design, and
+dropping it removed this phase's entire headline risk.**
 
-**Done when** the engine can play a match to N in unit tests and nothing outside `Clover.Core` has
-changed.
+Phase 1 put the series in **columns** (`match_to`, `score_a`, `score_b`, `game_index`). Writing it
+into the state blob *as well* would be two truths that can drift — precisely what
+`BackgammonMatchState`'s own remarks warn about for the display board — and it would force a version
+bump on the one blob whose reader **throws** on a mismatch. So the series stays in the columns, the
+blob is untouched by match play, and **Trap 1 cannot fire in Phases 2–3**. The columns and the blob
+are written in the same transaction, so there is no window for them to disagree.
+
+What landed, pure and I/O-free:
+- `BackgammonMatchScore` — `MatchTo`, `ScoreA`, `ScoreB`, `GameIndex`, with `New` / `Resume`.
+- `PointsFor(result, cube)` → 1 / 2 / 3 × cube. **A game conceded by its loser is a `Normal` loss** —
+  no extra enum value, because there is no extra arithmetic.
+- `IsOver`, `Winner`, `Of`, `PointsToWin` (Phase 7 wants the last one: the Crawford game is the one
+  played when it reaches 1), `IsMatchPlay`.
+- `Award(winner, result, cube)` — refuses to score a decided match, and **does not clamp**: a gammon
+  at 4–0 in a five-pointer ends it **6–0**, because by how much is a fact about the last game.
+- Guards that refuse rather than repair: a cube that is not a power of two in 1…64 (it did not come
+  from a legal double), a target outside 1…99, negative columns, and — the important one —
+  **`Resume` throws when both scores reach the target**, which `Award` cannot produce, so the row is
+  corrupt and belongs on the existing unreadable-match path. Picking a winner between two impossible
+  numbers is how someone gets paid for a match they did not win.
+
+**Verified:** 39 new tests, **824/824 green** across the whole suite (was 785).
+
+🔬 **The tests were mutation-tested, because a green suite proves nothing on its own.** Gammon
+scored as 1 instead of 2 → **4 tests failed**. `IsOver` changed from `>=` to `>` → **6 tests failed**,
+including the exactly-reaches-five case and the every-match-terminates property. Both mutations
+reverted; `grep MUTATION` clean before commit.
+
+One test drives the **real engine** to a finished position and scores its `Winner`/`Result` through
+this type, so the Phase 3 seam is proven against something the rules actually produced rather than a
+hand-made enum value.
+
+**Not deployed.** It is a type with no callers; restarting the API to ship it would buy a blip and
+nothing else. Phase 3 carries it.
 
 ---
 
