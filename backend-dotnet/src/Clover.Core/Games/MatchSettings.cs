@@ -173,6 +173,78 @@ public sealed record MatchSettings
         };
     }
 
+    /* ───────────────────────── match lengths (match play, Phase 4) ───────────────────────── */
+
+    /// <summary>
+    /// The lengths a player may choose, ascending. Ramin's ladder, and deliberately identical to what
+    /// the settings blob is seeded with, so a platform nobody has configured offers the same choices as
+    /// one that has been — the same posture as <see cref="Defaults"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<int> DefaultMatchLengths = [1, 3, 5, 7, 9, 11, 13, 15];
+
+    /// <summary>A match to this many points is a single game — the only length that existed before
+    /// match play, and the one every choosable ladder must contain.</summary>
+    public const int SingleGame = 1;
+
+    /// <summary>A sanity ceiling, matching the CHECK the Phase 1 migration put on <c>match_to</c>.</summary>
+    public const int MaxMatchTo = 99;
+
+    /// <summary>
+    /// Every match length this platform offers, ascending and deduplicated.
+    ///
+    /// <para><b>This is the allow-list</b>, and it works exactly like <see cref="SpeedsFrom"/>: the
+    /// client sends a value and the server looks it up here. The difference is that a length IS its own
+    /// value rather than a name for one, so the lookup is what stops a player from inventing a
+    /// ninety-nine-point match — on a staked game the length decides how long a stake stays held.</para>
+    ///
+    /// <para><see cref="SingleGame"/> is always present, for the same reason
+    /// <see cref="StandardSpeed"/> always is: it is what this platform played before any of this
+    /// existed, and it is the one option that cannot be wrong. An absent or unreadable blob therefore
+    /// offers <see cref="DefaultMatchLengths"/>; a blob with an explicit list offers that list plus 1.</para>
+    /// </summary>
+    public static IReadOnlyList<int> MatchLengthsFrom(string? platformJson)
+    {
+        if (string.IsNullOrWhiteSpace(platformJson)) return DefaultMatchLengths;
+
+        int[]? configured;
+        try
+        {
+            configured = JsonSerializer.Deserialize<PlatformDto>(platformJson)?.Match?.Lengths;
+        }
+        catch (JsonException)
+        {
+            // An unreadable blob offers the defaults rather than nothing. Refusing to offer any length
+            // would take the whole lobby down over a mis-typed key.
+            return DefaultMatchLengths;
+        }
+
+        if (configured is null) return DefaultMatchLengths;
+
+        var usable = configured
+            .Where(n => n >= SingleGame && n <= MaxMatchTo)
+            .Append(SingleGame)
+            .Distinct()
+            .OrderBy(n => n)
+            .ToList();
+
+        // A list that contained nothing usable is a mistake, not an instruction to offer one option.
+        return usable.Count > 1 ? usable : DefaultMatchLengths;
+    }
+
+    /// <summary>
+    /// The length a match should be created at. <b>Null when the value is not on the allow-list</b> —
+    /// the caller turns that into a refusal, the same contract <see cref="WithSpeed"/> keeps.
+    ///
+    /// <para>Null and absent both mean <see cref="SingleGame"/>: a client that has never heard of match
+    /// play gets the match it has always got, which is what keeps the quick-match path and every older
+    /// client working untouched.</para>
+    /// </summary>
+    public static int? ResolveMatchTo(string? platformJson, int? requested)
+    {
+        if (requested is null) return SingleGame;
+        return MatchLengthsFrom(platformJson).Contains(requested.Value) ? requested.Value : null;
+    }
+
     public string ToJson() => GameJson.Serialize(new SettingsDto(
         Version, PerMoveMs, ReserveMs, GraceTriggerMs, GraceFloorMs, RakeBps, Speed));
 
@@ -216,6 +288,16 @@ public sealed record MatchSettings
     private sealed record PlatformDto
     {
         [JsonPropertyName("clock")] public ClockDto? Clock { get; init; }
+
+        /// <summary>Match play's operator knobs. Absent is legitimate and means the defaults.</summary>
+        [JsonPropertyName("match")] public MatchDto? Match { get; init; }
+    }
+
+    private sealed record MatchDto
+    {
+        /// <summary>The lengths the lobby offers — <c>[1,3,5,7,9,11,13,15]</c>. See
+        /// <see cref="MatchLengthsFrom"/> for what a nonsensical entry does (it is dropped, not fatal).</summary>
+        [JsonPropertyName("lengths")] public int[]? Lengths { get; init; }
     }
 
     private sealed record ClockDto

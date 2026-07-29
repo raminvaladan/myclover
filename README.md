@@ -436,8 +436,9 @@ game's money is never mixed with the first's. What exists today:
   browser: the server's own check subtracts your admin freeze, in-flight withdrawals, existing game
   holds and the chain's fee reserve, and refuses with the exact figures. A looser copy of that rule in
   the page would say yes and then be overruled.
-  Inviting a friend adds one more step — the **clock**: Speed, Standard or Casual, with the seconds
-  spelled out beside each name. The browser sends the preset's *name*, never a number of milliseconds,
+  Inviting a friend adds one more step — the **terms**: a **match length** (a rail of the lengths the
+  server offers, 1 to 15 points, where 1 is the single game this section has always played) and the
+  **clock**: Speed, Standard or Casual, with the seconds spelled out beside each name. The browser sends the preset's *name*, never a number of milliseconds,
   and the server resolves it against its own list; anything else is refused rather than quietly played
   as Standard. That is not ceremony — the clock is what decides when a staked match times out, so a
   clock chosen in a browser would be one player setting a term of the bet. The seconds on screen are
@@ -495,10 +496,12 @@ game's money is never mixed with the first's. What exists today:
 
 A match here is still **one game**: nothing on screen has a score, the lobby offers a clock but not a
 match length, and there is no doubling cube. Turning that into "first to N points" — with gammon and
-backgammon scoring and the cube — is **in progress and not yet playable**: the database carries the
-series columns, the engine scores a match, the server plays one through, and the public verifier can
-recompute a match's score from its own transcript — but **nothing can create a match longer than one
-game**, so the section behaves exactly as it always has. The design decision that makes it safe is that points and the cube multiply
+backgammon scoring — is **partly live**. Inviting a friend now offers a **match length** beside the
+clock: first to 3, 5, 7 … up to 15 points, where a gammon is worth 2 and a backgammon 3. The engine
+scores it, the server plays the games through as one match settled once at the end, and the public
+verifier **recomputes a match's score from its own transcript** rather than repeating what the record
+claims. The stake buys a seat in the *match*: points decide who wins it, the pot stays flat, and the
+escrow path is unchanged. Still to come: the score on screen while you play, and the doubling cube. The design decision that makes it safe is that points and the cube multiply
 the *score*, never the stake — a stake buys a seat in the match, the pot stays flat and settles once —
 so the escrow and settlement path does not change at all.
 
@@ -738,7 +741,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 829 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + fair dice + stakes + replay, rate limits
+dotnet test Clover.slnx # 847 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + fair dice + stakes + replay, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters

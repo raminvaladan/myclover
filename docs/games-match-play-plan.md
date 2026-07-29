@@ -13,11 +13,14 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ## ▶ START HERE — handoff as of 2026-07-29, end of Phase 6
 
-**State: Phases 0–3 and 6 DONE and DEPLOYED (2026-07-29).** The columns are in production (P1), the
-engine scores a match (P2), the server plays one through (P3), and **both replayers can now read a
-multi-game transcript and recompute its score** (P6). The section still plays exactly one game in
-practice, because **nothing can create a match longer than one** — `match_to` is 1 on every row and
-the lobby has no control for it until Phase 4.
+**State: Phases 0–4 and 6 DONE and DEPLOYED (2026-07-29). 🎉 MATCH PLAY IS LIVE AND CREATABLE.**
+Columns in production (P1) · the engine scores a match (P2) · the server plays one through (P3) · both
+replayers read a multi-game transcript and recompute its score (P6) · **and the lobby now offers the
+Match length rail** (P4), so a friend challenge can be created at first-to-3 … first-to-15.
+
+**What is still missing is what a player SEES while playing one:** the table has no score, no
+between-games interstitial and no match result card — that is Phase 5, and it is the next thing.
+A match longer than one game is playable today but reads as a series of unexplained fresh boards.
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
 (it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
@@ -40,8 +43,9 @@ reaches game 2's first `roll` with `game.over === true`, the board never resets,
 play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
 teaches both. Until it has, the lobby must not be able to create a match longer than one game.
 
-**⏭️ NEXT IS PHASE 4** — the lobby's Match length control. It is the phase that finally makes a
-multi-game match creatable, and everything underneath it is now in place and deployed.
+**⏭️ NEXT IS PHASE 5** — the table. Match play is creatable but invisible while it is being played:
+no score, no "you won that game, 2 points", no match result. Phase 5 is what turns a working feature
+into a legible one.
 
 ✅ **Trap 1 no longer fires in Phases 2–3.** Phase 2 found that putting the series in the Phase 1
 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight match can
@@ -112,8 +116,8 @@ your stake."*
 | 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ✅ **applied to prod** 2026-07-29 |
 | 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ✅ **done** 2026-07-29 (not deployed — no callers) |
 | 3 | Server — playing a match through: next game, reserve reset, one settlement | ✅ **deployed** 2026-07-29 |
-| 4 | Lobby — the **Match length** control, server allow-listed | ⬜ **next — unblocked** |
-| 5 | Table — the score on screen, the between-games interstitial, the result card | ⬜ |
+| 4 | Lobby — the **Match length** control, server allow-listed | ✅ **deployed** 2026-07-29 |
+| 5 | Table — the score on screen, the between-games interstitial, the result card | ⬜ **next** |
 | 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ✅ **deployed** 2026-07-29 |
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ⬜ |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ⬜ |
@@ -486,8 +490,45 @@ created.
 - `quick` is untouched and takes no length (**Trap 7**).
 - Copy in `games.lobby.*` across **22 locales**, through the `i18n:check` gate.
 
+### ✅ Shipped — the allow-list, the registry projection, the rail, and 22 locales
+
+**A match longer than one game can now be created.** The control is a **rail of the lengths the server
+offers**, not a slider: 1,3,5…15 are not evenly spaced, so a range input would have to lie about the
+gaps, and every stop is a real radio the keyboard reaches. It sits **inside the existing settings
+step**, above Speed — no new step, so `GameDialog`'s focus trap and the "a step that creates is its
+branch's last press" rule are untouched (**Trap 8**).
+
+- `MatchSettings.MatchLengthsFrom` / `ResolveMatchTo` — the allow-list, mirroring `SpeedsFrom` /
+  `WithSpeed` exactly. **1 is always on the list**, for the same reason `standard` always is. An
+  unoffered length is **refused, never rounded** to the nearest one.
+- `GamesService` projects `match_lengths` beside `speed_presets`, so the lobby physically cannot offer
+  a length the server would refuse — a control that only ever produces a 400 is worse than no control.
+- `quick` is untouched and still takes no terms at all (**Trap 7**).
+- The settings step now appears when **either** control has something to decide; skipping it because
+  the speeds happen to be fixed would have hidden the match length too.
+- Live settings seeded: `games_settings.match.lengths = [1,3,5,7,9,11,13,15]`, added with a guarded
+  `jsonb_set` that cannot overwrite an operator's own ladder on a re-run.
+
+**Verified:** 847/847 C# tests (18 new) · `i18n:check` green, 22 locales × 5 keys, +110 lines and no
+reformatting · `tsc --noEmit` clean · on the live box `/api/v1/games` now returns
+`match_lengths: [1,3,5,7,9,11,13,15]` · `strings -e l` found the refusal message, the `match_to`
+insert and the CTE **with a positive and a negative control** · the built bundle carries the new copy
+in English *and* Persian and the `gd-len-rail` class · `Clover.Core.dll` provably changed
+(`3dc38224…` → `53816ff7…`) and the API process is newer than it.
+
+🔬 **The SQL projection was run against the live DB before shipping**, with four blobs, and it agrees
+with the C# resolver case for case: absent → the default ladder · `[1,3,5]` → `[1,3,5]` ·
+`[]` → the defaults (an empty list is a mistake, not an instruction to offer one option) ·
+`[3,"x",0,500,7,7]` → `[1,3,7]`. Those four cases are also pinned as C# tests, so the two
+implementations are held to each other rather than each to itself.
+
+⚠️ **`strings -e l` cannot see `[JsonPropertyName("lengths")]`** — a known trap here — so the Core side
+was proven by its dll hash changing instead, not by a marker grep that would have read 0 either way.
+
 **Done when** a friend challenge created at "first to 5" arrives at the table as a 5-point match, and
-a hand-crafted request for `match_to = 4` or `999` is refused by the server.
+a hand-crafted request for `match_to = 4` or `999` is refused by the server. ✅ The refusal is unit-
+tested and the message is in the deployed binary; the end-to-end create-and-play is **Ramin's E2E**,
+and it is the first phase where he can actually see match play on screen.
 
 ---
 

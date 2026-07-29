@@ -234,7 +234,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// </summary>
     public async Task<MatchSnapshot> ChallengeAsync(
         string userId, string slug, long stakeSun, string visibility, string? invitedUsername,
-        string? clientSeed = null, string? speed = null, CancellationToken ct = default)
+        string? clientSeed = null, string? speed = null, int? matchTo = null, CancellationToken ct = default)
     {
         if (stakeSun < 0) throw new BadRequestException("A stake cannot be negative.");
         if (visibility is not ("link" or "direct"))
@@ -272,6 +272,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         var settings = game.Settings.WithSpeed(game.SettingsJson, speed)
             ?? throw new BadRequestException("That is not a speed this game offers.");
 
+        // Same posture, same reason. A length is its own value rather than a name for one, so the
+        // allow-list IS the guard: without it a client could post a ninety-nine-point match, and on a
+        // staked game the length is what decides how long a stake stays held.
+        var length = MatchSettings.ResolveMatchTo(game.SettingsJson, matchTo)
+            ?? throw new BadRequestException("That is not a match length this game offers.");
+
         // The same lock quick match takes, for the same reason: the "am I already in a match" check and
         // the row that would make it true must not be able to interleave. Two paths creating matches for
         // one player need one gate, not two.
@@ -285,12 +291,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         // chosen speed; miss it and half the matches on this platform would ignore the choice.
         var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
             insert into public.game_matches
-              (game_id, player_a, stake_sun, status, settings, client_seed_a, visibility, invited_player)
+              (game_id, player_a, stake_sun, status, settings, client_seed_a, visibility, invited_player, match_to)
             values
-              (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb, @mySeed, @visibility, @invited)
+              (@gameId, @uid, @stakeSun, 'open_challenge', @settings::jsonb, @mySeed, @visibility, @invited, @length)
             returning id
             """,
-            new { gameId = game.Id, uid, stakeSun, mySeed, visibility, invited, settings = settings.ToJson() },
+            new { gameId = game.Id, uid, stakeSun, mySeed, visibility, invited, settings = settings.ToJson(), length },
             tx, cancellationToken: ct));
 
         // Posting a named challenge replaces whatever this player was previously waiting on — they
@@ -306,8 +312,9 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         if (invited is Guid named)
             await NotifyChallengedAsync(conn, named, uid, slug, stakeSun, matchId, ct);
 
-        log.LogInformation("Games: {User} opened a {Visibility} challenge {Match} ({Slug}) at speed {Speed}",
-            uid, visibility, matchId, slug, settings.Speed);
+        log.LogInformation(
+            "Games: {User} opened a {Visibility} challenge {Match} ({Slug}) at speed {Speed}, first to {Length}",
+            uid, visibility, matchId, slug, settings.Speed, length);
 
         return await SnapshotAsync(row!, ct);
     }

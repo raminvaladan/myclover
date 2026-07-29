@@ -43,7 +43,7 @@ public sealed class GameMatchesController(GameMatchService matches, HubTicketSto
     public async Task<ActionResult<MatchSnapshot>> Challenge([FromBody] ChallengeRequest body, CancellationToken ct)
         => Ok(await matches.ChallengeAsync(
             User.RequireUserId(), body.Slug, body.StakeSun ?? 0,
-            body.Visibility, body.InvitedUsername, body.ClientSeed, body.Speed, ct));
+            body.Visibility, body.InvitedUsername, body.ClientSeed, body.Speed, body.MatchTo, ct));
 
     /// <summary>
     /// Take one named challenge: the lobby's join button, a shared link, an accepted rematch.
@@ -143,9 +143,14 @@ public sealed record QuickMatchRequest(string Slug, long? StakeSun, string? Clie
 /// <para>`Speed` is a preset NAME — never milliseconds — resolved server-side against the platform's
 /// allow-list; absent means standard. Lobby redesign Phase 4.</para>
 /// </summary>
+/// <param name="MatchTo">
+/// Points that win the match — 1 is a single game. APPENDED, and optional, so a client that has never
+/// heard of match play keeps getting exactly the match it always got. Validated against the platform's
+/// allow-list server-side; an unoffered value is refused, never rounded to the nearest one.
+/// </param>
 public sealed record ChallengeRequest(
     string Slug, long? StakeSun, string Visibility, string? InvitedUsername, string? ClientSeed,
-    string? Speed);
+    string? Speed, int? MatchTo);
 
 /// <summary>The joiner's own contribution to the dice, exactly as on `quick`. Optional.</summary>
 public sealed record JoinRequest(string? ClientSeed);

@@ -396,6 +396,84 @@
    Every row states its own seconds, because "Speed" and "Casual" are names for numbers the player has
    never seen — and on a staked match those numbers decide when somebody loses on time. */
 
+/* ── match length (match play, Phase 4) ─────────────────────────────────────────────────────────
+   A rail of the lengths the SERVER offers, not a range input. The values are not evenly spaced —
+   1,3,5,…,15 — so a slider would have to lie about the gaps, and every stop here is a real radio
+   the keyboard can reach. */
+
+.gd-len { display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; }
+
+.gd-len-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.gd-len-title { font-size: 15px; font-weight: 700; color: var(--gd-ink); }
+
+.gd-len-steps { display: flex; gap: 6px; }
+
+.gd-len-step {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--gd-line);
+  background: rgba(246, 244, 237, 0.035);
+  color: var(--gd-ink);
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+
+.gd-len-step:hover:not(:disabled) { border-color: var(--gd-line-2); background: rgba(246, 244, 237, 0.075); }
+.gd-len-step:focus-visible { outline: 2px solid var(--gd-emerald); outline-offset: 2px; }
+.gd-len-step:disabled { opacity: 0.32; cursor: default; }
+
+.gd-len-rail {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--gd-line);
+  background: rgba(246, 244, 237, 0.03);
+  /* More stops than fit a narrow phone scroll rather than shrink into unreadable numbers. */
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.gd-len-n {
+  flex: 1 0 auto;
+  min-width: 38px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--gd-hint);
+  font-family: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.gd-len-n:hover { background: rgba(246, 244, 237, 0.06); color: var(--gd-ink); }
+.gd-len-n:focus-visible { outline: 2px solid var(--gd-emerald); outline-offset: -2px; }
+
+.gd-len-n.on {
+  background: linear-gradient(120deg, rgba(46, 107, 80, 0.5), rgba(28, 63, 42, 0.3));
+  color: var(--gd-ink);
+  font-weight: 700;
+}
+
+.gd-len-cap {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--gd-hint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-len-step, .gd-len-n { transition: none; }
+}
+
 .gd-speeds { display: flex; flex-direction: column; gap: 7px; }
 
 .gd-speed {

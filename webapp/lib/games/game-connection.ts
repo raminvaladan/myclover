@@ -248,6 +248,7 @@ export const matchApi = {
     invitedUsername?: string,
     clientSeed?: string,
     speed?: string,
+    matchTo?: number,
   ) =>
     post<MatchSnapshot>('/api/v1/games/matches/challenge', {
       slug,
@@ -256,6 +257,10 @@ export const matchApi = {
       invitedUsername: invitedUsername || null,
       clientSeed: clientSeed || null,
       speed: speed || null,
+      // Match play. Sent as a NUMBER, and the server resolves it against its own allow-list exactly as
+      // it does the speed name — an unoffered length is refused, never rounded to the nearest one. Null
+      // means a single game, which is what every client sent before this existed.
+      matchTo: matchTo && matchTo > 1 ? matchTo : null,
     }),
 
   /** Take one named challenge — the lobby's join button, a shared link, an accepted rematch. */
@@ -378,6 +383,14 @@ export interface GameRegistryEntry {
   rake_bps: number
   /** Fastest first, `standard` always present. Absent on an API that predates Phase 4. */
   speed_presets?: SpeedPreset[]
+  /**
+   * Match lengths on offer, ascending, `1` always present. Absent on an API that predates match play —
+   * which reads as "a single game", the only length that existed then.
+   *
+   * Like the speeds, this is the server projecting the same allow-list it resolves against, so the
+   * lobby cannot offer a length the server would refuse.
+   */
+  match_lengths?: number[]
 }
 
 /* ───────────────────────── the socket ───────────────────────── */

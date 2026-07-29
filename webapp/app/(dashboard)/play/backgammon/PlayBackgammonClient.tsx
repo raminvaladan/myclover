@@ -485,8 +485,11 @@ export default function PlayBackgammonClient() {
    * stake and an opponent, not a clock nobody re-chose.
    */
   const openChallenge = useCallback(
-    (stakeSun: number, visibility: 'link' | 'direct', username?: string, clientSeed?: string, speed?: string) =>
-      start(() => matchApi.challenge(SLUG, stakeSun, visibility, username, clientSeed, speed)),
+    (
+      stakeSun: number, visibility: 'link' | 'direct', username?: string, clientSeed?: string,
+      speed?: string, matchTo?: number,
+    ) =>
+      start(() => matchApi.challenge(SLUG, stakeSun, visibility, username, clientSeed, speed, matchTo)),
     [start],
   )
 
@@ -1241,6 +1244,7 @@ function Lobby({
   onFind: (stakeSun: number, seed?: string) => void
   onChallenge: (
     stakeSun: number, visibility: 'link' | 'direct', username?: string, seed?: string, speed?: string,
+    matchTo?: number,
   ) => void
   onJoin: (matchId: string) => void
   onOpenPending: () => void
@@ -1296,6 +1300,16 @@ function Lobby({
    * term of a staked bet chosen by one of the players, since the clock decides when a match times out.
    */
   const [speed, setSpeed] = useState('standard')
+  /**
+   * Points that win the match. 1 = a single game, which is what this section has always played and
+   * what every match still is until someone moves this control.
+   *
+   * ⚠️ Same rule as the speed above, and it bites harder here: this is a NUMBER, so the server's
+   * allow-list is the only thing between a hand-crafted request and a ninety-nine-point match. What
+   * this control does is pick from `game.match_lengths` — the server projecting the list it enforces —
+   * so the rail can never offer a length the server would refuse.
+   */
+  const [matchTo, setMatchTo] = useState(1)
   const [challenges, setChallenges] = useState<LobbyChallenge[] | null>(null)
   const [stats, setStats] = useState<PlayerStats | null>(null)
   /** A stake the ladder does not offer, typed by the player. Empty string = using the ladder. */
@@ -1404,6 +1418,20 @@ function Lobby({
    */
   const speedName = speeds.some((s) => s.name === speed) ? speed : 'standard'
 
+  /**
+   * The match lengths on offer, ascending, exactly as the server lists them. An API that predates match
+   * play sends nothing, which reads as `[1]` — a single game, and therefore nothing to choose.
+   */
+  const lengths = game?.match_lengths?.length ? game.match_lengths : [1]
+  const canChooseLength = lengths.length > 1
+  /** Never send a length this platform does not offer — an operator can shorten the ladder between visits. */
+  const matchLength = lengths.includes(matchTo) ? matchTo : lengths[0]
+  const lengthAt = lengths.indexOf(matchLength)
+  const stepLength = (delta: number) => {
+    const next = lengths[Math.min(lengths.length - 1, Math.max(0, lengthAt + delta))]
+    if (next !== undefined) setMatchTo(next)
+  }
+
   /** A translated name for the presets we ship; anything an operator adds is shown as its own name. */
   const speedLabel = (name: string) => {
     const key = SPEED_LABEL_KEYS[name]
@@ -1414,19 +1442,25 @@ function Lobby({
    * Send the invitation. The LAST press of the friend branch, whichever way it got here — so closing
    * the dialog at any earlier point still leaves nothing behind.
    */
-  const sendInvite = (kind: 'link' | 'direct', chosen: string) => fire('invite', () => onChallenge(
+  const sendInvite = (kind: 'link' | 'direct', chosen: string, length: number) => fire('invite', () => onChallenge(
     effectiveSun,
     kind,
     kind === 'direct' ? opponent.trim() : undefined,
     seed || undefined,
     chosen,
+    length,
   ))
 
-  /** Pick who the invitation is for, then choose a clock — or skip straight past a one-option step. */
+  /**
+   * Pick who the invitation is for, then choose the terms — or skip straight past a step that has
+   * nothing to decide. The settings step now holds TWO controls, so it is shown when either of them
+   * has more than one option; skipping it because the speeds happen to be fixed would hide the match
+   * length as well.
+   */
   const inviteVia = (kind: 'link' | 'direct') => {
     setInviteKind(kind)
-    if (canChooseSpeed) setStep('speed')
-    else sendInvite(kind, 'standard')
+    if (canChooseSpeed || canChooseLength) setStep('speed')
+    else sendInvite(kind, 'standard', 1)
   }
 
   /** "≈ $3.32" for a sun amount, or null when the oracle did not answer. */
@@ -1784,6 +1818,58 @@ function Lobby({
               played on. Which matters: on a staked match, the clock decides when somebody loses. */}
           {step === 'speed' && (
             <>
+              {/* Match length. A rail of the lengths the SERVER offers rather than a free slider, so the
+                  control cannot express a value the server would refuse — and so shortening the ladder
+                  in the admin panel shortens the rail with nothing to deploy. Hidden entirely when
+                  there is only one length, which is a control that decides nothing. */}
+              {canChooseLength && (
+                <div className="gd-len">
+                  <div className="gd-len-head">
+                    <span className="gd-len-title" id="gd-len-label">{t('lobby.lengthTitle')}</span>
+                    <span className="gd-len-steps">
+                      <button
+                        type="button"
+                        className="gd-len-step"
+                        onClick={() => stepLength(-1)}
+                        disabled={lengthAt <= 0}
+                        aria-label={t('lobby.lengthShorter')}
+                      >−</button>
+                      <button
+                        type="button"
+                        className="gd-len-step"
+                        onClick={() => stepLength(1)}
+                        disabled={lengthAt >= lengths.length - 1}
+                        aria-label={t('lobby.lengthLonger')}
+                      >+</button>
+                    </span>
+                  </div>
+
+                  {/* Every stop is a real focusable button, not a range input painted to look like one:
+                      the values are not evenly spaced and a slider would have to lie about that. */}
+                  <div className="gd-len-rail" role="radiogroup" aria-labelledby="gd-len-label">
+                    {lengths.map((n) => {
+                      const on = n === matchLength
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          className={`gd-len-n ${on ? 'on' : ''}`}
+                          onClick={() => setMatchTo(n)}
+                        >
+                          {n}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <p className="gd-len-cap">
+                    {matchLength === 1 ? t('lobby.lengthSingle') : t('lobby.lengthFirstTo', { points: matchLength })}
+                  </p>
+                </div>
+              )}
+
               <div className="gd-speeds" role="group" aria-label={t('lobby.speedTitle')}>
                 {speeds.map((s) => {
                   const on = s.name === speedName
@@ -1812,7 +1898,7 @@ function Lobby({
               <button
                 type="button"
                 className="gd-cta"
-                onClick={() => sendInvite(inviteKind, speedName)}
+                onClick={() => sendInvite(inviteKind, speedName, matchLength)}
                 disabled={busy || outOfBounds || (inviteKind === 'direct' && !canChallenge)}
               >
                 {inviteKind === 'link' ? t('lobby.createLink') : t('lobby.challengeThem')}

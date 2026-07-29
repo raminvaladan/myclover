@@ -99,6 +99,33 @@ public sealed class GamesService(Db db)
              where p.key <> 'standard'
           ) x
         ),
+        match_lengths as (
+          -- The lengths a player may choose, ascending. A PROJECTION of the allow-list
+          -- `MatchSettings.MatchLengthsFrom` enforces — the lobby must not offer a length the server
+          -- would refuse, because that is a control that only ever produces a 400.
+          --
+          -- 1 is unioned in unconditionally, exactly as 'standard' is above: it is the single game this
+          -- platform played before match play existed and it is the one option that cannot be wrong.
+          -- The defaults appear when the key is absent OR configured to nothing usable, matching the
+          -- C# side field for field — a blob with `"lengths": []` is a mistake, not an instruction to
+          -- offer one option.
+          select coalesce(json_agg(n order by n), '[1]'::json) as list
+          from (
+            select distinct n from (
+              select 1 as n
+              union all
+              select floor(e::numeric)::int
+                from games_cfg c,
+                     lateral jsonb_array_elements_text(
+                       case when jsonb_typeof(c.v #> '{match,lengths}') = 'array'
+                              and jsonb_array_length(c.v #> '{match,lengths}') > 0
+                            then c.v #> '{match,lengths}'
+                            else '[1,3,5,7,9,11,13,15]'::jsonb end) as e
+               where e ~ '^[0-9]+(\.[0-9]+)?$'
+            ) raw
+            where n between 1 and 99
+          ) x
+        ),
         visible as (
           select g.*
           from public.games g, resolved r, settings s
@@ -138,6 +165,7 @@ public sealed class GamesService(Db db)
           'rake_bps',        v.rake_bps,
           'sort_order',      v.sort_order,
           'speed_presets',   (select list from speeds),
+          'match_lengths',   (select list from match_lengths),
           'meta',            v.meta
         )
         """;
