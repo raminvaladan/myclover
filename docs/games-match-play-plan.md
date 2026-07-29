@@ -27,7 +27,7 @@ cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.*
 | 5 | The score on the table, the moment between games | `e5be9ce` |
 | 🩸 | The table drew the board from a **guessed seat** | `3642eee` |
 | 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
-| 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `PHASE7` |
+| 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` |
 
 **▶ NEXT SESSION STARTS AT PHASE 8 — the cube on the server and in the transcript.** Phase 7 is done:
 `Clover.Core` plays the cube, 51 new tests, **nothing outside `Clover.Core` changed** and nothing is
