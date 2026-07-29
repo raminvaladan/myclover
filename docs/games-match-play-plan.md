@@ -11,17 +11,18 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-29, nothing built yet
+## ▶ START HERE — handoff as of 2026-07-29, end of Phase 0
 
-**State: Phase 0 not started.** This document is the plan and the decision record; no code, no
-migration, no DB change has been made for it.
+**State: Phase 0 DONE (2026-07-29)** — the live DB has been read and this document amended where it
+was wrong. Still **no code, no migration, no product change**.
 
-Read, in this order, before touching anything: this file's **Decisions** and **The traps** sections,
+Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
+(it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
 then `docs/games-lobby-redesign-plan.md` (the lobby this plugs into — it is CLOSED and its
 "🚫 Match length is not a phase here" section is the reason this document exists), then
 `docs/games-backgammon-plan.md` (the section itself).
 
-**⏭️ NEXT IS PHASE 0.**
+**⏭️ NEXT IS PHASE 1** — the inert schema migration.
 
 ---
 
@@ -70,8 +71,8 @@ your stake."*
 
 | Phase | What it delivers | State |
 |---|---|---|
-| 0 | Ground truth: re-query the live DB, confirm the assumptions below | ⬜ not started |
-| 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ⬜ |
+| 0 | Ground truth: re-query the live DB, confirm the assumptions below | ✅ **done** 2026-07-29 |
+| 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ⬜ **next** |
 | 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ⬜ |
 | 3 | Server — playing a match through: next game, reserve reset, one settlement | ⬜ |
 | 4 | Lobby — the **Match length** control, server allow-listed | ⬜ |
@@ -149,12 +150,14 @@ exactly today. The feature is **born inert** and each phase turns on one more pi
    whose state cannot be read is *voided and refunded* by design. Bumping the state to v2 without
    teaching it to read a v1 blob would **void every match in flight at the moment of deploy**.
    Phase 2 must accept v1 and default the new fields. There is a test for this or it is not done.
-2. 🩸 **New columns are NOT covered by the existing grants.** `game_matches` carries a
-   *column-scoped* `GRANT SELECT (…) TO authenticated`
-   (`20260725120000_…sql:232`), and the migration's own header records the probe: once an ungranted
-   column exists, `SELECT *` fails **outright** rather than returning the granted subset. So every
-   new column needs an explicit `GRANT SELECT (col)`, and every browser query must add it to its
-   column list. Symptom if forgotten: "permission denied", not a missing field.
+2. ⚠️ **New columns are NOT covered by the existing grants** — `game_matches` carries a
+   *column-scoped* `GRANT SELECT (…) TO authenticated` (`20260725120000_…sql:232`), and that
+   migration's own header records the probe: once an ungranted column exists, `SELECT *` fails
+   **outright** rather than returning the granted subset. **Phase 0 established this does not bite on
+   `game_matches`/`game_moves`** — the browser reads neither, so Phase 1 grants nothing (finding ①).
+   It bites in full on `games`, the registry, which the browser *does* read directly: any column
+   Phase 4 adds there needs an explicit `GRANT SELECT (col)` and a place in every `.select('…')`
+   list. Symptom if forgotten: "permission denied", not a missing field.
 3. 🩸 **The server seed must stay gated on the MATCH being terminal, never on the game being over.**
    `FairnessView.ServerSeed` is the entire security boundary of that record. Revealing it after game 1
    of a 5-point match hands both players every roll of games 2–5. This is the single worst bug
@@ -187,21 +190,78 @@ exactly today. The feature is **born inert** and each phase turns on one more pi
 
 ---
 
-## Phase 0 — Ground truth (no product change)
+## Phase 0 — what the live DB actually says ✅
 
-Everything below assumes things that were true when this was written and are cheap to re-check.
-**Do not skip this because the tables above look authoritative.**
+Read **2026-07-29** from the production self-hosted box
+(`ssh root@54.37.99.20 → docker exec supabase-db psql`, PostgreSQL 17.6). **Do not trust this section
+— re-query it.** It is a photograph, and two of its findings changed the plan.
 
-1. Query the **live self-hosted** DB over ssh: the `games` row for backgammon (status, stakes, rake),
-   `games_settings` (clock, presets, enabled), `current_network`, and — the important one —
-   `information_schema.columns` for `game_matches` and `game_moves`, to confirm none of the new
-   columns already exist under a different name. These tables have a history of living outside
-   migration history; the DB is the authority, not `supabase/migrations`.
-2. Confirm no match is mid-flight when a schema phase deploys, or accept that Trap 1 governs.
-3. Record the answers **in this file**, dated, marked "do not trust — re-query".
+### The two findings that changed the plan
 
-**Done when** the live state is written down here and contradicts nothing above, or the plan is
-amended where it does.
+**① The browser never reads `game_matches` or `game_moves` at all — so Phase 1 grants nothing.**
+
+`game_matches` carries **40 columns**; `authenticated` is granted **30**. The ten it is not granted:
+`server_seed` (deliberate, it is the dice secret), `rake_sun`, `payout_sun`, `settled_at`,
+`collect_tx_id`, `payout_tx_id`, `disbursed_at`, `adjudicated_by`, `visibility`, `invited_player`.
+The last two arrived with Phase 9's challenge visibility and were **never granted — and nothing
+broke**, which is the tell.
+
+Chasing it down: there is no `.from('game_matches')` or `.from('game_moves')` anywhere in the webapp
+outside `lib/admin/*` (which uses `createAdminClient()` ⇒ service_role, unaffected by these grants).
+Every match byte a player sees arrives through the ASP.NET API's `MatchSnapshot` or the SignalR hub —
+**including the public verifier**, which fetches `/api/v1/games/matches/{id}/verify` rather than the
+table (`webapp/app/[locale]/verify/game/[id]/page.tsx:32`).
+
+⇒ **Trap 2 is real but does not bite here.** The established posture on these two tables is *grant
+only what the browser reads*, and the browser reads nothing. Phase 1 therefore adds columns and
+**grants none of them**, following the P9 precedent rather than the P0 one. Widening a grant with no
+consumer would be a security change disguised as a schema change. (On `games` — the registry — the
+browser *does* read directly, so the rule still applies there.)
+
+**② `game_settlement_audit` is a FUNCTION, not a table.** `select * from
+public.game_settlement_audit()`. It returns `(match_id, status, stake_sun, locked_sun, disbursed_sun,
+problem)`; **0 rows today = healthy**. Phases 3 and 10 say "the audit is empty" — that is how you ask.
+
+### Confirmed as written
+
+- **None of the new columns exist**, under any name. `game_matches` = 40 columns, `game_moves` = 10.
+  Nothing in `public` matches `match_to|score_a|score_b|game_index|cube|crawford` — the six `points`
+  columns that do exist are all loyalty/referral, unrelated.
+- **Trap 4, exactly:** `game_moves_kind_check` = `roll | move | pass | resign | timeout | system`.
+  `double`/`take`/`drop` need the migration.
+- **`result_kind` needs no change:** the CHECK already allows
+  `normal|gammon|backgammon|timeout|resign|forfeit_abandon|void`, and a match keeps the last game's
+  kind — still a true statement about how the match ended.
+- **`games_settings` has no `match` key** — Phase 4's insertion point is free.
+- Registry: backgammon `live`, stakes **10 – 1000 TRX**, rake **500 bps**, `current_network` =
+  **`nile`**. Clock 20/120/15/30 s, presets `speed` 10/60 and `casual` 30/180.
+- Money is healthy: `game_ledger` = 6 `stake_lock` (60 TRX) vs 3 `payout` (57) + 3 `rake` (3).
+  57 + 3 = 60. ✅
+
+### Trap 1, sharpened by what is actually stored
+
+Live `state` blobs are `{"v": 1, "game": "v1|pts=…", "played": []}` — note the key is lowercase
+**`v`** (the camelCase policy), and **every single row is v1**. The state version has never been
+bumped.
+
+Meanwhile live `settings` blobs exist at **both v1 and v2** side by side — the v1 rows simply have no
+`speed` key. That is the append-a-field pattern working in production, and it works because
+`MatchSettings.FromJson` **tolerates** an unknown version and falls back field by field.
+
+**`BackgammonMatchState.FromJson` does the opposite: it throws.** So the pattern that is proven safe
+on `settings` is *not* proven on `state`, and Phase 2 is the first time anyone will bump it. That
+contrast is the whole of Trap 1.
+
+**No match is in flight right now** — 20 `finished`, 19 `cancelled`, **0 `in_progress`**. That is
+convenient, not a licence: by the time Phase 2 deploys there may be one, and the v1-compat test is
+what makes it safe either way.
+
+### Noted for Phase 10 (a long match stresses these)
+
+`daily_stake_cap_sun` 2 000 000 000 (2000 TRX/day/user) · `abuse_timeout_limit` 3 per
+`abuse_window_hours` 24 · `abandon_matched_seconds` 300 · `challenge_expiry_seconds` 900 ·
+`queue_timeout_seconds` 120. A 15-point match runs far longer than any of these windows were sized
+for; Phase 10 has to say what that means rather than discover it.
 
 ---
 
@@ -209,14 +269,17 @@ amended where it does.
 
 One migration. `match_to smallint NOT NULL DEFAULT 1 CHECK (match_to >= 1 AND match_to <= 15 AND
 match_to % 2 = 1)`, `score_a`/`score_b` smallint `NOT NULL DEFAULT 0 CHECK (>= 0)`, `game_index
-smallint NOT NULL DEFAULT 0`; `game_moves.game_index smallint NOT NULL DEFAULT 0`. Explicit
-`GRANT SELECT (…)` for each new column on each table (**Trap 2**), and every `.select('…')` list in
-the webapp updated in the same commit.
+smallint NOT NULL DEFAULT 0`; `game_moves.game_index smallint NOT NULL DEFAULT 0`.
+
+**No grants** — Phase 0 finding ①: nothing outside `service_role` reads these two tables, the P9
+columns were added ungranted for the same reason, and a grant with no consumer is a widening
+pretending to be a schema change. Say so in the migration header, with the finding, so the next
+person does not "fix" it.
 
 Nothing reads them. `match_to = 1` ⇒ identical behaviour.
 
-**Done when** deployed, an existing match still plays and settles, and a probe shows `authenticated`
-can read the new columns and `SELECT *` still fails (it should — that is the alarm working).
+**Done when** deployed, an existing match still plays and settles, and a probe confirms the columns
+exist with the right defaults on every pre-existing row.
 
 ---
 
@@ -254,7 +317,8 @@ changed.
 - 🩸 **Re-read the seed-reveal condition and prove it is match-terminal, not game-over** (**Trap 3**).
 
 **Done when** a free 3-point match can be played to a result through the API, `game_ledger` shows
-exactly one hold pair and one settlement for a staked one, and `game_settlement_audit` is empty.
+exactly one hold pair and one settlement for a staked one, and
+`select * from public.game_settlement_audit()` returns no rows.
 
 ---
 
@@ -355,12 +419,15 @@ reachable and announced; `prefers-reduced-motion` honoured.
   plies; a match that cannot be rebuilt is still voided and refunded, not guessed at.
 - Disconnect and reconnect **between** games, not just mid-game. Grace is per match, not per game —
   confirm that is still what we want at 15 points, and write down the answer.
-- Abandonment and the daily cap: a longer match holds a stake longer. Check `claim_game_stakes`'s
-  24-hour window and the abuse guard against 15-point matches and record the finding.
+- Abandonment, the daily cap and the timing windows Phase 0 wrote down: `daily_stake_cap_sun` 2000
+  TRX, `abuse_timeout_limit` 3 / 24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900,
+  `queue_timeout_seconds` 120. **A 15-point match outlives every one of them.** Say what each means
+  for a long match rather than finding out from a support ticket.
 - Admin panel: match lengths and the cube toggle beside the speed presets.
 - 🚨 **The live proof**: a staked 5-point match on the box, played through at least one gammon and one
-  cube, showing one hold pair, one settlement, correct rake, `game_settlement_audit` empty — probed
-  from the box, mutation-tested.
+  cube, showing one hold pair, one settlement, correct rake, and
+  `select * from public.game_settlement_audit()` returning no rows — probed from the box,
+  mutation-tested.
 
 **Done when** the money proof passes and Ramin's own E2E on the deployed site passes.
 
