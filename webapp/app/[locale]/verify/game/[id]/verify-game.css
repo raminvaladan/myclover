@@ -248,7 +248,46 @@
   word-break: break-word;
 }
 
+/* ── match play: the game-by-game breakdown ────────────────────────────────────────────────── */
+
+.vg-games {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.vg-game {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 13px;
+}
+
+.vg-game-n { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.vg-game-w { min-width: 0; overflow-wrap: anywhere; }
+.vg-game-p { font-weight: 600; font-variant-numeric: tabular-nums; }
+.vg-game-p em { font-style: normal; font-weight: 400; color: var(--text-secondary); font-size: 12px; }
+
+.vg-game-s {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 @media (max-width: 640px) {
   .vg-shell { padding: 24px 14px 56px; }
   .vg-title { font-size: 21px; }
+
+  /* Four columns do not fit a phone; the score keeps its own line so it stays readable. */
+  .vg-game {
+    grid-template-columns: auto 1fr auto;
+    row-gap: 2px;
+  }
+  .vg-game-s { grid-column: 2 / -1; text-align: right; }
 }

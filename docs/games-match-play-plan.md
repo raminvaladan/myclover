@@ -11,13 +11,13 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-29, end of Phase 0
+## ▶ START HERE — handoff as of 2026-07-29, end of Phase 6
 
-**State: Phase 3 DONE and DEPLOYED (2026-07-29).** The columns are in production (P1), the engine
-scores a match (P2), and **the server can now play one through** (P3, deployed with P2's type
-alongside it). The section still plays exactly one game in practice, because **nothing can create a
-match longer than one** — `match_to` is 1 on every row and the lobby has no control for it until
-Phase 4.
+**State: Phases 0–3 and 6 DONE and DEPLOYED (2026-07-29).** The columns are in production (P1), the
+engine scores a match (P2), the server plays one through (P3), and **both replayers can now read a
+multi-game transcript and recompute its score** (P6). The section still plays exactly one game in
+practice, because **nothing can create a match longer than one** — `match_to` is 1 on every row and
+the lobby has no control for it until Phase 4.
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
 (it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
@@ -25,7 +25,11 @@ then `docs/games-lobby-redesign-plan.md` (the lobby this plugs into — it is CL
 "🚫 Match length is not a phase here" section is the reason this document exists), then
 `docs/games-backgammon-plan.md` (the section itself).
 
-**⛔ HARD ORDERING GATE, discovered in Phase 3: PHASE 4 MUST NOT DEPLOY BEFORE PHASE 6.**
+**✅ THE ORDERING GATE IS CLEARED.** Phase 6 shipped, so Phase 4 is now safe to build. The gate as it
+stood is kept below because it is the reason the phases ran out of order, and because it is exactly
+the check to repeat if anything else ever changes the transcript's shape.
+
+> **⛔ (CLEARED 2026-07-29) HARD ORDERING GATE, discovered in Phase 3: PHASE 4 MUST NOT DEPLOY BEFORE PHASE 6.**
 
 Phase 4 is what makes a multi-game transcript *possible*, and **neither replayer can read one yet**.
 Verified by reading both: `BackgammonReplay` tolerates the new `system` plies (they hit its
@@ -36,8 +40,8 @@ reaches game 2's first `roll` with `game.over === true`, the board never resets,
 play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
 teaches both. Until it has, the lobby must not be able to create a match longer than one game.
 
-**⏭️ NEXT IS PHASE 4 or PHASE 6 — but 6 must land first if both are wanted.** Doing 6 next is the
-straightforward reading of the gate above.
+**⏭️ NEXT IS PHASE 4** — the lobby's Match length control. It is the phase that finally makes a
+multi-game match creatable, and everything underneath it is now in place and deployed.
 
 ✅ **Trap 1 no longer fires in Phases 2–3.** Phase 2 found that putting the series in the Phase 1
 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight match can
@@ -108,9 +112,9 @@ your stake."*
 | 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ✅ **applied to prod** 2026-07-29 |
 | 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ✅ **done** 2026-07-29 (not deployed — no callers) |
 | 3 | Server — playing a match through: next game, reserve reset, one settlement | ✅ **deployed** 2026-07-29 |
-| 4 | Lobby — the **Match length** control, server allow-listed | ⬜ ⛔ **blocked on 6** |
+| 4 | Lobby — the **Match length** control, server allow-listed | ⬜ **next — unblocked** |
 | 5 | Table — the score on screen, the between-games interstitial, the result card | ⬜ |
-| 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ⬜ **do this next** |
+| 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ✅ **deployed** 2026-07-29 |
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ⬜ |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ⬜ |
 | 9 | Cube — the UI on the board | ⬜ |
@@ -507,8 +511,54 @@ the recorded results. The `/verify/game/[id]` page shows the per-game breakdown 
 New fixtures in `backgammon-fixtures.json` for a multi-game match; both replayers held to them
 (**Trap 6**).
 
+### ✅ Shipped — both replayers, the verify page, and a Phase 3 bug this phase caught
+
+**Writing the tests found a real gap in Phase 3.** `game_end` was written only when the match
+*continued*, so the final game's points never reached the transcript — and the verifier, which
+recomputes the score from exactly those plies, would have called **every finished match short by its
+last game**. Fixed here: the boundary is recorded for every game of a match, the one that ends it
+included. A one-point match still writes none, so every transcript recorded before match play is
+untouched and keeps verifying byte for byte.
+
+What both replayers learned:
+- `game_end` closes a game. Its points are recomputed **from the final position** — a game played out
+  proves itself — and taken from the record only for a **conceded** game, where the board was still
+  playable. The TS report marks which of the two happened rather than showing them as equally proven.
+- `game_start` resets the board to a fresh game with the opener the ply names.
+- ⚠️ Neither resets `expectedRollIndex` / the dice stream. One commitment covers the whole match, and
+  restarting the index at a boundary is the mistake that would make every honest multi-game match
+  look tampered. Asserted directly: the two-game check counts rolls straight through the boundary.
+
+**The new claim on the page:** *the match score adds up*. The verifier recomputes it from the games
+and compares against the record — so a score is now checkable rather than asserted. It also knows
+that a match can end **without** the target being reached (a flagged clock, a resignation) and says
+so instead of failing, which is the difference between a verifier and a rubber stamp.
+
+`RecoverAsync` cross-checks too: if the transcript's arithmetic disagrees with the row's
+`score_a`/`score_b` it **refuses the rebuild** and leaves the match for a human, because restoring a
+position while the score behind it is disputed hands the settlement a number nobody can justify.
+
+**Verified:** 829/829 C# tests (5 new replay tests) · `npm run games:verify-check` **78/78**, up from
+62, with a two-game match and **four new tamper cases** — an edited running score, a game relabelled
+a gammon to be worth double, a swapped game winner, and a match total the games do not add up to;
+all four caught, each by the check that should catch it · `tsc --noEmit` clean.
+
+🔬 **Both sides were mutation-tested.** C#: `game_start` stops resetting the board → **3 replay tests
+fail**. TS: the same mutation → **3 checks fail**, including `the record says game 1 went to a, the
+final position says b` — the cross-check working. Both reverted.
+
+🩸 **A pre-existing red gate, found and fixed on the way in.** `npm run games:verify-check` was
+already failing **60/62** before this phase touched anything: commit `9d9c232` reshaped
+`registry.stakeTerms` to subtract a display-only chain-fee reserve, and the check still asserted on a
+`transferSun` key that no longer exists — so it had been comparing against `undefined` ever since.
+The money is unaffected (that constant is display-only, and the server's `StakeTerms.TransferSun`
+deliberately does not subtract it), but the cross-language gate had been silently red. Rewritten to
+pin what actually matters: pot/rake/payout against the server, and `netSun === payoutSun −
+NETWORK_FEE_SUN` — the number on screen is the payout minus the display reserve and nothing else.
+
 **Done when** a stranger can verify a finished 5-point match end to end, and a transcript with a
-tampered `game_end` row fails.
+tampered `game_end` row fails. ✅ Both, in the harness. The live page needs a real multi-game match,
+which needs Phase 4.
 
 ---
 

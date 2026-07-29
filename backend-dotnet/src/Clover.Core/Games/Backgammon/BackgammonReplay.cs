@@ -42,7 +42,18 @@ public static class BackgammonReplay
     /// <param name="State">The rebuilt live state — null unless <paramref name="Ok"/>.</param>
     /// <param name="Problem">A human-readable reason, for the alert a failed rebuild raises.</param>
     /// <param name="PliesApplied">How far it got, which is what tells an operator WHERE it broke.</param>
-    public sealed record Result(bool Ok, BackgammonMatchState? State, string? Problem, int PliesApplied);
+    /// <param name="Score">
+    /// The series as RECOMPUTED from the transcript's game boundaries — never read from the columns.
+    /// On a single-game match it is 0–0 with <c>GameIndex</c> 0, because no game has been closed by a
+    /// <c>game_end</c> ply yet and one game is the whole match. Match play, Phase 6.
+    /// </param>
+    public sealed record Result(
+        bool Ok, BackgammonMatchState? State, string? Problem, int PliesApplied, MatchTally Score = default);
+
+    /// <summary>The running score a replay reconstructs, kept separate from
+    /// <see cref="BackgammonMatchScore"/> because a replay must be able to report a tally it believes
+    /// is WRONG — that is the whole point of recomputing it.</summary>
+    public readonly record struct MatchTally(int ScoreA, int ScoreB, int GameIndex, int GamesClosed);
 
     /// <summary>
     /// Replay a transcript. <paramref name="plies"/> must be every recorded ply of one match, in order.
@@ -59,6 +70,7 @@ public static class BackgammonReplay
 
         var state = BackgammonMatchState.New(first.Value);
         var applied = 0;
+        var tally = default(MatchTally);
         string? lastHash = plies[0].StateHashAfter;
 
         foreach (var ply in plies.Skip(1))
@@ -70,9 +82,9 @@ public static class BackgammonReplay
                     // so a verifier can see the numbers were fixed BEFORE anything was played with them.
                     var dice = ParseDice(ply.DiceJson);
                     if (dice is null)
-                        return new Result(false, null, $"ply {ply.Ply_} is a roll with no readable dice", applied);
+                        return new Result(false, null, $"ply {ply.Ply_} is a roll with no readable dice", applied, tally);
                     if (!state.CanRoll)
-                        return new Result(false, null, $"ply {ply.Ply_} rolls when the dice were already in hand", applied);
+                        return new Result(false, null, $"ply {ply.Ply_} rolls when the dice were already in hand", applied, tally);
                     state = state.WithRoll(dice.Value);
                     break;
 
@@ -80,14 +92,14 @@ public static class BackgammonReplay
                 case "pass":
                     var played = ParseDice(ply.DiceJson);
                     if (played is null)
-                        return new Result(false, null, $"ply {ply.Ply_} plays without a recorded roll", applied);
+                        return new Result(false, null, $"ply {ply.Ply_} plays without a recorded roll", applied, tally);
                     if (state.Dice is null) state = state.WithRoll(played.Value);
                     if (state.Dice!.Value.D1 != played.Value.D1 || state.Dice!.Value.D2 != played.Value.D2)
-                        return new Result(false, null, $"ply {ply.Ply_} was played with dice the roll did not produce", applied);
+                        return new Result(false, null, $"ply {ply.Ply_} was played with dice the roll did not produce", applied, tally);
 
                     var canonical = PlayCanonical(ply.MoveJson);
                     if (canonical is null)
-                        return new Result(false, null, $"ply {ply.Ply_} has no readable play", applied);
+                        return new Result(false, null, $"ply {ply.Ply_} has no readable play", applied, tally);
 
                     // Matched by canonical notation against what the ENGINE offers, so an illegal
                     // recorded play simply has nothing to match and the rebuild fails. Notation and not
@@ -96,10 +108,43 @@ public static class BackgammonReplay
                     var legal = state.Game.LegalPlays(played.Value)
                         .FirstOrDefault(p => string.Equals(p.Canonical(), canonical, StringComparison.Ordinal));
                     if (legal is null)
-                        return new Result(false, null, $"ply {ply.Ply_} records a play the rules do not allow: {canonical}", applied);
+                        return new Result(false, null, $"ply {ply.Ply_} records a play the rules do not allow: {canonical}", applied, tally);
 
                     state = state with { Game = state.Game.Play(played.Value, legal), Dice = null, Played = [] };
                     break;
+
+                case "system" when EventOf(ply.MoveJson) == "game_end":
+                {
+                    // A game inside a match closed. Its points are recomputed from the POSITION when the
+                    // position can answer — a game played out proves itself — and taken from the record
+                    // only when it cannot, which is a concession, where the board was still playable.
+                    var fromBoard = state.Game.IsOver;
+                    var winner = fromBoard ? state.Game.Winner!.Value : SideOf(ply.MoveJson, "winner");
+                    if (winner is null)
+                        return new Result(false, null, $"ply {ply.Ply_} closes a game with no winner the record or the board can name", applied, tally);
+
+                    var points = fromBoard
+                        ? BackgammonMatchScore.PointsFor(state.Game.Result!.Value, CubeOf(ply.MoveJson))
+                        : BackgammonMatchScore.PointsFor(BackgammonResult.Normal, CubeOf(ply.MoveJson));
+
+                    tally = winner == Side.A
+                        ? tally with { ScoreA = tally.ScoreA + points, GamesClosed = tally.GamesClosed + 1 }
+                        : tally with { ScoreB = tally.ScoreB + points, GamesClosed = tally.GamesClosed + 1 };
+                    break;
+                }
+
+                case "system" when EventOf(ply.MoveJson) == "game_start":
+                {
+                    // The next game is dealt. Everything about the position resets; NOTHING about the
+                    // match does — one commitment covers the whole match, so the dice stream and the ply
+                    // numbering run straight through this boundary.
+                    var opens = SideOf(ply.MoveJson, "first");
+                    if (opens is null)
+                        return new Result(false, null, $"ply {ply.Ply_} starts a game without saying who opens", applied, tally);
+                    state = BackgammonMatchState.New(opens.Value);
+                    tally = tally with { GameIndex = tally.GameIndex + 1 };
+                    break;
+                }
 
                 case "resign":
                 case "timeout":
@@ -109,7 +154,7 @@ public static class BackgammonReplay
                     break;
 
                 default:
-                    return new Result(false, null, $"ply {ply.Ply_} has an unknown kind '{ply.Kind}'", applied);
+                    return new Result(false, null, $"ply {ply.Ply_} has an unknown kind '{ply.Kind}'", applied, tally);
             }
 
             applied++;
@@ -121,9 +166,47 @@ public static class BackgammonReplay
         var rebuiltHash = state.Game.StateHash();
         if (!string.IsNullOrEmpty(lastHash) && !string.Equals(rebuiltHash, lastHash, StringComparison.OrdinalIgnoreCase))
             return new Result(false, null,
-                $"the replay ends on {rebuiltHash[..12]}… but the transcript recorded {lastHash[..Math.Min(12, lastHash.Length)]}…", applied);
+                $"the replay ends on {rebuiltHash[..12]}… but the transcript recorded {lastHash[..Math.Min(12, lastHash.Length)]}…", applied, tally);
 
-        return new Result(true, state, null, applied);
+        return new Result(true, state, null, applied, tally);
+    }
+
+    /// <summary>The `event` field of a system ply's payload, or null. This is what tells a game boundary
+    /// apart from the opening header and from the stake-failure note that shares its kind.</summary>
+    private static string? EventOf(string? moveJson) => StringField(moveJson, "event");
+
+    private static Side? SideOf(string? moveJson, string field)
+        => StringField(moveJson, field) switch { "a" => Side.A, "b" => Side.B, _ => null };
+
+    /// <summary>
+    /// The cube a closed game was played at. Absent means 1 — which covers every game recorded before
+    /// the cube exists and every game in which nobody doubled. A nonsensical value falls back to 1
+    /// rather than throwing, because the points are cross-checked against the recorded score anyway.
+    /// </summary>
+    private static int CubeOf(string? moveJson)
+    {
+        if (string.IsNullOrEmpty(moveJson)) return BackgammonMatchScore.MinCube;
+        try
+        {
+            using var doc = JsonDocument.Parse(moveJson);
+            return doc.RootElement.TryGetProperty("cube", out var c) && c.TryGetInt32(out var v) && v > 0
+                ? v
+                : BackgammonMatchScore.MinCube;
+        }
+        catch (JsonException) { return BackgammonMatchScore.MinCube; }
+    }
+
+    private static string? StringField(string? moveJson, string field)
+    {
+        if (string.IsNullOrEmpty(moveJson)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(moveJson);
+            return doc.RootElement.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.String
+                ? v.GetString()
+                : null;
+        }
+        catch (JsonException) { return null; }
     }
 
     /// <summary>Who opened, from the ply-0 header. Null when it is absent or unreadable.</summary>

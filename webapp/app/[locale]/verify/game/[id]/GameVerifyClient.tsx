@@ -120,6 +120,42 @@ export default function GameVerifyClient({ id }: { id: string }) {
         {payload.stakeSun === 0 && <span className="vg-chip">free play</span>}
       </section>
 
+      {/* Match play: the games this match was made of, recomputed here rather than read off the
+          record. Absent on a single-game match, which is what every match played before match play
+          existed is — so nothing new appears on any of those pages. */}
+      {report.games.length > 0 && (
+        <section className="vg-panel">
+          <h2 className="vg-h2">
+            The match, game by game — {report.scoreA}–{report.scoreB} of {report.matchTo}
+          </h2>
+          <p className="vg-muted vg-tight">
+            Each line below was scored from the final position of that game, not from what the record
+            claims it was worth. A gammon is 2 points and a backgammon 3; the running total is what
+            decided the match.
+          </p>
+          <ol className="vg-games">
+            {report.games.map((g) => (
+              <li key={g.index} className="vg-game">
+                <span className="vg-game-n">Game {g.index + 1}</span>
+                <span className="vg-game-w">
+                  {(g.winner === 'a' ? nameA : nameB)} · {g.result}
+                  {g.cube > 1 && <> · cube {g.cube}</>}
+                </span>
+                <span className="vg-game-p">
+                  +{g.points}
+                  {!g.fromBoard && (
+                    <em title="Conceded — the position was still playable, so the transcript's word is taken">
+                      {' '}conceded
+                    </em>
+                  )}
+                </span>
+                <span className="vg-game-s">{g.scoreA}–{g.scoreB}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       <section className="vg-checks">
         {report.checks.map((c) => <CheckRow key={c.key} check={c} />)}
       </section>

@@ -47,6 +47,14 @@ import {
 /** Must equal `BackgammonFairness.Version`. A match recorded under another version is not our business. */
 export const FAIRNESS_VERSION = 1
 
+/**
+ * What a game is worth in match play — 1, 2 or 3, before the cube. Must equal
+ * `BackgammonMatchScore.PointsFor`. A conceded game is a normal loss; there is no separate
+ * arithmetic for it.
+ */
+export const pointsFor = (result: BackgammonResult | 'resign'): number =>
+  result === 'gammon' ? 2 : result === 'backgammon' ? 3 : 1
+
 /** Bytes at or above this are DISCARDED — see `BackgammonFairness.RejectAtOrAbove`. */
 const REJECT_AT_OR_ABOVE = 252
 
@@ -87,6 +95,13 @@ export interface VerifyPayload {
   players: { a: VerifyPlayer | null; b: VerifyPlayer | null }
   fairness: VerifyFairness
   transcript: VerifyPly[]
+  /**
+   * Match play. Optional because every match recorded before it existed has none of them, and those
+   * records must keep verifying exactly as they did — absent reads as a single game.
+   */
+  matchTo?: number | null
+  scoreA?: number | null
+  scoreB?: number | null
 }
 
 export interface VerifyPlayer {
@@ -119,6 +134,24 @@ export interface ReplayStep {
   problem: string | null
 }
 
+/**
+ * One game inside a match, as the replay reconstructed it. Match play, Phase 6.
+ *
+ * `fromBoard` is the honest part: a game played out is proven by its final position and its points are
+ * recomputed here. A game CONCEDED cannot be — the board was still playable — so the transcript's word
+ * is taken, and this says which of the two happened rather than presenting them as equally verified.
+ */
+export interface GameSummary {
+  index: number
+  winner: Side
+  result: BackgammonResult | 'resign'
+  cube: number
+  points: number
+  scoreA: number
+  scoreB: number
+  fromBoard: boolean
+}
+
 export interface VerifyReport {
   ok: boolean
   anchored: boolean
@@ -126,6 +159,12 @@ export interface VerifyReport {
   replay: ReplayStep[]
   rollsChecked: number
   movesChecked: number
+  /** Every completed game inside the match, in order. Empty on a single-game match. */
+  games: GameSummary[]
+  /** The score this replay RECOMPUTED — never the one the record claims. */
+  scoreA: number
+  scoreB: number
+  matchTo: number
 }
 
 /* ───────────────────────── crypto primitives ───────────────────────── */
@@ -226,19 +265,28 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
   const add = (key: string, label: string, status: CheckStatus, detail: string) =>
     checks.push({ key, label, status, detail })
 
+  // Match play. A record with no `matchTo` is a single game — which is every match played before this
+  // existed, and those must keep verifying byte for byte as they did.
+  const matchTo = payload.matchTo ?? 1
+  const games: GameSummary[] = []
+  let scoreA = 0
+  let scoreB = 0
+  const bail = (): VerifyReport =>
+    ({ ok: false, anchored, checks, replay, rollsChecked, movesChecked, games, scoreA, scoreB, matchTo })
+
   /* 1 — is this even a scheme we know how to check? */
   if (f.version !== FAIRNESS_VERSION) {
     add('version', 'Fairness scheme', 'fail',
       f.version === null
         ? 'This match was played before verifiable dice existed, so there is nothing to recompute.'
         : `Recorded under scheme v${f.version}; this page only knows v${FAIRNESS_VERSION}.`)
-    return { ok: false, anchored, checks, replay, rollsChecked, movesChecked }
+    return bail()
   }
 
   /* 2 — the commitment. Everything after this depends on it. */
   if (!f.serverSeed || !f.commit) {
     add('commit', 'Dice commitment', 'fail', 'The seed or its commitment is missing from the published record.')
-    return { ok: false, anchored, checks, replay, rollsChecked, movesChecked }
+    return bail()
   }
   const recomputedCommit = await commitOf(f.serverSeed)
   const commitHolds = recomputedCommit === f.commit.trim().toLowerCase()
@@ -265,7 +313,7 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
   const plies = [...payload.transcript].sort((x, y) => x.ply - y.ply)
   if (plies.length === 0 || plies[0].kind !== 'system') {
     add('transcript', 'Transcript', 'fail', 'The record does not start with the opening entry.')
-    return { ok: false, anchored, checks, replay, rollsChecked, movesChecked }
+    return bail()
   }
 
   const first = (plies[0].move?.first as Side | undefined) ?? 'a'
@@ -277,6 +325,7 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
   let rollFailure: string | null = null
   let moveFailure: string | null = null
   let hashFailure: string | null = null
+  let gameFailure: string | null = null
 
   /** The hash the transcript claims for a ply, against the position we actually reached. */
   const checkHash = async (ply: VerifyPly, state: GameState): Promise<string | null> => {
@@ -344,6 +393,63 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
       continue
     }
 
+    // ── match play: the two system plies that mark a game boundary ──
+    //
+    // ⚠️ `expectedRollIndex` is deliberately NOT reset by either of them. One commitment covers the
+    // whole match, so the dice stream runs straight through the boundary; resetting it here is the
+    // mistake that would make every honest multi-game match look tampered.
+    if (ply.kind === 'system' && ply.move?.event === 'game_end') {
+      const claimedWinner = ply.move?.winner as Side | undefined
+      const claimedKind = ply.move?.resultKind as string | undefined
+      const cube = typeof ply.move?.cube === 'number' ? (ply.move.cube as number) : 1
+
+      // Recomputed from the BOARD wherever the board can answer. A conceded game cannot be — the
+      // position was still playable — and that difference is carried into the summary rather than
+      // smoothed over.
+      const fromBoard = game.over
+      const winner = (fromBoard ? game.winner : claimedWinner) ?? 'a'
+      const result: BackgammonResult | 'resign' = fromBoard ? game.result! : 'resign'
+
+      if (fromBoard && claimedWinner && claimedWinner !== game.winner) {
+        gameFailure ??= `ply ${ply.ply}: the record says game ${games.length} went to ${claimedWinner}, the final position says ${game.winner}.`
+        problem = gameFailure
+      }
+      if (fromBoard && claimedKind && claimedKind !== game.result) {
+        gameFailure ??= `ply ${ply.ply}: the record calls game ${games.length} a ${claimedKind}, the final position is a ${game.result}.`
+        problem = gameFailure
+      }
+
+      const points = pointsFor(result) * cube
+      if (winner === 'a') scoreA += points
+      else scoreB += points
+
+      // The running score the server wrote into the ply, against the one recomputed here. This is the
+      // check that makes a match's SCORE verifiable and not merely asserted.
+      const claimedA = ply.move?.scoreA
+      const claimedB = ply.move?.scoreB
+      if (typeof claimedA === 'number' && typeof claimedB === 'number'
+        && (claimedA !== scoreA || claimedB !== scoreB)) {
+        gameFailure ??= `ply ${ply.ply}: the record has the score at ${claimedA}–${claimedB} after game ${games.length}, the replay makes it ${scoreA}–${scoreB}.`
+        problem = gameFailure
+      }
+
+      games.push({ index: games.length, winner, result, cube, points, scoreA, scoreB, fromBoard })
+      hashFailure ??= await checkHash(ply, game)
+      replay.push({ ply: ply.ply, side: ply.side, kind: ply.kind, dice: null, play: null, board: game.board, turn: game.turn, problem })
+      continue
+    }
+
+    if (ply.kind === 'system' && ply.move?.event === 'game_start') {
+      // A fresh board, and the opener the transcript names. The hash on this ply is the NEW game's
+      // opening position, so it is checked AFTER the reset.
+      const opensNext = (ply.move?.first as Side | undefined) ?? 'a'
+      game = newGame(opensNext)
+      pendingDice = null
+      hashFailure ??= await checkHash(ply, game)
+      replay.push({ ply: ply.ply, side: ply.side, kind: ply.kind, dice: null, play: null, board: game.board, turn: game.turn, problem: null })
+      continue
+    }
+
     // resign / timeout / anything else: the MATCH ended, the board did not move. Not a rules event —
     // the clock and the players own these, which is why the engine has no opinion about them.
     hashFailure ??= await checkHash(ply, game)
@@ -359,8 +465,38 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
   add('hashes', 'The position never jumped', hashFailure ? 'fail' : 'pass',
     hashFailure ?? 'Every ply’s recorded position hash matches the board reached by replaying the plies before it.')
 
+  /* 4b — match play: the score, recomputed from the games rather than read off the record. */
+  if (matchTo > 1 || games.length > 0) {
+    const claimedA = payload.scoreA
+    const claimedB = payload.scoreB
+    const claimAgrees = typeof claimedA !== 'number' || typeof claimedB !== 'number'
+      || (claimedA === scoreA && claimedB === scoreB)
+
+    // ⚠️ A match can END without anyone reaching the target — a flagged clock, a resignation — and the
+    // score then stands where it was. So the target being unreached is NOT a failure, and saying so is
+    // the difference between a verifier and a rubber stamp.
+    add('score', 'The match score adds up', gameFailure || !claimAgrees ? 'fail' : 'pass',
+      gameFailure
+        ?? (!claimAgrees
+          ? `The record puts the match at ${claimedA}–${claimedB}; replaying the games gives ${scoreA}–${scoreB}.`
+          : `${games.length} game${games.length === 1 ? '' : 's'} replayed, worth ${games.map((g) => g.points).join(' + ')} — the match stands at ${scoreA}–${scoreB} of ${matchTo}, recomputed here from the positions themselves.`))
+  }
+
   /* 5 — does the recorded result match the board? */
-  if (game.over) {
+  if (matchTo > 1) {
+    // In match play the record's winner is the MATCH's, and the last game's board cannot settle it on
+    // its own — the match may have been won on points several games earlier, or ended on the clock.
+    // What the board CAN answer is who is ahead, so that is what is compared.
+    const leader: Side | null = scoreA === scoreB ? null : scoreA > scoreB ? 'a' : 'b'
+    const decided = scoreA >= matchTo || scoreB >= matchTo
+    const agrees = payload.winner === null || leader === null || payload.winner === leader
+    add('result', 'The result matches the games', agrees ? 'pass' : 'fail',
+      !agrees
+        ? `The record says ${payload.winner} won, but the replayed games leave the match at ${scoreA}–${scoreB}.`
+        : decided
+          ? `${payload.winner ?? leader} reached ${matchTo} — the games themselves say so, ${scoreA}–${scoreB}.`
+          : `This match ended at ${scoreA}–${scoreB} of ${matchTo} without the target being reached: it was decided by ${payload.resultKind ?? 'an event off the board'}, which the transcript records.`)
+  } else if (game.over) {
     const boardSays = `${game.winner} by ${game.result}`
     const recordSays = `${payload.winner} by ${payload.resultKind}`
     const agrees = game.winner === payload.winner && game.result === (payload.resultKind as BackgammonResult)
@@ -380,6 +516,10 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
     replay,
     rollsChecked,
     movesChecked,
+    games,
+    scoreA,
+    scoreB,
+    matchTo,
   }
 }
 

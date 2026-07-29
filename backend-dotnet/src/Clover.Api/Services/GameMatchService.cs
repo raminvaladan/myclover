@@ -711,6 +711,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
               'network',    m.network,
               'startedAt',  m.started_at,
               'finishedAt', m.finished_at,
+              -- Match play. The verifier recomputes the score from the transcript and compares it with
+              -- these, so publishing them is what makes the claim checkable rather than asserted.
+              'matchTo',    m.match_to,
+              'scoreA',     m.score_a,
+              'scoreB',     m.score_b,
               'players', json_build_object(
                 'a', json_build_object('username', ua.username, 'displayName', ua.display_name, 'avatarUrl', ua.avatar_url),
                 'b', case when ub.id is null then null else
@@ -1392,6 +1397,22 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             return $"unrebuildable:{replay.Problem}";
         }
 
+        // 🩸 The transcript's own arithmetic against the columns that will decide who gets paid.
+        //
+        // The score is recomputed from the game boundaries in the record, never read from the row. If
+        // the two disagree, the honest answer is to REFUSE the rebuild and leave the match for a human:
+        // restoring a position while the score behind it is disputed would hand the settlement a number
+        // nobody can justify. A single-game match closes no games, so both sides are 0–0 and this is a
+        // no-op for every match played before match play existed.
+        if (replay.Score.ScoreA != row.ScoreA || replay.Score.ScoreB != row.ScoreB)
+        {
+            await tx.RollbackAsync(ct);
+            log.LogError(
+                "Games: match {Match} rebuild REFUSED — the transcript scores {TA}–{TB} but the row says {RA}–{RB}",
+                matchId, replay.Score.ScoreA, replay.Score.ScoreB, row.ScoreA, row.ScoreB);
+            return $"score_mismatch:transcript {replay.Score.ScoreA}-{replay.Score.ScoreB} vs row {row.ScoreA}-{row.ScoreB}";
+        }
+
         var settings = MatchSettings.FromJson(row.Settings);
         var now = DateTimeOffset.UtcNow;
         var existing = MatchClock.FromJson(row.Clock);
@@ -1583,6 +1604,17 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         {
             var scored = ScoreOf(row).Award(gameWinner, ctx.GameResult!.Value);
 
+            // 🩸 The boundary is recorded for EVERY game of a match, including the one that ends it.
+            // Writing it only when the match continues would leave the last game's points out of the
+            // transcript, and the verifier — which recomputes the score from these plies — would then
+            // call every finished match short by its final game.
+            //
+            // In a one-point match nothing is written at all. Those transcripts end with the last move
+            // and always have; every match ever recorded here is one, and leaving them untouched is
+            // what keeps them verifying byte for byte.
+            if (row.MatchTo > 1)
+                ply = await WriteGameEndAsync(conn, tx, row, ply, gameWinner, ctx, scored, ct);
+
             if (scored.IsOver)
             {
                 await FinishAsync(conn, tx, matchId, ply, ctx.State, ctx.Clock,
@@ -1590,7 +1622,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             }
             else
             {
-                ply = await NextGameAsync(conn, tx, row, ply, gameWinner, ctx, scored, now, ct);
+                ply = await NextGameAsync(conn, tx, row, ply, ctx, scored, now, ct);
             }
         }
         else
@@ -1780,13 +1812,16 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// <para>Returns the new ply count. Everything here happens in the caller's transaction, so a
     /// crash between "game 2 is over" and "game 3 is dealt" cannot exist.</para>
     /// </summary>
-    private async Task<int> NextGameAsync(
+    /// <summary>
+    /// Close a game in the transcript: who won it, what it was worth, and the running score after it.
+    /// This is what the replayers read to reconstruct a match's score **without trusting the columns**
+    /// — so it is written for every game of a match, the last one included.
+    /// </summary>
+    private static async Task<int> WriteGameEndAsync(
         NpgsqlConnection conn, NpgsqlTransaction tx, MatchRow row, int ply, Side gameWinner,
-        TurnContext ctx, BackgammonMatchScore scored, DateTimeOffset now, CancellationToken ct)
+        TurnContext ctx, BackgammonMatchScore scored, CancellationToken ct)
     {
-        // The game that just ended, with what it was worth and the running score after it. This is what
-        // Phase 6's replayers read to reconstruct the score without trusting the columns.
-        await WritePlyAsync(conn, tx, row.Id, ply++, "system", null, "system", null, new
+        await WritePlyAsync(conn, tx, row.Id, ply, "system", null, "system", null, new
         {
             @event = "game_end",
             gameIndex = row.GameIndex,
@@ -1798,7 +1833,13 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             scoreB = scored.ScoreB,
             matchTo = row.MatchTo,
         }, ctx.State.Game.StateHash(), row.GameIndex, ct);
+        return ply + 1;
+    }
 
+    private async Task<int> NextGameAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, MatchRow row, int ply,
+        TurnContext ctx, BackgammonMatchScore scored, DateTimeOffset now, CancellationToken ct)
+    {
         var settings = MatchSettings.FromJson(row.Settings);
         // Who opens the next game, drawn exactly the way game one is drawn and recorded in the
         // transcript for the same reason. ⚠️ It is NOT taken from the fairness stream: game one's
@@ -1847,8 +1888,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         }, state.Game.StateHash(), scored.GameIndex, ct);
 
         log.LogInformation(
-            "Games: match {Match} — game {Game} to {Winner}, score {A}–{B} of {To}, {First} opens next",
-            row.Id, row.GameIndex, gameWinner.Token(), scored.ScoreA, scored.ScoreB, row.MatchTo, first.Token());
+            "Games: match {Match} — game {Game} closed, score {A}–{B} of {To}, {First} opens next",
+            row.Id, row.GameIndex, scored.ScoreA, scored.ScoreB, row.MatchTo, first.Token());
 
         return ply + 1;
     }

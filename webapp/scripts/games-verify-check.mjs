@@ -262,6 +262,164 @@ section('verifier — a synthetic honest match, and a tampered one')
     'and the missing anchor is REPORTED, not hidden')
 }
 
+/* ═══════════════ 6b. match play — several games in one transcript ═══════════════ */
+//
+// The claim Phase 6 adds is that a stranger can recompute a MATCH's score, not just one game's board.
+// So the transcript below carries two completed games with the boundary plies the server writes, and
+// the verifier must reach the score from the positions themselves — then be caught the moment any of
+// the three things it recomputes is edited.
+
+section('verifier — a two-game match, and four ways to fake one')
+{
+  const matchId = 'c4a1f8b2-6d3e-4a7c-9b1f-2e5d8c0a7b34'
+  const c = fixtures.fairness.cases[0]
+  const inputs = {
+    matchId,
+    serverSeed: c.serverSeed,
+    clientSeedA: c.clientSeedA,
+    clientSeedB: c.clientSeedB,
+    beaconBlockHash: c.beaconBlockHash,
+  }
+
+  const hashOf = async (state) => verify.sha256Hex(rules.gameCanonical(state))
+  const transcript = []
+  let plyNo = 0
+  let rollIndex = 0
+  let scoreA = 0
+  let scoreB = 0
+
+  // Game 0 opens from the match header, exactly as StartIfReadyAsync writes it.
+  let state = rules.newGame('a')
+  transcript.push({
+    ply: plyNo++, side: 'system', kind: 'system', dice: null,
+    move: { event: 'start', first: 'a', matchTo: 3 },
+    stateHashAfter: await hashOf(state), serverTs: '2026-07-29T00:00:00Z',
+  })
+
+  // Play a game to its end by rolling from the real derivation until someone bears off. The dice are
+  // whatever the seed gives — which is the point: nothing here is chosen.
+  const playOutGame = async () => {
+    while (!state.over && rollIndex < 400) {
+      const dice = await verify.deriveRoll(inputs, rollIndex)
+      transcript.push({
+        ply: plyNo++, side: state.turn, kind: 'roll', dice,
+        move: { rollIndex }, stateHashAfter: await hashOf(state), serverTs: '2026-07-29T00:00:00Z',
+      })
+      rollIndex++
+      const chosen = rules.legalPlays(state.board, state.turn, dice)[0]
+      const side = state.turn
+      state = rules.play(state, dice, chosen)
+      transcript.push({
+        ply: plyNo++, side, kind: chosen.length === 0 ? 'pass' : 'move', dice,
+        move: { play: rules.playCanonical(chosen) },
+        stateHashAfter: await hashOf(state), serverTs: '2026-07-29T00:00:00Z',
+      })
+    }
+  }
+
+  const closeGame = async (gameIndex) => {
+    const points = verify.pointsFor(state.result)
+    if (state.winner === 'a') scoreA += points
+    else scoreB += points
+    transcript.push({
+      ply: plyNo++, side: 'system', kind: 'system', dice: null,
+      move: {
+        event: 'game_end', gameIndex, winner: state.winner, resultKind: state.result,
+        points, cube: 1, scoreA, scoreB, matchTo: 3,
+      },
+      stateHashAfter: await hashOf(state), serverTs: '2026-07-29T00:00:00Z',
+    })
+  }
+
+  await playOutGame()
+  await closeGame(0)
+  const gameOneWinner = state.winner
+  const gameOnePoints = verify.pointsFor(state.result)
+
+  // The boundary: a fresh board, and the roll stream carrying straight on.
+  state = rules.newGame('b')
+  transcript.push({
+    ply: plyNo++, side: 'system', kind: 'system', dice: null,
+    move: { event: 'game_start', gameIndex: 1, first: 'b', scoreA, scoreB, matchTo: 3 },
+    stateHashAfter: await hashOf(state), serverTs: '2026-07-29T00:00:00Z',
+  })
+
+  await playOutGame()
+  await closeGame(1)
+
+  const payload = {
+    matchId, gameSlug: 'backgammon', status: 'finished',
+    resultKind: state.result, winner: scoreA > scoreB ? 'a' : 'b',
+    stakeSun: 0, network: 'tron_nile', startedAt: null, finishedAt: null,
+    players: { a: null, b: null },
+    matchTo: 3, scoreA, scoreB,
+    fairness: {
+      version: 1, commit: c.commit, clientSeedA: c.clientSeedA, clientSeedB: c.clientSeedB,
+      beaconNetwork: 'tron_nile', beaconBlockNumber: 1234, beaconBlockHash: c.beaconBlockHash,
+      rollIndex, serverSeed: c.serverSeed,
+    },
+    transcript,
+  }
+
+  const report = await verify.verifyMatch(payload)
+  ok(report.ok, 'a two-game match verifies',
+    report.checks.filter((k) => k.status === 'fail').map((k) => k.detail).join('; '))
+  ok(report.games.length === 2, 'both games are reported', `got ${report.games.length}`)
+  ok(report.scoreA === scoreA && report.scoreB === scoreB,
+    'the recomputed score equals the played one', `report=${report.scoreA}-${report.scoreB} played=${scoreA}-${scoreB}`)
+  ok(report.games[0].fromBoard && report.games[1].fromBoard,
+    'both games were scored from the board, not from the record')
+  ok(report.games[0].winner === gameOneWinner && report.games[0].points === gameOnePoints,
+    'game one is reported as it was actually played')
+  ok(report.checks.some((k) => k.key === 'score' && k.status === 'pass'), 'and the score check passes')
+  // The boundary must not restart the dice: every roll of game two carries on from game one's index.
+  ok(report.rollsChecked === rollIndex,
+    'the dice stream runs straight through the boundary', `checked ${report.rollsChecked} of ${rollIndex}`)
+
+  // Tamper 5: the running score in a boundary ply edited.
+  const fakeScore = structuredClone(payload)
+  const firstEnd = fakeScore.transcript.find((p) => p.move?.event === 'game_end')
+  firstEnd.move.scoreA = firstEnd.move.scoreA + 4
+  const caught5 = await verify.verifyMatch(fakeScore)
+  ok(!caught5.ok, 'an edited running score is caught')
+  ok(caught5.checks.some((k) => k.key === 'score' && k.status === 'fail'), 'and it is the SCORE check that fails')
+
+  // Tamper 6: a game relabelled a gammon to make it worth double.
+  const fakeGammon = structuredClone(payload)
+  const end2 = fakeGammon.transcript.find((p) => p.move?.event === 'game_end')
+  end2.move.resultKind = end2.move.resultKind === 'gammon' ? 'backgammon' : 'gammon'
+  const caught6 = await verify.verifyMatch(fakeGammon)
+  ok(!caught6.ok, 'a game relabelled to be worth more is caught')
+  ok(caught6.checks.some((k) => k.key === 'score' && k.status === 'fail'),
+    'and the final position is what contradicts it')
+
+  // Tamper 7: the winner of a game swapped.
+  const fakeWinner = structuredClone(payload)
+  const end3 = fakeWinner.transcript.find((p) => p.move?.event === 'game_end')
+  end3.move.winner = end3.move.winner === 'a' ? 'b' : 'a'
+  const caught7 = await verify.verifyMatch(fakeWinner)
+  ok(!caught7.ok, 'a swapped game winner is caught')
+
+  // Tamper 8: the match total on the record edited, transcript untouched.
+  const fakeTotal = structuredClone(payload)
+  fakeTotal.scoreA = fakeTotal.scoreA + 3
+  const caught8 = await verify.verifyMatch(fakeTotal)
+  ok(!caught8.ok, 'a match total that the games do not add up to is caught')
+  ok(caught8.checks.some((k) => k.key === 'score' && k.status === 'fail'),
+    'and it is the SCORE check that says so')
+
+  // A single-game match must be untouched by every one of the above: no boundary plies, no score
+  // check, and the same verdict it has always had.
+  const singleGame = structuredClone(payload)
+  delete singleGame.matchTo
+  delete singleGame.scoreA
+  delete singleGame.scoreB
+  singleGame.transcript = singleGame.transcript.filter((p) => !p.move?.event?.startsWith('game_'))
+  const asOneGame = await verify.verifyMatch(singleGame)
+  ok(asOneGame.matchTo === 1, 'a record with no matchTo reads as a single game')
+  ok(!asOneGame.checks.some((k) => k.key === 'score'), 'and no score check is run for it')
+}
+
 /* ═══════════════ 6. the staked-match arithmetic (Phase 5) ═══════════════ */
 //
 // The money formula exists in THREE languages: public.settle_game_match (which moves the coin),
@@ -276,27 +434,39 @@ section('staked-match arithmetic')
 {
   const registry = await import('../lib/games/registry.ts')
 
-  // The probed case: 100 TRX each, 5% rake → pot 200, rake 10, winner 190, and 90 of it moves.
+  // The probed case: 100 TRX each, 5% rake → pot 200, rake 10, winner owed 190.
   const t = registry.stakeTerms(100_000_000, 500)
   ok(t.potSun === 200_000_000, 'pot is both stakes', `got ${t.potSun}`)
   ok(t.rakeSun === 10_000_000, 'rake matches settle_game_match', `got ${t.rakeSun}`)
   ok(t.payoutSun === 190_000_000, 'payout matches settle_game_match', `got ${t.payoutSun}`)
-  ok(t.transferSun === 90_000_000, 'transfer matches settle_game_match', `got ${t.transferSun}`)
+
+  // ⚠️ `transferSun` is NOT exported and must not be asserted here. It was, until `9d9c232` reshaped
+  // this function to subtract a display-only chain-fee reserve, and the assertion has been failing on
+  // `undefined` ever since — a red gate nobody was reading. What the browser exports now is `netSun`:
+  // what the winner is left HOLDING, which is the payout less that reserve. The server's own
+  // Clover.Core.Games.StakeTerms.TransferSun deliberately does NOT subtract it — the reserve is a
+  // display honesty, not part of the money formula — so the two are different numbers on purpose and
+  // the only thing worth pinning cross-language is the relationship between them.
+  ok(t.netSun === t.payoutSun - registry.NETWORK_FEE_SUN,
+    'the number on screen is the payout minus the display fee reserve, and nothing else',
+    `net=${t.netSun} payout=${t.payoutSun} reserve=${registry.NETWORK_FEE_SUN}`)
 
   // The identity the ledger rests on, across every rake the registry's CHECK constraint allows. If it
   // can fail for any of them, settle_game_match can raise mid-match on its own invariant assertion.
   let unbalanced = 0
-  let shortPaid = 0
+  let displayDrift = 0
   for (let bps = 0; bps <= 2000; bps += 1) {
     for (const stake of [1, 999_999, 10_000_000, 1_000_000_000]) {
       const x = registry.stakeTerms(stake, bps)
       if (x.payoutSun + x.rakeSun !== x.potSun) unbalanced++
-      // What moves, plus the winner's own stake that never moved, must equal what they are owed.
-      if (x.transferSun + stake !== x.payoutSun) shortPaid++
+      // The server's TransferSun (stake − rake) plus the winner's own untouched stake IS the payout.
+      // Recomputed here from exported values rather than read from a key this module no longer has.
+      if (stake - x.rakeSun + stake !== x.payoutSun) displayDrift++
     }
   }
   ok(unbalanced === 0, 'payout + rake is always the whole pot', `${unbalanced} rake settings out of balance`)
-  ok(shortPaid === 0, 'transfer + the winner’s own stake is always the payout', `${shortPaid} cases short`)
+  ok(displayDrift === 0, 'the server’s transfer plus the winner’s own stake is always the payout',
+    `${displayDrift} cases drifted`)
 
   // Floor division, and which way the remainder goes: 5% of a 14-sun pot is 0.7 sun, and it stays with
   // the player. Rounding the other way would shave a sun off most matches, forever.

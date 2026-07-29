@@ -104,6 +104,122 @@ public class BackgammonReplayTests
             result.State.Game.StateHash());
     }
 
+    /* ═══════════════════════ match play: several games in one transcript ═══════════════════════ */
+
+    /// <summary>
+    /// The two system plies the server writes at a game boundary. `game_end` carries the finished
+    /// position's hash — the board does not move — and `game_start` carries the NEW game's opening.
+    /// </summary>
+    private static List<BackgammonReplay.Ply> Boundary(
+        int fromPly, string winner, string resultKind, int points, int scoreA, int scoreB, string opensNext)
+    {
+        var finishedHash = Game.GetProperty("finalStateHash").GetString();
+        var freshHash = BackgammonMatchState.New(opensNext == "a" ? Side.A : Side.B).Game.StateHash();
+        return
+        [
+            new BackgammonReplay.Ply(fromPly, "system", null,
+                $$"""{"event":"game_end","gameIndex":0,"winner":"{{winner}}","resultKind":"{{resultKind}}","points":{{points}},"cube":1,"scoreA":{{scoreA}},"scoreB":{{scoreB}}}""",
+                finishedHash),
+            new BackgammonReplay.Ply(fromPly + 1, "system", null,
+                $$"""{"event":"game_start","gameIndex":1,"first":"{{opensNext}}","scoreA":{{scoreA}},"scoreB":{{scoreB}}}""",
+                freshHash),
+        ];
+    }
+
+    [Fact]
+    public void A_second_game_resets_the_board_and_the_score_carries()
+    {
+        // The fixture game ends b/normal — one point to b. Then a fresh game is dealt, and the replay
+        // must end on the OPENING position of that new game rather than on the finished one.
+        var opener = Game.GetProperty("plies")[0].GetProperty("side").GetString()!;
+        var plies = Transcript(withRollPlies: true);
+        plies.AddRange(Boundary(plies.Count, winner: "b", resultKind: "normal", points: 1,
+            scoreA: 0, scoreB: 1, opensNext: opener));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.False(result.State!.IsOver);                                   // a brand-new game
+        Assert.Equal(0, result.State.Game.Ply);
+        Assert.Equal(0, result.Score.ScoreA);
+        Assert.Equal(1, result.Score.ScoreB);
+        Assert.Equal(1, result.Score.GameIndex);
+        Assert.Equal(1, result.Score.GamesClosed);
+    }
+
+    [Fact]
+    public void Two_whole_games_replay_and_the_points_add_up()
+    {
+        // The same recorded game played twice — legal because the second one opens with the same side,
+        // so every recorded play is legal again from the fresh position. b wins both: 0–2.
+        var opener = Game.GetProperty("plies")[0].GetProperty("side").GetString()!;
+        var plies = Transcript(withRollPlies: true);
+        plies.AddRange(Boundary(plies.Count, "b", "normal", 1, 0, 1, opener));
+
+        var second = Transcript(withRollPlies: true).Skip(1).ToList();        // no second header
+        var n = plies.Count;
+        foreach (var p in second) plies.Add(p with { Ply_ = n++ });
+
+        plies.Add(new BackgammonReplay.Ply(n, "system", null,
+            """{"event":"game_end","gameIndex":1,"winner":"b","resultKind":"normal","points":1,"cube":1,"scoreA":0,"scoreB":2}""",
+            Game.GetProperty("finalStateHash").GetString()));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.Equal(0, result.Score.ScoreA);
+        Assert.Equal(2, result.Score.ScoreB);
+        Assert.Equal(2, result.Score.GamesClosed);
+        Assert.True(result.State!.IsOver);                                    // the last game IS finished
+    }
+
+    [Fact]
+    public void A_gammon_inside_a_match_is_worth_two_points()
+    {
+        // Scored from the RECORD's cube and the BOARD's result. The fixture game is a normal win, so a
+        // ply claiming a gammon must not be believed — the board is what says what it was worth.
+        var opener = Game.GetProperty("plies")[0].GetProperty("side").GetString()!;
+        var plies = Transcript(withRollPlies: true);
+        plies.AddRange(Boundary(plies.Count, "b", "gammon", 2, 0, 2, opener));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.Equal(1, result.Score.ScoreB);   // 1, not the 2 the ply claims — the position decides
+    }
+
+    [Fact]
+    public void A_game_start_that_does_not_say_who_opens_is_refused()
+    {
+        // Guessing produces a mirrored board that still hashes to something — the same reason the
+        // opening header is mandatory, and the same wrong-but-confident answer.
+        var plies = Transcript(withRollPlies: true);
+        plies.Add(new BackgammonReplay.Ply(plies.Count, "system", null,
+            """{"event":"game_end","gameIndex":0,"winner":"b","resultKind":"normal","points":1,"cube":1,"scoreA":0,"scoreB":1}""",
+            Game.GetProperty("finalStateHash").GetString()));
+        plies.Add(new BackgammonReplay.Ply(plies.Count, "system", null,
+            """{"event":"game_start","gameIndex":1}""", null));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.False(result.Ok);
+        Assert.Contains("who opens", result.Problem);
+    }
+
+    [Fact]
+    public void A_single_game_match_closes_no_games_and_scores_nothing()
+    {
+        // Every match recorded before match play existed is this one, and it must be untouched by all of
+        // the above: no boundary plies, so no tally — which is what RecoverAsync compares against 0–0.
+        var result = BackgammonReplay.Rebuild(Transcript(withRollPlies: true));
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.Equal(0, result.Score.ScoreA);
+        Assert.Equal(0, result.Score.ScoreB);
+        Assert.Equal(0, result.Score.GamesClosed);
+        Assert.Equal(0, result.Score.GameIndex);
+    }
+
     /* ═══════════════════════ every way it must refuse ═══════════════════════ */
 
     [Fact]
