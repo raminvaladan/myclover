@@ -556,8 +556,9 @@ Progress and the phase plan live in
   Realtime is treated as the **fast path, never the only path**: a `postgres_changes` stream has no
   replay, so anything that happens while a socket is down is simply lost. Chat subscribes through
   `webapp/lib/supabase/useRealtimeChannel.ts`, which re‑authenticates and re‑subscribes on channel
-  error and refetches from the REST API on every reconnect, on tab focus and when the network
-  returns — and every write renders from its own API response rather than waiting for the echo.
+  error — forcing a token refresh when the server rejects the JWT, since realtime closes a channel
+  the moment its token expires — and refetches from the REST API on every reconnect, on tab focus
+  and when the network returns. Every write renders from its own API response, never the echo.
 - **Async work** — `Clover.Worker` drains a **pgmq** queue (draws, payouts, ticket buys, plan and
   invite payments) with idempotent handlers and crash recovery, plus interval schedulers. It runs
   as **exactly one instance** — it is the sole consumer. One of those schedulers is the payout
