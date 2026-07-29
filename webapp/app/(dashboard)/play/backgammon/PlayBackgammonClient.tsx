@@ -1463,7 +1463,7 @@ function Lobby({
       <div className="lb-shell">
         {/* ── the band across the top: who you are here to be, and how you have done ── */}
         <header className="lb-head">
-          <div className="lb-mark" aria-hidden="true"><IconDice /></div>
+          <div className="lb-mark" aria-hidden="true"><i className="lb-mark-ico" /></div>
           <div className="lb-head-txt">
             <h1 className="lb-title">{t('backgammon')}</h1>
             <p className="lb-lede">{staking ? t('lobby.introStaked') : t('lobby.introFree')}</p>

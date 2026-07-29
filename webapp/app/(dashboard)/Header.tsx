@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
-import { createClient, authedRealtime } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
+import { useRealtimeChannel, useResyncOnVisible } from '@/lib/supabase/useRealtimeChannel'
 import ChatDrawer from './ChatDrawer'
 import LottieIcon from '@/components/LottieIcon'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
@@ -143,35 +144,30 @@ export default function Header({ urlMode = false }: { urlMode?: boolean }) {
     load()
   }, [])
 
-  // realtime: notifications insert/update. authedRealtime() runs BEFORE subscribe so the channel
-  // joins with the user JWT (else RLS hides every row and nothing arrives until a reload). The
-  // INSERT handler dedupes by id — a notification can land from both the initial fetch and this
-  // push, which previously showed it twice and double-counted the badge.
-  useEffect(() => {
-    if (!authUserId) return
-    const supabase = createClient()
-    let ch: ReturnType<typeof supabase.channel> | null = null
-    let cancelled = false
-    ;(async () => {
-      await authedRealtime(supabase)
-      if (cancelled) return
-      ch = supabase.channel('hdr-notifs')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
-          const n = p.new as Notification
-          if (knownNotifIds.current.has(n.id)) return
-          knownNotifIds.current.add(n.id)
-          setNotifications(prev => [n, ...prev].slice(0, 20))
-          if (!n.is_read) setUnreadCount(prev => prev + 1)
-        })
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${authUserId}` }, p => {
-          const u = p.new as Notification
-          setNotifications(prev => prev.map(n => n.id === u.id ? { ...n, is_read: u.is_read } : n))
-          if (u.is_read) setUnreadCount(prev => Math.max(0, prev - 1))
-        })
-        .subscribe()
-    })()
-    return () => { cancelled = true; if (ch) supabase.removeChannel(ch) }
-  }, [authUserId])
+  // realtime: notifications insert/update, through useRealtimeChannel so the subscription survives
+  // what a bare `.subscribe()` does not. Realtime closes the channel the moment the JWT expires
+  // ("InvalidJWTToken"), which is once an hour — and with no status callback that was silent, so the
+  // bell stopped updating for the rest of the page load. The INSERT handler dedupes by id: a
+  // notification can land from both the initial fetch and this push, which showed it twice and
+  // double-counted the badge.
+  const onNotifInsert = useCallback((n: Notification) => {
+    if (knownNotifIds.current.has(n.id)) return
+    knownNotifIds.current.add(n.id)
+    setNotifications(prev => [n, ...prev].slice(0, 20))
+    if (!n.is_read) setUnreadCount(prev => prev + 1)
+  }, [])
+
+  const onNotifUpdate = useCallback((u: Notification) => {
+    setNotifications(prev => prev.map(n => n.id === u.id ? { ...n, is_read: u.is_read } : n))
+    if (u.is_read) setUnreadCount(prev => Math.max(0, prev - 1))
+  }, [])
+
+  useRealtimeChannel<Notification>('hdr-notifs', !!authUserId, [
+    { event: 'INSERT', table: 'notifications', filter: `user_id=eq.${authUserId}`, handler: p => onNotifInsert(p.new) },
+    { event: 'UPDATE', table: 'notifications', filter: `user_id=eq.${authUserId}`, handler: p => onNotifUpdate(p.new) },
+  ], loadNotifications)
+
+  useResyncOnVisible(!!authUserId, loadNotifications)
 
   // close dropdown on outside click
   useEffect(() => {

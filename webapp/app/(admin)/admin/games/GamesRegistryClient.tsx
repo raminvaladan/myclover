@@ -201,7 +201,15 @@ function GameEditor({ game, canManage, readiness }: { game: GameRow; canManage: 
   return (
     <div className="adm-panel adm-mb">
       <div className="adm-panel-h">
-        <h3>{game.icon ? `${game.icon} ` : ''}{game.name} <span style={{ color: 'var(--muted)', fontWeight: 500 }}>· {game.slug}</span></h3>
+        {/* `games.icon` holds either an emoji or an image path — printing a path as text would put
+            "/icons/dice2.png" in the heading. A leading slash is the tell, same as on the game card. */}
+        <h3>
+          {game.icon?.startsWith('/')
+            /* eslint-disable-next-line @next/next/no-img-element */
+            ? <img src={game.icon} alt="" width={18} height={18} style={{ verticalAlign: '-3px', marginRight: 6, objectFit: 'contain' }} />
+            : game.icon ? `${game.icon} ` : ''}
+          {game.name} <span style={{ color: 'var(--muted)', fontWeight: 500 }}>· {game.slug}</span>
+        </h3>
         <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
           {game.disputes > 0 && <span className="adm-pill cancelled">{game.disputes} disputed</span>}
           {game.liveMatches > 0 && <span className="adm-pill drawing">{game.liveMatches} live</span>}

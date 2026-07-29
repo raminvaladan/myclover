@@ -48,6 +48,14 @@ function Arrow() {
 export default function GameCard({
   href, name, description, icon, cover, badge, facts = [], now = null, cta, umamiEvent,
 }: GameCardProps) {
+  // `games.icon` is registry data and holds either an emoji or an image path — same column, so a new
+  // game can switch between them without a deploy. A leading slash is the tell.
+  const iconIsImage = !!icon && icon.startsWith('/')
+  const iconNode: ReactNode = iconIsImage
+    /* eslint-disable-next-line @next/next/no-img-element */
+    ? <img src={icon!} alt="" loading="lazy" decoding="async" />
+    : (icon || '🎲')
+
   const inner: ReactNode = (
     <>
       <div className="gc-art">
@@ -57,7 +65,7 @@ export default function GameCard({
             <img src={cover} alt="" loading="lazy" decoding="async" />
           )
           : (
-            <div className="gc-art-fb" aria-hidden="true"><span>{icon || '🎲'}</span></div>
+            <div className="gc-art-fb" aria-hidden="true"><span>{iconNode}</span></div>
           )}
 
         <span className={`gc-badge gc-badge-${badge.tone}`}>
@@ -65,7 +73,7 @@ export default function GameCard({
         </span>
 
         <div className="gc-head">
-          <span className="gc-icon" aria-hidden="true">{icon || '🎲'}</span>
+          <span className="gc-icon" aria-hidden="true">{iconNode}</span>
           <h3 className="gc-name">{name}</h3>
         </div>
       </div>

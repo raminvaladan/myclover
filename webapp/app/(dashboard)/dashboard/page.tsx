@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { localePrefix } from '@/i18n/config'
-import { createClient, authedRealtime } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
+import { useRealtimeChannel, useResyncOnVisible } from '@/lib/supabase/useRealtimeChannel'
 import LotteryCard from '@/components/ui/LotteryCard'
 import LotteryFilterBar, { filterLotteries, emptyFilters, type LotteryFilterState } from '@/components/ui/LotteryFilterBar'
 import BuyTicketModal from '@/components/lottery/BuyTicketModal'
@@ -332,44 +333,41 @@ export default function DashboardPage() {
   useEffect(() => { loadData() }, [loadData])
 
   // ── Realtime ─────────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!authUserId) return
-    const supabase = createClient()
-    let ch2: ReturnType<typeof supabase.channel> | null = null
-    let cancelled = false
-    ;(async () => {
-      // Join with the user's JWT BEFORE subscribing (see authedRealtime) — otherwise a race with the
-      // auth session loading joins as anon, RLS hides the user's own rows, and the wallet never
-      // updates live: the "wallet page isn't realtime" report.
-      await authedRealtime(supabase)
-      if (cancelled) return
-      ch2 = supabase.channel('txs')
-      // event:'*' — INSERT for a new tx, and crucially UPDATE for a status flip. A withdrawal (or deposit)
-      // is created 'pending' and the reconciler later flips it pending → completed/failed; without the
-      // UPDATE branch the "realtime" feed showed the new row but never its resolution, so a settled
-      // withdrawal read as 'pending' forever until a full reload. (Needs REPLICA IDENTITY FULL on
-      // transactions for the user_id filter to match on UPDATE — see the 20260719140000 migration.)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions', filter: `user_id=eq.${authUserId}` }, p => {
-        if (p.eventType === 'UPDATE') {
-          const row = p.new as Transaction
-          setTransactions(prev => prev.map(t => (t.id === row.id ? { ...t, ...row } : t)))
-          return
-        }
-        // INSERT — a new tx (deposit / prize / purchase / withdrawal). Prepend it, then pull a FRESH
-        // on-chain balance immediately (bypassing the cache) so a user waiting for e.g. a deposit to land
-        // never sees a stale number. Refresh every chain wallet's balance (cheap — one per network) + the
-        // TRON on-chain feed (native deposits).
-        setTransactions(prev => [p.new as Transaction, ...prev].slice(0, 50))
-        const ws = walletsRef.current
-        if (ws.length) {
-          loadBalances(ws, chainsRef.current, tokensRef.current, true)
-          const tronW = ws.find(w => chainsRef.current.find(c => c.code === w.network)?.family === 'tron')
-          if (tronW) fetch(`/api/trx-transactions?address=${tronW.deposit_address}&refresh=1`).then(r => r.json()).then(d => setNativeFeed(d.data ?? [])).catch(() => {})
-        }
-      }).subscribe()
-    })()
-    return () => { cancelled = true; if (ch2) supabase.removeChannel(ch2) }
-  }, [authUserId, loadBalances])
+  // event:'*' — INSERT for a new tx, and crucially UPDATE for a status flip. A withdrawal (or deposit)
+  // is created 'pending' and the reconciler later flips it pending → completed/failed; without the
+  // UPDATE branch the "realtime" feed showed the new row but never its resolution, so a settled
+  // withdrawal read as 'pending' forever until a full reload. (Needs REPLICA IDENTITY FULL on
+  // transactions for the user_id filter to match on UPDATE — see the 20260719140000 migration.)
+  const onTxEvent = useCallback((eventType: string, row: Transaction) => {
+    if (eventType === 'UPDATE') {
+      setTransactions(prev => prev.map(t => (t.id === row.id ? { ...t, ...row } : t)))
+      return
+    }
+    // INSERT — a new tx (deposit / prize / purchase / withdrawal). Prepend it, then pull a FRESH
+    // on-chain balance immediately (bypassing the cache) so a user waiting for e.g. a deposit to land
+    // never sees a stale number. Refresh every chain wallet's balance (cheap — one per network) + the
+    // TRON on-chain feed (native deposits).
+    setTransactions(prev => [row, ...prev].slice(0, 50))
+    const ws = walletsRef.current
+    if (ws.length) {
+      loadBalances(ws, chainsRef.current, tokensRef.current, true)
+      const tronW = ws.find(w => chainsRef.current.find(c => c.code === w.network)?.family === 'tron')
+      if (tronW) fetch(`/api/trx-transactions?address=${tronW.deposit_address}&refresh=1`).then(r => r.json()).then(d => setNativeFeed(d.data ?? [])).catch(() => {})
+    }
+  }, [loadBalances])
+
+  // Through useRealtimeChannel: realtime closes the channel the moment the JWT expires, once an hour,
+  // and a bare `.subscribe()` never hears it. This feed going quiet is worse than a stale list —
+  // the fresh on-chain balance read is chained to the INSERT above, so a landed deposit showed
+  // neither the row NOR the new balance until a manual reload.
+  useRealtimeChannel<Transaction>('txs', !!authUserId, [
+    {
+      event: '*', table: 'transactions', filter: `user_id=eq.${authUserId}`,
+      handler: p => onTxEvent(p.eventType, p.new),
+    },
+  ], loadData)
+
+  useResyncOnVisible(!!authUserId, loadData)
 
   // tickets feed the Overview KPIs/claims too, so load on overview as well as the tickets tab
   useEffect(() => {

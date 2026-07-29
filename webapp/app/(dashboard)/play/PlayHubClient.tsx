@@ -96,7 +96,7 @@ export default function PlayHubClient() {
     <div className="hub">
       <div className="hub-in">
         <header className="hub-head">
-          <span className="hub-mark" aria-hidden="true"><IconDice /></span>
+          <span className="hub-mark" aria-hidden="true"><i className="hub-mark-ico" /></span>
           <div>
             <h1 className="hub-title">{t('title')}</h1>
             <p className="hub-lede">{t('lede')}</p>
@@ -200,13 +200,3 @@ function liveLine(c: LobbyCounts | undefined, t: T) {
   return { text: t('nowIdle'), hot: false }
 }
 
-function IconDice() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="4" />
-      <circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}

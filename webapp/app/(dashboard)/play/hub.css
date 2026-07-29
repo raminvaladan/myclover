@@ -66,7 +66,16 @@ body:has(.hub) .db-main { background: #0A1811; }
   box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .9), inset 0 0 0 1px var(--h-line-2);
 }
 
-.hub-mark svg { width: 30px; height: 30px; }
+/* `/icons/dice.png` is pure-black line art on transparent, and this tile is dark green — painted as a
+   plain <img> it is invisible (the same 1.12-contrast trap the dashboard's black PNG icons hit). The
+   mask uses the PNG only as a SHAPE and fills it with `currentColor`, i.e. the tile's gold. */
+.hub-mark-ico {
+  width: 32px;
+  height: 32px;
+  background: currentColor;
+  -webkit-mask: url('/icons/dice.png') center / contain no-repeat;
+  mask: url('/icons/dice.png') center / contain no-repeat;
+}
 
 .hub-head > div { min-width: 0; }
 

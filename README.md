@@ -554,7 +554,8 @@ Progress and the phase plan live in
   live game state, and is mounted under `/api/v1/hubs/` so the same reverse‑proxy rule that routes
   the API also routes the socket. It needs no Redis backplane while the API runs as a single fork.
   Realtime is treated as the **fast path, never the only path**: a `postgres_changes` stream has no
-  replay, so anything that happens while a socket is down is simply lost. Chat subscribes through
+  replay, so anything that happens while a socket is down is simply lost. Chat, the notification bell
+  and the wallet's transaction feed all subscribe through
   `webapp/lib/supabase/useRealtimeChannel.ts`, which re‑authenticates and re‑subscribes on channel
   error — forcing a token refresh when the server rejects the JWT, since realtime closes a channel
   the moment its token expires — and refetches from the REST API on every reconnect, on tab focus

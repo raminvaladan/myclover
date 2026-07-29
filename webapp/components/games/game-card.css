@@ -172,7 +172,13 @@ a.gc:hover .gc-art img { transform: scale(1.045); }
   line-height: 1;
   background: linear-gradient(140deg, rgba(46, 107, 80, .92), rgba(28, 63, 42, .92));
   box-shadow: inset 0 0 0 1px rgba(116, 186, 149, .34), 0 10px 22px -14px rgba(0, 0, 0, .9);
+  overflow: hidden;
 }
+
+/* An image icon (registry `games.icon` holding a path) sits where the emoji would. Not masked — this
+   one is full-colour artwork, so it is painted as-is. */
+.gc-icon img { width: 28px; height: 28px; object-fit: contain; }
+.gc-art-fb img { width: clamp(44px, 8vw, 62px); height: clamp(44px, 8vw, 62px); object-fit: contain; }
 
 .gc-name {
   margin: 0;

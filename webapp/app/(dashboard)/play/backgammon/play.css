@@ -1316,7 +1316,15 @@ body:has(.lb-app) .db-main { background: #0A1811; }
   box-shadow: 0 16px 34px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px var(--l-line-2);
 }
 
-.lb-mark svg { width: 30px; height: 30px; }
+/* Masked, not an <img>: `/icons/dice.png` is pure-black line art and this tile is dark green, so a
+   plain image would be invisible. The mask keeps the PNG's shape and fills it with the tile's gold. */
+.lb-mark-ico {
+  width: 32px;
+  height: 32px;
+  background: currentColor;
+  -webkit-mask: url('/icons/dice.png') center / contain no-repeat;
+  mask: url('/icons/dice.png') center / contain no-repeat;
+}
 
 .lb-title {
   margin: 0;
