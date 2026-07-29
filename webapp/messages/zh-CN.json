@@ -1780,6 +1780,43 @@
       "settlement": "结算",
       "noStake": "本局无赌注"
     },
+    "cube": {
+      "double": "加倍",
+      "doubleTo": "加倍到 {value}",
+      "crawford": "克劳福德",
+      "crawfordShort": "CRA",
+      "lastGameCube": "最后一局的倍数",
+      "offer": {
+        "title": "加倍到 {value} 分",
+        "from": "{name} 加倍",
+        "sent": "已提出加倍",
+        "points": "分",
+        "take": "接受 {value}",
+        "drop": "放弃 ({value})",
+        "yourClock": "你思考时你的时钟在走。接受后倍数归你所有；放弃则本局立即结束。",
+        "waiting": "正在等待 {name} 接受或放弃。"
+      },
+      "aria": {
+        "centred": "倍数在中间，为 {value}。双方都可以加倍。",
+        "yours": "{value} 的倍数归你所有。",
+        "theirs": "{value} 的倍数归对手所有。",
+        "pending": "加倍到 {value} 分正在等待回应。"
+      },
+      "veto": {
+        "disabled": "本场比赛不使用倍数。",
+        "singleGame": "单局比赛没有倍数。",
+        "matchOver": "比赛已结束。",
+        "gameOver": "本局已结束。",
+        "decisionPending": "桌上已有一个加倍。",
+        "crawfordGame": "克劳福德局不能加倍。",
+        "notOnRoll": "只能在自己回合加倍。",
+        "alreadyRolled": "加倍要在掷骰之前，而不是之后。",
+        "notYourCube": "倍数不属于你。",
+        "atCeiling": "倍数已经是 64。",
+        "noOffer": "没有需要回应的加倍。",
+        "unavailable": "你现在不能加倍。"
+      }
+    },
     "banner": {
       "superseded": "你在另一个标签页打开了这张牌桌。这一页已经闲置。",
       "reconnecting": "正在重新连接……你的计时仍在走。",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "赌注在双方都就座时才会被锁定——绝不会更早。",
       "freeMatch": "这是一局免费对局。不下注，也不需要钱包。",
       "theirTurn": "对手正在思考。",
+      "cubeAnswer": "有一个加倍在等你回应。",
+      "cubeSent": "正在等待对手回应加倍。",
       "roll": "掷骰以开始你的回合。",
       "fromBar": "必须先从中栏进场，其他棋子才能移动。",
       "bearOff": "点击自己的托盘，把这枚棋子收出。",

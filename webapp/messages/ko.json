@@ -1780,6 +1780,43 @@
       "settlement": "정산",
       "noStake": "베팅 없음"
     },
+    "cube": {
+      "double": "더블",
+      "doubleTo": "{value}(으)로 더블",
+      "crawford": "크로퍼드",
+      "crawfordShort": "CRA",
+      "lastGameCube": "마지막 게임의 큐브",
+      "offer": {
+        "title": "{value}점으로 더블",
+        "from": "{name} 님이 더블",
+        "sent": "더블 제안됨",
+        "points": "점",
+        "take": "받기 {value}",
+        "drop": "포기 ({value})",
+        "yourClock": "고민하는 동안 내 시계가 흐릅니다. 받으면 큐브가 내 것이 되고, 포기하면 게임이 지금 끝납니다.",
+        "waiting": "{name} 님의 응답을 기다리는 중입니다."
+      },
+      "aria": {
+        "centred": "큐브가 가운데 {value}에 있습니다. 양쪽 모두 더블할 수 있습니다.",
+        "yours": "{value}의 큐브는 내 것입니다.",
+        "theirs": "{value}의 큐브는 상대의 것입니다.",
+        "pending": "{value}점 더블이 응답을 기다립니다."
+      },
+      "veto": {
+        "disabled": "이 매치는 큐브 없이 진행됩니다.",
+        "singleGame": "한 게임 매치에는 큐브가 없습니다.",
+        "matchOver": "매치가 끝났습니다.",
+        "gameOver": "게임이 끝났습니다.",
+        "decisionPending": "이미 더블이 제시되어 있습니다.",
+        "crawfordGame": "크로퍼드 게임에서는 더블할 수 없습니다.",
+        "notOnRoll": "자기 차례에만 더블할 수 있습니다.",
+        "alreadyRolled": "더블은 굴리기 전에 합니다.",
+        "notYourCube": "큐브가 내 것이 아닙니다.",
+        "atCeiling": "큐브가 이미 64입니다.",
+        "noOffer": "응답할 더블이 없습니다.",
+        "unavailable": "지금은 더블할 수 없습니다."
+      }
+    },
     "banner": {
       "superseded": "이 테이블을 다른 탭에서 열었습니다. 이 탭은 이제 대기 상태입니다.",
       "reconnecting": "다시 연결하는 중… 시계는 계속 돌아갑니다.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "판돈은 두 사람이 모두 테이블에 앉았을 때 잡아둡니다 — 결코 그 전이 아닙니다.",
       "freeMatch": "무료 대국입니다. 판돈도 지갑도 없습니다.",
       "theirTurn": "상대가 생각하는 중입니다.",
+      "cubeAnswer": "더블에 대한 응답을 기다리고 있습니다.",
+      "cubeSent": "상대의 응답을 기다리는 중입니다.",
       "roll": "주사위를 굴려 차례를 시작하세요.",
       "fromBar": "다른 말을 움직이기 전에 바에서 먼저 들어와야 합니다.",
       "bearOff": "이 말을 빼내려면 자기 트레이를 누르세요.",

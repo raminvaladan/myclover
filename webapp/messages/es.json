@@ -1780,6 +1780,43 @@
       "settlement": "Liquidación",
       "noStake": "No se apostó nada"
     },
+    "cube": {
+      "double": "Doblar",
+      "doubleTo": "Doblar a {value}",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Cubo en la última partida",
+      "offer": {
+        "title": "Un doble a {value} puntos",
+        "from": "{name} dobla",
+        "sent": "Doble ofrecido",
+        "points": "puntos",
+        "take": "Aceptar {value}",
+        "drop": "Rechazar ({value})",
+        "yourClock": "Tu reloj corre mientras decides. Aceptar hace tuyo el cubo; rechazar termina la partida ahora.",
+        "waiting": "Esperando a que {name} acepte o rechace."
+      },
+      "aria": {
+        "centred": "El cubo está centrado en {value}. Cualquiera puede doblar.",
+        "yours": "El cubo en {value} es tuyo.",
+        "theirs": "El cubo en {value} es de tu rival.",
+        "pending": "Un doble a {value} puntos espera respuesta."
+      },
+      "veto": {
+        "disabled": "Este encuentro se juega sin cubo.",
+        "singleGame": "No hay cubo en un encuentro de una partida.",
+        "matchOver": "El encuentro ha terminado.",
+        "gameOver": "La partida ha terminado.",
+        "decisionPending": "Ya hay un doble sobre la mesa.",
+        "crawfordGame": "No se dobla en la partida de Crawford.",
+        "notOnRoll": "Solo puedes doblar en tu turno.",
+        "alreadyRolled": "Dobla antes de tirar, no después.",
+        "notYourCube": "El cubo no es tuyo.",
+        "atCeiling": "El cubo ya está en 64.",
+        "noOffer": "No hay ningún doble que responder.",
+        "unavailable": "No puedes doblar ahora."
+      }
+    },
     "banner": {
       "superseded": "Has abierto esta mesa en otra pestaña. Esta ya está inactiva.",
       "reconnecting": "Reconectando… tu reloj sigue corriendo.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "Tu apuesta se retiene cuando ambos jugadores están en la mesa — nunca antes.",
       "freeMatch": "Esta es una partida gratis. Sin apuesta, sin monedero.",
       "theirTurn": "Tu rival está pensando.",
+      "cubeAnswer": "Un doble espera tu respuesta.",
+      "cubeSent": "Esperando la respuesta de tu rival.",
       "roll": "Tira los dados para empezar tu turno.",
       "fromBar": "Debes entrar desde la barra antes de poder mover nada más.",
       "bearOff": "Toca tu bandeja para sacar esta ficha.",

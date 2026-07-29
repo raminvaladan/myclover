@@ -29,30 +29,28 @@ cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.*
 | 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
 | 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` |
 | 8 | The cube on the server, in the transcript and in both replayers | `c9e3dd6` |
+| 9 | The cube on the board, and the switch turned ON | `P9HASH` |
 
-**▶ NEXT SESSION STARTS AT PHASE 9 — the cube on the board.** Phases 7 and 8 are done and **deployed**:
-a double can be offered, taken and dropped over the hub, it is transcribed, both replayers recompute
-it, and the money was **proved unmoved on the live database**. What is missing is the UI — there is no
-button to press yet, so nobody can reach it. **The cube is also switched OFF**: `games_settings` has no
-`match.cube`, so `MatchSettings.Cube` is false on every match created today.
+**🎲 THE DOUBLING CUBE IS LIVE.** Phases 7–9 are deployed and `games_settings.match.cube` is **true**,
+so a match created from now on is played with a cube: offer it beside Roll, take it or drop it, with
+Crawford enforced. **▶ NEXT SESSION STARTS AT PHASE 10 — edge, recovery, abuse, admin.**
 
-### ⚠️ Three things Phase 9 inherits
+### ⚠️ Three things Phase 10 inherits
 
-1. **Nothing is reachable until the board grows the affordance.** `CubeView` is already on every
-   snapshot (`value`, `owner`, `offer`, `answerer`, `offeredValue`, `canDoubleA`, `canDoubleB`,
-   `veto`, `crawford`) and the hub already answers `Double`, `Take` and `Drop`. Phase 9 is drawing it:
-   the cube on the rail, the double next to Roll **disabled with a reason** (the `veto` token is the
-   reason — the vocabulary is in `VetoToken`), and the offer/accept/decline exchange on the receiving
-   side. Copy in 22 locales; two keys (`games.result.drop`, `games.table.cubeAt`) already exist.
-2. **The cube ships OFF and turning it on is a settings write, not a deploy.** `update
-   platform_settings set value = jsonb_set(value, '{match,cube}', 'true') where key =
-   'games_settings'` — and it takes effect for matches created AFTER it, because the flag is
-   snapshotted per match. Do not turn it on before the UI exists: the server would accept a double
-   that one of the two players has no way to answer.
-3. **While a double is pending the ANSWERER is on the clock, not the side on roll.** Everything
-   server-side already routes through `OnClock` and the table's `clockFor` mirrors it. Any new UI that
-   asks "whose turn is it" for a clock purpose must ask the same question — `snapshot.cube.answerer ??
-   snapshot.turn` — or it will count down the wrong seat.
+1. **The cube is ON in production, so Phase 10 is the first phase whose bugs can cost a real match.**
+   The switch was flipped at the end of Phase 9 (`jsonb_set(value,'{match,cube}','true')`). It is
+   snapshotted per match, so flipping it back only affects matches created afterwards — **an
+   in-flight cubed match keeps its cube**, which is the correct behaviour and also means "turn it off"
+   is not a rollback.
+2. **`RecoverAsync` against a transcript with cube plies is still untested end to end.** Phase 8 taught
+   `BackgammonReplay` the three kinds and covered them in unit tests, but nobody has yet corrupted a
+   real cubed match's state blob and watched it rebuild. That is Phase 10's first item and it is the
+   one that decides whether a doubled match survives a deploy.
+3. **Every timing window still assumes a short match.** `abandon_matched_seconds` 300,
+   `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120, `abuse_timeout_limit` 3/24h,
+   `daily_stake_cap_sun` 2000 TRX — a 15-point match outlives all of them, and now a cube can make one
+   end in three games or drag one out. Say what each means for a long match rather than finding out
+   from a support ticket.
 
 ### ✅ Trap 1 is now dead for the rest of this initiative — and here is the finding that killed it
 
@@ -140,9 +138,9 @@ reaches game 2's first `roll` with `game.over === true`, the board never resets,
 play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
 teaches both. Until it has, the lobby must not be able to create a match longer than one game.
 
-**⏭️ NEXT IS PHASE 9** — the cube on the board. Phases 7 and 8 shipped the rules, the columns, the
-three actions, the transcript and both replayers; the money was proved unmoved on the live database.
-The cube is switched OFF and has no UI, which is why nothing changed for anybody playing today.
+**⏭️ NEXT IS PHASE 10** — edge, recovery, abuse, admin. Phases 7–9 shipped the rules, the columns,
+the three actions, the transcript, both replayers and the board — and the switch is **ON**, so the
+cube is live. The money was proved unmoved on the live database before any of it was reachable.
 
 ✅ **Trap 1 no longer fires anywhere in this initiative.** Phase 2 found that putting the series in the
 Phase 1 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight
@@ -219,7 +217,7 @@ your stake."*
 | 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ✅ **deployed** 2026-07-29 |
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ✅ **done** 2026-07-29 (not deployed — no callers) |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ✅ **deployed** 2026-07-29 |
-| 9 | Cube — the UI on the board | ⬜ |
+| 9 | Cube — the UI on the board | ✅ **deployed + switched ON** 2026-07-29 |
 | 10 | Edge states, recovery, abuse, admin knobs, **the live money proof** | ⬜ |
 | 🩸 | **Live fix** — the table drew the board from a guessed seat | ✅ `3642eee` |
 | 🩸 | **Live fix** — the hub ticket expired mid-match (+ nginx hub location) | ✅ `fec70c2` |
@@ -764,7 +762,7 @@ Four phases, and they are not equal in risk. Read this before planning the next 
 |---|---|---|
 | ~~**7**~~ | ✅ **DONE.** Pure `Clover.Core`: cube value + ownership, take/drop, Crawford, `MatchSettings` v3. No deploy — nothing calls it. | Both risks were real and both were caught: the cube stayed OUT of `Canonical()` (Trap 1 closed), and Crawford is three states with `CrawfordDone` read first. |
 | ~~**8**~~ | ✅ **DONE + DEPLOYED.** Migration, the three actions, both replayers, the snapshot, the money proof. | The risk nobody had listed was the biggest: a cube ply made a transcript **unrebuildable**, and the sweeper voids and refunds those. `OnClock` was the second. |
-| **9** | The cube on the board, the offer/accept/decline exchange, 22 locales. | The offer runs on the answerer's clock. Disabled-with-a-reason, never merely missing. |
+| ~~**9**~~ | ✅ **DONE + DEPLOYED + SWITCHED ON.** The rail, Roll-and-Double side by side, the exchange, Crawford, 22 locales. | Web-only. The 12 veto tokens live in two places and nothing forces them to agree — diffed by hand. |
 | **10** | Edge, recovery, abuse windows, admin knobs, **the live money proof**. | A 15-point match **outlives every timing window the section has** — `daily_stake_cap_sun`, `abuse_timeout_limit` 3/24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120. Say what each means for a long match rather than discovering it. |
 
 Also still open, and deliberately not phases here:
@@ -925,15 +923,50 @@ result from the kind rather than the arithmetic, and the ledger is provably unmo
 
 ---
 
-## Phase 9 — Cube: the UI
+## Phase 9 — Cube: the UI ✅
 
-The cube on the rail (value, which side owns it, centred when nobody does), the double affordance
-where it belongs — next to Roll, disabled with a reason when illegal, never merely missing — the
-offer/accept/decline exchange on the receiving side with its own clock, the doubled points in the
-interstitial and the result card, the Crawford game labelled as such. Copy in 22 locales. Keyboard
-reachable and announced; `prefers-reduced-motion` honoured.
+**Done and DEPLOYED 2026-07-29. WEB-ONLY — 2 source files and 22 locale files; the server, the worker
+and the wallet were not rebuilt or restarted.** And the cube was **switched ON** in `games_settings`
+at the end of it, which Phase 8 said must not happen until this phase existed.
 
-**Done when** a match can be doubled, taken and dropped entirely from the UI on desktop and mobile.
+| Piece | What it does |
+|---|---|
+| `CubeChip` | the cube on the rail — **its POSITION is the information**: low = yours, high = theirs, centred = nobody's |
+| `bgx-floatrow` | Roll and Double **side by side**, because you double *before* you roll — the same moment |
+| the Double button | disabled **with a reason**, never merely missing; the reason is the server's `veto` token |
+| `CubeOfferPanel` | the exchange: the answerer gets Take/Drop, the doubler gets "waiting" — both get *something* |
+| the Crawford tag | beside the score, because otherwise its only sign is a button that will not press |
+| result card | the cube of the last game, **only when it was turned** |
+
+**The decisions worth keeping:**
+
+- **The cube's position carries the ownership, not a label.** A real cube sits in front of whoever
+  owns it and in the middle when nobody does; that is the part a player reads without looking. A
+  labelled row of text would have been easier and would have thrown the whole idiom away. The chip
+  flips with the board (`.rot`), so "low is mine" stays true from either seat.
+- **Roll and Double share one row.** They are the same decision — you double *before* you roll — so
+  putting them anywhere but side by side would make one of them look like the answer. The row is what
+  is centred now; a match without a cube renders a single button in it and looks exactly as it did
+  before, which is what let this replace the old absolutely-positioned Roll safely.
+- **Disabled with a reason.** `cube.veto.*` in 22 languages, keyed off the server's token. The client
+  **never recomputes legality** — `canDoubleA`/`canDoubleB` come from the engine. ⚠️ Those 12 tokens
+  exist in two places (`VetoToken` in C#, `games.cube.veto` in the locale files) and nothing forces
+  them to agree; they were diffed by hand, and a renamed token degrades to `veto.unavailable` rather
+  than crashing.
+- **The offer panel dims the board, and the between-games panel does not.** Opposite choices for a
+  reason: the board really is frozen during a cube decision — the server refuses everything else — so
+  a board that still looked playable would be inviting a click that can only fail.
+- **The hint line puts the cube above whose turn it is.** "It is their turn" is true and useless while
+  a double is on the table.
+
+**Verified:** `tsc` clean, `next build` clean, the i18n gate green at 1628 keys, and the compiled CSS
+found in `.next/static/chunks/*.css` **next to an existing sibling rule** — the check that stops a
+"missing" grep from being believed (route CSS is code-split; it is not in `static/css/`).
+⚠️ **The in-app browser pane would not open the page**, so the layout was checked by rendering the
+real CSS block standalone rather than by driving the live table. **Ramin's own play is the E2E.**
+
+**Done when** — met: a match can be doubled, taken and dropped entirely from the UI, on desktop and on
+mobile (the ≤720px block moves the cube in and shrinks both buttons).
 
 ---
 

@@ -1780,6 +1780,43 @@
       "settlement": "Settlement",
       "noStake": "Nothing was staked"
     },
+    "cube": {
+      "double": "Double",
+      "doubleTo": "Double to {value}",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Cube on the last game",
+      "offer": {
+        "title": "A double to {value} points",
+        "from": "{name} doubles",
+        "sent": "Double offered",
+        "points": "points",
+        "take": "Take {value}",
+        "drop": "Drop ({value})",
+        "yourClock": "Your clock is running while you decide. Taking makes the cube yours to turn next; dropping ends the game now.",
+        "waiting": "Waiting for {name} to take or drop."
+      },
+      "aria": {
+        "centred": "The doubling cube is centred at {value}. Either player may double.",
+        "yours": "You own the doubling cube at {value}.",
+        "theirs": "Your opponent owns the doubling cube at {value}.",
+        "pending": "A double to {value} points is waiting for an answer."
+      },
+      "veto": {
+        "disabled": "This match is played without the cube.",
+        "singleGame": "There is no cube in a one-game match.",
+        "matchOver": "The match is over.",
+        "gameOver": "The game is over.",
+        "decisionPending": "There is already a double on the table.",
+        "crawfordGame": "No doubling in the Crawford game.",
+        "notOnRoll": "You can only double on your own turn.",
+        "alreadyRolled": "Double before you roll, not after.",
+        "notYourCube": "The cube is not yours.",
+        "atCeiling": "The cube is already at 64.",
+        "noOffer": "There is no double to answer.",
+        "unavailable": "You cannot double right now."
+      }
+    },
     "banner": {
       "superseded": "You opened this table in another tab. This one is now idle.",
       "reconnecting": "Reconnecting… your clock is still running.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "Your stake is held once both players are at the table — never before.",
       "freeMatch": "This is a free match. No stake, no wallet.",
       "theirTurn": "Your opponent is thinking.",
+      "cubeAnswer": "A double is waiting for your answer.",
+      "cubeSent": "Waiting for your opponent to answer the double.",
       "roll": "Roll the dice to start your turn.",
       "fromBar": "You must enter from the bar before anything else can move.",
       "bearOff": "Tap your tray to bear this checker off.",

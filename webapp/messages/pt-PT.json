@@ -1780,6 +1780,43 @@
       "settlement": "Liquidação",
       "noStake": "Nada foi apostado"
     },
+    "cube": {
+      "double": "Dobrar",
+      "doubleTo": "Dobrar para {value}",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Cubo na última partida",
+      "offer": {
+        "title": "Um dobro de {value} pontos",
+        "from": "{name} dobrou",
+        "sent": "Dobro oferecido",
+        "points": "pontos",
+        "take": "Aceitar {value}",
+        "drop": "Recusar ({value})",
+        "yourClock": "O seu relógio corre enquanto decide. Aceitar torna o cubo seu; recusar termina a partida agora.",
+        "waiting": "A aguardar que {name} aceite ou recuse."
+      },
+      "aria": {
+        "centred": "O cubo está ao centro em {value}. Qualquer um pode dobrar.",
+        "yours": "O cubo em {value} é seu.",
+        "theirs": "O cubo em {value} é do adversário.",
+        "pending": "Um dobro de {value} pontos aguarda resposta."
+      },
+      "veto": {
+        "disabled": "Este encontro é jogado sem cubo.",
+        "singleGame": "Não há cubo num encontro de uma partida.",
+        "matchOver": "O encontro terminou.",
+        "gameOver": "A partida terminou.",
+        "decisionPending": "Já existe um dobro na mesa.",
+        "crawfordGame": "Sem dobros na partida de Crawford.",
+        "notOnRoll": "Só pode dobrar na sua vez.",
+        "alreadyRolled": "Dobre antes de lançar, não depois.",
+        "notYourCube": "O cubo não é seu.",
+        "atCeiling": "O cubo já está em 64.",
+        "noOffer": "Não há dobro a responder.",
+        "unavailable": "Não pode dobrar agora."
+      }
+    },
     "banner": {
       "superseded": "Abriu esta mesa noutro separador. Este está agora inativo.",
       "reconnecting": "A reconectar… o seu relógio continua a contar.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "A sua aposta é retida quando ambos os jogadores estão à mesa — nunca antes.",
       "freeMatch": "Esta é uma partida gratuita. Sem aposta, sem carteira.",
       "theirTurn": "O seu adversário está a pensar.",
+      "cubeAnswer": "Um dobro aguarda a sua resposta.",
+      "cubeSent": "A aguardar a resposta do adversário.",
       "roll": "Lance os dados para começar a sua vez.",
       "fromBar": "Tem de entrar pela barra antes de poder mover qualquer outra coisa.",
       "bearOff": "Toque no seu tabuleiro lateral para retirar esta pedra.",

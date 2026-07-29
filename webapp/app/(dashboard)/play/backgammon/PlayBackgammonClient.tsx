@@ -67,6 +67,7 @@ import {
   type LobbyChallenge,
   type MatchMove,
   type FinishedGame,
+  type MatchCube,
   type MatchSnapshot,
   type PlayerStats,
 } from '@/lib/games/game-connection'
@@ -651,6 +652,27 @@ export default function PlayBackgammonClient() {
   const ended = snapshot.over || snapshot.status === 'finished'
   const live = snapshot.status === 'in_progress' && !snapshot.over
 
+  /**
+   * The double affordance: whether this seat may turn the cube, and — when not — the reason to SAY.
+   *
+   * Null means draw nothing at all, and it means exactly one thing: this match has no cube. Every
+   * other unavailability is a rule the player is entitled to be told about, so it renders disabled
+   * with `reason` on it rather than disappearing.
+   *
+   * ⚠️ Legality is the SERVER's. `canDoubleA`/`canDoubleB` and `veto` are computed by the engine and
+   * projected onto the snapshot; nothing here recomputes them, because a browser that decided when a
+   * double was allowed is a browser that can be edited into deciding differently.
+   */
+  const cubeAction = useMemo(() => {
+    const cube = snapshot.cube
+    if (!cube || !live) return null
+    const allowed = viewer === 'a' ? cube.canDoubleA : cube.canDoubleB
+    if (allowed) return { allowed: true, reason: t('cube.doubleTo', { value: cube.value * 2 }) }
+    // `veto` is the reason for whoever is ON ROLL, which is this seat whenever the button is drawn.
+    const key = cube.veto ? `cube.veto.${cube.veto}` : 'cube.veto.unavailable'
+    return { allowed: false, reason: t.has(key) ? t(key) : t('cube.veto.unavailable') }
+  }, [snapshot.cube, live, viewer, t])
+
   const switches: MenuSwitch[] = [
     {
       key: 'autoRoll',
@@ -720,6 +742,9 @@ export default function PlayBackgammonClient() {
                     game: snapshot.gameIndex + 1,
                     target: snapshot.matchTo,
                   })}
+                  {/* The Crawford game, named where the score is — it is a fact about the SERIES, and
+                      the only visible sign of it otherwise is a double button that will not press. */}
+                  {snapshot.cube?.crawford && <b className="bgx-crawford">{t('cube.crawford')}</b>}
                 </span>
               </>
             )
@@ -791,13 +816,57 @@ export default function PlayBackgammonClient() {
             rotated={rotated}
           />
 
+          {/* The cube, on the rail. Only when this match is played with one — a match without a cube
+              draws exactly the board it drew before Phase 9 existed. */}
+          {snapshot.cube && live && (
+            <CubeChip cube={snapshot.cube} viewer={viewer} rotated={rotated} />
+          )}
+
           {/* The two controls that belong ON the board rather than beside it: both answer "what do I do
-              now", and an answer you have to look away to find is a worse answer. */}
+              now", and an answer you have to look away to find is a worse answer.
+
+              Roll and Double share a row because they are the same moment — you double BEFORE you
+              roll, so the choice between them is the choice, and putting them anywhere but side by
+              side would make one of them look like the answer. */}
           {snapshot.canRoll && myTurn && (
-            <button className="bgx-float bgx-roll" onClick={roll}>
-              <IconDice />
-              {t('table.roll')}
-            </button>
+            <div className="bgx-floatrow">
+              {cubeAction && (
+                <button
+                  type="button"
+                  className={`bgx-fbtn bgx-double ${cubeAction.allowed ? '' : 'off'}`}
+                  onClick={() => connection.current?.double()}
+                  disabled={!cubeAction.allowed}
+                  // 🩸 Disabled WITH A REASON, never merely missing. A control that vanishes teaches a
+                  // player nothing; one that says "no doubling in the Crawford game" teaches them the
+                  // rule they just ran into. The reason is the server's veto token, so the client
+                  // never re-derives legality it could get wrong.
+                  title={cubeAction.reason}
+                  aria-label={cubeAction.allowed
+                    ? t('cube.doubleTo', { value: snapshot.cube!.value * 2 })
+                    : `${t('cube.double')} — ${cubeAction.reason}`}
+                >
+                  <IconCube />
+                  {t('cube.double')}
+                </button>
+              )}
+              <button className="bgx-fbtn bgx-roll" onClick={roll}>
+                <IconDice />
+                {t('table.roll')}
+              </button>
+            </div>
+          )}
+
+          {/* The exchange. It sits over the board because the board is frozen anyway — the server
+              refuses every other action until this is answered. */}
+          {snapshot.cube?.offer && live && (
+            <CubeOfferPanel
+              cube={snapshot.cube}
+              viewer={viewer}
+              themName={them?.displayName || them?.username || t('table.waitingOpponent')}
+              onTake={() => connection.current?.take()}
+              onDrop={() => connection.current?.drop()}
+              busy={busy}
+            />
           )}
           {/* ── the waiting screen ──
               One centred column rather than two cards each claiming the middle of the board: the
@@ -823,7 +892,7 @@ export default function PlayBackgammonClient() {
       </main>
 
       <footer className="bgx-dock">
-        <p className="bgx-hint">{t(hintKeyFor(snapshot, myTurn, picked, canBearOff))}</p>
+        <p className="bgx-hint">{t(hintKeyFor(snapshot, myTurn, picked, canBearOff, viewer))}</p>
 
         <div className="bgx-dock-right">
           <button
@@ -882,6 +951,97 @@ export default function PlayBackgammonClient() {
           onClose={() => setResultSeen(snapshot.matchId)}
         />
       )}
+    </div>
+  )
+}
+
+/* ═══════════════════════════ the doubling cube (Phase 9) ═══════════════════════════ */
+
+/**
+ * The cube itself, on the rail beside the board.
+ *
+ * <b>Its POSITION is the information.</b> A real cube sits on the bar in front of whoever owns it and
+ * in the middle when nobody does, and that is the only part of it a player reads at a glance — the
+ * number says what the game is worth, the height says who may turn it next. Rendering it as a labelled
+ * row of text would have been easier and would have thrown that away.
+ *
+ * It is not a button. Doubling happens on the affordance next to Roll, where the player's hand already
+ * is; a cube you have to aim at is a cube you misclick while your clock runs.
+ */
+function CubeChip({ cube, viewer, rotated }: { cube: MatchCube; viewer: Side; rotated: boolean }) {
+  const t = useTranslations('games')
+  // Mine sits low, theirs sits high, centred sits centred — from THIS viewer's seat, like the board.
+  const place = cube.owner === null ? 'centre' : cube.owner === viewer ? 'mine' : 'theirs'
+  const pending = cube.offer !== null
+
+  return (
+    <div
+      className={`bgx-cube ${place} ${pending ? 'pending' : ''} ${rotated ? 'rot' : ''}`}
+      role="status"
+      aria-live="polite"
+      aria-label={t(
+        pending ? 'cube.aria.pending' : place === 'centre' ? 'cube.aria.centred' : place === 'mine' ? 'cube.aria.yours' : 'cube.aria.theirs',
+        { value: pending ? cube.offeredValue : cube.value },
+      )}
+    >
+      <span className="bgx-cube-v" aria-hidden="true">{cube.value}</span>
+      {cube.crawford && <span className="bgx-cube-tag" aria-hidden="true">{t('cube.crawfordShort')}</span>}
+    </div>
+  )
+}
+
+/**
+ * The decision. One player has doubled; until it is answered nothing else on the board may happen —
+ * the server refuses a roll while an offer stands, so this panel is not a suggestion.
+ *
+ * <b>Both seats get a panel, and only one of them gets buttons.</b> The player being doubled sees what
+ * they are being asked for and the two answers; the doubler sees that they are waiting. Showing the
+ * doubler nothing would leave them staring at a frozen board wondering whether their click registered.
+ *
+ * ⚠️ The clock that is running belongs to the ANSWERER — the server counts it that way — so the panel
+ * says so rather than letting a player assume thinking time is free.
+ */
+function CubeOfferPanel({
+  cube, viewer, themName, onTake, onDrop, busy,
+}: {
+  cube: MatchCube
+  viewer: Side
+  themName: string
+  onTake: () => void
+  onDrop: () => void
+  busy: boolean
+}) {
+  const t = useTranslations('games')
+  const mine = cube.answerer === viewer
+
+  return (
+    <div className="bgx-cubeoffer" role={mine ? 'dialog' : 'status'} aria-live="assertive"
+      aria-label={t('cube.offer.title', { value: cube.offeredValue })}>
+      <div className="bgx-cubeoffer-card">
+        <p className="bgx-cubeoffer-n">{mine ? t('cube.offer.from', { name: themName }) : t('cube.offer.sent')}</p>
+        <p className="bgx-cubeoffer-v">
+          <b>{cube.offeredValue}</b>
+          <em>{t('cube.offer.points')}</em>
+        </p>
+
+        {mine
+          ? (
+            <>
+              <div className="bgx-cubeoffer-acts">
+                {/* Take first: it is the answer that keeps the game going, and a destructive-looking
+                    pair of buttons should not lead with the one that ends it. */}
+                <button className="bgx-cubebtn take" onClick={onTake} disabled={busy} autoFocus>
+                  {t('cube.offer.take', { value: cube.offeredValue })}
+                </button>
+                <button className="bgx-cubebtn drop" onClick={onDrop} disabled={busy}>
+                  {t('cube.offer.drop', { value: cube.value })}
+                </button>
+              </div>
+              <p className="bgx-cubeoffer-note">{t('cube.offer.yourClock')}</p>
+            </>
+          )
+          : <p className="bgx-cubeoffer-note">{t('cube.offer.waiting', { name: themName })}</p>}
+      </div>
     </div>
   )
 }
@@ -1021,6 +1181,12 @@ function summarise(
       strong: true,
     })
     rows.push({ label: t('result.gamesPlayed'), value: String(snapshot.gameIndex) })
+    // The cube the LAST game was played at, and only when it was turned. A match that ended 8–2 should
+    // be able to say where the 8 came from; a match nobody doubled says nothing, because "cube: 1" on
+    // every result card is a row that means "ignore me".
+    if (snapshot.cube && snapshot.cube.value > 1) {
+      rows.push({ label: t('cube.lastGameCube'), value: `×${snapshot.cube.value}` })
+    }
   }
 
   if (s) {
@@ -1386,6 +1552,14 @@ const IconDice = () => (
     <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
     <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none" />
     <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+/** The cube: a die drawn as a CUBE rather than a face, because what it shows is a multiplier. */
+const IconCube = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+    <path d="M12 2.6l8.4 4.7v9.4L12 21.4 3.6 16.7V7.3L12 2.6z" />
+    <path d="M3.6 7.3L12 12l8.4-4.7M12 12v9.4" />
   </svg>
 )
 
@@ -2254,11 +2428,18 @@ function resultKeyFor(kind: string | null): string {
   }
 }
 
-function hintKeyFor(snapshot: MatchSnapshot, myTurn: boolean, picked: number | null, canBearOff: boolean): string {
+function hintKeyFor(
+  snapshot: MatchSnapshot, myTurn: boolean, picked: number | null, canBearOff: boolean, viewer: Side,
+): string {
   if (snapshot.over) return 'hint.over'
   if (snapshot.status === 'cancelled') return 'hint.cancelled'
   if (snapshot.status !== 'in_progress') {
     return snapshot.stake ? 'hint.stakeHeldLater' : 'hint.freeMatch'
+  }
+  // A double outranks every other hint, including whose turn it is — the board is frozen until it is
+  // answered, so "it is their turn" would be true and useless.
+  if (snapshot.cube?.offer) {
+    return snapshot.cube.answerer === viewer ? 'hint.cubeAnswer' : 'hint.cubeSent'
   }
   if (!myTurn) return 'hint.theirTurn'
   if (snapshot.canRoll) return 'hint.roll'

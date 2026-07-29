@@ -505,18 +505,19 @@ game's money is never mixed with the first's. What exists today:
   stake: the pot stays flat and settles once, so the escrow and settlement path is exactly what it was
   before any of this.
 
-  **The doubling cube is built, and not yet at the table.** The engine knows what the cube is worth,
-  who owns it, what a taken and a dropped double score, and the **Crawford game** — the one game after
-  either player reaches match point, played without it. The server accepts the three actions, records
-  them in the transcript, and both replayers — the one that rebuilds a crashed match and the public
-  one a stranger runs — **recompute the multiplier from the doubles rather than believing what the
-  record claims about itself**.
+- **the doubling cube.** A match is played with a cube on the rail: offer a double before you roll,
+  and your opponent either **takes** it — the game is now worth twice as much and the cube becomes
+  theirs to turn next — or **drops** it, ending the game at what it was worth before. The **Crawford
+  game**, the one game after either player reaches match point, is played without it. Where the cube
+  sits *is* the information: low is yours, high is theirs, centred is nobody's. When you may not
+  double the button says why rather than disappearing, in all 22 languages.
 
-  A doubled game is worth more POINTS and never more money, and that is checked rather than asserted:
-  a probe on the live database plays a 16-point game at a cube of 8 and a plain 1-point game through
-  the same escrow, and shows they book identical ledger rows. What is missing is the board — there is
-  no cube to press yet, and the cube is a **platform setting that ships off**, so every match played
-  today is the cubeless match it was last week.
+  **The cube multiplies POINTS, never money.** The stake buys a seat in the match, the pot stays flat
+  and settles once — so a game worth 16 points moves exactly the coin a game worth 1 moves. That is
+  checked rather than claimed: a probe on the live database plays both through the same escrow and
+  shows they book identical ledger rows. Both replayers — the one that rebuilds a crashed match and
+  the public one a stranger runs — **recompute the multiplier from the doubles rather than believing
+  what the record says about itself**, so a doubled score is verifiable, not asserted.
 
 Progress and the phase plans live in
 [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md) (the section),

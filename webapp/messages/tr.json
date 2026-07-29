@@ -1780,6 +1780,43 @@
       "settlement": "Ödeme",
       "noStake": "Bahis yoktu"
     },
+    "cube": {
+      "double": "Katla",
+      "doubleTo": "{value} katla",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Son oyundaki küp",
+      "offer": {
+        "title": "{value} puana katlama",
+        "from": "{name} katladı",
+        "sent": "Katlama önerildi",
+        "points": "puan",
+        "take": "Kabul et {value}",
+        "drop": "Reddet ({value})",
+        "yourClock": "Karar verirken saatiniz işliyor. Kabul etmek küpü sizin yapar; reddetmek oyunu şimdi bitirir.",
+        "waiting": "{name} oyuncusunun cevabı bekleniyor."
+      },
+      "aria": {
+        "centred": "Küp ortada, {value} üzerinde. İki oyuncu da katlayabilir.",
+        "yours": "{value} üzerindeki küp sizin.",
+        "theirs": "{value} üzerindeki küp rakibin.",
+        "pending": "{value} puanlık katlama cevap bekliyor."
+      },
+      "veto": {
+        "disabled": "Bu maç küpsüz oynanıyor.",
+        "singleGame": "Tek oyunluk maçta küp yoktur.",
+        "matchOver": "Maç bitti.",
+        "gameOver": "Oyun bitti.",
+        "decisionPending": "Masada zaten bir katlama var.",
+        "crawfordGame": "Crawford oyununda katlama yok.",
+        "notOnRoll": "Yalnızca kendi sıranızda katlayabilirsiniz.",
+        "alreadyRolled": "Zar atmadan önce katlayın, sonra değil.",
+        "notYourCube": "Küp sizin değil.",
+        "atCeiling": "Küp zaten 64’te.",
+        "noOffer": "Cevaplanacak katlama yok.",
+        "unavailable": "Şu anda katlayamazsınız."
+      }
+    },
     "banner": {
       "superseded": "Bu masayı başka bir sekmede açtın. Bu sekme artık boşta.",
       "reconnecting": "Yeniden bağlanılıyor… saatin hâlâ işliyor.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "Bahsin, iki oyuncu da masaya oturunca tutulur — asla öncesinde değil.",
       "freeMatch": "Bu ücretsiz bir maç. Bahis yok, cüzdan yok.",
       "theirTurn": "Rakibin düşünüyor.",
+      "cubeAnswer": "Bir katlama cevabınızı bekliyor.",
+      "cubeSent": "Rakibin cevabı bekleniyor.",
       "roll": "Sıranı başlatmak için zar at.",
       "fromBar": "Başka bir şey oynatabilmen için önce bardan girmen gerekir.",
       "bearOff": "Bu pulu toplamak için tepsine dokun.",

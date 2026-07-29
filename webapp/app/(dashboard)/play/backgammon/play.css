@@ -302,6 +302,249 @@ body.bgx-playing .db-main {
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
+/* ── Roll and Double, side by side (match play Phase 9) ────────────────────────────────────────
+   The ROW is what is centred now, and the buttons inside it are ordinary flex children. A match
+   without a cube renders a single button in this row and looks exactly as it always did — which is
+   the property that let this replace the old absolutely-positioned Roll without touching that match. */
+.bgx-floatrow {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  max-width: 92%;
+}
+
+.bgx-fbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 56px;
+  padding: 0 26px;
+  border-radius: 999px;
+  border: none;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  animation: bgx-pop-plain 220ms cubic-bezier(0.2, 1.3, 0.4, 1);
+  transition: transform 0.14s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.bgx-fbtn svg { width: 22px; height: 22px; flex: none; }
+.bgx-fbtn:hover:not(:disabled) { transform: scale(1.035); }
+.bgx-fbtn:active:not(:disabled) { transform: scale(0.98); }
+
+.bgx-double {
+  background: rgba(6, 17, 13, 0.94);
+  color: var(--t-ink, #F6F4ED);
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(212, 175, 90, 0.55);
+}
+
+/* Disabled, not absent. Legible enough to read the reason off, quiet enough not to compete with Roll —
+   and it keeps its tooltip and its aria-label, which are where the reason actually lives. */
+.bgx-double.off {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.8), inset 0 0 0 1px var(--t-line-2);
+}
+
+@keyframes bgx-pop-plain {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ── the cube, on the rail ────────────────────────────────────────────────────────────────────
+   Its POSITION is the information: low is yours, high is theirs, centred is nobody's. That is where
+   a real cube sits, and it is the part a player reads without looking. */
+.bgx-cube {
+  position: absolute;
+  z-index: 5;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 44px;
+  min-height: 44px;
+  padding: 5px 0;
+  border-radius: 12px;
+  background: linear-gradient(150deg, #F3EEE0, #D8CFB6);
+  color: #17140E;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(23, 20, 14, 0.25);
+  transition: top 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  pointer-events: none;
+}
+
+.bgx-cube.mine { top: calc(100% - 60px); }
+.bgx-cube.centre { top: calc(50% - 22px); }
+.bgx-cube.theirs { top: 16px; }
+
+/* The board flips for the second seat; the cube's own ends flip with it, so "low is mine" stays true. */
+.bgx-cube.rot.mine { top: 16px; }
+.bgx-cube.rot.theirs { top: calc(100% - 60px); }
+
+.bgx-cube-v {
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bgx-cube-tag {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+/* A pending offer pulses, because it is the only thing on the board anyone may act on. */
+.bgx-cube.pending {
+  animation: bgx-cube-pulse 1.15s ease-in-out infinite;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(23, 20, 14, 0.25), 0 0 0 5px rgba(212, 175, 90, 0.26);
+}
+
+@keyframes bgx-cube-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+/* ── the offer / take / drop exchange ───────────────────────────────────────────────────────── */
+.bgx-cubeoffer {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  /* Unlike the between-games panel this one DOES dim: the board is genuinely frozen — the server
+     refuses every other action until the double is answered — so a board that still looked playable
+     would be inviting a click that can only fail. */
+  background: rgba(4, 12, 9, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.bgx-cubeoffer-card {
+  min-width: 250px;
+  max-width: min(92%, 360px);
+  padding: 20px 22px;
+  border-radius: 20px;
+  border: 1px solid rgba(212, 175, 90, 0.45);
+  background: linear-gradient(150deg, rgba(18, 40, 28, 0.98), rgba(11, 26, 18, 0.98));
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  animation: bgx-gameend-in 220ms ease-out;
+}
+
+.bgx-cubeoffer-n {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--t-hint, rgba(246, 244, 237, 0.6));
+}
+
+.bgx-cubeoffer-v {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.bgx-cubeoffer-v b {
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--t-gold, #D4AF5A);
+  font-variant-numeric: tabular-nums;
+}
+
+.bgx-cubeoffer-v em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--t-ink, #F6F4ED);
+}
+
+.bgx-cubeoffer-acts {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.bgx-cubebtn {
+  flex: 1 1 auto;
+  min-width: 108px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 13px;
+  border: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.16s ease;
+}
+
+.bgx-cubebtn.take { background: linear-gradient(135deg, #E8C578, #C79226); color: #1A1814; }
+.bgx-cubebtn.drop { background: rgba(246, 244, 237, 0.09); color: var(--t-ink, #F6F4ED); box-shadow: inset 0 0 0 1px var(--t-line-2); }
+.bgx-cubebtn:hover:not(:disabled) { transform: translateY(-1px); }
+.bgx-cubebtn:disabled { opacity: 0.55; cursor: progress; }
+
+.bgx-cubeoffer-note {
+  margin: 11px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--t-hint, rgba(246, 244, 237, 0.6));
+}
+
+/* The Crawford tag, beside the score in the header. */
+.bgx-crawford {
+  margin-inline-start: 7px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--t-gold, #D4AF5A);
+  background: rgba(212, 175, 90, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 90, 0.3);
+}
+
+@media (max-width: 720px) {
+  .bgx-cube { width: 38px; min-height: 38px; left: 3px; }
+  .bgx-cube-v { font-size: 16px; }
+  .bgx-cube.mine { top: calc(100% - 50px); }
+  .bgx-cube.centre { top: calc(50% - 19px); }
+  .bgx-cube.rot.theirs { top: calc(100% - 50px); }
+  .bgx-fbtn { min-height: 50px; padding: 0 20px; font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgx-cube,
+  .bgx-cube.pending,
+  .bgx-fbtn,
+  .bgx-cubeoffer-card { animation: none; transition: none; }
+  .bgx-fbtn:hover:not(:disabled) { transform: none; }
+  .bgx-cubebtn:hover:not(:disabled) { transform: none; }
+}
+
 /* ── the waiting screen ───────────────────────────────────────────────────────
    Over the board, because while a challenge is open the board is decoration and everything here is
    the only thing on screen anyone can act on.

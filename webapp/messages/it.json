@@ -1780,6 +1780,43 @@
       "settlement": "Liquidazione",
       "noStake": "Nessuna puntata"
     },
+    "cube": {
+      "double": "Raddoppia",
+      "doubleTo": "Raddoppia a {value}",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Cubo nell’ultima partita",
+      "offer": {
+        "title": "Un raddoppio a {value} punti",
+        "from": "{name} raddoppia",
+        "sent": "Raddoppio offerto",
+        "points": "punti",
+        "take": "Accetta {value}",
+        "drop": "Rifiuta ({value})",
+        "yourClock": "Il tuo orologio scorre mentre decidi. Accettare ti dà il cubo; rifiutare chiude subito la partita.",
+        "waiting": "In attesa che {name} accetti o rifiuti."
+      },
+      "aria": {
+        "centred": "Il cubo è al centro su {value}. Entrambi possono raddoppiare.",
+        "yours": "Il cubo su {value} è tuo.",
+        "theirs": "Il cubo su {value} è dell’avversario.",
+        "pending": "Un raddoppio a {value} punti attende risposta."
+      },
+      "veto": {
+        "disabled": "Questo match si gioca senza cubo.",
+        "singleGame": "In un match di una sola partita non c’è cubo.",
+        "matchOver": "Il match è finito.",
+        "gameOver": "La partita è finita.",
+        "decisionPending": "C’è già un raddoppio sul tavolo.",
+        "crawfordGame": "Niente raddoppi nella partita di Crawford.",
+        "notOnRoll": "Puoi raddoppiare solo nel tuo turno.",
+        "alreadyRolled": "Raddoppia prima di lanciare, non dopo.",
+        "notYourCube": "Il cubo non è tuo.",
+        "atCeiling": "Il cubo è già a 64.",
+        "noOffer": "Non c’è alcun raddoppio a cui rispondere.",
+        "unavailable": "Non puoi raddoppiare ora."
+      }
+    },
     "banner": {
       "superseded": "Hai aperto questo tavolo in un'altra scheda. Questa ora è inattiva.",
       "reconnecting": "Riconnessione… il tuo orologio continua a scorrere.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "La tua posta viene bloccata quando entrambi i giocatori sono al tavolo — mai prima.",
       "freeMatch": "Questa è una partita gratuita. Senza posta, senza portafoglio.",
       "theirTurn": "Il tuo avversario sta pensando.",
+      "cubeAnswer": "Un raddoppio attende la tua risposta.",
+      "cubeSent": "In attesa della risposta dell’avversario.",
       "roll": "Lancia i dadi per iniziare il tuo turno.",
       "fromBar": "Devi rientrare dalla barra prima di poter muovere qualsiasi altra cosa.",
       "bearOff": "Tocca il tuo vassoio per portare fuori questa pedina.",

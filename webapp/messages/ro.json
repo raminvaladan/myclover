@@ -1780,6 +1780,43 @@
       "settlement": "Decontare",
       "noStake": "Nu s-a mizat nimic"
     },
+    "cube": {
+      "double": "Dublează",
+      "doubleTo": "Dublează la {value}",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Cubul în ultima partidă",
+      "offer": {
+        "title": "O dublare la {value} puncte",
+        "from": "{name} dublează",
+        "sent": "Dublare oferită",
+        "points": "puncte",
+        "take": "Acceptă {value}",
+        "drop": "Refuză ({value})",
+        "yourClock": "Ceasul tău merge cât timp decizi. Acceptarea îți dă cubul; refuzul încheie partida acum.",
+        "waiting": "Se așteaptă ca {name} să accepte sau să refuze."
+      },
+      "aria": {
+        "centred": "Cubul este la centru pe {value}. Oricine poate dubla.",
+        "yours": "Cubul pe {value} este al tău.",
+        "theirs": "Cubul pe {value} este al adversarului.",
+        "pending": "O dublare la {value} puncte așteaptă răspuns."
+      },
+      "veto": {
+        "disabled": "Acest meci se joacă fără cub.",
+        "singleGame": "Într-un meci de o singură partidă nu există cub.",
+        "matchOver": "Meciul s-a încheiat.",
+        "gameOver": "Partida s-a încheiat.",
+        "decisionPending": "Există deja o dublare pe masă.",
+        "crawfordGame": "Fără dublări în partida Crawford.",
+        "notOnRoll": "Poți dubla doar la rândul tău.",
+        "alreadyRolled": "Dublează înainte de aruncare, nu după.",
+        "notYourCube": "Cubul nu este al tău.",
+        "atCeiling": "Cubul este deja la 64.",
+        "noOffer": "Nu există nicio dublare de răspuns.",
+        "unavailable": "Nu poți dubla acum."
+      }
+    },
     "banner": {
       "superseded": "Ai deschis această masă în altă filă. Aceasta este acum inactivă.",
       "reconnecting": "Se reconectează… ceasul tău încă merge.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "Miza ta este reținută când ambii jucători sunt la masă — niciodată înainte.",
       "freeMatch": "Aceasta este o partidă gratuită. Fără miză, fără portofel.",
       "theirTurn": "Adversarul tău se gândește.",
+      "cubeAnswer": "O dublare așteaptă răspunsul tău.",
+      "cubeSent": "Se așteaptă răspunsul adversarului.",
       "roll": "Aruncă zarurile ca să-ți începi tura.",
       "fromBar": "Trebuie să intri de la bară înainte ca altceva să se poată mișca.",
       "bearOff": "Atinge tava ta ca să scoți această piesă.",

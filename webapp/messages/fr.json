@@ -1780,6 +1780,43 @@
       "settlement": "Règlement",
       "noStake": "Aucune mise"
     },
+    "cube": {
+      "double": "Doubler",
+      "doubleTo": "Doubler à {value}",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Videau de la dernière partie",
+      "offer": {
+        "title": "Un doublement à {value} points",
+        "from": "{name} double",
+        "sent": "Doublement proposé",
+        "points": "points",
+        "take": "Accepter {value}",
+        "drop": "Refuser ({value})",
+        "yourClock": "Votre pendule tourne pendant que vous décidez. Accepter vous donne le videau ; refuser termine la partie tout de suite.",
+        "waiting": "En attente de la réponse de {name}."
+      },
+      "aria": {
+        "centred": "Le videau est au centre sur {value}. Les deux peuvent doubler.",
+        "yours": "Le videau sur {value} est à vous.",
+        "theirs": "Le videau sur {value} est à votre adversaire.",
+        "pending": "Un doublement à {value} points attend une réponse."
+      },
+      "veto": {
+        "disabled": "Ce match se joue sans videau.",
+        "singleGame": "Pas de videau dans un match d’une seule partie.",
+        "matchOver": "Le match est terminé.",
+        "gameOver": "La partie est terminée.",
+        "decisionPending": "Un doublement est déjà sur la table.",
+        "crawfordGame": "Pas de doublement dans la partie Crawford.",
+        "notOnRoll": "Vous ne pouvez doubler qu’à votre tour.",
+        "alreadyRolled": "Doublez avant de lancer, pas après.",
+        "notYourCube": "Le videau n’est pas à vous.",
+        "atCeiling": "Le videau est déjà à 64.",
+        "noOffer": "Aucun doublement à répondre.",
+        "unavailable": "Vous ne pouvez pas doubler maintenant."
+      }
+    },
     "banner": {
       "superseded": "Vous avez ouvert cette table dans un autre onglet. Celui-ci est désormais inactif.",
       "reconnecting": "Reconnexion… votre pendule tourne toujours.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "Votre mise est réservée une fois les deux joueurs à la table — jamais avant.",
       "freeMatch": "C'est une partie gratuite. Sans mise, sans portefeuille.",
       "theirTurn": "Votre adversaire réfléchit.",
+      "cubeAnswer": "Un doublement attend votre réponse.",
+      "cubeSent": "En attente de la réponse de l’adversaire.",
       "roll": "Lancez les dés pour commencer votre tour.",
       "fromBar": "Vous devez rentrer depuis la barre avant de pouvoir déplacer autre chose.",
       "bearOff": "Touchez votre plateau pour sortir cette dame.",

@@ -1780,6 +1780,43 @@
       "settlement": "Abrechnung",
       "noStake": "Es wurde nichts eingesetzt"
     },
+    "cube": {
+      "double": "Doppeln",
+      "doubleTo": "Auf {value} doppeln",
+      "crawford": "Crawford",
+      "crawfordShort": "CRA",
+      "lastGameCube": "Doppler im letzten Spiel",
+      "offer": {
+        "title": "Ein Doppel auf {value} Punkte",
+        "from": "{name} doppelt",
+        "sent": "Doppel angeboten",
+        "points": "Punkte",
+        "take": "Annehmen ({value})",
+        "drop": "Ablehnen ({value})",
+        "yourClock": "Deine Uhr läuft, während du entscheidest. Annehmen macht den Doppler zu deinem; Ablehnen beendet das Spiel sofort.",
+        "waiting": "Warten auf Annahme oder Ablehnung von {name}."
+      },
+      "aria": {
+        "centred": "Der Doppler steht in der Mitte auf {value}. Beide dürfen doppeln.",
+        "yours": "Du besitzt den Doppler auf {value}.",
+        "theirs": "Dein Gegner besitzt den Doppler auf {value}.",
+        "pending": "Ein Doppel auf {value} Punkte wartet auf Antwort."
+      },
+      "veto": {
+        "disabled": "Diese Partie wird ohne Doppler gespielt.",
+        "singleGame": "In einer Ein-Spiel-Partie gibt es keinen Doppler.",
+        "matchOver": "Die Partie ist vorbei.",
+        "gameOver": "Das Spiel ist vorbei.",
+        "decisionPending": "Es liegt bereits ein Doppel auf dem Tisch.",
+        "crawfordGame": "Kein Doppeln im Crawford-Spiel.",
+        "notOnRoll": "Doppeln geht nur in deinem Zug.",
+        "alreadyRolled": "Doppeln vor dem Würfeln, nicht danach.",
+        "notYourCube": "Der Doppler gehört dir nicht.",
+        "atCeiling": "Der Doppler steht schon auf 64.",
+        "noOffer": "Es gibt kein Doppel zu beantworten.",
+        "unavailable": "Du kannst jetzt nicht doppeln."
+      }
+    },
     "banner": {
       "superseded": "Du hast diesen Tisch in einem anderen Tab geöffnet. Dieser hier ist jetzt inaktiv.",
       "reconnecting": "Verbindung wird wiederhergestellt… deine Uhr läuft weiter.",
@@ -1798,6 +1835,8 @@
       "stakeHeldLater": "Dein Einsatz wird reserviert, sobald beide Spieler am Tisch sind — niemals vorher.",
       "freeMatch": "Das ist eine freie Partie. Kein Einsatz, keine Wallet.",
       "theirTurn": "Dein Gegner überlegt.",
+      "cubeAnswer": "Ein Doppel wartet auf deine Antwort.",
+      "cubeSent": "Warten auf die Antwort des Gegners.",
       "roll": "Würfle, um deinen Zug zu beginnen.",
       "fromBar": "Du musst von der Bar einsteigen, bevor sich sonst etwas bewegen kann.",
       "bearOff": "Tippe auf dein Tablett, um diesen Stein herauszuwürfeln.",
