@@ -29,7 +29,7 @@ cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.*
 | 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
 | 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` |
 | 8 | The cube on the server, in the transcript and in both replayers | `c9e3dd6` |
-| 9 | The cube on the board, and the switch turned ON | `P9HASH` |
+| 9 | The cube on the board, and the switch turned ON | `149e144` |
 
 **🎲 THE DOUBLING CUBE IS LIVE.** Phases 7–9 are deployed and `games_settings.match.cube` is **true**,
 so a match created from now on is played with a cube: offer it beside Roll, take it or drop it, with
