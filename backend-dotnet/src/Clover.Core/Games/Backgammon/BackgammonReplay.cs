@@ -31,11 +31,17 @@ public static class BackgammonReplay
 {
     /// <summary>One recorded ply, as <c>game_moves</c> stores it.</summary>
     /// <param name="Ply">Sequence number; the caller must pass them in order.</param>
-    /// <param name="Kind">roll | move | pass | resign | timeout | system.</param>
+    /// <param name="Kind">roll | move | pass | resign | timeout | system | double | take | drop.</param>
     /// <param name="DiceJson">The <c>[d1,d2]</c> jsonb, or null.</param>
     /// <param name="MoveJson">The move payload jsonb.</param>
     /// <param name="StateHashAfter">The position hash recorded at the time.</param>
-    public sealed record Ply(int Ply_, string Kind, string? DiceJson, string? MoveJson, string? StateHashAfter);
+    /// <param name="Side">
+    /// The <c>game_moves.side</c> token — <c>a</c>, <c>b</c> or <c>system</c>. Appended in Phase 8, and
+    /// optional so every existing caller compiles unchanged: only the cube plies need it, because who
+    /// doubled and who answered is not derivable from a payload the way a move's mover is from the turn.
+    /// </param>
+    public sealed record Ply(
+        int Ply_, string Kind, string? DiceJson, string? MoveJson, string? StateHashAfter, string? Side = null);
 
     /// <summary>What a rebuild produced, or why it could not.</summary>
     /// <param name="Ok">True only when the replay reproduced the last recorded state hash.</param>
@@ -47,8 +53,17 @@ public static class BackgammonReplay
     /// On a single-game match it is 0–0 with <c>GameIndex</c> 0, because no game has been closed by a
     /// <c>game_end</c> ply yet and one game is the whole match. Match play, Phase 6.
     /// </param>
+    /// <param name="Cube">
+    /// The cube as recomputed from the <c>double</c>/<c>take</c>/<c>drop</c> plies of the game still in
+    /// flight. Match play, Phase 8. Diagnostic: recovery keeps the cube COLUMNS, which were written in
+    /// the same transaction as the state and are therefore not the thing that failed to parse. Its real
+    /// job is done during the replay, where the recomputed value is checked against what each
+    /// <c>game_end</c> claims it was played at — which is what makes a doubled score provable instead
+    /// of asserted.
+    /// </param>
     public sealed record Result(
-        bool Ok, BackgammonMatchState? State, string? Problem, int PliesApplied, MatchTally Score = default);
+        bool Ok, BackgammonMatchState? State, string? Problem, int PliesApplied, MatchTally Score = default,
+        BackgammonCube? Cube = null);
 
     /// <summary>The running score a replay reconstructs, kept separate from
     /// <see cref="BackgammonMatchScore"/> because a replay must be able to report a tally it believes
@@ -71,6 +86,7 @@ public static class BackgammonReplay
         var state = BackgammonMatchState.New(first.Value);
         var applied = 0;
         var tally = default(MatchTally);
+        var cube = BackgammonCube.Centred;
         string? lastHash = plies[0].StateHashAfter;
 
         foreach (var ply in plies.Skip(1))
@@ -113,6 +129,54 @@ public static class BackgammonReplay
                     state = state with { Game = state.Game.Play(played.Value, legal), Dice = null, Played = [] };
                     break;
 
+                // ── the cube (Phase 8) ──
+                //
+                // 🚨 These three cases are not optional politeness: without them a cube ply falls into
+                // the `default` below, the rebuild is refused, and the recovery sweeper VOIDS AND
+                // REFUNDS a perfectly good staked match. They landed in the same change as the server
+                // that can write them, for exactly that reason.
+                //
+                // What is checked here is STRUCTURE, not legality: that an answer follows an offer, by
+                // the side that was offered, and that the value and ownership move the way the rules
+                // say. Whose turn it was, and whether the Crawford game barred it, are questions the
+                // server answered when it happened and the transcript does not carry enough to
+                // re-derive without guessing — and a recovery path that guesses is a recovery path
+                // that voids honest matches. Same instinct as resign and timeout below.
+                case "double":
+                {
+                    if (cube.IsPending)
+                        return new Result(false, null, $"ply {ply.Ply_} doubles while a double is already on the table", applied, tally, cube);
+                    if (SideToken(ply.Side) is not { } doubler)
+                        return new Result(false, null, $"ply {ply.Ply_} doubles without saying who did", applied, tally, cube);
+                    try
+                    {
+                        // Through the constructor, which refuses an offer the owner could not have made.
+                        cube = BackgammonCube.Resume(cube.Value, cube.Owner, doubler);
+                    }
+                    catch (FormatException e)
+                    {
+                        return new Result(false, null, $"ply {ply.Ply_} records a double the cube does not allow: {e.Message}", applied, tally, cube);
+                    }
+                    break;
+                }
+
+                case "take":
+                case "drop":
+                {
+                    if (SideToken(ply.Side) is not { } answerer)
+                        return new Result(false, null, $"ply {ply.Ply_} answers a double without saying who did", applied, tally, cube);
+                    var veto = cube.MayAnswer(answerer);
+                    if (veto != CubeVeto.None)
+                        return new Result(false, null, $"ply {ply.Ply_} answers a double that was not theirs to answer ({veto})", applied, tally, cube);
+
+                    // A take doubles the value and hands ownership to the taker. A drop ends the game at
+                    // the value BEFORE the double — so the value is left exactly where it stood, and the
+                    // `game_end` cross-check below compares against the number that actually scored. The
+                    // offer is cleared either way: it has been answered.
+                    cube = ply.Kind == "take" ? cube.Take(answerer) : BackgammonCube.Resume(cube.Value, cube.Owner);
+                    break;
+                }
+
                 case "system" when EventOf(ply.MoveJson) == "game_end":
                 {
                     // A game inside a match closed. Its points are recomputed from the POSITION when the
@@ -121,11 +185,20 @@ public static class BackgammonReplay
                     var fromBoard = state.Game.IsOver;
                     var winner = fromBoard ? state.Game.Winner!.Value : SideOf(ply.MoveJson, "winner");
                     if (winner is null)
-                        return new Result(false, null, $"ply {ply.Ply_} closes a game with no winner the record or the board can name", applied, tally);
+                        return new Result(false, null, $"ply {ply.Ply_} closes a game with no winner the record or the board can name", applied, tally, cube);
+
+                    // 🩸 The claimed multiplier against the one the cube plies actually produce. Without
+                    // this the `cube` field is a number the record asserts about itself, and a match
+                    // could be rebuilt at a score nobody played for — the cube is the one field in this
+                    // payload that multiplies everything else in it.
+                    var claimedCube = CubeOf(ply.MoveJson);
+                    if (claimedCube != cube.Value)
+                        return new Result(false, null,
+                            $"ply {ply.Ply_} says the game was played at a cube of {claimedCube}, but the doubles recorded before it make it {cube.Value}", applied, tally, cube);
 
                     var points = fromBoard
-                        ? BackgammonMatchScore.PointsFor(state.Game.Result!.Value, CubeOf(ply.MoveJson))
-                        : BackgammonMatchScore.PointsFor(BackgammonResult.Normal, CubeOf(ply.MoveJson));
+                        ? BackgammonMatchScore.PointsFor(state.Game.Result!.Value, cube.Value)
+                        : BackgammonMatchScore.PointsFor(BackgammonResult.Normal, cube.Value);
 
                     tally = winner == Side.A
                         ? tally with { ScoreA = tally.ScoreA + points, GamesClosed = tally.GamesClosed + 1 }
@@ -140,9 +213,12 @@ public static class BackgammonReplay
                     // numbering run straight through this boundary.
                     var opens = SideOf(ply.MoveJson, "first");
                     if (opens is null)
-                        return new Result(false, null, $"ply {ply.Ply_} starts a game without saying who opens", applied, tally);
+                        return new Result(false, null, $"ply {ply.Ply_} starts a game without saying who opens", applied, tally, cube);
                     state = BackgammonMatchState.New(opens.Value);
                     tally = tally with { GameIndex = tally.GameIndex + 1 };
+                    // The cube returns to the centre with the board. It is per-GAME state; only the
+                    // score and the Crawford flag survive a boundary.
+                    cube = BackgammonCube.Centred;
                     break;
                 }
 
@@ -154,7 +230,7 @@ public static class BackgammonReplay
                     break;
 
                 default:
-                    return new Result(false, null, $"ply {ply.Ply_} has an unknown kind '{ply.Kind}'", applied, tally);
+                    return new Result(false, null, $"ply {ply.Ply_} has an unknown kind '{ply.Kind}'", applied, tally, cube);
             }
 
             applied++;
@@ -166,10 +242,15 @@ public static class BackgammonReplay
         var rebuiltHash = state.Game.StateHash();
         if (!string.IsNullOrEmpty(lastHash) && !string.Equals(rebuiltHash, lastHash, StringComparison.OrdinalIgnoreCase))
             return new Result(false, null,
-                $"the replay ends on {rebuiltHash[..12]}… but the transcript recorded {lastHash[..Math.Min(12, lastHash.Length)]}…", applied, tally);
+                $"the replay ends on {rebuiltHash[..12]}… but the transcript recorded {lastHash[..Math.Min(12, lastHash.Length)]}…", applied, tally, cube);
 
-        return new Result(true, state, null, applied, tally);
+        return new Result(true, state, null, applied, tally, cube);
     }
+
+    /// <summary>The <c>game_moves.side</c> token as a seat. Null for <c>system</c> and for anything
+    /// unreadable — a cube ply whose side cannot be named is refused rather than attributed.</summary>
+    private static Side? SideToken(string? side)
+        => side switch { "a" => Side.A, "b" => Side.B, _ => null };
 
     /// <summary>The `event` field of a system ply's payload, or null. This is what tells a game boundary
     /// apart from the opening header and from the stake-failure note that shares its kind.</summary>
@@ -179,9 +260,14 @@ public static class BackgammonReplay
         => StringField(moveJson, field) switch { "a" => Side.A, "b" => Side.B, _ => null };
 
     /// <summary>
-    /// The cube a closed game was played at. Absent means 1 — which covers every game recorded before
-    /// the cube exists and every game in which nobody doubled. A nonsensical value falls back to 1
-    /// rather than throwing, because the points are cross-checked against the recorded score anyway.
+    /// The cube a closed game CLAIMS it was played at. Absent means 1 — which covers every game
+    /// recorded before the cube existed and every game in which nobody doubled, so old transcripts
+    /// keep replaying unchanged.
+    ///
+    /// <para>A nonsensical value falls back to 1 rather than throwing, and since Phase 8 that is not a
+    /// shrug: the caller compares this against the cube recomputed from the <c>double</c>/<c>take</c>
+    /// plies, so a forged or unreadable value fails the replay with a message naming both numbers
+    /// instead of being silently believed.</para>
     /// </summary>
     private static int CubeOf(string? moveJson)
     {

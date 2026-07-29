@@ -111,14 +111,15 @@ public class BackgammonReplayTests
     /// position's hash — the board does not move — and `game_start` carries the NEW game's opening.
     /// </summary>
     private static List<BackgammonReplay.Ply> Boundary(
-        int fromPly, string winner, string resultKind, int points, int scoreA, int scoreB, string opensNext)
+        int fromPly, string winner, string resultKind, int points, int scoreA, int scoreB, string opensNext,
+        int cube = 1)
     {
         var finishedHash = Game.GetProperty("finalStateHash").GetString();
         var freshHash = BackgammonMatchState.New(opensNext == "a" ? Side.A : Side.B).Game.StateHash();
         return
         [
             new BackgammonReplay.Ply(fromPly, "system", null,
-                $$"""{"event":"game_end","gameIndex":0,"winner":"{{winner}}","resultKind":"{{resultKind}}","points":{{points}},"cube":1,"scoreA":{{scoreA}},"scoreB":{{scoreB}}}""",
+                $$"""{"event":"game_end","gameIndex":0,"winner":"{{winner}}","resultKind":"{{resultKind}}","points":{{points}},"cube":{{cube}},"scoreA":{{scoreA}},"scoreB":{{scoreB}}}""",
                 finishedHash),
             new BackgammonReplay.Ply(fromPly + 1, "system", null,
                 $$"""{"event":"game_start","gameIndex":1,"first":"{{opensNext}}","scoreA":{{scoreA}},"scoreB":{{scoreB}}}""",
@@ -330,5 +331,166 @@ public class BackgammonReplayTests
 
         Assert.True(result.Ok, result.Problem);
         Assert.Equal(Game.GetProperty("finalStateHash").GetString(), result.State!.Game.StateHash());
+    }
+
+    /* ═══════════════════════ the doubling cube (match play, Phase 8) ═══════════════════════ */
+
+    /// <summary>One cube ply, with the seat that acted — which is what a cube action is attributed by.</summary>
+    private static BackgammonReplay.Ply Cube(int ply, string kind, string side, string? hash = null)
+        => new(ply, kind, null, $$"""{"event":"{{kind}}"}""", hash, side);
+
+    [Fact]
+    public void A_cube_ply_does_not_make_a_match_unrebuildable()
+    {
+        // 🩸 THE reason the replayers were taught the cube in the same change as the server that can
+        // write one. Before this, `double` fell through to the unknown-kind refusal — and an
+        // unrebuildable transcript is a staked match the recovery sweeper VOIDS AND REFUNDS. A rule the
+        // engine understood and the recovery path did not would have cost a real match.
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, Cube(999, "double", "a"));
+        plies.Insert(2, Cube(1000, "take", "b"));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.Equal(Game.GetProperty("finalStateHash").GetString(), result.State!.Game.StateHash());
+        Assert.Equal(2, result.Cube!.Value);
+        Assert.Equal(Side.B, result.Cube.Owner);
+    }
+
+    [Fact]
+    public void A_taken_double_doubles_the_points_of_the_game_it_was_played_in()
+    {
+        var opener = Game.GetProperty("plies")[0].GetProperty("side").GetString()!;
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, Cube(999, "double", "a"));
+        plies.Insert(2, Cube(1000, "take", "b"));
+        plies.AddRange(Boundary(plies.Count, winner: "b", resultKind: "normal", points: 2,
+            scoreA: 0, scoreB: 2, opensNext: opener, cube: 2));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.Equal(2, result.Score.ScoreB);        // 1 × the cube, recomputed rather than believed
+        Assert.Equal(0, result.Score.ScoreA);
+        // The next game starts from a centred cube: it is per-game state.
+        Assert.Equal(BackgammonCube.Centred, result.Cube);
+    }
+
+    [Fact]
+    public void A_game_end_claiming_a_cube_the_doubles_do_not_support_is_refused()
+    {
+        // 🩸 The cube is the one field in that payload that multiplies every other number in it. If it
+        // were believed on sight, a row could hand somebody a match they did not win — so the claim is
+        // checked against the doubles actually recorded before it.
+        var opener = Game.GetProperty("plies")[0].GetProperty("side").GetString()!;
+        var plies = Transcript(withRollPlies: true);
+        plies.AddRange(Boundary(plies.Count, "b", "normal", 8, 0, 8, opener, cube: 8));   // nobody doubled
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.False(result.Ok);
+        Assert.Contains("cube of 8", result.Problem);
+        Assert.Contains("make it 1", result.Problem);
+    }
+
+    [Fact]
+    public void A_dropped_double_leaves_the_game_worth_what_it_was_before_it()
+    {
+        // The classic cube bug, asserted at the replay boundary too: dropping a double at 2 scores 2.
+        var opener = Game.GetProperty("plies")[0].GetProperty("side").GetString()!;
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, Cube(996, "double", "a"));
+        plies.Insert(2, Cube(997, "take", "b"));        // cube 2, b owns it
+        plies.Insert(3, Cube(998, "double", "b"));      // b offers 4…
+        plies.Insert(4, Cube(999, "drop", "a"));        // …a declines: the game was worth 2
+        plies.AddRange(Boundary(plies.Count, "b", "normal", 2, 0, 2, opener, cube: 2));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.Equal(2, result.Score.ScoreB);
+    }
+
+    [Theory]
+    [InlineData("take")]
+    [InlineData("drop")]
+    public void An_answer_with_no_double_to_answer_is_refused(string kind)
+    {
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, Cube(999, kind, "b"));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.False(result.Ok);
+        Assert.Contains("not theirs to answer", result.Problem);
+    }
+
+    [Fact]
+    public void Answering_your_own_double_is_refused()
+    {
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, Cube(998, "double", "a"));
+        plies.Insert(2, Cube(999, "take", "a"));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.False(result.Ok);
+        Assert.Contains("not theirs to answer", result.Problem);
+    }
+
+    [Fact]
+    public void A_second_double_before_the_first_is_answered_is_refused()
+    {
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, Cube(998, "double", "a"));
+        plies.Insert(2, Cube(999, "double", "a"));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.False(result.Ok);
+        Assert.Contains("already on the table", result.Problem);
+    }
+
+    [Fact]
+    public void A_double_of_a_cube_the_opponent_owns_is_refused()
+    {
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, Cube(997, "double", "a"));
+        plies.Insert(2, Cube(998, "take", "b"));        // b owns it now
+        plies.Insert(3, Cube(999, "double", "a"));      // …so a cannot turn it
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.False(result.Ok);
+        Assert.Contains("does not allow", result.Problem);
+    }
+
+    [Fact]
+    public void A_cube_ply_with_no_seat_is_refused_rather_than_attributed()
+    {
+        var plies = Transcript(withRollPlies: true);
+        plies.Insert(1, new BackgammonReplay.Ply(999, "double", null, """{"event":"double"}""", null, "system"));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.False(result.Ok);
+        Assert.Contains("without saying who", result.Problem);
+    }
+
+    [Fact]
+    public void A_transcript_recorded_before_the_cube_existed_replays_exactly_as_it_did()
+    {
+        // The compatibility claim, asserted rather than hoped for: every match on this platform was
+        // played without a cube, their `game_end` plies say `cube: 1`, and the recomputed cube is 1.
+        var opener = Game.GetProperty("plies")[0].GetProperty("side").GetString()!;
+        var plies = Transcript(withRollPlies: true);
+        plies.AddRange(Boundary(plies.Count, "b", "normal", 1, 0, 1, opener));
+
+        var result = BackgammonReplay.Rebuild(plies);
+
+        Assert.True(result.Ok, result.Problem);
+        Assert.Equal(1, result.Score.ScoreB);
+        Assert.Equal(BackgammonCube.Centred, result.Cube);
     }
 }

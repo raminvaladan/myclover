@@ -418,6 +418,67 @@ section('verifier — a two-game match, and four ways to fake one')
   const asOneGame = await verify.verifyMatch(singleGame)
   ok(asOneGame.matchTo === 1, 'a record with no matchTo reads as a single game')
   ok(!asOneGame.checks.some((k) => k.key === 'score'), 'and no score check is run for it')
+
+  /* ── the doubling cube (Phase 8) ──
+   *
+   * Built on top of the honest two-game match above by inserting the cube plies the server writes and
+   * re-pointing the first game's multiplier. Every claim here has a C# twin in BackgammonReplayTests:
+   * the two replayers are held to the same rules on purpose, and this is the half a stranger runs.
+   */
+  const cubed = structuredClone(payload)
+  {
+    // a doubles before the first roll, b takes: game one is worth double from there on.
+    const at = cubed.transcript.findIndex((p) => p.kind === 'roll')
+    const hashBefore = cubed.transcript[at].stateHashAfter
+    cubed.transcript.splice(at, 0,
+      { ply: -2, side: 'a', kind: 'double', dice: null, move: { event: 'double', from: 1, to: 2 }, stateHashAfter: hashBefore, serverTs: '2026-07-29T00:00:00Z' },
+      { ply: -1, side: 'b', kind: 'take', dice: null, move: { event: 'take', cube: 2, owner: 'b' }, stateHashAfter: hashBefore, serverTs: '2026-07-29T00:00:00Z' })
+    cubed.transcript.forEach((p, i) => { p.ply = i })
+
+    const ends = cubed.transcript.filter((p) => p.move?.event === 'game_end')
+    ends[0].move.cube = 2
+    ends[0].move.points = verify.pointsFor(ends[0].move.resultKind) * 2
+    // Everything downstream of a doubled game has to move with it: the running score in game one's
+    // boundary ply, in game two's opener, in game two's close, and on the record itself.
+    const gained = ends[0].move.points - verify.pointsFor(ends[0].move.resultKind)
+    const bump = (m) => { if (ends[0].move.winner === 'a') m.scoreA += gained; else m.scoreB += gained }
+    bump(ends[0].move)
+    bump(cubed.transcript.find((p) => p.move?.event === 'game_start').move)
+    bump(ends[1].move)
+    bump(cubed)
+  }
+
+  const cubeReport = await verify.verifyMatch(cubed)
+  ok(cubeReport.ok, 'a match with a taken double verifies',
+    cubeReport.checks.filter((k) => k.status === 'fail').map((k) => k.detail).join('; '))
+  ok(cubeReport.games[0].cube === 2 && cubeReport.games[0].points === gameOnePoints * 2,
+    'the doubled game is worth twice what it was', `cube=${cubeReport.games[0].cube} points=${cubeReport.games[0].points}`)
+  ok(cubeReport.games[1].cube === 1, 'and the cube went back to the centre for game two')
+  ok(cubeReport.checks.some((k) => k.key === 'cube' && k.status === 'pass'), 'the cube check passes')
+
+  // Tamper 9: the multiplier inflated without the doubles to back it — the whole reason the cube is
+  // recomputed rather than believed. One edited digit is one stolen match.
+  const fakeCube = structuredClone(cubed)
+  fakeCube.transcript.find((p) => p.move?.event === 'game_end').move.cube = 8
+  const caught9 = await verify.verifyMatch(fakeCube)
+  ok(!caught9.ok, 'a cube the transcript does not support is caught')
+  ok(caught9.checks.some((k) => k.key === 'cube' && k.status === 'fail'), 'and it is the CUBE check that fails')
+
+  // Tamper 10: the take deleted, leaving the double unanswered — the value must not have doubled.
+  const noTake = structuredClone(cubed)
+  noTake.transcript = noTake.transcript.filter((p) => p.kind !== 'take')
+  const caught10 = await verify.verifyMatch(noTake)
+  ok(!caught10.ok, 'a double nobody accepted does not double the points')
+
+  // Tamper 11: the doubler answering their own double.
+  const selfAnswer = structuredClone(cubed)
+  selfAnswer.transcript.find((p) => p.kind === 'take').side = 'a'
+  const caught11 = await verify.verifyMatch(selfAnswer)
+  ok(!caught11.ok, 'answering your own double is caught')
+
+  // And the compatibility claim: the cubeless match above reports no cube check at all.
+  ok(!report.checks.some((k) => k.key === 'cube'),
+    'a match nobody doubled says nothing about the cube')
 }
 
 /* ═══════════════ 6. the staked-match arithmetic (Phase 5) ═══════════════ */

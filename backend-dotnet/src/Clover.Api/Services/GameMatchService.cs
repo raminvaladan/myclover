@@ -1233,6 +1233,108 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             ctx.State = ctx.State.Undo();
         }, ct);
 
+    /* ═══════════════════════════ the doubling cube (Phase 8) ═══════════════════════════ */
+
+    /// <summary>
+    /// Offer a double: this game becomes worth twice as much, if the opponent accepts it.
+    ///
+    /// <para><b>The value does not change here.</b> A cube on the table is worth what it was worth
+    /// until the answer arrives, which is exactly why a DROPPED double scores at the old value. The
+    /// engine models it that way (<see cref="BackgammonCube.Double"/> only records who offered), so
+    /// this endpoint has no arithmetic to get wrong.</para>
+    ///
+    /// <para><b>The clock passes to the answerer.</b> Offering spends the offerer's turn time and
+    /// starts the opponent's, so thinking about a double costs the person thinking — and a double
+    /// cannot be used to stop your own clock. Every path that asks who may be flagged reads
+    /// <see cref="OnClock"/>, which knows about this.</para>
+    ///
+    /// <para>Legality is the engine's, and it answers with a REASON rather than a boolean, so the
+    /// refusal a player sees names the actual rule: not your cube, not before you have rolled, not in
+    /// the Crawford game, not on a one-point match, not while the platform has the cube switched off.</para>
+    /// </summary>
+    public Task<MatchSnapshot> DoubleAsync(Guid matchId, string userId, CancellationToken ct = default)
+        => MutateAsync(matchId, userId, static (ctx) =>
+        {
+            var veto = ctx.Cube.MayDouble(ctx.Mover, ctx.CubeContext);
+            if (veto != CubeVeto.None) throw new ConflictException(CubeRefusal(veto));
+
+            ctx.Cube = ctx.Cube.Double(ctx.Mover, ctx.CubeContext);
+            ctx.Plies.Add(new PendingPly("double", null,
+                new { @event = "double", from = ctx.Cube.Value, to = ctx.Cube.OfferedValue },
+                ctx.State.Game.StateHash()));
+            ctx.PassClock();
+        }, ct, requireTurn: false);
+
+    /// <summary>
+    /// Accept the double: the value doubles and <b>the cube becomes yours</b> — only you may turn it
+    /// next. That transfer is the whole strategic content of the cube, and it is what makes accepting
+    /// a real decision rather than a free upgrade.
+    ///
+    /// <para>The clock passes back to the doubler, whose turn it still is and who now rolls.</para>
+    /// </summary>
+    public Task<MatchSnapshot> TakeAsync(Guid matchId, string userId, CancellationToken ct = default)
+        => MutateAsync(matchId, userId, static (ctx) =>
+        {
+            var veto = ctx.Cube.MayAnswer(ctx.Mover);
+            if (veto != CubeVeto.None) throw new ConflictException(CubeRefusal(veto));
+
+            ctx.Cube = ctx.Cube.Take(ctx.Mover);
+            ctx.Plies.Add(new PendingPly("take", null,
+                new { @event = "take", cube = ctx.Cube.Value, owner = ctx.Cube.OwnerToken },
+                ctx.State.Game.StateHash()));
+            ctx.PassClock();
+        }, ct, requireTurn: false, allowWhileDoubling: true);
+
+    /// <summary>
+    /// Decline the double: the game ends now and the doubler takes it at the value <b>before</b> the
+    /// double — a dropped 2 is worth 2, not 4.
+    ///
+    /// <para>⚠️ Recorded as <c>drop</c> and never as <c>pass</c>. <c>pass</c> has meant "a turn with no
+    /// legal move" since the first game this platform ever ran, and a declined double filed under it
+    /// would read to both replayers as an unplayable roll.</para>
+    ///
+    /// <para>Scored as a normal win, because a game nobody finished cannot have produced a gammon —
+    /// however hopeless the position looked when the double arrived.</para>
+    /// </summary>
+    public Task<MatchSnapshot> DropAsync(Guid matchId, string userId, CancellationToken ct = default)
+        => MutateAsync(matchId, userId, static (ctx) =>
+        {
+            var veto = ctx.Cube.MayAnswer(ctx.Mover);
+            if (veto != CubeVeto.None) throw new ConflictException(CubeRefusal(veto));
+
+            var (winner, points) = ctx.Cube.Drop(ctx.Mover);
+            ctx.Plies.Add(new PendingPly("drop", null,
+                new { @event = "drop", cube = ctx.Cube.Value, points, winner = winner.Token() },
+                ctx.State.Game.StateHash()));
+
+            // The offer has been answered, so it is no longer pending — but the VALUE stays where it
+            // was, and that is the value the game scores at. Clearing the offer here also means the
+            // finished row cannot be left looking like a match frozen mid-decision.
+            ctx.Cube = BackgammonCube.Resume(ctx.Cube.Value, ctx.Cube.Owner);
+            ctx.FinishGame(winner, BackgammonResult.Normal, "drop");
+        }, ct, requireTurn: false, allowWhileDoubling: true);
+
+    /// <summary>
+    /// A cube refusal in words a player can act on. The engine's veto is an enum precisely so the
+    /// message can be written once here instead of being reconstructed at each call site — and so
+    /// Phase 9's disabled button can explain itself with the same vocabulary.
+    /// </summary>
+    private static string CubeRefusal(CubeVeto veto) => veto switch
+    {
+        CubeVeto.Disabled => "This match is played without the doubling cube.",
+        CubeVeto.SingleGame => "There is no cube in a one-game match.",
+        CubeVeto.MatchOver => "This match is over.",
+        CubeVeto.GameOver => "This game is over.",
+        CubeVeto.DecisionPending => "There is already a double on the table.",
+        CubeVeto.CrawfordGame => "No doubling in the Crawford game.",
+        CubeVeto.NotOnRoll => "You can only double on your own turn.",
+        CubeVeto.AlreadyRolled => "Double before you roll, not after.",
+        CubeVeto.NotYourCube => "The cube is not yours.",
+        CubeVeto.AtCeiling => "The cube is already at 64.",
+        CubeVeto.NoOffer => "There is no double to answer.",
+        _ => "That is not a legal cube action.",
+    };
+
     /// <summary>
     /// Concede the whole MATCH. Recorded as a ply so the transcript explains the result without a
     /// footnote.
@@ -1248,7 +1350,9 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             ctx.Plies.Add(new PendingPly("resign", null, new { @event = "resign", scope = "match" },
                 ctx.State.Game.StateHash()));
             ctx.FinishMatch(ctx.Mover.Opponent(), "resign");
-        }, ct, requireTurn: false);
+            // Allowed with a double on the table: giving up is never something to be locked out of, and
+            // a player who would rather concede the match than answer is entitled to.
+        }, ct, requireTurn: false, allowWhileDoubling: true);
 
     /// <summary>
     /// Concede THIS GAME. The opponent scores it and the match plays on.
@@ -1266,8 +1370,13 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         {
             ctx.Plies.Add(new PendingPly("resign", null, new { @event = "resign", scope = "game" },
                 ctx.State.Game.StateHash()));
+            // At the current cube: conceding a game that has been doubled to 4 concedes 4 points, which
+            // is what the doubling was for. MutateAsync reads the multiplier off ctx.Cube for every
+            // game ending, so there is nothing to pass here — and nothing to forget.
             ctx.FinishGame(ctx.Mover.Opponent(), BackgammonResult.Normal, "resign");
-        }, ct, requireTurn: false);
+            // With a double pending this is equivalent to dropping it, and is allowed for the same
+            // reason: a player may always give up.
+        }, ct, requireTurn: false, allowWhileDoubling: true);
 
     /// <summary>
     /// The clock ran out. Called by <see cref="MatchClockSweeper"/>, never by a player — so it takes the
@@ -1285,9 +1394,14 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         var state = ReadState(row);
         var clock = MatchClock.FromJson(row.Clock);
         var now = DateTimeOffset.UtcNow;
-        if (clock is null || !clock.HasFlagged(state.Turn, now)) { await tx.RollbackAsync(ct); return null; }
+        var cube = CubeOf(row);
+        // Whoever is actually on the clock — which, with a double awaiting an answer, is the answerer
+        // and not the side on roll. Flagging state.Turn here would take the match away from the player
+        // who was waiting for a decision.
+        var flagging = OnClock(state, cube);
+        if (clock is null || !clock.HasFlagged(flagging, now)) { await tx.RollbackAsync(ct); return null; }
 
-        var loser = state.Turn;
+        var loser = flagging;
         var winnerId = loser == Side.A ? row.PlayerB!.Value : row.PlayerA;
         await WritePlyAsync(conn, tx, matchId, row.PlyCount, loser.Token(), PlayerIdOf(row, loser),
             "timeout", null, new { @event = "timeout" }, state.Game.StateHash(), row.GameIndex, ct);
@@ -1296,7 +1410,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         // points, so recording points would be a lie; and if a flag only ended the game, abandoning a
         // 15-point match would force the opponent to sit through fifteen consecutive timeouts.
         await FinishAsync(conn, tx, matchId, row.PlyCount + 1, state, clock.EndTurn(loser, now), winnerId,
-            "timeout", ScoreOf(row), now, ct);
+            "timeout", ScoreOf(row), cube, now, ct);
 
         var after = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
@@ -1346,7 +1460,9 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         var now = DateTimeOffset.UtcNow;
         var side = SideOf(row, userId);
 
-        if (clock is null || !clock.CanArmGrace(side, state.Turn, now, settings.GraceTriggerMs))
+        // OnClock, not state.Turn: a player who drops while a double awaits THEIR answer is the one
+        // with something to lose, and is exactly who the reconnection floor exists for.
+        if (clock is null || !clock.CanArmGrace(side, OnClock(state, CubeOf(row)), now, settings.GraceTriggerMs))
         {
             await tx.RollbackAsync(ct);
             return null;
@@ -1389,12 +1505,15 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         var plies = (await conn.QueryAsync<TranscriptRow>(new CommandDefinition("""
             select ply as PlyNumber, kind as Kind, dice::text as DiceJson,
-                   move::text as MoveJson, state_hash_after as StateHashAfter
+                   move::text as MoveJson, state_hash_after as StateHashAfter, side as Side
               from public.game_moves where match_id = @matchId order by ply
             """, new { matchId }, tx, cancellationToken: ct))).ToList();
 
+        // `side` is selected since Phase 8: who doubled and who answered is not derivable from the
+        // payload the way a move's mover is from the turn, and a cube ply that cannot be attributed is
+        // refused rather than guessed at.
         var replay = BackgammonReplay.Rebuild(
-            [.. plies.Select(p => new BackgammonReplay.Ply(p.PlyNumber, p.Kind, p.DiceJson, p.MoveJson, p.StateHashAfter))]);
+            [.. plies.Select(p => new BackgammonReplay.Ply(p.PlyNumber, p.Kind, p.DiceJson, p.MoveJson, p.StateHashAfter, p.Side))]);
 
         if (!replay.Ok || replay.State is null)
         {
@@ -1514,14 +1633,16 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         public string? DiceJson { get; init; }
         public string? MoveJson { get; init; }
         public string? StateHashAfter { get; init; }
+        /// <summary>a | b | system. Needed by the cube plies — see <see cref="RecoverAsync"/>.</summary>
+        public string? Side { get; init; }
     }
 
     /// <summary>Matches whose clock the sweeper must watch. Read once at startup and after every restart.</summary>
     public async Task<IReadOnlyList<(Guid MatchId, DateTimeOffset Deadline)>> ListRunningDeadlinesAsync(CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
-        var rows = await conn.QueryAsync<(Guid Id, string State, string Clock)>(new CommandDefinition("""
-            select id as Id, state::text as State, clock::text as Clock
+        var rows = await conn.QueryAsync<(Guid Id, string State, string Clock, string? CubeOffer)>(new CommandDefinition("""
+            select id as Id, state::text as State, clock::text as Clock, cube_offer as CubeOffer
               from public.game_matches where status = 'in_progress'
             """, cancellationToken: ct));
 
@@ -1532,7 +1653,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             {
                 var clock = MatchClock.FromJson(r.Clock);
                 if (clock is null) continue;
-                live.Add((r.Id, clock.DeadlineFor(BackgammonMatchState.FromJson(r.State).Turn)));
+                // The deadline belongs to whoever is on the clock. With a double pending that is the
+                // ANSWERER, so `cube_offer` is selected purely to get this one question right: a
+                // sweeper watching the wrong seat would let an unanswered double sit forever.
+                var turn = BackgammonMatchState.FromJson(r.State).Turn;
+                var onClock = TokenSide(r.CubeOffer) is { } offerer ? offerer.Opponent() : turn;
+                live.Add((r.Id, clock.DeadlineFor(onClock)));
             }
             catch (FormatException e)
             {
@@ -1557,7 +1683,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// deadline, so the result does not depend on who looked.</para>
     /// </summary>
     private async Task<MatchSnapshot> MutateAsync(
-        Guid matchId, string userId, Action<TurnContext> mutate, CancellationToken ct, bool requireTurn = true)
+        Guid matchId, string userId, Action<TurnContext> mutate, CancellationToken ct,
+        bool requireTurn = true, bool allowWhileDoubling = false)
     {
         var uid = ParseUserId(userId);
         await using var conn = await db.OpenAsync(ct);
@@ -1571,23 +1698,35 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         var clock = MatchClock.FromJson(row.Clock) ?? throw new ConflictException("This match has no readable clock.");
         var now = DateTimeOffset.UtcNow;
         var caller = SideOf(row, uid);
+        var cube = CubeOf(row);
+        // Not state.Turn — see OnClock. With a double on the table the answerer is the one thinking,
+        // and therefore the one whose flag can fall.
+        var onClock = OnClock(state, cube);
 
-        if (clock.HasFlagged(state.Turn, now))
+        if (clock.HasFlagged(onClock, now))
         {
-            var loser = state.Turn;
+            var loser = onClock;
             await WritePlyAsync(conn, tx, matchId, row.PlyCount, loser.Token(), PlayerIdOf(row, loser),
                 "timeout", null, new { @event = "timeout" }, state.Game.StateHash(), row.GameIndex, ct);
             await FinishAsync(conn, tx, matchId, row.PlyCount + 1, state, clock.EndTurn(loser, now),
-                loser == Side.A ? row.PlayerB!.Value : row.PlayerA, "timeout", ScoreOf(row), now, ct);
+                loser == Side.A ? row.PlayerB!.Value : row.PlayerA, "timeout", ScoreOf(row), cube, now, ct);
             var flagged = await LoadAsync(conn, tx, matchId, ct);
             await tx.CommitAsync(ct);
             await NotifyFinishedAsync(conn, flagged, ct);
             return await SnapshotAsync(flagged!, ct);
         }
 
+        // 🩸 A double on the table freezes the board. Without this the doubler could roll and move
+        // while their opponent was still deciding whether to take — the answer would then be a
+        // decision about a position that had already changed, which is not the wager the cube is.
+        // Take, drop and the two resignations are the only things that may happen here.
+        if (cube.IsPending && !allowWhileDoubling)
+            throw new ConflictException("There is a double on the table. It has to be answered first.");
+
         if (requireTurn && caller != state.Turn) throw new ConflictException("It is not your turn.");
 
-        var ctx = new TurnContext(state, clock, caller, now, FairnessOf(row), row.RollIndex);
+        var ctx = new TurnContext(state, clock, caller, now, FairnessOf(row), row.RollIndex, cube,
+            MatchSettings.FromJson(row.Settings).Cube, ScoreOf(row));
         mutate(ctx);
 
         var ply = row.PlyCount;
@@ -1605,11 +1744,14 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         if (ctx.MatchWinner is { } matchWinner)
         {
             await FinishAsync(conn, tx, matchId, ply, ctx.State, ctx.Clock,
-                PlayerIdOf(row, matchWinner)!.Value, ctx.MatchResultKind!, ScoreOf(row), now, ct);
+                PlayerIdOf(row, matchWinner)!.Value, ctx.MatchResultKind!, ScoreOf(row), ctx.Cube, now, ct);
         }
         else if (ctx.GameWinner is { } gameWinner)
         {
-            var scored = ScoreOf(row).Award(gameWinner, ctx.GameResult!.Value);
+            // The cube the GAME was played at — read before anything resets it. A drop leaves it at
+            // the value before the double, which is exactly the value that scores.
+            var cubeUsed = ctx.Cube.Value;
+            var scored = ScoreOf(row).Award(gameWinner, ctx.GameResult!.Value, cubeUsed);
 
             // 🩸 The boundary is recorded for EVERY game of a match, including the one that ends it.
             // Writing it only when the match continues would leave the last game's points out of the
@@ -1620,12 +1762,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             // and always have; every match ever recorded here is one, and leaving them untouched is
             // what keeps them verifying byte for byte.
             if (row.MatchTo > 1)
-                ply = await WriteGameEndAsync(conn, tx, row, ply, gameWinner, ctx, scored, ct);
+                ply = await WriteGameEndAsync(conn, tx, row, ply, gameWinner, ctx, scored, cubeUsed, ct);
 
             if (scored.IsOver)
             {
                 await FinishAsync(conn, tx, matchId, ply, ctx.State, ctx.Clock,
-                    PlayerIdOf(row, gameWinner)!.Value, ctx.GameResultKind!, scored, now, ct);
+                    PlayerIdOf(row, gameWinner)!.Value, ctx.GameResultKind!, scored, ctx.Cube, now, ct);
             }
             else
             {
@@ -1636,7 +1778,8 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         {
             await conn.ExecuteAsync(new CommandDefinition("""
                 update public.game_matches
-                   set state = @state::jsonb, clock = @clock::jsonb, ply_count = @ply, roll_index = @rollIndex
+                   set state = @state::jsonb, clock = @clock::jsonb, ply_count = @ply, roll_index = @rollIndex,
+                       cube_value = @cubeValue, cube_owner = @cubeOwner, cube_offer = @cubeOffer
                  where id = @matchId
                 """, new
             {
@@ -1645,13 +1788,32 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
                 clock = ctx.Clock.ToJson(),
                 ply,
                 rollIndex = ctx.NextRollIndex,
+                // Written on every ordinary turn, not only on a cube action: this is the one update
+                // path a double, a take and a drop all take, and a cube written anywhere else would be
+                // a second place for it to be forgotten.
+                cubeValue = ctx.Cube.Value,
+                cubeOwner = ctx.Cube.OwnerToken,
+                cubeOffer = ctx.Cube.OfferToken,
             }, tx, cancellationToken: ct));
         }
 
         var after = await LoadAsync(conn, tx, matchId, ct);
         await tx.CommitAsync(ct);
         await NotifyFinishedAsync(conn, after, ct);
-        return await SnapshotAsync(after!, ct);
+
+        var snapshot = await SnapshotAsync(after!, ct);
+        // The moment between games, carried by the message that announces it rather than stored. See
+        // MatchSnapshot.LastGame: this is what lets the table name a result by its KIND instead of
+        // inferring it from the points, which the cube made ambiguous.
+        return ctx.GameWinner is { } finished && row.MatchTo > 1
+            ? snapshot with
+            {
+                LastGame = new FinishedGameView(
+                    row.GameIndex, finished.Token(), ctx.GameResultKind!, ctx.Cube.Value,
+                    BackgammonMatchScore.PointsFor(ctx.GameResult!.Value, ctx.Cube.Value),
+                    snapshot.ScoreA, snapshot.ScoreB),
+            }
+            : snapshot;
     }
 
     /// <summary>
@@ -1660,12 +1822,39 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// </summary>
     private sealed class TurnContext(
         BackgammonMatchState state, MatchClock clock, Side mover, DateTimeOffset now,
-        FairnessInputs? fairness, int rollIndex)
+        FairnessInputs? fairness, int rollIndex, BackgammonCube cube, bool cubeEnabled,
+        BackgammonMatchScore score)
     {
         public BackgammonMatchState State { get; set; } = state;
         public MatchClock Clock { get; private set; } = clock;
         public Side Mover { get; } = mover;
         public List<PendingPly> Plies { get; } = [];
+
+        /// <summary>The cube, as it stands. Set by the three cube actions and by nothing else; every
+        /// write path persists it, so an action that changes it here cannot fail to reach the row.</summary>
+        public BackgammonCube Cube { get; set; } = cube;
+
+        /// <summary>The terms this match was created under, so a cube switched on today cannot reach a
+        /// match that started yesterday.</summary>
+        public bool CubeEnabled { get; } = cubeEnabled;
+
+        /// <summary>The series as the columns have it, including whether Crawford has been played.</summary>
+        public BackgammonMatchScore Score { get; } = score;
+
+        /// <summary>Everything outside the cube that decides whether it may be turned right now.</summary>
+        public CubeContext CubeContext => new()
+        {
+            Score = Score,
+            OnRoll = State.Turn,
+            Enabled = CubeEnabled,
+            DiceInHand = State.Dice is not null,
+            GameOver = State.IsOver,
+        };
+
+        /// <summary>Hand the clock over without touching the board — what a cube decision does. The
+        /// offerer's turn time is spent and the answerer's starts running, which is the whole reason a
+        /// double is not free to sit on.</summary>
+        public void PassClock() => Clock = Clock.EndTurn(Mover, now);
 
         /// <summary>
         /// Set when a GAME ended. In a single-game match that is also the end of the match, but the two
@@ -1782,13 +1971,15 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     private async Task FinishAsync(
         NpgsqlConnection conn, NpgsqlTransaction tx, Guid matchId, int plyCount,
         BackgammonMatchState state, MatchClock clock, Guid winnerId, string resultKind,
-        BackgammonMatchScore score, DateTimeOffset now, CancellationToken ct)
+        BackgammonMatchScore score, BackgammonCube cube, DateTimeOffset now, CancellationToken ct)
     {
         await conn.ExecuteAsync(new CommandDefinition("""
             update public.game_matches
                set status = 'finished', winner = @winnerId, result_kind = @resultKind,
                    state = @state::jsonb, clock = @clock::jsonb, ply_count = @plyCount, finished_at = @now,
-                   score_a = @scoreA, score_b = @scoreB, game_index = @gameIndex
+                   score_a = @scoreA, score_b = @scoreB, game_index = @gameIndex,
+                   crawford_done = @crawfordDone,
+                   cube_value = @cubeValue, cube_owner = @cubeOwner, cube_offer = @cubeOffer
              where id = @matchId
             """, new
         {
@@ -1802,6 +1993,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             scoreA = score.ScoreA,
             scoreB = score.ScoreB,
             gameIndex = score.GameIndex,
+            crawfordDone = score.CrawfordDone,
+            // The cube the last game was played at, left standing on the finished row. It is evidence:
+            // a match that ended 8–0 should be able to say the 8 came from a cube at 4 and a gammon.
+            cubeValue = cube.Value,
+            cubeOwner = cube.OwnerToken,
+            cubeOffer = cube.OfferToken,
         }, tx, cancellationToken: ct));
 
         // Unchanged, and that is the headline of this whole initiative: ONE settlement, at the end of
@@ -1826,7 +2023,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// </summary>
     private static async Task<int> WriteGameEndAsync(
         NpgsqlConnection conn, NpgsqlTransaction tx, MatchRow row, int ply, Side gameWinner,
-        TurnContext ctx, BackgammonMatchScore scored, CancellationToken ct)
+        TurnContext ctx, BackgammonMatchScore scored, int cube, CancellationToken ct)
     {
         await WritePlyAsync(conn, tx, row.Id, ply, "system", null, "system", null, new
         {
@@ -1834,11 +2031,18 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             gameIndex = row.GameIndex,
             winner = gameWinner.Token(),
             resultKind = ctx.GameResultKind,
-            points = BackgammonMatchScore.PointsFor(ctx.GameResult!.Value),
-            cube = BackgammonMatchScore.MinCube,
+            // 🩸 Both replayers RECOMPUTE this cube from the double/take plies before this one and
+            // refuse the transcript if it disagrees — so this field is a claim they check, not a claim
+            // they believe. It is also why writing it wrongly fails loudly instead of quietly
+            // multiplying somebody's score.
+            points = BackgammonMatchScore.PointsFor(ctx.GameResult!.Value, cube),
+            cube,
             scoreA = scored.ScoreA,
             scoreB = scored.ScoreB,
             matchTo = row.MatchTo,
+            // The Crawford game is named in the record, because "why could nobody double in game 4?"
+            // is a question a reader of the transcript should not have to reconstruct.
+            crawford = ctx.Score.IsCrawfordGame,
         }, ctx.State.Game.StateHash(), row.GameIndex, ct);
         return ply + 1;
     }
@@ -1867,7 +2071,9 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         await conn.ExecuteAsync(new CommandDefinition("""
             update public.game_matches
                set state = @state::jsonb, clock = @clock::jsonb, ply_count = @plyCount,
-                   roll_index = @rollIndex, score_a = @scoreA, score_b = @scoreB, game_index = @gameIndex
+                   roll_index = @rollIndex, score_a = @scoreA, score_b = @scoreB, game_index = @gameIndex,
+                   crawford_done = @crawfordDone,
+                   cube_value = 1, cube_owner = null, cube_offer = null
              where id = @matchId
             """, new
         {
@@ -1875,6 +2081,11 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             state = state.ToJson(),
             clock = clock.ToJson(),
             plyCount = ply + 1,
+            // 🩸 The cube goes back to the centre with the board — it is per-GAME state. Crawford does
+            // NOT: it is a fact about the match, and `Award` set it on the game that was played under
+            // it. Carrying the cube across a boundary would let a game be worth 4 before anybody
+            // doubled in it; forgetting Crawford would hand out a second free game.
+            crawfordDone = scored.CrawfordDone,
             // 🩸 The dice stream CONTINUES across games — it is one commitment for the whole match.
             // Resetting this to 0 would replay game one's dice in game two, and the seed is not
             // published until the match is over, so nobody would notice until the verifier ran.
@@ -1892,6 +2103,9 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             scoreA = scored.ScoreA,
             scoreB = scored.ScoreB,
             matchTo = row.MatchTo,
+            // Whether the game being dealt is the Crawford one — recorded at the moment it is dealt,
+            // so the transcript says why the cube was unavailable rather than leaving it to be inferred.
+            crawford = scored.IsCrawfordGame,
         }, state.Game.StateHash(), scored.GameIndex, ct);
 
         log.LogInformation(
@@ -1907,7 +2121,32 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
     /// already does. See <see cref="BackgammonMatchScore.Resume"/> for why guessing is worse.
     /// </summary>
     private static BackgammonMatchScore ScoreOf(MatchRow row)
-        => BackgammonMatchScore.Resume(row.MatchTo, row.ScoreA, row.ScoreB, row.GameIndex);
+        => BackgammonMatchScore.Resume(row.MatchTo, row.ScoreA, row.ScoreB, row.GameIndex, row.CrawfordDone);
+
+    /// <summary>
+    /// The cube, as the columns have it. Throws on a combination no legal sequence of doubles could
+    /// produce — same posture as <see cref="ScoreOf"/>, and the database holds the identical pair of
+    /// invariants in a CHECK, so a row would have to be edited past both to get here.
+    /// </summary>
+    private static BackgammonCube CubeOf(MatchRow row)
+        => BackgammonCube.Resume(row.CubeValue, TokenSide(row.CubeOwner), TokenSide(row.CubeOffer));
+
+    private static Side? TokenSide(string? token)
+        => token switch { "a" => Side.A, "b" => Side.B, _ => null };
+
+    /// <summary>
+    /// Whose clock is running. <b>Not always the side on roll</b>, and this is the single most
+    /// forgettable consequence of the cube: while a double sits on the table the ANSWERER is the one
+    /// thinking, so they are the one who can flag — while <c>state.Turn</c> still names the doubler,
+    /// who has not finished their turn and will roll if the double is taken.
+    ///
+    /// <para>Every path that asks a clock question goes through here — the mutation guard, the sweeper's
+    /// flag, the deadline list, the grace floor and the snapshot. If any one of them read
+    /// <c>state.Turn</c> instead, a player could be flagged while their opponent was the one deciding,
+    /// or could sit on an unanswered double forever. Stated once so it cannot be half-applied.</para>
+    /// </summary>
+    private static Side OnClock(BackgammonMatchState state, BackgammonCube cube)
+        => cube.Answerer ?? state.Turn;
 
     private static async Task<MatchRow?> LoadAsync(
         NpgsqlConnection conn, NpgsqlTransaction? tx, Guid matchId, CancellationToken ct)
@@ -1936,6 +2175,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
                    m.score_a             as ScoreA,
                    m.score_b             as ScoreB,
                    m.game_index          as GameIndex,
+                   -- The cube (Phase 8). A centred 1 with no owner and no offer on every row that
+                   -- predates it, which is the cube every match here has actually been played with.
+                   m.cube_value          as CubeValue,
+                   m.cube_owner          as CubeOwner,
+                   m.cube_offer          as CubeOffer,
+                   m.crawford_done       as CrawfordDone,
                    m.fairness_version    as FairnessVersion,
                    m.server_seed         as ServerSeed,
                    m.server_seed_commit  as ServerSeedCommit,
@@ -2083,6 +2328,16 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         var now = DateTimeOffset.UtcNow;
         var legal = state?.LegalNextMoves() ?? [];
 
+        // The cube, and — separately — whether this match is allowed one at all. A row whose columns
+        // contradict each other is treated like an unreadable state: reported, not repaired.
+        BackgammonCube? cube = null;
+        try { cube = CubeOf(row); }
+        catch (FormatException e)
+        {
+            problem ??= "This match's cube could not be read.";
+            log.LogError(e, "Games: unreadable cube on match {Match}", row.Id);
+        }
+
         return new MatchSnapshot
         {
             MatchId = row.Id.ToString(),
@@ -2110,14 +2365,84 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             Dice = state?.Dice is { } d ? [d.D1, d.D2] : null,
             DiceSpent = [.. state?.DiceSpent() ?? []],
             Played = [.. (state?.Played ?? []).Select(m => new MatchMoveDto(m.From, m.To, m.Die, m.Hit))],
-            CanRoll = row.Status == "in_progress" && (state?.CanRoll ?? false),
+            // 🩸 A double on the table freezes the board for BOTH seats — the doubler must not be able
+            // to roll into a position the answerer is still deciding about. The server refuses it
+            // either way (MutateAsync), but a client that offered the button would be inviting an error.
+            CanRoll = row.Status == "in_progress" && (state?.CanRoll ?? false) && !(cube?.IsPending ?? false),
             LegalMoves = [.. legal.Select(m => new MatchMoveDto(m.From, m.To, m.Die, m.Hit))],
-            Clock = clock is null ? null : Project(clock, state?.Turn ?? Side.A, row.Status == "in_progress", now),
+            Cube = ProjectCube(row, state, cube),
+            // OnClock, not Turn: with a double pending the countdown on screen belongs to the answerer.
+            Clock = clock is null ? null
+                : Project(clock, state is null || cube is null ? Side.A : OnClock(state, cube),
+                    row.Status == "in_progress", now),
             Fairness = ProjectFairness(row),
             Stake = ProjectStake(row),
             Problem = problem,
         };
     }
+
+    /// <summary>
+    /// The cube as a client draws it, or null on a match played without one.
+    ///
+    /// <para>Null when the match was created with the cube switched off — a snapshotted term, not the
+    /// live platform setting, so switching it on today cannot put a cube on a match already in flight.
+    /// A client seeing null draws no cube and offers no double, which is exactly how every match played
+    /// before Phase 8 continues to behave.</para>
+    ///
+    /// <para>The two <c>CanDouble</c> flags are asked of the ENGINE, once per seat, rather than
+    /// reconstructed by the browser from turn/dice/score. There is one legality, it lives in
+    /// <see cref="BackgammonCube.MayDouble"/>, and the client renders its answer.</para>
+    /// </summary>
+    private static CubeView? ProjectCube(MatchRow row, BackgammonMatchState? state, BackgammonCube? cube)
+    {
+        if (cube is null || !MatchSettings.FromJson(row.Settings).Cube) return null;
+
+        var score = ScoreOf(row);
+        var context = new CubeContext
+        {
+            Score = score,
+            OnRoll = state?.Turn ?? Side.A,
+            Enabled = true,
+            DiceInHand = state?.Dice is not null,
+            GameOver = state?.IsOver ?? true,
+        };
+
+        var vetoA = cube.MayDouble(Side.A, context);
+        var vetoB = cube.MayDouble(Side.B, context);
+        var live = row.Status == "in_progress";
+
+        return new CubeView(
+            cube.Value,
+            cube.OwnerToken,
+            cube.OfferToken,
+            cube.Answerer?.Token(),
+            cube.OfferedValue,
+            CanDoubleA: live && vetoA == CubeVeto.None,
+            CanDoubleB: live && vetoB == CubeVeto.None,
+            // The reason belonging to whoever is on roll — the only seat for which a double could be
+            // legal, so the other seat's "not your turn" is noise rather than information.
+            Veto: VetoToken(context.OnRoll == Side.A ? vetoA : vetoB),
+            Crawford: score.IsCrawfordGame);
+    }
+
+    /// <summary>A stable camelCase token per veto, so the client's copy keys off a name rather than a
+    /// number that would silently re-point if the enum ever gained a member.</summary>
+    private static string VetoToken(CubeVeto veto) => veto switch
+    {
+        CubeVeto.None => "",
+        CubeVeto.Disabled => "disabled",
+        CubeVeto.SingleGame => "singleGame",
+        CubeVeto.MatchOver => "matchOver",
+        CubeVeto.GameOver => "gameOver",
+        CubeVeto.DecisionPending => "decisionPending",
+        CubeVeto.CrawfordGame => "crawfordGame",
+        CubeVeto.NotOnRoll => "notOnRoll",
+        CubeVeto.AlreadyRolled => "alreadyRolled",
+        CubeVeto.NotYourCube => "notYourCube",
+        CubeVeto.AtCeiling => "atCeiling",
+        CubeVeto.NoOffer => "noOffer",
+        _ => "unavailable",
+    };
 
     /// <summary>
     /// The money, or null on free play. Before the match ends the rake and payout columns are still 0,
@@ -2266,6 +2591,14 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
         public int ScoreA { get; init; }
         public int ScoreB { get; init; }
         public int GameIndex { get; init; }
+
+        // Match play, Phase 8 — the cube, in columns for the same reason the series is. CubeValue
+        // defaults to 1 and the two tokens to null, so a row written before this phase reads as the
+        // centred, unturned cube every match on this platform has actually been played with.
+        public int CubeValue { get; init; } = 1;
+        public string? CubeOwner { get; init; }
+        public string? CubeOffer { get; init; }
+        public bool CrawfordDone { get; init; }
 
         // Phase 4. ServerSeed is the one field on this row that must never reach a client while the
         // match is running — see FairnessOf/SnapshotAsync for the single place it is allowed out.

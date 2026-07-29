@@ -64,6 +64,27 @@ public sealed record MatchSnapshot
     /// <summary>The MATCH is decided. Distinct from <see cref="Over"/>, which is about one game.</summary>
     public bool MatchOver { get; init; }
 
+    /// <summary>The doubling cube. Null on a match played without one — which is every match created
+    /// while the platform setting is off, and every match that predates it. Match play, Phase 8.</summary>
+    public CubeView? Cube { get; init; }
+
+    /// <summary>
+    /// The game that just ended, on the message that announces it — and on no other. Match play,
+    /// Phase 8, and it exists to pay a debt Phase 5 left behind.
+    ///
+    /// <para><b>Why it is transient rather than stored.</b> By the time a client sees this snapshot the
+    /// NEXT game has already been dealt in the same transaction, so <see cref="Over"/>,
+    /// <see cref="Winner"/> and <see cref="ResultKind"/> all describe the new game and cannot describe
+    /// the one that finished. Phase 5's table worked around that by inferring the result from the
+    /// change in the score — 1 normal, 2 gammon, 3 backgammon — which was exact only while nothing
+    /// multiplied points. A cube makes 2 mean either "a gammon" or "a normal game doubled once", and no
+    /// amount of arithmetic on the client can tell those apart. So the server says which.</para>
+    ///
+    /// <para>A client that reconnects later does not get it, which is correct: they missed the moment,
+    /// and the score in the header is the durable record of what happened.</para>
+    /// </summary>
+    public FinishedGameView? LastGame { get; init; }
+
     public int[]? Dice { get; init; }
     /// <summary>Die VALUES already spent this turn, so the UI can grey the right pips.</summary>
     public int[] DiceSpent { get; init; } = [];
@@ -93,6 +114,58 @@ public sealed record MatchSnapshot
 }
 
 public sealed record MatchPlayer(string Id, string? Username, string? DisplayName, string? AvatarUrl);
+
+/// <summary>
+/// The doubling cube as a client draws it. Match play, Phase 8.
+///
+/// <para><b>The cube multiplies POINTS, never money.</b> Nothing in this record touches
+/// <see cref="StakeView"/>: the pot is flat, held once and settled once at the end of the match. A
+/// cube at 64 moves the same coin a cube at 1 does, and any UI copy near this should say so.</para>
+///
+/// <para><see cref="CanDouble"/> and <see cref="Veto"/> travel together on purpose. A control that
+/// simply vanishes when it is unavailable teaches a player nothing; one that says "no doubling in the
+/// Crawford game" teaches them the rule. The reason is computed by the engine, so the client never
+/// re-derives legality it could get wrong.</para>
+/// </summary>
+/// <param name="Value">What the game in flight is worth: 1, 2, 4, 8, 16, 32 or 64.</param>
+/// <param name="Owner">Who may turn it next — <c>a</c>, <c>b</c>, or null for centred.</param>
+/// <param name="Offer">The side that has doubled and is waiting, or null.</param>
+/// <param name="Answerer">Whose decision it is, or null when nothing is pending.</param>
+/// <param name="OfferedValue">What the game becomes worth if the pending offer is taken.</param>
+/// <param name="CanDoubleA">May seat A double right now?</param>
+/// <param name="CanDoubleB">May seat B double right now?</param>
+/// <param name="Veto">
+/// Why not, as a stable lower-case token (<c>crawfordGame</c>, <c>notOnRoll</c>, <c>alreadyRolled</c>,
+/// …). Empty when a double is available to the side on roll. One token for both seats: it is computed
+/// for whoever is on roll, because that is the only seat a double could be legal for.
+/// </param>
+/// <param name="Crawford">Is the game on the board the Crawford game — the one played without a cube?</param>
+public sealed record CubeView(
+    int Value,
+    string? Owner,
+    string? Offer,
+    string? Answerer,
+    int OfferedValue,
+    bool CanDoubleA,
+    bool CanDoubleB,
+    string Veto,
+    bool Crawford);
+
+/// <summary>
+/// A game that has just finished inside a match: who won it, HOW, and what it was worth. See
+/// <see cref="MatchSnapshot.LastGame"/> for why this is sent rather than inferred.
+/// </summary>
+/// <param name="ResultKind">normal | gammon | backgammon | resign | drop — the kind, not the arithmetic.</param>
+/// <param name="Cube">The multiplier the game was played at.</param>
+/// <param name="Points">What it added to the winner's score: the kind's base points times the cube.</param>
+public sealed record FinishedGameView(
+    int GameIndex,
+    string Winner,
+    string ResultKind,
+    int Cube,
+    int Points,
+    int ScoreA,
+    int ScoreB);
 
 /// <summary>
 /// The money, as a player is allowed to see it. Games Phase 5.

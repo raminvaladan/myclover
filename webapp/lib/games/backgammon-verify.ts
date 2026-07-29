@@ -75,7 +75,9 @@ export interface VerifyFairness {
 export interface VerifyPly {
   ply: number
   side: 'a' | 'b' | 'system'
-  kind: 'roll' | 'move' | 'pass' | 'resign' | 'timeout' | 'system'
+  /** `double`/`take`/`drop` are the cube's three actions, added by match play Phase 8. ⚠️ `pass` is an
+   *  unplayable ROLL and always was — a declined double is `drop`. */
+  kind: 'roll' | 'move' | 'pass' | 'resign' | 'timeout' | 'system' | 'double' | 'take' | 'drop'
   dice: [number, number] | null
   move: Record<string, unknown>
   stateHashAfter: string | null
@@ -327,6 +329,22 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
   let hashFailure: string | null = null
   let gameFailure: string | null = null
 
+  /**
+   * The doubling cube, recomputed from the transcript's own `double`/`take`/`drop` plies. Match play,
+   * Phase 8, and it must stay in step with `BackgammonReplay.Rebuild` in C# — the two replayers are
+   * held to the same rules on purpose.
+   *
+   * `value` is what the game in flight is worth, `owner` is who may turn it next (null = centred),
+   * `offer` is a double awaiting an answer. Structure is what is checked: an answer must follow an
+   * offer, from the side that was offered, and the value doubles only on a TAKE. Whether the double
+   * was legal at that moment — whose turn, the Crawford game — is not re-litigated, because the
+   * transcript does not carry enough to re-derive it and a verifier that guesses is worse than one
+   * that states what it checked.
+   */
+  let cube: { value: number; owner: Side | null; offer: Side | null } = { value: 1, owner: null, offer: null }
+  let cubeFailure: string | null = null
+  let cubeActions = 0
+
   /** The hash the transcript claims for a ply, against the position we actually reached. */
   const checkHash = async (ply: VerifyPly, state: GameState): Promise<string | null> => {
     if (!ply.stateHashAfter) return null
@@ -393,6 +411,41 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
       continue
     }
 
+    // ── the cube: offer, accept, decline (Phase 8) ──
+    if (ply.kind === 'double' || ply.kind === 'take' || ply.kind === 'drop') {
+      const actor = ply.side === 'a' || ply.side === 'b' ? ply.side : null
+      if (!actor) {
+        cubeFailure ??= `ply ${ply.ply}: a cube action with no seat to attribute it to.`
+      } else if (ply.kind === 'double') {
+        if (cube.offer) {
+          cubeFailure ??= `ply ${ply.ply}: a double while one was already on the table.`
+        } else if (cube.owner && cube.owner !== actor) {
+          cubeFailure ??= `ply ${ply.ply}: ${actor} doubled a cube owned by ${cube.owner}.`
+        } else if (cube.value >= 64) {
+          cubeFailure ??= `ply ${ply.ply}: a double past 64, which the cube has no face for.`
+        } else {
+          cube = { ...cube, offer: actor }
+        }
+      } else if (!cube.offer) {
+        cubeFailure ??= `ply ${ply.ply}: a ${ply.kind} with no double to answer.`
+      } else if (cube.offer === actor) {
+        cubeFailure ??= `ply ${ply.ply}: ${actor} answered their own double.`
+      } else if (ply.kind === 'take') {
+        // Value doubles, ownership passes to the taker — that transfer is the cube's whole point.
+        cube = { value: cube.value * 2, owner: actor, offer: null }
+      } else {
+        // Dropped: the game ends at the value BEFORE the double, so the value does not move. The
+        // `game_end` that follows carries that same number and is checked against it below.
+        cube = { ...cube, offer: null }
+      }
+      if (ply.kind === 'double' && !cubeFailure) cubeActions++
+
+      problem = cubeFailure
+      hashFailure ??= await checkHash(ply, game)
+      replay.push({ ply: ply.ply, side: ply.side, kind: ply.kind, dice: null, play: null, board: game.board, turn: game.turn, problem })
+      continue
+    }
+
     // ── match play: the two system plies that mark a game boundary ──
     //
     // ⚠️ `expectedRollIndex` is deliberately NOT reset by either of them. One commitment covers the
@@ -401,7 +454,17 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
     if (ply.kind === 'system' && ply.move?.event === 'game_end') {
       const claimedWinner = ply.move?.winner as Side | undefined
       const claimedKind = ply.move?.resultKind as string | undefined
-      const cube = typeof ply.move?.cube === 'number' ? (ply.move.cube as number) : 1
+
+      // 🩸 The multiplier the record CLAIMS, against the one its own cube plies produce. This is the
+      // one field in the payload that multiplies every other number in it, so believing it on sight
+      // would make a doubled score asserted rather than verified. A game nobody doubled claims 1 and
+      // the recomputed cube is 1, which is why every transcript recorded before Phase 8 still passes.
+      const claimedCube = typeof ply.move?.cube === 'number' ? (ply.move.cube as number) : 1
+      if (claimedCube !== cube.value) {
+        cubeFailure ??= `ply ${ply.ply}: the record says game ${games.length} was played at a cube of ${claimedCube}, but the doubles recorded before it make it ${cube.value}.`
+        problem = cubeFailure
+      }
+      const cubeUsed = cube.value
 
       // Recomputed from the BOARD wherever the board can answer. A conceded game cannot be — the
       // position was still playable — and that difference is carried into the summary rather than
@@ -419,7 +482,7 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
         problem = gameFailure
       }
 
-      const points = pointsFor(result) * cube
+      const points = pointsFor(result) * cubeUsed
       if (winner === 'a') scoreA += points
       else scoreB += points
 
@@ -433,7 +496,7 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
         problem = gameFailure
       }
 
-      games.push({ index: games.length, winner, result, cube, points, scoreA, scoreB, fromBoard })
+      games.push({ index: games.length, winner, result, cube: cubeUsed, points, scoreA, scoreB, fromBoard })
       hashFailure ??= await checkHash(ply, game)
       replay.push({ ply: ply.ply, side: ply.side, kind: ply.kind, dice: null, play: null, board: game.board, turn: game.turn, problem })
       continue
@@ -445,6 +508,10 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
       const opensNext = (ply.move?.first as Side | undefined) ?? 'a'
       game = newGame(opensNext)
       pendingDice = null
+      // The cube returns to the centre with the board — it is per-GAME state, and only the score
+      // survives a boundary. Missing this makes game two inherit game one's multiplier, which is
+      // exactly what the C# replayer does not do; the twin check in games-verify-check.mjs caught it.
+      cube = { value: 1, owner: null, offer: null }
       hashFailure ??= await checkHash(ply, game)
       replay.push({ ply: ply.ply, side: ply.side, kind: ply.kind, dice: null, play: null, board: game.board, turn: game.turn, problem: null })
       continue
@@ -465,6 +532,14 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
   add('hashes', 'The position never jumped', hashFailure ? 'fail' : 'pass',
     hashFailure ?? 'Every ply’s recorded position hash matches the board reached by replaying the plies before it.')
 
+  /* 4c — the cube, but only when one was actually turned. A match nobody doubled says nothing about
+     the cube rather than announcing that it stayed at 1, which is noise on every match ever played. */
+  if (cubeActions > 0 || cubeFailure) {
+    add('cube', 'The doubling cube adds up', cubeFailure ? 'fail' : 'pass',
+      cubeFailure
+        ?? `${cubeActions} double${cubeActions === 1 ? '' : 's'} offered. Each was answered by the player it was offered to, the value doubled only when a double was TAKEN, and every game's multiplier matches the doubles recorded before it — recomputed here, not read off the record. The cube multiplies POINTS: the pot is flat and settles once, at the end of the match.`)
+  }
+
   /* 4b — match play: the score, recomputed from the games rather than read off the record. */
   if (matchTo > 1 || games.length > 0) {
     const claimedA = payload.scoreA
@@ -475,8 +550,8 @@ export async function verifyMatch(payload: VerifyPayload): Promise<VerifyReport>
     // ⚠️ A match can END without anyone reaching the target — a flagged clock, a resignation — and the
     // score then stands where it was. So the target being unreached is NOT a failure, and saying so is
     // the difference between a verifier and a rubber stamp.
-    add('score', 'The match score adds up', gameFailure || !claimAgrees ? 'fail' : 'pass',
-      gameFailure
+    add('score', 'The match score adds up', gameFailure || cubeFailure || !claimAgrees ? 'fail' : 'pass',
+      gameFailure ?? cubeFailure
         ?? (!claimAgrees
           ? `The record puts the match at ${claimedA}–${claimedB}; replaying the games gives ${scoreA}–${scoreB}.`
           : `${games.length} game${games.length === 1 ? '' : 's'} replayed, worth ${games.map((g) => g.points).join(' + ')} — the match stands at ${scoreA}–${scoreB} of ${matchTo}, recomputed here from the positions themselves.`))

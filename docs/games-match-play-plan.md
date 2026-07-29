@@ -28,11 +28,31 @@ cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.*
 | 🩸 | The table drew the board from a **guessed seat** | `3642eee` |
 | 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
 | 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `1dd9448` |
+| 8 | The cube on the server, in the transcript and in both replayers | `PHASE8` |
 
-**▶ NEXT SESSION STARTS AT PHASE 8 — the cube on the server and in the transcript.** Phase 7 is done:
-`Clover.Core` plays the cube, 51 new tests, **nothing outside `Clover.Core` changed** and nothing is
-deployed, because nothing calls it yet. The Phase 8 section below has been amended with what Phase 7
-actually settled.
+**▶ NEXT SESSION STARTS AT PHASE 9 — the cube on the board.** Phases 7 and 8 are done and **deployed**:
+a double can be offered, taken and dropped over the hub, it is transcribed, both replayers recompute
+it, and the money was **proved unmoved on the live database**. What is missing is the UI — there is no
+button to press yet, so nobody can reach it. **The cube is also switched OFF**: `games_settings` has no
+`match.cube`, so `MatchSettings.Cube` is false on every match created today.
+
+### ⚠️ Three things Phase 9 inherits
+
+1. **Nothing is reachable until the board grows the affordance.** `CubeView` is already on every
+   snapshot (`value`, `owner`, `offer`, `answerer`, `offeredValue`, `canDoubleA`, `canDoubleB`,
+   `veto`, `crawford`) and the hub already answers `Double`, `Take` and `Drop`. Phase 9 is drawing it:
+   the cube on the rail, the double next to Roll **disabled with a reason** (the `veto` token is the
+   reason — the vocabulary is in `VetoToken`), and the offer/accept/decline exchange on the receiving
+   side. Copy in 22 locales; two keys (`games.result.drop`, `games.table.cubeAt`) already exist.
+2. **The cube ships OFF and turning it on is a settings write, not a deploy.** `update
+   platform_settings set value = jsonb_set(value, '{match,cube}', 'true') where key =
+   'games_settings'` — and it takes effect for matches created AFTER it, because the flag is
+   snapshotted per match. Do not turn it on before the UI exists: the server would accept a double
+   that one of the two players has no way to answer.
+3. **While a double is pending the ANSWERER is on the clock, not the side on roll.** Everything
+   server-side already routes through `OnClock` and the table's `clockFor` mirrors it. Any new UI that
+   asks "whose turn is it" for a clock purpose must ask the same question — `snapshot.cube.answerer ??
+   snapshot.turn` — or it will count down the wrong seat.
 
 ### ✅ Trap 1 is now dead for the rest of this initiative — and here is the finding that killed it
 
@@ -120,10 +140,9 @@ reaches game 2's first `roll` with `game.over === true`, the board never resets,
 play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
 teaches both. Until it has, the lobby must not be able to create a match longer than one game.
 
-**⏭️ NEXT IS PHASE 8** — the cube on the server and in the transcript. Phase 7 shipped the rules into
-`Clover.Core` and answered the question that hung over it: the cube is stored in COLUMNS, so **no
-version anywhere was bumped** and Trap 1 is closed for good. See the START HERE section for the
-finding, and Phase 8 below for the fourth column the pending offer needs.
+**⏭️ NEXT IS PHASE 9** — the cube on the board. Phases 7 and 8 shipped the rules, the columns, the
+three actions, the transcript and both replayers; the money was proved unmoved on the live database.
+The cube is switched OFF and has no UI, which is why nothing changed for anybody playing today.
 
 ✅ **Trap 1 no longer fires anywhere in this initiative.** Phase 2 found that putting the series in the
 Phase 1 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight
@@ -199,7 +218,7 @@ your stake."*
 | 5 | Table — the score on screen, the between-games interstitial, the result card | ✅ **deployed** 2026-07-29 |
 | 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ✅ **deployed** 2026-07-29 |
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ✅ **done** 2026-07-29 (not deployed — no callers) |
-| 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ⬜ |
+| 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ✅ **deployed** 2026-07-29 |
 | 9 | Cube — the UI on the board | ⬜ |
 | 10 | Edge states, recovery, abuse, admin knobs, **the live money proof** | ⬜ |
 | 🩸 | **Live fix** — the table drew the board from a guessed seat | ✅ `3642eee` |
@@ -294,9 +313,15 @@ exactly today. The feature is **born inert** and each phase turns on one more pi
    `FairnessView.ServerSeed` is the entire security boundary of that record. Revealing it after game 1
    of a 5-point match hands both players every roll of games 2–5. This is the single worst bug
    available in this initiative — Phase 3 changes exactly the condition that guards it.
-4. ⚠️ **`game_moves.kind` already has `'pass'`**, and it means *"a turn with no legal move"*. The cube
-   decline is **`drop`**. New kinds are `double`, `take`, `drop` — and `kind` is a CHECK constraint, so
-   it takes a migration (Phase 8), not just C#.
+4. ✅ **`game_moves.kind` already has `'pass'`**, and it means *"a turn with no legal move"*. The cube
+   decline is **`drop`**. Done in Phase 8 — and note what the CHECK swap cost: the constraint's real
+   name (`game_moves_kind_check`) was READ off the live database first, because adding a second
+   constraint beside a mis-named one leaves the original still rejecting `double`.
+12. 🩸 **A NEW PLY KIND IS A RECOVERY CHANGE BEFORE IT IS A FEATURE.** `BackgammonReplay.Rebuild`
+    refuses an unknown kind, and an unrebuildable transcript is voided and refunded — so the first
+    cube ply ever written would have destroyed that match unless both replayers learned it in the
+    SAME change. Phase 8 did. The rule generalises: **nothing may write a ply kind the replayers have
+    not shipped support for**, and "the replayers" is always two, one of them in TypeScript.
 5. ⚠️ **`MatchSettings` fields are APPENDED, never inserted** (`MatchSettings.cs:203` says why: a v2
    blob must keep reading correctly). ✅ v3 appended `Cube` in Phase 7. `match_to` is a **column**, not a settings
    field — it is chosen per match and never retuned, so a column is already a snapshot.
@@ -738,7 +763,7 @@ Four phases, and they are not equal in risk. Read this before planning the next 
 | Phase | Shape | The thing that will bite |
 |---|---|---|
 | ~~**7**~~ | ✅ **DONE.** Pure `Clover.Core`: cube value + ownership, take/drop, Crawford, `MatchSettings` v3. No deploy — nothing calls it. | Both risks were real and both were caught: the cube stayed OUT of `Canonical()` (Trap 1 closed), and Crawford is three states with `CrawfordDone` read first. |
-| **8** | Server + transcript. Migration for `game_moves.kind` (`double`/`take`/`drop`), the three endpoints, cube columns, snapshot fields. | `'pass'` **already means "no legal move"** — the decline is `drop`. The money **must not move**: prove it with a ledger probe, mutation-tested. |
+| ~~**8**~~ | ✅ **DONE + DEPLOYED.** Migration, the three actions, both replayers, the snapshot, the money proof. | The risk nobody had listed was the biggest: a cube ply made a transcript **unrebuildable**, and the sweeper voids and refunds those. `OnClock` was the second. |
 | **9** | The cube on the board, the offer/accept/decline exchange, 22 locales. | The offer runs on the answerer's clock. Disabled-with-a-reason, never merely missing. |
 | **10** | Edge, recovery, abuse windows, admin knobs, **the live money proof**. | A 15-point match **outlives every timing window the section has** — `daily_stake_cap_sun`, `abuse_timeout_limit` 3/24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120. Say what each means for a long match rather than discovering it. |
 
@@ -808,7 +833,66 @@ says that instead of the flattering version.
 
 ---
 
-## Phase 8 — Cube: server + transcript
+## Phase 8 — Cube: server + transcript ✅
+
+**Done and DEPLOYED 2026-07-29.** Migration applied by hand to production; api, worker and web
+deployed. The cube is **switched off** and has **no UI**, so nothing changed for anybody playing.
+
+**What shipped**
+
+| Where | What |
+|---|---|
+| `supabase/migrations/20260729190000_…p8_cube.sql` | 4 columns + `kind` CHECK gains `double`/`take`/`drop`; no grants |
+| `GameMatchService` | `DoubleAsync` / `TakeAsync` / `DropAsync`, the cube on every write path, `OnClock` |
+| `MatchSnapshot` | `CubeView` + the transient `LastGame` |
+| `GameHub` | `Double` / `Take` / `Drop` |
+| `BackgammonReplay` + `backgammon-verify.ts` | both read cube plies and **recompute the multiplier** |
+| `supabase/probes/games_cube_money_proof.sql` | the live money proof, mutation-tested |
+| webapp | the interstitial reads `lastGame`; 2 keys × 22 locales |
+
+**The four decisions worth carrying forward:**
+
+1. 🩸 **A cube ply would have VOIDED A LIVE STAKED MATCH**, and this was found by asking rather than by
+   testing. `BackgammonReplay.Rebuild` refuses an unknown ply kind — correctly — and an unrebuildable
+   transcript is what the recovery sweeper voids and refunds. So the very first `double` ever written
+   would have made that match unrecoverable. **The replayers had to be taught in the same change as the
+   server that can write one**, which is the same ordering gate Phase 3 discovered between 4 and 6.
+2. 🩸 **While a double is pending, the ANSWERER is on the clock, not the side on roll.** `state.Turn`
+   still names the doubler — their turn is not over, and they will roll if it is taken — so every
+   clock question had to move to a single `OnClock(state, cube)`: the mutation guard, `FlagTimeoutAsync`,
+   `ListRunningDeadlinesAsync` (which now selects `cube_offer` for this one reason), `ArmGraceAsync`,
+   the snapshot's clock projection and the table's `clockFor`. Half-applying it would flag the player
+   who was waiting.
+3. **A double freezes the board.** Roll, move and undo are refused while an offer stands
+   (`allowWhileDoubling`), and `CanRoll` is false in the snapshot. Otherwise the doubler could roll
+   while the answer was still being decided, and the answer would be about a position that had changed.
+   Take, drop and both resignations are the exceptions — giving up is never something to be locked out of.
+4. **The `game_end` cube is a claim both replayers CHECK.** Each recomputes the multiplier from the
+   `double`/`take` plies before it and refuses a transcript whose claimed cube they do not support.
+   Believing that one field would have made a doubled score asserted rather than verified — and it is
+   the field that multiplies every other number in the payload.
+
+**🚨 The money proof, run on production and mutation-tested.** Two staked matches, identical stakes and
+rake: one an ordinary 1-point game, one a 5-point match at a **cube of 8 won by a gammon — 16 points**.
+Both booked stake 100 TRX each, rake 10 TRX, payout 190 TRX, and **four identical `game_ledger` rows**;
+`game_settlement_audit()` returned nothing for either. Mutating the probe to stake the cubed match at
+2× — a money-multiplying cube, the thing this initiative refused — failed it with
+`THE CUBE MOVED THE MONEY … 190000000 vs 380000000`. The probe is in the repo and rolls itself back.
+
+**🩸 The cross-language contract earned its keep again.** `games-verify-check.mjs` caught a real bug in
+this phase's own work: the cube was reset at a game boundary in C# and **not** in TypeScript, so the
+public verifier would have carried game one's multiplier into game two and called honest matches
+invalid. Found by the twin, not by review.
+
+**Tests:** 918 xUnit (11 new replay cases) + 87 verifier checks (9 new), `tsc` clean, `next build` clean.
+
+**Done when** — met, except the half that is Phase 9: a cube action is transcribed, both replayers
+recompute it, the interstitial names the result by its kind, and the ledger is provably unmoved.
+Nothing renders the cube yet, which is why it also ships switched off.
+
+---
+
+### What it looked like before (the original Phase 8 brief, kept for the reasoning)
 
 Migration: `game_moves.kind` CHECK gains `double`, `take`, `drop` (**Trap 4**); `game_matches` gains
 `cube_value`, `cube_owner`, **`cube_offer`** and `crawford_done` (**Trap 2** — and per Phase 0's

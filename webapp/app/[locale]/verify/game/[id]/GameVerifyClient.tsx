@@ -215,6 +215,11 @@ export default function GameVerifyClient({ id }: { id: string }) {
           {(current?.kind === 'move' || current?.kind === 'pass') && <>Ply {current.ply}: <strong>{current.side}</strong> played <code>{current.play}</code>, checked as legal for {current.dice?.join('-')}.</>}
           {current?.kind === 'system' && <>The opening position. {payload.transcript[0]?.move?.first === 'b' ? 'B' : 'A'} was drawn to start.</>}
           {(current?.kind === 'resign' || current?.kind === 'timeout') && <>Ply {current.ply}: the match ended by <strong>{current.kind}</strong> — a match fact, not a board one.</>}
+          {/* The cube (Phase 8). It moves no checkers, so the board below is unchanged — what changes
+              is what this game is WORTH. Points, never money: the pot is flat and settles once. */}
+          {current?.kind === 'double' && <>Ply {current.ply}: <strong>{current.side}</strong> offered a double — the game is worth twice as much if it is taken.</>}
+          {current?.kind === 'take' && <>Ply {current.ply}: <strong>{current.side}</strong> took the double, and the cube became theirs to turn next.</>}
+          {current?.kind === 'drop' && <>Ply {current.ply}: <strong>{current.side}</strong> declined, so the game ended at the value it had <em>before</em> the double.</>}
           {current?.problem && <span className="vg-problem"> ⚠ {current.problem}</span>}
         </p>
       </section>

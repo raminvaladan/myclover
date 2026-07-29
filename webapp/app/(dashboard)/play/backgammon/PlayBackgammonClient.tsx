@@ -66,6 +66,7 @@ import {
   type GameRegistryEntry,
   type LobbyChallenge,
   type MatchMove,
+  type FinishedGame,
   type MatchSnapshot,
   type PlayerStats,
 } from '@/lib/games/game-connection'
@@ -158,18 +159,6 @@ export default function PlayBackgammonClient() {
   const receivedAt = useRef(0)
   const [elapsed, setElapsed] = useState(0)
 
-  /**
-   * The last snapshot's place in the match, so the arrival of the next one can tell that a game ended.
-   *
-   * A ref and not state: this is compared inside the socket's event handler, and deriving it during
-   * render would mean the panel fired again on every unrelated re-render.
-   *
-   * ⚠️ The points are read as the DELTA in the score rather than from a field, which is exact while
-   * every game is worth its face value. When Phase 7 lands the cube, a game can be worth 2 for two
-   * different reasons and the server will have to say which — see the note where the panel is built.
-   */
-  const seenAt = useRef<{ matchId: string; gameIndex: number; scoreA: number; scoreB: number } | null>(null)
-
   /* ── the socket ───────────────────────────────────────────────────────────── */
 
   const attach = useCallback((matchId: string) => {
@@ -179,27 +168,12 @@ export default function PlayBackgammonClient() {
         receivedAt.current = Date.now()
         setElapsed(0)
 
-        // A game inside the match just ended: the index moved on. Not shown when the MATCH is over —
-        // the result card owns that moment and two panels would fight over the same screen.
-        const before = seenAt.current
-        if (before && before.matchId === next.matchId && next.matchTo > 1
-          && next.gameIndex > before.gameIndex && !next.matchOver) {
-          const gainedA = next.scoreA - before.scoreA
-          const gainedB = next.scoreB - before.scoreB
-          setGameEnded({
-            index: before.gameIndex,
-            winner: gainedA > gainedB ? 'a' : 'b',
-            points: Math.max(gainedA, gainedB),
-            scoreA: next.scoreA,
-            scoreB: next.scoreB,
-          })
-        }
-        seenAt.current = {
-          matchId: next.matchId,
-          gameIndex: next.gameIndex,
-          scoreA: next.scoreA,
-          scoreB: next.scoreB,
-        }
+        // A game inside the match just ended — the SERVER says so, on the one message that announces
+        // it. Phase 5 inferred this from the change in the score and named the result from the points;
+        // Phase 8's cube made 2 points mean either a gammon or a doubled normal game, so the server now
+        // sends the kind. Not shown when the MATCH is over: the result card owns that moment, and two
+        // panels would fight over the same screen.
+        if (next.lastGame && !next.matchOver) setGameEnded(next.lastGame)
 
         setSnapshot(next)
         // Anything the server just decided invalidates what was picked up: the turn may have passed,
@@ -224,14 +198,9 @@ export default function PlayBackgammonClient() {
     setSnapshot(found)
     setResultSeen(null)
     setGameEnded(null)
-    // Seeded from the match being entered, so re-opening a match already several games in does not
-    // announce a game that ended while nobody was looking.
-    seenAt.current = {
-      matchId: found.matchId,
-      gameIndex: found.gameIndex,
-      scoreA: found.scoreA,
-      scoreB: found.scoreB,
-    }
+    // Nothing to seed since Phase 8: `lastGame` rides on the message that announces the ending and on
+    // no other, so re-opening a match several games in cannot announce a game that finished while
+    // nobody was looking. That used to need a ref primed here.
     setPending(null)
     attach(found.matchId)
   }, [attach])
@@ -919,15 +888,11 @@ export default function PlayBackgammonClient() {
 
 /* ═══════════════════════ match play: the game that just ended ═══════════════════════ */
 
-/** What one finished game inside a match is worth, as the table works it out. Phase 5. */
-interface GameEndedPanel {
-  /** 0-based index of the game that ENDED, so the copy can say "Game 2". */
-  index: number
-  winner: Side
-  points: number
-  scoreA: number
-  scoreB: number
-}
+/**
+ * What one finished game inside a match was worth. Phase 5, and since Phase 8 it is the server's
+ * `FinishedGame` verbatim rather than something the table works out for itself.
+ */
+type GameEndedPanel = FinishedGame
 
 /**
  * The moment between two games.
@@ -937,10 +902,11 @@ interface GameEndedPanel {
  * to the opening position and nothing says who won anything. It dismisses itself, and it can be
  * dismissed early, because it is an announcement and not a decision.
  *
- * ⚠️ The result is NAMED from the points, which is exact only while no cube exists: 1/2/3 are normal,
- * gammon and backgammon. When Phase 7 lets a cube multiply them, 2 stops being unambiguous and the
- * server has to send the kind — the points themselves stay correct either way, which is why they are
- * what the panel leads with.
+ * ✅ Phase 8 paid Phase 5's debt: the result is NAMED by the server (`resultKind`) instead of being
+ * read off the points. Inferring it worked only while nothing multiplied them — with a cube, 2 points
+ * is either a gammon or a normal game doubled once, and no arithmetic here can tell those apart. The
+ * multiplier is shown alongside when it is not 1, because "2 points" and "1 point, doubled" are the
+ * same number and a different story.
  */
 function GameEndedPanelView({
   panel, viewer, matchTo, youName, themName, onDismiss,
@@ -962,19 +928,18 @@ function GameEndedPanelView({
   useEffect(() => {
     const id = setTimeout(onDismiss, 5200)
     return () => clearTimeout(id)
-  }, [onDismiss, panel.index])
-
-  const kind = panel.points === 3 ? 'backgammon' : panel.points === 2 ? 'gammon' : 'normal'
+  }, [onDismiss, panel.gameIndex])
 
   return (
     <div className="bgx-gameend" role="status" aria-live="polite" onClick={onDismiss}>
       <div className={`bgx-gameend-card ${won ? 'won' : 'lost'}`}>
-        <p className="bgx-gameend-n">{t('table.gameNumber', { game: panel.index + 1 })}</p>
+        <p className="bgx-gameend-n">{t('table.gameNumber', { game: panel.gameIndex + 1 })}</p>
         <p className="bgx-gameend-t">
           {won ? t('table.gameWon') : t('table.gameLost', { name: themName })}
         </p>
         <p className="bgx-gameend-p">
-          {t(`result.${kind}`)} · {t('table.gamePoints', { points: panel.points })}
+          {t(resultKeyFor(panel.resultKind))} · {t('table.gamePoints', { points: panel.points })}
+          {panel.cube > 1 ? <> · {t('table.cubeAt', { cube: panel.cube })}</> : null}
         </p>
         <p className="bgx-gameend-s">
           <b>{mine}</b><i aria-hidden="true">–</i><b>{theirs}</b>
@@ -1000,7 +965,11 @@ function GameEndedPanelView({
 function clockFor(snapshot: MatchSnapshot, side: Side, elapsed: number, live: boolean) {
   const clock = snapshot.clock
   if (!clock) return null
-  const onRoll = snapshot.turn === side && live
+  // Whose clock is actually running. With a double on the table that is the ANSWERER, not the side on
+  // roll — the server counts it that way (`OnClock`), and a screen that counted down the other seat
+  // would show a player time draining while their opponent was the one deciding.
+  const onClock = snapshot.cube?.answerer ?? snapshot.turn
+  const onRoll = onClock === side && live
   const perMove = Math.max(0, clock.perMoveRemainingMs - (onRoll ? elapsed : 0))
   if (perMove > 0) return { text: formatMs(perMove), reserve: false }
 
@@ -2278,6 +2247,9 @@ function resultKeyFor(kind: string | null): string {
     case 'resign': return 'result.resign'
     case 'timeout': return 'result.timeout'
     case 'forfeit_abandon': return 'result.forfeit'
+    // A declined double (Phase 8). Its own word, because "dropped" and "resigned" are different
+    // decisions even though both end a game without playing it out.
+    case 'drop': return 'result.drop'
     default: return 'result.over'
   }
 }

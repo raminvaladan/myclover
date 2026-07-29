@@ -114,6 +114,27 @@ public sealed class GameHub(
     public Task<MatchSnapshot> ResignGame(string matchId)
         => ActAsync(matchId, (id, uid) => matches.ResignGameAsync(id, uid, Context.ConnectionAborted));
 
+    /* ═══════════════════════════ the doubling cube (match play, Phase 8) ═══════════════════════ */
+    //
+    // Three methods rather than one `Cube(action)`, for the reason ResignGame is its own method:
+    // SignalR binds arguments positionally, and a single entry point taking a string would put the
+    // difference between "I accept four points" and "I decline" inside a value the client types.
+    //
+    // No parameters beyond the match id — the server knows whose cube it is, whose turn it is and what
+    // the cube is worth. A client that could name the value could name the wrong one.
+
+    /// <summary>Offer a double. The value doubles only if it is TAKEN; the clock passes to the answerer.</summary>
+    public Task<MatchSnapshot> Double(string matchId)
+        => ActAsync(matchId, (id, uid) => matches.DoubleAsync(id, uid, Context.ConnectionAborted));
+
+    /// <summary>Accept: the value doubles and the cube becomes yours alone to turn next.</summary>
+    public Task<MatchSnapshot> Take(string matchId)
+        => ActAsync(matchId, (id, uid) => matches.TakeAsync(id, uid, Context.ConnectionAborted));
+
+    /// <summary>Decline: the game ends and the doubler takes it at the value BEFORE the double.</summary>
+    public Task<MatchSnapshot> Drop(string matchId)
+        => ActAsync(matchId, (id, uid) => matches.DropAsync(id, uid, Context.ConnectionAborted));
+
     /* ═══════════════════════════ lifecycle ═══════════════════════════ */
 
     public override async Task OnDisconnectedAsync(Exception? exception)

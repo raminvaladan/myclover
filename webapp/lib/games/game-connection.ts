@@ -64,6 +64,17 @@ export interface MatchSnapshot {
   gameIndex: number
   /** The MATCH is decided. Distinct from `over`, which is about one game. */
   matchOver: boolean
+  /** The doubling cube (Phase 8). Null on a match played without one — which is every match today. */
+  cube: MatchCube | null
+  /**
+   * The game that JUST ended, on the message that announces it and on no other (Phase 8).
+   *
+   * Sent because it cannot be worked out here: by the time this arrives the next game has been dealt,
+   * so `over`/`winner`/`resultKind` describe the new game. The table used to infer the result from the
+   * change in the score — 1 normal, 2 gammon, 3 backgammon — which stopped being exact the moment a
+   * cube could multiply points. `resultKind` here is the server's word for what actually happened.
+   */
+  lastGame: FinishedGame | null
   dice: [number, number] | null
   diceSpent: number[]
   played: MatchMove[]
@@ -77,6 +88,48 @@ export interface MatchSnapshot {
   stake: MatchStake | null
   presence: { a: boolean; b: boolean }
   problem: string | null
+}
+
+/**
+ * The doubling cube (match play, Phase 8). Mirrors `Clover.Api.Services.CubeView`.
+ *
+ * ⚠️ The cube multiplies POINTS, never money. `stake` is untouched by everything here: the pot is flat,
+ * held once and settled once at the end of the match, so a cube at 64 moves exactly the coin a cube at
+ * 1 does. Any copy rendered near this should say so rather than leave a player to wonder.
+ *
+ * `canDoubleA`/`canDoubleB` and `veto` come from the engine. The client renders that answer and never
+ * recomputes legality — a browser that decided when a double was allowed is a browser that can be
+ * edited into deciding differently.
+ */
+export interface MatchCube {
+  /** What the game in flight is worth: 1, 2, 4, 8, 16, 32 or 64. */
+  value: number
+  /** Who may turn it next; null = centred, either may. */
+  owner: 'a' | 'b' | null
+  /** A double awaiting an answer, by the side that offered it. */
+  offer: 'a' | 'b' | null
+  /** Whose decision it is. While this is set, THEIR clock is the one running. */
+  answerer: 'a' | 'b' | null
+  /** What the game becomes worth if the pending offer is taken. */
+  offeredValue: number
+  canDoubleA: boolean
+  canDoubleB: boolean
+  /** Why not — `crawfordGame`, `notOnRoll`, `alreadyRolled`, … Empty when a double is available. */
+  veto: string
+  /** The game on the board is the Crawford game, played without the cube. */
+  crawford: boolean
+}
+
+/** A game that just finished inside a match. Mirrors `Clover.Api.Services.FinishedGameView`. */
+export interface FinishedGame {
+  gameIndex: number
+  winner: 'a' | 'b'
+  /** normal | gammon | backgammon | resign | drop — the KIND, not something derived from the points. */
+  resultKind: string
+  cube: number
+  points: number
+  scoreA: number
+  scoreB: number
 }
 
 /**
@@ -474,6 +527,12 @@ export class GameConnection {
   undo = () => this.act('Undo')
   resign = () => this.act('Resign')
   move = (from: number, to: number, die: number) => this.act('Move', from, to, die)
+
+  // The cube (Phase 8). No arguments: the server knows whose cube it is and what it is worth, and a
+  // client that could name the value could name the wrong one.
+  double = () => this.act('Double')
+  take = () => this.act('Take')
+  drop = () => this.act('Drop')
 
   private async act(method: string, ...args: unknown[]): Promise<void> {
     const snapshot = await this.invoke<MatchSnapshot>(method, ...args)
