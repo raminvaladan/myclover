@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "Ücretsiz oyun",
+      "seating": "Sizi masaya oturtuyoruz…",
+      "seatUnknown": "Hangi koltuğun sizin olduğunu doğrulayamadık. Sayfayı yeniden yükleyin.",
       "matchProgress": "Oyun {game} · {target} puana kadar",
       "gameNumber": "Oyun {game}",
       "gameWon": "Bu oyunu kazandın",

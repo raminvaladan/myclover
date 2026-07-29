@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "무료 대국",
+      "seating": "자리에 앉히는 중…",
+      "seatUnknown": "어느 자리가 당신의 자리인지 확인할 수 없었습니다. 페이지를 새로고침해 주세요.",
       "matchProgress": "{game}번째 게임 · {target}점 선취",
       "gameNumber": "{game}번째 게임",
       "gameWon": "이 게임에서 이겼습니다",

@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "免费对局",
+      "seating": "正在为你安排座位…",
+      "seatUnknown": "无法确认哪个座位属于你。请重新加载页面。",
       "matchProgress": "第 {game} 局 · 先得 {target} 分",
       "gameNumber": "第 {game} 局",
       "gameWon": "你赢了这一局",

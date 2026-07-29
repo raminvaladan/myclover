@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "無料対局",
+      "seating": "席にご案内しています…",
+      "seatUnknown": "どちらの席かを確認できませんでした。ページを再読み込みしてください。",
       "matchProgress": "第{game}ゲーム · {target}ポイント先取",
       "gameNumber": "第{game}ゲーム",
       "gameWon": "このゲームに勝ちました",

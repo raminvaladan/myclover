@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "משחק חינם",
+      "seating": "מושיבים אותך ליד השולחן…",
+      "seatUnknown": "לא הצלחנו לאמת איזה מושב שלך. טען את הדף מחדש.",
       "matchProgress": "משחק {game} · הראשון ל-{target}",
       "gameNumber": "משחק {game}",
       "gameWon": "ניצחת במשחק הזה",

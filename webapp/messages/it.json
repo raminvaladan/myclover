@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "Partita gratuita",
+      "seating": "Ti stiamo facendo accomodare al tavolo…",
+      "seatUnknown": "Non siamo riusciti a confermare quale sia il tuo posto. Ricarica la pagina.",
       "matchProgress": "Gioco {game} · primo a {target}",
       "gameNumber": "Gioco {game}",
       "gameWon": "Hai vinto questo gioco",

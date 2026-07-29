@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "Partida gratuita",
+      "seating": "A sentar-te à mesa…",
+      "seatUnknown": "Não foi possível confirmar qual é o teu lugar. Recarrega a página.",
       "matchProgress": "Jogo {game} · primeiro a {target}",
       "gameNumber": "Jogo {game}",
       "gameWon": "Ganhaste este jogo",

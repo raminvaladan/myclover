@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "Partidă gratuită",
+      "seating": "Te așezăm la masă…",
+      "seatUnknown": "Nu am putut confirma care loc este al tău. Reîncarcă pagina.",
       "matchProgress": "Jocul {game} · primul la {target}",
       "gameNumber": "Jocul {game}",
       "gameWon": "Ai câștigat acest joc",

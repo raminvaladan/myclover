@@ -1858,3 +1858,43 @@ body:has(.lb-app) .db-main { background: #0A1811; }
 @media (prefers-reduced-motion: reduce) {
   .bgx-gameend-card { animation: none; }
 }
+
+/* ── waiting to know which seat is yours ───────────────────────────────────────────────────────
+   Shown instead of the board while the viewer's own id is still unknown. It exists because the
+   alternative — drawing the board from a GUESSED seat — mirrors the position, colours the dice for
+   the wrong player and offers the opponent's Roll button. See the `seat` note in the client. */
+
+.bgx-seating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 32px;
+  text-align: center;
+}
+
+.bgx-seating-t {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t-muted);
+  max-width: 34ch;
+  line-height: 1.6;
+}
+
+/* Defined here rather than borrowed from game-dialog.css: that stylesheet belongs to the lobby's
+   pop-up, and the table must not depend on another component's CSS happening to be loaded. */
+.bgx-spin {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--t-line-2);
+  border-top-color: var(--t-emerald);
+  animation: bgx-spin-turn 780ms linear infinite;
+}
+
+@keyframes bgx-spin-turn { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bgx-spin { animation-duration: 2400ms; }
+}

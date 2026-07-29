@@ -236,15 +236,40 @@ export default function PlayBackgammonClient() {
     attach(found.matchId)
   }, [attach])
 
-  // My user id, for working out which seat I am in. Cheap and local — Supabase reads it from the
-  // session already in memory.
+  /**
+   * My user id, for working out which seat I am in.
+   *
+   * 🩸 This read `auth.getUser()` under a comment claiming it was "cheap and local — Supabase reads it
+   * from the session already in memory". <b>It is not.</b> `getUser()` posts to `/auth/v1/user` to
+   * revalidate the token, so on a slow link it can take seconds — while the match snapshot arrives over
+   * the socket in milliseconds. That race is what let the seat be wrong (see `seat` above), and the
+   * comment is why nobody expected it.
+   *
+   * `getSession()` IS the local one. It is enough here and it costs nothing: this id decides only which
+   * way round to DRAW the board. It confers no authority — the server reads the seat from the JWT on
+   * every single action and refuses anything else — so a stale session id can mislead this player's own
+   * screen at worst, which is exactly what the fail-closed `seat` above now prevents.
+   */
   useEffect(() => {
     let cancelled = false
-    createClient().auth.getUser().then(({ data }) => {
-      if (!cancelled) setUserId(data.user?.id ?? null)
-    })
+    const client = createClient()
+
+    client.auth.getSession()
+      .then(({ data }) => {
+        if (cancelled) return
+        const id = data.session?.user?.id ?? null
+        if (id) { setUserId(id); return }
+        // No local session — fall back to the network read rather than sitting at null forever.
+        return client.auth.getUser().then(({ data: fresh }) => {
+          if (!cancelled) setUserId(fresh.user?.id ?? null)
+        })
+      })
+      // Previously there was no rejection path at all: a failed auth read left `userId` null silently,
+      // and the old fail-open seat then drew the board as player A indefinitely.
+      .catch(() => { if (!cancelled) setError(t('table.seatUnknown')) })
+
     return () => { cancelled = true }
-  }, [])
+  }, [t])
 
   /**
    * The registry, for the stake options — and, since Phase 6, WHICH of its three answers we have.
@@ -378,7 +403,31 @@ export default function PlayBackgammonClient() {
   // Which seat is mine, worked out on the CLIENT by comparing user ids. Deliberate: the snapshot is one
   // payload broadcast to both players, which is what stops the two boards from ever disagreeing about
   // what happened. A per-viewer `side` field would make it two payloads to save this comparison.
-  const viewer: Side = snapshot && userId && snapshot.playerB?.id === userId ? 'b' : 'a'
+  /**
+   * Which seat is mine, worked out by matching user ids against BOTH players.
+   *
+   * 🩸 This used to read `playerB?.id === userId ? 'b' : 'a'` — which fails OPEN: any moment `userId`
+   * was not yet known, the client silently decided it was player A. `userId` arrives from an async auth
+   * call while the snapshot arrives over the socket, so player B reliably lost that race on every page
+   * load, and every reconnect a player answered with a refresh. What they saw was the board mirrored,
+   * the dice in their own colour on the opponent's roll, and a Roll button that was not theirs. The
+   * server refused those actions correctly — it reads the seat from the JWT and never from the client —
+   * so nothing illegal was ever recorded, but the screen was lying. Reported live 2026-07-29.
+   *
+   * Null means "not established yet", and it is not a board to draw: the table below refuses to render
+   * until the seat is known. A viewer who matches NEITHER player is null too — the server 404s a
+   * stranger, so reaching that state at all means something is wrong and a mirrored board is the worst
+   * possible way to say so.
+   */
+  const seat: Side | null = snapshot && userId
+    ? (snapshot.playerA?.id === userId ? 'a' : snapshot.playerB?.id === userId ? 'b' : null)
+    : null
+
+  /**
+   * The seat the derived values below are computed for. They are consumed ONLY by the table render,
+   * which does not happen while `seat` is null — so this placeholder is never what a player sees.
+   */
+  const viewer: Side = seat ?? 'a'
   const board: Board = useMemo(() => parseBoardOr(snapshot?.board), [snapshot?.board])
 
   const myTurn = !!snapshot && snapshot.turn === viewer && snapshot.status === 'in_progress' && !snapshot.over
@@ -606,6 +655,23 @@ export default function PlayBackgammonClient() {
         // "try again", and an effect body that resets state on every run is a cascading render.
         onRetryRegistry={() => { setGameState('loading'); setRegistryAttempt((n) => n + 1) }}
       />
+    )
+  }
+
+  // 🩸 A board drawn from the wrong seat is worse than no board: it mirrors the position, colours the
+  // dice for the wrong player and offers a Roll button that belongs to the opponent. Until the seat is
+  // established there is nothing honest to draw, so this waits instead of guessing — the guess is
+  // exactly what was shipped before, and it is what made a live match unplayable.
+  if (!seat) {
+    return (
+      <div className="bgx-app">
+        <main className="bgx-stage">
+          <div className="bgx-seating">
+            <div className="bgx-spin" aria-hidden="true" />
+            <p className="bgx-seating-t">{error || t('table.seating')}</p>
+          </div>
+        </main>
+      </div>
     )
   }
 

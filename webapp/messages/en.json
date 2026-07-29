@@ -1600,6 +1600,8 @@
     },
     "table": {
       "freePlay": "Free play",
+      "seating": "Seating you at the table…",
+      "seatUnknown": "We could not confirm which seat is yours. Reload the page to sit down again.",
       "matchProgress": "Game {game} · first to {target}",
       "gameNumber": "Game {game}",
       "gameWon": "You won this game",
