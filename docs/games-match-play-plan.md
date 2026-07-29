@@ -13,8 +13,9 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ## ▶ START HERE — handoff as of 2026-07-29, end of Phase 0
 
-**State: Phase 0 DONE (2026-07-29)** — the live DB has been read and this document amended where it
-was wrong. Still **no code, no migration, no product change**.
+**State: Phase 1 DONE and APPLIED to the live DB (2026-07-29).** The series columns exist in
+production and **nothing reads them** — the section still plays exactly one game. No application code
+has changed yet.
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
 (it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
@@ -22,7 +23,21 @@ then `docs/games-lobby-redesign-plan.md` (the lobby this plugs into — it is CL
 "🚫 Match length is not a phase here" section is the reason this document exists), then
 `docs/games-backgammon-plan.md` (the section itself).
 
-**⏭️ NEXT IS PHASE 1** — the inert schema migration.
+**⏭️ NEXT IS PHASE 2** — the engine. It is the first phase that can break a live match, because it
+bumps the state blob's version. **Read Trap 1 first, twice.**
+
+🚨 **Migrations on this box are applied BY HAND.** There is no
+`supabase_migrations.schema_migrations` table on the self-hosted DB — `supabase/migrations/` is the
+record in git, not a queue something drains. A migration is applied with:
+
+```
+ssh -i ~/.ssh/clover_server root@54.37.99.20 \
+  "docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction" \
+  < supabase/migrations/<file>.sql
+```
+
+`--single-transaction` + `ON_ERROR_STOP=1` is not optional: without them a half-applied migration is
+a schema nobody has a name for.
 
 ---
 
@@ -72,8 +87,8 @@ your stake."*
 | Phase | What it delivers | State |
 |---|---|---|
 | 0 | Ground truth: re-query the live DB, confirm the assumptions below | ✅ **done** 2026-07-29 |
-| 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ⬜ **next** |
-| 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ⬜ |
+| 1 | Schema — the match becomes a series, **inert** (`match_to = 1` everywhere) | ✅ **applied to prod** 2026-07-29 |
+| 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ⬜ **next** |
 | 3 | Server — playing a match through: next game, reserve reset, one settlement | ⬜ |
 | 4 | Lobby — the **Match length** control, server allow-listed | ⬜ |
 | 5 | Table — the score on screen, the between-games interstitial, the result card | ⬜ |
@@ -278,8 +293,40 @@ person does not "fix" it.
 
 Nothing reads them. `match_to = 1` ⇒ identical behaviour.
 
-**Done when** deployed, an existing match still plays and settles, and a probe confirms the columns
-exist with the right defaults on every pre-existing row.
+### ✅ Shipped — `supabase/migrations/20260729160000_games_match_play_p1_series_columns.sql`
+
+Applied to production 2026-07-29. `game_matches` gained `match_to` (default **1**), `score_a`,
+`score_b`, `game_index`; `game_moves` gained `game_index`. Metadata-only on both tables (PG 11+ keeps
+the default in the catalog rather than rewriting), so the append-only trigger on `game_moves` was
+never in the picture — DDL is not an UPDATE.
+
+**"Inert" was proved, not assumed.** Before writing it, every reader of these tables was checked:
+`LoadAsync` names its columns explicitly; `ListHistoryJsonAsync` does `select m.*` but only into a
+CTE that is then projected through an explicit `json_build_object`, so a wider CTE reaches nobody;
+`MatchRow` is a sealed class of init properties, **not** a positional record, so Dapper matches by
+name and an unmapped column is ignored instead of shifting the mapping; and the browser reads
+neither table. After applying, both of those service queries were **replayed against the live widened
+table with literals** and returned the same shapes.
+
+**Verified on production:** all 39 existing matches read `match_to = 1, 0–0, game_index 0`, all 265
+plies read `game_index 0`; `authenticated` still holds exactly **30** column grants and **none** of
+the four new ones; `game_settlement_audit()` still returns nothing; the migration **replays cleanly**
+(15 statements, same state afterwards); pm2 all-online and the API answering 200.
+
+🔬 **The constraints were mutation-tested**, in one rolled-back `DO` block: `match_to = 0` rejected,
+`match_to = 100` rejected, `score_a = -1` rejected — **and a control row** with `match_to = 15,
+score_a = 200, game_index = 40` accepted. The control is the half that matters: without it, three
+rejections prove only that inserts fail, and it also proves the bounds are not over-tight for an
+8-cube gammon.
+
+**Two decisions inside the migration, both written into its header:**
+- **No grants**, per Phase 0 finding ① — the migration explains why so the next person does not
+  "fix" it.
+- **No oddness CHECK on `match_to`.** Real matches are odd by *tradition*, not because an even one
+  can tie: exactly one player scores per game and the match ends the instant someone reaches the
+  target, so a tie is structurally impossible and an even length is perfectly playable. The bound is
+  a sanity one (`1 … 99`); the product's `1,3,5,7,9,11,13,15` lives in the Phase 4 allow-list, where
+  an operator can change it without a migration.
 
 ---
 
