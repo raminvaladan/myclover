@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "무료 대국",
+      "matchProgress": "{game}번째 게임 · {target}점 선취",
+      "gameNumber": "{game}번째 게임",
+      "gameWon": "이 게임에서 이겼습니다",
+      "gameLost": "{name}님이 이 게임에서 이겼습니다",
+      "gamePoints": "+{points}점",
+      "ofTarget": "/ {target}",
       "eachStake": "각 {amount} TRX",
       "serverClocks": "시계는 서버에서 동작",
       "exit": "나가기",
@@ -1764,6 +1770,8 @@
       "playAgain": "다시 하기",
       "review": "경기 상세",
       "plies": "진행된 수",
+      "matchScore": "매치 점수 — {target}점 선취",
+      "gamesPlayed": "진행한 게임 수",
       "net": "내 손익",
       "settlement": "정산",
       "noStake": "베팅 없음"

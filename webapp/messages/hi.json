@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "मुफ़्त खेल",
+      "matchProgress": "खेल {game} · {target} अंक तक",
+      "gameNumber": "खेल {game}",
+      "gameWon": "आपने यह खेल जीता",
+      "gameLost": "{name} ने यह खेल जीता",
+      "gamePoints": "+{points} अंक",
+      "ofTarget": "{target} में से",
       "eachStake": "हर खिलाड़ी {amount} TRX",
       "serverClocks": "घड़ियाँ सर्वर पर चलती हैं",
       "exit": "बाहर",
@@ -1764,6 +1770,8 @@
       "playAgain": "फिर खेलें",
       "review": "मैच विवरण",
       "plies": "खेली गई चालें",
+      "matchScore": "मैच स्कोर — {target} अंक तक",
+      "gamesPlayed": "खेले गए खेल",
       "net": "आपका शुद्ध",
       "settlement": "निपटान",
       "noStake": "कुछ भी दांव पर नहीं था"

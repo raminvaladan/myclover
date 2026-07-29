@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Ücretsiz oyun",
+      "matchProgress": "Oyun {game} · {target} puana kadar",
+      "gameNumber": "Oyun {game}",
+      "gameWon": "Bu oyunu kazandın",
+      "gameLost": "Bu oyunu {name} kazandı",
+      "gamePoints": "+{points} puan",
+      "ofTarget": "/ {target}",
       "eachStake": "Kişi başı {amount} TRX",
       "serverClocks": "saatler sunucuda",
       "exit": "Çık",
@@ -1764,6 +1770,8 @@
       "playAgain": "Tekrar oyna",
       "review": "Maç ayrıntıları",
       "plies": "Oynanan hamle",
+      "matchScore": "Maç skoru — {target} puana kadar",
+      "gamesPlayed": "Oynanan oyunlar",
       "net": "Net kazancın",
       "settlement": "Ödeme",
       "noStake": "Bahis yoktu"

@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "เล่นฟรี",
+      "matchProgress": "เกมที่ {game} · ถึง {target} แต้ม",
+      "gameNumber": "เกมที่ {game}",
+      "gameWon": "คุณชนะเกมนี้",
+      "gameLost": "{name} ชนะเกมนี้",
+      "gamePoints": "+{points} แต้ม",
+      "ofTarget": "จาก {target}",
       "eachStake": "คนละ {amount} TRX",
       "serverClocks": "นาฬิกาเดินบนเซิร์ฟเวอร์",
       "exit": "ออก",
@@ -1764,6 +1770,8 @@
       "playAgain": "เล่นอีกครั้ง",
       "review": "รายละเอียดเกม",
       "plies": "จำนวนตาที่เดิน",
+      "matchScore": "คะแนนแมตช์ — ถึง {target} แต้ม",
+      "gamesPlayed": "เกมที่เล่นไป",
       "net": "ยอดสุทธิของคุณ",
       "settlement": "การชำระเงิน",
       "noStake": "ไม่มีการเดิมพัน"

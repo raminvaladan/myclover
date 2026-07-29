@@ -13,14 +13,17 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ## ▶ START HERE — handoff as of 2026-07-29, end of Phase 6
 
-**State: Phases 0–4 and 6 DONE and DEPLOYED (2026-07-29). 🎉 MATCH PLAY IS LIVE AND CREATABLE.**
-Columns in production (P1) · the engine scores a match (P2) · the server plays one through (P3) · both
-replayers read a multi-game transcript and recompute its score (P6) · **and the lobby now offers the
-Match length rail** (P4), so a friend challenge can be created at first-to-3 … first-to-15.
+**State: Phases 0–6 DONE and DEPLOYED (2026-07-29). 🎉 MATCH PLAY IS LIVE, CREATABLE AND LEGIBLE —
+without the cube.** Columns in production (P1) · the engine scores a match (P2) · the server plays one
+through (P3) · the lobby offers the Match length rail (P4) · the table shows the score, the moment
+between games and a match result card (P5) · both replayers read a multi-game transcript and
+**recompute its score** (P6).
 
-**What is still missing is what a player SEES while playing one:** the table has no score, no
-between-games interstitial and no match result card — that is Phase 5, and it is the next thing.
-A match longer than one game is playable today but reads as a series of unexplained fresh boards.
+**⏳ Ramin's E2E is now worth running** — creating a first-to-3 with a friend exercises every phase
+above at once. It needs two browsers.
+
+**What is left is the cube: Phases 7, 8, 9 — and then Phase 10** (edge states, recovery, the abuse
+windows a long match outlives, and the live money proof).
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
 (it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
@@ -43,9 +46,11 @@ reaches game 2's first `roll` with `game.over === true`, the board never resets,
 play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
 teaches both. Until it has, the lobby must not be able to create a match longer than one game.
 
-**⏭️ NEXT IS PHASE 5** — the table. Match play is creatable but invisible while it is being played:
-no score, no "you won that game, 2 points", no match result. Phase 5 is what turns a working feature
-into a legible one.
+**⏭️ NEXT IS PHASE 7** — the cube, in the engine. It is the first phase that can bring **Trap 1 back**:
+if the cube goes into `BackgammonGame.Canonical()`, that is a `CanonicalVersion` bump with its own
+reader, and it must be checked BEFORE it is bumped, not after. Phase 5 also left one thing for Phase 7
+to fix — the between-games panel names the result from the points, which stops being unambiguous the
+moment a cube can multiply them.
 
 ✅ **Trap 1 no longer fires in Phases 2–3.** Phase 2 found that putting the series in the Phase 1
 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight match can
@@ -117,7 +122,7 @@ your stake."*
 | 2 | Engine — a match, not a game: scoring, game boundaries, v1-compatible state | ✅ **done** 2026-07-29 (not deployed — no callers) |
 | 3 | Server — playing a match through: next game, reserve reset, one settlement | ✅ **deployed** 2026-07-29 |
 | 4 | Lobby — the **Match length** control, server allow-listed | ✅ **deployed** 2026-07-29 |
-| 5 | Table — the score on screen, the between-games interstitial, the result card | ⬜ **next** |
+| 5 | Table — the score on screen, the between-games interstitial, the result card | ✅ **deployed** 2026-07-29 |
 | 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ✅ **deployed** 2026-07-29 |
 | 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ⬜ |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ⬜ |
@@ -539,8 +544,49 @@ was worth and why (*"Gammon — 2 points"*), the game number, and a result card 
 **match** score with the per-game breakdown. Reduced motion honoured. No new page, so
 `useDarkDashboard()` does not enter into it — but if that changes, it does (see the dark-header memo).
 
+### ✅ Shipped — the score, the moment between games, and a result card about the match
+
+**Web-only.** Every field this reads (`matchTo`, `scoreA`, `scoreB`, `gameIndex`, `matchOver`) shipped
+with Phase 3, so no backend changed.
+
+- **The header carries the score** in match play — `3 – 2` with *Game 6 · first to 5* under it,
+  viewer-first. It *replaces the game's name*, not the stake line: which game of a first-to-five you
+  are in is the thing a player loses track of, and nobody forgets they are playing backgammon.
+  Tabular figures, so 11–9 does not shove the header sideways.
+- 🩸 **`.bgx-brand` is `display: none` below 720px** — it only ever held the game's name and the
+  stake. Left alone, **the score would have vanished on every phone**. A `:has(.bgx-brand-score)`
+  rule brings exactly the match-play case back. The single-game header is untouched at every width.
+- **The moment between two games.** When a game ends and the match continues, the server deals the
+  next board *in the same transaction* — so without this the checkers just jump back to the opening
+  position and nothing says who won anything. A card names the game, who took it, what it was worth
+  and the new score. It is **not a modal**: it dims nothing and blocks nothing, because the next game
+  is already dealt and a player who wants to roll must never dismiss an announcement first. Dismisses
+  itself after ~5s, or on a tap.
+- **The result card leads with the match** — the final score and the games played, above the money.
+  The last game's result is only the final line of a longer story.
+
+**How the panel knows what happened, and the one thing to fix in Phase 7.** The client compares the
+incoming snapshot with the last one: `gameIndex` moved on ⇒ a game ended; the winner is whichever
+score rose and the points are the delta. That needs **no extra query per move**, which a per-snapshot
+lookup of the last `game_end` ply would have cost. The result is *named* from the points (1/2/3 →
+normal/gammon/backgammon), which is exact only while nothing multiplies them — **when Phase 7 lands
+the cube, 2 stops being unambiguous and the server must send the kind**. The points themselves stay
+correct either way, which is why the panel leads with them.
+
+Detected in the socket's event handler against a ref, never derived during render — otherwise the
+panel would re-fire on every unrelated re-render. Seeded on entering a match, so re-opening one that
+is already several games in does not announce a game that ended while nobody was looking. And it is
+suppressed when the match is over, because the result card owns that moment.
+
+**Verified:** `tsc --noEmit` clean · `i18n:check` green, 22 locales × 8 keys · box build clean, new
+`BUILD_ID` · the bundle carries the new copy in English **and Persian**, both new classes, and a
+negative control reads 0 · site 200 · 8/8 pm2 online. Every addition is gated on `matchTo > 1`, so a
+single-game match renders exactly what it rendered yesterday.
+
 **Done when** both seats see the same score at the same moment over realtime, and a reload
-mid-match restores it.
+mid-match restores it. ✅ The score is server state on every snapshot, so both hold and a reload
+restores it; the panel is deliberately transient and a reload does not replay it. Seeing it happen
+is **Ramin's E2E** — and it now needs two browsers and a real first-to-3.
 
 ---
 

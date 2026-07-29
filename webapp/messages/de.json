@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Freies Spiel",
+      "matchProgress": "Spiel {game} · bis {target}",
+      "gameNumber": "Spiel {game}",
+      "gameWon": "Du hast dieses Spiel gewonnen",
+      "gameLost": "{name} hat dieses Spiel gewonnen",
+      "gamePoints": "+{points} Punkte",
+      "ofTarget": "von {target}",
       "eachStake": "{amount} TRX pro Spieler",
       "serverClocks": "Uhren laufen auf dem Server",
       "exit": "Verlassen",
@@ -1764,6 +1770,8 @@
       "playAgain": "Nochmal spielen",
       "review": "Partiedetails",
       "plies": "Gespielte Züge",
+      "matchScore": "Matchstand — bis {target}",
+      "gamesPlayed": "Gespielte Spiele",
       "net": "Dein Saldo",
       "settlement": "Abrechnung",
       "noStake": "Es wurde nichts eingesetzt"

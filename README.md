@@ -496,12 +496,13 @@ game's money is never mixed with the first's. What exists today:
 
 A match here is still **one game**: nothing on screen has a score, the lobby offers a clock but not a
 match length, and there is no doubling cube. Turning that into "first to N points" — with gammon and
-backgammon scoring — is **partly live**. Inviting a friend now offers a **match length** beside the
-clock: first to 3, 5, 7 … up to 15 points, where a gammon is worth 2 and a backgammon 3. The engine
-scores it, the server plays the games through as one match settled once at the end, and the public
-verifier **recomputes a match's score from its own transcript** rather than repeating what the record
-claims. The stake buys a seat in the *match*: points decide who wins it, the pot stays flat, and the
-escrow path is unchanged. Still to come: the score on screen while you play, and the doubling cube. The design decision that makes it safe is that points and the cube multiply
+backgammon scoring — is **live**. Inviting a friend offers a **match length** beside the clock: first
+to 3, 5, 7 … up to 15 points, where a gammon is worth 2 and a backgammon 3. The table carries the
+running score, names what each game was worth as it ends, and reports the match on the result card.
+The server plays the games through as **one match settled once at the end**, and the public verifier
+**recomputes a match's score from its own transcript** rather than repeating what the record claims —
+so the score is checkable, not asserted. The stake buys a seat in the *match*: points decide who wins
+it, the pot stays flat, and the escrow path is unchanged. **The doubling cube is still to come.** The design decision that makes it safe is that points and the cube multiply
 the *score*, never the stake — a stake buys a seat in the match, the pot stays flat and settles once —
 so the escrow and settlement path does not change at all.
 

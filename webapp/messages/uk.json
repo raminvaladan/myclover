@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Безкоштовна гра",
+      "matchProgress": "Партія {game} · до {target}",
+      "gameNumber": "Партія {game}",
+      "gameWon": "Ви виграли цю партію",
+      "gameLost": "{name} виграв цю партію",
+      "gamePoints": "+{points} очк.",
+      "ofTarget": "з {target}",
       "eachStake": "по {amount} TRX",
       "serverClocks": "годинники на сервері",
       "exit": "Вийти",
@@ -1764,6 +1770,8 @@
       "playAgain": "Грати ще",
       "review": "Деталі партії",
       "plies": "Зроблено ходів",
+      "matchScore": "Рахунок матчу — до {target}",
+      "gamesPlayed": "Зіграно партій",
       "net": "Ваш підсумок",
       "settlement": "Розрахунок",
       "noStake": "Ставок не було"

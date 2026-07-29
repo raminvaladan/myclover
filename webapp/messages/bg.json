@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Безплатна игра",
+      "matchProgress": "Игра {game} · първи до {target}",
+      "gameNumber": "Игра {game}",
+      "gameWon": "Спечели тази игра",
+      "gameLost": "{name} спечели тази игра",
+      "gamePoints": "+{points} точки",
+      "ofTarget": "от {target}",
       "eachStake": "по {amount} TRX",
       "serverClocks": "часовниците са на сървъра",
       "exit": "Изход",
@@ -1764,6 +1770,8 @@
       "playAgain": "Играй пак",
       "review": "Детайли за мача",
       "plies": "Изиграни ходове",
+      "matchScore": "Резултат от мача — първи до {target}",
+      "gamesPlayed": "Изиграни игри",
       "net": "Твоят резултат",
       "settlement": "Разплащане",
       "noStake": "Нищо не беше заложено"

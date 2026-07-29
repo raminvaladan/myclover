@@ -132,6 +132,14 @@ export default function PlayBackgammonClient() {
   const [registryAttempt, setRegistryAttempt] = useState(0)
   const [sheet, setSheet] = useState<'menu' | 'info' | null>(null)
   const [resultSeen, setResultSeen] = useState<string | null>(null)
+  /**
+   * The game that just ended inside a match, held on screen for a moment. Match play, Phase 5.
+   *
+   * Without it a multi-game match reads as a series of unexplained fresh boards: your checkers are
+   * suddenly back on the bar points and nothing said you won anything. Null the rest of the time, and
+   * never shown for the game that ends the MATCH — the result card is what speaks then.
+   */
+  const [gameEnded, setGameEnded] = useState<GameEndedPanel | null>(null)
   /** An open challenge of this player's own, held but NOT resumed — the lobby shows it. */
   const [pending, setPending] = useState<MatchSnapshot | null>(null)
 
@@ -150,6 +158,18 @@ export default function PlayBackgammonClient() {
   const receivedAt = useRef(0)
   const [elapsed, setElapsed] = useState(0)
 
+  /**
+   * The last snapshot's place in the match, so the arrival of the next one can tell that a game ended.
+   *
+   * A ref and not state: this is compared inside the socket's event handler, and deriving it during
+   * render would mean the panel fired again on every unrelated re-render.
+   *
+   * ⚠️ The points are read as the DELTA in the score rather than from a field, which is exact while
+   * every game is worth its face value. When Phase 7 lands the cube, a game can be worth 2 for two
+   * different reasons and the server will have to say which — see the note where the panel is built.
+   */
+  const seenAt = useRef<{ matchId: string; gameIndex: number; scoreA: number; scoreB: number } | null>(null)
+
   /* ── the socket ───────────────────────────────────────────────────────────── */
 
   const attach = useCallback((matchId: string) => {
@@ -158,6 +178,29 @@ export default function PlayBackgammonClient() {
       onState: (next) => {
         receivedAt.current = Date.now()
         setElapsed(0)
+
+        // A game inside the match just ended: the index moved on. Not shown when the MATCH is over —
+        // the result card owns that moment and two panels would fight over the same screen.
+        const before = seenAt.current
+        if (before && before.matchId === next.matchId && next.matchTo > 1
+          && next.gameIndex > before.gameIndex && !next.matchOver) {
+          const gainedA = next.scoreA - before.scoreA
+          const gainedB = next.scoreB - before.scoreB
+          setGameEnded({
+            index: before.gameIndex,
+            winner: gainedA > gainedB ? 'a' : 'b',
+            points: Math.max(gainedA, gainedB),
+            scoreA: next.scoreA,
+            scoreB: next.scoreB,
+          })
+        }
+        seenAt.current = {
+          matchId: next.matchId,
+          gameIndex: next.gameIndex,
+          scoreA: next.scoreA,
+          scoreB: next.scoreB,
+        }
+
         setSnapshot(next)
         // Anything the server just decided invalidates what was picked up: the turn may have passed,
         // the dice may have been spent, the move may have been refused. Clearing it here means there is
@@ -180,6 +223,15 @@ export default function PlayBackgammonClient() {
     setElapsed(0)
     setSnapshot(found)
     setResultSeen(null)
+    setGameEnded(null)
+    // Seeded from the match being entered, so re-opening a match already several games in does not
+    // announce a game that ended while nobody was looking.
+    seenAt.current = {
+      matchId: found.matchId,
+      gameIndex: found.gameIndex,
+      scoreA: found.scoreA,
+      scoreB: found.scoreB,
+    }
     setPending(null)
     attach(found.matchId)
   }, [attach])
@@ -617,12 +669,35 @@ export default function PlayBackgammonClient() {
         />
 
         <div className="bgx-brand">
-          <span className="bgx-brand-name">{t('backgammon')}</span>
-          <span className="bgx-brand-stake">
-            {snapshot.stake
-              ? t('table.eachStake', { amount: trx(snapshot.stake.stakeSun) })
-              : t('table.freePlay')}
-          </span>
+          {/* In match play the score replaces the game's NAME, not the stake: which game of a
+              first-to-five you are in is the thing a player loses track of, and they already know what
+              they are playing. A single game shows exactly what it always showed. */}
+          {snapshot.matchTo > 1
+            ? (
+              <>
+                <span className="bgx-brand-score">
+                  <b>{viewer === 'a' ? snapshot.scoreA : snapshot.scoreB}</b>
+                  <i aria-hidden="true">–</i>
+                  <b>{viewer === 'a' ? snapshot.scoreB : snapshot.scoreA}</b>
+                </span>
+                <span className="bgx-brand-stake">
+                  {t('table.matchProgress', {
+                    game: snapshot.gameIndex + 1,
+                    target: snapshot.matchTo,
+                  })}
+                </span>
+              </>
+            )
+            : (
+              <>
+                <span className="bgx-brand-name">{t('backgammon')}</span>
+                <span className="bgx-brand-stake">
+                  {snapshot.stake
+                    ? t('table.eachStake', { amount: trx(snapshot.stake.stakeSun) })
+                    : t('table.freePlay')}
+                </span>
+              </>
+            )}
         </div>
 
         <div className="bgx-right">
@@ -752,6 +827,17 @@ export default function PlayBackgammonClient() {
         </div>
       </Sheet>
 
+      {gameEnded && !ended && (
+        <GameEndedPanelView
+          panel={gameEnded}
+          viewer={viewer}
+          matchTo={snapshot.matchTo}
+          youName={me?.displayName || me?.username || t('table.you')}
+          themName={them?.displayName || them?.username || t('table.waitingOpponent')}
+          onDismiss={() => setGameEnded(null)}
+        />
+      )}
+
       {ended && resultSeen !== snapshot.matchId && (
         <ResultCard
           summary={summarise(snapshot, viewer, me, them, t)}
@@ -761,6 +847,74 @@ export default function PlayBackgammonClient() {
           onClose={() => setResultSeen(snapshot.matchId)}
         />
       )}
+    </div>
+  )
+}
+
+/* ═══════════════════════ match play: the game that just ended ═══════════════════════ */
+
+/** What one finished game inside a match is worth, as the table works it out. Phase 5. */
+interface GameEndedPanel {
+  /** 0-based index of the game that ENDED, so the copy can say "Game 2". */
+  index: number
+  winner: Side
+  points: number
+  scoreA: number
+  scoreB: number
+}
+
+/**
+ * The moment between two games.
+ *
+ * <b>It exists because the alternative is silent.</b> When a game ends and the match carries on, the
+ * server deals the next board in the same transaction — so without this the checkers simply jump back
+ * to the opening position and nothing says who won anything. It dismisses itself, and it can be
+ * dismissed early, because it is an announcement and not a decision.
+ *
+ * ⚠️ The result is NAMED from the points, which is exact only while no cube exists: 1/2/3 are normal,
+ * gammon and backgammon. When Phase 7 lets a cube multiply them, 2 stops being unambiguous and the
+ * server has to send the kind — the points themselves stay correct either way, which is why they are
+ * what the panel leads with.
+ */
+function GameEndedPanelView({
+  panel, viewer, matchTo, youName, themName, onDismiss,
+}: {
+  panel: GameEndedPanel
+  viewer: Side
+  matchTo: number
+  youName: string
+  themName: string
+  onDismiss: () => void
+}) {
+  const t = useTranslations('games')
+  const won = panel.winner === viewer
+  const mine = viewer === 'a' ? panel.scoreA : panel.scoreB
+  const theirs = viewer === 'a' ? panel.scoreB : panel.scoreA
+
+  // Long enough to read, short enough that it never blocks the next roll. Cleared on unmount so a
+  // rapid second game cannot leave a timer pointing at a panel that is gone.
+  useEffect(() => {
+    const id = setTimeout(onDismiss, 5200)
+    return () => clearTimeout(id)
+  }, [onDismiss, panel.index])
+
+  const kind = panel.points === 3 ? 'backgammon' : panel.points === 2 ? 'gammon' : 'normal'
+
+  return (
+    <div className="bgx-gameend" role="status" aria-live="polite" onClick={onDismiss}>
+      <div className={`bgx-gameend-card ${won ? 'won' : 'lost'}`}>
+        <p className="bgx-gameend-n">{t('table.gameNumber', { game: panel.index + 1 })}</p>
+        <p className="bgx-gameend-t">
+          {won ? t('table.gameWon') : t('table.gameLost', { name: themName })}
+        </p>
+        <p className="bgx-gameend-p">
+          {t(`result.${kind}`)} · {t('table.gamePoints', { points: panel.points })}
+        </p>
+        <p className="bgx-gameend-s">
+          <b>{mine}</b><i aria-hidden="true">–</i><b>{theirs}</b>
+          <em>{t('table.ofTarget', { target: matchTo })}</em>
+        </p>
+      </div>
     </div>
   )
 }
@@ -821,6 +975,18 @@ function summarise(
   const won = snapshot.winner === viewer
   const s = snapshot.stake
   const rows: ResultSummary['rows'] = []
+
+  // Match play leads with the SCORE, above the money. It is the answer to "what just happened" — the
+  // last game's result is only the final line of a longer story, and on a first-to-five it is
+  // routinely not even the interesting part.
+  if (snapshot.matchTo > 1) {
+    rows.push({
+      label: t('result.matchScore', { target: snapshot.matchTo }),
+      value: `${viewer === 'a' ? snapshot.scoreA : snapshot.scoreB} – ${viewer === 'a' ? snapshot.scoreB : snapshot.scoreA}`,
+      strong: true,
+    })
+    rows.push({ label: t('result.gamesPlayed'), value: String(snapshot.gameIndex) })
+  }
 
   if (s) {
     rows.push({ label: t('pot.yourStake'), value: `${trx(s.stakeSun)} TRX` })

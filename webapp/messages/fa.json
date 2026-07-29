@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "بازی رایگان",
+      "matchProgress": "بازی {game} · تا {target} امتیاز",
+      "gameNumber": "بازی {game}",
+      "gameWon": "این بازی را بردی",
+      "gameLost": "{name} این بازی را برد",
+      "gamePoints": "+{points} امتیاز",
+      "ofTarget": "از {target}",
       "eachStake": "هر نفر {amount} TRX",
       "serverClocks": "ساعت‌ها روی سرور",
       "exit": "خروج",
@@ -1764,6 +1770,8 @@
       "playAgain": "بازی دوباره",
       "review": "جزئیات بازی",
       "plies": "تعداد نوبت‌ها",
+      "matchScore": "امتیاز مسابقه — تا {target}",
+      "gamesPlayed": "بازی‌های انجام‌شده",
       "net": "خالص برای تو",
       "settlement": "تسویه",
       "noStake": "چیزی شرط نشده بود"

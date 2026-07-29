@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Partita gratuita",
+      "matchProgress": "Gioco {game} · primo a {target}",
+      "gameNumber": "Gioco {game}",
+      "gameWon": "Hai vinto questo gioco",
+      "gameLost": "{name} ha vinto questo gioco",
+      "gamePoints": "+{points} punti",
+      "ofTarget": "su {target}",
       "eachStake": "{amount} TRX a testa",
       "serverClocks": "orologi sul server",
       "exit": "Esci",
@@ -1764,6 +1770,8 @@
       "playAgain": "Gioca ancora",
       "review": "Dettagli della partita",
       "plies": "Mosse giocate",
+      "matchScore": "Punteggio della partita — primo a {target}",
+      "gamesPlayed": "Giochi giocati",
       "net": "Il tuo saldo",
       "settlement": "Liquidazione",
       "noStake": "Nessuna puntata"

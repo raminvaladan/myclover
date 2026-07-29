@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Бесплатная игра",
+      "matchProgress": "Партия {game} · до {target}",
+      "gameNumber": "Партия {game}",
+      "gameWon": "Вы выиграли эту партию",
+      "gameLost": "{name} выиграл эту партию",
+      "gamePoints": "+{points} очк.",
+      "ofTarget": "из {target}",
       "eachStake": "по {amount} TRX",
       "serverClocks": "часы на сервере",
       "exit": "Выйти",
@@ -1764,6 +1770,8 @@
       "playAgain": "Играть снова",
       "review": "Детали партии",
       "plies": "Сделано ходов",
+      "matchScore": "Счёт матча — до {target}",
+      "gamesPlayed": "Сыграно партий",
       "net": "Ваш итог",
       "settlement": "Расчёт",
       "noStake": "Ставок не было"

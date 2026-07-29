@@ -48,9 +48,22 @@ export interface MatchSnapshot {
   board: string
   turn: 'a' | 'b' | null
   ply: number
+  /**
+   * The GAME on the board is over. In a match to N this is not the same as the match being over —
+   * between games it is false, because the next game is dealt in the same transaction that ended the
+   * last one. See `matchOver`.
+   */
   over: boolean
   winner: 'a' | 'b' | null
   resultKind: string | null
+  /** Points that win the MATCH. 1 = a single game, which is every match created before match play. */
+  matchTo: number
+  scoreA: number
+  scoreB: number
+  /** Which game inside the match is on the board, 0-based. */
+  gameIndex: number
+  /** The MATCH is decided. Distinct from `over`, which is about one game. */
+  matchOver: boolean
   dice: [number, number] | null
   diceSpent: number[]
   played: MatchMove[]

@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "لعب مجاني",
+      "matchProgress": "اللعبة {game} · الأول إلى {target}",
+      "gameNumber": "اللعبة {game}",
+      "gameWon": "فزت بهذه اللعبة",
+      "gameLost": "فاز {name} بهذه اللعبة",
+      "gamePoints": "+{points} نقاط",
+      "ofTarget": "من {target}",
       "eachStake": "{amount} TRX لكل لاعب",
       "serverClocks": "الساعات على الخادم",
       "exit": "خروج",
@@ -1764,6 +1770,8 @@
       "playAgain": "العب مجددًا",
       "review": "تفاصيل المباراة",
       "plies": "عدد الأدوار",
+      "matchScore": "نتيجة المباراة — الأول إلى {target}",
+      "gamesPlayed": "الألعاب الملعوبة",
       "net": "صافي رصيدك",
       "settlement": "التسوية",
       "noStake": "لم يُراهن بشيء"

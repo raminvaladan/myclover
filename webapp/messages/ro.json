@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Partidă gratuită",
+      "matchProgress": "Jocul {game} · primul la {target}",
+      "gameNumber": "Jocul {game}",
+      "gameWon": "Ai câștigat acest joc",
+      "gameLost": "{name} a câștigat acest joc",
+      "gamePoints": "+{points} puncte",
+      "ofTarget": "din {target}",
       "eachStake": "{amount} TRX de fiecare",
       "serverClocks": "ceasurile rulează pe server",
       "exit": "Ieșire",
@@ -1764,6 +1770,8 @@
       "playAgain": "Joacă din nou",
       "review": "Detaliile partidei",
       "plies": "Mutări jucate",
+      "matchScore": "Scorul meciului — primul la {target}",
+      "gamesPlayed": "Jocuri jucate",
       "net": "Bilanțul tău",
       "settlement": "Decontare",
       "noStake": "Nu s-a mizat nimic"

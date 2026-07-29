@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "免费对局",
+      "matchProgress": "第 {game} 局 · 先得 {target} 分",
+      "gameNumber": "第 {game} 局",
+      "gameWon": "你赢了这一局",
+      "gameLost": "{name} 赢了这一局",
+      "gamePoints": "+{points} 分",
+      "ofTarget": "/ {target}",
       "eachStake": "每人 {amount} TRX",
       "serverClocks": "计时由服务器裁定",
       "exit": "退出",
@@ -1764,6 +1770,8 @@
       "playAgain": "再来一局",
       "review": "对局详情",
       "plies": "已走回合",
+      "matchScore": "比赛比分 — 先得 {target} 分",
+      "gamesPlayed": "已进行的局数",
       "net": "你的净额",
       "settlement": "结算",
       "noStake": "本局无赌注"

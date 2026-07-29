@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Δωρεάν παιχνίδι",
+      "matchProgress": "Παιχνίδι {game} · πρώτος στους {target}",
+      "gameNumber": "Παιχνίδι {game}",
+      "gameWon": "Κέρδισες αυτό το παιχνίδι",
+      "gameLost": "Ο/Η {name} κέρδισε αυτό το παιχνίδι",
+      "gamePoints": "+{points} πόντοι",
+      "ofTarget": "από {target}",
       "eachStake": "{amount} TRX ο καθένας",
       "serverClocks": "τα ρολόγια τρέχουν στον διακομιστή",
       "exit": "Έξοδος",
@@ -1764,6 +1770,8 @@
       "playAgain": "Παίξε ξανά",
       "review": "Λεπτομέρειες παιχνιδιού",
       "plies": "Κινήσεις που παίχτηκαν",
+      "matchScore": "Σκορ αγώνα — πρώτος στους {target}",
+      "gamesPlayed": "Παιχνίδια που παίχτηκαν",
       "net": "Καθαρό αποτέλεσμα",
       "settlement": "Διακανονισμός",
       "noStake": "Δεν ποντάρισε κανείς"

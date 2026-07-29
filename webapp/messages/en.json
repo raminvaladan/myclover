@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "Free play",
+      "matchProgress": "Game {game} · first to {target}",
+      "gameNumber": "Game {game}",
+      "gameWon": "You won this game",
+      "gameLost": "{name} won this game",
+      "gamePoints": "+{points} points",
+      "ofTarget": "of {target}",
       "eachStake": "{amount} TRX each",
       "serverClocks": "server-authoritative clocks",
       "exit": "Exit",
@@ -1764,6 +1770,8 @@
       "playAgain": "Play again",
       "review": "Match details",
       "plies": "Moves played",
+      "matchScore": "Match score — first to {target}",
+      "gamesPlayed": "Games played",
       "net": "Your net",
       "settlement": "Settlement",
       "noStake": "Nothing was staked"

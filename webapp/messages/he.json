@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "משחק חינם",
+      "matchProgress": "משחק {game} · הראשון ל-{target}",
+      "gameNumber": "משחק {game}",
+      "gameWon": "ניצחת במשחק הזה",
+      "gameLost": "{name} ניצח במשחק הזה",
+      "gamePoints": "+{points} נקודות",
+      "ofTarget": "מתוך {target}",
       "eachStake": "{amount} TRX לכל אחד",
       "serverClocks": "השעונים רצים בשרת",
       "exit": "יציאה",
@@ -1764,6 +1770,8 @@
       "playAgain": "שחק שוב",
       "review": "פרטי המשחק",
       "plies": "מהלכים ששוחקו",
+      "matchScore": "תוצאת המפגש — הראשון ל-{target}",
+      "gamesPlayed": "משחקים ששוחקו",
       "net": "המאזן שלך",
       "settlement": "סילוק",
       "noStake": "לא הוצב הימור"

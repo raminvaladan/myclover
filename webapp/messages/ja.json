@@ -1600,6 +1600,12 @@
     },
     "table": {
       "freePlay": "無料対局",
+      "matchProgress": "第{game}ゲーム · {target}ポイント先取",
+      "gameNumber": "第{game}ゲーム",
+      "gameWon": "このゲームに勝ちました",
+      "gameLost": "{name}がこのゲームに勝ちました",
+      "gamePoints": "+{points}ポイント",
+      "ofTarget": "/ {target}",
       "eachStake": "各 {amount} TRX",
       "serverClocks": "時計はサーバー側",
       "exit": "退出",
@@ -1764,6 +1770,8 @@
       "playAgain": "もう一度",
       "review": "対局の詳細",
       "plies": "指した手数",
+      "matchScore": "マッチスコア — {target}ポイント先取",
+      "gamesPlayed": "プレイしたゲーム数",
       "net": "収支",
       "settlement": "精算",
       "noStake": "賭け金なし"
