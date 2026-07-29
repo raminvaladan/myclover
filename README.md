@@ -501,14 +501,22 @@ game's money is never mixed with the first's. What exists today:
   the public verifier **recomputes a match's score from its own transcript** instead of repeating what
   the record claims — so the score is checkable rather than asserted.
 
-  The stake buys a seat in the **match**. Points and, later, the cube multiply the *score* and never
-  the stake: the pot stays flat and settles once, so the escrow and settlement path is exactly what it
-  was before any of this. **The doubling cube itself is still to come.**
+  The stake buys a seat in the **match**. Points and the cube multiply the *score* and never the
+  stake: the pot stays flat and settles once, so the escrow and settlement path is exactly what it was
+  before any of this.
+
+  **The doubling cube is in the engine, and not yet at the table.** `Clover.Core` now knows what the
+  cube is worth, who owns it, what a taken and a dropped double score, and the **Crawford game** — the
+  one game after either player reaches match point, played without it. None of that is reachable by a
+  player yet: there is no cube action on the board, and the cube is a **platform setting that ships
+  off**, so every match played today is the cubeless match it was last week. The server, the
+  transcript and the board come next.
 
 Progress and the phase plans live in
 [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md) (the section),
 [`docs/games-lobby-redesign-plan.md`](docs/games-lobby-redesign-plan.md) (the entry flow, closed) and
-[`docs/games-match-play-plan.md`](docs/games-match-play-plan.md) (match play + the cube, planned).
+[`docs/games-match-play-plan.md`](docs/games-match-play-plan.md) (match play — live; the cube — in
+progress).
 
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
@@ -741,7 +749,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 856 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + fair dice + stakes + replay, rate limits
+dotnet test Clover.slnx # 907 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + the doubling cube + fair dice + stakes + replay, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters

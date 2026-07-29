@@ -27,22 +27,55 @@ cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.*
 | 5 | The score on the table, the moment between games | `e5be9ce` |
 | 🩸 | The table drew the board from a **guessed seat** | `3642eee` |
 | 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
+| 7 | The cube's rules in the engine — value, ownership, take/drop, Crawford | `PHASE7` |
 
-**▶ NEXT SESSION STARTS AT PHASE 7 — the cube, in the engine.** Everything it needs is below in the
-Phase 7 section; read **Trap 1** first, because Phase 7 is the one phase that can bring it back.
+**▶ NEXT SESSION STARTS AT PHASE 8 — the cube on the server and in the transcript.** Phase 7 is done:
+`Clover.Core` plays the cube, 51 new tests, **nothing outside `Clover.Core` changed** and nothing is
+deployed, because nothing calls it yet. The Phase 8 section below has been amended with what Phase 7
+actually settled.
 
-### ⚠️ Three things Phase 7 inherits — do not rediscover them
+### ✅ Trap 1 is now dead for the rest of this initiative — and here is the finding that killed it
 
-1. **Trap 1 can fire again.** If the cube goes into `BackgammonGame.Canonical()`, that is a
-   `CanonicalVersion` bump with its own reader (`ParseCanonical`) — **check the reader before bumping,
-   not after.** The state blob itself is safe: the series lives in columns, which is why P2–P6 could
-   never void a live match.
-2. **Phase 5 left a debt for Phase 7 to pay.** The between-games panel names the result from the
-   POINTS (1/2/3 → normal/gammon/backgammon), which is exact only while nothing multiplies them.
-   **The moment a cube can, the server has to send the kind** — see the Phase 5 section.
-3. **The cube is a POINTS multiplier, never a money one.** That single decision is what keeps
-   `settle_game_match` / `claim_game_stakes` / `game_ledger` untouched by this whole initiative, and it
-   is what makes the cube affordable at all. Do not let it drift.
+Phase 7 was the one phase that could have brought Trap 1 back, so the first thing it did was answer
+the question the handoff posed. **The cube does NOT go into `BackgammonGame.Canonical()` and does NOT
+go into the state blob. It lives in COLUMNS, exactly where the series lives.** The reasoning, checked
+against the code rather than recalled:
+
+- `BackgammonGame.ParseCanonical` demands `version == CanonicalVersion` (`BackgammonGame.cs:188`), and
+  `BackgammonMatchState.FromJson` parses the stored game through it — so a bump makes every match in
+  flight unreadable, which the platform answers by voiding and refunding it. That much the handoff
+  already knew.
+- **The part the handoff did not know, and it is worse: a `CanonicalVersion` bump is RETROACTIVE.**
+  `game_moves.state_hash_after` is the SHA-256 of the emitted text. Emitting different bytes for the
+  same position therefore invalidates *every hash ever recorded*, in both replayers at once —
+  `BackgammonReplay.Rebuild` compares the rebuilt hash to the last recorded one
+  (`BackgammonReplay.cs:166`) and the public verifier builds the identical string in TypeScript
+  (`webapp/lib/games/backgammon-rules.ts:316`). Recovery would stop rebuilding finished matches and
+  `/verify/game/:id` would start calling honest historical matches invalid. A tolerant *reader* does
+  not save you from this, because the damage is done by the *writer*.
+- So the cube is stored the way Phase 2 stored the series, for the reason Phase 2 gave: one truth,
+  in columns, written in the same transaction. **No version was bumped in Phase 7 except
+  `MatchSettings`, whose reader has never compared versions.**
+
+### ⚠️ Three things Phase 8 inherits — do not rediscover them
+
+1. **Phase 5's debt is still unpaid, and Phase 8 is where it comes due.** The between-games panel
+   names the result from the POINTS (1/2/3 → normal/gammon/backgammon). Phase 7 did not pay it: its
+   own contract is "nothing outside `Clover.Core` changes", and paying it means `MatchSnapshot` and a
+   webapp file. **It cannot bite before Phase 8** — nothing can multiply points until a double can be
+   played — but the moment Phase 8 lets one through, a 2-point win reads as "gammon" on the panel.
+   The engine now hands the fix over on a plate: the kind is `BackgammonGame.Result` and the
+   multiplier is `BackgammonCube.Value`, both already in scope at `FinishGameAsync`.
+2. **The offer needs a FOURTH column.** Phase 8's list said `cube_value`, `cube_owner`,
+   `crawford_done`. A *pending* double is durable state too — both players may reconnect while it sits
+   on the table — so it needs `cube_offer` (`'a'`/`'b'`/null) beside them. It is deliberately a column
+   and not a state-blob field: that is what keeps the finding above true and the blob at `Version = 1`.
+   `BackgammonCube.OwnerToken` / `.OfferToken` emit exactly the tokens the columns want.
+3. **The cube ships OFF and stays off until an operator turns it on.** `MatchSettings.Cube` defaults
+   to `false` and is read from `games_settings` → `match.cube`. The plumbing is already complete —
+   `GameMatchService.cs:2009` builds every match's settings through `MatchSettings.FromPlatform`, so
+   the flag is snapshotted per match with **no service change at all**. Nothing turns it on by
+   accident, and nothing turns it on for a match already in flight.
 
 ### 🩸 Two live bugs found by Ramin playing, and fixed — the lessons outlive them
 
@@ -87,16 +120,16 @@ reaches game 2's first `roll` with `game.over === true`, the board never resets,
 play fails `isLegalPlay` — a public verify page that says a legitimate match is invalid. Phase 6
 teaches both. Until it has, the lobby must not be able to create a match longer than one game.
 
-**⏭️ NEXT IS PHASE 7** — the cube, in the engine. It is the first phase that can bring **Trap 1 back**:
-if the cube goes into `BackgammonGame.Canonical()`, that is a `CanonicalVersion` bump with its own
-reader, and it must be checked BEFORE it is bumped, not after. Phase 5 also left one thing for Phase 7
-to fix — the between-games panel names the result from the points, which stops being unambiguous the
-moment a cube can multiply them.
+**⏭️ NEXT IS PHASE 8** — the cube on the server and in the transcript. Phase 7 shipped the rules into
+`Clover.Core` and answered the question that hung over it: the cube is stored in COLUMNS, so **no
+version anywhere was bumped** and Trap 1 is closed for good. See the START HERE section for the
+finding, and Phase 8 below for the fourth column the pending offer needs.
 
-✅ **Trap 1 no longer fires in Phases 2–3.** Phase 2 found that putting the series in the Phase 1
-COLUMNS instead of the state blob means the blob's version never changes — so no in-flight match can
-be voided by this initiative's deploys. It stays live for Phase 7 only if the cube goes into
-`BackgammonGame.Canonical()`; see the amended Trap 1 below.
+✅ **Trap 1 no longer fires anywhere in this initiative.** Phase 2 found that putting the series in the
+Phase 1 COLUMNS instead of the state blob means the blob's version never changes — so no in-flight
+match can be voided by this initiative's deploys. **Phase 7 made the same call for the cube**, having
+first established that a `CanonicalVersion` bump would not only void the matches in flight but
+retroactively invalidate every state hash ever recorded. Both readers stayed untouched.
 
 🚨 **Migrations on this box are applied BY HAND.** There is no
 `supabase_migrations.schema_migrations` table on the self-hosted DB — `supabase/migrations/` is the
@@ -165,7 +198,7 @@ your stake."*
 | 4 | Lobby — the **Match length** control, server allow-listed | ✅ **deployed** 2026-07-29 |
 | 5 | Table — the score on screen, the between-games interstitial, the result card | ✅ **deployed** 2026-07-29 |
 | 6 | Verifier — prove the **match**, not the game (both replayers + fixtures) | ✅ **deployed** 2026-07-29 |
-| 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ⬜ |
+| 7 | Cube — engine + rules: value, ownership, take/drop, Crawford | ✅ **done** 2026-07-29 (not deployed — no callers) |
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ⬜ |
 | 9 | Cube — the UI on the board | ⬜ |
 | 10 | Edge states, recovery, abuse, admin knobs, **the live money proof** | ⬜ |
@@ -179,9 +212,11 @@ your stake."*
 | Match + transcript schema | `supabase/migrations/20260725120000_games_p0_registry_and_match_schema.sql` |
 | Escrow, settlement, rake | `supabase/migrations/20260726120000_games_p5_escrow_settlement_rake.sql` |
 | Rules engine (pure) | `backend-dotnet/src/Clover.Core/Games/Backgammon/BackgammonGame.cs` — `Evaluate()` already returns normal/gammon/backgammon |
-| The in-flight turn | `…/Backgammon/BackgammonMatchState.cs` — `Version = 1` |
+| The in-flight turn | `…/Backgammon/BackgammonMatchState.cs` — `Version = 1`, **never bumped, and Phase 7 kept it that way** |
 | The clock | `…/Games/MatchClock.cs` — `Version = 2`, per-move budget + reserve bank |
-| The snapshotted terms | `…/Games/MatchSettings.cs` — `Version = 2`, `SpeedsFrom` / `WithSpeed` |
+| The snapshotted terms | `…/Games/MatchSettings.cs` — `Version = 3` (P7 appended `Cube`), `SpeedsFrom` / `WithSpeed` / `MatchLengthsFrom` / `CubeEnabledFrom` |
+| The series arithmetic | `…/Backgammon/BackgammonMatchScore.cs` — points, the target, and Crawford (P7) |
+| The cube | `…/Backgammon/BackgammonCube.cs` — value, owner, offer, `CubeVeto`, take/drop (P7) |
 | Recovery replayer (C#) | `…/Backgammon/BackgammonReplay.cs` |
 | Public replayer (TS) | `webapp/lib/games/backgammon-verify.ts` + `backgammon-fixtures.json` |
 | Turn pipeline | `backend-dotnet/src/Clover.Api/Services/GameMatchService.cs` — `MutateAsync` :1497, `TurnContext` :1569, `FinishAsync` :1650 |
@@ -239,10 +274,14 @@ exactly today. The feature is **born inert** and each phase turns on one more pi
    (`…State.cs:131`), and a match whose state cannot be read is *voided and refunded* by design.
    Bumping the state blob would **void every match in flight at the moment of deploy**.
    **Phase 2 removed the need to bump it**: the series lives in the Phase 1 COLUMNS, so the blob is
-   untouched by match play and Phases 2–3 cannot void anything. ⚠️ **It comes back in Phase 7** if the
-   cube is written into `BackgammonGame.Canonical()` — which is a different version
-   (`CanonicalVersion`) with its own reader, and that reader must be checked before it is bumped, not
-   after.
+   untouched by match play and Phases 2–3 cannot void anything. ✅ **Phase 7 CLOSED it** by storing the
+   cube in columns too. Before deciding that it checked what a `CanonicalVersion` bump would actually
+   cost, and found one consequence nobody had written down: **the bump is retroactive.**
+   `state_hash_after` is the hash of the emitted canonical text, so new bytes for an old position
+   invalidate every hash already in `game_moves` — `BackgammonReplay` stops rebuilding finished
+   matches and the public verifier starts calling honest ones invalid. A tolerant reader cannot fix
+   that; only not changing the writer can. **Nothing in this initiative may bump `CanonicalVersion` or
+   `BackgammonMatchState.Version` without a written migration plan for every hash already recorded.**
 2. ⚠️ **New columns are NOT covered by the existing grants** — `game_matches` carries a
    *column-scoped* `GRANT SELECT (…) TO authenticated` (`20260725120000_…sql:232`), and that
    migration's own header records the probe: once an ungranted column exists, `SELECT *` fails
@@ -259,7 +298,7 @@ exactly today. The feature is **born inert** and each phase turns on one more pi
    decline is **`drop`**. New kinds are `double`, `take`, `drop` — and `kind` is a CHECK constraint, so
    it takes a migration (Phase 8), not just C#.
 5. ⚠️ **`MatchSettings` fields are APPENDED, never inserted** (`MatchSettings.cs:203` says why: a v2
-   blob must keep reading correctly). v3 appends `Cube`. `match_to` is a **column**, not a settings
+   blob must keep reading correctly). ✅ v3 appended `Cube` in Phase 7. `match_to` is a **column**, not a settings
    field — it is chosen per match and never retuned, so a column is already a snapshot.
 6. ⚠️ **The two replayers must agree.** `BackgammonReplay.cs` (recovery) and
    `webapp/lib/games/backgammon-verify.ts` (the public verifier) replay the same stream through the
@@ -698,7 +737,7 @@ Four phases, and they are not equal in risk. Read this before planning the next 
 
 | Phase | Shape | The thing that will bite |
 |---|---|---|
-| **7** | Pure `Clover.Core`. Cube value + ownership, take/drop, Crawford. No I/O, no deploy needed until 8. | **Trap 1** if the cube enters `Canonical()`. Crawford is easy to half-implement: armed, spent, expired are three states, not two. |
+| ~~**7**~~ | ✅ **DONE.** Pure `Clover.Core`: cube value + ownership, take/drop, Crawford, `MatchSettings` v3. No deploy — nothing calls it. | Both risks were real and both were caught: the cube stayed OUT of `Canonical()` (Trap 1 closed), and Crawford is three states with `CrawfordDone` read first. |
 | **8** | Server + transcript. Migration for `game_moves.kind` (`double`/`take`/`drop`), the three endpoints, cube columns, snapshot fields. | `'pass'` **already means "no legal move"** — the decline is `drop`. The money **must not move**: prove it with a ledger probe, mutation-tested. |
 | **9** | The cube on the board, the offer/accept/decline exchange, 22 locales. | The offer runs on the answerer's clock. Disabled-with-a-reason, never merely missing. |
 | **10** | Edge, recovery, abuse windows, admin knobs, **the live money proof**. | A 15-point match **outlives every timing window the section has** — `daily_stake_cap_sun`, `abuse_timeout_limit` 3/24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120. Say what each means for a long match rather than discovering it. |
@@ -712,29 +751,78 @@ Also still open, and deliberately not phases here:
 
 ---
 
-## Phase 7 — Cube: engine + rules
+## Phase 7 — Cube: engine + rules ✅
 
-Pure `Clover.Core`, no I/O.
+Pure `Clover.Core`, no I/O. **Done 2026-07-29. Not deployed, and deliberately: nothing calls it.**
+Same posture as Phase 2 — the code is on the box's next deploy, not on a restart of its own.
 
-`CubeValue` (1 → 64) and `CubeOwner` (null = centred, either may double). Legality: only by the side
-on roll, only **before** rolling, only when they own it or it is centred, never in the Crawford game,
-never at `match_to = 1`. Resolution: **take** → value doubles, ownership passes to the taker;
-**drop** → the doubler wins the game at the value **before** the double. Crawford: armed when either
-score reaches `match_to − 1`, spent by the game that follows, then post-Crawford doubling resumes.
-State serialization v3 reading v2 and v1.
+**What shipped**
 
-Tests: ownership transfer, drop scoring, "may not double when not on roll", "may not double after
-rolling", Crawford armed/spent/expired, a cube that carries a gammon to 2 × 4 = 8 points, and a match
-won mid-cube.
+| File | What it is |
+|---|---|
+| `Clover.Core/Games/Backgammon/BackgammonCube.cs` | **new** — the cube: value, owner, the pending offer, legality, take/drop, canonical text |
+| `…/Backgammon/BackgammonMatchScore.cs` | `CrawfordDone` + `CrawfordStage` + `IsCrawfordGame`; `Award` spends Crawford, `Resume` reads the column |
+| `Games/MatchSettings.cs` | **v3** appends `Cube`; `CubeEnabledFrom` reads `games_settings.match.cube` |
+| `tests/…/BackgammonCubeTests.cs` | **new** — 51 tests. Suite: **907 green** |
 
-**Done when** the cube is fully playable in unit tests and nothing outside `Clover.Core` has changed.
+`BackgammonCube` is immutable and **cannot be constructed in an invalid state**: one private
+constructor checks every invariant, so "a cube at 3", "a cube at 8 owned by nobody", "a cube at 1 that
+somebody owns" and "an offer B could not have made" are refused at the door rather than wherever
+someone remembered to look. `Resume(value, owner, offer)` is the untrusted entry point — the three
+columns, read back — and it throws `FormatException`, which is the unreadable-match path the platform
+already has, never a repaired cube.
+
+**Legality is a REASON, not a boolean.** `MayDouble` returns a `CubeVeto`
+(`Disabled`, `SingleGame`, `MatchOver`, `GameOver`, `DecisionPending`, `CrawfordGame`, `NotOnRoll`,
+`AlreadyRolled`, `NotYourCube`, `AtCeiling`) so Phase 9 can disable the affordance *with an
+explanation* rather than hiding it. The check order is deliberate: match-level reasons first, because
+those hold for a whole game and are what a disabled button should say — during Crawford **both**
+players are told it is the Crawford game, rather than the one waiting being told it is not their turn.
+
+**The three decisions inside this phase, each of which could have gone quietly wrong:**
+
+- **A dropped double scores the value BEFORE the double.** A dropped 2 is worth 2, not 4. This is the
+  classic cube bug and it hands out points nobody played for; `Double()` therefore does not change the
+  value at all, it only records who offered — which makes the drop arithmetic true by construction
+  rather than by an adjustment someone can forget.
+- **Crawford is three states, not two** (`CrawfordStage.Inactive` / `Armed` / `Spent`), and the stage
+  reads `CrawfordDone` **first**. The naive order — "is anybody one point short?" before "has the free
+  game been played?" — arms a SECOND Crawford game in the very common position where the trailer later
+  reaches match point too, handing the leader a free game the rules do not give them. That case is
+  `Crawford_never_arms_twice_however_the_score_moves_afterwards`.
+- **Crawford is spent by the game played under it**, read off the score *before* the points land
+  (`Award`). Setting the flag when the score first reaches match point instead would spend Crawford on
+  the game that armed it, and the free game would never be played at all.
+
+**Verification.** 51 tests, and then **mutation-tested**, because a test written after the code proves
+nothing until it has failed: reversing the Crawford check order, scoring a drop at the doubled value,
+and making the settings reader version-strict failed exactly 7 tests, all of them the intended ones,
+and no others. One thing that mutation testing corrected on the spot: the v1/v2 settings-blob test
+does **not** police the "appended, never inserted" rule — System.Text.Json binds a record's
+constructor parameters BY NAME, so reordering them is invisible to it. What it does police is a reader
+that starts refusing old versions (which would silently revert a 250 bp rake to 0). The comment now
+says that instead of the flattering version.
+
+**Done when** — met: the cube is fully playable in unit tests, and `git status` shows nothing outside
+`Clover.Core` and its test project.
 
 ---
 
 ## Phase 8 — Cube: server + transcript
 
 Migration: `game_moves.kind` CHECK gains `double`, `take`, `drop` (**Trap 4**); `game_matches` gains
-`cube_value`, `cube_owner`, `crawford_done` with grants (**Trap 2**). Endpoints for the three actions
+`cube_value`, `cube_owner`, **`cube_offer`** and `crawford_done` (**Trap 2** — and per Phase 0's
+finding ①, these get **no grant**: the browser reads neither table).
+
+⚠️ **`cube_offer` is the column this list was missing**, established by Phase 7. A pending double is
+durable state — both players may reconnect while it sits on the table — and it must not go in the
+state blob, because keeping the blob at `Version = 1` is what keeps Trap 1 closed.
+`BackgammonCube.Resume(cube_value, cube_owner, cube_offer)` reads all three back and refuses a
+combination no legal sequence of doubles could have produced; `.OwnerToken` / `.OfferToken` write
+them. Defaults: `cube_value` **1**, the other two **null**, `crawford_done` **false** — which is what
+every row already means, so this migration is inert like Phase 1's.
+
+Endpoints for the three actions
 through `MutateAsync`, so they are clocked, transcribed and broadcast like any other action — a cube
 decision spends the offerer's turn time, and the answerer's clock runs while they think. Notifications
 and realtime. `MatchSnapshot` gains the cube.
@@ -743,8 +831,13 @@ and realtime. `MatchSnapshot` gains the cube.
 cube to 8 and shows `game_ledger` holds `stake` per player and nothing else — mutation-tested
 (**Trap 9**).
 
-**Done when** a cube action appears in the transcript, both clients see it, and the ledger is
-provably unmoved by it.
+**Also in this phase — Phase 5's debt comes due.** The between-games panel names the result from the
+POINTS; the moment a double can be played, a 2-point win stops meaning "gammon". `MatchSnapshot` must
+send the **kind** (`BackgammonGame.Result`) and the **cube** alongside the points. Both are already in
+scope where the game is finished — this is a plumbing change, not a design one.
+
+**Done when** a cube action appears in the transcript, both clients see it, the interstitial names the
+result from the kind rather than the arithmetic, and the ledger is provably unmoved by it.
 
 ---
 

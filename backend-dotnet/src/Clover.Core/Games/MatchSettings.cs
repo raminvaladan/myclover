@@ -18,9 +18,17 @@ public sealed record MatchSettings
     /// <summary>
     /// Bumped when the serialized shape changes. v2 appended <see cref="Speed"/>; a v1 blob — a match
     /// created before speed presets existed — reads back as <see cref="StandardSpeed"/>, which is
-    /// exactly right, because the only clock on offer then was the platform's.
+    /// exactly right, because the only clock on offer then was the platform's. v3 appends
+    /// <see cref="Cube"/> the same way: a v1 or v2 blob reads back with the cube OFF, which is what
+    /// every match created before Phase 7 was in fact played without.
+    ///
+    /// <para>Appending is the whole discipline here — see <c>SettingsDto</c>. Note that
+    /// <see cref="FromJson"/> deliberately does not compare this number: an unknown version reads
+    /// field by field and falls back, rather than throwing. That is the opposite of
+    /// <c>BackgammonMatchState</c>, whose reader throws, and the contrast is intentional — terms that
+    /// degrade gracefully are better than a match nobody can open.</para>
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>
     /// The preset every match played under until Speed shipped, and the one a player who chooses
@@ -45,6 +53,20 @@ public sealed record MatchSettings
     /// name it was created under even after an operator has retuned what that name means.
     /// </summary>
     public string Speed { get; init; } = StandardSpeed;
+
+    /// <summary>
+    /// Whether this match is played with the doubling cube. A PLATFORM setting snapshotted here, not a
+    /// lobby choice: the reference dialog has no cube toggle, and a third control on a two-control step
+    /// earns nothing. Snapshotted for the same reason the clock is — an operator switching the cube on
+    /// must not change the rules of a match already in flight.
+    ///
+    /// <para><b>Off by default</b>, which is what makes Phase 7 inert: the engine understands the cube
+    /// from this phase, and no match plays with one until an operator writes
+    /// <c>{"match":{"cube":true}}</c> into <c>games_settings</c>. A default of true would have turned
+    /// the cube on for every live match the moment the server learned to accept a double, with no UI to
+    /// answer one.</para>
+    /// </summary>
+    public bool Cube { get; init; }
 
     /// <summary>
     /// Sane terms for a match created before anyone configured anything. Deliberately identical to the
@@ -82,6 +104,7 @@ public sealed record MatchSettings
                 GraceTriggerMs = Seconds(c?.GraceTriggerSeconds, d.GraceTriggerMs),
                 GraceFloorMs = Seconds(c?.GraceFloorSeconds, d.GraceFloorMs),
                 RakeBps = rakeBps,
+                Cube = dto?.Match?.Cube ?? false,
             };
         }
         catch (JsonException)
@@ -245,8 +268,33 @@ public sealed record MatchSettings
         return MatchLengthsFrom(platformJson).Contains(requested.Value) ? requested.Value : null;
     }
 
+    /* ───────────────────────── the cube (match play, Phase 7) ───────────────────────── */
+
+    /// <summary>
+    /// Does this platform play with the doubling cube? <c>games_settings.match.cube</c>, absent or
+    /// unreadable meaning <b>no</b>.
+    ///
+    /// <para>Unlike the speeds and the lengths this is not an allow-list — there is nothing for a
+    /// client to choose from, because the cube is not a term either player sets. It is here so the
+    /// registry can tell the lobby what the section plays, and so a match created while it is on
+    /// records that it was.</para>
+    /// </summary>
+    public static bool CubeEnabledFrom(string? platformJson)
+    {
+        if (string.IsNullOrWhiteSpace(platformJson)) return false;
+        try
+        {
+            return JsonSerializer.Deserialize<PlatformDto>(platformJson)?.Match?.Cube ?? false;
+        }
+        catch (JsonException)
+        {
+            // An unreadable blob plays the game this platform has always played: without a cube.
+            return false;
+        }
+    }
+
     public string ToJson() => GameJson.Serialize(new SettingsDto(
-        Version, PerMoveMs, ReserveMs, GraceTriggerMs, GraceFloorMs, RakeBps, Speed));
+        Version, PerMoveMs, ReserveMs, GraceTriggerMs, GraceFloorMs, RakeBps, Speed, Cube));
 
     public static MatchSettings FromJson(string? json)
     {
@@ -263,6 +311,7 @@ public sealed record MatchSettings
                 GraceFloorMs = dto.GraceFloorMs,
                 RakeBps = dto.RakeBps,
                 Speed = string.IsNullOrWhiteSpace(dto.Speed) ? StandardSpeed : dto.Speed,
+                Cube = dto.Cube,
             };
         }
         catch (JsonException)
@@ -274,11 +323,17 @@ public sealed record MatchSettings
     /// <summary>
     /// The stored shape. <c>Speed</c> is APPENDED, so a match created before Phase 4 deserializes with
     /// it at its default and reads as standard — which is the clock it was in fact played on. Adding it
-    /// anywhere but the end would change how an existing row reads.
+    /// anywhere but the end would change how an existing row reads. <c>Cube</c> follows the same rule
+    /// and for the same reason: a v1 or v2 blob has no such field, defaults to false, and reads as the
+    /// cubeless match it was.
+    ///
+    /// <para>It works in the other direction too, which matters on a rollback: this is a JSON object,
+    /// so a build that predates a field simply ignores it. A v3 blob read by the Phase 6 binary is a
+    /// perfectly good v2 match.</para>
     /// </summary>
     private sealed record SettingsDto(
         int V, int PerMoveMs, long ReserveMs, int GraceTriggerMs, int GraceFloorMs, int RakeBps,
-        string Speed = StandardSpeed);
+        string Speed = StandardSpeed, bool Cube = false);
 
     /// <summary>
     /// The operator-facing blob at <c>platform_settings['games_settings']</c>. Its keys are snake_case
@@ -298,6 +353,12 @@ public sealed record MatchSettings
         /// <summary>The lengths the lobby offers — <c>[1,3,5,7,9,11,13,15]</c>. See
         /// <see cref="MatchLengthsFrom"/> for what a nonsensical entry does (it is dropped, not fatal).</summary>
         [JsonPropertyName("lengths")] public int[]? Lengths { get; init; }
+
+        /// <summary>
+        /// Whether the section plays with the doubling cube. Absent means no — the state every match
+        /// on this platform has been played in, and the state Phase 7 deliberately leaves it in.
+        /// </summary>
+        [JsonPropertyName("cube")] public bool? Cube { get; init; }
     }
 
     private sealed record ClockDto

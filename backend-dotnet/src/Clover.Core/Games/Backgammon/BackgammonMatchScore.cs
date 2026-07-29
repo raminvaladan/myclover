@@ -1,6 +1,32 @@
 namespace Clover.Core.Games.Backgammon;
 
 /// <summary>
+/// Where a match stands in relation to the Crawford rule. Match play, Phase 7.
+///
+/// <para><b>Three states, not two</b> — the half-implementation that models this as one boolean
+/// ("is it Crawford?") cannot tell "not yet" from "already played", and so either turns the cube off
+/// for the rest of the match or turns it back on for a second Crawford game. Both are wrong, and both
+/// look right in a two-game test.</para>
+/// </summary>
+public enum CrawfordStage
+{
+    /// <summary>Nobody is one point from the target yet. Ordinary doubling.</summary>
+    Inactive = 0,
+
+    /// <summary>
+    /// The Crawford game itself: the ONE game played after either side reached match point. No
+    /// doubling in it — otherwise the trailer, who has nothing to lose, doubles for free every game.
+    /// </summary>
+    Armed,
+
+    /// <summary>
+    /// Crawford has been played. Post-Crawford, and doubling resumes for the rest of the match — this
+    /// is the state that must never arm a second time, however the score moves afterwards.
+    /// </summary>
+    Spent,
+}
+
+/// <summary>
 /// The score of a MATCH — several games played to a target number of points. Match play, Phase 2.
 ///
 /// <para><b>The distinction this type exists to draw.</b> <see cref="BackgammonGame"/> knows when a
@@ -9,7 +35,7 @@ namespace Clover.Core.Games.Backgammon;
 /// 1 played five times".</para>
 ///
 /// <para><b>Points, never money.</b> A gammon is 2 points and a backgammon 3, multiplied by the
-/// doubling cube once Phase 7 lands. None of that touches the pot: a stake buys a seat in the MATCH,
+/// doubling cube (<see cref="BackgammonCube"/>, Phase 7). None of that touches the pot: a stake buys a seat in the MATCH,
 /// the pot is flat, and it settles once when the match ends. That is the decision the whole
 /// initiative rests on — see <c>docs/games-match-play-plan.md</c> — and it is why the escrow
 /// functions did not have to change by a line.</para>
@@ -56,6 +82,13 @@ public sealed record BackgammonMatchScore
     /// <summary>Which game inside the match is in flight, 0-based. Stays 0 for a single-game match.</summary>
     public int GameIndex { get; init; }
 
+    /// <summary>
+    /// Has the Crawford game been played? The <c>crawford_done</c> column, and the reason it has to be
+    /// a column rather than something derived: once both sides are past match point the score alone
+    /// can no longer say whether the free game has already happened. Phase 7.
+    /// </summary>
+    public bool CrawfordDone { get; init; }
+
     /// <summary>A fresh match. Throws on a target that is not a match — see <see cref="MaxMatchTo"/>.</summary>
     public static BackgammonMatchScore New(int matchTo)
     {
@@ -72,7 +105,8 @@ public sealed record BackgammonMatchScore
     /// that already exists (surface it, void and refund) — not to pick a winner. Guessing which of two
     /// impossible numbers to believe is how someone gets paid for a match they did not win.</para>
     /// </summary>
-    public static BackgammonMatchScore Resume(int matchTo, int scoreA, int scoreB, int gameIndex)
+    public static BackgammonMatchScore Resume(
+        int matchTo, int scoreA, int scoreB, int gameIndex, bool crawfordDone = false)
     {
         RequireMatchTo(matchTo);
         if (scoreA < 0 || scoreB < 0)
@@ -89,6 +123,7 @@ public sealed record BackgammonMatchScore
             ScoreA = scoreA,
             ScoreB = scoreB,
             GameIndex = gameIndex,
+            CrawfordDone = crawfordDone,
         };
     }
 
@@ -112,6 +147,27 @@ public sealed record BackgammonMatchScore
     /// it too: the Crawford game is the one played when this reaches 1 for either side.
     /// </summary>
     public int PointsToWin(Side side) => Math.Max(0, MatchTo - Of(side));
+
+    /// <summary>
+    /// Where this match stands on Crawford. Derived from the score and one stored bit, never guessed:
+    /// the game in flight is the Crawford game when somebody is one point short and the free game has
+    /// not been played yet.
+    ///
+    /// <para><b>Why <see cref="CrawfordDone"/> is checked first.</b> Once spent it stays spent, whatever
+    /// the score does afterwards — including the common case where the trailer then reaches match point
+    /// too and both sides sit one point away. Reading the score first would arm a second Crawford game
+    /// there, and hand the leader a free game they are not entitled to.</para>
+    ///
+    /// <para>A match to one point never arms it: there is no game after the game that decides it.</para>
+    /// </summary>
+    public CrawfordStage Crawford
+        => CrawfordDone ? CrawfordStage.Spent
+            : !IsMatchPlay || IsOver ? CrawfordStage.Inactive
+            : PointsToWin(Side.A) == 1 || PointsToWin(Side.B) == 1 ? CrawfordStage.Armed
+            : CrawfordStage.Inactive;
+
+    /// <summary>The game in flight is the Crawford game, so the cube is off for it.</summary>
+    public bool IsCrawfordGame => Crawford == CrawfordStage.Armed;
 
     /// <summary>
     /// What a game is worth: 1 normal, 2 for a gammon, 3 for a backgammon, times the cube.
@@ -145,6 +201,11 @@ public sealed record BackgammonMatchScore
     /// <para><see cref="GameIndex"/> advances even on the game that ends the match. The index names
     /// the next game to be played, and a finished match's value for it is the count of games it
     /// took — which is the number the result card wants.</para>
+    ///
+    /// <para><b>Crawford is spent HERE, by the game that was played under it</b> — read off
+    /// <c>this</c>, before the points land, because the game being scored is the one just finished.
+    /// Setting the flag when the score first reaches match point instead would spend Crawford on the
+    /// game that ARMED it, and the free game would never be played.</para>
     /// </summary>
     public BackgammonMatchScore Award(Side winner, BackgammonResult result, int cube = MinCube)
     {
@@ -157,6 +218,7 @@ public sealed record BackgammonMatchScore
             ScoreA = winner == Side.A ? ScoreA + points : ScoreA,
             ScoreB = winner == Side.B ? ScoreB + points : ScoreB,
             GameIndex = GameIndex + 1,
+            CrawfordDone = CrawfordDone || IsCrawfordGame,
         };
     }
 
