@@ -304,8 +304,8 @@ with **backgammon**. It follows the same promise as the draw — dice from a com
 anchored to a TRON block, a full move transcript, and a public page where anyone can re‑check a
 finished match.
 
-**Any signed‑in member can play a full game against another person right now** — live, with clocks
-and provably‑fair dice. The game's status is *live*, the lobby offers TRX stakes, and a **staked
+**Any signed‑in member can play a full match against another person right now** — live, with clocks
+and provably‑fair dice, as a single game or as a match to 3, 5, 7 … up to 15 points. The game's status is *live*, the lobby offers TRX stakes, and a **staked
 match has completed the whole money path**: both stakes held, the result and the accounting booked in
 one transaction, the loser's stake collected on‑chain, the winner paid on confirmation, and the
 settlement audit clean afterwards. Each game has **its own wallet** (`backgammon_wallet`), so a second
@@ -494,17 +494,16 @@ game's money is never mixed with the first's. What exists today:
   has a game to play: the menu asks rather than knowing the rule, so closing the section removes the
   entry with nothing to deploy.
 
-A match here is still **one game**: nothing on screen has a score, the lobby offers a clock but not a
-match length, and there is no doubling cube. Turning that into "first to N points" — with gammon and
-backgammon scoring — is **live**. Inviting a friend offers a **match length** beside the clock: first
-to 3, 5, 7 … up to 15 points, where a gammon is worth 2 and a backgammon 3. The table carries the
-running score, names what each game was worth as it ends, and reports the match on the result card.
-The server plays the games through as **one match settled once at the end**, and the public verifier
-**recomputes a match's score from its own transcript** rather than repeating what the record claims —
-so the score is checkable, not asserted. The stake buys a seat in the *match*: points decide who wins
-it, the pot stays flat, and the escrow path is unchanged. **The doubling cube is still to come.** The design decision that makes it safe is that points and the cube multiply
-the *score*, never the stake — a stake buys a seat in the match, the pot stays flat and settles once —
-so the escrow and settlement path does not change at all.
+- **match play — a match is no longer one game.** Inviting a friend offers a **match length** beside
+  the clock: first to 3, 5, 7 … up to 15 points, where a **gammon is worth 2 and a backgammon 3**. The
+  table carries the running score, names what each game was worth as it ends, and reports the match on
+  the result card. The server plays the games through as **one match, settled once at the end**, and
+  the public verifier **recomputes a match's score from its own transcript** instead of repeating what
+  the record claims — so the score is checkable rather than asserted.
+
+  The stake buys a seat in the **match**. Points and, later, the cube multiply the *score* and never
+  the stake: the pot stays flat and settles once, so the escrow and settlement path is exactly what it
+  was before any of this. **The doubling cube itself is still to come.**
 
 Progress and the phase plans live in
 [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md) (the section),
@@ -742,7 +741,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 847 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + fair dice + stakes + replay, rate limits
+dotnet test Clover.slnx # 856 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + fair dice + stakes + replay, rate limits
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters

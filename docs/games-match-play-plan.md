@@ -11,19 +11,60 @@ next phase**. He tests himself and only once DEPLOYED — never end a phase aski
 
 ---
 
-## ▶ START HERE — handoff as of 2026-07-29, end of Phase 6
+## ▶ START HERE — handoff as of 2026-07-29, end of Phase 6 + two live fixes
 
-**State: Phases 0–6 DONE and DEPLOYED (2026-07-29). 🎉 MATCH PLAY IS LIVE, CREATABLE AND LEGIBLE —
-without the cube.** Columns in production (P1) · the engine scores a match (P2) · the server plays one
-through (P3) · the lobby offers the Match length rail (P4) · the table shows the score, the moment
-between games and a match result card (P5) · both replayers read a multi-game transcript and
-**recompute its score** (P6).
+**State: Phases 0–6 DONE and DEPLOYED. 🎉 MATCH PLAY IS LIVE, CREATABLE AND LEGIBLE — without the
+cube. 🏁 Ramin played it on the live site and confirmed: _«درست شد»_.**
 
-**⏳ Ramin's E2E is now worth running** — creating a first-to-3 with a friend exercises every phase
-above at once. It needs two browsers.
+| # | What it delivers | Commit |
+|---|---|---|
+| 0 | Ground truth from the live DB | `3b9c55e` |
+| 1 | Series columns, inert (`match_to` default 1) | `55fe550` |
+| 2 | `BackgammonMatchScore` — the engine scores a match | `949a018` |
+| 3 | The server plays a match through, one settlement | `86dae91` |
+| 6 | Both replayers recompute a match's score | `afe218c` |
+| 4 | The lobby's Match length rail, server allow-listed | `7f9104e` |
+| 5 | The score on the table, the moment between games | `e5be9ce` |
+| 🩸 | The table drew the board from a **guessed seat** | `3642eee` |
+| 🩸 | The hub ticket **expired mid-match, every match** | `fec70c2` + nginx |
 
-**What is left is the cube: Phases 7, 8, 9 — and then Phase 10** (edge states, recovery, the abuse
-windows a long match outlives, and the live money proof).
+**▶ NEXT SESSION STARTS AT PHASE 7 — the cube, in the engine.** Everything it needs is below in the
+Phase 7 section; read **Trap 1** first, because Phase 7 is the one phase that can bring it back.
+
+### ⚠️ Three things Phase 7 inherits — do not rediscover them
+
+1. **Trap 1 can fire again.** If the cube goes into `BackgammonGame.Canonical()`, that is a
+   `CanonicalVersion` bump with its own reader (`ParseCanonical`) — **check the reader before bumping,
+   not after.** The state blob itself is safe: the series lives in columns, which is why P2–P6 could
+   never void a live match.
+2. **Phase 5 left a debt for Phase 7 to pay.** The between-games panel names the result from the
+   POINTS (1/2/3 → normal/gammon/backgammon), which is exact only while nothing multiplies them.
+   **The moment a cube can, the server has to send the kind** — see the Phase 5 section.
+3. **The cube is a POINTS multiplier, never a money one.** That single decision is what keeps
+   `settle_game_match` / `claim_game_stakes` / `game_ledger` untouched by this whole initiative, and it
+   is what makes the cube affordable at all. Do not let it drift.
+
+### 🩸 Two live bugs found by Ramin playing, and fixed — the lessons outlive them
+
+Both were found by an actual match falling apart, not by a test. Full write-up in the memory note
+`games-live-match-bugs`; the parts worth carrying into any future games work:
+
+- **The seat was a guess.** `viewer` fell back to `'a'` whenever the user id was unknown, and the id
+  came from `auth.getUser()` — a **network** call, despite a comment claiming it was local
+  (`getSession()` is the local one). Player B therefore saw a mirrored board, dice in the wrong
+  colour and the opponent's Roll button. **The server was never fooled** — it reads the seat from the
+  JWT — so the record stayed correct while the screen lied. The table now refuses to draw until the
+  seat is established.
+- **The hub ticket was a per-request bearer with a 120-second fuse.** Redemption runs on *every*
+  request to the hub path, so on long polling the socket could not outlive two minutes. Now a
+  **sliding idle window capped by the JWT's own `exp`**. The nginx side matters just as much and is
+  **not in this repo**: `location /api/v1/hubs/` with a `noargs` log format (the ticket no longer
+  reaches disk, which was the only reason its life was short) and `proxy_read_timeout 1h` +
+  `proxy_buffering off` — the default 60-second read timeout was very likely what killed the
+  WebSocket and forced the long-polling fallback in the first place.
+
+⚠️ **Deploying during a live match is what mixed these signals up.** Ask whether anyone is playing
+before restarting anything.
 
 Read, in this order, before touching anything: **Phase 0 — what the live DB actually says** below
 (it changed two things in this plan), then this file's **Decisions** and **The traps** sections,
@@ -128,6 +169,8 @@ your stake."*
 | 8 | Cube — server + transcript: new ply kinds, endpoints, clock, realtime | ⬜ |
 | 9 | Cube — the UI on the board | ⬜ |
 | 10 | Edge states, recovery, abuse, admin knobs, **the live money proof** | ⬜ |
+| 🩸 | **Live fix** — the table drew the board from a guessed seat | ✅ `3642eee` |
+| 🩸 | **Live fix** — the hub ticket expired mid-match (+ nginx hub location) | ✅ `fec70c2` |
 
 ### What exists today, in files (verified 2026-07-29, from code)
 
@@ -646,6 +689,26 @@ NETWORK_FEE_SUN` — the number on screen is the payout minus the display reserv
 **Done when** a stranger can verify a finished 5-point match end to end, and a transcript with a
 tampered `game_end` row fails. ✅ Both, in the harness. The live page needs a real multi-game match,
 which needs Phase 4.
+
+---
+
+## ▶ WHAT REMAINS, in one place
+
+Four phases, and they are not equal in risk. Read this before planning the next one.
+
+| Phase | Shape | The thing that will bite |
+|---|---|---|
+| **7** | Pure `Clover.Core`. Cube value + ownership, take/drop, Crawford. No I/O, no deploy needed until 8. | **Trap 1** if the cube enters `Canonical()`. Crawford is easy to half-implement: armed, spent, expired are three states, not two. |
+| **8** | Server + transcript. Migration for `game_moves.kind` (`double`/`take`/`drop`), the three endpoints, cube columns, snapshot fields. | `'pass'` **already means "no legal move"** — the decline is `drop`. The money **must not move**: prove it with a ledger probe, mutation-tested. |
+| **9** | The cube on the board, the offer/accept/decline exchange, 22 locales. | The offer runs on the answerer's clock. Disabled-with-a-reason, never merely missing. |
+| **10** | Edge, recovery, abuse windows, admin knobs, **the live money proof**. | A 15-point match **outlives every timing window the section has** — `daily_stake_cap_sun`, `abuse_timeout_limit` 3/24 h, `abandon_matched_seconds` 300, `challenge_expiry_seconds` 900, `queue_timeout_seconds` 120. Say what each means for a long match rather than discovering it. |
+
+Also still open, and deliberately not phases here:
+- **A provably-fair opening roll.** Each game's opener is drawn with `RandomNumberGenerator` and
+  recorded in the transcript — game one always was. Making it derive from the commitment must cover
+  **every** game at once, shifts which index the first real roll uses, and has to be taught to both
+  replayers. Its own change, with its own fixtures.
+- **Ramin's own E2E of the cube**, once 7–9 land.
 
 ---
 
