@@ -6,6 +6,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import { useRealtimeChannel, useResyncOnVisible } from '@/lib/supabase/useRealtimeChannel'
 import {
   pickI18n, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_MESSAGE, isAllowedAttachment, formatBytes,
   type SupportStatus, type SupportPriority,
@@ -74,17 +75,23 @@ export default function TicketThreadPage() {
 
   useEffect(() => { fetchThread().then(apply) }, [fetchThread, apply])
 
-  // realtime: new public messages + status changes
-  useEffect(() => {
-    if (!id) return
-    const supabase = createClient()
-    const ch = supabase.channel(`support-ticket-${id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'support_messages', filter: `ticket_id=eq.${id}` }, () => { fetchThread().then(apply) })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'support_tickets', filter: `id=eq.${id}` },
-        (p) => setTicket((prev) => (prev && prev !== 'missing' ? { ...prev, ...(p.new as Partial<Ticket>) } : prev)))
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
-  }, [id, fetchThread, apply])
+  const resync = useCallback(() => { fetchThread().then(apply) }, [fetchThread, apply])
+
+  // realtime: new public messages + status changes. Through useRealtimeChannel, which fixes two
+  // things this subscription had wrong. It never called authedRealtime(), so the channel could join
+  // as anon — and both tables are user-scoped under RLS, so an anon join sees nothing at all. And a
+  // bare `.subscribe()` has no status callback, so realtime closing the channel when the JWT expires
+  // (once an hour) was silent: the ticket stopped updating for the rest of the page load. Reads are
+  // refetched on every reconnect and on tab focus, because a stream that was down has no replay.
+  useRealtimeChannel<Partial<Ticket>>(`support-ticket-${id}`, !!id, [
+    { event: 'INSERT', table: 'support_messages', filter: `ticket_id=eq.${id}`, handler: resync },
+    {
+      event: 'UPDATE', table: 'support_tickets', filter: `id=eq.${id}`,
+      handler: p => setTicket(prev => (prev && prev !== 'missing' ? { ...prev, ...p.new } : prev)),
+    },
+  ], resync)
+
+  useResyncOnVisible(!!id, resync)
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages.length])
 
