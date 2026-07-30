@@ -1916,6 +1916,22 @@ function Lobby({
                     ? t('lobby.pendingStaked', { amount: trx(pending.stakeSun) })
                     : t('lobby.pendingFree')}
                 </p>
+                {/* The TERMS of the challenge being held, which the card used to omit entirely — it said
+                    "a free game" for a free match to fifteen points. Score and opponent are deliberately
+                    absent and not an oversight: this is a challenge NOBODY HAS TAKEN, so there is no
+                    opponent and not one game has been played. The only "who" that exists is the person a
+                    direct invite names, and that is shown.
+                    Composed from keys the lobby already ships in all 22 locales, so this adds none. */}
+                {(() => {
+                  const bits: string[] = []
+                  if (pending.matchTo > 1) bits.push(t('lobby.lengthFirstTo', { points: pending.matchTo }))
+                  if (pending.visibility === 'link') bits.push(t('lobby.byLink'))
+                  if (pending.visibility === 'direct') {
+                    const who = pending.invited?.displayName || pending.invited?.username
+                    bits.push(who ? t('waiting.direct', { name: who }) : t('lobby.invited'))
+                  }
+                  return bits.length > 0 ? <p className="lb-pending-terms">{bits.join(' · ')}</p> : null
+                })()}
                 <div className="lb-pending-row">
                   <button className="lb-btn" onClick={onOpenPending}>{t('lobby.pendingOpen')}</button>
                   <button className="lb-linkish" onClick={onCancelPending}>{t('lobby.pendingCancel')}</button>
@@ -2385,6 +2401,10 @@ function ChallengeList({
                 <span className="lb-ch-name">{c.mine ? t('lobby.yours') : who}</span>
                 <span className="lb-ch-meta">
                   {c.stakeSun > 0 ? t('lobby.forStake', { amount: trx(c.stakeSun) }) : t('lobby.free')}
+                  {/* Shown to EVERYONE, not only to the owner like the two flags below: the length is a
+                      term of the offer, and a stranger pressing Join is agreeing to it. A one-point
+                      challenge says nothing, because that is what every row here used to mean. */}
+                  {c.matchTo > 1 && ` · ${t('lobby.lengthFirstTo', { points: c.matchTo })}`}
                   {c.forMe && ` · ${t('lobby.forYou')}`}
                   {c.mine && c.visibility === 'link' && ` · ${t('lobby.byLink')}`}
                   {c.mine && c.visibility === 'direct' && ` · ${t('lobby.invited')}`}

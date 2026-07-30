@@ -827,6 +827,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
                         'matchId',    m.id,
                         'stakeSun',   m.stake_sun,
                         'visibility', m.visibility,
+                        -- 🩸 Match play added the biggest term of the offer and did not put it here, so
+                        -- for a week the lobby asked strangers to accept a bet without saying whether it
+                        -- was one game or fifteen. On a staked challenge that decides how long their coin
+                        -- stays held. Every row that predates match play carries 1, which reads as the
+                        -- single game it was.
+                        'matchTo',    m.match_to,
                         'mine',       m.player_a = @uid,
                         'forMe',      coalesce(m.invited_player = @uid, false),
                         'createdAt',  m.created_at,

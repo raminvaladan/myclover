@@ -370,6 +370,13 @@ export interface LobbyChallenge {
   matchId: string
   stakeSun: number
   visibility: 'public' | 'link' | 'direct'
+  /**
+   * Points that win the match — 1 is the single game this platform played before match play existed.
+   *
+   * It belongs on a lobby row because it is a TERM of the offer, and on a staked challenge the biggest
+   * one after the stake itself: taking a fifteen-pointer holds your coin for as long as it runs.
+   */
+  matchTo: number
   /** This is my own challenge — the page shows a share link and a withdraw button instead of "join". */
   mine: boolean
   /** Somebody named me in it. */
