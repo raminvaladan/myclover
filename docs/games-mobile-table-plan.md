@@ -1147,7 +1147,27 @@ The change is a deletion — the `rotated` state, its `matchMedia` effect and th
    being what production did. Re-add the deleted rule **scoped to the before-shell**.
 - ⚠️ Pane screenshots stopped compositing again (the P2 failure mode). Replacement: compose the
   before/after **as one SVG** from the real rendered board plus the measured geometry — deterministic,
-  no browser, and the picture cannot disagree with the numbers.
+  no browser, and the picture cannot disagree with the numbers. 🩸 That SVG must carry `board.css`
+  inline: the board sets presentation attributes for anything that must survive without CSS, but
+  `.bgm-point-num` takes its fill from the sheet, and an SVG `<text>` with no fill paints **black** —
+  in exactly the picture whose job is to show the numbers are readable.
+
+### 🚀 Deployed 2026-07-30 ~16:16 UTC — web only, verified green
+
+Commit `a7150de`, four files, all deletions in the code. BUILD_ID `79R4tD7rpMQDTyizC4e5K` →
+**`tYmu6vvIfh02jiPaH8g3n`**. Rollback: `/home/clover/deploy-backup-20260730-161007`. .NET, worker and
+wallet untouched. All 471 tracked webapp files matched `HEAD` byte for byte after the extract.
+
+Green: 8/8 PM2, `/` `/games` `/games/backgammon` `/how-it-works` `/faq` **200**, `:3001` 200, the
+authed replay route **307** to login as it should, **0** web errors after the reload, 0 `tick failed`.
+
+🔬 **The marker, and the control that made it mean something.** `"orientation: portrait"` went
+**6 files → 3**, not to zero, because the live table legitimately still uses the same query — so on
+its own the number proves nothing. What proves it: **none of the three surviving files carries
+`md-board-box`**, the replay page's own class (all three are `PlayBackgammonClient` chunks), and
+`md-board-box` itself is **4 live / 4 pre-deploy** — a marker from the same component, unchanged,
+which is the Phase 3 rule for ruling out re-chunking. `bgm-rotated` 6/6 (the class still exists and
+the live table still uses it), control `Provably fair` 2/2, total files 2888/2888.
 
 ---
 
