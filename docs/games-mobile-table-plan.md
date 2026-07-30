@@ -576,6 +576,28 @@ upright — verified: the desktop board's labels carry no transform and stay at 
 
 `npx eslint` clean, `tsc --noEmit` clean, `next build` clean.
 
+### 🚀 Deployed 2026-07-30 ~10:14 UTC — web only, verified green
+
+Commit `5ba207a`. Four files, scp'd (the two under `(dashboard)` via `/tmp` + `cp`, because scp cannot
+address a Next route-group path). Box was cleanly at `HEAD~1` beforehand and matched `HEAD` after, all
+CRLF-normalised. Detached build → polled `BUILD_ID` **and** `prerender-manifest.json` → rolling
+`pm2 reload clover-web`. BUILD_ID `uGe2pjPHZcAoQgH6pB1DU` → **`FGkdlcOwLFKy1cAN21Vw8`**. Rollback:
+`/home/clover/deploy-backup-20260730-101128`. .NET, worker and wallet untouched — wallet kept its 3-day
+uptime through it.
+
+Green: 8/8 PM2, `/` `/games` `/games/backgammon` `/how-it-works` **200**, `:3001` 200, **0** web errors
+carrying today's date (220 older ones are yesterday's incident — filter by date), 0 `tick failed`, 0 API
+exceptions, `.next` still `clover:clover`.
+
+🔬 **Marker probe with three kinds of control.** New: `seat-live` 4 files live / **0** pre-deploy,
+`bgm-rotated .bgm-point-num` 2/**0**, `grid-area:hint` 1/**0**. Unchanged, must be equal in both:
+`bgm-target-glow` 8/8, `bgx-autoroll` 4/4 (the switch still exists — only the phone stops *rendering*
+it). Never existed, must be zero in both: `seat-dead` 0/0, which is what proves the probe is not
+matching everything.
+- ⚠️ **`rotate(-90` is NOT a clean marker** — 12 live but **5** pre-deploy, because the string already
+  occurred elsewhere. Second phase in a row where a marker that looked binary was not, and both times
+  only the control caught it.
+
 ---
 
 ## Phase 2 — the brief this phase was built from ✅
