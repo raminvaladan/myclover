@@ -73,7 +73,6 @@ export default function ReplayClient({ id }: { id: string }) {
   const [step, setStep] = useState(0)
   const [seat, setSeat] = useState<Side>('a')
   const [playing, setPlaying] = useState(false)
-  const [rotated, setRotated] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
   const [openPly, setOpenPly] = useState<number | null>(null)
 
@@ -100,15 +99,6 @@ export default function ReplayClient({ id }: { id: string }) {
     })()
     return () => { cancelled = true }
   }, [id])
-
-  // Same quarter-turn rule as the live table: upright on a phone the checkers land at about 20px.
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 820px) and (orientation: portrait)')
-    const apply = () => setRotated(media.matches)
-    apply()
-    media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
-  }, [])
 
   // A stable reference: `?? []` is a NEW array every render, and three memos below depend on it.
   const steps = useMemo(() => report?.replay ?? EMPTY_STEPS, [report])
@@ -291,13 +281,33 @@ export default function ReplayClient({ id }: { id: string }) {
       <main className="md-stage">
         <div className="md-board-box">
           {!report.ok && <p className="md-warn">⚠ {t('replay.doesNotCheckOut')}</p>}
+          {/* 🩸 **This board is NEVER rotated, and that is the opposite of the live table on purpose.**
+              It used to copy the table's quarter-turn rule, and copying it was the bug. Rotation wins
+              there because the board IS the screen and you TAP the checkers — the 44 pt argument. Here
+              the board sits in a slot above the details panel which is always WIDER THAN TALL, and a
+              rotated board in a wide box is height-bound: it can only be 0.71 × the box height across,
+              so it shrank itself while leaving most of the box empty on either side.
+
+              Measured off the rendered board's own DOM (`circle[r=29]`), at 390 wide:
+                • Safari, 664 dvh — rotated 179×250 px, checker ⌀ **12.96**, filling **48%** of the box
+                  with **191 px** of it empty sideways; upright 350×250, checker ⌀ **18.15 (+40%)**,
+                  **95%** filled, 20 px empty. This is the case in Ramin's screenshot.
+                • installed, 844 dvh — rotated 248×347, checker 17.99; upright 370×264, checker 19.16
+                  (+7%), and the 122 px of empty side space goes to zero.
+              The one thing that gets smaller is the point number at the installed size (7.2 → 6.4 px),
+              because `.bgm-rotated .bgm-point-num` is 19 px against 17 upright. Worth it: nobody taps
+              this board, so the 44 pt argument that decided the live table does not apply here at all.
+
+              ⚠️ The rule, if this layout ever changes: **upright is the bigger board whenever the BOX
+              is wider than it is tall.** It is the box's shape that decides, not the phone's — and the
+              measured box ratio here runs from 1.04 (430×932 installed) to 2.56 (390 with the bars),
+              so it is never close. */}
           <BackgammonBoard
             board={board}
             viewer={seat}
             turn={current?.turn ?? null}
             dice={current?.dice ? { values: current.dice } : null}
             arrows={arrows}
-            rotated={rotated}
           />
         </div>
 

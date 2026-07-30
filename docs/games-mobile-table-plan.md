@@ -1092,6 +1092,65 @@ through headphones, at a level that does not need the volume changed between the
 
 ---
 
+## ➕ After the plan closed — the REPLAY board stopped copying the table (2026-07-30)
+
+Ramin, looking at `/play/backgammon/history/[id]` on his phone: *«فقط در این قسمت صفحه تخته افقی باشه به
+نظرم بهتره فضای کافی داریم»*. He was right, and the cause is a straight copy that should never have
+been one: the replay page ran the live table's quarter-turn rule (`matchMedia('(max-width: 820px) and
+(orientation: portrait)')`), and copying it was the bug.
+
+🔑 **The two pages are opposite cases and the reason is the box, not the phone.**
+
+| | live table | replay |
+|---|---|---|
+| what the board is | **the screen** — chrome removed until it fits | **a slot** above the details panel |
+| do you touch it | yes, you tap checkers ⇒ **the 44 pt argument** | never |
+| box shape on a phone | tall (the whole viewport) | **wide** — measured ratio **1.04 → 2.56** |
+| bigger board | rotated | **upright** |
+
+**Upright is the bigger board whenever the BOX is wider than it is tall** — a rotated board in a wide
+box is height-bound at 0.71 × the box height across, so it shrinks itself *and* leaves the rest empty.
+
+Measured off the rendered board's own DOM (`circle[r=29]`), at 390 wide:
+
+| dvh | rotated | upright |
+|---|---|---|
+| **664** (Safari, his screenshot) | 179×250, checker ⌀ **12.96 px**, **48%** of the box, **191 px** empty sideways | 350×250, checker ⌀ **18.15 px (+40%)**, **95%**, 20 px empty |
+| **844** (installed) | 248×347, checker 17.99, 67%, 122 px empty | 370×264, checker **19.16 (+7%)**, 76%, **0 px** empty |
+
+The one thing that gets smaller is the point number at the installed size (7.2 → 6.4 px), because
+`.bgm-rotated .bgm-point-num` is 19 px against 17 upright. Accepted: nobody taps this board.
+
+The change is a deletion — the `rotated` state, its `matchMedia` effect and the now-unreachable
+`.md-board-box .bgm.bgm-rotated` rule.
+
+### 🩸 Four harness lessons, and one of them nearly shipped a wrong number
+
+1. 🩸 **`58 × min(rect.w/1120, rect.h/800)` IS WRONG FOR A ROTATED BOARD, and it is the trap that put
+   invented figures into a code comment before they were caught.** `getBoundingClientRect()` returns
+   the **post-rotation axis-aligned box**, so the 1120-axis is the rect's HEIGHT, not its width —
+   computing the scale without swapping them said the rotated checker was 9.3 px when it is 12.96, and
+   turned a real +40% into a fictional +98%. 🎯 **Measure the rendered element, not a scale you
+   derived**: `circle[r=29]` is the checker and a circle's bbox is rotation-invariant.
+   ⚠️ And pick the element by what it IS: "the biggest circle" first found `.bgm-target-glow`
+   (`r=39`), which is **invisible** (`opacity: 0` until a point is a target).
+2. 🩸 **A harness with no `<meta name="viewport">` measures a 980 px layout viewport.** `resize_window`
+   then changes nothing CSS can see, `matchMedia('(max-width: 940px)')` answers **false**, and the
+   whole run silently measures the **desktop two-column** layout at a phone width.
+3. 🩸 **A `max-width` media query reads the VIEWPORT, not the container.** The first harness put the
+   two orientations side by side inside one page to compare them under identical conditions — which
+   guarantees the viewport is at least twice a phone wide, so neither shell got the phone layout. **The
+   viewport itself has to be the device; the shells stack.** (A CSS `transform: scale()` on a rail is
+   the way to see both at once afterwards — it does not affect layout, so the media query is untouched.)
+4. 🩸 **Deleting a CSS rule deletes your own "before".** The harness inlines the live stylesheet, so
+   the moment `.bgm-rotated`'s width cap was removed the BEFORE shell overflowed its box and stopped
+   being what production did. Re-add the deleted rule **scoped to the before-shell**.
+- ⚠️ Pane screenshots stopped compositing again (the P2 failure mode). Replacement: compose the
+  before/after **as one SVG** from the real rendered board plus the measured geometry — deterministic,
+  no browser, and the picture cannot disagree with the numbers.
+
+---
+
 ## Deliberately not in this plan
 
 - **Drag-and-drop checkers.** Tap-to-select is the current interaction and it is a different design

@@ -552,9 +552,11 @@ body:has(.md-app) .db-main {
   container-type: size;
 }
 
-/* 1120 ÷ 800 = 1.4 — the board's own ratio, from lib/games/backgammon-board.ts. */
+/* 1120 ÷ 800 = 1.4 — the board's own ratio, from lib/games/backgammon-board.ts.
+   The companion `.bgm-rotated` rule is gone with the rotation itself: this box is always wider than
+   it is tall, and a rotated board in a wide box is height-bound, so it shrank to 48% of the space
+   while leaving 191px of it empty. See the note at the <BackgammonBoard> in ReplayClient.tsx. */
 .md-board-box .bgm { width: min(100%, calc(100cqh * 1.4)); }
-.md-board-box .bgm.bgm-rotated { width: min(100%, calc(100cqh * 0.7143)); }
 
 .md-warn {
   position: absolute;
