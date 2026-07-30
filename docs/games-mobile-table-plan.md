@@ -15,22 +15,101 @@ himself and only once DEPLOYED; never end a phase asking him to test.
 
 ## ▶ START HERE
 
-**Phases 0–3 are DONE** (2026-07-30). **▶ START AT PHASE 4** — sound, and the only one left.
+**Phases 0–3 are DONE, DEPLOYED and VERIFIED** (2026-07-30). **▶ START AT PHASE 4** — sound, the only
+one left.
 
-🎯 **What the four phases changed, in numbers:** the checker went **23.8 → 27.0 px** on an iPhone 14 in
-Safari, the chrome around it **181 → 125 px**, the point numbers from **7 px sideways to 8.8 px
-upright**, the landing hint from invisible-on-any-occupied-point to a ghost checker in the exact arrival
-slot, and the checker itself from **teleporting** to travelling — starting on the tap rather than after a
-round trip to France. All four things Ramin named are fixed at their measured causes.
+## 📋 State of the initiative — the handoff
 
-🚨 **Phase 3 found that the plan's finding ② was wrong about the live table** — there was no animation at
-all to optimise. If you are reading this plan for its diagnosis, read Phase 3 first.
+### What is done and live
 
-🔬 **Read Phase 1's and Phase 2's verification sections before you try to see anything on screen.** Three
-instruments exist now and P3 needs all of them: `/admin/games/board` can put a target on a board, the
-real component renders to static SVG outside Next (jiti), and the chrome harness measures a layout at a
-true device size — with the CSS **inlined**, never `<link>`ed. ⚠️ Screenshots in the pane stopped
-compositing during P2; a geometry + overlap audit replaced them and was better.
+| phase | what it did | commit | deployed |
+|---|---|---|---|
+| **0** ✅ | Measurement only, no code. Moved three numbers the plan relied on and found two shipped bugs. | `f3f545b` | n/a — no code |
+| **1** ✅ | The landing preview: a ghost checker in the exact arrival slot, in its own layer above the stacks. Red ring on a capture. | `62773d0` | ~09:28 UTC |
+| **2** ✅ | The phone layout: one seat per strip, controls in the thumb band, counter-rotated labels. | `5ba207a` | ~10:14 UTC |
+| **3** ✅ | Movement: the checkers travel, starting on the tap. They used to **teleport**. | `ed418ce` | ~11:07 UTC |
+
+BUILD_ID walked `Q3Ov2DJyssG3AEdIX1V1H` → `uGe2pjPHZcAoQgH6pB1DU` → `FGkdlcOwLFKy1cAN21Vw8` →
+**`79iAhT-3INragmB0DnIeA`**. Rollbacks kept at `/home/clover/deploy-backup-20260730-{092327,101128,110324}`.
+Every deploy was **web-only**; .NET, the worker and the Go wallet were never restarted.
+
+### The four things Ramin named, and where each one stands
+
+| his words | cause, as measured | status |
+|---|---|---|
+| the legal-move highlight is invisible on an occupied point | the glow is painted **under** the checkers; SVG has no z-index | ✅ P1 — a ghost checker in its own layer |
+| «نام کاربر منوها» — can't see the name or the menus | the header was two seats + a score + three buttons in 390 px; and `align-items: flex-end` stopped the name's ellipsis from ever firing | ✅ P2 — one seat per strip, name fits, no overlap |
+| «حرکت حلقه دور اسم» — can't see the turn ring | 2.6 px of stroke on a 52 px circle | ✅ P2 — the whole strip lights, ring hidden on phones |
+| «پرشی … یک کوچولو دیلی» — jumpy and delayed | **no animation existed at all**, and the move waited for a round trip | ✅ P3 — CSS-transition travel, starts on the tap |
+| «بهترین اپ های بک گامون» — sound like a real app | today's engine is honest but thin | ⬜ **P4, next** |
+
+### The numbers, before and after
+
+checker ⌀ **23.8 → 27.0 px** at 390×664 (27.3 installed, which is the ceiling) · chrome **181 → 125 px**
+(27.3% → 18.9% of the viewport) · point numbers **7.0 px sideways → 8.8 px upright** · header **two grid
+rows → one** · the viewer's own name in a single game **0 px → fits** · nav buttons **41.6 px at
+top+11…63 → 44×44 at bottom+25** · checkers **teleport → travel, on the tap**.
+
+### ⏳ Outstanding, and whose each one is
+
+**Ramin's** — none of these block Phase 4:
+- 🎯 **The live E2E on a real phone.** Everything above is verified statically, by measurement and by
+  tests over the engine's fixtures; what no instrument here can reach is how it *feels*. In particular:
+  the **frame rate** during a travel (the one clause of P3's Done-when that could not be tested), and
+  whether `EASE.travel`'s overshoot over 260 ms is right now that it is visible for the first time.
+- **A decision, if he wants it: grow `BOARD.labelBand`.** The point numbers are capped at 8.8 px because
+  a counter-rotated label's height is its text *width* and the band is 22 units. Bigger needs the band to
+  grow, which moves `PLAYFIELD` and therefore every point and checker — a **re-geometry**, ruled out of
+  P2 on purpose. Nobody should start it without him asking.
+
+**Known and deliberately not fixed** (each is recorded where it lives, none is a regression):
+- **A point's tap target is 36 × 143 px** — the narrow dimension is the board's 78-unit column, not the
+  layout. Under 44 in one axis; fixing it is the same re-geometry as above.
+- **The board's aria strings are English-only.** It is a pure presenter with no `useTranslations`, and
+  giving it one means giving it a prop, which is memo-critical. Pre-existing; P1 widened it by one string
+  and said so rather than quietly.
+- **The `rotated` first paint flashes the desktop layout for one frame**, because `rotated` comes from a
+  `matchMedia` effect. Pre-existing — it already flipped the whole board a quarter turn — and fixing it
+  properly means solving it for the board too.
+- **`springTo` has no caller**, and as of P3 that is a decision: a spring earns its keep when a target can
+  change mid-flight, which needs a finger dragging a checker, and drag-and-drop is out of this plan.
+
+### 🔬 The instruments this initiative built — P4 should reuse them
+
+1. **The chrome harness** (P0, rebuilt in P2): the real `play.css` + `board.css` beside a static copy of
+   `.bgx-app`, shell forced to an exact device box by injected script. 🩸 **Generate it with the CSS
+   INLINED, never `<link>`ed** — a 70 KB `file://` stylesheet silently does not apply its rules.
+2. **The SVG renderer** (P1, reused in P2 and P3): load `BackgammonBoard.tsx` through **jiti**
+   (`{ alias: { '@': webapp }, jsx: true }`), strip only its `import './board.css'`, prepend
+   `import React from 'react'` (jiti's JSX transform is the classic runtime), and
+   `renderToStaticMarkup` it over engine fixture positions. The copy must live **inside `webapp/`** or
+   `react` will not resolve, and the HTML must be written **inside the project folder** or the pane loads
+   it as a `data:` snapshot where scripts are refused.
+3. **The fixture test harness** (P3): `backgammon-fixtures.json`'s recorded 70-ply game is a real test
+   corpus — 140 single moves with 11 hits, 21 bear-offs and 11 bar entries. Drive pure logic through it
+   with jiti. It is what found the React-key deadlock.
+4. **`/admin/games/board`** can put a target on a board since P1 — it could not before, which is why it
+   could not verify P1 at all.
+5. ⚠️ **Screenshots in the pane stopped compositing during P2** ("the Browser pane is not displayed"). A
+   **geometry + pairwise-overlap audit** replaced them and is the better instrument for a layout question
+   anyway — it is what proved the name-overlap fixed.
+
+### 🚨 What Phase 4 in particular needs to know
+
+- 🔑 **The sound cue moved in Phase 3, and it is now exactly where P4 wants it.** `play()` no longer plays
+  anything; the **flight fires `onCue` when the checker lands**, through one code path for both seats.
+  Before P3 the live table sounded a checker only for the viewer's *own* move, after the server replied —
+  **the opponent's checkers were silent**, because nothing animated them. So P4 starts from cues that fire
+  at the moment of contact, for every move on the board, which is the precondition for a sound that reads
+  as physical. A refused move makes no sound, which is correct.
+- Under `prefers-reduced-motion` a flight lasts 1 ms, so the cue fires almost immediately. Any P4 timing
+  built on the cue must not assume the travel took 260 ms.
+- ⚠️ **The README's zero-request claim is at `README.md:344`** — *"the sound … is synthesised rather than
+  sampled, so nothing is fetched before the first click"*. Trap ⑥: staying synthesised keeps it; embedded
+  samples retire it and the README changes **in the same commit**.
+
+🚨 **Phase 3 also found that this plan's finding ② was wrong about the live table** — there was no
+animation to optimise. If you are reading the findings list for a diagnosis, read Phase 3 first.
 
 🚨 **This plan touches the screen a live staked match is played on.** The engine, the money and the
 transcript are not in scope anywhere in it: every phase below is presentation. If a phase finds itself

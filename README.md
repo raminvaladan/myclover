@@ -888,7 +888,8 @@ holds its money in its own wallet, so a game wallet must exist **on the network 
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
 design and leaves free play unaffected.
 
-**The phone table was measured rather than guessed at, and three of its four problems are fixed.** The
+**The phone table was measured rather than guessed at, and three of its four problems are fixed — the
+layout, the landing hint and the movement; what is left is the sound.** The
 chrome around the board took 181 px on an iPhone 14 in Safari — 27% of the viewport — which left the
 board height‑bound and the checker at 23.8 px against Apple's 44 pt comfortable minimum. It now takes
 **125 px**, and the checker is **27 px**. Three faults each had a single cause and a single line: in
