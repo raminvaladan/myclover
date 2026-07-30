@@ -15,17 +15,20 @@ himself and only once DEPLOYED; never end a phase asking him to test.
 
 ## ▶ START HERE
 
-**Phases 0 and 1 are DONE** (2026-07-30). **▶ START AT PHASE 2** — the big one.
+**Phases 0, 1 and 2 are DONE** (2026-07-30). **▶ START AT PHASE 3** — movement, and the riskiest thing
+in this plan.
 
-🎯 **Read Phase 0's results before touching P2.** In short: the checker is **23.8 px, not 28**; the
-phone header is **two grid rows in match play and crushes the viewer's own name to 0 px in a single
-game**; the opponent's name **paints on top of the info button**; and P2 has a hard budget — **116 px of
-chrome**, past which a smaller header buys the board nothing.
+🎯 **What the first three phases changed, in numbers:** the checker went **23.8 → 27.0 px** on an
+iPhone 14 in Safari, the chrome around it **181 → 125 px**, the point numbers from **7 px sideways to
+8.8 px upright**, and the landing hint from invisible-on-any-occupied-point to a ghost checker in the
+exact arrival slot. The three faults Ramin named — the name, the menus, the turn ring — are all fixed at
+their measured causes.
 
-🔬 **And read Phase 1's verification section before you try to see anything on screen.** It leaves two
-working instruments behind: `/admin/games/board` can now put a target on a board (it could not), and the
-real component can be rendered to static SVG outside Next and looked at, at the phone's true width. P2
-is a layout phase, so the Phase 0 chrome harness and that renderer are both directly reusable.
+🔬 **Read Phase 1's and Phase 2's verification sections before you try to see anything on screen.** Three
+instruments exist now and P3 needs all of them: `/admin/games/board` can put a target on a board, the
+real component renders to static SVG outside Next (jiti), and the chrome harness measures a layout at a
+true device size — with the CSS **inlined**, never `<link>`ed. ⚠️ Screenshots in the pane stopped
+compositing during P2; a geometry + overlap audit replaced them and was better.
 
 🚨 **This plan touches the screen a live staked match is played on.** The engine, the money and the
 transcript are not in scope anywhere in it: every phase below is presentation. If a phase finds itself
@@ -477,7 +480,105 @@ the probe is not simply reporting everything as new.
 
 ---
 
-## Phase 2 — The phone layout ⬜ (the big one)
+## Phase 2 — The phone layout ✅ DONE 2026-07-30 (the big one)
+
+### ✅ What it measures now, against what it measured before
+
+| | before | after | |
+|---|---|---|---|
+| chrome (header + band) | 181.2 px | **125.5 px** | 30% less; 27.3% → 18.9% of a 664px viewport |
+| checker ⌀ at 390×664 | 23.8 px | **27.0 px** | +13.5% |
+| checker ⌀ at 390×844 | 27.1 px | **27.3 px** | width-bound — the ceiling |
+| checker ⌀ at 360×640 | 22.6 px | **25.1 px** | width-bound |
+| point numbers | 7.0 px, **sideways** | **8.8 px, upright** | band-limited, see below |
+| the header in a match | **two grid rows** | one row | finding ④ |
+| your own name, single game | **0 px** | fits | finding ④ |
+| the opponent's name | **painted over the info button** | no overlap anywhere | finding ⑤ |
+| nav buttons | 41.6 px wide, at top+11…63 | **44×44, at bottom+25** | the thumb zone |
+| the turn indicator | a 2.6 px rotating ring | the whole strip + a 3 px gold edge | |
+| the hint | sharing a row | its own **374 px** line | |
+| scrolling | — | none at 844/745/664/640/568 | |
+
+### The layout, and what moved
+
+**The header is now ONE seat — the opponent's — with the whole width to say a name and a clock in.** It
+was both seats plus a score plus three buttons in 390 px, which is why it spilled onto a second grid row
+in a match and crushed the viewer's own name to 0 px in a single game. **The bottom band is your seat
+and everything you can press**, because that is where a thumb already is.
+
+- **The three nav buttons came down from the top of the screen.** Phase 0 measured them at top+11…63 —
+  the hardest band to reach one-handed, with menu and exit in the corner diagonally opposite a right
+  thumb. They are at bottom+25 now, and exactly 44×44.
+- 🩸 **Auto-roll was deleted from the band, not hidden: the same switch is already in the menu sheet.**
+  A duplicate permanent control was eating 116 px of the width the opponent's name needed.
+- 🎯 **Whose turn it is became a property of where you look.** The rotating dashed ring is 2.6 px of
+  stroke on a 52 px circle — at arm's length a shimmer, not a signal, and the exact thing Ramin
+  reported. The ring is hidden on a phone and the live player's whole strip brightens and grows a 3 px
+  gold bar on the outer edge of the screen.
+- **The pip count comes back in the opponent's strip and stays out of yours.** Asymmetric on purpose:
+  theirs is the one a player consults, and the band already carries three 44 px buttons.
+
+### ▶ The label counter-rotation, and the honest limit on it
+
+Every piece of text inside the board now carries a **deliberate counter-rotation** — the 24 point
+numbers, the two off-counts, the two pip totals and the stack-count badge — via one `uprightText()`
+helper, with `dominant-baseline: central` so a turned label can be placed by the band it has to fit.
+Nothing else in the SVG needed it: rings, ghost checkers and dice are symmetric under rotation.
+
+⚠️ **"And grow it" is band-limited, and the honest number is 8.8 px.** Turned, a label's height on the
+board is its text *width*, so two digits need ~1.14× the font size inside a **22-unit** label band —
+19 units is the ceiling, which is 8.8 px on a 390 px phone against 7.0 before. **A genuinely larger
+number needs `BOARD.labelBand` to grow, which moves `PLAYFIELD` and therefore every point and checker
+on the board.** That is a re-geometry, which Phase 0 ruled out of this phase; it is a separate decision
+and it is Ramin's to ask for. What this phase fixes for certain is that the numbers are no longer *on
+their side*, which is what made a correctly-sized board read as broken.
+
+### 🎯 Two things measurement caught that reasoning had not
+
+1. 🩸 **The hint stole the seat's width, and your own name measured 0 px again.** In one flex row with
+   the seat and the buttons the hint took 131 px of a 356 px content width, leaving the seat 71 px —
+   less than an avatar plus a clock. **That is finding ④'s single-game failure reappearing inside its
+   own fix**: every item in the row was shrinkable and the longest content won. Giving the hint its own
+   line costs ~15 px of chrome (0.5 px of checker) and hands it the whole 374 px — about 60 characters,
+   more than it ever had in the dock.
+2. **`.bgx-iconbtn` measured 46×46 on the exit link and 44×44 on its two neighbours.** Two of the three
+   are `<button>`, which browsers give `box-sizing: border-box` by default, and the third is an `<a>`,
+   which they do not. Over the minimum either way, but a row where one control is 2 px bigger is a row
+   somebody notices without knowing why.
+
+### Still under 44 px, stated rather than glossed
+
+**A point's tap target is 36 × 143 px** — the invisible hit rect is 78 board units wide, so its narrow
+dimension is set by the board's geometry, not by this layout. A tall strip is comfortable in practice,
+but it is not ≥44 in both axes and re-geometry is out of scope. On a 320×568 screen (an old SE) your own
+name ellipsises; that is the ellipsis working, not the 0 px crush.
+
+### 🔬 How it was verified, and two instrument lessons
+
+The **chrome harness from Phase 0**, rebuilt with the new DOM, driven at 390×664 / 390×844 / 360×640 /
+320×568, plus the **jiti SVG renderer from Phase 1** for the rotated labels at the true phone width.
+
+- 🩸 **A 70 KB `file://` stylesheet does not load its rules in the pane.** `board.css` (12 KB) applied
+  and `play.css` (70 KB) silently did not — `.bgx-app` computed `position: static` and every number was
+  nonsense. The sheet was in `document.styleSheets` and `cssRules` threw. **Inline the CSS into the
+  harness with a generator** rather than `<link>`ing it; that removes the whole class of problem. It
+  cost a confusing round, and the thing that identified it was injecting the one rule inline and
+  watching it work.
+- 🩸 **Screenshots stopped compositing mid-phase** ("the Browser pane is not displayed"), so the visual
+  check became a **geometry + pairwise-overlap audit**: every chrome element's rect, plus an explicit
+  assertion that no pair which must not overlap does. For a layout question that is the *more* rigorous
+  instrument — it is what proved finding ⑤ fixed, and it does not depend on the pane rendering at all.
+
+Desktop is untouched by construction: the JSX branches on `rotated`, the header keeps its original
+child order (info, opponent chip, menu, exit), the CSS lives in a
+`(max-width: 820px) and (orientation: portrait)` block, and `uprightText()` returns nothing when
+upright — verified: the desktop board's labels carry no transform and stay at 17 px.
+
+`npx eslint` clean, `tsc --noEmit` clean, `next build` clean.
+
+---
+
+## Phase 2 — the brief this phase was built from ✅
 
 ### ▶ The order Phase 0 put this phase in
 

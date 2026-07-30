@@ -158,6 +158,18 @@
   pointer-events: none;
 }
 
+/* Turned, the label's height on the board is its text WIDTH, and it has to fit the 22-unit label band
+   — two digits occupy about 1.14× the font size, so 19 is the ceiling. The component centres it in the
+   band and counter-rotates it (see `uprightText`); the SIZE has to live here rather than as a
+   presentation attribute, because this rule would beat one. Mobile-table Phase 2.
+   ⚠️ 19 units is ~8.9 CSS px on a 390px phone. A genuinely larger number needs `BOARD.labelBand` to
+   grow, which moves `PLAYFIELD` and therefore every point and checker — a re-geometry, and a separate
+   decision from this phase. */
+.bgm-rotated .bgm-point-num {
+  font-size: 19px;
+  letter-spacing: 0;
+}
+
 .bgm-point-target .bgm-point-num {
   fill: var(--bgm-gold-lite);
 }

@@ -720,22 +720,89 @@ export default function PlayBackgammonClient() {
     },
   ]
 
+  /**
+   * The two seats and the three nav buttons, as elements rather than markup — because on a phone they
+   * live in DIFFERENT STRIPS than they do on a desktop and CSS cannot move a child between parents.
+   *
+   * Phone: the header is the OPPONENT's seat, full width, and the bottom band is your seat plus the
+   * controls. Desktop: the header is everything, exactly as before. Declaring them once and placing
+   * them twice is what keeps that from becoming two copies of a chip to keep in step.
+   *
+   * ⚠️ `rotated` is set by a `matchMedia` effect, so the first client paint is the desktop
+   * arrangement and the second is this one. That flash is pre-existing — `rotated` already turns the
+   * whole board a quarter turn — and fixing it properly means solving it for the board too.
+   */
+  const meChip = (
+    <PlayerChip
+      name={me?.displayName || me?.username || t('table.you')}
+      avatarUrl={me?.avatarUrl}
+      side={viewer}
+      you
+      present={viewer === 'a' ? snapshot.presence.a : snapshot.presence.b}
+      onRoll={live && snapshot.turn === viewer}
+      won={snapshot.over && snapshot.winner === viewer}
+      clock={clockFor(snapshot, viewer, elapsed, live)}
+      urgent={isUrgent(snapshot, viewer, elapsed, live)}
+      pip={pipCount(board, viewer)}
+      compact={rotated}
+    />
+  )
+
+  const themChip = (
+    <PlayerChip
+      name={them?.displayName || them?.username || t('table.waitingOpponent')}
+      avatarUrl={them?.avatarUrl}
+      side={opponentSide}
+      you={false}
+      present={opponentSide === 'a' ? snapshot.presence.a : snapshot.presence.b}
+      onRoll={live && snapshot.turn === opponentSide}
+      won={snapshot.over && snapshot.winner === opponentSide}
+      clock={clockFor(snapshot, opponentSide, elapsed, live)}
+      urgent={isUrgent(snapshot, opponentSide, elapsed, live)}
+      pip={pipCount(board, opponentSide)}
+      compact={rotated}
+    />
+  )
+
+  {/* Three separate elements, not one fragment: the desktop header interleaves them with the
+      opponent's chip — info, chip, menu, exit — so that both faces sit on the OUTSIDE edges of the
+      screen with the numbers toward the middle, which is what makes the two clocks land next to each
+      other. The phone band wants all three together. Keeping them separate preserves the desktop
+      arrangement byte for byte while the phone gets its own. */}
+  const infoBtn = (
+    // The money and the dice, one tap away rather than in a permanent rail. Both are claims the
+    // platform makes about itself and both must stay reachable DURING the game — a rake you can only
+    // read after you have lost is not a disclosure. What they must not do is occupy a quarter of a
+    // table that has a running clock on it.
+    <button className="bgx-iconbtn" onClick={() => setSheet('info')} aria-label={t('info.title')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9">
+        <path d="M12 3l7.5 3v5.6c0 4.3-3.1 8.1-7.5 9.4-4.4-1.3-7.5-5.1-7.5-9.4V6L12 3z" />
+        <path d="M9.5 12.2l1.9 2 3.3-3.8" />
+      </svg>
+    </button>
+  )
+
+  const menuBtn = (
+    <button className="bgx-iconbtn" onClick={() => setSheet('menu')} aria-label={t('menu.title')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+      <span>{t('menu.title')}</span>
+    </button>
+  )
+
+  const exitBtn = (
+    <Link className="bgx-iconbtn" href="/dashboard" aria-label={t('table.exit')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 5H6v14h8M11 12h9m0 0l-3-3m3 3l-3 3" /></svg>
+    </Link>
+  )
+
+  const theirTurn = live && snapshot.turn === opponentSide
+
   return (
     <div className="bgx-app">
-      <header className="bgx-top">
-        <PlayerChip
-          name={me?.displayName || me?.username || t('table.you')}
-          avatarUrl={me?.avatarUrl}
-          side={viewer}
-          you
-          present={viewer === 'a' ? snapshot.presence.a : snapshot.presence.b}
-          onRoll={live && snapshot.turn === viewer}
-          won={snapshot.over && snapshot.winner === viewer}
-          clock={clockFor(snapshot, viewer, elapsed, live)}
-          urgent={isUrgent(snapshot, viewer, elapsed, live)}
-          pip={pipCount(board, viewer)}
-          compact={rotated}
-        />
+      {/* On a phone this strip IS the opponent's seat and it lights up when they are on roll; on a
+          wider screen it is the shared chrome it has always been. */}
+      <header className={`bgx-top ${rotated && theirTurn ? 'seat-live' : ''}`}>
+        {rotated ? themChip : meChip}
 
         <div className="bgx-brand">
           {/* In match play the score replaces the game's NAME, not the stake: which game of a
@@ -772,39 +839,18 @@ export default function PlayBackgammonClient() {
             )}
         </div>
 
-        <div className="bgx-right">
-          {/* The money and the dice, one tap away rather than in a permanent rail. Both are claims the
-              platform makes about itself and both must stay reachable DURING the game — a rake you can
-              only read after you have lost is not a disclosure. What they must not do is occupy a
-              quarter of a table that has a running clock on it. */}
-          <button className="bgx-iconbtn" onClick={() => setSheet('info')} aria-label={t('info.title')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9">
-              <path d="M12 3l7.5 3v5.6c0 4.3-3.1 8.1-7.5 9.4-4.4-1.3-7.5-5.1-7.5-9.4V6L12 3z" />
-              <path d="M9.5 12.2l1.9 2 3.3-3.8" />
-            </svg>
-          </button>
-
-          <PlayerChip
-            name={them?.displayName || them?.username || t('table.waitingOpponent')}
-            avatarUrl={them?.avatarUrl}
-            side={opponentSide}
-            you={false}
-            present={opponentSide === 'a' ? snapshot.presence.a : snapshot.presence.b}
-            onRoll={live && snapshot.turn === opponentSide}
-            won={snapshot.over && snapshot.winner === opponentSide}
-            clock={clockFor(snapshot, opponentSide, elapsed, live)}
-            urgent={isUrgent(snapshot, opponentSide, elapsed, live)}
-            pip={pipCount(board, opponentSide)}
-            compact={rotated}
-          />
-          <button className="bgx-iconbtn" onClick={() => setSheet('menu')} aria-label={t('menu.title')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-            <span>{t('menu.title')}</span>
-          </button>
-          <Link className="bgx-iconbtn" href="/dashboard" aria-label={t('table.exit')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 5H6v14h8M11 12h9m0 0l-3-3m3 3l-3 3" /></svg>
-          </Link>
-        </div>
+        {/* 🩸 Not rendered at all on a phone rather than emptied — `.bgx-top` is a two-column grid
+            there, and a third grid item (even an empty div) is auto-placed onto a SECOND ROW. That is
+            finding ④ exactly: the header used to spill to two rows because the score made three items
+            fit into two columns, costing 52px of chrome and 2.7px of checker diameter. */}
+        {!rotated && (
+          <div className="bgx-right">
+            {infoBtn}
+            {themChip}
+            {menuBtn}
+            {exitBtn}
+          </div>
+        )}
       </header>
 
       <main className="bgx-stage">
@@ -907,20 +953,38 @@ export default function PlayBackgammonClient() {
         </div>
       </main>
 
-      <footer className="bgx-dock">
+      {/* On a phone this band is YOUR seat and everything you can press, at the bottom of the screen
+          where a thumb already is; it lights up when you are on roll. On a wider screen it is the
+          hint-and-preferences dock it has always been. */}
+      <footer className={`bgx-dock ${rotated && myTurn ? 'seat-live' : ''}`}>
+        {rotated && meChip}
+
         <p className="bgx-hint">{t(hintKeyFor(snapshot, myTurn, picked, canBearOff, viewer))}</p>
 
         <div className="bgx-dock-right">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={prefs.autoRoll}
-            className={`bgx-autoroll ${prefs.autoRoll ? 'on' : ''}`}
-            onClick={() => prefs.set('autoRoll', !prefs.autoRoll)}
-          >
-            <span>{t('table.autoRoll')}</span>
-            <i />
-          </button>
+          {/* 🩸 Auto-roll is NOT rendered on a phone, and that is a deletion rather than a hide: the
+              same switch is already in the menu sheet, so a permanent toggle here was a duplicate
+              control eating 116px of the width the opponent's name needed. The nav buttons take its
+              place, down from the top-right corner Phase 0 measured as the hardest reach on the
+              screen. */}
+          {rotated ? (
+            <>
+              {infoBtn}
+              {menuBtn}
+              {exitBtn}
+            </>
+          ) : (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs.autoRoll}
+              className={`bgx-autoroll ${prefs.autoRoll ? 'on' : ''}`}
+              onClick={() => prefs.set('autoRoll', !prefs.autoRoll)}
+            >
+              <span>{t('table.autoRoll')}</span>
+              <i />
+            </button>
+          )}
 
           {/* The copy-link button used to live here, and being here was the bug — see `ShareInvite`. */}
           {(waiting || ended) && (

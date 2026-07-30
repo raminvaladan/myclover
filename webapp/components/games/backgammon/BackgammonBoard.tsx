@@ -134,7 +134,7 @@ function BackgammonBoardInner({
       >
         <Defs />
         <Cloth />
-        <Points targets={targets} onPointClick={onPointClick} board={board} viewer={viewer} />
+        <Points targets={targets} onPointClick={onPointClick} board={board} viewer={viewer} rotated={rotated} />
         <Bar board={board} viewer={viewer} selected={selectedPoint === BAR_POINT} onBarClick={onBarClick} />
         <Trays board={board} viewer={viewer} target={bearOffTarget} onTrayClick={onTrayClick} />
         {/* One filter for all thirty checkers instead of thirty filters.
@@ -149,6 +149,7 @@ function BackgammonBoardInner({
             viewer={viewer}
             selectedPoint={selectedPoint}
             animating={animating}
+            rotated={rotated}
           />
         </g>
         {/* After the stacks and before the checker in flight: the ghost previews an arrival, so a
@@ -168,7 +169,7 @@ function BackgammonBoardInner({
         )}
         {arrows && <Arrows moves={arrows.moves} side={arrows.side} viewer={viewer} />}
         <Dice dice={dice} roller={turn ?? viewer} viewer={viewer} onCue={onCue} />
-        <Pips board={board} viewer={viewer} opponent={opponent} />
+        <Pips board={board} viewer={viewer} opponent={opponent} rotated={rotated} />
       </svg>
     </div>
   )
@@ -246,14 +247,55 @@ function Cloth() {
   )
 }
 
+/* ═══════════════════════ upright text on a turned board ═══════════════════════ */
+
+/**
+ * The counter-rotation every piece of TEXT inside the board needs in portrait.
+ *
+ * `board.css` turns the whole SVG a quarter turn for a portrait phone, so anything with an up
+ * direction — a point number, a stack count, a pip total — lands on its side. **A board seen from the
+ * side of the table looks exactly like the rotated one; a board whose NUMBERS are sideways looks
+ * broken**, and that is what made a correctly-sized board read as a bug. Turning the glyphs back by
+ * 90° about their own anchor is the whole fix.
+ *
+ * Deliberate and per element, which is the sharp version of the old rule: it was never "avoid text
+ * inside the board", it is "text inside the board carries a counter-rotation". A ring or a ghost
+ * checker survives rotation on its own; text never does.
+ *
+ * `dominant-baseline: central` comes with it and is not cosmetic. Rotating about the anchor maps the
+ * glyph box's local x to the board's y, so with an ordinary alphabetic baseline the turned text hangs
+ * off its anchor in both axes; central makes the anchor the centre, which is what lets the label be
+ * placed by the band it has to fit inside.
+ */
+function uprightText(
+  rotated: boolean,
+  x: number,
+  y: number,
+): { transform?: string; dominantBaseline?: 'central' } {
+  return rotated ? { transform: `rotate(-90 ${x} ${y})`, dominantBaseline: 'central' } : {}
+}
+
+/**
+ * The middle of the label band, top and bottom — where a COUNTER-ROTATED number has to be centred.
+ *
+ * Turned, a label's height on the board is its text WIDTH, so it has to be centred in the 22-unit band
+ * rather than sat on a baseline inside it. That also caps how large it can be: two digits occupy about
+ * 1.14× the font size, so the band allows about **19 units**, which is ~8.9 CSS px on a 390px phone.
+ * ⚠️ Genuinely bigger numbers need `BOARD.labelBand` to grow, and that moves `PLAYFIELD` and therefore
+ * every point and checker on the board — a re-geometry, which this phase deliberately is not.
+ */
+const LABEL_MID_TOP = BOARD.frame + BOARD.labelBand / 2
+const LABEL_MID_BOTTOM = BOARD.height - BOARD.frame - BOARD.labelBand / 2
+
 /* ═══════════════════════ points ═══════════════════════ */
 
 function Points({
-  board, viewer, targets, onPointClick,
+  board, viewer, targets, rotated, onPointClick,
 }: {
   board: Board
   viewer: Side
   targets: Set<number>
+  rotated: boolean
   onPointClick?: (p: number) => void
 }) {
   const points = []
@@ -267,6 +309,9 @@ function Points({
 
     // Where an arriving checker would come to rest — which is where the light belongs.
     const landing = landingSlot(g, occ, viewer)
+    const numY = rotated
+      ? (g.isTop ? LABEL_MID_TOP : LABEL_MID_BOTTOM)
+      : (g.isTop ? BOARD.frame + 16 : BOARD.height - BOARD.frame - 6)
 
     points.push(
       <g key={p} className={`bgm-point ${isTarget ? 'bgm-point-target' : ''}`}>
@@ -283,11 +328,15 @@ function Points({
           fill="url(#bgm-landing)"
         />
 
+        {/* Turned, the label is centred in the band; upright it keeps the baseline it always had.
+            ⚠️ The SIZE lives in `board.css` (`.bgm-rotated .bgm-point-num`) and not here, because a CSS
+            `font-size` rule beats a presentation attribute and the class already carries one. */}
         <text
           className="bgm-point-num"
           x={g.cx}
-          y={g.isTop ? BOARD.frame + 16 : BOARD.height - BOARD.frame - 6}
+          y={numY}
           textAnchor="middle"
+          {...uprightText(rotated, g.cx, numY)}
         >
           {p}
         </text>
@@ -454,12 +503,13 @@ function Trays({
 /* ═══════════════════════ checkers ═══════════════════════ */
 
 function Checkers({
-  board, viewer, selectedPoint, animating,
+  board, viewer, selectedPoint, animating, rotated,
 }: {
   board: Board
   viewer: Side
   selectedPoint: number | null
   animating: { move: CheckerMove; side: Side } | null
+  rotated: boolean
 }) {
   const opponent: Side = viewer === 'a' ? 'b' : 'a'
   const nodes: React.ReactNode[] = []
@@ -487,6 +537,7 @@ function Checkers({
           side={occ.side}
           lifted={isTop && selectedPoint === p}
           badge={isTop && remaining > BOARD.stackAtFullSize ? remaining : null}
+          rotated={rotated}
         />,
       )
     }
@@ -506,6 +557,7 @@ function Checkers({
           side={side}
           static
           badge={i === drawn - 1 && count > BAR_STACK_VISIBLE ? count : null}
+          rotated={rotated}
         />,
       )
     }
@@ -521,6 +573,7 @@ function relativeForViewer(moverPoint: number, mover: Side, viewer: Side): numbe
 
 function Checker({
   cx, cy, side, lifted = false, badge = null, static: isStatic = false, opacity = 1, scale = 1,
+  rotated = false,
 }: {
   cx: number
   cy: number
@@ -530,6 +583,8 @@ function Checker({
   static?: boolean
   opacity?: number
   scale?: number
+  /** Only the count badge cares: it is the one piece of TEXT a checker can carry. */
+  rotated?: boolean
 }) {
   const r = BOARD.checkerRadius
   const fill = side === 'a' ? 'url(#bgm-checker-a)' : 'url(#bgm-checker-b)'
@@ -555,14 +610,17 @@ function Checker({
         strokeWidth="2"
       />
       {badge !== null && (
+        // Turned, `central` puts the anchor at the glyph's centre, so the +7 baseline nudge the upright
+        // badge needs would double-count. The upright path keeps exactly the numbers it always had.
         <text
           x={cx}
-          y={cy + 7}
+          y={rotated ? cy : cy + 7}
           textAnchor="middle"
           fontSize="21"
           fontWeight="800"
           fill={ink}
           opacity="0.92"
+          {...uprightText(rotated, cx, cy)}
         >
           {badge}
         </text>
@@ -1078,15 +1136,31 @@ function Dice({
  * Both belong beside the trays rather than in the page's chrome, because both are answers to "how is
  * this game going" and the tray is where a player already looks for that.
  */
-function Pips({ board, viewer, opponent }: { board: Board; viewer: Side; opponent: Side }) {
+function Pips({
+  board, viewer, opponent, rotated,
+}: {
+  board: Board
+  viewer: Side
+  opponent: Side
+  rotated: boolean
+}) {
   const x = BOARD.width - BOARD.frame - BOARD.trayWidth / 2
   const centre = (trayRect(false).y + trayRect(false).height + trayRect(true).y) / 2
+  // Turned, the two off-counts are centred in the label band like the point numbers, and the two pip
+  // totals move apart so their turned heights (their text WIDTHS) do not collide inside the tray gap.
+  const offTop = rotated ? LABEL_MID_TOP : BOARD.frame + 16
+  const offBottom = rotated ? LABEL_MID_BOTTOM : BOARD.height - BOARD.frame - 6
+  // ±22 rather than ±17, decided by looking at it: a three-digit total is ~27 units wide, which is its
+  // HEIGHT once turned, so 34 units apart left the two reading as one number ("167 167"). 44 apart
+  // gives a real gap and still sits inside the 96-unit tray gap.
+  const pipTop = rotated ? centre - 22 : centre - 8
+  const pipBottom = rotated ? centre + 22 : centre + 24
   return (
     <g aria-hidden="true" textAnchor="middle" fill="var(--bgm-label, rgba(246,244,237,0.52))" fontWeight="700">
-      <text x={x} y={BOARD.frame + 16} fontSize="17">{board.off[opponent]}</text>
-      <text x={x} y={BOARD.height - BOARD.frame - 6} fontSize="17">{board.off[viewer]}</text>
-      <text x={x} y={centre - 8} fontSize="16" opacity="0.8">{pips(board, opponent)}</text>
-      <text x={x} y={centre + 24} fontSize="16" opacity="0.8">{pips(board, viewer)}</text>
+      <text x={x} y={offTop} fontSize="17" {...uprightText(rotated, x, offTop)}>{board.off[opponent]}</text>
+      <text x={x} y={offBottom} fontSize="17" {...uprightText(rotated, x, offBottom)}>{board.off[viewer]}</text>
+      <text x={x} y={pipTop} fontSize="16" opacity="0.8" {...uprightText(rotated, x, pipTop)}>{pips(board, opponent)}</text>
+      <text x={x} y={pipBottom} fontSize="16" opacity="0.8" {...uprightText(rotated, x, pipBottom)}>{pips(board, viewer)}</text>
     </g>
   )
 }

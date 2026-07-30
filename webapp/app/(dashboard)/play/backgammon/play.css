@@ -139,7 +139,14 @@ body.bgx-playing .db-main {
   text-align: right;
 }
 
-.bgx-right .tc-who,
+/* 🩸 `.tc-who` used to be in this list, and it is why the opponent's name was drawn ON TOP of the info
+   button. `align-items: flex-end` in a COLUMN flex container sizes each child to its own content
+   instead of to the container, so `.tc-name`'s `overflow: hidden` + `text-overflow: ellipsis` never
+   had a narrower box to clip against — the span simply grew past its parent and, because the chip is
+   later in DOM order than the button, painted over it. Measured at 12.9px of overlap for a
+   16-character name, and worse for a longer one. Right-alignment comes from `text-align: right` on
+   the chip above, which needs no `align-items` and does not break the clip. Mobile-table Phase 2.
+   ⚠️ `.tc-nums` keeps it: it is `flex: none`, so it never shrinks and has no clip to break. */
 .bgx-right .tc-nums {
   align-items: flex-end;
 }
@@ -1042,6 +1049,139 @@ body.bgx-playing .db-main {
   .bgx-brand:has(.bgx-brand-score) .bgx-brand-stake { font-size: 10px; }
   .bgx-top { grid-template-columns: 1fr auto; }
   .tc-tags { flex-wrap: nowrap; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE PHONE LAYOUT — two seat strips and a thumb-reachable band
+   Mobile-table Phase 2. The query is the SAME one the page's `matchMedia` uses to turn the board, on
+   purpose: this layout assumes the tall rotated board, so the chrome and the board must flip together
+   or neither is right.
+
+   🔑 **The budget is 116px of chrome**, measured in Phase 0: at 390×664 the board is height-bound
+   until header + dock reach that, and at 116 it takes the full width and stops growing (⌀27.1px
+   checker, up from 23.8). This layout lands at **≈108px** — 49 for the opponent's strip, 59 for the
+   band — so the board is width-bound with room to spare. Every px over 116 costs 0.052px of checker
+   diameter, which is the exchange rate to argue against if anything wants to grow.
+
+   What moved, and why:
+   - The header WAS both seats plus a score plus three buttons squeezed into 390px, which is why it
+     spilled onto a second grid row in a match and crushed the viewer's own name to 0px in a single
+     game. It is now ONE seat — the opponent's — with the whole width to say a name and a clock in.
+   - The three nav buttons moved from the top of the screen to the bottom band. Phase 0 measured them
+     at top+11…top+63: the hardest band to reach one-handed, and menu+exit were in the top-right
+     corner, diagonally opposite a right thumb. The band is bottom+9.
+   - Auto-roll is GONE from the band because it is already in the menu sheet — it was a duplicate
+     control eating 116px of width.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 820px) and (orientation: portrait) {
+  /* ── the opponent's strip ─────────────────────────────────────────────────── */
+  .bgx-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 5px clamp(8px, 2vw, 14px);
+  }
+
+  /* ── your seat, which is also the action band ──────────────────────────────
+     Identity and controls share the bottom of the screen the way they do in every phone app worth
+     copying: this is where your thumb already is. A separate seat strip AND a separate action band
+     would be two rows of 44px-plus, which does not fit the budget and which the board pays for.
+
+     🩸 **The hint gets its own line, and measuring is what forced that.** In one flex row with the
+     seat and the buttons it took 131px of a 356px content width and left the seat 71px — which is
+     less than an avatar plus a clock, so `.tc-name` measured **0px** and the viewer's own name
+     vanished. That is finding ④'s single-game failure reappearing in a new place: everything in the
+     row was shrinkable, and the longest content won. On its own line the hint gets the WHOLE 374px —
+     about 60 characters at 11px, more than it ever had in the dock — and the seat gets its natural
+     width. It costs ~15px of chrome, which is 0.5px of checker diameter, and it is the only thing in
+     this band that is a sentence rather than an icon or a number. */
+  .bgx-dock {
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto;
+    grid-template-areas:
+      'seat acts'
+      'hint hint';
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px 9px;
+    padding: 7px clamp(8px, 2vw, 14px) calc(7px + env(safe-area-inset-bottom));
+  }
+
+  .bgx-dock > .tc-chip { grid-area: seat; }
+  .bgx-dock-right { grid-area: acts; }
+
+  .bgx-hint {
+    grid-area: hint;
+    font-size: 11px;
+    line-height: 1.35;
+    /* One line across the whole screen beats two lines in a column: a hint that ellipsises mid-sentence
+       has told you less than one that fits. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── whose turn it is, as a property of WHERE YOU LOOK ─────────────────────
+     🎯 This replaces the rotating dashed ring, which Phase 0 measured at **2.6px of stroke** on a
+     52px circle — at arm's length that is a shimmer, not a signal, and it is the exact thing Ramin
+     reported not being able to see («حرکت حلقه دور اسم رو کاربر خوب نمیتونه ببینه»). A whole strip
+     that brightens and grows a 3px gold edge on the outside of the screen cannot be missed, and it
+     answers "whose turn" from the corner of the eye rather than asking to be found. */
+  .bgx-app .tc-ring { display: none; }
+
+  .bgx-top.seat-live,
+  .bgx-dock.seat-live {
+    background:
+      linear-gradient(90deg, rgba(232, 197, 120, 0.13), rgba(6, 17, 13, 0.5) 64%);
+  }
+
+  .bgx-top.seat-live { box-shadow: inset 0 3px 0 var(--t-gold); }
+  .bgx-dock.seat-live { box-shadow: inset 0 -3px 0 var(--t-gold); }
+
+  /* ── the seats themselves, now that they have room ─────────────────────────
+     The compact chip was sized for a strip it had to share with three buttons and another seat. It
+     owns its row now, so the name and the clock go back up to a size you can read at a glance, and
+     the pip count comes back — the board draws one too, but at this scale that one is 7.5px. */
+  .bgx-app .tc-chip.compact { gap: 10px; }
+  .bgx-app .tc-chip.compact .tc-name { font-size: 13.5px; }
+  .bgx-app .tc-chip.compact .tc-clock { font-size: 17px; }
+  /* The pip count comes back in the OPPONENT's strip, which has the width for it, and stays hidden in
+     your own band, which does not — the band already carries three 44px buttons. Asymmetric on
+     purpose: the opponent's pip total is the one a player actually consults, and both are drawn on the
+     board's rail anyway. */
+  .bgx-top .tc-chip.compact .tc-pip { display: block; }
+
+  /* ── the score keeps its place, smaller ───────────────────────────────────── */
+  .bgx-brand-score b { font-size: 17px; }
+  .bgx-brand-stake { font-size: 9.5px; }
+
+  /* ── 44px, not 41.6 ────────────────────────────────────────────────────────
+     `height: 44px` was set but the WIDTH was left to padding plus a 20px icon, which measured 41.6 —
+     under Apple's comfortable minimum in the one dimension nobody had checked. */
+  .bgx-iconbtn {
+    /* `box-sizing` is not padding here: two of these are `<button>`, which browsers give border-box by
+       default, and the third is an `<a>`, which they do not — so the exit link measured 46×46 while its
+       two neighbours measured 44×44. Over the minimum either way, but a row of controls where one is
+       2px bigger than the others is a row somebody will notice without knowing why. */
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* ── the hint, clamped ─────────────────────────────────────────────────────
+     It shares the band with a seat and three buttons, so it gets what is left and stops at two lines
+     rather than pushing the band taller. Two lines at 11px is 30px, inside the 44px the buttons
+     already claim, so it costs the board nothing. */
+  .bgx-hint {
+    font-size: 11px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════

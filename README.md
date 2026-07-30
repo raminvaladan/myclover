@@ -337,8 +337,10 @@ game's money is never mixed with the first's. What exists today:
   Stacks never overlap, because the checker is sized to the point rather than the
   spacing squeezed to fit, and a column past five states its count instead of growing.
   The dice are thrown with a spin‑and‑settle in the board's own SVG. Whose turn it
-  is shows as a dashed ring rotating around that player's avatar rather than anywhere on the board,
-  which is where their eyes already are. Animations are bespoke rather than borrowed from a motion
+  is never shows on the board, which is where the player's eyes already are: on a desktop it is a dashed
+  ring rotating around that player's avatar, and **on a phone it is the whole seat** — the live player's
+  strip brightens and grows a gold edge along the outside of the screen, because a 2.6 px ring around a
+  38 px avatar is a shimmer at arm's length rather than a signal. Animations are bespoke rather than borrowed from a motion
   library, and the sound — checkers, dice, hits, and a thin tick under ten seconds — is synthesised
   rather than sampled, so nothing is fetched before the first click. Auto-roll, auto-move on a forced
   play, sound and move hints are per-device switches in the table menu; none of them can affect the
@@ -886,16 +888,19 @@ holds its money in its own wallet, so a game wallet must exist **on the network 
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
 design and leaves free play unaffected.
 
-**The backgammon table is not yet good on a phone, and the gap has been measured rather than
-estimated.** On an iPhone 14 in Safari the chrome around the board takes 181 px — 27% of the viewport —
-which leaves the board height‑bound and the checker at **23.8 px** against Apple's 44 pt comfortable
-minimum; the point numbers render at **7 px** and lie on their side, because the board is turned a
-quarter turn in portrait and the labels are not turned back. Two layout faults are pinned to single
-lines: in match play the header spills onto a second grid row, and in a single game the viewer's own
-name is crushed to zero width while the opponent's is drawn on top of a button. The board's geometry is
-not the problem — the furniture around it is. The **landing preview described above is the first phase
-of that work and is live**; the phone layout, the movement and the sound are the three still to come.
-Plan and measurements: [`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md).
+**The phone table was measured rather than guessed at, and three of its four problems are fixed.** The
+chrome around the board took 181 px on an iPhone 14 in Safari — 27% of the viewport — which left the
+board height‑bound and the checker at 23.8 px against Apple's 44 pt comfortable minimum. It now takes
+**125 px**, and the checker is **27 px**. Three faults each had a single cause and a single line: in
+match play the header spilled onto a second grid row, in a single game the viewer's own name was crushed
+to zero width, and the opponent's name was painted on top of a button because a `flex-end` alignment
+stopped its ellipsis from ever firing. The header is now one seat — the opponent's, with the whole width
+to say a name and a clock in — and the bottom band is your seat plus every control, moved down out of
+the top corner that a one‑handed thumb cannot reach. Point numbers no longer lie on their side.
+**What is still to come is the movement and the sound**; the checker travel is driven by a React state
+update per frame and does not begin until the server's reply arrives, both of which are measured and
+neither of which is fixed yet. Plan, measurements and the honest limits:
+[`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md).
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network
