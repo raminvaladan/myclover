@@ -328,10 +328,13 @@ game's money is never mixed with the first's. What exists today:
   you have to scroll to is a board whose clock you can lose a match to. The cloth is one flat
   emerald, the points are translucent light and dark washes over it, and there is no outline on
   anything: what is playable is **lit** instead, with a soft same-hue glow at the exact slot the
-  checker would occupy. On an **empty** point that reads the way it was designed to; on a point that
-  already holds checkers it currently does not, because the glow is painted under them and SVG has no
-  z-index — the destination is computed correctly and then covered. It is the first thing the phone
-  work below fixes. Stacks never overlap, because the checker is sized to the point rather than the
+  checker would occupy — and, over the top of every stack, **a translucent ghost of your own checker in
+  that slot**, ringed on the cloth around it. The glow answers *this square is live*; the ghost answers
+  the question a beginner actually has, *where does mine end up* — and when the square holds a lone
+  enemy checker the ring turns red, because that arrival sends it to the bar. It is drawn in its own
+  layer above the pieces, which is the whole point: the glow alone is painted **under** them, and SVG
+  has no z-index, so for a long time any point holding even one checker quietly covered its own hint.
+  Stacks never overlap, because the checker is sized to the point rather than the
   spacing squeezed to fit, and a column past five states its count instead of growing.
   The dice are thrown with a spin‑and‑settle in the board's own SVG. Whose turn it
   is shows as a dashed ring rotating around that player's avatar rather than anywhere on the board,
@@ -890,8 +893,9 @@ minimum; the point numbers render at **7 px** and lie on their side, because the
 quarter turn in portrait and the labels are not turned back. Two layout faults are pinned to single
 lines: in match play the header spills onto a second grid row, and in a single game the viewer's own
 name is crushed to zero width while the opponent's is drawn on top of a button. The board's geometry is
-not the problem — the furniture around it is. Plan and measurements:
-[`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md), four phases, none built yet.
+not the problem — the furniture around it is. The **landing preview described above is the first phase
+of that work and is live**; the phone layout, the movement and the sound are the three still to come.
+Plan and measurements: [`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md).
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

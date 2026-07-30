@@ -818,7 +818,11 @@ export default function PlayBackgammonClient() {
             dice={diceView}
             legalTargets={targets}
             selectedPoint={picked}
-            bearOffTarget={canBearOff}
+            // "Show possible moves" already gates `targets`; the tray was highlighting regardless, so
+            // turning hints off silenced the points and left the tray still telling you a bear-off was
+            // legal. Gated HERE and not in `canBearOff`, because that one also guards the tray CLICK
+            // and the hint line — a preference about highlights must not decide what a tap does.
+            bearOffTarget={canBearOff && prefs.showMoves}
             onPointClick={onPointClick}
             onBarClick={onBarClick}
             onTrayClick={onTrayClick}

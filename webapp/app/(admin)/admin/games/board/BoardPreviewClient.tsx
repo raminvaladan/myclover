@@ -17,10 +17,14 @@ import BackgammonBoard from '@/components/games/backgammon/BackgammonBoard'
 import { useTableSound } from '@/components/games/backgammon/useTableSound'
 import fixtures from '@/lib/games/backgammon-fixtures.json'
 import {
+  BAR_POINT,
+  POINT_COUNT,
   applyMove,
+  occupantAt,
   parseBoard,
   parsePlay,
   pipCount,
+  toAbsolute,
   validateBoard,
   type Board,
   type CheckerMove,
@@ -131,6 +135,48 @@ export default function BoardPreviewClient() {
   const shownTurn: Side | null = mode === 'game' ? ((nextPly?.side ?? currentPly?.side ?? 'a') as Side) : 'a'
   const shownDice = mode === 'game' && nextPly ? { values: nextPly.dice } : null
 
+  /* ── the landing preview ──────────────────────────────────────────────────
+   *
+   * Games mobile Phase 1 added a ghost checker showing where a held checker will come to rest, and
+   * this harness could not show it: it never passed `legalTargets`, `selectedPoint` or
+   * `bearOffTarget`, so the one instrument the plan names as the phase's verification had no way to
+   * put a target on the board. Pick a point and it lights the six squares a die could reach from it.
+   *
+   * ⚠️ **This does NOT consult legality, and it does not need to.** `legalTargets` is documented as
+   * purely presentational — the board never decides what is legal, the C# engine does, and the server
+   * re-decides on arrival regardless. So the honest thing for a rendering harness is the set of
+   * squares a die could reach, which is what a real target set is drawn from, on positions that still
+   * come only from the engine's own fixtures. What is being tested here is whether the hint can be
+   * SEEN, and that question is about occupancy, not about rules.
+   *
+   * The fixtures cover the whole acceptance list between them: `opening` has empty points and stacks
+   * of 2, 3 and 5; `bar-and-blots` has two blots, checkers on the bar and a part-filled tray;
+   * `bear-off-race` has ten already borne off; `backgammon-finish` has a fourteen-high stack.
+   */
+  const [pick, setPick] = useState<number | null>(null)
+
+  const previewTargets = useMemo(() => {
+    if (pick === null) return []
+    const from = pick === BAR_POINT ? BAR_POINT : pick
+    return [1, 2, 3, 4, 5, 6]
+      .map((die) => from - die)
+      .filter((to) => to >= 1 && to <= POINT_COUNT)
+  }, [pick])
+
+  // Bearing off is only ever a question inside the home board, so the tray lights for a pick there —
+  // which is also the only way to see the tray ghost land on top of slabs that are already in it.
+  const previewBearOff = pick !== null && pick !== BAR_POINT && pick <= 6
+
+  const onPreviewPointClick = useCallback((p: number) => {
+    setPlaying(false)
+    setPick((current) => (current === p ? null : p))
+  }, [])
+  const onPreviewBarClick = useCallback(() => {
+    setPlaying(false)
+    setPick((current) => (current === BAR_POINT ? null : BAR_POINT))
+  }, [])
+  const onPreviewTrayClick = useCallback(() => setPick(null), [])
+
   return (
     <div style={{ padding: '24px 28px', maxWidth: 1500 }}>
       <header style={{ marginBottom: 18 }}>
@@ -152,6 +198,12 @@ export default function BoardPreviewClient() {
               turn={shownTurn}
               dice={shownDice}
               animating={animating}
+              legalTargets={previewTargets}
+              selectedPoint={pick}
+              bearOffTarget={previewBearOff}
+              onPointClick={onPreviewPointClick}
+              onBarClick={onPreviewBarClick}
+              onTrayClick={onPreviewTrayClick}
               onAnimationEnd={onAnimationEnd}
               onCue={(cue) => sound.play(cue)}
               rotated={viewport === 'phone'}
@@ -225,6 +277,45 @@ export default function BoardPreviewClient() {
               )}
             </Panel>
           )}
+
+          <Panel title="Landing preview">
+            <p style={{ fontSize: 11.5, color: 'var(--text-secondary)', margin: '0 0 10px', lineHeight: 1.6 }}>
+              Tap a point (or the bar) on the board to pick it up. The six squares a die could reach are
+              lit, so the ghost checker can be checked against whatever happens to be sitting on them.
+              Not a legality check — the board never decides that.
+            </p>
+            <Row>
+              <Button onClick={() => setPick(null)} disabled={pick === null}>Clear pick</Button>
+            </Row>
+            {pick === null || !shown ? (
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 10 }}>Nothing picked up.</p>
+            ) : (
+              <div style={{ fontSize: 12, marginTop: 10, lineHeight: 1.8 }}>
+                <div>
+                  holding <strong>{pick === BAR_POINT ? 'the bar' : `point ${pick}`}</strong>
+                  {previewBearOff && <> · tray lit</>}
+                </div>
+                {/* What is UNDER each ghost, which is the whole question this phase is about: the hint
+                    used to disappear the moment this column was anything but zero. */}
+                {previewTargets.map((to) => {
+                  const occ = occupantAt(shown, toAbsolute(to, viewer))
+                  const mine = occ.side === viewer ? occ.count : 0
+                  const theirs = occ.side && occ.side !== viewer ? occ.count : 0
+                  return (
+                    <div key={to} style={{ color: 'var(--text-secondary)' }}>
+                      → {to}: {theirs === 1
+                        ? <strong style={{ color: 'var(--error)' }}>enemy blot — hit</strong>
+                        : theirs > 0
+                          ? `${theirs} theirs (blocked in a real game)`
+                          : mine === 0
+                            ? 'empty'
+                            : `${mine} yours — ghost in slot ${Math.min(mine, 4) + 1}`}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Panel>
 
           <Panel title="View">
             <Row>

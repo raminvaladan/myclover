@@ -15,13 +15,17 @@ himself and only once DEPLOYED; never end a phase asking him to test.
 
 ## ▶ START HERE
 
-**Phase 0 is DONE** (2026-07-30) — its measurements are in it, and they changed three numbers this plan
-was relying on. **▶ START AT PHASE 1.** No code has been written yet.
+**Phases 0 and 1 are DONE** (2026-07-30). **▶ START AT PHASE 2** — the big one.
 
-🎯 **Read Phase 0's results before touching P1 or P2.** In short: the checker is **23.8 px, not 28**;
-the phone header is **two grid rows in match play and crushes the viewer's own name to 0 px in a single
+🎯 **Read Phase 0's results before touching P2.** In short: the checker is **23.8 px, not 28**; the
+phone header is **two grid rows in match play and crushes the viewer's own name to 0 px in a single
 game**; the opponent's name **paints on top of the info button**; and P2 has a hard budget — **116 px of
 chrome**, past which a smaller header buys the board nothing.
+
+🔬 **And read Phase 1's verification section before you try to see anything on screen.** It leaves two
+working instruments behind: `/admin/games/board` can now put a target on a board (it could not), and the
+real component can be rendered to static SVG outside Next and looked at, at the phone's true width. P2
+is a layout phase, so the Phase 0 chrome harness and that renderer are both directly reusable.
 
 🚨 **This plan touches the screen a live staked match is played on.** The engine, the money and the
 transcript are not in scope anywhere in it: every phase below is presentation. If a phase finds itself
@@ -324,7 +328,7 @@ All three measurements are in this file, above. What P1–P4 inherit:
 
 | → | what Phase 0 hands it |
 |---|---|
-| **P1** | Nothing changed. The ghost checker is drawn in board coordinates and is independent of the chrome — start here. |
+| **P1** | Nothing changed. The ghost checker is drawn in board coordinates and is independent of the chrome. ✅ done. |
 | **P2** | A **116 px chrome budget**; two shipped header bugs to fix (findings ④ and ⑤) as its cheap first wins; labels must be counter-rotated **and grown** from 7 px; three `.bgx-iconbtn`s are 41.6 px wide and auto-roll is 40 px tall, all under 44. |
 | **P3** | The per-frame cost is a React render **plus an offscreen filter raster**, and the filter is the part the plan did not know about. ⚠️ "Hand it to the compositor" may not be winnable inside the SVG — settle that before writing the transition. |
 | **P4** | Nothing changed. |
@@ -337,7 +341,7 @@ device — do not invent them.**
 
 ---
 
-## Phase 1 — The landing preview: show where the checker will go ⬜ ▶ START HERE
+## Phase 1 — The landing preview: show where the checker will go ✅ DONE 2026-07-30
 
 **The problem, stated exactly:** the glow marking a legal destination is drawn under the checkers, so
 the moment a point has anything on it the hint disappears — and a beginner, which is precisely who the
@@ -366,6 +370,85 @@ rotation; a label does not.
 
 **Done when** a legal destination is unmistakable on a point holding 1, 2, 5 and 8 checkers, on a
 capture, on the bar and on the tray — verified in `/admin/games/board`, and with reduced motion on.
+
+### ✅ What was built
+
+One `<g className="bgm-landing">` rendered **after** the checkers group and **before** the checker in
+flight (`BackgammonBoard.tsx`), holding a translucent ghost checker in the mover's own colour at the
+slot the arrival will occupy, plus a ghost slab in the tray for a bear-off. `landingSlot()` is now
+shared by the glow under the pieces and the ghost over them, so the two cannot drift. **The glow was
+left exactly where it was** — light on cloth belongs under the things standing on it, and on a bare
+point the two read as one thing.
+
+**No new props.** Whether a target is a hit is derived inside the board from `board` + `viewer`, so
+trap ② never came up: a `hits: number[]` prop would have been a fresh array every render and would have
+switched the page's memo off silently.
+
+### 🩸 The trap this phase nearly walked into, which is not in the list above
+
+**A layer drawn over the checkers is also drawn over the invisible hit rectangles inside each point.**
+Paint order is hit-test order in SVG, so the ghost layer would have swallowed the tap on every square
+it was advertising — a hint that makes its own target unclickable. `board.css` records that exact bug
+happening once before, when the checkers were what received the tap. The layer therefore carries
+`pointer-events="none"` as a **presentation attribute**, not only a stylesheet rule, because trap ④
+applies with force here: if the rule arrives late, the board is unplayable precisely where the player
+is trying to move.
+
+### 🎯 Two things only looking at it could settle
+
+1. **The dark backing stroke has to carry the same dash pattern as the gold one.** Drawn continuous it
+   is naked in every gap, and a ghost over an ivory checker came out as a heavy two-tone rim — the
+   checker read as a *different colour* rather than as one with a mark on it.
+2. **The ring belongs OUTSIDE the checker, not inside it.** Inside, it lies on whatever is already
+   there, and a full stack of the player's own ivory checkers is the one background gold cannot beat.
+   At `r + 3` it is on cloth for every occupancy — the highest contrast the board has — and it says
+   *this slot* rather than *this checker*, which is the more accurate claim anyway.
+
+Also settled by arithmetic rather than taste: the gold is **3.2 board units**, because Phase 0's 0.41
+phone scale turns 2.6 into 1.07 CSS px — a line that exists rather than one that tells you something.
+And the dash count is **computed** so the ring closes exactly; a seam in a dashed ring looks like a
+rendering fault, which is the last thing a hint should look like.
+
+### Two adjacent faults fixed while in here
+
+- **"Show possible moves" did not gate the tray.** With hints off the points went dark and the tray
+  kept announcing that a bear-off was legal. Gated at the call site (`bearOffTarget={canBearOff &&
+  prefs.showMoves}`) and deliberately **not** in `canBearOff`, which also guards the tray *click* and
+  the hint line — a preference about highlights must not decide what a tap does.
+- **The hint was colour-only for a screen reader.** `pointLabel` now says "you can move here" /
+  "you can move here, hitting". ⚠️ In English, like every other aria string on this board — it is a
+  pure presenter with no `useTranslations`, and giving it one means giving it a prop. Pre-existing gap,
+  noted rather than quietly widened.
+
+### 🔬 How it was verified, and the instrument that came out of it
+
+🩸 **`/admin/games/board` could not verify this phase, because it never passed `legalTargets`,
+`selectedPoint` or `bearOffTarget`** — the one instrument this plan names had no way to put a target on
+a board. It does now: tap a point or the bar to pick it up, and the six squares a die could reach light
+up, with a panel reporting what each ghost is sitting on. It does not consult legality and does not need
+to — `legalTargets` is documented as presentational and the server re-decides on arrival regardless.
+
+And a second, stronger instrument, which is the one that actually found the two design faults above:
+**render the real component to static SVG and look at it.** The board is a pure presenter, so it can be
+rendered outside Next entirely:
+
+> Load `BackgammonBoard.tsx` through **jiti** (`{ alias: { '@': webapp }, jsx: true }`), stripping only
+> its `import './board.css'`, and `renderToStaticMarkup` it over engine fixture positions. Write the
+> SVGs into a page that links the real `board.css`, at **both** a desktop width and **328 px** — the
+> width Phase 0 measured the board actually gets on an iPhone 14. Two gotchas: jiti's JSX transform is
+> the **classic** runtime, so the copy needs an `import React from 'react'` prepended; and the copy must
+> live **inside** `webapp/` or `react` will not resolve. To inspect one region, clone the rendered SVG
+> and change its `viewBox` — magnifying the same output rather than rendering a second one.
+> 🩸 **And the page must be written inside the project folder**: the pane loads a `file://` outside it as
+> a `data:` snapshot where scripts are refused (Phase 0 hit the same wall).
+
+**Verified against the acceptance list** — empty cloth, 3 of mine (slot 4), 4 of mine (slot 5), 5 of
+mine (on top of a drawn checker), **14** of mine (the capped column, under its count badge), an enemy
+blot (red ring, gold everywhere else), entering from the bar, and the tray with **6** and **9** slabs
+already in it — from both seats, so the ghost is ivory for one and dark for the other. Reduced motion
+needs no check and no rule: nothing in this layer animates.
+
+`npx eslint` clean on all three touched files, `tsc --noEmit` clean, `next build` clean.
 
 ---
 

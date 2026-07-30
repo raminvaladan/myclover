@@ -41,7 +41,13 @@
   /* state — light, not outline */
   --bgm-glow: rgba(174, 236, 203, 0.42);
   --bgm-glow-soft: rgba(174, 236, 203, 0.16);
+  /* The ring around a previewed arrival. Gold, because "what you may do next" is what gold is FOR
+     (see below) — and the one place on the board where a ring is allowed, because it goes round a
+     checker slot rather than round a triangle, so it competes with nothing for the same edge. */
   --bgm-pick: rgba(232, 197, 120, 0.85);
+  /* The third colour, and the last: an arrival that sends a checker to the bar. The same red the
+     table's own chrome uses for a loss, so "this costs somebody something" reads the same everywhere. */
+  --bgm-hit: #E0705A;
   --bgm-label: rgba(246, 244, 237, 0.52);
   --bgm-gold-lite: #E8C578;
   /* Gold is spent on exactly two things: what you may do next, and — on a review screen — what was
@@ -196,6 +202,25 @@
 
 .bgm-tray-target .bgm-tray-well {
   animation: bgm-breathe 2600ms cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+/* ── the landing preview ───────────────────────────────────────────────────────
+   The ghost checker that shows where the held checker will come to rest. Drawn in its own layer over
+   the stacks, because the glow it supplements is under them and cannot be seen on an occupied point.
+
+   🩸 Everything this layer needs to be CORRECT is a presentation attribute in the markup — its fills,
+   its strokes and above all its `pointer-events: none`, which is what stops a hint drawn over the
+   points from swallowing the tap on the very squares it is advertising. Nothing here is load-bearing;
+   it exists so the ghost has a class to be found by. */
+.bgm-landing {
+  pointer-events: none;
+}
+
+/* No animation and no transition, deliberately: up to six of these are on screen at once, the glow
+   under each already breathes, and a phone's per-frame paint budget is the scarcest thing on this
+   board. It also means there is nothing for the reduced-motion block below to switch off. */
+.bgm-ghost {
+  pointer-events: none;
 }
 
 /* ── move arrows (review screens only) ────────────────────────────────────── */

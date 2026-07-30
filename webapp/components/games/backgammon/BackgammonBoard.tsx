@@ -42,6 +42,7 @@ import {
   visibleInStack,
   type Board,
   type CheckerMove,
+  type PointGeometry,
   type Side,
 } from '@/lib/games/backgammon-board'
 import { DURATION, hitArcPoint, motionDuration, prefersReducedMotion } from '@/lib/games/backgammon-motion'
@@ -150,6 +151,10 @@ function BackgammonBoardInner({
             animating={animating}
           />
         </g>
+        {/* After the stacks and before the checker in flight: the ghost previews an arrival, so a
+            checker actually arriving belongs on top of it. This is the whole fix for a hint that was
+            being painted underneath the position it described. */}
+        <Landing board={board} viewer={viewer} targets={targets} bearOff={bearOffTarget} />
         {animating && (
           <AnimatedChecker
             key={`${animating.side}-${animating.move.from}-${animating.move.to}`}
@@ -260,11 +265,8 @@ function Points({
     const isTarget = targets.has(p)
     const occ = occupantAt(board, toAbsolute(p, viewer))
 
-    // Where an arriving checker would come to rest — which is where the light belongs. Landing on a
-    // lone enemy checker sends it to the bar, so the arrival sits at the bottom of the stack, not on
-    // top of it.
-    const mine = occ.side === viewer ? occ.count : 0
-    const landing = checkerCentre(g, Math.min(mine, BOARD.stackAtFullSize - 1), mine + 1)
+    // Where an arriving checker would come to rest — which is where the light belongs.
+    const landing = landingSlot(g, occ, viewer)
 
     points.push(
       <g key={p} className={`bgm-point ${isTarget ? 'bgm-point-target' : ''}`}>
@@ -304,7 +306,7 @@ function Points({
           height={BOARD.pointHeight}
           role="button"
           tabIndex={0}
-          aria-label={pointLabel(p, occ, viewer)}
+          aria-label={pointLabel(p, occ, viewer, isTarget)}
           onClick={() => onPointClick?.(p)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -329,11 +331,26 @@ function Points({
   return <>{points}</>
 }
 
-/** Colour never carries meaning alone: what is on a point is also stated in words. */
-function pointLabel(point: number, occ: { side: Side | null; count: number }, viewer: Side): string {
-  if (!occ.side || occ.count === 0) return `Point ${point}, empty`
+/**
+ * Colour never carries meaning alone: what is on a point is also stated in words — and so, now, is
+ * whether you may move there. The ghost checker is the visual half of that hint; without this it was
+ * the ONLY half, so a screen reader was told what is on a point but never that it is a destination.
+ *
+ * ⚠️ English, like every other aria string on this board (`Backgammon board`, the bar, the tray). The
+ * board is a pure presenter with no `useTranslations` — giving it one means giving it a prop or a hook,
+ * and every prop here is memo-critical. Pre-existing and out of this phase's scope; noted rather than
+ * quietly widened.
+ */
+function pointLabel(
+  point: number,
+  occ: { side: Side | null; count: number },
+  viewer: Side,
+  isTarget = false,
+): string {
+  const hint = isTarget ? (isBlot(occ, viewer) ? ' — you can move here, hitting' : ' — you can move here') : ''
+  if (!occ.side || occ.count === 0) return `Point ${point}, empty${hint}`
   const who = occ.side === viewer ? 'your' : "opponent's"
-  return `Point ${point}, ${occ.count} ${who} ${occ.count === 1 ? 'checker' : 'checkers'}`
+  return `Point ${point}, ${occ.count} ${who} ${occ.count === 1 ? 'checker' : 'checkers'}${hint}`
 }
 
 function Bar({
@@ -550,6 +567,191 @@ function Checker({
           {badge}
         </text>
       )}
+    </g>
+  )
+}
+
+/* ═══════════════════════ the landing preview ═══════════════════════ */
+
+/**
+ * The slot an arriving checker takes on a point.
+ *
+ * Landing on a lone enemy checker sends it to the bar, so the arrival sits at the BOTTOM of the stack
+ * rather than on top of it — which is why this counts only the viewer's own checkers. Shared by the
+ * glow under the pieces and the ghost over them, because two copies of this arithmetic is two places
+ * for the hint to end up in the wrong slot.
+ */
+function landingSlot(geometry: PointGeometry, occupant: { side: Side | null; count: number }, viewer: Side) {
+  const mine = occupant.side === viewer ? occupant.count : 0
+  return checkerCentre(geometry, Math.min(mine, BOARD.stackAtFullSize - 1), mine + 1)
+}
+
+/**
+ * Where the checker you are holding will come to rest — drawn ABOVE the stacks.
+ *
+ * 🩸 **This layer exists because the glow underneath it could not be seen.** `.bgm-target-glow` is
+ * drawn inside each point's own `<g>` and the stacks render later; SVG has no z-index, so paint order
+ * is final and any point holding even one checker covered its own hint — which is every point a player
+ * actually moves to. The position was never wrong (`landingSlot` above is the same arithmetic the glow
+ * always used); it was painted under thirty checkers. **So the fix is a layer, not a tint** — and ONE
+ * layer for every kind of target rather than a nudge inside each, because a per-point fix would have
+ * left the tray just as broken.
+ *
+ * ── Why a ghost checker and not simply a brighter glow ────────────────────────────────────────────
+ * A glow on top of a checker is a smudge: it says *something is here*, which the player can already
+ * see. A translucent checker in their own colour, in the exact slot the arrival will occupy, says
+ * *yours goes here* — and on a point holding a lone enemy checker it says the rest of the rule too,
+ * because it is drawn directly over the blot that is about to go to the bar. A beginner learns hitting
+ * by watching where the ghost lands, which is worth more than a tooltip and needs no translating.
+ *
+ * The glow **stays** where it is, under the pieces: light falling on cloth belongs beneath the things
+ * standing on it, and on a bare point the two read as one thing — a lit slot with your checker
+ * sketched into it. Nothing about the empty-point case changes.
+ *
+ * ⚠️ **No new props, on purpose.** Whether a target is a hit is derived here from the board and the
+ * viewer, both of which this component already has. The page's memo is load-bearing and every prop
+ * crossing into this board has to be stabilised at the call site — a `hits: number[]` would have been
+ * a fresh array on every render and would have switched that memo off silently.
+ *
+ * ⚠️ **Nothing here animates, deliberately.** Six ghosts can be on screen at once and the glow beneath
+ * each one already breathes; a second animation per target would double the phone's per-frame paint for
+ * a signal that is not about time. It also means this layer looks identical under
+ * `prefers-reduced-motion` and needs no rule there.
+ */
+function Landing({
+  board, viewer, targets, bearOff,
+}: {
+  board: Board
+  viewer: Side
+  targets: Set<number>
+  bearOff: boolean
+}) {
+  if (targets.size === 0 && !bearOff) return null
+
+  const ghosts: React.ReactNode[] = []
+  for (let p = 1; p <= POINT_COUNT; p++) {
+    if (!targets.has(p)) continue
+    const g = pointGeometry(p)
+    const occ = occupantAt(board, toAbsolute(p, viewer))
+    const { cx, cy } = landingSlot(g, occ, viewer)
+    ghosts.push(<GhostChecker key={p} cx={cx} cy={cy} side={viewer} hit={isBlot(occ, viewer)} />)
+  }
+
+  if (bearOff) ghosts.push(<GhostSlab key="off" board={board} viewer={viewer} />)
+
+  return (
+    // 🩸 `pointer-events` is a presentation ATTRIBUTE here and not a stylesheet rule, and that is the
+    // whole reason this layer is safe to add. Paint order is hit-test order in SVG, so a layer drawn
+    // over the checkers is also drawn over the invisible hit rectangles inside each point — this `<g>`
+    // would otherwise swallow the tap on every square it is advertising. board.css records that exact
+    // bug happening once already, when the checkers were what received the tap. A hint that makes the
+    // square unclickable if a stylesheet is late is worse than no hint.
+    <g className="bgm-landing" pointerEvents="none" aria-hidden="true">
+      {ghosts}
+    </g>
+  )
+}
+
+/** A lone enemy checker: arriving on it sends it to the bar. */
+const isBlot = (occupant: { side: Side | null; count: number }, viewer: Side): boolean =>
+  occupant.side !== null && occupant.side !== viewer && occupant.count === 1
+
+/**
+ * One previewed arrival.
+ *
+ * 🩸 **Two strokes, not one, and that is not decoration.** The hardest case this phase has to satisfy
+ * is a ghost sitting on top of five of the player's OWN ivory checkers, and no single light colour
+ * reads against both #F6F4ED and #17241D — the two checker colours it has to survive. A dark stroke
+ * under a bright one does, on any background the board has: the same trick the contact shadow plays.
+ *
+ * 🩸 **And the dash pattern is shared, which took seeing it to work out.** Drawn as a continuous ring
+ * the dark one is naked in every gap, so a ghost over an ivory checker came out as a heavy two-tone rim
+ * — the checker read as a different colour rather than as one with a mark on it. Dashed in phase, the
+ * dark exists only under the gold, and round caps make it a hair longer at each end, which is exactly
+ * the halo the gold needs and nothing more.
+ *
+ * 🩸 **The ring goes round the SLOT, just outside the checker, and that is the second thing seeing it
+ * settled.** Inside the disc it lies on whatever is already there, and on a full stack of the player's
+ * own ivory checkers that is the one background gold cannot beat. Outside, it is on cloth — the highest
+ * contrast the board has — for every occupancy, and it says *this slot* rather than *this checker*,
+ * which is the more accurate of the two claims anyway.
+ *
+ * The dash count is computed rather than chosen so the pattern closes exactly. A dashed ring with a
+ * seam in it looks like a rendering fault, which is the last thing a hint should look like.
+ */
+function GhostChecker({ cx, cy, side, hit }: { cx: number; cy: number; side: Side; hit: boolean }) {
+  const r = BOARD.checkerRadius
+  const ringR = r + 3
+  const segments = 9
+  const step = (2 * Math.PI * ringR) / segments
+  const dashes = `${(step * 0.6).toFixed(2)} ${(step * 0.4).toFixed(2)}`
+
+  return (
+    <g className={`bgm-ghost ${hit ? 'bgm-ghost-hit' : ''}`}>
+      {/* Their own checker, sketched. Presentation attributes throughout: a hint that appears only once
+          the stylesheet has arrived is missing at exactly the moment something is already wrong. */}
+      <circle
+        cx={cx} cy={cy} r={r}
+        fill={side === 'a' ? 'url(#bgm-checker-a)' : 'url(#bgm-checker-b)'}
+        opacity="0.4"
+      />
+      <circle
+        cx={cx} cy={cy} r={ringR}
+        fill="none" stroke="#04120B" strokeOpacity="0.45" strokeWidth="5.6"
+        strokeLinecap="round" strokeDasharray={dashes}
+      />
+      <circle
+        cx={cx} cy={cy} r={ringR}
+        fill="none"
+        // Gold is spent on "what you may do next" and nothing else — board.css says so, and this is
+        // that. A hit spends the one other colour the board owns, because it is the one move that
+        // costs the other player something.
+        stroke={hit ? 'var(--bgm-hit, #E0705A)' : 'var(--bgm-pick, rgba(232,197,120,0.85))'}
+        // 3.2 board units, which is where the phone decided it: at the 0.41 scale Phase 0 measured,
+        // 2.6 came out at 1.07 CSS px — a line that exists rather than one that tells you something.
+        // This is 1.3 px of gold inside 2.3 px of mark, and it is still under the 3 of the focus ring.
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeDasharray={dashes}
+      />
+    </g>
+  )
+}
+
+/**
+ * The same preview for bearing off: the slab the next checker will lie as, in the viewer's tray.
+ *
+ * The tray had the identical occlusion problem — its "bear off here" glow is the well's own fill, and
+ * the borne-off slabs are drawn over it, so the hint faded out exactly as the game approached the
+ * moment it matters most.
+ *
+ * Solid stroke rather than dashed, and it is the one place the two previews differ on purpose: at the
+ * phone scale Phase 0 measured, this slab is about 22px across, where a dash pattern is noise instead
+ * of a signal. It sits just OUTSIDE the slab for the same reason the ring does — on the well, where
+ * there is contrast, rather than on a checker.
+ */
+function GhostSlab({ board, viewer }: { board: Board; viewer: Side }) {
+  const rect = trayRect(true)
+  const y = trayCheckerY(board.off[viewer], true)
+  const x = rect.x + 9
+  const width = rect.width - 18
+  const out = 3
+
+  return (
+    <g className="bgm-ghost">
+      <rect
+        x={x} y={y} width={width} height="11" rx="4"
+        fill={viewer === 'a' ? 'url(#bgm-checker-a)' : 'url(#bgm-checker-b)'}
+        opacity="0.4"
+      />
+      <rect
+        x={x - out} y={y - out} width={width + out * 2} height={11 + out * 2} rx="6"
+        fill="none" stroke="#04120B" strokeOpacity="0.45" strokeWidth="5"
+      />
+      <rect
+        x={x - out} y={y - out} width={width + out * 2} height={11 + out * 2} rx="6"
+        fill="none" stroke="var(--bgm-pick, rgba(232,197,120,0.85))" strokeWidth="2.6"
+      />
     </g>
   )
 }
