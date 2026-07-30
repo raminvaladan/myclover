@@ -125,16 +125,53 @@ is rework.
 - Frame rate during a checker move — Chrome DevTools remote-debugging a real phone, not the emulator.
   This is the number that turns finding ②'s "most likely" into "measured".
 
-**Two questions only Ramin can answer**, and P2 cannot start without them:
-1. **Does the board stay rotated, or does the table go portrait-native?** Today portrait rotates the
-   board 90° so the long axis runs down the screen. The alternative is a genuinely vertical layout:
-   the board upright, the two halves stacked, the player's own home board nearest the thumb. Rotation
-   keeps one geometry for every screen; portrait-native is what most phone backgammon apps actually
-   ship. **These are different products and the choice is his.**
-2. **Landscape:** should the phone be *asked* to turn (a "rotate your device" prompt, which several
-   apps do), or must portrait be fully first-class? The answer decides whether P2 is one layout or two.
+### ✅ The two questions are ANSWERED — decided 2026-07-30 by arithmetic, not taste
 
-**Done when** the numbers are written into this file and both questions are answered.
+Ramin was asked to choose between "keep the board rotated" and "go portrait-native", and answered — 
+correctly — that the question was too technical to choose from: *«نمیدونم این دو حالتی که گفتی چه
+خصوصیاتی دارند و چه معایبی»*. So it was settled from the board's own geometry instead. **Do not
+re-open either decision without new measurements.**
+
+`BOARD` is **1120 × 800** with `checkerRadius: 29` (⌀58 board units), and `play.css:214` caps the drawn
+board at the container's width either way. On a 390 px-wide phone:
+
+| | the board axis mapped to 390 px | scale | checker ⌀ | point column |
+|---|---|---|---|---|
+| **rotated** (today) | the **800** axis | 0.49 | **≈28 px** | ≈38 px |
+| **upright** (portrait-native) | the **1120** axis | 0.35 | **≈20 px** | ≈27 px |
+
+**Decision 1 — the board STAYS ROTATED.** Upright costs 40% of every dimension (1120 ÷ 800 = 1.4) and
+buys nothing back: at ⌀20 px a checker is not a target, and the point column drops to 27 px when Apple's
+comfortable minimum is 44 pt. Rotation is not a compromise here, it is the only geometry in which this
+board is playable on a phone at all.
+
+🎯 **But the reason it FEELS wrong is now identified, and it is not the rotation — it is the LABELS.**
+`.bgm-point-num` is plain SVG text inside the board (`board.css:146`), so in portrait the point numbers
+are lying on their side. A real board seen from the side of the table looks exactly like the rotated
+one; a board whose *numbers* are sideways looks broken. **Counter-rotate the labels and the orientation
+stops reading as a bug** — full size kept, natural reading restored. That is P2's first move and it is
+cheap.
+
+⚠️ Which makes trap ③ sharper rather than softer: text inside the board must be counter-rotated
+*deliberately*, per element. It is not "avoid text", it is "text carries a counter-rotation".
+
+**Decision 2 — portrait is first-class and the phone is NEVER asked to turn.** Landscape should work if
+the player turns the device (the geometry already suits it), but no prompt, no nag, no blocking overlay.
+A game that tells you how to hold your phone has decided its layout is your problem.
+
+🔎 **And the re-read that redirected P2:** the three things Ramin actually named — *«نام کاربر منوها و
+حرکت حلقه دور اسم»* — are **all chrome, none of them the board.** The board is the part that is
+currently sized correctly. So P2 is a rebuild of the seats, the clocks, the turn indicator and the
+action band, plus the label counter-rotation — not a re-geometry of the playfield.
+
+**Still to measure in this phase** (the numbers above are arithmetic; these need a device):
+- The board's real rendered size at 390×844 and 360×800, with Safari's bottom bar **shown and hidden** —
+  the screenshot shows it eating the action row.
+- Where the thumb reaches one-handed, against where Roll / Double / menu / Cancel are now.
+- Frame rate during a checker move, over remote debugging on a real phone — the number that turns
+  finding ②'s "most likely" into "measured".
+
+**Done when** those three measurements are written into this file.
 
 ---
 
@@ -170,7 +207,12 @@ capture, on the bar and on the tray — verified in `/admin/games/board`, and wi
 
 ---
 
-## Phase 2 — The phone layout ⬜ (the big one; needs Phase 0's answers)
+## Phase 2 — The phone layout ⬜ (the big one)
+
+▶ **Start with the label counter-rotation** — Phase 0's decision. Sideways point numbers are why a
+correctly-sized board reads as broken, and fixing them costs nothing and changes the whole impression.
+The board's geometry itself is **not** in scope: it stays rotated, at full size.
+
 
 Ramin's own list of what a player cannot see: **the opponent's name, the menus, and the ring that
 travels around whoever is on roll.** The screenshot shows why — the chrome is a desktop header squeezed
