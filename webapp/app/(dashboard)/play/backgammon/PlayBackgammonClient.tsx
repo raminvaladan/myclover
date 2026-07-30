@@ -871,6 +871,16 @@ export default function PlayBackgammonClient() {
     </Link>
   )
 
+  /* The take-back, in two places that never both exist: over the board on a wide screen, in the dock
+     on a phone. One condition and one handler, so the two can never disagree about when it is legal. */
+  const canUndo = myTurn && snapshot.played.length > 0
+  const undo = () => connection.current?.undo()
+  const undoIcon = (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <path d="M4 9h11a5 5 0 010 10h-3M4 9l4-4M4 9l4 4" />
+    </svg>
+  )
+
   const theirTurn = live && snapshot.turn === opponentSide
 
   return (
@@ -1023,11 +1033,19 @@ export default function PlayBackgammonClient() {
             </div>
           )}
 
-          {myTurn && snapshot.played.length > 0 && (
-            <button className="bgx-float bgx-undo" onClick={() => connection.current?.undo()}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <path d="M4 9h11a5 5 0 010 10h-3M4 9l4-4M4 9l4 4" />
-              </svg>
+          {/* 🩸 **On a phone the take-back is NOT here — it is in the dock, and that is the fix for
+              the thing Ramin kept hitting by accident.** Measured on a 390×664 board: this pill is
+              140×48 dead-centre, and dead-centre of a rotated board is the bar. It covered **4 of the
+              30 checkers**, **27% of the tap target of point 6 and 27% of point 19**, and one of the
+              two dice — while appearing *exactly* when the player is mid-turn and tapping. There is
+              nowhere on a phone board to put it instead: the board fills its box (376 of a 378 px
+              container), and the one checker-free strip — the band between the two rows of point
+              tips — is **45 px** wide, which is under a 44 px target once you allow any clearance.
+              So it leaves the board. See `.bgx-undo-dock`. On a wider screen it stays exactly where it
+              was: the board is far bigger, the pointer is a mouse, and nobody has reported it. */}
+          {canUndo && !rotated && (
+            <button className="bgx-float bgx-undo" onClick={undo}>
+              {undoIcon}
               {t('table.undo')}
             </button>
           )}
@@ -1040,7 +1058,18 @@ export default function PlayBackgammonClient() {
       <footer className={`bgx-dock ${rotated && myTurn ? 'seat-live' : ''}`}>
         {rotated && meChip}
 
-        <p className="bgx-hint">{t(hintKeyFor(snapshot, myTurn, picked, canBearOff, viewer))}</p>
+        {/* The hint and the phone take-back share a line, and the line reserves its height whether
+            the button is there or not — a row that grows mid-turn would resize the board under the
+            finger that is playing on it. */}
+        <div className="bgx-hintrow">
+          <p className="bgx-hint">{t(hintKeyFor(snapshot, myTurn, picked, canBearOff, viewer))}</p>
+          {canUndo && rotated && (
+            <button type="button" className="bgx-undo-dock" onClick={undo}>
+              {undoIcon}
+              {t('table.undo')}
+            </button>
+          )}
+        </div>
 
         <div className="bgx-dock-right">
           {/* 🩸 Auto-roll is NOT rendered on a phone, and that is a deletion rather than a hide: the

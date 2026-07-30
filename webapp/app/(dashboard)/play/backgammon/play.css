@@ -774,6 +774,15 @@ body.bgx-playing .db-main {
   background: rgba(6, 17, 13, 0.5);
 }
 
+/* The hint's line. On a wide screen it holds only the hint and behaves exactly as the bare `<p>`
+   did; on a phone it also carries the take-back — see `.bgx-undo-dock`. */
+.bgx-hintrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 .bgx-hint {
   margin: 0;
   min-width: 0;
@@ -1110,8 +1119,36 @@ body.bgx-playing .db-main {
   .bgx-dock > .tc-chip { grid-area: seat; }
   .bgx-dock-right { grid-area: acts; }
 
-  .bgx-hint {
+  /* ── the hint's line, and why the take-back lives on it ────────────────────
+     🩸 The take-back used to float at the CENTRE of the board, and on a phone the centre of a
+     rotated board is the bar. Measured at 390×664: a 140×48 pill covering **4 of 30 checkers**,
+     **27% of point 6's tap target and 27% of point 19's**, and one of the two dice — appearing
+     exactly while the player is mid-turn and tapping. Ramin's report was that his finger kept
+     landing on it.
+
+     There is nowhere on the board to move it to. The board fills its container (376 of 378px), and
+     the only checker-free strip — the band between the two rows of point tips — measures **45px**,
+     which cannot hold a 44px target with any clearance. So it comes off the board and onto the one
+     line in the dock that has width to spare: the hint had all 374px and needed about half.
+
+     🔑 **The row reserves 28px whether the button is there or not.** Growing only when the button
+     appears would resize the board mid-turn — every checker shifting under the finger that is
+     playing on it, which is a worse bug than the one being fixed.
+
+     ⚠️ **It is not free, and the arithmetic that said it was, was wrong.** The board looked
+     width-bound, so 13px of chrome looked like nothing; it is not, because `100cqh` is the stage's
+     CONTENT box and the stage has `clamp(6px, 1.4vh, 16px)` of vertical padding inside it. Measured
+     at 390×664: chrome **126.4 → 139.6 px**, checker ⌀ **26.62 → 25.93** — a real cost of 0.69px,
+     **−2.6%**. Worth it for what it buys, and stated rather than hidden. Phase 2 won +3.2px here;
+     this gives 0.7 of it back to stop the player being punished for aiming at their own checkers. */
+  .bgx-hintrow {
     grid-area: hint;
+    min-height: 28px;
+    justify-content: space-between;
+  }
+
+  .bgx-hint {
+    flex: 1 1 auto;
     font-size: 11px;
     line-height: 1.35;
     /* One line across the whole screen beats two lines in a column: a hint that ellipsises mid-sentence
@@ -1119,6 +1156,42 @@ body.bgx-playing .db-main {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* The take-back itself: a 28px pill so the row stays cheap, with a 44px FINGER.
+     🎯 The touch target is a `::after` rather than padding, because padding would grow the pill's
+     own background and give the dock a lopsided black slab. It reaches down into the dock's bottom
+     padding and the home-indicator inset — the one region of this screen with nothing in it — and
+     only 3px upward, which stays inside the 3px grid gap and so never reaches the Exit button
+     sitting in the row above. */
+  .bgx-undo-dock {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(6, 17, 13, 0.92);
+    box-shadow: inset 0 0 0 1px var(--t-line-2);
+    color: var(--t-ink);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .bgx-undo-dock svg { width: 15px; height: 15px; flex: none; }
+
+  .bgx-undo-dock::after {
+    content: '';
+    position: absolute;
+    left: -8px;
+    right: -8px;
+    top: -3px;
+    bottom: -13px;
   }
 
   /* ── whose turn it is, as a property of WHERE YOU LOOK ─────────────────────

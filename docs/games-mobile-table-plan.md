@@ -1171,6 +1171,63 @@ the live table still uses it), control `Provably fair` 2/2, total files 2888/288
 
 ---
 
+## ➕ After the plan closed — the take-back came off the phone board (2026-07-30)
+
+Ramin: *«دکمه undo مزاحمت ایجاد میکنه و میاد روی مهره ها مخصوصا رو نسخه موبایل و باعث میشه کاربر به
+اشتباه انگشتش روی undo بره مرتب … نمیخوام حذف بشه فقط یه جور باشه که ایجاد مزاحمت نکنه»*.
+
+The take-back floated at `left: 50%; top: 50%` of the board box — and **the centre of a rotated board
+is the bar**. Measured on a faithful 390×664 harness (it reproduces P2's numbers: chrome 126.4,
+checker 27.2, hint 374px):
+
+| the 140×48 pill covered | |
+|---|---|
+| checkers | **4 of 30** |
+| point 6's tap target | **27%** |
+| point 19's tap target | **27%** |
+| dice | **1 of 2** |
+
+…and it appears **exactly when the player is mid-turn and tapping**. That is the whole report.
+
+🔑 **There is nowhere on a phone board to move it to, and that is measured, not assumed.** The board
+fills its container (376 of 378 px — no letterboxing to hide in), and the only checker-free region,
+the band between the two rows of point tips, is **45 px** wide: under a 44 px target once you allow
+any clearance, and narrower still on a 360 px phone. ⇒ **it leaves the board.**
+
+It goes to the one line in the dock with width to spare: the hint had all 374 px and needs about
+half. A 28 px pill, `flex: none`, with a **44 px finger** made by an `::after` rather than padding
+(padding would grow the pill's own background into a lopsided slab). The target reaches **down** into
+the dock's bottom padding and the home-indicator inset — the one region of the screen with nothing in
+it — and only 3 px up, which stays inside the grid gap and never reaches Exit in the row above.
+
+**On a wide screen nothing changed**: the pill stays centred on the board, which is far bigger, driven
+by a mouse, and not what was reported. Verified — at 1280 px the dock is still `space-between`, the
+hint row is content-sized to the left, the buttons are at the right edge, and the float is centred.
+
+### The trade, stated
+
+| | before | after |
+|---|---|---|
+| checkers covered | 4 | **0** |
+| point tap targets blocked | 2 (27% each) | **0** |
+| dice covered | 1 | **0** |
+| finger target | 140×48 (in the wrong place) | 111×44 |
+| chrome | 126.4 px | **139.6 px** |
+| checker ⌀ | 26.62 px | **25.93 px (−2.6%)** |
+
+⚠️ **The row reserves its 28 px whether the button is there or not.** Growing only when the button
+appears would resize the board mid-turn, shifting every checker under the finger that is playing on
+it — a worse bug than the one being fixed.
+
+🩸 **The "this is free" arithmetic was wrong and the measurement caught it.** The board looked
+width-bound at 390×664, so 13 px of chrome looked like nothing. It is not: `100cqh` is the stage's
+**content** box, and the stage carries `clamp(6px, 1.4vh, 16px)` of vertical padding inside it. The
+real cost is 0.69 px of checker. Phase 2 won +3.2 px here; this hands 0.7 back to stop the player
+being punished for aiming at their own checkers. 🎯 **Same lesson as the rotated-rect bug earlier
+today: a layout number you derived is a hypothesis, and the harness is what turns it into a fact.**
+
+---
+
 ## Deliberately not in this plan
 
 - **Drag-and-drop checkers.** Tap-to-select is the current interaction and it is a different design
