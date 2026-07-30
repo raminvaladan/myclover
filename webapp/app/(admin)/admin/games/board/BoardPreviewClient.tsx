@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import BackgammonBoard from '@/components/games/backgammon/BackgammonBoard'
 import { useTableSound } from '@/components/games/backgammon/useTableSound'
 import fixtures from '@/lib/games/backgammon-fixtures.json'
+import { makeFlight, type Flight } from '@/lib/games/backgammon-flight'
 import {
   BAR_POINT,
   POINT_COUNT,
@@ -63,9 +64,11 @@ export default function BoardPreviewClient() {
   // What is in flight is not a separate fact — it is the head of the queue. Deriving it removes a
   // second copy of the same truth (and the effect that used to keep the two in step, which could
   // render one frame with an empty board mid-turn).
-  const animating = useMemo<{ move: CheckerMove; side: Side } | null>(
-    () => (queue.length > 0 && nextPly ? { move: queue[0], side: nextPly.side as Side } : null),
-    [queue, nextPly],
+  const flights = useMemo<Flight[]>(
+    // The seq only has to be unique per launch — within a ply the queue shrinks, and plyIndex moves
+    // between them. A reused key would make the second identical move of a turn never animate.
+    () => (queue.length > 0 && nextPly ? [makeFlight(nextPly.side as Side, queue[0], plyIndex * 8 + queue.length)] : []),
+    [queue, nextPly, plyIndex],
   )
 
   // Likewise: "playing" only means anything while there is something left to play and nothing has
@@ -100,9 +103,9 @@ export default function BoardPreviewClient() {
     setQueue(moves)
   }, [nextPly, queue.length])
 
-  const onAnimationEnd = useCallback(() => {
-    if (!animating || !nextPly) return
-    const moved = applyMove(board, animating.move, nextPly.side as Side)
+  const onFlightEnd = useCallback(() => {
+    if (queue.length === 0 || !nextPly) return
+    const moved = applyMove(board, queue[0], nextPly.side as Side)
     setBoard(moved)
     const rest = queue.slice(1)
     setQueue(rest)
@@ -114,7 +117,7 @@ export default function BoardPreviewClient() {
       setProblem(actual === expected ? validateBoard(moved) : `model drift at ply ${nextPly.ply}: got ${actual}`)
       setPlyIndex((i) => i + 1)
     }
-  }, [animating, nextPly, board, queue])
+  }, [nextPly, board, queue])
 
   // Auto-play walks the whole game. It schedules the next turn only while there IS one and nothing
   // has disagreed; at the end or on a mismatch `isPlaying` is simply false and nothing is scheduled.
@@ -197,14 +200,14 @@ export default function BoardPreviewClient() {
               viewer={viewer}
               turn={shownTurn}
               dice={shownDice}
-              animating={animating}
+              flights={flights}
               legalTargets={previewTargets}
               selectedPoint={pick}
               bearOffTarget={previewBearOff}
               onPointClick={onPreviewPointClick}
               onBarClick={onPreviewBarClick}
               onTrayClick={onPreviewTrayClick}
-              onAnimationEnd={onAnimationEnd}
+              onFlightEnd={onFlightEnd}
               onCue={(cue) => sound.play(cue)}
               rotated={viewport === 'phone'}
             />

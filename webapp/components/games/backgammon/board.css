@@ -206,6 +206,23 @@
   transform: scale(1.1) translateY(-2px);
 }
 
+/* ── checkers in flight (mobile-table Phase 3) ──────────────────────────────────
+   The travel is a CSS transition written by the component; all this does is declare the intent to the
+   compositor and keep the layer out of the way of a tap. Nothing here is load-bearing — the transition,
+   its duration and its curve are all set imperatively, because they depend on which move it is.
+
+   ⚠️ `will-change` is a hint and not a guarantee: WebKit does not reliably give an SVG sub-element its
+   own compositing layer, so this may still repaint on the main thread. What it can no longer do is
+   re-render React, which is the part that was certain. */
+.bgm-flights,
+.bgm-flight {
+  pointer-events: none;
+}
+
+.bgm-flight {
+  will-change: transform;
+}
+
 .bgm-checker-moving {
   pointer-events: none;
 }

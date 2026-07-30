@@ -15,14 +15,16 @@ himself and only once DEPLOYED; never end a phase asking him to test.
 
 ## ▶ START HERE
 
-**Phases 0, 1 and 2 are DONE** (2026-07-30). **▶ START AT PHASE 3** — movement, and the riskiest thing
-in this plan.
+**Phases 0–3 are DONE** (2026-07-30). **▶ START AT PHASE 4** — sound, and the only one left.
 
-🎯 **What the first three phases changed, in numbers:** the checker went **23.8 → 27.0 px** on an
-iPhone 14 in Safari, the chrome around it **181 → 125 px**, the point numbers from **7 px sideways to
-8.8 px upright**, and the landing hint from invisible-on-any-occupied-point to a ghost checker in the
-exact arrival slot. The three faults Ramin named — the name, the menus, the turn ring — are all fixed at
-their measured causes.
+🎯 **What the four phases changed, in numbers:** the checker went **23.8 → 27.0 px** on an iPhone 14 in
+Safari, the chrome around it **181 → 125 px**, the point numbers from **7 px sideways to 8.8 px
+upright**, the landing hint from invisible-on-any-occupied-point to a ghost checker in the exact arrival
+slot, and the checker itself from **teleporting** to travelling — starting on the tap rather than after a
+round trip to France. All four things Ramin named are fixed at their measured causes.
+
+🚨 **Phase 3 found that the plan's finding ② was wrong about the live table** — there was no animation at
+all to optimise. If you are reading this plan for its diagnosis, read Phase 3 first.
 
 🔬 **Read Phase 1's and Phase 2's verification sections before you try to see anything on screen.** Three
 instruments exist now and P3 needs all of them: `/admin/games/board` can put a target on a board, the
@@ -61,7 +63,11 @@ two that answer Ramin's own words most directly.
    computes the right *place* for it (`landing`, line 267, which correctly sits at the bottom of the
    stack when the arrival would hit a blot); it is simply covered. **The fix is a z-order and a design
    decision, not a tint.**
-2. 🩸 **Every animation frame is a React state update.** `AnimatedChecker` (`BackgammonBoard.tsx:568`)
+2. 🚨 **WRONG ABOUT THE LIVE TABLE — corrected in Phase 3.** The page never passed `animating`, so none
+   of the loop below ever ran where a player could see it: a checker on a real match **teleported**. Read
+   Phase 3 before using this finding for anything. The text is kept because it is accurate about the
+   admin preview, which was the only caller.
+   🩸 **Every animation frame is a React state update.** `AnimatedChecker` (`BackgammonBoard.tsx:568`)
    runs a `requestAnimationFrame` loop whose body calls `setPos` — plus `setScale`, `setOpacity` and
    `setBlot` on the moves that need them. That is a render per frame, on the main thread, inside the
    table's tree. On a phone that is the most likely source of "پرشی" (hoppy). The motion module's own
@@ -659,7 +665,118 @@ states, no scrolling, every control ≥44pt, and the opponent's name and clock r
 
 ---
 
-## Phase 3 — Movement that reads as movement ⬜
+## Phase 3 — Movement that reads as movement ✅ DONE 2026-07-30
+
+### 🚨 The brief below was wrong about the live table, and that changed the whole phase
+
+**There was no animation.** `BackgammonBoard` has taken an `animating` prop since Games Phase 2 and
+**the live table never passed it** — a grep over every `.tsx` finds exactly one caller, the admin
+preview. So on a real match every checker *teleported*, and `AnimatedChecker`, `springTo`,
+`hitArcPoint`, `DURATION.checkerTravel` and `EASE.travel` all existed and ran nowhere a player could
+see. `.bgm-checker`'s `transition: transform` could not have covered it either: a checker's position is
+the `cx`/`cy` **attributes**, which a transform transition cannot touch.
+
+⇒ **Finding ② is therefore wrong about the live table.** "Every animation frame is a React state
+update… the most likely source of «پرشی»" describes code that only the admin preview ever executed. The
+jump was not a bad animation; it was **no animation**. And 3a's "get it off the main thread" was an
+optimisation of something that did not exist.
+
+The delay, finding ③, was exactly right.
+
+### ✅ What was built
+
+| | |
+|---|---|
+| **the travel** | A **CSS transition** on a `<g>`'s transform — two style writes, the browser owns every frame in between. A transform on an SVG element is in user units, so the board's own coordinates go in directly. |
+| **the hit arc** | The one motion no transition can express, so it keeps a rAF loop — but it writes `element.style.transform` and **never touches React state**. |
+| **the delay** | Gone: the travel starts **on the tap**. `hit` still comes from the server's legal list, never from the browser. |
+| **the filter** | **Removed from the flight.** It was an `feDropShadow` over 190% of the group's bbox re-rasterised every frame — on a hit, ~600 000 device pixels of blur per frame at DPR 3. A checker in the air casts no contact shadow anyway. |
+| **the stagger** | Kept, and now produced by the network rather than a timer — see the fast-play rule below. |
+
+### 🔑 The design, and the one decision everything else follows from
+
+`lib/games/backgammon-flight.ts` is a new pure module holding a `Stage` — `{ target, drawn, flights,
+landed, seq }` — and one transition, `advance`. The whole rule is: **if the gap between what is drawn
+and what the server says is exactly one move, fly it; otherwise show the truth.**
+
+🩸 **The moves are derived from the two POSITIONS, never from `snapshot.played`.** `played` looks like
+the answer and is a trap: it is the *uncommitted* part of a turn, and `GameMatchService.MoveAsync`
+commits in the same operation as a turn's last move — so the snapshot carrying **the final move of
+every turn** arrives with `played` already `[]`. A diff on `played` animates the first move of a
+two-move turn and teleports the second, which is half the moves in a game. `singleMoveBetween` reads
+before-and-after instead and returns **null** the moment it is not exactly one checker, which is what
+makes it safe: a reconnect, a new game, a batched turn and a bare roll are all null, and null means
+show the position now.
+
+🚨 **The rollback path the plan called "the whole risk" turned out not to exist.** An optimistic flight
+is drawn **over a board that has not moved**, so a refused move never made the board disagree with the
+server for a single frame. There is nothing to undo — only something to stop drawing. `act()` reports a
+refusal through `onError` and sends no snapshot, so the signal is explicit rather than a timeout, and
+the checker is already where it always was.
+
+### 🎯 Three things only testing found
+
+1. 🩸 **A React key built from the move deadlocks the board forever.** The first version made the
+   flight's id out of `side:from>to`, so an optimistic flight and its confirming snapshot would be
+   recognised as one. But a turn can play the same move twice — `3/off 3/off` on a double — and then
+   flight two carries flight one's key. React reuses the component, the effect does not re-run because
+   the id did not change, and **nothing ever fires `transitionend` or the backstop timer**: the board
+   sits one move behind the server permanently. **Four plies of the fixture game hit it.** Ids are now
+   unique per launch (`#seq`) and moves are matched with `sameMove`.
+2. 🩸 **Snapping when the gap grows to two moves would mean the faster the game, the less you see.** A
+   second move usually arrives while the first is still travelling — a round trip is ~200ms, a travel
+   260ms. The fix is that a flight in the air **blocks everything**: the second move waits, then
+   launches when the first retires. That is the plan's `moveStagger`, produced by the network.
+3. 🩸 **ESLint refused the first implementation, and it was right.** Advancing the drawn position from
+   inside a `useEffect` is a cascading render by construction (`react-hooks/set-state-in-effect`).
+   Rewriting it as one state and a pure transition called from the four *events* that can change it — a
+   snapshot, a landing, a tap, a refusal — removed the rule along with the effect, and made the whole
+   thing testable. This repo has already paid once for trusting `next build`, which does not lint.
+
+### Also in scope, and what happened to it
+
+- **The overshoot** (`EASE.travel` over 260ms) is unchanged. It was never seen on the live table before
+  today, so tuning it against argument rather than a device would be inventing a problem — it is now
+  visible, and it is Ramin's to judge.
+- **`springTo` still has no caller, and that is now a decision** rather than an oversight: a spring
+  earns its keep when a target can change mid-flight, which needs a finger dragging a checker, and
+  drag-and-drop is deliberately out of this plan. Noted in the motion module so the next reader does not
+  wonder. `hitArcPoint` *is* called — from the one loop that survived.
+- **The double blot is fixed as a side effect.** The old flight drew an arcing copy of the blot while
+  the resting stacks still drew the original, so the admin preview showed **two** on every hit. Skipping
+  is now a per-point tally rather than a boolean, which also handles two flights landing on one point.
+
+### 🔬 How it was verified
+
+The riskiest logic is pure, so it is tested — with the engine's own recorded 70-ply game as the fixture:
+
+- **140 single moves derived and matched** (11 hits, 21 bear-offs, 11 bar entries), plus the null cases:
+  identical positions, two and three moves at once, a fresh deal, an empty board. An **undo** correctly
+  reads as a single move backwards.
+- **The state machine simulated in every ordering a socket can produce**: a snapshot per move (140
+  animated, 0 snapped); a whole turn in one snapshot (snaps, stays in sync); **fast play** with move 2
+  arriving mid-flight (70 pairs, 140 animated sequentially, none snapped); three moves in flight
+  (bounded — finishes the first, then snaps); the optimistic tap **in both orders** (land-then-confirm
+  and confirm-then-land) plus never-flown-twice; **refusal** before and after landing, with the
+  assertion that the drawn position is byte-identical to where it started; and that an unrelated error
+  does not erase a real move.
+- **The markup rendered and asserted** (jiti + `react-dom/server`, the Phase 1 instrument): the layer
+  exists only with flights, carries `pointer-events="none"`, has a committed starting transform, is
+  painted **after** the resting stacks and **outside** the shared filter group — and the circle count is
+  identical with and without flights in five configurations, which is what proves nothing is drawn twice
+  or lost.
+
+⚠️ **What testing cannot cover, and it is the Done-when's first clause:** "a steady frame rate on a real
+phone". No device here, and the pane cannot open this page. The compositor hand-off is also a hope
+rather than a promise — WebKit does not reliably give an SVG sub-element its own layer, so the travel
+may still repaint on the main thread. What is certain is that React no longer renders per frame and the
+per-frame filter is gone. **The frame rate is Ramin's to see.**
+
+`npx eslint` clean, `tsc --noEmit` clean, `next build` clean.
+
+---
+
+## Phase 3 — the brief this phase was built from ⬜
 
 Two separate problems that Ramin correctly heard as one:
 

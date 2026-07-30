@@ -60,6 +60,14 @@ import {
   type Side,
 } from '@/lib/games/backgammon-board'
 import {
+  newStage,
+  withLanded,
+  withOptimistic,
+  withRefusal,
+  withTarget,
+  type Stage,
+} from '@/lib/games/backgammon-flight'
+import {
   GameConnection,
   matchApi,
   type ConnectionPhase,
@@ -160,6 +168,14 @@ export default function PlayBackgammonClient() {
   const receivedAt = useRef(0)
   const [elapsed, setElapsed] = useState(0)
 
+  /**
+   * What the board is SHOWING — see the flight machinery further down for the whole argument.
+   *
+   * Declared up here because the socket handler feeds it: a new position from the server is one of the
+   * four events that can change what is on screen, and all four are event handlers rather than effects.
+   */
+  const [stage, setStage] = useState<Stage>(() => newStage(parseBoardOr(undefined)))
+
   /* ── the socket ───────────────────────────────────────────────────────────── */
 
   const attach = useCallback((matchId: string) => {
@@ -177,6 +193,9 @@ export default function PlayBackgammonClient() {
         if (next.lastGame && !next.matchOver) setGameEnded(next.lastGame)
 
         setSnapshot(next)
+        // The position on screen walks toward this one, animating a single-move gap and jumping any
+        // other. `withTarget` is pure and does the whole decision — see the flight section below.
+        setStage((cur) => withTarget(cur, parseBoardOr(next.board)))
         // Anything the server just decided invalidates what was picked up: the turn may have passed,
         // the dice may have been spent, the move may have been refused. Clearing it here means there is
         // exactly one place a stale selection can survive, and it does not.
@@ -186,7 +205,20 @@ export default function PlayBackgammonClient() {
         setError(next.problem ?? '')
       },
       onPhase: setPhase,
-      onError: setError,
+      onError: (message) => {
+        setError(message)
+        /**
+         * 🚨 **The refusal path, and it is the whole of it.** `act()` reports a rejected move here and
+         * sends no snapshot, so this is the explicit signal that an optimistic flight lost its bet.
+         * Dropping it puts the checker back where it started — which it never actually left, because
+         * the flight was drawn over a board the server had not moved. There is no position to roll
+         * back, and so no frame in which the board disagreed with the transcript.
+         *
+         * Only optimistic flights: one derived from a snapshot describes a move that has already
+         * happened, and an unrelated error must not erase it.
+         */
+        setStage(withRefusal)
+      },
     })
     connection.current = conn
     void conn.start()
@@ -403,6 +435,39 @@ export default function PlayBackgammonClient() {
   const myTurn = !!snapshot && snapshot.turn === viewer && snapshot.status === 'in_progress' && !snapshot.over
   const legal: MatchMove[] = myTurn && snapshot ? snapshot.legalMoves : NO_MOVES
 
+  /* ══════════════════════════════════════════════════════════════════════════════
+     CHECKERS THAT TRAVEL — mobile-table Phase 3
+
+     🩸 **Before this, nothing on the live table ever animated.** The board has taken an `animating`
+     prop since Games Phase 2 and this page never passed it — only the admin preview did — so every
+     checker on a real match *teleported*, which is what «پرشی» was describing. The plan's Phase 3 was
+     written to move an existing animation off the main thread; there was no animation to move.
+
+     ── The shape, and why it is this shape ──────────────────────────────────────────────────────────
+     `drawn` is the position on screen. It lags `board` — the server's authority — by **at most one
+     move, for at most one flight**, and it catches up by animating that move. Everything else on the
+     page (the clock, the dice, the score, what is legal) reads `snapshot` directly, so the lag is
+     confined to where the checkers are drawn, which is the only place an animation can live.
+
+     🔑 **The move is derived from the two POSITIONS, never from `snapshot.played`.** `played` is the
+     uncommitted part of a turn and `MoveAsync` commits in the same operation as a turn's last move, so
+     the snapshot carrying the final move of every turn arrives with `played` already `[]` — half the
+     moves in a game. `singleMoveBetween` reads before-and-after instead, and answers **null** the
+     moment it is not exactly one checker: a reconnect, a new game, a two-move batch, a bare roll. Null
+     means show the new position at once, which is why the lag can never accumulate and never stalls.
+
+     🚨 **The rollback path, which the plan called the whole risk — and it turned out there is none.**
+     The optimistic flight is drawn OVER a board that has not moved, so a refused move never made the
+     board disagree with the server for a single frame. There is nothing to roll back: the flight is
+     dropped, the checker is where it always was, and the error banner says why. `act()` reports a
+     refusal through `onError` and sends no snapshot, so the signal is explicit rather than a timeout.
+     ══════════════════════════════════════════════════════════════════════════════ */
+
+  const onFlightEnd = useCallback((id: string) => setStage((s) => withLanded(s, id)), [])
+
+  const shown = stage.drawn
+  const flights = stage.flights
+
   /**
    * The double affordance: whether this seat may turn the cube, and — when not — the reason to SAY.
    *
@@ -476,9 +541,20 @@ export default function PlayBackgammonClient() {
     const move = moves.find((m) => m.from === from && m.to === to)
     if (!move) return
     setError('')
+    /**
+     * 🎯 **The travel starts HERE, on the tap — not on the reply.** This is the delay Ramin reported:
+     * the checker used to wait for a round trip to France before it moved at all. The server still
+     * decides; this is a bet, drawn over a board that has not moved, that it will say yes.
+     *
+     * `hit` is taken from the server's own legal list rather than worked out here. It is the one flag a
+     * browser must never decide for itself — a client that could assert "this was not a hit" could
+     * quietly un-hit its opponent — and the list already carries it.
+     */
+    setStage((cur) => withOptimistic(cur, viewer, { from: move.from, to: move.to, hit: move.hit, die: move.die }))
+    // The sound is the FLIGHT's now, fired when the checker lands, for both seats and by one code path.
+    // A move the server refuses therefore makes no sound, which is the honest outcome.
     await connection.current?.move(from, to, move.die)
-    sound.play(move.hit ? 'hit' : to === OFF_POINT ? 'bearOff' : 'checker')
-  }, [sound])
+  }, [viewer])
 
   // The three handlers the board holds. `useCallback` here is not ceremony: these ARE the board's
   // props, and a fresh function on each render is what would switch its memo off.
@@ -858,7 +934,10 @@ export default function PlayBackgammonClient() {
           <Banner phase={phase} snapshot={snapshot} viewer={viewer} error={error} />
 
           <BackgammonBoard
-            board={board}
+            // `shown`, not `board`: the position on screen lags the server's by at most one move, for
+            // the length of one flight, which IS the animation. Everything else on this page reads the
+            // snapshot directly — see the flight machinery above.
+            board={shown}
             viewer={viewer}
             turn={snapshot.turn}
             dice={diceView}
@@ -869,6 +948,8 @@ export default function PlayBackgammonClient() {
             // legal. Gated HERE and not in `canBearOff`, because that one also guards the tray CLICK
             // and the hint line — a preference about highlights must not decide what a tap does.
             bearOffTarget={canBearOff && prefs.showMoves}
+            flights={flights}
+            onFlightEnd={onFlightEnd}
             onPointClick={onPointClick}
             onBarClick={onBarClick}
             onTrayClick={onTrayClick}

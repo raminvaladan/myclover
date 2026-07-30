@@ -897,9 +897,14 @@ to zero width, and the opponent's name was painted on top of a button because a 
 stopped its ellipsis from ever firing. The header is now one seat — the opponent's, with the whole width
 to say a name and a clock in — and the bottom band is your seat plus every control, moved down out of
 the top corner that a one‑handed thumb cannot reach. Point numbers no longer lie on their side.
-**What is still to come is the movement and the sound**; the checker travel is driven by a React state
-update per frame and does not begin until the server's reply arrives, both of which are measured and
-neither of which is fixed yet. Plan, measurements and the honest limits:
+**And the checkers move now, which they did not.** The board had taken the prop for it since the section
+was built and the table never passed it, so every checker on a real match teleported: it is a CSS
+transition on the board's own coordinates, it **starts on the tap** rather than after a round trip to
+France, and the drop‑shadow filter that was being re‑rasterised on every frame of a capture is gone. The
+logic that decides which checker moved is derived from two positions rather than from the server's
+half‑finished turn — which matters, because the snapshot carrying the last move of every turn has already
+forgotten it — and it is tested against the engine's own recorded 70‑ply game, 140 moves of it. What
+remains is the sound. Plan, measurements and the honest limits:
 [`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md).
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and

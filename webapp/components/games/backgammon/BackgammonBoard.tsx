@@ -29,6 +29,7 @@ import {
   BAR_POINT,
   BAR_STACK_VISIBLE,
   BOARD,
+  OFF_POINT,
   PLAYFIELD,
   POINT_COUNT,
   barCheckerCentre,
@@ -45,8 +46,19 @@ import {
   type PointGeometry,
   type Side,
 } from '@/lib/games/backgammon-board'
-import { DURATION, hitArcPoint, motionDuration, prefersReducedMotion } from '@/lib/games/backgammon-motion'
+import type { Flight } from '@/lib/games/backgammon-flight'
+import { DURATION, EASE, hitArcPoint, motionDuration, prefersReducedMotion } from '@/lib/games/backgammon-motion'
 import './board.css'
+
+/**
+ * The default for `flights`, hoisted to module scope.
+ *
+ * ⚠️ Not a cosmetic detail: `flights = []` in the parameter list would build a fresh array on every
+ * render, and `Checkers` takes it as a prop. The memo on this component is load-bearing — the page
+ * repaints five times a second for its clock — and a new array each time is exactly the kind of change
+ * that switches it off with nothing in the diff that looks like a performance change.
+ */
+const NO_FLIGHTS: readonly Flight[] = []
 
 export interface BackgammonBoardProps {
   board: Board
@@ -69,15 +81,24 @@ export interface BackgammonBoardProps {
    */
   onBarClick?: () => void
   onTrayClick?: () => void
-  /** A move being played out, so the board can animate it. Set to null when the animation is done. */
-  animating?: { move: CheckerMove; side: Side } | null
+  /**
+   * Checkers crossing the board right now. Presentation only — the board is handed the flights, it never
+   * works out what moved.
+   *
+   * ⚠️ **`board` must be the position BEFORE these moves.** The flights are what carry it to the next
+   * one: the checker that left is still on its origin and, on a hit, the blot is still on the square
+   * about to be taken, and the flight layer draws both while the resting stacks skip them. A caller that
+   * passes the post-move board with a flight will draw one checker twice.
+   */
+  flights?: readonly Flight[]
   /**
    * Moves to draw as arrows over the board — what a review screen needs and a live table never does.
    * In the MOVER's own numbering, with their side, exactly as the transcript records them.
    */
   arrows?: { moves: CheckerMove[]; side: Side } | null
   onPointClick?: (relativePoint: number) => void
-  onAnimationEnd?: () => void
+  /** One flight has landed, by its id. The caller advances its own position when it hears this. */
+  onFlightEnd?: (id: string) => void
   /** Fires when a checker lands, is hit, bears off, or the dice are thrown — the sound layer's hook. */
   onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
   /**
@@ -111,12 +132,12 @@ function BackgammonBoardInner({
   legalTargets = [],
   selectedPoint = null,
   bearOffTarget = false,
-  animating = null,
+  flights = NO_FLIGHTS,
   arrows = null,
   onPointClick,
   onBarClick,
   onTrayClick,
-  onAnimationEnd,
+  onFlightEnd,
   onCue,
   rotated = false,
   className = '',
@@ -148,25 +169,21 @@ function BackgammonBoardInner({
             board={board}
             viewer={viewer}
             selectedPoint={selectedPoint}
-            animating={animating}
+            flights={flights}
             rotated={rotated}
           />
         </g>
-        {/* After the stacks and before the checker in flight: the ghost previews an arrival, so a
+        {/* After the stacks and before the checkers in flight: the ghost previews an arrival, so a
             checker actually arriving belongs on top of it. This is the whole fix for a hint that was
             being painted underneath the position it described. */}
         <Landing board={board} viewer={viewer} targets={targets} bearOff={bearOffTarget} />
-        {animating && (
-          <AnimatedChecker
-            key={`${animating.side}-${animating.move.from}-${animating.move.to}`}
-            move={animating.move}
-            side={animating.side}
-            viewer={viewer}
-            board={board}
-            onDone={onAnimationEnd}
-            onCue={onCue}
-          />
-        )}
+        <Flights
+          flights={flights}
+          viewer={viewer}
+          board={board}
+          onFlightEnd={onFlightEnd}
+          onCue={onCue}
+        />
         {arrows && <Arrows moves={arrows.moves} side={arrows.side} viewer={viewer} />}
         <Dice dice={dice} roller={turn ?? viewer} viewer={viewer} onCue={onCue} />
         <Pips board={board} viewer={viewer} opponent={opponent} rotated={rotated} />
@@ -503,16 +520,18 @@ function Trays({
 /* ═══════════════════════ checkers ═══════════════════════ */
 
 function Checkers({
-  board, viewer, selectedPoint, animating, rotated,
+  board, viewer, selectedPoint, flights, rotated,
 }: {
   board: Board
   viewer: Side
   selectedPoint: number | null
-  animating: { move: CheckerMove; side: Side } | null
+  flights: readonly Flight[]
   rotated: boolean
 }) {
   const opponent: Side = viewer === 'a' ? 'b' : 'a'
   const nodes: React.ReactNode[] = []
+  // Whatever the flight layer is drawing, the resting stacks skip — see `skippedByFlights`.
+  const skip = skippedByFlights(flights, viewer)
 
   for (let p = 1; p <= POINT_COUNT; p++) {
     const abs = toAbsolute(p, viewer)
@@ -520,10 +539,8 @@ function Checkers({
     if (!occ.side || occ.count === 0) continue
 
     const g = pointGeometry(p)
-    // The checker that is mid-flight is drawn by AnimatedChecker instead, so it is not drawn twice.
-    const flying = animating && animating.move.from !== BAR_POINT
-      && relativeForViewer(animating.move.from, animating.side, viewer) === p
-    const remaining = flying ? occ.count - 1 : occ.count
+    const remaining = Math.max(0, occ.count - (skip.get(p) ?? 0))
+    if (remaining === 0) continue
     const drawn = visibleInStack(remaining)
 
     for (let i = 0; i < drawn; i++) {
@@ -543,9 +560,9 @@ function Checkers({
     }
   }
 
-  // bar
+  // bar — a checker entering from it is in the air, so the channel is one shorter while it flies
   for (const side of [viewer, opponent]) {
-    const count = board.bar[side]
+    const count = Math.max(0, board.bar[side] - (skip.get(-barKey(side)) ?? 0))
     const drawn = Math.min(count, BAR_STACK_VISIBLE)
     for (let i = 0; i < drawn; i++) {
       const { cx, cy } = barCheckerCentre(i, count, side === viewer)
@@ -814,100 +831,208 @@ function GhostSlab({ board, viewer }: { board: Board; viewer: Side }) {
   )
 }
 
-/* ═══════════════════════ the moving checker ═══════════════════════ */
+/* ═══════════════════════ checkers in flight ═══════════════════════ */
 
 /**
- * The one checker in flight. Three motions, chosen by what the move actually is: a hit arcs over the
- * board to the bar, a bear-off shrinks into the tray, and everything else travels with a slight
- * overshoot so it lands rather than stops.
+ * The checkers crossing the board, drawn over the resting stacks.
  *
- * Driven by requestAnimationFrame rather than CSS because the arc is a Bézier in two axes and a
- * transition cannot express it — and because the cue callbacks have to fire at the exact frame the
- * checker touches down, not on a timer that has drifted.
+ * 🩸 **This layer replaced a `requestAnimationFrame` loop that called `setState` four times a frame —
+ * and the loop was never running on the live table anyway.** The page never passed `animating`, so a
+ * real match teleported every checker; only the admin preview ever animated one. So the per-frame React
+ * render was not the cause of anything a player saw, and the fix here is not an optimisation, it is the
+ * animation the table never had.
+ *
+ * ── What drives it ───────────────────────────────────────────────────────────────────────────────
+ * A straight travel is a transform between two known points, so it is **a CSS transition**: two style
+ * writes total, and the browser owns every frame in between. The motion module's own header asked for
+ * exactly this — *"Everything else is CSS, where the compositor can run it off the main thread for
+ * free"* — and a `transform` on an SVG element is in USER UNITS, which is what makes the board's own
+ * coordinates usable directly.
+ *
+ * ⚠️ The compositor is a hope, not a promise: WebKit does not reliably give an SVG sub-element its own
+ * layer, so this may still repaint on the main thread. What it can no longer do is re-render React, and
+ * that is the part that was certain.
+ *
+ * The **arc** a hit checker takes to the bar is a Bézier in two axes and no transition can express it,
+ * so that one keeps a `requestAnimationFrame` loop — but it writes `element.style.transform` directly
+ * and **never touches React state**, which is the whole difference.
+ *
+ * 🩸 **No filter on this layer, deliberately.** The old flight rendered inside
+ * `<g filter="url(#bgm-checker-shadow)">`, so every frame re-ran an `feDropShadow` over 190% of the
+ * group's bounding box — and on a hit that box spans the entire arc, which measured out at roughly
+ * 600 000 device pixels of Gaussian blur per frame at DPR 3. The file's own argument for why thirty
+ * resting checkers share ONE filter applies with far more force to the one element that moves. A
+ * checker in the air has no contact shadow to cast anyway.
  */
-function AnimatedChecker({
-  move, side, viewer, board, onDone, onCue,
+function Flights({
+  flights, viewer, board, onFlightEnd, onCue,
 }: {
-  move: CheckerMove
-  side: Side
+  flights: readonly Flight[]
   viewer: Side
+  /** The position BEFORE these moves — the flights are what carries the board to the next one. */
   board: Board
-  onDone?: () => void
-  onCue?: (cue: 'checker' | 'hit' | 'bearOff') => void
+  onFlightEnd?: (id: string) => void
+  onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
 }) {
-  const [pos, setPos] = useState(() => startPoint(move, side, viewer, board))
-  const [scale, setScale] = useState(1)
-  const [opacity, setOpacity] = useState(1)
-  /** The blot being sent to the bar, mid-arc. Null unless this move is a hit. */
-  const [blot, setBlot] = useState<{ x: number; y: number } | null>(null)
-  const doneRef = useRef(false)
-
-  useEffect(() => {
-    doneRef.current = false
-    const reduced = prefersReducedMotion()
-    const from = startPoint(move, side, viewer, board)
-    const to = endPoint(move, side, viewer, board)
-    const bearingOff = move.to === 0
-    // A hit is the one move that is not a slide: the blot is knocked off the board, so it rises over
-    // the surface and drops onto the bar. Straight-lining it reads as a teleport and loses the only
-    // moment in backgammon with any violence in it.
-    const arcing = move.hit
-    const other = opponentOfSide(side)
-    const barTarget = arcing
-      ? xy(barCheckerCentre(board.bar[other], board.bar[other] + 1, other === viewer))
-      : null
-    const duration = motionDuration(
-      bearingOff ? DURATION.bearOff : arcing ? DURATION.hitToBar : DURATION.checkerTravel,
-      reduced,
-    )
-    const started = performance.now()
-
-    let raf = 0
-    const step = (now: number) => {
-      const t = Math.min(1, (now - started) / duration)
-      const eased = easeTravel(t)
-
-      setPos({ x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased })
-      if (bearingOff) {
-        setScale(1 - 0.28 * eased)
-        setOpacity(1 - 0.35 * eased)
-      } else if (arcing && barTarget) {
-        // The moving checker takes the straight line to the point it is capturing; the arc belongs to
-        // the checker being sent off, which is drawn below.
-        setBlot(hitArcPoint({ x: to.x, y: to.y }, barTarget, eased))
-      }
-
-      if (t < 1) {
-        raf = requestAnimationFrame(step)
-        return
-      }
-      if (!doneRef.current) {
-        doneRef.current = true
-        onCue?.(bearingOff ? 'bearOff' : move.hit ? 'hit' : 'checker')
-        onDone?.()
-      }
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-    // The move identity is the whole input; re-running on a board reference change would restart it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [move.from, move.to, move.hit, side, viewer])
-
+  if (flights.length === 0) return null
   return (
-    // Its own shadow, because it is drawn outside the group that carries everyone else's.
-    <g className="bgm-checker-moving" filter="url(#bgm-checker-shadow)">
-      {blot && <Checker cx={blot.x} cy={blot.y} side={opponentOfSide(side)} static />}
-      <Checker cx={pos.x} cy={pos.y} side={side} static opacity={opacity} scale={scale} />
+    <g className="bgm-flights" pointerEvents="none" aria-hidden="true">
+      {flights.map((f) => (
+        <FlyingChecker
+          key={f.id}
+          flight={f}
+          viewer={viewer}
+          board={board}
+          onFlightEnd={onFlightEnd}
+          onCue={onCue}
+        />
+      ))}
     </g>
   )
 }
 
-const opponentOfSide = (s: Side): Side => (s === 'a' ? 'b' : 'a')
+function FlyingChecker({
+  flight, viewer, board, onFlightEnd, onCue,
+}: {
+  flight: Flight
+  viewer: Side
+  board: Board
+  onFlightEnd?: (id: string) => void
+  onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
+}) {
+  const { id, move, side } = flight
+  const travel = useRef<SVGGElement>(null)
+  const arc = useRef<SVGGElement>(null)
+  /** Held in refs so a re-render of the page — the clock ticks five times a second — cannot restart a
+   *  transition that is already in the air. */
+  const done = useRef(false)
+  const cue = useRef(onCue)
+  const end = useRef(onFlightEnd)
+  useEffect(() => { cue.current = onCue; end.current = onFlightEnd })
 
-function easeTravel(t: number): number {
-  // cubic-bezier(.34, 1.12, .64, 1) approximated — a small overshoot then settle.
-  return t < 1 ? 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI) * 0.04 : 1
+  const from = startPoint(move, side, viewer, board)
+  const to = endPoint(move, side, viewer, board)
+  const bearingOff = move.to === OFF_POINT
+  const other = opponentOfSide(side)
+  // Where the blot it knocks off is going. Read from the PRE-move bar count, so it lands in the slot it
+  // will actually occupy rather than on top of one already there.
+  const barTarget = move.hit
+    ? xy(barCheckerCentre(board.bar[other], board.bar[other] + 1, other === viewer))
+    : null
+
+  useEffect(() => {
+    const el = travel.current
+    if (!el) return
+    const reduced = prefersReducedMotion()
+    const duration = motionDuration(
+      bearingOff ? DURATION.bearOff : move.hit ? DURATION.hitToBar : DURATION.checkerTravel,
+      reduced,
+    )
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    const ease = bearingOff ? EASE.bearOff : EASE.travel
+
+    let raf = 0
+    let timer = 0
+    const finish = () => {
+      if (done.current) return
+      done.current = true
+      cancelAnimationFrame(raf)
+      window.clearTimeout(timer)
+      cue.current?.(bearingOff ? 'bearOff' : move.hit ? 'hit' : 'checker')
+      end.current?.(id)
+    }
+
+    // Two writes and the browser owns the rest. The second is deferred a frame because a transition
+    // only runs when the property changes AFTER the starting value has been committed to style.
+    el.style.transition = `transform ${duration}ms ${ease}, opacity ${duration}ms linear`
+    raf = requestAnimationFrame(() => {
+      el.style.transform = bearingOff
+        ? `translate(${dx}px, ${dy}px) scale(0.72)`
+        : `translate(${dx}px, ${dy}px)`
+      if (bearingOff) el.style.opacity = '0.65'
+
+      // The blot's arc: per-frame, because a Bézier is not a transition — but written straight to
+      // `style`, so React never renders during it.
+      const blot = arc.current
+      if (blot && barTarget) {
+        const started = performance.now()
+        const step = (now: number) => {
+          const t = Math.min(1, (now - started) / duration)
+          const p = hitArcPoint({ x: to.x, y: to.y }, barTarget, t)
+          blot.style.transform = `translate(${p.x - to.x}px, ${p.y - to.y}px)`
+          if (t < 1 && !done.current) raf = requestAnimationFrame(step)
+        }
+        raf = requestAnimationFrame(step)
+      }
+    })
+
+    el.addEventListener('transitionend', finish)
+    // 🩸 A backstop, and it is not belt-and-braces. `motionDuration` returns **1ms** under reduced
+    // motion precisely because a zero-length transition fires no `transitionend` in some browsers — and
+    // a 1ms one is not much safer. An interrupted transition fires nothing either. Without this the
+    // board would sit one move behind the server forever, which is the worst failure this phase has.
+    timer = window.setTimeout(finish, duration + 140)
+
+    return () => {
+      el.removeEventListener('transitionend', finish)
+      cancelAnimationFrame(raf)
+      window.clearTimeout(timer)
+    }
+    // The flight's identity is the whole input. Re-running on a board reference change would restart a
+    // transition mid-air, and the page hands a new board object on every clock tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
+
+  return (
+    <>
+      {/* The starting transform is in the JSX rather than written by the effect so that it is committed
+          before the first paint — a transition only runs when the property changes from a value the
+          element already had. React will not fight the imperative writes that follow: it only touches
+          the DOM when the VIRTUAL value changes, and this literal never does.
+          The page's state machine guarantees `board` cannot change while a flight is in the air, so
+          `from` and `to` are fixed for the flight's whole life. */}
+      <g ref={travel} className="bgm-flight" style={{ transform: 'translate(0px, 0px)' }}>
+        <Checker cx={from.x} cy={from.y} side={side} static />
+      </g>
+      {barTarget && (
+        <g ref={arc} className="bgm-flight" style={{ transform: 'translate(0px, 0px)' }}>
+          <Checker cx={to.x} cy={to.y} side={other} static />
+        </g>
+      )}
+    </>
+  )
 }
+
+/**
+ * Which resting checkers the flight layer is drawing instead, so no checker is drawn twice.
+ *
+ * The board handed to this component is the position BEFORE the flights, so for each one: the checker
+ * that left is still on its origin, and — on a hit — the blot that is about to be sent to the bar is
+ * still on the destination. Both are being drawn in flight, so the resting stacks must skip them.
+ *
+ * 🩸 The old single-flight version only skipped the origin, which is why the admin preview drew **two**
+ * blots on every hit: one arcing to the bar and one still sitting on the point it had left. Counting
+ * rather than flagging also handles the case a single boolean could not — two flights landing on the
+ * same point, which a fast turn produces.
+ */
+function skippedByFlights(flights: readonly Flight[], viewer: Side): Map<number, number> {
+  const skip = new Map<number, number>()
+  const bump = (key: number) => skip.set(key, (skip.get(key) ?? 0) + 1)
+  for (const f of flights) {
+    bump(f.move.from === BAR_POINT ? -barKey(f.side) : relativeForViewer(f.move.from, f.side, viewer))
+    // The blot is the OTHER side's, on the square this move lands on.
+    if (f.move.hit && f.move.to !== OFF_POINT) {
+      bump(relativeForViewer(f.move.to, f.side, viewer))
+    }
+  }
+  return skip
+}
+
+/** Bar entries are keyed negatively so one map can hold points and both bars without colliding. */
+const barKey = (side: Side): number => (side === 'a' ? 1 : 2)
+
+const opponentOfSide = (s: Side): Side => (s === 'a' ? 'b' : 'a')
 
 function startPoint(move: CheckerMove, side: Side, viewer: Side, board: Board) {
   if (move.from === BAR_POINT) {

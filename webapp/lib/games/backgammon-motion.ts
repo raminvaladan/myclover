@@ -15,6 +15,13 @@
  * fingers are touching.
  *
  * Everything else is CSS, where the compositor can run it off the main thread for free.
+ *
+ * ⚠️ **`springTo` has no caller, and that is a decision rather than an oversight (mobile-table Phase
+ * 3).** A checker's travel is a transform between two points the server has already agreed on, so it is
+ * a CSS transition — two style writes and the browser owns every frame. A spring earns its keep when a
+ * target can CHANGE mid-flight, which needs a finger dragging a checker; tap-to-select has no such
+ * moment, and drag-and-drop is deliberately out of the phone plan. `hitArcPoint` below IS called, from
+ * the one loop that survived: a Bézier in two axes is the one motion a transition cannot express.
  */
 
 /* ───────────────────────── the spec ───────────────────────── */
