@@ -29,11 +29,11 @@ Ramin's and none of which is a phase.
 | **1** ✅ | The landing preview: a ghost checker in the exact arrival slot, in its own layer above the stacks. Red ring on a capture. | `62773d0` | ~09:28 UTC |
 | **2** ✅ | The phone layout: one seat per strip, controls in the thumb band, counter-rotated labels. | `5ba207a` | ~10:14 UTC |
 | **3** ✅ | Movement: the checkers travel, starting on the tap. They used to **teleport**. | `ed418ce` | ~11:07 UTC |
-| **4** ✅ | Sound: modal bodies, per-event variation, two separate dice, a generated room, stereo that follows the board — and a mixer under all of it. Still synthesised, still fetches nothing. | *this commit* | ⏳ recorded in the follow-up commit |
+| **4** ✅ | Sound: modal bodies, per-event variation, two separate dice, a generated room, stereo that follows the board — and a mixer under all of it. Still synthesised, still fetches nothing. | `b170eba` | ~14:10 UTC |
 
 BUILD_ID walked `Q3Ov2DJyssG3AEdIX1V1H` → `uGe2pjPHZcAoQgH6pB1DU` → `FGkdlcOwLFKy1cAN21Vw8` →
-**`79iAhT-3INragmB0DnIeA`** (Phase 3; Phase 4's is recorded with its deploy). Rollbacks kept at
-`/home/clover/deploy-backup-20260730-{092327,101128,110324}`. Every deploy so far was **web-only**;
+`79iAhT-3INragmB0DnIeA` → **`79R4tD7rpMQDTyizC4e5K`**. Rollbacks kept at
+`/home/clover/deploy-backup-20260730-{092327,101128,110324,140501}`. Every deploy was **web-only**;
 .NET, the worker and the Go wallet were never restarted.
 
 ### The four things Ramin named, and where each one stands
@@ -1032,6 +1032,38 @@ reading as physical. A refused move still makes no sound.
 *reads as a physical event* on a phone speaker and through headphones. There is no device here and the
 pane cannot open this page. What is measured is that they are level-matched, varied, spatial and
 un-clipped; whether they sound like wood is **Ramin's to hear**.
+
+### 🚀 Deployed 2026-07-30 ~14:10 UTC — web only, verified green
+
+Commit `b170eba`. Nine files, two of them new (`lib/games/table-sound-design.ts`,
+`scripts/games-sound-check.mjs`). BUILD_ID `79iAhT-3INragmB0DnIeA` → **`79R4tD7rpMQDTyizC4e5K`**.
+Rollback: `/home/clover/deploy-backup-20260730-140501`. .NET, worker and wallet untouched.
+
+Green: 8/8 PM2, `/` `/games` `/games/backgammon` `/how-it-works` **200**, `:3001` 200, `/faq` 200,
+**0** web errors after the reload, 0 `tick failed`. Pre-flight: all four modified files were at
+`HEAD~1` on the box and both new files absent; after the extract **all 471 tracked webapp files
+matched `HEAD` byte for byte** (CRLF-normalised, `LC_ALL=C`), the one extra being the generated,
+gitignored `next-env.d.ts`.
+
+🔬 **The shipped module was made to prove itself on the box**: `npm run games:sound-check` run there
+returns the same **56/56** with numerically identical levels. That is a better deploy marker than any
+grep — it executes the artefact rather than looking for a string in it.
+
+- Markers, with controls: `createStereoPanner`, `createConvolver`, `createDynamicsCompressor` all
+  **4 files live / 0 pre-deploy**. Unrelated control `Provably fair` 2/2. Null control 0/0. Total
+  files under `.next/{static,server}` **2888 / 2888**.
+- ⚠️ **The re-chunking lesson from Phase 3 repeated exactly, and the rule caught it.**
+  `clover.games.sound` — an untouched string in the very file being changed — went **6 → 4**, which
+  reads like loss. It is not: `useTableSound.ts` was self-contained and now imports a shared module,
+  so its code hoisted into a shared chunk. What settles it is the rule Phase 3 wrote: **the new
+  marker and the old marker from the same component must report the same count**, and both read 4.
+- 🩸 **One transient `ChunkLoadError` at 14:08:29, and it is the documented window made visible.**
+  Between the build finishing and `pm2 reload`, the old workers were still serving a `.next` that had
+  just been rewritten under them — a Japanese-locale chunk 404'd for one request. This is the failure
+  mode the runbook warns about in the abstract; this is the first time the initiative has the actual
+  log line for it. It cleared with the reload (`✓ Ready in 415ms` at 14:10:39, zero errors after),
+  and `NEXT_LOCALE=ja` returns 200 eight times out of eight now. 🎯 **The narrower the gap between
+  the build finishing and the reload, the smaller this window is — they really are one step.**
 
 ---
 
