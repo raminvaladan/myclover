@@ -327,8 +327,11 @@ game's money is never mixed with the first's. What exists today:
   header and bottom bar step aside and the board fills the viewport with nothing to scroll — a board
   you have to scroll to is a board whose clock you can lose a match to. The cloth is one flat
   emerald, the points are translucent light and dark washes over it, and there is no outline on
-  anything: what is playable is **lit** instead, with a soft same-hue glow exactly where the checker
-  would land. Stacks never overlap, because the checker is sized to the point rather than the
+  anything: what is playable is **lit** instead, with a soft same-hue glow at the exact slot the
+  checker would occupy. On an **empty** point that reads the way it was designed to; on a point that
+  already holds checkers it currently does not, because the glow is painted under them and SVG has no
+  z-index — the destination is computed correctly and then covered. It is the first thing the phone
+  work below fixes. Stacks never overlap, because the checker is sized to the point rather than the
   spacing squeezed to fit, and a column past five states its count instead of growing.
   The dice are thrown with a spin‑and‑settle in the board's own SVG. Whose turn it
   is shows as a dashed ring rotating around that player's avatar rather than anywhere on the board,
@@ -879,6 +882,16 @@ working — a real staked match has run the whole money path and settled with a 
 holds its money in its own wallet, so a game wallet must exist **on the network in use**; without one a
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
 design and leaves free play unaffected.
+
+**The backgammon table is not yet good on a phone, and the gap has been measured rather than
+estimated.** On an iPhone 14 in Safari the chrome around the board takes 181 px — 27% of the viewport —
+which leaves the board height‑bound and the checker at **23.8 px** against Apple's 44 pt comfortable
+minimum; the point numbers render at **7 px** and lie on their side, because the board is turned a
+quarter turn in portrait and the labels are not turned back. Two layout faults are pinned to single
+lines: in match play the header spills onto a second grid row, and in a single game the viewer's own
+name is crushed to zero width while the opponent's is drawn on top of a button. The board's geometry is
+not the problem — the furniture around it is. Plan and measurements:
+[`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md), four phases, none built yet.
 
 TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
 **mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network

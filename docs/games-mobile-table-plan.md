@@ -15,9 +15,13 @@ himself and only once DEPLOYED; never end a phase asking him to test.
 
 ## ▶ START HERE
 
-Nothing in this plan is built yet. **▶ START AT PHASE 0**, which is half a day of measurement and two
-questions for Ramin — and it exists because Phase 2 is a redesign and building the wrong layout costs
-more than asking.
+**Phase 0 is DONE** (2026-07-30) — its measurements are in it, and they changed three numbers this plan
+was relying on. **▶ START AT PHASE 1.** No code has been written yet.
+
+🎯 **Read Phase 0's results before touching P1 or P2.** In short: the checker is **23.8 px, not 28**;
+the phone header is **two grid rows in match play and crushes the viewer's own name to 0 px in a single
+game**; the opponent's name **paints on top of the info button**; and P2 has a hard budget — **116 px of
+chrome**, past which a smaller header buys the board nothing.
 
 🚨 **This plan touches the screen a live staked match is played on.** The engine, the money and the
 transcript are not in scope anywhere in it: every phase below is presentation. If a phase finds itself
@@ -38,7 +42,10 @@ layout, and it is the one a beginner is hurt by every single turn. His item 1 is
 second because it needs a decision from him first. Item 2 comes after the layout **on purpose**: it
 consumes board geometry, so doing it first means doing it twice.
 
-### The three findings that are already nailed down — do not re-derive these
+### The findings that are already nailed down — do not re-derive these
+
+①–③ came from reading the code when this plan was written; ④–⑤ were **measured** in Phase 0 and are the
+two that answer Ramin's own words most directly.
 
 1. 🩸 **The landing glow is painted UNDER the checkers, so an occupied point cannot show one.** It is
    not an opacity or colour problem. `BackgammonBoard.tsx:276` draws
@@ -58,6 +65,20 @@ consumes board geometry, so doing it first means doing it twice.
    move the SERVER confirms, so the checker does not begin to move until the snapshot comes back from
    France. Nothing in the easing can fix that; only starting the animation on the tap can, and that is
    a real bet with a real rollback path. **P3 owns it, and it is the riskiest thing in this plan.**
+4. 🩸 **The phone header does not fit, and it fails DIFFERENTLY in a match than in a single game.**
+   `play.css:1043` drops to `grid-template-columns: 1fr auto` at ≤720px on the assumption that
+   `.bgx-brand` is hidden — but match play re-shows it (`play.css:1041`, `:has(.bgx-brand-score)`), so
+   **three items land in two columns and `.bgx-right` is auto-placed onto a second row.** In a single
+   game the brand really is hidden, and then `.bgx-right` is `auto`-sized and eats 352 of 356 px,
+   leaving the viewer's own chip **3.5 px**. Measured both ways in Phase 0. **Not a re-column — a
+   redesign.**
+5. 🩸 **The opponent's name paints ON TOP of the info button.** `play.css:142` gives
+   `.bgx-right .tc-who { align-items: flex-end }`, and in a column flex container that sizes
+   `.tc-name` to its CONTENT rather than to the container — so the `overflow: hidden` +
+   `text-overflow: ellipsis` at `play.css:929` **never fires** and the name overflows its box to the
+   left. Measured: 12.9 px over the shield icon for a 16-character name, and it paints on top because
+   the chip is later in DOM order. The LEFT seat has no such rule and ellipsises correctly. **One
+   line, and it is the literal thing Ramin reported.**
 
 ### Where everything is
 
@@ -104,26 +125,152 @@ consumes board geometry, so doing it first means doing it twice.
    socket and the animations keep it busy). Both the built-in pane and the Chrome extension time out.
    ⇒ **`/admin/games/board` and a real phone are the verification, and ESLint is the substitute for the
    runtime check the pane cannot give.**
+   🎯 **For chrome LAYOUT questions there is a third instrument, and it is better than either:** a
+   **replica harness** — the real `play.css` + `board.css` beside a static HTML copy of `.bgx-app`,
+   opened as `file://`, with the shell forced to an exact device box by script. Phase 0's numbers all
+   came from it. Recipe and its two caveats are in Phase 0. It needs no server, no seat and no socket,
+   and it measures a redesign before the redesign exists. ⚠️ A `file://` page in the pane is a *static
+   snapshot* — inline `<script>` never runs, so the measuring code has to be injected.
 9. ⚠️ **iOS safe areas and the URL bar.** The screenshot Ramin sent shows Safari's bottom bar eating the
    action row. `100vh` is a lie on iOS; use `100dvh` and `env(safe-area-inset-*)`, and check with the
    bar both shown and hidden.
 
 ---
 
-## Phase 0 — Ground truth, and two questions for Ramin ⬜ START HERE
+## Phase 0 — Ground truth, and two questions for Ramin ✅ DONE 2026-07-30
 
-**Nothing is built in this phase.** It exists because P2 is a redesign, and a redesign built on guesses
-is rework.
+**Nothing was built in this phase.** It existed because P2 is a redesign, and a redesign built on
+guesses is rework. It earned its keep: it moved three numbers and found two shipped bugs.
 
-**Measure, on the real deployed table:**
-- The board's rendered size in portrait at 390×844 (iPhone 14/15) and 360×800 (common Android), with
-  Safari's bottom bar **shown and hidden** — the screenshot shows the action row half-eaten.
-- Checker diameter in CSS pixels. Apple's minimum comfortable touch target is 44pt; a checker below
-  that is the whole "hard to use" complaint in one number.
-- Where the thumb actually reaches on a 6.1" screen held one-handed, against where Roll/Double, the
-  menu and Cancel currently are.
-- Frame rate during a checker move — Chrome DevTools remote-debugging a real phone, not the emulator.
-  This is the number that turns finding ②'s "most likely" into "measured".
+### How these were measured, and why not on the deployed table
+
+🩸 Trap ⑧ says no browser pane can open the live table, and that is still true. So the chrome was
+measured on a **replica harness** instead, which turns out to be the better instrument anyway — it
+measures the layout without a server, a seat or a socket:
+
+> Copy `play.css` and `board.css` beside a static HTML file that reproduces `.bgx-app` → `.bgx-top` /
+> `.bgx-stage` / `.bgx-dock` with the real class names and the real DOM order (match play, `compact`
+> chips, four children in `.bgx-right`). Open it as `file://` and inject a measuring script: force
+> `#app` to `position:absolute; width:390px; height:664px` so the device box is exact rather than
+> whatever the pane is, and set `.bgx-stage`'s padding to the iOS-correct `clamp()` results by hand —
+> `vh` resolves against the **large** viewport (844), so `1.4vh` is 11.82 px whatever Safari's toolbar
+> is doing, while `100dvh` is the 664. Every ≤720px and ≤900px rule that matters is already active at
+> the pane's own width, so forcing the element's width changes nothing about which rules apply.
+
+Two caveats on the numbers below, both small: the harness has system fonts rather than Geist, so
+text-driven heights carry roughly ±2 px, and `env(safe-area-inset-bottom)` was **modelled** at 0 and
+34 px rather than read off a device. Everything else — the 44 px minimums, the 38 px avatar, the
+paddings, the grid behaviour — is exact, because it is authored in pixels.
+
+### ✅ Measurement 1 — the board's real rendered size
+
+All rows are match play (so, the two-row header). `scale` is `boardWidth ÷ 800`, because when
+`.bgm-rotated` is on it is the **800 axis** that maps to the wrapper's width (`board.css:87-94`).
+
+| viewport | what it is | header | dock | chrome | board | scale | checker ⌀ | point col | point num | limited by |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 390×844 | installed / no browser chrome | 118.4 | 96.8 | 215.2 | 374×524 | 0.47 | **27.1** | 36.5 | 8.0 | **width** |
+| 390×745 | Safari, bar collapsed | 118.4 | 96.8 | 215.2 | 362×506 | 0.45 | 26.2 | 35.3 | 7.7 | height |
+| **390×664** | **Safari, bar shown — iPhone 14** | 118.4 | 62.8 | 181.2 | **328×459** | **0.41** | **23.8** | 32.0 | 7.0 | height |
+| 360×800 | Android, bar hidden | 118.4 | 96.8 | 215.2 | 346×484 | 0.43 | 25.1 | 33.7 | 7.3 | **width** |
+| 360×640 | Android, bar shown | 118.4 | 62.8 | 181.2 | 312×436 | 0.39 | **22.6** | 30.4 | 6.6 | height |
+
+🎯 **The correction this phase exists for: the checker is 23.8 px, not 28.** The `≈28 px` in Decision 1
+is the **width-bound** figure — what the board gets when nothing but the screen's width limits it. The
+real phone is **height-bound**: the chrome takes 181 px (27% of a 664 px viewport) and the board is
+sized from what is left. Worst measured case is **22.6 px** on a 360×640 Android.
+
+**The decision itself is unaffected and in fact reinforced** — upright would still be 1.4× worse, so
+⌀ 16 px — but the gap to Apple's 44 pt is not 36%, it is **46%**, and P2's "what gets hidden rather
+than shrunk" is now the difference between a 23.8 px and a 27.1 px checker.
+
+⚠️ **A refinement to Decision 1's label note.** It says counter-rotate the point numbers, "full size
+kept". Measured, full size is **7.0 px** (`.bgm-point-num` is `font-size: 17px` in user units at
+`board.css:147`, × 0.41). Counter-rotating a 7 px label is not enough — **P2 must counter-rotate it
+AND grow it.** The stack-count badge is worse: `fontSize="21"` → **8.6 px**.
+
+### ✅ Measurement 2 — the chrome budget, which is the number P2 is designed against
+
+The board is height-bound until the chrome gets small enough to hand it the full width. That
+crossover is exact:
+
+| chrome (header + dock) | board width | checker ⌀ |
+|---|---|---|
+| **181 px — today** | 328 | **23.8** |
+| 160 | 343 | 24.9 |
+| 140 | 357 | 25.9 |
+| 120 | 372 | 27.0 |
+| **116 px** | **374 (full width)** | **27.1** |
+| 100, 80, … | 374 | 27.1 — **no further gain** |
+
+🔑 **P2's budget is 116 px of chrome at 390×664**, and it buys +3.4 px of checker (+14%). Past 116 px
+the board stops growing, so anything smaller is for the chrome's own sake, not the board's. Note what
+116 px means against P2's own sketch of two seat strips plus an action band: **two 38 px strips and a
+40 px band is 116 px exactly.** A seat strip cannot be taller than the avatar inside it.
+
+Two things that fall out of the same arithmetic:
+
+- **The dock grows by exactly `env(safe-area-inset-bottom)`** — 62.8 px → 96.8 px at a 34 px inset. On
+  a device that reports one, the action band alone is **15% of the viewport**.
+- 🔑 **Safari's bottom bar never collapses on this page, so there is only ONE state to design for.**
+  The plan asked for the bar "shown and hidden"; the answer is that the hidden case does not occur.
+  Bar minimisation is driven by scrolling, and `.bgx-app` is `position: fixed` with `overflow: hidden`
+  and nothing inside it scrolls (`play.css:62-69`) — by design, from P2's own "nothing on this page may
+  scroll". So **664 px is the state**; 745 and 844 are the installed-PWA and landscape cases.
+
+### ✅ Measurement 3 — where the controls are, against where a thumb reaches
+
+At 390×664, measured from the viewport edges:
+
+| control | size | where |
+|---|---|---|
+| info (shield) | 41.6 × 44 | **top + 11** |
+| menu (⋯) | 41.6 × 44 | **top + 63** — second header row |
+| exit | 41.6 × 45.6 | **top + 62** — second header row, far right |
+| auto-roll | 115.8 × **40** | bottom + 11 |
+| leave / cancel | 45.3 × 44 | bottom + 9 |
+| Roll (`.bgx-float`) | ≥ 56 tall, centred ON the board | mid-screen |
+
+- **Every identity and navigation control is in the top 18% of the screen** — the hardest band to reach
+  one-handed, and menu + exit are in the top-right corner, diagonally opposite a right thumb.
+- **Three of the six are under 44 px in one dimension**: all three `.bgx-iconbtn`s are **41.6 px wide**
+  (`height: 44px` is set at `play.css:152` but the width is left to `padding: 0 10px` + a 20 px icon at
+  ≤900px), and auto-roll is **40 px tall** (`play.css:810`).
+- 🎯 **Roll is the one control that is already right** — 56 px and mid-screen, the best-reachable point
+  on the page. It is the model for the rest, not the exception.
+
+### ✅ Measurement 4 — the frame-rate question, answered structurally
+
+Device fps could not be measured: there is no phone on this machine and trap ⑧ blocks the pane. What
+was measured instead is the **work per frame**, which is what finding ② actually needed — it turns
+"most likely the cause" into "structurally cannot be otherwise":
+
+Per animation frame, `AnimatedChecker` (`BackgammonBoard.tsx:568`) costs:
+- **1 React render.** React 18 batches `setPos` with `setScale`/`setOpacity`/`setBlot`, so it is one
+  render, not four — the count is smaller than finding ② implies, and it is still one render per frame
+  inside the table's tree.
+- **4 SVG geometry attribute writes** for a plain travel (`cx`/`cy` on two circles), 8 for a hit.
+- 🩸 **1 offscreen filter raster.** The moving checker renders inside
+  `<g className="bgm-checker-moving" filter="url(#bgm-checker-shadow)">` (`BackgammonBoard.tsx:638`) —
+  an `feDropShadow stdDeviation="2.2"` over a region 190% of the group's bounding box. For a plain
+  travel that is ~45×45 CSS px, so ~135×135 device px blurred every frame at DPR 3. **For a hit the
+  same group also holds the arcing blot, so the bbox spans the whole arc** — up to ~330×205 CSS px,
+  which is **~600 000 device pixels Gaussian-blurred per frame.**
+- **0 compositor-only properties.** All of the above is main-thread.
+
+🎯 **The file already states the principle this breaks, 500 lines earlier.** The comment at
+`BackgammonBoard.tsx:139-144` is why all thirty static checkers share ONE filter: *"An SVG `filter` is
+a raster pass: the element is drawn to an offscreen surface, blurred, and composited back."* The
+moving checker was given its own — and it is the only element that moves.
+
+⚠️ **A warning P3 must resolve before it writes a transition.** P3's plan says "hand it to the
+compositor (a CSS transition or the Web Animations API)". The animated element is an **SVG child inside
+a single `<svg>` paint layer**, and WebKit does not reliably promote SVG sub-elements to their own
+compositing layer — a CSS `transform` on a `<g>` can still repaint on the main thread every frame, so
+the transition would buy the React render back and nothing else. The two **certain** wins are
+independent of that question: stop rendering React per frame, and get the moving checker out from
+under a per-frame filter. The genuine compositor path, if it is wanted, is to animate an **HTML
+element overlaid on `.bgx-board-box`** rather than an SVG node. **Decide which before starting 3a.**
 
 ### ✅ The two questions are ANSWERED — decided 2026-07-30 by arithmetic, not taste
 
@@ -140,6 +287,11 @@ board at the container's width either way. On a 390 px-wide phone:
 | **rotated** (today) | the **800** axis | 0.49 | **≈28 px** | ≈38 px |
 | **upright** (portrait-native) | the **1120** axis | 0.35 | **≈20 px** | ≈27 px |
 
+⚠️ **These two rows are the WIDTH-BOUND ceiling, not what the device draws.** Measurement 1 above found
+the real board is height-bound behind 181 px of chrome: **23.8 px rotated**, and ⌀ 16 px if it were
+upright. The comparison — and therefore the decision — is unchanged, because both columns scale by the
+same factor. The absolute numbers are the ones that moved.
+
 **Decision 1 — the board STAYS ROTATED.** Upright costs 40% of every dimension (1120 ÷ 800 = 1.4) and
 buys nothing back: at ⌀20 px a checker is not a target, and the point column drops to 27 px when Apple's
 comfortable minimum is 44 pt. Rotation is not a compromise here, it is the only geometry in which this
@@ -149,8 +301,10 @@ board is playable on a phone at all.
 `.bgm-point-num` is plain SVG text inside the board (`board.css:146`), so in portrait the point numbers
 are lying on their side. A real board seen from the side of the table looks exactly like the rotated
 one; a board whose *numbers* are sideways looks broken. **Counter-rotate the labels and the orientation
-stops reading as a bug** — full size kept, natural reading restored. That is P2's first move and it is
-cheap.
+stops reading as a bug** — natural reading restored. That is P2's first move and it is cheap.
+
+⚠️ This said "full size kept". Measurement 1 priced "full size" at **7.0 px**, so the move is
+counter-rotate **and grow** — see the refinement note in Measurement 1.
 
 ⚠️ Which makes trap ③ sharper rather than softer: text inside the board must be counter-rotated
 *deliberately*, per element. It is not "avoid text", it is "text carries a counter-rotation".
@@ -164,18 +318,26 @@ A game that tells you how to hold your phone has decided its layout is your prob
 currently sized correctly. So P2 is a rebuild of the seats, the clocks, the turn indicator and the
 action band, plus the label counter-rotation — not a re-geometry of the playfield.
 
-**Still to measure in this phase** (the numbers above are arithmetic; these need a device):
-- The board's real rendered size at 390×844 and 360×800, with Safari's bottom bar **shown and hidden** —
-  the screenshot shows it eating the action row.
-- Where the thumb reaches one-handed, against where Roll / Double / menu / Cancel are now.
-- Frame rate during a checker move, over remote debugging on a real phone — the number that turns
-  finding ②'s "most likely" into "measured".
+### ✅ Done — and what it hands to the phases after it
 
-**Done when** those three measurements are written into this file.
+All three measurements are in this file, above. What P1–P4 inherit:
+
+| → | what Phase 0 hands it |
+|---|---|
+| **P1** | Nothing changed. The ghost checker is drawn in board coordinates and is independent of the chrome — start here. |
+| **P2** | A **116 px chrome budget**; two shipped header bugs to fix (findings ④ and ⑤) as its cheap first wins; labels must be counter-rotated **and grown** from 7 px; three `.bgx-iconbtn`s are 41.6 px wide and auto-roll is 40 px tall, all under 44. |
+| **P3** | The per-frame cost is a React render **plus an offscreen filter raster**, and the filter is the part the plan did not know about. ⚠️ "Hand it to the compositor" may not be winnable inside the SVG — settle that before writing the transition. |
+| **P4** | Nothing changed. |
+
+⚠️ **Left unmeasured, deliberately:** real device frame rate, and `env(safe-area-inset-bottom)`'s actual
+value on Ramin's phone. Both need hardware this machine does not have; neither blocks P1 or P2, because
+the chrome budget is set by the 664 px viewport rather than by the inset, and P3's two certain wins do
+not depend on knowing the starting fps. **If a phase ever needs them, they are Ramin's to read off a
+device — do not invent them.**
 
 ---
 
-## Phase 1 — The landing preview: show where the checker will go ⬜
+## Phase 1 — The landing preview: show where the checker will go ⬜ ▶ START HERE
 
 **The problem, stated exactly:** the glow marking a legal destination is drawn under the checkers, so
 the moment a point has anything on it the hint disappears — and a beginner, which is precisely who the
@@ -209,9 +371,33 @@ capture, on the bar and on the tray — verified in `/admin/games/board`, and wi
 
 ## Phase 2 — The phone layout ⬜ (the big one)
 
-▶ **Start with the label counter-rotation** — Phase 0's decision. Sideways point numbers are why a
-correctly-sized board reads as broken, and fixing them costs nothing and changes the whole impression.
-The board's geometry itself is **not** in scope: it stays rotated, at full size.
+### ▶ The order Phase 0 put this phase in
+
+1. 🩸 **Fix finding ⑤ first — one line.** The opponent's name paints over the info button because
+   `.bgx-right .tc-who { align-items: flex-end }` (`play.css:142`) stops the ellipsis from ever firing.
+   It is the literal complaint, and it is cheaper than everything else here.
+2. 🩸 **Then finding ④ — the header does not fit at any column split.** Measured three ways: two rows
+   in a match (118 px), the viewer's own name crushed to 0 px in a single game, and the opponent's chip
+   crushed to 0 px if the three columns are forced back. There is no arrangement of two seats + a score
+   + three buttons that fits 390 px at these sizes. **This is what makes P2 a redesign.**
+3. **Then the label counter-rotation** — and per Phase 0, counter-rotate **and grow**: the point numbers
+   render at **7.0 px** and the stack badge at 8.6 px.
+4. **Then the layout proper**, against the budget below.
+
+### 🔑 The budget: 116 px of chrome
+
+Phase 0 measured the crossover exactly. At 390×664 the board is height-bound until header + dock
+reach **116 px**, at which point it takes the full width and stops growing — ⌀ 27.1 px, up from today's
+23.8. Today the chrome is **181 px**. Two 38 px seat strips plus a 40 px action band is 116 px exactly,
+which is the whole design constraint in one line: **a seat strip cannot be taller than the avatar in
+it.** Going below 116 px is allowed but buys the board nothing.
+
+And there is only **one viewport state** to design for — 664 px. Safari's bottom bar cannot collapse on
+a page that does not scroll, so the "bar hidden" case does not occur here; 745 and 844 are the
+installed-PWA and landscape cases.
+
+The board's geometry itself is **not** in scope: it stays rotated, and it takes whatever the chrome
+leaves.
 
 
 Ramin's own list of what a player cannot see: **the opponent's name, the menus, and the ring that
@@ -252,6 +438,20 @@ Animations API) instead of a `setState` per frame, and drive the arc — the one
 genuinely cannot express — by writing `element.style.transform` from the rAF loop **without** touching
 React state. `springTo` already exists and is interruptible, which is what a retargeted flick needs;
 today nothing calls it for ordinary moves.
+
+🩸 **Phase 0 added a second cost to 3a that this paragraph did not know about: a per-frame filter.** The
+moving checker renders inside `<g filter="url(#bgm-checker-shadow)">` (`BackgammonBoard.tsx:638`), so
+every frame re-runs an `feDropShadow` over 190% of the group's bbox — and on a **hit** that group also
+holds the arcing blot, so the bbox spans the arc: ~600 000 device pixels blurred per frame at DPR 3.
+The file's own comment at `BackgammonBoard.tsx:139` is the argument against exactly this.
+
+⚠️ **And settle the compositor question before writing the transition.** The element being animated is
+an SVG child inside one `<svg>` paint layer, and WebKit does not reliably give SVG sub-elements their
+own compositing layer — a CSS transform on a `<g>` can still repaint on the main thread, which would
+win back the React render and nothing else. The two **certain** wins are: stop the per-frame React
+render, and stop the per-frame filter. A genuine compositor hand-off probably means animating an **HTML
+element overlaid on `.bgx-board-box`** instead of an SVG node — a bigger change than this paragraph
+assumes, and one to decide deliberately rather than discover.
 
 **3b. The delay — start on the tap, not on the reply.** Finding ③. The client already holds the server's
 list of legal moves, so it can begin the travel the instant the point is tapped and reconcile when the
