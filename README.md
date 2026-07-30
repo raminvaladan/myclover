@@ -341,8 +341,19 @@ game's money is never mixed with the first's. What exists today:
   ring rotating around that player's avatar, and **on a phone it is the whole seat** — the live player's
   strip brightens and grows a gold edge along the outside of the screen, because a 2.6 px ring around a
   38 px avatar is a shimmer at arm's length rather than a signal. Animations are bespoke rather than borrowed from a motion
-  library, and the sound — checkers, dice, hits, and a thin tick under ten seconds — is synthesised
-  rather than sampled, so nothing is fetched before the first click. Auto-roll, auto-move on a forced
+  library, and the sound — checkers, dice, hits, bear-offs, and a thin tick under the last five
+  seconds — is synthesised rather than sampled, so nothing is fetched before the first click. That is
+  not a shortcut. A checker is a struck body of several partials that decay at different rates over two
+  contacts a few milliseconds apart, and every one of them is a few percent off the last in pitch and
+  level, so twenty checkers sound like twenty checkers rather than one recording played twenty times.
+  A roll is two dice, in two places, whose bounces get closer together as they settle and which never
+  come to rest at the same moment. The board sits in a small room whose impulse response is generated
+  from noise at load rather than downloaded, and each cue is placed in the stereo field where it
+  actually happened on screen — through the quarter turn the board takes on a phone, so the sound
+  never ends up at right angles to the picture. Because the design is data rather than a graph of audio
+  nodes, it can be rendered offline and measured: `npm run games:sound-check` holds every cue to within
+  1.5 dB of the level it declares, which is how the dice were caught sitting almost 12 dB under
+  everything else. Auto-roll, auto-move on a forced
   play, sound and move hints are per-device switches in the table menu; none of them can affect the
   game, because each one only asks the server for something the server had already decided was legal.
   Every point is a real focusable element with a label, and `prefers-reduced-motion` is honoured
@@ -786,6 +797,7 @@ cd webapp
 npx tsc --noEmit        # types
 npm run i18n:check      # locale key parity — 1,458 keys × 22 locales
 npm run games:verify-check  # the C# engine and the public match verifier must agree, byte for byte
+npm run games:sound-check   # renders the table's cues offline and holds each to the level it declares
 npm run games:admin-probe   # runs the games admin data layer against a real database (prints the host)
 node scripts/i18n-merge.mjs <dir>  # deep-merge per-locale fragments into messages/*.json (never en.json)
 npx next build          # the real gate (Next 16 does NOT run eslint during build)

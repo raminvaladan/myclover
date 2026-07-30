@@ -48,6 +48,7 @@ import {
 } from '@/lib/games/backgammon-board'
 import type { Flight } from '@/lib/games/backgammon-flight'
 import { DURATION, EASE, hitArcPoint, motionDuration, prefersReducedMotion } from '@/lib/games/backgammon-motion'
+import { boardPan } from '@/lib/games/table-sound-design'
 import './board.css'
 
 /**
@@ -59,6 +60,16 @@ import './board.css'
  * that switches it off with nothing in the diff that looks like a performance change.
  */
 const NO_FLIGHTS: readonly Flight[] = []
+
+/**
+ * Something that wants to know a physical event happened, and **where on the screen it happened**.
+ *
+ * The board is the only thing that knows the second half, which is why the position is carried here
+ * rather than looked up by the sound engine: `pan` is already in screen space, with the quarter turn
+ * a phone applies to the whole SVG folded in (`boardPan`). A listener that does not care about place
+ * ignores the argument and nothing about the board changes.
+ */
+type CueSink = (cue: 'checker' | 'hit' | 'bearOff' | 'dice', where?: { pan?: number }) => void
 
 export interface BackgammonBoardProps {
   board: Board
@@ -100,7 +111,7 @@ export interface BackgammonBoardProps {
   /** One flight has landed, by its id. The caller advances its own position when it hears this. */
   onFlightEnd?: (id: string) => void
   /** Fires when a checker lands, is hit, bears off, or the dice are thrown — the sound layer's hook. */
-  onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
+  onCue?: CueSink
   /**
    * Turn the board a quarter turn for a portrait phone. Upright at 390px the checkers land at ~20px;
    * rotated they are ~28px and the board fills the screen instead of fighting it. The caller decides —
@@ -183,9 +194,10 @@ function BackgammonBoardInner({
           board={board}
           onFlightEnd={onFlightEnd}
           onCue={onCue}
+          rotated={rotated}
         />
         {arrows && <Arrows moves={arrows.moves} side={arrows.side} viewer={viewer} />}
-        <Dice dice={dice} roller={turn ?? viewer} viewer={viewer} onCue={onCue} />
+        <Dice dice={dice} roller={turn ?? viewer} viewer={viewer} onCue={onCue} rotated={rotated} />
         <Pips board={board} viewer={viewer} opponent={opponent} rotated={rotated} />
       </svg>
     </div>
@@ -865,14 +877,16 @@ function GhostSlab({ board, viewer }: { board: Board; viewer: Side }) {
  * checker in the air has no contact shadow to cast anyway.
  */
 function Flights({
-  flights, viewer, board, onFlightEnd, onCue,
+  flights, viewer, board, onFlightEnd, onCue, rotated,
 }: {
   flights: readonly Flight[]
   viewer: Side
   /** The position BEFORE these moves — the flights are what carries the board to the next one. */
   board: Board
   onFlightEnd?: (id: string) => void
-  onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
+  onCue?: CueSink
+  /** Only so the cue knows which way round the board is; nothing here is drawn differently. */
+  rotated: boolean
 }) {
   if (flights.length === 0) return null
   return (
@@ -885,6 +899,7 @@ function Flights({
           board={board}
           onFlightEnd={onFlightEnd}
           onCue={onCue}
+          rotated={rotated}
         />
       ))}
     </g>
@@ -892,13 +907,14 @@ function Flights({
 }
 
 function FlyingChecker({
-  flight, viewer, board, onFlightEnd, onCue,
+  flight, viewer, board, onFlightEnd, onCue, rotated,
 }: {
   flight: Flight
   viewer: Side
   board: Board
   onFlightEnd?: (id: string) => void
-  onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
+  onCue?: CueSink
+  rotated: boolean
 }) {
   const { id, move, side } = flight
   const travel = useRef<SVGGElement>(null)
@@ -912,6 +928,10 @@ function FlyingChecker({
 
   const from = startPoint(move, side, viewer, board)
   const to = endPoint(move, side, viewer, board)
+  // Where the sound is. The ARRIVAL, not the departure: the cue fires on contact, and contact happens
+  // where the checker lands — including a bear-off, which lands in a tray at one edge of the board and
+  // should be heard over there.
+  const pan = boardPan(to.x, to.y, rotated)
   const bearingOff = move.to === OFF_POINT
   const other = opponentOfSide(side)
   // Where the blot it knocks off is going. Read from the PRE-move bar count, so it lands in the slot it
@@ -939,7 +959,7 @@ function FlyingChecker({
       done.current = true
       cancelAnimationFrame(raf)
       window.clearTimeout(timer)
-      cue.current?.(bearingOff ? 'bearOff' : move.hit ? 'hit' : 'checker')
+      cue.current?.(bearingOff ? 'bearOff' : move.hit ? 'hit' : 'checker', { pan })
       end.current?.(id)
     }
 
@@ -1163,14 +1183,15 @@ const PIP_LAYOUT: Record<number, [number, number][]> = {
  * is still part of the roll, it is just spent.
  */
 function Dice({
-  dice, roller, viewer, onCue,
+  dice, roller, viewer, onCue, rotated,
 }: {
   dice: { values: [number, number]; spent?: number[] } | null
   /** Which SEAT rolled. Decides the dice's colour — they wear that player's checkers. */
   roller: Side
   /** Which seat we are drawing for. Decides which HALF the dice land in. */
   viewer: Side
-  onCue?: (cue: 'checker' | 'hit' | 'bearOff' | 'dice') => void
+  onCue?: CueSink
+  rotated: boolean
 }) {
   // A counter of THROWS, not of values: a repeated double-six is a new throw and has to move, and
   // spending a die is not a throw and must not restart the animation.
@@ -1181,13 +1202,31 @@ function Dice({
 
   const key = dice ? `${dice.values[0]}-${dice.values[1]}-${roller}` : null
 
+  /* Geometry, hoisted above the effect because the CUE needs it too. None of it depends on `dice`
+     itself — only on whose roll it is — so it is safe to compute before the early return below. */
+  const size = 62
+  const gap = 18
+  const mine = roller === viewer
+  // The clear band between the two rows of point tips, nudged toward whoever rolled. Putting them in
+  // the roller's quadrant — where they land on a real board — means they sit on top of a checker
+  // column whenever that column is full, and a die you cannot read is worse than a die in a slightly
+  // unrealistic place.
+  const band = (PLAYFIELD.top + BOARD.pointHeight + (PLAYFIELD.bottom - BOARD.pointHeight)) / 2
+  const startX = BAR_CENTRE - (size * 2 + gap) / 2 + (mine ? 150 : -150)
+  // The middle of the pair. The design splits the two dice either side of it, so a roll is two
+  // objects in two places rather than one event in the centre.
+  const pan = boardPan(startX + size + gap / 2, band, rotated)
+
   useEffect(() => {
     if (key === null || key === last.current) return
     const first = last.current === null
     last.current = key
     setThrowId((n) => n + 1)
     // Arriving at a table where the dice are already down is not somebody rolling.
-    if (!first) cue.current?.('dice')
+    if (!first) cue.current?.('dice', { pan })
+    // `pan` is deliberately not a dependency: it is where the dice ARE, read at the moment of the
+    // throw, and re-running this effect because the viewport turned would replay the roll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
   if (!dice) return null
@@ -1203,16 +1242,6 @@ function Dice({
    * and it has to mean the same thing on both screens.
    */
   const light = roller === 'a'
-  const mine = roller === viewer
-
-  const size = 62
-  const gap = 18
-  // The clear band between the two rows of point tips, nudged toward whoever rolled. Putting them in
-  // the roller's quadrant — where they land on a real board — means they sit on top of a checker
-  // column whenever that column is full, and a die you cannot read is worse than a die in a slightly
-  // unrealistic place.
-  const band = (PLAYFIELD.top + BOARD.pointHeight + (PLAYFIELD.bottom - BOARD.pointHeight)) / 2
-  const startX = BAR_CENTRE - (size * 2 + gap) / 2 + (mine ? 150 : -150)
 
   const spent = dice.spent ?? []
   const usedBefore = (value: number, index: number) =>

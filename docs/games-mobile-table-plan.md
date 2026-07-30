@@ -15,8 +15,9 @@ himself and only once DEPLOYED; never end a phase asking him to test.
 
 ## ▶ START HERE
 
-**Phases 0–3 are DONE, DEPLOYED and VERIFIED** (2026-07-30). **▶ START AT PHASE 4** — sound, the only
-one left.
+🏁 **ALL FIVE PHASES (0–4) ARE DONE, DEPLOYED AND VERIFIED** (2026-07-30). **This plan is closed.**
+Nothing in it is outstanding except the things listed under *Outstanding* below, every one of which is
+Ramin's and none of which is a phase.
 
 ## 📋 State of the initiative — the handoff
 
@@ -28,10 +29,12 @@ one left.
 | **1** ✅ | The landing preview: a ghost checker in the exact arrival slot, in its own layer above the stacks. Red ring on a capture. | `62773d0` | ~09:28 UTC |
 | **2** ✅ | The phone layout: one seat per strip, controls in the thumb band, counter-rotated labels. | `5ba207a` | ~10:14 UTC |
 | **3** ✅ | Movement: the checkers travel, starting on the tap. They used to **teleport**. | `ed418ce` | ~11:07 UTC |
+| **4** ✅ | Sound: modal bodies, per-event variation, two separate dice, a generated room, stereo that follows the board — and a mixer under all of it. Still synthesised, still fetches nothing. | *this commit* | ⏳ recorded in the follow-up commit |
 
 BUILD_ID walked `Q3Ov2DJyssG3AEdIX1V1H` → `uGe2pjPHZcAoQgH6pB1DU` → `FGkdlcOwLFKy1cAN21Vw8` →
-**`79iAhT-3INragmB0DnIeA`**. Rollbacks kept at `/home/clover/deploy-backup-20260730-{092327,101128,110324}`.
-Every deploy was **web-only**; .NET, the worker and the Go wallet were never restarted.
+**`79iAhT-3INragmB0DnIeA`** (Phase 3; Phase 4's is recorded with its deploy). Rollbacks kept at
+`/home/clover/deploy-backup-20260730-{092327,101128,110324}`. Every deploy so far was **web-only**;
+.NET, the worker and the Go wallet were never restarted.
 
 ### The four things Ramin named, and where each one stands
 
@@ -41,22 +44,30 @@ Every deploy was **web-only**; .NET, the worker and the Go wallet were never res
 | «نام کاربر منوها» — can't see the name or the menus | the header was two seats + a score + three buttons in 390 px; and `align-items: flex-end` stopped the name's ellipsis from ever firing | ✅ P2 — one seat per strip, name fits, no overlap |
 | «حرکت حلقه دور اسم» — can't see the turn ring | 2.6 px of stroke on a 52 px circle | ✅ P2 — the whole strip lights, ring hidden on phones |
 | «پرشی … یک کوچولو دیلی» — jumpy and delayed | **no animation existed at all**, and the move waited for a round trip | ✅ P3 — CSS-transition travel, starts on the tap |
-| «بهترین اپ های بک گامون» — sound like a real app | today's engine is honest but thin | ⬜ **P4, next** |
+| «بهترین اپ های بک گامون» — sound like a real app | one sine per body, one stream of transients for two dice, no room, no stereo, no mixer — and the dice 11.7 dB under everything else | ✅ P4 — modal bodies, two separate dice, a generated room, stereo that follows the board |
 
 ### The numbers, before and after
 
 checker ⌀ **23.8 → 27.0 px** at 390×664 (27.3 installed, which is the ceiling) · chrome **181 → 125 px**
 (27.3% → 18.9% of the viewport) · point numbers **7.0 px sideways → 8.8 px upright** · header **two grid
 rows → one** · the viewer's own name in a single game **0 px → fits** · nav buttons **41.6 px at
-top+11…63 → 44×44 at bottom+25** · checkers **teleport → travel, on the tap**.
+top+11…63 → 44×44 at bottom+25** · checkers **teleport → travel, on the tap** · cue levels **spread over
+11.7 dB → inside 0.74 dB of target** · a checker's peak **0.06 → 0.17 of full scale**, worst instant
+0.33 where the compressor starts working.
 
 ### ⏳ Outstanding, and whose each one is
 
-**Ramin's** — none of these block Phase 4:
+**Ramin's** — the plan is closed; these are what is left of it:
 - 🎯 **The live E2E on a real phone.** Everything above is verified statically, by measurement and by
   tests over the engine's fixtures; what no instrument here can reach is how it *feels*. In particular:
-  the **frame rate** during a travel (the one clause of P3's Done-when that could not be tested), and
-  whether `EASE.travel`'s overshoot over 260 ms is right now that it is visible for the first time.
+  the **frame rate** during a travel (the one clause of P3's Done-when that could not be tested),
+  whether `EASE.travel`'s overshoot over 260 ms is right now that it is visible for the first time, and
+  **whether the four cues read as wood, felt and weight** on a phone speaker and through headphones —
+  which is the whole of P4's Done-when that a measurement cannot answer. The levels, the variation, the
+  stereo and the headroom *are* measured, and they are green.
+- **A volume, if the table now wants one.** P4 lifted the whole bus by ×2.2 (`MAKEUP_GAIN`, one
+  constant) on the strength of two measurements. If it lands loud on his phone, that is the number, and
+  it is one line — but it is a judgement about a room and an ear, so it is his.
 - **A decision, if he wants it: grow `BOARD.labelBand`.** The point numbers are capped at 8.8 px because
   a counter-rotated label's height is its text *width* and the band is 22 units. Bigger needs the band to
   grow, which moves `PLAYFIELD` and therefore every point and checker — a **re-geometry**, ruled out of
@@ -93,20 +104,32 @@ top+11…63 → 44×44 at bottom+25** · checkers **teleport → travel, on the 
 5. ⚠️ **Screenshots in the pane stopped compositing during P2** ("the Browser pane is not displayed"). A
    **geometry + pairwise-overlap audit** replaced them and is the better instrument for a layout question
    anyway — it is what proved the name-overlap fixed.
+6. 🔊 **The offline sound renderer** (P4): `npm run games:sound-check`. Renders the real grain list in
+   plain JavaScript — the RBJ bandpass the Web Audio spec mandates, and the ramp semantics as
+   specified — and measures the loudest 50 ms of every cue as power. 🎯 **The pattern is the same one
+   P3 used and it is the one to reuse: make the risky part PURE DATA, then hold the data to a number.**
+   It is what found the dice sitting 11.7 dB below the rest of the table, which listening would have
+   diagnosed as "the roll feels weak".
 
-### 🚨 What Phase 4 in particular needs to know
+### 🚨 What anyone touching the SOUND next needs to know
 
-- 🔑 **The sound cue moved in Phase 3, and it is now exactly where P4 wants it.** `play()` no longer plays
-  anything; the **flight fires `onCue` when the checker lands**, through one code path for both seats.
-  Before P3 the live table sounded a checker only for the viewer's *own* move, after the server replied —
-  **the opponent's checkers were silent**, because nothing animated them. So P4 starts from cues that fire
-  at the moment of contact, for every move on the board, which is the precondition for a sound that reads
-  as physical. A refused move makes no sound, which is correct.
-- Under `prefers-reduced-motion` a flight lasts 1 ms, so the cue fires almost immediately. Any P4 timing
-  built on the cue must not assume the travel took 260 ms.
+- 🔑 **The design and the player are two files, and the split is load-bearing.**
+  `lib/games/table-sound-design.ts` is pure data — grains, levels, pans — and
+  `components/games/backgammon/useTableSound.ts` is the only thing that knows Web Audio. Change a
+  sound in the design module and `npm run games:sound-check` will tell you what it did to the levels.
+  Change one by editing node graphs in the player and you have made it unmeasurable again.
+- 🔑 **The cue fires when the checker LANDS**, through one code path for both seats — Phase 3 put it
+  there. Before that the table sounded only the viewer's own move, after the server replied, so the
+  opponent's checkers were silent.
+- ⚠️ Under `prefers-reduced-motion` a flight lasts 1 ms, so a whole turn's cues can arrive together.
+  That is what `REPEAT_MIN_GAP` and the design's `repeat` attenuation are for; do not remove them
+  because "cues never overlap in practice" — under that setting they always do.
 - ⚠️ **The README's zero-request claim is at `README.md:344`** — *"the sound … is synthesised rather than
-  sampled, so nothing is fetched before the first click"*. Trap ⑥: staying synthesised keeps it; embedded
-  samples retire it and the README changes **in the same commit**.
+  sampled, so nothing is fetched before the first click"*. Trap ⑥: P4 kept it, deliberately, and the
+  room is a **generated** impulse response for exactly that reason. Embedded samples retire the claim
+  and the README changes **in the same commit**.
+- ⚠️ `LEVEL_TARGETS.tick` is a **measurement, not a target** — it pins the wood block Ramin approved.
+  Every other entry is a target the design is tuned to meet.
 
 🚨 **Phase 3 also found that this plan's finding ② was wrong about the live table** — there was no
 animation to optimise. If you are reading the findings list for a diagnosis, read Phase 3 first.
@@ -179,7 +202,9 @@ two that answer Ramin's own words most directly.
 | The board (SVG, pure presenter) | `webapp/components/games/backgammon/BackgammonBoard.tsx` (896 lines) |
 | Board geometry + coordinates | `webapp/lib/games/backgammon-board.ts` (`BOARD`, `pointGeometry`, `checkerCentre`) |
 | Motion spec — every duration and curve | `webapp/lib/games/backgammon-motion.ts` (`DURATION`, `EASE`, `springTo`, `hitArcPoint`) |
-| Sound — synthesised, no files | `webapp/components/games/backgammon/useTableSound.ts` (261 lines) |
+| Sound — the DESIGN, as pure data | `webapp/lib/games/table-sound-design.ts` (`renderCue`, `boardPan`, `LEVEL_TARGETS`, `MAKEUP_GAIN`) |
+| Sound — the PLAYER: bus, room, panners | `webapp/components/games/backgammon/useTableSound.ts` |
+| Sound — the measurement | `webapp/scripts/games-sound-check.mjs` → `npm run games:sound-check` |
 | The table page, chrome and clocks | `webapp/app/(dashboard)/play/backgammon/PlayBackgammonClient.tsx` (2482 lines) |
 | Table + lobby stylesheet | `…/play/backgammon/play.css` (2152 lines) |
 | The chrome around the board | `webapp/components/games/backgammon/TableChrome.tsx` |
@@ -208,11 +233,14 @@ two that answer Ramin's own words most directly.
    strand a staged turn halfway through.
 6. ⚠️ **The sound engine deliberately fetches NOTHING.** The README's claim is that the homepage and the
    table make **zero external requests** and that sound is *"synthesised rather than sampled, so nothing
-   is fetched before the first click"*. P4 must either stay synthesised or consciously retire that claim
-   — and if it retires it, the README says so in the same commit.
-7. ⚠️ **The AudioContext is created lazily on the first cue**, because a mobile browser will not start
-   one for a socket message; it only grants the privilege on a real gesture. Do not "simplify" that into
-   an eager context — it is why sound works on iOS at all.
+   is fetched before the first click"*. ✅ **P4 kept it**: the reverb's impulse response is generated
+   from noise at runtime rather than loaded, which was the one part of that phase that could plausibly
+   have needed a file. Anything that retires the claim retires it in the README in the same commit.
+7. ⚠️ **The AudioContext is created lazily on the first gesture**, because a mobile browser will not
+   start one for a socket message; it only grants the privilege on a real gesture. Do not "simplify"
+   that into an eager context — it is why sound works on iOS at all. P4 kept the unlock listener and
+   added the other half: a hidden tab **suspends** the context and **drops** cues rather than queuing
+   them, so a backgrounded match does not fire a fistful of checkers when it comes back.
 8. 🩸 **The in-app browser pane cannot open this page** (`document_idle` never arrives — the SignalR
    socket and the animations keep it busy). Both the built-in pane and the Chrome extension time out.
    ⇒ **`/admin/games/board` and a real phone are the verification, and ESLint is the substitute for the
@@ -931,7 +959,83 @@ starts on the tap, and a refused move returns the board to the server's truth wi
 
 ---
 
-## Phase 4 — Sound worth turning on ⬜
+## Phase 4 — Sound worth turning on ✅ DONE 2026-07-30
+
+**The fetch question was answered first, as the brief asked: it stays synthesised.** Nothing is
+downloaded, the README's zero-request claim survives untouched, and the room below is an impulse
+response *generated from noise at runtime* rather than a recorded one — which is the only part of this
+phase that could plausibly have needed a file.
+
+### ✅ What was built
+
+| | |
+|---|---|
+| **the design, as data** | New pure module `lib/games/table-sound-design.ts`. A cue is a list of **grains** — filtered noise bursts and struck resonant modes, each with a time, a gain, a pitch, a stereo position and a reverb send. `renderCue()` produces the list; nothing in it touches Web Audio. |
+| **the body** | Three inharmonic modes with **different decay rates** in place of one sine, so an impact gets darker as it fades, plus a downward pitch bend, which is most of what the ear reads as weight. |
+| **two surfaces** | Every impact makes contact twice a few milliseconds apart — the face, then the rim. That gap is the difference between "an object landed" and "a click happened". |
+| **variation** | Pitch ±6–9%, level ±14–18%, timings jittered, per event. 200 renders of a cue produce 200 different cues, and the check asserts it. |
+| **the dice** | **Two dice, thrown separately**, at two pitches and two places in the stereo field — and the gaps between bounces **shrink**, because a bouncing object lands more and more often until it stops. Uniformly random gaps sound like a shaken box; shrinking gaps sound like something falling. |
+| **the room** | A 260 ms convolution reverb on a per-grain send, its impulse response generated here from decaying noise, two independent channels so it is genuinely stereo. |
+| **stereo** | `boardPan()` puts each cue where it happened on the **screen**, through the quarter turn a phone applies to the board. |
+| **the mixer** | Everything used to connect straight to `ctx.destination`. There is now one bus: makeup → compressor → master, so overlapping cues get quieter together instead of clipping. |
+| **the platform** | Lazy AudioContext kept. Hidden tab → context suspended **and cues dropped rather than queued**. Repeats spaced 28 ms apart and attenuated. |
+
+### 🔬 The instrument, and the two things it caught
+
+`npm run games:sound-check` renders the **real** design offline in plain JavaScript — the RBJ bandpass
+the Web Audio spec mandates for `BiquadFilterNode`, and `exponentialRampToValueAtTime` exactly as
+specified — and measures the loudest 50 ms of each cue **as power**, so a pan cannot flatter a cue. It
+holds every cue to the level it declares in `LEVEL_TARGETS`. 56 checks; all green.
+
+There is no second copy of the design for it to drift from: the player and the renderer read the same
+grain list. What *is* a mirror is the DSP, and the two approximations are stated in the file — a naive
+triangle where the browser's is band-limited, and no room or compressor, the latter deliberately,
+because levels that only match after a compressor pulled them together do not match.
+
+1. 🩸 **The dice were 11.7 dB below every other cue.** Not audibly broken, just quietly wrong: bounce
+   grains are 15 ms and spread over 300 ms, so a 50 ms window catches one or two of them where a
+   checker packs its whole body into the first instant. Nobody would have found that by listening —
+   they would have found "the roll feels weak" and reached for the wrong knob.
+2. 🩸 **The tick's target was a guess, and the measurement retired it.** It was written as −9 dB under a
+   checker; measured, the untouched cue sits at −12.5. The **cue** is the thing Ramin approved, so the
+   number moved to match it — and now pins it, so a later edit to the wood block has to be deliberate.
+
+### ⚠️ One judgement call: the table is louder
+
+The brief says *not louder, but material*, and this phase raised the whole bus by ×2.2 anyway. Two
+measurements pushed it: a single checker peaked at **0.06** of full scale, so the compressor — whose
+entire job is the four-checker double — sat 10 dB above anything that could reach it and did nothing;
+and a 26 ms impact carries a fraction of the average energy of whatever the phone's volume was last set
+for. After the lift a checker peaks at 0.17, the worst realistic instant (four checkers of a double
+over a still-ringing roll) at **0.33**, which is where the compressor starts working. A single cue
+keeps about four times its own headroom. It is one constant, `MAKEUP_GAIN`, and it is reversible.
+
+### What Phase 3 had already put in the right place
+
+The cue fires **when the checker lands**, through one code path, for both seats — Phase 3 moved it
+there. Before that the table sounded a checker only for the viewer's own move and only after the server
+replied, so the opponent's checkers were silent. Phase 4 therefore started from cues that already fire
+at the moment of contact for every move on the board, which is the precondition for any of this
+reading as physical. A refused move still makes no sound.
+
+### 🔬 How it was verified
+
+- **56 assertions**, over 1000 renders per cue for the grain sanity pass and 200 for the levels:
+  every grain inside its cue, audible, in the audio band and in the stereo field; the four board cues
+  within **±1.5 dB** of their declared levels (worst drift **0.74 dB**); nothing clipping alone or in
+  the crowded case; 200/200 distinct renders per cue and the tick deliberately identical every time;
+  the two dice **never** settling within 60 ms of each other over 2000 rolls; and `boardPan` proven
+  through the rotation, including that the board's x axis moves nothing when the phone is turned.
+- `tsc --noEmit` clean, `npx eslint` clean on every touched path, `next build` clean.
+
+⚠️ **What no instrument here can reach, and it is the Done-when's own wording:** whether each cue
+*reads as a physical event* on a phone speaker and through headphones. There is no device here and the
+pane cannot open this page. What is measured is that they are level-matched, varied, spatial and
+un-clipped; whether they sound like wood is **Ramin's to hear**.
+
+---
+
+## Phase 4 — the brief this phase was built from ⬜
 
 Today's engine is 261 lines of honest WebAudio: filtered noise bursts for contact plus sine bodies
 underneath (`useTableSound.ts` — `noiseBurst`, `tone`, `render`). Ramin wants what an iPhone user

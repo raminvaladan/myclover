@@ -9,6 +9,7 @@
     "lint": "eslint",
     "i18n:check": "node scripts/i18n-check.mjs",
     "games:verify-check": "node --experimental-strip-types scripts/games-verify-check.mjs",
+    "games:sound-check": "node --experimental-strip-types scripts/games-sound-check.mjs",
     "games:admin-probe": "node --experimental-strip-types scripts/games-admin-probe.mjs"
   },
   "dependencies": {

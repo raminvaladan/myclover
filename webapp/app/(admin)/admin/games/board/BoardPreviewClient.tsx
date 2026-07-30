@@ -208,7 +208,10 @@ export default function BoardPreviewClient() {
               onBarClick={onPreviewBarClick}
               onTrayClick={onPreviewTrayClick}
               onFlightEnd={onFlightEnd}
-              onCue={(cue) => sound.play(cue)}
+              // Handed straight over rather than wrapped in an arrow: `sound.play` is already stable,
+              // and it now takes the cue's PLACE as a second argument — an arrow that forgets to
+              // forward it would silently make this preview mono while the real table is not.
+              onCue={sound.play}
               rotated={viewport === 'phone'}
             />
           ) : (
