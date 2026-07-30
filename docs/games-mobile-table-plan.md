@@ -1226,6 +1226,20 @@ real cost is 0.69 px of checker. Phase 2 won +3.2 px here; this hands 0.7 back t
 being punished for aiming at their own checkers. 🎯 **Same lesson as the rotated-rect bug earlier
 today: a layout number you derived is a hypothesis, and the harness is what turns it into a fact.**
 
+### 🚀 Deployed 2026-07-30 ~16:44 UTC — web only, verified green
+
+Commit `3036113`. BUILD_ID `tYmu6vvIfh02jiPaH8g3n` → **`VGIywQyeEkd0NTUkzknvS`**. Rollback:
+`/home/clover/deploy-backup-20260730-163841`. .NET, worker and wallet untouched. All 471 tracked
+webapp files matched `HEAD` byte for byte.
+
+Green: 8/8 PM2, five public routes **200**, `:3001` 200, `✓ Ready in 312ms`, **0** web errors after
+the reload, 0 `tick failed`.
+
+Markers: `bgx-undo-dock` **4 live / 0 pre-deploy**, `bgx-hintrow` **4 / 0**. Same-component control
+`bgx-hint` **4 / 4** — unchanged, which is what rules out re-chunking. Unrelated control
+`Provably fair` 2/2, total files 2888/2888. ⚠️ `bgx-undo` also reads 4/4 and is a **weak** marker
+here: `bgx-undo-dock` contains it as a substring, so it cannot distinguish the two.
+
 ---
 
 ## Deliberately not in this plan
