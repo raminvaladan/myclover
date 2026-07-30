@@ -367,6 +367,18 @@ game's money is never mixed with the first's. What exists today:
   TypeScript port of the same rules engine, every position hash rebuilt. The two implementations are
   pinned to one shared fixture file so they cannot drift, and `npm run games:verify-check` runs the
   real verifier against it.
+- **one table at a time, and the stake is held the moment it starts.** A player who is losing cannot
+  slip away and empty their wallet before the settlement reaches it, and that is enforced twice rather
+  than hoped for. First, a player may be seated at **one match on the whole platform** — not one per
+  game — because every table is a claim on the same wallet; a second one is refused, naming where they
+  already are. Second, the stake is a **hold** recorded the instant the board is dealt, and *every*
+  path that can spend coin subtracts it: withdrawals, lottery tickets, creator plans and invitations,
+  and joining another match. A hold only some paths respect is not a hold — the failure mode is not a
+  refused transfer, it is a winner who cannot be paid. The hold is taken as a **write under a row
+  lock**, both players locked in a deterministic order, so two matches racing for the same last coin
+  serialize instead of both succeeding; and it is released when the collection **confirms on‑chain**,
+  not when the match ends, because that gap is exactly the window in which the chain still shows coin
+  that is already spent.
 - **staking, escrow and settlement.** This platform has no internal balance — a user's money is the
   on‑chain balance of their own custodial wallet — so a staked match does not move anyone's coin
   while it is being played. It takes a **hold**: a ledger row that reserves the stake where it sits,
