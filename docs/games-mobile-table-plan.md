@@ -774,6 +774,38 @@ per-frame filter is gone. **The frame rate is Ramin's to see.**
 
 `npx eslint` clean, `tsc --noEmit` clean, `next build` clean.
 
+### 🚀 Deployed 2026-07-30 ~11:07 UTC — web only, verified green
+
+Commit `ed418ce`. Six files, one of them new (`lib/games/backgammon-flight.ts`). BUILD_ID
+`FGkdlcOwLFKy1cAN21Vw8` → **`79iAhT-3INragmB0DnIeA`**. Rollback:
+`/home/clover/deploy-backup-20260730-110324`. .NET, worker and wallet untouched.
+
+Green: 8/8 PM2, `/` `/games` `/games/backgammon` `/how-it-works` **200**, `:3001` 200, **0** web errors
+carrying today's date, 0 `tick failed`.
+
+🩸 **The link from Iran aborted mid-transfer** (`kex_exchange_identification: Software caused connection
+abort`), so the whole tree was re-verified rather than just the files being sent — the known trap is that
+a dropped pipe truncates a file at a block boundary and says nothing. **All 469 tracked webapp files
+matched `HEAD` byte for byte** (CRLF-normalised, `LC_ALL=C` sorted). The box's one extra file is the
+generated, gitignored `next-env.d.ts`, which must stay.
+
+🔬 **The probe, and a new lesson about probes.** New markers: `bgm-flights` 4 files live / **0**
+pre-deploy, `bgm-flight` 4/**0**. Removed: `bgm-checker-moving` **1** live (only board.css, which still
+defines the rule) against **8** before — the class is gone from the JS. Null control: `flight-nonsense`
+0/0.
+
+- ⚠️ **A marker's FILE COUNT is not a stable quantity, and two untouched markers halved.**
+  `bgm-target-glow` and `bgm-landing` — both Phase 1, both untouched — went 8 → 4, which read like a
+  regression. It was not: adding a shared module re-chunked, and the board component's code was hoisted
+  out of each page's bundle into a shared one (1 css + **6** js + 1 map became 1 css + **2** js + 1 map).
+  What proved it rather than assuming it: the total file count is unchanged (2888 vs 2887), four
+  unrelated markers (`bgx-cubeoffer`, `tc-ring-live`, `how-it-works`, `Provably fair`) are identical in
+  both, and — the decisive one — **the new marker and the old marker from the SAME component report the
+  same count**, which they must if that component is intact.
+- 🎯 **So compare markers from the same component, and carry an unrelated control.** Three deploys in a
+  row a marker has misled: a gradient id, a pre-existing `rotate(-90`, and now a count that moved for
+  reasons that had nothing to do with the change.
+
 ---
 
 ## Phase 3 — the brief this phase was built from ⬜
