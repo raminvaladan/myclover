@@ -450,6 +450,31 @@ needs no check and no rule: nothing in this layer animates.
 
 `npx eslint` clean on all three touched files, `tsc --noEmit` clean, `next build` clean.
 
+### 🚀 Deployed 2026-07-30 ~09:28 UTC — web only, verified green
+
+Commit `62773d0`. Four files, so **scp'd** rather than `git archive`'d (small transfers survive the link
+from Iran). Box was cleanly at `HEAD~1` for all four beforehand, CRLF-normalised, and matched `HEAD`
+afterwards. Detached build → polled for `BUILD_ID` **and** `prerender-manifest.json` → rolling
+`pm2 reload clover-web`, one atomic step. BUILD_ID `Q3Ov2DJyssG3AEdIX1V1H` → **`uGe2pjPHZcAoQgH6pB1DU`**.
+Rollback: `/home/clover/deploy-backup-20260730-092327` (`next.tgz` + the four sources + ecosystem +
+dump.pm2). .NET, worker and wallet untouched and not restarted.
+
+Green: 8/8 PM2 online, `/` `/games` `/games/backgammon` `/how-it-works` all **200**, `:3001` 200,
+0 `tick failed`, `.next` and all four sources still `clover:clover`.
+
+🔬 **The marker probe, with the controls that made it mean something.** `bgm-ghost-hit`,
+`you can move here` and `bgm-hit` are each in 7–8 files of the live `.next` and in **0** files of the
+pre-deploy `.next` unpacked from the rollback tarball; `bgm-target-glow` is in 8 files of **both**, so
+the probe is not simply reporting everything as new.
+- ⚠️ **`bgm-landing` is NOT a valid marker** — it was already the landing gradient's `id`, so it reads 7
+  files pre-deploy. The class and the gradient deliberately share the stem (both *are* the landing
+  hint), which is fine functionally but means **a grep for `bgm-landing` hits both**. Only the control
+  caught this.
+- 🩸 **`pm2 logs clover-web` reaches back into YESTERDAY.** A grep for `Error:` returned 201 hits and
+  none of them were mine: every one was dated `2026-07-29T18:13`, the "reloaded on Compiled
+  successfully" incident. **Filter web-log greps by date** or a healthy deploy looks like a disaster.
+  Today's lines are `✓ Ready in 367ms`, and today's error count is **0**.
+
 ---
 
 ## Phase 2 — The phone layout ⬜ (the big one)
