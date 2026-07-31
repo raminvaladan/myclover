@@ -540,11 +540,52 @@ public sealed class TournamentMoneyService(
 
         // The one message that means the coin is actually theirs — at the CONFIRMATION, never at the
         // booking. "You placed 2nd" and "the money arrived" are two different facts.
-        if (tx.UserId is { } who)
+        if (tx.UserId is { } who) await AnnouncePayoutAsync(conn, tx, who, ct);
+    }
+
+    /// <summary>
+    /// Tell the recipient the coin landed, and say correctly WHAT landed. Tournaments Phase 7.
+    ///
+    /// <para>🩸 The kind has to be read from the LEDGER, not from the transaction. Every tournament
+    /// payout — prize, host fee and refund alike — is inserted as <c>tx_type = 'tournament_prize'</c>
+    /// by <see cref="PayOneAsync"/>, so the transaction row genuinely cannot tell them apart. Before
+    /// this, all three arrived as <c>game_payout_paid</c> titled "💰 Winnings received" with an EMPTY
+    /// match id — so a cancelled tournament's refund was announced to the player as winnings, linking
+    /// to a match that does not exist.</para>
+    ///
+    /// <para>Best-effort throughout, including the lookup: a courtesy that can break a settlement is
+    /// not one, and this runs immediately after the commit that recorded the money.</para>
+    /// </summary>
+    private async Task AnnouncePayoutAsync(NpgsqlConnection conn, InFlightTx tx, Guid who, CancellationToken ct)
+    {
+        try
         {
-            try { await notifications.NotifyGamePayoutPaidAsync(who.ToString(), tx.Amount, tx.TxHash ?? "", "", ct); }
-            catch (Exception) { /* a courtesy must never break a settlement */ }
+            var l = await conn.QuerySingleOrDefaultAsync<PaidRow>(new CommandDefinition("""
+                select l.kind            as Kind,
+                       l.tournament_id   as TournamentId,
+                       t.title           as Title
+                  from public.game_ledger l
+                  left join public.game_tournaments t on t.id = l.tournament_id
+                 where l.transaction_id = @txId
+                 limit 1
+                """, new { txId = tx.Id }, cancellationToken: ct));
+
+            await notifications.NotifyTournamentPayoutPaidAsync(
+                who.ToString(), l?.Kind ?? "tournament_prize", tx.Amount, tx.TxHash ?? "",
+                l?.TournamentId?.ToString(), l?.Title, ct);
         }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Tournaments: could not announce the payout for tx {Id}", tx.Id);
+        }
+    }
+
+    /// <summary>What a confirmed transfer actually was. Classes, never positional records — Dapper.</summary>
+    private sealed class PaidRow
+    {
+        public string Kind { get; init; } = "";
+        public Guid? TournamentId { get; init; }
+        public string? Title { get; init; }
     }
 
     /// <summary>

@@ -133,7 +133,7 @@ export default async function GamesFinancePage() {
             <tbody>
               {f.tournamentProblems.map((p) => (
                 <tr key={p.tournamentId}>
-                  <td><Link className="adm-tlink" href={`/play/backgammon/tournaments/${p.tournamentId}`}>{p.title || p.tournamentId.slice(0, 8)}</Link></td>
+                  <td><Link className="adm-tlink" href={`/admin/games/tournaments/${p.tournamentId}`}>{p.title || p.tournamentId.slice(0, 8)}</Link></td>
                   <td><span className={`adm-pill gm-${p.status}`}>{p.status}</span></td>
                   <td style={{ color: 'var(--err)' }}>{p.problem}</td>
                   <td className="num">{sunToTrx(p.collectedSun).toLocaleString(undefined, { maximumFractionDigits: 6 })}</td>
@@ -191,13 +191,15 @@ export default async function GamesFinancePage() {
                   <tr key={l.id}>
                     <td><span className={`adm-pill ${KIND_PILL[l.kind]}`}>{KIND_LABEL[l.kind]}</span></td>
                     <td>
-                      {/* Exactly one of the two is set — game_ledger_one_subject. A tournament row
-                          links to the tournament itself; there is no admin inspector for one yet, and
-                          an admin sees the dark surface. */}
+                      {/* Exactly one of the two is set — game_ledger_one_subject. Both now reach an
+                          ADMIN inspector; until Phase 7 the tournament side linked to the
+                          player-facing page, which shows an operator none of the ledger, the audit
+                          verdict or the fair-play signals — and nothing at all while the surface
+                          switch is off. */}
                       {subjectOf[l.id]?.matchId
                         ? <Link className="adm-tlink mono" style={{ fontSize: '.78rem' }} href={`/admin/games/matches/${subjectOf[l.id].matchId}`}>{subjectOf[l.id].matchId!.slice(0, 8)}</Link>
                         : subjectOf[l.id]?.tournamentId
-                          ? <Link className="adm-tlink" style={{ fontSize: '.78rem' }} href={`/play/backgammon/tournaments/${subjectOf[l.id].tournamentId}`}>🏆 {subjectOf[l.id].tournamentTitle || subjectOf[l.id].tournamentId!.slice(0, 8)}</Link>
+                          ? <Link className="adm-tlink" style={{ fontSize: '.78rem' }} href={`/admin/games/tournaments/${subjectOf[l.id].tournamentId}`}>🏆 {subjectOf[l.id].tournamentTitle || subjectOf[l.id].tournamentId!.slice(0, 8)}</Link>
                           : <span className="muted">—</span>}
                     </td>
                     <td>

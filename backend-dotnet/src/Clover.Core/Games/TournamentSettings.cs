@@ -386,6 +386,44 @@ public sealed record TournamentSettings
         return ladder.Default;
     }
 
+    /// <summary>
+    /// What to CALL round <paramref name="round"/> of <paramref name="rounds"/>, in a sentence.
+    /// Tournaments Phase 7.
+    ///
+    /// <para>Resolved deepest-first from the same depth idea as <see cref="ResolveRound"/>, and for the
+    /// same reason: an 8-player and a 1024-player bracket have different numbers of rounds but both
+    /// have a final and a semifinal, so one rule reads correctly at every field size. Anything deeper
+    /// than the quarterfinal is named by how many players are still in it — <b>"the round of 64"</b>
+    /// rather than "round 4", because a player knows how big the field is and does not know or care
+    /// which ordinal their match carries.</para>
+    ///
+    /// <para>Returned with its article ("the final") so it drops into a sentence unchanged, which is
+    /// what every caller needs.</para>
+    /// </summary>
+    public static string RoundName(int round, int rounds)
+    {
+        if (round >= rounds) return "the final";
+        if (round == rounds - 1) return "the semifinal";
+        if (round == rounds - 2) return "the quarterfinal";
+
+        // Players still alive when this round starts: 2^(rounds - round + 1).
+        var alive = 1;
+        for (var r = round; r <= rounds; r++) alive *= 2;
+        return $"the round of {alive}";
+    }
+
+    /// <summary>
+    /// How many players are still in it once round <paramref name="round"/> has been played.
+    /// <c>bracketSize / 2^round</c> — exact whether a node was played or was a bye, which is the same
+    /// property <see cref="PlacementForRoundLoser"/> leans on.
+    /// </summary>
+    public static int RemainingAfterRound(int bracketSize, int round)
+    {
+        var alive = bracketSize;
+        for (var r = 0; r < round; r++) alive /= 2;
+        return Math.Max(1, alive);
+    }
+
     /// <summary>How many rounds a bracket of this size has. 8 → 3, 16 → 4, 1024 → 10.</summary>
     public static int RoundsFor(int bracketSize)
     {

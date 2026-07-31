@@ -122,9 +122,10 @@ public sealed class NotificationService(Db db)
 
     /* ───────────────────────── tournaments (Phase 3) ───────────────────────── */
     //
-    // Only two messages, and both exist because a tournament puts a player on a clock they did not
-    // start. The rest of the suite — eliminations, round summaries, prize receipts — is Phase 7's, and
-    // adding it early would mean shipping copy nobody has translated for a surface still in the dark.
+    // Phase 3 shipped two, and both exist because a tournament puts a player on a clock they did not
+    // start. Phase 6 added three more for the scheduled type, where that clock can be 48 hours out.
+    // Phase 7 completes the suite with the three below the fold — eliminated, advanced, payout paid —
+    // which are not about a clock at all: they are what tells a player what HAPPENED to them.
 
     /// <summary>
     /// A bracket pairing has a board. <b>This is the message the presence window makes necessary:</b>
@@ -227,6 +228,108 @@ public sealed class NotificationService(Db db)
                 ? $"You are the champion of “{tournamentTitle}”."
                 : $"“{tournamentTitle}” is over — you finished {Ordinal(placement)}.",
             DataJson: JsonSerializer.Serialize(new { tournament_id = tournamentId, placement })), ct);
+
+    /* ── what happened to you. Tournaments Phase 7 ──────────────────────────────────────────────
+     *
+     * The five above all answer "when do I play?". These three answer "what happened?", and they
+     * exist because a SCHEDULED bracket makes the silence between rounds enormous: a player knocked
+     * out on Monday used to hear nothing until `tournament_finished` fired days later, and a player
+     * who WON on Monday heard nothing until the whole round completed at the deadline. In a live
+     * tournament both gaps are a minute; in a 1024-player scheduled one they are the whole event.
+     *
+     * 🎯 Both are sent from a write that is already guarded on being unwritten — the placement stamp
+     * and the next-round seat — so they are idempotent by construction rather than by a stamp column
+     * somebody has to remember to check. The sweeper has no memory between ticks; that is the only
+     * shape that survives it. */
+
+    /// <summary>
+    /// Their tournament is over. Sent the moment the placement is stamped, not when the bracket ends —
+    /// see the block comment above for why that distinction is the whole point of this message.
+    /// </summary>
+    public Task NotifyTournamentEliminatedAsync(string userId, string tournamentTitle, string roundName,
+        int placement, bool inTheMoney, string tournamentId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_eliminated",
+            Title: "🎲 You are out of the tournament",
+            // "in the money" is stated as a possibility, never as an amount: what a placement is worth
+            // is decided by settle_game_tournament from what the ledger says arrived, and a body that
+            // named a figure here would be quoting the ADVERTISED pool. The receipt is a separate
+            // message that fires when the coin actually lands.
+            Body: inTheMoney
+                ? $"You went out in {roundName} of “{tournamentTitle}” and finished {Ordinal(placement)} — a paid place. Your prize is settled on-chain once the tournament ends."
+                : $"You went out in {roundName} of “{tournamentTitle}” and finished {Ordinal(placement)}. Thanks for playing.",
+            DataJson: JsonSerializer.Serialize(new
+            {
+                tournament_id = tournamentId,
+                placement,
+                in_the_money = inTheMoney,
+            })), ct);
+
+    /// <summary>
+    /// They are through, and this is <b>the round summary</b>: how far they have come and how much of
+    /// the field is left. Sent when their winner is written into the next round's seat, which is hours
+    /// or days before that round OPENS in a scheduled tournament — the gap this fills.
+    /// </summary>
+    public Task NotifyTournamentAdvancedAsync(string userId, string tournamentTitle, string nextRoundName,
+        int remaining, string tournamentId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_advanced",
+            Title: "✅ You are through to the next round",
+            // No time, deliberately. When the next round is actually played is decided when it OPENS,
+            // and `tournament_round_scheduled` / `tournament_match_ready` carry that. Putting a guess
+            // here would be the one thing worse than saying nothing.
+            Body: remaining > 2
+                ? $"You won your match in “{tournamentTitle}” and are into {nextRoundName} — {remaining} players left. You will be told when it starts."
+                : $"You won your match in “{tournamentTitle}” and are into {nextRoundName}. You will be told when it starts.",
+            DataJson: JsonSerializer.Serialize(new
+            {
+                tournament_id = tournamentId,
+                remaining,
+            })), ct);
+
+    /// <summary>
+    /// Coin from a tournament has landed. <b>The only message here that means the money moved</b> —
+    /// everything else says where somebody came.
+    ///
+    /// <para>One type for three recipients rather than three types, because the fact it reports is the
+    /// same one in all three cases: a transfer confirmed on-chain. The <c>kind</c> is in the data and
+    /// in the wording, so a refund never arrives titled as winnings.</para>
+    ///
+    /// <para>It replaces a misuse: the confirmation path used to send <c>game_payout_paid</c> with an
+    /// EMPTY match id, so a tournament prize arrived as "Winnings received" linked to a match that does
+    /// not exist — and a refund arrived under the same title.</para>
+    /// </summary>
+    public Task NotifyTournamentPayoutPaidAsync(string userId, string kind, long amountSun, string txHash,
+        string? tournamentId, string? tournamentTitle, CancellationToken ct = default)
+    {
+        var where = string.IsNullOrWhiteSpace(tournamentTitle) ? "a tournament" : $"“{tournamentTitle}”";
+        var (title, body) = kind switch
+        {
+            "tournament_prize" => ("💰 Tournament prize received",
+                $"{TrxText(amountSun)} TRX from {where} has landed in your wallet — confirmed on-chain."),
+            "tournament_creator_fee" => ("💰 Host fee received",
+                $"Your host fee of {TrxText(amountSun)} TRX from {where} has landed in your wallet — confirmed on-chain."),
+            "tournament_refund" => ("↩️ Tournament entry refunded",
+                $"{where} did not go ahead, so your {TrxText(amountSun)} TRX buy-in has been returned — confirmed on-chain."),
+            _ => ("💰 Tournament payment received",
+                $"{TrxText(amountSun)} TRX from {where} has landed in your wallet — confirmed on-chain."),
+        };
+
+        return SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_payout_paid",
+            Title: title,
+            Body: body,
+            DataJson: JsonSerializer.Serialize(new
+            {
+                tournament_id = tournamentId,
+                kind,
+                amount_sun = amountSun,
+                tx_hash = txHash,
+            })), ct);
+    }
 
     /// <summary>
     /// 1st, 2nd, 3rd… Written out rather than sent as a bare number because a placement is a BAND:

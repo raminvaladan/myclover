@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import {
   verifyTournamentDraw, seedingOrder,
   type TournamentDrawProof, type TournamentVerdict,
@@ -20,8 +21,13 @@ import '../../game/[id]/verify-game.css'
  * "here is a claim, here is the arithmetic, here is whether it holds" — and a second stylesheet
  * would be a second place for that shared look to drift. Class names are therefore the ones that
  * file actually defines (`vg-shell`, `vg-panel`, `vg-check pass|fail`, `vg-field`), not invented ones.
+ *
+ * 🌐 Translated in Phase 7. It ships `robots: noindex`, so it has no SEO argument for a locale at
+ * all — it is translated because it is the page a player is sent to when they doubt the draw, and a
+ * fairness proof somebody cannot read proves nothing to them.
  */
 export default function TournamentVerifyClient({ id }: { id: string }) {
+  const t = useTranslations('tournaments.verifyPage')
   const [proof, setProof] = useState<TournamentDrawProof | null>(null)
   const [verdict, setVerdict] = useState<TournamentVerdict | null>(null)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
@@ -48,18 +54,14 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
   }, [id])
 
   if (phase === 'loading') {
-    return <Shell><p className="vg-muted">Recomputing this draw in your browser…</p></Shell>
+    return <Shell><p className="vg-muted">{t('recomputing')}</p></Shell>
   }
 
   if (phase === 'missing') {
     return (
       <Shell>
-        <h1 className="vg-title">Nothing to verify</h1>
-        <p className="vg-muted">
-          There is no published draw at this address. A tournament becomes verifiable once it has been
-          sealed — before that there is nothing to check, and while registration is still open there is
-          deliberately nothing to reveal.
-        </p>
+        <h1 className="vg-title">{t('missingTitle')}</h1>
+        <p className="vg-muted">{t('missingBody')}</p>
       </Shell>
     )
   }
@@ -67,8 +69,8 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
   if (phase === 'error' || !proof || !verdict) {
     return (
       <Shell>
-        <h1 className="vg-title">Could not load the record</h1>
-        <p className="vg-muted">The tournament record could not be fetched. Try again in a moment.</p>
+        <h1 className="vg-title">{t('errorTitle')}</h1>
+        <p className="vg-muted">{t('errorBody')}</p>
       </Shell>
     )
   }
@@ -82,16 +84,10 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
         <div className="vg-verdict-mark" aria-hidden="true">{verdict.ok ? '✓' : drawn ? '✕' : '⋯'}</div>
         <div>
           <h1 className="vg-title">
-            {verdict.ok
-              ? 'This draw checks out'
-              : drawn ? 'This draw does NOT check out' : 'This draw has not run yet'}
+            {verdict.ok ? t('okTitle') : drawn ? t('badTitle') : t('pendingTitle')}
           </h1>
           <p className="vg-muted">
-            {verdict.ok
-              ? 'Every pairing below was recomputed here, in your browser, from the published seed and the chain block the draw was anchored to.'
-              : drawn
-                ? 'Something in the published record does not reconcile. The failing check is listed below — read it before drawing a conclusion.'
-                : 'The commitment has been published but the seed is still sealed. Come back once the bracket is drawn.'}
+            {verdict.ok ? t('okBody') : drawn ? t('badBody') : t('pendingBody')}
           </p>
         </div>
       </div>
@@ -99,42 +95,33 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
       <section className="vg-players">
         <span><strong>{proof.title}</strong></span>
         <span className="vg-chip">{proof.status}</span>
-        {proof.bracket_size ? <span className="vg-chip">{proof.bracket_size}-player bracket</span> : null}
-        <span className="vg-chip">{proof.entrants.length} entrants</span>
-        {drawn && byes > 0 ? <span className="vg-chip">{byes} bye{byes === 1 ? '' : 's'}</span> : null}
+        {proof.bracket_size
+          ? <span className="vg-chip">{t('bracketChip', { size: proof.bracket_size })}</span>
+          : null}
+        <span className="vg-chip">{t('entrantsChip', { count: proof.entrants.length })}</span>
+        {drawn && byes > 0
+          ? <span className="vg-chip">{t(byes === 1 ? 'byeChipOne' : 'byeChip', { count: byes })}</span>
+          : null}
       </section>
 
       <section className="vg-panel">
-        <h2 className="vg-h2">What was promised, and when</h2>
+        <h2 className="vg-h2">{t('promiseHeading')}</h2>
         <ol className="vg-muted" style={{ paddingLeft: '1.2em', margin: '6px 0 0' }}>
-          <li>
-            When registration closed, MY CLOVER published <b>the hash of a secret seed</b>. From that
-            moment it was bound to one bracket it could not yet compute.
-          </li>
-          <li>
-            It also published <b>a hash of the field</b>, so nobody could be added, removed or
-            reordered afterwards.
-          </li>
-          <li>
-            It committed to a <b>TRON block that had not been produced yet</b>. This is the part a
-            promise alone cannot give: nobody can generate a thousand seeds, look at the bracket each
-            one produces and keep the friendliest, when the answer depends on a block nobody has mined.
-          </li>
-          <li>
-            Once that block existed, its hash was folded in and the pairings fell out. Everything
-            needed to redo that is on this page.
-          </li>
+          <li>{t.rich('promise1', { b: (c) => <b>{c}</b> })}</li>
+          <li>{t.rich('promise2', { b: (c) => <b>{c}</b> })}</li>
+          <li>{t.rich('promise3', { b: (c) => <b>{c}</b> })}</li>
+          <li>{t('promise4')}</li>
         </ol>
       </section>
 
       <section className="vg-panel">
-        <h2 className="vg-h2">The checks</h2>
+        <h2 className="vg-h2">{t('checksHeading')}</h2>
         <div className="vg-checks">
           {verdict.checks.map((c) => (
             <div className={`vg-check ${c.ok ? 'pass' : 'fail'}`} key={c.key}>
               <span className="vg-check-mark" aria-hidden="true">{c.ok ? '✓' : '✕'}</span>
               <div>
-                <p className="vg-check-label">{labelOf(c.key)}</p>
+                <p className="vg-check-label">{labelOf(c.key, t)}</p>
                 <p className="vg-muted vg-tight">{c.detail}</p>
               </div>
             </div>
@@ -143,22 +130,22 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
       </section>
 
       <section className="vg-panel">
-        <h2 className="vg-h2">The inputs</h2>
-        <Field label="Commitment (published at seal)" value={proof.draw_commitment} />
-        <Field label="Server seed (revealed at the draw)" value={proof.server_seed ?? 'still sealed'} />
-        <Field label="Field hash" value={proof.entries_hash} />
+        <h2 className="vg-h2">{t('inputsHeading')}</h2>
+        <Field label={t('inputCommitment')} value={proof.draw_commitment} />
+        <Field label={t('inputSeed')} value={proof.server_seed ?? t('stillSealed')} />
+        <Field label={t('inputFieldHash')} value={proof.entries_hash} />
         <Field
-          label="Anchor block"
+          label={t('inputAnchor')}
           value={proof.beacon_block_height
             ? `${proof.beacon_network} #${proof.beacon_block_height}`
-            : 'none — this draw ran unanchored'}
+            : t('unanchored')}
         />
-        <Field label="Anchor block hash" value={proof.beacon_block_hash} />
-        <Field label="Master seed" value={proof.master_seed} />
+        <Field label={t('inputAnchorHash')} value={proof.beacon_block_hash} />
+        <Field label={t('inputMasterSeed')} value={proof.master_seed} />
 
         {proof.beacon_network?.includes('tron') && proof.beacon_block_height ? (
           <p className="vg-muted">
-            That block hash is public. Look it up yourself on{' '}
+            {t('lookItUp')}{' '}
             <a
               href={`https://${proof.beacon_network.includes('nile') ? 'nile.' : ''}tronscan.org/#/block/${proof.beacon_block_height}`}
               target="_blank"
@@ -166,45 +153,36 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
             >
               TronScan
             </a>{' '}
-            — it should match the value above exactly.
+            — {t('shouldMatch')}
           </p>
         ) : null}
       </section>
 
       {verdict.recomputed ? (
         <section className="vg-panel">
-          <h2 className="vg-h2">The first round, recomputed here</h2>
-          <p className="vg-muted">
-            These pairings were derived in this browser. They are shown because they matched the ones
-            on record — had they not, the bracket check above would be red.
-          </p>
+          <h2 className="vg-h2">{t('recomputedHeading')}</h2>
+          <p className="vg-muted">{t('recomputedBody')}</p>
           <div className="vg-games">
             {verdict.recomputed.map((p) => (
               <div className="vg-game" key={p.slot}>
                 <span className="vg-game-n">#{p.slot + 1}</span>
                 <span className="vg-game-p">
-                  {nameOf(proof, p.playerA)} <span className="vg-muted">(seed {p.seedA})</span>
+                  {nameOf(proof, p.playerA, t)} <span className="vg-muted">{t('seed', { n: p.seedA })}</span>
                   {p.isBye
-                    ? <span className="vg-muted"> — bye, no opponent</span>
-                    : <> vs {nameOf(proof, p.playerB)} <span className="vg-muted">(seed {p.seedB})</span></>}
+                    ? <span className="vg-muted"> — {t('byeNoOpponent')}</span>
+                    : <> {t('versus')} {nameOf(proof, p.playerB, t)}{' '}
+                        <span className="vg-muted">{t('seed', { n: p.seedB })}</span></>}
                 </span>
               </div>
             ))}
           </div>
           <p className="vg-muted">
-            Seeds are positions in the standard bracket
-            ({seedingOrder(proof.bracket_size ?? 8).join(', ')}), which is what keeps the top two
-            seeds apart until the final. A bye means the bracket was larger than the field — nobody
-            who entered was turned away, and who sat out the first round was decided by the same draw
-            as everything else on this page.
+            {t('seedingNote', { order: seedingOrder(proof.bracket_size ?? 8).join(', ') })}
           </p>
         </section>
       ) : null}
 
-      <p className="vg-foot">
-        MY CLOVER · this page did the arithmetic itself, in your browser — it did not ask the server
-        whether the draw was fair.
-      </p>
+      <p className="vg-foot">{t('foot')}</p>
     </Shell>
   )
 }
@@ -222,21 +200,37 @@ function Field({ label, value }: { label: string; value: string | null | undefin
   )
 }
 
-/** A username when the field carries one, otherwise a shortened id. Never an empty cell. */
-function nameOf(proof: TournamentDrawProof, userId: string | null): string {
-  if (!userId) return 'nobody'
+/**
+ * A username when the field carries one, otherwise a shortened id. Never an empty cell.
+ *
+ * Both helpers take the translator rather than reaching for one: they are plain functions, not
+ * components, and a hook in one of those is a hook outside a render — the class of mistake eslint
+ * catches and `next build` walks straight past.
+ */
+function nameOf(
+  proof: TournamentDrawProof,
+  userId: string | null,
+  t: (key: string) => string,
+): string {
+  if (!userId) return t('nobody')
   const e = proof.entrants.find((x) => x.user_id.toLowerCase() === userId.toLowerCase())
   return e?.username || `${userId.slice(0, 8)}…`
 }
 
-function labelOf(key: string): string {
+/**
+ * The check keys come from `lib/games/tournament-verify.ts`, which is the CONTRACT mirror of the C#
+ * draw. An unknown key falls through to the key itself rather than to a translated guess — if the
+ * verifier grows a check this page has no copy for, showing its raw name is honest and showing
+ * somebody else's label would not be.
+ */
+function labelOf(key: string, t: (key: string) => string): string {
   switch (key) {
-    case 'commitment': return 'The seed matches the hash published before the draw'
-    case 'entries': return 'The field is exactly the one that was committed'
-    case 'beacon': return 'The draw is anchored to a chain block'
-    case 'master': return 'The master seed is the published one'
-    case 'seeding': return 'Every entrant holds the seed the draw gave them'
-    case 'bracket': return 'The bracket on record is the one the arithmetic produces'
+    case 'commitment': return t('checkCommitment')
+    case 'entries': return t('checkEntries')
+    case 'beacon': return t('checkBeacon')
+    case 'master': return t('checkMaster')
+    case 'seeding': return t('checkSeeding')
+    case 'bracket': return t('checkBracket')
     default: return key
   }
 }

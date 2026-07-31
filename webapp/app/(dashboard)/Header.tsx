@@ -23,6 +23,11 @@ const NOTIF_ICON: Record<string, string> = {
   creator_invited_free: '🎉', creator_invite_paid: '🎉', creator_invite_received: '✉️',
   creator_plan_activated: '💎', creator_plan_expiring: '⌛', creator_plan_expired: '⌛',
   creator_bonus_granted: '🎁',
+  // Tournaments. Phase 7 completes the set — before it, every one of these fell through to the
+  // generic bell, so a prize receipt and a "you are out" looked identical in the list.
+  tournament_match_ready: '🏆', tournament_finished: '🏆', tournament_round_scheduled: '📅',
+  tournament_match_reminder: '⏰', tournament_reschedule_proposed: '🕑',
+  tournament_eliminated: '🎲', tournament_advanced: '✅', tournament_payout_paid: '💰',
 }
 
 // Per-notification Lottie, keyed by type. The two types that carry more than

@@ -42,6 +42,7 @@ export default async function GamesAdminPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
           <Link href="/admin/games/matches" className="adm-actbtn">🎲 Matches</Link>
+          <Link href="/admin/games/tournaments" className="adm-actbtn">🏆 Tournaments</Link>
           <Link href="/admin/games/finance" className="adm-actbtn">◈ Finance</Link>
           <Link href="/admin/games/metrics" className="adm-actbtn">📈 Metrics</Link>
           <Link href="/admin/games/board" className="adm-actbtn">⛶ Board preview</Link>

@@ -5,24 +5,24 @@ a prize pool, a provably-fair draw, and a public page where anyone — player or
 the field narrow from the first round to the final and verify that nothing was rigged. Same brand
 promise as everything else on MY CLOVER: **provably fair, transparent, verifiable**.
 
-Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2, 3, 4, 5 and 6 are built,
-deployed and verified**; the next session begins at **Phase 7**.
+Planned and approved by Ramin **2026-07-31**. **Phases 0 through 7 are built, deployed and
+verified.** The initiative's planned scope is complete; what remains is Ramin's (the surface switch,
+a live paid registration) plus the stretch items listed at the bottom.
 
 ---
 
-## ▶ START HERE — the whole thing in one screen (2026-07-31)
+## ▶ START HERE — the whole thing in one screen (2026-07-31, end of the Phase 7 session)
 
-**Everything through Phase 6 is DONE, DEPLOYED and PUSHED.** Working tree clean,
-`HEAD == origin/master == 8395206`. Nothing is half-finished; the next session starts a new phase
-rather than resuming one.
+**Everything through Phase 7 is DONE and DEPLOYED.** Nothing is half-finished.
 
 **What a creator can do today** — host a backgammon tournament in one of two formats, publish it,
 and take registrations (free, or paid up to a 100 TRX ceiling). The platform's own clock seals at
 the registration deadline, publishes a commitment, draws a provably-fair bracket once a committed
-future TRON block is final, plays every round to a champion, and divides the money with
-`Σ(in) = Σ(out)` asserted inside Postgres before anything commits. Anyone can recompute the draw at
-`/verify/tournament/[id]` and watch the bracket at `/tournaments/[id]`, in 22 languages, with no
-account.
+future TRON block is final, plays every round to a champion, tells each player what happened to them
+as it happens, and divides the money with `Σ(in) = Σ(out)` asserted inside Postgres before anything
+commits. Anyone can recompute the draw at `/verify/tournament/[id]` and watch the bracket at
+`/tournaments/[id]`, in 22 languages, with no account. An operator can inspect any of it at
+`/admin/games/tournaments/[id]`.
 
 | Phase | What it is | State |
 |---|---|---|
@@ -33,7 +33,7 @@ account.
 | 4 | the MONEY — buy-ins in, prizes/fees/refunds out, balanced in Postgres | ✅ deployed |
 | 5 | the PUBLIC live bracket page, 22 locales | ✅ deployed |
 | 6 | the SCHEDULED (deadline) format, to 1024, with rescheduling | ✅ deployed |
-| **7** | **notifications · the AUTHED i18n sweep · fair-play · admin inspector** | **▶ NEXT** |
+| 7 | notifications · the AUTHED i18n sweep · fair-play · admin inspector | ✅ deployed |
 
 **🔦 Two switches are Ramin's, not a phase's.** `games_settings.tournaments.enabled` is **`false`** —
 so the whole surface is invisible to members and the public pages answer "not available". That is the
@@ -46,13 +46,10 @@ nodes**: it was a settlement test driven directly at the money path, not a brack
 Deliberately kept; the coin genuinely moved on Nile. Phase 6 knobs seeded:
 `round_window_hours [12,24,48]`, `scheduled_capacities [8…1024]`, `reminder_lead_minutes 60`.
 
-**Deployed:** web BUILD_ID `dtDQOVBEUOpeeqGdMi0_5`, `Clover.Api.dll` 14:12 UTC, 8/8 PM2, zero errors
-since restart. Backups `/home/clover/deploy-backup-20260731-130839` (P5, web-only) and
-`…-20260731-135824` (P6, api+worker+web).
-
-**Read next, in order:** [🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
+**Read next, in order:** [🏁 Phase 7, as built](#-phase-7-as-built--what-happened-to-you-and-who-can-see-it) ·
+[🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
 [▶ What Phase 5 decided](#-what-phase-5-decided-and-what-it-found) ·
-[▶ HANDOFF — where Phase 7 begins](#-handoff--where-phase-7-begins).
+[▶ HANDOFF — what is left](#-handoff--what-is-left).
 
 ---
 
@@ -63,6 +60,27 @@ ONLY once DEPLOYED — never end a phase asking him to test. Deploys follow
 webapp deploy).
 
 > ## 📍 STATUS — 2026-07-31 (🚀 DEPLOYED)
+>
+> **✅ Phase 7 BUILT — the last planned phase.** Three notification types completing the suite
+> (`tournament_eliminated`, `tournament_advanced`, `tournament_payout_paid`, each riding a write that
+> was already guarded on being unwritten); the AUTHED i18n sweep, **186 keys × 22 locales**, taking
+> every locale to 1,881; `admin_tournament_fair_play()`, which reports entrant pairs sharing an IP or
+> a device **and whether the draw put them against each other**; and the admin inspector at
+> `/admin/games/tournaments[/id]`, which replaces the finance page's link to the player-facing page.
+>
+> **⚠️ The gate ran first, and it passed.** A scheduled bracket was played end to end through the
+> deployed sweeper for the first time — reminder, board dealt at the appointment, winners carried
+> forward, and the step with no coverage at all: **round 2's appointment set 11.994 h out from the
+> moment round 2 became live**, with no board dealt for it. Zero errors, every row cleaned up. Full
+> write-up in [🏁 Phase 7, as built](#-phase-7-as-built--what-happened-to-you-and-who-can-see-it).
+>
+> 🩸 **And it fixed a live misuse:** every tournament payout — prize, host fee AND refund — was being
+> announced as `game_payout_paid` with an **empty match id**, so a cancelled tournament's refund
+> reached the player titled *"💰 Winnings received"*, linking to a match that does not exist.
+>
+> `dotnet test` **1092** · `i18n:check` green · `tsc` clean · **still DARK**.
+>
+> ---
 >
 > **✅ Phase 6 BUILT — the SCHEDULED (deadline) type.** A creator now picks a format. `live` runs in
 > one sitting as before; `scheduled` gives each round a 12/24/48-hour window, reaches **1024**
@@ -214,6 +232,8 @@ should not have to rediscover any of it.
 | `20260802110000_games_tournaments_p4_settlement.sql` | `settle_game_tournament` + `refund_game_tournament` + `game_tournament_audit`; **the sweep gate learns about tournaments**; `prize_pool_sun` backfill; the buy-in ceiling |
 | `20260803100000_games_tournaments_p6_scheduled.sql` | 🏁 P6: the Type B knobs (`round_window_hours`, `scheduled_capacities`, `reminder_lead_minutes`), the proposal columns + their shape CHECK, `reminder_sent_at` + its partial index, and the **corrected** meanings of `scheduled_at` / `window_ends_at` |
 | `20260803110000_tournament_scheduled_notification_types.sql` | 🏁 P6: `tournament_round_scheduled`, `tournament_match_reminder`, `tournament_reschedule_proposed` — enum values BEFORE the code that sends them, per the Phase 3 scar |
+| `20260803120000_tournament_p7_notification_types.sql` | 🏁 P7: `tournament_eliminated`, `tournament_advanced`, `tournament_payout_paid`. Same rule, third time |
+| `20260803130000_games_tournaments_p7_fair_play.sql` | 🏁 P7: `admin_tournament_fair_play(uuid)` — entrant pairs sharing an IP or a real device, **and whether the draw put them against each other**. 🔒 service-role only; it reads `auth.sessions` |
 
 Live state: **1 tournament** (the Phase 4 settlement test, inert), 0 open entries;
 `tournaments.enabled = false`, `max_buy_in_sun = 100 TRX`, `round_window_hours = [12,24,48]`,
@@ -233,6 +253,7 @@ Live state: **1 tournament** (the Phase 4 settlement test, inert), 0 open entrie
 | `Clover.Api/Services/TournamentMoneyService.cs` | 🏁 P4: charge a buy-in, book what is owed, send one transfer per row, reconcile against the chain, audit |
 | `Clover.Api/Services/TournamentScheduleService.cs` | 🏁 P6: propose / accept / decline an earlier appointment, under the node's row lock. **Forward only, both must agree, a player's press and never the host's** |
 | `Clover.Api/Controllers/TournamentsController.cs` | all sixteen routes |
+| `Clover.Api/Services/NotificationService.cs` | 🏁 P7 completed the tournament block: eight types now. The three new ones are below the `what happened to you` divider |
 
 **Routes** (all under `/api/v1/games/tournaments`): `GET /` · `GET /options` · `GET /{idOrCode}` ·
 `GET /{id}/entries` · `GET /{id}/bracket` *(anonymous)* · `GET /{id}/verify` *(anonymous)* ·
@@ -267,26 +288,35 @@ Wired into: `proxy.ts` `localizedRoutes`, `app/sitemap.ts`, `app/llms.txt/route.
 prop that defaults to **false**), the games hub, `/games/backgammon`, and a "Public bracket page"
 link on the players' own detail page.
 
-**i18n:** the PUBLIC surface is fully translated — a `tournaments` namespace, **63 keys × 22
-locales**, `npm run i18n:check` green. ⚠️ 20 of the 22 are AI-translated with native review pending,
-the same caveat the rest of the platform carries.
+**🏁 Phase 7 added the ADMIN side** — the sibling of the matches pair, read-only by construction:
 
-🚨 **The AUTHED surface is still hardcoded ENGLISH** — `TournamentsClient.tsx`,
-`TournamentDetailClient.tsx`, `CreateTournament.tsx`, `TournamentVerifyClient.tsx` have zero
-`useTranslations` between them, and **Phase 6 added more of it** (the Format control, the round-window
-hint, the reschedule row). The debt grew rather than shrank; it is Phase 7's, and worth doing before
-it grows again. That was Phase 5's deliberate line: the public, indexed pages are the
-ones a URL locale exists for; the authed room is behind a login and is Phase 7's sweep. (The public
-`/verify/tournament/[id]` stays English too — it ships `robots: noindex`, so it is not an indexed
-surface either. Same reasoning, same phase to fix it.)
+| File | Role |
+|---|---|
+| `app/(admin)/admin/games/tournaments/page.tsx` | the list. Unfiltered and unpaged on purpose — a tournament is an EVENT, not a feed |
+| `app/(admin)/admin/games/tournaments/[id]/page.tsx` | the inspector: terms, commitment, **money per recipient**, fair play, the field, the tree |
+| `lib/admin/games.ts` → `listGameTournaments` / `getGameTournament` | the readers. `getGameTournament` wraps the fair-play RPC in its OWN try/catch so a failed read renders as "did not look" rather than as "no signals" |
 
-❌ **Not built:** an admin tournament inspector.
+Reachable from the games hub and from **both** of the finance page's tournament links, which pointed
+at the player-facing page until Phase 7 — a page that shows an operator none of the ledger, the audit
+verdict or the fair-play signals, and nothing at all while the surface switch is off.
+
+**i18n: the whole feature is translated — public AND authed.** One `tournaments` namespace,
+**1,881 keys per locale** across 22 locales, `npm run i18n:check` green. Phase 5 did the public pages
+(63 keys); 🏁 Phase 7 did the authed room and the verifier (**186 keys**): `TournamentsClient`,
+`TournamentDetailClient`, `CreateTournament` and `TournamentVerifyClient`, every `window.confirm`
+string included. ⚠️ 20 of the 22 locales are AI-translated with native review pending, the same
+caveat the rest of the platform carries.
+
+Deliberately NOT translated: speed preset names, prize-split names and capacities — they come down
+the wire from the server's allow-lists, and a label invented client-side for a term the server owns
+is how a lobby ends up offering something the server refuses.
 
 ### The checks, and what each one is for
 
 | Command / file | Proves |
 |---|---|
-| `dotnet test …ContractTests` (**1017**) | the engine, the allow-lists, the draw arithmetic, the topology and placement rules, and 🩸 the two silent Dapper traps |
+| `dotnet test …ContractTests` (**1092**) | the engine, the allow-lists, the draw arithmetic, the topology and placement rules, 🩸 the two silent Dapper traps, and 🏁 P7's round naming — including that the NAME of a round agrees with how many players are in it, at every offered bracket size |
+| `npm run i18n:check` | 22 locales × **1,881** keys, same keys, same ICU placeholders and rich-text tags as `en` |
 | `npm run tournament:verify-check` (**73**) | C# and TypeScript derive the **same** bracket **and the same tree**, against one shared fixture file |
 | `npm run tournament:live-e2e` (**20**) | the deployed endpoint's JSON **keys** match what the browser verifier reads |
 | `supabase/probes/games_tournaments_p0_schema.sql` (42) | the schema's constraints, mutation-tested |
@@ -296,7 +326,7 @@ surface either. Same reasoning, same phase to fix it.)
 | `supabase/probes/games_tournaments_p2_draw_sql.sql` (17) | seal → draw → proof, including the seed-reveal gate |
 | `supabase/probes/games_tournaments_p3_engine_sql.sql` (36) | the engine's own SQL over a whole 6-player event, byes and a walkover included |
 | `supabase/probes/games_tournaments_p4_settlement_sql.sql` (25) | the money: exact prize arithmetic with a TIED band, the dust, rake + host fee, refunds, the audit and the sweep gate |
-| `supabase/probes/games_tournaments_p6_scheduled_sql.sql` (26) | 🩸 that a SCHEDULED round's appointment lands at the **deadline** and not at `now()`, that such a pairing is neither seatable nor forfeitable until it is due, the reminder fires once inside its lead, and accepting a proposal moves the forfeit moment **with** the appointment. Mutation-tested: the live arithmetic on a scheduled round turns exactly checks 15 and 18 red |
+| `supabase/probes/games_tournaments_p6_scheduled_sql.sql` (28) | 🩸 that a SCHEDULED round's appointment lands at the **deadline** and not at `now()`, that such a pairing is neither seatable nor forfeitable until it is due, the reminder fires once inside its lead, and accepting a proposal moves the forfeit moment **with** the appointment. Mutation-tested: the live arithmetic on a scheduled round turns exactly checks 15 and 18 red |
 
 ---
 
@@ -636,6 +666,161 @@ readings were that. Kill the transition (`transition: none`) before trusting a c
 
 ---
 
+## 🏁 Phase 7, as built — what happened to you, and who can see it
+
+Phase 7 is the phase with no new mechanism in it. Every earlier phase added something the platform
+could not do; this one closes the gaps around what it already does — telling a player what happened,
+saying it in their language, and giving an operator somewhere to look.
+
+### ⚠️ THE GATE FIRST — a scheduled bracket, played through the deployed sweeper
+
+The plan required this before anything was built, and it was the first thing done. A `running`
+scheduled tournament with four confirmed entrants, a two-node round 1 and an empty round 2 was
+inserted into the live DB with the round-1 appointment 90 seconds out (which is the state a pairing
+is left in when the two players **agree** an earlier start — Phase 6's own reschedule outcome, so no
+12-hour wait was needed). Everything after that was the deployed binary's own doing:
+
+| what the chain of steps had to do | what the box did |
+|---|---|
+| remind both players once, `make_interval(secs => <double>)` | `reminder_sent_at` stamped, **0** errors — the Phase 6 fix holds with a real CLR double |
+| deal the board **at** the appointment | appointment 14:50:34, seated 14:50:35 and 14:50:36 |
+| carry the winners forward | `round 1 → 2, 2 winner(s) carried forward` — even slot → `player_a`, odd → `player_b` |
+| 🎯 **set the next round's appointment from the NEW round's open time** | `round 2 opened — 1 pairing(s), seated in 43200s then a 300s window` — **11.994 h** out, exactly `round_window_hours`, window exactly 300 s |
+| NOT deal the 12-hour-away board | round 2 stayed `pending` with no `match_id` — two seats not held |
+| place the losers | both round-1 losers **placement 3**, `eliminated_in_round` 1 — the band, with nobody 4th |
+
+**Zero** `sweep step failed`, `make_interval` or `PostgresException` lines for the whole run. Every
+row was deleted afterwards and the DB verified back to its pre-run state (1 tournament, 4 entries,
+0 nodes, notifications back to 110).
+
+🔬 **And the run found something anyway, by accident.** Forcing a dealt board to `in_progress`
+directly in SQL — to skip ahead to a result — made the match recovery sweeper void it:
+*"could NOT be rebuilt after 0 plies — the transcript is empty"*. That was a probe artifact, not a
+product bug, and **both** systems then did exactly the right thing: the recovery sweep refused to
+carry a match with no game in it, and the tournament engine took its `pending` + re-deal branch
+(*"2 node(s) had their board end with no result and will be replayed"*) and dealt two fresh boards.
+A branch that had never been exercised live, proven for free by a mistake. *The lesson is the old
+one: when a probe surprises you, find out which of you is wrong before you edit anything.*
+
+### 🔔 The notification suite, completed — and one misuse fixed
+
+Three new types, in their own migration **before** the code that sends them
+(`…p7_notification_types.sql` — the Phase 3 scar, honoured for the third time):
+
+- **`tournament_eliminated`** — you are out, and where you finished. Until now the only word a
+  knocked-out player got was `tournament_finished`, which fires when the whole bracket ends. Fine for
+  a live tournament; in a 1024-player scheduled one it means somebody knocked out on Monday hears
+  nothing until Thursday, and the last thing they were told was *"your match is ready"*.
+- **`tournament_advanced`** — you are through, and how much of the field is left. **This is the
+  "round summary".** A player who wins their round-of-64 match on Monday is carried forward
+  immediately and then hears nothing until the WHOLE round completes at its deadline and the next one
+  opens — up to two days later.
+- **`tournament_payout_paid`** — coin from a tournament has LANDED. Deliberately separate from
+  `tournament_finished`: booking a result and moving money are two different facts.
+
+🎯 **Both engine messages ride a write that is ALREADY guarded on being unwritten** — the placement
+stamp (`and e.placement is null`, now `returning e.user_id`) and the next round's seat
+(`and {col} is null`, now checked for `== 1`). So they fire exactly once per player with no stamp
+column and nothing for a sweeper with no memory between ticks to get wrong. The elimination message
+is deliberately **suppressed for the final's loser**, who is placement 2 and gets the better
+`tournament_finished` seconds later — two messages for one fact is not a suite, it is noise.
+
+🩸 **The misuse it fixed.** `TournamentMoneyService.ConfirmAsync` was sending
+`NotifyGamePayoutPaidAsync(who, amount, hash, "")` — the MATCH payout notification, with an **empty
+match id**. So a tournament prize arrived titled *"💰 Winnings received"* linked to a match that does
+not exist, and **a cancelled tournament's refund arrived under the same title**. The kind cannot come
+from the transaction either: `PayOneAsync` inserts prize, host fee and refund alike as
+`tx_type = 'tournament_prize'`, so `AnnouncePayoutAsync` reads it from the **ledger** row instead and
+gives all three their own wording.
+
+🎯 `TournamentSettings.RoundName(round, rounds)` and `RemainingAfterRound(bracketSize, round)` are new
+and pinned by `TournamentNotificationTests` (31 checks). The test that earns its place is
+`TheNameOfARoundMatchesHowManyPlayersAreInIt`, which walks every offered bracket size and asserts the
+two agree — they are computed by different code, and *"you are into the round of 16 — 8 players
+left"* is exactly the kind of sentence that reads plausibly while being wrong.
+
+### 🌐 The AUTHED i18n sweep — the named debt, paid
+
+`TournamentsClient`, `TournamentDetailClient`, `CreateTournament` and `TournamentVerifyClient` had
+**zero** `useTranslations` between them. All four now read from the shared `tournaments` namespace —
+**186 new keys × 22 locales**, `npm run i18n:check` green at **1,881 keys** each.
+
+- It **shares** the namespace with the public pages rather than opening a second one, so a status name
+  and a round name mean the same word in both places (`tournaments.status.*`, `tournaments.rounds.*`,
+  `tournaments.node.*` are reused verbatim).
+- Every `window.confirm` string is translated. Those are the easiest copy to miss in a sweep and the
+  worst to leave behind: a confirmation nobody can read is a button somebody presses anyway.
+- **Not** translated, deliberately: speed preset names, prize-split names and capacities. They come
+  down the wire from the server's allow-lists, and a label invented client-side for a term the server
+  owns is how a lobby ends up offering something the server refuses.
+- 🩸 **A four-phase-old lie was deleted while in there.** The list page still carried its Phase 1
+  notice — *"drawing the bracket and playing the rounds arrive in the next update… entry is free until
+  prize payouts are live"* — above a comment saying it would be removed in Phase 3. Phase 3 shipped
+  the engine and Phase 4 shipped the payouts; the notice stayed for four phases, telling every visitor
+  the feature did not work. **A note that describes a phase has to be deleted by that phase.**
+- 🩸 Two plain helpers (`formatDays`, `nameOf`, `labelOf`) now **take** the translator instead of
+  reaching for one — a hook in a non-component is a hook outside a render, which eslint catches and
+  `next build` walks straight past. `roundName()` became a `<RoundName>` component for the same reason.
+
+### 🕵️ Fair play — what a tournament-shaped report actually adds
+
+A tournament match **is** an ordinary free match, so the Games Phase 6 dispute queue, verdicts,
+`void_game_match` / `award_game_match` and recovery sweep all already apply to it and none of that was
+rebuilt. What a bracket adds is a shape a single match does not have: **two accounts can be in the
+same field.**
+
+That is the whole difference. Two people sharing an IP in a one-off free match is worth nothing — no
+stake, no standing, just a housemate playing a housemate. Two accounts sharing an IP **inside one
+bracket** is different in kind: one can dump a match to push the other toward a paid place, and the
+money that pays for it comes out of everybody else's buy-in.
+
+⇒ `admin_tournament_fair_play(uuid)` reports entrant pairs that share a login IP or a real device —
+**and whether the draw put them against each other, and what happened when it did.** A pair that
+never met is noise an operator can dismiss; a pair that met and resolved by **walkover** is the exact
+shape of the fraud, because a walkover is how you concede without playing a move anybody can read back
+in the transcript. Rows are ordered met-first, then walkovers.
+
+- 🩸 **Server-side sessions are excluded from the device match.** This app is server-rendered, so its
+  SSR session refreshes carry a synthetic user-agent that is identical for every user on the platform
+  — counting those would report the entire field as sharing a device. The regex is the same one
+  `lib/admin/sessions.ts` already uses.
+- **It flags, it never acts.** Sharing an address is ordinary: a family, a phone tethering two
+  devices, a university, a whole country behind one CGNAT egress. Nothing here voids a match, moves a
+  placement or touches money; a verdict is a human decision through the queue that already exists.
+- 🔒 ACL **asked of Postgres, not inferred from the file**: `postgres=X/postgres , service_role=X/postgres`,
+  with `anon` and `authenticated` both **false**. `auth.sessions` holds an IP and a user-agent for
+  every login on the platform.
+
+### 🔎 The admin inspector
+
+`/admin/games/tournaments` (the list) and `/admin/games/tournaments/[id]` (the inspector), siblings of
+the matches pair and read-only by construction — the one place a verdict can be given is the MATCH
+inspector, which every played node links to.
+
+The two panels that justify the page:
+
+- **Money, per RECIPIENT** — not only as a total. Phase 4's lesson, rendered: a mutation that stranded
+  a tied pair's second slice kept `Σ in = Σ out` green the whole time, because a separate remainder
+  rule swept the orphan to the champion. *The ledger balanced perfectly while a quarter of the pool
+  went to the wrong person.* **A balance check is not a correctness check**, so the invariant is shown
+  as an invariant and the "who was paid what" table sits beside it.
+- **Fair play**, above — including its own failure message. An admin screen that rendered an empty
+  table when the RPC failed would be reporting *"no signals"* when it means *"did not look"*.
+
+It also replaces a placeholder: the finance page's tournament ledger rows linked to the
+**player-facing** page, which shows an operator none of the ledger, the audit verdict or the fair-play
+signals — and, while the surface switch is off, nothing at all.
+
+### ✅ Proofs
+
+`dotnet test` **1092** (was 1061) · `npm run i18n:check` green, 22 locales × 1,881 keys ·
+`npx tsc --noEmit` clean · `npx eslint` clean on every touched file (the one remaining error in
+`Header.tsx` is pre-existing at `HEAD` — verified with `git show`) · the fair-play migration validated
+inside a rolled-back transaction against the live schema, exercised on the real tournament, and its
+ACL read back from `pg_proc`.
+
+---
+
 ## 🏁 Phase 6, as built — the scheduled (deadline) type
 
 ### The one decision everything else follows from
@@ -744,10 +929,24 @@ failure, it is silence.
 
 ---
 
-## ▶ HANDOFF — where Phase 7 begins
+## ▶ HANDOFF — what is left
 
-**Read this first.** Phases 0–6 are built. 0–5 are deployed and verified live; Phase 6's migrations
-are applied to the live DB. The surface is DARK.
+**Read this first.** Phases 0–7 are built and deployed. The surface is DARK. **The planned scope of
+this initiative is finished** — there is no Phase 8 waiting to be started. What follows is what a
+next session could pick up, and it is a shorter list than any previous handoff.
+
+### ▶ Nothing is half-finished, and these are the open items
+
+| Item | Whose | Why it is open |
+|---|---|---|
+| **`tournaments.enabled` is `false`** | Ramin's | Opening the surface to members is a product decision. The SQL is in the status block above. Until it flips, the public pages answer "not available" — the intended behaviour, not a bug to route around. |
+| **The buy-in CHARGE has never run end-to-end live** | Ramin's | `ChargeEntryAsync` needs a signed-in user's token. Its SQL was replayed with literals and everything downstream ran for real — but the first genuine paid registration is untested, and it is **the single most valuable thing for Ramin's own test to cover**. |
+| **Creator-fee payouts have never moved a coin** | Ramin's | The Phase 4 live test ran `creator_fee_bps = 0`. Same code path as a prize. |
+| **A scheduled bracket has never been PLAYED by real people** | — | Phase 7's gate drove one end to end through the deployed sweeper, but the two boards were resolved by SQL rather than by two humans rolling dice. Everything the *engine* does is now proven live; what is not is two players actually meeting at a scheduled appointment. |
+| **Live spectating of a bracket match** | next session | The Phase 7 stretch item, not built. The public bracket page is the natural home; it polls today. |
+| **One test row lives in the live DB** | — | "Phase 4 settlement test (testnet)" — real, balanced, settled, four transfers confirmed on Nile. Deliberately kept. **Note:** the moment the surface opens it becomes a public page and enters the sitemap. |
+| **`prize_pool_sun` is an ADVERTISED figure** | — | The division uses `Σ(tournament_entry)` from the ledger. Both are now shown side by side in the admin inspector. |
+| **The `revalidate` shape in `lib/games/public.ts`** | next session | Same mechanism as Phase 5's cache finding, still not investigated. Not a tournaments file — it is the lotteries one — but it carries the identical trap. |
 
 ### The one-paragraph state of the world
 
@@ -761,60 +960,9 @@ future TRON block is final, plays every round to a champion, and divides the mon
 and watch the whole thing at `/tournaments/[id]` in 22 languages, without an account. **Members still
 cannot see any of it** — `games_settings.tournaments.enabled` is `false`, which is Ramin's switch.
 
-### ▶ What Phase 7 builds
+### 🚫 What anything touching this must NOT do — the standing list
 
-- **The notification suite.** Five types exist (`tournament_match_ready`, `tournament_finished`,
-  and Phase 6's three). Missing: elimination, round summaries, and a **prize receipt** — deliberately
-  separate from `tournament_finished`, because booking a result and moving coin are two different
-  facts and this codebase has already paid once for conflating them on the deposit path.
-- **The i18n sweep of the AUTHED surface.** A named, scoped debt: `TournamentsClient.tsx`,
-  `TournamentDetailClient.tsx`, `CreateTournament.tsx` and `TournamentVerifyClient.tsx` have **zero**
-  `useTranslations` between them. Phase 5 translated the public pages only, on the argument that a URL
-  locale exists for pages Google indexes. Phase 6 added more English to the same surface (the Format
-  control, the reschedule row) — so this debt grew rather than shrank, and it is worth doing before
-  it grows again.
-- **Fair-play.** Same-IP/device flags for admin, a move-quality + timing report into the adjudication
-  queue.
-- **The admin tournament inspector** — there is no `/admin/games/tournaments/[id]` the way there is
-  for matches.
-- **Stretch:** live read-only board spectating for bracket viewers, which the public page is now the
-  natural home for.
-
-### 🧭 Where Phase 7's four pieces actually live — so nothing has to be rediscovered
-
-| Piece | Start at | Notes measured, not guessed |
-|---|---|---|
-| notifications | `Clover.Api/Services/NotificationService.cs` — the tournament block near the bottom | 🩸 **Add the enum values in their OWN migration first**, never in the same file as code that uses them: `alter type … add value` cannot run in a transaction, and `SendAsync` **swallows** DB errors, so an unknown type is silence rather than a failure. Two migrations already do it right (`…notification_types`, `…scheduled_notification_types`) — copy their shape. The five existing types are `tournament_match_ready`, `tournament_finished`, `tournament_round_scheduled`, `tournament_match_reminder`, `tournament_reschedule_proposed`. |
-| the i18n sweep | `app/(dashboard)/play/backgammon/tournaments/**` + `app/[locale]/verify/tournament/[id]/TournamentVerifyClient.tsx` | The public namespace is `tournaments` in `messages/*.json`, **67 keys × 22 locales** today. Add to it rather than starting a second namespace. `npm run i18n:check` is the gate and it is green. The scripts that wrote both previous passes are the model: flat dotted keys → parity guard against `en` → unflatten → `JSON.stringify(doc, null, 2) + '\n'` (all 22 files round-trip byte-identically through that). |
-| fair-play | `supabase/migrations/20260726140000_games_p6_fair_play.sql` (the MATCH one) + the adjudication queue | A tournament match **is an ordinary free match**, so most of this already applies to it — the question is what a *tournament-shaped* report adds, not how to build one from scratch. |
-| the admin inspector | `app/(admin)/admin/games/finance` links tournament ledger rows to the **player-facing** page today | That link is the placeholder the inspector replaces. `game_tournament_audit()` already exists and the finance page already reads it. |
-
-### ⚠️ The one thing Phase 7 should do BEFORE building anything
-
-**Run a scheduled bracket end to end through the deployed sweeper.** Phase 6 is proven by 1061 unit
-tests, a 28-check mutation-tested live probe, and a single-node engine check on the box — and that
-single-node check is exactly what found the `make_interval` bug that three green gates had passed. No
-scheduled tournament has ever been *played*. The untested path is: appointment arrives → board is
-dealt → both players seated → round advances → next round's appointment is set from the NEW round's
-open time. That last step is the one with no coverage at all.
-
-It is cheap to do: insert a scheduled tournament in `running` with a drawn 2-node bracket and an
-appointment a minute out, watch `pm2 logs clover-api`, then delete the rows (no coin moves — the
-Phase 4 test row is the only one worth keeping). The recipe is in the Phase 6 deploy notes above.
-
-### 🧾 Open items that belong to nobody yet — decide, do not inherit silently
-
-| Item | Why it is open |
-|---|---|
-| **`tournaments.enabled` is `false`** | Opening the surface to members is Ramin's decision. The SQL is in the status block above. Until it flips, the public pages answer "not available" — the intended behaviour, not a bug to route around. |
-| **The buy-in CHARGE was never driven end-to-end live** | `ChargeEntryAsync` needs a signed-in user's token. Its SQL was replayed with literals and everything downstream ran for real — but the first real paid registration is genuinely untested, and it is the single most valuable thing for Ramin's own test to cover. |
-| **No scheduled tournament has ever been RUN** | Phase 6 is proven by 1061 unit tests and a 26-check mutation-tested live probe, and its migrations are applied — but no scheduled bracket has been played through the deployed sweeper. 🩸 The Phase 3 lesson stands: **the live run catches what a green build, the tests and a green SQL probe all miss**, and it catches it in the SQL↔C# seam. The specific thing to watch is `LoadAsync`'s two new aliased columns (`tournament_type`, `round_window_hours`): unaliased they would arrive null/0 and every scheduled tournament would silently behave like a live one — dealing every board at once, which is the exact failure the phase exists to prevent. |
-| **Creator-fee payouts have never run** | The live test used `creator_fee_bps = 0`. Same code path as a prize. |
-| **One test row lives in the live DB** | "Phase 4 settlement test (testnet)" — real, balanced, settled, four transfers confirmed on Nile. Deliberately kept. **Note:** the moment the surface opens it becomes a public page and enters the sitemap. |
-| **`prize_pool_sun` is an ADVERTISED figure** | The division uses `Σ(tournament_entry)` from the ledger. |
-| **The `revalidate` shape in `lib/games/public.ts`** | Same mechanism as Phase 5's cache finding, not yet investigated. |
-
-### What Phase 7 must NOT do
+Every one of these is a rule an earlier phase paid for. They outlive Phase 7.
 
 - **Do not re-derive a pairing or a bracket.** `TournamentDraw` owns it under a cross-language
   contract; `lib/games/tournament-verify.ts` must stay byte-compatible.
@@ -823,8 +971,16 @@ Phase 4 test row is the only one worth keeping). The recipe is in the Phase 6 de
   `localizedRoutes`, which matches by prefix and returns **before** the auth check. The authed room is
   `/play/backgammon/tournaments`, under the protected `/play` prefix.
 - **Do not add a cache to a public tournament read** without re-reading Phase 5's finding #2.
-- **Do not let a scheduled round deal its boards when it opens.** See the top of this section — that
-  is the one thing Phase 6 exists to prevent, and it is one `make_interval` away at all times.
+- **Do not let a scheduled round deal its boards when it opens.** It is the one thing Phase 6 exists
+  to prevent, and it is one `make_interval` away at all times.
+- **Do not add a notification type in the same migration as the code that sends it.**
+  `alter type … add value` cannot run in a transaction and `SendAsync` swallows DB errors, so an
+  unknown type is silence rather than a failure. Three migrations now do it right — copy their shape.
+- **Do not act automatically on a fair-play flag.** Sharing an IP is ordinary. It is a signal for a
+  human reading the adjudication queue, and nothing else.
+- **Do not let an admin screen write settlement.** The inspector is read-only; the verdicts live on
+  the match inspector and go through the database functions. Two languages writing settlement by hand
+  is how they end up disagreeing about somebody's balance.
 
 ---
 

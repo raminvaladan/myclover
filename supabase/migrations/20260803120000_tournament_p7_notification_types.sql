@@ -1,0 +1,44 @@
+-- MY CLOVER — the rest of the tournament notification suite. Tournaments Phase 7.
+--
+-- 🩸 The Phase 3 scar, honoured for the third time: `notification_type` is an ENUM and
+-- `NotificationService.SendAsync` deliberately SWALLOWS database errors, so an unknown value does not
+-- fail loudly — the insert is refused, the exception is eaten, and nobody is ever told anything. The
+-- values go in BEFORE the code that sends them, in their own file, every time.
+--
+-- Phases 3 and 6 shipped the five messages a player needs in order not to LOSE a match they did not
+-- know about. These three are the ones they need in order to know what HAPPENED to them, and each
+-- exists because of a gap a scheduled bracket makes wide:
+--
+--   tournament_eliminated   — you are out, and where you finished. Until now a knocked-out player was
+--                             told nothing at all until `tournament_finished` fired at the very end.
+--                             In a live tournament that is minutes; in a 1024-player scheduled one it
+--                             is DAYS of silence after the last thing you heard was "your match is
+--                             ready". Sent from the same guarded write that stamps the placement, so it
+--                             is idempotent by construction rather than by a stamp column.
+--
+--   tournament_advanced     — you are through, and how much of the field is left. This is the "round
+--                             summary": a player who wins their round-of-64 match on Monday hears
+--                             nothing until the WHOLE round completes at the deadline and the next one
+--                             opens, which can be two days later. Sent from the guarded UPDATE that
+--                             writes the winner into the next round's seat — that write is `where
+--                             <col> is null`, so it happens exactly once per player per round.
+--
+--   tournament_payout_paid  — coin from a tournament has LANDED. Deliberately separate from
+--                             `tournament_finished`: booking a result and moving money are two
+--                             different facts, and this codebase has already paid once for conflating
+--                             a broadcast with a settlement on the deposit path. `tournament_finished`
+--                             says where you came; only this one says the money is yours.
+--                             One type, three honest bodies (prize / host fee / refund) keyed on the
+--                             ledger kind in `data`, because the TYPE means exactly one thing: the
+--                             coin arrived. It replaces a misuse — the confirmation path was sending
+--                             `game_payout_paid` with an EMPTY match_id, so a tournament prize arrived
+--                             titled "Winnings received" linking to a match that does not exist, and a
+--                             refund arrived under the same title.
+--
+-- ⚠️ `alter type … add value` cannot run inside a transaction block, and a wrapped migration is one.
+-- `if not exists` plus one statement per value survives both a re-run and the wrapper. This file
+-- must NOT be applied with `--single-transaction`.
+
+alter type notification_type add value if not exists 'tournament_eliminated';
+alter type notification_type add value if not exists 'tournament_advanced';
+alter type notification_type add value if not exists 'tournament_payout_paid';

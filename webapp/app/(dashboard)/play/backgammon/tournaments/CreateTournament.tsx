@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { tournamentApi, type TournamentOptions } from '@/lib/games/tournaments'
 
 /**
@@ -18,6 +19,11 @@ import { tournamentApi, type TournamentOptions } from '@/lib/games/tournaments'
  * ⚠️ Creating leaves the tournament as a DRAFT. Publishing is a second, deliberate press on the
  * tournament's own page — a step that CREATES must be its branch's last press, and the moment a
  * tournament leaves draft a database trigger freezes its terms for good.
+ *
+ * 🌐 Translated in Phase 7, into the shared `tournaments` namespace. Note what is NOT translated: the
+ * speed preset names, the prize-split names and the capacities all come down the wire from the
+ * server's allow-lists, and a label invented here for a term the server owns is how a lobby ends up
+ * offering something the server refuses.
  */
 export default function CreateTournament({
   options, onClose, onCreated,
@@ -44,6 +50,7 @@ export default function CreateTournament({
   const [ladder, setLadder] = useState({ default: 3, quarter: 5, semi: 7, final: 7 })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const t = useTranslations('tournaments.create')
 
   // A split may not pay more places than half the field: paying someone knocked out in round one
   // turns a tournament into a partial refund with extra steps. The server enforces it; the form
@@ -95,46 +102,46 @@ export default function CreateTournament({
       })
       onCreated()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the tournament.')
+      setError(err instanceof Error ? err.message : t('failed'))
       setBusy(false)
     }
   }
 
   return (
     <form className="tn-panel tn-form" onSubmit={submit}>
-      <h2>Host a tournament</h2>
+      <h2>{t('heading')}</h2>
 
       {error && <div className="tn-note tn-note-error">{error}</div>}
 
       <label>
-        Title
+        {t('titleLabel')}
         <input value={title} onChange={(e) => setTitle(e.target.value)}
-               placeholder="Friday Night Backgammon" maxLength={120} required minLength={3} />
+               placeholder={t('titlePlaceholder')} maxLength={120} required minLength={3} />
       </label>
 
       <label>
-        Description <span className="tn-form-hint">optional</span>
+        {t('descriptionLabel')} <span className="tn-form-hint">{t('optional')}</span>
         <textarea value={description} onChange={(e) => setDescription(e.target.value)}
-                  maxLength={2000} placeholder="Who it's for, and anything players should know." />
+                  maxLength={2000} placeholder={t('descriptionPlaceholder')} />
       </label>
 
       {/* ── the format, and everything that narrows from it (Phase 6) ── */}
       <label>
-        Format
+        {t('formatLabel')}
         <select value={type} onChange={(e) => chooseType(e.target.value as 'live' | 'scheduled')}>
-          <option value="live">Live — one sitting, rounds back to back</option>
-          <option value="scheduled">Scheduled — each round gets a deadline</option>
+          <option value="live">{t('formatLive')}</option>
+          <option value="scheduled">{t('formatScheduled')}</option>
         </select>
         <span className="tn-form-hint">
           {type === 'live'
-            ? 'Everyone plays through in one go, with a few minutes to take each seat. Best up to 64 players.'
-            : `Each round gets a window. A pairing that agrees nothing is dealt its board at the deadline, so both players are reminded ${options.reminder_lead_minutes} minutes before — and they can agree an earlier time between themselves.`}
+            ? t('formatLiveHint')
+            : t('formatScheduledHint', { minutes: options.reminder_lead_minutes })}
         </span>
       </label>
 
       <div className="tn-form-2">
         <label>
-          Players
+          {t('playersLabel')}
           <select value={capacity} onChange={(e) => setCapacity(Number(e.target.value))}>
             {capacities.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -142,48 +149,53 @@ export default function CreateTournament({
 
         {type === 'scheduled' && (
           <label>
-            Round window
+            {t('windowLabel')}
             <select value={roundWindowHours}
                     onChange={(e) => setRoundWindowHours(Number(e.target.value))}>
               {options.round_window_hours.map((h) => (
-                <option key={h} value={h}>{h} hours</option>
+                <option key={h} value={h}>{t('hours', { n: h })}</option>
               ))}
             </select>
             <span className="tn-form-hint">
-              How long each round runs. A {capacity}-player bracket is {roundsFor(capacity)} rounds —
-              about {formatDays(roundsFor(capacity) * roundWindowHours)} end to end.
+              {t('windowHint', {
+                players: capacity,
+                rounds: roundsFor(capacity),
+                length: formatDays(roundsFor(capacity) * roundWindowHours, t),
+              })}
             </span>
           </label>
         )}
 
         <label>
-          Minimum to run
+          {t('minimumLabel')}
           <input type="number" min={4} max={capacity} value={minPlayers}
                  placeholder={String(capacity)}
                  onChange={(e) => setMinPlayers(e.target.value === '' ? '' : Number(e.target.value))} />
-          <span className="tn-form-hint">
-            Below this at the deadline it cancels and everyone is refunded. Above it the field always
-            plays — an odd number is filled out with byes from the fair draw.
-          </span>
+          <span className="tn-form-hint">{t('minimumHint')}</span>
         </label>
       </div>
 
       <div className="tn-form-2">
         <label>
-          Registration closes
+          {t('closesLabel')}
           <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} required />
           <span className="tn-form-hint">
-            At least {options.registration_min_minutes} minutes from now, at most{' '}
-            {options.registration_max_days} days.
+            {t('closesHint', {
+              min: options.registration_min_minutes,
+              max: options.registration_max_days,
+            })}
           </span>
         </label>
 
         <label>
-          Clock
+          {t('clockLabel')}
           <select value={speed} onChange={(e) => setSpeed(e.target.value)}>
             {options.speed_presets.map((p) => (
               <option key={p.name} value={p.name}>
-                {p.name} — {p.per_move_seconds}s per move, {p.reserve_seconds}s reserve
+                {p.name} — {t('clockPreset', {
+                  perMove: p.per_move_seconds,
+                  reserve: p.reserve_seconds,
+                })}
               </option>
             ))}
           </select>
@@ -191,7 +203,7 @@ export default function CreateTournament({
       </div>
 
       <label>
-        Prizes
+        {t('prizesLabel')}
         <select value={prizeSplit} onChange={(e) => setPrizeSplit(e.target.value)}>
           {splits.map(([name, slices]) => (
             <option key={name} value={name}>
@@ -205,14 +217,16 @@ export default function CreateTournament({
           validated against the platform's match lengths separately, so an unoffered final is
           reported as "the final match length is not on offer" rather than as one vague error. */}
       <div>
-        <div className="tn-form-hint" style={{ marginBottom: 8 }}>Match length by round</div>
+        <div className="tn-form-hint" style={{ marginBottom: 8 }}>{t('ladderHeading')}</div>
         <div className="tn-form-2">
           {(['default', 'quarter', 'semi', 'final'] as const).map((rung) => (
             <label key={rung}>
-              {rung === 'default' ? 'Early rounds' : rung === 'quarter' ? 'Quarter-final' : rung === 'semi' ? 'Semifinal' : 'Final'}
+              {t(`rung_${rung}`)}
               <select value={ladder[rung]}
                       onChange={(e) => setLadder({ ...ladder, [rung]: Number(e.target.value) })}>
-                {lengths.map((n) => <option key={n} value={n}>{n} point{n === 1 ? '' : 's'}</option>)}
+                {lengths.map((n) => (
+                  <option key={n} value={n}>{t(n === 1 ? 'pointOne' : 'points', { n })}</option>
+                ))}
               </select>
             </label>
           ))}
@@ -220,24 +234,18 @@ export default function CreateTournament({
       </div>
 
       {!options.paid_tournaments_open && (
-        <div className="tn-note">
-          <b>Entry is free.</b> Paid tournaments open once prize payouts are live — money is not
-          allowed into a system that cannot yet pay it out.
-        </div>
+        <div className="tn-note">{t.rich('freeOnly', { b: (c) => <b>{c}</b> })}</div>
       )}
 
       <div className="tn-btn-row">
         <button type="submit" className="tn-btn tn-btn-primary" disabled={busy || title.trim().length < 3}>
-          {busy ? 'Creating…' : 'Create as draft'}
+          {busy ? t('creating') : t('submit')}
         </button>
         <button type="button" className="tn-btn tn-btn-quiet" onClick={onClose} disabled={busy}>
-          Cancel
+          {t('cancel')}
         </button>
       </div>
-      <p className="tn-form-hint">
-        It is created as a draft so you can check it over. Publishing is a separate step — and once
-        published, the terms are locked.
-      </p>
+      <p className="tn-form-hint">{t('draftNote')}</p>
     </form>
   )
 }
@@ -265,9 +273,20 @@ function roundsFor(bracketSize: number): number {
   return rounds
 }
 
-/** Hours as something a human plans around. Purely a label — no arithmetic depends on it. */
-function formatDays(hours: number): string {
-  if (hours < 24) return `${hours} hours`
+/**
+ * Hours as something a human plans around. Purely a label — no arithmetic depends on it.
+ *
+ * It takes the translator rather than reaching for one of its own: this is a plain function, not a
+ * component, so a hook here would be a hook outside a render — which eslint catches and
+ * `next build` does not.
+ */
+function formatDays(
+  hours: number,
+  // Typed as next-intl types it — `string | number | Date`, not `unknown`. Widening it here would
+  // compile and then hand the translator a value it cannot format.
+  t: (key: string, values?: Record<string, string | number | Date>) => string,
+): string {
+  if (hours < 24) return t('hours', { n: hours })
   const days = Math.round(hours / 24)
-  return days === 1 ? 'a day' : `${days} days`
+  return days === 1 ? t('dayOne') : t('days', { n: days })
 }

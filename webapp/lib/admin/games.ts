@@ -764,3 +764,315 @@ export async function getGamesMetrics(days = 30): Promise<GamesMetrics> {
     abuseWindowHours: settings.abuseWindowHours,
   }
 }
+
+/* ═══════════════════════════════ tournaments — Tournaments Phase 7 ═══════════════════════════════
+ *
+ * Until Phase 7 there was no admin view of a tournament at all: the finance page linked a tournament
+ * ledger row to the PLAYER-FACING page, which is the same page the field sees and shows nothing an
+ * operator needs — no ledger, no audit verdict, no fair-play signal, and nothing whatsoever while the
+ * surface switch is off. This is the sibling of `getGameMatch`, and it keeps that file's posture:
+ * READ-ONLY by construction. Nothing here writes. The two things an admin can do to a tournament
+ * match are the verdicts on the MATCH inspector, which go through the settlement functions.
+ */
+
+export interface TournamentListRow {
+  id: string
+  title: string
+  status: string
+  type: string
+  network: string
+  capacity: number
+  minPlayers: number
+  bracketSize: number | null
+  buyInSun: number
+  prizePoolSun: number
+  entriesConfirmed: number
+  creator: MatchPlayerView | null
+  registrationClosesAt: string | null
+  createdAt: string
+  finishedAt: string | null
+}
+
+/** Every tournament, newest first. Small by nature — this is an events list, not a matches feed. */
+export async function listGameTournaments(limit = 100): Promise<TournamentListRow[]> {
+  const db = createAdminClient()
+  const { data } = await db
+    .from('game_tournaments')
+    .select('id, title, status, tournament_type, network, capacity, min_players, bracket_size, ' +
+            'buy_in_sun, prize_pool_sun, creator_id, registration_closes_at, created_at, finished_at')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  const rows = (data || []) as any[]
+  if (rows.length === 0) return []
+
+  // Confirmed entries counted from the rows, never read off `prize_pool_sun` — that column is an
+  // ADVERTISED figure and the field it implies can be wrong by design.
+  const { data: entries } = await db
+    .from('game_tournament_entries')
+    .select('tournament_id, status')
+    .in('tournament_id', rows.map((r) => r.id))
+
+  const confirmed: Record<string, number> = {}
+  for (const e of (entries || []) as any[]) {
+    if (e.status === 'confirmed') confirmed[e.tournament_id] = (confirmed[e.tournament_id] || 0) + 1
+  }
+
+  const players = await loadPlayers(rows.map((r) => r.creator_id))
+
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    status: r.status,
+    type: r.tournament_type,
+    network: r.network,
+    capacity: Number(r.capacity) || 0,
+    minPlayers: Number(r.min_players) || 0,
+    bracketSize: r.bracket_size != null ? Number(r.bracket_size) : null,
+    buyInSun: Number(r.buy_in_sun) || 0,
+    prizePoolSun: Number(r.prize_pool_sun) || 0,
+    entriesConfirmed: confirmed[r.id] || 0,
+    creator: players.get(r.creator_id) ?? null,
+    registrationClosesAt: r.registration_closes_at ?? null,
+    createdAt: r.created_at,
+    finishedAt: r.finished_at ?? null,
+  }))
+}
+
+export interface TournamentEntryRow {
+  user: MatchPlayerView
+  status: string
+  seed: number | null
+  placement: number | null
+  eliminatedInRound: number | null
+  buyInSun: number
+  prizeSun: number
+  confirmedAt: string | null
+}
+
+export interface TournamentNodeRow {
+  round: number
+  slot: number
+  status: string
+  matchId: string | null
+  playerA: MatchPlayerView | null
+  playerB: MatchPlayerView | null
+  winner: string | null
+  matchTo: number
+  walkoverReason: string | null
+  scheduledAt: string | null
+  windowEndsAt: string | null
+  finishedAt: string | null
+}
+
+/**
+ * One pair of entrants that share a login IP or a real device — and whether the draw put them
+ * against each other. Tournaments Phase 7.
+ *
+ * 🎯 `met` is the column that matters. Two accounts on one IP who never played each other are
+ * housemates; two who met, and especially two whose node resolved by WALKOVER, is the shape of a
+ * dump. See `admin_tournament_fair_play` — the reasoning lives in that migration's header.
+ */
+export interface TournamentFairPlayPair {
+  userA: string
+  userB: string
+  usernameA: string
+  usernameB: string
+  seedA: number | null
+  seedB: number | null
+  sharedIps: string[]
+  sharedAgents: number
+  met: boolean
+  metRound: number | null
+  metStatus: string | null
+  metWinner: string | null
+  metMatchId: string | null
+}
+
+export interface TournamentDetail {
+  tournament: TournamentListRow
+  description: string | null
+  cancelReason: string | null
+  speed: string | null
+  cubeEnabled: boolean
+  rakeBps: number
+  creatorFeeBps: number
+  roundWindowHours: number | null
+  prizeSplit: { place: number; bps: number }[]
+  matchLengths: Record<string, number>
+  drawnAt: string | null
+  /** The published commitment, so an operator can reconcile it against the public verifier. */
+  fairness: {
+    commitment: string | null
+    entriesHash: string | null
+    beaconNetwork: string | null
+    beaconBlockHeight: number | null
+    beaconBlockHash: string | null
+    /** Whether the seed has been revealed — never the seed itself. This screen is not the verifier. */
+    seedRevealed: boolean
+  }
+  entries: TournamentEntryRow[]
+  nodes: TournamentNodeRow[]
+  ledger: MatchLedgerRow[]
+  /**
+   * The same equation `settle_game_tournament` asserts before it commits, recomputed here from the
+   * rows. 🩸 Shown as an invariant and NOT as a verdict: Phase 4 proved that a tournament can balance
+   * perfectly while a quarter of the pool goes to the wrong person, so the per-recipient table beside
+   * it is the thing an operator actually has to read.
+   */
+  money: {
+    entriesSun: number
+    prizesSun: number
+    creatorFeeSun: number
+    rakeSun: number
+    refundsSun: number
+    unsentSun: number
+    balanced: boolean
+  }
+  fairPlay: TournamentFairPlayPair[]
+  /** Why the fair-play report is missing, when it is. An empty table and a failed read are different facts. */
+  fairPlayProblem: string | null
+}
+
+/** One tournament, in full: the field, the tree, the money and the fair-play signals. */
+export async function getGameTournament(id: string): Promise<TournamentDetail | null> {
+  const db = createAdminClient()
+  const { data: raw } = await db
+    .from('game_tournaments')
+    .select('id, title, description, status, tournament_type, network, capacity, min_players, ' +
+            'bracket_size, buy_in_sun, prize_pool_sun, prize_split, creator_fee_bps, rake_bps, ' +
+            'match_lengths, cube_enabled, speed, round_window_hours, creator_id, cancel_reason, ' +
+            'registration_closes_at, created_at, finished_at, drawn_at, draw_commitment, ' +
+            'entries_hash, beacon_network, beacon_block_height, beacon_block_hash, server_seed')
+    .eq('id', id)
+    .maybeSingle()
+  if (!raw) return null
+  const r = raw as any
+
+  const [{ data: entryRows }, { data: nodeRows }, { data: ledgerRows }] = await Promise.all([
+    db.from('game_tournament_entries')
+      .select('user_id, status, seed, placement, eliminated_in_round, buy_in_sun, prize_sun, confirmed_at')
+      .eq('tournament_id', id).order('seed', { nullsFirst: false }),
+    db.from('game_tournament_matches')
+      .select('round, slot, status, match_id, player_a, player_b, winner, match_to, walkover_reason, ' +
+              'scheduled_at, window_ends_at, finished_at')
+      .eq('tournament_id', id).order('round').order('slot'),
+    db.from('game_ledger')
+      .select('id, kind, user_id, amount_sun, released_at, transaction_id, note, created_at')
+      .eq('tournament_id', id).order('created_at'),
+  ])
+
+  const players = await loadPlayers([
+    r.creator_id,
+    ...((entryRows || []) as any[]).map((e) => e.user_id),
+    ...((nodeRows || []) as any[]).flatMap((n) => [n.player_a, n.player_b]),
+  ])
+
+  const sum = (kind: string) => ((ledgerRows || []) as any[])
+    .filter((l) => l.kind === kind)
+    .reduce((s, l) => s + (Number(l.amount_sun) || 0), 0)
+
+  const entriesSun = sum('tournament_entry')
+  const prizesSun = sum('tournament_prize')
+  const creatorFeeSun = sum('tournament_creator_fee')
+  const rakeSun = sum('tournament_rake')
+  const refundsSun = sum('tournament_refund')
+
+  // 🔒 The fair-play read gets its own try/catch and its own failure message. It reaches into
+  // `auth.sessions` through a service-role RPC, and an admin screen that silently rendered an empty
+  // table when that call failed would be reporting "no signals" when it means "did not look".
+  let fairPlay: TournamentFairPlayPair[] = []
+  let fairPlayProblem: string | null = null
+  try {
+    const { data: fp, error } = await db.rpc('admin_tournament_fair_play', { p_tournament: id })
+    if (error) fairPlayProblem = error.message
+    else fairPlay = ((fp || []) as any[]).map((p) => ({
+      userA: p.user_a, userB: p.user_b,
+      usernameA: p.username_a, usernameB: p.username_b,
+      seedA: p.seed_a != null ? Number(p.seed_a) : null,
+      seedB: p.seed_b != null ? Number(p.seed_b) : null,
+      sharedIps: Array.isArray(p.shared_ips) ? p.shared_ips : [],
+      sharedAgents: Number(p.shared_agents) || 0,
+      met: !!p.met,
+      metRound: p.met_round != null ? Number(p.met_round) : null,
+      metStatus: p.met_status ?? null,
+      metWinner: p.met_winner ?? null,
+      metMatchId: p.met_match_id ?? null,
+    }))
+  } catch (e) {
+    fairPlayProblem = e instanceof Error ? e.message : 'The fair-play report could not be read.'
+  }
+
+  const confirmedCount = ((entryRows || []) as any[]).filter((e) => e.status === 'confirmed').length
+
+  return {
+    tournament: {
+      id: r.id, title: r.title, status: r.status, type: r.tournament_type, network: r.network,
+      capacity: Number(r.capacity) || 0, minPlayers: Number(r.min_players) || 0,
+      bracketSize: r.bracket_size != null ? Number(r.bracket_size) : null,
+      buyInSun: Number(r.buy_in_sun) || 0, prizePoolSun: Number(r.prize_pool_sun) || 0,
+      entriesConfirmed: confirmedCount,
+      creator: players.get(r.creator_id) ?? null,
+      registrationClosesAt: r.registration_closes_at ?? null,
+      createdAt: r.created_at, finishedAt: r.finished_at ?? null,
+    },
+    description: r.description ?? null,
+    cancelReason: r.cancel_reason ?? null,
+    speed: r.speed ?? null,
+    cubeEnabled: !!r.cube_enabled,
+    rakeBps: Number(r.rake_bps) || 0,
+    creatorFeeBps: Number(r.creator_fee_bps) || 0,
+    roundWindowHours: r.round_window_hours != null ? Number(r.round_window_hours) : null,
+    prizeSplit: Array.isArray(r.prize_split)
+      ? (r.prize_split as any[]).map((s) => ({ place: Number(s.place) || 0, bps: Number(s.bps) || 0 }))
+      : [],
+    matchLengths: r.match_lengths && typeof r.match_lengths === 'object' ? r.match_lengths : {},
+    drawnAt: r.drawn_at ?? null,
+    fairness: {
+      commitment: r.draw_commitment ?? null,
+      entriesHash: r.entries_hash ?? null,
+      beaconNetwork: r.beacon_network ?? null,
+      beaconBlockHeight: r.beacon_block_height != null ? Number(r.beacon_block_height) : null,
+      beaconBlockHash: r.beacon_block_hash ?? null,
+      seedRevealed: !!r.server_seed,
+    },
+    entries: ((entryRows || []) as any[]).map((e) => ({
+      user: players.get(e.user_id) || { id: e.user_id, username: null, displayName: null, avatarUrl: null },
+      status: e.status,
+      seed: e.seed != null ? Number(e.seed) : null,
+      placement: e.placement != null ? Number(e.placement) : null,
+      eliminatedInRound: e.eliminated_in_round != null ? Number(e.eliminated_in_round) : null,
+      buyInSun: Number(e.buy_in_sun) || 0,
+      prizeSun: Number(e.prize_sun) || 0,
+      confirmedAt: e.confirmed_at ?? null,
+    })),
+    nodes: ((nodeRows || []) as any[]).map((n) => ({
+      round: Number(n.round) || 0,
+      slot: Number(n.slot) || 0,
+      status: n.status,
+      matchId: n.match_id ?? null,
+      playerA: n.player_a ? players.get(n.player_a) ?? null : null,
+      playerB: n.player_b ? players.get(n.player_b) ?? null : null,
+      winner: n.winner ?? null,
+      matchTo: Number(n.match_to) || 1,
+      walkoverReason: n.walkover_reason ?? null,
+      scheduledAt: n.scheduled_at ?? null,
+      windowEndsAt: n.window_ends_at ?? null,
+      finishedAt: n.finished_at ?? null,
+    })),
+    ledger: ((ledgerRows || []) as any[]).map((l) => ({
+      id: l.id, kind: l.kind, userId: l.user_id ?? null, amountSun: Number(l.amount_sun) || 0,
+      releasedAt: l.released_at ?? null, transactionId: l.transaction_id ?? null,
+      note: l.note ?? null, createdAt: l.created_at,
+    })),
+    money: {
+      entriesSun, prizesSun, creatorFeeSun, rakeSun, refundsSun,
+      unsentSun: ((ledgerRows || []) as any[])
+        .filter((l) => ['tournament_prize', 'tournament_creator_fee', 'tournament_refund'].includes(l.kind) && !l.transaction_id)
+        .reduce((s, l) => s + (Number(l.amount_sun) || 0), 0),
+      balanced: entriesSun === prizesSun + creatorFeeSun + rakeSun + refundsSun,
+    },
+    fairPlay,
+    fairPlayProblem,
+  }
+}

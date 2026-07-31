@@ -237,13 +237,18 @@ public sealed class TournamentEngineService(
             foreach (var w in winners)
             {
                 var feed = TournamentDraw.FeedFrom(from, w.Slot);
-                await conn.ExecuteAsync(new CommandDefinition($"""
+                var seated = await conn.ExecuteAsync(new CommandDefinition($"""
                     update public.game_tournament_matches
                        set {feed.Column} = @winner
                      where tournament_id = @id and round = @round and slot = @slot
                        and {feed.Column} is null
                     """, new { t.Id, round = feed.Round, slot = feed.Slot, winner = w.Winner },
                     cancellationToken: ct));
+
+                // 🎯 The `is null` guard makes this write happen exactly once per player per round, so
+                // it is the natural place to hang the announcement — no stamp column, nothing for a
+                // sweeper with no memory between ticks to get wrong. Tournaments Phase 7.
+                if (seated == 1) await AnnounceAdvanceAsync(t, from, w.Winner, ct);
             }
 
             log.LogInformation("Tournament {Id}: round {From} → {To}, {N} winner(s) carried forward",
@@ -254,13 +259,52 @@ public sealed class TournamentEngineService(
     }
 
     /// <summary>
+    /// Tell a player they are through, and how much of the field is left. Tournaments Phase 7.
+    ///
+    /// <para><b>The gap this fills is a scheduled tournament's, and it is enormous.</b> A player who
+    /// wins their round-of-64 match on Monday morning is carried forward here — and then hears nothing
+    /// at all until the WHOLE round completes at its deadline and the next one opens, which can be two
+    /// days later. In a live tournament the same gap is the inter-round break and needs no message;
+    /// sending one in both cases costs a live player one line and saves a scheduled player from
+    /// wondering whether they are still in it.</para>
+    ///
+    /// <para>It deliberately carries no TIME. When the next round is played is decided when that round
+    /// opens, and <c>tournament_round_scheduled</c> / <c>tournament_match_ready</c> carry it then. A
+    /// guess here would be the one thing worse than saying nothing.</para>
+    /// </summary>
+    private async Task AnnounceAdvanceAsync(Row t, int fromRound, Guid winner, CancellationToken ct)
+    {
+        try
+        {
+            var rounds = TournamentSettings.RoundsFor(t.BracketSize);
+            await notifications.NotifyTournamentAdvancedAsync(
+                winner.ToString(), t.Title,
+                TournamentSettings.RoundName(fromRound + 1, rounds),
+                TournamentSettings.RemainingAfterRound(t.BracketSize, fromRound),
+                t.Id.ToString(), ct);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Tournament {Id}: could not tell {Winner} they advanced", t.Id, winner);
+        }
+    }
+
+    /// <summary>
     /// Everyone knocked out in a round shares one placement — see
     /// <see cref="TournamentSettings.PlacementForRoundLoser"/> for why it is a band and what Phase 4
     /// therefore owes. A bye has no loser, which is why only played and walked-over nodes are read.
+    ///
+    /// <para>Tournaments Phase 7 hangs the elimination message off the RETURNING clause of this write.
+    /// The <c>placement is null</c> guard already makes it fire exactly once per player — the same
+    /// property <see cref="AnnounceAdvanceAsync"/> relies on — so nothing has to remember anything
+    /// between ticks.</para>
     /// </summary>
-    private static Task<int> WritePlacementsAsync(
+    private async Task<int> WritePlacementsAsync(
         Npgsql.NpgsqlConnection conn, Row t, int round, CancellationToken ct)
-        => conn.ExecuteAsync(new CommandDefinition("""
+    {
+        var placement = TournamentSettings.PlacementForRoundLoser(t.BracketSize, round);
+
+        var out_ = (await conn.QueryAsync<Guid>(new CommandDefinition("""
             update public.game_tournament_entries e
                set placement = @placement, eliminated_in_round = @round
               from public.game_tournament_matches n
@@ -272,11 +316,92 @@ public sealed class TournamentEngineService(
                -- Never overwritten: the value is deterministic, so a second pass would write the same
                -- number, but a placement that can be rewritten is one a later bug can rewrite WRONG.
                and e.placement is null
-            """, new
+            returning e.user_id
+            """, new { t.Id, round, placement }, cancellationToken: ct))).AsList();
+
+        // 🚫 Not for the FINAL's loser. They are placement 2, and `tournament_finished` — which
+        // AnnounceFinishAsync sends to the whole field seconds later — already tells them where they
+        // came, in better words. "You are out of the tournament" followed immediately by "the
+        // tournament is over, you finished 2nd" is two messages for one fact. Every EARLIER round's
+        // loser is the one with nothing else coming.
+        if (out_.Count > 0 && round < TournamentSettings.RoundsFor(t.BracketSize))
+            await AnnounceEliminationsAsync(conn, t, round, placement, out_, ct);
+
+        return out_.Count;
+    }
+
+    /// <summary>
+    /// Tell everyone this round knocked out that they are out, and where they finished.
+    /// Tournaments Phase 7.
+    ///
+    /// <para>Until now the only word an eliminated player got was <c>tournament_finished</c>, which
+    /// fires when the whole bracket ends. That is fine for a live tournament; for a scheduled one it
+    /// means somebody knocked out on Monday hears nothing until Thursday, and the last thing they were
+    /// told was "your match is ready".</para>
+    ///
+    /// <para>🎯 <b>Whether the place is paid is asked of the BAND, not of the placement.</b> Placements
+    /// tie, so a band of <c>n</c> players at placement <c>p</c> covers places <c>p … p+n−1</c> and is
+    /// paid if the split names ANY of them — the reader-side twin of the pooling
+    /// <c>settle_game_tournament</c> does. Counting the band from the rows rather than deriving it from
+    /// the bracket size is what keeps this right when byes made the round smaller than a full one.</para>
+    ///
+    /// <para>It never names an AMOUNT. What a place is worth is divided from what the ledger says
+    /// arrived, not from the advertised pool, and the receipt is a separate message that fires when the
+    /// coin actually lands.</para>
+    /// </summary>
+    private async Task AnnounceEliminationsAsync(
+        Npgsql.NpgsqlConnection conn, Row t, int round, int placement, IReadOnlyList<Guid> users,
+        CancellationToken ct)
+    {
+        try
         {
-            t.Id, round,
-            placement = TournamentSettings.PlacementForRoundLoser(t.BracketSize, round),
-        }, cancellationToken: ct));
+            var band = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
+                select count(*)::int from public.game_tournament_entries
+                 where tournament_id = @id and placement = @placement
+                """, new { t.Id, placement }, cancellationToken: ct));
+
+            var inTheMoney = t.BuyInSun > 0 && PaysAnyOf(t.PrizeSplitJson, placement, Math.Max(1, band));
+            var roundName = TournamentSettings.RoundName(round, TournamentSettings.RoundsFor(t.BracketSize));
+
+            foreach (var u in users)
+                await notifications.NotifyTournamentEliminatedAsync(
+                    u.ToString(), t.Title, roundName, placement, inTheMoney, t.Id.ToString(), ct);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Tournament {Id}: could not announce round {Round}'s eliminations", t.Id, round);
+        }
+    }
+
+    /// <summary>
+    /// Does the frozen prize split pay any place in the band <c>[placement, placement+band−1]</c>?
+    ///
+    /// <para>Reads the tournament's OWN <c>prize_split</c> column — the terms locked at creation by
+    /// <c>game_tournaments_guard()</c> — and not the platform settings, because a split renamed or
+    /// retuned by an operator after this tournament was published must not change what its field was
+    /// promised. Anything unreadable answers <b>false</b>: telling somebody they are in the money is a
+    /// claim about their money, and a claim like that must fail closed.</para>
+    /// </summary>
+    private static bool PaysAnyOf(string? prizeSplitJson, int placement, int band)
+    {
+        if (string.IsNullOrWhiteSpace(prizeSplitJson)) return false;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(prizeSplitJson);
+            if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array) return false;
+
+            foreach (var slice in doc.RootElement.EnumerateArray())
+            {
+                if (!slice.TryGetProperty("place", out var p) || !p.TryGetInt32(out var place)) continue;
+                if (place >= placement && place <= placement + band - 1) return true;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+        return false;
+    }
 
     /* ─────────────────────────── the end ─────────────────────────── */
 
@@ -823,6 +948,11 @@ public sealed class TournamentEngineService(
                    -- cancel+refund branch to exactly this on `min_players`.
                    t.tournament_type   as Type,
                    t.round_window_hours as RoundWindowHours,
+                   t.buy_in_sun        as BuyInSun,
+                   -- Phase 7's elimination message asks this whether the place it names is a PAID one.
+                   -- The tournament's own frozen terms, never the platform settings: a split an
+                   -- operator retunes tomorrow must not change what this field was promised today.
+                   t.prize_split::text as PrizeSplitJson,
                    coalesce(t.bracket_size, 0) as BracketSize,
                    (select g.slug from public.games g where g.id = t.game_id) as Slug,
                    coalesce((select s.value::text from public.platform_settings s
@@ -853,6 +983,10 @@ public sealed class TournamentEngineService(
         public string? Type { get; init; }
         /// <summary>Phase 6, scheduled only. Null on a live row — the DB CHECK guarantees it.</summary>
         public int? RoundWindowHours { get; init; }
+        /// <summary>Phase 7: a free tournament has no pool, so no place in it can be "in the money".</summary>
+        public long BuyInSun { get; init; }
+        /// <summary>Phase 7: the terms frozen at creation, read as text and parsed rather than mapped.</summary>
+        public string? PrizeSplitJson { get; init; }
         public int BracketSize { get; init; }
         public string Slug { get; init; } = "";
         public string? PlatformJson { get; init; }

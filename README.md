@@ -582,7 +582,7 @@ match carries no stake** — money lives only at the two edges (the buy-in, coun
 finality, and the prizes, paid with the same pending+retry machinery as the draw fees), so everything
 in between is the existing match engine untouched.
 
-**Phases 0–6 are built and deployed; the surface is still dark.** A creator hosts a tournament, publishes it, and
+**All seven phases are built and deployed; the surface is still dark.** A creator hosts a tournament, publishes it, and
 takes registrations. At the deadline the platform's own clock closes them and publishes the
 commitment — the hash of a secret seed, a hash of the field, and a TRON block height that has not
 been produced yet, so nobody can generate seeds until one produces a bracket they like. Once that
@@ -591,6 +591,16 @@ block exists its hash is folded in and the pairings fall out; anyone can recompu
 bracket plays itself:** a round opens, every pairing gets a board on the ordinary table with no stake
 on it, winners are carried into the next round, and the final crowns a champion. Members still cannot
 see any of it — the surface stays hidden while it is being proved out.
+
+**And you are told what happened to you, as it happens.** A tournament is the one place on this
+platform where something can happen to a player who is not looking: a round opens without anyone
+pressing anything, and in a scheduled event the gap between winning a match and hearing anything else
+can be two days. So each player is told when their board exists and how long they have to take it,
+when their next appointment is and again before it arrives, that they are through and how much of the
+field is left, and that they are out and where they finished. **The message that says the money
+arrived is a separate one**, sent when the chain confirms the transfer and never when the result was
+booked — a prize, a host fee and a refund each say plainly which of the three they are, because a
+cancelled tournament's entry coming back is not a win.
 
 **And anyone can watch, in their own language, without an account.** `/tournaments/[id]` is the public
 bracket: the tree round by round, live scores that refresh themselves while a round is being played,
@@ -652,7 +662,20 @@ mechanism as the pairings**, so nobody who paid an entry is ever turned away, an
 nor the platform can choose who sits out a round — anyone can recompute it. Below the host's minimum
 the tournament cancels and refunds in full, the same way a target-based lottery does. Tournaments
 record the network they were created on, so testnet and mainnet events are independent and the
-platform's network switch only affects new ones. The plan and its remaining phases are in
+platform's network switch only affects new ones.
+
+**Two accounts in one bracket is a different question from two accounts in one match.** In a free
+one-off game, two people sharing a home connection is a housemate playing a housemate and means
+nothing. Inside a bracket it can mean something else: one account throwing a match to push the other
+toward a paid place, funded by everybody else's entry fee. So the operator's view of a tournament
+reports pairs of entrants who share a login address or a device **and whether the draw actually put
+them against each other** — and, when it did, whether that match was played or conceded without a
+move. It is a flag for a person to read and nothing else: sharing an address is ordinary, and no
+result, placement or payment is ever changed by it automatically. Everything else an operator needs —
+the frozen terms, the published commitment, the whole tree, and **who was paid what** rather than only
+a total that balances — is on the same page.
+
+The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 
 ### Native mobile app
@@ -880,7 +903,7 @@ npm start
 ```bash
 cd webapp
 npx tsc --noEmit        # types
-npm run i18n:check      # locale key parity — 1,458 keys × 22 locales
+npm run i18n:check      # locale key parity — 1,881 keys × 22 locales
 npm run games:verify-check  # the C# engine and the public match verifier must agree, byte for byte
 npm run games:sound-check   # renders the table's cues offline and holds each to the level it declares
 npm run games:admin-probe   # runs the games admin data layer against a real database (prints the host)
@@ -984,13 +1007,16 @@ a table and the public pages, the sitemap and the AI‑crawler guide all list it
 working — a real staked match has run the whole money path and settled with a clean audit. Each game
 holds its money in its own wallet, so a game wallet must exist **on the network in use**; without one a
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
-design and leaves free play unaffected. Creator‑hosted **tournaments** are under construction on top of
-that section: a bracket can now be hosted, drawn provably fairly, **played through to a champion and
+design and leaves free play unaffected. Creator‑hosted **tournaments** are **feature‑complete** on top
+of that section: a bracket can be hosted, drawn provably fairly, **played through to a champion and
 paid out**, with entry fees accepted up to an operator‑visible ceiling, and **watched by anyone at a
-public live bracket page in 22 languages**. It comes in two formats — one sitting, or **deadline
-rounds spread over days for fields of up to 1024**, where a pairing may agree its own earlier start
-time. The surface stays hidden from members while it is proved out, so nothing about them is
-user‑visible yet — the pages exist and answer "not available" until an operator turns the section on.
+public live bracket page**. It comes in two formats — one sitting, or **deadline rounds spread over
+days for fields of up to 1024**, where a pairing may agree its own earlier start time. Every surface
+of it, players' and public alike, is in **all 22 languages**; players are told what happens to them as
+it happens; and an operator has a read‑only inspector covering the terms, the tree, who was paid what,
+and same‑address flags between entrants who actually met. The surface stays hidden from members while
+it is proved out, so nothing about them is user‑visible yet — the pages exist and answer "not
+available" until an operator turns the section on.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

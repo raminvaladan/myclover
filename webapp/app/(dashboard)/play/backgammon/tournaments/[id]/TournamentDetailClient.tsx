@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useDarkDashboard } from '../../../../useDarkDashboard'
 import {
@@ -30,9 +31,15 @@ const LIVE_POLL_MS = 10_000
  * hands back, rather than from a locally patched copy. That is deliberate: registration is decided
  * under a row lock on the server, so the only truthful "seats taken" is the one that comes back from
  * the write. Optimistically incrementing it here would show a player a seat they may not have got.
+ *
+ * 🌐 Translated in Phase 7 into the shared `tournaments` namespace — including every `window.confirm`
+ * string, which is the easiest kind of copy to leave behind in a sweep and the worst kind to leave
+ * behind: a confirmation nobody can read is a button somebody presses anyway.
  */
 export default function TournamentDetailClient({ id }: { id: string }) {
   useDarkDashboard()
+  const tr = useTranslations('tournaments.room')
+  const ts = useTranslations('tournaments.status')
 
   const [t, setT] = useState<Tournament | null>(null)
   const [entries, setEntries] = useState<TournamentEntry[]>([])
@@ -94,13 +101,15 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         // the server refuses to distinguish them, so neither does this page.
         if (!alive) return
         setNotFound(true)
-        setError(e instanceof Error ? e.message : 'Could not load this tournament.')
+        setError(e instanceof Error ? e.message : tr('detailLoadError'))
       } finally {
         if (alive) setLoading(false)
       }
     })()
     return () => { alive = false }
-  }, [id, loadEntries, loadBracket])
+    // `tr` is in the deps because the fallback message reads it. next-intl's translator is stable
+    // for a given locale, so this re-runs on a language switch and never otherwise.
+  }, [id, loadEntries, loadBracket, tr])
 
   /**
    * While the bracket is being played, re-read it. The engine advances on its own clock — a round can
@@ -139,20 +148,20 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         await loadBracket(updated.id, !!updated.drawn_at)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'That did not work.')
+      setError(e instanceof Error ? e.message : tr('actionFailed'))
     } finally {
       setBusy(false)
     }
   }
 
-  if (loading) return <Shell><div className="tn-empty">Loading…</div></Shell>
+  if (loading) return <Shell><div className="tn-empty">{tr('loading')}</div></Shell>
   if (notFound || !t) {
     return (
       <Shell>
         <div className="tn-empty">
-          This tournament is not available.
+          {tr('unavailable')}
           <div style={{ marginTop: 14 }}>
-            <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">All tournaments</Link>
+            <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">{tr('allTournaments')}</Link>
           </div>
         </div>
       </Shell>
@@ -183,19 +192,20 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         <div style={{ minWidth: 0 }}>
           <h1>{t.title}</h1>
           <p>
-            by {t.creator?.username ?? 'a creator'} · {t.capacity} players ·{' '}
-            {t.is_free ? 'free entry' : `${trx(t.buy_in_sun)} TRX entry`}
+            {tr('by', { name: t.creator?.username ?? tr('aCreator') })} ·{' '}
+            {tr('players', { count: t.capacity })} ·{' '}
+            {t.is_free ? tr('freeEntry') : tr('paidEntry', { amount: trx(t.buy_in_sun) })}
           </p>
         </div>
         <div className="tn-head-spacer" />
-        <span className={`tn-pill tn-pill-${t.status}`}>{t.status}</span>
+        <span className={`tn-pill tn-pill-${t.status}`}>{ts(t.status)}</span>
       </header>
 
       {error && <div className="tn-note tn-note-error">{error}</div>}
 
       {t.status === 'cancelled' && (
         <div className="tn-note tn-note-warn">
-          <b>Cancelled.</b>{t.cancel_reason ? ` ${t.cancel_reason}` : ''} Every entry was released in full.
+          <b>{tr('cancelledLabel')}</b>{t.cancel_reason ? ` ${t.cancel_reason}` : ''} {tr('cancelledNote')}
         </div>
       )}
 
@@ -214,7 +224,7 @@ export default function TournamentDetailClient({ id }: { id: string }) {
               await fn()
               setT(await tournamentApi.get(id))
             } catch (e) {
-              setError(e instanceof Error ? e.message : 'That did not work.')
+              setError(e instanceof Error ? e.message : tr('actionFailed'))
             }
           }}
           tournamentId={t.id}
@@ -223,48 +233,41 @@ export default function TournamentDetailClient({ id }: { id: string }) {
 
       {/* ── the actions ── */}
       <div className="tn-panel">
-        <h2>You</h2>
+        <h2>{tr('youHeading')}</h2>
         <div className="tn-btn-row">
           {t.viewer.is_creator ? (
             <>
               {t.status === 'draft' && (
                 <button className="tn-btn tn-btn-primary" disabled={busy}
-                        onClick={() => act(() => tournamentApi.open(t.id),
-                          'Publish this tournament? Its entry fee, prizes and format are locked from now on.')}>
-                  Publish
+                        onClick={() => act(() => tournamentApi.open(t.id), tr('confirmPublish'))}>
+                  {tr('publish')}
                 </button>
               )}
               {t.status === 'registration' && (
                 <button className="tn-btn" disabled={busy}
                         onClick={() => act(async () => { await tournamentApi.seal(t.id); return (await tournamentApi.get(t.id))! },
-                          `Close registration now?\n\nThis publishes the commitment and locks the field of ${t.entries_confirmed}. `
-                          + `Below ${t.min_players} players it cancels and releases everyone instead.`)}>
-                  Close registration & commit
+                          tr('confirmSeal', { field: t.entries_confirmed, min: t.min_players }))}>
+                  {tr('seal')}
                 </button>
               )}
               {(t.status === 'draft' || t.status === 'registration') && (
                 <button className="tn-btn tn-btn-danger" disabled={busy}
-                        onClick={() => act(() => tournamentApi.cancel(t.id),
-                          'Cancel this tournament? Everyone registered is released.')}>
-                  Cancel tournament
+                        onClick={() => act(() => tournamentApi.cancel(t.id), tr('confirmCancel'))}>
+                  {tr('cancelTournament')}
                 </button>
               )}
-              <span className="tn-form-hint" style={{ alignSelf: 'center' }}>
-                You are hosting — hosts do not play in their own tournament.
-              </span>
+              <span className="tn-form-hint" style={{ alignSelf: 'center' }}>{tr('hostingNote')}</span>
             </>
           ) : isPaying ? (
-            <span className="tn-form-hint" style={{ alignSelf: 'center' }}>
-              Your entry fee is confirming on-chain — about a minute. You are in the field as soon as it is final.
-            </span>
+            <span className="tn-form-hint" style={{ alignSelf: 'center' }}>{tr('confirmingNote')}</span>
           ) : isIn ? (
             <>
               <button className="tn-btn" disabled={busy || !openForEntry}
                       onClick={() => act(() => tournamentApi.withdraw(t.id))}>
-                Withdraw
+                {tr('withdraw')}
               </button>
               <span className="tn-form-hint" style={{ alignSelf: 'center' }}>
-                You are in. {openForEntry ? 'You can still change your mind.' : ''}
+                {openForEntry ? tr('inAndCanLeave') : tr('inAndLocked')}
               </span>
             </>
           ) : (
@@ -272,15 +275,12 @@ export default function TournamentDetailClient({ id }: { id: string }) {
               <button className="tn-btn tn-btn-primary" disabled={busy || !openForEntry || full}
                       onClick={() => act(() => tournamentApi.register(t.id),
                         t.is_free ? undefined
-                          : `Enter for ${trx(t.buy_in_sun)} TRX?
-
-The entry fee leaves your wallet now. `
-                            + `If the tournament is called off, or does not reach ${t.min_players} players, it comes back in full.`)}>
-                {full ? 'Full' : !openForEntry ? 'Registration closed'
-                  : t.is_free ? 'Register' : `Enter · ${trx(t.buy_in_sun)} TRX`}
+                          : tr('confirmEnter', { amount: trx(t.buy_in_sun), min: t.min_players }))}>
+                {full ? tr('fullLabel') : !openForEntry ? tr('closedLabel')
+                  : t.is_free ? tr('register') : tr('enterPaid', { amount: trx(t.buy_in_sun) })}
               </button>
               {t.is_free && openForEntry && !full && (
-                <span className="tn-form-hint" style={{ alignSelf: 'center' }}>Free to enter.</span>
+                <span className="tn-form-hint" style={{ alignSelf: 'center' }}>{tr('freeToEnter')}</span>
               )}
             </>
           )}
@@ -289,20 +289,26 @@ The entry fee leaves your wallet now. `
 
       {/* ── the facts ── */}
       <div className="tn-panel">
-        <h2>Format</h2>
+        <h2>{tr('formatHeading')}</h2>
         <dl className="tn-grid">
-          <div className="tn-cell"><dt>Seats</dt><dd>{t.entries_confirmed} / {t.capacity}</dd></div>
-          <div className="tn-cell"><dt>Minimum to run</dt><dd>{t.min_players}</dd></div>
-          <div className="tn-cell"><dt>Clock</dt><dd>{t.speed}</dd></div>
-          <div className="tn-cell"><dt>Doubling cube</dt><dd>{t.cube_enabled ? 'on' : 'off'}</dd></div>
+          <div className="tn-cell"><dt>{tr('seats')}</dt><dd>{t.entries_confirmed} / {t.capacity}</dd></div>
+          <div className="tn-cell"><dt>{tr('minimum')}</dt><dd>{t.min_players}</dd></div>
+          <div className="tn-cell"><dt>{tr('clock')}</dt><dd>{t.speed}</dd></div>
           <div className="tn-cell">
-            <dt>Match lengths</dt>
+            <dt>{tr('cube')}</dt><dd>{t.cube_enabled ? tr('on') : tr('off')}</dd>
+          </div>
+          <div className="tn-cell">
+            <dt>{tr('matchLengths')}</dt>
             <dd style={{ fontSize: 14 }}>
-              final {t.match_lengths?.final ?? 1} · semi {t.match_lengths?.semi ?? 1} · early {t.match_lengths?.default ?? 1}
+              {tr('matchLengthsValue', {
+                final: t.match_lengths?.final ?? 1,
+                semi: t.match_lengths?.semi ?? 1,
+                early: t.match_lengths?.default ?? 1,
+              })}
             </dd>
           </div>
           <div className="tn-cell">
-            <dt>Registration closes</dt>
+            <dt>{tr('registrationCloses')}</dt>
             <dd style={{ fontSize: 14 }}>
               {t.registration_closes_at ? new Date(t.registration_closes_at).toLocaleString() : '—'}
             </dd>
@@ -316,10 +322,12 @@ The entry fee leaves your wallet now. `
             </div>
             <p className="tn-meter-note">
               {t.entries_confirmed < t.min_players
-                ? `${t.min_players - t.entries_confirmed} more needed, or it cancels and everyone is released.`
+                ? tr('needsMoreLong', { n: t.min_players - t.entries_confirmed })
                 : bracket
-                  ? `Drawing now would make a ${bracket}-player bracket${byes > 0 ? ` with ${byes} first-round bye${byes === 1 ? '' : 's'}` : ''}.`
-                  : 'Enough to run.'}
+                  ? byes > 0
+                    ? tr(byes === 1 ? 'wouldDrawWithOneBye' : 'wouldDrawWithByes', { size: bracket, byes })
+                    : tr('wouldDrawClean', { size: bracket })
+                  : tr('enoughToRun')}
             </p>
           </div>
         )}
@@ -327,11 +335,9 @@ The entry fee leaves your wallet now. `
 
       {/* ── the prizes ── */}
       <div className="tn-panel">
-        <h2>Prizes</h2>
+        <h2>{tr('prizesHeading')}</h2>
         {t.is_free ? (
-          <p className="tn-form-hint" style={{ margin: 0 }}>
-            This is a free tournament — it plays for the title.
-          </p>
+          <p className="tn-form-hint" style={{ margin: 0 }}>{tr('freeTournament')}</p>
         ) : (
           <>
             <dl className="tn-grid">
@@ -351,14 +357,16 @@ The entry fee leaves your wallet now. `
             </dl>
             <p className="tn-form-hint" style={{ margin: '12px 0 0' }}>
               {t.status === 'registration'
-                ? `${trx(t.entries_confirmed * t.buy_in_sun)} TRX in so far`
-                : `${trx(t.prize_pool_sun)} TRX collected`}
+                ? tr('inSoFar', { amount: trx(t.entries_confirmed * t.buy_in_sun) })
+                : tr('collected', { amount: trx(t.prize_pool_sun) })}
               {(t.rake_bps > 0 || t.creator_fee_bps > 0) &&
-                ` · ${((t.rake_bps + t.creator_fee_bps) / 100).toFixed(2)}% goes to the platform and the host, so ${trx(pool)} TRX is played for`}
+                ` · ${tr('cutsNote', {
+                  percent: ((t.rake_bps + t.creator_fee_bps) / 100).toFixed(2),
+                  played: trx(pool),
+                })}`}
               .{' '}
               {/* The rule Phase 4 is built on, said plainly to the people it affects. */}
-              Players who go out in the same round finish level and share their prizes equally — both
-              semifinalists are third.
+              {tr('tiedPlacesNote')}
             </p>
           </>
         )}
@@ -366,16 +374,16 @@ The entry fee leaves your wallet now. `
 
       {/* ── the field ── */}
       <div className="tn-panel">
-        <h2>Field · {entries.length}</h2>
+        <h2>{tr('fieldHeading')} · {entries.length}</h2>
         {entries.length === 0 ? (
-          <p className="tn-form-hint" style={{ margin: 0 }}>Nobody has entered yet.</p>
+          <p className="tn-form-hint" style={{ margin: 0 }}>{tr('fieldEmpty')}</p>
         ) : (
           <div className="tn-field">
             {entries.map((e) => (
               <div className="tn-field-row" key={e.user.id}>
                 <span className="tn-seed">{e.seed ?? '·'}</span>
-                <span style={{ flex: '1 1 auto' }}>{e.user.username ?? 'player'}</span>
-                {meId && e.user.id === meId && <span className="tn-you">you</span>}
+                <span style={{ flex: '1 1 auto' }}>{e.user.username ?? tr('aPlayer')}</span>
+                {meId && e.user.id === meId && <span className="tn-you">{tr('you')}</span>}
               </div>
             ))}
           </div>
@@ -385,38 +393,34 @@ The entry fee leaves your wallet now. `
       {/* ── the draw ── */}
       {(t.status === 'drawing' || t.drawn_at) && (
         <div className="tn-panel">
-          <h2>The draw</h2>
+          <h2>{tr('drawHeading')}</h2>
           {t.status === 'drawing' ? (
             <>
-              <p className="tn-form-hint" style={{ margin: '0 0 12px' }}>
-                Registration is closed and the commitment is published. The bracket is derived from a
-                TRON block that did not exist when the commitment was made — so nobody, including
-                MY CLOVER, could have picked a seed to suit the bracket it produces. The draw becomes
-                possible once that block is final, about a minute later.
-              </p>
+              <p className="tn-form-hint" style={{ margin: '0 0 12px' }}>{tr('drawPending')}</p>
               <div className="tn-btn-row">
                 {/* Not owner-gated, deliberately: the draw is deterministic from values already
                     published, so whoever presses it cannot change the outcome — and a waiting field
                     should not depend on the host being awake. */}
                 <button className="tn-btn tn-btn-primary" disabled={busy}
                         onClick={() => act(async () => { await tournamentApi.draw(t.id); return (await tournamentApi.get(t.id))! })}>
-                  Draw the bracket
+                  {tr('drawNow')}
                 </button>
                 <a className="tn-btn tn-btn-quiet" href={`/verify/tournament/${t.id}`} target="_blank" rel="noopener noreferrer">
-                  See the commitment
+                  {tr('seeCommitment')}
                 </a>
               </div>
             </>
           ) : (
             <>
               <p className="tn-form-hint" style={{ margin: '0 0 12px' }}>
-                Drawn {t.drawn_at ? new Date(t.drawn_at).toLocaleString() : ''} into a{' '}
-                {t.bracket_size}-player bracket. Anyone can recompute the pairings from the published
-                seed — no account needed.
+                {tr('drawDone', {
+                  when: t.drawn_at ? new Date(t.drawn_at).toLocaleString() : '—',
+                  size: t.bracket_size ?? 0,
+                })}
               </p>
               <div className="tn-btn-row">
                 <a className="tn-btn" href={`/verify/tournament/${t.id}`} target="_blank" rel="noopener noreferrer">
-                  Verify this draw
+                  {tr('verifyDraw')}
                 </a>
               </div>
             </>
@@ -427,11 +431,11 @@ The entry fee leaves your wallet now. `
       {/* ── the bracket ── */}
       {tree && tree.rounds.length > 0 && (
         <div className="tn-panel">
-          <h2>Bracket · {tree.bracket_size} players</h2>
+          <h2>{tr('bracketHeading', { players: tree.bracket_size ?? 0 })}</h2>
           <div className="tn-bracket">
             {tree.rounds.map((r) => (
               <div className="tn-round" key={r.round}>
-                <h3>{roundName(r.round, tree.rounds.length)}</h3>
+                <h3><RoundName round={r.round} rounds={tree.rounds.length} /></h3>
                 {r.nodes.map((n) => <Node key={n.slot} node={n} meId={meId} />)}
               </div>
             ))}
@@ -440,13 +444,13 @@ The entry fee leaves your wallet now. `
       )}
 
       <div className="tn-btn-row">
-        <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">All tournaments</Link>
+        <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">{tr('allTournaments')}</Link>
         {/* Tournaments Phase 5. The shareable face of this tournament: same bracket, no login, and
             the page a player sends to someone who does not have an account. A plain <a>, not next/
             Link — `/tournaments` is a different route group served through the intl middleware, and
             a client-side navigation into it would skip the locale resolution it depends on. */}
         <a className="tn-btn tn-btn-quiet" href={`/tournaments/${t.id}`} target="_blank" rel="noopener noreferrer">
-          Public bracket page
+          {tr('publicPage')}
         </a>
       </div>
     </Shell>
@@ -476,7 +480,8 @@ function NextMatchCard({ next, scheduled, meId, tournamentId, onSchedule }: {
   tournamentId: string
   onSchedule: (fn: () => Promise<unknown>) => Promise<void>
 }) {
-  const opponent = next.opponent?.username ?? 'your opponent'
+  const tr = useTranslations('tournaments.room')
+  const opponent = next.opponent?.username ?? tr('yourOpponent')
   const waiting = next.status === 'pending' && !next.match_id
   const live = next.status === 'in_progress'
   const appointment = next.scheduled_at ? new Date(next.scheduled_at) : null
@@ -492,22 +497,26 @@ function NextMatchCard({ next, scheduled, meId, tournamentId, onSchedule }: {
       <div className="tn-next-mark" aria-hidden>{live ? '🔴' : dueLater ? '📅' : '⏱'}</div>
       <div className="tn-next-body">
         <h2>
-          {live ? 'Your match is under way'
-            : dueLater ? 'Your next match is scheduled'
-            : waiting ? 'You are up next'
-            : 'Your match is ready'}
+          {live ? tr('nextLive')
+            : dueLater ? tr('nextScheduled')
+            : waiting ? tr('nextUpNext')
+            : tr('nextReady')}
         </h2>
         <p>
-          Round {next.round} against <b>{opponent}</b> — first to {next.match_to}.
+          {tr.rich('nextLine', {
+            b: (c) => <b>{c}</b>,
+            round: next.round,
+            opponent,
+            length: next.match_to,
+          })}
           {dueLater
             // The whole point of the scheduled type: the board arrives at a time, not on a press.
             // Rendered in the reader's own locale — the server stores an instant, never a wall clock.
-            ? <> Your board is dealt at <b>{appointment.toLocaleString()}</b>. You do not need to be here
-                until then, and you can agree an earlier time between you.</>
+            ? <> {tr.rich('nextDealtAt', { b: (c) => <b>{c}</b>, when: appointment.toLocaleString() })}</>
             : waiting
-              ? ' The board opens when the round starts.'
+              ? ` ${tr('nextOpensWithRound')}`
               : next.window_ends_at
-                ? ` Take your seat by ${new Date(next.window_ends_at).toLocaleTimeString()} or the match is awarded to them.`
+                ? ` ${tr('nextSeatBy', { when: new Date(next.window_ends_at).toLocaleTimeString() })}`
                 : ''}
         </p>
         {dueLater && (
@@ -517,7 +526,7 @@ function NextMatchCard({ next, scheduled, meId, tournamentId, onSchedule }: {
       </div>
       {!waiting && (
         <Link className="tn-btn tn-btn-primary" href="/play/backgammon">
-          {live ? 'Back to the board' : 'Take your seat'}
+          {live ? tr('backToBoard') : tr('takeSeat')}
         </Link>
       )}
     </div>
@@ -540,6 +549,7 @@ function RescheduleRow({ next, meId, tournamentId, appointment, onSchedule }: {
   appointment: Date
   onSchedule: (fn: () => Promise<unknown>) => Promise<void>
 }) {
+  const tr = useTranslations('tournaments.room')
   const [when, setWhen] = useState('')
   const [open, setOpen] = useState(false)
 
@@ -551,18 +561,26 @@ function RescheduleRow({ next, meId, tournamentId, appointment, onSchedule }: {
       <div className="tn-btn-row" style={{ marginTop: 10, alignItems: 'center' }}>
         <span className="tn-form-hint">
           {mine
-            ? <>You proposed <b>{proposal.toLocaleString()}</b> — waiting for {next.opponent?.username ?? 'them'}.</>
-            : <><b>{next.opponent?.username ?? 'Your opponent'}</b> proposed <b>{proposal.toLocaleString()}</b>.</>}
+            ? tr.rich('proposalMine', {
+                b: (c) => <b>{c}</b>,
+                when: proposal.toLocaleString(),
+                opponent: next.opponent?.username ?? tr('them'),
+              })
+            : tr.rich('proposalTheirs', {
+                b: (c) => <b>{c}</b>,
+                when: proposal.toLocaleString(),
+                opponent: next.opponent?.username ?? tr('yourOpponentCap'),
+              })}
         </span>
         {!mine && (
           <button type="button" className="tn-btn tn-btn-primary"
                   onClick={() => onSchedule(() => tournamentApi.acceptProposal(tournamentId, next.node_id))}>
-            Accept
+            {tr('accept')}
           </button>
         )}
         <button type="button" className="tn-btn tn-btn-quiet"
                 onClick={() => onSchedule(() => tournamentApi.declineProposal(tournamentId, next.node_id))}>
-          {mine ? 'Withdraw' : 'Decline'}
+          {mine ? tr('withdrawProposal') : tr('decline')}
         </button>
       </div>
     )
@@ -572,7 +590,7 @@ function RescheduleRow({ next, meId, tournamentId, appointment, onSchedule }: {
     return (
       <div className="tn-btn-row" style={{ marginTop: 10 }}>
         <button type="button" className="tn-btn tn-btn-quiet" onClick={() => setOpen(true)}>
-          Propose an earlier time
+          {tr('proposeEarlier')}
         </button>
       </div>
     )
@@ -588,10 +606,10 @@ function RescheduleRow({ next, meId, tournamentId, appointment, onSchedule }: {
                 setOpen(false)
                 setWhen('')
               })}>
-        Propose
+        {tr('propose')}
       </button>
       <button type="button" className="tn-btn tn-btn-quiet" onClick={() => { setOpen(false); setWhen('') }}>
-        Cancel
+        {tr('cancel')}
       </button>
     </div>
   )
@@ -609,6 +627,7 @@ function localInput(d: Date): string {
 
 /** One bracket node. A bye and a walkover reach the same outcome from opposite facts — say which. */
 function Node({ node, meId }: { node: BracketNode; meId: string | null }) {
+  const tn = useTranslations('tournaments.node')
   const mine = !!meId && (node.player_a?.id === meId || node.player_b?.id === meId)
 
   return (
@@ -621,12 +640,11 @@ function Node({ node, meId }: { node: BracketNode; meId: string | null }) {
         bye={node.status === 'bye'}
       />
       <span className="tn-node-tag">
-        {node.status === 'bye' ? 'bye'
-          : node.status === 'walkover' ? 'walkover'
-          : node.status === 'in_progress' ? 'live'
-          : node.status === 'finished' ? `to ${node.match_to}`
-          : node.status === 'ready' ? 'ready'
-          : `to ${node.match_to}`}
+        {node.status === 'bye' ? tn('bye')
+          : node.status === 'walkover' ? tn('walkover')
+          : node.status === 'in_progress' ? tn('live')
+          : node.status === 'ready' ? tn('ready')
+          : tn('upcoming', { n: node.match_to })}
       </span>
     </div>
   )
@@ -638,22 +656,31 @@ function Seat({ player, score, won, bye }: {
   won: boolean
   bye?: boolean
 }) {
+  const tn = useTranslations('tournaments.node')
   return (
     <div className={`tn-seat${won ? ' is-winner' : ''}`}>
       <span className="tn-seat-name">
-        {player?.username ?? (bye ? '—' : 'to be decided')}
+        {player?.username ?? (bye ? '—' : tn('tbd'))}
       </span>
       <span className="tn-seat-score">{score ?? ''}</span>
     </div>
   )
 }
 
-/** Named by DEPTH, exactly like the match-length ladder, so it reads right at every field size. */
-function roundName(round: number, rounds: number): string {
-  if (round >= rounds) return 'Final'
-  if (round === rounds - 1) return 'Semifinals'
-  if (round === rounds - 2) return 'Quarterfinals'
-  return `Round ${round}`
+/**
+ * Named by DEPTH, exactly like the match-length ladder, so it reads right at every field size.
+ *
+ * A component rather than a function since Phase 7 — it needs a translator, and a hook in a plain
+ * helper is a hook outside a render. It reuses `tournaments.rounds`, the namespace the PUBLIC bracket
+ * page already fills: two names for the same round is how the same tournament ends up called
+ * different things on two of its own pages.
+ */
+function RoundName({ round, rounds }: { round: number; rounds: number }) {
+  const t = useTranslations('tournaments.rounds')
+  if (round >= rounds) return <>{t('final')}</>
+  if (round === rounds - 1) return <>{t('semis')}</>
+  if (round === rounds - 2) return <>{t('quarters')}</>
+  return <>{t('other', { n: round })}</>
 }
 
 function ordinal(n: number): string {
