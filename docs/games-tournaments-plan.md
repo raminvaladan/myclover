@@ -35,16 +35,29 @@ commits. Anyone can recompute the draw at `/verify/tournament/[id]` and watch th
 | 6 | the SCHEDULED (deadline) format, to 1024, with rescheduling | ✅ deployed |
 | 7 | notifications · the AUTHED i18n sweep · fair-play · admin inspector | ✅ deployed |
 
-**🔦 Two switches are Ramin's, not a phase's.** `games_settings.tournaments.enabled` is **`false`** —
-so the whole surface is invisible to members and the public pages answer "not available". That is the
-intended state, not a bug to route around. `max_buy_in_sun` is **100 TRX**. (The games SECTION switch
-is already `true`; only tournaments are dark.)
+**🟢 THE SURFACE IS OPEN (Ramin, 2026-07-31).** `games_settings.tournaments.enabled` is now **`true`**
+— members see the room, the public pages serve, and the API answers `{"open": true}` to an anonymous
+caller. `max_buy_in_sun` is **100 TRX**, so a PAID tournament is now possible; the platform is on
+**`nile` (testnet)**, so no mainnet coin is exposed by that yet. ⚠️ **Before the mainnet switch**,
+remember the buy-in CHARGE has still never been driven end to end live.
 
-**Live DB right now:** 1 tournament — *"Phase 4 settlement test (testnet)"*, `finished`, `live` type —
-with 4 confirmed entries and 8 ledger rows (`tournament_entry` + `tournament_prize`) and **0 bracket
-nodes**: it was a settlement test driven directly at the money path, not a bracket that was played.
-Deliberately kept; the coin genuinely moved on Nile. Phase 6 knobs seeded:
-`round_window_hours [12,24,48]`, `scheduled_capacities [8…1024]`, `reminder_lead_minutes 60`.
+**Live DB right now: ZERO tournaments.** The *"Phase 4 settlement test (testnet)"* row was **deleted**
+on Ramin's instruction just before the surface opened. Rationale worth keeping: its four
+`tournament_entry` ledger rows carried **no transaction** — the buy-ins were never charged to anybody
+— so the row was claiming 4 TRX of income that never arrived, and deleting it made the books more
+honest rather than less. Its four `tournament_prize` **transactions were NOT deleted**: those are real,
+completed, on-chain credits on Nile in four users' wallet history, and erasing a credit that genuinely
+landed would have been the actual lie. `game_wallet_accounting()` was identical before and after.
+Restore script (rehearsed inside a rolled-back transaction, 1/4/8 rows back with exact prize amounts):
+`/tmp/p4_restore.sql` in the `supabase-db` container.
+
+Phase 6 knobs seeded: `round_window_hours [12,24,48]`, `scheduled_capacities [8…1024]`,
+`reminder_lead_minutes 60`.
+
+🔎 **Zero tournaments means the sitemap, `/llms.txt` and the games-hub link all still show nothing —
+and that is CORRECT, not stale.** All three are gated on `tournaments.length > 0`, and every read in
+`lib/games/tournaments-public.ts` is `cache: 'no-store'`, so there is no cache to be stale. They
+appear the moment a creator publishes the first tournament.
 
 **Read next, in order:** [🏁 Phase 7, as built](#-phase-7-as-built--what-happened-to-you-and-who-can-see-it) ·
 [🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
@@ -235,8 +248,8 @@ should not have to rediscover any of it.
 | `20260803120000_tournament_p7_notification_types.sql` | 🏁 P7: `tournament_eliminated`, `tournament_advanced`, `tournament_payout_paid`. Same rule, third time |
 | `20260803130000_games_tournaments_p7_fair_play.sql` | 🏁 P7: `admin_tournament_fair_play(uuid)` — entrant pairs sharing an IP or a real device, **and whether the draw put them against each other**. 🔒 service-role only; it reads `auth.sessions` |
 
-Live state: **1 tournament** (the Phase 4 settlement test, inert), 0 open entries;
-`tournaments.enabled = false`, `max_buy_in_sun = 100 TRX`, `round_window_hours = [12,24,48]`,
+Live state: **0 tournaments** (the Phase 4 settlement test was deleted 2026-07-31);
+`tournaments.enabled = true` 🟢, `max_buy_in_sun = 100 TRX`, `round_window_hours = [12,24,48]`,
 `scheduled_capacities = [8…1024]`, `reminder_lead_minutes = 60`.
 
 ### Backend (`backend-dotnet`)
@@ -939,12 +952,12 @@ next session could pick up, and it is a shorter list than any previous handoff.
 
 | Item | Whose | Why it is open |
 |---|---|---|
-| **`tournaments.enabled` is `false`** | Ramin's | Opening the surface to members is a product decision. The SQL is in the status block above. Until it flips, the public pages answer "not available" — the intended behaviour, not a bug to route around. |
+| ~~**`tournaments.enabled` is `false`**~~ | ✅ done | Ramin opened the surface 2026-07-31. `{"open": true}` to an anonymous caller. |
 | **The buy-in CHARGE has never run end-to-end live** | Ramin's | `ChargeEntryAsync` needs a signed-in user's token. Its SQL was replayed with literals and everything downstream ran for real — but the first genuine paid registration is untested, and it is **the single most valuable thing for Ramin's own test to cover**. |
 | **Creator-fee payouts have never moved a coin** | Ramin's | The Phase 4 live test ran `creator_fee_bps = 0`. Same code path as a prize. |
 | **A scheduled bracket has never been PLAYED by real people** | — | Phase 7's gate drove one end to end through the deployed sweeper, but the two boards were resolved by SQL rather than by two humans rolling dice. Everything the *engine* does is now proven live; what is not is two players actually meeting at a scheduled appointment. |
 | **Live spectating of a bracket match** | next session | The Phase 7 stretch item, not built. The public bracket page is the natural home; it polls today. |
-| **One test row lives in the live DB** | — | "Phase 4 settlement test (testnet)" — real, balanced, settled, four transfers confirmed on Nile. Deliberately kept. **Note:** the moment the surface opens it becomes a public page and enters the sitemap. |
+| ~~**One test row lives in the live DB**~~ | ✅ done | Deleted 2026-07-31 before the surface opened — see the START HERE block for what was kept and why. The DB now holds **zero** tournaments. |
 | **`prize_pool_sun` is an ADVERTISED figure** | — | The division uses `Σ(tournament_entry)` from the ledger. Both are now shown side by side in the admin inspector. |
 | **The `revalidate` shape in `lib/games/public.ts`** | next session | Same mechanism as Phase 5's cache finding, still not investigated. Not a tournaments file — it is the lotteries one — but it carries the identical trap. |
 

@@ -582,15 +582,14 @@ match carries no stake** — money lives only at the two edges (the buy-in, coun
 finality, and the prizes, paid with the same pending+retry machinery as the draw fees), so everything
 in between is the existing match engine untouched.
 
-**All seven phases are built and deployed; the surface is still dark.** A creator hosts a tournament, publishes it, and
+**All seven phases are built and deployed, and the section is now open.** A creator hosts a tournament, publishes it, and
 takes registrations. At the deadline the platform's own clock closes them and publishes the
 commitment — the hash of a secret seed, a hash of the field, and a TRON block height that has not
 been produced yet, so nobody can generate seeds until one produces a bracket they like. Once that
 block exists its hash is folded in and the pairings fall out; anyone can recompute the whole thing at
 `/verify/tournament/[id]`, with no account, in their own browser, from published data. **Then the
 bracket plays itself:** a round opens, every pairing gets a board on the ordinary table with no stake
-on it, winners are carried into the next round, and the final crowns a champion. Members still cannot
-see any of it — the surface stays hidden while it is being proved out.
+on it, winners are carried into the next round, and the final crowns a champion.
 
 **And you are told what happened to you, as it happens.** A tournament is the one place on this
 platform where something can happen to a player who is not looking: a round opens without anyone
@@ -1014,9 +1013,8 @@ public live bracket page**. It comes in two formats — one sitting, or **deadli
 days for fields of up to 1024**, where a pairing may agree its own earlier start time. Every surface
 of it, players' and public alike, is in **all 22 languages**; players are told what happens to them as
 it happens; and an operator has a read‑only inspector covering the terms, the tree, who was paid what,
-and same‑address flags between entrants who actually met. The surface stays hidden from members while
-it is proved out, so nothing about them is user‑visible yet — the pages exist and answer "not
-available" until an operator turns the section on.
+and same‑address flags between entrants who actually met. The section was **opened to members on
+2026‑07‑31**; the platform is on TRON Nile testnet, so the first tournaments run there.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The
