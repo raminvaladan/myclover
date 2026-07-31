@@ -6,9 +6,22 @@ import { createClient } from '@/lib/supabase/client'
 import { useDarkDashboard } from '../../../../useDarkDashboard'
 import {
   tournamentApi, bracketSizeFor, byesFor, trx,
-  type Tournament, type TournamentEntry,
+  type Tournament, type TournamentEntry, type TournamentBracket, type BracketNode,
 } from '@/lib/games/tournaments'
 import '../tournaments.css'
+
+/**
+ * How often a live tournament re-reads itself. The engine ticks every 10 s, so anything faster only
+ * asks the same question twice — and the one moment that genuinely matters (a round opening under
+ * you) is announced by a notification as well, because a presence window nobody was told about is a
+ * forfeit waiting to happen.
+ *
+ * ⚠️ Polling, not realtime, and deliberately: the public live bracket page is Phase 5 and that is
+ * where a `postgres_changes` subscription belongs — with the REPLICA IDENTITY FULL the Phase 3
+ * migration already applied, and with the "a silent .subscribe() dies forever" handling that comes
+ * with it. Half a subscription here would be worse than none.
+ */
+const LIVE_POLL_MS = 10_000
 
 /**
  * /play/backgammon/tournaments/[id] — one tournament. Tournaments Phase 1.
@@ -23,6 +36,9 @@ export default function TournamentDetailClient({ id }: { id: string }) {
 
   const [t, setT] = useState<Tournament | null>(null)
   const [entries, setEntries] = useState<TournamentEntry[]>([])
+  /** The drawn tree, once one exists. Named `tree` because `bracket` below is the SIZE a field would
+   *  play in — two different things one word would happily confuse. */
+  const [tree, setTree] = useState<TournamentBracket | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -51,6 +67,14 @@ export default function TournamentDetailClient({ id }: { id: string }) {
     } catch { /* the field is a detail; a failure here must not blank the page */ }
   }, [])
 
+  /** The tree, once one exists. Same posture as the field: a failure here must not blank the page. */
+  const loadBracket = useCallback(async (tid: string, drawn: boolean) => {
+    if (!drawn) return
+    try {
+      setTree(await tournamentApi.bracket(tid))
+    } catch { /* the bracket is a detail */ }
+  }, [])
+
   // Same shape as the list page and `PlayHubClient`: the mount load lives inside the effect as an
   // async IIFE with an `alive` flag, because an effect body that sets state synchronously cascades
   // renders and eslint refuses it.
@@ -61,7 +85,10 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         const data = await tournamentApi.get(id)
         if (!alive) return
         setT(data)
-        if (data) await loadEntries(data.id)
+        if (data) {
+          await loadEntries(data.id)
+          await loadBracket(data.id, !!data.drawn_at)
+        }
       } catch (e) {
         // 404 covers "does not exist", "is a draft that is not yours" and "the surface is dark" —
         // the server refuses to distinguish them, so neither does this page.
@@ -73,7 +100,32 @@ export default function TournamentDetailClient({ id }: { id: string }) {
       }
     })()
     return () => { alive = false }
-  }, [id, loadEntries])
+  }, [id, loadEntries, loadBracket])
+
+  /**
+   * While the bracket is being played, re-read it. The engine advances on its own clock — a round can
+   * open, a board can appear and an opponent can walk over without this page having done anything —
+   * so a static render would tell a player they had nothing to do while their window ran out.
+   *
+   * Scoped to `running` so a finished or cancelled tournament settles into a plain page, and torn
+   * down on unmount so leaving it does not keep polling.
+   */
+  const isRunning = t?.status === 'running'
+  useEffect(() => {
+    if (!isRunning) return
+    let alive = true
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          const fresh = await tournamentApi.get(id)
+          if (!alive) return
+          setT(fresh)
+          await loadBracket(id, true)
+        } catch { /* a dropped poll is not worth an error on screen; the next one retries */ }
+      })()
+    }, LIVE_POLL_MS)
+    return () => { alive = false; clearInterval(timer) }
+  }, [id, isRunning, loadBracket])
 
   async function act(fn: () => Promise<Tournament>, confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return
@@ -82,7 +134,10 @@ export default function TournamentDetailClient({ id }: { id: string }) {
     try {
       const updated = await fn()
       setT(updated)
-      if (updated) await loadEntries(updated.id)
+      if (updated) {
+        await loadEntries(updated.id)
+        await loadBracket(updated.id, !!updated.drawn_at)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That did not work.')
     } finally {
@@ -134,6 +189,10 @@ export default function TournamentDetailClient({ id }: { id: string }) {
       )}
 
       {t.description && <div className="tn-note">{t.description}</div>}
+
+      {/* ── your next match. The engine seats a round without anybody pressing anything and puts a
+             forfeit clock on it, so this is the most important thing on the page while it exists. ── */}
+      {t.viewer.next_match && <NextMatchCard next={t.viewer.next_match} />}
 
       {/* ── the actions ── */}
       <div className="tn-panel">
@@ -309,6 +368,21 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         </div>
       )}
 
+      {/* ── the bracket ── */}
+      {tree && tree.rounds.length > 0 && (
+        <div className="tn-panel">
+          <h2>Bracket · {tree.bracket_size} players</h2>
+          <div className="tn-bracket">
+            {tree.rounds.map((r) => (
+              <div className="tn-round" key={r.round}>
+                <h3>{roundName(r.round, tree.rounds.length)}</h3>
+                {r.nodes.map((n) => <Node key={n.slot} node={n} meId={meId} />)}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="tn-btn-row">
         <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">All tournaments</Link>
       </div>
@@ -318,6 +392,94 @@ export default function TournamentDetailClient({ id }: { id: string }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return <div className="tn"><div className="tn-in">{children}</div></div>
+}
+
+/**
+ * The one card that can cost a player their tournament if it is not read.
+ *
+ * Three states, and they say different things because they ARE different things: waiting for the
+ * round to open (a break between rounds — nothing to do yet), your board exists (go, and here is the
+ * deadline), and the match is under way (resume it).
+ *
+ * The board is opened at `/play/backgammon`, not at a per-match URL: the table resumes whatever match
+ * this player is in, and a tournament board is an ordinary match. One entry point, no second way in
+ * to keep working.
+ */
+function NextMatchCard({ next }: { next: NonNullable<Tournament['viewer']['next_match']> }) {
+  const opponent = next.opponent?.username ?? 'your opponent'
+  const waiting = next.status === 'pending' && !next.match_id
+  const live = next.status === 'in_progress'
+
+  return (
+    <div className="tn-next">
+      <div className="tn-next-mark" aria-hidden>{live ? '🔴' : '⏱'}</div>
+      <div className="tn-next-body">
+        <h2>{live ? 'Your match is under way' : waiting ? 'You are up next' : 'Your match is ready'}</h2>
+        <p>
+          Round {next.round} against <b>{opponent}</b> — first to {next.match_to}.
+          {waiting
+            ? ' The board opens when the round starts.'
+            : next.window_ends_at
+              ? ` Take your seat by ${new Date(next.window_ends_at).toLocaleTimeString()} or the match is awarded to them.`
+              : ''}
+        </p>
+      </div>
+      {!waiting && (
+        <Link className="tn-btn tn-btn-primary" href="/play/backgammon">
+          {live ? 'Back to the board' : 'Take your seat'}
+        </Link>
+      )}
+    </div>
+  )
+}
+
+/** One bracket node. A bye and a walkover reach the same outcome from opposite facts — say which. */
+function Node({ node, meId }: { node: BracketNode; meId: string | null }) {
+  const mine = !!meId && (node.player_a?.id === meId || node.player_b?.id === meId)
+
+  return (
+    <div className={`tn-node tn-node-${node.status}${mine ? ' is-mine' : ''}`}>
+      <Seat player={node.player_a} score={node.score_a} won={!!node.winner && node.winner === node.player_a?.id} />
+      <Seat
+        player={node.player_b}
+        score={node.score_b}
+        won={!!node.winner && node.winner === node.player_b?.id}
+        bye={node.status === 'bye'}
+      />
+      <span className="tn-node-tag">
+        {node.status === 'bye' ? 'bye'
+          : node.status === 'walkover' ? 'walkover'
+          : node.status === 'in_progress' ? 'live'
+          : node.status === 'finished' ? `to ${node.match_to}`
+          : node.status === 'ready' ? 'ready'
+          : `to ${node.match_to}`}
+      </span>
+    </div>
+  )
+}
+
+function Seat({ player, score, won, bye }: {
+  player: { id: string; username: string | null } | null
+  score: number | null
+  won: boolean
+  bye?: boolean
+}) {
+  return (
+    <div className={`tn-seat${won ? ' is-winner' : ''}`}>
+      <span className="tn-seat-name">
+        {player?.username ?? (bye ? '—' : 'to be decided')}
+      </span>
+      <span className="tn-seat-score">{score ?? ''}</span>
+    </div>
+  )
+}
+
+/** Named by DEPTH, exactly like the match-length ladder, so it reads right at every field size. */
+function roundName(round: number, rounds: number): string {
+  if (round >= rounds) return 'Final'
+  if (round === rounds - 1) return 'Semifinals'
+  if (round === rounds - 2) return 'Quarterfinals'
+  return `Round ${round}`
 }
 
 function ordinal(n: number): string {

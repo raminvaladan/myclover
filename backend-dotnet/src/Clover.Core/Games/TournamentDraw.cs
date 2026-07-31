@@ -290,6 +290,29 @@ public static class TournamentDraw
         return rounds;
     }
 
+    /// <summary>
+    /// Where a node's winner goes: node <c>(r, s)</c> feeds <c>(r+1, s/2)</c>, and an <b>even</b> slot
+    /// lands in that node's <c>player_a</c> while an <b>odd</b> slot lands in <c>player_b</c>.
+    ///
+    /// <para><b>Extracted rather than repeated, and that is the whole reason it exists.</b> The Phase 2
+    /// draw already walks byes forward with exactly this arithmetic written inline, and Phase 3's engine
+    /// needs the same walk for every round. Two copies of a topology rule is how a bracket ends up with
+    /// a winner in the wrong half — a bug that is invisible until a semifinal pairs the wrong two people,
+    /// by which point the tournament has been played. One function, one test, both callers.</para>
+    ///
+    /// <para>Mirrored in <c>webapp/lib/games/tournament-verify.ts</c> like everything else in this file:
+    /// the public bracket page draws the tree from this same rule, and a page that disagrees with the
+    /// engine about which node feeds which would render an honest tournament as a broken one.</para>
+    /// </summary>
+    public static Feed FeedFrom(int round, int slot) => new(round + 1, slot / 2, slot % 2 == 0);
+
+    /// <summary>Where one node's winner is written: the node it feeds, and which seat of it.</summary>
+    public readonly record struct Feed(int Round, int Slot, bool IntoPlayerA)
+    {
+        /// <summary>The column name, so a caller never has to re-decide which way round it is.</summary>
+        public string Column => IntoPlayerA ? "player_a" : "player_b";
+    }
+
     public static string Sha256Hex(string input)
         => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)));
 

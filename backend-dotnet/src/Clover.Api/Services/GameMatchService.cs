@@ -117,6 +117,12 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             return await SnapshotAsync(resumed!, ct);
         }
 
+        // Asked AFTER the resume branch, deliberately: a player whose tournament board already exists is
+        // sitting in it, and the right answer to "find me a game" is to put them back at it rather than
+        // to lecture them about it. What is left here is the player whose round is due but not yet
+        // seated — and those are the ones a quick game would make late for their own match.
+        await RequireNoTournamentRoundDueAsync(conn, tx, uid, ct);
+
         // Take the oldest waiting challenge from someone else at the same stake. The claimer's own
         // dice seed lands in the same statement: seat B's contribution is set by seat B, and seat A's
         // was set when they opened the challenge, so neither player's bytes are ever chosen for them.
@@ -296,6 +302,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         await LockPlayerAsync(conn, tx, uid, ct);
         await RequireNotInAGameAsync(conn, tx, uid, null, ct);
+        await RequireNoTournamentRoundDueAsync(conn, tx, uid, ct);
 
         // ⚠️ Snapshot site 2 of 2 (the other is in QuickMatchAsync). This is the one that carries the
         // chosen speed; miss it and half the matches on this platform would ignore the choice.
@@ -393,6 +400,7 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
 
         await LockPlayerAsync(conn, tx, uid, ct);
         await RequireNotInAGameAsync(conn, tx, uid, matchId, ct);
+        await RequireNoTournamentRoundDueAsync(conn, tx, uid, ct);
 
         // 🩸 The bug this replaced: a player who had pressed "find a game" was holding an open challenge
         // of their own, and the old guard counted that as "already at a table" — so opening a friend's
@@ -418,6 +426,199 @@ public sealed class GameMatchService(Db db, TronBeaconClient beacon, GameEscrowS
             joined = await EnsureFairnessAsync(matchId, joined.Network, ct) ?? joined;
 
         return await SnapshotAsync(joined, ct);
+    }
+
+    /* ═══════════════════════════ tournament pairings (Tournaments Phase 3) ═══════════════════════════
+     *
+     * A tournament match is an ORDINARY free match. Nothing below teaches the table, the rules engine,
+     * the clock or the settlement path that tournaments exist — the two methods here create and release
+     * a `game_matches` row, and everything after that is the same code every casual match runs.
+     *
+     * They live in this class rather than in the tournament engine for one reason: the platform-wide
+     * one-seat rule is enforced by private machinery here (the per-game matchmaking lock, the per-player
+     * seat lock, FindRunningMatchAsync). An engine that wrote its own INSERT would bypass all three, and
+     * the first symptom would be a player holding two clocks at once.
+     */
+
+    /// <summary>
+    /// Seat one bracket pairing: a free match between two named players, pre-matched, at the node's
+    /// frozen match length and the tournament's clock. Tournaments Phase 3.
+    ///
+    /// <para><b>Returns null instead of throwing when a player is already at a table</b>, and that is
+    /// the design decision Phase 3 turns on. A tournament must not evict somebody from a casual game
+    /// they are in the middle of, so "not now" is an ordinary answer the sweeper retries on its next
+    /// tick — not an error. What stops that being unbounded is the pairing's presence window: when it
+    /// closes, whoever is still elsewhere walks over, because being at another table is the player's
+    /// own doing and is exactly what a no-show is.</para>
+    ///
+    /// <para>The two seat locks are taken in a fixed (id-ordered) sequence. Two pairings never share a
+    /// player, so they cannot contend — but a fixed order costs nothing and removes the whole class of
+    /// question, which is the same reason <see cref="LockPlayerAsync"/> is always taken after the
+    /// matchmaking lock and never before.</para>
+    ///
+    /// <para>🩸 Both players' open challenges are withdrawn in this transaction. Not tidiness: a
+    /// challenge left standing can be TAKEN by a stranger, and <see cref="JoinAsync"/> checks the
+    /// joiner's seat rather than the poster's — so a player seated in a tournament while holding an
+    /// open challenge would end up with two live clocks through no fault of their own.</para>
+    /// </summary>
+    public async Task<Guid?> SeatTournamentPairingAsync(
+        string slug, Guid playerA, Guid playerB, string? speed, bool cube, int matchTo,
+        CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // Resolved against the registry exactly as every other entry point does. If the section or the
+        // game has been taken dark since the draw, this throws and the sweeper retries — a tournament
+        // whose game an operator has just switched off should stall, not quietly deal boards.
+        var game = await LoadPlayableGameAsync(conn, tx, playerA, slug, ct);
+
+        // A speed is a NAME resolved against the platform's allow-list — the same rule a challenge
+        // follows. It was already validated when the tournament was created; re-resolving here rather
+        // than storing milliseconds means a preset an operator has since retuned is honoured, and an
+        // unrecognised name degrades to the section's own clock instead of failing a whole round.
+        var settings = (game.Settings.WithSpeed(game.SettingsJson, speed) ?? game.Settings) with { Cube = cube };
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            "select pg_advisory_xact_lock(hashtext('clover:matchmaking:' || @gameId::text))",
+            new { gameId = game.Id }, tx, cancellationToken: ct));
+
+        foreach (var uid in new[] { playerA, playerB }.OrderBy(u => u))
+            await LockPlayerAsync(conn, tx, uid, ct);
+
+        // The one-seat rule, asked rather than asserted. Either player being elsewhere means "not yet".
+        if (await FindRunningMatchAsync(conn, tx, playerA, null, ct) is not null ||
+            await FindRunningMatchAsync(conn, tx, playerB, null, ct) is not null)
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        // `link` rather than `public`: this row is not a challenge anybody may claim — it already has
+        // both its players — and describing it as public would be a lie about a row that is only
+        // reachable by the two people the bracket named. (`direct` is refused by the schema without an
+        // invited_player, and there is nobody to invite: they are both already sitting here.)
+        var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
+            insert into public.game_matches
+              (game_id, player_a, player_b, stake_sun, status, settings, visibility, match_to)
+            values
+              (@gameId, @a, @b, 0, 'matched', @settings::jsonb, 'link', @matchTo)
+            returning id
+            """, new { gameId = game.Id, a = playerA, b = playerB, settings = settings.ToJson(), matchTo },
+            tx, cancellationToken: ct));
+
+        await WithdrawOpenChallengesAsync(conn, tx, playerA, matchId, ct);
+        await WithdrawOpenChallengesAsync(conn, tx, playerB, matchId, ct);
+
+        var row = await LoadAsync(conn, tx, matchId, ct);
+        await tx.CommitAsync(ct);
+
+        log.LogInformation(
+            "Games: tournament pairing seated as match {Match} ({Slug}), {A} vs {B}, first to {Length}",
+            matchId, slug, playerA, playerB, matchTo);
+
+        // Outside the transaction, because it is an HTTP call to the chain — the same rule every other
+        // path here follows. A match with no commitment cannot roll a verifiable die and so will not
+        // start; StartIfReadyAsync retries this if it fails now.
+        if (row!.ServerSeedCommit is null) await EnsureFairnessAsync(matchId, row.Network, ct);
+
+        return matchId;
+    }
+
+    /// <summary>
+    /// Release a tournament board nobody played — the walkover path. Tournaments Phase 3.
+    ///
+    /// <para>Refuses to touch a match that has STARTED: once the board is dealt the result belongs to
+    /// the players and to <see cref="MatchClockSweeper"/>, which forfeits an abandoned game properly.
+    /// This only ever cancels a row that never left <c>matched</c>.</para>
+    ///
+    /// <para>Cancelling matters beyond tidiness — an uncancelled row keeps holding both players' seats
+    /// under the platform-wide one-seat rule, so the walked-over player could not be paired in the next
+    /// round and the tournament would stall on a match that never happened.</para>
+    /// </summary>
+    public async Task<bool> ReleaseUnplayedTournamentMatchAsync(
+        Guid matchId, string reason, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var row = await LoadAsync(conn, tx, matchId, ct);
+        if (row is null || row.Status != "matched") { await tx.RollbackAsync(ct); return false; }
+
+        var cancelled = await conn.ExecuteAsync(new CommandDefinition(
+            "update public.game_matches set status = 'cancelled' where id = @matchId and status = 'matched'",
+            new { matchId }, tx, cancellationToken: ct));
+
+        if (cancelled != 1) { await tx.RollbackAsync(ct); return false; }
+
+        // The explanation goes in the transcript, not only in a log line: the players are owed one and
+        // the transcript is the one place both of them can read it. Best-effort — a row that somehow
+        // already carries ply 0 must not stop the cancellation, which is the part that matters.
+        try
+        {
+            await WritePlyAsync(conn, tx, matchId, 0, "system", null, "system", null,
+                new { @event = "tournament_walkover", reason }, null, 0, ct);
+        }
+        catch (PostgresException e) when (e.SqlState == "23505")
+        {
+            // Unique (match_id, ply) — ply 0 is already written. Nothing to add.
+        }
+
+        await tx.CommitAsync(ct);
+        log.LogInformation("Games: tournament match {Match} released unplayed — {Reason}", matchId, reason);
+        return true;
+    }
+
+    /// <summary>
+    /// Is this player sitting at a table right now? The platform-wide one-seat rule, asked as a
+    /// question rather than enforced as a refusal. Tournaments Phase 3.
+    ///
+    /// <para>The tournament engine needs it to tell two very different facts apart at the moment a
+    /// presence window closes on a pairing that never got a board: <b>"you were playing something
+    /// else"</b>, which is a no-show and costs the player the match, and <b>"the server could not seat
+    /// you"</b>, which is nobody's fault and must not. Advisory by nature — the seat is decided under
+    /// the locks in <see cref="SeatTournamentPairingAsync"/>, never here.</para>
+    /// </summary>
+    public async Task<bool> IsSeatedAsync(Guid uid, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        return await conn.ExecuteScalarAsync<bool>(new CommandDefinition($"""
+            select exists (
+              select 1 from public.game_matches m
+               where m.status in ({RunningStatuses}) and (m.player_a = @uid or m.player_b = @uid)
+            )
+            """, new { uid }, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Refuse a CASUAL seat to a player who owes a tournament round. Tournaments Phase 3.
+    ///
+    /// <para>The other half of Phase 3's seating answer, and the half that keeps the first one from
+    /// costing anybody a match. Without it, a player who wins a quarterfinal and wanders into a quick
+    /// game during the break is at another table when their semifinal opens — and forfeits it. A
+    /// tournament pairing is a table they have already agreed to sit at; the one-seat rule simply has
+    /// to know that.</para>
+    ///
+    /// <para>Called only from the three casual entry points. The tournament seating path deliberately
+    /// does NOT call it — the node it is seating is the very node that would refuse it.</para>
+    /// </summary>
+    private static async Task RequireNoTournamentRoundDueAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, Guid uid, CancellationToken ct)
+    {
+        var title = await conn.ExecuteScalarAsync<string?>(new CommandDefinition("""
+            select t.title
+              from public.game_tournament_matches n
+              join public.game_tournaments t on t.id = n.tournament_id
+             where t.status = 'running'
+               and n.status in ('pending','ready','in_progress')
+               and (n.player_a = @uid or n.player_b = @uid)
+             order by n.round, n.slot
+             limit 1
+            """, new { uid }, tx, cancellationToken: ct));
+
+        if (title is not null)
+            throw new ConflictException(
+                $"You are in a round of “{title}”. Play that match first — a tournament seat is a table you have already taken.");
     }
 
     /// <summary>

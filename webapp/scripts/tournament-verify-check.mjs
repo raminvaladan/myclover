@@ -163,5 +163,40 @@ section('verifyTournamentDraw')
   ok(bad2.checks.find((x) => x.key === 'seeding')?.ok === false, 'a forged seed verifies RED')
 }
 
+/* ═══════════════ 7. the bracket TOPOLOGY (Tournaments Phase 3) ═══════════════
+ *
+ * Everything above is about the derivation — which permutation the seed produces. This is about the
+ * TREE: which node a winner advances into, and which seat of it. It is in the contract because both
+ * sides now read it — the engine advances rounds with `TournamentDraw.FeedFrom`, the bracket page
+ * draws the tree with `feedFrom` — and a disagreement renders an honest tournament as a broken one.
+ *
+ * 🩸 The drift this exists to catch is TypeScript-specific: `slot / 2` on an ODD slot is 0.5 here and
+ * an integer in C#. The mirror floors it. These vectors are what notices if that ever stops.
+ */
+
+section('feedFrom — the bracket topology')
+{
+  ok(Array.isArray(fixtures.feeds) && fixtures.feeds.length > 0, 'the fixtures carry feed vectors')
+
+  for (const f of fixtures.feeds ?? []) {
+    const got = v.feedFrom(f.round, f.slot)
+    ok(got.round === f.toRound && got.slot === f.toSlot && got.intoPlayerA === f.intoPlayerA,
+      `(${f.round},${f.slot}) → (${f.toRound},${f.toSlot}) ${f.intoPlayerA ? 'A' : 'B'}`,
+      `ts=(${got.round},${got.slot}) ${got.intoPlayerA ? 'A' : 'B'}`)
+  }
+
+  // The structural property, re-asserted on this side: the two feeders of one node fill DIFFERENT
+  // seats, so no winner can ever silently overwrite another.
+  const seats = new Set()
+  let collision = false
+  for (let slot = 0; slot < 32; slot++) {
+    const f = v.feedFrom(1, slot)
+    const key = `${f.round}:${f.slot}:${f.intoPlayerA}`
+    if (seats.has(key)) collision = true
+    seats.add(key)
+  }
+  ok(!collision && seats.size === 32, 'no two round-1 slots feed the same seat', `${seats.size} seats`)
+}
+
 console.log(`\n${failures === 0 ? '✓' : '✗'} ${checks - failures}/${checks} checks passed`)
 process.exit(failures === 0 ? 0 : 1)

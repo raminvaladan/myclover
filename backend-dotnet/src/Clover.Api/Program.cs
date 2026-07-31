@@ -47,6 +47,9 @@ builder.Services.AddScoped<TournamentService>();
 // Phase 2: the provably-fair bracket draw. Seal and draw are separate calls because the commitment
 // must be published BEFORE the anchor block exists — see TournamentDrawService.
 builder.Services.AddScoped<TournamentDrawService>();
+// Phase 3: the engine that PLAYS the bracket — rounds, boards, presence windows, walkovers,
+// placements. It teaches the table nothing; a tournament match is an ordinary free match.
+builder.Services.AddScoped<TournamentEngineService>();
 // Presence and hub tickets are facts about THIS process's open sockets, so they are singletons and are
 // deliberately not persisted — see MatchPresence/HubTicketStore for why writing either to a row would
 // produce a database that lies after a restart.
@@ -64,6 +67,10 @@ builder.Services.AddHostedService<GameSettlementSweeper>();
 // And the recovery sweeper is what stops a match holding money from sitting still forever: it expires
 // stale challenges, rebuilds unreadable positions from the transcript, and voids what it cannot.
 builder.Services.AddHostedService<GameRecoverySweeper>();
+// The tournament clock (Phase 3): seal at the deadline, draw once the beacon block is final, then
+// advance the bracket round by round. A field of sixty-four cannot depend on the host being awake, so
+// a deploy that forgets this line leaves every tournament frozen wherever it stood.
+builder.Services.AddHostedService<TournamentSweeper>();
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();

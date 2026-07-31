@@ -215,6 +215,25 @@ export const roundsFor = (bracketSize: number): number => {
   return r
 }
 
+/** Where one node's winner is written: the node it feeds, and which seat of it. */
+export interface Feed {
+  round: number
+  slot: number
+  intoPlayerA: boolean
+}
+
+/**
+ * Where a node's winner goes: node `(r, s)` feeds `(r+1, s/2)`, and an **even** slot lands in that
+ * node's `player_a` while an **odd** slot lands in `player_b`.
+ *
+ * 🔒 The mirror of `TournamentDraw.FeedFrom`. Bracket topology, not derivation — but the bracket page
+ * draws the tree from this rule and the engine advances rounds by it, so a disagreement here renders
+ * an honest tournament as a broken one.
+ */
+export function feedFrom(round: number, slot: number): Feed {
+  return { round: round + 1, slot: Math.floor(slot / 2), intoPlayerA: slot % 2 === 0 }
+}
+
 /* ═════════════════════════════ the whole check, in one call ═════════════════════════════ */
 
 /** What the verify endpoint publishes once a tournament has been drawn. */

@@ -69,7 +69,59 @@ export interface Tournament {
     is_creator: boolean
     /** null when they are not in it. `confirmed` is the only status that is IN the tournament. */
     entry_status: 'pending_payment' | 'confirming' | 'confirmed' | 'refunded' | 'withdrawn' | null
+    /**
+     * The round this viewer owes, if any. Phase 3: the engine opens a round without anybody pressing
+     * anything and puts a presence window on it, so the page has to be able to say "you are up".
+     * null for a visitor, for a host, and for anyone whose tournament is over.
+     */
+    next_match: TournamentNextMatch | null
   }
+}
+
+export type BracketNodeStatus =
+  | 'pending' | 'ready' | 'in_progress' | 'finished' | 'walkover' | 'bye' | 'void'
+
+/** The viewer's own live node. `match_id` is null until the board exists. */
+export interface TournamentNextMatch {
+  round: number
+  slot: number
+  status: BracketNodeStatus
+  match_id: string | null
+  match_to: number
+  /** When the round opened. Before it, the pairing is waiting on a break between rounds. */
+  scheduled_at: string | null
+  /** 🚨 The forfeit deadline: past this, a player who has not taken their seat walks over. */
+  window_ends_at: string | null
+  opponent: TournamentUser | null
+}
+
+/** One node of the bracket. Scores come from the board and are null until there is one. */
+export interface BracketNode {
+  slot: number
+  status: BracketNodeStatus
+  match_id: string | null
+  match_to: number
+  walkover_reason: string | null
+  scheduled_at: string | null
+  window_ends_at: string | null
+  started_at: string | null
+  finished_at: string | null
+  winner: string | null
+  player_a: TournamentUser | null
+  player_b: TournamentUser | null
+  score_a: number | null
+  score_b: number | null
+}
+
+export interface BracketRound {
+  round: number
+  nodes: BracketNode[]
+}
+
+export interface TournamentBracket {
+  tournament_id: string
+  bracket_size: number | null
+  rounds: BracketRound[]
 }
 
 export interface TournamentList {
@@ -179,6 +231,17 @@ export const tournamentApi = {
   entries: (id: string) =>
     request<{ tournament_id: string; entries: TournamentEntry[] }>(
       `/api/v1/games/tournaments/${id}/entries`),
+
+  /**
+   * The bracket — every round, every node, with live scores. Phase 3.
+   *
+   * ⚠️ Read, never recomputed. `tournament-verify.ts` can derive the first round from the published
+   * seed and that is what the verify page is FOR; a play page that did the same would be a second
+   * opinion about who is playing whom, which is exactly what the cross-language fixture contract
+   * exists to make unnecessary.
+   */
+  bracket: (id: string) =>
+    request<TournamentBracket>(`/api/v1/games/tournaments/${id}/bracket`),
 
   options: () => request<TournamentOptions>('/api/v1/games/tournaments/options'),
 

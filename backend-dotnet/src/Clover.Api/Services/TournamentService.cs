@@ -116,6 +116,33 @@ public sealed class TournamentService(Db db)
             'entry_status', (
               select e.status from public.game_tournament_entries e
                where e.tournament_id = t.id and e.user_id = @userId::uuid
+            ),
+            -- The round this caller owes, if any. Tournaments Phase 3: the engine opens a round
+            -- without anybody pressing anything and puts a presence window on it, so the page has to
+            -- be able to say "you are up, here is the board, here is how long you have". A
+            -- logged-out visitor compares against NULL throughout and gets JSON null, which is the
+            -- honest answer to "what is YOUR next match".
+            'next_match', (
+              select json_build_object(
+                       'round',          n.round,
+                       'slot',           n.slot,
+                       'status',         n.status,
+                       'match_id',       n.match_id,
+                       'match_to',       n.match_to,
+                       'scheduled_at',   n.scheduled_at,
+                       'window_ends_at', n.window_ends_at,
+                       'opponent', (
+                         select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+                           from public.users u
+                          where u.id = case when n.player_a = @userId::uuid then n.player_b else n.player_a end
+                       )
+                     )
+                from public.game_tournament_matches n
+               where n.tournament_id = t.id
+                 and n.status in ('pending','ready','in_progress')
+                 and (n.player_a = @userId::uuid or n.player_b = @userId::uuid)
+               order by n.round, n.slot
+               limit 1
             )
           )
         )
@@ -237,6 +264,73 @@ public sealed class TournamentService(Db db)
                    -- Only settled participants are public. An entry still paying is not in the field
                    -- yet, and listing it would let a bystander watch someone's payment succeed or fail.
                    and e.status = 'confirmed'
+              ), '[]'::json)
+            )::text
+            where exists (select 1 from visible)
+            """, new { userId, id }, cancellationToken: ct));
+
+        return json ?? throw new NotFoundException("Tournament not found");
+    }
+
+    /// <summary>
+    /// The bracket: every round, every node, in order. Tournaments Phase 3.
+    ///
+    /// <para>Read from <c>game_tournament_matches</c> and never re-derived. The tree was written whole
+    /// by the provably-fair draw, and a page that recomputed pairings from a seed would be a second
+    /// opinion about who is playing whom — which is exactly the disagreement the cross-language fixture
+    /// contract exists to prevent.</para>
+    ///
+    /// <para>Live scores come from <c>game_matches</c> through a LEFT join rather than being copied
+    /// onto the node: <c>score_a</c>/<c>score_b</c> stay the single source of truth, and a duplicate
+    /// that updates on a different schedule is a bracket that disagrees with the board it links to.
+    /// The join is LEFT because most nodes have no board — a bye never had one, a walkover's was
+    /// released, and a future round's pairing is not known yet.</para>
+    ///
+    /// <para>A separate call from the tournament itself, exactly like the field: a 1024-player bracket
+    /// is 1023 nodes and has no business riding along on every poll of a header.</para>
+    /// </summary>
+    public async Task<string> GetBracketJsonAsync(string? userId, Guid id, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
+            {ViewerCte},
+            visible as (
+              select t.id, t.bracket_size, t.status
+                from public.game_tournaments t, surface s
+               where s.open and t.id = @id
+                 and (t.status <> 'draft' or t.creator_id = @userId::uuid)
+            ),
+            nodes as (
+              select n.round,
+                     json_agg(json_build_object(
+                       'slot',            n.slot,
+                       'status',          n.status,
+                       'match_id',        n.match_id,
+                       'match_to',        n.match_to,
+                       'walkover_reason', n.walkover_reason,
+                       'scheduled_at',    n.scheduled_at,
+                       'window_ends_at',  n.window_ends_at,
+                       'started_at',      n.started_at,
+                       'finished_at',     n.finished_at,
+                       'winner',          n.winner,
+                       'player_a', (select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+                                      from public.users u where u.id = n.player_a),
+                       'player_b', (select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+                                      from public.users u where u.id = n.player_b),
+                       'score_a',         m.score_a,
+                       'score_b',         m.score_b
+                     ) order by n.slot) as slots
+                from public.game_tournament_matches n
+                left join public.game_matches m on m.id = n.match_id
+               where n.tournament_id = @id
+               group by n.round
+            )
+            select json_build_object(
+              'tournament_id', @id,
+              'bracket_size',  (select v.bracket_size from visible v),
+              'rounds', coalesce((
+                select json_agg(json_build_object('round', r.round, 'nodes', r.slots) order by r.round)
+                  from nodes r
               ), '[]'::json)
             )::text
             where exists (select 1 from visible)

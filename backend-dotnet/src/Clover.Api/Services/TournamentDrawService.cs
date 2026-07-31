@@ -45,16 +45,24 @@ public sealed class TournamentDrawService(Db db, TronBeaconClient beacon, ILogge
     /// <para>Everything happens under a row lock, for the same reason registration does: the field
     /// being hashed must not change between the count and the commitment, or the published
     /// <c>entries_hash</c> would describe a field that never played.</para>
+    ///
+    /// <para><paramref name="userId"/> is <b>null for the sweeper</b> (Tournaments Phase 3), which
+    /// seals at the registration deadline whether or not the host is awake. Null cannot arrive from
+    /// outside this process — the route requires authentication and passes the caller's own id — so
+    /// "no user" unambiguously means "the platform's own clock", and it is authorized by construction
+    /// rather than by a role lookup that would have to invent a service account.</para>
     /// </summary>
-    public async Task<string> SealAsync(string userId, Guid id, CancellationToken ct = default)
+    public async Task<string> SealAsync(string? userId, Guid id, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
+
+        var system = userId is null;
 
         // Resolved from the DATABASE, not from the JWT's `clover:role` claim. The claim comes out of
         // Supabase user_metadata and is only as fresh as the token: a demoted admin carries it until
         // their session refreshes. For a read that is tolerable; for "may this person seal somebody
         // else's tournament" it is not.
-        var isAdmin = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+        var isAdmin = !system && await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
             "select coalesce((select u.role::text = 'admin' from public.users u where u.id = @userId::uuid), false)",
             new { userId }, cancellationToken: ct));
 
@@ -82,7 +90,7 @@ public sealed class TournamentDrawService(Db db, TronBeaconClient beacon, ILogge
             """, new { id }, tx, cancellationToken: ct));
 
         if (t is null) throw new NotFoundException("Tournament not found");
-        if (!isAdmin && !string.Equals(t.CreatorId, userId, StringComparison.OrdinalIgnoreCase))
+        if (!system && !isAdmin && !string.Equals(t.CreatorId, userId, StringComparison.OrdinalIgnoreCase))
             throw new NotFoundException("Tournament not found");   // never 403 — see TournamentService
         if (t.Status != "registration")
             throw new ConflictException(t.Status == "draft"
@@ -294,12 +302,15 @@ public sealed class TournamentDrawService(Db db, TronBeaconClient beacon, ILogge
         {
             foreach (var p in firstRound.Where(p => p.IsBye))
             {
-                var column = p.Slot % 2 == 0 ? "player_a" : "player_b";
+                // 🔒 The topology rule comes from TournamentDraw and is not restated here — Phase 3's
+                // engine walks every other round forward with the same call, and two copies of it is how
+                // a winner ends up in the wrong half of a bracket.
+                var feed = TournamentDraw.FeedFrom(1, p.Slot);
                 await conn.ExecuteAsync(new CommandDefinition($"""
                     update public.game_tournament_matches
-                       set {column} = @winner::uuid
-                     where tournament_id = @id and round = 2 and slot = @slot
-                    """, new { id, winner = p.PlayerA, slot = p.Slot / 2 }, tx, cancellationToken: ct));
+                       set {feed.Column} = @winner::uuid
+                     where tournament_id = @id and round = @round and slot = @slot
+                    """, new { id, winner = p.PlayerA, round = feed.Round, slot = feed.Slot }, tx, cancellationToken: ct));
             }
         }
 

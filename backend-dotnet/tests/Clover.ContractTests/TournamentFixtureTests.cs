@@ -112,6 +112,36 @@ public class TournamentFixtureTests
         }
     }
 
+    /// <summary>
+    /// The bracket TOPOLOGY, pinned across the language boundary too. Tournaments Phase 3.
+    ///
+    /// <para>Every other vector in this file is about the DERIVATION — which permutation the seed
+    /// produces. This one is about the tree: which node a winner advances into, and which seat of it.
+    /// It joins the contract because Phase 3 made both sides read it — the engine advances rounds with
+    /// <see cref="TournamentDraw.FeedFrom"/> and the bracket page draws the tree with the TypeScript
+    /// <c>feedFrom</c> — and a disagreement there renders an honest tournament as a broken one.</para>
+    ///
+    /// <para>🩸 The specific way TypeScript can drift here and C# cannot: <c>slot / 2</c> on an ODD
+    /// slot is 0.5 in JavaScript. The mirror floors it; these vectors are what would notice if a
+    /// later edit stopped flooring it.</para>
+    /// </summary>
+    [Fact]
+    public void FeedsMatch()
+    {
+        var feeds = Root.GetProperty("feeds").EnumerateArray().ToList();
+        Assert.NotEmpty(feeds);
+
+        foreach (var f in feeds)
+        {
+            var actual = TournamentDraw.FeedFrom(
+                f.GetProperty("round").GetInt32(), f.GetProperty("slot").GetInt32());
+
+            Assert.Equal(f.GetProperty("toRound").GetInt32(), actual.Round);
+            Assert.Equal(f.GetProperty("toSlot").GetInt32(), actual.Slot);
+            Assert.Equal(f.GetProperty("intoPlayerA").GetBoolean(), actual.IntoPlayerA);
+        }
+    }
+
     private static string? GetOrNull(JsonElement el, string name)
         => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

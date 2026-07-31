@@ -5,8 +5,8 @@ a prize pool, a provably-fair draw, and a public page where anyone — player or
 the field narrow from the first round to the final and verify that nothing was rigged. Same brand
 promise as everything else on MY CLOVER: **provably fair, transparent, verifiable**.
 
-Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1 and 2 are built and deployed**; the
-next session begins at **Phase 3**.
+Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2 and 3 are built and deployed**;
+the next session begins at **Phase 4**.
 
 **Workflow (strict):** phase-by-phase; at the end of EACH phase → update `.lotto_context.md` +
 `README.md` → commit → **wait for Ramin's approval before the next phase**. Ramin tests himself and
@@ -14,16 +14,19 @@ ONLY once DEPLOYED — never end a phase asking him to test. Deploys follow
 `docs/…` runbook conventions (build + `pm2 reload` are ONE step; `npx eslint app lib` before every
 webapp deploy).
 
-> ## 📍 STATUS — 2026-07-31
+> ## 📍 STATUS — 2026-08-01
 >
-> **✅ Phases 0–2 DEPLOYED — the surface is DARK.** A creator can host, publish, take registrations,
-> seal (commit + anchor) and draw a provably-fair bracket; anyone can recompute it at
-> `/verify/tournament/[id]` with no account. **No engine and no money**: nothing PLAYS a round (P3)
-> and `max_buy_in_sun` is 0 (P4). Admins see it; nobody else does yet.
+> **✅ Phases 0–3 DEPLOYED — the surface is DARK.** A creator hosts, publishes and takes
+> registrations; the platform's own clock seals at the deadline, draws once the beacon block is
+> final, and then **plays the bracket through to a champion**. Anyone can recompute the draw at
+> `/verify/tournament/[id]` with no account. **No money yet**: `max_buy_in_sun` is 0 until P4 can pay
+> a prize out, which is also why `tournaments.enabled` is still false. Admins see it; nobody else
+> does.
 >
-> Migrations `…p0_schema.sql`, `…p0b_byes.sql`, `…p1_settings.sql`, proven by the probes in
-> `supabase/probes/` (42/42, 12/12, 17/17 + a two-connection capacity race, 17/17 for the draw) —
-> all mutation-tested. Cross-language: `npm run tournament:verify-check` (61/61).
+> Migrations `…p0_schema.sql`, `…p0b_byes.sql`, `…p1_settings.sql`, `…p3_engine.sql`, proven by the
+> probes in `supabase/probes/` (42/42, 12/12, 17/17 + a two-connection capacity race, 17/17 for the
+> draw, 36/36 for the engine) — all mutation-tested. Cross-language:
+> `npm run tournament:verify-check` (73/73). `dotnet test …ContractTests` (1007).
 >
 > **To open it for testing:**
 > ```sql
@@ -32,9 +35,12 @@ webapp deploy).
 >  where key = 'games_settings';
 > ```
 >
-> **Next step: Phase 3** (the engine: TournamentSweeper, pre-matched rounds, presence window,
-> walkovers, round advance — the part that actually PLAYS the bracket). Start at
-> **[▶ Handoff — where Phase 3 begins](#-handoff--where-phase-3-begins)** below.
+> **Next step: Phase 4** (prize settlement — payouts pending+retry from the games wallet, creator fee
+> and rake per the locked split, ledger rows, admin visibility, and then paid tournaments ON).
+> ⚠️ It inherits two obligations that are written down and easy to miss: `game_wallet_accounting()`
+> drops every tournament ledger row through an INNER JOIN on `game_matches`, and **placements TIE**,
+> so a prize split's tied slices must be pooled and divided equally — see
+> [Phase 3, as built](#-phase-3-as-built) below.
 
 ---
 
@@ -50,8 +56,9 @@ should not have to rediscover any of it.
 | `20260731120000_games_tournaments_p0_schema.sql` | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches`; five tournament kinds on `game_ledger` (+ its `match_id` made nullable, `tournament_id` added, unique index rebuilt); grants, RLS, `game_tournaments_guard()` terms lock |
 | `20260731140000_games_tournaments_p0b_byes.sql` | the `bye` node status + `bye_shape` / `played_shape` constraints |
 | `20260731160000_games_tournaments_p1_settings.sql` | `games_settings.tournaments` — the allow-lists and the two safety switches |
+| `20260801100000_games_tournaments_p3_engine.sql` | the two window knobs; four CHECKs the round-advance depends on; `REPLICA IDENTITY FULL` |
 
-Live state at handoff: **0 tournaments, 0 entries, 0 bracket nodes**; `tournaments.enabled = false`,
+Live state: **0 tournaments, 0 entries, 0 bracket nodes**; `tournaments.enabled = false`,
 `max_buy_in_sun = 0`.
 
 ### Backend (`backend-dotnet`)
@@ -61,36 +68,138 @@ Live state at handoff: **0 tournaments, 0 entries, 0 bracket nodes**; `tournamen
 | `Clover.Core/Games/TournamentSettings.cs` | the allow-lists (capacities, prize splits, fees, windows), the ladder, `BracketSizeFor` |
 | `Clover.Core/Games/TournamentDraw.cs` | 🔒 the provably-fair derivation. **Pure. Mirrored in TypeScript — never change one side alone** |
 | `Clover.Api/Services/TournamentService.cs` | create / publish / register / withdraw / cancel / read |
-| `Clover.Api/Services/TournamentDrawService.cs` | seal / draw / the public proof |
-| `Clover.Api/Controllers/TournamentsController.cs` | all ten routes |
+| `Clover.Api/Services/TournamentDrawService.cs` | seal / draw / the public proof. A **null** caller is the sweeper — authorized by construction, since the route always passes a real id |
+| `Clover.Api/Services/TournamentEngineService.cs` | 🏁 P3: reflect boards → advance/finish → open a round → seat → walk over |
+| `Clover.Api/Games/TournamentSweeper.cs` | 🏁 P3: the 10-second clock the whole thing runs on |
+| `Clover.Api/Services/GameMatchService.cs` | 🏁 P3 added `SeatTournamentPairingAsync`, `ReleaseUnplayedTournamentMatchAsync`, `IsSeatedAsync` and the casual-table refusal. **Nothing else in it changed** — a tournament match is an ordinary free match |
+| `Clover.Api/Controllers/TournamentsController.cs` | all thirteen routes |
 
 **Routes** (all under `/api/v1/games/tournaments`): `GET /` · `GET /options` · `GET /{idOrCode}` ·
-`GET /{id}/entries` · `GET /{id}/verify` *(anonymous)* · `POST /` · `POST /{id}/open` ·
+`GET /{id}/entries` · `GET /{id}/bracket` *(anonymous)* · `GET /{id}/verify` *(anonymous)* ·
+`POST /` · `POST /{id}/open` ·
 `POST /{id}/seal` · `POST /{id}/draw` · `POST /{id}/register` · `POST /{id}/withdraw` ·
 `POST /{id}/cancel`.
 
 ### Webapp
 
 `/play/backgammon/tournaments` (list + host form) · `/play/backgammon/tournaments/[id]` (detail,
-register/withdraw, publish/seal/draw/cancel) · `/verify/tournament/[id]` (public, no login) ·
-`lib/games/tournaments.ts` (client) · `lib/games/tournament-verify.ts` (🔒 the mirror).
+register/withdraw, publish/seal/draw/cancel, **the “your next match” card and the bracket**, polling
+while running) · `/verify/tournament/[id]` (public, no login) · `lib/games/tournaments.ts` (client) ·
+`lib/games/tournament-verify.ts` (🔒 the mirror, now carrying `feedFrom`).
 
 ### The checks, and what each one is for
 
 | Command / file | Proves |
 |---|---|
-| `dotnet test …ContractTests` (**984**) | the engine, the allow-lists, the draw arithmetic |
-| `npm run tournament:verify-check` (**61**) | C# and TypeScript derive the **same** bracket, against one shared fixture file |
+| `dotnet test …ContractTests` (**1007**) | the engine, the allow-lists, the draw arithmetic, the topology and placement rules |
+| `npm run tournament:verify-check` (**73**) | C# and TypeScript derive the **same** bracket **and the same tree**, against one shared fixture file |
 | `npm run tournament:live-e2e` (**20**) | the deployed endpoint's JSON **keys** match what the browser verifier reads |
 | `supabase/probes/games_tournaments_p0_schema.sql` (42) | the schema's constraints, mutation-tested |
 | `supabase/probes/games_tournaments_p0b_byes.sql` (12) | bye shapes + the bye arithmetic over every field size |
 | `supabase/probes/games_tournaments_p1_service_sql.sql` (17) | the service's own SQL against the real schema |
 | `supabase/probes/games_tournaments_p1_capacity_race.sh` | 🩸 the last seat cannot be sold twice — **two live connections**, `--mutant` to see it fail |
 | `supabase/probes/games_tournaments_p2_draw_sql.sql` (17) | seal → draw → proof, including the seed-reveal gate |
+| `supabase/probes/games_tournaments_p3_engine_sql.sql` (36) | the engine's own SQL over a whole 6-player event, byes and a walkover included |
+
+---
+
+## 🏁 Phase 3, as built
+
+Everything in the handoff below was built as described. What follows is what it actually decided,
+because three of those decisions bind later phases.
+
+### The one design question, answered: one seat per player is platform-wide
+
+The line the answer is drawn along: **the clock never runs against a player the server would not
+seat.** Three parts, and all three are needed:
+
+1. **Prevent.** A player holding a live bracket node cannot sit down at a casual table
+   (`GameMatchService.RequireNoTournamentRoundDueAsync`, wired into all three casual entry points).
+   Without this, a player who wins a quarterfinal and takes a quick game during the break is at
+   another table when their semifinal opens — and forfeits it.
+   🩸 In `QuickMatchAsync` it is asked **after** the resume branch, deliberately: a player whose
+   tournament board already exists should be put back at it, not lectured about it.
+2. **Never evict.** Seating goes through `GameMatchService.SeatTournamentPairingAsync`, which takes
+   the same per-game matchmaking lock, the same per-player seat lock and the same one-seat check as
+   every other entry point. If either player is still finishing a casual match, it returns **null**
+   and the node stays `pending` — "not now" is an ordinary answer the sweeper retries, not an error.
+3. **Bound it.** The presence window (default 5 minutes, a **setting**) is what stops (2) waiting
+   forever. Being at another table is the player's own doing and is exactly what a no-show is, so at
+   the window they walk over. If BOTH are elsewhere, the **better seed** advances — from the
+   published provably-fair draw, so even the tie-break is recomputable by a stranger.
+
+🎯 **And the branch that keeps the whole thing honest:** if a window closes on a pairing where
+neither player is at another table, the platform failed to deal a board (a dark game, a refused
+insert). **Nobody is forfeited** — the window is extended and an alert is raised. That is the case
+the rule above exists to protect.
+
+Also decided: a pairing seated on the round's clock is announced by notification
+(`NotifyTournamentMatchReadyAsync`), because a five-minute forfeit clock nobody was told about is a
+forfeit waiting to happen. And the window is stamped on the **whole round in one statement**, so both
+players in every pairing are on the same clock to the microsecond.
+
+### 🚨 Placement is a BAND, and Phase 4 inherits an obligation from it
+
+Everyone knocked out in round *r* shares `bracket_size / 2^r + 1`. Both semifinal losers are **3rd**;
+nobody is ever 4th. Breaking the tie by seed would pay one of them more because a random draw put
+them at seed 2 instead of seed 6 — paying out on a coin flip — and a third-place match would mean a
+5th–8th playoff for `top_4`, which is not the tournament anybody entered.
+
+**So a prize split naming places 3 and 4 has TWO players at 3 and none at 4: those slices must be
+POOLED and divided equally.** Paying "the player whose placement = 4" pays nobody and silently
+strands the money. Pinned as `TournamentEngineRulesTests.TwoPlayersShareThirdAndNobodyIsEverFourth`.
+
+Correct with byes, and that is not a coincidence: exactly `bracket_size / 2^r` players come out of
+round *r* whether a node was played or was a bye, so the band is always "one worse than the number
+still alive".
+
+### 🔒 The topology rule now lives in one place
+
+`TournamentDraw.FeedFrom(round, slot)` → node (r,s) feeds (r+1, s/2), **even slot → `player_a`, odd →
+`player_b`**. The Phase 2 draw had this inline for byes; both callers now share it, and **10 `feeds`
+vectors joined the cross-language fixture contract** (`TournamentFixtureTests.FeedsMatch` on one side,
+`npm run tournament:verify-check` on the other).
+
+🩸 The drift those vectors exist to catch is JavaScript-only: `slot / 2` on an ODD slot is 0.5. The
+mirror floors it; removing the floor turns 5 checks red, which was verified rather than assumed.
+
+### What the migration added, and why each one
+
+`20260801100000_games_tournaments_p3_engine.sql`:
+
+- **`presence_window_seconds` (300) and `round_break_seconds` (60)** — settings, not constants, so an
+  operator can tune them after watching a real event. Clamped 30 s…1 h and 0…15 min: a one-second
+  window forfeits a field that is sitting right there.
+- **Four CHECKs the round-advance depends on.** A terminal node has a winner and is stamped; a
+  `ready`/`in_progress` node points at a board; and a **walkover points at no board** — Phase 0's
+  comment turned into a rule. That last one matters beyond tidiness: an uncancelled `game_matches`
+  row keeps holding both players' seats under the one-seat rule, so the walked-over winner could not
+  be paired in the next round and the tournament would stall on a match nobody played. The engine
+  cancels the board and clears the pointer in the *same* statement.
+- **`REPLICA IDENTITY FULL`** — P5's consumer, landed early because it is free and the alternative is
+  a phase that ships a live page which looks finished and is not.
+- The live type now shares `scheduled_at` / `window_ends_at` with the scheduled type rather than
+  growing two columns that mean the same thing.
+
+### Proofs
+
+| Check | Result |
+|---|---|
+| `dotnet test …ContractTests` | **1007** (was 984) |
+| `npm run tournament:verify-check` | **73/73** (was 61) — includes the new `feeds` vectors |
+| `supabase/probes/games_tournaments_p3_engine_sql.sql` | **36/36** on the live DB |
+
+The probe replays every one of the engine's own statements with literals and drives a whole 6-player
+event in an 8 bracket — two byes, a board that ends with no result and is replayed, a walkover, then
+semifinals and a final — ending at placements `1,2,3,3,5,5`. **Mutation-tested:** dropping exactly one
+of the four new constraints flips exactly one check while its control stays green.
 
 ---
 
 ## ▶ Handoff — where Phase 3 begins
+
+*(Kept as written. Everything here was built; see [Phase 3, as built](#-phase-3-as-built) above for
+what it decided.)*
 
 **Phase 3 is the engine: the part that PLAYS the bracket.** Everything before it produces a drawn
 tree that then sits there. Nothing about the money, the draw or the schema needs revisiting.
@@ -407,11 +516,18 @@ mainnet.
     the deployed endpoint for its proof, runs `verifyTournamentDraw` on exactly that response, and
     deletes everything. 20/20 at 8 players (no byes) and at 5 (three byes) — including that a SEALED
     tournament's endpoint publishes the commitment and **not** the seed.
-- **P3 — Tournament engine, live type end-to-end.** TournamentSweeper, pre-matched rounds,
-  presence window, walkovers, round advance, match-length ladder, "your next match" card. Free
-  live tournaments fully playable start → champion.
+- **P3 — Tournament engine, live type end-to-end. ✅ DONE + DEPLOYED, still dark.**
+  `TournamentSweeper` + `TournamentEngineService` + `20260801100000_games_tournaments_p3_engine.sql`,
+  pre-matched rounds, presence window, walkovers, round advance, placements, `GET /{id}/bracket`,
+  the "your next match" card and a bracket on the tournament page. Free live tournaments are playable
+  start → champion. See [Phase 3, as built](#-phase-3-as-built) for the three decisions it made.
 - **P4 — Prize settlement.** Payouts pending+retry from the games wallet, creator fee + rake per
   the locked split, ledger rows, admin visibility. Flip paid tournaments ON.
+  - ⚠️ **Inherited from P3: placements TIE.** Both semifinal losers are 3rd and nobody is 4th, so a
+    split's tied slices must be POOLED and divided equally.
+  - ⚠️ **`prize_pool_sun` is still never written.** Phase 0 specifies it as a snapshot taken once at
+    registration close; `SealAsync` does not write it because it is money and P4 owns money. P4 must
+    add it there, not invent a second place for it.
 - **P5 — The public live bracket page.** `/tournaments/[id]`, no login: the tree from first round
   to final, one column per round, live scores (`score_a`/`score_b`), status colours
   (upcoming / 🔴 live / finished / walkover), realtime (⚠️ REPLICA IDENTITY FULL for filtered

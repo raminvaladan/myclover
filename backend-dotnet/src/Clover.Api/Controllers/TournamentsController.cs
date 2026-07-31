@@ -93,6 +93,18 @@ public sealed class TournamentsController(TournamentService tournaments, Tournam
         => RawJson.Ok(await tournaments.ListEntriesJsonAsync(User.UserId(), id, ct));
 
     /// <summary>
+    /// The bracket — every round, every node, with live scores. Tournaments Phase 3.
+    ///
+    /// <para>Anonymous, like every other read here: the tree is the public record of a provably-fair
+    /// draw being played out, and requiring an account to look at it would make the transparency claim
+    /// conditional on signing up. The visibility rule still applies — a dark surface serves nothing.</para>
+    /// </summary>
+    [HttpGet("{id:guid}/bracket")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Bracket(Guid id, CancellationToken ct)
+        => RawJson.Ok(await tournaments.GetBracketJsonAsync(User.UserId(), id, ct));
+
+    /// <summary>
     /// Host one. Creator-only, and created as a DRAFT — publishing is a second, deliberate press, so a
     /// creator can look at what they built before a stranger can enter it and before the database
     /// freezes its terms.

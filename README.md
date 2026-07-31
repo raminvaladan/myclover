@@ -572,24 +572,36 @@ Progress and the phase plans live in
 [`docs/games-match-play-plan.md`](docs/games-match-play-plan.md) (match play and the doubling cube —
 live).
 
-**Next for the section — creator-hosted tournaments, schema first.** A creator will host a backgammon
-tournament the same way they host a lottery: an on-chain buy-in, a provably-fair bracket draw anchored
-to a TRON block, and a public live bracket page from the first round to the final. The one idea it all
-hangs on is that a **tournament match carries no stake** — money lives only at the two edges (the
-buy-in, counted on confirmation finality, and the prizes, paid with the same pending+retry machinery
-as the draw fees), so everything in between is the existing match engine untouched.
+**Creator-hosted tournaments.** A creator hosts a backgammon tournament the same way they host a
+lottery: an on-chain buy-in, a provably-fair bracket draw anchored to a TRON block, and a public live
+bracket page from the first round to the final. The one idea it all hangs on is that a **tournament
+match carries no stake** — money lives only at the two edges (the buy-in, counted on confirmation
+finality, and the prizes, paid with the same pending+retry machinery as the draw fees), so everything
+in between is the existing match engine untouched.
 
-**Phases 0–2 are live but the surface is dark.** A creator can host a tournament, publish it, take
-registrations, close them, and draw the bracket — and the draw is provably fair the same way the dice
-are: the hash of a secret seed and a hash of the field are published when registration closes,
-together with a TRON block height that has not been produced yet, so nobody can generate seeds until
-one produces a bracket they like. Once that block exists its hash is folded in and the pairings fall
-out. Anyone can recompute the whole thing at `/verify/tournament/[id]` — no account, in their own
-browser, from published data. What does not exist yet is the part that plays it: running the rounds
-is the next phase, so tournaments stay hidden from members until they can finish. **Entry is free** —
-the platform refuses any buy-in until prize payouts are live, because money should not enter a system
-that cannot yet pay it out, and that rule is a setting an operator can see rather than a condition
-buried in code.
+**Phases 0–3 are live; the surface is still dark.** A creator hosts a tournament, publishes it, and
+takes registrations. At the deadline the platform's own clock closes them and publishes the
+commitment — the hash of a secret seed, a hash of the field, and a TRON block height that has not
+been produced yet, so nobody can generate seeds until one produces a bracket they like. Once that
+block exists its hash is folded in and the pairings fall out; anyone can recompute the whole thing at
+`/verify/tournament/[id]`, with no account, in their own browser, from published data. **Then the
+bracket plays itself:** a round opens, every pairing gets a board on the ordinary table with no stake
+on it, winners are carried into the next round, and the final crowns a champion. Members still cannot
+see any of it — the surface stays hidden until prize settlement is live. **Entry is free** — the
+platform refuses any buy-in until prize payouts exist, because money should not enter a system that
+cannot yet pay it out, and that rule is a setting an operator can see rather than a condition buried
+in code.
+
+**Nobody is put on a clock they were not told about, and nobody is thrown out of a game they are in
+the middle of.** A pairing gets a fixed window to take its seat; the platform announces it, and a
+player who does not show forfeits that match — a *walkover*, which is not the same thing as a *bye*
+and is never called one. Because a player may only be at one table at a time anywhere on MY CLOVER, a
+player who owes a tournament round is refused a casual game rather than being seated into a conflict,
+and one who is still finishing a casual match when their round opens simply keeps their board until
+the window runs out. If the window ever closes on a pairing the platform failed to seat for its own
+reasons, nobody is forfeited at all: the window is extended and an operator is alerted. Everyone
+knocked out in the same round shares a placement, because two players who lost their semifinal did
+exactly as well as each other.
 
 A field that is not a power of two is filled out with **byes drawn by the same provably-fair
 mechanism as the pairings**, so nobody who paid an entry is ever turned away, and neither the host
@@ -927,7 +939,9 @@ working — a real staked match has run the whole money path and settled with a 
 holds its money in its own wallet, so a game wallet must exist **on the network in use**; without one a
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
 design and leaves free play unaffected. Creator‑hosted **tournaments** are under construction on top of
-that section: the schema has landed, and nothing about them is user‑visible yet.
+that section: a bracket can now be hosted, drawn provably fairly and **played through to a champion**,
+but the surface stays hidden from members until prize settlement lands, and nothing about them is
+user‑visible yet.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

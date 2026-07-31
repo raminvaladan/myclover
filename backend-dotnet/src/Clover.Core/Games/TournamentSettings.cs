@@ -62,6 +62,22 @@ public sealed record TournamentSettings
     public IReadOnlyDictionary<string, IReadOnlyList<PrizeSlice>> PrizeSplits { get; init; }
         = DefaultPrizeSplits;
 
+    /// <summary>
+    /// How long a live pairing has to turn up before it walks over. Tournaments Phase 3.
+    ///
+    /// <para>The window opens when the ROUND opens — the same instant for both players — and not when
+    /// the board happens to get created, so nobody's clock starts earlier than their opponent's. Five
+    /// minutes is the live type's default: long enough to finish a coffee, short enough that a
+    /// one-sitting event does not stall on one absent player per round.</para>
+    /// </summary>
+    public int PresenceWindowSeconds { get; init; }
+
+    /// <summary>
+    /// The pause between one round finishing and the next one's window opening. A minute, so a player
+    /// who has just won is not immediately on the clock again in a match they have not seen.
+    /// </summary>
+    public int RoundBreakSeconds { get; init; }
+
     /// <summary>One paid place. <c>Bps</c> is of the pool AFTER the creator fee and the rake.</summary>
     public sealed record PrizeSlice(
         [property: JsonPropertyName("place")] int Place,
@@ -101,6 +117,8 @@ public sealed record TournamentSettings
         RegistrationMinMinutes = 15,
         RegistrationMaxDays = 30,
         PrizeSplits = DefaultPrizeSplits,
+        PresenceWindowSeconds = 300,
+        RoundBreakSeconds = 60,
     };
 
     /* ───────────────────────── reading the blob ───────────────────────── */
@@ -138,8 +156,24 @@ public sealed record TournamentSettings
             RegistrationMinMinutes = t.RegistrationMinMinutes is > 0 ? t.RegistrationMinMinutes.Value : d.RegistrationMinMinutes,
             RegistrationMaxDays = t.RegistrationMaxDays is > 0 ? t.RegistrationMaxDays.Value : d.RegistrationMaxDays,
             PrizeSplits = UsableSplits(t.PrizeSplits) ?? d.PrizeSplits,
+            // Bounded rather than merely positive: a window of one second forfeits a field that is
+            // sitting right there, and one of a week is a live tournament that never ends. Both are
+            // typos, and neither is an instruction.
+            PresenceWindowSeconds = t.PresenceWindowSeconds is >= MinPresenceWindowSeconds and <= MaxPresenceWindowSeconds
+                ? t.PresenceWindowSeconds.Value : d.PresenceWindowSeconds,
+            RoundBreakSeconds = t.RoundBreakSeconds is >= 0 and <= MaxRoundBreakSeconds
+                ? t.RoundBreakSeconds.Value : d.RoundBreakSeconds,
         };
     }
+
+    /// <summary>Nobody can open a page, find their board and take a seat in under half a minute.</summary>
+    public const int MinPresenceWindowSeconds = 30;
+
+    /// <summary>An hour. Past that a "live, one sitting" tournament is not one.</summary>
+    public const int MaxPresenceWindowSeconds = 3600;
+
+    /// <summary>Fifteen minutes. A break is a breather between rounds, not an intermission.</summary>
+    public const int MaxRoundBreakSeconds = 900;
 
     /// <summary>bps outside 0..2000 is a typo, not an instruction — the DB CHECK caps both at 2000.</summary>
     private static int Bounded(int? value, int fallback) => value is >= 0 and <= 2000 ? value.Value : fallback;
@@ -290,6 +324,38 @@ public sealed record TournamentSettings
         return Math.Max(2, b);
     }
 
+    /* ───────────────────────── where a player finished ───────────────────────── */
+
+    /// <summary>
+    /// The placement everyone knocked out in <paramref name="round"/> shares:
+    /// <c>bracketSize / 2^round + 1</c>. The champion is 1; the loser of the final is 2.
+    /// Tournaments Phase 3.
+    ///
+    /// <para><b>It is a BAND, and that is a decision rather than an accident.</b> Two players who lost
+    /// their semifinal did exactly as well as each other, so both are 3rd. Breaking the tie by seed
+    /// would pay one of them more because a random draw put them at seed 2 instead of seed 6 — paying
+    /// out on a coin flip — and playing a third-place match to settle it means also playing a 5th–8th
+    /// playoff for <c>top_4</c>, which is not the tournament anybody entered.</para>
+    ///
+    /// <para>🚨 <b>Phase 4 inherits an obligation from this.</b> Because placements tie, a prize split
+    /// that names places 3 and 4 has TWO players at 3 and none at 4: those two slices must be POOLED
+    /// and divided equally. Paying "the player whose placement = 4" would pay nobody and silently
+    /// strand the money. That is the standard convention for single elimination without a playoff, and
+    /// it is the one this platform owes.</para>
+    ///
+    /// <para><b>Correct when the field is not a power of two.</b> Exactly <c>bracketSize / 2^round</c>
+    /// players come out of round <c>round</c> whether a node was played or was a bye, so the band is
+    /// "one worse than the number still alive". An 11-player field in a 16 bracket has 3 real round-1
+    /// matches; their 3 losers are =9th of 11, which is places 9, 10 and 11 — right, even though a full
+    /// 16 field would have put 8 players in that same band.</para>
+    /// </summary>
+    public static int PlacementForRoundLoser(int bracketSize, int round)
+    {
+        var advancing = bracketSize;
+        for (var r = 0; r < round; r++) advancing /= 2;
+        return Math.Max(1, advancing) + 1;
+    }
+
     /* ───────────────────────── the operator-facing blob ───────────────────────── */
 
     private sealed record PlatformDto
@@ -307,5 +373,7 @@ public sealed record TournamentSettings
         [JsonPropertyName("registration_min_minutes")] public int? RegistrationMinMinutes { get; init; }
         [JsonPropertyName("registration_max_days")] public int? RegistrationMaxDays { get; init; }
         [JsonPropertyName("prize_splits")] public Dictionary<string, PrizeSlice[]?>? PrizeSplits { get; init; }
+        [JsonPropertyName("presence_window_seconds")] public int? PresenceWindowSeconds { get; init; }
+        [JsonPropertyName("round_break_seconds")] public int? RoundBreakSeconds { get; init; }
     }
 }

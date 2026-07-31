@@ -178,3 +178,71 @@ a.tn-card:hover { border-color: var(--t-line-2); background: rgba(246, 244, 237,
 .tn-form select option { background: #0A1811; color: var(--t-ink); }
 .tn-form-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
 .tn-form-hint { font-size: 12px; color: var(--t-hint); }
+
+/* ── your next match (Phase 3) ────────────────────────────────────────────────
+ *
+ * Deliberately the loudest thing on the page. Everything else here is information a player can come
+ * back to; this one carries a forfeit clock they did not start, so it gets the gold edge, the top of
+ * the column, and the only primary button above the fold.
+ */
+
+.tn-next {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 16px clamp(14px, 3vw, 20px);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(232, 197, 120, 0.10), rgba(232, 197, 120, 0.03));
+  border: 1px solid rgba(232, 197, 120, 0.34);
+}
+.tn-next-mark { flex: none; font-size: 22px; line-height: 1; }
+.tn-next-body { flex: 1 1 260px; min-width: 0; }
+.tn-next h2 {
+  margin: 0 0 4px; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  color: var(--t-gold);
+}
+.tn-next p { margin: 0; font-size: 13.5px; color: var(--t-muted); }
+.tn-next b { color: var(--t-ink); font-weight: 650; }
+
+/* ── the bracket ──────────────────────────────────────────────────────────────
+ *
+ * One column per round, scrolling sideways rather than reflowing: a bracket that wraps stops being a
+ * bracket. The columns keep their own width so a 64-player round 1 and a 1-node final read as the
+ * same object. Phase 5 builds the public version of this with connector lines and a player search;
+ * this is the players' own view of the tournament they are in.
+ */
+
+.tn-bracket {
+  display: flex; gap: 14px; align-items: flex-start;
+  overflow-x: auto; padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+.tn-round { flex: none; width: 200px; display: grid; gap: 8px; align-content: start; }
+.tn-round h3 {
+  margin: 0 0 2px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase; color: var(--t-hint);
+}
+
+.tn-node {
+  position: relative;
+  padding: 8px 10px 8px; border-radius: 11px;
+  background: rgba(6, 17, 11, 0.45);
+  border: 1px solid var(--t-line);
+}
+.tn-node.is-mine { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.07); }
+.tn-node-in_progress { border-color: rgba(232, 165, 120, 0.45); }
+.tn-node-bye,
+.tn-node-walkover { opacity: 0.72; }
+
+.tn-seat {
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 13px; color: var(--t-muted); padding: 2px 0;
+}
+.tn-seat-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-seat-score { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tn-seat.is-winner { color: var(--t-ink); font-weight: 650; }
+.tn-seat.is-winner .tn-seat-score { color: var(--t-emerald); }
+
+.tn-node-tag {
+  display: block; margin-top: 4px;
+  font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--t-hint);
+}
+.tn-node-in_progress .tn-node-tag { color: var(--t-warn); }

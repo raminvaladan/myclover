@@ -120,6 +120,50 @@ public sealed class NotificationService(Db db)
             Body: $"{TrxText(amountSun)} TRX has landed in your wallet — confirmed on-chain.",
             DataJson: JsonSerializer.Serialize(new { match_id = matchId, amount_sun = amountSun, tx_hash = txHash })), ct);
 
+    /* ───────────────────────── tournaments (Phase 3) ───────────────────────── */
+    //
+    // Only two messages, and both exist because a tournament puts a player on a clock they did not
+    // start. The rest of the suite — eliminations, round summaries, prize receipts — is Phase 7's, and
+    // adding it early would mean shipping copy nobody has translated for a surface still in the dark.
+
+    /// <summary>
+    /// A bracket pairing has a board. <b>This is the message the presence window makes necessary:</b>
+    /// the round opened without the player pressing anything, and a five-minute clock nobody announced
+    /// is a forfeit waiting to happen.
+    /// </summary>
+    public Task NotifyTournamentMatchReadyAsync(string userId, string tournamentTitle, string opponentName,
+        int minutes, string tournamentId, string matchId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_match_ready",
+            Title: "🏆 Your tournament match is ready",
+            Body: $"You are up against @{opponentName} in “{tournamentTitle}”. Take your seat within {minutes} minutes or the match is awarded to them.",
+            DataJson: JsonSerializer.Serialize(new { tournament_id = tournamentId, match_id = matchId })), ct);
+
+    /// <summary>The tournament is over. Sent to everyone who played, naming where they finished.</summary>
+    public Task NotifyTournamentFinishedAsync(string userId, string tournamentTitle, int placement,
+        string tournamentId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_finished",
+            Title: placement == 1 ? "🥇 You won the tournament" : "🏆 Tournament finished",
+            Body: placement == 1
+                ? $"You are the champion of “{tournamentTitle}”."
+                : $"“{tournamentTitle}” is over — you finished {Ordinal(placement)}.",
+            DataJson: JsonSerializer.Serialize(new { tournament_id = tournamentId, placement })), ct);
+
+    /// <summary>
+    /// 1st, 2nd, 3rd… Written out rather than sent as a bare number because a placement is a BAND:
+    /// both semifinal losers are 3rd, and "3rd" reads honestly for either of them where "position 3 of
+    /// 4" would not.
+    /// </summary>
+    private static string Ordinal(int n)
+    {
+        var suffix = (n % 100) is >= 11 and <= 13 ? "th"
+            : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+        return n.ToString(CultureInfo.InvariantCulture) + suffix;
+    }
+
     /// <summary>Port of NestJS <c>notifyCommentPosted</c> — creator gets "🗨️ New Comment".</summary>
     public Task NotifyCommentPostedAsync(string creatorId, string commenterUsername, string lotteryTitle,
         string lotteryId, string commentId, string commentBody, CancellationToken ct = default)

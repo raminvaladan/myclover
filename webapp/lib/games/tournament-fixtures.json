@@ -1,5 +1,5 @@
 {
-  "_note": "Golden vectors for the provably-fair tournament bracket draw (Tournaments Phase 2). Generated from Clover.Core/Games/TournamentDraw.cs. BOTH implementations are held to THIS file \u2014 C# via TournamentDrawTests, TypeScript via `npm run tournament:verify-check` \u2014 because a golden generated per language only proves each equals itself. If a change turns these red the derivation moved: bump the version and keep the old vectors.",
+  "_note": "Golden vectors for the provably-fair tournament bracket draw (Tournaments Phase 2). Generated from Clover.Core/Games/TournamentDraw.cs. BOTH implementations are held to THIS file — C# via TournamentDrawTests, TypeScript via `npm run tournament:verify-check` — because a golden generated per language only proves each equals itself. If a change turns these red the derivation moved: bump the version and keep the old vectors. Phase 3 added `feeds`: the bracket TOPOLOGY rule (which node a winner advances into, and which seat of it). Those vectors are hand-authored rather than generated, deliberately — a value both sides are held to is a contract whichever way it was written, and the point of this file is that neither language gets to be the one that decides.",
   "version": 1,
   "tournamentId": "11111111-2222-3333-4444-555555555555",
   "serverSeed": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -545,6 +545,78 @@
           "isBye": false
         }
       ]
+    }
+  ],
+  "feeds": [
+    {
+      "round": 1,
+      "slot": 0,
+      "toRound": 2,
+      "toSlot": 0,
+      "intoPlayerA": true
+    },
+    {
+      "round": 1,
+      "slot": 1,
+      "toRound": 2,
+      "toSlot": 0,
+      "intoPlayerA": false
+    },
+    {
+      "round": 1,
+      "slot": 2,
+      "toRound": 2,
+      "toSlot": 1,
+      "intoPlayerA": true
+    },
+    {
+      "round": 1,
+      "slot": 3,
+      "toRound": 2,
+      "toSlot": 1,
+      "intoPlayerA": false
+    },
+    {
+      "round": 2,
+      "slot": 0,
+      "toRound": 3,
+      "toSlot": 0,
+      "intoPlayerA": true
+    },
+    {
+      "round": 2,
+      "slot": 1,
+      "toRound": 3,
+      "toSlot": 0,
+      "intoPlayerA": false
+    },
+    {
+      "round": 3,
+      "slot": 6,
+      "toRound": 4,
+      "toSlot": 3,
+      "intoPlayerA": true
+    },
+    {
+      "round": 3,
+      "slot": 7,
+      "toRound": 4,
+      "toSlot": 3,
+      "intoPlayerA": false
+    },
+    {
+      "round": 9,
+      "slot": 510,
+      "toRound": 10,
+      "toSlot": 255,
+      "intoPlayerA": true
+    },
+    {
+      "round": 9,
+      "slot": 511,
+      "toRound": 10,
+      "toSlot": 255,
+      "intoPlayerA": false
     }
   ]
 }

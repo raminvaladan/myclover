@@ -24,12 +24,13 @@ namespace Clover.ContractTests;
 public class TournamentSettingsTests
 {
     /// <summary>
-    /// The production <c>platform_settings['games_settings']</c> row, 2026-07-31, verbatim. If this
-    /// file and the box disagree, the box is right and this string is stale — but a test that reads a
-    /// blob nobody has ever seen in production tests nothing worth knowing.
+    /// The production <c>platform_settings['games_settings']</c> row, re-read from the box 2026-08-01
+    /// after the Phase 3 migration added the two window knobs, verbatim. If this file and the box
+    /// disagree, the box is right and this string is stale — but a test that reads a blob nobody has
+    /// ever seen in production tests nothing worth knowing.
     /// </summary>
     private const string LiveBlob = """
-        {"clock": {"presets": {"speed": {"reserve_seconds": 60, "per_move_seconds": 10}, "casual": {"reserve_seconds": 180, "per_move_seconds": 30}}, "reserve_seconds": 120, "per_move_seconds": 20, "grace_floor_seconds": 30, "grace_trigger_seconds": 15}, "match": {"cube": true, "lengths": [1, 3, 5, 7, 9, 11, 13, 15]}, "enabled": true, "matchmaking": {"queue_timeout_seconds": 120, "challenge_expiry_seconds": 900}, "tournaments": {"enabled": false, "rake_bps": 500, "capacities": [8, 16, 32, 64], "prize_splits": {"top_2": [{"bps": 6500, "place": 1}, {"bps": 3500, "place": 2}], "top_3": [{"bps": 5000, "place": 1}, {"bps": 3000, "place": 2}, {"bps": 2000, "place": 3}], "top_4": [{"bps": 4000, "place": 1}, {"bps": 2500, "place": 2}, {"bps": 2000, "place": 3}, {"bps": 1500, "place": 4}], "winner_takes_all": [{"bps": 10000, "place": 1}]}, "max_buy_in_sun": 0, "max_creator_fee_bps": 1000, "registration_max_days": 30, "registration_min_minutes": 15}, "default_rake_bps": 500, "abuse_window_hours": 24, "abuse_timeout_limit": 3, "daily_stake_cap_sun": 2000000000, "abandon_matched_seconds": 300}
+        {"clock": {"presets": {"speed": {"reserve_seconds": 60, "per_move_seconds": 10}, "casual": {"reserve_seconds": 180, "per_move_seconds": 30}}, "reserve_seconds": 120, "per_move_seconds": 20, "grace_floor_seconds": 30, "grace_trigger_seconds": 15}, "match": {"cube": true, "lengths": [1, 3, 5, 7, 9, 11, 13, 15]}, "enabled": true, "matchmaking": {"queue_timeout_seconds": 120, "challenge_expiry_seconds": 900}, "tournaments": {"enabled": false, "rake_bps": 500, "capacities": [8, 16, 32, 64], "prize_splits": {"top_2": [{"bps": 6500, "place": 1}, {"bps": 3500, "place": 2}], "top_3": [{"bps": 5000, "place": 1}, {"bps": 3000, "place": 2}, {"bps": 2000, "place": 3}], "top_4": [{"bps": 4000, "place": 1}, {"bps": 2500, "place": 2}, {"bps": 2000, "place": 3}, {"bps": 1500, "place": 4}], "winner_takes_all": [{"bps": 10000, "place": 1}]}, "max_buy_in_sun": 0, "max_creator_fee_bps": 1000, "round_break_seconds": 60, "registration_max_days": 30, "presence_window_seconds": 300, "registration_min_minutes": 15}, "default_rake_bps": 500, "abuse_window_hours": 24, "abuse_timeout_limit": 3, "daily_stake_cap_sun": 2000000000, "abandon_matched_seconds": 300}
         """;
 
     /// <summary>
@@ -52,7 +53,12 @@ public class TournamentSettingsTests
         var mutated = LiveBlob
             .Replace("\"rake_bps\": 500", "\"rake_bps\": 700")
             .Replace("\"capacities\": [8, 16, 32, 64]", "\"capacities\": [16, 32]")
-            .Replace("\"registration_min_minutes\": 15", "\"registration_min_minutes\": 45");
+            .Replace("\"registration_min_minutes\": 15", "\"registration_min_minutes\": 45")
+            // Phase 3's two window knobs get the same treatment, for the same reason: the migration
+            // seeds them at exactly the defaults, so only a value moved AWAY from the default can tell
+            // a reader that works from one that never looked.
+            .Replace("\"presence_window_seconds\": 300", "\"presence_window_seconds\": 420")
+            .Replace("\"round_break_seconds\": 60", "\"round_break_seconds\": 90");
 
         // The replacements must have actually matched something, or this test degrades into a second
         // copy of the one below without anyone noticing.
@@ -64,6 +70,8 @@ public class TournamentSettingsTests
         Assert.Equal([16, 32], s.Capacities);               // Defaults would say [8,16,32,64]
         Assert.Equal(45, s.RegistrationMinMinutes);         // Defaults would say 15
         Assert.False(s.AllowsCapacity(8));                  // ...and 8 is no longer on offer
+        Assert.Equal(420, s.PresenceWindowSeconds);         // Defaults would say 300
+        Assert.Equal(90, s.RoundBreakSeconds);              // Defaults would say 60
     }
 
     /// <summary>
@@ -86,6 +94,8 @@ public class TournamentSettingsTests
         Assert.Equal(1000, s.MaxCreatorFeeBps);
         Assert.Equal(15, s.RegistrationMinMinutes);
         Assert.Equal(30, s.RegistrationMaxDays);
+        Assert.Equal(300, s.PresenceWindowSeconds);    // Phase 3: five minutes to take your seat
+        Assert.Equal(60, s.RoundBreakSeconds);
 
         Assert.Equal(4, s.PrizeSplits.Count);
         var top3 = s.ResolvePrizeSplit("top_3");
