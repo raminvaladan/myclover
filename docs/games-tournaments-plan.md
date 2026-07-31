@@ -247,6 +247,14 @@ mainnet.
     twice — the unique index would otherwise block re-entry) and never touches one that did. The
     condition is written as "nothing was ever paid", not "the tournament is free", so it stays
     correct in P4.
+  - 🔬 **`TournamentSettingsTests` carries its own control, and the control is the point.** The
+    migration seeds exactly the values `TournamentSettings.Defaults` holds — deliberately, so an
+    unconfigured platform behaves like a configured one — which means a reader that silently fell
+    back to the defaults would pass a test that just asserts the production blob's values. It was
+    verified: with `FromPlatform` mutated to always return `Defaults`,
+    `ReadsTheLiveProductionBlob` stayed **green** and only
+    `TheBlobIsActuallyRead_NotSilentlyFallenBackFrom` — which mutates a value away from the default
+    and requires the change back — went red. Keep that test when editing this file.
 - **P2 — Provably-fair bracket draw + verify.** Commit published at registration close, seeding
   derived from server seed + future TRON block hash, public verify page that recomputes it.
 - **P3 — Tournament engine, live type end-to-end.** TournamentSweeper, pre-matched rounds,
