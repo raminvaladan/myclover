@@ -569,8 +569,13 @@ game's money is never mixed with the first's. What exists today:
 Progress and the phase plans live in
 [`docs/games-backgammon-plan.md`](docs/games-backgammon-plan.md) (the section),
 [`docs/games-lobby-redesign-plan.md`](docs/games-lobby-redesign-plan.md) (the entry flow, closed) and
-[`docs/games-match-play-plan.md`](docs/games-match-play-plan.md) (match play — live; the cube — in
-progress).
+[`docs/games-match-play-plan.md`](docs/games-match-play-plan.md) (match play and the doubling cube —
+live).
+
+**Next for the section — planned, not yet built:** creator-hosted **tournaments**, the same shape as
+creator-hosted lotteries — an on-chain buy-in, a provably-fair bracket draw anchored to a TRON block,
+and a public live bracket page from the first round to the final. The approved plan is
+[`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md); no schema, route or UI exists yet.
 
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
