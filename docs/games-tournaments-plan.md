@@ -19,13 +19,14 @@ webapp deploy).
 > **✅ Phase 0 (schema) APPLIED to the live DB — inert.** `game_tournaments`,
 > `game_tournament_entries` and `game_tournament_matches` exist; `game_ledger` takes the five
 > tournament kinds. Nothing reads any of it: no route, no UI, no engine, no money.
-> **✅ Phase 1 (create / register / refund) DEPLOYED — the surface is DARK.**
-> `/play/backgammon/tournaments` exists; a creator can host, publish, take registrations and cancel
-> with a full release. **No engine and no money**: nothing draws a bracket (P2/P3) and
-> `max_buy_in_sun` is 0 (P4). Admins see it; nobody else does yet.
+> **✅ Phases 0–2 DEPLOYED — the surface is DARK.** A creator can host, publish, take registrations,
+> seal (commit + anchor) and draw a provably-fair bracket; anyone can recompute it at
+> `/verify/tournament/[id]` with no account. **No engine and no money**: nothing PLAYS a round (P3)
+> and `max_buy_in_sun` is 0 (P4). Admins see it; nobody else does yet.
 >
 > Migrations `…p0_schema.sql`, `…p0b_byes.sql`, `…p1_settings.sql`, proven by the probes in
-> `supabase/probes/` (42/42, 12/12, 17/17 + a two-connection capacity race) — all mutation-tested.
+> `supabase/probes/` (42/42, 12/12, 17/17 + a two-connection capacity race, 17/17 for the draw) —
+> all mutation-tested. Cross-language: `npm run tournament:verify-check` (61/61).
 >
 > **To open it for testing:**
 > ```sql
@@ -34,7 +35,8 @@ webapp deploy).
 >  where key = 'games_settings';
 > ```
 >
-> **Next step: Phase 2** (provably-fair bracket draw + verify page).
+> **Next step: Phase 3** (the engine: TournamentSweeper, pre-matched rounds, presence window,
+> walkovers, round advance — the part that actually PLAYS the bracket).
 
 ---
 
@@ -66,15 +68,33 @@ otherwise  bracket_size B = the SMALLEST power of two ≥ N     (never the large
            byes = B − N, placed in round 1, one per slot, chosen by the fair permutation
 ```
 
-Two properties that are provable rather than hoped for, and are checked for **every field size from
-4 to 1024** by `supabase/probes/games_tournaments_p0b_byes.sql`:
+Two properties that are provable rather than hoped for, checked for **every field size from 4 to
+1024**:
 
-- **`B − N < B/2` always.** B is the smallest power of two ≥ N, so N > B/2. There is therefore always
-  room to give every bye its own round-1 slot, which means **two byes can never meet in round 2** —
-  a structural guarantee, not a placement heuristic that might fail. The tightest case is N = 513:
-  511 byes into 512 slots, i.e. exactly one real round-1 match — which is precisely the standard
-  "play-in round" shape, arrived at by arithmetic rather than by a special case.
+- **`B − N < B/2` always.** B is the smallest power of two ≥ N, so N > B/2. Byes are therefore always
+  fewer than the round-1 slots, which means **no round-1 node is ever empty** — every node has at
+  least one real player and there are no phantom matches. The tightest case is N = 513: 511 byes into
+  512 slots, i.e. exactly one real round-1 match, which is precisely the standard "play-in round"
+  shape arrived at by arithmetic rather than by a special case.
 - **Nobody who paid is ever turned away.**
+
+> ### 🩸 Correction (Phase 2): two byes CAN meet in round 2
+>
+> The Phase 0b migration's header, this section as originally written, and a test name all claimed
+> that *"two byes can never meet in round 2"*. **That is false**, and it was an overreach from the
+> true statement above — "every bye gets its own round-1 slot" does not imply "no two of those slots
+> feed the same round-2 node".
+>
+> The counterexample: **11 players in a 16 bracket**. Byes go to seeds 1–5, and the nodes holding
+> seeds 4 and 5 are adjacent, so their winners meet in round 2 with neither having played. Phase 2's
+> live probe reproduced it on the box's own 10-user field: **2 round-2 nodes where two byes meet**.
+>
+> This is ordinary — every real tournament with a small field does it — and Phase 3 needs no special
+> handling for it. It is written down because a comment claiming a guarantee that does not hold is
+> worse than no comment: somebody eventually relies on it. Pinned as
+> `TournamentDrawTests.TwoByesCanMeetInRoundTwo` so it cannot be un-learned. The applied migration's
+> comment is left as-is (never edit an applied migration); `TournamentDraw.FirstRound` carries the
+> correction where the code is.
 
 🚨 **A bye is not a walkover.** A walkover is "both players were known and one did not show"; a bye is
 "there was never an opponent". Same outcome, opposite facts, and only one of them is somebody's
@@ -255,8 +275,25 @@ mainnet.
     `ReadsTheLiveProductionBlob` stayed **green** and only
     `TheBlobIsActuallyRead_NotSilentlyFallenBackFrom` — which mutates a value away from the default
     and requires the change back — went red. Keep that test when editing this file.
-- **P2 — Provably-fair bracket draw + verify.** Commit published at registration close, seeding
-  derived from server seed + future TRON block hash, public verify page that recomputes it.
+- **P2 — Provably-fair bracket draw + verify. ✅ DONE + DEPLOYED, still dark.** `TournamentDraw`
+  (pure, in Core) + `TournamentDrawService` + `POST seal` / `POST draw` / `GET verify` + the public
+  page at `/verify/tournament/[id]`.
+  - **Seal and draw are separate calls, and that separation IS the mechanism.** Seal publishes
+    `SHA256(seed)` and a hash of the field, and commits to a TRON height **not yet produced**. Draw
+    refuses until that block is final and says so. Doing both at once would let the platform generate
+    a thousand seeds, look at the bracket each produces, and keep the friendliest.
+  - **The draw re-derives the entries hash before seeding and refuses if the field moved** since the
+    seal. A commitment nothing checks is decoration.
+  - 🔒 **Golden vectors are a cross-language CONTRACT.** `webapp/lib/games/tournament-fixtures.json`
+    is generated from the C# and **both** sides are held to it — `TournamentFixtureTests` and
+    `npm run tournament:verify-check` (61 checks). A golden generated per language only proves each
+    equals itself. The check includes a mutation: swap two players in the proof and the *bracket*
+    check must go red while the *commitment* check stays green.
+  - **The seed is revealed by the QUERY, not by a branch**:
+    `case when t.drawn_at is not null then t.server_seed end`. Before the draw the value is not
+    selected at all, so no code path exists that could be edited into leaking a sealed bracket.
+  - Byes advance into round 2 at draw time — a bye's winner is known the moment the bracket exists,
+    and leaving it to the engine would render an incomplete tree for no reason.
 - **P3 — Tournament engine, live type end-to-end.** TournamentSweeper, pre-matched rounds,
   presence window, walkovers, round advance, match-length ladder, "your next match" card. Free
   live tournaments fully playable start → champion.

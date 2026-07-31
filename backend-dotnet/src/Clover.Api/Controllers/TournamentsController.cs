@@ -22,8 +22,48 @@ namespace Clover.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("games/tournaments")]
-public sealed class TournamentsController(TournamentService tournaments) : ControllerBase
+public sealed class TournamentsController(TournamentService tournaments, TournamentDrawService draw) : ControllerBase
 {
+    /// <summary>
+    /// The public record of a tournament's draw: the commitment, the field it was taken over, the
+    /// chain anchor, and — once the draw has run — the seed. For anyone: no account, no session.
+    ///
+    /// <para>This is the endpoint the verify page runs on, and it is deliberately the only place the
+    /// draw seed is ever served. Before the draw the query does not select the seed at all, so there
+    /// is no branch anywhere that could be edited into revealing a sealed tournament's bracket.</para>
+    ///
+    /// <para>Declared before <c>{idOrCode}</c> — five segments, so it cannot be swallowed by it.</para>
+    /// </summary>
+    [HttpGet("{id:guid}/verify")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Verify(Guid id, CancellationToken ct)
+        => RawJson.Ok(await draw.GetProofJsonAsync(id, ct));
+
+    /// <summary>
+    /// Close registration and commit: publish the hash of a secret seed, hash the field so nobody can
+    /// be added or removed, and pick a TRON block height that has not been produced. Below
+    /// <c>min_players</c> this cancels and refunds instead.
+    ///
+    /// <para>Sealing and drawing are separate calls on purpose — see <see cref="TournamentDrawService"/>.
+    /// Phase 3's sweeper will call both on a timer; until then the host does it.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/seal")]
+    public async Task<IActionResult> Seal(Guid id, CancellationToken ct)
+        => RawJson.Ok(await draw.SealAsync(User.RequireUserId(), id, ct));
+
+    /// <summary>
+    /// Fold in the committed block and write the bracket. Refuses while that block is not yet final —
+    /// that refusal is the guarantee, not an inconvenience.
+    ///
+    /// <para>Authenticated but not owner-gated, and that is deliberate: the draw is deterministic from
+    /// values already published, so whoever presses it cannot change its outcome. Letting any signed-in
+    /// player push a stalled tournament forward is strictly better than making a waiting field depend
+    /// on the host being awake.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/draw")]
+    public async Task<IActionResult> Draw(Guid id, CancellationToken ct)
+        => RawJson.Ok(await draw.DrawAsync(id, ct));
+
     /// <summary>The tournaments for one game this caller may see. Open registration first.</summary>
     [HttpGet]
     [AllowAnonymous]

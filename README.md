@@ -579,11 +579,14 @@ hangs on is that a **tournament match carries no stake** — money lives only at
 buy-in, counted on confirmation finality, and the prizes, paid with the same pending+retry machinery
 as the draw fees), so everything in between is the existing match engine untouched.
 
-**Phases 0–1 are live but the surface is dark.** The schema exists (`game_tournaments`,
-`game_tournament_entries`, `game_tournament_matches`, and tournament entries in `game_ledger`), and a
-creator can host a tournament, publish it, take registrations and cancel it with everyone released.
-What does not exist yet is the part that plays it: drawing the bracket and running the rounds are the
-next phases, so tournaments stay hidden from members until they can finish. **Entry is free** —
+**Phases 0–2 are live but the surface is dark.** A creator can host a tournament, publish it, take
+registrations, close them, and draw the bracket — and the draw is provably fair the same way the dice
+are: the hash of a secret seed and a hash of the field are published when registration closes,
+together with a TRON block height that has not been produced yet, so nobody can generate seeds until
+one produces a bracket they like. Once that block exists its hash is folded in and the pairings fall
+out. Anyone can recompute the whole thing at `/verify/tournament/[id]` — no account, in their own
+browser, from published data. What does not exist yet is the part that plays it: running the rounds
+is the next phase, so tournaments stay hidden from members until they can finish. **Entry is free** —
 the platform refuses any buy-in until prize payouts are live, because money should not enter a system
 that cannot yet pay it out, and that rule is a setting an operator can see rather than a condition
 buried in code.

@@ -32,6 +32,9 @@
        language would drift, and a drifting contract proves nothing. -->
   <ItemGroup>
     <None Include="..\..\..\webapp\lib\games\backgammon-fixtures.json" Link="backgammon-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The tournament draw's cross-language contract, same arrangement and same reason: both sides
+         are held to ONE file, because a golden generated per language only proves each equals itself. -->
+    <None Include="..\..\..\webapp\lib\games\tournament-fixtures.json" Link="tournament-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

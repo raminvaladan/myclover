@@ -187,6 +187,20 @@ export const tournamentApi = {
   /** Draft → registration. From here the DB freezes the advertised terms. */
   open: (id: string) => post<Tournament>(`/api/v1/games/tournaments/${id}/open`),
 
+  /**
+   * Close registration and commit. Below `min_players` this cancels and releases the field instead.
+   * Separate from `draw` on purpose — the commitment must be published BEFORE the anchor block
+   * exists, or the seed could be shopped against a hash the server can already see.
+   */
+  seal: (id: string) => post<unknown>(`/api/v1/games/tournaments/${id}/seal`),
+
+  /**
+   * Fold in the committed block and write the bracket. Refuses while that block is not yet final,
+   * and says so — that refusal is the guarantee, not an inconvenience. Deterministic from values
+   * already published, so whoever presses it cannot change the outcome.
+   */
+  draw: (id: string) => post<unknown>(`/api/v1/games/tournaments/${id}/draw`),
+
   register: (id: string) => post<Tournament>(`/api/v1/games/tournaments/${id}/register`),
   withdraw: (id: string) => post<Tournament>(`/api/v1/games/tournaments/${id}/withdraw`),
   cancel: (id: string, reason?: string) =>

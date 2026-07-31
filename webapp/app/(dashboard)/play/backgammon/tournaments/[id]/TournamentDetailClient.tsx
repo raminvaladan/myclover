@@ -148,6 +148,14 @@ export default function TournamentDetailClient({ id }: { id: string }) {
                   Publish
                 </button>
               )}
+              {t.status === 'registration' && (
+                <button className="tn-btn" disabled={busy}
+                        onClick={() => act(async () => { await tournamentApi.seal(t.id); return (await tournamentApi.get(t.id))! },
+                          `Close registration now?\n\nThis publishes the commitment and locks the field of ${t.entries_confirmed}. `
+                          + `Below ${t.min_players} players it cancels and releases everyone instead.`)}>
+                  Close registration & commit
+                </button>
+              )}
               {(t.status === 'draft' || t.status === 'registration') && (
                 <button className="tn-btn tn-btn-danger" disabled={busy}
                         onClick={() => act(() => tournamentApi.cancel(t.id),
@@ -258,6 +266,48 @@ export default function TournamentDetailClient({ id }: { id: string }) {
           </div>
         )}
       </div>
+
+      {/* ── the draw ── */}
+      {(t.status === 'drawing' || t.drawn_at) && (
+        <div className="tn-panel">
+          <h2>The draw</h2>
+          {t.status === 'drawing' ? (
+            <>
+              <p className="tn-form-hint" style={{ margin: '0 0 12px' }}>
+                Registration is closed and the commitment is published. The bracket is derived from a
+                TRON block that did not exist when the commitment was made — so nobody, including
+                MY CLOVER, could have picked a seed to suit the bracket it produces. The draw becomes
+                possible once that block is final, about a minute later.
+              </p>
+              <div className="tn-btn-row">
+                {/* Not owner-gated, deliberately: the draw is deterministic from values already
+                    published, so whoever presses it cannot change the outcome — and a waiting field
+                    should not depend on the host being awake. */}
+                <button className="tn-btn tn-btn-primary" disabled={busy}
+                        onClick={() => act(async () => { await tournamentApi.draw(t.id); return (await tournamentApi.get(t.id))! })}>
+                  Draw the bracket
+                </button>
+                <a className="tn-btn tn-btn-quiet" href={`/verify/tournament/${t.id}`} target="_blank" rel="noopener noreferrer">
+                  See the commitment
+                </a>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="tn-form-hint" style={{ margin: '0 0 12px' }}>
+                Drawn {t.drawn_at ? new Date(t.drawn_at).toLocaleString() : ''} into a{' '}
+                {t.bracket_size}-player bracket. Anyone can recompute the pairings from the published
+                seed — no account needed.
+              </p>
+              <div className="tn-btn-row">
+                <a className="tn-btn" href={`/verify/tournament/${t.id}`} target="_blank" rel="noopener noreferrer">
+                  Verify this draw
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="tn-btn-row">
         <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">All tournaments</Link>

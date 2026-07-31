@@ -189,12 +189,17 @@ public class TournamentSettingsTests
         => Assert.Equal(expected, TournamentSettings.BracketSizeFor(entries));
 
     /// <summary>
-    /// The structural guarantee: byes are always fewer than the round-1 slots, so every bye gets its
-    /// own slot and <b>two byes can never meet in round two</b>. Checked over every field the product
-    /// can sell rather than argued from the algebra in the migration header.
+    /// The structural guarantee, stated correctly: byes are always fewer than the round-1 slots, so
+    /// <b>no round-1 node is ever empty</b> — there are no phantom matches at any field size.
+    ///
+    /// <para>🩸 This test used to be called <c>ByesAlwaysFitInRoundOneWithoutTwoEverMeeting</c>, and
+    /// both it and the Phase 0b migration claimed that two byes can never meet in round two. That
+    /// part was <b>wrong</b> — see <c>TournamentDrawTests.TwoByesCanMeetInRoundTwo</c> for the
+    /// counterexample. The assertion below never checked it; only the name did, which is the worst
+    /// place for a false claim to live.</para>
     /// </summary>
     [Fact]
-    public void ByesAlwaysFitInRoundOneWithoutTwoEverMeeting()
+    public void ByesAlwaysFitInRoundOneSoNoNodeIsEverEmpty()
     {
         for (var n = TournamentSettings.MinCapacity; n <= TournamentSettings.MaxCapacity; n++)
         {

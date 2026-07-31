@@ -44,6 +44,9 @@ builder.Services.AddScoped<GameEscrowService>();
 // money yet — the bracket is Phase 3 and prize settlement is Phase 4, which is why the surface ships
 // dark and `games_settings.tournaments.max_buy_in_sun` is 0.
 builder.Services.AddScoped<TournamentService>();
+// Phase 2: the provably-fair bracket draw. Seal and draw are separate calls because the commitment
+// must be published BEFORE the anchor block exists — see TournamentDrawService.
+builder.Services.AddScoped<TournamentDrawService>();
 // Presence and hub tickets are facts about THIS process's open sockets, so they are singletons and are
 // deliberately not persisted — see MatchPresence/HubTicketStore for why writing either to a row would
 // produce a database that lies after a restart.
