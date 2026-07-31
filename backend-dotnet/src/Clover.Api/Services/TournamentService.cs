@@ -22,7 +22,7 @@ namespace Clover.Api.Services;
 ///
 /// <para>Response JSON is built in Postgres and returned verbatim, matching the rest of this API.</para>
 /// </summary>
-public sealed class TournamentService(Db db)
+public sealed class TournamentService(Db db, TournamentMoneyService money)
 {
     /* ═══════════════════════════════ shared SQL ═══════════════════════════════ */
 
@@ -635,18 +635,34 @@ public sealed class TournamentService(Db db)
         if (t.Taken >= t.Capacity)
             throw new ConflictException("This tournament is full.");
 
-        // Belt and braces on the money gate: a tournament created while paid events were open must not
-        // take a free seat if they were closed again. Phase 4 replaces this branch with the payment.
+        // 🚨 The money gate, re-asked at the moment of entry. The terms are frozen on the row, so a
+        // tournament published while the ceiling was high must not keep taking buy-ins after an
+        // operator has lowered it — the ceiling is a live limit on what this platform will accept,
+        // not a validation that ran once at creation.
         if (t.BuyInSun > 0)
-            throw new ConflictException("Paid tournaments are not open yet.");
+        {
+            var settings = TournamentSettings.FromPlatform(
+                (await LoadContextAsync(conn, userId, ct)).PlatformJson);
+            if (t.BuyInSun > settings.MaxBuyInSun)
+                throw new ConflictException(settings.MaxBuyInSun == 0
+                    ? "Paid tournaments are not open right now."
+                    : $"This tournament's entry fee is above the current limit of {settings.MaxBuyInSun / 1e6:0.##} TRX.");
+        }
 
         try
         {
+            // A PAID entry is written as `pending_payment` — a status that deliberately does not
+            // occupy a seat — and only becomes `confirming` when the transfer is broadcast and
+            // `confirmed` when the chain calls it final. A free one is in immediately because there is
+            // nothing to prove.
             var inserted = await conn.ExecuteAsync(new CommandDefinition("""
                 insert into public.game_tournament_entries
                   (tournament_id, user_id, status, buy_in_sun, confirmed_at)
-                values (@id, @userId::uuid, 'confirmed', 0, now())
-                """, new { id, userId }, tx, cancellationToken: ct));
+                values (@id, @userId::uuid,
+                        case when @buyIn > 0 then 'pending_payment' else 'confirmed' end,
+                        @buyIn,
+                        case when @buyIn > 0 then null else now() end)
+                """, new { id, userId, buyIn = t.BuyInSun }, tx, cancellationToken: ct));
 
             // The standing rule on every write that decides something: make it assert that it wrote.
             if (inserted != 1) throw new ConflictException("Could not take a seat — try again.");
@@ -658,6 +674,27 @@ public sealed class TournamentService(Db db)
         }
 
         await tx.CommitAsync(ct);
+
+        // The charge happens AFTER the seat row exists and OUTSIDE the tournament's row lock: it is a
+        // network call to the wallet service, and holding the lock across it would block every other
+        // registration on this tournament for as long as the chain is slow.
+        if (t.BuyInSun > 0)
+        {
+            var problem = await money.ChargeEntryAsync(id, Guid.Parse(userId), ct);
+            if (problem is not null)
+            {
+                // A definite refusal: nothing moved. Remove the seat row so the player may simply try
+                // again — the unique index would otherwise block a second attempt forever. Deliberately
+                // NOT done for an unknown outcome, which leaves the entry `confirming` for the
+                // reconciler; see TournamentMoneyService.
+                await conn.ExecuteAsync(new CommandDefinition("""
+                    delete from public.game_tournament_entries
+                     where tournament_id = @id and user_id = @userId::uuid and status = 'pending_payment'
+                    """, new { id, userId }, cancellationToken: ct));
+                throw new BadRequestException($"Your entry fee could not be paid: {problem}");
+            }
+        }
+
         return await GetJsonAsync(userId, id.ToString(), ct);
     }
 

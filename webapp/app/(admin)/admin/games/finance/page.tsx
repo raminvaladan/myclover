@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { requireCapability } from '@/lib/admin/guard'
-import { getGamesFinance, getLedgerMatchIds, sunToTrx } from '@/lib/admin/games'
+import { getGamesFinance, getLedgerSubjects, sunToTrx } from '@/lib/admin/games'
 import { Kpi, Bars, num, trx as trxFmt, fmtDateTime } from '../../ui'
 
 export const dynamic = 'force-dynamic'
@@ -19,9 +19,15 @@ const IC = {
 
 const KIND_LABEL: Record<string, string> = {
   stake_lock: 'stake held', payout: 'payout', rake: 'rake', refund: 'refund',
+  // Tournaments Phase 4. Absent, these rendered as an EMPTY pill — a money row on an admin screen
+  // saying nothing at all, which is worse than an ugly one.
+  tournament_entry: 'buy-in', tournament_prize: 'prize', tournament_creator_fee: 'host fee',
+  tournament_rake: 'rake', tournament_refund: 'entry returned',
 }
 const KIND_PILL: Record<string, string> = {
   stake_lock: 'sealed', payout: 'active', rake: 'drawing', refund: 'refunded',
+  tournament_entry: 'sealed', tournament_prize: 'active', tournament_creator_fee: 'active',
+  tournament_rake: 'drawing', tournament_refund: 'refunded',
 }
 
 /**
@@ -36,7 +42,7 @@ const KIND_PILL: Record<string, string> = {
 export default async function GamesFinancePage() {
   await requireCapability('games.view')
   const f = await getGamesFinance()
-  const matchOf = await getLedgerMatchIds(f.recent.map((l) => l.id))
+  const subjectOf = await getLedgerSubjects(f.recent.map((l) => l.id))
 
   return (
     <>
@@ -107,6 +113,46 @@ export default async function GamesFinancePage() {
       </div>
 
       <div className="adm-panel adm-mb">
+        <div className="adm-panel-h">
+          <h3>Tournament money</h3>
+          <span className={f.tournamentProblems.length === 0 ? 'adm-pill active' : 'adm-pill cancelled'}>
+            {f.tournamentProblems.length === 0 ? 'clean' : `${f.tournamentProblems.length} to explain`}
+          </span>
+        </div>
+        <div className="adm-kpis">
+          <Kpi label="Buy-ins collected" value={trxFmt(sunToTrx(f.tournamentEntriesSun))} unit=" TRX" icon={IC.cash} />
+          <Kpi label="Prizes + host fees booked" value={trxFmt(sunToTrx(f.tournamentPrizesSun))} unit=" TRX" icon={IC.chart} />
+          <Kpi label="Booked, not yet sent" value={trxFmt(sunToTrx(f.tournamentUnsentSun))} unit=" TRX" icon={IC.clock}
+            sub="the wallet may not be swept below this" gold={f.tournamentUnsentSun > 0} />
+        </div>
+        {f.tournamentProblems.length > 0 && (
+          <table className="adm-table" style={{ marginTop: '.8rem' }}>
+            <thead>
+              <tr><th>Tournament</th><th>Status</th><th>Problem</th><th style={{ textAlign: 'right' }}>Collected</th><th style={{ textAlign: 'right' }}>Booked out</th></tr>
+            </thead>
+            <tbody>
+              {f.tournamentProblems.map((p) => (
+                <tr key={p.tournamentId}>
+                  <td><Link className="adm-tlink" href={`/play/backgammon/tournaments/${p.tournamentId}`}>{p.title || p.tournamentId.slice(0, 8)}</Link></td>
+                  <td><span className={`adm-pill gm-${p.status}`}>{p.status}</span></td>
+                  <td style={{ color: 'var(--err)' }}>{p.problem}</td>
+                  <td className="num">{sunToTrx(p.collectedSun).toLocaleString(undefined, { maximumFractionDigits: 6 })}</td>
+                  <td className="num">{sunToTrx(p.bookedOutSun).toLocaleString(undefined, { maximumFractionDigits: 6 })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="adm-statusline" style={{ marginTop: '.7rem' }}>
+          This is <code>game_tournament_audit()</code>, run live. It checks a different equation from the match
+          audit above — <code>Σ buy-ins = Σ prizes + host fee + rake + refunds</code> — and an empty result is the
+          healthy answer, because <code>settle_game_tournament</code> asserts it before committing.
+          <b> Tied placements share a prize:</b> both semifinal losers finish 3rd, so the 3rd and 4th slices are
+          pooled and split equally. Nobody is ever 4th.
+        </p>
+      </div>
+
+      <div className="adm-panel adm-mb">
         <div className="adm-panel-h"><h3>Escrow wallet</h3><span>{f.networkLabel}</span></div>
         {f.escrow ? (
           <>
@@ -145,9 +191,14 @@ export default async function GamesFinancePage() {
                   <tr key={l.id}>
                     <td><span className={`adm-pill ${KIND_PILL[l.kind]}`}>{KIND_LABEL[l.kind]}</span></td>
                     <td>
-                      {matchOf[l.id]
-                        ? <Link className="adm-tlink mono" style={{ fontSize: '.78rem' }} href={`/admin/games/matches/${matchOf[l.id]}`}>{matchOf[l.id].slice(0, 8)}</Link>
-                        : <span className="muted">—</span>}
+                      {/* Exactly one of the two is set — game_ledger_one_subject. A tournament row
+                          links to the tournament itself; there is no admin inspector for one yet, and
+                          an admin sees the dark surface. */}
+                      {subjectOf[l.id]?.matchId
+                        ? <Link className="adm-tlink mono" style={{ fontSize: '.78rem' }} href={`/admin/games/matches/${subjectOf[l.id].matchId}`}>{subjectOf[l.id].matchId!.slice(0, 8)}</Link>
+                        : subjectOf[l.id]?.tournamentId
+                          ? <Link className="adm-tlink" style={{ fontSize: '.78rem' }} href={`/play/backgammon/tournaments/${subjectOf[l.id].tournamentId}`}>🏆 {subjectOf[l.id].tournamentTitle || subjectOf[l.id].tournamentId!.slice(0, 8)}</Link>
+                          : <span className="muted">—</span>}
                     </td>
                     <td>
                       {l.userId

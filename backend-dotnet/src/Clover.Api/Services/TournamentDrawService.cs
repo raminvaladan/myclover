@@ -155,7 +155,19 @@ public sealed class TournamentDrawService(Db db, TronBeaconClient beacon, ILogge
                    server_seed = @seed,
                    entries_hash = @entriesHash,
                    beacon_network = @network,
-                   beacon_block_height = @height
+                   beacon_block_height = @height,
+                   -- Tournaments Phase 4. Phase 0 specified prize_pool_sun as "a snapshot taken ONCE
+                   -- at registration close, from the entries that reached finality by then" — and
+                   -- nothing wrote it, so it was 0 on every row. This IS registration close, and it is
+                   -- the same statement that freezes the field, so the advertised pool and the field
+                   -- the commitment covers can never describe different sets of people.
+                   --
+                   -- ⚠️ An ADVERTISED figure, and only that. What is actually divided at the end is
+                   -- Σ(tournament_entry) from the ledger — the money that provably arrived — because
+                   -- dividing a number nobody paid is how a payout exceeds a balance.
+                   prize_pool_sun = coalesce((
+                     select sum(e.buy_in_sun) from public.game_tournament_entries e
+                      where e.tournament_id = @id and e.status = 'confirmed'), 0)
              where id = @id and status = 'registration'
             """, new
         {

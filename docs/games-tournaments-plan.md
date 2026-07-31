@@ -5,8 +5,8 @@ a prize pool, a provably-fair draw, and a public page where anyone — player or
 the field narrow from the first round to the final and verify that nothing was rigged. Same brand
 promise as everything else on MY CLOVER: **provably fair, transparent, verifiable**.
 
-Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2 and 3 are built and deployed**;
-the next session begins at **Phase 4**.
+Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2, 3 and 4 are built and deployed**;
+the next session begins at **Phase 5**.
 
 **Workflow (strict):** phase-by-phase; at the end of EACH phase → update `.lotto_context.md` +
 `README.md` → commit → **wait for Ramin's approval before the next phase**. Ramin tests himself and
@@ -14,33 +14,33 @@ ONLY once DEPLOYED — never end a phase asking him to test. Deploys follow
 `docs/…` runbook conventions (build + `pm2 reload` are ONE step; `npx eslint app lib` before every
 webapp deploy).
 
-> ## 📍 STATUS — 2026-08-01
+> ## 📍 STATUS — 2026-08-02
 >
-> **✅ Phases 0–3 DEPLOYED — the surface is DARK.** A creator hosts, publishes and takes
-> registrations; the platform's own clock seals at the deadline, draws once the beacon block is
-> final, and then **plays the bracket through to a champion**. Anyone can recompute the draw at
-> `/verify/tournament/[id]` with no account. **No money yet**: `max_buy_in_sun` is 0 until P4 can pay
-> a prize out, which is also why `tournaments.enabled` is still false. Admins see it; nobody else
-> does.
+> **✅ Phases 0–4 DEPLOYED — the surface is still DARK.** A creator hosts, publishes and takes
+> registrations; the platform's clock seals at the deadline, draws once the beacon block is final,
+> plays the bracket to a champion, and then **divides the money**. Buy-ins are counted on
+> confirmation finality, prizes/host fee/refunds go out pending+retry from the game wallet, and
+> `Σ(buy-ins) = Σ(prizes + host fee + rake + refunds)` is asserted before anything commits.
 >
-> Migrations `…p0_schema.sql`, `…p0b_byes.sql`, `…p1_settings.sql`, `…p3_engine.sql`, proven by the
-> probes in `supabase/probes/` (42/42, 12/12, 17/17 + a two-connection capacity race, 17/17 for the
-> draw, 36/36 for the engine) — all mutation-tested. Cross-language:
-> `npm run tournament:verify-check` (73/73). `dotnet test …ContractTests` (1007).
+> **The money gate is now a CEILING, not a zero:** `max_buy_in_sun` = **100 TRX**. `tournaments.enabled`
+> is deliberately untouched — making paid tournaments *possible* and making them *public* are two
+> decisions, and only the first belonged to Phase 4. Admins can exercise the whole thing today.
 >
-> **To open it for testing:**
+> Migrations `…p0_schema`, `…p0b_byes`, `…p1_settings`, `…p3_engine`, `…tournament_tx_types`,
+> `…p4_settlement`, proven by the probes in `supabase/probes/` (42/42, 12/12, 17/17 + a two-connection
+> capacity race, 17/17, 36/36, **25/25**) — all mutation-tested. Cross-language:
+> `npm run tournament:verify-check` (73/73). `dotnet test …ContractTests` (**1017**).
+>
+> **To open it to members:**
 > ```sql
 > update public.platform_settings
 >    set value = jsonb_set(value, '{tournaments,enabled}', 'true'::jsonb, true)
 >  where key = 'games_settings';
 > ```
 >
-> **Next step: Phase 4** (prize settlement — payouts pending+retry from the games wallet, creator fee
-> and rake per the locked split, ledger rows, admin visibility, and then paid tournaments ON).
-> ⚠️ It inherits two obligations that are written down and easy to miss: `game_wallet_accounting()`
-> drops every tournament ledger row through an INNER JOIN on `game_matches`, and **placements TIE**,
-> so a prize split's tied slices must be pooled and divided equally — see
-> [Phase 3, as built](#-phase-3-as-built) below.
+> **Next step: Phase 5** — the public live bracket page at `/tournaments/[id]`, no login. The
+> `REPLICA IDENTITY FULL` its filtered realtime subscription needs is already applied (Phase 3), and
+> `GET /{id}/bracket` already serves the tree anonymously.
 
 ---
 
@@ -57,9 +57,11 @@ should not have to rediscover any of it.
 | `20260731140000_games_tournaments_p0b_byes.sql` | the `bye` node status + `bye_shape` / `played_shape` constraints |
 | `20260731160000_games_tournaments_p1_settings.sql` | `games_settings.tournaments` — the allow-lists and the two safety switches |
 | `20260801100000_games_tournaments_p3_engine.sql` | the two window knobs; four CHECKs the round-advance depends on; `REPLICA IDENTITY FULL` |
+| `20260802100000_tournament_tx_types.sql` | `tx_type` += `tournament_entry`, `tournament_prize` |
+| `20260802110000_games_tournaments_p4_settlement.sql` | `settle_game_tournament` + `refund_game_tournament` + `game_tournament_audit`; **the sweep gate learns about tournaments**; `prize_pool_sun` backfill; the buy-in ceiling |
 
 Live state: **0 tournaments, 0 entries, 0 bracket nodes**; `tournaments.enabled = false`,
-`max_buy_in_sun = 0`.
+`max_buy_in_sun = 100 TRX`.
 
 ### Backend (`backend-dotnet`)
 
@@ -72,6 +74,7 @@ Live state: **0 tournaments, 0 entries, 0 bracket nodes**; `tournaments.enabled 
 | `Clover.Api/Services/TournamentEngineService.cs` | 🏁 P3: reflect boards → advance/finish → open a round → seat → walk over |
 | `Clover.Api/Games/TournamentSweeper.cs` | 🏁 P3: the 10-second clock the whole thing runs on |
 | `Clover.Api/Services/GameMatchService.cs` | 🏁 P3 added `SeatTournamentPairingAsync`, `ReleaseUnplayedTournamentMatchAsync`, `IsSeatedAsync` and the casual-table refusal. **Nothing else in it changed** — a tournament match is an ordinary free match |
+| `Clover.Api/Services/TournamentMoneyService.cs` | 🏁 P4: charge a buy-in, book what is owed, send one transfer per row, reconcile against the chain, audit |
 | `Clover.Api/Controllers/TournamentsController.cs` | all thirteen routes |
 
 **Routes** (all under `/api/v1/games/tournaments`): `GET /` · `GET /options` · `GET /{idOrCode}` ·
@@ -91,7 +94,7 @@ while running) · `/verify/tournament/[id]` (public, no login) · `lib/games/tou
 
 | Command / file | Proves |
 |---|---|
-| `dotnet test …ContractTests` (**1007**) | the engine, the allow-lists, the draw arithmetic, the topology and placement rules |
+| `dotnet test …ContractTests` (**1017**) | the engine, the allow-lists, the draw arithmetic, the topology and placement rules, and 🩸 the two silent Dapper traps |
 | `npm run tournament:verify-check` (**73**) | C# and TypeScript derive the **same** bracket **and the same tree**, against one shared fixture file |
 | `npm run tournament:live-e2e` (**20**) | the deployed endpoint's JSON **keys** match what the browser verifier reads |
 | `supabase/probes/games_tournaments_p0_schema.sql` (42) | the schema's constraints, mutation-tested |
@@ -100,6 +103,7 @@ while running) · `/verify/tournament/[id]` (public, no login) · `lib/games/tou
 | `supabase/probes/games_tournaments_p1_capacity_race.sh` | 🩸 the last seat cannot be sold twice — **two live connections**, `--mutant` to see it fail |
 | `supabase/probes/games_tournaments_p2_draw_sql.sql` (17) | seal → draw → proof, including the seed-reveal gate |
 | `supabase/probes/games_tournaments_p3_engine_sql.sql` (36) | the engine's own SQL over a whole 6-player event, byes and a walkover included |
+| `supabase/probes/games_tournaments_p4_settlement_sql.sql` (25) | the money: exact prize arithmetic with a TIED band, the dust, rake + host fee, refunds, the audit and the sweep gate |
 
 ---
 
@@ -239,6 +243,89 @@ took the *"one player present"* branch when nobody should have been at the board
 `MatchPresence` was lying, the nginx log was read: a real browser had negotiated the hub **eight
 seconds earlier** from `/play/backgammon`, because the play page resumes whatever match a player is
 in and a tournament board is an ordinary match. The engine was right and the assumption was wrong.
+
+---
+
+## 🏁 Phase 4, as built — the money
+
+Two edges and nothing in between: a buy-in arrives at registration, prizes leave at the end, and the
+bracket in the middle never touches coin. All of it lives in the **game wallet**
+(`backgammon_wallet`), beside the match stakes and match rake it already held.
+
+### The arithmetic is in Postgres, and it is asserted rather than reported
+
+`settle_game_tournament` and `refund_game_tournament` take the sums under the tournament's row lock
+and require, before committing:
+
+```
+Σ(tournament_entry) = Σ(tournament_prize + tournament_creator_fee + tournament_rake + tournament_refund)
+```
+
+A ledger that cannot be committed out of balance does not need a job to notice that it is. The pool
+divided is **what the ledger says arrived**, never `prize_pool_sun` — dividing a number nobody paid is
+how a payout exceeds a balance. Rounding always floors and the remainder goes to the **champion**,
+never to the house.
+
+### 🚨 The debt Phase 3 handed down, paid: tied placements POOL their slices
+
+Everyone knocked out in the same round finishes level, so both semifinal losers are 3rd and **nobody
+is ever 4th**. The rule: *a band of n players tied at placement p covers places p … p+n−1, and those
+slices are pooled and divided equally.* Two semifinalists therefore split the 3rd and 4th prizes.
+
+Two things make that safe rather than merely plausible, and both are pinned:
+
+- **The bands exactly tile 1 … bracket_size** — no gap, no overlap
+  (`TournamentPrizeBandTests.TheBandsExactlyTileEveryFinishingPosition`). So every place a split can
+  name reaches somebody, for every capacity and every split the platform ships.
+- **The exact amounts are checked against hand-written numbers** in the probe, not re-derived.
+
+🔬 **And the mutation that taught the most.** Making a band cover only its own place stranded the 4th
+prize — and `Σ(in) = Σ(out)` **stayed green**, because the dust rule quietly swept the orphan to the
+champion. The ledger balanced perfectly while a slice went to the wrong person.
+🎯 **A balance check is not a correctness check.** Only the written-out expected values caught it.
+
+### 🩸 The bug the invariant caught on the first run
+
+`sum()` over `bigint` returns **numeric** in Postgres, so `sum(...) / n` was a numeric division that
+never floored — and assigning a numeric to a `bigint` column **rounds**. A band of two sharing an odd
+number of sun gave each of them half a sun that did not exist, and the tournament booked out one sun
+more than it collected. The assert refused the transaction; nothing could have moved. The fix is two
+`::bigint` casts, and the comment beside them says why.
+
+### The other two debts, paid
+
+- **The sweep gate could not see a tournament.** `game_wallet_accounting().owed_to_winners_sun` is the
+  only number that limits a treasury sweep of the game wallet, and it was computed from
+  `game_matches` alone — so every booked prize would have been invisible to it and carried off as
+  revenue. It now also reserves every prize, host fee and refund whose transfer has not provably
+  completed. Measured in the probe, **with a control**: a prize whose transfer completed stops being
+  owed, so the gate is not simply reserving everything forever.
+- **`prize_pool_sun` was never written.** It is now set in the same statement that seals — which *is*
+  registration close — so the advertised pool and the field the commitment covers describe the same
+  people. It stays an ADVERTISED figure; the division uses the ledger.
+- **The admin ledger could not link a tournament row.** `game_ledger` rows with a NULL `match_id`
+  rendered with a blank pill and no subject. The finance screen now labels all five tournament kinds,
+  links the row to its tournament, and carries a **Tournament money** panel driven by
+  `game_tournament_audit()`.
+
+### The money gate is a ceiling now, not a zero
+
+`max_buy_in_sun` = **100 TRX**. Large enough for a real event, small enough that the first one that
+goes wrong is a recoverable amount of somebody's money. `tournaments.enabled` is deliberately
+untouched: making paid tournaments *possible* and making them *public* are two decisions.
+
+### Traps respected
+
+- **Booked on finality, never on broadcast.** A `confirming` buy-in does not count toward
+  `min_players`, does not enter the draw, and is never released as if unpaid.
+- **The claim row is written before the side effect.** `game_ledger.transaction_id` is set inside the
+  row lock, before anything is sent; a second tick finds the row claimed. An UNKNOWN outcome is
+  alerted and never retried, because "we did not hear back" is not "it did not happen".
+- **A buy-in that confirms too late is still booked**, then refunded. The ledger records what
+  happened, not what was supposed to.
+- **Its own reconciler and its own transaction types.** The match reconciler joins `game_matches`; a
+  tournament transfer has no match, and widening that join would give the match path follow-up work it
+  knows nothing about.
 
 ---
 
@@ -567,13 +654,12 @@ mainnet.
   pre-matched rounds, presence window, walkovers, round advance, placements, `GET /{id}/bracket`,
   the "your next match" card and a bracket on the tournament page. Free live tournaments are playable
   start → champion. See [Phase 3, as built](#-phase-3-as-built) for the three decisions it made.
-- **P4 — Prize settlement.** Payouts pending+retry from the games wallet, creator fee + rake per
-  the locked split, ledger rows, admin visibility. Flip paid tournaments ON.
-  - ⚠️ **Inherited from P3: placements TIE.** Both semifinal losers are 3rd and nobody is 4th, so a
-    split's tied slices must be POOLED and divided equally.
-  - ⚠️ **`prize_pool_sun` is still never written.** Phase 0 specifies it as a snapshot taken once at
-    registration close; `SealAsync` does not write it because it is money and P4 owns money. P4 must
-    add it there, not invent a second place for it.
+- **P4 — Prize settlement. ✅ DONE + DEPLOYED, still dark.** Buy-ins on finality, prizes/host
+  fee/refunds pending+retry from the game wallet, `settle_game_tournament` /
+  `refund_game_tournament` / `game_tournament_audit`, admin visibility, and the buy-in ceiling raised
+  from 0 to 100 TRX. All three inherited debts paid — tied placements pool their slices, the sweep
+  gate reserves tournament money, `prize_pool_sun` is written at seal. See
+  [Phase 4, as built](#-phase-4-as-built--the-money).
 - **P5 — The public live bracket page.** `/tournaments/[id]`, no login: the tree from first round
   to final, one column per round, live scores (`score_a`/`score_b`), status colours
   (upcoming / 🔴 live / finished / walkover), realtime (⚠️ REPLICA IDENTITY FULL for filtered

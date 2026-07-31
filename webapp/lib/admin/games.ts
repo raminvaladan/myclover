@@ -401,15 +401,26 @@ export interface MatchMoveRow {
   serverTs: string
 }
 
+/**
+ * One row of `game_ledger`. The kinds are open on purpose: Tournaments Phase 4 added five more, and a
+ * union that had to be edited to display a new one is how a money row silently renders as a blank pill.
+ */
 export interface MatchLedgerRow {
   id: string
-  kind: 'stake_lock' | 'payout' | 'rake' | 'refund'
+  kind: string
   userId: string | null
   amountSun: number
   releasedAt: string | null
   transactionId: string | null
   note: string | null
   createdAt: string
+}
+
+/** What a ledger row is ABOUT: exactly one of a match or a tournament — `game_ledger_one_subject`. */
+export interface LedgerSubject {
+  matchId: string | null
+  tournamentId: string | null
+  tournamentTitle: string | null
 }
 
 export interface MatchDetail {
@@ -528,6 +539,14 @@ export interface GamesFinance {
   rakeSeries: { label: string; value: number }[]
   /** `game_settlement_audit()`: matches whose money does not add up. Empty is healthy. */
   problems: { matchId: string; status: string; stakeSun: number; lockedSun: number; disbursedSun: number; problem: string }[]
+  /** `game_tournament_audit()`: tournaments whose money does not add up. Empty is healthy. */
+  tournamentProblems: { tournamentId: string; title: string; status: string; collectedSun: number; bookedOutSun: number; unsentSun: number; problem: string }[]
+  /** Buy-ins that reached finality, all time. The tournament side of "what came in". */
+  tournamentEntriesSun: number
+  /** Prizes + host fees booked, all time. */
+  tournamentPrizesSun: number
+  /** Booked and not yet provably sent — the part of the wallet a sweep must not touch. */
+  tournamentUnsentSun: number
   /** Settled but not yet confirmed on-chain — the ~minute between the ledger and the block. */
   settlingCount: number
   escrow: { address: string; label: string | null } | null
@@ -545,7 +564,7 @@ export async function getGamesFinance(days = 30): Promise<GamesFinance> {
   const network = await getActiveNetwork()
   const since = new Date(Date.now() - days * 86_400_000)
 
-  const [ledgerRes, escrowRes, auditRes, settlingRes] = await Promise.all([
+  const [ledgerRes, escrowRes, auditRes, settlingRes, tournamentAuditRes] = await Promise.all([
     // The whole ledger. It has one row per (match, kind, user) and only staked matches write to it, so
     // it stays small for a long time; when it stops being small this becomes a SQL aggregate.
     db.from('game_ledger').select('id, match_id, kind, user_id, amount_sun, released_at, transaction_id, note, created_at').order('created_at', { ascending: false }),
@@ -555,6 +574,9 @@ export async function getGamesFinance(days = 30): Promise<GamesFinance> {
     db.from('platform_wallets').select('address, label').eq('role', 'backgammon_wallet').eq('network', network.dbValue).eq('is_active', true).maybeSingle(),
     db.rpc('game_settlement_audit'),
     db.from('game_matches').select('id', { count: 'exact', head: true }).not('settled_at', 'is', null).is('disbursed_at', null),
+    // Tournaments Phase 4. Its own audit rather than a branch of the match one: the invariant is a
+    // different equation (Σ entries = Σ prizes + fee + rake + refunds) over a different subject.
+    db.rpc('game_tournament_audit'),
   ])
 
   const rows = (ledgerRes.data || []) as any[]
@@ -567,7 +589,9 @@ export async function getGamesFinance(days = 30): Promise<GamesFinance> {
   const buckets = new Map<string, number>()
   for (let i = days - 1; i >= 0; i--) buckets.set(dayKey(new Date(Date.now() - i * 86_400_000).toISOString()), 0)
   for (const l of rows) {
-    if (l.kind !== 'rake') continue
+    // Both rakes: it is the same wallet's revenue, and an operator asking "what has backgammon
+    // earned" means matches AND tournaments. `game_wallet_accounting()` was changed to agree.
+    if (l.kind !== 'rake' && l.kind !== 'tournament_rake') continue
     const k = dayKey(l.created_at)
     if (buckets.has(k)) buckets.set(k, (buckets.get(k) || 0) + (Number(l.amount_sun) || 0))
   }
@@ -578,10 +602,22 @@ export async function getGamesFinance(days = 30): Promise<GamesFinance> {
   return {
     outstandingHoldsSun: rows.filter((l) => l.kind === 'stake_lock' && !l.released_at).reduce((s, l) => s + (Number(l.amount_sun) || 0), 0),
     outstandingHoldCount: rows.filter((l) => l.kind === 'stake_lock' && !l.released_at).length,
-    rakeAllTimeSun: total('rake'),
-    rake30dSun: total('rake', since),
+    rakeAllTimeSun: total('rake') + total('tournament_rake'),
+    rake30dSun: total('rake', since) + total('tournament_rake', since),
     payoutAllTimeSun: total('payout'),
-    refundAllTimeSun: total('refund'),
+    refundAllTimeSun: total('refund') + total('tournament_refund'),
+    tournamentEntriesSun: total('tournament_entry'),
+    tournamentPrizesSun: total('tournament_prize') + total('tournament_creator_fee'),
+    // Owed and not provably sent. Deliberately computed the same way the SWEEP GATE computes it —
+    // a row with no transaction at all counts as unsent — so the screen and the guard agree.
+    tournamentUnsentSun: rows
+      .filter((l) => ['tournament_prize', 'tournament_creator_fee', 'tournament_refund'].includes(l.kind) && !l.transaction_id)
+      .reduce((a, l) => a + (Number(l.amount_sun) || 0), 0),
+    tournamentProblems: ((tournamentAuditRes.data || []) as any[]).map((p) => ({
+      tournamentId: p.tournament_id, title: p.title ?? '', status: p.status ?? '',
+      collectedSun: Number(p.collected_sun) || 0, bookedOutSun: Number(p.booked_out_sun) || 0,
+      unsentSun: Number(p.unsent_sun) || 0, problem: p.problem ?? '',
+    })),
     rakeSeries: Array.from(buckets.entries()).map(([k, v]) => ({ label: dayLabel(k), value: sunToTrx(v) })),
     problems: ((auditRes.data || []) as any[]).map((p) => ({
       matchId: p.match_id, status: p.status, stakeSun: Number(p.stake_sun) || 0,
@@ -599,11 +635,32 @@ export async function getGamesFinance(days = 30): Promise<GamesFinance> {
   }
 }
 
-/** The match each recent ledger row belongs to — the finance table links straight to the inspector. */
-export async function getLedgerMatchIds(ids: string[]): Promise<Record<string, string>> {
+/**
+ * What each recent ledger row is about, so the finance table can link to it.
+ *
+ * 🩸 Tournaments Phase 4: every row used to be about a MATCH, and this returned a bare match id. A
+ * tournament row has `match_id` NULL, so the old shape rendered it with no subject at all — a money
+ * row on an admin screen pointing at nothing. Phase 0 wrote that down as a debt for exactly this
+ * reason; it is paid here.
+ */
+export async function getLedgerSubjects(ids: string[]): Promise<Record<string, LedgerSubject>> {
   if (ids.length === 0) return {}
-  const { data } = await createAdminClient().from('game_ledger').select('id, match_id').in('id', ids)
-  return Object.fromEntries(((data || []) as any[]).map((l) => [l.id, l.match_id]))
+  const db = createAdminClient()
+  const { data } = await db.from('game_ledger').select('id, match_id, tournament_id').in('id', ids)
+  const rows = (data || []) as any[]
+
+  const tournamentIds = Array.from(new Set(rows.map((l) => l.tournament_id).filter(Boolean)))
+  const titles: Record<string, string> = {}
+  if (tournamentIds.length > 0) {
+    const { data: ts } = await db.from('game_tournaments').select('id, title').in('id', tournamentIds)
+    for (const t of (ts || []) as any[]) titles[t.id] = t.title
+  }
+
+  return Object.fromEntries(rows.map((l) => [l.id, {
+    matchId: l.match_id ?? null,
+    tournamentId: l.tournament_id ?? null,
+    tournamentTitle: l.tournament_id ? titles[l.tournament_id] ?? null : null,
+  }]))
 }
 
 /* ═══════════════════════════════ metrics ═══════════════════════════════ */

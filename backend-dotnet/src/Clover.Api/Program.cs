@@ -50,6 +50,10 @@ builder.Services.AddScoped<TournamentDrawService>();
 // Phase 3: the engine that PLAYS the bracket — rounds, boards, presence windows, walkovers,
 // placements. It teaches the table nothing; a tournament match is an ordinary free match.
 builder.Services.AddScoped<TournamentEngineService>();
+// Phase 4: the money at the two edges — the buy-in in, the prizes/host fee/refunds out, both through
+// the game wallet. The arithmetic lives in settle_game_tournament/refund_game_tournament, which assert
+// Σ(in) = Σ(out) before committing; this service only moves coin.
+builder.Services.AddScoped<TournamentMoneyService>();
 // Presence and hub tickets are facts about THIS process's open sockets, so they are singletons and are
 // deliberately not persisted — see MatchPresence/HubTicketStore for why writing either to a row would
 // produce a database that lies after a restart.

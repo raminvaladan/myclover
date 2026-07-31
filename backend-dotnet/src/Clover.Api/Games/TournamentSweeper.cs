@@ -24,6 +24,13 @@ namespace Clover.Api.Games;
 ///   <see cref="TournamentEngineService.AdvanceAsync"/>.</item>
 /// </list>
 ///
+/// <para>Phase 4 added a fourth, and it runs on the SAME tick rather than in its own service because
+/// the money is a consequence of the bracket finishing: <b>book</b> what a finished or cancelled
+/// tournament owes, <b>send</b> one transfer per outstanding row, <b>reconcile</b> what is in flight
+/// against the chain, and periodically <b>audit</b> that it all still adds up. The order inside a tick
+/// matters — reconcile first, so a transfer that confirmed a moment ago frees the next step now rather
+/// than in ten seconds.</para>
+///
 /// <para>It runs in the API process alongside the match sweepers because <c>clover-api</c> is a single
 /// PM2 <c>fork</c>. If that ever becomes several instances, two sweepers would race — and lose
 /// harmlessly: seal and draw are idempotent by status under a row lock, every node transition is a
@@ -48,16 +55,25 @@ public sealed class TournamentSweeper(
     /// </summary>
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(10);
 
+    /// <summary>How often the money invariant is re-asked. Cheap, but it is a full scan of the ledger.</summary>
+    private static readonly TimeSpan AuditEvery = TimeSpan.FromMinutes(15);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // The startup pass is not an optimisation: "the process restarted mid-tournament" is exactly
         // the scenario a delayed first tick would leave standing, and there may be a field waiting on a
-        // round that completed while nothing was running.
+        // round that completed while nothing was running. The first audit runs then too, for the same
+        // reason — "it restarted mid-settlement" is the case worth checking.
+        var nextAudit = DateTimeOffset.UtcNow;
         await SweepAsync(stoppingToken);
+        nextAudit = await MaybeAuditAsync(nextAudit, stoppingToken);
 
         using var timer = new PeriodicTimer(Tick);
         while (await SafeWaitAsync(timer, stoppingToken))
+        {
             await SweepAsync(stoppingToken);
+            nextAudit = await MaybeAuditAsync(nextAudit, stoppingToken);
+        }
     }
 
     private async Task SweepAsync(CancellationToken ct)
@@ -67,6 +83,12 @@ public sealed class TournamentSweeper(
             using var scope = scopes.CreateScope();
             var engine = scope.ServiceProvider.GetRequiredService<TournamentEngineService>();
             var draws = scope.ServiceProvider.GetRequiredService<TournamentDrawService>();
+            var money = scope.ServiceProvider.GetRequiredService<TournamentMoneyService>();
+
+            // Money first, and the order inside it is deliberate: resolve what the chain has decided,
+            // then book what is owed, then send one transfer per row. A buy-in that confirmed a second
+            // ago is therefore in the field for THIS tick's seal rather than the next one's.
+            await MoneyAsync(money, ct);
 
             foreach (var t in await engine.ListInFlightAsync(ct))
             {
@@ -98,6 +120,55 @@ public sealed class TournamentSweeper(
             // A sweeper that dies stops every bracket on the platform, silently. Log and keep ticking.
             log.LogError(e, "Tournament sweep failed");
         }
+    }
+
+    /// <summary>
+    /// The money pass. Every step is independently wrapped, because one stuck payout must not stop the
+    /// reconciler that would unstick it.
+    /// </summary>
+    private async Task MoneyAsync(TournamentMoneyService money, CancellationToken ct)
+    {
+        try { await money.ReconcileAsync(ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) { log.LogError(e, "Tournaments: money reconcile failed"); }
+
+        foreach (var w in await SafeAsync(() => money.ListMoneyWorkAsync(ct), "money work", ct))
+        {
+            try { await money.BookAsync(w, ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception e) { log.LogError(e, "Tournament {Id}: booking its money failed", w.Id); }
+        }
+
+        foreach (var p in await SafeAsync(() => money.ListPayableAsync(ct), "payables", ct))
+        {
+            if (ct.IsCancellationRequested) return;
+            // One recipient's failure must never stop the others — each of them is somebody else's
+            // money, and they are entirely independent transfers.
+            try { await money.PayOneAsync(p, ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception e) { log.LogError(e, "Tournament {Id}: paying {Kind} failed", p.TournamentId, p.Kind); }
+        }
+    }
+
+    private async Task<IReadOnlyList<T>> SafeAsync<T>(
+        Func<Task<IReadOnlyList<T>>> read, string what, CancellationToken ct)
+    {
+        try { return await read(); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) { log.LogError(e, "Tournaments: could not read {What}", what); return []; }
+    }
+
+    private async Task<DateTimeOffset> MaybeAuditAsync(DateTimeOffset next, CancellationToken ct)
+    {
+        if (DateTimeOffset.UtcNow < next || ct.IsCancellationRequested) return next;
+        try
+        {
+            using var scope = scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<TournamentMoneyService>().AuditAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) { log.LogError(e, "Tournaments: money audit failed"); }
+        return DateTimeOffset.UtcNow + AuditEvery;
     }
 
     private static Task StepAsync(

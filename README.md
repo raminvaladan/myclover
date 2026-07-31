@@ -579,7 +579,7 @@ match carries no stake** — money lives only at the two edges (the buy-in, coun
 finality, and the prizes, paid with the same pending+retry machinery as the draw fees), so everything
 in between is the existing match engine untouched.
 
-**Phases 0–3 are live; the surface is still dark.** A creator hosts a tournament, publishes it, and
+**Phases 0–4 are live; the surface is still dark.** A creator hosts a tournament, publishes it, and
 takes registrations. At the deadline the platform's own clock closes them and publishes the
 commitment — the hash of a secret seed, a hash of the field, and a TRON block height that has not
 been produced yet, so nobody can generate seeds until one produces a bracket they like. Once that
@@ -587,10 +587,24 @@ block exists its hash is folded in and the pairings fall out; anyone can recompu
 `/verify/tournament/[id]`, with no account, in their own browser, from published data. **Then the
 bracket plays itself:** a round opens, every pairing gets a board on the ordinary table with no stake
 on it, winners are carried into the next round, and the final crowns a champion. Members still cannot
-see any of it — the surface stays hidden until prize settlement is live. **Entry is free** — the
-platform refuses any buy-in until prize payouts exist, because money should not enter a system that
-cannot yet pay it out, and that rule is a setting an operator can see rather than a condition buried
-in code.
+see any of it — the surface stays hidden while it is being proved out.
+
+**And the money is divided.** An entry fee leaves the player's own wallet when they register and is
+counted only once the chain calls it final — a payment that has merely been broadcast never occupies
+a seat, never counts toward the host's minimum, and never enters the draw. At the end the pool is
+split by the shares the host locked in when they published, the platform's and the host's cuts come
+off the top, and every prize goes out with the same retry-until-confirmed machinery the lottery
+payouts use. If the tournament is called off, or never reaches its minimum, every entry comes back in
+full. **Whatever came in is exactly what goes out** — the database refuses to record a division that
+does not add up, so an unbalanced tournament cannot exist rather than merely being reported later.
+The largest entry fee the platform will accept is a number an operator can see and change, not a
+condition buried in code.
+
+**Players who go out in the same round finish level, and share.** Both semifinalists are third —
+neither did better than the other — so the third and fourth prizes are pooled and split equally
+between them. Paying one of them more because a random draw had seeded them lower would be paying out
+on a coin flip, and playing extra matches to separate them is not the tournament anybody entered.
+Rounding never favours the house: leftover fractions go to the champion.
 
 **Nobody is put on a clock they were not told about, and nobody is thrown out of a game they are in
 the middle of.** A pairing gets a fixed window to take its seat; the platform announces it, and a
@@ -939,9 +953,9 @@ working — a real staked match has run the whole money path and settled with a 
 holds its money in its own wallet, so a game wallet must exist **on the network in use**; without one a
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
 design and leaves free play unaffected. Creator‑hosted **tournaments** are under construction on top of
-that section: a bracket can now be hosted, drawn provably fairly and **played through to a champion**,
-but the surface stays hidden from members until prize settlement lands, and nothing about them is
-user‑visible yet.
+that section: a bracket can now be hosted, drawn provably fairly, **played through to a champion and
+paid out**, with entry fees accepted up to an operator‑visible ceiling. The surface stays hidden from
+members while it is proved out, so nothing about them is user‑visible yet.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

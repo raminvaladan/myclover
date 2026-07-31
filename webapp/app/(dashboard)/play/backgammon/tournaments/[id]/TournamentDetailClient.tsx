@@ -160,10 +160,21 @@ export default function TournamentDetailClient({ id }: { id: string }) {
   }
 
   const isIn = t.viewer.entry_status === 'confirmed'
+  // 🚨 A buy-in that has been broadcast is money not yet proven: it does not count toward the field,
+  // it does not enter the draw, and the page must not tell the player they are in. The lottery
+  // ticket's `confirming` state, name for name.
+  const isPaying = t.viewer.entry_status === 'confirming' || t.viewer.entry_status === 'pending_payment'
   const openForEntry = t.status === 'registration'
   const full = t.entries_confirmed >= t.capacity
   const bracket = t.entries_confirmed >= 2 ? bracketSizeFor(t.entries_confirmed) : null
   const byes = t.entries_confirmed >= 2 ? byesFor(t.entries_confirmed) : 0
+  /**
+   * What is actually played for: the collected pool less the platform's and the host's locked cuts.
+   * A DISPLAY figure only — the real division happens in `settle_game_tournament` against the money
+   * that provably arrived, and this must never become the thing that decides a payout.
+   */
+  const collected = t.status === 'registration' ? t.entries_confirmed * t.buy_in_sun : t.prize_pool_sun
+  const pool = Math.max(0, collected - Math.floor((collected * (t.rake_bps + t.creator_fee_bps)) / 10000))
 
   return (
     <Shell>
@@ -226,6 +237,10 @@ export default function TournamentDetailClient({ id }: { id: string }) {
                 You are hosting — hosts do not play in their own tournament.
               </span>
             </>
+          ) : isPaying ? (
+            <span className="tn-form-hint" style={{ alignSelf: 'center' }}>
+              Your entry fee is confirming on-chain — about a minute. You are in the field as soon as it is final.
+            </span>
           ) : isIn ? (
             <>
               <button className="tn-btn" disabled={busy || !openForEntry}
@@ -239,8 +254,14 @@ export default function TournamentDetailClient({ id }: { id: string }) {
           ) : (
             <>
               <button className="tn-btn tn-btn-primary" disabled={busy || !openForEntry || full}
-                      onClick={() => act(() => tournamentApi.register(t.id))}>
-                {full ? 'Full' : openForEntry ? 'Register' : 'Registration closed'}
+                      onClick={() => act(() => tournamentApi.register(t.id),
+                        t.is_free ? undefined
+                          : `Enter for ${trx(t.buy_in_sun)} TRX?
+
+The entry fee leaves your wallet now. `
+                            + `If the tournament is called off, or does not reach ${t.min_players} players, it comes back in full.`)}>
+                {full ? 'Full' : !openForEntry ? 'Registration closed'
+                  : t.is_free ? 'Register' : `Enter · ${trx(t.buy_in_sun)} TRX`}
               </button>
               {t.is_free && openForEntry && !full && (
                 <span className="tn-form-hint" style={{ alignSelf: 'center' }}>Free to enter.</span>
@@ -293,18 +314,37 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         <h2>Prizes</h2>
         {t.is_free ? (
           <p className="tn-form-hint" style={{ margin: 0 }}>
-            This is a free tournament — it plays for the title. Paid tournaments open once prize
-            payouts are live.
+            This is a free tournament — it plays for the title.
           </p>
         ) : (
-          <dl className="tn-grid">
-            {t.prize_split.map((s) => (
-              <div className="tn-cell" key={s.place}>
-                <dt>{ordinal(s.place)}</dt>
-                <dd>{s.bps / 100}%</dd>
-              </div>
-            ))}
-          </dl>
+          <>
+            <dl className="tn-grid">
+              {t.prize_split.map((s) => (
+                <div className="tn-cell" key={s.place}>
+                  <dt>{ordinal(s.place)}</dt>
+                  <dd>
+                    {s.bps / 100}%
+                    {pool > 0 && (
+                      <span className="tn-form-hint" style={{ display: 'block', fontWeight: 400 }}>
+                        ≈ {trx(Math.floor((pool * s.bps) / 10000))} TRX
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="tn-form-hint" style={{ margin: '12px 0 0' }}>
+              {t.status === 'registration'
+                ? `${trx(t.entries_confirmed * t.buy_in_sun)} TRX in so far`
+                : `${trx(t.prize_pool_sun)} TRX collected`}
+              {(t.rake_bps > 0 || t.creator_fee_bps > 0) &&
+                ` · ${((t.rake_bps + t.creator_fee_bps) / 100).toFixed(2)}% goes to the platform and the host, so ${trx(pool)} TRX is played for`}
+              .{' '}
+              {/* The rule Phase 4 is built on, said plainly to the people it affects. */}
+              Players who go out in the same round finish level and share their prizes equally — both
+              semifinalists are third.
+            </p>
+          </>
         )}
       </div>
 
