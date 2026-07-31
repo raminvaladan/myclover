@@ -5,9 +5,56 @@ a prize pool, a provably-fair draw, and a public page where anyone — player or
 the field narrow from the first round to the final and verify that nothing was rigged. Same brand
 promise as everything else on MY CLOVER: **provably fair, transparent, verifiable**.
 
-Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2, 3, 4, 5 and 6 are built**; the
-next session begins at **Phase 7**.
-📣 **Start at [▶ HANDOFF — where Phase 7 begins](#-handoff--where-phase-7-begins).**
+Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2, 3, 4, 5 and 6 are built,
+deployed and verified**; the next session begins at **Phase 7**.
+
+---
+
+## ▶ START HERE — the whole thing in one screen (2026-07-31)
+
+**Everything through Phase 6 is DONE, DEPLOYED and PUSHED.** Working tree clean,
+`HEAD == origin/master == 8395206`. Nothing is half-finished; the next session starts a new phase
+rather than resuming one.
+
+**What a creator can do today** — host a backgammon tournament in one of two formats, publish it,
+and take registrations (free, or paid up to a 100 TRX ceiling). The platform's own clock seals at
+the registration deadline, publishes a commitment, draws a provably-fair bracket once a committed
+future TRON block is final, plays every round to a champion, and divides the money with
+`Σ(in) = Σ(out)` asserted inside Postgres before anything commits. Anyone can recompute the draw at
+`/verify/tournament/[id]` and watch the bracket at `/tournaments/[id]`, in 22 languages, with no
+account.
+
+| Phase | What it is | State |
+|---|---|---|
+| 0 / 0b | schema, grants, RLS, byes | ✅ deployed |
+| 1 | create / publish / register / withdraw / cancel + the allow-lists | ✅ deployed |
+| 2 | the provably-fair bracket draw + the public verify page | ✅ deployed |
+| 3 | the ENGINE — the bracket plays itself to a champion | ✅ deployed |
+| 4 | the MONEY — buy-ins in, prizes/fees/refunds out, balanced in Postgres | ✅ deployed |
+| 5 | the PUBLIC live bracket page, 22 locales | ✅ deployed |
+| 6 | the SCHEDULED (deadline) format, to 1024, with rescheduling | ✅ deployed |
+| **7** | **notifications · the AUTHED i18n sweep · fair-play · admin inspector** | **▶ NEXT** |
+
+**🔦 Two switches are Ramin's, not a phase's.** `games_settings.tournaments.enabled` is **`false`** —
+so the whole surface is invisible to members and the public pages answer "not available". That is the
+intended state, not a bug to route around. `max_buy_in_sun` is **100 TRX**. (The games SECTION switch
+is already `true`; only tournaments are dark.)
+
+**Live DB right now:** 1 tournament — *"Phase 4 settlement test (testnet)"*, `finished`, `live` type —
+with 4 confirmed entries and 8 ledger rows (`tournament_entry` + `tournament_prize`) and **0 bracket
+nodes**: it was a settlement test driven directly at the money path, not a bracket that was played.
+Deliberately kept; the coin genuinely moved on Nile. Phase 6 knobs seeded:
+`round_window_hours [12,24,48]`, `scheduled_capacities [8…1024]`, `reminder_lead_minutes 60`.
+
+**Deployed:** web BUILD_ID `dtDQOVBEUOpeeqGdMi0_5`, `Clover.Api.dll` 14:12 UTC, 8/8 PM2, zero errors
+since restart. Backups `/home/clover/deploy-backup-20260731-130839` (P5, web-only) and
+`…-20260731-135824` (P6, api+worker+web).
+
+**Read next, in order:** [🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
+[▶ What Phase 5 decided](#-what-phase-5-decided-and-what-it-found) ·
+[▶ HANDOFF — where Phase 7 begins](#-handoff--where-phase-7-begins).
+
+---
 
 **Workflow (strict):** phase-by-phase; at the end of EACH phase → update `.lotto_context.md` +
 `README.md` → commit → **wait for Ramin's approval before the next phase**. Ramin tests himself and
@@ -732,6 +779,28 @@ cannot see any of it** — `games_settings.tournaments.enabled` is `false`, whic
   for matches.
 - **Stretch:** live read-only board spectating for bracket viewers, which the public page is now the
   natural home for.
+
+### 🧭 Where Phase 7's four pieces actually live — so nothing has to be rediscovered
+
+| Piece | Start at | Notes measured, not guessed |
+|---|---|---|
+| notifications | `Clover.Api/Services/NotificationService.cs` — the tournament block near the bottom | 🩸 **Add the enum values in their OWN migration first**, never in the same file as code that uses them: `alter type … add value` cannot run in a transaction, and `SendAsync` **swallows** DB errors, so an unknown type is silence rather than a failure. Two migrations already do it right (`…notification_types`, `…scheduled_notification_types`) — copy their shape. The five existing types are `tournament_match_ready`, `tournament_finished`, `tournament_round_scheduled`, `tournament_match_reminder`, `tournament_reschedule_proposed`. |
+| the i18n sweep | `app/(dashboard)/play/backgammon/tournaments/**` + `app/[locale]/verify/tournament/[id]/TournamentVerifyClient.tsx` | The public namespace is `tournaments` in `messages/*.json`, **67 keys × 22 locales** today. Add to it rather than starting a second namespace. `npm run i18n:check` is the gate and it is green. The scripts that wrote both previous passes are the model: flat dotted keys → parity guard against `en` → unflatten → `JSON.stringify(doc, null, 2) + '\n'` (all 22 files round-trip byte-identically through that). |
+| fair-play | `supabase/migrations/20260726140000_games_p6_fair_play.sql` (the MATCH one) + the adjudication queue | A tournament match **is an ordinary free match**, so most of this already applies to it — the question is what a *tournament-shaped* report adds, not how to build one from scratch. |
+| the admin inspector | `app/(admin)/admin/games/finance` links tournament ledger rows to the **player-facing** page today | That link is the placeholder the inspector replaces. `game_tournament_audit()` already exists and the finance page already reads it. |
+
+### ⚠️ The one thing Phase 7 should do BEFORE building anything
+
+**Run a scheduled bracket end to end through the deployed sweeper.** Phase 6 is proven by 1061 unit
+tests, a 28-check mutation-tested live probe, and a single-node engine check on the box — and that
+single-node check is exactly what found the `make_interval` bug that three green gates had passed. No
+scheduled tournament has ever been *played*. The untested path is: appointment arrives → board is
+dealt → both players seated → round advances → next round's appointment is set from the NEW round's
+open time. That last step is the one with no coverage at all.
+
+It is cheap to do: insert a scheduled tournament in `running` with a drawn 2-node bracket and an
+appointment a minute out, watch `pm2 logs clover-api`, then delete the rows (no coin moves — the
+Phase 4 test row is the only one worth keeping). The recipe is in the Phase 6 deploy notes above.
 
 ### 🧾 Open items that belong to nobody yet — decide, do not inherit silently
 

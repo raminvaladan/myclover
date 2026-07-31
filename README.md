@@ -582,7 +582,7 @@ match carries no stake** — money lives only at the two edges (the buy-in, coun
 finality, and the prizes, paid with the same pending+retry machinery as the draw fees), so everything
 in between is the existing match engine untouched.
 
-**Phases 0–6 are built; the surface is still dark.** A creator hosts a tournament, publishes it, and
+**Phases 0–6 are built and deployed; the surface is still dark.** A creator hosts a tournament, publishes it, and
 takes registrations. At the deadline the platform's own clock closes them and publishes the
 commitment — the hash of a secret seed, a hash of the field, and a TRON block height that has not
 been produced yet, so nobody can generate seeds until one produces a bracket they like. Once that
