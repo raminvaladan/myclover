@@ -579,9 +579,14 @@ hangs on is that a **tournament match carries no stake** — money lives only at
 buy-in, counted on confirmation finality, and the prizes, paid with the same pending+retry machinery
 as the draw fees), so everything in between is the existing match engine untouched.
 
-**Phase 0 (schema) is applied**: `game_tournaments`, `game_tournament_entries` and
-`game_tournament_matches` exist, and `game_ledger` now accepts tournament entries alongside match
-ones. It is inert — no route, no UI, no engine, and nothing reads these tables yet.
+**Phases 0–1 are live but the surface is dark.** The schema exists (`game_tournaments`,
+`game_tournament_entries`, `game_tournament_matches`, and tournament entries in `game_ledger`), and a
+creator can host a tournament, publish it, take registrations and cancel it with everyone released.
+What does not exist yet is the part that plays it: drawing the bracket and running the rounds are the
+next phases, so tournaments stay hidden from members until they can finish. **Entry is free** —
+the platform refuses any buy-in until prize payouts are live, because money should not enter a system
+that cannot yet pay it out, and that rule is a setting an operator can see rather than a condition
+buried in code.
 
 A field that is not a power of two is filled out with **byes drawn by the same provably-fair
 mechanism as the pairings**, so nobody who paid an entry is ever turned away, and neither the host

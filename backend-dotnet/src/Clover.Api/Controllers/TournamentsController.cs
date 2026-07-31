@@ -1,0 +1,86 @@
+using Clover.Api.Auth;
+using Clover.Api.Infrastructure;
+using Clover.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Clover.Api.Controllers;
+
+/// <summary>
+/// /api/v1/games/tournaments/* — creator-hosted tournaments. Tournaments Phase 1.
+///
+/// <para><b>Reads are anonymous, writes are not.</b> A tournament is a public object like a lottery:
+/// a stranger can look at one, see who is in it and watch it run, and being asked to sign in before
+/// you can even see what is on offer is the opposite of what this section decided. So the read routes
+/// opt out of the global auth-by-default policy and resolve the caller from whatever identity is
+/// present — no JWT is a guest, not an error. Everything that changes something requires an account.</para>
+///
+/// <para>The whole surface is dark until an operator sets <c>games_settings.tournaments.enabled</c>,
+/// with admins bypassing it so it can be operated and tested first. That filtering happens in
+/// <see cref="TournamentService"/>, not here — a dark surface must look absent from outside, and an
+/// empty list is what that looks like.</para>
+/// </summary>
+[ApiController]
+[Route("games/tournaments")]
+public sealed class TournamentsController(TournamentService tournaments) : ControllerBase
+{
+    /// <summary>The tournaments for one game this caller may see. Open registration first.</summary>
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> List(
+        [FromQuery] string slug = "backgammon", [FromQuery] int limit = 20, [FromQuery] int offset = 0,
+        CancellationToken ct = default)
+        => RawJson.Ok(await tournaments.ListJsonAsync(User.UserId(), slug, limit, offset, ct));
+
+    /// <summary>
+    /// What a creator may choose from. Declared before <c>{idOrCode}</c> or it would be read as a
+    /// tournament whose share code is "options" — the same route-order trap <c>/games/rate</c> has.
+    /// </summary>
+    [HttpGet("options")]
+    public async Task<IActionResult> Options(CancellationToken ct)
+        => Ok(await tournaments.GetOptionsAsync(User.RequireUserId(), ct));
+
+    /// <summary>One tournament, by id or share code. 404 for anything this caller may not see.</summary>
+    [HttpGet("{idOrCode}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Get(string idOrCode, CancellationToken ct)
+        => RawJson.Ok(await tournaments.GetJsonAsync(User.UserId(), idOrCode, ct));
+
+    /// <summary>The confirmed field, in seed order once the draw has run. A separate call on purpose.</summary>
+    [HttpGet("{id:guid}/entries")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Entries(Guid id, CancellationToken ct)
+        => RawJson.Ok(await tournaments.ListEntriesJsonAsync(User.UserId(), id, ct));
+
+    /// <summary>
+    /// Host one. Creator-only, and created as a DRAFT — publishing is a second, deliberate press, so a
+    /// creator can look at what they built before a stranger can enter it and before the database
+    /// freezes its terms.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateTournamentInput body, CancellationToken ct)
+        => RawJson.Ok(await tournaments.CreateAsync(User.RequireUserId(), body, ct));
+
+    /// <summary>Draft → registration. From here the advertised terms are locked by a DB trigger.</summary>
+    [HttpPost("{id:guid}/open")]
+    public async Task<IActionResult> Open(Guid id, CancellationToken ct)
+        => RawJson.Ok(await tournaments.OpenAsync(User.RequireUserId(), id, ct));
+
+    /// <summary>Take a seat. Capacity is decided under a row lock — see TournamentService.</summary>
+    [HttpPost("{id:guid}/register")]
+    public async Task<IActionResult> Register(Guid id, CancellationToken ct)
+        => RawJson.Ok(await tournaments.RegisterAsync(User.RequireUserId(), id, ct));
+
+    /// <summary>Give the seat back while registration is still open.</summary>
+    [HttpPost("{id:guid}/withdraw")]
+    public async Task<IActionResult> Withdraw(Guid id, CancellationToken ct)
+        => RawJson.Ok(await tournaments.WithdrawAsync(User.RequireUserId(), id, ct));
+
+    /// <summary>Call it off and release the field. The host may, until the draw runs.</summary>
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelTournamentRequest? body, CancellationToken ct)
+        => RawJson.Ok(await tournaments.CancelAsync(User.RequireUserId(), id, body?.Reason, ct));
+}
+
+/// <summary>Optional, and shown to the field — so it is trimmed rather than trusted.</summary>
+public sealed record CancelTournamentRequest(string? Reason);

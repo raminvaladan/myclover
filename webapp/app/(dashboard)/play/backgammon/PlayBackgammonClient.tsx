@@ -2220,6 +2220,10 @@ function Lobby({
                 <button className="lb-linkish" onClick={() => setShowSeed(true)}>{t('lobby.chooseSeed')}</button>
               )}
               <Link className="lb-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
+              {/* Tournaments Phase 1. Deliberately NOT translated yet: the surface is dark and the
+                  copy will change when Phase 3 gives it a bracket that actually runs — shipping 22
+                  locales of a sentence that is about to be rewritten is 22 things to redo. */}
+              <Link className="lb-linkish" href="/play/backgammon/tournaments">Tournaments</Link>
             </section>
           </div>
 

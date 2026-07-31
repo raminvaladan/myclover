@@ -1,0 +1,180 @@
+/*
+ * MY CLOVER — the tournaments room. Tournaments Phase 1.
+ *
+ * Same cloth as the hub and the lobby (`hub.css`, `play.css`): walking Games → tournaments → a
+ * bracket should not feel like changing product. The tokens are deliberately the hub's, spelled
+ * again rather than imported, because a stylesheet that depends on another page's variables breaks
+ * silently the day that page stops loading.
+ *
+ * ⚠️ Every dark page in `(dashboard)` must also call `useDarkDashboard()`. The header's icons are
+ * dark PNGs on an ivory chrome; on this background they are invisible without it.
+ */
+
+.tn {
+  --t-ink: #F6F4ED;
+  --t-muted: rgba(246, 244, 237, 0.62);
+  --t-hint: rgba(246, 244, 237, 0.40);
+  --t-ground: #0A1811;
+  --t-card: rgba(246, 244, 237, 0.045);
+  --t-line: rgba(116, 186, 149, 0.16);
+  --t-line-2: rgba(116, 186, 149, 0.34);
+  --t-emerald: #74BA95;
+  --t-gold: #E8C578;
+  --t-warn: #E8A578;
+
+  min-height: 100dvh;
+  padding: clamp(18px, 4vh, 40px) clamp(12px, 3vw, 28px) 64px;
+  color: var(--t-ink);
+  background:
+    radial-gradient(120% 70% at 50% -10%, #0F2419 0%, var(--t-ground) 60%),
+    var(--t-ground);
+}
+
+body:has(.tn) .db-main { background: #0A1811; }
+
+/* `.db-topbar` is `fixed` at every width, so below 900px it sits over this page's title. */
+@media (max-width: 900px) {
+  .tn { padding-top: 68px; }
+}
+
+.tn-in {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 3vw, 24px);
+}
+
+/* ── header ───────────────────────────────────────────────────────────────── */
+
+.tn-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tn-head h1 { font-size: clamp(20px, 3.4vw, 28px); font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+.tn-head p { margin: 2px 0 0; color: var(--t-muted); font-size: 14px; }
+.tn-head-spacer { flex: 1 1 auto; }
+
+.tn-mark {
+  flex: none; width: 44px; height: 44px; border-radius: 13px;
+  display: grid; place-items: center; font-size: 22px;
+  background: rgba(116, 186, 149, 0.10);
+  border: 1px solid var(--t-line-2);
+}
+
+/* ── buttons ──────────────────────────────────────────────────────────────── */
+
+.tn-btn {
+  appearance: none; border: 1px solid var(--t-line-2); border-radius: 11px;
+  padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600;
+  color: var(--t-ink); background: rgba(116, 186, 149, 0.10);
+  cursor: pointer; transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.tn-btn:hover:not(:disabled) { background: rgba(116, 186, 149, 0.18); }
+.tn-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.tn-btn-primary { background: var(--t-emerald); border-color: var(--t-emerald); color: #06110B; }
+.tn-btn-primary:hover:not(:disabled) { background: #8CCBA8; border-color: #8CCBA8; }
+.tn-btn-quiet { background: transparent; border-color: var(--t-line); color: var(--t-muted); }
+.tn-btn-danger { background: transparent; border-color: rgba(232, 137, 120, 0.4); color: #E89878; }
+.tn-btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ── cards ────────────────────────────────────────────────────────────────── */
+
+.tn-list { display: grid; gap: 12px; }
+
+.tn-card {
+  display: block; text-decoration: none; color: inherit;
+  background: var(--t-card); border: 1px solid var(--t-line); border-radius: 16px;
+  padding: 16px 18px; transition: border-color 140ms ease, background 140ms ease;
+}
+a.tn-card:hover { border-color: var(--t-line-2); background: rgba(246, 244, 237, 0.07); }
+
+.tn-card-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.tn-card-title { font-size: 16px; font-weight: 640; margin: 0; letter-spacing: -0.005em; }
+.tn-card-by { color: var(--t-hint); font-size: 13px; margin: 3px 0 0; }
+
+.tn-facts {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px;
+  color: var(--t-muted); font-size: 13px;
+}
+.tn-facts b { color: var(--t-ink); font-weight: 600; }
+
+/* ── the status pill ──────────────────────────────────────────────────────── */
+
+.tn-pill {
+  flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 4px 9px; border-radius: 999px; border: 1px solid currentColor;
+}
+.tn-pill-registration { color: var(--t-emerald); }
+.tn-pill-drawing,
+.tn-pill-running { color: var(--t-gold); }
+.tn-pill-draft { color: var(--t-hint); }
+.tn-pill-finished { color: var(--t-muted); }
+.tn-pill-cancelled { color: #E89878; }
+
+/* ── the seats meter ──────────────────────────────────────────────────────── */
+
+.tn-meter { margin-top: 12px; }
+.tn-meter-bar {
+  height: 6px; border-radius: 999px; overflow: hidden;
+  background: rgba(246, 244, 237, 0.08);
+}
+.tn-meter-fill { height: 100%; background: var(--t-emerald); border-radius: 999px; transition: width 220ms ease; }
+.tn-meter-note { margin-top: 6px; font-size: 12px; color: var(--t-hint); }
+
+/* ── notices ──────────────────────────────────────────────────────────────── */
+
+.tn-note {
+  border-radius: 14px; padding: 12px 15px; font-size: 13.5px; line-height: 1.55;
+  border: 1px solid var(--t-line); background: rgba(116, 186, 149, 0.07); color: var(--t-muted);
+}
+.tn-note b { color: var(--t-ink); font-weight: 600; }
+.tn-note-warn { border-color: rgba(232, 165, 120, 0.34); background: rgba(232, 165, 120, 0.08); }
+.tn-note-error { border-color: rgba(232, 137, 120, 0.4); background: rgba(232, 137, 120, 0.08); color: #F0C0AE; }
+
+.tn-empty { text-align: center; padding: 44px 16px; color: var(--t-hint); font-size: 14px; }
+
+/* ── the detail page ──────────────────────────────────────────────────────── */
+
+.tn-panel {
+  background: var(--t-card); border: 1px solid var(--t-line); border-radius: 18px;
+  padding: clamp(16px, 3vw, 22px);
+}
+.tn-panel + .tn-panel { margin-top: 14px; }
+.tn-panel h2 {
+  margin: 0 0 12px; font-size: 13px; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase; color: var(--t-hint);
+}
+
+.tn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 18px; }
+.tn-cell dt { font-size: 12px; color: var(--t-hint); margin-bottom: 3px; }
+.tn-cell dd { margin: 0; font-size: 15px; font-weight: 600; }
+
+.tn-field { display: grid; gap: 8px; }
+.tn-field-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 0;
+  border-bottom: 1px solid rgba(246, 244, 237, 0.06); font-size: 14px;
+}
+.tn-field-row:last-child { border-bottom: 0; }
+.tn-seed {
+  flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; color: var(--t-hint);
+  background: rgba(246, 244, 237, 0.06);
+}
+.tn-you { color: var(--t-emerald); font-size: 12px; font-weight: 700; }
+
+/* ── the create form ──────────────────────────────────────────────────────── */
+
+.tn-form { display: grid; gap: 16px; }
+.tn-form label { display: grid; gap: 6px; font-size: 13px; color: var(--t-muted); }
+.tn-form input,
+.tn-form select,
+.tn-form textarea {
+  font: inherit; font-size: 14px; color: var(--t-ink);
+  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 11px;
+  padding: 10px 12px; width: 100%;
+}
+.tn-form input:focus,
+.tn-form select:focus,
+.tn-form textarea:focus { outline: none; border-color: var(--t-line-2); }
+.tn-form textarea { resize: vertical; min-height: 72px; }
+.tn-form select option { background: #0A1811; color: var(--t-ink); }
+.tn-form-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.tn-form-hint { font-size: 12px; color: var(--t-hint); }

@@ -1,0 +1,725 @@
+using System.Text.Json;
+using Clover.Api.Infrastructure;
+using Clover.Core.Data;
+using Clover.Core.Games;
+using Dapper;
+
+namespace Clover.Api.Services;
+
+/// <summary>
+/// Creator-hosted tournaments: create, publish, register, withdraw, cancel. Tournaments Phase 1.
+///
+/// <para><b>What this phase does NOT do.</b> There is no engine here — nothing draws a bracket, pairs
+/// anyone or advances a round; that is Phase 3, and until it ships a filled tournament simply waits.
+/// There is no money either: <c>tournaments.max_buy_in_sun</c> is 0 until Phase 4 can pay a prize out,
+/// and <see cref="CreateAsync"/> refuses anything above it. Both facts are why the surface ships dark.</para>
+///
+/// <para><b>Why the visibility rule is re-stated in SQL.</b> The same reason
+/// <see cref="GamesService"/> restates it: every backend tier connects as <c>postgres</c>, which owns
+/// these tables and bypasses RLS, so the row policies in the migration protect the BROWSER and do
+/// nothing for this code path. The filter here is not a convenience duplicate — without it this
+/// endpoint would serve a dark surface to the public.</para>
+///
+/// <para>Response JSON is built in Postgres and returned verbatim, matching the rest of this API.</para>
+/// </summary>
+public sealed class TournamentService(Db db)
+{
+    /* ═══════════════════════════════ shared SQL ═══════════════════════════════ */
+
+    /// <summary>
+    /// Who is asking, and is the surface open to them? An admin bypasses <c>enabled</c> entirely so a
+    /// dark tournament can be operated and tested — the same bypass the games registry gives, for the
+    /// same reason. `@userId` is null for a logged-out visitor; that is the guest group, not an error.
+    /// </summary>
+    private const string ViewerCte = """
+        with viewer as (
+          select (select u.role::text from public.users u where u.id = @userId::uuid) as role
+        ),
+        resolved as (
+          select coalesce(role = 'admin', false) as is_admin,
+                 coalesce(role in ('creator','admin'), false) as is_creator
+          from viewer
+        ),
+        games_cfg as (
+          select coalesce(s.value, '{}'::jsonb) as v
+            from (select 1) o
+            left join public.platform_settings s on s.key = 'games_settings'
+        ),
+        settings as (
+          select coalesce((v ->> 'enabled')::boolean, false) as section_enabled,
+                 coalesce((v #>> '{tournaments,enabled}')::boolean, false) as tournaments_enabled
+            from games_cfg
+        ),
+        surface as (
+          -- The one rule, stated once: the surface is open when the games section is on AND
+          -- tournaments are on. Admins see it regardless.
+          select (r.is_admin or (s.section_enabled and s.tournaments_enabled)) as open
+            from resolved r, settings s
+        )
+        """;
+
+    /// <summary>
+    /// The public shape of a tournament. <c>server_seed</c> is not here and must never be: it is the
+    /// secret that would let someone predict the bracket draw, and it is served — if at all — only by
+    /// the Phase 2 verify endpoint once the draw is over.
+    ///
+    /// <para><c>entries_confirmed</c> is COUNTED rather than read from a column. Phase 0 deliberately
+    /// stored no counter: a denormalised count on a capacity gate is a drift shape, and the field is
+    /// at most 1024 rows behind an index.</para>
+    /// </summary>
+    private const string TournamentJson = """
+        json_build_object(
+          'id',                     t.id,
+          'game_slug',              (select g.slug from public.games g where g.id = t.game_id),
+          'title',                  t.title,
+          'description',            t.description,
+          'cover_image_url',        t.cover_image_url,
+          'share_code',             t.share_code,
+          'type',                   t.tournament_type,
+          'status',                 t.status,
+          'creator', (
+            select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+              from public.users u where u.id = t.creator_id
+          ),
+          'buy_in_sun',             t.buy_in_sun,
+          'is_free',                t.buy_in_sun = 0,
+          'network',                t.network,
+          'prize_pool_sun',         t.prize_pool_sun,
+          'prize_split',            t.prize_split,
+          'creator_fee_bps',        t.creator_fee_bps,
+          'rake_bps',               t.rake_bps,
+          'capacity',               t.capacity,
+          'min_players',            t.min_players,
+          'bracket_size',           t.bracket_size,
+          'entries_confirmed', (
+            select count(*) from public.game_tournament_entries e
+             where e.tournament_id = t.id and e.status = 'confirmed'
+          ),
+          'match_lengths',          t.match_lengths,
+          'cube_enabled',           t.cube_enabled,
+          'speed',                  coalesce(t.speed, 'standard'),
+          'registration_closes_at', t.registration_closes_at,
+          'starts_at',              t.starts_at,
+          'round_window_hours',     t.round_window_hours,
+          'drawn_at',               t.drawn_at,
+          'finished_at',            t.finished_at,
+          'cancelled_at',           t.cancelled_at,
+          'cancel_reason',          t.cancel_reason,
+          'draw_commitment',        t.draw_commitment,
+          'created_at',             t.created_at,
+          -- What THIS caller's relationship to it is, so no client has to work it out from three
+          -- other fields and get it subtly wrong.
+          'viewer', json_build_object(
+            -- coalesce, because a logged-out visitor compares against NULL and JSON null reads as
+            -- neither true nor false on the other side.
+            'is_creator', coalesce(t.creator_id = @userId::uuid, false),
+            'entry_status', (
+              select e.status from public.game_tournament_entries e
+               where e.tournament_id = t.id and e.user_id = @userId::uuid
+            )
+          )
+        )
+        """;
+
+    /* ═══════════════════════════════ reads ═══════════════════════════════ */
+
+    /// <summary>
+    /// The tournaments for one game that this caller may see: everything past draft, plus their own
+    /// drafts. Newest registration deadline first, so the thing a visitor can still enter is at the top.
+    /// </summary>
+    public async Task<string> ListJsonAsync(string? userId, string slug, int limit, int offset,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(slug)) throw new NotFoundException("Game not found");
+
+        limit = Math.Clamp(limit, 1, 50);
+        offset = Math.Max(0, offset);
+
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
+            {ViewerCte},
+            visible as (
+              -- `cross join surface` and not a comma: a comma binds looser than JOIN, so writing
+              -- `from game_tournaments t, surface s join games g on g.id = t.game_id` puts `t` out of
+              -- scope inside that ON clause and the statement will not even parse.
+              select t.* from public.game_tournaments t
+              cross join surface s
+              join public.games g on g.id = t.game_id
+              where s.open
+                and g.slug = @slug
+                and (t.status <> 'draft' or t.creator_id = @userId::uuid)
+            ),
+            ordered as (
+              -- Ranked once, then paged BY THE RANK. A `limit` applied to a set with no ORDER BY of
+              -- its own picks arbitrary rows and only looks sorted because the page is sorted
+              -- afterwards — which is the kind of bug that shows up as "a tournament vanished from
+              -- page 2" long after anyone remembers writing it.
+              select t.*, row_number() over (
+                       order by
+                         -- What a visitor can act on, first: open registration, closing soonest.
+                         case t.status when 'registration' then 0 when 'drawing' then 1
+                                       when 'running' then 2 when 'draft' then 3 else 4 end,
+                         t.registration_closes_at asc nulls last,
+                         t.created_at desc
+                     ) as ord
+                from visible t
+            )
+            select json_build_object(
+              'open',  (select open from surface),
+              'total', (select count(*) from visible),
+              'tournaments', coalesce((
+                select json_agg(page.x order by page.ord)
+                  from (
+                    select {TournamentJson} as x, t.ord
+                      from ordered t
+                     where t.ord > @offset and t.ord <= @offset + @limit
+                  ) page
+              ), '[]'::json)
+            )::text
+            """, new { userId, slug, limit, offset }, cancellationToken: ct));
+
+        return json ?? """{"open":false,"total":0,"tournaments":[]}""";
+    }
+
+    /// <summary>
+    /// One tournament, by id or by share code. 404 for anything this caller may not see — never 403,
+    /// which would confirm that a dark surface has something on it.
+    /// </summary>
+    public async Task<string> GetJsonAsync(string? userId, string idOrCode, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(idOrCode)) throw new NotFoundException("Tournament not found");
+
+        var isGuid = Guid.TryParse(idOrCode, out var id);
+
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
+            {ViewerCte},
+            visible as (
+              select t.* from public.game_tournaments t, surface s
+              where s.open
+                and (case when @isGuid then t.id = @id::uuid else t.share_code = @code end)
+                and (t.status <> 'draft' or t.creator_id = @userId::uuid)
+            )
+            select {TournamentJson}::text from visible t
+            """, new { userId, isGuid, id = isGuid ? id : (Guid?)null, code = idOrCode }, cancellationToken: ct));
+
+        return json ?? throw new NotFoundException("Tournament not found");
+    }
+
+    /// <summary>
+    /// The field: who is in, in seed order once the draw has run and by join order before it.
+    /// Deliberately a separate call from the tournament itself — a 1024-player field has no business
+    /// riding along on every poll of a header.
+    /// </summary>
+    public async Task<string> ListEntriesJsonAsync(string? userId, Guid id, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
+            {ViewerCte},
+            visible as (
+              select t.id from public.game_tournaments t, surface s
+              where s.open and t.id = @id
+                and (t.status <> 'draft' or t.creator_id = @userId::uuid)
+            )
+            select json_build_object(
+              'tournament_id', @id,
+              'entries', coalesce((
+                select json_agg(json_build_object(
+                         'user', json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url),
+                         'status', e.status,
+                         'seed', e.seed,
+                         'placement', e.placement,
+                         'joined_at', e.created_at
+                       ) order by e.seed nulls last, e.created_at)
+                  from public.game_tournament_entries e
+                  join public.users u on u.id = e.user_id
+                 where e.tournament_id = @id
+                   -- Only settled participants are public. An entry still paying is not in the field
+                   -- yet, and listing it would let a bystander watch someone's payment succeed or fail.
+                   and e.status = 'confirmed'
+              ), '[]'::json)
+            )::text
+            where exists (select 1 from visible)
+            """, new { userId, id }, cancellationToken: ct));
+
+        return json ?? throw new NotFoundException("Tournament not found");
+    }
+
+    /// <summary>
+    /// What a creator may choose from — capacities, prize splits, clocks, match lengths, and the
+    /// current buy-in ceiling. A PROJECTION of the same allow-lists <see cref="CreateAsync"/> enforces,
+    /// published so the creation form cannot offer a term the server would refuse.
+    /// </summary>
+    public async Task<object> GetOptionsAsync(string userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var (platformJson, isCreator) = await LoadContextAsync(conn, userId, ct);
+        var s = TournamentSettings.FromPlatform(platformJson);
+
+        return new
+        {
+            can_host = isCreator,
+            enabled = s.Enabled,
+            capacities = s.Capacities,
+            // 🚨 The money gate, published so the form can disable the field rather than let a creator
+            // type a number that will be refused.
+            max_buy_in_sun = s.MaxBuyInSun,
+            paid_tournaments_open = s.MaxBuyInSun > 0,
+            rake_bps = s.RakeBps,
+            max_creator_fee_bps = s.MaxCreatorFeeBps,
+            registration_min_minutes = s.RegistrationMinMinutes,
+            registration_max_days = s.RegistrationMaxDays,
+            prize_splits = s.PrizeSplits.ToDictionary(
+                kv => kv.Key,
+                kv => kv.Value.Select(p => new { place = p.Place, bps = p.Bps }).ToList()),
+            max_paid_places = s.Capacities.ToDictionary(
+                c => c.ToString(), TournamentSettings.MaxPaidPlaces),
+            speed_presets = MatchSettings.SpeedsFrom(platformJson)
+                .Select(o => new { name = o.Name, per_move_seconds = o.PerMoveSeconds, reserve_seconds = o.ReserveSeconds }),
+            match_lengths = MatchSettings.MatchLengthsFrom(platformJson),
+        };
+    }
+
+    /* ═══════════════════════════════ create ═══════════════════════════════ */
+
+    /// <summary>
+    /// Host a tournament. Creator-only, and every term is resolved against the platform's allow-lists
+    /// rather than taken from the request — see <see cref="TournamentSettings"/> for why.
+    ///
+    /// <para>It is created as a <c>draft</c>. Publishing is a second, deliberate press
+    /// (<see cref="OpenAsync"/>), for the reason the lobby redesign already recorded: a step that
+    /// CREATES must be its branch's last press, and a creator must be able to look at what they have
+    /// built before a stranger can enter it. It is also what the terms lock keys off — once a
+    /// tournament leaves draft its buy-in, fees and split are frozen by a database trigger.</para>
+    /// </summary>
+    public async Task<string> CreateAsync(string userId, CreateTournamentInput input, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var (platformJson, isCreator) = await LoadContextAsync(conn, userId, ct);
+        var s = TournamentSettings.FromPlatform(platformJson);
+
+        if (!isCreator) throw new ForbiddenException("Only creators can host a tournament.");
+
+        var errors = new List<string>();
+
+        var title = (input.Title ?? "").Trim();
+        if (title.Length is < 3 or > 120) errors.Add("Title must be between 3 and 120 characters.");
+
+        var description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
+        if (description is { Length: > 2000 }) errors.Add("Description is too long.");
+
+        // ── the field ──
+        var capacity = input.Capacity ?? 0;
+        if (!s.AllowsCapacity(capacity))
+            errors.Add($"Capacity must be one of: {string.Join(", ", s.Capacities)}.");
+
+        // Below `min_players` at the deadline the tournament cancels and refunds in full. ABOVE it the
+        // field always plays: a count that is not a power of two is filled out with byes drawn by the
+        // same provably-fair permutation as the pairings, so nobody who entered is ever turned away.
+        // See docs/games-tournaments-plan.md — "The undersubscribed field".
+        var minPlayers = input.MinPlayers ?? capacity;
+        if (minPlayers < TournamentSettings.MinCapacity || (capacity > 0 && minPlayers > capacity))
+            errors.Add($"Minimum players must be between {TournamentSettings.MinCapacity} and the capacity.");
+
+        // ── money ──
+        var buyIn = input.BuyInSun ?? 0;
+        if (buyIn < 0) errors.Add("Buy-in cannot be negative.");
+        // 🚨 THE MONEY GATE, server-side. The plan's standing rule: money may not enter a system that
+        // cannot yet pay it out, and prize settlement is Phase 4. `max_buy_in_sun` is 0 until then.
+        if (buyIn > s.MaxBuyInSun)
+        {
+            errors.Add(s.MaxBuyInSun == 0
+                ? "Paid tournaments are not open yet — the buy-in must be 0."
+                : $"The buy-in may not exceed {s.MaxBuyInSun} sun.");
+        }
+
+        var creatorFeeBps = input.CreatorFeeBps ?? 0;
+        if (creatorFeeBps < 0 || creatorFeeBps > s.MaxCreatorFeeBps)
+            errors.Add($"Your fee must be between 0 and {s.MaxCreatorFeeBps} bps.");
+
+        // The split is a NAME. The client never sends basis points — see TournamentSettings.
+        var split = s.ResolvePrizeSplit(input.PrizeSplit);
+        if (split is null)
+            errors.Add($"Prize split must be one of: {string.Join(", ", s.PrizeSplits.Keys.Order())}.");
+        else if (capacity > 0 && split.Count > TournamentSettings.MaxPaidPlaces(capacity))
+            errors.Add($"A {capacity}-player tournament can pay at most {TournamentSettings.MaxPaidPlaces(capacity)} places.");
+
+        // ── play terms ──
+        var settings = MatchSettings.FromPlatform(platformJson, 0);
+        if (settings.WithSpeed(platformJson, input.Speed) is null)
+            errors.Add("That clock is not on offer.");
+        // `standard` is stored as NULL: the DB refuses the literal so the platform clock can never be
+        // kept as a second copy that drifts. Lobby redesign Phase 4's lesson, enforced by a CHECK.
+        var speed = string.IsNullOrWhiteSpace(input.Speed) || input.Speed.Trim().ToLowerInvariant() == MatchSettings.StandardSpeed
+            ? null : input.Speed.Trim().ToLowerInvariant();
+
+        var ladder = ResolveLadder(platformJson, input, errors);
+
+        // ── the schedule ──
+        var now = DateTimeOffset.UtcNow;
+        var closesAt = input.RegistrationClosesAt;
+        if (closesAt is null) errors.Add("Registration close time is required.");
+        else if (closesAt < now.AddMinutes(s.RegistrationMinMinutes))
+            errors.Add($"Registration must stay open for at least {s.RegistrationMinMinutes} minutes.");
+        else if (closesAt > now.AddDays(s.RegistrationMaxDays))
+            errors.Add($"Registration cannot close more than {s.RegistrationMaxDays} days from now.");
+
+        // Type B's round windows arrive with the scheduled format in Phase 6. Accepting the column now
+        // would let a creator configure a deadline nothing enforces.
+        var type = (input.Type ?? "live").Trim().ToLowerInvariant();
+        if (type != "live") errors.Add("Only live (one-sitting) tournaments are available.");
+
+        if (errors.Count > 0) throw new ValidationException([.. errors]);
+
+        var gameSlug = string.IsNullOrWhiteSpace(input.Slug) ? "backgammon" : input.Slug.Trim();
+        var startsAt = input.StartsAt ?? closesAt;
+
+        var id = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition("""
+            insert into public.game_tournaments (
+              game_id, creator_id, title, description, cover_image_url,
+              tournament_type, status,
+              buy_in_sun, prize_split, creator_fee_bps, rake_bps,
+              capacity, min_players,
+              match_lengths, cube_enabled, speed,
+              registration_opens_at, registration_closes_at, starts_at
+            )
+            select g.id, @userId::uuid, @title, @description, @cover,
+                   'live', 'draft',
+                   @buyIn, @split::jsonb, @creatorFeeBps, @rakeBps,
+                   @capacity, @minPlayers,
+                   @ladder::jsonb, @cube, @speed,
+                   now(), @closesAt, @startsAt
+              from public.games g
+             where g.slug = @gameSlug
+            returning id
+            """, new
+        {
+            userId, title, description, cover = input.CoverImageUrl,
+            buyIn,
+            split = JsonSerializer.Serialize(split!.Select(p => new { place = p.Place, bps = p.Bps })),
+            creatorFeeBps,
+            // Locked onto the row now, so retuning the platform never changes an event already
+            // advertised. The DB trigger freezes it the moment this leaves draft.
+            rakeBps = s.RakeBps,
+            capacity, minPlayers,
+            ladder = JsonSerializer.Serialize(ladder.ToJsonShape()),
+            cube = MatchSettings.CubeEnabledFrom(platformJson),
+            speed, closesAt, startsAt, gameSlug,
+        }, cancellationToken: ct));
+
+        // A missing game slug is the only way the insert selects no row. Asserting it rather than
+        // returning a cheerful null is the section's standing rule: make a mutation prove it mutated.
+        if (id is null) throw new NotFoundException("Game not found");
+
+        return await GetJsonAsync(userId, id.Value.ToString(), ct);
+    }
+
+    /// <summary>
+    /// The ladder, resolved from the platform's match-length allow-list. Each rung is validated
+    /// separately so a creator picking an unoffered final length is told which rung is wrong.
+    /// </summary>
+    private static TournamentSettings.Ladder ResolveLadder(
+        string? platformJson, CreateTournamentInput input, List<string> errors)
+    {
+        int Rung(int? requested, string label, int fallback)
+        {
+            if (requested is null) return fallback;
+            var resolved = MatchSettings.ResolveMatchTo(platformJson, requested);
+            if (resolved is null)
+            {
+                errors.Add($"The {label} match length is not on offer.");
+                return fallback;
+            }
+            return resolved.Value;
+        }
+
+        // The plan's ladder, and the world's: short early, longer as you go deeper.
+        var deflt = Rung(input.MatchToDefault, "early-round", 3);
+        var quarter = Rung(input.MatchToQuarter, "quarter-final", Math.Max(deflt, 5));
+        var semi = Rung(input.MatchToSemi, "semifinal", Math.Max(quarter, 7));
+        var final = Rung(input.MatchToFinal, "final", Math.Max(semi, 7));
+
+        // Deliberately NOT enforced as an ascending ladder. A creator who wants a short final is
+        // making an unusual choice, not an invalid one, and a CHECK on taste would be a second gate
+        // behind the allow-list that is already the gate.
+        return new TournamentSettings.Ladder(final, semi, quarter, deflt);
+    }
+
+    /* ═══════════════════════════════ publish ═══════════════════════════════ */
+
+    /// <summary>
+    /// Draft → registration. The moment this succeeds a stranger can see the tournament and enter it,
+    /// and the database trigger freezes its advertised terms for good.
+    /// </summary>
+    public async Task<string> OpenAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var updated = await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_tournaments
+               set status = 'registration'
+             where id = @id and creator_id = @userId::uuid and status = 'draft'
+               -- Publishing a tournament whose registration window has already passed would open
+               -- something that must immediately close. Refuse it here rather than let the sweeper
+               -- cancel it a second later.
+               and registration_closes_at > now()
+            """, new { id, userId }, cancellationToken: ct));
+
+        if (updated == 0)
+        {
+            // One message for every miss. Distinguishing "not yours" from "not a draft" from "the
+            // window passed" would confirm the id belongs to somebody, which a 404 must not do.
+            var mine = await conn.ExecuteScalarAsync<string?>(new CommandDefinition("""
+                select status from public.game_tournaments where id = @id and creator_id = @userId::uuid
+                """, new { id, userId }, cancellationToken: ct));
+
+            throw mine is null
+                ? new NotFoundException("Tournament not found")
+                : new ConflictException(mine == "draft"
+                    ? "Registration would close before it opened — move the deadline first."
+                    : "This tournament has already been published.");
+        }
+
+        return await GetJsonAsync(userId, id.ToString(), ct);
+    }
+
+    /* ═══════════════════════════════ register ═══════════════════════════════ */
+
+    /// <summary>
+    /// Take a seat.
+    ///
+    /// <para><b>Why this runs in a transaction with the tournament row locked.</b> Capacity is a race:
+    /// count-then-insert lets two simultaneous registrations both read 15 of 16 and both take the last
+    /// seat. <c>SELECT … FOR UPDATE</c> on the tournament serialises registrations per tournament, so
+    /// the count the decision is made on cannot change under it. The platform has already paid for
+    /// this lesson once, on <c>claim_game_stakes</c> — a sequential probe of a count-then-write passes
+    /// identically with the lock deleted, because it tests arithmetic rather than serialisation.</para>
+    ///
+    /// <para><b>Free today.</b> The entry is written straight to <c>confirmed</c> because there is
+    /// nothing to pay — <c>max_buy_in_sun</c> is 0 until Phase 4. When it is not, this becomes
+    /// <c>pending_payment</c> and the entry is counted only once the chain says the buy-in is FINAL:
+    /// a `confirming` entry is money not yet proven and must never occupy a seat, exactly as a
+    /// `confirming` lottery ticket is never a participant.</para>
+    /// </summary>
+    public async Task<string> RegisterAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var t = await conn.QuerySingleOrDefaultAsync<TournamentLock>(new CommandDefinition("""
+            select t.id, t.status, t.capacity, t.creator_id::text as creator_id, t.buy_in_sun,
+                   t.registration_closes_at,
+                   (select count(*) from public.game_tournament_entries e
+                     where e.tournament_id = t.id and e.status in ('confirming','confirmed')) as taken
+              from public.game_tournaments t
+             where t.id = @id
+             for update
+            """, new { id }, tx, cancellationToken: ct));
+
+        if (t is null) throw new NotFoundException("Tournament not found");
+
+        if (t.Status != "registration")
+            throw new ConflictException(t.Status == "draft"
+                ? "This tournament is not open yet."
+                : "Registration for this tournament has closed.");
+
+        if (t.RegistrationClosesAt is not null && t.RegistrationClosesAt <= DateTimeOffset.UtcNow)
+            throw new ConflictException("Registration for this tournament has closed.");
+
+        // Default #1 of the plan. The draw is provably fair, but perceived trust matters as much as
+        // actual trust, and a host in their own bracket is the first thing a suspicious player sees.
+        if (string.Equals(t.CreatorId, userId, StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("You cannot enter a tournament you are hosting.");
+
+        if (t.Taken >= t.Capacity)
+            throw new ConflictException("This tournament is full.");
+
+        // Belt and braces on the money gate: a tournament created while paid events were open must not
+        // take a free seat if they were closed again. Phase 4 replaces this branch with the payment.
+        if (t.BuyInSun > 0)
+            throw new ConflictException("Paid tournaments are not open yet.");
+
+        try
+        {
+            var inserted = await conn.ExecuteAsync(new CommandDefinition("""
+                insert into public.game_tournament_entries
+                  (tournament_id, user_id, status, buy_in_sun, confirmed_at)
+                values (@id, @userId::uuid, 'confirmed', 0, now())
+                """, new { id, userId }, tx, cancellationToken: ct));
+
+            // The standing rule on every write that decides something: make it assert that it wrote.
+            if (inserted != 1) throw new ConflictException("Could not take a seat — try again.");
+        }
+        catch (Npgsql.PostgresException e) when (e.SqlState == "23505")
+        {
+            // The (tournament_id, user_id) unique index. Two tabs, one player.
+            throw new ConflictException("You are already registered for this tournament.");
+        }
+
+        await tx.CommitAsync(ct);
+        return await GetJsonAsync(userId, id.ToString(), ct);
+    }
+
+    /// <summary>
+    /// Give a seat back before the draw.
+    ///
+    /// <para>An entry that never cost anything is DELETED rather than marked, which is what lets the
+    /// player change their mind twice — the unique index is on (tournament, user), so a row left
+    /// behind would block re-entry. It is the same choice <c>release_lottery_tickets</c> makes about
+    /// an unpaid reservation.</para>
+    ///
+    /// <para>🚨 An entry that DID cost something is never deleted: it is money evidence about a user.
+    /// Phase 4 turns that branch into a refund. The condition below is written as "nothing was ever
+    /// paid", not as "the tournament is free", so it stays correct when it is not.</para>
+    /// </summary>
+    public async Task<string> WithdrawAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var status = await conn.ExecuteScalarAsync<string?>(new CommandDefinition("""
+            select t.status from public.game_tournaments t where t.id = @id
+            """, new { id }, cancellationToken: ct));
+
+        if (status is null) throw new NotFoundException("Tournament not found");
+        if (status != "registration")
+            throw new ConflictException("You can only withdraw while registration is open.");
+
+        var removed = await conn.ExecuteAsync(new CommandDefinition("""
+            delete from public.game_tournament_entries e
+             where e.tournament_id = @id and e.user_id = @userId::uuid
+               and e.buy_in_sun = 0 and e.transaction_id is null
+            """, new { id, userId }, cancellationToken: ct));
+
+        if (removed == 0) throw new ConflictException("You are not registered for this tournament.");
+
+        return await GetJsonAsync(userId, id.ToString(), ct);
+    }
+
+    /* ═══════════════════════════════ cancel ═══════════════════════════════ */
+
+    /// <summary>
+    /// Call the whole thing off. The host may do this until the draw runs; after that the bracket is
+    /// live and a cancellation is an admin matter.
+    ///
+    /// <para>Every confirmed entry is released in the same statement that cancels the tournament, so
+    /// there is no window in which a cancelled tournament still has a field. For a free tournament
+    /// "released" is all it is; the status is <c>refunded</c> anyway, with <c>buy_in_sun = 0</c>
+    /// telling the truth about the amount, because Phase 4 must not have to introduce a second code
+    /// path for the case where the number is non-zero.</para>
+    /// </summary>
+    public async Task<string> CancelAsync(string userId, Guid id, string? reason, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var t = await conn.QuerySingleOrDefaultAsync<TournamentLock>(new CommandDefinition("""
+            select t.id, t.status, t.capacity, t.creator_id::text as creator_id, t.buy_in_sun,
+                   t.registration_closes_at, 0 as taken
+              from public.game_tournaments t
+             where t.id = @id
+             for update
+            """, new { id }, tx, cancellationToken: ct));
+
+        if (t is null) throw new NotFoundException("Tournament not found");
+        if (!string.Equals(t.CreatorId, userId, StringComparison.OrdinalIgnoreCase))
+            throw new NotFoundException("Tournament not found");   // never 403 — see OpenAsync
+        if (t.Status is not ("draft" or "registration"))
+            throw new ConflictException("This tournament has already started and cannot be cancelled here.");
+
+        // 🚨 Release the field BEFORE the tournament flips. If this order were reversed and the second
+        // statement failed, a cancelled tournament would keep a field of entries that believe they are
+        // still in it — the shape of "write the claim row before the side effect", applied to a state
+        // change rather than to a transfer.
+        await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_tournament_entries
+               set status = 'refunded', refunded_at = now()
+             where tournament_id = @id and status in ('pending_payment','confirming','confirmed')
+            """, new { id }, tx, cancellationToken: ct));
+
+        var updated = await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_tournaments
+               set status = 'cancelled', cancelled_at = now(), cancel_reason = @reason
+             where id = @id and status in ('draft','registration')
+            """, new { id, reason = Trim(reason, 300) }, tx, cancellationToken: ct));
+
+        if (updated != 1) throw new ConflictException("Could not cancel this tournament — try again.");
+
+        await tx.CommitAsync(ct);
+        return await GetJsonAsync(userId, id.ToString(), ct);
+    }
+
+    /* ═══════════════════════════════ helpers ═══════════════════════════════ */
+
+    private static string? Trim(string? s, int max)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        var t = s.Trim();
+        return t.Length <= max ? t : t[..max];
+    }
+
+    /// <summary>The settings blob and whether this caller may host, in one round trip.</summary>
+    private static async Task<(string? PlatformJson, bool IsCreator)> LoadContextAsync(
+        System.Data.Common.DbConnection conn, string? userId, CancellationToken ct)
+    {
+        var row = await conn.QuerySingleAsync<ContextRow>(new CommandDefinition("""
+            select (select s.value::text from public.platform_settings s where s.key = 'games_settings') as platform_json,
+                   coalesce((select u.role::text in ('creator','admin')
+                               from public.users u where u.id = @userId::uuid), false) as is_creator
+            """, new { userId }, cancellationToken: ct));
+
+        return (row.PlatformJson, row.IsCreator);
+    }
+
+    private sealed class ContextRow
+    {
+        public string? PlatformJson { get; init; }
+        public bool IsCreator { get; init; }
+    }
+
+    /// <summary>
+    /// The locked row a registration or cancellation decides on. A CLASS of init properties rather
+    /// than a positional record on purpose: Dapper matches a record positionally and strictly, and
+    /// this project has been bitten three times by that — including by
+    /// <c>DateTimeOffset</c>, which Npgsql hands back as <c>DateTime</c>.
+    /// </summary>
+    private sealed class TournamentLock
+    {
+        public Guid Id { get; init; }
+        public string Status { get; init; } = "";
+        public int Capacity { get; init; }
+        public string CreatorId { get; init; } = "";
+        public long BuyInSun { get; init; }
+        public DateTime? RegistrationClosesAt { get; init; }
+        public long Taken { get; init; }
+    }
+}
+
+/// <summary>
+/// What a creator sends to host a tournament. Note what is NOT here: basis points, milliseconds of
+/// clock, and a bracket the client built. Every term is a NAME or a number checked against an
+/// allow-list, because these are the terms of an event other people pay to enter.
+/// </summary>
+/// <param name="PrizeSplit">A NAME — <c>winner_takes_all</c>, <c>top_2</c>, <c>top_3</c>, <c>top_4</c>.</param>
+/// <param name="MinPlayers">
+/// Below this many confirmed entries at the deadline the tournament cancels and refunds in full.
+/// Defaults to the capacity. Above it the field always plays — a count that is not a power of two is
+/// filled out with byes from the provably-fair draw, never trimmed by refusing people who entered.
+/// </param>
+public sealed record CreateTournamentInput(
+    string? Slug,
+    string? Title,
+    string? Description,
+    string? CoverImageUrl,
+    string? Type,
+    int? Capacity,
+    int? MinPlayers,
+    long? BuyInSun,
+    int? CreatorFeeBps,
+    string? PrizeSplit,
+    string? Speed,
+    int? MatchToDefault,
+    int? MatchToQuarter,
+    int? MatchToSemi,
+    int? MatchToFinal,
+    DateTimeOffset? RegistrationClosesAt,
+    DateTimeOffset? StartsAt);

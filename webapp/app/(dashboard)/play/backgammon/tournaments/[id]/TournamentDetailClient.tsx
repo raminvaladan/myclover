@@ -1,0 +1,277 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { createClient } from '@/lib/supabase/client'
+import { useDarkDashboard } from '../../../../useDarkDashboard'
+import {
+  tournamentApi, bracketSizeFor, byesFor, trx,
+  type Tournament, type TournamentEntry,
+} from '@/lib/games/tournaments'
+import '../tournaments.css'
+
+/**
+ * /play/backgammon/tournaments/[id] — one tournament. Tournaments Phase 1.
+ *
+ * Everything that CHANGES something goes through the API and then re-renders from the row the API
+ * hands back, rather than from a locally patched copy. That is deliberate: registration is decided
+ * under a row lock on the server, so the only truthful "seats taken" is the one that comes back from
+ * the write. Optimistically incrementing it here would show a player a seat they may not have got.
+ */
+export default function TournamentDetailClient({ id }: { id: string }) {
+  useDarkDashboard()
+
+  const [t, setT] = useState<Tournament | null>(null)
+  const [entries, setEntries] = useState<TournamentEntry[]>([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
+  const [meId, setMeId] = useState<string | null>(null)
+
+  // 🩸 `getSession()`, never `getUser()`: getUser is a NETWORK round trip to the auth server, and
+  // this only needs the id already sitting in local storage to underline one row in a list.
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const { data } = await createClient().auth.getSession()
+        if (alive) setMeId(data.session?.user?.id ?? null)
+      } catch {
+        /* logged out: nothing to underline */
+      }
+    })()
+    return () => { alive = false }
+  }, [])
+
+  const loadEntries = useCallback(async (tid: string) => {
+    try {
+      const data = await tournamentApi.entries(tid)
+      setEntries(data?.entries ?? [])
+    } catch { /* the field is a detail; a failure here must not blank the page */ }
+  }, [])
+
+  // Same shape as the list page and `PlayHubClient`: the mount load lives inside the effect as an
+  // async IIFE with an `alive` flag, because an effect body that sets state synchronously cascades
+  // renders and eslint refuses it.
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const data = await tournamentApi.get(id)
+        if (!alive) return
+        setT(data)
+        if (data) await loadEntries(data.id)
+      } catch (e) {
+        // 404 covers "does not exist", "is a draft that is not yours" and "the surface is dark" —
+        // the server refuses to distinguish them, so neither does this page.
+        if (!alive) return
+        setNotFound(true)
+        setError(e instanceof Error ? e.message : 'Could not load this tournament.')
+      } finally {
+        if (alive) setLoading(false)
+      }
+    })()
+    return () => { alive = false }
+  }, [id, loadEntries])
+
+  async function act(fn: () => Promise<Tournament>, confirmText?: string) {
+    if (confirmText && !window.confirm(confirmText)) return
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await fn()
+      setT(updated)
+      if (updated) await loadEntries(updated.id)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That did not work.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loading) return <Shell><div className="tn-empty">Loading…</div></Shell>
+  if (notFound || !t) {
+    return (
+      <Shell>
+        <div className="tn-empty">
+          This tournament is not available.
+          <div style={{ marginTop: 14 }}>
+            <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">All tournaments</Link>
+          </div>
+        </div>
+      </Shell>
+    )
+  }
+
+  const isIn = t.viewer.entry_status === 'confirmed'
+  const openForEntry = t.status === 'registration'
+  const full = t.entries_confirmed >= t.capacity
+  const bracket = t.entries_confirmed >= 2 ? bracketSizeFor(t.entries_confirmed) : null
+  const byes = t.entries_confirmed >= 2 ? byesFor(t.entries_confirmed) : 0
+
+  return (
+    <Shell>
+      <header className="tn-head">
+        <div className="tn-mark" aria-hidden>🏆</div>
+        <div style={{ minWidth: 0 }}>
+          <h1>{t.title}</h1>
+          <p>
+            by {t.creator?.username ?? 'a creator'} · {t.capacity} players ·{' '}
+            {t.is_free ? 'free entry' : `${trx(t.buy_in_sun)} TRX entry`}
+          </p>
+        </div>
+        <div className="tn-head-spacer" />
+        <span className={`tn-pill tn-pill-${t.status}`}>{t.status}</span>
+      </header>
+
+      {error && <div className="tn-note tn-note-error">{error}</div>}
+
+      {t.status === 'cancelled' && (
+        <div className="tn-note tn-note-warn">
+          <b>Cancelled.</b>{t.cancel_reason ? ` ${t.cancel_reason}` : ''} Every entry was released in full.
+        </div>
+      )}
+
+      {t.description && <div className="tn-note">{t.description}</div>}
+
+      {/* ── the actions ── */}
+      <div className="tn-panel">
+        <h2>You</h2>
+        <div className="tn-btn-row">
+          {t.viewer.is_creator ? (
+            <>
+              {t.status === 'draft' && (
+                <button className="tn-btn tn-btn-primary" disabled={busy}
+                        onClick={() => act(() => tournamentApi.open(t.id),
+                          'Publish this tournament? Its entry fee, prizes and format are locked from now on.')}>
+                  Publish
+                </button>
+              )}
+              {(t.status === 'draft' || t.status === 'registration') && (
+                <button className="tn-btn tn-btn-danger" disabled={busy}
+                        onClick={() => act(() => tournamentApi.cancel(t.id),
+                          'Cancel this tournament? Everyone registered is released.')}>
+                  Cancel tournament
+                </button>
+              )}
+              <span className="tn-form-hint" style={{ alignSelf: 'center' }}>
+                You are hosting — hosts do not play in their own tournament.
+              </span>
+            </>
+          ) : isIn ? (
+            <>
+              <button className="tn-btn" disabled={busy || !openForEntry}
+                      onClick={() => act(() => tournamentApi.withdraw(t.id))}>
+                Withdraw
+              </button>
+              <span className="tn-form-hint" style={{ alignSelf: 'center' }}>
+                You are in. {openForEntry ? 'You can still change your mind.' : ''}
+              </span>
+            </>
+          ) : (
+            <>
+              <button className="tn-btn tn-btn-primary" disabled={busy || !openForEntry || full}
+                      onClick={() => act(() => tournamentApi.register(t.id))}>
+                {full ? 'Full' : openForEntry ? 'Register' : 'Registration closed'}
+              </button>
+              {t.is_free && openForEntry && !full && (
+                <span className="tn-form-hint" style={{ alignSelf: 'center' }}>Free to enter.</span>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ── the facts ── */}
+      <div className="tn-panel">
+        <h2>Format</h2>
+        <dl className="tn-grid">
+          <div className="tn-cell"><dt>Seats</dt><dd>{t.entries_confirmed} / {t.capacity}</dd></div>
+          <div className="tn-cell"><dt>Minimum to run</dt><dd>{t.min_players}</dd></div>
+          <div className="tn-cell"><dt>Clock</dt><dd>{t.speed}</dd></div>
+          <div className="tn-cell"><dt>Doubling cube</dt><dd>{t.cube_enabled ? 'on' : 'off'}</dd></div>
+          <div className="tn-cell">
+            <dt>Match lengths</dt>
+            <dd style={{ fontSize: 14 }}>
+              final {t.match_lengths?.final ?? 1} · semi {t.match_lengths?.semi ?? 1} · early {t.match_lengths?.default ?? 1}
+            </dd>
+          </div>
+          <div className="tn-cell">
+            <dt>Registration closes</dt>
+            <dd style={{ fontSize: 14 }}>
+              {t.registration_closes_at ? new Date(t.registration_closes_at).toLocaleString() : '—'}
+            </dd>
+          </div>
+        </dl>
+
+        {openForEntry && (
+          <div className="tn-meter">
+            <div className="tn-meter-bar">
+              <div className="tn-meter-fill" style={{ width: `${Math.min(100, (t.entries_confirmed / t.capacity) * 100)}%` }} />
+            </div>
+            <p className="tn-meter-note">
+              {t.entries_confirmed < t.min_players
+                ? `${t.min_players - t.entries_confirmed} more needed, or it cancels and everyone is released.`
+                : bracket
+                  ? `Drawing now would make a ${bracket}-player bracket${byes > 0 ? ` with ${byes} first-round bye${byes === 1 ? '' : 's'}` : ''}.`
+                  : 'Enough to run.'}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* ── the prizes ── */}
+      <div className="tn-panel">
+        <h2>Prizes</h2>
+        {t.is_free ? (
+          <p className="tn-form-hint" style={{ margin: 0 }}>
+            This is a free tournament — it plays for the title. Paid tournaments open once prize
+            payouts are live.
+          </p>
+        ) : (
+          <dl className="tn-grid">
+            {t.prize_split.map((s) => (
+              <div className="tn-cell" key={s.place}>
+                <dt>{ordinal(s.place)}</dt>
+                <dd>{s.bps / 100}%</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+
+      {/* ── the field ── */}
+      <div className="tn-panel">
+        <h2>Field · {entries.length}</h2>
+        {entries.length === 0 ? (
+          <p className="tn-form-hint" style={{ margin: 0 }}>Nobody has entered yet.</p>
+        ) : (
+          <div className="tn-field">
+            {entries.map((e) => (
+              <div className="tn-field-row" key={e.user.id}>
+                <span className="tn-seed">{e.seed ?? '·'}</span>
+                <span style={{ flex: '1 1 auto' }}>{e.user.username ?? 'player'}</span>
+                {meId && e.user.id === meId && <span className="tn-you">you</span>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="tn-btn-row">
+        <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">All tournaments</Link>
+      </div>
+    </Shell>
+  )
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return <div className="tn"><div className="tn-in">{children}</div></div>
+}
+
+function ordinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd']
+  const v = n % 100
+  return n + (s[(v - 20) % 10] || s[v] || s[0])
+}

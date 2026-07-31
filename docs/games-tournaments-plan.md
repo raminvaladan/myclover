@@ -19,10 +19,22 @@ webapp deploy).
 > **✅ Phase 0 (schema) APPLIED to the live DB — inert.** `game_tournaments`,
 > `game_tournament_entries` and `game_tournament_matches` exist; `game_ledger` takes the five
 > tournament kinds. Nothing reads any of it: no route, no UI, no engine, no money.
-> Migrations `20260731120000_games_tournaments_p0_schema.sql` (+ `20260731140000_..._p0b_byes.sql`),
-> proven by the matching probes in `supabase/probes/` (42/42 and 12/12, both mutation-tested).
+> **✅ Phase 1 (create / register / refund) DEPLOYED — the surface is DARK.**
+> `/play/backgammon/tournaments` exists; a creator can host, publish, take registrations and cancel
+> with a full release. **No engine and no money**: nothing draws a bracket (P2/P3) and
+> `max_buy_in_sun` is 0 (P4). Admins see it; nobody else does yet.
 >
-> **Next step: Phase 1** (create / register / refund).
+> Migrations `…p0_schema.sql`, `…p0b_byes.sql`, `…p1_settings.sql`, proven by the probes in
+> `supabase/probes/` (42/42, 12/12, 17/17 + a two-connection capacity race) — all mutation-tested.
+>
+> **To open it for testing:**
+> ```sql
+> update public.platform_settings
+>    set value = jsonb_set(value, '{tournaments,enabled}', 'true'::jsonb, true)
+>  where key = 'games_settings';
+> ```
+>
+> **Next step: Phase 2** (provably-fair bracket draw + verify page).
 
 ---
 
@@ -213,10 +225,28 @@ tournament defaults to — it never moves an in-flight one's money, and testnet 
 tournaments coexist without either being aware of the other. So the current testnet setting is just
 where the platform is standing today; nothing in this initiative needs revisiting when it moves to
 mainnet.
-- **P1 — Create, register, refund.** Creator-only creation dialog (mirrors the lottery form),
-  basic tournament page (public read), on-chain buy-in with finality, cancellation + auto-refund
-  machine. ⚠️ Until P4 deploys, the creation UI allows **free tournaments only** (`buy_in = 0`) —
-  money may not enter a system that cannot yet pay it out.
+- **P1 — Create, register, refund. ✅ DONE + DEPLOYED, dark.** Creator-only creation form, public
+  tournament pages at `/play/backgammon/tournaments[/id]`, registration under a row lock, withdraw,
+  and cancel-with-release. `TournamentService` + `TournamentsController` + `TournamentSettings`.
+  - 🚨 **The money gate is a SETTING, not an `if`.** `games_settings.tournaments.max_buy_in_sun` is
+    **0**, and the API refuses any buy-in above it. Expressing "money may not enter a system that
+    cannot pay it out" as an operator-visible ceiling means P4 lifts one row rather than hunting a
+    condition in C#, and nobody deletes it in a refactor without knowing what it was.
+  - 🚨 **The surface ships DARK** (`tournaments.enabled = false`, admins bypass). P1 has no engine,
+    so a filled bracket would sit there; opening it before P3 would advertise a race with no track.
+  - **Every term is an allow-list, including the prize split.** A creator sends the NAME `top_3`,
+    never basis points — the same discipline the clock and the match length already follow, applied
+    to the one term that divides other people's money. A split may pay at most **half** the field:
+    paying someone knocked out in round one is a partial refund with extra steps.
+  - 🩸 **Registration is decided under `SELECT … FOR UPDATE` on the tournament row.** Count-then-insert
+    lets two simultaneous registrations both read 15-of-16 and both take the last seat. Proven with
+    two live connections (`games_tournaments_p1_capacity_race.sh`): with the lock, B dies on
+    `lock timeout … while locking tuple in relation "game_tournaments"`; with `--mutant` (lock
+    removed) **both take the same seat and a 4-seat bracket ends up with 5 players**.
+  - **Withdraw DELETES an entry that never cost anything** (so the player can change their mind
+    twice — the unique index would otherwise block re-entry) and never touches one that did. The
+    condition is written as "nothing was ever paid", not "the tournament is free", so it stays
+    correct in P4.
 - **P2 — Provably-fair bracket draw + verify.** Commit published at registration close, seeding
   derived from server seed + future TRON block hash, public verify page that recomputes it.
 - **P3 — Tournament engine, live type end-to-end.** TournamentSweeper, pre-matched rounds,
