@@ -1963,5 +1963,104 @@
       "trust3Title": "Miza rămâne în portofelul tău",
       "trust3Body": "O partidă pe miză o blochează pe loc în loc s-o mute. La final are loc un singur transfer, de la cel care pierde — iar o partidă care nu poate fi terminată este anulată fără niciun transfer."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Acasă",
+      "games": "Jocuri",
+      "tournaments": "Turnee"
+    },
+    "list": {
+      "title": "Turnee de table — urmărește tabloul, verifică tragerea",
+      "description": "Turnee de table în desfășurare și încheiate pe MY CLOVER. Urmărește tabloul rundă cu rundă și recalculează tragerea singur. Nu e nevoie de cont.",
+      "heading": "Turnee",
+      "lede": "Un creator stabilește condițiile, platforma trage tabloul dintr-o sămânță la care s-a angajat înainte ca blocul decisiv să existe, iar tabloul se joacă până la campion. Poți urmări totul fără cont.",
+      "empty": "Momentan nu există turnee deschise publicului."
+    },
+    "detail": {
+      "titleSuffix": "turneu de table",
+      "descriptionFallback": "Un turneu de table corect și verificabil pe MY CLOVER, pentru până la {players} jucători. Urmărește tabloul în direct și recalculează tragerea singur.",
+      "notFoundTitle": "Turneul nu a fost găsit",
+      "notFoundBody": "Acest turneu fie nu există, fie nu este deschis publicului.",
+      "loading": "Se încarcă tabloul…",
+      "hostedBy": "Găzduit de"
+    },
+    "status": {
+      "draft": "ciornă",
+      "registration": "înscrieri deschise",
+      "drawing": "se trage",
+      "running": "live",
+      "finished": "încheiat",
+      "cancelled": "anulat"
+    },
+    "facts": {
+      "field": "înscriși",
+      "entry": "taxă",
+      "free": "Gratuit",
+      "prizePool": "fond de premii",
+      "bracket": "tablou",
+      "capacity": "capacitate",
+      "playersValue": "{count} jucători"
+    },
+    "pool": {
+      "advertised": "Fondul anunțat. Împărțirea reală se calculează on-chain din înscrierile care s-au confirmat efectiv.",
+      "projected": "Estimat din înscrișii de până acum — crește cu fiecare înscriere confirmată."
+    },
+    "champion": {
+      "label": "Campion"
+    },
+    "cancelled": {
+      "label": "Anulat.",
+      "note": "Fiecare înscriere a fost eliberată integral."
+    },
+    "beforeDraw": {
+      "heading": "Tabloul nu a fost încă tras.",
+      "body": "La închiderea înscrierilor, platforma publică hash-ul unei semințe secrete și leagă tragerea de un bloc TRON încă neprodus — așa că perechile sunt fixate de ceva ce nimeni nu poate dirija. Arborele apare aici în clipa în care este tras."
+    },
+    "bracket": {
+      "heading": "Tablou"
+    },
+    "rounds": {
+      "final": "Finala",
+      "semis": "Semifinale",
+      "quarters": "Sferturi de finală",
+      "other": "Runda {n}"
+    },
+    "node": {
+      "live": "live",
+      "bye": "liber",
+      "walkover": "neprezentare",
+      "ready": "gata",
+      "upcoming": "până la {n}",
+      "void": "anulat",
+      "tbd": "de stabilit",
+      "replay": "reluare"
+    },
+    "search": {
+      "placeholder": "Caută un jucător…",
+      "clear": "Șterge",
+      "noMatch": "Nimeni din acest tablou nu se potrivește cu acel nume.",
+      "following": "Urmăresc {name} prin tablou."
+    },
+    "prizes": {
+      "heading": "Împărțirea premiilor",
+      "place": "locul {place}",
+      "note": "Locurile pot fi la egalitate — ambii învinși din semifinale sunt pe trei — iar cotele egale sunt puse laolaltă și împărțite în mod egal la decontare.",
+      "shared": "împărțit"
+    },
+    "field": {
+      "heading": "Participanții",
+      "seed": "cap de serie {n}"
+    },
+    "verify": {
+      "heading": "Aici nimic nu se ia pe încredere",
+      "body": "Perechile provin dintr-o sămânță la care platforma s-a angajat înainte ca blocul TRON decisiv să fie produs. Recalculează tot tabloul singur, în propriul browser, fără cont.",
+      "cta": "Verifică această tragere"
+    },
+    "live": {
+      "note": "Pagina se actualizează singură cât timp turneul este în desfășurare."
+    },
+    "backToList": "Toate turneele",
+    "playCta": "Creează un cont ca să joci"
   }
 }

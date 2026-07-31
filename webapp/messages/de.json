@@ -1963,5 +1963,104 @@
       "trust3Title": "Dein Einsatz bleibt in deiner Wallet",
       "trust3Body": "Bei einer Partie um Einsatz wird dein Betrag nur festgehalten, nicht bewegt. Am Ende gibt es genau eine Überweisung, vom Verlierer — und eine Partie, die nicht beendet werden kann, wird ohne jede Überweisung annulliert."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Startseite",
+      "games": "Spiele",
+      "tournaments": "Turniere"
+    },
+    "list": {
+      "title": "Backgammon-Turniere — Turnierbaum verfolgen, Auslosung prüfen",
+      "description": "Laufende und beendete Backgammon-Turniere auf MY CLOVER. Verfolgen Sie den Turnierbaum Runde für Runde und rechnen Sie die Auslosung selbst nach. Kein Konto nötig.",
+      "heading": "Turniere",
+      "lede": "Ein Creator legt die Bedingungen fest, die Plattform lost den Turnierbaum aus einem Seed aus, auf den sie sich festgelegt hat, bevor der entscheidende Block existierte, und das Feld spielt ihn bis zum Sieger aus. Alles davon können Sie ohne Konto verfolgen.",
+      "empty": "Derzeit sind keine Turniere öffentlich zugänglich."
+    },
+    "detail": {
+      "titleSuffix": "Backgammon-Turnier",
+      "descriptionFallback": "Ein beweisbar faires Backgammon-Turnier auf MY CLOVER für bis zu {players} Spieler. Verfolgen Sie den Turnierbaum live und rechnen Sie die Auslosung selbst nach.",
+      "notFoundTitle": "Turnier nicht gefunden",
+      "notFoundBody": "Dieses Turnier existiert nicht oder ist nicht öffentlich zugänglich.",
+      "loading": "Turnierbaum wird geladen…",
+      "hostedBy": "Ausgerichtet von"
+    },
+    "status": {
+      "draft": "Entwurf",
+      "registration": "Anmeldung offen",
+      "drawing": "Auslosung läuft",
+      "running": "live",
+      "finished": "beendet",
+      "cancelled": "abgesagt"
+    },
+    "facts": {
+      "field": "im Feld",
+      "entry": "Startgeld",
+      "free": "Kostenlos",
+      "prizePool": "Preisgeld",
+      "bracket": "Turnierbaum",
+      "capacity": "Kapazität",
+      "playersValue": "{count} Spieler"
+    },
+    "pool": {
+      "advertised": "Das ausgeschriebene Preisgeld. Die tatsächliche Aufteilung wird on-chain aus den Anmeldungen berechnet, die wirklich bestätigt wurden.",
+      "projected": "Hochgerechnet aus dem bisherigen Feld — es wächst mit jeder bestätigten Anmeldung."
+    },
+    "champion": {
+      "label": "Sieger"
+    },
+    "cancelled": {
+      "label": "Abgesagt.",
+      "note": "Jede Anmeldung wurde vollständig freigegeben."
+    },
+    "beforeDraw": {
+      "heading": "Der Turnierbaum wurde noch nicht ausgelost.",
+      "body": "Beim Anmeldeschluss veröffentlicht die Plattform den Hash eines geheimen Seeds und bindet die Auslosung an einen TRON-Block, den noch niemand erzeugt hat — die Paarungen werden also von etwas bestimmt, das niemand steuern kann. Der Baum erscheint hier, sobald er ausgelost ist."
+    },
+    "bracket": {
+      "heading": "Turnierbaum"
+    },
+    "rounds": {
+      "final": "Finale",
+      "semis": "Halbfinale",
+      "quarters": "Viertelfinale",
+      "other": "Runde {n}"
+    },
+    "node": {
+      "live": "live",
+      "bye": "Freilos",
+      "walkover": "kampflos",
+      "ready": "bereit",
+      "upcoming": "bis {n}",
+      "void": "ungültig",
+      "tbd": "noch offen",
+      "replay": "Wiederholung"
+    },
+    "search": {
+      "placeholder": "Spieler suchen…",
+      "clear": "Löschen",
+      "noMatch": "Niemand in diesem Turnierbaum passt zu diesem Namen.",
+      "following": "{name} wird durch den Turnierbaum verfolgt."
+    },
+    "prizes": {
+      "heading": "Preisverteilung",
+      "place": "Platz {place}",
+      "note": "Plätze können sich teilen — beide Halbfinalverlierer werden Dritter — und geteilte Anteile werden bei der Abrechnung zusammengelegt und gleichmäßig verteilt.",
+      "shared": "geteilt"
+    },
+    "field": {
+      "heading": "Das Feld",
+      "seed": "Setzplatz {n}"
+    },
+    "verify": {
+      "heading": "Hier wird nichts auf Treu und Glauben geglaubt",
+      "body": "Die Paarungen stammen aus einem Seed, auf den sich die Plattform festgelegt hat, bevor der entscheidende TRON-Block erzeugt wurde. Rechnen Sie den gesamten Turnierbaum selbst nach — im eigenen Browser, ohne Konto.",
+      "cta": "Diese Auslosung prüfen"
+    },
+    "live": {
+      "note": "Diese Seite aktualisiert sich selbst, solange das Turnier läuft."
+    },
+    "backToList": "Alle Turniere",
+    "playCta": "Konto erstellen und mitspielen"
   }
 }

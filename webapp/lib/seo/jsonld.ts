@@ -237,6 +237,116 @@ export function gameJsonLd(game: {
 }
 
 /**
+ * /tournaments/[id]: schema.org `SportsEvent` + BreadcrumbList. Tournaments Phase 5.
+ *
+ * `SportsEvent` rather than plain `Event`: a bracket with competitors, a winner and a prize is
+ * exactly what that subtype is for, and it lets the champion be published as a real `Person` instead
+ * of buried in prose. Every field here is already public on the page itself — nothing is disclosed to
+ * a parser that a visitor cannot read.
+ *
+ * ⚠️ `offers` is the BUY-IN, not the prize, and it is emitted only while entry is actually open. A
+ * finished tournament advertising an in-stock offer would be a lie a crawler could act on.
+ */
+export function tournamentJsonLd(t: {
+  id: string
+  title: string
+  description: string | null
+  status: string
+  creatorUsername: string | null
+  buyInTrx: number
+  prizePoolTrx: number
+  capacity: number
+  entriesConfirmed: number
+  startsAt: string | null
+  registrationClosesAt: string | null
+  finishedAt: string | null
+  championUsername: string | null
+  championName: string | null
+  /** Localised labels so the structured data matches the page a crawler is reading. */
+  labels: { home: string; games: string; tournaments: string }
+}): object[] {
+  const canonical = `${SITE_URL}/tournaments/${t.id}`
+
+  const event: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'SportsEvent',
+    name: t.title,
+    url: canonical,
+    sport: 'Backgammon',
+    eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+    // schema.org has no "completed" state — a finished event stays EventScheduled, and `endDate`
+    // is what tells a parser it is over. Only a cancellation changes the status.
+    eventStatus: t.status === 'cancelled'
+      ? 'https://schema.org/EventCancelled'
+      : 'https://schema.org/EventScheduled',
+    location: { '@type': 'VirtualLocation', url: canonical },
+    organizer: t.creatorUsername
+      ? { '@type': 'Person', name: `@${t.creatorUsername}`, url: `${SITE_URL}/u/${t.creatorUsername}` }
+      : { '@type': 'Organization', name: 'MY CLOVER', url: SITE_URL },
+    maximumAttendeeCapacity: t.capacity,
+  }
+
+  const description = t.description?.trim()
+  if (description) event.description = description.slice(0, 500)
+  if (t.startsAt) event.startDate = t.startsAt
+  else if (t.registrationClosesAt) event.startDate = t.registrationClosesAt
+  if (t.finishedAt) event.endDate = t.finishedAt
+  if (t.entriesConfirmed > 0) event.remainingAttendeeCapacity = Math.max(0, t.capacity - t.entriesConfirmed)
+
+  // The buy-in, and only while a stranger could still act on it. Free entry is published as a zero
+  // price rather than omitted — "free" is information, and an absent offer would not carry it.
+  if (t.status === 'registration') {
+    event.offers = {
+      '@type': 'Offer',
+      price: t.buyInTrx.toFixed(6).replace(/\.?0+$/, ''),
+      priceCurrency: 'TRX',
+      url: canonical,
+      availability: t.entriesConfirmed >= t.capacity
+        ? 'https://schema.org/SoldOut'
+        : 'https://schema.org/InStock',
+    }
+  }
+
+  if (t.prizePoolTrx > 0) {
+    event.award = `${t.prizePoolTrx.toLocaleString('en-US', { maximumFractionDigits: 6 })} TRX prize pool`
+  }
+
+  // A champion only exists once the tournament is over. Publishing one before then would be a claim
+  // the bracket has not made yet.
+  if (t.status === 'finished' && t.championUsername) {
+    event.winner = {
+      '@type': 'Person',
+      name: t.championName || `@${t.championUsername}`,
+      url: `${SITE_URL}/u/${t.championUsername}`,
+    }
+  }
+
+  return [
+    event,
+    breadcrumbList([
+      { name: t.labels.home, url: `${SITE_URL}/` },
+      { name: t.labels.games, url: `${SITE_URL}/games` },
+      { name: t.labels.tournaments, url: `${SITE_URL}/tournaments` },
+      { name: t.title, url: canonical },
+    ]),
+  ]
+}
+
+/** /tournaments: an ItemList of the tournaments a logged-out visitor may see. Tournaments Phase 5. */
+export function tournamentListJsonLd(items: { id: string; title: string }[]): object {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    itemListElement: items.map((it, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: `${SITE_URL}/tournaments/${it.id}`,
+      name: it.title,
+    })),
+  }
+}
+
+/**
  * A FAQPage for any page that shows Q&As, with its own breadcrumb trail. Same rule as `faqJsonLd`:
  * the answer text MUST be the text a human sees on the page.
  */

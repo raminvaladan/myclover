@@ -1963,5 +1963,104 @@
       "trust3Title": "Votre mise reste dans votre portefeuille",
       "trust3Body": "Une partie misée immobilise votre mise au lieu de la déplacer. Un seul transfert a lieu à la fin, depuis le perdant — et une partie impossible à terminer est annulée sans aucun transfert."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Accueil",
+      "games": "Jeux",
+      "tournaments": "Tournois"
+    },
+    "list": {
+      "title": "Tournois de backgammon — suivez le tableau, vérifiez le tirage",
+      "description": "Tournois de backgammon en cours et terminés sur MY CLOVER. Suivez le tableau tour par tour et recalculez le tirage vous-même. Aucun compte requis.",
+      "heading": "Tournois",
+      "lede": "Un créateur fixe les conditions, la plateforme tire le tableau à partir d’une graine engagée avant même l’existence du bloc décisif, et le plateau se joue jusqu’au champion. Vous pouvez tout suivre sans compte.",
+      "empty": "Aucun tournoi n’est ouvert au public pour le moment."
+    },
+    "detail": {
+      "titleSuffix": "tournoi de backgammon",
+      "descriptionFallback": "Un tournoi de backgammon équitable et vérifiable sur MY CLOVER, jusqu’à {players} joueurs. Suivez le tableau en direct et recalculez le tirage vous-même.",
+      "notFoundTitle": "Tournoi introuvable",
+      "notFoundBody": "Ce tournoi n’existe pas ou n’est pas ouvert au public.",
+      "loading": "Chargement du tableau…",
+      "hostedBy": "Organisé par"
+    },
+    "status": {
+      "draft": "brouillon",
+      "registration": "inscriptions ouvertes",
+      "drawing": "tirage en cours",
+      "running": "en direct",
+      "finished": "terminé",
+      "cancelled": "annulé"
+    },
+    "facts": {
+      "field": "inscrits",
+      "entry": "droit d’entrée",
+      "free": "Gratuit",
+      "prizePool": "dotation",
+      "bracket": "tableau",
+      "capacity": "capacité",
+      "playersValue": "{count} joueurs"
+    },
+    "pool": {
+      "advertised": "La dotation annoncée. La répartition réelle est calculée on-chain à partir des inscriptions réellement confirmées.",
+      "projected": "Projetée à partir des inscrits actuels — elle augmente à chaque inscription confirmée."
+    },
+    "champion": {
+      "label": "Champion"
+    },
+    "cancelled": {
+      "label": "Annulé.",
+      "note": "Chaque inscription a été intégralement libérée."
+    },
+    "beforeDraw": {
+      "heading": "Le tableau n’a pas encore été tiré.",
+      "body": "À la clôture des inscriptions, la plateforme publie l’empreinte d’une graine secrète et arrime le tirage à un bloc TRON qui n’a pas encore été produit — les appariements sont donc fixés par quelque chose que personne ne peut orienter. L’arbre apparaît ici dès qu’il est tiré."
+    },
+    "bracket": {
+      "heading": "Tableau"
+    },
+    "rounds": {
+      "final": "Finale",
+      "semis": "Demi-finales",
+      "quarters": "Quarts de finale",
+      "other": "Tour {n}"
+    },
+    "node": {
+      "live": "en direct",
+      "bye": "exempt",
+      "walkover": "forfait",
+      "ready": "prêt",
+      "upcoming": "en {n} points",
+      "void": "annulé",
+      "tbd": "à déterminer",
+      "replay": "revoir"
+    },
+    "search": {
+      "placeholder": "Chercher un joueur…",
+      "clear": "Effacer",
+      "noMatch": "Personne dans ce tableau ne correspond à ce nom.",
+      "following": "Suivi de {name} à travers le tableau."
+    },
+    "prizes": {
+      "heading": "Répartition des prix",
+      "place": "{place}e place",
+      "note": "Des places peuvent être ex æquo — les deux perdants des demi-finales terminent troisièmes — et les parts ex æquo sont mises en commun puis divisées à parts égales au règlement.",
+      "shared": "partagé"
+    },
+    "field": {
+      "heading": "Les inscrits",
+      "seed": "tête de série {n}"
+    },
+    "verify": {
+      "heading": "Ici, rien ne repose sur la confiance",
+      "body": "Les appariements proviennent d’une graine engagée par la plateforme avant que le bloc TRON décisif ne soit produit. Recalculez tout le tableau vous-même, dans votre navigateur, sans compte.",
+      "cta": "Vérifier ce tirage"
+    },
+    "live": {
+      "note": "Cette page se met à jour toute seule tant que le tournoi est en cours."
+    },
+    "backToList": "Tous les tournois",
+    "playCta": "Créer un compte pour jouer"
   }
 }

@@ -1963,5 +1963,104 @@
       "trust3Title": "La tua posta resta nel tuo wallet",
       "trust3Body": "Una partita con posta la blocca sul posto invece di spostarla. Alla fine avviene un solo trasferimento, dal perdente — e una partita che non può concludersi viene annullata senza alcun trasferimento."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Home",
+      "games": "Giochi",
+      "tournaments": "Tornei"
+    },
+    "list": {
+      "title": "Tornei di backgammon — segui il tabellone, verifica il sorteggio",
+      "description": "Tornei di backgammon in corso e conclusi su MY CLOVER. Segui il tabellone turno per turno e ricalcola il sorteggio da solo. Nessun account necessario.",
+      "heading": "Tornei",
+      "lede": "Un creator fissa le condizioni, la piattaforma sorteggia il tabellone da un seed a cui si era impegnata prima che il blocco decisivo esistesse, e il campo si gioca fino al campione. Puoi seguire tutto senza account.",
+      "empty": "Al momento non ci sono tornei aperti al pubblico."
+    },
+    "detail": {
+      "titleSuffix": "torneo di backgammon",
+      "descriptionFallback": "Un torneo di backgammon equo e verificabile su MY CLOVER per un massimo di {players} giocatori. Segui il tabellone in diretta e ricalcola il sorteggio da solo.",
+      "notFoundTitle": "Torneo non trovato",
+      "notFoundBody": "Questo torneo non esiste oppure non è aperto al pubblico.",
+      "loading": "Caricamento del tabellone…",
+      "hostedBy": "Organizzato da"
+    },
+    "status": {
+      "draft": "bozza",
+      "registration": "iscrizioni aperte",
+      "drawing": "sorteggio in corso",
+      "running": "in diretta",
+      "finished": "concluso",
+      "cancelled": "annullato"
+    },
+    "facts": {
+      "field": "iscritti",
+      "entry": "quota",
+      "free": "Gratis",
+      "prizePool": "montepremi",
+      "bracket": "tabellone",
+      "capacity": "capienza",
+      "playersValue": "{count} giocatori"
+    },
+    "pool": {
+      "advertised": "Il montepremi annunciato. La divisione reale è calcolata on-chain dalle iscrizioni effettivamente confermate.",
+      "projected": "Proiettato dal campo attuale — cresce a ogni iscrizione confermata."
+    },
+    "champion": {
+      "label": "Campione"
+    },
+    "cancelled": {
+      "label": "Annullato.",
+      "note": "Ogni iscrizione è stata liberata per intero."
+    },
+    "beforeDraw": {
+      "heading": "Il tabellone non è ancora stato sorteggiato.",
+      "body": "Alla chiusura delle iscrizioni la piattaforma pubblica l’hash di un seed segreto e àncora il sorteggio a un blocco TRON non ancora prodotto — gli accoppiamenti sono quindi fissati da qualcosa che nessuno può indirizzare. L’albero compare qui nel momento in cui viene sorteggiato."
+    },
+    "bracket": {
+      "heading": "Tabellone"
+    },
+    "rounds": {
+      "final": "Finale",
+      "semis": "Semifinali",
+      "quarters": "Quarti di finale",
+      "other": "Turno {n}"
+    },
+    "node": {
+      "live": "in diretta",
+      "bye": "bye",
+      "walkover": "a tavolino",
+      "ready": "pronto",
+      "upcoming": "ai {n} punti",
+      "void": "nullo",
+      "tbd": "da definire",
+      "replay": "replay"
+    },
+    "search": {
+      "placeholder": "Cerca un giocatore…",
+      "clear": "Cancella",
+      "noMatch": "Nessuno in questo tabellone corrisponde a quel nome.",
+      "following": "Sto seguendo {name} lungo il tabellone."
+    },
+    "prizes": {
+      "heading": "Divisione dei premi",
+      "place": "{place}º posto",
+      "note": "I piazzamenti possono essere a pari merito — entrambi i perdenti delle semifinali sono terzi — e le quote a pari merito vengono unite e divise in parti uguali al momento della liquidazione.",
+      "shared": "condiviso"
+    },
+    "field": {
+      "heading": "Gli iscritti",
+      "seed": "testa di serie {n}"
+    },
+    "verify": {
+      "heading": "Qui niente si dà per buono sulla fiducia",
+      "body": "Gli accoppiamenti derivano da un seed a cui la piattaforma si è impegnata prima che il blocco TRON decisivo fosse prodotto. Ricalcola l’intero tabellone da solo, nel tuo browser, senza account.",
+      "cta": "Verifica questo sorteggio"
+    },
+    "live": {
+      "note": "Questa pagina si aggiorna da sola finché il torneo è in corso."
+    },
+    "backToList": "Tutti i tornei",
+    "playCta": "Crea un account per giocare"
   }
 }

@@ -6,6 +6,7 @@ import { localizedAlternates } from '@/lib/seo/hreflang'
 import JsonLd from '@/components/seo/JsonLd'
 import { gamesHubJsonLd } from '@/lib/seo/jsonld'
 import { getPublicRegistry } from '@/lib/games/public'
+import { listPublicTournaments } from '@/lib/games/tournaments-public'
 import { canPlay, gameName, gameDescription, stakeRangeLabel, rakePercent } from '@/lib/games/registry'
 import SsrBoard from '@/components/games/backgammon/SsrBoard'
 import GameCard from '@/components/games/GameCard'
@@ -69,6 +70,10 @@ export default async function GamesHubPage() {
 
   const lp = localePrefix(await getLocale())
   const games = registry.games
+  // Tournaments Phase 5: offer the link only when a logged-out visitor can actually reach the
+  // section. `listPublicTournaments` asks the API with no credentials, so a dark surface returns
+  // nothing and this hub never announces it.
+  const hasTournaments = (await listPublicTournaments()).length > 0
 
   return (
     <>
@@ -80,7 +85,7 @@ export default async function GamesHubPage() {
         })))}
       />
 
-      <GamesChrome lp={lp} current="hub">
+      <GamesChrome lp={lp} current="hub" showTournaments={hasTournaments}>
         <section className="gx-hero">
           <div className="gx-hero-copy">
             <p className="gx-eyebrow">Games on MY CLOVER</p>

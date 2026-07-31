@@ -1963,5 +1963,104 @@
       "trust3Title": "赌注始终留在您的钱包里",
       "trust3Body": "下注对局只是把您的赌注锁定在原处，而不移动它。结束时只发生一笔转账，来自输家；无法完成的对局会作废，完全不产生转账。"
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "首页",
+      "games": "游戏",
+      "tournaments": "锦标赛"
+    },
+    "list": {
+      "title": "双陆棋锦标赛 —— 追看对阵表，验证抽签",
+      "description": "MY CLOVER 上正在进行和已结束的双陆棋锦标赛。逐轮追看对阵表，并自行重算抽签。无需账号。",
+      "heading": "锦标赛",
+      "lede": "创作者设定规则，平台用一个在决定性区块出现之前就已承诺的种子抽出对阵表，参赛者一路打到冠军产生。这一切都可以不登录观看。",
+      "empty": "目前没有对公众开放的锦标赛。"
+    },
+    "detail": {
+      "titleSuffix": "双陆棋锦标赛",
+      "descriptionFallback": "MY CLOVER 上一场可证明公平的双陆棋锦标赛，最多 {players} 名选手。实时观看对阵表，并自行重算抽签。",
+      "notFoundTitle": "未找到该锦标赛",
+      "notFoundBody": "该锦标赛不存在，或未对公众开放。",
+      "loading": "正在加载对阵表…",
+      "hostedBy": "主办"
+    },
+    "status": {
+      "draft": "草稿",
+      "registration": "报名中",
+      "drawing": "抽签中",
+      "running": "进行中",
+      "finished": "已结束",
+      "cancelled": "已取消"
+    },
+    "facts": {
+      "field": "参赛人数",
+      "entry": "报名费",
+      "free": "免费",
+      "prizePool": "奖金池",
+      "bracket": "对阵表",
+      "capacity": "容量",
+      "playersValue": "{count} 人"
+    },
+    "pool": {
+      "advertised": "这是公布的奖金池。实际分配以链上真正确认的报名费为准计算。",
+      "projected": "按目前参赛人数推算 —— 每确认一笔报名就会增加。"
+    },
+    "champion": {
+      "label": "冠军"
+    },
+    "cancelled": {
+      "label": "已取消。",
+      "note": "所有报名费已全额释放。"
+    },
+    "beforeDraw": {
+      "heading": "对阵表尚未抽签。",
+      "body": "报名截止时，平台会公布一个秘密种子的哈希，并把抽签锚定到一个尚未产生的 TRON 区块 —— 因此对阵由谁都无法左右的东西决定。抽签完成的瞬间，对阵树就会出现在这里。"
+    },
+    "bracket": {
+      "heading": "对阵表"
+    },
+    "rounds": {
+      "final": "决赛",
+      "semis": "半决赛",
+      "quarters": "四分之一决赛",
+      "other": "第 {n} 轮"
+    },
+    "node": {
+      "live": "进行中",
+      "bye": "轮空",
+      "walkover": "不战而胜",
+      "ready": "就绪",
+      "upcoming": "先到 {n} 分",
+      "void": "作废",
+      "tbd": "待定",
+      "replay": "回放"
+    },
+    "search": {
+      "placeholder": "查找选手…",
+      "clear": "清除",
+      "noMatch": "该对阵表中没有匹配这个名字的人。",
+      "following": "正在整张对阵表中追踪 {name}。"
+    },
+    "prizes": {
+      "heading": "奖金分配",
+      "place": "第 {place} 名",
+      "note": "名次可能并列 —— 两位半决赛负者同为第三 —— 并列的份额会在结算时合并后平分。",
+      "shared": "共享"
+    },
+    "field": {
+      "heading": "参赛选手",
+      "seed": "种子 {n}"
+    },
+    "verify": {
+      "heading": "这里没有一件事需要你凭信任接受",
+      "body": "对阵源自平台在决定性 TRON 区块产生之前就已承诺的种子。你可以在自己的浏览器里、无需账号，自行重算整张对阵表。",
+      "cta": "验证这次抽签"
+    },
+    "live": {
+      "note": "锦标赛进行期间，本页会自动更新。"
+    },
+    "backToList": "全部锦标赛",
+    "playCta": "注册账号即可参赛"
   }
 }

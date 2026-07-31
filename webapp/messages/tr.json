@@ -1963,5 +1963,104 @@
       "trust3Title": "Bahsiniz kendi cüzdanınızda kalır",
       "trust3Body": "Bahisli maç, tutarınızı taşımak yerine yerinde tutar. Sonunda yalnızca tek bir transfer olur, kaybedenden — ve tamamlanamayan bir maç hiçbir transfer olmadan iptal edilir."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Ana sayfa",
+      "games": "Oyunlar",
+      "tournaments": "Turnuvalar"
+    },
+    "list": {
+      "title": "Tavla turnuvaları — fikstürü izleyin, kurayı doğrulayın",
+      "description": "MY CLOVER üzerindeki canlı ve tamamlanmış tavla turnuvaları. Fikstürü tur tur izleyin ve kurayı kendiniz yeniden hesaplayın. Hesap gerekmez.",
+      "heading": "Turnuvalar",
+      "lede": "Bir içerik üreticisi koşulları belirler, platform fikstürü belirleyici blok var olmadan önce taahhüt ettiği bir tohumdan çeker ve katılımcılar şampiyon çıkana dek oynar. Hepsini hesapsız izleyebilirsiniz.",
+      "empty": "Şu anda halka açık turnuva yok."
+    },
+    "detail": {
+      "titleSuffix": "tavla turnuvası",
+      "descriptionFallback": "MY CLOVER üzerinde en fazla {players} oyuncu için kanıtlanabilir adil bir tavla turnuvası. Fikstürü canlı izleyin ve kurayı kendiniz yeniden hesaplayın.",
+      "notFoundTitle": "Turnuva bulunamadı",
+      "notFoundBody": "Bu turnuva ya yok ya da halka açık değil.",
+      "loading": "Fikstür yükleniyor…",
+      "hostedBy": "Düzenleyen"
+    },
+    "status": {
+      "draft": "taslak",
+      "registration": "kayıtlar açık",
+      "drawing": "kura çekiliyor",
+      "running": "canlı",
+      "finished": "tamamlandı",
+      "cancelled": "iptal edildi"
+    },
+    "facts": {
+      "field": "katılımcı",
+      "entry": "katılım",
+      "free": "Ücretsiz",
+      "prizePool": "ödül havuzu",
+      "bracket": "fikstür",
+      "capacity": "kapasite",
+      "playersValue": "{count} oyuncu"
+    },
+    "pool": {
+      "advertised": "İlan edilen havuz. Gerçek bölüşüm, fiilen onaylanan katılımlardan zincir üzerinde hesaplanır.",
+      "projected": "Şu ana kadarki katılımcılara göre öngörülüyor — her onaylı katılımla büyür."
+    },
+    "champion": {
+      "label": "Şampiyon"
+    },
+    "cancelled": {
+      "label": "İptal edildi.",
+      "note": "Her katılım eksiksiz serbest bırakıldı."
+    },
+    "beforeDraw": {
+      "heading": "Fikstür henüz çekilmedi.",
+      "body": "Kayıtlar kapandığında platform gizli bir tohumun özetini yayımlar ve kurayı henüz üretilmemiş bir TRON bloğuna bağlar — böylece eşleşmeleri kimsenin yönlendiremeyeceği bir şey belirler. Ağaç, çekildiği anda burada görünür."
+    },
+    "bracket": {
+      "heading": "Fikstür"
+    },
+    "rounds": {
+      "final": "Final",
+      "semis": "Yarı final",
+      "quarters": "Çeyrek final",
+      "other": "{n}. tur"
+    },
+    "node": {
+      "live": "canlı",
+      "bye": "bay",
+      "walkover": "hükmen",
+      "ready": "hazır",
+      "upcoming": "{n} sayıya",
+      "void": "geçersiz",
+      "tbd": "belirlenecek",
+      "replay": "tekrar"
+    },
+    "search": {
+      "placeholder": "Oyuncu ara…",
+      "clear": "Temizle",
+      "noMatch": "Bu fikstürde bu isimle eşleşen kimse yok.",
+      "following": "{name} fikstür boyunca izleniyor."
+    },
+    "prizes": {
+      "heading": "Ödül dağılımı",
+      "place": "{place}. sıra",
+      "note": "Sıralamalar eşit olabilir — yarı finali kaybeden iki oyuncu da üçüncü olur — ve eşit paylar ödeme sırasında birleştirilip eşit bölüşülür.",
+      "shared": "paylaşılan"
+    },
+    "field": {
+      "heading": "Katılımcılar",
+      "seed": "{n}. seri başı"
+    },
+    "verify": {
+      "heading": "Burada hiçbir şey güvene bırakılmaz",
+      "body": "Eşleşmeler, platformun belirleyici TRON bloğu üretilmeden önce taahhüt ettiği bir tohumdan gelir. Tüm fikstürü kendiniz, kendi tarayıcınızda, hesapsız yeniden hesaplayın.",
+      "cta": "Bu kurayı doğrula"
+    },
+    "live": {
+      "note": "Turnuva sürdüğü sürece bu sayfa kendini günceller."
+    },
+    "backToList": "Tüm turnuvalar",
+    "playCta": "Oynamak için hesap oluştur"
   }
 }

@@ -34,7 +34,11 @@ const handleIntlRouting = createIntlMiddleware(routing)
 // buys nothing there), so they keep falling through to the auth logic below.
 // '/games' (Games Phase 8) is the PUBLIC marketing prefix — the hub and each game's landing page.
 // It is safe here only because nothing authed lives under it; see the warning above `protectedRoutes`.
-const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator', '/how-it-works', '/faq', '/games']
+// '/tournaments' (Tournaments Phase 5) is the same shape: the PUBLIC live bracket pages. The authed
+// tournament room is '/play/backgammon/tournaments', which is under '/play' — a protected prefix that
+// does NOT start with '/tournaments', so neither list can swallow the other. Adding an authed route
+// at '/tournaments/…' would serve it with no guard at all; put it under '/play' like its siblings.
+const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator', '/how-it-works', '/faq', '/games', '/tournaments']
 
 // Strip a leading /{locale} — only for a KNOWN enabled locale — so both the localized-route test and
 // the auth/ratelimit matching see the real path. '/fa/browse' → '/browse', '/de' → '/', and anything

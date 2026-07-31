@@ -456,6 +456,9 @@ game's money is never mixed with the first's. What exists today:
   credentials at all, exactly as a crawler does, so a hidden section comes back empty and every one of
   them 404s. The same read gates the sitemap, the AI‑crawler guide and the link from the lottery
   browser, so a section that has not been launched is silent everywhere rather than merely unlinked.
+  The public **tournament** pages are gated the same way and by the same rule: while the tournament
+  switch is off, `/tournaments` shows nothing, no nav anywhere offers it, the sitemap and `/llms.txt`
+  do not mention it, and a direct link to a bracket answers "not available" with `noindex`.
 
 - **a showcase you arrive in, not a table you are dropped at.** Signed in, **Games** opens `/play`: a
   card per game — artwork, what it costs, the house cut, and whether anybody is waiting for an
@@ -579,7 +582,7 @@ match carries no stake** — money lives only at the two edges (the buy-in, coun
 finality, and the prizes, paid with the same pending+retry machinery as the draw fees), so everything
 in between is the existing match engine untouched.
 
-**Phases 0–4 are live; the surface is still dark.** A creator hosts a tournament, publishes it, and
+**Phases 0–5 are built; the surface is still dark.** A creator hosts a tournament, publishes it, and
 takes registrations. At the deadline the platform's own clock closes them and publishes the
 commitment — the hash of a secret seed, a hash of the field, and a TRON block height that has not
 been produced yet, so nobody can generate seeds until one produces a bracket they like. Once that
@@ -588,6 +591,20 @@ block exists its hash is folded in and the pairings fall out; anyone can recompu
 bracket plays itself:** a round opens, every pairing gets a board on the ordinary table with no stake
 on it, winners are carried into the next round, and the final crowns a champion. Members still cannot
 see any of it — the surface stays hidden while it is being proved out.
+
+**And anyone can watch, in their own language, without an account.** `/tournaments/[id]` is the public
+bracket: the tree round by round, live scores that refresh themselves while a round is being played,
+a round selector that shows one round at a time on a phone and the whole tree on a desktop, and a
+player search that lights up one person's path through a field of hundreds. Every finished match links
+to its own replay page, and the draw links to the page that re-derives it. It is a **reader** and
+nothing else — the tree comes from the server that drew it, never recomputed, because a page that
+worked out its own pairings would be a second opinion about who is playing whom. It carries
+`SportsEvent` structured data and the same 22-language URL cluster as the rest of the public site.
+Two things it deliberately does **not** do: it never subscribes to the database directly (an anonymous
+subscription would need a grant that no row policy could scope to the on/off switch, so the page asks
+the API instead), and it never caches a tournament — switch the section off and the very next request
+says so, because a page that outlived the thing it described would be publishing something the
+operator had already withdrawn.
 
 **And the money is divided.** An entry fee leaves the player's own wallet when they register and is
 counted only once the chain calls it final — a payment that has merely been broadcast never occupies
@@ -604,7 +621,9 @@ condition buried in code.
 neither did better than the other — so the third and fourth prizes are pooled and split equally
 between them. Paying one of them more because a random draw had seeded them lower would be paying out
 on a coin flip, and playing extra matches to separate them is not the tournament anybody entered.
-Rounding never favours the house: leftover fractions go to the champion.
+Rounding never favours the house: leftover fractions go to the champion. The public prize table says
+this out loud rather than quietly picking one of them: a shared place lists **every** player who holds
+it, and the amount beside them is labelled as the band's rather than any one person's.
 
 **Nobody is put on a clock they were not told about, and nobody is thrown out of a game they are in
 the middle of.** A pairing gets a fixed window to take its seat; the platform announces it, and a
@@ -637,7 +656,7 @@ platform's network switch only affects new ones. The plan and its remaining phas
   Português (BR) · Português (PT) · Русский · Українська · Български · Ελληνικά · 简体中文 ·
   华语 (Singapore) · 日本語 · 한국어 · ไทย · हिन्दी
 - Built on **next‑intl** with ICU MessageFormat (correct plurals per language) and a frozen
-  per‑language glossary + tone guide. Every locale carries the full **1,291‑key** UI, held in sync
+  per‑language glossary + tone guide. Every locale carries the full **1,690‑key** UI, held in sync
   with English by an automated parity gate (`npm run i18n:check`).
 - **LTR throughout** — RTL languages are translated in place, without layout mirroring.
 - Non‑Latin scripts ship their own self‑hosted webfont (Vazirmatn, Heebo, Noto Sans SC/JP/KR/Thai/
@@ -716,7 +735,8 @@ platform's network switch only affects new ones. The plan and its remaining phas
   `auth.uid()`. A write to a money table is therefore refused twice, which matters because RLS scopes
   *rows* and never *columns*.
 - **Discoverability** — `robots.txt` and a dynamic `sitemap.xml` (every non‑draft lottery, creator
-  profile, and verify page) plus site‑wide Open Graph / canonical metadata make the public surface
+  profile, and verify page, plus each public game and — once the section is switched on — each public
+  tournament) plus site‑wide Open Graph / canonical metadata make the public surface
   crawlable and link‑previewable. The public pages (`/lottery/[id]`, `/u/[username]`, `/verify/[id]`)
   render an above‑the‑fold block server‑side with per‑page metadata so crawlers and link unfurlers get
   real content. A public **`/browse`** page (server‑rendered, no auth, paginated) lists every open and
@@ -726,7 +746,8 @@ platform's network switch only affects new ones. The plan and its remaining phas
 and people plain‑language content on the provably‑fair model, fees, and refunds; they are localized, in
 the sitemap, and cross‑linked from the landing and each other. **Structured data** (schema.org JSON‑LD) is emitted server‑side — `Organization`/`WebSite`
   on the home page, `Event` (with an `Offer` for the ticket price and the creator as `organizer`) on
-  each lottery, `ProfilePage`/`Person` on creators, `FAQPage` on the FAQ, and `BreadcrumbList`/`ItemList` throughout — so
+  each lottery, `ProfilePage`/`Person` on creators, `FAQPage` on the FAQ, `SportsEvent` (with the
+  champion as `winner` once there is one) on a public tournament, and `BreadcrumbList`/`ItemList` throughout — so
   search engines and AI crawlers get machine‑readable facts. A root **`/llms.txt`** describes the
   platform and its key URLs for LLM crawlers, and the backend pings **IndexNow** on lottery publish and
   draw‑completion (best‑effort, from the .NET API) so participating engines recrawl new and updated
@@ -954,8 +975,10 @@ holds its money in its own wallet, so a game wallet must exist **on the network 
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
 design and leaves free play unaffected. Creator‑hosted **tournaments** are under construction on top of
 that section: a bracket can now be hosted, drawn provably fairly, **played through to a champion and
-paid out**, with entry fees accepted up to an operator‑visible ceiling. The surface stays hidden from
-members while it is proved out, so nothing about them is user‑visible yet.
+paid out**, with entry fees accepted up to an operator‑visible ceiling, and **watched by anyone at a
+public live bracket page in 22 languages**. The surface stays hidden from members while it is proved
+out, so nothing about them is user‑visible yet — the pages exist and answer "not available" until an
+operator turns the section on.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

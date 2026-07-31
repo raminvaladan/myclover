@@ -7,6 +7,7 @@ import JsonLd from '@/components/seo/JsonLd'
 import { gameJsonLd, faqSectionJsonLd } from '@/lib/seo/jsonld'
 import { SITE_URL } from '@/lib/site'
 import { getPublicGame, getPublicLobby, type PublicLobby } from '@/lib/games/public'
+import { listPublicTournaments } from '@/lib/games/tournaments-public'
 import { gameName, gameDescription, stakeRangeLabel, rakePercent, stakeTerms, sunToTrx, type GameSummary } from '@/lib/games/registry'
 import SsrBoard from '@/components/games/backgammon/SsrBoard'
 import GamesChrome from '../GamesChrome'
@@ -49,10 +50,23 @@ const RULES: Record<string, { blurb: string; steps: { h: string; p: string }[] }
   },
 }
 
-async function load(slug: string): Promise<{ game: GameSummary; lobby: PublicLobby | null } | null> {
+async function load(slug: string): Promise<{
+  game: GameSummary
+  lobby: PublicLobby | null
+  /** Tournaments Phase 5. Empty whenever the surface is dark — this cannot see one. */
+  tournaments: { id: string; title: string; status: string }[]
+} | null> {
   const game = await getPublicGame(slug)
   if (!game) return null
-  return { game, lobby: await getPublicLobby(slug) }
+  const [lobby, tournaments] = await Promise.all([
+    getPublicLobby(slug),
+    listPublicTournaments(slug),
+  ])
+  return {
+    game,
+    lobby,
+    tournaments: tournaments.map((t) => ({ id: t.id, title: t.title, status: t.status })),
+  }
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -97,7 +111,7 @@ export default async function GameLandingPage({ params }: Params) {
   const { slug } = await params
   const loaded = await load(slug)
   if (!loaded) notFound()
-  const { game, lobby } = loaded
+  const { game, lobby, tournaments } = loaded
 
   const lp = localePrefix(await getLocale())
   const name = gameName(game, 'en')
@@ -149,7 +163,7 @@ export default async function GameLandingPage({ params }: Params) {
       <JsonLd data={gameJsonLd({ slug, name, description: gameDescription(game, 'en'), playable: game.playable })} />
       <JsonLd data={faqSectionJsonLd(faq, crumbs)} />
 
-      <GamesChrome lp={lp} current="game">
+      <GamesChrome lp={lp} current="game" showTournaments={tournaments.length > 0}>
         <section className="gx-hero">
           <div className="gx-hero-copy">
             <p className="gx-eyebrow">
@@ -216,6 +230,34 @@ export default async function GameLandingPage({ params }: Params) {
             <p className="gx-fineprint">
               Counts only — we never publish who is playing or what any individual match is worth.
             </p>
+          </section>
+        )}
+
+        {/* ── tournaments (Tournaments Phase 5) ──
+            Present only when a logged-out visitor can actually reach them. This is what stops every
+            bracket page being an orphan: a crawler walks /games → /games/backgammon → a tournament →
+            its finished matches, with no account anywhere on that path. The copy is English like the
+            rest of this page (its 22-locale pass is the Games section's own phase); the tournament
+            pages it links to ARE localised. */}
+        {tournaments.length > 0 && (
+          <section className="gx-section">
+            <h2>Tournaments</h2>
+            <p className="gx-lede" style={{ marginBottom: '1.1rem' }}>
+              A creator sets the terms and the field plays a knockout bracket that was drawn from a
+              seed committed before the deciding TRON block existed. Watch any of it without an
+              account — the bracket, the live scores, and every finished match replayed move by move.
+            </p>
+            <div className="gx-grid3">
+              {tournaments.slice(0, 6).map((t) => (
+                <a className="gx-tile" key={t.id} href={`${lp}/tournaments/${t.id}`} style={{ textDecoration: 'none' }}>
+                  <h3>{t.title}</h3>
+                  <p>{t.status === 'running' ? 'Live now' : t.status === 'registration' ? 'Taking entries' : t.status}</p>
+                </a>
+              ))}
+            </div>
+            <div className="gx-cta-row" style={{ marginTop: '1.1rem' }}>
+              <a className="gx-btn gx-btn-ghost" href={`${lp}/tournaments`}>All tournaments</a>
+            </div>
           </section>
         )}
 

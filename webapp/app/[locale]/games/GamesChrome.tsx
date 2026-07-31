@@ -12,11 +12,21 @@ import LocaleSwitcher from '@/components/LocaleSwitcher'
  * by design — matching /browse exactly.
  */
 export default function GamesChrome({
-  lp, current, children,
+  lp, current, showTournaments = false, tournamentsLabel = 'Tournaments', children,
 }: {
   /** Locale prefix: '' for English, '/de' etc. otherwise. */
   lp: string
-  current: 'hub' | 'game'
+  current: 'hub' | 'game' | 'tournaments'
+  /**
+   * Whether to offer the Tournaments link at all. Tournaments Phase 5, and it defaults to FALSE on
+   * purpose: the tournament surface is dark until an operator switches it on, and a permanent nav
+   * item would announce a section that answers 404 — the same leak the 404-not-403 rule elsewhere
+   * exists to prevent. Callers pass `true` only when they have confirmed, from the API with no
+   * credentials, that a logged-out visitor can actually reach it.
+   */
+  showTournaments?: boolean
+  /** Localised, because the tournaments pages are translated even though this chrome's own copy is not. */
+  tournamentsLabel?: string
   children: React.ReactNode
 }) {
   return (
@@ -30,6 +40,11 @@ export default function GamesChrome({
           </a>
           <nav className="gx-nav">
             <a href={`${lp}/games`} className={current === 'hub' ? 'is-current' : ''}>Games</a>
+            {showTournaments && (
+              <a href={`${lp}/tournaments`} className={current === 'tournaments' ? 'is-current' : ''}>
+                {tournamentsLabel}
+              </a>
+            )}
             <a href={`${lp}/browse`}>Lotteries</a>
             <a href={`${lp}/how-it-works`}>How it works</a>
             <LocaleSwitcher urlMode />
@@ -52,6 +67,7 @@ export default function GamesChrome({
           </a>
           <nav>
             <a href={`${lp}/games`}>Games</a>
+            {showTournaments && <a href={`${lp}/tournaments`}>{tournamentsLabel}</a>}
             <a href={`${lp}/browse`}>Browse lotteries</a>
             <a href={`${lp}/verify`}>Verify a draw</a>
             <a href={`${lp}/how-it-works`}>How it works</a>

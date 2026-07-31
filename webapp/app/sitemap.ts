@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { SITE_URL } from '@/lib/site'
 import { hreflangLanguages } from '@/lib/seo/hreflang'
 import { getPublicRegistry } from '@/lib/games/public'
+import { listPublicTournaments } from '@/lib/games/tournaments-public'
 
 // Always render at request time. Two reasons: (1) the build host cannot always
 // reach Supabase (geo-restricted), so prerendering at build would bake an empty
@@ -55,6 +56,33 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     /* the API being unreachable means "cannot confirm it is public" ⇒ list nothing */
   }
   staticEntries.push(...gameEntries)
+
+  // Tournaments (Phase 5) — same rule, same reason. `listPublicTournaments` asks the API with no
+  // credentials and returns an empty array while `games_settings.tournaments.enabled` is false, so a
+  // dark surface contributes not one URL. Only the hub is listed when there are no tournaments to
+  // link from it: an empty hub in the sitemap would announce a section we have not launched.
+  try {
+    const tournaments = await listPublicTournaments()
+    if (tournaments.length > 0) {
+      staticEntries.push({
+        url: `${SITE_URL}/tournaments`,
+        changeFrequency: 'hourly',
+        priority: 0.7,
+        alternates: { languages: hreflangLanguages('/tournaments') },
+      })
+      for (const t of tournaments) {
+        staticEntries.push({
+          url: `${SITE_URL}/tournaments/${t.id}`,
+          // A running bracket changes by the minute; a finished one never changes again.
+          changeFrequency: t.status === 'finished' || t.status === 'cancelled' ? 'yearly' : 'hourly',
+          priority: t.status === 'finished' || t.status === 'cancelled' ? 0.5 : 0.7,
+          alternates: { languages: hreflangLanguages(`/tournaments/${t.id}`) },
+        })
+      }
+    }
+  } catch {
+    /* same posture: cannot confirm it is public ⇒ list nothing */
+  }
 
   try {
     // Public lotteries = everything that isn't a private draft. State the RULE

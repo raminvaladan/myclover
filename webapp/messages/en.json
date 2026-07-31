@@ -1963,5 +1963,104 @@
       "trust3Title": "Your stake stays in your wallet",
       "trust3Body": "A staked match holds your stake in place instead of moving it. One transfer happens at the end, from the loser — and a match that cannot be finished is voided with no transfer at all."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Home",
+      "games": "Games",
+      "tournaments": "Tournaments"
+    },
+    "list": {
+      "title": "Backgammon tournaments — watch the bracket, verify the draw",
+      "description": "Live and finished backgammon tournaments on MY CLOVER. Follow the bracket round by round and recompute the draw yourself. No account needed.",
+      "heading": "Tournaments",
+      "lede": "A creator sets the terms, the platform draws the bracket from a seed it committed to before the deciding block existed, and the field plays it out to a champion. You can watch all of it without an account.",
+      "empty": "No tournaments are open to the public right now."
+    },
+    "detail": {
+      "titleSuffix": "backgammon tournament",
+      "descriptionFallback": "A provably-fair backgammon tournament on MY CLOVER for up to {players} players. Watch the bracket live and recompute the draw yourself.",
+      "notFoundTitle": "Tournament not found",
+      "notFoundBody": "This tournament either does not exist or is not open to the public.",
+      "loading": "Loading the bracket…",
+      "hostedBy": "Hosted by"
+    },
+    "status": {
+      "draft": "draft",
+      "registration": "entries open",
+      "drawing": "drawing",
+      "running": "live",
+      "finished": "finished",
+      "cancelled": "cancelled"
+    },
+    "facts": {
+      "field": "in the field",
+      "entry": "entry",
+      "free": "Free",
+      "prizePool": "prize pool",
+      "bracket": "bracket",
+      "capacity": "capacity",
+      "playersValue": "{count} players"
+    },
+    "pool": {
+      "advertised": "The advertised pool. The real division is computed on-chain from the entries that actually confirmed.",
+      "projected": "Projected from the field so far — it grows with every confirmed entry."
+    },
+    "champion": {
+      "label": "Champion"
+    },
+    "cancelled": {
+      "label": "Cancelled.",
+      "note": "Every entry was released in full."
+    },
+    "beforeDraw": {
+      "heading": "The bracket has not been drawn yet.",
+      "body": "When entries close, the platform publishes the hash of a secret seed and pins the draw to a TRON block nobody has produced yet — so the pairings are fixed by something no one can steer. The tree appears here the moment it is drawn."
+    },
+    "bracket": {
+      "heading": "Bracket"
+    },
+    "rounds": {
+      "final": "Final",
+      "semis": "Semifinals",
+      "quarters": "Quarterfinals",
+      "other": "Round {n}"
+    },
+    "node": {
+      "live": "live",
+      "bye": "bye",
+      "walkover": "walkover",
+      "ready": "ready",
+      "upcoming": "first to {n}",
+      "void": "void",
+      "tbd": "to be decided",
+      "replay": "replay"
+    },
+    "search": {
+      "placeholder": "Find a player…",
+      "clear": "Clear",
+      "noMatch": "Nobody in this bracket matches that name.",
+      "following": "Following {name} through the bracket."
+    },
+    "prizes": {
+      "heading": "Prize split",
+      "place": "#{place}",
+      "note": "Places can tie — both losing semifinalists finish third — and tied shares are pooled and divided equally when the money is settled.",
+      "shared": "shared"
+    },
+    "field": {
+      "heading": "The field",
+      "seed": "seed {n}"
+    },
+    "verify": {
+      "heading": "Nothing here is taken on trust",
+      "body": "The pairings come from a seed the platform committed to before the deciding TRON block was produced. Recompute the whole bracket yourself, in your own browser, with no account.",
+      "cta": "Verify this draw"
+    },
+    "live": {
+      "note": "This page updates itself while the tournament is running."
+    },
+    "backToList": "All tournaments",
+    "playCta": "Create an account to play"
   }
 }

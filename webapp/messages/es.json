@@ -1963,5 +1963,104 @@
       "trust3Title": "Tu apuesta se queda en tu cartera",
       "trust3Body": "Una partida con apuesta la retiene en su sitio en lugar de moverla. Al final ocurre una sola transferencia, la del perdedor, y una partida que no puede terminarse se anula sin transferencia alguna."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Inicio",
+      "games": "Juegos",
+      "tournaments": "Torneos"
+    },
+    "list": {
+      "title": "Torneos de backgammon — sigue el cuadro, verifica el sorteo",
+      "description": "Torneos de backgammon en curso y finalizados en MY CLOVER. Sigue el cuadro ronda a ronda y recalcula el sorteo tú mismo. No hace falta cuenta.",
+      "heading": "Torneos",
+      "lede": "Un creador fija las condiciones, la plataforma sortea el cuadro a partir de una semilla comprometida antes de que existiera el bloque decisivo, y el cuadro se juega hasta el campeón. Puedes verlo todo sin cuenta.",
+      "empty": "Ahora mismo no hay torneos abiertos al público."
+    },
+    "detail": {
+      "titleSuffix": "torneo de backgammon",
+      "descriptionFallback": "Un torneo de backgammon justo y verificable en MY CLOVER para hasta {players} jugadores. Sigue el cuadro en directo y recalcula el sorteo tú mismo.",
+      "notFoundTitle": "Torneo no encontrado",
+      "notFoundBody": "Este torneo no existe o no está abierto al público.",
+      "loading": "Cargando el cuadro…",
+      "hostedBy": "Organizado por"
+    },
+    "status": {
+      "draft": "borrador",
+      "registration": "inscripciones abiertas",
+      "drawing": "sorteando",
+      "running": "en directo",
+      "finished": "finalizado",
+      "cancelled": "cancelado"
+    },
+    "facts": {
+      "field": "inscritos",
+      "entry": "entrada",
+      "free": "Gratis",
+      "prizePool": "bote",
+      "bracket": "cuadro",
+      "capacity": "capacidad",
+      "playersValue": "{count} jugadores"
+    },
+    "pool": {
+      "advertised": "El bote anunciado. El reparto real se calcula on-chain a partir de las inscripciones que realmente se confirmaron.",
+      "projected": "Proyectado a partir de los inscritos actuales — crece con cada inscripción confirmada."
+    },
+    "champion": {
+      "label": "Campeón"
+    },
+    "cancelled": {
+      "label": "Cancelado.",
+      "note": "Cada inscripción se liberó íntegramente."
+    },
+    "beforeDraw": {
+      "heading": "El cuadro aún no se ha sorteado.",
+      "body": "Al cerrar las inscripciones, la plataforma publica el hash de una semilla secreta y ancla el sorteo a un bloque de TRON que nadie ha producido todavía, así que los emparejamientos los fija algo que nadie puede dirigir. El árbol aparece aquí en cuanto se sortea."
+    },
+    "bracket": {
+      "heading": "Cuadro"
+    },
+    "rounds": {
+      "final": "Final",
+      "semis": "Semifinales",
+      "quarters": "Cuartos de final",
+      "other": "Ronda {n}"
+    },
+    "node": {
+      "live": "en directo",
+      "bye": "bye",
+      "walkover": "incomparecencia",
+      "ready": "listo",
+      "upcoming": "a {n} puntos",
+      "void": "anulado",
+      "tbd": "por decidir",
+      "replay": "repetición"
+    },
+    "search": {
+      "placeholder": "Buscar un jugador…",
+      "clear": "Borrar",
+      "noMatch": "Nadie en este cuadro coincide con ese nombre.",
+      "following": "Siguiendo a {name} por el cuadro."
+    },
+    "prizes": {
+      "heading": "Reparto de premios",
+      "place": "{place}.º puesto",
+      "note": "Los puestos pueden empatar —los dos perdedores de semifinales quedan terceros— y las partes empatadas se juntan y se dividen a partes iguales al liquidar.",
+      "shared": "compartido"
+    },
+    "field": {
+      "heading": "Los inscritos",
+      "seed": "cabeza de serie {n}"
+    },
+    "verify": {
+      "heading": "Aquí nada se da por bueno por confianza",
+      "body": "Los emparejamientos salen de una semilla que la plataforma comprometió antes de que se produjera el bloque decisivo de TRON. Recalcula el cuadro entero tú mismo, en tu navegador, sin cuenta.",
+      "cta": "Verificar este sorteo"
+    },
+    "live": {
+      "note": "Esta página se actualiza sola mientras el torneo está en marcha."
+    },
+    "backToList": "Todos los torneos",
+    "playCta": "Crea una cuenta para jugar"
   }
 }

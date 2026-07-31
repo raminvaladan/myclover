@@ -5,11 +5,9 @@ a prize pool, a provably-fair draw, and a public page where anyone — player or
 the field narrow from the first round to the final and verify that nothing was rigged. Same brand
 promise as everything else on MY CLOVER: **provably fair, transparent, verifiable**.
 
-Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2, 3 and 4 are built, deployed and
-verified**; the next session begins at **Phase 5**.
-📣 **Start at [▶ HANDOFF — where Phase 5 begins](#-handoff--where-phase-5-begins).** It carries the
-state of the world, what P5 has to build, the one gap that would otherwise be discovered late (the
-surface has no i18n), and the open items that belong to nobody yet.
+Planned and approved by Ramin **2026-07-31**. **Phases 0, 0b, 1, 2, 3, 4 and 5 are built**; the next
+session begins at **Phase 6**.
+📣 **Start at [▶ HANDOFF — where Phase 6 begins](#-handoff--where-phase-6-begins).**
 
 **Workflow (strict):** phase-by-phase; at the end of EACH phase → update `.lotto_context.md` +
 `README.md` → commit → **wait for Ramin's approval before the next phase**. Ramin tests himself and
@@ -17,7 +15,28 @@ ONLY once DEPLOYED — never end a phase asking him to test. Deploys follow
 `docs/…` runbook conventions (build + `pm2 reload` are ONE step; `npx eslint app lib` before every
 webapp deploy).
 
-> ## 📍 STATUS — 2026-08-02
+> ## 📍 STATUS — 2026-08-03
+>
+> **✅ Phase 5 BUILT — the public live bracket page exists, in 22 languages.** `/tournaments` and
+> `/tournaments/[id]` are public, no-login, server-rendered for crawlers and live in the browser: the
+> tree round by round, live scores, status colours, a round selector that shows ONE round on a phone
+> and the whole tree on a desktop, a player search that lights up one person's path through the field,
+> links to every finished match's replay and to the draw verifier. Plus `SportsEvent` JSON-LD, the
+> hreflang cluster, `sitemap.ts` and `/llms.txt`.
+>
+> **Two things it found that were not in the plan** — both written up in
+> [▶ What Phase 5 decided](#-what-phase-5-decided-and-what-it-found):
+> 1. 🩸 **Realtime was not available and must not be made available.** `REPLICA IDENTITY FULL` is
+>    necessary but not sufficient — `anon` has no grant and no policy on `game_tournament_matches`,
+>    and granting it would bypass the surface switch, which lives in SQL that RLS cannot see. The page
+>    polls instead.
+> 2. 🩸 **A cached public read can outlive the thing it read.** Measured, not theorised: with
+>    `next: { revalidate: 15 }` a tournament kept being served with `index, follow` **indefinitely**
+>    after the API began answering 404 for it. Every public tournament read is now `no-store`.
+>
+> **Still DARK.** `games_settings.tournaments.enabled` is untouched — the new pages answer
+> "not available" until an operator flips it, and nothing anywhere links to or lists them while it is
+> false. That was asserted, not assumed (see the acceptance checks below).
 >
 > **✅ Phases 0–4 DEPLOYED — the surface is still DARK.** A creator hosts, publishes and takes
 > registrations; the platform's clock seals at the deadline, draws once the beacon block is final,
@@ -41,9 +60,9 @@ webapp deploy).
 >  where key = 'games_settings';
 > ```
 >
-> **Next step: Phase 5** — the public live bracket page at `/tournaments/[id]`, no login. The
-> `REPLICA IDENTITY FULL` its filtered realtime subscription needs is already applied (Phase 3), and
-> `GET /{id}/bracket` already serves the tree anonymously.
+> Flipping that switch is what makes the Phase 5 pages reachable; nothing else is waiting on it.
+>
+> **Next step: Phase 6** — the scheduled (deadline) tournament type.
 
 ---
 
@@ -95,11 +114,36 @@ breakdown**, polling while running) · `/verify/tournament/[id]` (public, no log
 `game_tournament_audit()`) · `lib/games/tournaments.ts` (client) · `lib/games/tournament-verify.ts`
 (🔒 the mirror, now carrying `feedFrom`).
 
-🚨 **All of it is hardcoded ENGLISH — zero `useTranslations`, zero keys in `messages/en.json`**
-(measured 2026-08-02). Acceptable while the surface is dark and admin-only; a blocker for Phase 5's
-public page. See the handoff.
+**🏁 Phase 5 added the PUBLIC side** — `/tournaments` (the list) and `/tournaments/[id]` (the live
+bracket), both under `app/[locale]/tournaments/`, both no-login:
 
-❌ **Not built:** the public `/tournaments/[id]` page (P5), and an admin tournament inspector.
+| File | Role |
+|---|---|
+| `app/[locale]/tournaments/page.tsx` | the list. Server-only, may `await` in its body — no client component holds page data |
+| `app/[locale]/tournaments/[id]/page.tsx` | metadata + `SportsEvent` JSON-LD + the Suspense hero. 🩸 Its body awaits **nothing but `params`** |
+| `app/[locale]/tournaments/[id]/SsrTournamentHero.tsx` | the crawlable snapshot; `display:none` once the client says so |
+| `app/[locale]/tournaments/[id]/PublicBracketClient.tsx` | the live tree, round selector, player search, prize table |
+| `app/[locale]/tournaments/tournaments-public.css` | `tp-*`, layered on the public games section's `gx-*` |
+| `lib/games/tournaments-public.ts` | 🔒 the credential-free readers. **The header of this file is the Phase 5 rationale** |
+| `lib/games/tournament-display.ts` | pure display arithmetic shared by server and browser |
+
+Wired into: `proxy.ts` `localizedRoutes`, `app/sitemap.ts`, `app/llms.txt/route.ts`,
+`lib/seo/jsonld.ts` (`tournamentJsonLd`, `tournamentListJsonLd`), `GamesChrome` (a `showTournaments`
+prop that defaults to **false**), the games hub, `/games/backgammon`, and a "Public bracket page"
+link on the players' own detail page.
+
+**i18n:** the PUBLIC surface is fully translated — a `tournaments` namespace, **63 keys × 22
+locales**, `npm run i18n:check` green. ⚠️ 20 of the 22 are AI-translated with native review pending,
+the same caveat the rest of the platform carries.
+
+🚨 **The AUTHED surface is still hardcoded ENGLISH** — `TournamentsClient.tsx`,
+`TournamentDetailClient.tsx`, `CreateTournament.tsx`, `TournamentVerifyClient.tsx` have zero
+`useTranslations` between them. That was Phase 5's deliberate line: the public, indexed pages are the
+ones a URL locale exists for; the authed room is behind a login and is Phase 7's sweep. (The public
+`/verify/tournament/[id]` stays English too — it ships `robots: noindex`, so it is not an indexed
+surface either. Same reasoning, same phase to fix it.)
+
+❌ **Not built:** an admin tournament inspector.
 
 ### The checks, and what each one is for
 
@@ -358,106 +402,166 @@ downstream of it ran for real.
 
 ---
 
-## ▶ HANDOFF — where Phase 5 begins
+## ▶ What Phase 5 decided, and what it found
 
-**Read this first.** Phases 0–4 are built, deployed and verified; the surface is DARK. What follows is
-everything a new session needs and nothing it can rediscover cheaply.
+Two of these were not in the plan. Both are the kind of thing that only shows up when you build it.
+
+### 1. 🩸 Realtime was not available — and must not be made available
+
+The Phase 5 brief said `REPLICA IDENTITY FULL` on `game_tournament_matches` was "the realtime
+prerequisite". It is a prerequisite, and it is not sufficient. Phase 0's grants say:
+
+```sql
+GRANT SELECT (…) ON public.game_tournament_matches TO authenticated;   -- note: not anon
+CREATE POLICY game_tournament_matches_read … FOR SELECT TO authenticated …
+```
+
+An anonymous `postgres_changes` channel would therefore receive **nothing at all**. Granting `anon`
+would make it work — and would also be a hole straight through the surface switch, because
+**`games_settings.tournaments.enabled` lives in `TournamentService`'s SQL and nowhere else.** No row
+policy knows about it. So a logged-out browser with a direct grant could read a dark tournament's
+bracket out of PostgREST while every page correctly reported it absent.
+
+**Decision: the public page POLLS the anonymous API**, on the engine's own 10-second cadence (30 s
+while registration is open, and it stops entirely once a tournament is finished or cancelled). Slower
+than a subscription, and the only option that keeps a dark surface dark. The `REPLICA IDENTITY FULL`
+migration stays — it is correct and it costs nothing.
+
+### 2. 🩸 A cached public read can outlive the thing it read
+
+This one was **measured against a running production build**, not reasoned about. `lib/games/
+tournaments-public.ts` originally used `next: { revalidate: 15 }` for the server-rendered pass —
+15 seconds of staleness on a spectator page looked free.
+
+What actually happened: once a tournament had been fetched successfully, the page went on serving
+that copy **indefinitely** after the API began answering 404 for it. Minutes, not seconds. A
+cache-busting query string did not shake it loose. A *never-requested* id rendered "not found"
+correctly the whole time — so the not-found logic was never the problem. A failed revalidation does
+not evict the last good entry.
+
+That inverts the one guarantee the whole file exists to provide. Switch the surface off, cancel a
+tournament, hide it — and the cached page keeps publishing it, **indexed, with `index, follow` in its
+head**. "A dark surface must look absent from outside" cannot be true and cached at the same time.
+
+**Decision: every public tournament read is `no-store`.** One API call per render of a page that is
+already rendered per request. `/verify/tournament/[id]` has always paid exactly that.
+
+⚠️ **Worth checking elsewhere:** `lib/games/public.ts` still uses `revalidate: 30` for the games
+registry, and `app/sitemap.ts` reads it. The same shape is there — a game hidden after being fetched
+could linger. It was out of Phase 5's scope and is not known to have bitten anything, but it is the
+same mechanism.
+
+### 3. The i18n line, drawn deliberately
+
+The handoff asked for a decision instead of a discovery. It is: **Phase 5 translated its own public
+surface and nothing else.** 63 keys × 22 locales for `/tournaments` and `/tournaments/[id]`;
+`npm run i18n:check` green. The authed room (`/play/backgammon/tournaments/…`) and the
+`robots: noindex` draw verifier stay English and belong to Phase 7's sweep — a URL locale exists for
+pages Google indexes, and neither of those is one.
+
+### 4. 🎯 The prize table names EVERY holder of a place
+
+Caught while exercising a finished bracket, and it is the reader-side twin of the Phase 4 lesson
+that a balance check is not a correctness check. **Placements tie** — both losing semifinalists
+finish 3rd and nobody is 4th — so a `Map<place, entry>` silently drops all but the last one, and the
+table would have shown *one* of them beside the *full* third-place slice. That is a false statement
+about who was paid what, on a public page.
+
+The value is a **list**, a shared place shows every name, and the amount carries a `shared` tag
+because it is the BAND's total, not one person's. The page deliberately does **not** re-derive the
+pooled division: that arithmetic belongs to `settle_game_tournament`, and a browser doing it from an
+*advertised* pool would be a second opinion about money.
+
+### 5. What was asserted, not assumed
+
+Verified against a running production build with a stub API standing in for the .NET stack (the stub
+serves `TournamentService`'s exact JSON shapes; a 6-player field in an 8-bracket is the smallest
+shape that carries every node status at once):
+
+| Claim | How |
+|---|---|
+| Both routes serve, in every locale | `/tournaments`, `/fa/tournaments`, `/de/tournaments`, `/tournaments/{id}` → 200; Persian h1/title/description; canonical + the full 22-locale hreflang cluster + `x-default` |
+| The tree renders every status | bye · walkover · finished (+ replay link) · live (+ pulse) · ready · to-be-decided, and round names by DEPTH (Quarterfinals/Semifinals/Final) |
+| Money reads correctly | 60 TRX collected − 10% fees = 54 TRX pool → 60/30/10 = 32.4 / 16.2 / 5.4 TRX |
+| A tie names both players | `#3 @sara, @darius — 5.4 TRX shared` |
+| The player search lights one path | typing `sara` marks exactly the 2 nodes she appears in; the other 5 drop to 0.32 opacity |
+| Phone = one round; desktop = the tree | 375 px shows 1 column and the page does **not** scroll sideways; 1280 px shows all 3 |
+| It polls, and stops | repeated `(tournament, bracket, entries)` 200s while running; the "updates itself" line and the timer both gone once finished |
+| The SEO hero hands over | `ssr-hydrated` flips it to `display:none` once real data lands — exactly one visible `<h1>` |
+| JSON-LD parses | `[SportsEvent, BreadcrumbList]` on the detail page, `ItemList` on the list |
+| **A dark surface leaks nothing** | with the API switched dark, on the **very next request**: detail → `noindex, nofollow` + zero mention of the title, games hub → no link, `/games/backgammon` → no link, `/llms.txt` → nothing, `sitemap.xml` → nothing, list → empty state |
+
+🩸 One harness trap worth recording: **the Browser pane does not composite frames unless it is
+displayed**, so CSS transitions never run and `getComputedStyle` reports the pre-transition value —
+and a pending transition outranks even `!important` in the cascade. Four separate "the CSS is broken"
+readings were that. Kill the transition (`transition: none`) before trusting a computed value there.
+
+---
+
+## ▶ HANDOFF — where Phase 6 begins
+
+**Read this first.** Phases 0–5 are built; 0–4 are deployed and verified live. The surface is DARK.
 
 ### The one-paragraph state of the world
 
 A creator hosts a tournament, publishes it, and takes registrations — free, or paid up to a
 **100 TRX** ceiling. The platform's own clock seals at the deadline, draws a provably-fair bracket
 once a committed future TRON block is final, **plays every round to a champion**, and then **divides
-the money**: buy-ins counted on confirmation finality, prizes/host fee/refunds sent pending+retry from
-the game wallet, with `Σ(in) = Σ(out)` asserted inside Postgres before anything commits. Anyone can
-recompute the draw at `/verify/tournament/[id]` without an account. **Members cannot see any of it**
-— `games_settings.tournaments.enabled` is still `false`, which is Ramin's switch, not a phase's.
+the money**, with `Σ(in) = Σ(out)` asserted inside Postgres before anything commits. Anyone can
+recompute the draw at `/verify/tournament/[id]`, and **anyone can now watch the whole thing at
+`/tournaments/[id]` in 22 languages** without an account. **Members still cannot see any of it** —
+`games_settings.tournaments.enabled` is `false`, which is Ramin's switch, not a phase's.
 
-### ▶ What Phase 5 builds
+### ▶ What Phase 6 builds — the scheduled (deadline) type
 
-The **public live bracket page** at `/tournaments/[id]`, no login. Per Ramin's explicit ask: the tree
-from the first round to the final, one column per round, live scores, status colours (upcoming / 🔴
-live / finished / walkover / bye), a round selector, player search and "highlight this player's path"
-for big fields, mobile-first, links to finished-match replays and to the draw verify page. Plus SEO
-(JSON-LD event) and locales.
+Round windows of 12/24/48 h, default start times inside the window, mutual-agreement rescheduling,
+reminders, walkover at window expiry, capacities up to 1024. The schema has carried
+`tournament_type` and the deadline columns since Phase 0, and the engine already reads
+`scheduled_at` / `window_ends_at` — so this is mostly **settings, notifications and the clock**, not
+new shapes.
 
-**Most of the data layer already exists**, and this is the part worth knowing before planning:
+Two things Phase 5 leaves it:
+- `round_window_hours` is constrained to `tournament_type = 'scheduled'` at the DB level already
+  (`game_tournaments_window_is_scheduled`), so a live tournament can never carry one.
+- The public page renders a `scheduled` tournament today without knowing it is one. When P6 gives
+  rounds real windows, the bracket page will want to say when a round opens and closes —
+  `scheduled_at` / `window_ends_at` are already on every node in `GET /{id}/bracket` and are already
+  in the `BracketNode` type. Nothing needs to be added to the API for that.
 
-| Already done | Where |
-|---|---|
-| `GET /api/v1/games/tournaments/{id}/bracket` — the whole tree, **anonymous** | `TournamentsController` |
-| The tree's shape, scores joined from `game_matches` | `TournamentService.GetBracketJsonAsync` |
-| `REPLICA IDENTITY FULL` on `game_tournament_matches` — the realtime prerequisite | migration `…p3_engine` |
-| An authed bracket renderer to borrow from | `TournamentDetailClient.tsx` |
-| The topology rule, in TypeScript | `lib/games/tournament-verify.ts` → `feedFrom` |
+### What is left after Phase 6
 
-So Phase 5 is mostly a PAGE, not a backend.
-
-### 🚨 The one thing Phase 5 must not walk into: **the tournament surface has NO i18n at all**
-
-Measured, not assumed: `useTranslations` appears **zero** times across `TournamentsClient.tsx`,
-`TournamentDetailClient.tsx`, `CreateTournament.tsx` and `TournamentVerifyClient.tsx`, and
-`messages/en.json` contains **zero** tournament keys. Every string built in Phases 1–4 is hardcoded
-English on a platform that ships **22 locales**.
-
-That was acceptable while the surface was dark and admin-only. It stops being acceptable the moment
-Phase 5 ships a **public, indexed** page — the SEO initiative's whole point is locale URLs, and a
-public page in one language undoes it. Decide deliberately:
-
-- **either** Phase 5 translates the public page only (and Phase 7's "i18n sweep" picks up the authed
-  pages), **or** Phase 5 does the whole surface at once.
-
-Whichever is chosen, say so out loud rather than discovering it at the end. ⚠️ 20 of the 22 locales are
-AI-translated with native review still pending ([[onboarding-tour-initiative]] records the same).
-
-### Live gotchas Phase 5 will meet
-
-- 🩸 **A filtered `postgres_changes` subscription drops UPDATEs without `REPLICA IDENTITY FULL`.** It
-  is already applied — but the *other* half of that trap is still live: **a silent `.subscribe()` dies
-  forever**, and a JWT expiring kills channels hourly. The tell for both is "it only updates after a
-  refresh". See the realtime memories before writing the subscription.
-- 🩸 **Two Next traps hit every new PUBLIC page** — recorded in the SEO initiative, and both have bitten
-  this repo. Read them before creating the route, not after.
-- ⚠️ **A public page must not leak `server_seed` before the draw.** It is not selected at all until
-  `drawn_at` is set (the query, not a branch) — do not add a code path that could.
-- ⚠️ `/tournaments/[id]` is PUBLIC marketing-side; authed play lives under `/play/…`. Putting it in the
-  wrong group is how a page ends up requiring a login it should not.
-- ⚠️ New public pages belong in `sitemap.ts` and `/llms.txt`; neither mentions tournaments today
-  (checked).
-
-### What is left after Phase 5
-
-- **P6 — the scheduled (deadline) type.** Round windows of 12/24/48 h, default start times inside the
-  window, mutual-agreement rescheduling, reminders, walkover at window expiry, capacities to 1024.
-  The schema has carried `tournament_type` and the deadline columns since Phase 0, and the engine
-  already reads `scheduled_at` / `window_ends_at` — so this is mostly settings, notifications and the
-  clock, not new shapes.
 - **P7 — polish & fair-play.** The notification suite (only two types exist:
-  `tournament_match_ready`, `tournament_finished`), the i18n sweep if Phase 5 did not do it,
-  same-IP/device flags for admin, a move-quality + timing report into the adjudication queue.
-  **Stretch:** live read-only board spectating for bracket viewers.
+  `tournament_match_ready`, `tournament_finished`), **the i18n sweep of the AUTHED surface** (see
+  §3 above — this is now a named, scoped debt rather than a vague one), same-IP/device flags for
+  admin, a move-quality + timing report into the adjudication queue.
+  **Stretch:** live read-only board spectating for bracket viewers — which the public page is now the
+  natural home for.
 
 ### 🧾 Open items that belong to nobody yet — decide, do not inherit silently
 
 | Item | Why it is open |
 |---|---|
-| **`tournaments.enabled` is `false`** | Opening the surface to members is Ramin's decision, not a phase's. The SQL is in the status block above. |
+| **`tournaments.enabled` is `false`** | Opening the surface to members is Ramin's decision, not a phase's. The SQL is in the status block above. Until it flips, the Phase 5 pages exist and answer "not available" — which is the intended behaviour, not a bug to route around. |
 | **The buy-in CHARGE was never driven end-to-end live** | `ChargeEntryAsync` needs a signed-in user's token. Its SQL was replayed with literals and everything downstream ran for real — but the first real paid registration is genuinely untested. It is the single most valuable thing for Ramin's own test to cover. |
 | **No admin tournament inspector** | `/admin/games/finance` links a tournament ledger row to the *player-facing* page. There is no `/admin/games/tournaments/[id]` the way there is for matches. |
-| **One test row lives in the live DB** | "Phase 4 settlement test (testnet)" — a real, balanced, settled 4-player tournament whose four prize transfers confirmed on Nile. Deliberately NOT deleted: the coin genuinely moved, and removing the ledger rows that explain it is how a ledger starts lying. It is inert (settled, fully paid) and the clean-slate relaunch wipes data anyway. |
-| **`prize_pool_sun` is an ADVERTISED figure** | The division uses `Σ(tournament_entry)` from the ledger. Anything that reports "the prize pool" to a user should say which one it means. |
+| **One test row lives in the live DB** | "Phase 4 settlement test (testnet)" — a real, balanced, settled 4-player tournament whose four prize transfers confirmed on Nile. Deliberately NOT deleted: the coin genuinely moved, and removing the ledger rows that explain it is how a ledger starts lying. It is inert (settled, fully paid) and the clean-slate relaunch wipes data anyway. **Note:** the moment the surface opens, this row becomes a public page at `/tournaments/{its id}` and enters the sitemap. |
+| **`prize_pool_sun` is an ADVERTISED figure** | The division uses `Σ(tournament_entry)` from the ledger. The public page says which one it means, in two different sentences depending on whether registration is still open — anything else that reports "the prize pool" should do the same. |
 | **Creator-fee payouts have never run** | The live test used `creator_fee_bps = 0`. The path is the same code as a prize (`ListPayableAsync` handles all three kinds) but it has not moved a coin. |
+| **The `revalidate` shape in `lib/games/public.ts`** | Same mechanism as finding #2 above, not yet investigated. |
 
-### What Phase 5 must NOT do
+### What Phase 6 must NOT do
 
 - **Do not re-derive a pairing or a bracket.** `TournamentDraw` owns it under a cross-language
-  contract; the page reads `GET /{id}/bracket`. A page that recomputed pairings would be a second
-  opinion about who is playing whom.
-- **Do not touch the engine, the money or the schema.** Phase 5 is a reader. If it needs a write,
-  something has gone wrong with the plan.
+  contract. `lib/games/tournament-verify.ts` must stay byte-compatible with it.
 - **Do not open the surface.** That is a settings row and Ramin's call.
+- **Do not put an authed route under `/tournaments/…`.** That prefix is in `proxy.ts`
+  `localizedRoutes`, which matches by prefix and **returns before the auth check**. The authed room
+  is `/play/backgammon/tournaments`, under the protected `/play` prefix. Neither contains the other,
+  and that is load-bearing.
+- **Do not add a cache to a public tournament read** without re-reading finding #2.
 
 ---
+
 
 ## 📜 Appendix — the original Phase 3 handoff (kept for the record)
 

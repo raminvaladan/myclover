@@ -1963,5 +1963,104 @@
       "trust3Title": "Sua aposta fica na sua carteira",
       "trust3Body": "Uma partida apostada segura o valor no lugar em vez de movê-lo. No fim acontece uma única transferência, a do perdedor — e uma partida que não pode terminar é anulada sem transferência nenhuma."
     }
+  },
+  "tournaments": {
+    "crumbs": {
+      "home": "Início",
+      "games": "Jogos",
+      "tournaments": "Torneios"
+    },
+    "list": {
+      "title": "Torneios de gamão — acompanhe a chave, verifique o sorteio",
+      "description": "Torneios de gamão ao vivo e encerrados no MY CLOVER. Acompanhe a chave rodada a rodada e recalcule o sorteio você mesmo. Não é preciso conta.",
+      "heading": "Torneios",
+      "lede": "Um criador define as condições, a plataforma sorteia a chave a partir de uma semente com a qual se comprometeu antes de o bloco decisivo existir, e o campo é jogado até o campeão. Você pode acompanhar tudo sem conta.",
+      "empty": "Nenhum torneio está aberto ao público no momento."
+    },
+    "detail": {
+      "titleSuffix": "torneio de gamão",
+      "descriptionFallback": "Um torneio de gamão justo e verificável no MY CLOVER para até {players} jogadores. Acompanhe a chave ao vivo e recalcule o sorteio você mesmo.",
+      "notFoundTitle": "Torneio não encontrado",
+      "notFoundBody": "Este torneio não existe ou não está aberto ao público.",
+      "loading": "Carregando a chave…",
+      "hostedBy": "Organizado por"
+    },
+    "status": {
+      "draft": "rascunho",
+      "registration": "inscrições abertas",
+      "drawing": "sorteando",
+      "running": "ao vivo",
+      "finished": "encerrado",
+      "cancelled": "cancelado"
+    },
+    "facts": {
+      "field": "inscritos",
+      "entry": "inscrição",
+      "free": "Grátis",
+      "prizePool": "premiação",
+      "bracket": "chave",
+      "capacity": "capacidade",
+      "playersValue": "{count} jogadores"
+    },
+    "pool": {
+      "advertised": "A premiação anunciada. A divisão real é calculada on-chain a partir das inscrições que de fato foram confirmadas.",
+      "projected": "Projetada com base nos inscritos até agora — cresce a cada inscrição confirmada."
+    },
+    "champion": {
+      "label": "Campeão"
+    },
+    "cancelled": {
+      "label": "Cancelado.",
+      "note": "Cada inscrição foi liberada integralmente."
+    },
+    "beforeDraw": {
+      "heading": "A chave ainda não foi sorteada.",
+      "body": "Quando as inscrições fecham, a plataforma publica o hash de uma semente secreta e prende o sorteio a um bloco TRON que ninguém produziu ainda — então os confrontos são fixados por algo que ninguém consegue direcionar. A árvore aparece aqui no instante em que é sorteada."
+    },
+    "bracket": {
+      "heading": "Chave"
+    },
+    "rounds": {
+      "final": "Final",
+      "semis": "Semifinais",
+      "quarters": "Quartas de final",
+      "other": "Rodada {n}"
+    },
+    "node": {
+      "live": "ao vivo",
+      "bye": "bye",
+      "walkover": "W.O.",
+      "ready": "pronto",
+      "upcoming": "até {n}",
+      "void": "anulado",
+      "tbd": "a definir",
+      "replay": "replay"
+    },
+    "search": {
+      "placeholder": "Procurar um jogador…",
+      "clear": "Limpar",
+      "noMatch": "Ninguém nesta chave corresponde a esse nome.",
+      "following": "Acompanhando {name} pela chave."
+    },
+    "prizes": {
+      "heading": "Divisão dos prêmios",
+      "place": "{place}º lugar",
+      "note": "As colocações podem empatar — os dois perdedores das semifinais ficam em terceiro — e as fatias empatadas são somadas e divididas por igual na liquidação.",
+      "shared": "dividido"
+    },
+    "field": {
+      "heading": "Os inscritos",
+      "seed": "cabeça de chave {n}"
+    },
+    "verify": {
+      "heading": "Aqui nada é aceito na confiança",
+      "body": "Os confrontos vêm de uma semente com a qual a plataforma se comprometeu antes de o bloco decisivo da TRON ser produzido. Recalcule a chave inteira você mesmo, no seu navegador, sem conta.",
+      "cta": "Verificar este sorteio"
+    },
+    "live": {
+      "note": "Esta página se atualiza sozinha enquanto o torneio está em andamento."
+    },
+    "backToList": "Todos os torneios",
+    "playCta": "Crie uma conta para jogar"
   }
 }

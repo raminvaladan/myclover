@@ -1,5 +1,6 @@
 import { SITE_URL } from '@/lib/site'
 import { getPublicRegistry } from '@/lib/games/public'
+import { listPublicTournaments } from '@/lib/games/tournaments-public'
 
 // Served at /llms.txt — a plain-text guide for LLM/AI crawlers (llmstxt.org). A route handler
 // (not public/llms.txt) so SITE_URL stays the single source of the canonical origin. robots.ts allows
@@ -46,6 +47,14 @@ async function gamesSection(): Promise<string> {
   try {
     const registry = await getPublicRegistry()
     if (registry.games.length === 0) return ''
+    // Tournaments Phase 5 — the same gate for the same reason: an empty list is what a dark surface
+    // looks like from outside, and announcing one to AI crawlers would leak exactly what the
+    // 404-not-403 rule protects. Only the hub is named, never individual brackets: the sitemap is
+    // where a crawler enumerates, and llms.txt is where it learns what the section IS.
+    const tournaments = await listPublicTournaments()
+    const tournamentLines = tournaments.length > 0
+      ? `\n- [Tournaments](${SITE_URL}/tournaments): Creator-hosted knockout tournaments. The bracket is drawn from a seed committed before the deciding TRON block existed, every round is played out in public, and the prize division is asserted to balance before any coin moves. Watching and verifying need no account.`
+      : ''
     const links = registry.games
       .map((g) => {
         const name = g.name?.en || g.slug
@@ -60,7 +69,7 @@ async function gamesSection(): Promise<string> {
 MY CLOVER also hosts skill games played against other people, free or for a stake in the network's native coin. The dice are provably fair by the same method the lotteries use: the server publishes a SHA-256 commitment to its secret seed and pins the match to a TRON block that has not been produced yet, so no seed can be shopped for in advance. Both players contribute their own seed. Every finished match has a permanent public page that recomputes each roll and replays each move in the reader's browser, with no account.
 
 - [Games hub](${SITE_URL}/games): Every game currently open to the public.
-${links}
+${links}${tournamentLines}
 
 Playing requires an account; watching and verifying do not.
 `

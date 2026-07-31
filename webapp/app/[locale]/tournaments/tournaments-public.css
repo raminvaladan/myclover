@@ -1,0 +1,245 @@
+/* MY CLOVER — the PUBLIC tournament pages (Tournaments Phase 5).
+ *
+ * Layered on top of `../games/games.css`: the chrome, palette, buttons and section rhythm are the
+ * public Games section's, because a stranger arriving at a bracket from /games must not feel they
+ * changed product. Everything below is what a bracket needs that a landing page does not.
+ *
+ * ⚠️ Mobile is the DEFAULT here, not a media query at the bottom. A knockout bracket is the widest
+ * object on the site — a 64-player round 1 is 32 nodes tall and eight columns wide — so the small
+ * screen gets ONE round at a time (chosen by the round selector) and only ≥820px unfolds the tree
+ * into columns. That inverts the usual "shrink it later" order deliberately: shrinking a bracket
+ * later is how it ends up either unreadable or horizontally scrolling inside a page that also
+ * scrolls horizontally.
+ */
+
+/* ── page rhythm ───────────────────────────────────────────────────────────── */
+
+.tp-head {
+  display: flex; align-items: flex-start; gap: 1rem; flex-wrap: wrap;
+  padding: clamp(1.2rem, 4vw, 2.2rem) 0 0;
+}
+.tp-head-copy { flex: 1 1 300px; min-width: 0; }
+.tp-eyebrow { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--g-hint); margin: 0 0 .5rem; }
+.tp-eyebrow a { color: inherit; }
+.tp-eyebrow a:hover { color: var(--g-gold-lite); }
+.tp-head h1 {
+  margin: 0; font-size: clamp(1.5rem, 4.4vw, 2.3rem); line-height: 1.15;
+  font-weight: 700; letter-spacing: -.02em; color: var(--g-ivory);
+}
+.tp-sub { margin: .55rem 0 0; color: var(--g-muted); font-size: .95rem; line-height: 1.55; }
+.tp-sub b { color: var(--g-ivory); font-weight: 650; }
+.tp-desc { margin: .9rem 0 0; color: var(--g-muted); line-height: 1.62; white-space: pre-wrap; max-width: 62ch; }
+
+.tp-section { padding: clamp(1.4rem, 4vw, 2.4rem) 0 0; }
+.tp-section > h2 {
+  margin: 0 0 .9rem; font-size: .82rem; font-weight: 700;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--g-hint);
+}
+
+/* ── the status pill ───────────────────────────────────────────────────────── */
+
+.tp-pill {
+  flex: none; align-self: flex-start;
+  font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  padding: .34rem .7rem; border-radius: 999px; border: 1px solid currentColor;
+}
+.tp-pill-registration { color: var(--g-emerald); }
+.tp-pill-drawing,
+.tp-pill-running { color: var(--g-gold-lite); }
+.tp-pill-finished { color: var(--g-muted); }
+.tp-pill-cancelled,
+.tp-pill-draft { color: #E89878; }
+
+/* ── fact strip ────────────────────────────────────────────────────────────── */
+
+.tp-facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: .8rem; margin-top: 1.3rem;
+}
+.tp-fact {
+  background: var(--g-card); border: 1px solid var(--g-line); border-radius: 14px;
+  padding: .75rem .9rem;
+}
+.tp-fact-v { font-size: 1.12rem; font-weight: 700; color: var(--g-ivory); letter-spacing: -.01em; }
+.tp-fact-l { font-size: .74rem; color: var(--g-hint); margin-top: .18rem; letter-spacing: .03em; }
+
+/* ── the champion banner ───────────────────────────────────────────────────── */
+
+.tp-champion {
+  display: flex; align-items: center; gap: .9rem; flex-wrap: wrap;
+  margin-top: 1.4rem; padding: 1rem 1.15rem; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(232, 197, 120, .12), rgba(232, 197, 120, .03));
+  border: 1px solid rgba(232, 197, 120, .36);
+}
+.tp-champion-mark { flex: none; font-size: 1.7rem; line-height: 1; }
+.tp-champion-body { flex: 1 1 220px; min-width: 0; }
+.tp-champion h2 {
+  margin: 0 0 .15rem; font-size: .78rem; font-weight: 700;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--g-gold-lite);
+}
+.tp-champion p { margin: 0; font-size: 1.05rem; font-weight: 650; color: var(--g-ivory); }
+
+.tp-notice {
+  margin-top: 1.2rem; border-radius: 14px; padding: .85rem 1.05rem;
+  font-size: .9rem; line-height: 1.55;
+  border: 1px solid var(--g-line); background: rgba(116, 186, 149, .06); color: var(--g-muted);
+}
+.tp-notice b { color: var(--g-ivory); font-weight: 650; }
+.tp-notice-warn { border-color: rgba(232, 165, 120, .34); background: rgba(232, 165, 120, .08); }
+
+/* ── the bracket controls ──────────────────────────────────────────────────── */
+
+.tp-controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
+
+.tp-search {
+  flex: 1 1 210px; min-width: 0;
+  font: inherit; font-size: .88rem; color: var(--g-ivory);
+  background: rgba(6, 17, 13, .6); border: 1px solid var(--g-line); border-radius: 11px;
+  padding: .55rem .8rem;
+}
+.tp-search::placeholder { color: var(--g-hint); }
+.tp-search:focus { outline: none; border-color: var(--g-line-2); }
+
+.tp-clear {
+  font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
+  color: var(--g-muted); background: transparent;
+  border: 1px solid var(--g-line); border-radius: 10px; padding: .5rem .75rem;
+}
+.tp-clear:hover { color: var(--g-ivory); border-color: var(--g-line-2); }
+
+/* The round selector. Always visible: on a phone it CHOOSES the round on screen, on a wide screen it
+   highlights one column of a tree that is already whole. One control, two honest jobs. */
+.tp-rounds {
+  display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .25rem;
+  scrollbar-width: thin; width: 100%;
+}
+.tp-round-chip {
+  flex: none; font: inherit; font-size: .8rem; font-weight: 650; cursor: pointer;
+  color: var(--g-muted); background: rgba(246, 244, 237, .04);
+  border: 1px solid var(--g-line); border-radius: 999px; padding: .42rem .8rem;
+  white-space: nowrap;
+}
+.tp-round-chip:hover { color: var(--g-ivory); border-color: var(--g-line-2); }
+.tp-round-chip.is-active {
+  color: #06110D; background: var(--g-emerald); border-color: var(--g-emerald);
+}
+
+/* ── the tree ──────────────────────────────────────────────────────────────── */
+
+.tp-bracket { display: grid; gap: 1rem; }
+
+.tp-round-col { min-width: 0; }
+.tp-round-col > h3 {
+  margin: 0 0 .55rem; font-size: .72rem; font-weight: 700;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--g-hint);
+}
+.tp-round-nodes { display: grid; gap: .5rem; align-content: start; }
+
+/* Phone: one round at a time. Hiding rather than reflowing is deliberate — a bracket that wraps
+   stops being a bracket, and a column squeezed to 40% width stops being readable. */
+.tp-round-col:not(.is-active) { display: none; }
+
+@media (min-width: 820px) {
+  .tp-bracket {
+    display: flex; gap: .9rem; align-items: flex-start;
+    overflow-x: auto; padding-bottom: .6rem; scrollbar-width: thin;
+  }
+  .tp-round-col { flex: none; width: 218px; }
+  /* Every column is visible; `is-active` becomes emphasis rather than a filter. */
+  .tp-round-col:not(.is-active) { display: block; opacity: .78; }
+  .tp-round-col.is-active > h3 { color: var(--g-emerald); }
+}
+
+/* ── one node ──────────────────────────────────────────────────────────────── */
+
+.tp-node {
+  display: block; text-decoration: none; color: inherit;
+  padding: .5rem .6rem; border-radius: 12px;
+  background: rgba(6, 17, 13, .5); border: 1px solid var(--g-line);
+  transition: border-color .14s ease, background .14s ease, opacity .14s ease;
+}
+a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237, .05); }
+
+.tp-node-in_progress { border-color: rgba(232, 197, 120, .5); background: rgba(232, 197, 120, .06); }
+.tp-node-ready { border-color: var(--g-line-2); }
+.tp-node-bye,
+.tp-node-walkover { opacity: .68; }
+.tp-node-void { opacity: .45; }
+
+/* The searched player's path. Deliberately louder than "live", because the whole reason someone typed
+   a name is that they came to follow one person through a field of hundreds. */
+.tp-node.is-path {
+  border-color: var(--g-emerald); background: rgba(116, 186, 149, .1);
+  box-shadow: 0 0 0 1px rgba(116, 186, 149, .28);
+  opacity: 1;
+}
+.tp-bracket.is-searching .tp-node:not(.is-path) { opacity: .32; }
+
+.tp-seat {
+  display: flex; align-items: baseline; gap: .5rem;
+  font-size: .84rem; color: var(--g-muted); padding: .12rem 0; min-width: 0;
+}
+.tp-seat-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-seat-score { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tp-seat.is-winner { color: var(--g-ivory); font-weight: 650; }
+.tp-seat.is-winner .tp-seat-score { color: var(--g-emerald); }
+.tp-seat.is-hit .tp-seat-name { color: var(--g-emerald); }
+
+.tp-node-tag {
+  display: flex; align-items: center; gap: .3rem; margin-top: .28rem;
+  font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--g-hint);
+}
+.tp-node-in_progress .tp-node-tag { color: var(--g-gold-lite); }
+.tp-live-dot {
+  width: 6px; height: 6px; border-radius: 999px; background: #E8564A; flex: none;
+  animation: tp-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .tp-live-dot { animation: none; } }
+
+/* ── prize table ───────────────────────────────────────────────────────────── */
+
+.tp-prizes { display: grid; gap: .4rem; max-width: 460px; }
+.tp-prize-row {
+  display: flex; align-items: baseline; gap: .7rem;
+  padding: .45rem 0; border-bottom: 1px solid rgba(246, 244, 237, .06);
+  font-size: .9rem; color: var(--g-muted);
+}
+.tp-prize-row:last-child { border-bottom: 0; }
+.tp-prize-place { flex: none; width: 3.2rem; color: var(--g-hint); font-size: .8rem; }
+.tp-prize-who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--g-ivory); }
+.tp-prize-amt { flex: none; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--g-ivory); }
+/* "shared" — the band's total belongs to more than one player. Quiet, but never absent. */
+.tp-prize-shared { font-style: normal; font-size: .72rem; font-weight: 600; color: var(--g-gold-lite); letter-spacing: .03em; }
+
+/* ── the field ─────────────────────────────────────────────────────────────── */
+
+.tp-field { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tp-player {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .3rem .6rem; border-radius: 999px; font-size: .82rem;
+  background: rgba(246, 244, 237, .04); border: 1px solid var(--g-line); color: var(--g-muted);
+}
+.tp-player-seed { font-size: .68rem; color: var(--g-hint); font-variant-numeric: tabular-nums; }
+
+/* ── the index page ────────────────────────────────────────────────────────── */
+
+.tp-list { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.tp-card {
+  display: block; text-decoration: none; color: inherit;
+  background: var(--g-card); border: 1px solid var(--g-line); border-radius: 16px;
+  padding: 1rem 1.15rem; transition: border-color .14s ease, background .14s ease;
+}
+a.tp-card:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237, .06); }
+.tp-card-top { display: flex; align-items: flex-start; gap: .7rem; }
+.tp-card h3 { margin: 0; font-size: 1rem; font-weight: 650; color: var(--g-ivory); flex: 1 1 auto; min-width: 0; }
+.tp-card-by { margin: .25rem 0 0; font-size: .8rem; color: var(--g-hint); }
+.tp-card-facts { margin-top: .7rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .82rem; color: var(--g-muted); }
+.tp-card-facts b { color: var(--g-ivory); font-weight: 650; }
+
+.tp-empty {
+  text-align: center; padding: 3rem 1rem; color: var(--g-hint); font-size: .95rem;
+  border: 1px dashed var(--g-line); border-radius: 16px;
+}
+
+.tp-links { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.3rem; }

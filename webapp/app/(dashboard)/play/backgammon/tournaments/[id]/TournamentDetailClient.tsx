@@ -425,6 +425,13 @@ The entry fee leaves your wallet now. `
 
       <div className="tn-btn-row">
         <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">All tournaments</Link>
+        {/* Tournaments Phase 5. The shareable face of this tournament: same bracket, no login, and
+            the page a player sends to someone who does not have an account. A plain <a>, not next/
+            Link — `/tournaments` is a different route group served through the intl middleware, and
+            a client-side navigation into it would skip the locale resolution it depends on. */}
+        <a className="tn-btn tn-btn-quiet" href={`/tournaments/${t.id}`} target="_blank" rel="noopener noreferrer">
+          Public bracket page
+        </a>
       </div>
     </Shell>
   )
