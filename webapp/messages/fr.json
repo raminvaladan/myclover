@@ -2000,7 +2000,8 @@
       "prizePool": "dotation",
       "bracket": "tableau",
       "capacity": "capacité",
-      "playersValue": "{count} joueurs"
+      "playersValue": "{count} joueurs",
+      "format": "format"
     },
     "pool": {
       "advertised": "La dotation annoncée. La répartition réelle est calculée on-chain à partir des inscriptions réellement confirmées.",
@@ -2034,7 +2035,8 @@
       "upcoming": "en {n} points",
       "void": "annulé",
       "tbd": "à déterminer",
-      "replay": "revoir"
+      "replay": "revoir",
+      "dueAt": "prévu {when}"
     },
     "search": {
       "placeholder": "Chercher un joueur…",
@@ -2061,6 +2063,10 @@
       "note": "Cette page se met à jour toute seule tant que le tournoi est en cours."
     },
     "backToList": "Tous les tournois",
-    "playCta": "Créer un compte pour jouer"
+    "playCta": "Créer un compte pour jouer",
+    "format": {
+      "live": "Une séance",
+      "scheduled": "Tours à échéance"
+    }
   }
 }

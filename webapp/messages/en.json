@@ -2000,7 +2000,8 @@
       "prizePool": "prize pool",
       "bracket": "bracket",
       "capacity": "capacity",
-      "playersValue": "{count} players"
+      "playersValue": "{count} players",
+      "format": "format"
     },
     "pool": {
       "advertised": "The advertised pool. The real division is computed on-chain from the entries that actually confirmed.",
@@ -2034,7 +2035,8 @@
       "upcoming": "first to {n}",
       "void": "void",
       "tbd": "to be decided",
-      "replay": "replay"
+      "replay": "replay",
+      "dueAt": "due {when}"
     },
     "search": {
       "placeholder": "Find a player…",
@@ -2061,6 +2063,10 @@
       "note": "This page updates itself while the tournament is running."
     },
     "backToList": "All tournaments",
-    "playCta": "Create an account to play"
+    "playCta": "Create an account to play",
+    "format": {
+      "live": "One sitting",
+      "scheduled": "Deadline rounds"
+    }
   }
 }

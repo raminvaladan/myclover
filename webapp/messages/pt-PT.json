@@ -2000,7 +2000,8 @@
       "prizePool": "premiação",
       "bracket": "quadro",
       "capacity": "capacidade",
-      "playersValue": "{count} jogadores"
+      "playersValue": "{count} jogadores",
+      "format": "formato"
     },
     "pool": {
       "advertised": "A premiação anunciada. A divisão real é calculada on-chain a partir das inscrições que de fato foram confirmadas.",
@@ -2034,7 +2035,8 @@
       "upcoming": "até {n}",
       "void": "anulado",
       "tbd": "a definir",
-      "replay": "replay"
+      "replay": "replay",
+      "dueAt": "previsto {when}"
     },
     "search": {
       "placeholder": "Procurar um jogador…",
@@ -2061,6 +2063,10 @@
       "note": "Esta página atualiza-se sozinha enquanto o torneio decorre."
     },
     "backToList": "Todos os torneios",
-    "playCta": "Crie uma conta para jogar"
+    "playCta": "Crie uma conta para jogar",
+    "format": {
+      "live": "Uma sessão",
+      "scheduled": "Rondas com prazo"
+    }
   }
 }

@@ -22,7 +22,10 @@ namespace Clover.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("games/tournaments")]
-public sealed class TournamentsController(TournamentService tournaments, TournamentDrawService draw) : ControllerBase
+public sealed class TournamentsController(
+    TournamentService tournaments,
+    TournamentDrawService draw,
+    TournamentScheduleService schedule) : ControllerBase
 {
     /// <summary>
     /// The public record of a tournament's draw: the commitment, the field it was taken over, the
@@ -132,7 +135,34 @@ public sealed class TournamentsController(TournamentService tournaments, Tournam
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelTournamentRequest? body, CancellationToken ct)
         => RawJson.Ok(await tournaments.CancelAsync(User.RequireUserId(), id, body?.Reason, ct));
+
+    /* ── the scheduled type's mutual-agreement rescheduling. Tournaments Phase 6 ──────────────────
+     *
+     * Three presses on ONE pairing, and all three are a PLAYER's — never the host's. A creator who
+     * could move somebody's match would be a creator who could decide when a player is available to
+     * be forfeited, which is the one thing the provably-fair draw exists to keep out of their hands.
+     * The service checks participation under the node's row lock and answers 404, not 403, to anyone
+     * else: a stranger asking about a pairing should not learn that it exists. */
+
+    /// <summary>Offer your opponent an earlier start. Replaces any proposal already standing.</summary>
+    [HttpPost("{id:guid}/nodes/{nodeId:guid}/propose")]
+    public async Task<IActionResult> Propose(
+        Guid id, Guid nodeId, [FromBody] ProposeStartRequest? body, CancellationToken ct)
+        => RawJson.Ok(await schedule.ProposeAsync(User.RequireUserId(), id, nodeId, body?.StartAt, ct));
+
+    /// <summary>Accept the standing proposal. Only the player who did not make it may.</summary>
+    [HttpPost("{id:guid}/nodes/{nodeId:guid}/accept")]
+    public async Task<IActionResult> AcceptProposal(Guid id, Guid nodeId, CancellationToken ct)
+        => RawJson.Ok(await schedule.AcceptAsync(User.RequireUserId(), id, nodeId, ct));
+
+    /// <summary>Withdraw your proposal, or decline theirs. Either player, either direction.</summary>
+    [HttpPost("{id:guid}/nodes/{nodeId:guid}/decline")]
+    public async Task<IActionResult> DeclineProposal(Guid id, Guid nodeId, CancellationToken ct)
+        => RawJson.Ok(await schedule.ClearAsync(User.RequireUserId(), id, nodeId, ct));
 }
 
 /// <summary>Optional, and shown to the field — so it is trimmed rather than trusted.</summary>
 public sealed record CancelTournamentRequest(string? Reason);
+
+/// <summary>An instant, always earlier than the appointment the round already gave this pairing.</summary>
+public sealed record ProposeStartRequest(DateTimeOffset? StartAt);

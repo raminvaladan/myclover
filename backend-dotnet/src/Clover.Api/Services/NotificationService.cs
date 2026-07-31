@@ -140,6 +140,82 @@ public sealed class NotificationService(Db db)
             Body: $"You are up against @{opponentName} in “{tournamentTitle}”. Take your seat within {minutes} minutes or the match is awarded to them.",
             DataJson: JsonSerializer.Serialize(new { tournament_id = tournamentId, match_id = matchId })), ct);
 
+    /* ── the scheduled (deadline) type. Tournaments Phase 6 ─────────────────────────────────────
+     *
+     * 🚨 Why a scheduled tournament needs three messages where a live one needs one. A live round's
+     * board arrives while the player is already watching the bracket. A scheduled round puts somebody
+     * on a forfeit clock **up to 48 hours later, at a time they did not choose** — the appointment
+     * defaults to the round deadline. The only thing that makes that fair is that they were told when
+     * it is, told again before it, and given a way to move it. */
+
+    /// <summary>
+    /// A scheduled round has opened and this player now has an appointment. Carries the time, and says
+    /// the thing that makes the default acceptable: they may agree an earlier one with their opponent.
+    /// </summary>
+    public Task NotifyTournamentRoundScheduledAsync(string userId, string tournamentTitle, string opponentName,
+        DateTime scheduledAtUtc, string tournamentId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_round_scheduled",
+            Title: "🏆 Your next tournament match is scheduled",
+            // The time is sent as an ISO instant in the DATA and described in words in the body, so the
+            // client renders it in the reader's own timezone. A UTC clock time in the body would be
+            // wrong for almost everybody who reads it.
+            Body: $"You are up against @{opponentName} in “{tournamentTitle}”. If you agree nothing, the board is dealt at the round deadline — you and your opponent can agree an earlier time from the tournament page.",
+            DataJson: JsonSerializer.Serialize(new
+            {
+                tournament_id = tournamentId,
+                scheduled_at = Iso(scheduledAtUtc),
+            })), ct);
+
+    /// <summary>
+    /// The appointment is approaching. Sent once per pairing — the stamp is on the node, because the
+    /// sweeper has no memory between ticks and would otherwise resend this every ten seconds.
+    /// </summary>
+    public Task NotifyTournamentMatchReminderAsync(string userId, string tournamentTitle, string opponentName,
+        DateTime scheduledAtUtc, string tournamentId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_match_reminder",
+            Title: "⏰ Your tournament match is coming up",
+            Body: $"Your match against @{opponentName} in “{tournamentTitle}” starts soon. Be at the table when it does — a pairing that never takes its seat is awarded to whoever did.",
+            DataJson: JsonSerializer.Serialize(new
+            {
+                tournament_id = tournamentId,
+                scheduled_at = Iso(scheduledAtUtc),
+            })), ct);
+
+    /// <summary>
+    /// An opponent has offered an earlier time — or has accepted the one this player offered. One type
+    /// for both directions: "we could play at 19:00" and "we are now playing at 19:00" are the same
+    /// news arriving from opposite ends, and splitting them would buy a second enum value nothing else
+    /// distinguishes.
+    /// </summary>
+    public Task NotifyTournamentRescheduleAsync(string userId, string tournamentTitle, string opponentName,
+        DateTime proposedAtUtc, bool agreed, string tournamentId, CancellationToken ct = default)
+        => SendAsync(new Payload(
+            UserId: userId,
+            Type: "tournament_reschedule_proposed",
+            Title: agreed ? "✅ New match time agreed" : "🕑 Your opponent proposed an earlier time",
+            Body: agreed
+                ? $"@{opponentName} accepted — your match in “{tournamentTitle}” now starts at the agreed time."
+                : $"@{opponentName} would like to play your “{tournamentTitle}” match earlier. Open the tournament to accept, or leave it and play at the round deadline.",
+            DataJson: JsonSerializer.Serialize(new
+            {
+                tournament_id = tournamentId,
+                proposed_at = Iso(proposedAtUtc),
+                agreed,
+            })), ct);
+
+    /// <summary>
+    /// A UTC instant the client can render in the reader's own timezone. Npgsql hands a
+    /// <c>timestamptz</c> back with <c>Kind=Utc</c>, but a value that has been through a DTO can
+    /// arrive Unspecified — saying so explicitly is what stops an instant from silently shifting by
+    /// the server's offset.
+    /// </summary>
+    private static string Iso(DateTime utc)
+        => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToString("o");
+
     /// <summary>The tournament is over. Sent to everyone who played, naming where they finished.</summary>
     public Task NotifyTournamentFinishedAsync(string userId, string tournamentTitle, int placement,
         string tournamentId, CancellationToken ct = default)

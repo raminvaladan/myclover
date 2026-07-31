@@ -2000,7 +2000,8 @@
       "prizePool": "bote",
       "bracket": "cuadro",
       "capacity": "capacidad",
-      "playersValue": "{count} jugadores"
+      "playersValue": "{count} jugadores",
+      "format": "formato"
     },
     "pool": {
       "advertised": "El bote anunciado. El reparto real se calcula on-chain a partir de las inscripciones que realmente se confirmaron.",
@@ -2034,7 +2035,8 @@
       "upcoming": "a {n} puntos",
       "void": "anulado",
       "tbd": "por decidir",
-      "replay": "repetición"
+      "replay": "repetición",
+      "dueAt": "previsto {when}"
     },
     "search": {
       "placeholder": "Buscar un jugador…",
@@ -2061,6 +2063,10 @@
       "note": "Esta página se actualiza sola mientras el torneo está en marcha."
     },
     "backToList": "Todos los torneos",
-    "playCta": "Crea una cuenta para jugar"
+    "playCta": "Crea una cuenta para jugar",
+    "format": {
+      "live": "Una sesión",
+      "scheduled": "Rondas con plazo"
+    }
   }
 }

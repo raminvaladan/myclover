@@ -582,7 +582,7 @@ match carries no stake** — money lives only at the two edges (the buy-in, coun
 finality, and the prizes, paid with the same pending+retry machinery as the draw fees), so everything
 in between is the existing match engine untouched.
 
-**Phases 0–5 are built; the surface is still dark.** A creator hosts a tournament, publishes it, and
+**Phases 0–6 are built; the surface is still dark.** A creator hosts a tournament, publishes it, and
 takes registrations. At the deadline the platform's own clock closes them and publishes the
 commitment — the hash of a secret seed, a hash of the field, and a TRON block height that has not
 been produced yet, so nobody can generate seeds until one produces a bracket they like. Once that
@@ -636,6 +636,17 @@ reasons, nobody is forfeited at all: the window is extended and an operator is a
 knocked out in the same round shares a placement, because two players who lost their semifinal did
 exactly as well as each other.
 
+**Two formats, and the difference is when your board is dealt.** A *live* tournament runs in one
+sitting: rounds back to back, a few minutes to take each seat, up to 64 players. A *scheduled* one
+gives each round a window of 12, 24 or 48 hours and reaches **1024** — and because a whole day is a
+long time to be told to sit still, the board is **not** dealt when the round opens. Each pairing gets
+an appointment, defaulting to the round's own deadline, and the two players may agree an earlier one
+between themselves; nobody may push a match back, because a round the rest of the field is waiting on
+is not two players' to extend. Both are told when their appointment is and reminded before it, which
+is the only thing that makes an automatic time fair. That design is not a preference: a dealt board
+holds both players' seat everywhere on this platform, so dealing one at the start of a 24-hour window
+would lock two people out of every table for a day.
+
 A field that is not a power of two is filled out with **byes drawn by the same provably-fair
 mechanism as the pairings**, so nobody who paid an entry is ever turned away, and neither the host
 nor the platform can choose who sits out a round — anyone can recompute it. Below the host's minimum
@@ -656,7 +667,7 @@ platform's network switch only affects new ones. The plan and its remaining phas
   Português (BR) · Português (PT) · Русский · Українська · Български · Ελληνικά · 简体中文 ·
   华语 (Singapore) · 日本語 · 한국어 · ไทย · हिन्दी
 - Built on **next‑intl** with ICU MessageFormat (correct plurals per language) and a frozen
-  per‑language glossary + tone guide. Every locale carries the full **1,690‑key** UI, held in sync
+  per‑language glossary + tone guide. Every locale carries the full **1,695‑key** UI, held in sync
   with English by an automated parity gate (`npm run i18n:check`).
 - **LTR throughout** — RTL languages are translated in place, without layout mirroring.
 - Non‑Latin scripts ship their own self‑hosted webfont (Vazirmatn, Heebo, Noto Sans SC/JP/KR/Thai/
@@ -976,9 +987,10 @@ staked match refuses to start rather than dealing a board it could not settle, w
 design and leaves free play unaffected. Creator‑hosted **tournaments** are under construction on top of
 that section: a bracket can now be hosted, drawn provably fairly, **played through to a champion and
 paid out**, with entry fees accepted up to an operator‑visible ceiling, and **watched by anyone at a
-public live bracket page in 22 languages**. The surface stays hidden from members while it is proved
-out, so nothing about them is user‑visible yet — the pages exist and answer "not available" until an
-operator turns the section on.
+public live bracket page in 22 languages**. It comes in two formats — one sitting, or **deadline
+rounds spread over days for fields of up to 1024**, where a pairing may agree its own earlier start
+time. The surface stays hidden from members while it is proved out, so nothing about them is
+user‑visible yet — the pages exist and answer "not available" until an operator turns the section on.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

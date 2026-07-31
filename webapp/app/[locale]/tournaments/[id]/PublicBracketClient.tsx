@@ -195,6 +195,10 @@ export default function PublicBracketClient({ id, lp }: { id: string; lp: string
         {t.bracket_size
           ? <Fact v={tr('facts.playersValue', { count: t.bracket_size })} l={tr('facts.bracket')} />
           : <Fact v={`${t.capacity}`} l={tr('facts.capacity')} />}
+        {/* Phase 6: which of the two formats this is. It changes what a visitor should expect to see
+            — a live bracket resolves in an evening, a scheduled one takes days — so it is a fact
+            about the event rather than a detail. */}
+        <Fact v={tr(`format.${t.type}`)} l={tr('facts.format')} />
       </div>
 
       <p className="tp-sub" style={{ marginTop: '.7rem', fontSize: '.82rem' }}>
@@ -276,7 +280,8 @@ export default function PublicBracketClient({ id, lp }: { id: string; lp: string
                   <h3>{roundLabel(tr, r.round, rounds.length)}</h3>
                   <div className="tp-round-nodes">
                     {r.nodes.map((n) => (
-                      <Node key={n.slot} node={n} lp={lp} tr={tr} isHit={isHit} />
+                      <Node key={n.slot} node={n} lp={lp} tr={tr} isHit={isHit}
+                            scheduled={t.type === 'scheduled'} />
                     ))}
                   </div>
                 </div>
@@ -386,17 +391,27 @@ type Tr = ReturnType<typeof useTranslations>
  * walkover reach the same outcome from opposite facts (nobody was drawn against you / somebody was
  * and did not come), and the two statuses exist precisely so this can say which.
  */
-function Node({ node, lp, tr, isHit }: {
+function Node({ node, lp, tr, isHit, scheduled }: {
   node: BracketNode
   lp: string
   tr: Tr
   isHit: (p: TournamentUser | null) => boolean
+  /** Phase 6: in a scheduled tournament a pending node has an APPOINTMENT worth showing. */
+  scheduled: boolean
 }) {
   const hitA = isHit(node.player_a)
   const hitB = isHit(node.player_b)
   const onPath = hitA || hitB
   const replay = node.status === 'finished' && node.match_id
     ? `${lp}/verify/game/${node.match_id}`
+    : null
+
+  // No comparison against "now", deliberately. `Date.now()` in a render body is impure — eslint
+  // refuses it and it is right to: the value would change on a re-render nobody asked for. And the
+  // check bought nothing, because a pending node's appointment is a true statement either way. One
+  // that has just passed is being seated by the sweeper as you read it.
+  const due = scheduled && node.status === 'pending' && node.scheduled_at
+    ? new Date(node.scheduled_at)
     : null
 
   const inner = (
@@ -421,6 +436,9 @@ function Node({ node, lp, tr, isHit }: {
         {tagFor(node, tr)}
         {replay && <> · {tr('node.replay')}</>}
       </span>
+      {/* Rendered in the reader's own locale from an instant — a tournament that runs for days is
+          watched from more than one timezone, and a server wall-clock would be wrong for most of it. */}
+      {due && <span className="tp-node-due">{tr('node.dueAt', { when: due.toLocaleString() })}</span>}
     </>
   )
 

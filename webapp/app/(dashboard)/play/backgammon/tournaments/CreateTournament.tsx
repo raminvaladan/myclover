@@ -28,7 +28,15 @@ export default function CreateTournament({
 }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  /**
+   * Phase 6. `live` runs in one sitting; `scheduled` gives each round a 12/24/48-hour window and
+   * reaches 1024 players. It is the FIRST control because everything below narrows from it — the
+   * capacities on offer come from the format, not the other way round.
+   */
+  const [type, setType] = useState<'live' | 'scheduled'>('live')
+  const capacities = type === 'scheduled' ? options.scheduled_capacities : options.capacities
   const [capacity, setCapacity] = useState(options.capacities[0] ?? 8)
+  const [roundWindowHours, setRoundWindowHours] = useState(options.round_window_hours[1] ?? 24)
   const [minPlayers, setMinPlayers] = useState<number | ''>('')
   const [prizeSplit, setPrizeSplit] = useState(Object.keys(options.prize_splits)[0] ?? 'winner_takes_all')
   const [speed, setSpeed] = useState('standard')
@@ -45,6 +53,17 @@ export default function CreateTournament({
     return Object.entries(options.prize_splits).filter(([, slices]) => slices.length <= maxPlaces)
   }, [options, capacity])
 
+  /**
+   * Switching format re-picks the field size when the current one is not on the new list — a live
+   * tournament tops out well below a scheduled one, so leaving 512 selected after switching back
+   * would submit a capacity the server refuses and blame the creator for it.
+   */
+  function chooseType(next: 'live' | 'scheduled') {
+    setType(next)
+    const allowed = next === 'scheduled' ? options.scheduled_capacities : options.capacities
+    if (!allowed.includes(capacity)) setCapacity(allowed[0] ?? 8)
+  }
+
   const lengths = options.match_lengths
 
   async function submit(e: React.FormEvent) {
@@ -56,6 +75,10 @@ export default function CreateTournament({
         slug: 'backgammon',
         title: title.trim(),
         description: description.trim() || null,
+        type,
+        // Only ever sent for the scheduled format — the server refuses a window on a live tournament
+        // rather than ignoring it, because a creator who set one meant something by it.
+        roundWindowHours: type === 'scheduled' ? roundWindowHours : null,
         capacity,
         minPlayers: minPlayers === '' ? null : Number(minPlayers),
         // Free until Phase 4 can pay a prize out. The server refuses anything above its ceiling
@@ -95,13 +118,43 @@ export default function CreateTournament({
                   maxLength={2000} placeholder="Who it's for, and anything players should know." />
       </label>
 
+      {/* ── the format, and everything that narrows from it (Phase 6) ── */}
+      <label>
+        Format
+        <select value={type} onChange={(e) => chooseType(e.target.value as 'live' | 'scheduled')}>
+          <option value="live">Live — one sitting, rounds back to back</option>
+          <option value="scheduled">Scheduled — each round gets a deadline</option>
+        </select>
+        <span className="tn-form-hint">
+          {type === 'live'
+            ? 'Everyone plays through in one go, with a few minutes to take each seat. Best up to 64 players.'
+            : `Each round gets a window. A pairing that agrees nothing is dealt its board at the deadline, so both players are reminded ${options.reminder_lead_minutes} minutes before — and they can agree an earlier time between themselves.`}
+        </span>
+      </label>
+
       <div className="tn-form-2">
         <label>
           Players
           <select value={capacity} onChange={(e) => setCapacity(Number(e.target.value))}>
-            {options.capacities.map((c) => <option key={c} value={c}>{c}</option>)}
+            {capacities.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </label>
+
+        {type === 'scheduled' && (
+          <label>
+            Round window
+            <select value={roundWindowHours}
+                    onChange={(e) => setRoundWindowHours(Number(e.target.value))}>
+              {options.round_window_hours.map((h) => (
+                <option key={h} value={h}>{h} hours</option>
+              ))}
+            </select>
+            <span className="tn-form-hint">
+              How long each round runs. A {capacity}-player bracket is {roundsFor(capacity)} rounds —
+              about {formatDays(roundsFor(capacity) * roundWindowHours)} end to end.
+            </span>
+          </label>
+        )}
 
         <label>
           Minimum to run
@@ -198,4 +251,23 @@ function defaultCloseTime(): string {
   const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/**
+ * How many rounds a bracket of this size plays — 8 → 3, 1024 → 10. Phase 6 shows it so a creator
+ * picking a scheduled format can see what they are committing their field to BEFORE they commit it:
+ * 1024 players at 48 hours a round is three weeks, and that is worth knowing at the form rather than
+ * at round four.
+ */
+function roundsFor(bracketSize: number): number {
+  let rounds = 0
+  for (let n = bracketSize; n > 1; n /= 2) rounds++
+  return rounds
+}
+
+/** Hours as something a human plans around. Purely a label — no arithmetic depends on it. */
+function formatDays(hours: number): string {
+  if (hours < 24) return `${hours} hours`
+  const days = Math.round(hours / 24)
+  return days === 1 ? 'a day' : `${days} days`
 }

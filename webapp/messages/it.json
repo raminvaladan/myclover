@@ -2000,7 +2000,8 @@
       "prizePool": "montepremi",
       "bracket": "tabellone",
       "capacity": "capienza",
-      "playersValue": "{count} giocatori"
+      "playersValue": "{count} giocatori",
+      "format": "formato"
     },
     "pool": {
       "advertised": "Il montepremi annunciato. La divisione reale è calcolata on-chain dalle iscrizioni effettivamente confermate.",
@@ -2034,7 +2035,8 @@
       "upcoming": "ai {n} punti",
       "void": "nullo",
       "tbd": "da definire",
-      "replay": "replay"
+      "replay": "replay",
+      "dueAt": "previsto {when}"
     },
     "search": {
       "placeholder": "Cerca un giocatore…",
@@ -2061,6 +2063,10 @@
       "note": "Questa pagina si aggiorna da sola finché il torneo è in corso."
     },
     "backToList": "Tutti i tornei",
-    "playCta": "Crea un account per giocare"
+    "playCta": "Crea un account per giocare",
+    "format": {
+      "live": "Una sessione",
+      "scheduled": "Turni con scadenza"
+    }
   }
 }

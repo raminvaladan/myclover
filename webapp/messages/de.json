@@ -2000,7 +2000,8 @@
       "prizePool": "Preisgeld",
       "bracket": "Turnierbaum",
       "capacity": "Kapazität",
-      "playersValue": "{count} Spieler"
+      "playersValue": "{count} Spieler",
+      "format": "Format"
     },
     "pool": {
       "advertised": "Das ausgeschriebene Preisgeld. Die tatsächliche Aufteilung wird on-chain aus den Anmeldungen berechnet, die wirklich bestätigt wurden.",
@@ -2034,7 +2035,8 @@
       "upcoming": "bis {n}",
       "void": "ungültig",
       "tbd": "noch offen",
-      "replay": "Wiederholung"
+      "replay": "Wiederholung",
+      "dueAt": "fällig {when}"
     },
     "search": {
       "placeholder": "Spieler suchen…",
@@ -2061,6 +2063,10 @@
       "note": "Diese Seite aktualisiert sich selbst, solange das Turnier läuft."
     },
     "backToList": "Alle Turniere",
-    "playCta": "Konto erstellen und mitspielen"
+    "playCta": "Konto erstellen und mitspielen",
+    "format": {
+      "live": "Eine Sitzung",
+      "scheduled": "Runden mit Frist"
+    }
   }
 }

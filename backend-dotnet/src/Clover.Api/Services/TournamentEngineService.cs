@@ -106,6 +106,7 @@ public sealed class TournamentEngineService(
         if (current is null) return;                        // the tournament ended on this tick
 
         await OpenRoundAsync(t, settings, current.Value, ct);    // 3. start the window, once
+        await RemindAsync(t, settings, ct);                 // 3b. scheduled only: the appointment nears
         await SeatAsync(t, settings, ct);                   // 4. deal the boards that can be dealt
         await WalkOversAsync(t, settings, ct);              // 5. and decide the ones that cannot
     }
@@ -365,10 +366,26 @@ public sealed class TournamentEngineService(
     /* ─────────────────────────── 3. open the round ─────────────────────────── */
 
     /// <summary>
-    /// Give every node in the live round a window, once. Round 1 opens immediately — its field has
-    /// already been waiting through registration and the draw — and every later round opens after a
-    /// short break, so a player who has just won is not instantly on a clock in a match they have not
-    /// seen.
+    /// Give every node in the live round a time to be seated at, once.
+    ///
+    /// <para><b>Live (Type A).</b> Round 1 opens immediately — its field has already been waiting
+    /// through registration and the draw — and every later round opens after a short break, so a
+    /// player who has just won is not instantly on a clock in a match they have not seen.</para>
+    ///
+    /// <para><b>Scheduled (Type B), Tournaments Phase 6.</b> <c>scheduled_at</c> is an APPOINTMENT and
+    /// it defaults to the round DEADLINE: the round opens now, and a pairing that agrees nothing plays
+    /// in <c>round_window_hours</c> hours. The two players may bring it forward
+    /// (<see cref="TournamentScheduleService"/>); nothing can move it later, so the window is a real
+    /// deadline rather than a suggestion.</para>
+    ///
+    /// <para>🩸 <b>Why the appointment is the deadline and not the round opening.</b> A dealt board is
+    /// <c>game_matches.status = 'matched'</c>, which is one of GameMatchService's running statuses — it
+    /// HOLDS BOTH PLAYERS' ONE SEAT platform-wide. Seating a scheduled pairing when its round opened
+    /// would lock two people out of every table on this platform for up to 48 hours. So the board is
+    /// dealt AT the appointment and decided minutes later, and <c>window_ends_at</c> means the same
+    /// thing for both types: the moment an unplayed pairing is walked over. Everything downstream —
+    /// <see cref="SeatAsync"/>, <see cref="WalkOversAsync"/> — is therefore type-blind, which is the
+    /// point.</para>
     ///
     /// <para>The window is stamped on the whole round in ONE statement, so both players in every
     /// pairing are on the same clock to the microsecond. Opening node by node would give the last
@@ -379,24 +396,135 @@ public sealed class TournamentEngineService(
     {
         await using var conn = await db.OpenAsync(ct);
 
+        // Seconds from now until the appointment. Live: the inter-round break (none before round 1).
+        // Scheduled: the whole round window — an hours knob the DB guarantees is present, because
+        // `game_tournaments_window_is_scheduled` refuses one on a live row and CreateAsync requires
+        // one on a scheduled row. The coalesce is the belt: a scheduled row that somehow carries no
+        // window falls back to the live break rather than to an appointment of "now", which would
+        // deal every board in a 1024 field at once.
+        var scheduled = t.Type == TournamentSettings.ScheduledType;
+        var delaySeconds = scheduled
+            ? (t.RoundWindowHours is > 0 ? t.RoundWindowHours.Value * 3600d : settings.RoundBreakSeconds)
+            : (round <= 1 ? 0d : settings.RoundBreakSeconds);
+
         var opened = await conn.ExecuteAsync(new CommandDefinition("""
             update public.game_tournament_matches
-               set scheduled_at   = now() + make_interval(secs => @break),
-                   window_ends_at = now() + make_interval(secs => @break + @window)
+               set scheduled_at   = now() + make_interval(secs => @delay),
+                   window_ends_at = now() + make_interval(secs => @delay + @window)
              where tournament_id = @id and round = @round
                and status in ('pending','ready')
                and scheduled_at is null
             """, new
         {
             t.Id, round,
-            @break = round <= 1 ? 0d : settings.RoundBreakSeconds,
+            delay = delaySeconds,
             window = (double)settings.PresenceWindowSeconds,
         }, cancellationToken: ct));
 
         if (opened > 0)
+        {
             log.LogInformation(
-                "Tournament {Id}: round {Round} opened — {N} pairing(s), {Break}s break then a {Window}s window",
-                t.Id, round, opened, round <= 1 ? 0 : settings.RoundBreakSeconds, settings.PresenceWindowSeconds);
+                "Tournament {Id} ({Type}): round {Round} opened — {N} pairing(s), seated in {Delay}s then a {Window}s window",
+                t.Id, t.Type, round, opened, delaySeconds, settings.PresenceWindowSeconds);
+
+            // 🚨 A scheduled appointment is up to 48 hours away and nobody chose it, so it is only
+            // fair if it is announced. A live round needs no such message — its board arrives in the
+            // same breath and `tournament_match_ready` carries it.
+            if (scheduled) await AnnounceRoundScheduledAsync(conn, t, round, ct);
+        }
+    }
+
+    /// <summary>
+    /// Tell every player in a freshly opened SCHEDULED round when they are due, and that they may
+    /// agree an earlier time. Tournaments Phase 6.
+    ///
+    /// <para>Best-effort like every other announcement here: a courtesy that breaks the thing it
+    /// announces is not one. The reminder nearer the time (<see cref="RemindAsync"/>) is the second
+    /// chance this deliberately has.</para>
+    /// </summary>
+    private async Task AnnounceRoundScheduledAsync(
+        Npgsql.NpgsqlConnection conn, Row t, int round, CancellationToken ct)
+    {
+        try
+        {
+            var due = (await conn.QueryAsync<Pairing>(new CommandDefinition("""
+                select n.player_a as PlayerA, n.player_b as PlayerB, n.scheduled_at as ScheduledAt
+                  from public.game_tournament_matches n
+                 where n.tournament_id = @id and n.round = @round
+                   and n.status = 'pending'
+                   and n.player_a is not null and n.player_b is not null
+                   and n.scheduled_at is not null
+                """, new { t.Id, round }, cancellationToken: ct))).AsList();
+
+            foreach (var p in due)
+            {
+                var nameA = await NameOfAsync(conn, p.PlayerA, ct);
+                var nameB = await NameOfAsync(conn, p.PlayerB, ct);
+                await notifications.NotifyTournamentRoundScheduledAsync(
+                    p.PlayerA.ToString(), t.Title, nameB, p.ScheduledAt, t.Id.ToString(), ct);
+                await notifications.NotifyTournamentRoundScheduledAsync(
+                    p.PlayerB.ToString(), t.Title, nameA, p.ScheduledAt, t.Id.ToString(), ct);
+            }
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Tournament {Id}: could not announce round {Round}'s appointments", t.Id, round);
+        }
+    }
+
+    /* ─────────────────────────── 3b. the reminder ─────────────────────────── */
+
+    /// <summary>
+    /// Remind both players that a scheduled appointment is approaching, once. Tournaments Phase 6.
+    ///
+    /// <para>🚨 <b>This is what makes an automatic appointment fair.</b> A live tournament's window
+    /// opens while the player is already watching it; a scheduled one puts somebody on a forfeit clock
+    /// up to 48 hours later at a time they did not choose. Phase 3 has already paid once for a window
+    /// nobody was told about — and there the window was five minutes.</para>
+    ///
+    /// <para>The stamp is written FIRST and the send follows, which is this codebase's standing rule
+    /// about claim rows and side effects: a notification that arrives twice is noise, but a stamp
+    /// written after a send that failed halfway is a reminder that repeats every ten seconds forever.
+    /// The write is conditional, so two sweepers cannot both claim the same node.</para>
+    /// </summary>
+    private async Task RemindAsync(Row t, TournamentSettings settings, CancellationToken ct)
+    {
+        if (t.Type != TournamentSettings.ScheduledType) return;
+
+        await using var conn = await db.OpenAsync(ct);
+
+        var due = (await conn.QueryAsync<Pairing>(new CommandDefinition("""
+            update public.game_tournament_matches n
+               set reminder_sent_at = now()
+             where n.tournament_id = @id
+               and n.status = 'pending'
+               and n.reminder_sent_at is null
+               and n.player_a is not null and n.player_b is not null
+               and n.scheduled_at is not null
+               -- Inside the lead time, and not already past: reminding somebody about an appointment
+               -- that has arrived is not a reminder, it is a second copy of the board notification.
+               and n.scheduled_at > now()
+               and n.scheduled_at <= now() + make_interval(mins => @lead)
+            returning n.player_a as PlayerA, n.player_b as PlayerB, n.scheduled_at as ScheduledAt
+            """, new { t.Id, lead = (double)settings.ReminderLeadMinutes }, cancellationToken: ct))).AsList();
+
+        foreach (var p in due)
+        {
+            if (ct.IsCancellationRequested) return;
+            try
+            {
+                var nameA = await NameOfAsync(conn, p.PlayerA, ct);
+                var nameB = await NameOfAsync(conn, p.PlayerB, ct);
+                await notifications.NotifyTournamentMatchReminderAsync(
+                    p.PlayerA.ToString(), t.Title, nameB, p.ScheduledAt, t.Id.ToString(), ct);
+                await notifications.NotifyTournamentMatchReminderAsync(
+                    p.PlayerB.ToString(), t.Title, nameA, p.ScheduledAt, t.Id.ToString(), ct);
+            }
+            catch (Exception e)
+            {
+                log.LogWarning(e, "Tournament {Id}: could not remind a pairing due at {At}", t.Id, p.ScheduledAt);
+            }
+        }
     }
 
     /* ─────────────────────────── 4. deal the boards ─────────────────────────── */
@@ -675,6 +803,12 @@ public sealed class TournamentEngineService(
                    t.title             as Title,
                    t.speed             as Speed,
                    t.cube_enabled      as CubeEnabled,
+                   -- 🩸 ALIASED, like every other snake_case column here. An unaliased
+                   -- `tournament_type` maps to nothing and arrives as null, which would silently make
+                   -- every scheduled tournament behave like a live one — Phase 3 lost a whole
+                   -- cancel+refund branch to exactly this on `min_players`.
+                   t.tournament_type   as Type,
+                   t.round_window_hours as RoundWindowHours,
                    coalesce(t.bracket_size, 0) as BracketSize,
                    (select g.slug from public.games g where g.id = t.game_id) as Slug,
                    coalesce((select s.value::text from public.platform_settings s
@@ -701,9 +835,28 @@ public sealed class TournamentEngineService(
         public string Title { get; init; } = "";
         public string? Speed { get; init; }
         public bool CubeEnabled { get; init; }
+        /// <summary>Tournaments Phase 6: `live` or `scheduled`. Decides when a round's boards are dealt.</summary>
+        public string? Type { get; init; }
+        /// <summary>Phase 6, scheduled only. Null on a live row — the DB CHECK guarantees it.</summary>
+        public int? RoundWindowHours { get; init; }
         public int BracketSize { get; init; }
         public string Slug { get; init; } = "";
         public string? PlatformJson { get; init; }
+    }
+
+    /// <summary>
+    /// Two players and when they are due. Phase 6's announcements and reminders read this.
+    ///
+    /// <para>⚠️ <c>DateTime</c>, never <c>DateTimeOffset</c>: Npgsql hands a <c>timestamptz</c> back as
+    /// a <c>DateTime</c> with <c>Kind=Utc</c>, and Dapper does not convert. This codebase has been
+    /// bitten by that four times, and in a background service the throw is swallowed — the feature
+    /// simply never runs. See <c>DapperColumnMappingTests</c>.</para>
+    /// </summary>
+    private sealed class Pairing
+    {
+        public Guid PlayerA { get; init; }
+        public Guid PlayerB { get; init; }
+        public DateTime ScheduledAt { get; init; }
     }
 
     private sealed class NodeWinner

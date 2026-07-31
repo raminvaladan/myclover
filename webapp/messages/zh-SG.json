@@ -2000,7 +2000,8 @@
       "prizePool": "奖金池",
       "bracket": "对阵表",
       "capacity": "容量",
-      "playersValue": "{count} 人"
+      "playersValue": "{count} 人",
+      "format": "赛制"
     },
     "pool": {
       "advertised": "这是公布的奖金池。实际分配以链上真正确认的报名费为准计算。",
@@ -2034,7 +2035,8 @@
       "upcoming": "先到 {n} 分",
       "void": "作废",
       "tbd": "待定",
-      "replay": "回放"
+      "replay": "回放",
+      "dueAt": "{when} 开始"
     },
     "search": {
       "placeholder": "查找选手…",
@@ -2061,6 +2063,10 @@
       "note": "锦标赛进行期间，本页会自动更新。"
     },
     "backToList": "全部锦标赛",
-    "playCta": "注册账号即可参赛"
+    "playCta": "注册账号即可参赛",
+    "format": {
+      "live": "一次打完",
+      "scheduled": "限时轮次"
+    }
   }
 }

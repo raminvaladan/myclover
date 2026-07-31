@@ -2000,7 +2000,8 @@
       "prizePool": "fond de premii",
       "bracket": "tablou",
       "capacity": "capacitate",
-      "playersValue": "{count} jucători"
+      "playersValue": "{count} jucători",
+      "format": "format"
     },
     "pool": {
       "advertised": "Fondul anunțat. Împărțirea reală se calculează on-chain din înscrierile care s-au confirmat efectiv.",
@@ -2034,7 +2035,8 @@
       "upcoming": "până la {n}",
       "void": "anulat",
       "tbd": "de stabilit",
-      "replay": "reluare"
+      "replay": "reluare",
+      "dueAt": "programat {when}"
     },
     "search": {
       "placeholder": "Caută un jucător…",
@@ -2061,6 +2063,10 @@
       "note": "Pagina se actualizează singură cât timp turneul este în desfășurare."
     },
     "backToList": "Toate turneele",
-    "playCta": "Creează un cont ca să joci"
+    "playCta": "Creează un cont ca să joci",
+    "format": {
+      "live": "O singură sesiune",
+      "scheduled": "Runde cu termen"
+    }
   }
 }

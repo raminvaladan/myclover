@@ -54,6 +54,9 @@ builder.Services.AddScoped<TournamentEngineService>();
 // the game wallet. The arithmetic lives in settle_game_tournament/refund_game_tournament, which assert
 // Σ(in) = Σ(out) before committing; this service only moves coin.
 builder.Services.AddScoped<TournamentMoneyService>();
+// Phase 6: the scheduled (deadline) type's mutual-agreement rescheduling. Its appointment defaults to
+// the round deadline; this is how the two players bring it forward, and only forward.
+builder.Services.AddScoped<TournamentScheduleService>();
 // Presence and hub tickets are facts about THIS process's open sockets, so they are singletons and are
 // deliberately not persisted — see MatchPresence/HubTicketStore for why writing either to a row would
 // produce a database that lies after a restart.

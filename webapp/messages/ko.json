@@ -2000,7 +2000,8 @@
       "prizePool": "상금",
       "bracket": "대진표",
       "capacity": "정원",
-      "playersValue": "{count}명"
+      "playersValue": "{count}명",
+      "format": "형식"
     },
     "pool": {
       "advertised": "공지된 상금입니다. 실제 분배는 실제로 확정된 참가비를 바탕으로 온체인에서 계산됩니다.",
@@ -2034,7 +2035,8 @@
       "upcoming": "{n}점 선취",
       "void": "무효",
       "tbd": "미정",
-      "replay": "다시보기"
+      "replay": "다시보기",
+      "dueAt": "{when} 시작"
     },
     "search": {
       "placeholder": "플레이어 찾기…",
@@ -2061,6 +2063,10 @@
       "note": "토너먼트가 진행되는 동안 이 페이지는 스스로 갱신됩니다."
     },
     "backToList": "모든 토너먼트",
-    "playCta": "계정을 만들고 참가하기"
+    "playCta": "계정을 만들고 참가하기",
+    "format": {
+      "live": "한 번에 진행",
+      "scheduled": "마감 라운드"
+    }
   }
 }

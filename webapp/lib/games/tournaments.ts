@@ -83,15 +83,27 @@ export type BracketNodeStatus =
 
 /** The viewer's own live node. `match_id` is null until the board exists. */
 export interface TournamentNextMatch {
+  /** Phase 6: the pairing's own id — what the reschedule routes act on. */
+  node_id: string
   round: number
   slot: number
   status: BracketNodeStatus
   match_id: string | null
   match_to: number
-  /** When the round opened. Before it, the pairing is waiting on a break between rounds. */
+  /**
+   * When this pairing may be seated.
+   *
+   * - **live**: the moment its round opened (a break between rounds may put it slightly ahead).
+   * - **scheduled** (Phase 6): the APPOINTMENT — by default the round deadline, and movable EARLIER
+   *   by mutual agreement of the two players. The board is not dealt until it arrives.
+   */
   scheduled_at: string | null
   /** 🚨 The forfeit deadline: past this, a player who has not taken their seat walks over. */
   window_ends_at: string | null
+  /** Phase 6, scheduled only: an earlier time one of the two has offered. Null when nothing stands. */
+  proposed_start_at: string | null
+  /** Who offered it. Compare against your own id to know whether you are waiting or deciding. */
+  proposed_by: string | null
   opponent: TournamentUser | null
 }
 
@@ -143,7 +155,14 @@ export interface TournamentEntry {
 export interface TournamentOptions {
   can_host: boolean
   enabled: boolean
+  /** Bracket sizes for the LIVE (one-sitting) type. */
   capacities: number[]
+  /** Phase 6: bracket sizes for the SCHEDULED type — the one that reaches 1024. */
+  scheduled_capacities: number[]
+  /** Phase 6: the round windows a scheduled tournament may pick, in hours. */
+  round_window_hours: number[]
+  /** Phase 6: how long before an appointment both players are reminded. */
+  reminder_lead_minutes: number
   /** 🚨 0 until Phase 4 can pay a prize out. The form disables the buy-in rather than let it be typed. */
   max_buy_in_sun: number
   paid_tournaments_open: boolean
@@ -161,6 +180,13 @@ export interface CreateTournamentBody {
   slug: string
   title: string
   description?: string | null
+  /**
+   * Phase 6. A NAME resolved server-side, like every other term — `live` (one sitting) or
+   * `scheduled` (deadline rounds). Which capacities are on offer depends on it.
+   */
+  type?: 'live' | 'scheduled'
+  /** Phase 6, scheduled only: 12, 24 or 48. Sending one on a live tournament is refused. */
+  roundWindowHours?: number | null
   capacity: number
   minPlayers?: number | null
   buyInSun?: number
@@ -268,6 +294,37 @@ export const tournamentApi = {
   withdraw: (id: string) => post<Tournament>(`/api/v1/games/tournaments/${id}/withdraw`),
   cancel: (id: string, reason?: string) =>
     post<Tournament>(`/api/v1/games/tournaments/${id}/cancel`, { reason: reason ?? null }),
+
+  /**
+   * Mutual-agreement rescheduling for the SCHEDULED type. Tournaments Phase 6.
+   *
+   * A scheduled pairing's appointment defaults to the round deadline; these three move it EARLIER,
+   * and only earlier — pushing a match back would let two players extend a round the rest of the
+   * field is waiting on. All three are a PLAYER's press, never the host's, and the server refuses
+   * anyone who is not one of the pairing's two with a 404 rather than a 403.
+   */
+  propose: (id: string, nodeId: string, startAt: string) =>
+    post<TournamentSchedule>(`/api/v1/games/tournaments/${id}/nodes/${nodeId}/propose`, { startAt }),
+
+  /** Accept the standing proposal. Only the player who did NOT make it may. */
+  acceptProposal: (id: string, nodeId: string) =>
+    post<TournamentSchedule>(`/api/v1/games/tournaments/${id}/nodes/${nodeId}/accept`),
+
+  /** Withdraw your own proposal, or decline theirs. */
+  declineProposal: (id: string, nodeId: string) =>
+    post<TournamentSchedule>(`/api/v1/games/tournaments/${id}/nodes/${nodeId}/decline`),
+}
+
+/** What the three reschedule presses hand back — the node as the server now holds it. */
+export interface TournamentSchedule {
+  node_id: string
+  round: number
+  slot: number
+  status: BracketNodeStatus
+  scheduled_at: string | null
+  window_ends_at: string | null
+  proposed_start_at: string | null
+  proposed_by: string | null
 }
 
 /* ───────────────────────── small shared helpers ───────────────────────── */

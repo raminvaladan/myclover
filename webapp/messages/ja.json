@@ -2000,7 +2000,8 @@
       "prizePool": "賞金総額",
       "bracket": "ブラケット",
       "capacity": "定員",
-      "playersValue": "{count} 人"
+      "playersValue": "{count} 人",
+      "format": "形式"
     },
     "pool": {
       "advertised": "告知された賞金総額です。実際の分配は、確定したエントリーからオンチェーンで計算されます。",
@@ -2034,7 +2035,8 @@
       "upcoming": "{n} 点先取",
       "void": "無効",
       "tbd": "未定",
-      "replay": "リプレイ"
+      "replay": "リプレイ",
+      "dueAt": "{when} 開始"
     },
     "search": {
       "placeholder": "プレイヤーを検索…",
@@ -2061,6 +2063,10 @@
       "note": "トーナメントの進行中、このページは自動で更新されます。"
     },
     "backToList": "すべてのトーナメント",
-    "playCta": "アカウントを作って参加"
+    "playCta": "アカウントを作って参加",
+    "format": {
+      "live": "一気に開催",
+      "scheduled": "期限つきラウンド"
+    }
   }
 }

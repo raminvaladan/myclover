@@ -203,7 +203,23 @@ export default function TournamentDetailClient({ id }: { id: string }) {
 
       {/* ── your next match. The engine seats a round without anybody pressing anything and puts a
              forfeit clock on it, so this is the most important thing on the page while it exists. ── */}
-      {t.viewer.next_match && <NextMatchCard next={t.viewer.next_match} />}
+      {t.viewer.next_match && (
+        <NextMatchCard
+          next={t.viewer.next_match}
+          scheduled={t.type === 'scheduled'}
+          meId={meId}
+          onSchedule={async (fn) => {
+            setError(null)
+            try {
+              await fn()
+              setT(await tournamentApi.get(id))
+            } catch (e) {
+              setError(e instanceof Error ? e.message : 'That did not work.')
+            }
+          }}
+          tournamentId={t.id}
+        />
+      )}
 
       {/* ── the actions ── */}
       <div className="tn-panel">
@@ -452,24 +468,52 @@ function Shell({ children }: { children: React.ReactNode }) {
  * this player is in, and a tournament board is an ordinary match. One entry point, no second way in
  * to keep working.
  */
-function NextMatchCard({ next }: { next: NonNullable<Tournament['viewer']['next_match']> }) {
+function NextMatchCard({ next, scheduled, meId, tournamentId, onSchedule }: {
+  next: NonNullable<Tournament['viewer']['next_match']>
+  /** Phase 6: a scheduled tournament's board is not dealt until the appointment arrives. */
+  scheduled: boolean
+  meId: string | null
+  tournamentId: string
+  onSchedule: (fn: () => Promise<unknown>) => Promise<void>
+}) {
   const opponent = next.opponent?.username ?? 'your opponent'
   const waiting = next.status === 'pending' && !next.match_id
   const live = next.status === 'in_progress'
+  const appointment = next.scheduled_at ? new Date(next.scheduled_at) : null
+  // No comparison against "now": `Date.now()` in a render body is impure and eslint refuses it — the
+  // value would change on any re-render. It is not needed either. A scheduled pairing that is still
+  // `pending` with no board IS waiting for its appointment, whether that instant is a minute away or
+  // a minute past; if it has just passed, the sweeper is dealing the board as this renders and the
+  // next poll flips this card to "ready".
+  const dueLater = scheduled && waiting && !!appointment
 
   return (
     <div className="tn-next">
-      <div className="tn-next-mark" aria-hidden>{live ? '🔴' : '⏱'}</div>
+      <div className="tn-next-mark" aria-hidden>{live ? '🔴' : dueLater ? '📅' : '⏱'}</div>
       <div className="tn-next-body">
-        <h2>{live ? 'Your match is under way' : waiting ? 'You are up next' : 'Your match is ready'}</h2>
+        <h2>
+          {live ? 'Your match is under way'
+            : dueLater ? 'Your next match is scheduled'
+            : waiting ? 'You are up next'
+            : 'Your match is ready'}
+        </h2>
         <p>
           Round {next.round} against <b>{opponent}</b> — first to {next.match_to}.
-          {waiting
-            ? ' The board opens when the round starts.'
-            : next.window_ends_at
-              ? ` Take your seat by ${new Date(next.window_ends_at).toLocaleTimeString()} or the match is awarded to them.`
-              : ''}
+          {dueLater
+            // The whole point of the scheduled type: the board arrives at a time, not on a press.
+            // Rendered in the reader's own locale — the server stores an instant, never a wall clock.
+            ? <> Your board is dealt at <b>{appointment.toLocaleString()}</b>. You do not need to be here
+                until then, and you can agree an earlier time between you.</>
+            : waiting
+              ? ' The board opens when the round starts.'
+              : next.window_ends_at
+                ? ` Take your seat by ${new Date(next.window_ends_at).toLocaleTimeString()} or the match is awarded to them.`
+                : ''}
         </p>
+        {dueLater && (
+          <RescheduleRow next={next} meId={meId} tournamentId={tournamentId}
+                         appointment={appointment} onSchedule={onSchedule} />
+        )}
       </div>
       {!waiting && (
         <Link className="tn-btn tn-btn-primary" href="/play/backgammon">
@@ -478,6 +522,89 @@ function NextMatchCard({ next }: { next: NonNullable<Tournament['viewer']['next_
       )}
     </div>
   )
+}
+
+/**
+ * Mutual-agreement rescheduling, Phase 6. Three states and they are genuinely different: nothing
+ * proposed (offer a time), you proposed (wait, or withdraw), they proposed (accept, or decline).
+ *
+ * <b>Earlier only.</b> The input is capped at the current appointment, because pushing a match back
+ * would let two players extend a round the rest of the field is waiting on. The server enforces it;
+ * this stops the creator of the request from being told off for something the form could have
+ * prevented.
+ */
+function RescheduleRow({ next, meId, tournamentId, appointment, onSchedule }: {
+  next: NonNullable<Tournament['viewer']['next_match']>
+  meId: string | null
+  tournamentId: string
+  appointment: Date
+  onSchedule: (fn: () => Promise<unknown>) => Promise<void>
+}) {
+  const [when, setWhen] = useState('')
+  const [open, setOpen] = useState(false)
+
+  const proposal = next.proposed_start_at ? new Date(next.proposed_start_at) : null
+  const mine = !!proposal && !!meId && next.proposed_by === meId
+
+  if (proposal) {
+    return (
+      <div className="tn-btn-row" style={{ marginTop: 10, alignItems: 'center' }}>
+        <span className="tn-form-hint">
+          {mine
+            ? <>You proposed <b>{proposal.toLocaleString()}</b> — waiting for {next.opponent?.username ?? 'them'}.</>
+            : <><b>{next.opponent?.username ?? 'Your opponent'}</b> proposed <b>{proposal.toLocaleString()}</b>.</>}
+        </span>
+        {!mine && (
+          <button type="button" className="tn-btn tn-btn-primary"
+                  onClick={() => onSchedule(() => tournamentApi.acceptProposal(tournamentId, next.node_id))}>
+            Accept
+          </button>
+        )}
+        <button type="button" className="tn-btn tn-btn-quiet"
+                onClick={() => onSchedule(() => tournamentApi.declineProposal(tournamentId, next.node_id))}>
+          {mine ? 'Withdraw' : 'Decline'}
+        </button>
+      </div>
+    )
+  }
+
+  if (!open) {
+    return (
+      <div className="tn-btn-row" style={{ marginTop: 10 }}>
+        <button type="button" className="tn-btn tn-btn-quiet" onClick={() => setOpen(true)}>
+          Propose an earlier time
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="tn-btn-row" style={{ marginTop: 10, alignItems: 'center' }}>
+      <input type="datetime-local" className="tn-input"
+             value={when} max={localInput(appointment)} onChange={(e) => setWhen(e.target.value)} />
+      <button type="button" className="tn-btn tn-btn-primary" disabled={!when}
+              onClick={() => onSchedule(async () => {
+                await tournamentApi.propose(tournamentId, next.node_id, new Date(when).toISOString())
+                setOpen(false)
+                setWhen('')
+              })}>
+        Propose
+      </button>
+      <button type="button" className="tn-btn tn-btn-quiet" onClick={() => { setOpen(false); setWhen('') }}>
+        Cancel
+      </button>
+    </div>
+  )
+}
+
+/**
+ * A Date in the shape `datetime-local` wants — LOCAL time, no zone. Used only as the input's `max`,
+ * so the picker refuses a time past the appointment in the reader's own clock; the value that
+ * travels is converted back to a real instant with `toISOString()`.
+ */
+function localInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 /** One bracket node. A bye and a walkover reach the same outcome from opposite facts — say which. */

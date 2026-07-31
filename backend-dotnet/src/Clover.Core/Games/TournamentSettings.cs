@@ -78,6 +78,34 @@ public sealed record TournamentSettings
     /// </summary>
     public int RoundBreakSeconds { get; init; }
 
+    /// <summary>
+    /// The round windows a creator may pick for a SCHEDULED tournament, in hours. Tournaments Phase 6.
+    ///
+    /// <para>An allow-list for the reason every other term here is one: the window decides how long
+    /// somebody's buy-in is tied up and how quickly they must be available, which makes it a term of
+    /// the event rather than a preference.</para>
+    /// </summary>
+    public IReadOnlyList<int> RoundWindowHours { get; init; } = DefaultRoundWindowHours;
+
+    /// <summary>
+    /// Bracket sizes on offer for the SCHEDULED type — the one that actually reaches the schema's
+    /// 1024 ceiling. Tournaments Phase 6.
+    ///
+    /// <para>A separate list rather than a wider <see cref="Capacities"/>: a 512-player one-sitting
+    /// tournament is not something this platform should offer, and one list would offer it.</para>
+    /// </summary>
+    public IReadOnlyList<int> ScheduledCapacities { get; init; } = DefaultScheduledCapacities;
+
+    /// <summary>
+    /// How long before a scheduled appointment both players are reminded. Tournaments Phase 6.
+    ///
+    /// <para>🚨 This is what makes an automatic appointment fair. A live tournament's window opens
+    /// while the player is already watching it; a scheduled one puts somebody on a forfeit clock up
+    /// to 48 hours later at a time they did not choose. Phase 3 has already paid once for a window
+    /// nobody was told about.</para>
+    /// </summary>
+    public int ReminderLeadMinutes { get; init; }
+
     /// <summary>One paid place. <c>Bps</c> is of the pool AFTER the creator fee and the rake.</summary>
     public sealed record PrizeSlice(
         [property: JsonPropertyName("place")] int Place,
@@ -92,6 +120,11 @@ public sealed record TournamentSettings
     /// tournament that nobody notices.
     /// </summary>
     public static readonly IReadOnlyList<int> DefaultCapacities = [8, 16, 32, 64];
+
+    /// <summary>Phase 6's two defaults, identical to what its migration seeds — same reason as above.</summary>
+    public static readonly IReadOnlyList<int> DefaultRoundWindowHours = [12, 24, 48];
+
+    public static readonly IReadOnlyList<int> DefaultScheduledCapacities = [8, 16, 32, 64, 128, 256, 512, 1024];
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<PrizeSlice>> DefaultPrizeSplits =
         new Dictionary<string, IReadOnlyList<PrizeSlice>>
@@ -119,6 +152,9 @@ public sealed record TournamentSettings
         PrizeSplits = DefaultPrizeSplits,
         PresenceWindowSeconds = 300,
         RoundBreakSeconds = 60,
+        RoundWindowHours = DefaultRoundWindowHours,
+        ScheduledCapacities = DefaultScheduledCapacities,
+        ReminderLeadMinutes = 60,
     };
 
     /* ───────────────────────── reading the blob ───────────────────────── */
@@ -163,7 +199,36 @@ public sealed record TournamentSettings
                 ? t.PresenceWindowSeconds.Value : d.PresenceWindowSeconds,
             RoundBreakSeconds = t.RoundBreakSeconds is >= 0 and <= MaxRoundBreakSeconds
                 ? t.RoundBreakSeconds.Value : d.RoundBreakSeconds,
+            RoundWindowHours = UsableWindows(t.RoundWindowHours) ?? d.RoundWindowHours,
+            ScheduledCapacities = UsableCapacities(t.ScheduledCapacities) ?? d.ScheduledCapacities,
+            // Bounded, not merely positive: a lead of 0 is a reminder that arrives with the forfeit,
+            // and one longer than the shortest window would fire before the round even opened.
+            ReminderLeadMinutes = t.ReminderLeadMinutes is >= MinReminderLeadMinutes and <= MaxReminderLeadMinutes
+                ? t.ReminderLeadMinutes.Value : d.ReminderLeadMinutes,
         };
+    }
+
+    /// <summary>Five minutes. A reminder that arrives with the appointment is not one.</summary>
+    public const int MinReminderLeadMinutes = 5;
+
+    /// <summary>Six hours — half the shortest window on offer, so it can never precede the round opening.</summary>
+    public const int MaxReminderLeadMinutes = 360;
+
+    /// <summary>An hour is the floor and a week the ceiling: outside that it is a typo, not a window.</summary>
+    public const int MinRoundWindowHours = 1;
+    public const int MaxRoundWindowHours = 168;
+
+    /// <summary>
+    /// Keep only round windows that are actually windows. Same reading as every other list here — a
+    /// configured list that survives none of it is a mistake, not an instruction to offer nothing.
+    /// </summary>
+    private static IReadOnlyList<int>? UsableWindows(int[]? configured)
+    {
+        if (configured is null) return null;
+        var usable = configured
+            .Where(h => h is >= MinRoundWindowHours and <= MaxRoundWindowHours)
+            .Distinct().OrderBy(h => h).ToList();
+        return usable.Count > 0 ? usable : null;
     }
 
     /// <summary>Nobody can open a page, find their board and take a seat in under half a minute.</summary>
@@ -234,8 +299,29 @@ public sealed record TournamentSettings
     /// <summary>The DB's CHECK ceiling. Phase 6's scheduled type is what actually reaches it.</summary>
     public const int MaxCapacity = 1024;
 
-    /// <summary>Is this a bracket size the platform offers?</summary>
+    /// <summary>The two tournament formats. A NAME, resolved server-side, exactly like a speed.</summary>
+    public const string LiveType = "live";
+    public const string ScheduledType = "scheduled";
+
+    /// <summary>Is this one of the two formats? Anything else is a client inventing a term.</summary>
+    public static bool IsKnownType(string? type)
+        => type is LiveType or ScheduledType;
+
+    /// <summary>
+    /// The capacities on offer for a given format. Tournaments Phase 6 — the scheduled type has its
+    /// own list because it is the one that reaches 1024, and a 512-player one-sitting event is not
+    /// something to offer by accident.
+    /// </summary>
+    public IReadOnlyList<int> CapacitiesFor(string? type)
+        => type == ScheduledType ? ScheduledCapacities : Capacities;
+
+    /// <summary>Is this a bracket size the platform offers for this format?</summary>
     public bool AllowsCapacity(int capacity) => Capacities.Contains(capacity);
+
+    public bool AllowsCapacity(string? type, int capacity) => CapacitiesFor(type).Contains(capacity);
+
+    /// <summary>Is this a round window the platform offers? Scheduled tournaments only carry one.</summary>
+    public bool AllowsRoundWindow(int hours) => RoundWindowHours.Contains(hours);
 
     /// <summary>
     /// The slices for a named split, or <b>null when the name is not on offer</b> — the caller turns
@@ -375,5 +461,8 @@ public sealed record TournamentSettings
         [JsonPropertyName("prize_splits")] public Dictionary<string, PrizeSlice[]?>? PrizeSplits { get; init; }
         [JsonPropertyName("presence_window_seconds")] public int? PresenceWindowSeconds { get; init; }
         [JsonPropertyName("round_break_seconds")] public int? RoundBreakSeconds { get; init; }
+        [JsonPropertyName("round_window_hours")] public int[]? RoundWindowHours { get; init; }
+        [JsonPropertyName("scheduled_capacities")] public int[]? ScheduledCapacities { get; init; }
+        [JsonPropertyName("reminder_lead_minutes")] public int? ReminderLeadMinutes { get; init; }
     }
 }

@@ -190,6 +190,14 @@ a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237,
   font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--g-hint);
 }
 .tp-node-in_progress .tp-node-tag { color: var(--g-gold-lite); }
+
+/* When a scheduled pairing is due (Phase 6). Its own line rather than part of the tag: a date is
+   long, and squeezing it onto a 218px column's status row would truncate one of the two. */
+.tp-node-due {
+  display: block; margin-top: .2rem;
+  font-size: .66rem; color: var(--g-hint); letter-spacing: .02em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .tp-live-dot {
   width: 6px; height: 6px; border-radius: 999px; background: #E8564A; flex: none;
   animation: tp-pulse 1.6s ease-in-out infinite;

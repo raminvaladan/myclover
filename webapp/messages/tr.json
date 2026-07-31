@@ -2000,7 +2000,8 @@
       "prizePool": "ödül havuzu",
       "bracket": "fikstür",
       "capacity": "kapasite",
-      "playersValue": "{count} oyuncu"
+      "playersValue": "{count} oyuncu",
+      "format": "format"
     },
     "pool": {
       "advertised": "İlan edilen havuz. Gerçek bölüşüm, fiilen onaylanan katılımlardan zincir üzerinde hesaplanır.",
@@ -2034,7 +2035,8 @@
       "upcoming": "{n} sayıya",
       "void": "geçersiz",
       "tbd": "belirlenecek",
-      "replay": "tekrar"
+      "replay": "tekrar",
+      "dueAt": "{when} tarihinde"
     },
     "search": {
       "placeholder": "Oyuncu ara…",
@@ -2061,6 +2063,10 @@
       "note": "Turnuva sürdüğü sürece bu sayfa kendini günceller."
     },
     "backToList": "Tüm turnuvalar",
-    "playCta": "Oynamak için hesap oluştur"
+    "playCta": "Oynamak için hesap oluştur",
+    "format": {
+      "live": "Tek oturum",
+      "scheduled": "Süreli turlar"
+    }
   }
 }

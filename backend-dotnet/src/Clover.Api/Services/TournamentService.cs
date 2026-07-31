@@ -124,6 +124,10 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             -- honest answer to "what is YOUR next match".
             'next_match', (
               select json_build_object(
+                       -- Phase 6: the node's OWN id, because the reschedule routes act on a pairing
+                       -- rather than on a round. Only ever served to one of that pairing's two
+                       -- players — this whole object is scoped to @userId.
+                       'node_id',        n.id,
                        'round',          n.round,
                        'slot',           n.slot,
                        'status',         n.status,
@@ -131,6 +135,11 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
                        'match_to',       n.match_to,
                        'scheduled_at',   n.scheduled_at,
                        'window_ends_at', n.window_ends_at,
+                       -- Phase 6: the standing proposal, if there is one. Deliberately NOT on the
+                       -- public bracket: two players negotiating a time is their business, and the
+                       -- public page has no press that could act on it.
+                       'proposed_start_at', n.proposed_start_at,
+                       'proposed_by',       n.proposed_by,
                        'opponent', (
                          select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
                            from public.users u
@@ -355,6 +364,12 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             can_host = isCreator,
             enabled = s.Enabled,
             capacities = s.Capacities,
+            // Tournaments Phase 6 — the scheduled type's own allow-lists, so the form offers exactly
+            // what CreateAsync will accept and no more. `scheduled_capacities` is separate from
+            // `capacities` on purpose: a 512-player one-sitting tournament is not on offer.
+            scheduled_capacities = s.ScheduledCapacities,
+            round_window_hours = s.RoundWindowHours,
+            reminder_lead_minutes = s.ReminderLeadMinutes,
             // 🚨 The money gate, published so the form can disable the field rather than let a creator
             // type a number that will be refused.
             max_buy_in_sun = s.MaxBuyInSun,
@@ -366,8 +381,11 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             prize_splits = s.PrizeSplits.ToDictionary(
                 kv => kv.Key,
                 kv => kv.Value.Select(p => new { place = p.Place, bps = p.Bps }).ToList()),
-            max_paid_places = s.Capacities.ToDictionary(
-                c => c.ToString(), TournamentSettings.MaxPaidPlaces),
+            // Keyed over BOTH lists (Phase 6): the form looks a capacity up here to cap the prize
+            // split, and a 512-player scheduled bracket that is missing from this map would be a
+            // creator told their split is invalid because the lookup returned nothing.
+            max_paid_places = s.Capacities.Concat(s.ScheduledCapacities).Distinct()
+                .ToDictionary(c => c.ToString(), TournamentSettings.MaxPaidPlaces),
             speed_presets = MatchSettings.SpeedsFrom(platformJson)
                 .Select(o => new { name = o.Name, per_move_seconds = o.PerMoveSeconds, reserve_seconds = o.ReserveSeconds }),
             match_lengths = MatchSettings.MatchLengthsFrom(platformJson),
@@ -402,10 +420,38 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
         var description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
         if (description is { Length: > 2000 }) errors.Add("Description is too long.");
 
+        // ── the format ──
+        // A NAME resolved against the platform's two formats, exactly like a speed or a prize split.
+        // Validated BEFORE the field, because which capacities are on offer depends on it: a
+        // 512-player one-sitting tournament is not something this platform offers (Phase 6).
+        var type = (input.Type ?? TournamentSettings.LiveType).Trim().ToLowerInvariant();
+        if (!TournamentSettings.IsKnownType(type))
+        {
+            errors.Add($"Tournament type must be one of: {TournamentSettings.LiveType}, {TournamentSettings.ScheduledType}.");
+            type = TournamentSettings.LiveType;   // so the checks below still say something useful
+        }
+        var isScheduled = type == TournamentSettings.ScheduledType;
+
+        // The round window is the scheduled type's defining term, and it belongs to that type ALONE —
+        // the DB CHECK `game_tournaments_window_is_scheduled` refuses one on a live row, so sending it
+        // anyway is a client that has misunderstood something rather than one to quietly accommodate.
+        int? roundWindowHours = null;
+        if (isScheduled)
+        {
+            var hours = input.RoundWindowHours ?? 0;
+            if (!s.AllowsRoundWindow(hours))
+                errors.Add($"Round window must be one of: {string.Join(", ", s.RoundWindowHours)} hours.");
+            else roundWindowHours = hours;
+        }
+        else if (input.RoundWindowHours is not null)
+        {
+            errors.Add("A live tournament plays in one sitting and has no round window.");
+        }
+
         // ── the field ──
         var capacity = input.Capacity ?? 0;
-        if (!s.AllowsCapacity(capacity))
-            errors.Add($"Capacity must be one of: {string.Join(", ", s.Capacities)}.");
+        if (!s.AllowsCapacity(type, capacity))
+            errors.Add($"Capacity must be one of: {string.Join(", ", s.CapacitiesFor(type))}.");
 
         // Below `min_players` at the deadline the tournament cancels and refunds in full. ABOVE it the
         // field always plays: a count that is not a power of two is filled out with byes drawn by the
@@ -458,11 +504,6 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
         else if (closesAt > now.AddDays(s.RegistrationMaxDays))
             errors.Add($"Registration cannot close more than {s.RegistrationMaxDays} days from now.");
 
-        // Type B's round windows arrive with the scheduled format in Phase 6. Accepting the column now
-        // would let a creator configure a deadline nothing enforces.
-        var type = (input.Type ?? "live").Trim().ToLowerInvariant();
-        if (type != "live") errors.Add("Only live (one-sitting) tournaments are available.");
-
         if (errors.Count > 0) throw new ValidationException([.. errors]);
 
         var gameSlug = string.IsNullOrWhiteSpace(input.Slug) ? "backgammon" : input.Slug.Trim();
@@ -473,14 +514,14 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
               game_id, creator_id, title, description, cover_image_url,
               tournament_type, status,
               buy_in_sun, prize_split, creator_fee_bps, rake_bps,
-              capacity, min_players,
+              capacity, min_players, round_window_hours,
               match_lengths, cube_enabled, speed,
               registration_opens_at, registration_closes_at, starts_at
             )
             select g.id, @userId::uuid, @title, @description, @cover,
-                   'live', 'draft',
+                   @type, 'draft',
                    @buyIn, @split::jsonb, @creatorFeeBps, @rakeBps,
-                   @capacity, @minPlayers,
+                   @capacity, @minPlayers, @roundWindowHours,
                    @ladder::jsonb, @cube, @speed,
                    now(), @closesAt, @startsAt
               from public.games g
@@ -489,6 +530,7 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             """, new
         {
             userId, title, description, cover = input.CoverImageUrl,
+            type, roundWindowHours,
             buyIn,
             split = JsonSerializer.Serialize(split!.Select(p => new { place = p.Place, bps = p.Bps })),
             creatorFeeBps,
@@ -855,6 +897,8 @@ public sealed record CreateTournamentInput(
     string? Description,
     string? CoverImageUrl,
     string? Type,
+    /// <summary>Tournaments Phase 6: the scheduled type's round window, in hours. Null for live.</summary>
+    int? RoundWindowHours,
     int? Capacity,
     int? MinPlayers,
     long? BuyInSun,

@@ -202,6 +202,17 @@ a.tn-card:hover { border-color: var(--t-line-2); background: rgba(246, 244, 237,
 .tn-next p { margin: 0; font-size: 13.5px; color: var(--t-muted); }
 .tn-next b { color: var(--t-ink); font-weight: 650; }
 
+/* The reschedule picker (Phase 6). Outside `.tn-form`, so it carries the form's input styling
+   itself rather than inheriting it — a control that only looks right in one container is a control
+   that breaks the day somebody moves it. */
+.tn-input {
+  font: inherit; font-size: 13px; color: var(--t-ink);
+  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 10px;
+  padding: 8px 10px;
+}
+.tn-input:focus { outline: none; border-color: var(--t-line-2); }
+.tn-next .tn-form-hint { display: block; margin-top: 2px; }
+
 /* ── the bracket ──────────────────────────────────────────────────────────────
  *
  * One column per round, scrolling sideways rather than reflowing: a bracket that wraps stops being a
