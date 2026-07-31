@@ -194,6 +194,52 @@ event in an 8 bracket — two byes, a board that ends with no result and is repl
 semifinals and a final — ending at placements `1,2,3,3,5,5`. **Mutation-tested:** dropping exactly one
 of the four new constraints flips exactly one check while its control stays green.
 
+### 🩸 And then the LIVE run found two bugs all three of those had walked past
+
+Minutes after the deploy, two real tournaments were written to the live DB and left to the deployed
+sweeper. Both bugs live in seams the build, the unit tests and the SQL probe do not cover.
+
+**1. Dapper does not strip underscores, and the column arrived as ZERO.** `SealAsync` selected
+`t.min_players` into a property named `MinPlayers`. Nothing matched, the property kept its default
+**0**, and `if (entrants.Count < t.MinPlayers)` became unreachable — so a two-player field against a
+minimum of four was *sealed and drawn* instead of cancelled and refunded in full. The live log said
+it plainly: `sealed: 2 entrants`. The same query's `creator_id` did not map either, which means the
+host's own seal button could only ever have 404'd.
+
+Phase 3 did not cause it — Phase 2 did — but Phase 3 made it dangerous, because the sweeper now seals
+on a clock and every undersubscribed tournament would have been drawn instead of refunded.
+
+Fixed by **aliasing every snake_case column to its property name** in the three tournament row
+queries, *not* by turning on `DefaultTypeMap.MatchNamesWithUnderscores` — that would silently change
+how every query in a money platform maps. `DapperColumnMappingTests` reproduces the failure against a
+real `IDataReader`, carries the aliased control, and asserts the global setting is off so turning it
+on has to be a deliberate argument.
+
+**2. The notification types were not in the enum, so nobody was ever told.** `notification_type` is a
+Postgres enum and `NotificationService.SendAsync` deliberately swallows database errors. So
+`tournament_match_ready` was refused by the insert, the exception was eaten, and the message reached
+nobody — which is worse here than anywhere else in the suite, because that message is the only thing
+standing between a five-minute forfeit window and a trap. Migration `20260801110000` adds both values.
+
+**What the re-run then proved, end to end, on the deployed sweeper:**
+
+| | |
+|---|---|
+| Undersubscribed field | `cancelled` — *"Only 2 of the 4 players needed registered — everyone was refunded in full"*, both entries `refunded` and stamped |
+| Round advance | winners fed into the final in the right seats (even slot → `player_a`) |
+| Placements | round-1 losers both `3`, `eliminated_in_round = 1` |
+| Round open | `round 2 opened — 1 pairing(s), 60s break then a 300s window` |
+| Seating | a real board: `stake_sun = 0`, the node's frozen `match_to`, `visibility = link`, and a fairness commitment published |
+| Notifications | both players told, naming the opponent and the window |
+| Walkover | board cancelled, `match_id` cleared, winner recorded with a reason |
+| Finish | `finished` + stamped, champion `1`, runner-up `2`, everyone placed |
+
+🔬 **One of those results looked wrong and was not, and the check is worth keeping.** The walkover
+took the *"one player present"* branch when nobody should have been at the board. Rather than assume
+`MatchPresence` was lying, the nginx log was read: a real browser had negotiated the hub **eight
+seconds earlier** from `/play/backgammon`, because the play page resumes whatever match a player is
+in and a tournament board is an ordinary match. The engine was right and the assumption was wrong.
+
 ---
 
 ## ▶ Handoff — where Phase 3 begins
