@@ -11,7 +11,8 @@
     "games:verify-check": "node --experimental-strip-types scripts/games-verify-check.mjs",
     "games:sound-check": "node --experimental-strip-types scripts/games-sound-check.mjs",
     "games:admin-probe": "node --experimental-strip-types scripts/games-admin-probe.mjs",
-    "tournament:verify-check": "node --experimental-strip-types scripts/tournament-verify-check.mjs"
+    "tournament:verify-check": "node --experimental-strip-types scripts/tournament-verify-check.mjs",
+    "tournament:live-e2e": "node --experimental-strip-types scripts/tournament-live-e2e.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

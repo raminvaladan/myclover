@@ -294,6 +294,14 @@ mainnet.
     selected at all, so no code path exists that could be edited into leaking a sealed bracket.
   - Byes advance into round 2 at draw time — a bye's winner is known the moment the bracket exists,
     and leaving it to the engine would render an incomplete tree for no reason.
+  - 🎯 **`npm run tournament:live-e2e` closes the last gap.** The fixtures prove both languages derive
+    the same bracket; the contract tests prove the C# does. Neither proves the thing *in between* —
+    that the JSON the API actually serves carries the KEYS the browser verifier reads. A renamed
+    field there fails silently and renders "does not check out" over an honest draw, which is the
+    worst failure this feature has. So the script writes a real drawn tournament to the live DB, asks
+    the deployed endpoint for its proof, runs `verifyTournamentDraw` on exactly that response, and
+    deletes everything. 20/20 at 8 players (no byes) and at 5 (three byes) — including that a SEALED
+    tournament's endpoint publishes the commitment and **not** the seed.
 - **P3 — Tournament engine, live type end-to-end.** TournamentSweeper, pre-matched rounds,
   presence window, walkovers, round advance, match-length ladder, "your next match" card. Free
   live tournaments fully playable start → champion.
