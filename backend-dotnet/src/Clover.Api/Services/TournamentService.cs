@@ -601,10 +601,17 @@ public sealed class TournamentService(Db db)
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         var t = await conn.QuerySingleOrDefaultAsync<TournamentLock>(new CommandDefinition("""
-            select t.id, t.status, t.capacity, t.creator_id::text as creator_id, t.buy_in_sun,
-                   t.registration_closes_at,
+            -- 🩸 EVERY snake_case column is ALIASED to its property name. Dapper does NOT strip
+            -- underscores unless DefaultTypeMap.MatchNamesWithUnderscores is set, and this project
+            -- does not set it — an unaliased `buy_in_sun` silently arrives as 0. See SealAsync.
+            select t.id                        as Id,
+                   t.status                    as Status,
+                   t.capacity                  as Capacity,
+                   t.creator_id::text          as CreatorId,
+                   t.buy_in_sun                as BuyInSun,
+                   t.registration_closes_at    as RegistrationClosesAt,
                    (select count(*) from public.game_tournament_entries e
-                     where e.tournament_id = t.id and e.status in ('confirming','confirmed')) as taken
+                     where e.tournament_id = t.id and e.status in ('confirming','confirmed')) as Taken
               from public.game_tournaments t
              where t.id = @id
              for update
@@ -707,8 +714,14 @@ public sealed class TournamentService(Db db)
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         var t = await conn.QuerySingleOrDefaultAsync<TournamentLock>(new CommandDefinition("""
-            select t.id, t.status, t.capacity, t.creator_id::text as creator_id, t.buy_in_sun,
-                   t.registration_closes_at, 0 as taken
+            -- Aliased for the same reason as in RegisterAsync above.
+            select t.id                     as Id,
+                   t.status                 as Status,
+                   t.capacity               as Capacity,
+                   t.creator_id::text       as CreatorId,
+                   t.buy_in_sun             as BuyInSun,
+                   t.registration_closes_at as RegistrationClosesAt,
+                   0                        as Taken
               from public.game_tournaments t
              where t.id = @id
              for update
@@ -756,9 +769,9 @@ public sealed class TournamentService(Db db)
         System.Data.Common.DbConnection conn, string? userId, CancellationToken ct)
     {
         var row = await conn.QuerySingleAsync<ContextRow>(new CommandDefinition("""
-            select (select s.value::text from public.platform_settings s where s.key = 'games_settings') as platform_json,
+            select (select s.value::text from public.platform_settings s where s.key = 'games_settings') as PlatformJson,
                    coalesce((select u.role::text in ('creator','admin')
-                               from public.users u where u.id = @userId::uuid), false) as is_creator
+                               from public.users u where u.id = @userId::uuid), false) as IsCreator
             """, new { userId }, cancellationToken: ct));
 
         return (row.PlatformJson, row.IsCreator);

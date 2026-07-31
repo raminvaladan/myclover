@@ -83,7 +83,17 @@ public sealed class TournamentDrawService(Db db, TronBeaconClient beacon, ILogge
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         var t = await conn.QuerySingleOrDefaultAsync<SealRow>(new CommandDefinition("""
-            select t.id, t.status, t.creator_id::text as creator_id, t.min_players, t.capacity
+            -- 🩸 ALIASED, and this is where the lesson was paid for. Dapper does not strip
+            -- underscores unless DefaultTypeMap.MatchNamesWithUnderscores is set, and this project
+            -- does not set it: `t.min_players` arrived as 0, so the undersubscribed branch below
+            -- was DEAD — a two-player field against a minimum of four sealed and drew instead of
+            -- cancelling and refunding. A green build and 1000 unit tests walked past it; a live
+            -- run with a real tournament found it in one tick.
+            select t.id                as Id,
+                   t.status            as Status,
+                   t.creator_id::text  as CreatorId,
+                   t.min_players       as MinPlayers,
+                   t.capacity          as Capacity
               from public.game_tournaments t
              where t.id = @id
              for update
