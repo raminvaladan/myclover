@@ -19,34 +19,58 @@ webapp deploy).
 > **✅ Phase 0 (schema) APPLIED to the live DB — inert.** `game_tournaments`,
 > `game_tournament_entries` and `game_tournament_matches` exist; `game_ledger` takes the five
 > tournament kinds. Nothing reads any of it: no route, no UI, no engine, no money.
-> Migration `supabase/migrations/20260731120000_games_tournaments_p0_schema.sql`, proven by
-> `supabase/probes/games_tournaments_p0_schema.sql` (42/42, mutation-tested).
+> Migrations `20260731120000_games_tournaments_p0_schema.sql` (+ `20260731140000_..._p0b_byes.sql`),
+> proven by the matching probes in `supabase/probes/` (42/42 and 12/12, both mutation-tested).
 >
-> **Next step: Phase 1** (create / register / refund). ⚠️ Phase 1 must first answer the one open
-> product question Phase 0 deliberately left open — see *The undersubscribed field* below.
+> **Next step: Phase 1** (create / register / refund).
 
 ---
 
-## ⚠️ The undersubscribed field — the one thing Phase 0 would not decide for you
+## ✅ The undersubscribed field — DECIDED: byes
 
-Two lines of this plan cannot both be true as written, so Phase 0 built a schema that supports every
-answer and left the choice to Ramin rather than freezing one in a CHECK constraint:
+Two lines of the original plan could not both be true, because single elimination needs a
+power-of-two field: *"undersubscribed → cancel + full refund **(no byes)**"* and *"cancel below
+`min_players`"*. So what happens when 13 people pay into a 16-slot bracket with `min_players` 8?
+Ramin asked for the standard answer on 2026-07-31. **It is byes**, and the reasoning is worth keeping
+because it is the same test every future format question should be put through.
 
-- *"Undersubscribed at the registration deadline → cancel + full refund **(no byes)**"*, and
-- the sweeper *"close registration (or cancel+refund **below `min_players`**)"*.
-
-Single elimination needs a power-of-two field. So what happens when 13 people pay into a 16-slot
-bracket whose `min_players` is 8 — more than the minimum, not a bracket?
-
-| | Rule | Cost |
+| | Rule | Why not |
 |---|---|---|
-| **(a)** | It only runs on a **full field**: `min_players = capacity`. Below it, everyone is refunded. | Simplest and cleanest; a 15/16 tournament never happens. |
-| **(b)** | The bracket **shrinks** to the largest power of two ≤ confirmed entries; the entries the fair permutation places last are refunded in full. | Runs more often, but it cuts players who paid. Verifiable — the same provably-fair draw decides who is cut — yet still a refusal after payment. |
-| **(c)** | **Byes**, assigned by the same provably-fair draw. | The real-world answer everywhere; contradicts "no byes" but nobody is turned away. |
+| (a) | Run only on a **full field** (`min_players = capacity`) | On a platform this young almost every early tournament dies at 15/16 and refunds a field that wanted to play |
+| (b) | **Shrink** the bracket to the largest power of two ≤ entries, refund the surplus | Refuses people *after* taking their money, and scales the wrong way — a 31-entry field turns 15 payers away |
+| **(c)** ✅ | **Byes**, assigned by the provably-fair draw | Nobody who paid is turned away. This is what every real tournament does |
 
-The schema is neutral: `capacity` and `bracket_size` are separate columns, both power-of-two, and
-`min_players` is only bounded by `4 ≤ min_players ≤ capacity`. **Phase 1 picks one and writes it
-here.**
+The usual objection to a bye — whoever hands them out can steer the bracket — does not apply here:
+the byes fall out of the **same commit-reveal + future-TRON-block permutation** as the pairings, so
+neither the creator nor the platform can choose who gets one and a stranger can recompute every one.
+That is stronger than the real world, where byes go to top seeds by a committee's ranking.
+
+**The rule, for P3 to implement:**
+
+```
+N = entries `confirmed` at registration close
+N < min_players  ⇒  cancel + full refund          (unchanged — the target-lottery shape)
+otherwise  bracket_size B = the SMALLEST power of two ≥ N     (never the largest ≤ N)
+           byes = B − N, placed in round 1, one per slot, chosen by the fair permutation
+```
+
+Two properties that are provable rather than hoped for, and are checked for **every field size from
+4 to 1024** by `supabase/probes/games_tournaments_p0b_byes.sql`:
+
+- **`B − N < B/2` always.** B is the smallest power of two ≥ N, so N > B/2. There is therefore always
+  room to give every bye its own round-1 slot, which means **two byes can never meet in round 2** —
+  a structural guarantee, not a placement heuristic that might fail. The tightest case is N = 513:
+  511 byes into 512 slots, i.e. exactly one real round-1 match — which is precisely the standard
+  "play-in round" shape, arrived at by arithmetic rather than by a special case.
+- **Nobody who paid is ever turned away.**
+
+🚨 **A bye is not a walkover.** A walkover is "both players were known and one did not show"; a bye is
+"there was never an opponent". Same outcome, opposite facts, and only one of them is somebody's
+fault. They are separate statuses on `game_tournament_matches` and must stay that way.
+
+*Seeding note for later:* the world standard gives byes to the **top seeds**. MY CLOVER has no rating
+system, so the draw is uniform and so are the byes — the fairest thing available without ratings, and
+the only one that stays verifiable. Revisit if ratings ever ship.
 
 ---
 
@@ -109,8 +133,11 @@ ladder per round — early rounds short (3–5), semifinal 7, final 7–11 — m
 
 1. **The creator cannot play in their own tournament** — the draw is provably fair, but perceived
    trust matters as much as actual trust.
-2. **Undersubscribed at the registration deadline → cancel + full refund** (no byes). Clean, and it
-   is exactly the target-based-lottery refund shape.
+2. **Below `min_players` at the registration deadline → cancel + full refund** — exactly the
+   target-based-lottery refund shape. ✅ *Refined 2026-07-31:* the original "(no byes)" is **reversed**
+   — above `min_players` the field always plays and a non-power-of-two count is filled out with byes
+   from the provably-fair draw. See *The undersubscribed field* above; nobody who paid is ever turned
+   away.
 3. **Creator fee** — a percentage of entries, capped, locked at creation, like the lottery's
    per-lottery fee split. Platform rake alongside it, also locked at creation.
 
@@ -174,6 +201,18 @@ changes**.
     row it would have read one user's buy-in in two different tournaments as the same entry and
     refused the second — permanently, and looking like a duplicate payment. It now carries both
     subjects. This is mutation-tested in the probe (restore the old index ⇒ the check goes red).
+- **P0b — Byes. ✅ DONE, applied, still inert.** `20260731140000_games_tournaments_p0b_byes.sql` adds
+  the `bye` status and pins the shape of every node: a bye is one player and no opponent, and
+  anything played (or walked over) has two. See *The undersubscribed field* for the decision.
+
+### Both networks, always
+
+A tournament stores its `network` and the terms lock freezes it at creation, exactly like a match.
+The platform network switch (`platform_settings.current_network`) only decides what a **new**
+tournament defaults to — it never moves an in-flight one's money, and testnet and mainnet
+tournaments coexist without either being aware of the other. So the current testnet setting is just
+where the platform is standing today; nothing in this initiative needs revisiting when it moves to
+mainnet.
 - **P1 — Create, register, refund.** Creator-only creation dialog (mirrors the lottery form),
   basic tournament page (public read), on-chain buy-in with finality, cancellation + auto-refund
   machine. ⚠️ Until P4 deploys, the creation UI allows **free tournaments only** (`buy_in = 0`) —

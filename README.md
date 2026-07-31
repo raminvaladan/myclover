@@ -581,8 +581,15 @@ as the draw fees), so everything in between is the existing match engine untouch
 
 **Phase 0 (schema) is applied**: `game_tournaments`, `game_tournament_entries` and
 `game_tournament_matches` exist, and `game_ledger` now accepts tournament entries alongside match
-ones. It is inert — no route, no UI, no engine, and nothing reads these tables yet. The plan and its
-remaining phases are in [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
+ones. It is inert — no route, no UI, no engine, and nothing reads these tables yet.
+
+A field that is not a power of two is filled out with **byes drawn by the same provably-fair
+mechanism as the pairings**, so nobody who paid an entry is ever turned away, and neither the host
+nor the platform can choose who sits out a round — anyone can recompute it. Below the host's minimum
+the tournament cancels and refunds in full, the same way a target-based lottery does. Tournaments
+record the network they were created on, so testnet and mainnet events are independent and the
+platform's network switch only affects new ones. The plan and its remaining phases are in
+[`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
