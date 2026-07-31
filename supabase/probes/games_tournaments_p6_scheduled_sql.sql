@@ -260,7 +260,7 @@ BEGIN
      AND n.player_a IS NOT NULL AND n.player_b IS NOT NULL
      AND n.scheduled_at IS NOT NULL
      AND n.scheduled_at > now()
-     AND n.scheduled_at <= now() + make_interval(mins => 60);
+     AND n.scheduled_at <= now() + make_interval(secs => 3600.0);
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n = 0 THEN
     o := o || '✓ 20 no reminder 24 hours out' || E'\n';
@@ -280,7 +280,7 @@ BEGIN
      AND n.player_a IS NOT NULL AND n.player_b IS NOT NULL
      AND n.scheduled_at IS NOT NULL
      AND n.scheduled_at > now()
-     AND n.scheduled_at <= now() + make_interval(mins => 60);
+     AND n.scheduled_at <= now() + make_interval(secs => 3600.0);
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n = 1 THEN
     o := o || '✓ 21 CONTROL — a pairing inside the lead IS reminded' || E'\n';
@@ -295,13 +295,40 @@ BEGIN
      AND n.reminder_sent_at IS NULL
      AND n.scheduled_at IS NOT NULL
      AND n.scheduled_at > now()
-     AND n.scheduled_at <= now() + make_interval(mins => 60);
+     AND n.scheduled_at <= now() + make_interval(secs => 3600.0);
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n = 0 THEN
     o := o || '✓ 22 the reminder is sent ONCE — a second tick sends nothing' || E'\n';
   ELSE
     o := o || '✗ 22 the reminder would repeat every tick' || E'\n'; v_fail := v_fail + 1;
   END IF;
+
+  /* ═════════════════ 6b. 🩸 the trap this probe originally MISSED ═════════════════ */
+  --
+  -- Caught by a live run, not by this file's first version. `make_interval` is declared
+  --   make_interval(years int, months int, weeks int, days int, hours int, mins int,
+  --                 secs double precision)
+  -- so every field is an INT except `secs`. Dapper sends a C# double as `double precision`, so
+  -- `make_interval(mins => @lead)` with a double parameter resolves to a signature that does not
+  -- exist and throws 42883 at runtime — killing the whole sweep step for every scheduled tournament
+  -- on every tick, including the reminder that makes an automatic appointment fair.
+  --
+  -- 🔬 And here is why the probe walked past it: a probe replays statements with LITERALS, and
+  -- `make_interval(mins => 60)` is perfectly legal because 60 is an integer literal. The bug lives in
+  -- the seam between the SQL and the PARAMETER'S CLR TYPE — the same seam that hid the unaliased
+  -- `min_players` in Phase 3. So this check replays it with the parameter's real type instead.
+
+  BEGIN
+    PERFORM now() + make_interval(mins => 60::double precision);
+    o := o || '✗ 22b make_interval(mins => double) resolved — this Postgres would not have caught it' || E'\n';
+    v_fail := v_fail + 1;
+  EXCEPTION WHEN undefined_function THEN
+    o := o || '✓ 22b make_interval(mins => <double>) is REFUSED — the trap is real, and `secs` is the fix' || E'\n';
+  END;
+
+  -- CONTROL: the form the code now uses really does work with a double.
+  PERFORM now() + make_interval(secs => 3600.0::double precision);
+  o := o || '✓ 22c CONTROL — make_interval(secs => <double>) resolves' || E'\n';
 
   /* ═════════════════ 7. AcceptAsync moves BOTH the appointment and the forfeit ═══════════════ */
 
@@ -360,7 +387,7 @@ BEGIN
   /* ═════════════════ verdict ═════════════════ */
 
   o := o || E'\n' || CASE WHEN v_fail = 0
-       THEN '🟢 P6 SCHEDULED PROBE: 26/26 checks passed'
+       THEN '🟢 P6 SCHEDULED PROBE: 28/28 checks passed'
        ELSE format('🔴 P6 SCHEDULED PROBE: %s check(s) FAILED', v_fail) END || E'\n';
 
   RAISE EXCEPTION E'%', o;   -- rolls the whole probe back, and prints

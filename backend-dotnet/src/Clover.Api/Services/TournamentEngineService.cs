@@ -504,9 +504,23 @@ public sealed class TournamentEngineService(
                -- Inside the lead time, and not already past: reminding somebody about an appointment
                -- that has arrived is not a reminder, it is a second copy of the board notification.
                and n.scheduled_at > now()
-               and n.scheduled_at <= now() + make_interval(mins => @lead)
+               and n.scheduled_at <= now() + make_interval(secs => @leadSeconds)
             returning n.player_a as PlayerA, n.player_b as PlayerB, n.scheduled_at as ScheduledAt
-            """, new { t.Id, lead = (double)settings.ReminderLeadMinutes }, cancellationToken: ct))).AsList();
+            """,
+            // 🩸 `secs`, NOT `mins`, and the difference is a live-run scar. Postgres declares
+            // make_interval(years int, months int, weeks int, days int, hours int, mins int,
+            // secs double precision) — every field is an INT except `secs`. Dapper sends a C# double
+            // as `double precision`, so `mins => @lead` resolves to a signature that does not exist
+            // and the whole statement throws 42883 at runtime. It cost the entire sweep step for
+            // every scheduled tournament, on every tick.
+            //
+            // 🔬 And the SQL probe did not catch it, which is the part worth remembering: a probe
+            // replays these statements with LITERALS, and `make_interval(mins => 60)` is perfectly
+            // legal because 60 is an integer literal. The bug lives in the seam between the SQL and
+            // the parameter's CLR type — the same seam that hid the unaliased `min_players` in
+            // Phase 3. Passing seconds sidesteps the distinction entirely and matches every other
+            // make_interval call in this file.
+            new { t.Id, leadSeconds = settings.ReminderLeadMinutes * 60d }, cancellationToken: ct))).AsList();
 
         foreach (var p in due)
         {
