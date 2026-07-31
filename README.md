@@ -572,10 +572,17 @@ Progress and the phase plans live in
 [`docs/games-match-play-plan.md`](docs/games-match-play-plan.md) (match play and the doubling cube —
 live).
 
-**Next for the section — planned, not yet built:** creator-hosted **tournaments**, the same shape as
-creator-hosted lotteries — an on-chain buy-in, a provably-fair bracket draw anchored to a TRON block,
-and a public live bracket page from the first round to the final. The approved plan is
-[`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md); no schema, route or UI exists yet.
+**Next for the section — creator-hosted tournaments, schema first.** A creator will host a backgammon
+tournament the same way they host a lottery: an on-chain buy-in, a provably-fair bracket draw anchored
+to a TRON block, and a public live bracket page from the first round to the final. The one idea it all
+hangs on is that a **tournament match carries no stake** — money lives only at the two edges (the
+buy-in, counted on confirmation finality, and the prizes, paid with the same pending+retry machinery
+as the draw fees), so everything in between is the existing match engine untouched.
+
+**Phase 0 (schema) is applied**: `game_tournaments`, `game_tournament_entries` and
+`game_tournament_matches` exist, and `game_ledger` now accepts tournament entries alongside match
+ones. It is inert — no route, no UI, no engine, and nothing reads these tables yet. The plan and its
+remaining phases are in [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 
 ### Native mobile app
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
@@ -850,6 +857,7 @@ Core groups:
 | Creators | `creator_plans`, `creator_applications`, `creator_invitations`, `creator_subscriptions`, `creator_lottery_grants` |
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
+| Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
@@ -903,7 +911,8 @@ a table and the public pages, the sitemap and the AI‑crawler guide all list it
 working — a real staked match has run the whole money path and settled with a clean audit. Each game
 holds its money in its own wallet, so a game wallet must exist **on the network in use**; without one a
 staked match refuses to start rather than dealing a board it could not settle, which is fail‑closed by
-design and leaves free play unaffected.
+design and leaves free play unaffected. Creator‑hosted **tournaments** are under construction on top of
+that section: the schema has landed, and nothing about them is user‑visible yet.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

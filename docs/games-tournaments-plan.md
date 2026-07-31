@@ -5,8 +5,8 @@ a prize pool, a provably-fair draw, and a public page where anyone — player or
 the field narrow from the first round to the final and verify that nothing was rigged. Same brand
 promise as everything else on MY CLOVER: **provably fair, transparent, verifiable**.
 
-Planned and approved by Ramin **2026-07-31**. **Implementation NOT started** — the next session
-begins at **Phase 0**.
+Planned and approved by Ramin **2026-07-31**. **Phase 0 is applied**; the next session begins at
+**Phase 1**.
 
 **Workflow (strict):** phase-by-phase; at the end of EACH phase → update `.lotto_context.md` +
 `README.md` → commit → **wait for Ramin's approval before the next phase**. Ramin tests himself and
@@ -16,8 +16,37 @@ webapp deploy).
 
 > ## 📍 STATUS — 2026-07-31
 >
-> **Plan approved, nothing built.** Next step: Phase 0 (schema). No table, no route, no UI exists
-> yet for tournaments.
+> **✅ Phase 0 (schema) APPLIED to the live DB — inert.** `game_tournaments`,
+> `game_tournament_entries` and `game_tournament_matches` exist; `game_ledger` takes the five
+> tournament kinds. Nothing reads any of it: no route, no UI, no engine, no money.
+> Migration `supabase/migrations/20260731120000_games_tournaments_p0_schema.sql`, proven by
+> `supabase/probes/games_tournaments_p0_schema.sql` (42/42, mutation-tested).
+>
+> **Next step: Phase 1** (create / register / refund). ⚠️ Phase 1 must first answer the one open
+> product question Phase 0 deliberately left open — see *The undersubscribed field* below.
+
+---
+
+## ⚠️ The undersubscribed field — the one thing Phase 0 would not decide for you
+
+Two lines of this plan cannot both be true as written, so Phase 0 built a schema that supports every
+answer and left the choice to Ramin rather than freezing one in a CHECK constraint:
+
+- *"Undersubscribed at the registration deadline → cancel + full refund **(no byes)**"*, and
+- the sweeper *"close registration (or cancel+refund **below `min_players`**)"*.
+
+Single elimination needs a power-of-two field. So what happens when 13 people pay into a 16-slot
+bracket whose `min_players` is 8 — more than the minimum, not a bracket?
+
+| | Rule | Cost |
+|---|---|---|
+| **(a)** | It only runs on a **full field**: `min_players = capacity`. Below it, everyone is refunded. | Simplest and cleanest; a 15/16 tournament never happens. |
+| **(b)** | The bracket **shrinks** to the largest power of two ≤ confirmed entries; the entries the fair permutation places last are refunded in full. | Runs more often, but it cuts players who paid. Verifiable — the same provably-fair draw decides who is cut — yet still a refusal after payment. |
+| **(c)** | **Byes**, assigned by the same provably-fair draw. | The real-world answer everywhere; contradicts "no byes" but nobody is turned away. |
+
+The schema is neutral: `capacity` and `bracket_size` are separate columns, both power-of-two, and
+`min_players` is only bounded by `4 ≤ min_players ≤ capacity`. **Phase 1 picks one and writes it
+here.**
 
 ---
 
@@ -129,8 +158,22 @@ changes**.
 
 ## Phases — FINAL
 
-- **P0 — Schema.** The three tables + ledger kinds + grants/RLS above, `tournament_type` and
-  deadline columns included from day one. Status CHECKs, indexes, comments. No UI.
+- **P0 — Schema. ✅ DONE, applied to the live DB, inert.** The three tables + the five ledger kinds +
+  grants/RLS, `tournament_type` and deadline columns from day one. Status CHECKs, indexes, comments.
+  Three judgement calls worth carrying forward:
+  - **Payment state and tournament progress are two columns, not one.** The sketch ran
+    `pending_payment → confirmed → eliminated | winner` through a single `status`; written that way,
+    knocking a paid player out erases the record that they paid. `status` is now the money lifecycle
+    alone (`pending_payment → confirming → confirmed | refunded | withdrawn`, the lottery ticket's
+    names) and `placement` / `eliminated_in_round` carry progress.
+  - **"Locked at creation" is enforced, not described.** `game_tournaments_guard()` freezes the
+    advertised terms — buy-in, fees, split, capacity, type, clock, ladder — the moment a tournament
+    leaves `draft`, and refuses a prize split that does not sum to exactly 10000 bps.
+  - **The `game_ledger` unique index had to be rebuilt.** It was
+    `UNIQUE (match_id, kind, user_id) NULLS NOT DISTINCT`; with `match_id` NULL on every tournament
+    row it would have read one user's buy-in in two different tournaments as the same entry and
+    refused the second — permanently, and looking like a duplicate payment. It now carries both
+    subjects. This is mutation-tested in the probe (restore the old index ⇒ the check goes red).
 - **P1 — Create, register, refund.** Creator-only creation dialog (mirrors the lottery form),
   basic tournament page (public read), on-chain buy-in with finality, cancellation + auto-refund
   machine. ⚠️ Until P4 deploys, the creation UI allows **free tournaments only** (`buy_in = 0`) —
