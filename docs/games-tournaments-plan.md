@@ -15,7 +15,7 @@ ONLY once DEPLOYED — never end a phase asking him to test. Deploys follow
 `docs/…` runbook conventions (build + `pm2 reload` are ONE step; `npx eslint app lib` before every
 webapp deploy).
 
-> ## 📍 STATUS — 2026-08-03
+> ## 📍 STATUS — 2026-07-31 (🚀 DEPLOYED)
 >
 > **✅ Phase 5 BUILT — the public live bracket page exists, in 22 languages.** `/tournaments` and
 > `/tournaments/[id]` are public, no-login, server-rendered for crawlers and live in the browser: the
@@ -37,6 +37,32 @@ webapp deploy).
 > **Still DARK.** `games_settings.tournaments.enabled` is untouched — the new pages answer
 > "not available" until an operator flips it, and nothing anywhere links to or lists them while it is
 > false. That was asserted, not assumed (see the acceptance checks below).
+>
+> **🚀 DEPLOYED 2026-07-31 ~13:15 UTC — `77fc0e4`. Web-only.** Backup
+> `/home/clover/deploy-backup-20260731-130839` (`next.tgz` + package + ecosystem + `dump.pm2`).
+> Recipe: backup → `git archive HEAD -- webapp | tar -x` → `chown -R clover:clover webapp` →
+> `rm -rf .next/types .next/dev` → `npx next build` as clover (detached) → rolling
+> `pm2 reload clover-web`. **.NET, the Go wallet, umami and the database were never touched** — the
+> commit deletes nothing (no `git archive` no-delete trap), changes no dependency, and
+> `ecosystem.config.js` lives at the repo root so a `-- webapp` archive never carries it (md5
+> unchanged, verified before and after).
+>
+> - Pre-flight: box source was byte-identical to `HEAD~1` on **all 30** modified files
+>   (CRLF-normalised), and to `HEAD` on **all 37** after the extract.
+> - BUILD_ID `-ROZfw4oG7fDc6ctT_JRt` → **`_5gABwEf6PDw3GGW6N--r`**. Build clean, both routes in the
+>   table as `ƒ`.
+> - Markers `tp-bracket`, `tp-round-chip`, `tp-prize-shared`, `tp-live-dot` each in **4** `.next`
+>   files; negative control `tp-brackette` **0**. Copy present in both directions on the box
+>   (`messages/en.json` and `messages/fa.json`).
+> - Live through Cloudflare: `/tournaments`, `/fa/tournaments`, `/de/tournaments` all **200**;
+>   `/fa/tournaments` carries the self-canonical and **46** `hrefLang` entries — the same count as the
+>   long-live `/fa/browse`, which is what this app's streamed metadata looks like (there is no static
+>   `hreflang=` attribute to grep for; looking for one is how you talk yourself into a bug).
+> - **The dark-surface assertion holds in production**: the list shows its empty state in English and
+>   Persian, the games hub and `/games/backgammon` offer **no** link, `sitemap.xml` and `/llms.txt`
+>   mention tournaments **zero** times, and a direct bracket link answers `noindex, nofollow`.
+> - Health: **8/8** PM2 online, worker **0** `tick failed`, and every `error` in the web log dates
+>   from **2026-07-29** — none from this deploy. No `pm2 save` (no topology change).
 >
 > **✅ Phases 0–4 DEPLOYED — the surface is still DARK.** A creator hosts, publishes and takes
 > registrations; the platform's clock seals at the deadline, draws once the beacon block is final,
