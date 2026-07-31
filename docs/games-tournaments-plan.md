@@ -39,6 +39,39 @@ webapp deploy).
 > −0.02s after opening"* and *"a pairing due tomorrow was seatable NOW"* — while all 24 others,
 > including every control, stay green. `dotnet test` **1061** (was 1017).
 >
+> **🚀 DEPLOYED 2026-07-31 ~14:15 UTC — `65cf581`. api + worker + web + both migrations.** Backup
+> `/home/clover/deploy-backup-20260731-135824`. Pre-flight: no deletions, no dependency change, box
+> source byte-identical to `HEAD~1` on all 34 pre-existing changed files, and **both `appsettings.json`
+> matched HEAD** before the extract (they are tracked and *are* overwritten by it) — `SupabaseUrl`
+> still `https://db.myclover.win` afterwards. BUILD_ID `_5gABwEf6PDw3GGW6N--r` →
+> **`dtDQOVBEUOpeeqGdMi0_5`**. 8/8 PM2.
+>
+> 🩸 **And the live run earned its keep — it found a bug three green gates missed.** A real scheduled
+> tournament pushed through the deployed sweeper logged
+> `round 1 opened — 1 pairing(s), seated in 86400s then a 300s window` with the appointment **24.00
+> hours** out, a 300 s window, and the node still `pending` with no `match_id` — the design working
+> exactly as intended. Then, every ten seconds: **`sweep step failed`**.
+>
+> `make_interval` is declared `(years int, months int, weeks int, days int, hours int, mins int,
+> secs double precision)` — every field an INT except `secs`. Dapper sends a C# double as
+> `double precision`, so `RemindAsync`'s `make_interval(mins => @lead)` resolved to a signature that
+> does not exist and threw **42883 on every tick**. It did not merely lose the reminder:
+> `AdvanceAsync` aborts at the failing step, so for a scheduled tournament `SeatAsync` and
+> `WalkOversAsync` never ran either.
+>
+> 🔬 **Why the probe walked past it, which is the transferable part.** A probe replays these
+> statements with LITERALS, and `make_interval(mins => 60)` is perfectly legal — `60` is an integer
+> literal. The bug lives in the seam between the SQL and the **parameter's CLR type**, the same seam
+> that hid the unaliased `min_players` in Phase 3. The probe now replays it with the parameter's real
+> type: **22b** asserts `make_interval(mins => <double>)` is refused, **22c** is the control showing
+> `secs => <double>` resolves. **28/28.** The fix passes seconds, which sidesteps the distinction and
+> matches every other `make_interval` in the file; the other callers in the codebase
+> (`CreatorAccessService`, `CreatorInviteService`) use `days =>` with an `int` and were never exposed.
+>
+> After the fix: **zero** `PostgresException`, `sweep step failed` or `make_interval` lines since the
+> restart — in fact zero log lines at all, which is what an idle healthy sweeper looks like. The
+> engine-check tournament was deleted (no coin ever moved, unlike the Phase 4 row).
+>
 > **Still DARK.** `tournaments.enabled` is untouched.
 >
 > **✅ Phase 5 BUILT — the public live bracket page exists, in 22 languages.** `/tournaments` and
