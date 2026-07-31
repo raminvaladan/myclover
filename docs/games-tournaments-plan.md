@@ -314,6 +314,24 @@ more than it collected. The assert refused the transaction; nothing could have m
 goes wrong is a recoverable amount of somebody's money. `tournaments.enabled` is deliberately
 untouched: making paid tournaments *possible* and making them *public* are two decisions.
 
+### What the LIVE run proved, on the deployed binary
+
+The probe covers the SQL. This covers the seam between the SQL and the C# — the seam that produced
+both of Phase 3's bugs. A 4-player, 1 TRX tournament on Nile, left to the deployed sweeper:
+
+| | |
+|---|---|
+| Settlement | 1.6 / 1.0 / **0.7 / 0.7** TRX — the tied pair sharing the 3rd and 4th slices, in production |
+| Transfers | four broadcast from the game wallet, each booked amount less the 0.5 TRX fee reserve |
+| Finality | all four **confirmed on-chain** and stamped by the reconciler |
+| The sweep gate | `owed_to_winners_sun` returned to **0** once they completed — so it releases, it does not merely reserve |
+| The audit | `game_tournament_audit()` clean |
+
+⚠️ **What was NOT driven end to end, stated plainly:** the buy-in CHARGE itself
+(`ChargeEntryAsync`) needs a signed-in user's token, so the entry rows were written directly. Its own
+join was replayed with literals and resolves a payer, an amount and a destination; everything
+downstream of it ran for real.
+
 ### Traps respected
 
 - **Booked on finality, never on broadcast.** A `confirming` buy-in does not count toward
