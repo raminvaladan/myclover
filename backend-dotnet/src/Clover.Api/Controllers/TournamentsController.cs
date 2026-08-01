@@ -67,13 +67,21 @@ public sealed class TournamentsController(
     public async Task<IActionResult> Draw(Guid id, CancellationToken ct)
         => RawJson.Ok(await draw.DrawAsync(id, ct));
 
-    /// <summary>The tournaments for one game this caller may see. Open registration first.</summary>
+    /// <summary>
+    /// The tournaments for one game this caller may see. Open registration first.
+    ///
+    /// <para><c>q</c> matches the title or the host's username; <c>country</c> is the host's ISO
+    /// 3166-1 alpha-2 code. Both are applied in SQL, and the response carries a <c>countries</c>
+    /// facet so a client can offer only the countries that actually host something rather than a
+    /// list of 249 mostly-empty options.</para>
+    /// </summary>
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> List(
         [FromQuery] string slug = "backgammon", [FromQuery] int limit = 20, [FromQuery] int offset = 0,
+        [FromQuery] string? q = null, [FromQuery] string? country = null,
         CancellationToken ct = default)
-        => RawJson.Ok(await tournaments.ListJsonAsync(User.UserId(), slug, limit, offset, ct));
+        => RawJson.Ok(await tournaments.ListJsonAsync(User.UserId(), slug, limit, offset, q, country, ct));
 
     /// <summary>
     /// What a creator may choose from. Declared before <c>{idOrCode}</c> or it would be read as a

@@ -683,6 +683,26 @@ than the rail's emerald on purpose: a challenge is somebody at a table right now
 appointment, and a player who joined one expecting an immediate game is exactly who this section
 cannot afford to confuse.
 
+**The room itself is built for a table that grows.** It is a grid of cards with a search box and a
+country filter, and **every one of those narrowings happens in SQL** — the page holds exactly the
+twelve rows it is showing and asks for the next twelve when you want them. The shape it deliberately
+avoids is the easy one: fetch every tournament once and filter the array in the browser. That is less
+code and it feels instant, and its cost is not the loop but the *fetch*, which has to grow to the size
+of the whole table for the filter to be correct. Search matches the title **or the host's name**,
+because someone looking for "a tournament by @someone" is as often searching for the person as for the
+event. The country filter offers only countries that actually host something, and the list of them is
+computed from what the *search* matched rather than from what the country filter left — otherwise
+choosing one country collapses the dropdown to that single option with no way back.
+
+Each card names its host with their **flag**, from a two‑letter country code: the API ships the code
+and the browser turns it into both the flag and the country's name *in the reader's own language*, so
+no country name ever travels the wire in one language to be shown to a reader of another. The status
+is coloured by what it means rather than by rotating a palette — emerald for the one you can still
+enter, gold while the bracket is being drawn, a live red with a pulsing dot for one being played right
+now, and a cool filled slate for a finished event, because a washed‑out grey beside a live tournament
+reads as broken rather than as done. Cancelled is the only rose one, so the two ways a tournament can
+stop are never the same colour.
+
 The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 

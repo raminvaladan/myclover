@@ -1,5 +1,5 @@
 /*
- * MY CLOVER — the tournaments room. Tournaments Phase 1.
+ * MY CLOVER — the tournaments room. Tournaments Phase 1; the room redesigned 2026-08-01.
  *
  * Same cloth as the hub and the lobby (`hub.css`, `play.css`): walking Games → tournaments → a
  * bracket should not feel like changing product. The tokens are deliberately the hub's, spelled
@@ -8,6 +8,10 @@
  *
  * ⚠️ Every dark page in `(dashboard)` must also call `useDarkDashboard()`. The header's icons are
  * dark PNGs on an ivory chrome; on this background they are invisible without it.
+ *
+ * 🩸 THREE FILES SHARE THIS STYLESHEET — the room, the tournament's own page and the create form.
+ * Everything from `.tn-panel` down belongs to the latter two. Renaming a class here changes three
+ * pages, and two of them are not the one being looked at.
  */
 
 .tn {
@@ -21,9 +25,17 @@
   --t-emerald: #74BA95;
   --t-gold: #E8C578;
   --t-warn: #E8A578;
+  --t-live: #F2705F;
+  --t-slate: #8FA9BD;
 
   min-height: 100dvh;
-  padding: clamp(18px, 4vh, 40px) clamp(12px, 3vw, 28px) 64px;
+  /* 🩸 THE FIX FOR THE BUG RAMIN REPORTED: the page's top row sat UNDER the header's buttons.
+     `.db-topbar` is `position: fixed; top: 14px` with 44px controls, so it occupies the band from
+     14px to 58px **at every width** — the `@media (max-width: 900px)` guard that used to wrap this
+     padding was simply wrong, and on a wide screen the "Host a tournament" button rendered beneath
+     the chat, bell and language controls. Clearing the band unconditionally fixes it for every
+     element at once, which reserving space on the right for one button would not have. */
+  padding: 76px clamp(12px, 3vw, 28px) 64px;
   color: var(--t-ink);
   background:
     radial-gradient(120% 70% at 50% -10%, #0F2419 0%, var(--t-ground) 60%),
@@ -32,40 +44,50 @@
 
 body:has(.tn) .db-main { background: #0A1811; }
 
-/* `.db-topbar` is `fixed` at every width, so below 900px it sits over this page's title. */
-@media (max-width: 900px) {
-  .tn { padding-top: 68px; }
-}
-
 .tn-in {
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: clamp(16px, 3vw, 24px);
+  gap: clamp(16px, 3vw, 22px);
 }
 
 /* ── header ───────────────────────────────────────────────────────────────── */
 
 .tn-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.tn-head h1 { font-size: clamp(20px, 3.4vw, 28px); font-weight: 650; letter-spacing: -0.01em; margin: 0; }
-.tn-head p { margin: 2px 0 0; color: var(--t-muted); font-size: 14px; }
+.tn-head-txt { flex: 1 1 260px; min-width: 0; }
+.tn-head h1 { font-size: clamp(22px, 3.6vw, 30px); font-weight: 800; letter-spacing: -0.025em; margin: 0; }
+.tn-head p { margin: 4px 0 0; color: var(--t-muted); font-size: 13.5px; line-height: 1.6; max-width: 60ch; }
+.tn-head-cta { flex: none; }
+/* Kept: the tournament's own page still puts a status pill in this row. */
 .tn-head-spacer { flex: 1 1 auto; }
 
+/* The mark, sized and lit like the hub's dice tile so the two rooms read as one section. */
 .tn-mark {
-  flex: none; width: 44px; height: 44px; border-radius: 13px;
-  display: grid; place-items: center; font-size: 22px;
-  background: rgba(116, 186, 149, 0.10);
-  border: 1px solid var(--t-line-2);
+  flex: none; width: 58px; height: 58px; border-radius: 18px;
+  display: grid; place-items: center;
+  background: linear-gradient(140deg, #2E6B50, #1C3F2A);
+  color: var(--t-gold);
+  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .9), inset 0 0 0 1px var(--t-line-2);
+}
+/* `/icons/tournament.png` is dark line art on transparent: painted as an <img> it is a smudge on
+   this tile. The mask uses it only as a SHAPE and fills it with the tile's gold — the same technique
+   `hub.css` uses for the dice and `play.css` for the lobby's rail card. */
+.tn-mark-ico {
+  width: 30px; height: 30px; background: currentColor;
+  -webkit-mask: url('/icons/tournament.png') center / contain no-repeat;
+  mask: url('/icons/tournament.png') center / contain no-repeat;
 }
 
 /* ── buttons ──────────────────────────────────────────────────────────────── */
 
 .tn-btn {
   appearance: none; border: 1px solid var(--t-line-2); border-radius: 11px;
-  padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600;
+  padding: 0 16px; min-height: 44px; font: inherit; font-size: 14px; font-weight: 700;
   color: var(--t-ink); background: rgba(116, 186, 149, 0.10);
-  cursor: pointer; transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; text-decoration: none;
+  transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
 }
 .tn-btn:hover:not(:disabled) { background: rgba(116, 186, 149, 0.18); }
 .tn-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -75,51 +97,250 @@ body:has(.tn) .db-main { background: #0A1811; }
 .tn-btn-danger { background: transparent; border-color: rgba(232, 137, 120, 0.4); color: #E89878; }
 .tn-btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
 
-/* ── cards ────────────────────────────────────────────────────────────────── */
+/* ── the toolbar: search, country, count ──────────────────────────────────────
+ *
+ * One row that wraps rather than a filter drawer. Every control here narrows a query the SERVER
+ * runs — nothing on this page filters an array it already holds — so the row is short by design and
+ * has nowhere to grow into a settings panel.
+ */
 
-.tn-list { display: grid; gap: 12px; }
+.tn-tools {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 16px;
+  background: var(--t-card); border: 1px solid var(--t-line);
+}
+
+.tn-search {
+  flex: 1 1 260px; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 12px; min-height: 44px; border-radius: 12px;
+  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line);
+  transition: border-color 140ms ease;
+}
+.tn-search:focus-within { border-color: var(--t-line-2); }
+.tn-search-ico { flex: none; font-size: 14px; opacity: 0.55; }
+.tn-search input {
+  flex: 1 1 auto; min-width: 0;
+  font: inherit; font-size: 14px; color: var(--t-ink);
+  background: transparent; border: none; outline: none; padding: 0;
+}
+.tn-search input::placeholder { color: var(--t-hint); }
+/* Safari draws its own round × inside `type=search`, in a colour chosen for light chrome. */
+.tn-search input::-webkit-search-cancel-button { filter: invert(1) opacity(0.5); }
+
+.tn-cfilter {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 0 12px; min-height: 44px; border-radius: 12px;
+  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line);
+}
+.tn-cfilter:focus-within { border-color: var(--t-line-2); }
+.tn-cfilter select {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--t-ink);
+  background: transparent; border: none; outline: none; padding: 0; cursor: pointer;
+  max-width: 190px;
+}
+/* The native dropdown is painted by the OS; on a dark page its options inherit the page's colour
+   unless the option itself is told otherwise. */
+.tn-cfilter select option { background: #0A1811; color: var(--t-ink); }
+.tn-cfilter-flag {
+  flex: none; width: 20px; height: 15px; border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(246, 244, 237, 0.14);
+}
+/* No country chosen: a globe rather than a blank slot, so the control still reads as a country
+   filter before it has ever been used. */
+.tn-cfilter-flag.is-globe {
+  box-shadow: none;
+  background: currentColor;
+  color: var(--t-hint);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 100 20 10 10 0 000-20zm0 2c1.7 0 3.2 1.1 4.1 2.8H7.9C8.8 5.1 10.3 4 12 4zM4.3 10h3.4a16 16 0 000 4H4.3a8 8 0 010-4zm0 6h3.6c.9 1.7 2.4 2.8 4.1 2.8S15.2 17.7 16.1 16h3.6a8 8 0 01-15.4 0zm5.4-2a14 14 0 010-4h4.6a14 14 0 010 4H9.7zm6.6 0a16 16 0 000-4h3.4a8 8 0 010 4h-3.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 100 20 10 10 0 000-20zm0 2c1.7 0 3.2 1.1 4.1 2.8H7.9C8.8 5.1 10.3 4 12 4zM4.3 10h3.4a16 16 0 000 4H4.3a8 8 0 010-4zm0 6h3.6c.9 1.7 2.4 2.8 4.1 2.8S15.2 17.7 16.1 16h3.6a8 8 0 01-15.4 0zm5.4-2a14 14 0 010-4h4.6a14 14 0 010 4H9.7zm6.6 0a16 16 0 000-4h3.4a8 8 0 010 4h-3.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.tn-count { margin: 0 0 0 auto; font-size: 12.5px; color: var(--t-hint); }
+
+.tn-chip-clear {
+  flex: none; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  color: var(--t-muted); background: transparent;
+  border: 1px solid var(--t-line); border-radius: 999px; padding: 6px 12px;
+}
+.tn-chip-clear:hover { color: var(--t-ink); border-color: var(--t-line-2); }
+
+/* ── the grid ─────────────────────────────────────────────────────────────── */
+
+.tn-list {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
+/* Sized like a real card so the grid does not jump when the answer arrives — the hub's `.hub-skel`,
+   at this page's card height. A list that reflows on load is a list that moves what you were
+   about to click. */
+.tn-skel {
+  min-height: 218px; border-radius: 18px; border: 1px solid var(--t-line);
+  background:
+    linear-gradient(100deg, rgba(246, 244, 237, .03) 30%, rgba(246, 244, 237, .075) 50%, rgba(246, 244, 237, .03) 70%)
+    0 0 / 220% 100%;
+  animation: tn-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes tn-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -20% 0; }
+}
+@media (prefers-reduced-motion: reduce) { .tn-skel { animation: none; } }
+
+.tn-more { display: flex; justify-content: center; padding-top: 4px; }
+
+/* ── one card ─────────────────────────────────────────────────────────────── */
 
 .tn-card {
-  display: block; text-decoration: none; color: inherit;
-  background: var(--t-card); border: 1px solid var(--t-line); border-radius: 16px;
-  padding: 16px 18px; transition: border-color 140ms ease, background 140ms ease;
+  display: flex; flex-direction: column; gap: 12px;
+  text-decoration: none; color: inherit;
+  background: var(--t-card); border: 1px solid var(--t-line); border-radius: 18px;
+  padding: 16px 18px;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
 }
-a.tn-card:hover { border-color: var(--t-line-2); background: rgba(246, 244, 237, 0.07); }
-
-.tn-card-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.tn-card-title { font-size: 16px; font-weight: 640; margin: 0; letter-spacing: -0.005em; }
-.tn-card-by { color: var(--t-hint); font-size: 13px; margin: 3px 0 0; }
-
-.tn-facts {
-  display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px;
-  color: var(--t-muted); font-size: 13px;
+a.tn-card:hover {
+  border-color: var(--t-line-2); background: rgba(246, 244, 237, 0.07);
+  transform: translateY(-2px);
 }
-.tn-facts b { color: var(--t-ink); font-weight: 600; }
+/* The one that is happening right now gets an edge, not just a pill. */
+.tn-card-running { border-color: rgba(242, 112, 95, 0.30); }
+.tn-card-registration { border-color: rgba(116, 186, 149, 0.26); }
+/* Settled, and dimmed to say so — but only slightly: an archive is still worth reading. */
+.tn-card-finished,
+.tn-card-cancelled { opacity: 0.82; }
+a.tn-card-finished:hover,
+a.tn-card-cancelled:hover { opacity: 1; }
 
-/* ── the status pill ──────────────────────────────────────────────────────── */
+.tn-card-head { display: flex; align-items: flex-start; gap: 10px; }
+.tn-card-id { flex: 1 1 auto; min-width: 0; }
+.tn-card-title {
+  margin: 0; font-size: 16.5px; font-weight: 700; letter-spacing: -0.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tn-card-by {
+  margin: 5px 0 0; display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  color: var(--t-hint); font-size: 12.5px;
+}
+.tn-card-host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The host's flag. flag-icons draws the sprite from the `fi fi-xx` classes; this only sizes it and
+   gives it an edge so a white flag (JP, PL) does not dissolve into the card. */
+.tn-flag {
+  flex: none; width: 20px; height: 15px; border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(246, 244, 237, 0.16);
+}
+
+.tn-tag {
+  flex: none; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 3px 7px; border-radius: 6px;
+}
+.tn-tag-yours { color: var(--t-gold); background: rgba(232, 197, 120, 0.14); }
+.tn-tag-in { color: var(--t-emerald); background: rgba(116, 186, 149, 0.16); }
+
+/* ── the four facts ───────────────────────────────────────────────────────── */
+
+.tn-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+}
+.tn-stat {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 9px 10px; border-radius: 12px;
+  background: rgba(6, 17, 11, 0.42); border: 1px solid rgba(116, 186, 149, 0.10);
+}
+.tn-stat-v {
+  font-size: 15px; font-weight: 750; letter-spacing: -0.01em; color: var(--t-ink);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tn-stat-l {
+  font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--t-hint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tn-stat-gold .tn-stat-v { color: var(--t-gold); }
+.tn-stat-free .tn-stat-v { color: var(--t-emerald); }
+
+@media (max-width: 420px) {
+  .tn-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── the format / clock badges ────────────────────────────────────────────── */
+
+.tn-card-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tn-badge {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
+  padding: 4px 9px; border-radius: 999px;
+  color: var(--t-emerald); background: rgba(116, 186, 149, 0.12);
+}
+.tn-badge-quiet { color: var(--t-hint); background: rgba(246, 244, 237, 0.05); }
+
+/* ── the status pill ──────────────────────────────────────────────────────────
+ *
+ * Coloured by what the status MEANS, not by rotating a palette:
+ *   registration → emerald  — the only one a reader can act on
+ *   drawing      → gold     — a moment, and about to become something else
+ *   running      → live red — it is happening while you are looking at it (+ a pulsing dot)
+ *   finished     → slate    — settled. Cool and filled rather than grey-on-nothing, because a
+ *                             washed-out "finished" beside a live event reads as broken, not done.
+ *   cancelled    → rose     — the OTHER way a tournament stops; never the same colour as finished
+ *   draft        → neutral  — yours alone, and not yet a thing
+ *
+ * Filled rather than outline-only: six statuses that differ only in hue are six pills that look the
+ * same at a glance, which is the one moment a status pill has to work in.
+ */
 
 .tn-pill {
-  flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 4px 9px; border-radius: 999px; border: 1px solid currentColor;
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+  padding: 5px 10px; border-radius: 999px; border: 1px solid transparent;
+  white-space: nowrap;
 }
-.tn-pill-registration { color: var(--t-emerald); }
-.tn-pill-drawing,
-.tn-pill-running { color: var(--t-gold); }
-.tn-pill-draft { color: var(--t-hint); }
-.tn-pill-finished { color: var(--t-muted); }
-.tn-pill-cancelled { color: #E89878; }
+.tn-pill-registration {
+  color: #0A1811; background: var(--t-emerald); border-color: var(--t-emerald);
+}
+.tn-pill-drawing {
+  color: #17110A; background: var(--t-gold); border-color: var(--t-gold);
+}
+.tn-pill-running {
+  color: #FFF1EE; background: rgba(242, 112, 95, 0.22); border-color: rgba(242, 112, 95, 0.55);
+}
+.tn-pill-finished {
+  color: var(--t-slate); background: rgba(143, 169, 189, 0.14); border-color: rgba(143, 169, 189, 0.32);
+}
+.tn-pill-cancelled {
+  color: #F0A9A0; background: rgba(232, 137, 120, 0.14); border-color: rgba(232, 137, 120, 0.38);
+}
+.tn-pill-draft {
+  color: var(--t-hint); background: rgba(246, 244, 237, 0.06); border-color: rgba(246, 244, 237, 0.14);
+}
+
+.tn-pill-dot {
+  width: 6px; height: 6px; border-radius: 999px; background: var(--t-live); flex: none;
+  animation: tn-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .tn-pill-dot { animation: none; } }
 
 /* ── the seats meter ──────────────────────────────────────────────────────── */
 
-.tn-meter { margin-top: 12px; }
+.tn-meter { margin-top: 2px; }
 .tn-meter-bar {
   height: 6px; border-radius: 999px; overflow: hidden;
   background: rgba(246, 244, 237, 0.08);
 }
-.tn-meter-fill { height: 100%; background: var(--t-emerald); border-radius: 999px; transition: width 220ms ease; }
-.tn-meter-note { margin-top: 6px; font-size: 12px; color: var(--t-hint); }
+.tn-meter-fill {
+  height: 100%; border-radius: 999px; transition: width 220ms ease;
+  background: linear-gradient(90deg, var(--t-emerald), #9BD6B4);
+}
+/* A full field cannot be joined, and the bar should stop inviting it. */
+.tn-meter-fill.is-full { background: linear-gradient(90deg, var(--t-gold), #F0D9A4); }
+.tn-meter-note { margin-top: 7px; font-size: 12px; color: var(--t-hint); line-height: 1.5; }
 
-/* ── notices ──────────────────────────────────────────────────────────────── */
+.tn-deadline { margin: 4px 0 0; font-size: 12px; color: var(--t-muted); font-weight: 600; }
+.tn-deadline.is-soon { color: var(--t-warn); }
+.tn-deadline.is-over { color: var(--t-hint); }
+
+/* ── notices and nothing-to-show ──────────────────────────────────────────── */
 
 .tn-note {
   border-radius: 14px; padding: 12px 15px; font-size: 13.5px; line-height: 1.55;
@@ -129,7 +350,20 @@ a.tn-card:hover { border-color: var(--t-line-2); background: rgba(246, 244, 237,
 .tn-note-warn { border-color: rgba(232, 165, 120, 0.34); background: rgba(232, 165, 120, 0.08); }
 .tn-note-error { border-color: rgba(232, 137, 120, 0.4); background: rgba(232, 137, 120, 0.08); color: #F0C0AE; }
 
-.tn-empty { text-align: center; padding: 44px 16px; color: var(--t-hint); font-size: 14px; }
+.tn-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: clamp(34px, 8vw, 64px) 24px; text-align: center;
+  border-radius: 18px; border: 1px dashed var(--t-line); background: var(--t-card);
+}
+.tn-empty-mark { font-size: 34px; line-height: 1; opacity: 0.5; }
+.tn-empty h2 { margin: 4px 0 0; font-size: 16px; font-weight: 700; }
+.tn-empty p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--t-hint); max-width: 44ch; }
+.tn-empty .tn-btn { margin-top: 8px; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Below here belongs to the tournament's OWN page and the create form, which
+   import this same stylesheet. Unchanged by the 2026-08-01 room redesign.
+   ══════════════════════════════════════════════════════════════════════════════ */
 
 /* ── the detail page ──────────────────────────────────────────────────────── */
 
@@ -217,8 +451,8 @@ a.tn-card:hover { border-color: var(--t-line-2); background: rgba(246, 244, 237,
  *
  * One column per round, scrolling sideways rather than reflowing: a bracket that wraps stops being a
  * bracket. The columns keep their own width so a 64-player round 1 and a 1-node final read as the
- * same object. Phase 5 builds the public version of this with connector lines and a player search;
- * this is the players' own view of the tournament they are in.
+ * same object. Phase 5 builds the public version of this with a player search; this is the players'
+ * own view of the tournament they are in.
  */
 
 .tn-bracket {

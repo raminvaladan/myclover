@@ -78,7 +78,12 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
           'type',                   t.tournament_type,
           'status',                 t.status,
           'creator', (
-            select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+            -- `country` is an ISO 3166-1 alpha-2 code and nothing more. The browser turns it into a
+            -- flag and a localised name itself (`lib/countries.ts` — flag-icons sprite plus
+            -- Intl.DisplayNames), so the API ships two letters and no country NAME travels the wire
+            -- in one language to be shown to a reader of another.
+            select json_build_object('id', u.id, 'username', u.username,
+                                     'avatar_url', u.avatar_url, 'country', u.country)
               from public.users u where u.id = t.creator_id
           ),
           'buy_in_sun',             t.buy_in_sun,
@@ -162,19 +167,40 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
     /// <summary>
     /// The tournaments for one game that this caller may see: everything past draft, plus their own
     /// drafts. Newest registration deadline first, so the thing a visitor can still enter is at the top.
+    ///
+    /// <para><b>Search and the country filter are applied HERE, not in the browser.</b> A room that
+    /// fetched every tournament and filtered client-side works perfectly at one tournament and stops
+    /// working at a thousand — and it would have to fetch the whole table to do it, which is the
+    /// actual cost. So <paramref name="search"/> and <paramref name="country"/> narrow the set before
+    /// it is ranked, and the page comes back already correct.</para>
+    ///
+    /// <para><b>The country facet is deliberately NOT narrowed by the country filter.</b> It is
+    /// computed from the set matching the search alone, so choosing "Iran" leaves the other countries
+    /// still offered. A facet list that collapsed to the one option already chosen would be a
+    /// dropdown you cannot change your mind in.</para>
     /// </summary>
     public async Task<string> ListJsonAsync(string? userId, string slug, int limit, int offset,
-        CancellationToken ct = default)
+        string? search = null, string? country = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(slug)) throw new NotFoundException("Game not found");
 
         limit = Math.Clamp(limit, 1, 50);
         offset = Math.Max(0, offset);
 
+        // Empty string and whitespace both mean "no filter". Passed as NULL so the SQL's `@search is
+        // null` short-circuits rather than running an ILIKE against '%%', which matches everything
+        // and cannot use the trigram index.
+        var q = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        // Two letters, uppercased, or nothing. The column is normalised uppercase at signup, and
+        // refusing anything else here means a junk value filters to empty rather than reaching the
+        // planner as an unindexable comparison.
+        var cc = country?.Trim().ToUpperInvariant();
+        if (cc is not null && (cc.Length != 2 || !cc.All(char.IsAsciiLetterUpper))) cc = null;
+
         await using var conn = await db.OpenAsync(ct);
         var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
             {ViewerCte},
-            visible as (
+            searched as (
               -- `cross join surface` and not a comma: a comma binds looser than JOIN, so writing
               -- `from game_tournaments t, surface s join games g on g.id = t.game_id` puts `t` out of
               -- scope inside that ON clause and the statement will not even parse.
@@ -184,6 +210,26 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
               where s.open
                 and g.slug = @slug
                 and (t.status <> 'draft' or t.creator_id = @userId::uuid)
+                -- The title, or the host's name. Someone looking for "a tournament by @mahdi" is
+                -- searching for the person as often as for the event, and being told "no results"
+                -- because only titles are indexed is a search box that lies about what it searches.
+                and (@search is null
+                     or t.title ilike '%' || @search || '%'
+                     or exists (select 1 from public.users cu
+                                 where cu.id = t.creator_id
+                                   and cu.username ilike '%' || @search || '%'))
+            ),
+            visible as (
+              -- Parenthesised on purpose. `a is null and true or exists(…)` happens to evaluate
+              -- correctly because AND binds tighter than OR, but a filter whose correctness rests on
+              -- operator precedence is one edit away from silently returning the whole table — and
+              -- this predicate is the only thing standing between a country filter and "no filter".
+              select t.* from searched t
+              where (
+                @country is null
+                or exists (select 1 from public.users cu
+                            where cu.id = t.creator_id and cu.country = @country)
+              )
             ),
             ordered as (
               -- Ranked once, then paged BY THE RANK. A `limit` applied to a set with no ORDER BY of
@@ -203,6 +249,20 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             select json_build_object(
               'open',  (select open from surface),
               'total', (select count(*) from visible),
+              -- The countries with something to show, and how many each has. From `searched`, so the
+              -- dropdown keeps offering the alternatives after one is picked. Ordered by count so the
+              -- busiest host countries are at the top of the list rather than alphabetically buried.
+              'countries', coalesce((
+                select json_agg(json_build_object('code', f.code, 'count', f.n)
+                                order by f.n desc, f.code)
+                  from (
+                    select cu.country as code, count(*) as n
+                      from searched t
+                      join public.users cu on cu.id = t.creator_id
+                     where cu.country is not null
+                     group by cu.country
+                  ) f
+              ), '[]'::json),
               'tournaments', coalesce((
                 select json_agg(page.x order by page.ord)
                   from (
@@ -212,9 +272,9 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
                   ) page
               ), '[]'::json)
             )::text
-            """, new { userId, slug, limit, offset }, cancellationToken: ct));
+            """, new { userId, slug, limit, offset, search = q, country = cc }, cancellationToken: ct));
 
-        return json ?? """{"open":false,"total":0,"tournaments":[]}""";
+        return json ?? """{"open":false,"total":0,"countries":[],"tournaments":[]}""";
     }
 
     /// <summary>

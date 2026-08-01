@@ -24,6 +24,15 @@ export interface TournamentUser {
   id: string
   username: string | null
   avatar_url: string | null
+  /**
+   * ISO 3166-1 alpha-2, or null for someone who never picked one (one user in fifteen today).
+   *
+   * The API ships the CODE and nothing else: `lib/countries.ts` turns it into a flag (the self-hosted
+   * flag-icons sprite, because emoji flags do not render on Windows) and into a name in the reader's
+   * own language via `Intl.DisplayNames`. A country name sent from the server would arrive in one
+   * language and be shown to a reader of another.
+   */
+  country: string | null
 }
 
 export interface PrizeSlice { place: number; bps: number }
@@ -136,10 +145,22 @@ export interface TournamentBracket {
   rounds: BracketRound[]
 }
 
+/** One country that actually hosts something, and how many. The filter's options come from here. */
+export interface CountryFacet { code: string; count: number }
+
 export interface TournamentList {
   /** False when the surface is dark for this viewer. The page says so instead of showing an empty list. */
   open: boolean
+  /** How many match the CURRENT search + country filter — not how many exist. Drives "load more". */
   total: number
+  /**
+   * The countries with something to show, busiest first.
+   *
+   * 🎯 Computed from the set matching the SEARCH only, deliberately not narrowed by the country
+   * filter itself — otherwise picking one country collapses the dropdown to that single option and
+   * there is no way back except clearing it.
+   */
+  countries: CountryFacet[]
   tournaments: Tournament[]
 }
 
@@ -246,9 +267,28 @@ const post = <T,>(path: string, body?: unknown) =>
 /* ───────────────────────── the API ───────────────────────── */
 
 export const tournamentApi = {
-  list: (slug = 'backgammon', limit = 20, offset = 0) =>
-    request<TournamentList>(
-      `/api/v1/games/tournaments?slug=${encodeURIComponent(slug)}&limit=${limit}&offset=${offset}`),
+  /**
+   * One PAGE of tournaments, already searched and filtered by the server.
+   *
+   * 🚨 Never fetch the lot and filter here. The room is built to survive a growing table, and a
+   * client-side filter has to download every row to do its job — the cost is the fetch, not the
+   * loop. `q` matches title or host username; `country` is an ISO alpha-2 code.
+   */
+  list: (slug = 'backgammon', opts: {
+    limit?: number; offset?: number; q?: string; country?: string
+  } = {}) => {
+    const p = new URLSearchParams({
+      slug,
+      limit: String(opts.limit ?? 12),
+      offset: String(opts.offset ?? 0),
+    })
+    // Omitted rather than sent empty: the server treats a blank `q` as "no filter" anyway, but a
+    // URL that carries `&q=` on every keystroke-cleared search is a different cache key for the
+    // same question.
+    if (opts.q?.trim()) p.set('q', opts.q.trim())
+    if (opts.country) p.set('country', opts.country)
+    return request<TournamentList>(`/api/v1/games/tournaments?${p.toString()}`)
+  },
 
   /** By id or by share code — the server accepts either, so a share link needs no separate route. */
   get: (idOrCode: string) =>
