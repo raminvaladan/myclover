@@ -14,7 +14,23 @@
  * pages, and two of them are not the one being looked at.
  */
 
-.tn {
+/*
+ * 🩸 THE TOKENS ARE DECLARED ON THE PORTAL ROOTS TOO, AND THAT IS NOT TIDINESS.
+ *
+ * `ConfirmDialog`, `TournamentEntryModal` and the receipt all `createPortal` to `document.body` —
+ * deliberately, so no ancestor's `overflow` or `transform` can clip them. But that also puts them
+ * OUTSIDE `.tn`, where these custom properties were declared. `var(--t-emerald)` then resolved to
+ * nothing, so `.tn-btn-primary`'s `background` and `border-color` were invalid at computed-value
+ * time and fell back to `.tn-btn`'s near-transparent green — while its `color: #06110B` (a literal)
+ * stayed. The result was a near-black label on a near-black card: **the "Pay 10 TRX and enter"
+ * button was invisible until the cursor touched it**, because only the :hover rule used a literal
+ * colour. Ramin found it on the first real paid entry.
+ *
+ * ⚠️ Any future portalled surface in this section belongs in this selector list.
+ */
+.tn,
+.cfd-back,
+.tem-back {
   --t-ink: #F6F4ED;
   --t-muted: rgba(246, 244, 237, 0.62);
   --t-hint: rgba(246, 244, 237, 0.40);
@@ -27,7 +43,9 @@
   --t-warn: #E8A578;
   --t-live: #F2705F;
   --t-slate: #8FA9BD;
+}
 
+.tn {
   min-height: 100dvh;
   /* 🩸 THE FIX FOR THE BUG RAMIN REPORTED: the page's top row sat UNDER the header's buttons.
      `.db-topbar` is `position: fixed; top: 14px` with 44px controls, so it occupies the band from

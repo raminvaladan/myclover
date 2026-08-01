@@ -36,9 +36,14 @@ import TournamentReceiptModal, { entryReceipt } from './TournamentReceiptModal'
  * outlast three minutes on a slow chain. The purchase is real and recorded; the window closes on a
  * PENDING state, exactly as the ticket modal does, rather than on a red error about somebody's money.
  *
- * ── What it does NOT do ─────────────────────────────────────────────────────────────────────────
- * The last step is a confirmation, not a document. The receipt — saveable, printable, with its QR
- * and its chain anchor — is Phase 3, and this is the seam it drops into.
+ * ── 🎯 The receipt appears when the COIN LEAVES, not when the chain calls it final ───────────────
+ * Finality on TRON is 19 confirmations — about a minute — and this product will not book money before
+ * it, so that wait cannot honestly be shortened. But the DOCUMENT does not depend on finality: a
+ * broadcast transaction with a hash is already a recorded fact, and the receipt is stamped PENDING to
+ * say precisely that. It is handed over the instant `register` returns a hash, and the poll keeps
+ * running behind it so the stamp upgrades to CONFIRMED in place. The alternative — which shipped, and
+ * which Ramin sat through for two minutes on the first real paid entry — is a spinner in front of a
+ * player whose money has already gone.
  */
 
 /** Poll cadence and window. Finality (19 confirmations) plus a ≤60 s reconciler tick is the budget. */
@@ -80,8 +85,6 @@ export default function TournamentEntryModal({
   const [entry, setEntry] = useState<TournamentEntryDetail | null>(resume ?? null)
   const [failure, setFailure] = useState<Failure>('refused')
   const [message, setMessage] = useState('')
-  /** True when the poll window ran out on a live, settling payment. Not an error — a PENDING state. */
-  const [outranWindow, setOutranWindow] = useState(false)
 
   /** Once the charge is away this never goes back to false. Closing must not read as cancelling. */
   const paidRef = useRef(Boolean(resume))
@@ -140,22 +143,29 @@ export default function TournamentEntryModal({
 
       if (e) {
         setEntry(e)
-        if (e.status === 'confirmed') {
-          setStep('done'); setBusy(false); onSettled()
-          return
-        }
+
+        /*
+         * 🎯 HAND THE DOCUMENT OVER THE MOMENT THE COIN HAS DEMONSTRABLY LEFT — within a second or
+         * two — instead of holding a spinner until the chain calls it final.
+         *
+         * Finality on TRON is 19 confirmations, about a minute, and this product will not book money
+         * before it. So the wait cannot be shortened honestly — but the RECEIPT does not depend on
+         * finality: a broadcast transaction with a hash is a fact that has been recorded, and the
+         * document is stamped PENDING to say exactly that. Polling continues behind it, so the stamp
+         * flips to CONFIRMED in place with nobody watching a spinner. Ramin sat in front of that
+         * spinner for two minutes on the first real paid entry.
+         */
+        if (e.tx_hash) { setStep('done'); setBusy(false) }
+
         // `refunded` here means the buy-in landed after registration closed — the money genuinely
         // arrived and is already queued to go straight back. It is finished, not failing.
-        if (e.status === 'refunded') {
-          setStep('done'); setBusy(false); onSettled()
-          return
-        }
+        if (e.status === 'confirmed' || e.status === 'refunded') { setBusy(false); onSettled(); return }
       }
 
       if (Date.now() > deadline) {
-        // Slow, not broken. The coin has left and the reconciler will finish this without anybody
-        // watching, so the window closes on PENDING rather than on an error about somebody's money.
-        setOutranWindow(true); setStep('done'); setBusy(false); onSettled()
+        // Slow, not broken. The receipt is already on screen saying PENDING, and the reconciler will
+        // finish this without anybody watching — so there is nothing left to do but stop asking.
+        setBusy(false); onSettled()
         return
       }
       timerRef.current = setTimeout(() => { void tick() }, POLL_EVERY_MS)
@@ -179,9 +189,14 @@ export default function TournamentEntryModal({
       // release this flag.
       paidRef.current = true
       setStep('paying')
-      // `register` hands back the whole tournament, and `viewer.entry` now rides on it — so the
-      // first state comes free and the spinner starts already knowing the transaction hash.
-      if (updated?.viewer?.entry) setEntry(updated.viewer.entry)
+      // `register` hands back the whole tournament, and `viewer.entry` rides on it — so the first
+      // state comes free, WITH the transaction hash, because `ChargeEntryAsync` writes it before
+      // returning. That means the receipt can be on screen immediately rather than one poll later.
+      const fresh = updated?.viewer?.entry
+      if (fresh) {
+        setEntry(fresh)
+        if (fresh.tx_hash) { setStep('done'); setBusy(false) }
+      }
       poll(Date.now() + POLL_WINDOW_MS)
     } catch (err) {
       // The server answered and refused. Nothing moved, the seat row was removed, and the player may
@@ -205,7 +220,9 @@ export default function TournamentEntryModal({
    * moment before the transaction row exists. The plain confirmation below is the fallback.
    */
   if (step === 'done' && entry) {
-    const doc = entryReceipt(t, outranWindow ? { ...entry, status: 'confirming' } : entry, playerUsername ?? null)
+    // The entry's own status is the truth: `confirming` prints PENDING, `confirmed` prints
+    // CONFIRMED. Because the poll keeps updating `entry` behind this, the stamp upgrades in place.
+    const doc = entryReceipt(t, entry, playerUsername ?? null)
     if (doc) return <TournamentReceiptModal receipt={doc} onClose={close} />
   }
 
@@ -215,6 +232,8 @@ export default function TournamentEntryModal({
   /** What was CHARGED, from the transaction — never the advertised price. Null until one exists. */
   const charged = entry?.amount_sun ?? null
   const seatsLeft = Math.max(0, t.capacity - t.entries_held)
+  /** The chain has not called it final yet. Read from the entry, never from a local flag. */
+  const settling = entry != null && entry.status !== 'confirmed' && entry.status !== 'refunded'
 
   /* What the field would play for, as a PROJECTION — and labelled as one. It belongs here, where a
      player is deciding, and never on a saved document: "you are playing for 72.8 TRX" becomes false
@@ -318,15 +337,17 @@ export default function TournamentEntryModal({
             </div>
           )}
 
-          {/* ── 3. done. A confirmation — the DOCUMENT is Phase 3. ────────────────────────────── */}
+          {/* ── 3. done, WITHOUT a document. Only reachable when nothing was charged — the receipt
+                 above takes over in every paid case. It reads the entry's own status rather than a
+                 flag, so it can never congratulate somebody whose buy-in is still settling. ── */}
           {step === 'done' && (
             <div className="tem-wait">
-              <div className={`tem-seal${outranWindow ? ' is-pending' : ''}`} aria-hidden="true">
-                {outranWindow ? '⏳' : '✓'}
+              <div className={`tem-seal${settling ? ' is-pending' : ''}`} aria-hidden="true">
+                {settling ? '⏳' : '✓'}
               </div>
-              <p className="tem-wait-t">{outranWindow ? tr('pendingTitle') : tr('doneTitle')}</p>
+              <p className="tem-wait-t">{settling ? tr('pendingTitle') : tr('doneTitle')}</p>
               <p className="tem-wait-b">
-                {outranWindow ? tr('pendingBody')
+                {settling ? tr('pendingBody')
                   : entry?.status === 'refunded' ? tr('lateBody')
                   : tr('doneBody', { min: t.min_players })}
               </p>
@@ -370,7 +391,7 @@ export default function TournamentEntryModal({
                     // A refusal is definite and the seat row was removed, so trying again is a clean
                     // second attempt rather than a retry of something half-done.
                     paidRef.current = false
-                    setEntry(null); setMessage(''); setOutranWindow(false); setStep('review')
+                    setEntry(null); setMessage(''); setStep('review')
                   }}
                 >
                   {tr('tryAgain')}

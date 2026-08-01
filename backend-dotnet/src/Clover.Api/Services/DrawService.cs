@@ -593,11 +593,12 @@ public sealed class DrawService(
     /// time — and re-paying could cost the prize twice.
     /// </para>
     /// </summary>
-    public async Task<object> ReconcileConfirmingPayoutsAsync(CancellationToken ct = default)
-    {
-        await using var conn = await db.OpenAsync(ct);
-
-        var rows = (await conn.QueryAsync<ConfirmingTx>(new CommandDefinition(
+    /// <summary>
+    /// The in-flight payouts THIS reconciler owns — everything except the types another one owns.
+    /// Named rather than inlined so <c>ReconcilerOwnershipTests</c> can read the real SQL and prove
+    /// that no type is claimed twice. See <c>TournamentMoneyService.InFlightSql</c>.
+    /// </summary>
+    private const string ConfirmingPayoutsSql =
             """
             select t.id as Id, t.tx_hash as TxHash, t.type::text as TxType, t.user_id as UserId,
                    t.lottery_id as LotteryId, t.network as Network, t.amount as Amount, t.currency as Currency,
@@ -610,10 +611,32 @@ public sealed class DrawService(
               -- unlocking the second leg. Left in, they would be flipped to 'completed' here, the hold
               -- would never be released, and the loser's coin would stay reserved forever. A money path
               -- gets exactly one owner.
-              and t.type not in ('game_stake'::tx_type, 'game_payout'::tx_type)
+              --
+              -- 🩸 AND THE TOURNAMENT PAIR, ADDED 2026-08-01 AFTER IT HAPPENED FOR REAL. Tournaments
+              -- Phase 4 minted `tournament_entry` and `tournament_prize` and did not add them here, so
+              -- this method claimed them: on the first live paid entry it flipped the buy-in to
+              -- 'completed' at 18:45:21, ran none of its own branches (neither type is a prize or a
+              -- fee), logged its generic line, and moved on. `TournamentMoneyService.ReconcileAsync`
+              -- looks for `status = 'confirming'` and therefore never saw the row again — so the entry
+              -- stayed `confirming` forever, no `game_ledger` row was written, and the 10 TRX sat in
+              -- the game wallet with nothing recording that it was owed. The same race would have
+              -- swallowed every prize, host fee and refund CONFIRMATION too, notifications included.
+              --
+              -- 🎯 The rule this keeps breaking is already written above: a money path gets exactly one
+              -- owner. **A new tx_type belongs in this list in the same commit that starts writing it**
+              -- — see `ReconcilerOwnershipTests`, which now fails if one does not.
+              and t.type not in ('game_stake'::tx_type, 'game_payout'::tx_type,
+                                 'tournament_entry'::tx_type, 'tournament_prize'::tx_type)
             order by t.created_at asc
             limit 200
-            """, cancellationToken: ct))).ToList();
+            """;
+
+    public async Task<object> ReconcileConfirmingPayoutsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var rows = (await conn.QueryAsync<ConfirmingTx>(
+            new CommandDefinition(ConfirmingPayoutsSql, cancellationToken: ct))).ToList();
         if (rows.Count == 0) return new { checked_count = 0, confirmed = 0, reverted = 0, still_pending = 0 };
 
         int confirmed = 0, reverted = 0, stillPending = 0, unknown = 0, orphaned = 0;

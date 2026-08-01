@@ -420,19 +420,28 @@ public sealed class TournamentMoneyService(
     /// rebuilt — is nothing <see cref="GameEscrowService"/> knows about, and a money path should have
     /// exactly one owner.</para>
     /// </summary>
+    /// <summary>
+    /// The in-flight transfers THIS reconciler owns. Named rather than inlined so
+    /// <c>ReconcilerOwnershipTests</c> can read the real SQL and prove no other reconciler claims the
+    /// same types — the invariant that was broken on the first live paid entry. See
+    /// <c>DrawService.ConfirmingPayoutsSql</c>.
+    /// </summary>
+    private const string InFlightSql = """
+        select t.id as Id, t.tx_hash as TxHash, t.type::text as TxType, t.network as Network,
+               t.amount as Amount, t.user_id as UserId
+          from public.transactions t
+         where t.status = 'confirming'::tx_status and t.tx_hash is not null
+           and t.type in ('tournament_entry'::tx_type, 'tournament_prize'::tx_type)
+         order by t.created_at
+         limit 100
+        """;
+
     public async Task<object> ReconcileAsync(CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
 
-        var rows = (await conn.QueryAsync<InFlightTx>(new CommandDefinition("""
-            select t.id as Id, t.tx_hash as TxHash, t.type::text as TxType, t.network as Network,
-                   t.amount as Amount, t.user_id as UserId
-              from public.transactions t
-             where t.status = 'confirming'::tx_status and t.tx_hash is not null
-               and t.type in ('tournament_entry'::tx_type, 'tournament_prize'::tx_type)
-             order by t.created_at
-             limit 100
-            """, cancellationToken: ct))).AsList();
+        var rows = (await conn.QueryAsync<InFlightTx>(
+            new CommandDefinition(InFlightSql, cancellationToken: ct))).AsList();
 
         if (rows.Count == 0) return new { checked_count = 0 };
 
