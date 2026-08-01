@@ -59,6 +59,75 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
         """;
 
     /// <summary>
+    /// THIS caller's own entry, and the money that moved for it. Entry-receipt Phase 1.
+    ///
+    /// <para>Written once and used twice — embedded in <see cref="TournamentJson"/> and served alone by
+    /// <see cref="GetMyEntryJsonAsync"/> — because the purchase modal polls the second while the page
+    /// behind it reads the first, and two spellings of "what did this player pay" is how they end up
+    /// disagreeing. <paramref name="tournamentRef"/> is the SQL expression naming the tournament:
+    /// <c>t.id</c> when embedded, <c>@id</c> when standalone.</para>
+    ///
+    /// <para>⚠️ <b><c>amount_sun</c> comes from the TRANSACTION, never from <c>buy_in_sun</c>.</b> What
+    /// a tournament advertises and what this player was actually charged are two different facts. They
+    /// agree today; a receipt reading the advertised figure would keep agreeing right up until the day
+    /// they diverge, and would then be a false document about somebody's money.</para>
+    ///
+    /// <para><b><c>left join</c>, not <c>join</c>.</b> A free entry has no transaction at all, and the
+    /// object still has to exist — otherwise a client cannot tell "entered, paid nothing" from "not
+    /// entered", which are opposite answers. The paid fields come back null and that is the truth.</para>
+    ///
+    /// <para>🩸 <b><c>payouts</c> reads <c>game_ledger.kind</c>, and it is the only place the kind can
+    /// be read from.</b> Every tournament payout — prize, host fee and refund alike — is written as
+    /// <c>tx_type = 'tournament_prize'</c>, so the transaction row genuinely cannot tell them apart.
+    /// <c>game_tournament_entries.refund_transaction_id</c> and <c>prize_transaction_id</c> look like
+    /// the obvious shortcut and are NEVER WRITTEN by any code path — reading them would report "no
+    /// refund" for every refund that has ever been paid.</para>
+    /// </summary>
+    private static string EntryObjectSql(string tournamentRef) => $$"""
+        select json_build_object(
+                 'id',             e.id,
+                 'tournament_id',  e.tournament_id,
+                 'status',         e.status,
+                 'seed',           e.seed,
+                 'placement',      e.placement,
+                 'joined_at',      e.created_at,
+                 -- from the TRANSACTION. See the summary; this is the line the warning is about.
+                 'amount_sun',     tx.amount,
+                 'transaction_id', e.transaction_id,
+                 'tx_hash',        tx.tx_hash,
+                 'tx_status',      tx.status,
+                 'network',        tx.network,
+                 'paid_at',        tx.confirmed_at,
+                 -- What came BACK, if anything: a prize, a host fee, a refund. Each with the kind the
+                 -- ledger recorded and the transaction that carried it, so a receipt never has to guess.
+                 'payouts', coalesce((
+                   select json_agg(json_build_object(
+                            'kind',           l.kind,
+                            'amount_sun',     l.amount_sun,
+                            'transaction_id', l.transaction_id,
+                            'tx_hash',        ptx.tx_hash,
+                            'tx_status',      ptx.status,
+                            -- what LEFT the game wallet: the booked amount less the network fee
+                            -- reserve. The ledger says what was owed, the chain says what arrived,
+                            -- and a receipt that showed one as the other would be wrong by a fee.
+                            'sent_sun',       ptx.amount,
+                            'network',        l.network,
+                            'booked_at',      l.created_at,
+                            'paid_at',        ptx.confirmed_at)
+                          order by l.created_at)
+                     from public.game_ledger l
+                     left join public.transactions ptx on ptx.id = l.transaction_id
+                    where l.tournament_id = e.tournament_id
+                      and l.user_id = e.user_id
+                      and l.kind in ('tournament_prize','tournament_creator_fee','tournament_refund')
+                 ), '[]'::json)
+               )
+          from public.game_tournament_entries e
+          left join public.transactions tx on tx.id = e.transaction_id
+         where e.tournament_id = {{tournamentRef}} and e.user_id = @userId::uuid
+        """;
+
+    /// <summary>
     /// The public shape of a tournament. <c>server_seed</c> is not here and must never be: it is the
     /// secret that would let someone predict the bracket draw, and it is served — if at all — only by
     /// the Phase 2 verify endpoint once the draw is over.
@@ -66,8 +135,11 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
     /// <para><c>entries_confirmed</c> is COUNTED rather than read from a column. Phase 0 deliberately
     /// stored no counter: a denormalised count on a capacity gate is a drift shape, and the field is
     /// at most 1024 rows behind an index.</para>
+    ///
+    /// <para><b>THREE seat counts, because there are three questions.</b> See the block comment on
+    /// <c>entries_held</c> below — they are not alternatives to pick from at random.</para>
     /// </summary>
-    private const string TournamentJson = """
+    private static readonly string TournamentJson = $$"""
         json_build_object(
           'id',                     t.id,
           'game_slug',              (select g.slug from public.games g where g.id = t.game_id),
@@ -100,6 +172,22 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             select count(*) from public.game_tournament_entries e
              where e.tournament_id = t.id and e.status = 'confirmed'
           ),
+          -- 🩸 THREE counts, because until now the page and the capacity gate answered "how full is
+          -- it?" differently and nobody could see it. `entries_confirmed` is money PROVEN — the number
+          -- that decides min_players and who enters the draw. `entries_held` is what RegisterAsync
+          -- decides capacity on, and with one buy-in in flight it is the larger of the two: a page
+          -- showing 6 / 8 while the gate already sees 7 taken tells a player a seat is free and then
+          -- refuses them. Whoever reads these: a SEAT question wants entries_held, a MONEY question
+          -- wants entries_confirmed. `entries_paying` is the difference, so the surface can name it
+          -- out loud rather than leaving a number that moves for no visible reason.
+          'entries_held', (
+            select count(*) from public.game_tournament_entries e
+             where e.tournament_id = t.id and e.status in ('confirming','confirmed')
+          ),
+          'entries_paying', (
+            select count(*) from public.game_tournament_entries e
+             where e.tournament_id = t.id and e.status = 'confirming'
+          ),
           'match_lengths',          t.match_lengths,
           'cube_enabled',           t.cube_enabled,
           'speed',                  coalesce(t.speed, 'standard'),
@@ -122,6 +210,11 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
               select e.status from public.game_tournament_entries e
                where e.tournament_id = t.id and e.user_id = @userId::uuid
             ),
+            -- The same status, and everything a purchase modal or a receipt needs behind it. Scoped
+            -- to @userId exactly like next_match, so a logged-out visitor gets JSON null — which is
+            -- the honest answer to "what did YOU pay". `entry_status` stays: it is read by four
+            -- surfaces and a null-safe `viewer.entry?.status` is not a reason to break them.
+            'entry', ({{EntryObjectSql("t.id")}}),
             -- The round this caller owes, if any. Tournaments Phase 3: the engine opens a round
             -- without anybody pressing anything and puts a presence window on it, so the page has to
             -- be able to say "you are up, here is the board, here is how long you have". A
@@ -339,6 +432,74 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             """, new { userId, id }, cancellationToken: ct));
 
         return json ?? throw new NotFoundException("Tournament not found");
+    }
+
+    /// <summary>
+    /// THIS caller's own entry in one tournament, or 404. The purchase modal's poll target.
+    /// Entry-receipt Phase 1.
+    ///
+    /// <para>🩸 <b>404 here means "you have no entry", and that is a complete answer rather than an
+    /// error.</b> A buy-in the chain reverts DELETES the entry row — so entry gone plus a failed
+    /// transaction is exactly how "the payment did not go through" is recorded. A client that reads
+    /// 404 as a bug shows a spinner forever.</para>
+    ///
+    /// <para>🚨 <b>Deliberately NOT behind the surface gate</b>, unlike every other read in this
+    /// service. This is polled while a player's coin is in flight; if an operator turned the section
+    /// dark mid-payment, a surface-gated route would answer 404 and the modal would tell them their
+    /// payment failed while their money was actually on its way to the game wallet. There is nothing
+    /// to leak either — the query is <c>@userId</c>-scoped to the caller's own row, and a stranger
+    /// learns only that they themselves have not entered.</para>
+    /// </summary>
+    public async Task<string> GetMyEntryJsonAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
+            select ({EntryObjectSql("@id")})::text
+            """, new { userId, id }, cancellationToken: ct));
+
+        return json ?? throw new NotFoundException("You have no entry in this tournament");
+    }
+
+    /// <summary>
+    /// Every tournament payout this caller has been paid, with the kind the LEDGER recorded.
+    /// Entry-receipt Phase 1.
+    ///
+    /// <para>🩸 <b>This route exists because <c>tx_type</c> lies.</b> <c>TournamentMoneyService.PayOneAsync</c>
+    /// inserts a prize, a host fee and a refund all as <c>tx_type = 'tournament_prize'</c>, so the
+    /// wallet history — which reads transactions and labels them by their type — shows a player's
+    /// cancelled-tournament refund as winnings. The notification layer was fixed in tournaments
+    /// Phase 7 by reading <c>game_ledger.kind</c>; this is the same fix, made available to a browser.
+    /// Keyed by <c>transaction_id</c> so a client can join it onto rows it already has.</para>
+    ///
+    /// <para>Rows without a transaction are omitted: a booked payout nobody has been sent yet cannot
+    /// be a label on a transaction that does not exist. No surface gate — a player's own money history
+    /// must not stop being readable because a section was turned dark.</para>
+    /// </summary>
+    public async Task<string> ListMyPayoutsJsonAsync(string userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition("""
+            select json_build_object('payouts', coalesce((
+              select json_agg(json_build_object(
+                       'transaction_id', l.transaction_id,
+                       'kind',           l.kind,
+                       'tournament_id',  l.tournament_id,
+                       'title',          t.title,
+                       'share_code',     t.share_code,
+                       'amount_sun',     l.amount_sun,
+                       'network',        l.network,
+                       'booked_at',      l.created_at)
+                     order by l.created_at desc)
+                from public.game_ledger l
+                join public.game_tournaments t on t.id = l.tournament_id
+               where l.user_id = @userId::uuid
+                 and l.tournament_id is not null
+                 and l.transaction_id is not null
+                 and l.kind in ('tournament_prize','tournament_creator_fee','tournament_refund')
+            ), '[]'::json))::text
+            """, new { userId }, cancellationToken: ct));
+
+        return json ?? """{"payouts":[]}""";
     }
 
     /// <summary>

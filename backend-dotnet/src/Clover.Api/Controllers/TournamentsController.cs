@@ -103,11 +103,39 @@ public sealed class TournamentsController(
     public async Task<IActionResult> Options(CancellationToken ct)
         => Ok(await tournaments.GetOptionsAsync(User.RequireUserId(), ct));
 
+    /// <summary>
+    /// Every tournament payout this caller has been paid, and what each one ACTUALLY was. Entry-receipt
+    /// Phase 1.
+    ///
+    /// <para>The wallet history labels a row by its <c>tx_type</c>, and all three tournament payouts —
+    /// prize, host fee, refund — are written as <c>tournament_prize</c>. So today a player whose
+    /// tournament was cancelled sees their refund described as winnings. This serves the kind from
+    /// <c>game_ledger</c>, keyed by transaction id, so that label can be corrected.</para>
+    ///
+    /// <para>Declared before <c>{idOrCode}</c> for the same reason <c>options</c> is.</para>
+    /// </summary>
+    [HttpGet("payouts")]
+    public async Task<IActionResult> MyPayouts(CancellationToken ct)
+        => RawJson.Ok(await tournaments.ListMyPayoutsJsonAsync(User.RequireUserId(), ct));
+
     /// <summary>One tournament, by id or share code. 404 for anything this caller may not see.</summary>
     [HttpGet("{idOrCode}")]
     [AllowAnonymous]
     public async Task<IActionResult> Get(string idOrCode, CancellationToken ct)
         => RawJson.Ok(await tournaments.GetJsonAsync(User.UserId(), idOrCode, ct));
+
+    /// <summary>
+    /// YOUR entry: its status, the buy-in transaction that paid for it, and anything paid back out.
+    /// Entry-receipt Phase 1, and the thing the purchase modal polls while the coin is moving.
+    ///
+    /// <para><b>Signed in only</b> — the one read on this controller that is, because there is no such
+    /// thing as a guest's entry. <b>404 means you have no entry</b>, which is also how a reverted
+    /// buy-in reads: the entry row is deleted, so "gone" plus a failed transaction is the complete
+    /// record of a payment that did not go through, not a fault.</para>
+    /// </summary>
+    [HttpGet("{id:guid}/entry")]
+    public async Task<IActionResult> MyEntry(Guid id, CancellationToken ct)
+        => RawJson.Ok(await tournaments.GetMyEntryJsonAsync(User.RequireUserId(), id, ct));
 
     /// <summary>The confirmed field, in seed order once the draw has run. A separate call on purpose.</summary>
     [HttpGet("{id:guid}/entries")]
