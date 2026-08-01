@@ -2,8 +2,10 @@
 
 **Plan & status tracker.** Written 2026-08-01, decisions taken by Ramin the same day.
 **🏁 ALL FOUR PHASES BUILT AND DEPLOYED (2026-08-01). The planned scope is COMPLETE.**
-What is left is Ramin's: a real paid entry, end to end, on a live tournament — the buy-in **charge**
-has still never run against a real wallet.
+
+**🩸 AND THEN THE FIRST REAL PAID ENTRY RAN, AND FOUND TWO MONEY BUGS NEITHER PHASE HAD.** Read
+[§ What the first live entry found](#-what-the-first-live-entry-found-2026-08-01) before touching any
+of this. Both are fixed and deployed; the stranded entry is repaired.
 
 Make entering a paid tournament feel like buying a lottery ticket. The money already moves exactly
 the way a ticket's does; what a player never sees is that it moved. They press a button, watch a
@@ -64,6 +66,71 @@ deliberately holds **no seat**. Only once the coin has actually gone does it bec
 | A creator can set a buy-in | ✅ shipped 2026-08-01 |
 
 **What is missing is the seeing, not the paying.**
+
+---
+
+## 🩸 What the first live entry found (2026-08-01)
+
+Ramin entered a paid tournament for real: 10 TRX left his wallet, TronScan confirmed it, and the site
+sat on a spinner for two minutes. He reported the spinner. **The spinner was the least of it.**
+
+### 1. The LOTTERY reconciler was eating tournament buy-ins
+
+`DrawService.ReconcileConfirmingPayoutsAsync` claims every `confirming` transaction except the types
+it is explicitly told to skip. Tournaments Phase 4 minted `tournament_entry` and `tournament_prize`
+and **never added them to that list**. So at 18:45:21 the lottery reconciler confirmed a backgammon
+buy-in, ran none of its own branches — neither type is a prize or a fee — logged
+`Payout confirmed on-chain: tournament_entry` and moved on.
+
+`TournamentMoneyService.ReconcileAsync` looks for `status = 'confirming'`, so it never saw the row
+again. Consequences, all silent:
+
+- the entry stayed `confirming` **forever** — the player never entered the field;
+- **no `game_ledger` row**, so 10 TRX sat in the game wallet with nothing recording it was owed;
+- no notification;
+- and the same race would have swallowed every **prize, host fee and refund confirmation**. Phase 4
+  "verified the refund notification" — it proved the *lookup* reads the ledger, but never that
+  anything reaches it. **It did not.**
+
+🎯 The rule was already written, in a comment, directly above the line that broke it: *"a money path
+gets exactly one owner."* A comment cannot fail a build. **`ReconcilerOwnershipTests`** now reads both
+reconcilers' real SQL and fails if a type is claimed twice — mutation-checked both ways.
+
+> ⚠️ **A new `tx_type` belongs in `DrawService`'s exclusion list in the same commit that starts
+> writing it.** This is the second time (Games Phase 5 was the first).
+
+### 2. The treasury sweep would have taken the field's stakes
+
+`game_wallet_accounting()` counts tournament money as owed only once it has been **booked out** as a
+prize, host fee or refund. A tournament still taking entries has booked nothing — so the field's
+collected buy-ins read as the platform's own revenue. Auto-sweep is **ON**, threshold **50 TRX**, and
+the live tournament is 8 seats × 10 TRX = **80 TRX**. The sweep would have moved the players' stakes
+to cold storage before a single prize was paid, and settlement would then have tried to pay out of an
+emptied wallet.
+
+Fixed by `supabase/migrations/20260803090000_sweep_gate_counts_collected_buyins.sql`: the gate adds
+`Σ(entry) − Σ(prize + host fee + rake + refund)` per tournament, floored at zero. That is the whole
+collected amount before settlement and exactly zero after it, so it never overlaps the existing term
+and the platform's rake still sweeps. Proved on the live DB: **10 TRX owed where the old gate said
+0**, and after a simulated settlement only the unsent prize is owed.
+
+### The repair
+
+Rehearsed in a rolled-back transaction, then applied: the entry is `confirmed`, its `game_ledger` row
+written with the real on-chain confirmation time, nothing else touched. `stranded = 0`.
+
+### And the two things he actually reported — both real
+
+- **The Pay button was invisible until hover.** The modal `createPortal`s to `document.body`, outside
+  `.tn` where the `--t-*` tokens are declared, so `tn-btn-primary`'s `background` was invalid at
+  computed-value time and fell back to near-transparent while its *literal* near-black text stayed.
+  Only the `:hover` rule used a literal colour, which is why it appeared on hover. Measured: label-vs-
+  fill contrast **14 outside, 154 inside**. The tokens are now declared on the portal roots too.
+- **The two-minute wait.** Finality is 19 confirmations (~65 s measured) and this product will not
+  book money before it, so *that* cannot honestly be shortened. But the **receipt does not depend on
+  finality**: a broadcast transaction with a hash is already a recorded fact. The document is now
+  handed over the instant `register()` returns, stamped **PENDING**, and the poll keeps running behind
+  it so the stamp upgrades to CONFIRMED in place.
 
 ---
 

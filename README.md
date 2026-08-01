@@ -799,8 +799,14 @@ rows had been rendering as money leaving, in red, and exporting to CSV as negati
 accounting export said a credit was a debit. Pressing a tournament row opens the same receipt the
 tournament page does — built from the same recorded facts, so the two can never disagree.
 
-The whole flow is built and live; what is left is a real paid entry played end to end. The phases,
-and every trap they found, are in
+The whole flow is built and live, and the first real paid entry has now run on it. That run found two
+things worth naming, because both are the kind of fault that stays quiet: the reconciler that resolves
+lottery payouts was also picking up tournament buy-ins, confirming them and leaving the tournament's
+own bookkeeping undone; and the treasury sweep, which may only ever move what a game wallet does not
+owe, did not count entry fees collected before a tournament settles — so a full field's stakes read as
+the platform's own money. Both are fixed, the affected entry was repaired, and a test now fails the
+build if any future transaction type ends up with two owners. The phases, and every trap they found,
+are in
 [`docs/games-tournament-entry-receipt-plan.md`](docs/games-tournament-entry-receipt-plan.md).
 
 The plan, the phases and what is left are in
