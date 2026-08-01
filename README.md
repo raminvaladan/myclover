@@ -792,8 +792,15 @@ shows three figures, because three things are true: what came back to your walle
 back, and the network fee between them — printing one as the other would be wrong by a fee every
 time. Both receipts stay reachable from the tournament page for as long as your entry exists.
 
-Still to come: the wallet history should label a tournament refund correctly and open its receipt in
-one press. The phases are in
+**And your wallet history agrees with all of it.** A tournament row there now says what it actually
+was — an entry, a prize, a host fee, or an entry refunded — read from the ledger rather than from a
+transaction type that calls all three payouts the same thing. It also *counts* the right way: these
+rows had been rendering as money leaving, in red, and exporting to CSV as negative numbers, so an
+accounting export said a credit was a debit. Pressing a tournament row opens the same receipt the
+tournament page does — built from the same recorded facts, so the two can never disagree.
+
+The whole flow is built and live; what is left is a real paid entry played end to end. The phases,
+and every trap they found, are in
 [`docs/games-tournament-entry-receipt-plan.md`](docs/games-tournament-entry-receipt-plan.md).
 
 The plan, the phases and what is left are in

@@ -1,8 +1,9 @@
 # Paid tournament entry — a purchase, a receipt, and an honest refund
 
 **Plan & status tracker.** Written 2026-08-01, decisions taken by Ramin the same day.
-**▶ Phases 1, 2 and 3 are BUILT and DEPLOYED (2026-08-01).** A new session starts at Phase 4 — where the
-receipt lives: the wallet history's label, and the i18n sweep.
+**🏁 ALL FOUR PHASES BUILT AND DEPLOYED (2026-08-01). The planned scope is COMPLETE.**
+What is left is Ramin's: a real paid entry, end to end, on a live tournament — the buy-in **charge**
+has still never run against a real wallet.
 
 Make entering a paid tournament feel like buying a lottery ticket. The money already moves exactly
 the way a ticket's does; what a player never sees is that it moved. They press a button, watch a
@@ -68,15 +69,16 @@ deliberately holds **no seat**. Only once the coin has actually gone does it bec
 
 ## 🩸 The three traps this plan exists to respect
 
-**1. `tx_type` cannot tell a refund from a prize.**
+**1. ~~`tx_type` cannot tell a refund from a prize.~~ ✅ CLOSED 2026-08-01.** *(It still cannot — but
+nothing reads it for the kind any more.)*
 The ledger has three kinds — `tournament_prize`, `tournament_creator_fee`, `tournament_refund` — but
 all three leave as `tx_type = 'tournament_prize'`. The **notification** layer was fixed in Phase 7 to
 read the kind from the ledger. **The wallet transactions page was not**: it labels rows with
 `txLabel(tx.type)`, so a refund is shown to the player as a prize. Any receipt reading `tx_type`
 would inherit the same lie. **The kind comes from the ledger. Always.**
-→ Phase 1 serves the kind (`GET /games/tournaments/my-transactions`, and `entry.payouts`). Phase 4 owes the
-label — and note the page is worse than mislabelled: `TX_KEY` has no tournament entry at all, so it
-renders the raw string `tournament_prize`, untranslated, in every locale.
+→ Phase 1 served the kind (`GET /games/tournaments/my-transactions`, and `entry.payouts`); **Phase 4
+fixed the label, the DIRECTION and the CSV sign.** The page had been worse than mislabelled: with no
+`TX_META` entry, every tournament payout was drawn as money leaving and exported as a negative.
 
 **2. A failed payment DELETES the entry row.**
 `delete … where transaction_id = @txId and status = 'confirming'`. A status poll keyed on the entry
@@ -100,7 +102,7 @@ counts.
 | **1** | ✅ **The truth the client is missing** — the entry, its transaction, the payout kind, the seat count | api | — |
 | **2** | ✅ **The purchase** — a modal that shows the money moving | web | 1 |
 | **3** | ✅ **The receipt** — the document, for an entry and for a refund | web | 1, 2 |
-| **4** | **Where the receipt lives** — the wallet history and the tournament page | web | 3 |
+| **4** | ✅ **Where the receipt lives** — the wallet history and the tournament page | web + a small api read | 3 |
 
 Phase by phase. At the end of each: `.lotto_context.md`, `README.md`, a commit — then Ramin's
 approval before the next. He tests only once DEPLOYED.
@@ -370,9 +372,70 @@ moment the field comes in smaller.
 
 ---
 
-## Phase 4 — where the receipt lives
+## Phase 4 — where the receipt lives ✅ SHIPPED 2026-08-01
 
-**Ships:** `webapp`, possibly a small api read.
+**Shipped:** `webapp` + one widened api read. api/worker restarted **before** the web reload, because
+the webapp calls the renamed route.
+
+### 🩸 The live bug was worse than "a refund reads as a prize"
+
+Both tournament types were **absent from `TX_META`**, so they fell through to the unknown-type
+default `{ positive: false }`. A player's tournament **prize, host fee and refund were every one of
+them drawn as money LEAVING** — red, minus sign, raw untranslated `tournament_prize` where a label
+should be — **and exported to CSV as a NEGATIVE number.** Their own accounting file said a credit was
+a debit.
+
+This is the identical scar `TxIcon.tsx` already carried for `game_payout`, and the note there had
+already written down the lesson: *a ledger that renders an unknown type as a loss is worse than one
+that renders it as nothing.* The table now states what is true of all three tournament payouts —
+money IN — so a surface that cannot know the kind is never WRONG, only less specific.
+
+### What the route grew, and why
+
+A `tournament_entry` transaction **names its tournament nowhere** — not a column, not its note — so
+the wallet history had no way to open the receipt for the row a player is most likely to click.
+`GET /games/tournaments/payouts` therefore became **`GET /games/tournaments/my-transactions`** and
+returns `{ entries, payouts }`, both keyed by `transaction_id`. It had no consumers yet, so the
+rename cost nothing. Both halves carry only enough to IDENTIFY the tournament; the document is then
+built through `entryReceipt`/`refundReceipt`, the same mapping the tournament page uses.
+
+**A prize and a host fee open the ordinary on-chain wallet receipt**, because this initiative built
+no document for those, and a page pretending one exists would be the same class of lie the phase
+exists to remove.
+
+### 🩸 And the receipt could not have opened from the wallet page at all
+
+Its `.trc-*` styles lived in `tournaments.css`, which only the tournament pages import — so the same
+component would have rendered completely unstyled anywhere else. It now owns `receipt.css` (its own
+keyframes, buttons and close control) and imports it itself. **It must never depend on
+`tournaments.css` again.**
+
+### 🔬 On this controller, 401-vs-404 DOES discriminate
+
+The standing scar says a 401 proves nothing about whether a route exists. On `TournamentsController`
+it does, and the reason is worth keeping: the catch-all `{idOrCode}` is `[AllowAnonymous]`, so an
+unmatched path **falls through to it and answers 404**. A literal route that requires auth answers
+**401**. Measured after the deploy: `my-transactions` **401**, `options` (known authed literal)
+**401**, `payouts` **404**, `nope-nope` (control) **404**. The rename is proven in both directions.
+
+### How Phase 4 was proved
+
+- **The refund notification, verified rather than assumed** — a rolled-back probe on the live DB:
+  the reconciler's filter selects a refund's transaction (1.1), `AnnouncePayoutAsync`'s lookup
+  returns `tournament_refund` from the ledger (2.1), and the mutant reading `tx.type` returns
+  `tournament_prize` (3.1) — so 2.1 discriminates. All four notification strings are in the running
+  binary. 🩸 The probe's first run was rejected by `game_tournaments_cancelled_stamped`: the schema
+  refuses a cancelled tournament with no `cancelled_at`.
+- **Deploy markers, both tiers.** API: the new names 3/0 and 6/0, **the removed names 0/3 and 0/3**,
+  the new SQL literal `entered_at` 1/0, controls equal (3/3, 5/5). Web: `my-transactions` 9/0,
+  `tournamentHostFee` and `tournamentRefund` 50/0 each, `trc-btn-primary` 5/0.
+  ⚠️ `trc-back` and `trc-stamp` went **4 → 5** and that is the feature, not drift: the receipt now
+  appears in the transactions page's bundle too. The genuinely untouched control is `tem-promise`,
+  equal at 4/4.
+- `dotnet test` **1103** · `tsc` clean · `i18n:check` **2009** · `next build` green. The one eslint
+  error on the transactions page is a pre-existing effect, red at `HEAD` too.
+
+### The original spec
 
 - **The wallet transactions page.** Today it labels by `txLabel(tx.type)`, so a tournament refund
   reads as a prize. Fix the label from the ledger kind, and make a tournament row **clickable through
