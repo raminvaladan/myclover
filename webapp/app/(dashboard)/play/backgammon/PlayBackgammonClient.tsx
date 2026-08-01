@@ -2220,10 +2220,6 @@ function Lobby({
                 <button className="lb-linkish" onClick={() => setShowSeed(true)}>{t('lobby.chooseSeed')}</button>
               )}
               <Link className="lb-linkish" href="/play/backgammon/history">{t('history.link')}</Link>
-              {/* Tournaments Phase 1. Deliberately NOT translated yet: the surface is dark and the
-                  copy will change when Phase 3 gives it a bracket that actually runs — shipping 22
-                  locales of a sentence that is about to be rewritten is 22 things to redo. */}
-              <Link className="lb-linkish" href="/play/backgammon/tournaments">Tournaments</Link>
             </section>
           </div>
 
@@ -2234,6 +2230,35 @@ function Lobby({
                 {!!challenges?.length && <span className="lb-count">{challenges.length}</span>}
               </p>
               <ChallengeList challenges={challenges} onJoin={onJoin} busy={busy} />
+            </section>
+
+            {/* ── tournaments ──────────────────────────────────────────────────────────────────
+                It belongs in the RAIL, under the open challenges, because the rail is the column
+                about OTHER PEOPLE — who is waiting, and what else is being played here. The main
+                column has already answered "how do I start a game"; this is the second answer.
+
+                🩸 What this replaces: until now the only way into an eight-phase feature was a bare
+                `<Link>Tournaments</Link>` in the quiet card above — hardcoded English in a 22-locale
+                app, under a comment that still claimed the surface was dark and the copy would be
+                rewritten "when Phase 3 gives it a bracket that actually runs". Phases 3 through 7
+                all shipped and the surface has been open since 2026-07-31. Same species as the
+                Phase 1 notice the tournaments list carried for four phases: a note that describes a
+                phase has to be deleted by that phase. Both are gone, and the link is not duplicated
+                here — one entry point, translated.
+
+                The copy is the destination page's OWN words: the title and the first sentence are
+                `tournaments.room.heading` and `.lede` verbatim in every locale. A card that
+                describes tournaments differently from the page it opens is two features to a
+                reader. */}
+            <section className="lb-card lb-railcard lb-tourney">
+              <p className="lb-label lb-railhead">
+                <i className="lb-tourney-ic" aria-hidden="true" />
+                {t('lobby.tournamentsTitle')}
+              </p>
+              <p className="lb-tourney-body">{t('lobby.tournamentsBody')}</p>
+              <Link className="lb-tourney-cta" href="/play/backgammon/tournaments">
+                {t('lobby.tournamentsCta')}
+              </Link>
             </section>
           </aside>
         </div>

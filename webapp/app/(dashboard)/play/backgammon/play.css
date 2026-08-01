@@ -2219,6 +2219,65 @@ body:has(.lb-app) .db-main { background: #0A1811; }
   color: var(--l-hint);
 }
 
+/* ── tournaments, under the challenges ──
+   The second thing in the rail, and gold rather than emerald throughout. The rail's emerald belongs
+   to the thing you can press RIGHT NOW (a challenge is somebody sitting at a table waiting); a
+   tournament is an appointment — a bracket, a field and a prize pool that resolve later. Colouring
+   them the same would say they are the same kind of invitation, and the player who joined a
+   tournament expecting an immediate game is exactly who the section cannot afford to confuse. */
+
+.lb-tourney { border-color: rgba(232, 197, 120, 0.22); }
+.lb-tourney .lb-label { color: var(--l-gold); }
+
+/* `/icons/tournament.png` is dark line art on transparent — as a plain <img> it is a smudge on this
+   cloth, the same 1.12-contrast trap the dashboard's black PNG icons set for every dark page in this
+   app. The mask uses the file only as a SHAPE and fills it with the card's gold, which is what
+   `hub.css` does with the dice. (The asset has been sitting unused in the repo since Phase 1; both
+   tournament pages still draw a 🏆 emoji instead.) */
+.lb-tourney-ic {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  background: var(--l-gold);
+  -webkit-mask: url('/icons/tournament.png') center / contain no-repeat;
+  mask: url('/icons/tournament.png') center / contain no-repeat;
+}
+
+.lb-tourney-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--l-muted);
+}
+
+/* Full width and 44px, like every other press in this lobby. Flex-centred rather than
+   `text-align` alone: this label is two words in English and four in several locales, and a wrapped
+   second line has to stay centred inside the same box rather than sliding off the optical centre. */
+.lb-tourney-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 197, 120, 0.34);
+  background: rgba(232, 197, 120, 0.09);
+  color: var(--l-gold);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.lb-tourney-cta:hover {
+  background: rgba(232, 197, 120, 0.16);
+  border-color: var(--l-gold);
+}
+
+.lb-tourney-cta:focus-visible { outline: 2px solid var(--l-gold); outline-offset: 2px; }
+
 /* ── the three promises, closing the page ──
    Word-for-word the hub's `games.hub.trust*`. A player who read them one screen ago must not meet a
    paraphrase here — a promise restated differently reads as a different promise. */
@@ -2237,7 +2296,7 @@ body:has(.lb-app) .db-main { background: #0A1811; }
 .lb-trust-tile p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--l-muted); }
 
 @media (prefers-reduced-motion: reduce) {
-  .lb-cta, .lb-stake, .lb-btn, .lb-exit { transition-duration: 1ms; }
+  .lb-cta, .lb-stake, .lb-btn, .lb-exit, .lb-tourney-cta { transition-duration: 1ms; }
   .lb-cta:hover:not(:disabled) { transform: none; }
 }
 

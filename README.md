@@ -674,6 +674,15 @@ result, placement or payment is ever changed by it automatically. Everything els
 the frozen terms, the published commitment, the whole tree, and **who was paid what** rather than only
 a total that balances — is on the same page.
 
+**And there is a way in.** Signed in, the backgammon lobby's right‑hand rail carries a tournaments
+card under the open challenges: what a tournament is, in the destination page's own words and in all
+22 languages, and one button through to the room. It sits in the rail rather than the main column
+because the rail is the part of the lobby about other people — who is waiting, and what else is being
+played here — while the main column has already answered "how do I start a game". It is gold rather
+than the rail's emerald on purpose: a challenge is somebody at a table right now, a tournament is an
+appointment, and a player who joined one expecting an immediate game is exactly who this section
+cannot afford to confuse.
+
 The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 
