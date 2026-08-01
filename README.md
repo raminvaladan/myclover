@@ -750,8 +750,17 @@ some mobile browsers is suppressed entirely.
 **What a paid entry does not yet do is show itself.** The money already moves the way a lottery
 ticket's does — charged on registration, booked only once the chain confirms it, refunded in full if
 the tournament never reaches its minimum — but a player sees a button and a spinner rather than a
-purchase, and keeps no document afterwards. Turning that into the same flow a ticket gets, receipt
-included, is planned in
+purchase, and keeps no document afterwards. **The API now serves what that flow needs**: your own
+entry travels with the tournament and can be polled on its own while the coin is moving, carrying the
+transaction, its hash, the network and — this is the part that matters — **the amount actually
+charged, read from the transaction rather than from the advertised price**, because a receipt built
+on what a tournament advertises stays right only until the two diverge and is a false document
+afterwards. Anything paid back out comes with the kind the *ledger* recorded, since a prize, a host
+fee and a refund all leave as the same transaction type and the transaction genuinely cannot tell
+them apart. The seat count is served three ways for the three questions that exist — how full it is,
+how big the field is, and how many buy‑ins are still settling — because the page and the capacity gate
+had been answering the first two with one number. **The purchase flow and the receipt themselves are
+still to come**; the phases are in
 [`docs/games-tournament-entry-receipt-plan.md`](docs/games-tournament-entry-receipt-plan.md).
 
 The plan, the phases and what is left are in

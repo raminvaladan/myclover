@@ -1,7 +1,7 @@
 # Paid tournament entry — a purchase, a receipt, and an honest refund
 
 **Plan & status tracker.** Written 2026-08-01, decisions taken by Ramin the same day.
-**Nothing below is built.** A new session starts at Phase 1.
+**▶ Phase 1 is BUILT and DEPLOYED (2026-08-01).** A new session starts at Phase 2.
 
 Make entering a paid tournament feel like buying a lottery ticket. The money already moves exactly
 the way a ticket's does; what a player never sees is that it moved. They press a button, watch a
@@ -73,6 +73,9 @@ all three leave as `tx_type = 'tournament_prize'`. The **notification** layer wa
 read the kind from the ledger. **The wallet transactions page was not**: it labels rows with
 `txLabel(tx.type)`, so a refund is shown to the player as a prize. Any receipt reading `tx_type`
 would inherit the same lie. **The kind comes from the ledger. Always.**
+→ Phase 1 serves the kind (`GET /games/tournaments/payouts`, and `entry.payouts`). Phase 4 owes the
+label — and note the page is worse than mislabelled: `TX_KEY` has no tournament entry at all, so it
+renders the raw string `tournament_prize`, untranslated, in every locale.
 
 **2. A failed payment DELETES the entry row.**
 `delete … where transaction_id = @txId and status = 'confirming'`. A status poll keyed on the entry
@@ -83,7 +86,9 @@ not go through"**, a complete answer. A client that reads 404 as a bug shows a s
 The capacity gate counts `status in ('confirming','confirmed')`; `entries_confirmed` in
 `TournamentJson` counts `'confirmed'` alone. With one payment in flight the page can read 6 / 8 while
 the gate already sees 7 taken — so at the boundary a player looking at a free seat is told the
-tournament is full. Phase 1 resolves this per Ramin's decision.
+tournament is full. **Phase 1 shipped the number; the surface still shows the old one.** The
+per-reader decision is the table in Phase 1 and the edits ride with Phase 2 — until they land, this
+trap is still live on the page.
 
 ---
 
@@ -91,7 +96,7 @@ tournament is full. Phase 1 resolves this per Ramin's decision.
 
 | Phase | What it is | Ships | Depends on |
 |---|---|---|---|
-| **1** | **The truth the client is missing** — the entry, its transaction, the payout kind, the seat count | api | — |
+| **1** | ✅ **The truth the client is missing** — the entry, its transaction, the payout kind, the seat count | api | — |
 | **2** | **The purchase** — a modal that shows the money moving | web | 1 |
 | **3** | **The receipt** — the document, for an entry and for a refund | web | 1, 2 |
 | **4** | **Where the receipt lives** — the wallet history and the tournament page | web | 3 |
@@ -101,77 +106,120 @@ approval before the next. He tests only once DEPLOYED.
 
 ---
 
-## Phase 1 — the truth the client is missing
+## Phase 1 — the truth the client is missing ✅ SHIPPED 2026-08-01
 
-**Ships:** `Clover.Api`. No migration expected.
+**Shipped:** `Clover.Api` only. No migration — the schema already held everything.
 
-### 1a. `viewer.entry` on `TournamentJson`
+### What Phase 2 can now call
 
-Beside the `entry_status` that is already there, scoped to `@userId` exactly like `next_match`:
+| Surface | Shape |
+|---|---|
+| `viewer.entry` on every tournament payload | the object below, or JSON `null` for a non-entrant / logged-out visitor |
+| `GET /games/tournaments/{id}/entry` | the same object alone. **The poll target.** Signed-in only; `404` = no entry |
+| `GET /games/tournaments/payouts` | the caller's tournament payouts across all tournaments, **keyed by `transaction_id`**, each carrying the LEDGER's kind |
+| `entries_held` · `entries_paying` | beside the unchanged `entries_confirmed` |
 
-```
-'entry', (
-  select json_build_object(
-           'id',             e.id,
-           'status',         e.status,
-           'seed',           e.seed,
-           'placement',      e.placement,
-           'joined_at',      e.created_at,
-           'amount_sun',     tx.amount,
-           'transaction_id', e.transaction_id,
-           'tx_hash',        tx.tx_hash,
-           'tx_status',      tx.status,
-           'network',        tx.network)
-    from public.game_tournament_entries e
-    left join public.transactions tx on tx.id = e.transaction_id
-   where e.tournament_id = t.id and e.user_id = @userId::uuid
-)
+```jsonc
+"entry": {
+  "id", "tournament_id", "status", "seed", "placement", "joined_at",
+  "amount_sun",      // ← from the TRANSACTION. null on a free entry, and the key is still there.
+  "transaction_id", "tx_hash", "tx_status", "network", "paid_at",
+  "payouts": [ { "kind",        // ← game_ledger.kind: prize | creator_fee | refund
+                 "amount_sun",  // owed, per the ledger
+                 "sent_sun",    // what actually left, less the network fee reserve
+                 "transaction_id", "tx_hash", "tx_status", "network", "booked_at", "paid_at" } ]
+}
 ```
 
-- **`left join`**, not `join`: a free entry has no transaction and the object must still exist, so the
-  client can tell "entered, nothing paid" from "not entered".
-- ⚠️ **`amount_sun` comes from the TRANSACTION, never from `t.buy_in_sun`.** What the tournament
-  advertises and what this player was charged are two facts. They agree today, and a receipt reading
-  the advertised figure would keep agreeing right up until the day they diverge — and would then be a
-  false document.
+`sent_sun` was not in the plan and is here because the two genuinely differ: `PayOneAsync` sends the
+booked amount **minus the chain's fee reserve**. A receipt that printed the ledger figure as the amount
+received would be wrong by a fee, every time.
 
-### 1b. `GET /games/tournaments/{id}/entry`
+### 🩸 What Phase 1 found that the plan did not know
 
-The poll target for Phase 2. Returns the same object; `404` when there is no entry — which is also
-how a failed payment reads (trap 2). Anonymous → `401`. Nothing to leak: the query is `@userId`-scoped.
+**1. `entries.refund_transaction_id` and `prize_transaction_id` are never written by anything.** They
+are declared in the Phase 0 schema, carry foreign keys to `transactions`, and are granted to the
+browser — and no code path in this repository sets either. They are the most convincing wrong answer
+available to Phases 3 and 4: reading them reports "no refund" for every refund ever paid, silently.
+**The ledger is the only source.** Guarded by a test and by the probe's mutant 6.5.
 
-### 1c. The seat count
+**2. The wallet page is worse than "shows a refund as a prize".** `TX_KEY` in
+`components/wallet/TxIcon.tsx` has no entry for `tournament_entry` or `tournament_prize`, and
+`txLabel` falls through to rendering the raw type string. So today a player sees the literal,
+untranslated text **`tournament_prize`** on their buy-in refund. Phase 4 owes both halves: the right
+kind *and* a translated label in 22 locales.
 
-Per the decision: the surface shows **seats held**. Add both numbers so the page never has to guess:
+**3. The live paid tournament never took a single entry.** `939f9899…` (10 TRX) is **cancelled**, not
+`registration`, and has **zero** entries; all 8 live entries belong to the free finished tournament.
+`game_ledger` holds **zero** tournament rows. So the buy-in **charge** has still never executed
+against a real wallet — which matters before mainnet, and is exactly what the tournaments tracker
+already lists as owed.
 
-- `entries_held` — `status in ('confirming','confirmed')`, the number the gate decides on. **This is
-  what "6 / 8" means from now on.**
-- `entries_paying` — `status = 'confirming'`, so the page can add a quiet "1 payment confirming".
-- Keep `entries_confirmed` as it is. It is read by the room's cards, the public bracket page and the
-  admin inspector; changing its meaning under three surfaces is a separate decision from adding a
-  clearer one beside it.
+### 1c — every reader of `entries_confirmed`, decided one at a time
 
-⚠️ **Then go and look at every reader of `entries_confirmed`** and decide, one at a time, which of the
-two it should now show. Do not leave that as "the API has both now".
+The rule is not a preference; it is two lines of existing code. **`RegisterAsync` decides capacity on
+`confirming + confirmed`; `SealAsync` builds the field from `confirmed` alone.** So:
 
-### 1d. The payout kind on the transaction
+| Question | Field | Why |
+|---|---|---|
+| How full is it — the bar, `n / capacity`, "is it full" | **`entries_held`** | it is literally what the gate refuses on |
+| Is the field big enough — `min_players`, "needs n more", the seal confirmation | **`entries_confirmed`** | it is literally what the seal counts |
+| Bracket size and byes | **`entries_confirmed`** | the draw is taken over confirmed entries |
+| Collected so far, prize projection | **`entries_confirmed`** | unproven coin is not collected coin |
+| Public JSON-LD `entriesConfirmed` | **`entries_confirmed`** | a payment in flight is not yet a participant |
 
-So a refund can never again be read as a prize (trap 1). Expose the ledger's kind wherever a
-tournament payout transaction is served to a client — at minimum on whatever the wallet page and the
-receipt read. The shape is a judgement call for the session that builds it; the rule is not:
-**the kind comes from `game_ledger.kind`, not from `tx_type`.**
+Applied file by file:
 
-### Proofs Phase 1 must produce
+| Reader | Line | Now shows |
+|---|---|---|
+| `lib/games/tournament-display.ts` `collected` | 35 | confirmed — money |
+| `[locale]/tournaments/[id]/SsrTournamentHero.tsx` field | 44 | **held** |
+| `[locale]/tournaments/[id]/PublicBracketClient.tsx` field | 190 | **held** |
+| `[locale]/tournaments/[id]/page.tsx` JSON-LD | 95 | confirmed |
+| `[locale]/tournaments/page.tsx` card field | 96 | **held** |
+| `play/…/TournamentsClient.tsx` bar · field · seatsTaken | 331, 377, 406 | **held** |
+| `play/…/TournamentsClient.tsx` byes · bracket · needsMore · collected | 332, 345, 409–413 | confirmed |
+| `play/…/[id]/TournamentDetailClient.tsx` full · field · bar · seats | 226, 266, 421, 499 | **held** |
+| `play/…/[id]/TournamentDetailClient.tsx` bracket · byes · collected · confirmSeal · needsMoreLong · inSoFar | 227–234, 359, 424, 468 | confirmed |
+| `/admin` tournament inspector | — | untouched. It reads Supabase directly, counts `confirmed` itself, and already lists every entry with its status |
 
-- Replay the SQL with literals on the live DB against the existing paid tournament
-  (`939f9899…`, 10 TRX, `registration`). Assert: null for a non-entrant · populated for an entrant ·
-  a free tournament's entry has `amount_sun: null` rather than a missing key.
-- `entries_held` and `entries_confirmed` **differ** for a row forced to `confirming` in a rolled-back
-  transaction — a probe that cannot tell them apart has not tested the fix.
-- `dotnet test` green.
-- Probe the deployed route **with a control**. 🩸 A 401 proves nothing about whether a route exists —
-  auth runs before routing, so a bogus path answers identically. Prove it from the built dll's
-  metadata against the rollback backup, the way the `UpdateDraftAsync` deploy was proven.
+⚠️ **The edits themselves ride with Phase 2**, which is the phase that ships web. Deploying a webapp
+that reads `entries_held` before this API is live would render `undefined / 8`; doing both in one
+session would mean two ships with a window between them for no gain, since Phase 2 rewrites these
+same components anyway. The decision is made and written down — that is what 1c asked for.
+
+### How Phase 1 was proved
+
+- **`supabase/probes/games_tournament_entry_p1_service_sql.sql`** — 20/20 green on the live DB,
+  everything rolled back, verified to have left nothing. The SQL in it was **dumped from the built
+  assembly by reflection**, not retyped, so it is the projection Dapper actually sends.
+- **It is built to be able to fail.** Three different numbers are available to get wrong —
+  `t.buy_in_sun` = 10 TRX, `e.buy_in_sun` = 7 TRX, `tx.amount` = **4.2 TRX** — and the assertion is on
+  4.2. The field is one confirmed and one confirming, so `entries_held` (2) and `entries_confirmed`
+  (1) *cannot* be equal. A refund is booked against a transaction whose own `tx_type` says
+  `tournament_prize`. Five mutants at the end assert each wrong query gives a wrong answer.
+- **`TournamentEntryProjectionTests`** — 11 tests over the emitted SQL, mutation-tested three ways
+  (amount from the buy-in, held collapsed onto confirmed, kind from `tx.type`); each mutant goes red.
+- `dotnet test` **1103/1103**.
+
+### The rules it was built to, kept because Phases 2–4 inherit them
+
+- **`viewer.entry` is `left join`ed to its transaction, not `join`ed.** A free entry has no
+  transaction and the object must still exist, or the client cannot tell "entered, paid nothing" from
+  "not entered".
+- ⚠️ **`amount_sun` comes from the TRANSACTION, never from a `buy_in_sun`.** What a tournament
+  advertises and what this player was charged are two facts. They agree today; a receipt reading the
+  advertised figure would keep agreeing right up until the day they diverge, and would then be a false
+  document.
+- **`404` on the entry route means "you have no entry", not a fault** — which is also how a reverted
+  buy-in reads, because the entry row is deleted (trap 2). It is also the one read on the controller
+  that is **not** behind the dark-surface gate: it is polled while a player's coin is in flight, and a
+  surface flip mid-payment must not tell them their payment failed.
+- **`entries_held`** = `status in ('confirming','confirmed')`, the number the gate decides on.
+  **`entries_paying`** = `status = 'confirming'`, so a page can name the difference out loud rather
+  than leave a number that moves for no visible reason. **`entries_confirmed` is unchanged.**
+- ⚠️ **The payout kind comes from `game_ledger.kind`, never from `tx_type`** — all three payouts are
+  written as `tournament_prize` and the transaction row genuinely cannot tell them apart.
 
 ---
 
