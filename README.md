@@ -776,8 +776,24 @@ it is, how big the confirmed field is, and how many buy‑ins are still settling
 the capacity gate had been answering the first two with one number, and at the boundary that showed a
 player a free seat and then refused it.
 
-**Still to come: the receipt itself** — the saveable, printable document with its QR and its chain
-anchor, and the same for a refund. The phases are in
+**And it leaves a receipt.** The same paper a lottery ticket gets: one branded document you can save
+as an image, print as a PDF, or hand to someone, with a QR that opens the payment on the block
+explorer. It records what you paid, which tournament, the host, the field you entered, your seed once
+the draw has published one, and the transaction that settled it — and it is stamped CONFIRMED only
+once the chain has said so, PENDING while it has not.
+
+Every figure on it is a fact that was recorded rather than one the page worked out. The prize
+projection deliberately is not on it: that belongs on the tournament page where it is visibly a
+projection, and a saved document promising a prize pool becomes a false statement the moment the
+field comes in smaller.
+
+A refund gets the same document, restamped **REFUNDED**, carrying the refund's own transaction. It
+shows three figures, because three things are true: what came back to your wallet, what was booked
+back, and the network fee between them — printing one as the other would be wrong by a fee every
+time. Both receipts stay reachable from the tournament page for as long as your entry exists.
+
+Still to come: the wallet history should label a tournament refund correctly and open its receipt in
+one press. The phases are in
 [`docs/games-tournament-entry-receipt-plan.md`](docs/games-tournament-entry-receipt-plan.md).
 
 The plan, the phases and what is left are in

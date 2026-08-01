@@ -1,7 +1,8 @@
 # Paid tournament entry — a purchase, a receipt, and an honest refund
 
 **Plan & status tracker.** Written 2026-08-01, decisions taken by Ramin the same day.
-**▶ Phases 1 and 2 are BUILT and DEPLOYED (2026-08-01).** A new session starts at Phase 3 — the receipt.
+**▶ Phases 1, 2 and 3 are BUILT and DEPLOYED (2026-08-01).** A new session starts at Phase 4 — where the
+receipt lives: the wallet history's label, and the i18n sweep.
 
 Make entering a paid tournament feel like buying a lottery ticket. The money already moves exactly
 the way a ticket's does; what a player never sees is that it moved. They press a button, watch a
@@ -98,7 +99,7 @@ counts.
 |---|---|---|---|
 | **1** | ✅ **The truth the client is missing** — the entry, its transaction, the payout kind, the seat count | api | — |
 | **2** | ✅ **The purchase** — a modal that shows the money moving | web | 1 |
-| **3** | **The receipt** — the document, for an entry and for a refund | web | 1, 2 |
+| **3** | ✅ **The receipt** — the document, for an entry and for a refund | web | 1, 2 |
 | **4** | **Where the receipt lives** — the wallet history and the tournament page | web | 3 |
 
 Phase by phase. At the end of each: `.lotto_context.md`, `README.md`, a commit — then Ramin's
@@ -299,10 +300,56 @@ Three steps, the first lighter than a ticket's because nothing is chosen — the
 
 ---
 
-## Phase 3 — the receipt
+## Phase 3 — the receipt ✅ SHIPPED 2026-08-01
 
-**Ships:** `webapp`. `TournamentReceiptModal.tsx`, in the `TicketReceiptModal` mould (SVG → PNG,
-download, print, QR).
+**Shipped:** `webapp` only. `TournamentReceiptModal.tsx` — SVG → PNG / print / QR, the
+`TicketReceiptModal` mould.
+
+### What it is
+
+One exported mapping, `entryReceipt` / `refundReceipt`, is **the only place a tournament and an entry
+become a receipt** — two mappings would let the printed document and the page disagree about
+somebody's money. `entryReceipt` returns **null for a free entry**: nothing moved, so there is
+nothing to prove.
+
+**The refund prints three numbers, because three things are true**: what arrived (9.10), what was
+booked back (10.00) and the network fee between them (0.90). The ledger says what was owed; the chain
+says what landed; a document printing the first as the second is wrong by a fee every time. It is
+stamped **REFUNDED**, never CONFIRMED — those are opposite outcomes and one must not reassure about
+the other.
+
+### ⚠️ Reachability was pulled forward from Phase 4 — deliberately, and only this much
+
+A refund receipt openable only *during a purchase that had already ended* is a document nobody could
+ever see. So the tournament page now opens both, for as long as the entry exists. **The rest of
+Phase 4 is untouched**: the wallet history, the `TX_KEY` label fix and the notification check.
+
+### 🩸 What Phase 3 found
+
+**The refund promise was printed inside the QR panel.** It was drawn at `footY - 44`, and `footY` is
+already `panelBottom + 34` — so the line landed 10px above the panel's bottom edge, straight through
+`Receipt ID: MC-T-…`, on **every entry receipt that has a hash**, which is every real one. Found by
+reading the arithmetic, confirmed by putting the bug back and watching the overlap check go red on
+both entry variants. Anything drawn between the panel and the footer must **advance** `footY`, never
+be offset backwards from it.
+
+### How Phase 3 was proved
+
+`buildReceiptSVG` is **exported** so the document can be rendered and read outside a browser session
+that needs auth — the page it opens from is behind login, and a printed receipt whose only proof is
+"it compiled" is a document nobody has read. Four variants (entry confirmed / entry pending / entry
+with no hash yet / refund) were rendered to SVG and measured in a browser for:
+
+- text painted outside the paper — **none**
+- overlapping text pairs above 30% of the smaller box — **none**
+- the promise line intersecting the QR panel — **below it**, and the mutant proves the check bites
+- what the paper actually SAYS about the money, read back off the rendered text: entry `10.00 TRX`
+  stamped CONFIRMED/PENDING; refund `9.10` + `10.00` + `0.90`, self-consistent, stamped REFUNDED
+
+`tsc` clean · `eslint` clean · `i18n:check` **2004** · `next build` green. Deploy: seven markers
+*n*/0, three positive controls equal (4/4 each), negative control 0/0, file count unchanged.
+
+### The original spec
 
 **The entry receipt carries:**
 - The tournament — title, host, format, field size, clock, the final's match length
@@ -330,13 +377,15 @@ moment the field comes in smaller.
 - **The wallet transactions page.** Today it labels by `txLabel(tx.type)`, so a tournament refund
   reads as a prize. Fix the label from the ledger kind, and make a tournament row **clickable through
   to its receipt** — the same affordance a lottery ticket already has.
-- **The tournament page.** A player who paid should be able to get their receipt back later, and a
-  refunded player should be able to get the refund's.
+- ~~**The tournament page.**~~ ✅ done in Phase 3 — a refund receipt with no way to open it would have
+  been a document nobody could ever see.
 - **Verify the refund notification end to end.** The code is already right (Phase 7 reads the ledger
   kind); this is a check, not a build.
-- **i18n** — every string, ×22, into the shared `tournaments` namespace. 🩸 Run a pre-flight that
-  validates **every locale before writing any**: an i18n script that stops half-way leaves the repo in
-  a state nobody has a name for. It happened twice on 2026-08-01.
+- **i18n** — every string, ×22, into the shared `tournaments` namespace. ✅ `scripts/i18n-merge.mjs`
+  now HAS the pre-flight (added in Phase 2): every locale present, every fragment parseable, identical
+  key sets, all checked before the first byte is written. Use it; do not hand-edit 22 files.
+  ⚠️ **The receipt DOCUMENT is deliberately English-only** — the same decision the ticket and wallet
+  receipts took. Only the app's own chrome gets translated.
 
 ---
 
