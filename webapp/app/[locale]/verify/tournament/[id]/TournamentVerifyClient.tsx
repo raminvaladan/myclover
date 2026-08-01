@@ -143,20 +143,53 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
         <Field label={t('inputAnchorHash')} value={proof.beacon_block_hash} />
         <Field label={t('inputMasterSeed')} value={proof.master_seed} />
 
-        {proof.beacon_network?.includes('tron') && proof.beacon_block_height ? (
-          <p className="vg-muted">
-            {t('lookItUp')}{' '}
-            <a
-              href={`https://${proof.beacon_network.includes('nile') ? 'nile.' : ''}tronscan.org/#/block/${proof.beacon_block_height}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              TronScan
-            </a>{' '}
-            — {t('shouldMatch')}
-          </p>
-        ) : null}
       </section>
+
+      {/*
+        ── The chain, as a destination rather than a footnote ──────────────────────────────────────
+        This link existed before, as a bare <a> inside a sentence at the bottom of the inputs panel,
+        and it was missed — which is a fair verdict on it, because it is the ONE step of this page
+        the reader cannot take on our word. Everything above is arithmetic their own browser just
+        did; this is the one input that comes from somewhere neither they nor we control, and it is
+        the whole reason the draw is unriggable. It gets a card, the block height, the hash they are
+        checking against, and a button.
+      */}
+      {proof.beacon_network?.includes('tron') && proof.beacon_block_height ? (
+        <section className="vg-panel vg-chain">
+          <h2 className="vg-h2">{t('chainHeading')}</h2>
+          <p className="vg-muted vg-tight">{t('chainBody')}</p>
+
+          <div className="vg-chain-grid">
+            <div className="vg-chain-cell">
+              <span className="vg-chain-k">{t('chainBlock')}</span>
+              <span className="vg-chain-v">#{proof.beacon_block_height}</span>
+            </div>
+            <div className="vg-chain-cell">
+              <span className="vg-chain-k">{t('chainNetwork')}</span>
+              <span className="vg-chain-v">
+                {proof.beacon_network.includes('nile') ? 'TRON Nile' : 'TRON Mainnet'}
+              </span>
+            </div>
+          </div>
+
+          <div className="vg-field">
+            <div className="vg-field-head"><span className="vg-field-label">{t('inputAnchorHash')}</span></div>
+            <div className="vg-field-value">{proof.beacon_block_hash || '—'}</div>
+          </div>
+
+          <a
+            className="vg-chain-cta"
+            href={`https://${proof.beacon_network.includes('nile') ? 'nile.' : ''}tronscan.org/#/block/${proof.beacon_block_height}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="vg-chain-cta-ico" aria-hidden="true" />
+            {t('chainCta', { height: proof.beacon_block_height })}
+            <span className="vg-chain-cta-out" aria-hidden="true">↗</span>
+          </a>
+          <p className="vg-muted vg-tight">{t('shouldMatch')}</p>
+        </section>
+      ) : null}
 
       {verdict.recomputed ? (
         <section className="vg-panel">

@@ -291,3 +291,62 @@
   }
   .vg-game-s { grid-column: 2 / -1; text-align: right; }
 }
+
+/* ── the anchor block on TronScan (tournaments, 2026-08-01) ───────────────────
+ *
+ * The one input on this page that does NOT come from us. Everything else here is arithmetic the
+ * reader's own browser just performed on published values; the anchor block is the single number
+ * neither they nor the platform could have chosen, and it is the entire reason the draw cannot be
+ * rigged. It used to be a bare <a> inside a sentence at the foot of the inputs panel and was
+ * missed — which is a fair verdict on a footnote carrying the load-bearing claim.
+ *
+ * Violet rather than the page's emerald, deliberately: every other block on this page is OUR
+ * arithmetic, and this one sends the reader somewhere we do not control. A different colour is the
+ * cheapest way to say that.
+ */
+
+.vg-chain { border-color: rgba(180, 155, 224, 0.34); }
+.vg-chain .vg-h2 { color: #B49BE0; }
+
+.vg-chain-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px; margin: 14px 0;
+}
+.vg-chain-cell {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 11px 13px; border-radius: 12px;
+  background: rgba(180, 155, 224, 0.06); border: 1px solid rgba(180, 155, 224, 0.20);
+}
+.vg-chain-k {
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+  opacity: 0.62;
+}
+.vg-chain-v {
+  font-size: 17px; font-weight: 800; letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vg-chain-cta {
+  display: inline-flex; align-items: center; gap: 9px;
+  margin: 6px 0 12px; padding: 0 18px; min-height: 46px; border-radius: 12px;
+  font: inherit; font-size: 14px; font-weight: 750; text-decoration: none;
+  color: #17101F; background: linear-gradient(135deg, #C7B2EE, #A98FDA);
+  border: 1px solid transparent;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+.vg-chain-cta:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.vg-chain-cta:focus-visible { outline: 2px solid #B49BE0; outline-offset: 2px; }
+.vg-chain-cta-out { font-size: 15px; opacity: 0.7; }
+
+/* TRON's own mark, inlined as a mask so it takes the button's ink and needs no network request and
+   no image host in the CSP. */
+.vg-chain-cta-ico {
+  width: 17px; height: 17px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2.6 4.2 21 8.1 12.4 21.6 2.6 4.2zm3.1 2.2 4.9 8.7.8-6.9-5.7-1.8zm7.3 2 .8 6.9 4.3-6.8-5.1-.1zm-.2 9.4 5.6-8.8-1 .1-4.6 8.7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2.6 4.2 21 8.1 12.4 21.6 2.6 4.2zm3.1 2.2 4.9 8.7.8-6.9-5.7-1.8zm7.3 2 .8 6.9 4.3-6.8-5.1-.1zm-.2 9.4 5.6-8.8-1 .1-4.6 8.7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vg-chain-cta { transition-duration: 1ms; }
+  .vg-chain-cta:hover { transform: none; }
+}

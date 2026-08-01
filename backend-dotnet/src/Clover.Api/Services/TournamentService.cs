@@ -146,7 +146,7 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
                        'proposed_start_at', n.proposed_start_at,
                        'proposed_by',       n.proposed_by,
                        'opponent', (
-                         select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+                         select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url, 'country', u.country)
                            from public.users u
                           where u.id = case when n.player_a = @userId::uuid then n.player_b else n.player_a end
                        )
@@ -321,7 +321,7 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
               'tournament_id', @id,
               'entries', coalesce((
                 select json_agg(json_build_object(
-                         'user', json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url),
+                         'user', json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url, 'country', u.country),
                          'status', e.status,
                          'seed', e.seed,
                          'placement', e.placement,
@@ -382,9 +382,9 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
                        'started_at',      n.started_at,
                        'finished_at',     n.finished_at,
                        'winner',          n.winner,
-                       'player_a', (select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+                       'player_a', (select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url, 'country', u.country)
                                       from public.users u where u.id = n.player_a),
-                       'player_b', (select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url)
+                       'player_b', (select json_build_object('id', u.id, 'username', u.username, 'avatar_url', u.avatar_url, 'country', u.country)
                                       from public.users u where u.id = n.player_b),
                        'score_a',         m.score_a,
                        'score_b',         m.score_b

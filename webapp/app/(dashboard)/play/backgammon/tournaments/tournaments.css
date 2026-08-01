@@ -491,3 +491,310 @@ a.tn-card-cancelled:hover { opacity: 1; }
   font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--t-hint);
 }
 .tn-node-in_progress .tn-node-tag { color: var(--t-warn); }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE DETAIL PAGE, rebuilt 2026-08-01.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.tn-detail { max-width: 1180px; }
+.tn-flush { margin: 0; }
+.tn-btn-row-tight { margin-top: 10px; align-items: center; }
+.tn-cell dd.is-small { font-size: 14px; }
+.tn-panel .tn-btn-row + .tn-meter { margin-top: 16px; }
+.tn-panel > .tn-form-hint { display: block; margin-top: 12px; }
+.tn-panel > .tn-form-hint:first-of-type { margin-top: 0; }
+
+/* ── panel accents ────────────────────────────────────────────────────────────
+ *
+ * The note was that the page had no variety and nothing caught the eye. It was six panels with one
+ * border colour, so the prize pool — the reason anybody opens a tournament — read exactly as loudly
+ * as the registration deadline. Each section now owns a hue, carried by a left rail and its heading
+ * rather than by a filled background: a page of six coloured blocks is not hierarchy either, it is a
+ * paint chart. The rail is 3px and the heading takes the accent; everything else stays the same cloth.
+ */
+
+.tn-panel { position: relative; overflow: hidden; }
+.tn-panel::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--p-accent, transparent);
+}
+.tn-panel h2 { color: var(--p-accent, var(--t-hint)); }
+
+.tn-panel-emerald { --p-accent: var(--t-emerald); }
+.tn-panel-gold    { --p-accent: var(--t-gold); }
+.tn-panel-blue    { --p-accent: #7FB2E8; }
+.tn-panel-violet  { --p-accent: #B49BE0; }
+.tn-panel-steel   { --p-accent: var(--t-slate); }
+
+/* ── the hero ─────────────────────────────────────────────────────────────── */
+
+.td-hero {
+  display: flex; flex-direction: column; gap: 16px;
+  padding: clamp(16px, 3vw, 22px);
+  border-radius: 20px;
+  border: 1px solid var(--t-line);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(116, 186, 149, 0.10), transparent 60%),
+    var(--t-card);
+}
+/* The hero takes the status's own colour, so the state of the tournament is the first thing the page
+   says — before the pill has even been read. */
+.td-hero-running      { border-color: rgba(242, 112, 95, 0.30); }
+.td-hero-registration { border-color: rgba(116, 186, 149, 0.30); }
+.td-hero-drawing      { border-color: rgba(232, 197, 120, 0.30); }
+.td-hero-cancelled    { border-color: rgba(232, 137, 120, 0.28); }
+
+.td-hero-top { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.td-hero-id { flex: 1 1 260px; min-width: 0; }
+.td-hero-id h1 {
+  margin: 0; font-size: clamp(22px, 3.4vw, 30px); font-weight: 800; letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.td-hero-by {
+  margin: 8px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  color: var(--t-muted); font-size: 13px;
+}
+.td-hero-stats { margin-top: 0; }
+
+/* ── the champion ─────────────────────────────────────────────────────────── */
+
+.td-champion {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px clamp(14px, 3vw, 20px); border-radius: 18px;
+  background: linear-gradient(180deg, rgba(232, 197, 120, 0.14), rgba(232, 197, 120, 0.04));
+  border: 1px solid rgba(232, 197, 120, 0.38);
+}
+.td-champion-mark { flex: none; font-size: 26px; line-height: 1; }
+.td-champion h2 {
+  margin: 0 0 2px; font-size: 11px; font-weight: 800;
+  letter-spacing: 0.09em; text-transform: uppercase; color: var(--t-gold);
+}
+.td-champion p { margin: 0; font-size: 18px; font-weight: 750; color: var(--t-ink); }
+
+/* ── prizes, with the podium said in colour ───────────────────────────────── */
+
+.td-prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.td-prize {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 12px 14px; border-radius: 14px;
+  background: rgba(6, 17, 11, 0.42); border: 1px solid rgba(116, 186, 149, 0.10);
+}
+.td-prize-place {
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--t-hint);
+}
+.td-prize-pct { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--t-ink); }
+.td-prize-amt { font-size: 12.5px; color: var(--t-muted); font-variant-numeric: tabular-nums; }
+/* Gold, silver, bronze. Not decoration — three places that pay differently should not look alike. */
+.td-prize-1 { border-color: rgba(232, 197, 120, 0.42); background: rgba(232, 197, 120, 0.07); }
+.td-prize-1 .td-prize-place, .td-prize-1 .td-prize-pct { color: #E8C578; }
+.td-prize-2 { border-color: rgba(198, 205, 214, 0.34); background: rgba(198, 205, 214, 0.05); }
+.td-prize-2 .td-prize-place, .td-prize-2 .td-prize-pct { color: #C6CDD6; }
+.td-prize-3 { border-color: rgba(206, 150, 106, 0.34); background: rgba(206, 150, 106, 0.05); }
+.td-prize-3 .td-prize-place, .td-prize-3 .td-prize-pct { color: #CE966A; }
+
+/* ── the field ────────────────────────────────────────────────────────────── */
+
+.td-field { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.td-entrant {
+  display: flex; align-items: center; gap: 9px; min-width: 0;
+  padding: 8px 12px 8px 8px; border-radius: 999px;
+  background: rgba(6, 17, 11, 0.42); border: 1px solid rgba(116, 186, 149, 0.10);
+}
+.td-entrant.is-me { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.08); }
+.td-entrant.is-champion { border-color: rgba(232, 197, 120, 0.42); background: rgba(232, 197, 120, 0.07); }
+.td-entrant-seed {
+  flex: none; width: 22px; text-align: center;
+  font-size: 11px; font-weight: 700; color: var(--t-hint); font-variant-numeric: tabular-nums;
+}
+.td-entrant-name {
+  flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.td-entrant-place {
+  flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em;
+  padding: 3px 7px; border-radius: 6px;
+  color: var(--t-hint); background: rgba(246, 244, 237, 0.06);
+}
+.td-entrant-place.is-p1 { color: #17110A; background: #E8C578; }
+.td-entrant-place.is-p2 { color: #14171A; background: #C6CDD6; }
+.td-entrant-place.is-p3 { color: #1A1109; background: #CE966A; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE BRACKET — a tree with edges. See Bracket.tsx's header for the geometry.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.br {
+  --gap: 46px;          /* horizontal space between rounds; the connectors live in it */
+  --seat: 30px;         /* one seat's height — two of these plus padding is a match card */
+  --m-gap: 5px;         /* vertical margin on a match card — the join maths below depends on it */
+  --edge: rgba(127, 178, 232, 0.34);
+  --edge-done: rgba(116, 186, 149, 0.55);
+
+  display: flex; align-items: stretch; gap: var(--gap);
+  min-height: 100%;
+}
+
+.br-scroll { overflow-x: auto; padding: 4px 0 10px; scrollbar-width: thin; }
+
+.br-round { flex: none; width: 224px; display: flex; flex-direction: column; }
+.br-round-name {
+  margin: 0 0 10px; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 0.09em; text-transform: uppercase; color: var(--t-hint);
+}
+
+/*
+ * 🎯 The whole alignment rests on this one rule. Every round distributes its matches with
+ * `space-around` over the SAME height and each match takes an equal share, so round 2's match i
+ * lands exactly on the midpoint of round 1's matches 2i and 2i+1 — no measurement, no resize
+ * observer, and correct at 8 players and at 1024.
+ */
+.br-col { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-around; }
+
+.br-m {
+  position: relative;
+  flex: 1 1 0; min-height: calc(var(--seat) * 2 + 20px);
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  padding: 7px 8px; border-radius: 13px;
+  background: rgba(6, 17, 11, 0.52); border: 1px solid var(--t-line);
+  margin: var(--m-gap) 0;
+}
+.br-m.is-mine { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.07); }
+.br-m-in_progress { border-color: rgba(232, 165, 120, 0.48); }
+.br-m-bye, .br-m-walkover { opacity: 0.74; }
+.br-m-void { opacity: 0.45; }
+
+/*
+ * The outgoing edge: a horizontal line from this card's right edge into the middle of the gap.
+ *
+ * 🩸 `+ 2px`, and it is not a fudge. An absolutely-positioned pseudo-element resolves `left: 100%`
+ * against the padding box, so on a card with a 1px border the stub starts one pixel INSIDE the
+ * visible right edge and finishes one pixel short of the vertical it is supposed to meet. Measured:
+ * stub ended at x=320, the vertical stood at x=321. Deliberately overshooting by 2px hides the
+ * junction under the 2px vertical stroke and stops the join depending on the border width at all.
+ */
+.br-m::after {
+  content: ''; position: absolute; top: 50%; left: 100%;
+  width: calc(var(--gap) / 2 + 2px); border-top: 2px solid var(--edge);
+}
+/* The last round has nowhere to go. */
+.br-round:last-child .br-m::after { content: none; }
+
+/*
+ * The incoming edge, in two strokes on one element:
+ *   • `border-left` — the vertical, spanning the two feeder centres
+ *   • `::after`     — the short horizontal from that vertical into this card's left edge.
+ *
+ * 🩸 `25% − var(--m-gap)/2`, measured rather than guessed. A plain `top: 25%` is 25% of the card's
+ * RENDERED height, but the feeders' centres are laid out against the card's SLOT, which is taller by
+ * its vertical margins. The line came out 3px short at each end (verified in a harness against the
+ * live 8-player tree). Half the margin is the exact correction, which is why the margin is a
+ * variable and is spelled here rather than typed twice.
+ */
+.br-join {
+  position: absolute;
+  top: calc(25% - var(--m-gap) / 2);
+  bottom: calc(25% - var(--m-gap) / 2);
+  left: calc(var(--gap) / -2); width: calc(var(--gap) / 2);
+  border-left: 2px solid var(--edge);
+  pointer-events: none;
+}
+.br-join::after {
+  content: ''; position: absolute; top: 50%; left: 0; right: 0;
+  border-top: 2px solid var(--edge);
+}
+/* A decided match brightens its own incoming edge, so the path a player took through the tree is
+   traceable backwards as well as forwards. */
+.br-join.is-done { border-left-color: var(--edge-done); }
+.br-join.is-done::after { border-top-color: var(--edge-done); }
+
+/* ── one seat ─────────────────────────────────────────────────────────────── */
+
+.br-seat {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  height: var(--seat); padding: 0 8px 0 4px; border-radius: 999px;
+  background: rgba(246, 244, 237, 0.035);
+  transition: background 140ms ease;
+}
+.br-seat.is-empty { background: transparent; border: 1px dashed rgba(116, 186, 149, 0.16); }
+.br-seat.is-won { background: rgba(116, 186, 149, 0.15); }
+.br-seat.is-lost { opacity: 0.5; }
+.br-seat.is-me { box-shadow: inset 0 0 0 1px var(--t-line-2); }
+
+.br-ava {
+  flex: none; width: 22px; height: 22px; border-radius: 999px;
+  display: grid; place-items: center; overflow: hidden;
+  font-size: 10px; font-weight: 800; color: var(--t-hint);
+  /* When a real avatar loads it covers the monogram; when it does not, the monogram IS the avatar.
+     A background-image cannot render a broken-image glyph, which is the whole reason it is one. */
+  background: rgba(116, 186, 149, 0.16) center / cover no-repeat;
+}
+.br-seat.is-won .br-ava { color: var(--t-emerald); }
+
+.br-seat-name {
+  flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--t-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.br-seat.is-won .br-seat-name { color: var(--t-ink); font-weight: 700; }
+
+.br-seat-flag {
+  flex: none; width: 16px; height: 12px; border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(246, 244, 237, 0.16);
+}
+.br-seat-score {
+  flex: none; font-size: 12.5px; font-weight: 800; color: var(--t-muted);
+  font-variant-numeric: tabular-nums;
+}
+.br-seat.is-won .br-seat-score { color: var(--t-emerald); }
+
+/* The winner's mark — the one piece of the reference layout that carries meaning rather than
+   decoration: it is what lets a reader follow one person rightwards through a field of hundreds. */
+.br-seat-dot {
+  flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--t-emerald);
+}
+
+.br-m-tag {
+  display: flex; align-items: center; gap: 5px; padding: 0 8px; margin-top: 2px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--t-hint);
+}
+.br-m-in_progress .br-m-tag { color: var(--t-warn); }
+.br-live {
+  width: 5px; height: 5px; border-radius: 999px; background: var(--t-live); flex: none;
+  animation: tn-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .br-live { animation: none; } }
+
+/* ── the round chips ──────────────────────────────────────────────────────── */
+
+.br-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
+.br-chip {
+  flex: none; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  color: var(--t-muted); background: rgba(246, 244, 237, 0.04);
+  border: 1px solid var(--t-line); border-radius: 999px; padding: 6px 12px;
+  white-space: nowrap;
+}
+.br-chip:hover { color: var(--t-ink); border-color: var(--t-line-2); }
+.br-chip.is-active { color: #06110D; background: #7FB2E8; border-color: #7FB2E8; }
+
+/* ── phones: one round at a time ──────────────────────────────────────────────
+ *
+ * A bracket is the widest object on the site — a 64-player round 1 is 32 matches tall and seven
+ * columns wide. Below 900px the chips CHOOSE the column instead of merely highlighting it, and the
+ * connectors go: an edge drawn towards a column that is not on screen is a line to nowhere. Same
+ * decision the public bracket page made, for the same reason.
+ */
+@media (max-width: 899px) {
+  .br { gap: 0; }
+  .br-round { width: 100%; }
+  .br-round:not(.is-active) { display: none; }
+  .br-round-name { display: none; }
+  .br-m::after, .br-join { display: none; }
+  .br-m { margin: 4px 0; }
+}
+
+@media (min-width: 900px) {
+  /* Wide: the tree is whole, so the chips become emphasis rather than a filter. */
+  .br-round:not(.is-active) { opacity: 0.82; }
+  .br-round.is-active .br-round-name { color: #7FB2E8; }
+}

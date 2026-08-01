@@ -703,6 +703,26 @@ now, and a cool filled slate for a finished event, because a washed‑out grey b
 reads as broken rather than as done. Cancelled is the only rose one, so the two ways a tournament can
 stop are never the same colour.
 
+**A tournament's own page leads with the bracket, and the bracket is a tree.** It used to be columns
+of small boxes with nothing between them, which asks a reader to reconstruct who played whom by
+counting rows — the one thing a bracket exists to save them from. It now draws the edges: each
+pairing is two seats with an avatar, a flag and a score, the winner is marked, and a line runs from
+every decided match to the one it feeds. The geometry is not computed from measured elements; it
+falls out of the layout, because every round distributes its matches over one shared height, which
+puts round N's match exactly on the midpoint of the two that feed it — true at eight players and at
+a thousand and twenty‑four. Below 900px the tree becomes one round at a time, since an edge drawn
+toward a column that is off screen is a line to nowhere.
+
+The rest of the page took colour with it. It had been six identical panels, so the prize pool — the
+reason anyone opens a tournament at all — carried exactly the weight of the registration deadline.
+Each section now owns a hue on a thin rail: emerald for what you can act on, gold for the prizes
+(with the podium's own three colours), blue for the bracket, violet for the draw, slate for the
+terms. And **the page that proves the draw now ends at the chain rather than mentioning it.** The
+anchor block is the single input on that page that neither the reader nor the platform could
+influence — everything else there is arithmetic their own browser just performed — so it gets a card
+with the block height, the network, the hash being checked and a button through to TronScan, instead
+of the footnote it used to be.
+
 The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 
