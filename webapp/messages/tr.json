@@ -2213,7 +2213,9 @@
       "payingWatch": "İzle",
       "payingOnChain": "Zincirde",
       "onePaying": "1 ödeme onaylanıyor",
-      "nPaying": "{n} ödeme onaylanıyor"
+      "nPaying": "{n} ödeme onaylanıyor",
+      "viewReceipt": "Makbuzun",
+      "viewRefundReceipt": "İade makbuzu"
     },
     "create": {
       "back": "Geri",

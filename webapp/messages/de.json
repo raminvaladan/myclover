@@ -2213,7 +2213,9 @@
       "payingWatch": "Ansehen",
       "payingOnChain": "On-chain",
       "onePaying": "1 Zahlung wird bestätigt",
-      "nPaying": "{n} Zahlungen werden bestätigt"
+      "nPaying": "{n} Zahlungen werden bestätigt",
+      "viewReceipt": "Dein Beleg",
+      "viewRefundReceipt": "Erstattungsbeleg"
     },
     "create": {
       "back": "Zurück",

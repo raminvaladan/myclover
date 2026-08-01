@@ -2213,7 +2213,9 @@
       "payingWatch": "查看进度",
       "payingOnChain": "链上",
       "onePaying": "1 笔付款确认中",
-      "nPaying": "{n} 笔付款确认中"
+      "nPaying": "{n} 笔付款确认中",
+      "viewReceipt": "你的收据",
+      "viewRefundReceipt": "退款收据"
     },
     "create": {
       "back": "返回",

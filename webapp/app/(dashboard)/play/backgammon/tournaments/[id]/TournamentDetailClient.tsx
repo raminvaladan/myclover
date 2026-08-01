@@ -15,6 +15,9 @@ import Bracket from '../Bracket'
 import ConfirmDialog from '../ConfirmDialog'
 import CreateTournament from '../CreateTournament'
 import TournamentEntryModal from '../TournamentEntryModal'
+import TournamentReceiptModal, {
+  entryReceipt, refundReceipt, refundOf, type TournamentReceiptData,
+} from '../TournamentReceiptModal'
 import type { TournamentOptions } from '@/lib/games/tournaments'
 import '../tournaments.css'
 
@@ -67,6 +70,8 @@ export default function TournamentDetailClient({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [meId, setMeId] = useState<string | null>(null)
+  /** Printed on the receipt. A detail: its absence must never hold up the page. */
+  const [meName, setMeName] = useState<string | null>(null)
 
   // 🩸 `getSession()`, never `getUser()`: getUser is a NETWORK round trip to the auth server, and
   // this only needs the id already sitting in local storage to underline one row in a list.
@@ -74,10 +79,18 @@ export default function TournamentDetailClient({ id }: { id: string }) {
     let alive = true
     ;(async () => {
       try {
-        const { data } = await createClient().auth.getSession()
-        if (alive) setMeId(data.session?.user?.id ?? null)
+        const supabase = createClient()
+        const { data } = await supabase.auth.getSession()
+        const uid = data.session?.user?.id ?? null
+        if (!alive) return
+        setMeId(uid)
+        if (!uid) return
+        // The name goes on a formal document, so it is read from the profile rather than guessed
+        // from auth metadata — which carries whatever an OAuth provider happened to send.
+        const { data: profile } = await supabase.from('users').select('username').eq('id', uid).single()
+        if (alive) setMeName((profile as { username?: string } | null)?.username ?? null)
       } catch {
-        /* logged out: nothing to underline */
+        /* logged out, or the profile read failed: the receipt simply omits the row */
       }
     })()
     return () => { alive = false }
@@ -175,6 +188,14 @@ export default function TournamentDetailClient({ id }: { id: string }) {
    */
   const [entering, setEntering] = useState(false)
 
+  /**
+   * The receipt this reader has asked to look at. Entry-receipt Phase 3.
+   *
+   * A document that can only be seen once, in the seconds after paying, is not a receipt — so both
+   * the entry's and the refund's are reachable here for as long as the entry exists.
+   */
+  const [receipt, setReceipt] = useState<TournamentReceiptData | null>(null)
+
   useEffect(() => {
     if (!editing || options) return
     let alive = true
@@ -253,6 +274,15 @@ export default function TournamentDetailClient({ id }: { id: string }) {
   const collected = openForEntry ? t.entries_confirmed * t.buy_in_sun : t.prize_pool_sun
   const pool = Math.max(0, collected - Math.floor((collected * (t.rake_bps + t.creator_fee_bps)) / 10000))
   const champion = entries.find((e) => e.placement === 1)?.user ?? null
+
+  /*
+   * The receipts this reader is entitled to. Both are null unless coin actually moved: a FREE entry
+   * has nothing to prove, so `entryReceipt` returns null and neither button appears.
+   */
+  const myEntry = t.viewer.entry
+  const myEntryDoc = myEntry ? entryReceipt(t, myEntry, meName) : null
+  const myRefund = refundOf(myEntry)
+  const myRefundDoc = myEntry && myRefund ? refundReceipt(t, myEntry, myRefund, meName) : null
   const hostCc = isCountryCode(t.creator?.country) ? t.creator!.country!.toUpperCase() : null
 
   return (
@@ -455,6 +485,17 @@ export default function TournamentDetailClient({ id }: { id: string }) {
           )}
         </div>
 
+        {/* ── the paperwork. Outside the branches above on purpose: a refunded entry falls through
+               all of them, and its receipt is the one a player is most likely to come back for. ── */}
+        {myEntryDoc && (
+          <div className="td-receipt-row">
+            <button className="tn-btn" onClick={() => setReceipt(myEntryDoc)}>{tr('viewReceipt')}</button>
+            {myRefundDoc && (
+              <button className="tn-btn" onClick={() => setReceipt(myRefundDoc)}>{tr('viewRefundReceipt')}</button>
+            )}
+          </div>
+        )}
+
         {openForEntry && (
           <div className="tn-meter">
             <div className="tn-meter-bar">
@@ -485,10 +526,14 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         <TournamentEntryModal
           tournament={t}
           resume={isPaying ? t.viewer.entry : null}
+          playerUsername={meName}
           onClose={() => setEntering(false)}
           onSettled={() => { void run(async () => (await tournamentApi.get(id))!) }}
         />
       )}
+
+      {/* ── a receipt reopened from the page ── */}
+      <TournamentReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
 
       {/* ── the bracket. Moved above the reference tables: once a tournament is drawn, the tree is
              what the page is FOR, and it was previously below four panels of terms. ── */}

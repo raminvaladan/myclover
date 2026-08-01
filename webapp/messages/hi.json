@@ -2213,7 +2213,9 @@
       "payingWatch": "देखें",
       "payingOnChain": "ऑन-चेन",
       "onePaying": "1 भुगतान की पुष्टि जारी",
-      "nPaying": "{n} भुगतानों की पुष्टि जारी"
+      "nPaying": "{n} भुगतानों की पुष्टि जारी",
+      "viewReceipt": "आपकी रसीद",
+      "viewRefundReceipt": "रिफ़ंड रसीद"
     },
     "create": {
       "back": "पीछे",

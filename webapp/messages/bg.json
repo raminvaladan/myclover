@@ -2213,7 +2213,9 @@
       "payingWatch": "Следи",
       "payingOnChain": "На веригата",
       "onePaying": "1 плащане се потвърждава",
-      "nPaying": "{n} плащания се потвърждават"
+      "nPaying": "{n} плащания се потвърждават",
+      "viewReceipt": "Твоята разписка",
+      "viewRefundReceipt": "Разписка за възстановяване"
     },
     "create": {
       "back": "Назад",

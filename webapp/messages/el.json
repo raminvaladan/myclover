@@ -2213,7 +2213,9 @@
       "payingWatch": "Παρακολούθηση",
       "payingOnChain": "On-chain",
       "onePaying": "1 πληρωμή επιβεβαιώνεται",
-      "nPaying": "{n} πληρωμές επιβεβαιώνονται"
+      "nPaying": "{n} πληρωμές επιβεβαιώνονται",
+      "viewReceipt": "Η απόδειξή σου",
+      "viewRefundReceipt": "Απόδειξη επιστροφής"
     },
     "create": {
       "back": "Πίσω",

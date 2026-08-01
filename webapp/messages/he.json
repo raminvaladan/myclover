@@ -2213,7 +2213,9 @@
       "payingWatch": "לצפות",
       "payingOnChain": "על השרשרת",
       "onePaying": "תשלום אחד באישור",
-      "nPaying": "{n} תשלומים באישור"
+      "nPaying": "{n} תשלומים באישור",
+      "viewReceipt": "הקבלה שלך",
+      "viewRefundReceipt": "קבלה על ההחזר"
     },
     "create": {
       "back": "חזרה",

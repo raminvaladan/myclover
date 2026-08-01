@@ -2213,7 +2213,9 @@
       "payingWatch": "Urmărește",
       "payingOnChain": "On-chain",
       "onePaying": "1 plată în confirmare",
-      "nPaying": "{n} plăți în confirmare"
+      "nPaying": "{n} plăți în confirmare",
+      "viewReceipt": "Chitanța ta",
+      "viewRefundReceipt": "Chitanța rambursării"
     },
     "create": {
       "back": "Înapoi",

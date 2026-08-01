@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
 import { networkFromDbValue, explorerTxUrl } from '@/lib/network'
 import { tournamentApi, trx, type Tournament, type TournamentEntryDetail } from '@/lib/games/tournaments'
+import TournamentReceiptModal, { entryReceipt } from './TournamentReceiptModal'
 
 /**
  * Buying a place in a paid tournament — entry-receipt Phase 2.
@@ -57,7 +58,7 @@ type Step = 'review' | 'paying' | 'done' | 'failed'
 type Failure = 'refused' | 'reverted' | 'blocked'
 
 export default function TournamentEntryModal({
-  tournament, resume, onClose, onSettled,
+  tournament, resume, playerUsername, onClose, onSettled,
 }: {
   tournament: Tournament
   /**
@@ -65,6 +66,8 @@ export default function TournamentEntryModal({
    * it mid-payment — the window resumes watching rather than starting a second purchase.
    */
   resume?: TournamentEntryDetail | null
+  /** Printed on the receipt. Null is fine — the document simply omits the row. */
+  playerUsername?: string | null
   onClose: () => void
   /** Fired whenever the tournament may have changed, so the page behind re-reads it. */
   onSettled: () => void
@@ -192,6 +195,19 @@ export default function TournamentEntryModal({
   }
 
   if (typeof document === 'undefined') return null
+
+  /*
+   * The last step IS the receipt — the document takes over the whole overlay, exactly as the ticket's
+   * does. The PENDING stamp carries through: a purchase that outran the poll window is real and
+   * recorded, and it gets the same paper with an honest state on it rather than an error.
+   *
+   * `entryReceipt` returns null when nothing moved, which on a paid tournament only happens in the
+   * moment before the transaction row exists. The plain confirmation below is the fallback.
+   */
+  if (step === 'done' && entry) {
+    const doc = entryReceipt(t, outranWindow ? { ...entry, status: 'confirming' } : entry, playerUsername ?? null)
+    if (doc) return <TournamentReceiptModal receipt={doc} onClose={close} />
+  }
 
   const symbol = 'TRX'
   const net = networkFromDbValue(entry?.network ?? t.network)

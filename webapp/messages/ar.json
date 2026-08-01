@@ -2213,7 +2213,9 @@
       "payingWatch": "تابِع",
       "payingOnChain": "على السلسلة",
       "onePaying": "دفعة واحدة قيد التأكيد",
-      "nPaying": "{n} دفعات قيد التأكيد"
+      "nPaying": "{n} دفعات قيد التأكيد",
+      "viewReceipt": "إيصالك",
+      "viewRefundReceipt": "إيصال الاسترداد"
     },
     "create": {
       "back": "رجوع",

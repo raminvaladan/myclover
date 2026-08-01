@@ -2213,7 +2213,9 @@
       "payingWatch": "Следить",
       "payingOnChain": "В блокчейне",
       "onePaying": "1 платёж подтверждается",
-      "nPaying": "Платежей подтверждается: {n}"
+      "nPaying": "Платежей подтверждается: {n}",
+      "viewReceipt": "Ваша квитанция",
+      "viewRefundReceipt": "Квитанция о возврате"
     },
     "create": {
       "back": "Назад",

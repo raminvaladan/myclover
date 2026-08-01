@@ -2213,7 +2213,9 @@
       "payingWatch": "ดูความคืบหน้า",
       "payingOnChain": "บนเชน",
       "onePaying": "1 รายการกำลังยืนยัน",
-      "nPaying": "{n} รายการกำลังยืนยัน"
+      "nPaying": "{n} รายการกำลังยืนยัน",
+      "viewReceipt": "ใบเสร็จของคุณ",
+      "viewRefundReceipt": "ใบเสร็จการคืนเงิน"
     },
     "create": {
       "back": "ย้อนกลับ",

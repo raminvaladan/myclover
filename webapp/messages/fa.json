@@ -2213,7 +2213,9 @@
       "payingWatch": "تماشا",
       "payingOnChain": "روی زنجیره",
       "onePaying": "۱ پرداخت در حال تأیید",
-      "nPaying": "{n} پرداخت در حال تأیید"
+      "nPaying": "{n} پرداخت در حال تأیید",
+      "viewReceipt": "رسیدِ تو",
+      "viewRefundReceipt": "رسیدِ بازپرداخت"
     },
     "create": {
       "back": "بازگشت",

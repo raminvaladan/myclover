@@ -2213,7 +2213,9 @@
       "payingWatch": "経過を見る",
       "payingOnChain": "オンチェーン",
       "onePaying": "1件の支払いを確認中",
-      "nPaying": "{n}件の支払いを確認中"
+      "nPaying": "{n}件の支払いを確認中",
+      "viewReceipt": "領収書",
+      "viewRefundReceipt": "返金の領収書"
     },
     "create": {
       "back": "戻る",

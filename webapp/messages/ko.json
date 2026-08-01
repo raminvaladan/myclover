@@ -2213,7 +2213,9 @@
       "payingWatch": "진행 보기",
       "payingOnChain": "온체인",
       "onePaying": "결제 1건 확인 중",
-      "nPaying": "결제 {n}건 확인 중"
+      "nPaying": "결제 {n}건 확인 중",
+      "viewReceipt": "영수증",
+      "viewRefundReceipt": "환불 영수증"
     },
     "create": {
       "back": "뒤로",

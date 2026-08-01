@@ -2213,7 +2213,9 @@
       "payingWatch": "Segui",
       "payingOnChain": "On-chain",
       "onePaying": "1 pagamento in conferma",
-      "nPaying": "{n} pagamenti in conferma"
+      "nPaying": "{n} pagamenti in conferma",
+      "viewReceipt": "La tua ricevuta",
+      "viewRefundReceipt": "Ricevuta del rimborso"
     },
     "create": {
       "back": "Indietro",

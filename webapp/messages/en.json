@@ -2213,7 +2213,9 @@
       "payingWatch": "Watch it",
       "payingOnChain": "On-chain",
       "onePaying": "1 payment confirming",
-      "nPaying": "{n} payments confirming"
+      "nPaying": "{n} payments confirming",
+      "viewReceipt": "Your receipt",
+      "viewRefundReceipt": "Refund receipt"
     },
     "create": {
       "back": "Back",
