@@ -328,7 +328,13 @@ function TournamentCard({ t: item, locale }: { t: Tournament; locale: string }) 
   const tr = useTranslations('tournaments.room')
   const ts = useTranslations('tournaments.status')
 
-  const filled = item.capacity > 0 ? Math.min(100, (item.entries_confirmed / item.capacity) * 100) : 0
+  /*
+   * 🩸 SEAT questions read `entries_held`; FIELD and MONEY questions read `entries_confirmed`.
+   * `RegisterAsync` refuses on `confirming + confirmed`, so a card showing anything else can promise
+   * a free seat the server will turn down. `SealAsync` builds the field from `confirmed` alone, so
+   * the minimum, the bracket and the byes stay with the money that is proven.
+   */
+  const filled = item.capacity > 0 ? Math.min(100, (item.entries_held / item.capacity) * 100) : 0
   const byes = byesFor(item.entries_confirmed)
   const cc = isCountryCode(item.creator?.country) ? item.creator!.country!.toUpperCase() : null
   const openForEntry = item.status === 'registration'
@@ -374,7 +380,7 @@ function TournamentCard({ t: item, locale }: { t: Tournament; locale: string }) 
           scanning a column of "8/16" against another card's "3/8" is a glance, and scanning the same
           two numbers buried in a sentence is reading. */}
       <div className="tn-stats">
-        <Stat v={`${item.entries_confirmed}/${item.capacity}`} l={tr('statField')} />
+        <Stat v={`${item.entries_held}/${item.capacity}`} l={tr('statField')} />
         <Stat
           v={item.is_free ? tr('free') : `${trx(item.buy_in_sun)}`}
           l={item.is_free ? tr('statEntry') : tr('statEntryTrx')}
@@ -403,7 +409,7 @@ function TournamentCard({ t: item, locale }: { t: Tournament; locale: string }) 
             <div className={`tn-meter-fill${filled >= 100 ? ' is-full' : ''}`} style={{ width: `${filled}%` }} />
           </div>
           <p className="tn-meter-note">
-            {tr('seatsTaken', { taken: item.entries_confirmed, total: item.capacity })}
+            {tr('seatsTaken', { taken: item.entries_held, total: item.capacity })}
             {/* A field that is not a power of two is filled out with byes drawn by the same
                 provably-fair permutation as the pairings — nobody who entered is turned away. */}
             {item.entries_confirmed >= 2 && byes > 0 &&
@@ -411,6 +417,10 @@ function TournamentCard({ t: item, locale }: { t: Tournament; locale: string }) 
                 { size: bracketSizeFor(item.entries_confirmed), byes })}`}
             {item.entries_confirmed < item.min_players &&
               ` · ${tr('needsMore', { n: item.min_players - item.entries_confirmed })}`}
+            {/* Names the gap between the two counts out loud, rather than leaving a meter that is
+                a seat ahead of the minimum for no visible reason. */}
+            {item.entries_paying > 0 &&
+              ` · ${tr(item.entries_paying === 1 ? 'onePaying' : 'nPaying', { n: item.entries_paying })}`}
           </p>
           {item.registration_closes_at && (
             <Deadline iso={item.registration_closes_at} locale={locale} />

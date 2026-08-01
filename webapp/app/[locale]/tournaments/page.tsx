@@ -93,7 +93,7 @@ export default async function PublicTournamentsPage({ params }: Params) {
                     <p className="tp-card-by">{tr('detail.hostedBy')} @{t.creator.username}</p>
                   )}
                   <div className="tp-card-facts">
-                    <span><b>{t.entries_confirmed}/{t.capacity}</b> {tr('facts.field')}</span>
+                    <span><b>{t.entries_held}/{t.capacity}</b> {tr('facts.field')}</span>
                     <span>
                       <b>{t.is_free ? tr('facts.free') : `${trxLabel(t.buy_in_sun)} TRX`}</b> {tr('facts.entry')}
                     </span>

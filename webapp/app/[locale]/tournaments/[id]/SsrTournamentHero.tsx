@@ -41,7 +41,7 @@ export default async function SsrTournamentHero({ t, entries, lp }: {
       <p className="tp-sub">
         {tr(`status.${t.status}`)}
         {' · '}
-        <b>{t.entries_confirmed} / {t.capacity}</b> {tr('facts.field')}
+        <b>{t.entries_held} / {t.capacity}</b> {tr('facts.field')}
         {pool > 0 && <> {' · '}<b>{trxLabel(pool)} TRX</b> {tr('facts.prizePool')}</>}
         {t.is_free && <> {' · '}{tr('facts.free')}</>}
       </p>

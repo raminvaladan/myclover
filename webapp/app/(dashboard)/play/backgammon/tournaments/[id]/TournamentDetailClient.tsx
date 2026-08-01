@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { countryName, flagClass, isCountryCode } from '@/lib/countries'
+import { networkFromDbValue, explorerTxUrl } from '@/lib/network'
 import { useDarkDashboard } from '../../../../useDarkDashboard'
 import {
   tournamentApi, bracketSizeFor, byesFor, trx,
@@ -13,6 +14,7 @@ import {
 import Bracket from '../Bracket'
 import ConfirmDialog from '../ConfirmDialog'
 import CreateTournament from '../CreateTournament'
+import TournamentEntryModal from '../TournamentEntryModal'
 import type { TournamentOptions } from '@/lib/games/tournaments'
 import '../tournaments.css'
 
@@ -164,6 +166,15 @@ export default function TournamentDetailClient({ id }: { id: string }) {
   const [editing, setEditing] = useState(false)
   const [options, setOptions] = useState<TournamentOptions | null>(null)
 
+  /**
+   * The paid-entry purchase window. Entry-receipt Phase 2.
+   *
+   * Opened by the enter button on a PAID tournament, and re-opened from the pending strip by a player
+   * who closed it while their buy-in was still settling — in which case it resumes watching the entry
+   * it is handed rather than starting a second purchase.
+   */
+  const [entering, setEntering] = useState(false)
+
   useEffect(() => {
     if (!editing || options) return
     let alive = true
@@ -223,7 +234,15 @@ export default function TournamentDetailClient({ id }: { id: string }) {
   // it does not enter the draw, and the page must not tell the player they are in.
   const isPaying = t.viewer.entry_status === 'confirming' || t.viewer.entry_status === 'pending_payment'
   const openForEntry = t.status === 'registration'
-  const full = t.entries_confirmed >= t.capacity
+  /*
+   * 🩸 SEAT questions read `entries_held`; FIELD and MONEY questions read `entries_confirmed`.
+   *
+   * That is not a preference, it is two lines of existing server code. `RegisterAsync` refuses on
+   * `confirming + confirmed`, so "is it full" has to be the same set or a player is shown a free seat
+   * and then turned away at the boundary. `SealAsync` builds the field from `confirmed` alone, so the
+   * minimum, the bracket size, the byes and everything about the pool stay with the proven money.
+   */
+  const full = t.entries_held >= t.capacity
   const bracket = t.entries_confirmed >= 2 ? bracketSizeFor(t.entries_confirmed) : null
   const byes = t.entries_confirmed >= 2 ? byesFor(t.entries_confirmed) : 0
   /**
@@ -263,7 +282,8 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         </div>
 
         <div className="tn-stats td-hero-stats">
-          <Stat v={`${t.entries_confirmed}/${t.capacity}`} l={tr('statField')} />
+          {/* HELD — the number the capacity gate decides on. */}
+          <Stat v={`${t.entries_held}/${t.capacity}`} l={tr('statField')} />
           <Stat
             v={t.is_free ? tr('free') : trx(t.buy_in_sun)}
             l={t.is_free ? tr('statEntry') : tr('statEntryTrx')}
@@ -384,7 +404,27 @@ export default function TournamentDetailClient({ id }: { id: string }) {
               </span>
             </>
           ) : isPaying ? (
-            <span className="tn-form-hint">{tr('confirmingNote')}</span>
+            /* 🩸 A player who closed the purchase window mid-payment must not be lost. Their coin is
+               moving whether or not they are watching, so the page says so, links the transaction,
+               and offers the window back — reopening RESUMES the poll rather than paying again. */
+            <div className="td-paying">
+              <div className="td-paying-txt">
+                <p className="td-paying-t">{tr('payingTitle')}</p>
+                <p className="td-paying-b">
+                  {tr('payingBody')}
+                  {t.viewer.entry?.amount_sun != null &&
+                    ` · ${tr('payingAmount', { amount: trx(t.viewer.entry.amount_sun) })}`}
+                </p>
+              </div>
+              <button className="tn-btn" onClick={() => setEntering(true)}>{tr('payingWatch')}</button>
+              {t.viewer.entry?.tx_hash && (
+                <a className="tn-btn tn-btn-quiet"
+                   href={explorerTxUrl(t.viewer.entry.tx_hash, networkFromDbValue(t.viewer.entry.network ?? t.network))}
+                   target="_blank" rel="noopener noreferrer">
+                  {tr('payingOnChain')}
+                </a>
+              )}
+            </div>
           ) : isIn ? (
             <>
               <button className="tn-btn" disabled={busy || !openForEntry}
@@ -397,13 +437,14 @@ export default function TournamentDetailClient({ id }: { id: string }) {
             </>
           ) : (
             <>
+              {/* Free stays ONE press: it is free and it is reversible — the withdraw button is
+                  right here — so a confirmation would be ceremony. Paid opens the purchase window,
+                  which is where the money, the promise and the transaction are shown. */}
               <button className="tn-btn tn-btn-primary" disabled={busy || !openForEntry || full}
-                      onClick={() => act(() => tournamentApi.register(t.id),
-                        t.is_free ? undefined : {
-                          title: tr('enterTitle'),
-                          body: tr('confirmEnter', { amount: trx(t.buy_in_sun), min: t.min_players }),
-                          confirmLabel: tr('enterPaid', { amount: trx(t.buy_in_sun) }),
-                        })}>
+                      onClick={() => {
+                        if (t.is_free) { void run(() => tournamentApi.register(t.id)); return }
+                        setEntering(true)
+                      }}>
                 {full ? tr('fullLabel') : !openForEntry ? tr('closedLabel')
                   : t.is_free ? tr('register') : tr('enterPaid', { amount: trx(t.buy_in_sun) })}
               </button>
@@ -417,10 +458,12 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         {openForEntry && (
           <div className="tn-meter">
             <div className="tn-meter-bar">
+              {/* HELD: the bar has to fill at the rate seats actually become unavailable. */}
               <div className={`tn-meter-fill${full ? ' is-full' : ''}`}
-                   style={{ width: `${Math.min(100, (t.entries_confirmed / t.capacity) * 100)}%` }} />
+                   style={{ width: `${Math.min(100, (t.entries_held / t.capacity) * 100)}%` }} />
             </div>
             <p className="tn-meter-note">
+              {/* CONFIRMED: the minimum and the bracket are decided on money that is proven. */}
               {t.entries_confirmed < t.min_players
                 ? tr('needsMoreLong', { n: t.min_players - t.entries_confirmed })
                 : bracket
@@ -428,10 +471,24 @@ export default function TournamentDetailClient({ id }: { id: string }) {
                     ? tr(byes === 1 ? 'wouldDrawWithOneBye' : 'wouldDrawWithByes', { size: bracket, byes })
                     : tr('wouldDrawClean', { size: bracket })
                   : tr('enoughToRun')}
+              {/* The quiet second line. Without it the meter and the minimum disagree by a seat and
+                  nothing on the page explains why. */}
+              {t.entries_paying > 0 &&
+                ` · ${tr(t.entries_paying === 1 ? 'onePaying' : 'nPaying', { n: t.entries_paying })}`}
             </p>
           </div>
         )}
       </section>
+
+      {/* ── the purchase. Paid tournaments only; a free entry is one press. ── */}
+      {entering && (
+        <TournamentEntryModal
+          tournament={t}
+          resume={isPaying ? t.viewer.entry : null}
+          onClose={() => setEntering(false)}
+          onSettled={() => { void run(async () => (await tournamentApi.get(id))!) }}
+        />
+      )}
 
       {/* ── the bracket. Moved above the reference tables: once a tournament is drawn, the tree is
              what the page is FOR, and it was previously below four panels of terms. ── */}
@@ -496,7 +553,7 @@ export default function TournamentDetailClient({ id }: { id: string }) {
       <section className="tn-panel tn-panel-steel">
         <h2>{tr('formatHeading')}</h2>
         <dl className="tn-grid">
-          <Cell k={tr('seats')} v={`${t.entries_confirmed} / ${t.capacity}`} />
+          <Cell k={tr('seats')} v={`${t.entries_held} / ${t.capacity}`} />
           <Cell k={tr('minimum')} v={String(t.min_players)} />
           <Cell k={tr('clock')} v={t.speed} />
           <Cell k={tr('cube')} v={t.cube_enabled ? tr('on') : tr('off')} />

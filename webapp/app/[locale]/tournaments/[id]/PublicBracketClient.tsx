@@ -187,7 +187,7 @@ export default function PublicBracketClient({ id, lp }: { id: string; lp: string
       </header>
 
       <div className="tp-facts">
-        <Fact v={`${t.entries_confirmed} / ${t.capacity}`} l={tr('facts.field')} />
+        <Fact v={`${t.entries_held} / ${t.capacity}`} l={tr('facts.field')} />
         <Fact v={t.is_free ? tr('facts.free') : `${trxLabel(t.buy_in_sun)} TRX`} l={tr('facts.entry')} />
         <Fact v={`${trxLabel(pool)} TRX`} l={tr('facts.prizePool')} />
         {/* Before the draw there is no bracket to name, so the fourth tile says what the field is

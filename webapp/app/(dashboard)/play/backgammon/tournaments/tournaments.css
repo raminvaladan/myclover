@@ -1049,3 +1049,158 @@ a.tn-card-cancelled:hover { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .cfd-back, .cfd { animation: none; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE PAID-ENTRY PURCHASE (entry-receipt Phase 2) — `TournamentEntryModal`.
+   
+   Same cloth as `.cfd` above and for the same reason: this opens over the dark
+   tournament page, and the lottery's `BuyTicketModal` — which this is modelled
+   on — is styled for the IVORY dashboard. Copying its surface colours here would
+   have put a bright card on a near-black page.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.tem-back {
+  position: fixed; inset: 0; z-index: 300;
+  display: grid; place-items: center; padding: 16px;
+  background: rgba(4, 12, 8, 0.74);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  animation: cfd-fade 140ms ease-out;
+  overflow-y: auto;
+}
+
+.tem {
+  width: 100%; max-width: 440px;
+  border-radius: 22px; overflow: hidden;
+  color: #F6F4ED;
+  background: radial-gradient(120% 90% at 50% 0%, #14301F 0%, #0C1D14 68%);
+  border: 1px solid rgba(116, 186, 149, 0.30);
+  box-shadow: 0 40px 84px -28px rgba(0, 0, 0, 0.95);
+  animation: cfd-rise 160ms cubic-bezier(.2, .8, .3, 1);
+  /* The review step is the tall one. Scroll INSIDE the card so the page behind never does. */
+  max-height: min(92dvh, 860px); display: flex; flex-direction: column;
+}
+
+.tem-head {
+  position: relative; flex: none;
+  padding: 20px 22px 16px;
+  background: linear-gradient(140deg, #1C3F2A, #2E6B50);
+  border-bottom: 1px solid rgba(116, 186, 149, 0.22);
+}
+.tem-x {
+  position: absolute; top: 12px; right: 12px;
+  width: 32px; height: 32px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.10);
+  color: #F6F4ED; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.tem-x:disabled { opacity: 0.4; cursor: not-allowed; }
+.tem-kicker {
+  margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: rgba(246, 244, 237, 0.62);
+}
+.tem-title {
+  margin: 3px 40px 0 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.tem-steps { display: flex; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.tem-steps li { flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tem-step-n {
+  flex: none; width: 20px; height: 20px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 10px; font-weight: 800;
+  background: rgba(255, 255, 255, 0.14); color: rgba(246, 244, 237, 0.70);
+}
+.tem-step-l {
+  font-size: 10.5px; color: rgba(246, 244, 237, 0.52);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tem-steps .is-now .tem-step-n,
+.tem-steps .is-past .tem-step-n { background: linear-gradient(135deg, #E8C578, #C79226); color: #12301F; }
+.tem-steps .is-now .tem-step-l,
+.tem-steps .is-past .tem-step-l { color: #F6F4ED; }
+
+.tem-body { padding: 18px 22px 20px; overflow-y: auto; }
+
+/* ── review ── */
+
+.tem-price {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border-radius: 14px;
+  background: rgba(232, 197, 120, 0.09); border: 1px solid rgba(232, 197, 120, 0.26);
+}
+.tem-price-l { font-size: 12.5px; color: rgba(246, 244, 237, 0.66); }
+.tem-price-v { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--t-gold, #E8C578); }
+
+.tem-facts { margin: 14px 0 0; display: grid; gap: 1px; background: rgba(116, 186, 149, 0.14); border-radius: 14px; overflow: hidden; }
+.tem-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 10px 14px; background: #0D2016; }
+.tem-fact dt { flex: none; font-size: 12px; color: rgba(246, 244, 237, 0.55); }
+.tem-fact dd { margin: 0; font-size: 12.5px; font-weight: 600; text-align: right; min-width: 0; }
+.tem-fact-hint { display: block; font-size: 10.5px; font-weight: 400; color: rgba(246, 244, 237, 0.40); margin-top: 2px; }
+
+/* The refund promise. Given its own frame because it is the one sentence a player must read before
+   money leaves, and a paragraph of the same weight as the rest is a paragraph nobody reads. */
+.tem-promise {
+  display: flex; gap: 9px; align-items: flex-start;
+  margin: 14px 0 0; padding: 11px 13px; border-radius: 12px;
+  font-size: 12.5px; line-height: 1.6;
+  background: rgba(116, 186, 149, 0.10); border: 1px solid rgba(116, 186, 149, 0.28);
+  color: rgba(246, 244, 237, 0.86);
+}
+.tem-promise-mark { flex: none; font-size: 14px; line-height: 1.4; color: var(--t-emerald, #74BA95); }
+
+.tem-note { margin: 10px 0 0; font-size: 11.5px; line-height: 1.6; color: rgba(246, 244, 237, 0.44); text-align: center; }
+.tem-note-warm { color: #E8A578; }
+.tem-note-good { color: var(--t-emerald, #74BA95); }
+
+.tem-row { display: flex; gap: 10px; margin-top: 18px; }
+.tem-row .tn-btn { flex: 1 1 0; }
+.tem-row .tn-btn:last-child { flex: 1.5 1 0; }
+
+/* ── processing / done / failed ── */
+
+.tem-wait { text-align: center; padding: 8px 0 2px; }
+.tem-spin {
+  width: 54px; height: 54px; margin: 6px auto 16px; border-radius: 999px;
+  border: 4px solid rgba(116, 186, 149, 0.18); border-top-color: var(--t-emerald, #74BA95);
+  animation: tem-spin 900ms linear infinite;
+}
+.tem-seal {
+  width: 54px; height: 54px; margin: 6px auto 16px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 24px; line-height: 1;
+  background: rgba(116, 186, 149, 0.16); border: 1px solid rgba(116, 186, 149, 0.34);
+  color: var(--t-emerald, #74BA95);
+}
+.tem-seal.is-pending { background: rgba(232, 197, 120, 0.14); border-color: rgba(232, 197, 120, 0.34); color: #E8C578; }
+.tem-seal.is-bad { background: rgba(232, 137, 120, 0.14); border-color: rgba(232, 137, 120, 0.34); color: #F0A9A0; }
+
+.tem-wait-t { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -0.015em; }
+.tem-wait-b { margin: 7px auto 0; max-width: 34ch; font-size: 12.5px; line-height: 1.65; color: rgba(246, 244, 237, 0.62); }
+
+.tem-charged {
+  margin: 14px 0 0; font-size: 13px; font-weight: 700; color: var(--t-gold, #E8C578);
+}
+
+.tem-chain {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+  padding: 8px 13px; border-radius: 11px; font-size: 11.5px; font-weight: 700;
+  text-decoration: none; color: var(--t-emerald, #74BA95);
+  background: rgba(116, 186, 149, 0.10); border: 1px solid rgba(116, 186, 149, 0.28);
+}
+.tem-chain:hover { background: rgba(116, 186, 149, 0.18); }
+.tem-hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 500; }
+
+@keyframes tem-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tem-back, .tem { animation: none; }
+  .tem-spin { animation-duration: 2400ms; }
+}
+
+/* ── the pending strip on the tournament page itself, for a player who closed the window ── */
+
+.td-paying {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 14px; margin-top: 4px;
+  background: rgba(232, 197, 120, 0.08); border: 1px solid rgba(232, 197, 120, 0.26);
+}
+.td-paying-t { margin: 0; font-size: 13px; font-weight: 700; color: #E8C578; }
+.td-paying-b { margin: 3px 0 0; font-size: 11.5px; line-height: 1.6; color: rgba(246, 244, 237, 0.58); }
+.td-paying-txt { flex: 1 1 220px; min-width: 0; }

@@ -37,6 +37,73 @@ export interface TournamentUser {
 
 export interface PrizeSlice { place: number; bps: number }
 
+/**
+ * The lottery ticket's lifecycle, name for name.
+ *
+ * `pending_payment` holds no seat — a payment that never happens cannot occupy a place in the field.
+ * `confirming` DOES hold a seat but is not in the tournament: the coin has left, and the chain has
+ * not yet called it final. `confirmed` is the only status that is IN.
+ */
+export type TournamentEntryStatus =
+  | 'pending_payment' | 'confirming' | 'confirmed' | 'refunded' | 'withdrawn'
+
+/**
+ * 🩸 What a tournament payout ACTUALLY was.
+ *
+ * The kind comes from `game_ledger`, and it is the only place it can come from: a prize, a host fee
+ * and a refund are all written as `tx_type = 'tournament_prize'`, so the transaction row genuinely
+ * cannot tell them apart. Never label one of these from the transaction's type.
+ */
+export type TournamentPayoutKind =
+  | 'tournament_prize' | 'tournament_creator_fee' | 'tournament_refund'
+
+export interface TournamentPayout {
+  kind: TournamentPayoutKind
+  /** What was OWED, per the ledger. */
+  amount_sun: number
+  transaction_id: string | null
+  tx_hash: string | null
+  tx_status: string | null
+  /**
+   * What actually LEFT the game wallet — the booked amount less the network fee reserve burned to
+   * send it. Different from `amount_sun` by that fee, always. Null until a transfer exists.
+   */
+  sent_sun: number | null
+  network: string
+  booked_at: string
+  paid_at: string | null
+}
+
+/**
+ * This viewer's own entry, and the money that moved for it. Entry-receipt Phase 1.
+ *
+ * ⚠️ `amount_sun` is read from the TRANSACTION, not from the tournament's advertised `buy_in_sun`.
+ * They agree today. A receipt built on the advertised figure would keep agreeing right up until the
+ * day they diverge, and would then be a false document about somebody's money — so anything that
+ * shows what a player PAID must read this, and only this.
+ *
+ * It is null on a FREE entry, because nothing moved. That is why the object exists at all rather
+ * than the row being dropped: "entered, paid nothing" and "not entered" are opposite answers.
+ */
+export interface TournamentEntryDetail {
+  id: string
+  tournament_id: string
+  status: TournamentEntryStatus
+  /** The draw's published position, 1-based. Null until the bracket has been drawn. */
+  seed: number | null
+  placement: number | null
+  joined_at: string
+  /** Null on a free entry, and null before the buy-in transaction exists. */
+  amount_sun: number | null
+  transaction_id: string | null
+  tx_hash: string | null
+  tx_status: string | null
+  network: string | null
+  paid_at: string | null
+  /** Anything paid back out: a prize, a host fee, a refund. Empty until something is. */
+  payouts: TournamentPayout[]
+}
+
 export type TournamentStatus =
   | 'draft' | 'registration' | 'drawing' | 'running' | 'finished' | 'cancelled'
 
@@ -60,7 +127,20 @@ export interface Tournament {
   capacity: number
   min_players: number
   bracket_size: number | null
+  /**
+   * Three counts, three questions — they are not alternatives to pick from at random, and picking
+   * the wrong one is how a player was shown a free seat and then refused it.
+   *
+   * - `entries_confirmed` — money PROVEN. What `SealAsync` builds the field from, so it answers
+   *   `min_players`, the bracket size, the byes, and everything about the prize pool.
+   * - `entries_held` — what `RegisterAsync` decides CAPACITY on (`confirming` + `confirmed`). Every
+   *   "how full is it" — the meter, `n / capacity`, "is it full" — is this one.
+   * - `entries_paying` — the difference, so a surface can name it out loud rather than leaving a
+   *   number that moves for no visible reason.
+   */
   entries_confirmed: number
+  entries_held: number
+  entries_paying: number
   match_lengths: Record<string, number>
   cube_enabled: boolean
   speed: string
@@ -77,7 +157,13 @@ export interface Tournament {
   viewer: {
     is_creator: boolean
     /** null when they are not in it. `confirmed` is the only status that is IN the tournament. */
-    entry_status: 'pending_payment' | 'confirming' | 'confirmed' | 'refunded' | 'withdrawn' | null
+    entry_status: TournamentEntryStatus | null
+    /**
+     * The same entry, and the money behind it. Entry-receipt Phase 1. Null for a visitor, for a
+     * non-entrant, and for anyone logged out. `entry_status` stays beside it because four surfaces
+     * already read it.
+     */
+    entry: TournamentEntryDetail | null
     /**
      * The round this viewer owes, if any. Phase 3: the engine opens a round without anybody pressing
      * anything and puts a presence window on it, so the page has to be able to say "you are up".
@@ -250,6 +336,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return text ? (JSON.parse(text) as T) : (null as T)
 }
 
+/**
+ * The same request, except that **404 is an ANSWER rather than a failure**.
+ *
+ * 🩸 A buy-in the chain reverts DELETES the entry row, so "there is no entry" is exactly how a
+ * payment that did not go through is recorded. A caller that treated 404 as an error would show a
+ * spinner forever on the one outcome it most needs to explain — so the status is resolved here, once,
+ * instead of every caller parsing an error message to guess at it.
+ */
+async function requestOrNull<T>(path: string): Promise<T | null> {
+  const token = await accessToken()
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  })
+  if (res.status === 404) return null
+  const text = await res.text()
+  if (!res.ok) throw new Error(errorMessage(text, res.status))
+  return text ? (JSON.parse(text) as T) : null
+}
+
 /** The API's error body is `{ statusCode, message, error }` — surface `message`, never raw JSON. */
 function errorMessage(body: string, status: number): string {
   try {
@@ -297,6 +405,20 @@ export const tournamentApi = {
   entries: (id: string) =>
     request<{ tournament_id: string; entries: TournamentEntry[] }>(
       `/api/v1/games/tournaments/${id}/entries`),
+
+  /**
+   * YOUR entry alone — what the purchase modal polls while the coin is moving. Entry-receipt Phase 1.
+   *
+   * 🩸 **`null` means you have no entry, and that is a complete answer.** It is what a visitor gets,
+   * and it is what a player whose buy-in reverted gets, because that path deletes the row. During a
+   * purchase poll — where an entry demonstrably existed a moment ago — null therefore means the
+   * payment did not go through, and nothing was charged.
+   *
+   * Deliberately not behind the dark-surface gate on the server: it is read while somebody's money is
+   * in flight, and a section being switched off mid-payment must not be reported as a failed payment.
+   */
+  myEntry: (id: string) =>
+    requestOrNull<TournamentEntryDetail>(`/api/v1/games/tournaments/${id}/entry`),
 
   /**
    * The bracket — every round, every node, with live scores. Phase 3.

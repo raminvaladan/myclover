@@ -54,12 +54,91 @@ function merge(target, source, path, report) {
   return target
 }
 
+/* ═══════════════════════════ the pre-flight ═══════════════════════════
+ *
+ * 🩸 Everything below is checked BEFORE the first byte is written, and that ordering is the whole
+ * point. On 2026-08-01 a pass that validated its inputs half-way through writing stopped on the
+ * fourteenth locale and left the repo in a state nobody has a name for: fourteen languages carrying
+ * a key the other eight did not, and `i18n:check` red with no clean side to roll back to. A
+ * half-applied i18n is the same shape as a half-applied migration.
+ *
+ * Three things are refused here: a locale in `messages/` with no fragment (the failure that bit —
+ * `pt-PT` was simply forgotten), a fragment for a locale that does not exist, and fragments whose
+ * KEY SETS differ from each other. The last one is what catches a translation quietly dropped from
+ * one language while every file still parses.
+ */
+
+const flatten = (obj, prefix = '', out = []) => {
+  for (const [k, v] of Object.entries(obj)) {
+    const here = prefix ? `${prefix}.${k}` : k
+    if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v, here, out)
+    else out.push(here)
+  }
+  return out
+}
+
+const fragmentFiles = readdirSync(dir).filter((f) => f.endsWith('.json'))
+const localeFiles = readdirSync(MESSAGES).filter((f) => f.endsWith('.json') && f !== 'en.json')
+
+const parsed = new Map()
+const preflight = []
+
+for (const file of fragmentFiles) {
+  if (file === 'en.json') continue
+  if (!existsSync(join(MESSAGES, file))) {
+    preflight.push(`fragment ${file} has no matching locale in messages/`)
+    continue
+  }
+  try {
+    parsed.set(file, flatten(JSON.parse(readFileSync(join(dir, file), 'utf8'))).sort())
+  } catch (e) {
+    preflight.push(`fragment ${file} is not valid JSON — ${e.message}`)
+  }
+  // Parse the TARGET too: a locale file that is already broken would be reported as a merge failure
+  // half-way through the run rather than as the pre-existing damage it is.
+  try {
+    JSON.parse(readFileSync(join(MESSAGES, file), 'utf8'))
+  } catch (e) {
+    preflight.push(`messages/${file} is not valid JSON — ${e.message}`)
+  }
+}
+
+for (const file of localeFiles) {
+  if (!fragmentFiles.includes(file)) preflight.push(`no fragment for messages/${file} — every locale or none`)
+}
+
+// Every fragment must carry the SAME keys. Compared against the first, which is arbitrary and
+// sufficient: if they all equal one of them they all equal each other.
+const [reference, ...rest] = [...parsed.entries()]
+if (reference) {
+  const want = reference[1].join('\n')
+  for (const [file, keys] of rest) {
+    if (keys.join('\n') === want) continue
+    const missing = reference[1].filter((k) => !keys.includes(k))
+    const extra = keys.filter((k) => !reference[1].includes(k))
+    preflight.push(
+      `${file} does not carry the same keys as ${reference[0]}` +
+        (missing.length ? ` — missing ${missing.join(', ')}` : '') +
+        (extra.length ? ` — extra ${extra.join(', ')}` : ''),
+    )
+  }
+}
+
+if (preflight.length) {
+  console.error(`✗ pre-flight failed — NOTHING was written (${preflight.length} problem(s)):`)
+  for (const p of preflight) console.error(`  · ${p}`)
+  process.exit(1)
+}
+console.log(`✓ pre-flight: ${parsed.size} locale(s), ${reference ? reference[1].length : 0} key(s) each\n`)
+
+/* ═══════════════════════════ the writes ═══════════════════════════ */
+
 let files = 0
 let added = 0
 let kept = 0
 let replaced = 0
 
-for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+for (const file of fragmentFiles) {
   const locale = file.replace(/\.json$/, '')
   if (locale === 'en') {
     console.log('· en.json skipped — the source of truth is edited by hand')
