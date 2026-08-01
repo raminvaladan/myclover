@@ -162,7 +162,12 @@
     "networkFee": "Προμήθεια δικτύου",
     "gameStake": "Στοίχημα παιχνιδιού",
     "gamePayout": "Κέρδη παιχνιδιού",
-    "gameRefund": "Επιστροφή παιχνιδιού"
+    "gameRefund": "Επιστροφή παιχνιδιού",
+    "tournamentEntry": "Τέλος συμμετοχής τουρνουά",
+    "tournamentPayout": "Πληρωμή τουρνουά",
+    "tournamentPrize": "Έπαθλο τουρνουά",
+    "tournamentHostFee": "Μερίδιο διοργανωτή",
+    "tournamentRefund": "Επιστροφή τέλους συμμετοχής"
   },
   "login": {
     "title": "Καλώς ήρθατε <em>ξανά</em>",

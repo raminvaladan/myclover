@@ -461,45 +461,70 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
     }
 
     /// <summary>
-    /// Every tournament payout this caller has been paid, with the kind the LEDGER recorded.
-    /// Entry-receipt Phase 1.
+    /// What tournament money of this caller's sits behind the transactions in their wallet history —
+    /// their buy-ins, and everything paid back out with the kind the LEDGER recorded.
+    /// Entry-receipt Phase 1, widened in Phase 4.
     ///
-    /// <para>🩸 <b>This route exists because <c>tx_type</c> lies.</b> <c>TournamentMoneyService.PayOneAsync</c>
-    /// inserts a prize, a host fee and a refund all as <c>tx_type = 'tournament_prize'</c>, so the
-    /// wallet history — which reads transactions and labels them by their type — shows a player's
-    /// cancelled-tournament refund as winnings. The notification layer was fixed in tournaments
-    /// Phase 7 by reading <c>game_ledger.kind</c>; this is the same fix, made available to a browser.
-    /// Keyed by <c>transaction_id</c> so a client can join it onto rows it already has.</para>
+    /// <para>🩸 <b>The payouts half exists because <c>tx_type</c> lies.</b>
+    /// <c>TournamentMoneyService.PayOneAsync</c> inserts a prize, a host fee and a refund all as
+    /// <c>tx_type = 'tournament_prize'</c>, so the wallet history — which reads transactions and
+    /// labels them by their type — showed a player's cancelled-tournament refund as winnings. The
+    /// notification layer was fixed in tournaments Phase 7 by reading <c>game_ledger.kind</c>; this
+    /// is the same fix, made available to a browser.</para>
     ///
-    /// <para>Rows without a transaction are omitted: a booked payout nobody has been sent yet cannot
-    /// be a label on a transaction that does not exist. No surface gate — a player's own money history
-    /// must not stop being readable because a section was turned dark.</para>
+    /// <para><b>The entries half exists because a transaction cannot name its tournament.</b> A
+    /// <c>tournament_entry</c> row carries no tournament id anywhere — not in a column, not in its
+    /// note — so the wallet history had no way to open the receipt for the one row a player is most
+    /// likely to click. Both halves are keyed by <c>transaction_id</c> so a client can join them onto
+    /// rows it already has, and both deliberately carry only what is needed to IDENTIFY the
+    /// tournament: the document itself is then built from the tournament and the entry, through the
+    /// same mapping the tournament page uses.</para>
+    ///
+    /// <para>Rows without a transaction are omitted from both: an entry that has not paid, and a
+    /// booked payout nobody has been sent yet, cannot be labels on transactions that do not exist.
+    /// No surface gate — a player's own money history must not stop being readable because a section
+    /// was turned dark.</para>
     /// </summary>
-    public async Task<string> ListMyPayoutsJsonAsync(string userId, CancellationToken ct = default)
+    public async Task<string> ListMyTournamentTransactionsJsonAsync(string userId, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
         var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition("""
-            select json_build_object('payouts', coalesce((
-              select json_agg(json_build_object(
-                       'transaction_id', l.transaction_id,
-                       'kind',           l.kind,
-                       'tournament_id',  l.tournament_id,
-                       'title',          t.title,
-                       'share_code',     t.share_code,
-                       'amount_sun',     l.amount_sun,
-                       'network',        l.network,
-                       'booked_at',      l.created_at)
-                     order by l.created_at desc)
-                from public.game_ledger l
-                join public.game_tournaments t on t.id = l.tournament_id
-               where l.user_id = @userId::uuid
-                 and l.tournament_id is not null
-                 and l.transaction_id is not null
-                 and l.kind in ('tournament_prize','tournament_creator_fee','tournament_refund')
-            ), '[]'::json))::text
+            select json_build_object(
+              'entries', coalesce((
+                select json_agg(json_build_object(
+                         'transaction_id', e.transaction_id,
+                         'tournament_id',  e.tournament_id,
+                         'title',          t.title,
+                         'share_code',     t.share_code,
+                         'status',         e.status,
+                         'entered_at',     e.created_at)
+                       order by e.created_at desc)
+                  from public.game_tournament_entries e
+                  join public.game_tournaments t on t.id = e.tournament_id
+                 where e.user_id = @userId::uuid
+                   and e.transaction_id is not null
+              ), '[]'::json),
+              'payouts', coalesce((
+                select json_agg(json_build_object(
+                         'transaction_id', l.transaction_id,
+                         'kind',           l.kind,
+                         'tournament_id',  l.tournament_id,
+                         'title',          t.title,
+                         'share_code',     t.share_code,
+                         'amount_sun',     l.amount_sun,
+                         'network',        l.network,
+                         'booked_at',      l.created_at)
+                       order by l.created_at desc)
+                  from public.game_ledger l
+                  join public.game_tournaments t on t.id = l.tournament_id
+                 where l.user_id = @userId::uuid
+                   and l.tournament_id is not null
+                   and l.transaction_id is not null
+                   and l.kind in ('tournament_prize','tournament_creator_fee','tournament_refund')
+              ), '[]'::json))::text
             """, new { userId }, cancellationToken: ct));
 
-        return json ?? """{"payouts":[]}""";
+        return json ?? """{"entries":[],"payouts":[]}""";
     }
 
     /// <summary>

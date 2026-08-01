@@ -162,7 +162,12 @@
     "networkFee": "Comisión de red",
     "gameStake": "Apuesta de juego",
     "gamePayout": "Ganancias del juego",
-    "gameRefund": "Reembolso del juego"
+    "gameRefund": "Reembolso del juego",
+    "tournamentEntry": "Inscripción de torneo",
+    "tournamentPayout": "Pago de torneo",
+    "tournamentPrize": "Premio de torneo",
+    "tournamentHostFee": "Comisión del anfitrión",
+    "tournamentRefund": "Inscripción reembolsada"
   },
   "login": {
     "title": "<em>Bienvenido</em> de nuevo",

@@ -162,7 +162,12 @@
     "networkFee": "Frais de réseau",
     "gameStake": "Mise de jeu",
     "gamePayout": "Gains de jeu",
-    "gameRefund": "Remboursement de jeu"
+    "gameRefund": "Remboursement de jeu",
+    "tournamentEntry": "Inscription au tournoi",
+    "tournamentPayout": "Versement de tournoi",
+    "tournamentPrize": "Gain de tournoi",
+    "tournamentHostFee": "Part de l'hôte",
+    "tournamentRefund": "Inscription remboursée"
   },
   "login": {
     "title": "<em>Bon</em> retour",

@@ -162,7 +162,12 @@
     "networkFee": "Network Fee",
     "gameStake": "Game stake",
     "gamePayout": "Game winnings",
-    "gameRefund": "Game refund"
+    "gameRefund": "Game refund",
+    "tournamentEntry": "Tournament Entry",
+    "tournamentPayout": "Tournament Payout",
+    "tournamentPrize": "Tournament Prize",
+    "tournamentHostFee": "Tournament Host Fee",
+    "tournamentRefund": "Entry Refunded"
   },
   "login": {
     "title": "Welcome <em>back</em>",

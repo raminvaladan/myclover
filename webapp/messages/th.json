@@ -162,7 +162,12 @@
     "networkFee": "ค่าธรรมเนียมเครือข่าย",
     "gameStake": "เงินเดิมพันเกม",
     "gamePayout": "เงินรางวัลเกม",
-    "gameRefund": "การคืนเงินเกม"
+    "gameRefund": "การคืนเงินเกม",
+    "tournamentEntry": "ค่าสมัครทัวร์นาเมนต์",
+    "tournamentPayout": "การจ่ายเงินทัวร์นาเมนต์",
+    "tournamentPrize": "รางวัลทัวร์นาเมนต์",
+    "tournamentHostFee": "ส่วนแบ่งผู้จัดทัวร์นาเมนต์",
+    "tournamentRefund": "คืนค่าสมัครแล้ว"
   },
   "login": {
     "title": "ยินดีต้อนรับ<em>กลับมา</em>",

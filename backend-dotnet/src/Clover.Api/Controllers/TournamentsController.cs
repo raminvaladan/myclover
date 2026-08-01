@@ -104,19 +104,21 @@ public sealed class TournamentsController(
         => Ok(await tournaments.GetOptionsAsync(User.RequireUserId(), ct));
 
     /// <summary>
-    /// Every tournament payout this caller has been paid, and what each one ACTUALLY was. Entry-receipt
-    /// Phase 1.
+    /// The tournament money behind this caller's wallet rows: their buy-ins, and every payout with
+    /// what it ACTUALLY was. Entry-receipt Phase 1, widened in Phase 4.
     ///
-    /// <para>The wallet history labels a row by its <c>tx_type</c>, and all three tournament payouts —
-    /// prize, host fee, refund — are written as <c>tournament_prize</c>. So today a player whose
-    /// tournament was cancelled sees their refund described as winnings. This serves the kind from
-    /// <c>game_ledger</c>, keyed by transaction id, so that label can be corrected.</para>
+    /// <para>Two things the wallet history cannot work out for itself. It labels a row by its
+    /// <c>tx_type</c>, and all three tournament payouts — prize, host fee, refund — are written as
+    /// <c>tournament_prize</c>, so a player whose tournament was cancelled saw their refund described
+    /// as winnings; the kind here comes from <c>game_ledger</c>. And a <c>tournament_entry</c>
+    /// transaction names no tournament anywhere, so without the entries half there is no way to open
+    /// the receipt for the row a player is most likely to click.</para>
     ///
     /// <para>Declared before <c>{idOrCode}</c> for the same reason <c>options</c> is.</para>
     /// </summary>
-    [HttpGet("payouts")]
-    public async Task<IActionResult> MyPayouts(CancellationToken ct)
-        => RawJson.Ok(await tournaments.ListMyPayoutsJsonAsync(User.RequireUserId(), ct));
+    [HttpGet("my-transactions")]
+    public async Task<IActionResult> MyTournamentTransactions(CancellationToken ct)
+        => RawJson.Ok(await tournaments.ListMyTournamentTransactionsJsonAsync(User.RequireUserId(), ct));
 
     /// <summary>One tournament, by id or share code. 404 for anything this caller may not see.</summary>
     [HttpGet("{idOrCode}")]

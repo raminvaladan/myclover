@@ -5,6 +5,10 @@ import { QRCodeCanvas } from 'qrcode.react'
 import { createPortal } from 'react-dom'
 import { explorerTxUrl, networkFromDbValue, NETWORKS, type NetworkCode } from '@/lib/network'
 import type { Tournament, TournamentEntryDetail, TournamentPayout } from '@/lib/games/tournaments'
+// 🩸 Imported HERE, by the component itself, and that is load-bearing: the wallet history opens this
+// same receipt and does not import `tournaments.css`. Styles left in that file rendered the document
+// completely unstyled on every page outside the tournaments section.
+import './receipt.css'
 
 /**
  * The document a paid tournament entry leaves behind — entry-receipt Phase 3.
@@ -439,7 +443,7 @@ export default function TournamentReceiptModal({ receipt, onClose }: {
       <div className={`trc trc-${r.kind}`} role="dialog" aria-modal="true" aria-labelledby="trc-t">
 
         <header className="trc-head">
-          <button type="button" className="tem-x" onClick={onClose} aria-label="Close">×</button>
+          <button type="button" className="trc-x" onClick={onClose} aria-label="Close">×</button>
           <div className={`trc-stamp${pending ? ' is-pending' : isRefund ? ' is-refund' : ''}`} aria-hidden="true">
             {pending ? '⏳' : isRefund ? '↩' : '✓'}
           </div>
@@ -485,20 +489,20 @@ export default function TournamentReceiptModal({ receipt, onClose }: {
 
         <div className="trc-actions">
           {r.txHash && (
-            <a className="tn-btn tn-btn-primary trc-wide"
+            <a className="trc-btn trc-btn-primary trc-wide"
                href={explorerTxUrl(r.txHash, r.networkCode)} target="_blank" rel="noopener noreferrer">
               View on TronScan
             </a>
           )}
           <div className="trc-pair">
-            <button type="button" className="tn-btn" onClick={() => void savePng()} disabled={!!busy}>
+            <button type="button" className="trc-btn" onClick={() => void savePng()} disabled={!!busy}>
               {busy === 'png' ? 'Preparing…' : '↗ Share'}
             </button>
-            <button type="button" className="tn-btn" onClick={() => void savePdf()} disabled={!!busy}>
+            <button type="button" className="trc-btn" onClick={() => void savePdf()} disabled={!!busy}>
               {busy === 'pdf' ? 'Preparing…' : '⤓ PDF'}
             </button>
           </div>
-          <button type="button" className="tn-btn tn-btn-quiet trc-wide" onClick={onClose}>Close</button>
+          <button type="button" className="trc-btn trc-btn-quiet trc-wide" onClick={onClose}>Close</button>
           {flash && <p className="trc-flash">{flash}</p>}
         </div>
 

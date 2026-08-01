@@ -1,0 +1,115 @@
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE RECEIPT (entry-receipt Phase 3) — `TournamentReceiptModal`.
+
+   The DOCUMENT is white paper built in SVG, deliberately identical in cloth to
+   the lottery ticket's receipt — that is the artefact a player saves and shares,
+   and it should read the same across the product. What is styled here is only
+   the window it is presented in.
+
+   🩸 SELF-CONTAINED, and that is the point of the file existing (Phase 4). These
+   rules used to live in `tournaments.css`, which only the tournament pages
+   import — so opening the same receipt from the WALLET history rendered it
+   completely unstyled. Everything the component needs is here: its own
+   keyframes, its own buttons, its own close control. It must never come to
+   depend on `tournaments.css` again, or it silently breaks on every page that
+   is not a tournament page.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.trc-back {
+  position: fixed; inset: 0; z-index: 310;   /* above .tem-back: the receipt succeeds the purchase */
+  display: grid; place-items: center; padding: 16px;
+  background: rgba(4, 12, 8, 0.78);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  animation: trc-fade 140ms ease-out;
+  overflow-y: auto;
+}
+
+.trc {
+  width: 100%; max-width: 440px;
+  border-radius: 22px; overflow: hidden;
+  color: #F6F4ED;
+  background: radial-gradient(120% 90% at 50% 0%, #14301F 0%, #0C1D14 68%);
+  border: 1px solid rgba(116, 186, 149, 0.30);
+  box-shadow: 0 40px 84px -28px rgba(0, 0, 0, 0.95);
+  animation: trc-rise 160ms cubic-bezier(.2, .8, .3, 1);
+  max-height: min(92dvh, 900px); display: flex; flex-direction: column;
+}
+/* A refund is not a win. It gets its own edge so the two documents are never confused at a glance. */
+.trc-refund { border-color: rgba(232, 137, 120, 0.34); }
+
+.trc-head {
+  position: relative; flex: none; text-align: center;
+  padding: 24px 22px 20px;
+  background: linear-gradient(140deg, #1C3F2A, #2E6B50);
+  border-bottom: 1px solid rgba(116, 186, 149, 0.22);
+}
+.trc-refund .trc-head { background: linear-gradient(140deg, #3A2119, #6B3E2E); }
+
+.trc-stamp {
+  width: 58px; height: 58px; margin: 0 auto 12px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 26px; line-height: 1;
+  background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.20);
+  color: #fff;
+}
+.trc-stamp.is-pending { background: rgba(232, 197, 120, 0.18); border-color: rgba(232, 197, 120, 0.36); }
+.trc-stamp.is-refund { background: rgba(240, 169, 160, 0.16); border-color: rgba(240, 169, 160, 0.34); }
+
+.trc-kind { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+.trc-title {
+  margin: 4px auto 0; max-width: 24ch; font-size: 12px; color: rgba(246, 244, 237, 0.72);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.trc-amount { margin: 10px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: var(--t-gold, #E8C578); }
+
+.trc-body { padding: 6px 22px 4px; overflow-y: auto; }
+
+.trc-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
+  padding: 10px 0; border-bottom: 1px solid rgba(116, 186, 149, 0.14);
+}
+.trc-row:last-child { border-bottom: none; }
+.trc-k { flex: none; font-size: 11.5px; color: rgba(246, 244, 237, 0.52); }
+.trc-v { font-size: 12.5px; font-weight: 600; text-align: right; min-width: 0; word-break: break-all; }
+.trc-v.is-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 500; }
+.trc-v.is-accent { color: var(--t-gold, #E8C578); font-weight: 800; font-size: 13.5px; }
+
+.trc-copy {
+  appearance: none; border: none; background: none; padding: 0; margin: 0;
+  font: inherit; color: inherit; cursor: pointer; text-decoration: underline;
+  text-decoration-color: rgba(246, 244, 237, 0.25); text-underline-offset: 3px;
+}
+
+.trc-actions { flex: none; padding: 14px 22px 20px; display: grid; gap: 9px; }
+.trc-wide { width: 100%; }
+.trc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.trc-flash { margin: 2px 0 0; text-align: center; font-size: 11.5px; color: rgba(246, 244, 237, 0.55); }
+
+/* ── the controls, owned here rather than borrowed from `tournaments.css` ── */
+
+.trc-x {
+  position: absolute; top: 12px; right: 12px;
+  width: 32px; height: 32px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.10);
+  color: #F6F4ED; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.trc-x:hover { background: rgba(255, 255, 255, 0.18); }
+
+.trc-btn {
+  appearance: none; border: 1px solid rgba(116, 186, 149, 0.34); border-radius: 11px;
+  padding: 0 16px; min-height: 44px; font: inherit; font-size: 13.5px; font-weight: 700;
+  color: #F6F4ED; background: rgba(116, 186, 149, 0.10);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; text-decoration: none;
+  transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.trc-btn:hover:not(:disabled) { background: rgba(116, 186, 149, 0.18); }
+.trc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.trc-btn-primary { background: #74BA95; border-color: #74BA95; color: #06110B; }
+.trc-btn-primary:hover:not(:disabled) { background: #8CCBA8; border-color: #8CCBA8; }
+.trc-btn-quiet { background: transparent; border-color: rgba(116, 186, 149, 0.20); color: rgba(246, 244, 237, 0.62); }
+
+@keyframes trc-fade { from { opacity: 0; } }
+@keyframes trc-rise { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .trc-back, .trc { animation: none; }
+}

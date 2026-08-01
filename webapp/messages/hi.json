@@ -162,7 +162,12 @@
     "networkFee": "नेटवर्क शुल्क",
     "gameStake": "गेम दांव",
     "gamePayout": "गेम जीत",
-    "gameRefund": "गेम रिफ़ंड"
+    "gameRefund": "गेम रिफ़ंड",
+    "tournamentEntry": "टूर्नामेंट प्रवेश",
+    "tournamentPayout": "टूर्नामेंट भुगतान",
+    "tournamentPrize": "टूर्नामेंट पुरस्कार",
+    "tournamentHostFee": "टूर्नामेंट मेज़बान शुल्क",
+    "tournamentRefund": "प्रवेश शुल्क वापस"
   },
   "login": {
     "title": "<em>फिर से स्वागत</em> है",

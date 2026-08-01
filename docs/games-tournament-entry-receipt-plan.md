@@ -74,7 +74,7 @@ all three leave as `tx_type = 'tournament_prize'`. The **notification** layer wa
 read the kind from the ledger. **The wallet transactions page was not**: it labels rows with
 `txLabel(tx.type)`, so a refund is shown to the player as a prize. Any receipt reading `tx_type`
 would inherit the same lie. **The kind comes from the ledger. Always.**
-→ Phase 1 serves the kind (`GET /games/tournaments/payouts`, and `entry.payouts`). Phase 4 owes the
+→ Phase 1 serves the kind (`GET /games/tournaments/my-transactions`, and `entry.payouts`). Phase 4 owes the
 label — and note the page is worse than mislabelled: `TX_KEY` has no tournament entry at all, so it
 renders the raw string `tournament_prize`, untranslated, in every locale.
 
@@ -117,7 +117,7 @@ approval before the next. He tests only once DEPLOYED.
 |---|---|
 | `viewer.entry` on every tournament payload | the object below, or JSON `null` for a non-entrant / logged-out visitor |
 | `GET /games/tournaments/{id}/entry` | the same object alone. **The poll target.** Signed-in only; `404` = no entry |
-| `GET /games/tournaments/payouts` | the caller's tournament payouts across all tournaments, **keyed by `transaction_id`**, each carrying the LEDGER's kind |
+| `GET /games/tournaments/my-transactions` | the caller's tournament buy-ins AND payouts (widened in Phase 4), **keyed by `transaction_id`**, each carrying the LEDGER's kind |
 | `entries_held` · `entries_paying` | beside the unchanged `entries_confirmed` |
 
 ```jsonc

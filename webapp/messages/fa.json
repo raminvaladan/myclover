@@ -162,7 +162,12 @@
     "networkFee": "کارمزد شبکه",
     "gameStake": "شرطِ بازی",
     "gamePayout": "بُردِ بازی",
-    "gameRefund": "بازپرداختِ بازی"
+    "gameRefund": "بازپرداختِ بازی",
+    "tournamentEntry": "ورودِ تورنمنت",
+    "tournamentPayout": "پرداختِ تورنمنت",
+    "tournamentPrize": "جایزهٔ تورنمنت",
+    "tournamentHostFee": "سهمِ میزبانِ تورنمنت",
+    "tournamentRefund": "ورودی بازپرداخت شد"
   },
   "login": {
     "title": "<em>دوباره</em> خوش آمدید",

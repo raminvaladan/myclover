@@ -162,7 +162,12 @@
     "networkFee": "Комісія мережі",
     "gameStake": "Ставка у грі",
     "gamePayout": "Виграш у грі",
-    "gameRefund": "Повернення по грі"
+    "gameRefund": "Повернення по грі",
+    "tournamentEntry": "Внесок за турнір",
+    "tournamentPayout": "Виплата за турнір",
+    "tournamentPrize": "Приз турніру",
+    "tournamentHostFee": "Частка організатора",
+    "tournamentRefund": "Внесок повернено"
   },
   "login": {
     "title": "<em>З поверненням</em>",

@@ -162,7 +162,12 @@
     "networkFee": "Мрежова такса",
     "gameStake": "Залог в игра",
     "gamePayout": "Печалба от игра",
-    "gameRefund": "Възстановяване от игра"
+    "gameRefund": "Възстановяване от игра",
+    "tournamentEntry": "Такса за турнир",
+    "tournamentPayout": "Плащане от турнир",
+    "tournamentPrize": "Награда от турнир",
+    "tournamentHostFee": "Дял на организатора",
+    "tournamentRefund": "Таксата е възстановена"
   },
   "login": {
     "title": "Добре дошли <em>отново</em>",

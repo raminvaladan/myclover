@@ -162,7 +162,12 @@
     "networkFee": "עמלת רשת",
     "gameStake": "הימור משחק",
     "gamePayout": "זכייה במשחק",
-    "gameRefund": "החזר משחק"
+    "gameRefund": "החזר משחק",
+    "tournamentEntry": "דמי כניסה לטורניר",
+    "tournamentPayout": "תשלום טורניר",
+    "tournamentPrize": "פרס טורניר",
+    "tournamentHostFee": "חלק המארח בטורניר",
+    "tournamentRefund": "דמי הכניסה הוחזרו"
   },
   "login": {
     "title": "<em>ברוכים</em> השבים",

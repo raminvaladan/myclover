@@ -162,7 +162,12 @@
     "networkFee": "网络手续费",
     "gameStake": "对局赌注",
     "gamePayout": "对局奖金",
-    "gameRefund": "对局退款"
+    "gameRefund": "对局退款",
+    "tournamentEntry": "锦标赛报名费",
+    "tournamentPayout": "锦标赛付款",
+    "tournamentPrize": "锦标赛奖金",
+    "tournamentHostFee": "锦标赛主办费",
+    "tournamentRefund": "报名费已退还"
   },
   "login": {
     "title": "欢迎<em>回来</em>",

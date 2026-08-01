@@ -162,7 +162,12 @@
     "networkFee": "Netzwerkgebühr",
     "gameStake": "Spieleinsatz",
     "gamePayout": "Spielgewinn",
-    "gameRefund": "Spielerstattung"
+    "gameRefund": "Spielerstattung",
+    "tournamentEntry": "Turnier-Startgeld",
+    "tournamentPayout": "Turnier-Auszahlung",
+    "tournamentPrize": "Turnier-Preisgeld",
+    "tournamentHostFee": "Turnier-Gastgeberanteil",
+    "tournamentRefund": "Startgeld erstattet"
   },
   "login": {
     "title": "<em>Willkommen</em> zurück",

@@ -162,7 +162,12 @@
     "networkFee": "Comision de rețea",
     "gameStake": "Miză de joc",
     "gamePayout": "Câștig din joc",
-    "gameRefund": "Rambursare joc"
+    "gameRefund": "Rambursare joc",
+    "tournamentEntry": "Taxă de înscriere la turneu",
+    "tournamentPayout": "Plată din turneu",
+    "tournamentPrize": "Premiu de turneu",
+    "tournamentHostFee": "Comisionul gazdei",
+    "tournamentRefund": "Taxă de înscriere rambursată"
   },
   "login": {
     "title": "Bine ați <em>revenit</em>",

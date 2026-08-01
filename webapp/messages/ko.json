@@ -162,7 +162,12 @@
     "networkFee": "네트워크 수수료",
     "gameStake": "게임 베팅",
     "gamePayout": "게임 상금",
-    "gameRefund": "게임 환불"
+    "gameRefund": "게임 환불",
+    "tournamentEntry": "토너먼트 참가비",
+    "tournamentPayout": "토너먼트 지급",
+    "tournamentPrize": "토너먼트 상금",
+    "tournamentHostFee": "토너먼트 주최자 수수료",
+    "tournamentRefund": "참가비 환불"
   },
   "login": {
     "title": "<em>다시 오신 것을</em> 환영합니다",

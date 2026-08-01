@@ -162,7 +162,12 @@
     "networkFee": "ネットワーク手数料",
     "gameStake": "ゲームの賭け金",
     "gamePayout": "ゲームの賞金",
-    "gameRefund": "ゲームの返金"
+    "gameRefund": "ゲームの返金",
+    "tournamentEntry": "トーナメント参加費",
+    "tournamentPayout": "トーナメント支払い",
+    "tournamentPrize": "トーナメント賞金",
+    "tournamentHostFee": "トーナメント主催者手数料",
+    "tournamentRefund": "参加費の返金"
   },
   "login": {
     "title": "おかえり<em>なさい</em>",

@@ -231,6 +231,36 @@ export interface TournamentBracket {
   rounds: BracketRound[]
 }
 
+/**
+ * One buy-in of this caller's, as the wallet history needs it — just enough to IDENTIFY the
+ * tournament behind a `tournament_entry` transaction. The receipt itself is then built from the
+ * tournament and the entry, through the same mapping the tournament page uses.
+ */
+export interface TournamentEntryRow {
+  transaction_id: string
+  tournament_id: string
+  title: string
+  share_code: string
+  status: TournamentEntryStatus
+  entered_at: string
+}
+
+/**
+ * One tournament payout of this caller's, as the wallet history needs it: the transaction it was
+ * carried by, and what it ACTUALLY was. See `tournamentApi.myTournamentTransactions`.
+ */
+export interface TournamentPayoutRow {
+  transaction_id: string
+  kind: TournamentPayoutKind
+  tournament_id: string
+  title: string
+  share_code: string
+  /** What the ledger booked. The transaction's own `amount` is what was sent, less the network fee. */
+  amount_sun: number
+  network: string
+  booked_at: string
+}
+
 /** One country that actually hosts something, and how many. The filter's options come from here. */
 export interface CountryFacet { code: string; count: number }
 
@@ -419,6 +449,22 @@ export const tournamentApi = {
    */
   myEntry: (id: string) =>
     requestOrNull<TournamentEntryDetail>(`/api/v1/games/tournaments/${id}/entry`),
+
+  /**
+   * The tournament money behind this caller's wallet rows, both halves keyed by transaction id.
+   *
+   * 🩸 **`payouts` exists because `tx_type` lies.** A prize, a host fee and a refund are all written
+   * as `tx_type = 'tournament_prize'`, so the wallet history — which labels rows by type — cannot
+   * tell a cancelled tournament's refund from winnings. The kind comes from `game_ledger`, which is
+   * the only place that knows.
+   *
+   * **`entries` exists because a transaction cannot name its tournament.** A `tournament_entry` row
+   * carries no tournament id in any column or note, so without this the wallet history could not
+   * open the receipt for the row a player is most likely to click.
+   */
+  myTournamentTransactions: () =>
+    request<{ entries: TournamentEntryRow[]; payouts: TournamentPayoutRow[] }>(
+      '/api/v1/games/tournaments/my-transactions'),
 
   /**
    * The bracket — every round, every node, with live scores. Phase 3.

@@ -162,7 +162,12 @@
     "networkFee": "رسوم الشبكة",
     "gameStake": "رهان اللعبة",
     "gamePayout": "أرباح اللعبة",
-    "gameRefund": "استرداد اللعبة"
+    "gameRefund": "استرداد اللعبة",
+    "tournamentEntry": "رسوم دخول البطولة",
+    "tournamentPayout": "دفعة بطولة",
+    "tournamentPrize": "جائزة بطولة",
+    "tournamentHostFee": "حصة مضيف البطولة",
+    "tournamentRefund": "تم استرداد رسوم الدخول"
   },
   "login": {
     "title": "<em>مرحبًا</em> بعودتك",

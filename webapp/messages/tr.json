@@ -162,7 +162,12 @@
     "networkFee": "Ağ ücreti",
     "gameStake": "Oyun bahsi",
     "gamePayout": "Oyun kazancı",
-    "gameRefund": "Oyun iadesi"
+    "gameRefund": "Oyun iadesi",
+    "tournamentEntry": "Turnuva katılım ücreti",
+    "tournamentPayout": "Turnuva ödemesi",
+    "tournamentPrize": "Turnuva ödülü",
+    "tournamentHostFee": "Turnuva ev sahibi payı",
+    "tournamentRefund": "Katılım ücreti iade edildi"
   },
   "login": {
     "title": "Tekrar <em>hoş geldin</em>",
