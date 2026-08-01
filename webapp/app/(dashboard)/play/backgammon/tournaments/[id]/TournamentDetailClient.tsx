@@ -373,7 +373,15 @@ export default function TournamentDetailClient({ id }: { id: string }) {
                   {tr('cancelTournament')}
                 </button>
               )}
-              <span className="tn-form-hint">{tr('hostingNote')}</span>
+              <span className="tn-form-hint">
+                {tr('hostingNote')}
+                {/* 🩸 Say why the Edit button is NOT here. Ramin looked for it on a published
+                    tournament and found nothing — and an absent control explains nothing by
+                    itself. Editing is a draft-only power because a database trigger freezes the
+                    advertised terms the moment a tournament leaves draft, which is the whole
+                    reason a stranger can trust what they entered. */}
+                {t.status !== 'draft' && <> {tr('termsLocked')}</>}
+              </span>
             </>
           ) : isPaying ? (
             <span className="tn-form-hint">{tr('confirmingNote')}</span>

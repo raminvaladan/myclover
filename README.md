@@ -747,6 +747,13 @@ in a dialog that names what is about to be frozen, rather than the browser's own
 speaks the browser's language rather than the reader's, cannot say what "OK" is agreeing to, and on
 some mobile browsers is suppressed entirely.
 
+**What a paid entry does not yet do is show itself.** The money already moves the way a lottery
+ticket's does — charged on registration, booked only once the chain confirms it, refunded in full if
+the tournament never reaches its minimum — but a player sees a button and a spinner rather than a
+purchase, and keeps no document afterwards. Turning that into the same flow a ticket gets, receipt
+included, is planned in
+[`docs/games-tournament-entry-receipt-plan.md`](docs/games-tournament-entry-receipt-plan.md).
+
 The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 
