@@ -747,20 +747,37 @@ in a dialog that names what is about to be frozen, rather than the browser's own
 speaks the browser's language rather than the reader's, cannot say what "OK" is agreeing to, and on
 some mobile browsers is suppressed entirely.
 
-**What a paid entry does not yet do is show itself.** The money already moves the way a lottery
-ticket's does — charged on registration, booked only once the chain confirms it, refunded in full if
-the tournament never reaches its minimum — but a player sees a button and a spinner rather than a
-purchase, and keeps no document afterwards. **The API now serves what that flow needs**: your own
-entry travels with the tournament and can be polled on its own while the coin is moving, carrying the
-transaction, its hash, the network and — this is the part that matters — **the amount actually
-charged, read from the transaction rather than from the advertised price**, because a receipt built
-on what a tournament advertises stays right only until the two diverge and is a false document
-afterwards. Anything paid back out comes with the kind the *ledger* recorded, since a prize, a host
-fee and a refund all leave as the same transaction type and the transaction genuinely cannot tell
-them apart. The seat count is served three ways for the three questions that exist — how full it is,
-how big the field is, and how many buy‑ins are still settling — because the page and the capacity gate
-had been answering the first two with one number. **The purchase flow and the receipt themselves are
-still to come**; the phases are in
+**Entering a paid tournament is a purchase, and it now looks like one.** The money always moved the
+way a lottery ticket's does — charged on registration, booked only once the chain confirms it,
+refunded in full if the tournament never reaches its minimum. What a player never saw was that it
+moved: they pressed a button, watched a spinner, and were left with nothing to look at.
+
+Now a paid entry opens a window on it. You see what you are entering and what it costs, and before
+any coin leaves you are told the one thing that matters: **below the minimum the tournament is called
+off and your entry fee comes back in full, on‑chain, to the wallet it left.** Then you watch it
+happen — first the wallet being asked to send, then the honest second state, *the coin has left and
+the network is confirming it*, with the transaction linked the moment it exists. Closing that window
+cancels nothing, because by then there is nothing to cancel; the tournament page shows the payment
+still settling and hands the window straight back, resuming where it was. If the chain rejects the
+transfer, the entry says so plainly and says the thing a player actually needs to hear — **nothing was
+charged** — rather than showing a spinner forever. And a payment that simply outruns the wait is
+reported as still settling, never as a failure.
+
+The figure it shows is **the amount actually charged, read from the transaction rather than from the
+advertised price**: those agree today, and a receipt built on what a tournament advertises stays right
+only until the two diverge. Anything paid back out carries the kind the *ledger* recorded, since a
+prize, a host fee and a refund all leave as the same transaction type and the transaction genuinely
+cannot tell them apart.
+
+A free entry is still one press. A purchase flow with no purchase in it is ceremony.
+
+The seat count is also honest now. It is three numbers for the three questions that exist — how full
+it is, how big the confirmed field is, and how many buy‑ins are still settling — because the page and
+the capacity gate had been answering the first two with one number, and at the boundary that showed a
+player a free seat and then refused it.
+
+**Still to come: the receipt itself** — the saveable, printable document with its QR and its chain
+anchor, and the same for a refund. The phases are in
 [`docs/games-tournament-entry-receipt-plan.md`](docs/games-tournament-entry-receipt-plan.md).
 
 The plan, the phases and what is left are in

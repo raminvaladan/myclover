@@ -1,7 +1,7 @@
 # Paid tournament entry — a purchase, a receipt, and an honest refund
 
 **Plan & status tracker.** Written 2026-08-01, decisions taken by Ramin the same day.
-**▶ Phase 1 is BUILT and DEPLOYED (2026-08-01).** A new session starts at Phase 2.
+**▶ Phases 1 and 2 are BUILT and DEPLOYED (2026-08-01).** A new session starts at Phase 3 — the receipt.
 
 Make entering a paid tournament feel like buying a lottery ticket. The money already moves exactly
 the way a ticket's does; what a player never sees is that it moved. They press a button, watch a
@@ -82,13 +82,13 @@ renders the raw string `tournament_prize`, untranslated, in every locale.
 will stop finding it, and that is not an error: **entry gone + failed transaction = "the payment did
 not go through"**, a complete answer. A client that reads 404 as a bug shows a spinner forever.
 
-**3. Two different seat counts are live right now.**
-The capacity gate counts `status in ('confirming','confirmed')`; `entries_confirmed` in
-`TournamentJson` counts `'confirmed'` alone. With one payment in flight the page can read 6 / 8 while
-the gate already sees 7 taken — so at the boundary a player looking at a free seat is told the
-tournament is full. **Phase 1 shipped the number; the surface still shows the old one.** The
-per-reader decision is the table in Phase 1 and the edits ride with Phase 2 — until they land, this
-trap is still live on the page.
+**3. ~~Two different seat counts are live right now.~~ ✅ CLOSED 2026-08-01.**
+The capacity gate counts `status in ('confirming','confirmed')`; `entries_confirmed` counted
+`'confirmed'` alone, so with one payment in flight the page read 6 / 8 while the gate already saw 7
+taken — and at the boundary a player looking at a free seat was told the tournament was full. Phase 1
+shipped `entries_held` and `entries_paying`; **Phase 2 switched every seat reader onto them** (the
+table below). Field, bracket and money questions keep `entries_confirmed`, which is what `SealAsync`
+counts.
 
 ---
 
@@ -97,7 +97,7 @@ trap is still live on the page.
 | Phase | What it is | Ships | Depends on |
 |---|---|---|---|
 | **1** | ✅ **The truth the client is missing** — the entry, its transaction, the payout kind, the seat count | api | — |
-| **2** | **The purchase** — a modal that shows the money moving | web | 1 |
+| **2** | ✅ **The purchase** — a modal that shows the money moving | web | 1 |
 | **3** | **The receipt** — the document, for an entry and for a refund | web | 1, 2 |
 | **4** | **Where the receipt lives** — the wallet history and the tournament page | web | 3 |
 
@@ -183,10 +183,9 @@ Applied file by file:
 | `play/…/[id]/TournamentDetailClient.tsx` bracket · byes · collected · confirmSeal · needsMoreLong · inSoFar | 227–234, 359, 424, 468 | confirmed |
 | `/admin` tournament inspector | — | untouched. It reads Supabase directly, counts `confirmed` itself, and already lists every entry with its status |
 
-⚠️ **The edits themselves ride with Phase 2**, which is the phase that ships web. Deploying a webapp
-that reads `entries_held` before this API is live would render `undefined / 8`; doing both in one
-session would mean two ships with a window between them for no gain, since Phase 2 rewrites these
-same components anyway. The decision is made and written down — that is what 1c asked for.
+✅ **All of it applied in Phase 2**, which is the phase that ships web. It was deliberately not done
+inside Phase 1: a webapp reading `entries_held` before this API was live would have rendered
+`undefined / 8`.
 
 ### How Phase 1 was proved
 
@@ -223,9 +222,57 @@ same components anyway. The decision is made and written down — that is what 1
 
 ---
 
-## Phase 2 — the purchase
+## Phase 2 — the purchase ✅ SHIPPED 2026-08-01
 
-**Ships:** `webapp`. `TournamentEntryModal.tsx`, modelled on `components/lottery/BuyTicketModal.tsx`.
+**Shipped:** `webapp` only — zero backend files, so api/worker/wallet were not restarted.
+`app/(dashboard)/play/backgammon/tournaments/TournamentEntryModal.tsx`.
+
+### What Phase 3 drops into
+
+The last step of the modal is a **confirmation, not a document** — deliberately. It shows the state,
+the amount charged and the explorer link, and it is the seam `TournamentReceiptModal` replaces. The
+modal already holds everything that receipt needs: `entry.amount_sun`, `tx_hash`, `network`,
+`status`, and `entry.payouts` for the refund.
+
+Two shapes worth reusing rather than re-deriving:
+- **`resume`** — the modal takes an entry that is already paying and starts at the spinner instead of
+  the review step. That is what makes the page's pending strip a live window rather than a dead end.
+- **`requestOrNull`** in `lib/games/tournaments.ts` — resolves 404 to `null` once, in the client, so
+  no caller ever parses an error message to work out whether an entry exists.
+
+### 🩸 What Phase 2 found
+
+**The modal could not be styled like the ticket's.** `BuyTicketModal` is built for the IVORY
+dashboard and the tournaments section is dark; copying its surface colours would have put a bright
+card on a near-black page. It follows `ConfirmDialog` instead — portal to `<body>`, the `tn-` tokens,
+`.tem-*` classes in `tournaments.css`.
+
+**A `<b>{a}/{b}</b>` does not appear in the served HTML as `<b>8/8</b>`.** React SSR separates
+adjacent expressions with `<!-- -->`, so a deploy probe grepping `<b>[^<]*</b>` reports the number as
+MISSING on a page that renders it perfectly. Two probes disagreed and the grep was the wrong one.
+
+**The replica harness lied until it was given the app's own reset.** It first reported the card 2px
+wider than the viewport at every phone width. The cause was `app/globals.css:37`'s
+`* { box-sizing: border-box }`, which the harness did not load — proved by adding it and re-measuring,
+not by assuming. *A harness that omits the global stylesheet measures a different product.*
+
+### How Phase 2 was proved
+
+- `tsc` clean · `eslint` clean on every touched file (the 16 remaining are a pre-existing `<a href>`
+  on a line this phase never touched) · `i18n:check` green on **2002** keys · `next build` green.
+- **Geometry at seven widths in a replica harness**: 16px gutters throughout, never wider than the
+  viewport, the body scrolls and the header stays pinned on 320/360/375, capped at 440px above 472px.
+- **Deploy markers with controls**: six new markers *n*/0 against the rollback backup, the two removed
+  keys **47 → 0**, positive controls equal in both (`cfd-go-danger` 4/4, `tn-meter-fill` 7/7),
+  negative control 0/0. `tn-btn-primary` moved 9 → 10 and that has a cause: the new modal uses it, so
+  it appears in one more bundle.
+- **The seat-count fix, live**: the public list serves `<b>8/8</b>` and `<b>0/8</b>` from
+  `entries_held`, matching the API's `held=8` / `held=0` exactly, with a negative control finding
+  nothing.
+
+### The original spec
+
+Modelled on `components/lottery/BuyTicketModal.tsx`.
 
 **Paid tournaments only.** A free entry stays one press with a light confirmation — a purchase flow
 with no purchase in it is ceremony.
