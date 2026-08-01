@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { explorerBlockUrl, networkFromDbValue } from '@/lib/network'
 import {
   verifyTournamentDraw, seedingOrder,
   type TournamentDrawProof, type TournamentVerdict,
@@ -177,9 +178,20 @@ export default function TournamentVerifyClient({ id }: { id: string }) {
             <div className="vg-field-value">{proof.beacon_block_hash || '—'}</div>
           </div>
 
+          {/*
+            🎯 The explorer URL comes from `lib/network.ts`, not from a hand-rolled
+            `includes('nile') ? 'nile.' : ''`, which is what this line used to be. That registry is
+            the single place mapping a network to its node, contract and explorer, and a second
+            copy of the rule is a second thing to update the day a network is added.
+
+            And it resolves from `beacon_network` — the network stored on THIS tournament — never
+            from whatever the platform is switched to now. A tournament drawn on Nile keeps pointing
+            at nile.tronscan.org after the platform moves to mainnet, because its anchor block only
+            ever existed on Nile. That is the same rule every historical transaction link follows.
+          */}
           <a
             className="vg-chain-cta"
-            href={`https://${proof.beacon_network.includes('nile') ? 'nile.' : ''}tronscan.org/#/block/${proof.beacon_block_height}`}
+            href={explorerBlockUrl(proof.beacon_block_height, networkFromDbValue(proof.beacon_network))}
             target="_blank"
             rel="noopener noreferrer"
           >

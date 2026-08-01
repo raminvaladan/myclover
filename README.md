@@ -723,6 +723,21 @@ influence — everything else there is arithmetic their own browser just perform
 with the block height, the network, the hash being checked and a button through to TronScan, instead
 of the footnote it used to be.
 
+**Hosting one asks the money question first.** The form is three steps — what it is, what it costs,
+who plays — and the middle step is a fork rather than a field. A free tournament genuinely has no
+buy‑in, no host fee, no pool and no split to argue about; it plays for the title. So choosing "free"
+does not grey those controls out, it removes them: a disabled field still asks to be read. Choosing
+"paid" brings back the entry fee, the host's own cut and the prize split, and shows what a full field
+would actually be playing for once the platform's fee and the host's are taken out — before
+publishing terms that a database trigger is about to freeze forever.
+
+**Everything with money on it follows the network the platform is switched to.** A tournament records
+its network the moment it is created, from the same setting the admin flips, and every wallet lookup,
+transaction row and gas reserve on its money path reads that value rather than a global — so a
+testnet tournament pays testnet prizes and a mainnet one pays real ones, and the two never mix. The
+explorer links follow the same rule but per row: a tournament drawn on Nile keeps pointing at the
+Nile explorer after the platform moves to mainnet, because its anchor block only ever existed there.
+
 The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 

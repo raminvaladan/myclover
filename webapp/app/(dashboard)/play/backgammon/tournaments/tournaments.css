@@ -798,3 +798,198 @@ a.tn-card-cancelled:hover { opacity: 1; }
   .br-round:not(.is-active) { opacity: 0.82; }
   .br-round.is-active .br-round-name { color: #7FB2E8; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE HOST WIZARD (2026-08-01) — three steps, and a fork in the middle.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.tn-wizard { display: flex; flex-direction: column; gap: 18px; }
+.tn-wizard .tn-form { gap: 18px; }
+.tn-ladder-head { margin-bottom: 8px; }
+
+/* ── the stepper ──────────────────────────────────────────────────────────── */
+
+.tn-steps {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin: 0; padding: 0; list-style: none;
+}
+.tn-step {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 13px 7px 8px; border-radius: 999px;
+  border: 1px solid var(--t-line); background: rgba(6, 17, 11, 0.42);
+}
+.tn-step-n {
+  flex: none; width: 22px; height: 22px; border-radius: 999px;
+  display: grid; place-items: center;
+  font-size: 11px; font-weight: 800;
+  background: rgba(246, 244, 237, 0.07); color: var(--t-hint);
+}
+.tn-step-l { font-size: 12.5px; font-weight: 700; color: var(--t-hint); white-space: nowrap; }
+
+.tn-step.is-on { border-color: var(--t-emerald); background: rgba(116, 186, 149, 0.10); }
+.tn-step.is-on .tn-step-n { background: var(--t-emerald); color: #06110B; }
+.tn-step.is-on .tn-step-l { color: var(--t-ink); }
+
+.tn-step.is-done .tn-step-n { background: rgba(116, 186, 149, 0.22); color: var(--t-emerald); }
+.tn-step.is-done .tn-step-l { color: var(--t-muted); }
+
+/* ── the big pickable cards ───────────────────────────────────────────────────
+ *
+ * Used for the format (live / scheduled) and for the fork that matters — free or paid. Big enough
+ * that the SUBTITLE is part of the hit target, because in both pairs the difference between the two
+ * options lives in the subtitle, not the name.
+ */
+
+.tn-choice-set {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px;
+  border: 0; padding: 0; margin: 0; min-width: 0;
+}
+.tn-choice-set legend {
+  padding: 0; margin-bottom: 8px;
+  font-size: 13px; color: var(--t-muted);
+}
+
+.tn-choice {
+  display: flex; align-items: flex-start; gap: 12px; text-align: left;
+  padding: 14px 16px; border-radius: 16px; cursor: pointer;
+  font: inherit; color: inherit;
+  background: rgba(6, 17, 11, 0.42); border: 1px solid var(--t-line);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.tn-choice:hover:not(:disabled) { border-color: var(--t-line-2); }
+.tn-choice.is-on { border-color: var(--t-emerald); background: rgba(116, 186, 149, 0.10); }
+.tn-choice:disabled { opacity: 0.42; cursor: not-allowed; }
+.tn-choice:focus-visible { outline: 2px solid var(--t-emerald); outline-offset: 2px; }
+
+.tn-choice-mark { flex: none; font-size: 22px; line-height: 1.15; }
+.tn-choice-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tn-choice-t { font-size: 14.5px; font-weight: 750; letter-spacing: -0.01em; }
+.tn-choice.is-on .tn-choice-t { color: var(--t-emerald); }
+.tn-choice-s { font-size: 12px; line-height: 1.55; color: var(--t-hint); }
+
+/* ── an amount with its unit welded on ────────────────────────────────────── */
+
+.tn-amount {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 11px;
+  padding: 0 12px;
+}
+.tn-amount:focus-within { border-color: var(--t-line-2); }
+.tn-amount input {
+  flex: 1 1 auto; min-width: 0;
+  background: transparent; border: 0; outline: none; padding: 10px 0;
+  font: inherit; font-size: 15px; font-weight: 700; color: var(--t-ink);
+  font-variant-numeric: tabular-nums;
+}
+.tn-amount-unit { flex: none; font-size: 12.5px; font-weight: 700; color: var(--t-hint); }
+.tn-form-hint.is-bad { color: #F0A9A0; }
+
+/* ── what the field would play for ───────────────────────────────────────────
+ *
+ * Gold, because it is about money, and boxed away from the inputs because it is an OUTPUT — a
+ * creator must not read it as another thing to fill in.
+ */
+
+.tn-pool {
+  padding: 14px 16px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(232, 197, 120, 0.08), rgba(232, 197, 120, 0.02));
+  border: 1px solid rgba(232, 197, 120, 0.30);
+}
+.tn-pool-head {
+  margin: 0 0 10px; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-gold);
+}
+.tn-pool-rows { display: grid; gap: 2px; margin-bottom: 12px; }
+.tn-pool-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 6px 0; font-size: 13px; color: var(--t-muted);
+  border-bottom: 1px solid rgba(246, 244, 237, 0.06);
+}
+.tn-pool-row:last-child { border-bottom: 0; }
+.tn-pool-row span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
+.tn-pool-row.is-strong { color: var(--t-ink); font-weight: 700; }
+.tn-pool-row.is-strong span:last-child { color: var(--t-gold); font-size: 15px; }
+.tn-pool-prizes { margin-top: 2px; }
+
+/* ── the summary before the press that freezes it ─────────────────────────── */
+
+.tn-summary {
+  padding: 12px 15px; border-radius: 14px;
+  background: rgba(116, 186, 149, 0.06); border: 1px solid var(--t-line);
+}
+.tn-summary-head {
+  margin: 0 0 5px; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-hint);
+}
+.tn-summary-line { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--t-muted); }
+.tn-summary-line b { color: var(--t-ink); font-weight: 750; }
+
+/* ── the rail ─────────────────────────────────────────────────────────────── */
+
+.tn-wizard-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tn-wizard-spacer { flex: 1 1 auto; }
+
+/* ── the match tooltip ────────────────────────────────────────────────────────
+ *
+ * 🩸 `position: fixed`, and that is a correctness requirement rather than taste. `.br-scroll` sets
+ * `overflow-x: auto`, and the spec computes the OTHER axis to `auto` too whenever one is not
+ * `visible` — so a tooltip absolutely positioned inside a match card is clipped on both axes by its
+ * own scroll container, and the card nearest the edge (exactly the one a reader reaches for) loses
+ * it entirely. Fixed escapes every ancestor's clipping; the component places it from the hovered
+ * card's rect.
+ */
+
+.br-tip {
+  position: fixed; z-index: 200;
+  transform: translate(-50%, calc(-100% - 10px));
+  width: max-content; max-width: min(320px, calc(100vw - 24px));
+  padding: 12px 14px; border-radius: 14px;
+  background: #0C1D14; border: 1px solid rgba(127, 178, 232, 0.34);
+  box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+  animation: br-tip-in 120ms ease-out;
+}
+/* A card near the top of the viewport has no room above it. */
+.br-tip.is-below { transform: translate(-50%, 46px); }
+
+@keyframes br-tip-in { from { opacity: 0; transform: translate(-50%, calc(-100% - 4px)); } }
+.br-tip.is-below { animation: none; }
+@media (prefers-reduced-motion: reduce) { .br-tip { animation: none; } }
+
+.br-tip-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin: 0 0 10px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: #7FB2E8;
+}
+.br-tip-len { color: var(--t-hint); letter-spacing: 0.04em; }
+
+.br-tip-players { display: grid; gap: 6px; }
+.br-tip-p {
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 9px; border-radius: 11px;
+  background: rgba(246, 244, 237, 0.04);
+}
+.br-tip-p.is-won { background: rgba(116, 186, 149, 0.14); }
+.br-tip-p-id { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.br-tip-p-name {
+  font-size: 13px; font-weight: 700; color: var(--t-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.br-tip-p.is-won .br-tip-p-name { color: var(--t-ink); }
+.br-tip-p-meta { font-size: 10.5px; color: var(--t-hint); }
+.br-tip-p-score {
+  flex: none; font-size: 15px; font-weight: 800; color: var(--t-muted);
+  font-variant-numeric: tabular-nums;
+}
+.br-tip-p.is-won .br-tip-p-score { color: var(--t-emerald); }
+
+.br-tip-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--t-muted); }
+.br-tip-cta { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; color: #7FB2E8; }
+
+/* A watchable match says so, because nothing else on the card would. */
+.br-m.is-watchable { text-decoration: none; color: inherit; cursor: pointer; }
+.br-m.is-watchable:hover { border-color: rgba(127, 178, 232, 0.5); background: rgba(127, 178, 232, 0.06); }
+.br-m:focus-visible { outline: 2px solid #7FB2E8; outline-offset: 2px; }
+.br-m-watch { color: #7FB2E8; }
+.br-m-out { font-style: normal; font-size: 10px; margin-left: 2px; }

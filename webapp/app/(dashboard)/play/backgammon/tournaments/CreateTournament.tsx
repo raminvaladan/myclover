@@ -5,26 +5,34 @@ import { useTranslations } from 'next-intl'
 import { tournamentApi, type TournamentOptions } from '@/lib/games/tournaments'
 
 /**
- * The host's form. Tournaments Phase 1.
+ * The host's wizard. Tournaments Phase 1; rebuilt as a three-step flow 2026-08-01.
  *
+ * ── The fork this exists for ─────────────────────────────────────────────────────────────────────
+ * A tournament is either FREE or PAID, and almost every other question depends on which. A free one
+ * has no buy-in, no host fee, no prize pool and no split to argue about — it plays for the title —
+ * so asking those four questions and then ignoring the answers is how a form teaches people not to
+ * read it. Step 2 asks the money question first and then shows only what that answer implies.
+ *
+ * 🩸 <b>Until this rewrite the form sent a hardcoded `buyInSun: 0`</b>, so a creator could not host a
+ * paid tournament at all — the server has accepted a buy-in since Phase 4 and the platform's ceiling
+ * has been 100 TRX since the surface opened. The whole paid path was reachable only by calling the
+ * API by hand.
+ *
+ * ── What is still NOT invented here ──────────────────────────────────────────────────────────────
  * <b>Every control is populated from the server's allow-lists</b> (`GET /games/tournaments/options`),
- * never from a list written here. The section already learned that a lobby which offers a term the
- * server would refuse is a control that only ever produces a 400 — so the capacities, the clocks, the
- * match lengths and the prize splits all come down the wire, and the buy-in field is DISABLED while
- * `max_buy_in_sun` is 0 rather than letting a creator type a number that cannot be accepted.
- *
- * Note the prize split is a <b>name</b>. This form never sends basis points: the division of other
- * people's money is a term the platform owns, exactly as the clock is.
+ * never from a list written in this file: the capacities, the clocks, the match lengths, the prize
+ * splits, the buy-in ceiling and the host-fee ceiling all come down the wire. The section already
+ * learned that a lobby offering a term the server would refuse is a control that only ever produces
+ * a 400. The prize split in particular is a <b>name</b> — this form never sends basis points,
+ * because the division of other people's money is a term the platform owns.
  *
  * ⚠️ Creating leaves the tournament as a DRAFT. Publishing is a second, deliberate press on the
  * tournament's own page — a step that CREATES must be its branch's last press, and the moment a
  * tournament leaves draft a database trigger freezes its terms for good.
- *
- * 🌐 Translated in Phase 7, into the shared `tournaments` namespace. Note what is NOT translated: the
- * speed preset names, the prize-split names and the capacities all come down the wire from the
- * server's allow-lists, and a label invented here for a term the server owns is how a lobby ends up
- * offering something the server refuses.
  */
+
+type Step = 1 | 2 | 3
+
 export default function CreateTournament({
   options, onClose, onCreated,
 }: {
@@ -32,29 +40,42 @@ export default function CreateTournament({
   onClose: () => void
   onCreated: () => void
 }) {
+  const t = useTranslations('tournaments.create')
+
+  const [step, setStep] = useState<Step>(1)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // ── step 1: what it is ──
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  /**
-   * Phase 6. `live` runs in one sitting; `scheduled` gives each round a 12/24/48-hour window and
-   * reaches 1024 players. It is the FIRST control because everything below narrows from it — the
-   * capacities on offer come from the format, not the other way round.
-   */
   const [type, setType] = useState<'live' | 'scheduled'>('live')
-  const capacities = type === 'scheduled' ? options.scheduled_capacities : options.capacities
+
+  // ── step 2: the money ──
+  const [paid, setPaid] = useState(false)
+  /** In TRX, because that is the unit a person types. Converted to sun exactly once, on submit. */
+  const [buyIn, setBuyIn] = useState('')
+  /** The host's own cut, as a percentage. Converted to bps on submit. */
+  const [feePct, setFeePct] = useState('0')
+  const [prizeSplit, setPrizeSplit] = useState(Object.keys(options.prize_splits)[0] ?? 'winner_takes_all')
+
+  // ── step 3: the field ──
   const [capacity, setCapacity] = useState(options.capacities[0] ?? 8)
   const [roundWindowHours, setRoundWindowHours] = useState(options.round_window_hours[1] ?? 24)
   const [minPlayers, setMinPlayers] = useState<number | ''>('')
-  const [prizeSplit, setPrizeSplit] = useState(Object.keys(options.prize_splits)[0] ?? 'winner_takes_all')
   const [speed, setSpeed] = useState('standard')
-  const [closesAt, setClosesAt] = useState(defaultCloseTime())
   const [ladder, setLadder] = useState({ default: 3, quarter: 5, semi: 7, final: 7 })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const t = useTranslations('tournaments.create')
+  const [closesAt, setClosesAt] = useState(defaultCloseTime)
 
-  // A split may not pay more places than half the field: paying someone knocked out in round one
-  // turns a tournament into a partial refund with extra steps. The server enforces it; the form
-  // stops offering it, so the rule is visible before it is a rejection.
+  const capacities = type === 'scheduled' ? options.scheduled_capacities : options.capacities
+  const maxBuyInTrx = options.max_buy_in_sun / 1e6
+  const maxFeePct = options.max_creator_fee_bps / 100
+
+  /**
+   * A split may not pay more places than half the field: paying someone knocked out in round one
+   * turns a tournament into a partial refund with extra steps. The server enforces it; the form
+   * stops offering it, so the rule is visible before it is a rejection.
+   */
   const splits = useMemo(() => {
     const maxPlaces = options.max_paid_places[String(capacity)] ?? Math.max(1, capacity / 2)
     return Object.entries(options.prize_splits).filter(([, slices]) => slices.length <= maxPlaces)
@@ -71,7 +92,13 @@ export default function CreateTournament({
     if (!allowed.includes(capacity)) setCapacity(allowed[0] ?? 8)
   }
 
-  const lengths = options.match_lengths
+  const buyInNum = Number(buyIn)
+  const feeNum = Number(feePct)
+  const buyInValid = !paid || (buyIn.trim() !== '' && Number.isFinite(buyInNum) && buyInNum > 0 && buyInNum <= maxBuyInTrx)
+  const feeValid = !paid || (Number.isFinite(feeNum) && feeNum >= 0 && feeNum <= maxFeePct)
+
+  const canLeave1 = title.trim().length >= 3
+  const canLeave2 = buyInValid && feeValid
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -88,10 +115,10 @@ export default function CreateTournament({
         roundWindowHours: type === 'scheduled' ? roundWindowHours : null,
         capacity,
         minPlayers: minPlayers === '' ? null : Number(minPlayers),
-        // Free until Phase 4 can pay a prize out. The server refuses anything above its ceiling
-        // regardless of what is sent — this is the form agreeing with it, not the gate itself.
-        buyInSun: 0,
-        creatorFeeBps: 0,
+        // 🎯 The one line this whole rewrite exists for. TRX → sun happens HERE and nowhere else, and
+        // it rounds rather than truncates so a typed 0.1 cannot become 99999 sun.
+        buyInSun: paid ? Math.round(buyInNum * 1e6) : 0,
+        creatorFeeBps: paid ? Math.round(feeNum * 100) : 0,
         prizeSplit,
         speed: speed === 'standard' ? null : speed,
         matchToDefault: ladder.default,
@@ -108,152 +135,395 @@ export default function CreateTournament({
   }
 
   return (
-    <form className="tn-panel tn-form" onSubmit={submit}>
+    <form className="tn-panel tn-panel-emerald tn-wizard" onSubmit={submit}>
       <h2>{t('heading')}</h2>
+
+      <Stepper step={step} labels={[t('stepBasics'), t('stepEntry'), t('stepField')]} />
 
       {error && <div className="tn-note tn-note-error">{error}</div>}
 
-      <label>
-        {t('titleLabel')}
-        <input value={title} onChange={(e) => setTitle(e.target.value)}
-               placeholder={t('titlePlaceholder')} maxLength={120} required minLength={3} />
-      </label>
-
-      <label>
-        {t('descriptionLabel')} <span className="tn-form-hint">{t('optional')}</span>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)}
-                  maxLength={2000} placeholder={t('descriptionPlaceholder')} />
-      </label>
-
-      {/* ── the format, and everything that narrows from it (Phase 6) ── */}
-      <label>
-        {t('formatLabel')}
-        <select value={type} onChange={(e) => chooseType(e.target.value as 'live' | 'scheduled')}>
-          <option value="live">{t('formatLive')}</option>
-          <option value="scheduled">{t('formatScheduled')}</option>
-        </select>
-        <span className="tn-form-hint">
-          {type === 'live'
-            ? t('formatLiveHint')
-            : t('formatScheduledHint', { minutes: options.reminder_lead_minutes })}
-        </span>
-      </label>
-
-      <div className="tn-form-2">
-        <label>
-          {t('playersLabel')}
-          <select value={capacity} onChange={(e) => setCapacity(Number(e.target.value))}>
-            {capacities.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </label>
-
-        {type === 'scheduled' && (
+      {/* ─────────────────────────── step 1 ─────────────────────────── */}
+      {step === 1 && (
+        <div className="tn-form">
           <label>
-            {t('windowLabel')}
-            <select value={roundWindowHours}
-                    onChange={(e) => setRoundWindowHours(Number(e.target.value))}>
-              {options.round_window_hours.map((h) => (
-                <option key={h} value={h}>{t('hours', { n: h })}</option>
-              ))}
-            </select>
-            <span className="tn-form-hint">
-              {t('windowHint', {
-                players: capacity,
-                rounds: roundsFor(capacity),
-                length: formatDays(roundsFor(capacity) * roundWindowHours, t),
-              })}
-            </span>
+            {t('titleLabel')}
+            <input value={title} onChange={(e) => setTitle(e.target.value)}
+                   placeholder={t('titlePlaceholder')} maxLength={120} minLength={3} autoFocus />
           </label>
-        )}
 
-        <label>
-          {t('minimumLabel')}
-          <input type="number" min={4} max={capacity} value={minPlayers}
-                 placeholder={String(capacity)}
-                 onChange={(e) => setMinPlayers(e.target.value === '' ? '' : Number(e.target.value))} />
-          <span className="tn-form-hint">{t('minimumHint')}</span>
-        </label>
-      </div>
+          <label>
+            {t('descriptionLabel')} <span className="tn-form-hint">{t('optional')}</span>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)}
+                      maxLength={2000} placeholder={t('descriptionPlaceholder')} />
+          </label>
 
-      <div className="tn-form-2">
-        <label>
-          {t('closesLabel')}
-          <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} required />
-          <span className="tn-form-hint">
-            {t('closesHint', {
-              min: options.registration_min_minutes,
-              max: options.registration_max_days,
-            })}
-          </span>
-        </label>
+          <fieldset className="tn-choice-set">
+            <legend>{t('formatLabel')}</legend>
+            <Choice
+              on={type === 'live'} onPick={() => chooseType('live')}
+              mark="⚡" title={t('formatLive')} body={t('formatLiveHint')}
+            />
+            <Choice
+              on={type === 'scheduled'} onPick={() => chooseType('scheduled')}
+              mark="📅" title={t('formatScheduled')}
+              body={t('formatScheduledHint', { minutes: options.reminder_lead_minutes })}
+            />
+          </fieldset>
+        </div>
+      )}
 
-        <label>
-          {t('clockLabel')}
-          <select value={speed} onChange={(e) => setSpeed(e.target.value)}>
-            {options.speed_presets.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name} — {t('clockPreset', {
-                  perMove: p.per_move_seconds,
-                  reserve: p.reserve_seconds,
+      {/* ─────────────────────────── step 2: the fork ───────────────────────────
+          The money question, asked before anything it decides. A free tournament genuinely has no
+          buy-in, no host fee and no pool — so those controls are not disabled here, they are ABSENT.
+          A greyed-out field still asks to be read. */}
+      {step === 2 && (
+        <div className="tn-form">
+          <fieldset className="tn-choice-set">
+            <legend>{t('entryLabel')}</legend>
+            <Choice
+              on={!paid} onPick={() => setPaid(false)}
+              mark="🎟️" title={t('entryFree')} body={t('entryFreeHint')}
+            />
+            <Choice
+              on={paid} onPick={() => setPaid(true)}
+              mark="🏆" title={t('entryPaid')}
+              body={options.paid_tournaments_open
+                ? t('entryPaidHint', { max: fmtTrx(maxBuyInTrx) })
+                : t('entryPaidClosed')}
+              disabled={!options.paid_tournaments_open}
+            />
+          </fieldset>
+
+          {paid ? (
+            <>
+              <div className="tn-form-2">
+                <label>
+                  {t('buyInLabel')}
+                  <div className="tn-amount">
+                    <input
+                      type="number" inputMode="decimal" min={0.000001} max={maxBuyInTrx} step="0.000001"
+                      value={buyIn} onChange={(e) => setBuyIn(e.target.value)}
+                      placeholder={t('buyInPlaceholder')}
+                    />
+                    <span className="tn-amount-unit">TRX</span>
+                  </div>
+                  <span className={`tn-form-hint${buyIn.trim() !== '' && !buyInValid ? ' is-bad' : ''}`}>
+                    {t('buyInHint', { max: fmtTrx(maxBuyInTrx) })}
+                  </span>
+                </label>
+
+                <label>
+                  {t('feeLabel')}
+                  <div className="tn-amount">
+                    <input
+                      type="number" inputMode="decimal" min={0} max={maxFeePct} step="0.01"
+                      value={feePct} onChange={(e) => setFeePct(e.target.value)}
+                    />
+                    <span className="tn-amount-unit">%</span>
+                  </div>
+                  <span className={`tn-form-hint${!feeValid ? ' is-bad' : ''}`}>
+                    {t('feeHint', { max: fmtTrx(maxFeePct) })}
+                  </span>
+                </label>
+              </div>
+
+              <label>
+                {t('prizesLabel')}
+                <select value={prizeSplit} onChange={(e) => setPrizeSplit(e.target.value)}>
+                  {splits.map(([name, slices]) => (
+                    <option key={name} value={name}>
+                      {name.replace(/_/g, ' ')} — {slices.map((s) => `${s.bps / 100}%`).join(' / ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* What the field would actually be playing for, at this buy-in and a full house. The
+                  platform's rake and the host's fee are both taken out of it, and a creator should
+                  see that before publishing rather than after somebody asks. */}
+              {buyInValid && buyInNum > 0 && (
+                <PoolPreview
+                  buyInTrx={buyInNum} capacity={capacity}
+                  rakeBps={options.rake_bps} feeBps={Math.round(feeNum * 100)}
+                  splits={options.prize_splits[prizeSplit] ?? []}
+                />
+              )}
+            </>
+          ) : (
+            <div className="tn-note">{t.rich('freeExplainer', { b: (c) => <b>{c}</b> })}</div>
+          )}
+        </div>
+      )}
+
+      {/* ─────────────────────────── step 3 ─────────────────────────── */}
+      {step === 3 && (
+        <div className="tn-form">
+          <div className="tn-form-2">
+            <label>
+              {t('playersLabel')}
+              <select value={capacity} onChange={(e) => setCapacity(Number(e.target.value))}>
+                {capacities.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+
+            <label>
+              {t('minimumLabel')}
+              <input type="number" min={4} max={capacity} value={minPlayers}
+                     placeholder={String(capacity)}
+                     onChange={(e) => setMinPlayers(e.target.value === '' ? '' : Number(e.target.value))} />
+              <span className="tn-form-hint">{t('minimumHint')}</span>
+            </label>
+
+            {type === 'scheduled' && (
+              <label>
+                {t('windowLabel')}
+                <select value={roundWindowHours} onChange={(e) => setRoundWindowHours(Number(e.target.value))}>
+                  {options.round_window_hours.map((h) => (
+                    <option key={h} value={h}>{t('hours', { n: h })}</option>
+                  ))}
+                </select>
+                <span className="tn-form-hint">
+                  {t('windowHint', {
+                    players: capacity,
+                    rounds: roundsFor(capacity),
+                    length: formatDays(roundsFor(capacity) * roundWindowHours, t),
+                  })}
+                </span>
+              </label>
+            )}
+          </div>
+
+          <div className="tn-form-2">
+            <label>
+              {t('closesLabel')}
+              <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} required />
+              <span className="tn-form-hint">
+                {t('closesHint', {
+                  min: options.registration_min_minutes,
+                  max: options.registration_max_days,
                 })}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+              </span>
+            </label>
 
-      <label>
-        {t('prizesLabel')}
-        <select value={prizeSplit} onChange={(e) => setPrizeSplit(e.target.value)}>
-          {splits.map(([name, slices]) => (
-            <option key={name} value={name}>
-              {name.replace(/_/g, ' ')} — {slices.map((s) => `${s.bps / 100}%`).join(' / ')}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {/* The ladder: short early, longer as you go deeper — the worldwide custom. Each rung is
-          validated against the platform's match lengths separately, so an unoffered final is
-          reported as "the final match length is not on offer" rather than as one vague error. */}
-      <div>
-        <div className="tn-form-hint" style={{ marginBottom: 8 }}>{t('ladderHeading')}</div>
-        <div className="tn-form-2">
-          {(['default', 'quarter', 'semi', 'final'] as const).map((rung) => (
-            <label key={rung}>
-              {t(`rung_${rung}`)}
-              <select value={ladder[rung]}
-                      onChange={(e) => setLadder({ ...ladder, [rung]: Number(e.target.value) })}>
-                {lengths.map((n) => (
-                  <option key={n} value={n}>{t(n === 1 ? 'pointOne' : 'points', { n })}</option>
+            <label>
+              {t('clockLabel')}
+              <select value={speed} onChange={(e) => setSpeed(e.target.value)}>
+                {options.speed_presets.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name} — {t('clockPreset', { perMove: p.per_move_seconds, reserve: p.reserve_seconds })}
+                  </option>
                 ))}
               </select>
             </label>
-          ))}
-        </div>
-      </div>
+          </div>
 
-      {!options.paid_tournaments_open && (
-        <div className="tn-note">{t.rich('freeOnly', { b: (c) => <b>{c}</b> })}</div>
+          {/* The ladder: short early, longer as you go deeper — the worldwide custom. Each rung is
+              validated against the platform's match lengths separately, so an unoffered final is
+              reported as "the final match length is not on offer" rather than as one vague error. */}
+          <div>
+            <div className="tn-form-hint tn-ladder-head">{t('ladderHeading')}</div>
+            <div className="tn-form-2">
+              {(['default', 'quarter', 'semi', 'final'] as const).map((rung) => (
+                <label key={rung}>
+                  {t(`rung_${rung}`)}
+                  <select value={ladder[rung]}
+                          onChange={(e) => setLadder({ ...ladder, [rung]: Number(e.target.value) })}>
+                    {options.match_lengths.map((n) => (
+                      <option key={n} value={n}>{t(n === 1 ? 'pointOne' : 'points', { n })}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <Summary
+            title={title.trim()} type={type} capacity={capacity}
+            paid={paid} buyInTrx={paid ? buyInNum : 0} feePct={paid ? feeNum : 0}
+            split={paid ? prizeSplit : null} t={t}
+          />
+        </div>
       )}
 
-      <div className="tn-btn-row">
-        <button type="submit" className="tn-btn tn-btn-primary" disabled={busy || title.trim().length < 3}>
-          {busy ? t('creating') : t('submit')}
-        </button>
-        <button type="button" className="tn-btn tn-btn-quiet" onClick={onClose} disabled={busy}>
-          {t('cancel')}
-        </button>
+      {/* ─────────────────────────── the rail ─────────────────────────── */}
+      <div className="tn-wizard-nav">
+        {step > 1 ? (
+          <button type="button" className="tn-btn tn-btn-quiet" disabled={busy}
+                  onClick={() => setStep((s) => (s - 1) as Step)}>
+            {t('back')}
+          </button>
+        ) : (
+          <button type="button" className="tn-btn tn-btn-quiet" onClick={onClose} disabled={busy}>
+            {t('cancel')}
+          </button>
+        )}
+
+        <span className="tn-wizard-spacer" />
+
+        {step < 3 ? (
+          <button
+            type="button" className="tn-btn tn-btn-primary"
+            disabled={step === 1 ? !canLeave1 : !canLeave2}
+            onClick={() => setStep((s) => (s + 1) as Step)}
+          >
+            {t('next')}
+          </button>
+        ) : (
+          // 🚨 The only `type="submit"` in the form, and it is on the last step by design. A step
+          // that CREATES must be its branch's last press — and an Enter keystroke in a text field on
+          // step 1 must not create a tournament nobody finished describing.
+          <button type="submit" className="tn-btn tn-btn-primary" disabled={busy || !canLeave1 || !canLeave2}>
+            {busy ? t('creating') : t('submit')}
+          </button>
+        )}
       </div>
+
       <p className="tn-form-hint">{t('draftNote')}</p>
     </form>
   )
+}
+
+/* ───────────────────────── pieces ───────────────────────── */
+
+function Stepper({ step, labels }: { step: number; labels: string[] }) {
+  return (
+    <ol className="tn-steps">
+      {labels.map((label, i) => {
+        const n = i + 1
+        const state = n < step ? 'done' : n === step ? 'on' : 'todo'
+        return (
+          <li key={label} className={`tn-step is-${state}`}>
+            <span className="tn-step-n" aria-hidden="true">{state === 'done' ? '✓' : n}</span>
+            <span className="tn-step-l">{label}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/**
+ * One big pickable card. A radio in everything but markup — it is a `<button>` with `aria-pressed`
+ * rather than an `<input type=radio>` because the label, the body copy and the mark all have to be
+ * inside the hit target, and a radio's label cannot own a layout.
+ */
+function Choice({ on, onPick, mark, title, body, disabled }: {
+  on: boolean
+  onPick: () => void
+  mark: string
+  title: string
+  body: string
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      className={`tn-choice${on ? ' is-on' : ''}`}
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onPick}
+    >
+      <span className="tn-choice-mark" aria-hidden="true">{mark}</span>
+      <span className="tn-choice-body">
+        <span className="tn-choice-t">{title}</span>
+        <span className="tn-choice-s">{body}</span>
+      </span>
+    </button>
+  )
+}
+
+/**
+ * What a full field would actually play for.
+ *
+ * 🚨 A PREVIEW, and it says so. The real division happens in `settle_game_tournament` against the
+ * money that provably arrived, never against an advertised figure — this exists so a creator can see
+ * that the platform's rake and their own fee both come out of the pool BEFORE they publish terms a
+ * database trigger is about to freeze.
+ */
+function PoolPreview({ buyInTrx, capacity, rakeBps, feeBps, splits }: {
+  buyInTrx: number
+  capacity: number
+  rakeBps: number
+  feeBps: number
+  splits: { place: number; bps: number }[]
+}) {
+  const t = useTranslations('tournaments.create')
+  const tp = useTranslations('tournaments.prizes')
+  const gross = buyInTrx * capacity
+  const cut = (gross * (rakeBps + feeBps)) / 10000
+  const pool = Math.max(0, gross - cut)
+
+  return (
+    <div className="tn-pool">
+      <p className="tn-pool-head">{t('poolHeading', { players: capacity })}</p>
+      <div className="tn-pool-rows">
+        <Row k={t('poolCollected')} v={`${fmtTrx(gross)} TRX`} />
+        <Row k={t('poolCuts', { percent: fmtTrx((rakeBps + feeBps) / 100) })} v={`− ${fmtTrx(cut)} TRX`} />
+        <Row k={t('poolPlayedFor')} v={`${fmtTrx(pool)} TRX`} strong />
+      </div>
+      <div className="td-prizes tn-pool-prizes">
+        {splits.map((s, i) => (
+          <div className={`td-prize td-prize-${i < 3 ? i + 1 : 'n'}`} key={s.place}>
+            <span className="td-prize-place">{tp('place', { place: s.place })}</span>
+            <span className="td-prize-pct">{s.bps / 100}%</span>
+            <span className="td-prize-amt">{fmtTrx((pool * s.bps) / 10000)} TRX</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+  return (
+    <div className={`tn-pool-row${strong ? ' is-strong' : ''}`}>
+      <span>{k}</span><span>{v}</span>
+    </div>
+  )
+}
+
+/** The terms, said back before the press that freezes them. */
+function Summary({ title, type, capacity, paid, buyInTrx, feePct, split, t }: {
+  title: string
+  type: 'live' | 'scheduled'
+  capacity: number
+  paid: boolean
+  buyInTrx: number
+  feePct: number
+  split: string | null
+  t: (key: string, values?: Record<string, string | number | Date>) => string
+}) {
+  return (
+    <div className="tn-summary">
+      <p className="tn-summary-head">{t('summaryHeading')}</p>
+      <p className="tn-summary-line">
+        <b>{title || t('untitled')}</b>
+        {' · '}{t(type === 'scheduled' ? 'formatScheduled' : 'formatLive')}
+        {' · '}{t('summaryPlayers', { n: capacity })}
+        {' · '}
+        {paid
+          ? t('summaryPaid', { amount: fmtTrx(buyInTrx), fee: fmtTrx(feePct), split: (split ?? '').replace(/_/g, ' ') })
+          : t('summaryFree')}
+      </p>
+    </div>
+  )
+}
+
+/* ───────────────────────── helpers ───────────────────────── */
+
+/** Trims trailing zeros without lying about precision — 1.5 stays 1.5, 1.500000 does not appear. */
+function fmtTrx(n: number): string {
+  if (!Number.isFinite(n)) return '0'
+  return n.toLocaleString(undefined, { maximumFractionDigits: 6 })
 }
 
 /**
  * Two hours out, in the shape `datetime-local` wants (local time, no zone). The value is converted
  * to a real instant with `new Date(...).toISOString()` on submit, so what the creator sees in their
  * own clock is what the server stores in UTC.
+ *
+ * Passed to `useState` BY REFERENCE, not called: a lazy initialiser runs once, where calling it
+ * inline would recompute an impure value on every render.
  */
 function defaultCloseTime(): string {
   const d = new Date(Date.now() + 2 * 60 * 60 * 1000)
@@ -262,10 +532,10 @@ function defaultCloseTime(): string {
 }
 
 /**
- * How many rounds a bracket of this size plays — 8 → 3, 1024 → 10. Phase 6 shows it so a creator
- * picking a scheduled format can see what they are committing their field to BEFORE they commit it:
- * 1024 players at 48 hours a round is three weeks, and that is worth knowing at the form rather than
- * at round four.
+ * How many rounds a bracket of this size plays — 8 → 3, 1024 → 10. Shown so a creator picking a
+ * scheduled format can see what they are committing their field to BEFORE they commit it: 1024
+ * players at 48 hours a round is three weeks, and that is worth knowing at the form rather than at
+ * round four.
  */
 function roundsFor(bracketSize: number): number {
   let rounds = 0

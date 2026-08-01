@@ -338,7 +338,10 @@ export default function TournamentDetailClient({ id }: { id: string }) {
       {tree && tree.rounds.length > 0 && (
         <section className="tn-panel tn-panel-blue">
           <h2>{tr('bracketHeading', { players: tree.bracket_size ?? 0 })}</h2>
-          <Bracket tree={tree} meId={meId} />
+          {/* `entries` is passed for the SEEDS — the number the published draw assigned each player,
+              which is what makes a pairing checkable against `/verify/tournament/[id]`. The bracket
+              nodes do not carry it, and this page already holds the field. */}
+          <Bracket tree={tree} meId={meId} entries={entries} />
         </section>
       )}
 
