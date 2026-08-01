@@ -738,6 +738,15 @@ testnet tournament pays testnet prizes and a mainnet one pays real ones, and the
 explorer links follow the same rule but per row: a tournament drawn on Nile keeps pointing at the
 Nile explorer after the platform moves to mainnet, because its anchor block only ever existed there.
 
+**A draft is a draft, so it can be changed.** Creating a tournament leaves it unpublished, and until
+it is published every term is editable — the same three‑step form reopens with everything filled in.
+That is what makes the extra press worth making: previously a creator could only publish or start
+over, which turned a typo in the title into a cancellation. The database has always allowed it; the
+terms lock fires the moment a tournament *leaves* draft, not while it is one. Publishing itself asks
+in a dialog that names what is about to be frozen, rather than the browser's own grey box — which
+speaks the browser's language rather than the reader's, cannot say what "OK" is agreeing to, and on
+some mobile browsers is suppressed entirely.
+
 The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 

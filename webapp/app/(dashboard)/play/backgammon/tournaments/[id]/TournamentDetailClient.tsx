@@ -11,6 +11,9 @@ import {
   type Tournament, type TournamentEntry, type TournamentBracket, type TournamentUser,
 } from '@/lib/games/tournaments'
 import Bracket from '../Bracket'
+import ConfirmDialog from '../ConfirmDialog'
+import CreateTournament from '../CreateTournament'
+import type { TournamentOptions } from '@/lib/games/tournaments'
 import '../tournaments.css'
 
 /**
@@ -20,6 +23,15 @@ import '../tournaments.css'
  * forfeit waiting to happen.
  */
 const LIVE_POLL_MS = 10_000
+
+/** One queued confirmation: what to say, and what to do if the reader says yes. */
+interface PendingConfirm {
+  title: string
+  body: string
+  confirmLabel: string
+  tone?: 'primary' | 'danger'
+  run: () => Promise<Tournament>
+}
 
 /**
  * /play/backgammon/tournaments/[id] — one tournament. Phase 1; redesigned 2026-08-01.
@@ -130,8 +142,46 @@ export default function TournamentDetailClient({ id }: { id: string }) {
     return () => { alive = false; clearInterval(timer) }
   }, [id, isRunning, loadBracket])
 
-  async function act(fn: () => Promise<Tournament>, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return
+  /**
+   * The pending confirmation, if one is open.
+   *
+   * 🩸 `window.confirm` is gone from this page. It painted the browser's own grey box in the
+   * BROWSER's language — not the reader's, on a 22-locale app — with "OK" on a press that freezes a
+   * tournament's terms forever, and it could say nothing about what was being frozen. Worse, some
+   * mobile browsers suppress it outright, which turns "are you sure?" into "done".
+   */
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null)
+
+  /**
+   * Editing a DRAFT. 🩸 Ramin's question was fair: if a draft cannot be changed, the extra press
+   * buys nothing — create, look, and your only options were publish or cancel, so a typo in the
+   * title meant starting again. The database has always allowed this (the terms lock fires only once
+   * a row LEAVES draft); there was simply no endpoint and no button.
+   *
+   * `options` is fetched only when the host actually opens the editor. It is a creator-only call and
+   * the overwhelming majority of readers on this page are not the host.
+   */
+  const [editing, setEditing] = useState(false)
+  const [options, setOptions] = useState<TournamentOptions | null>(null)
+
+  useEffect(() => {
+    if (!editing || options) return
+    let alive = true
+    ;(async () => {
+      try {
+        const o = await tournamentApi.options()
+        if (alive) setOptions(o)
+      } catch (e) {
+        if (alive) {
+          setError(e instanceof Error ? e.message : tr('actionFailed'))
+          setEditing(false)
+        }
+      }
+    })()
+    return () => { alive = false }
+  }, [editing, options, tr])
+
+  const run = useCallback(async (fn: () => Promise<Tournament>) => {
     setBusy(true)
     setError(null)
     try {
@@ -145,7 +195,14 @@ export default function TournamentDetailClient({ id }: { id: string }) {
       setError(e instanceof Error ? e.message : tr('actionFailed'))
     } finally {
       setBusy(false)
+      setConfirm(null)
     }
+  }, [loadEntries, loadBracket, tr])
+
+  /** Straight through when there is nothing to confirm; otherwise the dialog owns the press. */
+  function act(fn: () => Promise<Tournament>, ask?: Omit<PendingConfirm, 'run'>) {
+    if (!ask) { void run(fn); return }
+    setConfirm({ ...ask, run: fn })
   }
 
   if (loading) return <Shell><div className="tn-empty"><p>{tr('loading')}</p></div></Shell>
@@ -259,28 +316,60 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         />
       )}
 
+      {/* ── editing the draft ── */}
+      {editing && options && (
+        <CreateTournament
+          options={options}
+          existing={t}
+          onClose={() => setEditing(false)}
+          onCreated={() => {
+            setEditing(false)
+            // Re-read rather than patch locally: the server resolves every term against its own
+            // allow-lists, so what it stored is the only truthful answer to "what did I just save".
+            void run(async () => (await tournamentApi.get(id))!)
+          }}
+        />
+      )}
+
       {/* ── the actions ── */}
       <section className="tn-panel tn-panel-emerald">
         <h2>{tr('youHeading')}</h2>
         <div className="tn-btn-row">
           {t.viewer.is_creator ? (
             <>
+              {t.status === 'draft' && !editing && (
+                <button className="tn-btn" disabled={busy} onClick={() => setEditing(true)}>
+                  {tr('editDraft')}
+                </button>
+              )}
               {t.status === 'draft' && (
                 <button className="tn-btn tn-btn-primary" disabled={busy}
-                        onClick={() => act(() => tournamentApi.open(t.id), tr('confirmPublish'))}>
+                        onClick={() => act(() => tournamentApi.open(t.id), {
+                          title: tr('publishTitle'),
+                          body: tr('publishBody'),
+                          confirmLabel: tr('publish'),
+                        })}>
                   {tr('publish')}
                 </button>
               )}
               {t.status === 'registration' && (
                 <button className="tn-btn" disabled={busy}
-                        onClick={() => act(async () => { await tournamentApi.seal(t.id); return (await tournamentApi.get(t.id))! },
-                          tr('confirmSeal', { field: t.entries_confirmed, min: t.min_players }))}>
+                        onClick={() => act(async () => { await tournamentApi.seal(t.id); return (await tournamentApi.get(t.id))! }, {
+                          title: tr('sealTitle'),
+                          body: tr('confirmSeal', { field: t.entries_confirmed, min: t.min_players }),
+                          confirmLabel: tr('seal'),
+                        })}>
                   {tr('seal')}
                 </button>
               )}
               {(t.status === 'draft' || t.status === 'registration') && (
                 <button className="tn-btn tn-btn-danger" disabled={busy}
-                        onClick={() => act(() => tournamentApi.cancel(t.id), tr('confirmCancel'))}>
+                        onClick={() => act(() => tournamentApi.cancel(t.id), {
+                          title: tr('cancelTitle'),
+                          body: tr('confirmCancel'),
+                          confirmLabel: tr('cancelTournament'),
+                          tone: 'danger',
+                        })}>
                   {tr('cancelTournament')}
                 </button>
               )}
@@ -302,8 +391,11 @@ export default function TournamentDetailClient({ id }: { id: string }) {
             <>
               <button className="tn-btn tn-btn-primary" disabled={busy || !openForEntry || full}
                       onClick={() => act(() => tournamentApi.register(t.id),
-                        t.is_free ? undefined
-                          : tr('confirmEnter', { amount: trx(t.buy_in_sun), min: t.min_players }))}>
+                        t.is_free ? undefined : {
+                          title: tr('enterTitle'),
+                          body: tr('confirmEnter', { amount: trx(t.buy_in_sun), min: t.min_players }),
+                          confirmLabel: tr('enterPaid', { amount: trx(t.buy_in_sun) }),
+                        })}>
                 {full ? tr('fullLabel') : !openForEntry ? tr('closedLabel')
                   : t.is_free ? tr('register') : tr('enterPaid', { amount: trx(t.buy_in_sun) })}
               </button>
@@ -456,6 +548,18 @@ export default function TournamentDetailClient({ id }: { id: string }) {
           )}
         </section>
       )}
+
+      <ConfirmDialog
+        open={!!confirm}
+        title={confirm?.title ?? ''}
+        body={confirm?.body ?? ''}
+        confirmLabel={confirm?.confirmLabel ?? ''}
+        cancelLabel={tr('cancel')}
+        tone={confirm?.tone}
+        busy={busy}
+        onConfirm={() => { if (confirm) void run(confirm.run) }}
+        onCancel={() => setConfirm(null)}
+      />
 
       <div className="tn-btn-row">
         <Link className="tn-btn tn-btn-quiet" href="/play/backgammon/tournaments">{tr('allTournaments')}</Link>

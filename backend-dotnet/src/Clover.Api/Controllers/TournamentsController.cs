@@ -84,6 +84,18 @@ public sealed class TournamentsController(
         => RawJson.Ok(await tournaments.ListJsonAsync(User.UserId(), slug, limit, offset, q, country, ct));
 
     /// <summary>
+    /// Change a tournament that is still a draft. Creator-only; refused once it is published.
+    ///
+    /// <para>This is what makes the draft state worth having. Until now a creator could create, look,
+    /// and then only publish or cancel — a typo in the title meant cancelling and starting again. The
+    /// database has always permitted it: the terms lock fires only once a row has LEFT draft.</para>
+    /// </summary>
+    [HttpPatch("{id:guid}")]
+    public async Task<IActionResult> UpdateDraft(Guid id, [FromBody] CreateTournamentInput body,
+        CancellationToken ct)
+        => RawJson.Ok(await tournaments.UpdateDraftAsync(User.RequireUserId(), id, body, ct));
+
+    /// <summary>
     /// What a creator may choose from. Declared before <c>{idOrCode}</c> or it would be read as a
     /// tournament whose share code is "options" — the same route-order trap <c>/games/rate</c> has.
     /// </summary>

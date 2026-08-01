@@ -993,3 +993,59 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .br-m:focus-visible { outline: 2px solid #7FB2E8; outline-offset: 2px; }
 .br-m-watch { color: #7FB2E8; }
 .br-m-out { font-style: normal; font-size: 10px; margin-left: 2px; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE CONFIRM DIALOG (2026-08-01) — what replaced window.confirm.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.cfd-back {
+  position: fixed; inset: 0; z-index: 300;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(4, 12, 8, 0.72);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  animation: cfd-fade 140ms ease-out;
+}
+
+.cfd {
+  width: 100%; max-width: 420px;
+  padding: 26px 24px 20px; border-radius: 22px; text-align: center;
+  color: #F6F4ED;
+  background: radial-gradient(120% 100% at 50% 0%, #14301F 0%, #0C1D14 70%);
+  border: 1px solid rgba(116, 186, 149, 0.30);
+  box-shadow: 0 40px 80px -28px rgba(0, 0, 0, 0.95);
+  animation: cfd-rise 160ms cubic-bezier(.2, .8, .3, 1);
+}
+/* Anything that cannot be undone wears the warning colour on the CARD, not only on its button —
+   the difference has to be visible before the eye reaches the buttons. */
+.cfd-danger { border-color: rgba(232, 137, 120, 0.40); }
+
+.cfd-mark {
+  width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 24px; line-height: 1;
+  background: rgba(116, 186, 149, 0.14);
+  border: 1px solid rgba(116, 186, 149, 0.30);
+}
+.cfd-danger .cfd-mark {
+  background: rgba(232, 137, 120, 0.14); border-color: rgba(232, 137, 120, 0.34); color: #F0A9A0;
+}
+
+.cfd-title { margin: 0 0 8px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.cfd-body {
+  margin: 0 0 20px; font-size: 13.5px; line-height: 1.65;
+  color: rgba(246, 244, 237, 0.66);
+}
+
+/* The confirming press sits on the RIGHT and is the wider of the two, which is where a reader's
+   thumb and eye both end up. Cancel stays plainly available rather than hidden as a text link:
+   backing out of freezing a tournament's terms should never be the harder thing to find. */
+.cfd-row { display: flex; gap: 10px; }
+.cfd-row .tn-btn { flex: 1 1 0; }
+.cfd-row .tn-btn:last-child { flex: 1.4 1 0; }
+.cfd-go-danger { background: rgba(232, 137, 120, 0.16); }
+.cfd-go-danger:hover:not(:disabled) { background: rgba(232, 137, 120, 0.26); }
+
+@keyframes cfd-fade { from { opacity: 0; } }
+@keyframes cfd-rise { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .cfd-back, .cfd { animation: none; }
+}

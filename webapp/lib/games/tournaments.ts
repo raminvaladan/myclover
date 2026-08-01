@@ -313,6 +313,19 @@ export const tournamentApi = {
 
   create: (body: CreateTournamentBody) => post<Tournament>('/api/v1/games/tournaments', body),
 
+  /**
+   * Change a tournament that is still a DRAFT. Creator-only, and the server refuses it the moment
+   * the tournament is published — the same terms lock the database enforces, stated once more where
+   * a client can be told about it politely instead of by a trigger.
+   *
+   * The body is the SAME shape as create, deliberately: the server resolves both through one
+   * validator, so a form that can create can edit with no second set of rules to keep in step.
+   */
+  updateDraft: (id: string, body: CreateTournamentBody) =>
+    request<Tournament>(`/api/v1/games/tournaments/${id}`, {
+      method: 'PATCH', body: JSON.stringify(body),
+    }),
+
   /** Draft → registration. From here the DB freezes the advertised terms. */
   open: (id: string) => post<Tournament>(`/api/v1/games/tournaments/${id}/open`),
 

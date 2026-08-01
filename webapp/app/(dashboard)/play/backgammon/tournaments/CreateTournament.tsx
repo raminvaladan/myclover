@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { tournamentApi, type TournamentOptions } from '@/lib/games/tournaments'
+import { tournamentApi, type Tournament, type TournamentOptions } from '@/lib/games/tournaments'
 
 /**
  * The host's wizard. Tournaments Phase 1; rebuilt as a three-step flow 2026-08-01.
@@ -34,38 +34,58 @@ import { tournamentApi, type TournamentOptions } from '@/lib/games/tournaments'
 type Step = 1 | 2 | 3
 
 export default function CreateTournament({
-  options, onClose, onCreated,
+  options, existing, onClose, onCreated,
 }: {
   options: TournamentOptions
+  /**
+   * The draft being EDITED, when there is one. Absent means "create".
+   *
+   * One component for both, deliberately. The server validates create and edit through a single
+   * resolver, so a second form would be a second place for the same rules to be spelled — and the
+   * copy that drifted would be the one letting a creator save something publish then refuses.
+   */
+  existing?: Tournament
   onClose: () => void
   onCreated: () => void
 }) {
   const t = useTranslations('tournaments.create')
+  const isEdit = !!existing
 
   const [step, setStep] = useState<Step>(1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // ── step 1: what it is ──
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [type, setType] = useState<'live' | 'scheduled'>('live')
+  const [title, setTitle] = useState(existing?.title ?? '')
+  const [description, setDescription] = useState(existing?.description ?? '')
+  const [type, setType] = useState<'live' | 'scheduled'>(existing?.type ?? 'live')
 
   // ── step 2: the money ──
-  const [paid, setPaid] = useState(false)
+  const [paid, setPaid] = useState((existing?.buy_in_sun ?? 0) > 0)
   /** In TRX, because that is the unit a person types. Converted to sun exactly once, on submit. */
-  const [buyIn, setBuyIn] = useState('')
+  const [buyIn, setBuyIn] = useState(existing && existing.buy_in_sun > 0 ? String(existing.buy_in_sun / 1e6) : '')
   /** The host's own cut, as a percentage. Converted to bps on submit. */
-  const [feePct, setFeePct] = useState('0')
-  const [prizeSplit, setPrizeSplit] = useState(Object.keys(options.prize_splits)[0] ?? 'winner_takes_all')
+  const [feePct, setFeePct] = useState(String((existing?.creator_fee_bps ?? 0) / 100))
+  const [prizeSplit, setPrizeSplit] = useState(
+    // 🩸 The row stores the RESOLVED slices, not the name it was picked by. Matching them back to a
+    // name keeps the editor on the same term the creator chose rather than silently re-picking the
+    // first split in the list — which on a paid tournament would change who gets paid what.
+    () => splitNameOf(options, existing) ?? Object.keys(options.prize_splits)[0] ?? 'winner_takes_all')
 
   // ── step 3: the field ──
-  const [capacity, setCapacity] = useState(options.capacities[0] ?? 8)
-  const [roundWindowHours, setRoundWindowHours] = useState(options.round_window_hours[1] ?? 24)
-  const [minPlayers, setMinPlayers] = useState<number | ''>('')
-  const [speed, setSpeed] = useState('standard')
-  const [ladder, setLadder] = useState({ default: 3, quarter: 5, semi: 7, final: 7 })
-  const [closesAt, setClosesAt] = useState(defaultCloseTime)
+  const [capacity, setCapacity] = useState(existing?.capacity ?? options.capacities[0] ?? 8)
+  const [roundWindowHours, setRoundWindowHours] = useState(
+    existing?.round_window_hours ?? options.round_window_hours[1] ?? 24)
+  const [minPlayers, setMinPlayers] = useState<number | ''>(existing?.min_players ?? '')
+  const [speed, setSpeed] = useState(existing?.speed ?? 'standard')
+  const [ladder, setLadder] = useState({
+    default: existing?.match_lengths?.default ?? 3,
+    quarter: existing?.match_lengths?.quarter ?? 5,
+    semi: existing?.match_lengths?.semi ?? 7,
+    final: existing?.match_lengths?.final ?? 7,
+  })
+  const [closesAt, setClosesAt] = useState(
+    () => (existing?.registration_closes_at ? localInput(new Date(existing.registration_closes_at)) : defaultCloseTime()))
 
   const capacities = type === 'scheduled' ? options.scheduled_capacities : options.capacities
   const maxBuyInTrx = options.max_buy_in_sun / 1e6
@@ -105,7 +125,7 @@ export default function CreateTournament({
     setBusy(true)
     setError(null)
     try {
-      await tournamentApi.create({
+      const body = {
         slug: 'backgammon',
         title: title.trim(),
         description: description.trim() || null,
@@ -126,7 +146,9 @@ export default function CreateTournament({
         matchToSemi: ladder.semi,
         matchToFinal: ladder.final,
         registrationClosesAt: new Date(closesAt).toISOString(),
-      })
+      }
+      if (existing) await tournamentApi.updateDraft(existing.id, body)
+      else await tournamentApi.create(body)
       onCreated()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('failed'))
@@ -136,7 +158,7 @@ export default function CreateTournament({
 
   return (
     <form className="tn-panel tn-panel-emerald tn-wizard" onSubmit={submit}>
-      <h2>{t('heading')}</h2>
+      <h2>{isEdit ? t('editHeading') : t('heading')}</h2>
 
       <Stepper step={step} labels={[t('stepBasics'), t('stepEntry'), t('stepField')]} />
 
@@ -373,12 +395,12 @@ export default function CreateTournament({
           // that CREATES must be its branch's last press — and an Enter keystroke in a text field on
           // step 1 must not create a tournament nobody finished describing.
           <button type="submit" className="tn-btn tn-btn-primary" disabled={busy || !canLeave1 || !canLeave2}>
-            {busy ? t('creating') : t('submit')}
+            {busy ? t('creating') : isEdit ? t('saveEdit') : t('submit')}
           </button>
         )}
       </div>
 
-      <p className="tn-form-hint">{t('draftNote')}</p>
+      <p className="tn-form-hint">{isEdit ? t('editNote') : t('draftNote')}</p>
     </form>
   )
 }
@@ -510,6 +532,34 @@ function Summary({ title, type, capacity, paid, buyInTrx, feePct, split, t }: {
 }
 
 /* ───────────────────────── helpers ───────────────────────── */
+
+/**
+ * Which NAMED split a stored slice list corresponds to.
+ *
+ * 🩸 The row keeps `[{place,bps},…]`, because that is what settlement divides by; the form picks a
+ * name. Reopening a draft therefore has to match them back — falling through to "the first split in
+ * the list" would silently change who gets paid what on a paid tournament the creator only meant to
+ * rename. Compared by place and basis points in order, so it cannot be fooled by ordering.
+ */
+function splitNameOf(options: TournamentOptions, t: Tournament | undefined): string | null {
+  if (!t?.prize_split?.length) return null
+  const key = (s: { place: number; bps: number }[]) =>
+    [...s].sort((a, b) => a.place - b.place).map((p) => `${p.place}:${p.bps}`).join(',')
+  const want = key(t.prize_split)
+  for (const [name, slices] of Object.entries(options.prize_splits)) {
+    if (key(slices) === want) return name
+  }
+  return null
+}
+
+/**
+ * A Date in the shape `datetime-local` wants — LOCAL time, no zone. Used to prefill the deadline when
+ * reopening a draft, so the creator sees the instant they set, in their own clock.
+ */
+function localInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
 
 /** Trims trailing zeros without lying about precision — 1.5 stays 1.5, 1.500000 does not appear. */
 function fmtTrx(n: number): string {

@@ -472,6 +472,144 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
 
         if (!isCreator) throw new ForbiddenException("Only creators can host a tournament.");
 
+        var r = ResolveTerms(input, s, platformJson);
+
+        var gameSlug = string.IsNullOrWhiteSpace(input.Slug) ? "backgammon" : input.Slug.Trim();
+        var startsAt = input.StartsAt ?? r.ClosesAt;
+
+        var id = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition("""
+            insert into public.game_tournaments (
+              game_id, creator_id, title, description, cover_image_url,
+              tournament_type, status,
+              buy_in_sun, prize_split, creator_fee_bps, rake_bps,
+              capacity, min_players, round_window_hours,
+              match_lengths, cube_enabled, speed,
+              registration_opens_at, registration_closes_at, starts_at
+            )
+            select g.id, @userId::uuid, @title, @description, @cover,
+                   @type, 'draft',
+                   @buyIn, @split::jsonb, @creatorFeeBps, @rakeBps,
+                   @capacity, @minPlayers, @roundWindowHours,
+                   @ladder::jsonb, @cube, @speed,
+                   now(), @closesAt, @startsAt
+              from public.games g
+             where g.slug = @gameSlug
+            returning id
+            """, new
+        {
+            userId, r.Title, r.Description, cover = input.CoverImageUrl,
+            r.Type, r.RoundWindowHours,
+            buyIn = r.BuyInSun,
+            split = JsonSerializer.Serialize(r.Split.Select(p => new { place = p.Place, bps = p.Bps })),
+            creatorFeeBps = r.CreatorFeeBps,
+            // Locked onto the row now, so retuning the platform never changes an event already
+            // advertised. The DB trigger freezes it the moment this leaves draft.
+            rakeBps = s.RakeBps,
+            r.Capacity, r.MinPlayers,
+            ladder = JsonSerializer.Serialize(r.Ladder.ToJsonShape()),
+            cube = MatchSettings.CubeEnabledFrom(platformJson),
+            r.Speed, r.ClosesAt, startsAt, gameSlug,
+        }, cancellationToken: ct));
+
+        // A missing game slug is the only way the insert selects no row. Asserting it rather than
+        // returning a cheerful null is the section's standing rule: make a mutation prove it mutated.
+        if (id is null) throw new NotFoundException("Game not found");
+
+        return await GetJsonAsync(userId, id.Value.ToString(), ct);
+    }
+
+    /// <summary>
+    /// Change a tournament that is still a DRAFT. Creator-only, and refused the moment it is published.
+    ///
+    /// <para>🩸 The draft state existed from Phase 1 but nothing could edit it, which made it a
+    /// pointless extra press: create, look at it, and your only options were publish or cancel. The
+    /// database has allowed this all along — <c>game_tournaments_guard()</c> freezes the fourteen
+    /// advertised terms only <b>once the row has left draft</b> — so this endpoint adds no new power,
+    /// it exposes one that was already there.</para>
+    ///
+    /// <para>Every term goes through <see cref="ResolveTerms"/>, the same resolver
+    /// <see cref="CreateAsync"/> uses. A second copy of these rules would be a second thing to keep
+    /// in step, and the one that drifted would be the one that lets a creator save something the
+    /// publish step then refuses.</para>
+    /// </summary>
+    public async Task<string> UpdateDraftAsync(string userId, Guid id, CreateTournamentInput input,
+        CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        var (platformJson, _) = await LoadContextAsync(conn, userId, ct);
+        var s = TournamentSettings.FromPlatform(platformJson);
+
+        // Ownership and state are read under the row's own lock: a publish landing between this read
+        // and the update would otherwise let an edit through onto a live tournament.
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<(string Status, string CreatorId)?>(
+            new CommandDefinition("""
+                select t.status::text as Status, t.creator_id::text as CreatorId
+                  from public.game_tournaments t
+                 where t.id = @id
+                 for update
+                """, new { id }, tx, cancellationToken: ct));
+
+        // 404 rather than 403 for someone else's tournament — the same posture the reschedule routes
+        // take. A stranger learns nothing about what exists.
+        if (row is null || !string.Equals(row.Value.CreatorId, userId, StringComparison.OrdinalIgnoreCase))
+            throw new NotFoundException("Tournament not found");
+        if (row.Value.Status != "draft")
+            throw new ValidationException(["This tournament has been published — its terms are locked."]);
+
+        var r = ResolveTerms(input, s, platformJson);
+
+        var n = await conn.ExecuteAsync(new CommandDefinition("""
+            update public.game_tournaments
+               set title                 = @Title,
+                   description           = @Description,
+                   tournament_type       = @Type,
+                   buy_in_sun            = @BuyInSun,
+                   prize_split           = @split::jsonb,
+                   creator_fee_bps       = @CreatorFeeBps,
+                   capacity              = @Capacity,
+                   min_players           = @MinPlayers,
+                   round_window_hours    = @RoundWindowHours,
+                   match_lengths         = @ladder::jsonb,
+                   speed                 = @Speed,
+                   registration_closes_at = @ClosesAt,
+                   starts_at             = @startsAt
+             where id = @id and status = 'draft'
+            """, new
+        {
+            id, r.Title, r.Description, r.Type, r.BuyInSun,
+            split = JsonSerializer.Serialize(r.Split.Select(p => new { place = p.Place, bps = p.Bps })),
+            r.CreatorFeeBps, r.Capacity, r.MinPlayers, r.RoundWindowHours,
+            ladder = JsonSerializer.Serialize(r.Ladder.ToJsonShape()),
+            r.Speed, r.ClosesAt, startsAt = input.StartsAt ?? r.ClosesAt,
+        }, tx, cancellationToken: ct));
+
+        // Make a mutation prove it mutated — the section's standing rule. `status = 'draft'` is
+        // repeated in the WHERE so the lock above cannot be the only thing standing between an edit
+        // and a published tournament.
+        if (n != 1) throw new NotFoundException("Tournament not found");
+
+        await tx.CommitAsync(ct);
+        return await GetJsonAsync(userId, id.ToString(), ct);
+    }
+
+    /// <summary>What a request resolves to once every term has been checked against the platform.</summary>
+    private sealed record ResolvedTerms(
+        string Title, string? Description, string Type, int? RoundWindowHours,
+        int Capacity, int MinPlayers, long BuyInSun, int CreatorFeeBps,
+        IReadOnlyList<TournamentSettings.PrizeSlice> Split, string? Speed,
+        TournamentSettings.Ladder Ladder, DateTimeOffset ClosesAt);
+
+    /// <summary>
+    /// Validate and resolve every term a creator may set, against the platform's allow-lists.
+    ///
+    /// <para>Shared by <see cref="CreateAsync"/> and <see cref="UpdateDraftAsync"/> so the two can
+    /// never disagree about what is allowed. Throws <see cref="ValidationException"/> with EVERY
+    /// problem at once rather than the first — a form that reports one error per round trip is a form
+    /// people fill in four times.</para>
+    /// </summary>
+    private ResolvedTerms ResolveTerms(CreateTournamentInput input, TournamentSettings s, string platformJson)
+    {
         var errors = new List<string>();
 
         var title = (input.Title ?? "").Trim();
@@ -566,48 +704,12 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
 
         if (errors.Count > 0) throw new ValidationException([.. errors]);
 
-        var gameSlug = string.IsNullOrWhiteSpace(input.Slug) ? "backgammon" : input.Slug.Trim();
-        var startsAt = input.StartsAt ?? closesAt;
-
-        var id = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition("""
-            insert into public.game_tournaments (
-              game_id, creator_id, title, description, cover_image_url,
-              tournament_type, status,
-              buy_in_sun, prize_split, creator_fee_bps, rake_bps,
-              capacity, min_players, round_window_hours,
-              match_lengths, cube_enabled, speed,
-              registration_opens_at, registration_closes_at, starts_at
-            )
-            select g.id, @userId::uuid, @title, @description, @cover,
-                   @type, 'draft',
-                   @buyIn, @split::jsonb, @creatorFeeBps, @rakeBps,
-                   @capacity, @minPlayers, @roundWindowHours,
-                   @ladder::jsonb, @cube, @speed,
-                   now(), @closesAt, @startsAt
-              from public.games g
-             where g.slug = @gameSlug
-            returning id
-            """, new
-        {
-            userId, title, description, cover = input.CoverImageUrl,
-            type, roundWindowHours,
-            buyIn,
-            split = JsonSerializer.Serialize(split!.Select(p => new { place = p.Place, bps = p.Bps })),
-            creatorFeeBps,
-            // Locked onto the row now, so retuning the platform never changes an event already
-            // advertised. The DB trigger freezes it the moment this leaves draft.
-            rakeBps = s.RakeBps,
-            capacity, minPlayers,
-            ladder = JsonSerializer.Serialize(ladder.ToJsonShape()),
-            cube = MatchSettings.CubeEnabledFrom(platformJson),
-            speed, closesAt, startsAt, gameSlug,
-        }, cancellationToken: ct));
-
-        // A missing game slug is the only way the insert selects no row. Asserting it rather than
-        // returning a cheerful null is the section's standing rule: make a mutation prove it mutated.
-        if (id is null) throw new NotFoundException("Game not found");
-
-        return await GetJsonAsync(userId, id.Value.ToString(), ct);
+        // `split` and `closesAt` are only null on a path that already added an error, so the
+        // null-forgiving operators below are guarded by the throw above rather than by optimism.
+        return new ResolvedTerms(
+            title, description, type, roundWindowHours,
+            capacity, minPlayers, buyIn, creatorFeeBps,
+            split!, speed, ladder, closesAt!.Value);
     }
 
     /// <summary>
