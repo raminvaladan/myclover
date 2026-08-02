@@ -2389,6 +2389,25 @@
       "revertedBody": "네트워크가 전송을 거절해 코인은 움직이지 않았고 자리는 해제되었습니다.",
       "nothingCharged": "청구된 금액은 없습니다.",
       "tryAgain": "다시 시도"
+    },
+    "call": {
+      "seatTitle": "보드가 준비되었습니다 — 자리에 앉으세요",
+      "resumeTitle": "경기가 진행 중입니다",
+      "line": "<b>{title}</b>의 <b>{round}</b>라운드, 상대는 <b>@{opponent}</b>입니다.",
+      "untilForfeit": "부전패까지",
+      "takeSeat": "자리에 앉기",
+      "backToBoard": "보드로 돌아가기",
+      "collapse": "접기",
+      "timeUp": "시간이 다 되었습니다",
+      "yourOpponent": "상대",
+      "tabSeat": "자리에 앉으세요!",
+      "state_appointment": "예정됨",
+      "state_waiting": "다음 라운드",
+      "state_in_play": "아직 진출 중입니다",
+      "state_drawing": "대진 추첨 중",
+      "state_enrolled": "참가 신청 완료",
+      "state_seat_now": "자리에 앉기",
+      "state_resume": "경기 중"
     }
   }
 }

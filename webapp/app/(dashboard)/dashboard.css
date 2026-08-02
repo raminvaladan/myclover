@@ -525,3 +525,132 @@ body.db-dark .db-badge { box-shadow:0 0 0 2px #0A1811 }
   .db-sheet-logout:active { transform:scale(.98) }
   .db-sheet-logout img { width:19px; height:19px; object-fit:contain }
 }
+
+/* ── «the call»: where this player is expected ────────────────────────────────
+ *
+ * The one thing in this shell that is about a DEADLINE, so it is the one thing allowed to be loud.
+ * A tournament round opens without anybody pressing anything and a presence window starts running;
+ * everything else here can wait for the reader to come to it, and this cannot.
+ *
+ * Fixed to the BOTTOM at every width, for two reasons that both happen to point the same way: the
+ * top-right corner is `.db-topbar` at every width, and the bottom of a phone is where the thumb
+ * already is. On mobile it sits exactly above `.db-mobilenav`, never over it, and it is hidden
+ * outright at the table — nothing in this app may float over a board being played.
+ *
+ * ⚠️ It carries its own colours end to end rather than reading `--iv`/`--gr`: it renders above every
+ * page in `(dashboard)`, and some of those are the dark game pages. A token defined on `.db` would be
+ * the right value on half of them.
+ */
+.tc-bar, .tc-bead-wrap {
+  position:fixed; z-index:145; left:74px; right:0; bottom:0;
+  display:flex; justify-content:center;
+  padding:0 18px 18px;
+  /* The shell only positions; clicks belong to the card, so the page underneath stays usable. */
+  pointer-events:none;
+  animation:tc-rise .34s cubic-bezier(.2,.8,.3,1);
+}
+@keyframes tc-rise { from { opacity:0; transform:translateY(14px) } to { opacity:1; transform:none } }
+
+.tc-bar-in {
+  pointer-events:auto;
+  width:min(880px,100%);
+  display:flex; align-items:center; gap:14px;
+  padding:13px 14px 13px 16px; border-radius:18px;
+  color:#FFF3F2;
+  background:linear-gradient(180deg,#7E1D1D,#5B1313);
+  border:1px solid rgba(255,120,120,.4);
+  box-shadow:0 18px 46px rgba(110,18,18,.4), inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+.tc-mark {
+  flex:none; width:36px; height:36px; border-radius:12px;
+  display:grid; place-items:center; background:rgba(255,255,255,.1);
+}
+.tc-dot {
+  width:10px; height:10px; border-radius:50%; background:#FF7B7B;
+  box-shadow:0 0 0 0 rgba(255,123,123,.75); animation:tc-pulse 1.7s infinite;
+}
+@keyframes tc-pulse {
+  70%  { box-shadow:0 0 0 13px rgba(255,123,123,0) }
+  100% { box-shadow:0 0 0 0 rgba(255,123,123,0) }
+}
+
+.tc-txt { flex:1 1 auto; min-width:0 }
+.tc-t { margin:0; font-size:.93rem; font-weight:800; letter-spacing:.01em }
+.tc-b {
+  margin:2px 0 0; font-size:.79rem; color:rgba(255,236,234,.84);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.tc-b b { font-weight:700; color:#fff }
+
+/* `tabular-nums` is not decoration: without it the countdown's width changes every second and the
+   whole bar twitches, which is the fastest way to make an alarm look broken. */
+.tc-clock { flex:none; text-align:center; padding:0 6px }
+.tc-clock-v { display:block; font-size:1.4rem; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums }
+.tc-clock-l { font-size:.6rem; text-transform:uppercase; letter-spacing:.09em; color:rgba(255,214,212,.72) }
+
+.tc-go {
+  flex:none; height:42px; padding:0 20px; border-radius:12px;
+  display:inline-flex; align-items:center; text-decoration:none;
+  background:#fff; color:#7E1D1D; font-weight:800; font-size:.86rem;
+  transition:transform .12s, box-shadow .12s;
+}
+.tc-go:hover { transform:translateY(-1px); box-shadow:0 8px 20px rgba(0,0,0,.22) }
+
+/* Collapses, never dismisses. A close button on a forfeit clock is a control whose only function is
+   to help somebody lose a match they paid to enter — so the smallest this can get still counts down. */
+.tc-fold {
+  flex:none; width:32px; height:32px; border-radius:10px; cursor:pointer;
+  background:transparent; border:1px solid rgba(255,255,255,.22); color:#FFD9D7;
+  font-family:inherit; font-size:1rem; line-height:1;
+}
+.tc-fold:hover { background:rgba(255,255,255,.1) }
+
+.tc-bead {
+  pointer-events:auto; display:inline-flex; align-items:center; gap:9px;
+  height:42px; padding:0 16px; border-radius:999px; cursor:pointer;
+  background:linear-gradient(180deg,#7E1D1D,#5B1313);
+  border:1px solid rgba(255,120,120,.42); color:#FFF3F2;
+  font-family:inherit; font-size:.95rem; font-weight:800;
+  box-shadow:0 12px 32px rgba(110,18,18,.36);
+}
+.tc-bead-time { font-variant-numeric:tabular-nums }
+
+/* ── the quiet half, in the header ──
+ * Everything that is NOT a running clock: signed up, drawing, between rounds, an appointment two
+ * days out. It answers "where is the thing I joined?" without ever pretending to be urgent. */
+.tc-pill {
+  display:inline-flex; align-items:center; gap:.5rem; max-width:232px; height:40px;
+  padding:0 .8rem 0 .6rem; border-radius:999px; text-decoration:none; color:var(--txt);
+  background:rgba(255,255,255,.92); border:1px solid var(--bd);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+}
+.tc-pill:hover { border-color:rgba(46,107,80,.3) }
+.tc-pill.is-soon { background:rgba(255,250,238,.95); border-color:rgba(199,146,38,.45) }
+.tc-pill-mark { font-size:1rem; line-height:1 }
+.tc-pill-txt { display:flex; flex-direction:column; min-width:0; line-height:1.2 }
+.tc-pill-t { font-size:.78rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.tc-pill-s { font-size:.68rem; color:var(--muted); font-variant-numeric:tabular-nums }
+
+@media (max-width:900px) {
+  /* Above the mobile nav and its safe-area inset, never on top of it — the same offset `.db-main`
+     already reserves as bottom padding. */
+  .tc-bar, .tc-bead-wrap { left:0; padding:0 12px; bottom:calc(84px + env(safe-area-inset-bottom)) }
+  .tc-bar-in { flex-wrap:wrap; gap:10px; padding:12px; border-radius:16px }
+  /* Exactly the width left beside the mark, so the clock and the button are forced onto their own
+     row instead of squeezing the sentence into an ellipsis. */
+  .tc-txt { flex:1 1 calc(100% - 50px) }
+  .tc-b { white-space:normal }
+  .tc-clock { padding:0 }
+  .tc-go { flex:1 1 auto; justify-content:center }
+  /* The header is 44px circles at this width; the pill becomes one of them. */
+  .tc-pill { width:44px; max-width:44px; padding:0; justify-content:center }
+  .tc-pill-txt { display:none }
+}
+
+/* A pulsing alarm is exactly the thing a motion-sensitive reader asked not to be shown. The colour,
+   the copy and the countdown all still say it — only the movement goes. */
+@media (prefers-reduced-motion:reduce) {
+  .tc-bar, .tc-bead-wrap { animation:none }
+  .tc-dot { animation:none }
+}

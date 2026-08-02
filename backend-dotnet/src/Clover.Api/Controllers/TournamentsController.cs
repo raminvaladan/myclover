@@ -120,6 +120,28 @@ public sealed class TournamentsController(
     public async Task<IActionResult> MyTournamentTransactions(CancellationToken ct)
         => RawJson.Ok(await tournaments.ListMyTournamentTransactionsJsonAsync(User.RequireUserId(), ct));
 
+    /// <summary>
+    /// <b>Where this player is expected, right now — or 204.</b>
+    ///
+    /// <para>Every other tournament read answers a question about a tournament. This one answers a
+    /// question about the PLAYER, and it is the only one that can be asked from a page that has nothing
+    /// to do with tournaments — which is the entire point. A registrant closes the tab, comes back an
+    /// hour later on the dashboard, and the app has to be the thing that knows a board is dealt and a
+    /// forfeit window is running. Until this route, the only two places that knew were the tournament's
+    /// own page and a bell the player has to decide to open.</para>
+    ///
+    /// <para><b>204, not an empty object.</b> Every authed page in the app asks this on load, on every
+    /// return to a backgrounded tab, and after every notification push. "Nothing is expected of you" is
+    /// the overwhelmingly common answer and it should cost a status line, not a parse. Declared before
+    /// <c>{idOrCode}</c> for the same reason <c>options</c> and <c>my-transactions</c> are.</para>
+    /// </summary>
+    [HttpGet("my-call")]
+    public async Task<IActionResult> MyCall(CancellationToken ct)
+    {
+        var json = await tournaments.GetMyCallJsonAsync(User.RequireUserId(), ct);
+        return json is null ? NoContent() : RawJson.Ok(json);
+    }
+
     /// <summary>One tournament, by id or share code. 404 for anything this caller may not see.</summary>
     [HttpGet("{idOrCode}")]
     [AllowAnonymous]

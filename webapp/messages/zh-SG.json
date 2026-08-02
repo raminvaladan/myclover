@@ -2389,6 +2389,25 @@
       "revertedBody": "网络拒绝了这笔转账，没有任何代币转移，你的席位已释放。",
       "nothingCharged": "未向你收取任何费用。",
       "tryAgain": "再试一次"
+    },
+    "call": {
+      "seatTitle": "你的棋盘已就绪 — 请就座",
+      "resumeTitle": "你的对局正在进行",
+      "line": "<b>{title}</b> 第 <b>{round}</b> 轮，对手是 <b>@{opponent}</b>。",
+      "untilForfeit": "距判负",
+      "takeSeat": "就座",
+      "backToBoard": "返回棋盘",
+      "collapse": "收起",
+      "timeUp": "时间已到",
+      "yourOpponent": "你的对手",
+      "tabSeat": "请就座！",
+      "state_appointment": "已排期",
+      "state_waiting": "你的下一轮",
+      "state_in_play": "你仍在比赛中",
+      "state_drawing": "正在抽签",
+      "state_enrolled": "你已报名",
+      "state_seat_now": "就座",
+      "state_resume": "对局中"
     }
   }
 }

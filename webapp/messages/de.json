@@ -2389,6 +2389,25 @@
       "revertedBody": "Das Netzwerk hat die Überweisung abgelehnt, es floss keine Coin und dein Platz ist wieder frei.",
       "nothingCharged": "Dir wurde nichts berechnet.",
       "tryAgain": "Erneut versuchen"
+    },
+    "call": {
+      "seatTitle": "Dein Brett ist bereit — nimm Platz",
+      "resumeTitle": "Deine Partie läuft",
+      "line": "Runde <b>{round}</b> gegen <b>@{opponent}</b> in <b>{title}</b>.",
+      "untilForfeit": "bis zur Wertung",
+      "takeSeat": "Platz nehmen",
+      "backToBoard": "Zurück zum Brett",
+      "collapse": "Einklappen",
+      "timeUp": "Zeit abgelaufen",
+      "yourOpponent": "deinen Gegner",
+      "tabSeat": "nimm Platz!",
+      "state_appointment": "Geplant",
+      "state_waiting": "Deine nächste Runde",
+      "state_in_play": "Du bist noch dabei",
+      "state_drawing": "Auslosung läuft",
+      "state_enrolled": "Du bist angemeldet",
+      "state_seat_now": "Platz nehmen",
+      "state_resume": "Spielt gerade"
     }
   }
 }

@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useRealtimeChannel, useResyncOnVisible } from '@/lib/supabase/useRealtimeChannel'
 import ChatDrawer from './ChatDrawer'
+import { TableCallPill } from './TableCall'
 import LottieIcon from '@/components/LottieIcon'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
 
@@ -188,6 +189,13 @@ export default function Header({ urlMode = false }: { urlMode?: boolean }) {
   return (
     <>
     <div className="db-topbar">
+      {/* ── Where you are expected ──
+          First in the bar, before the bell, because it is the only thing here that is about a
+          deadline. Renders nothing when the player is owed nothing, which is almost always — and
+          nothing at all in the public `app/[locale]/(app)` shell, which has no provider above it and
+          gets the context's "nothing" default rather than a crash. */}
+      <TableCallPill />
+
       {/* ── Messages (opens chat drawer) ── */}
       <button type="button" onClick={() => setChatOpen(v => !v)}
         className={`db-hbtn ${chatOpen ? 'active' : ''}`} aria-label={t('messages')}>

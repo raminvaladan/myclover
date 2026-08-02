@@ -2389,6 +2389,25 @@
       "revertedBody": "नेटवर्क ने हस्तांतरण अस्वीकार कर दिया, इसलिए कोई सिक्का नहीं हिला और आपकी सीट छोड़ दी गई।",
       "nothingCharged": "आपसे कुछ नहीं लिया गया है।",
       "tryAgain": "फिर कोशिश करें"
+    },
+    "call": {
+      "seatTitle": "आपका बोर्ड तैयार है — अपनी सीट लें",
+      "resumeTitle": "आपका मैच चल रहा है",
+      "line": "<b>{title}</b> में <b>@{opponent}</b> के विरुद्ध राउंड <b>{round}</b>.",
+      "untilForfeit": "वॉकओवर तक",
+      "takeSeat": "सीट लें",
+      "backToBoard": "बोर्ड पर लौटें",
+      "collapse": "छोटा करें",
+      "timeUp": "समय समाप्त",
+      "yourOpponent": "आपका प्रतिद्वंद्वी",
+      "tabSeat": "अपनी सीट लें!",
+      "state_appointment": "निर्धारित",
+      "state_waiting": "आपका अगला राउंड",
+      "state_in_play": "आप अब भी मुकाबले में हैं",
+      "state_drawing": "ड्रॉ निकाला जा रहा है",
+      "state_enrolled": "आपने प्रवेश लिया है",
+      "state_seat_now": "सीट लें",
+      "state_resume": "अभी खेल रहे हैं"
     }
   }
 }

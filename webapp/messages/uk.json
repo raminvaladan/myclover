@@ -2389,6 +2389,25 @@
       "revertedBody": "Мережа відхилила переказ, монети не рухалися, місце звільнено.",
       "nothingCharged": "З вас нічого не списано.",
       "tryAgain": "Спробувати ще раз"
+    },
+    "call": {
+      "seatTitle": "Ваша дошка готова — займіть місце",
+      "resumeTitle": "Ваш матч триває",
+      "line": "Раунд <b>{round}</b> проти <b>@{opponent}</b> у <b>{title}</b>.",
+      "untilForfeit": "до технічної поразки",
+      "takeSeat": "Зайняти місце",
+      "backToBoard": "Повернутися до дошки",
+      "collapse": "Згорнути",
+      "timeUp": "Час вичерпано",
+      "yourOpponent": "вашого суперника",
+      "tabSeat": "займіть місце!",
+      "state_appointment": "Заплановано",
+      "state_waiting": "Ваш наступний раунд",
+      "state_in_play": "Ви ще в турнірі",
+      "state_drawing": "Триває жеребкування",
+      "state_enrolled": "Ви зареєстровані",
+      "state_seat_now": "Зайняти місце",
+      "state_resume": "Граєте зараз"
     }
   }
 }

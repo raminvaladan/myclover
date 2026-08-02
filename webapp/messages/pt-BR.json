@@ -2389,6 +2389,25 @@
       "revertedBody": "A rede rejeitou a transferência, então nenhuma moeda se moveu e sua vaga foi liberada.",
       "nothingCharged": "Nada foi cobrado de você.",
       "tryAgain": "Tentar de novo"
+    },
+    "call": {
+      "seatTitle": "Seu tabuleiro está pronto — assuma seu lugar",
+      "resumeTitle": "Sua partida está em andamento",
+      "line": "Rodada <b>{round}</b> contra <b>@{opponent}</b> em <b>{title}</b>.",
+      "untilForfeit": "até o W.O.",
+      "takeSeat": "Assumir meu lugar",
+      "backToBoard": "Voltar ao tabuleiro",
+      "collapse": "Recolher",
+      "timeUp": "O tempo acabou",
+      "yourOpponent": "seu adversário",
+      "tabSeat": "assuma seu lugar!",
+      "state_appointment": "Agendada",
+      "state_waiting": "Sua próxima rodada",
+      "state_in_play": "Você ainda está na disputa",
+      "state_drawing": "Sorteando a chave",
+      "state_enrolled": "Você está inscrito",
+      "state_seat_now": "Assumir meu lugar",
+      "state_resume": "Jogando agora"
     }
   }
 }

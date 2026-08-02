@@ -2389,6 +2389,25 @@
       "revertedBody": "La rete ha rifiutato il trasferimento: nessuna moneta si è mossa e il tuo posto è stato liberato.",
       "nothingCharged": "Non ti è stato addebitato nulla.",
       "tryAgain": "Riprova"
+    },
+    "call": {
+      "seatTitle": "Il tuo tavolo è pronto — prendi posto",
+      "resumeTitle": "La tua partita è in corso",
+      "line": "Turno <b>{round}</b> contro <b>@{opponent}</b> in <b>{title}</b>.",
+      "untilForfeit": "prima del forfait",
+      "takeSeat": "Prendi posto",
+      "backToBoard": "Torna al tavolo",
+      "collapse": "Comprimi",
+      "timeUp": "Tempo scaduto",
+      "yourOpponent": "il tuo avversario",
+      "tabSeat": "prendi posto!",
+      "state_appointment": "Programmato",
+      "state_waiting": "Il tuo prossimo turno",
+      "state_in_play": "Sei ancora in gara",
+      "state_drawing": "Sorteggio del tabellone",
+      "state_enrolled": "Sei iscritto",
+      "state_seat_now": "Prendi posto",
+      "state_resume": "Stai giocando"
     }
   }
 }

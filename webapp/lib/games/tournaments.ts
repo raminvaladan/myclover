@@ -246,6 +246,46 @@ export interface TournamentEntryRow {
 }
 
 /**
+ * What the player owes a table, in order of consequence.
+ *
+ * Six, because they are six different sentences and one of them costs money. Collapsing them into
+ * "you have something on" would put an appointment two days out and a forfeit clock with four
+ * minutes left behind the same words — which is how a warning stops being read.
+ *
+ * - `resume` — a board is under way. Nothing outranks it.
+ * - `seat_now` — 🚨 the board is dealt and the presence window is running. `at` is the forfeit
+ *   deadline, and it is the only kind that may take over the screen.
+ * - `appointment` — a scheduled pairing whose board is deliberately NOT dealt yet. `at` is when it
+ *   will be.
+ * - `waiting` — a live pairing between rounds: opponent known, no board. Informative.
+ * - `in_play` — still in a running bracket whose next round is not paired yet. No clock.
+ * - `enrolled` / `drawing` — signed up and nothing has started. `at` is the registration deadline
+ *   for `enrolled`, and null while the draw runs.
+ */
+export type TableCallKind =
+  | 'resume' | 'seat_now' | 'appointment' | 'waiting' | 'in_play' | 'enrolled' | 'drawing'
+
+/** The one thing this player is expected at. See `tournamentApi.myCall`. */
+export interface TableCall {
+  kind: TableCallKind
+  tournament_id: string
+  title: string
+  share_code: string
+  slug: string
+  round: number | null
+  node_id: string | null
+  match_id: string | null
+  match_to: number | null
+  /**
+   * ONE time field, whichever clock this kind has: a forfeit deadline, an appointment, or a
+   * registration close. Null when the kind has no clock. A client choosing between three nullable
+   * timestamps is a client with three chances to render the wrong one.
+   */
+  at: string | null
+  opponent: { username: string; avatar_url: string | null } | null
+}
+
+/**
  * One tournament payout of this caller's, as the wallet history needs it: the transaction it was
  * carried by, and what it ACTUALLY was. See `tournamentApi.myTournamentTransactions`.
  */
@@ -465,6 +505,19 @@ export const tournamentApi = {
   myTournamentTransactions: () =>
     request<{ entries: TournamentEntryRow[]; payouts: TournamentPayoutRow[] }>(
       '/api/v1/games/tournaments/my-transactions'),
+
+  /**
+   * <b>Where this player is expected right now, across every tournament they are in — or null.</b>
+   *
+   * The only tournament read that can be made from a page which has nothing to do with tournaments,
+   * and the whole reason it exists: a registrant closes the tab, comes back on the dashboard, and
+   * something has to know that a board is dealt and a forfeit window is running. `viewer.next_match`
+   * answers the same question but only for a tournament you have already opened — which is exactly
+   * the page a lost player cannot find.
+   *
+   * 204 comes back as `null` through `request`'s empty-body path, and 204 is the common answer.
+   */
+  myCall: () => request<TableCall | null>('/api/v1/games/tournaments/my-call'),
 
   /**
    * The bracket — every round, every node, with live scores. Phase 3.

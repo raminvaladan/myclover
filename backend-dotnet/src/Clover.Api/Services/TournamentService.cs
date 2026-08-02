@@ -528,6 +528,125 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
     }
 
     /// <summary>
+    /// <b>What this player owes a table RIGHT NOW, across every tournament they are in — or nothing.</b>
+    ///
+    /// <para>The question the whole app was missing. A tournament puts somebody on a clock they did not
+    /// start, and until this endpoint the only two surfaces that knew were the tournament's own page and
+    /// a notification bell the player has to decide to open. A player who registers, closes the tab and
+    /// comes back an hour later had no way to find out that a board is dealt and a five-minute forfeit
+    /// window is running — <c>viewer.next_match</c> answers it, but only for a tournament you have
+    /// already opened, which is precisely the page they cannot find.</para>
+    ///
+    /// <para><b>One row, ranked, never a list.</b> A player can be in several tournaments at once, and a
+    /// surface that shows all of them makes the reader do the triage. The ranking is by consequence: a
+    /// board under way, then a forfeit clock, then an appointment, then anything merely informative. The
+    /// tie-break inside a rank is the nearest deadline, so of two clocks the one about to expire wins.</para>
+    ///
+    /// <para>🚨 <b>No surface gate, deliberately, and it is the same rule as
+    /// <see cref="ListMyTournamentTransactionsJsonAsync"/>.</b> Turning the tournaments section dark
+    /// hides it from people BROWSING; it does not pause the engine, so a player already inside one can
+    /// still be forfeited while it is off. A gate here would hide a running clock from the one person it
+    /// can cost. Same for the network: an entry on testnet is still that player's entry.</para>
+    ///
+    /// <para><b>Eliminated players get nothing.</b> The `in_play` branch checks both stamps, so somebody
+    /// knocked out in round one stops being told they are in a bracket that is still running.</para>
+    /// </summary>
+    public async Task<string?> GetMyCallJsonAsync(string userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        return await conn.ExecuteScalarAsync<string?>(new CommandDefinition("""
+            with mine as (
+              -- Entries that are HELD, not merely started: `confirming` is money on the chain that the
+              -- engine already counts, and a player whose buy-in is confirming is in the field as far
+              -- as every clock is concerned. `pending_payment` is not — nothing has been paid.
+              -- 🩸 `tournament_type`, NOT `type` — the column the JSON projection publishes as `type`
+              -- is aliased. A live probe caught this; `dotnet build` cannot, because a wrong column
+              -- name in a SQL string is a runtime error on a route nobody had called yet.
+              select t.id, t.title, t.share_code, t.tournament_type, t.status, t.registration_closes_at,
+                     g.slug, e.placement, e.eliminated_in_round
+                from public.game_tournaments t
+                join public.games g on g.id = t.game_id
+                join public.game_tournament_entries e
+                  on e.tournament_id = t.id
+                 and e.user_id = @userId::uuid
+                 and e.status in ('confirming','confirmed')
+               where t.status in ('registration','drawing','running')
+            ),
+            node as (
+              -- The pairing this player is part of that has not been decided. The draw writes the whole
+              -- tree up front with the later rounds' players still null, so a node only appears here
+              -- once a winner has actually been carried into it.
+              select m.id as tournament_id, m.title, m.share_code, m.slug, m.tournament_type,
+                     n.id as node_id, n.round, n.status as node_status, n.match_id, n.match_to,
+                     n.scheduled_at, n.window_ends_at,
+                     case when n.player_a = @userId::uuid then n.player_b else n.player_a end as opponent_id
+                from mine m
+                join public.game_tournament_matches n on n.tournament_id = m.id
+               where (n.player_a = @userId::uuid or n.player_b = @userId::uuid)
+                 and n.status in ('pending','ready','in_progress')
+            ),
+            call as (
+              -- 1. Already playing. Nothing outranks a board with a live clock on it.
+              select 1 as rank, 'resume' as kind, tournament_id, title, share_code, slug, round,
+                     node_id, match_id, match_to, opponent_id, window_ends_at as at
+                from node where node_status = 'in_progress'
+              union all
+              -- 2. 🚨 The one this whole feature exists for: the board is dealt and the presence window
+              --    is running. `ready` is exactly "the game_matches row exists and nobody has moved".
+              select 2, 'seat_now', tournament_id, title, share_code, slug, round,
+                     node_id, match_id, match_to, opponent_id, window_ends_at
+                from node where node_status = 'ready'
+              union all
+              -- 3. A scheduled pairing with an appointment that has not arrived. The board is NOT dealt
+              --    yet, on purpose — a dealt board holds both players' seat platform-wide.
+              select 3, 'appointment', tournament_id, title, share_code, slug, round,
+                     node_id, match_id, match_to, opponent_id, scheduled_at
+                from node where node_status = 'pending' and match_id is null and tournament_type = 'scheduled'
+              union all
+              -- 4. A live pairing between rounds: known opponent, no board yet. Informative, not urgent.
+              select 4, 'waiting', tournament_id, title, share_code, slug, round,
+                     node_id, match_id, match_to, opponent_id, scheduled_at
+                from node where node_status = 'pending' and match_id is null and tournament_type = 'live'
+              union all
+              -- 5. In a running bracket but not in a decided pairing — the round they are waiting on is
+              --    still being paired. Only for someone still IN it: both elimination stamps null.
+              select 5, 'in_play', id, title, share_code, slug, null, null, null, null, null, null
+                from mine
+               where status = 'running' and placement is null and eliminated_in_round is null
+              union all
+              -- 6. Signed up, nothing has started. This is the state Ramin described: the player has
+              --    registered, closed the page, and come back with no idea where the event lives.
+              select 6,
+                     case when status = 'registration' then 'enrolled' else 'drawing' end,
+                     id, title, share_code, slug, null, null, null, null, null,
+                     case when status = 'registration' then registration_closes_at end
+                from mine where status in ('registration','drawing')
+            )
+            select json_build_object(
+                     'kind',          c.kind,
+                     'tournament_id', c.tournament_id,
+                     'title',         c.title,
+                     'share_code',    c.share_code,
+                     'slug',          c.slug,
+                     'round',         c.round,
+                     'node_id',       c.node_id,
+                     'match_id',      c.match_id,
+                     'match_to',      c.match_to,
+                     -- ONE time field, whatever this kind's clock happens to be: a forfeit deadline, an
+                     -- appointment, or a registration close. A client that had to pick between three
+                     -- nullable timestamps is a client with three chances to render the wrong one.
+                     'at',            c.at,
+                     'opponent', (
+                       select json_build_object('username', u.username, 'avatar_url', u.avatar_url)
+                         from public.users u where u.id = c.opponent_id
+                     ))::text
+              from call c
+             order by c.rank, c.at nulls last
+             limit 1
+            """, new { userId }, cancellationToken: ct));
+    }
+
+    /// <summary>
     /// The bracket: every round, every node, in order. Tournaments Phase 3.
     ///
     /// <para>Read from <c>game_tournament_matches</c> and never re-derived. The tree was written whole

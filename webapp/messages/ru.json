@@ -2389,6 +2389,25 @@
       "revertedBody": "Сеть отклонила перевод, монеты не двигались, место освобождено.",
       "nothingCharged": "С вас ничего не списано.",
       "tryAgain": "Попробовать снова"
+    },
+    "call": {
+      "seatTitle": "Ваша доска готова — займите место",
+      "resumeTitle": "Ваш матч идёт",
+      "line": "Раунд <b>{round}</b> против <b>@{opponent}</b> в <b>{title}</b>.",
+      "untilForfeit": "до техпоражения",
+      "takeSeat": "Занять место",
+      "backToBoard": "Вернуться к доске",
+      "collapse": "Свернуть",
+      "timeUp": "Время вышло",
+      "yourOpponent": "вашего соперника",
+      "tabSeat": "займите место!",
+      "state_appointment": "Запланирован",
+      "state_waiting": "Ваш следующий раунд",
+      "state_in_play": "Вы всё ещё в турнире",
+      "state_drawing": "Идёт жеребьёвка",
+      "state_enrolled": "Вы зарегистрированы",
+      "state_seat_now": "Занять место",
+      "state_resume": "Играете сейчас"
     }
   }
 }

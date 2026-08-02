@@ -2389,6 +2389,25 @@
       "revertedBody": "Le réseau a rejeté le transfert : aucune pièce n'a bougé et votre place a été libérée.",
       "nothingCharged": "Rien ne vous a été débité.",
       "tryAgain": "Réessayer"
+    },
+    "call": {
+      "seatTitle": "Votre plateau est prêt — prenez place",
+      "resumeTitle": "Votre partie est en cours",
+      "line": "Tour <b>{round}</b> contre <b>@{opponent}</b> dans <b>{title}</b>.",
+      "untilForfeit": "avant forfait",
+      "takeSeat": "Prendre ma place",
+      "backToBoard": "Retour au plateau",
+      "collapse": "Réduire",
+      "timeUp": "Temps écoulé",
+      "yourOpponent": "votre adversaire",
+      "tabSeat": "prenez place !",
+      "state_appointment": "Programmé",
+      "state_waiting": "Votre prochain tour",
+      "state_in_play": "Vous êtes toujours en lice",
+      "state_drawing": "Tirage du tableau",
+      "state_enrolled": "Vous êtes inscrit",
+      "state_seat_now": "Prendre ma place",
+      "state_resume": "En train de jouer"
     }
   }
 }

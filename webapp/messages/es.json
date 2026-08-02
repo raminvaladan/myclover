@@ -2389,6 +2389,25 @@
       "revertedBody": "La red rechazó la transferencia, así que no se movió ninguna moneda y tu plaza ha quedado libre.",
       "nothingCharged": "No se te ha cobrado nada.",
       "tryAgain": "Intentar de nuevo"
+    },
+    "call": {
+      "seatTitle": "Tu tablero está listo: ocupa tu asiento",
+      "resumeTitle": "Tu partida está en curso",
+      "line": "Ronda <b>{round}</b> contra <b>@{opponent}</b> en <b>{title}</b>.",
+      "untilForfeit": "hasta la incomparecencia",
+      "takeSeat": "Ocupar mi asiento",
+      "backToBoard": "Volver al tablero",
+      "collapse": "Contraer",
+      "timeUp": "Se acabó el tiempo",
+      "yourOpponent": "tu rival",
+      "tabSeat": "¡ocupa tu asiento!",
+      "state_appointment": "Programada",
+      "state_waiting": "Tu próxima ronda",
+      "state_in_play": "Sigues en el torneo",
+      "state_drawing": "Sorteando el cuadro",
+      "state_enrolled": "Estás inscrito",
+      "state_seat_now": "Ocupar mi asiento",
+      "state_resume": "Jugando ahora"
     }
   }
 }

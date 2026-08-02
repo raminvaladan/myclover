@@ -2389,6 +2389,25 @@
       "revertedBody": "הרשת דחתה את ההעברה, אז שום מטבע לא זז והמקום שלך שוחרר.",
       "nothingCharged": "לא חויבת בכלום.",
       "tryAgain": "לנסות שוב"
+    },
+    "call": {
+      "seatTitle": "הלוח שלך מוכן — שב למקומך",
+      "resumeTitle": "המשחק שלך בעיצומו",
+      "line": "סיבוב <b>{round}</b> מול <b>@{opponent}</b> ב-<b>{title}</b>.",
+      "untilForfeit": "עד להפסד טכני",
+      "takeSeat": "שב למקומך",
+      "backToBoard": "חזרה ללוח",
+      "collapse": "כווץ",
+      "timeUp": "הזמן נגמר",
+      "yourOpponent": "היריב שלך",
+      "tabSeat": "שב למקומך!",
+      "state_appointment": "מתוזמן",
+      "state_waiting": "הסיבוב הבא שלך",
+      "state_in_play": "אתה עדיין בפנים",
+      "state_drawing": "מגרילים את הבית",
+      "state_enrolled": "נרשמת",
+      "state_seat_now": "שב למקומך",
+      "state_resume": "משחק כעת"
     }
   }
 }

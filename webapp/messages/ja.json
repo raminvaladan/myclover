@@ -2389,6 +2389,25 @@
       "revertedBody": "ネットワークが送金を拒否したため、コインは動かず、席は解放されました。",
       "nothingCharged": "請求は発生していません。",
       "tryAgain": "もう一度試す"
+    },
+    "call": {
+      "seatTitle": "盤の準備ができました — 席についてください",
+      "resumeTitle": "対局が進行中です",
+      "line": "<b>{title}</b> の第<b>{round}</b>回戦、<b>@{opponent}</b> との対戦です。",
+      "untilForfeit": "不戦敗まで",
+      "takeSeat": "席につく",
+      "backToBoard": "盤に戻る",
+      "collapse": "折りたたむ",
+      "timeUp": "時間切れです",
+      "yourOpponent": "対戦相手",
+      "tabSeat": "席についてください！",
+      "state_appointment": "予定あり",
+      "state_waiting": "次の回戦",
+      "state_in_play": "まだ勝ち残っています",
+      "state_drawing": "組み合わせ抽選中",
+      "state_enrolled": "エントリー済み",
+      "state_seat_now": "席につく",
+      "state_resume": "対局中"
     }
   }
 }

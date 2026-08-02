@@ -601,6 +601,24 @@ arrived is a separate one**, sent when the chain confirms the transfer and never
 booked — a prize, a host fee and a refund each say plainly which of the three they are, because a
 cancelled tournament's entry coming back is not a win.
 
+**And the app carries that obligation onto every page, not just the tournament's own.** Being told is
+not the same as being reachable. Somebody signs up, sees the event has not started, and closes the
+page — which is the ordinary thing to do — and comes back later with no idea where the thing they
+joined lives. Meanwhile the round can open without them. So every signed-in page now asks one small
+question on load, on every return to a backgrounded tab, and after every notification: **where is this
+player expected right now?** The answer is a single ranked row across all their tournaments, because a
+list of five would make the reader do the triage — a board under way outranks a forfeit clock, which
+outranks an appointment, which outranks anything merely informative, and the nearest deadline wins a
+tie. Nothing is owed to somebody already knocked out. When the answer is quiet it is a pill beside the
+notification bell — what you are in, and when it starts. When a board is actually dealt it becomes a
+**red bar fixed to the bottom of the screen at every width**, counting the forfeit window down to the
+second, naming the round and the opponent, with one button that goes to the table — and it
+**collapses but cannot be dismissed**, because a close button on a forfeit clock is a control whose
+only purpose is to help someone lose a match they paid to enter. While that clock runs the **browser
+tab itself becomes the countdown**, title and icon, which is what reaches a player whose attention is
+in another tab. It goes silent at the table: a banner telling you to go where you already are is
+noise, and on a phone it would be noise sitting on top of the board.
+
 **And anyone can watch, in their own language, without an account.** `/tournaments/[id]` is the public
 bracket: the tree round by round, live scores that refresh themselves while a round is being played,
 a round selector that shows one round at a time on a phone and the whole tree on a desktop, and a

@@ -2389,6 +2389,25 @@
       "revertedBody": "Rețeaua a respins transferul, deci nicio monedă nu s-a mișcat, iar locul tău a fost eliberat.",
       "nothingCharged": "Nu ți s-a reținut nimic.",
       "tryAgain": "Încearcă din nou"
+    },
+    "call": {
+      "seatTitle": "Tabla ta este pregătită — ocupă-ți locul",
+      "resumeTitle": "Partida ta este în desfășurare",
+      "line": "Runda <b>{round}</b> împotriva lui <b>@{opponent}</b> în <b>{title}</b>.",
+      "untilForfeit": "până la neprezentare",
+      "takeSeat": "Ocupă locul",
+      "backToBoard": "Înapoi la tablă",
+      "collapse": "Restrânge",
+      "timeUp": "Timpul a expirat",
+      "yourOpponent": "adversarul tău",
+      "tabSeat": "ocupă-ți locul!",
+      "state_appointment": "Programată",
+      "state_waiting": "Runda ta următoare",
+      "state_in_play": "Ești încă în competiție",
+      "state_drawing": "Se trage tabloul",
+      "state_enrolled": "Ești înscris",
+      "state_seat_now": "Ocupă locul",
+      "state_resume": "Joci acum"
     }
   }
 }

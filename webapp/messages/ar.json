@@ -2389,6 +2389,25 @@
       "revertedBody": "رفضت الشبكة التحويل، فلم تتحرك أي عملة وأُفرج عن مقعدك.",
       "nothingCharged": "لم يُخصم منك شيء.",
       "tryAgain": "حاول مرة أخرى"
+    },
+    "call": {
+      "seatTitle": "لوحك جاهز — اجلس في مقعدك",
+      "resumeTitle": "مباراتك جارية",
+      "line": "الجولة <b>{round}</b> ضد <b>@{opponent}</b> في <b>{title}</b>.",
+      "untilForfeit": "حتى الخسارة بالتخلّف",
+      "takeSeat": "اجلس في مقعدك",
+      "backToBoard": "العودة إلى اللوح",
+      "collapse": "طيّ",
+      "timeUp": "انتهى الوقت",
+      "yourOpponent": "خصمك",
+      "tabSeat": "اجلس في مقعدك!",
+      "state_appointment": "مجدولة",
+      "state_waiting": "جولتك التالية",
+      "state_in_play": "ما زلت في المنافسة",
+      "state_drawing": "جارٍ سحب القرعة",
+      "state_enrolled": "أنت مشترك",
+      "state_seat_now": "اجلس في مقعدك",
+      "state_resume": "تلعب الآن"
     }
   }
 }

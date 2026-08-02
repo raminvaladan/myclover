@@ -2389,6 +2389,25 @@
       "revertedBody": "شبکه انتقال را رد کرد، پس هیچ سکه‌ای جابه‌جا نشد و صندلی‌ات آزاد شد.",
       "nothingCharged": "چیزی از تو کسر نشده.",
       "tryAgain": "دوباره امتحان کن"
+    },
+    "call": {
+      "seatTitle": "تخته‌ات آماده است — سر تخته بنشین",
+      "resumeTitle": "بازی شما در جریان است",
+      "line": "دور <b>{round}</b> مقابل <b>@{opponent}</b> در <b>{title}</b>.",
+      "untilForfeit": "تا واگذاری بازی",
+      "takeSeat": "نشستن سر تخته",
+      "backToBoard": "بازگشت به تخته",
+      "collapse": "جمع‌کردن",
+      "timeUp": "وقت تمام شد",
+      "yourOpponent": "حریف شما",
+      "tabSeat": "سر تخته بنشین!",
+      "state_appointment": "زمان‌بندی‌شده",
+      "state_waiting": "دور بعدی شما",
+      "state_in_play": "هنوز در مسابقه‌ای",
+      "state_drawing": "در حال قرعه‌کشی جدول",
+      "state_enrolled": "ثبت‌نام کرده‌ای",
+      "state_seat_now": "نشستن سر تخته",
+      "state_resume": "در حال بازی"
     }
   }
 }

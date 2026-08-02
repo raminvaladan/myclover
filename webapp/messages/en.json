@@ -2389,6 +2389,25 @@
       "revertedBody": "The network rejected the transfer, so no coin moved and your seat has been released.",
       "nothingCharged": "You have not been charged.",
       "tryAgain": "Try again"
+    },
+    "call": {
+      "seatTitle": "Your board is ready — take your seat",
+      "resumeTitle": "Your match is under way",
+      "line": "Round <b>{round}</b> against <b>@{opponent}</b> in <b>{title}</b>.",
+      "untilForfeit": "until forfeit",
+      "takeSeat": "Take your seat",
+      "backToBoard": "Back to the board",
+      "collapse": "Collapse",
+      "timeUp": "Time is up",
+      "yourOpponent": "your opponent",
+      "tabSeat": "take your seat!",
+      "state_appointment": "Scheduled",
+      "state_waiting": "Your next round",
+      "state_in_play": "You are still in",
+      "state_drawing": "Drawing the bracket",
+      "state_enrolled": "You are entered",
+      "state_seat_now": "Take your seat",
+      "state_resume": "Playing now"
     }
   }
 }

@@ -2389,6 +2389,25 @@
       "revertedBody": "Ağ transferi reddetti, hiçbir coin hareket etmedi ve koltuğun serbest bırakıldı.",
       "nothingCharged": "Senden hiçbir ücret alınmadı.",
       "tryAgain": "Yeniden dene"
+    },
+    "call": {
+      "seatTitle": "Tahtan hazır — yerine geç",
+      "resumeTitle": "Maçın devam ediyor",
+      "line": "<b>{title}</b> turnuvasında <b>{round}</b>. tur, rakibin <b>@{opponent}</b>.",
+      "untilForfeit": "hükmen yenilgiye",
+      "takeSeat": "Yerime geç",
+      "backToBoard": "Tahtaya dön",
+      "collapse": "Küçült",
+      "timeUp": "Süre doldu",
+      "yourOpponent": "rakibin",
+      "tabSeat": "yerine geç!",
+      "state_appointment": "Planlandı",
+      "state_waiting": "Sıradaki turun",
+      "state_in_play": "Hâlâ yarıştasın",
+      "state_drawing": "Kura çekiliyor",
+      "state_enrolled": "Kaydın alındı",
+      "state_seat_now": "Yerime geç",
+      "state_resume": "Şu an oynuyor"
     }
   }
 }
