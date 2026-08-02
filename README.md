@@ -714,6 +714,14 @@ than everything), and **Top players**. A creator also gets **Host a tournament**
 existing wizard re‑skinned ivory rather than a second copy of it: that form carries fixes invisible in
 a diff, and a duplicate would be a duplicate of the bugs too.
 
+**A card's badge shows one icon, never two.** Finished, cancelled and live say it with a mark alone —
+the word is dropped from the badge but kept as its accessible name, because an icon that says nothing
+to a screen reader has been broken rather than simplified. Everything still ahead of itself shows its
+*format* instead (one sitting, or deadline rounds), which is what a reader is actually choosing on;
+a terminal state outranks the format because it is the newer fact. Amounts carry the TRON mark on the
+number itself rather than in a corner of the card, so it appears exactly when coin is involved and
+stays attached to the figure it describes once a second chain settles.
+
 **The leaderboard counts; it does not rate.** Titles, podiums, tournaments played and prize won, all
 computed from **finished** tournaments and from the placement the bracket itself recorded — a
 cancelled tournament counts for nobody, and prize money is the third sort key rather than the first,

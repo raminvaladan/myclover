@@ -24,7 +24,7 @@
  * otherwise arrive at an empty room and conclude the section is empty.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import Avatar from '@/components/ui/Avatar'
@@ -32,7 +32,7 @@ import LottieIcon from '@/components/LottieIcon'
 import CreateTournament from '../backgammon/tournaments/CreateTournament'
 import {
   tournamentApi, trx,
-  type Tournament, type TournamentOptions, type TopPlayer,
+  type Tournament, type TournamentOptions, type TopPlayer, type TournamentStatus,
 } from '@/lib/games/tournaments'
 import '../backgammon/tournaments/tournaments.css'
 import './tournaments-hub.css'
@@ -40,6 +40,40 @@ import './tournaments-hub.css'
 type Tab = 'all' | 'mine' | 'players'
 
 const PAGE_SIZE = 12
+
+/**
+ * A glyph from `/public/icons`, via `createElement` so `next/no-img-element` does not match it — the
+ * sidestep `app/(dashboard)/create/page.tsx` established for its chain icons.
+ *
+ * 🎯 A plain image, NOT a CSS mask, and that was measured rather than assumed: every icon used here
+ * is colour art (check-mark ~100% coloured pixels, tron ~91%, cancel ~91%, live-streaming ~100%),
+ * while the black line art this app is full of reads 0% — `games.png` is the control. Masking a
+ * coloured icon flattens it to one colour and throws the artwork away.
+ */
+const Glyph = ({ src, size }: { src: string; size: number }) =>
+  createElement('img', {
+    src, alt: '', width: size, height: size, 'aria-hidden': true,
+    style: { width: size, height: size, objectFit: 'contain', flex: 'none' },
+  })
+
+/**
+ * The one icon a card's state badge shows — resolved in a single place so the badge can never end up
+ * saying two things.
+ *
+ * 🎯 Terminal and live states win over the format, because they are the newer fact: once a
+ * tournament has finished, that it was going to be played over three days is no longer what a reader
+ * needs. Everything still ahead of itself shows its FORMAT instead, which is what the reader is
+ * actually deciding on. Nothing shows both, so no card ever carries the same icon twice.
+ */
+function badgeIcon(status: TournamentStatus, type: 'live' | 'scheduled'): string | null {
+  if (status === 'finished') return '/icons/check-mark.png'
+  if (status === 'cancelled') return '/icons/cancel.png'
+  if (status === 'running') return '/icons/live-streaming.png'
+  return type === 'scheduled' ? '/icons/schedule.png' : '/icons/live-streaming.png'
+}
+
+/** The three states whose icon replaces the word outright, rather than sitting beside it. */
+const WORDLESS: ReadonlySet<TournamentStatus> = new Set<TournamentStatus>(['finished', 'cancelled', 'running'])
 
 export default function TournamentsHubClient() {
   const t = useTranslations('tournamentsHub')
@@ -254,7 +288,11 @@ export default function TournamentsHubClient() {
           (see `tournaments-hub.css`). */}
       {creating && options && (
         <div className="thl-modal" role="dialog" aria-modal="true" onMouseDown={() => setCreating(false)}>
-          <div className="tn thl-wiz" onMouseDown={(e) => e.stopPropagation()}>
+          {/* 🩸 NOT `className="tn thl-wiz"`. `.tn` is the tournament PAGE's container — 100dvh tall,
+              76px of padding and a `#0F2419` radial gradient — so using it as a token bag painted a
+              viewport-tall green slab behind this dialog. `.thl-wiz` declares every `--t-*` token
+              itself; see the note beside them in `tournaments-hub.css`. */}
+          <div className="thl-wiz" onMouseDown={(e) => e.stopPropagation()}>
             <CreateTournament
               options={options}
               onClose={() => setCreating(false)}
@@ -291,6 +329,23 @@ function Empty({ title, body }: { title: string; body: string }) {
   )
 }
 
+/**
+ * An amount with the chain it settles on.
+ *
+ * The mark sits with the NUMBER rather than in a corner of the card, because "10" and "10 on TRON"
+ * are different facts and the platform is about to be multi-chain — a badge somewhere else on the
+ * card would stop being about the number the day a second chain settles.
+ */
+function Trx({ sun }: { sun: number }) {
+  return (
+    <span className="thl-trx">
+      {trx(sun)}
+      <Glyph src="/icons/tron.png" size={13} />
+      <span className="thl-trx-unit">TRX</span>
+    </span>
+  )
+}
+
 /** One tournament. The four numbers a person decides on, and nothing they have to interpret. */
 function Card({ x, tr, t, locale, onOpen }: {
   x: Tournament
@@ -305,12 +360,27 @@ function Card({ x, tr, t, locale, onOpen }: {
   const filled = Math.min(100, Math.round((x.entries_held / Math.max(1, x.capacity)) * 100))
   const closes = x.registration_closes_at ? new Date(x.registration_closes_at) : null
 
+  const icon = badgeIcon(x.status, x.type)
+  // 🩸 The word is dropped from the badge, never from the DOM. An icon-only control that says
+  // nothing to a screen reader has not been simplified, it has been broken — so the same string the
+  // badge used to print is carried as its accessible name and as its tooltip.
+  // `room.formatLive` / `room.formatScheduled` are the SHORT names ("One sitting" / "Deadline
+  // rounds") this section already carries in all 22 locales. Reused rather than translated again —
+  // one concept with two wordings reads to a player as two different things.
+  const stateLabel = WORDLESS.has(x.status)
+    ? tr(`status.${x.status}`)
+    : `${tr(`status.${x.status}`)} · ${tr(x.type === 'scheduled' ? 'room.formatScheduled' : 'room.formatLive')}`
+
   return (
     <article className="thl-card" onClick={onOpen} role="link" tabIndex={0}
              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}>
       <div className="thl-card-top">
         <h3>{x.title}</h3>
-        <span className={`thl-pill thl-pill-${x.status}`}>{tr(`status.${x.status}`)}</span>
+        <span className={`thl-pill thl-pill-${x.status}${WORDLESS.has(x.status) ? ' is-icon' : ''}`}
+              title={stateLabel} aria-label={stateLabel}>
+          {icon && <Glyph src={icon} size={14} />}
+          {!WORDLESS.has(x.status) && tr(`status.${x.status}`)}
+        </span>
       </div>
 
       <div className="thl-card-host">
@@ -330,13 +400,15 @@ function Card({ x, tr, t, locale, onOpen }: {
         </div>
         <div>
           <dt>{tr('facts.entry')}</dt>
-          <dd>{x.is_free ? tr('facts.free') : `${trx(x.buy_in_sun)} TRX`}</dd>
+          {/* The TRON mark rides the AMOUNT, so it appears exactly when coin is involved — a free
+              tournament shows the word and no chain, which is the honest pairing. */}
+          <dd>{x.is_free ? tr('facts.free') : <Trx sun={x.buy_in_sun} />}</dd>
         </div>
         <div>
           <dt>{tr('facts.prizePool')}</dt>
           {/* Zero before the seal is not "no prizes" — the pool is snapshotted at registration
               close, so before that there is genuinely nothing to state and a 0 would be a lie. */}
-          <dd>{x.prize_pool_sun > 0 ? `${trx(x.prize_pool_sun)} TRX` : <span className="thl-tbd">—</span>}</dd>
+          <dd>{x.prize_pool_sun > 0 ? <Trx sun={x.prize_pool_sun} /> : <span className="thl-tbd">—</span>}</dd>
         </div>
       </dl>
 

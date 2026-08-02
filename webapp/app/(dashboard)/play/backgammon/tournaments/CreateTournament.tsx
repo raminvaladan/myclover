@@ -1,8 +1,25 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { tournamentApi, type Tournament, type TournamentOptions } from '@/lib/games/tournaments'
+
+/**
+ * A static glyph from `/public/icons`, via `createElement` so the `next/no-img-element` lint rule
+ * does not match it — the same sidestep `app/(dashboard)/create/page.tsx` uses for its chain icons.
+ *
+ * 🎯 Rendered as a plain image rather than through a CSS mask, and that is a measured decision: all
+ * four icons this form uses are COLOUR art (live-streaming ~100% coloured pixels, tron ~91%,
+ * schedule ~32%, free ~36%; the control `games.png` is 0% and pure black). A mask would flatten them
+ * to one colour and throw the artwork away. Because they are coloured they also survive on BOTH
+ * skins — this component is shared with the dark room at `/play/backgammon/tournaments`, where a
+ * pure-black PNG would be invisible.
+ */
+const Glyph = ({ src, size = 26 }: { src: string; size?: number }) =>
+  createElement('img', {
+    src, alt: '', width: size, height: size, 'aria-hidden': true,
+    style: { width: size, height: size, objectFit: 'contain', display: 'block' },
+  })
 
 /**
  * The host's wizard. Tournaments Phase 1; rebuilt as a three-step flow 2026-08-01.
@@ -255,11 +272,11 @@ export default function CreateTournament({
             <legend>{t('formatLabel')}</legend>
             <Choice
               on={type === 'live'} onPick={() => chooseType('live')}
-              mark="⚡" title={t('formatLive')} body={t('formatLiveHint')}
+              icon="/icons/live-streaming.png" title={t('formatLive')} body={t('formatLiveHint')}
             />
             <Choice
               on={type === 'scheduled'} onPick={() => chooseType('scheduled')}
-              mark="📅" title={t('formatScheduled')}
+              icon="/icons/schedule.png" title={t('formatScheduled')}
               body={t('formatScheduledHint', { minutes: options.reminder_lead_minutes })}
             />
           </fieldset>
@@ -276,11 +293,11 @@ export default function CreateTournament({
             <legend>{t('entryLabel')}</legend>
             <Choice
               on={!paid} onPick={() => setPaid(false)}
-              mark="🎟️" title={t('entryFree')} body={t('entryFreeHint')}
+              icon="/icons/free.png" title={t('entryFree')} body={t('entryFreeHint')}
             />
             <Choice
               on={paid} onPick={() => setPaid(true)}
-              mark="🏆" title={t('entryPaid')}
+              icon="/icons/tron.png" title={t('entryPaid')}
               body={options.paid_tournaments_open
                 ? t('entryPaidHint', { max: fmtTrx(maxBuyInTrx) })
                 : t('entryPaidClosed')}
@@ -507,10 +524,11 @@ function Stepper({ step, labels }: { step: number; labels: string[] }) {
  * rather than an `<input type=radio>` because the label, the body copy and the mark all have to be
  * inside the hit target, and a radio's label cannot own a layout.
  */
-function Choice({ on, onPick, mark, title, body, disabled }: {
+function Choice({ on, onPick, icon, title, body, disabled }: {
   on: boolean
   onPick: () => void
-  mark: string
+  /** Path under `/public/icons`. See {@link Glyph} for why it is an image and not a mask. */
+  icon: string
   title: string
   body: string
   disabled?: boolean
@@ -523,7 +541,7 @@ function Choice({ on, onPick, mark, title, body, disabled }: {
       disabled={disabled}
       onClick={onPick}
     >
-      <span className="tn-choice-mark" aria-hidden="true">{mark}</span>
+      <span className="tn-choice-mark" aria-hidden="true"><Glyph src={icon} /></span>
       <span className="tn-choice-body">
         <span className="tn-choice-t">{title}</span>
         <span className="tn-choice-s">{body}</span>

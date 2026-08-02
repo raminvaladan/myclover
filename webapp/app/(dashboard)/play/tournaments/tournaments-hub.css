@@ -131,12 +131,26 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
 .thl-tabs {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
   /* The row scrolls rather than wrapping to a second line on a narrow phone: three pills plus their
      counts do not fit at 360px, and a lone wrapped pill reads as a different control. */
   overflow-x: auto;
+  overflow-y: visible;
   scrollbar-width: none;
-  padding-bottom: 2px;
+
+  /* 🩸 THE PADDING IS THE FIX RAMIN REPORTED, not spacing.
+   *
+   * "the tabs look like they go under another layer, the border doesn't complete." They were not
+   * under anything — `overflow-x: auto` makes this element its own scroll container, and a scroll
+   * container CLIPS at its padding edge in BOTH axes. `overflow-y: visible` cannot rescue it either:
+   * once one axis is `auto` the browser computes the other as `auto` too, which is a rule that
+   * surprises people precisely because the declaration stays in the stylesheet looking obeyed.
+   *
+   * So the box was exactly pill-height and clipped the active pill's drop shadow and its outer
+   * border edge flat. The room is made inside the container with padding, and taken back out with an
+   * equal negative margin, so the row occupies the same space in the layout as before.
+   */
+  padding: 6px 4px 14px;
+  margin: -6px -4px -14px;
 }
 .thl-tabs::-webkit-scrollbar { display: none; }
 
@@ -216,6 +230,9 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
 
 .thl-pill {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 10.5px;
@@ -224,6 +241,9 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
   text-transform: uppercase;
   border: 1px solid transparent;
 }
+/* Finished, cancelled and live say it with the icon alone. Squared off so a lone 14px glyph is not
+   floating in a badge shaped for three words — the accessible name still carries the word. */
+.thl-pill.is-icon { padding: 5px; border-radius: 10px; gap: 0; }
 /* One colour per meaning, not per status name: green = you can act, gold = in flight,
    grey = over. */
 .thl-pill-registration { background: rgba(46, 107, 80, .10); color: var(--accent); border-color: rgba(46, 107, 80, .26); }
@@ -298,6 +318,13 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
 }
 .thl-of { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .thl-tbd { color: var(--text-secondary); font-weight: 600; }
+
+/* An amount welded to the chain it settles on. `baseline` on the row with `center` on the glyph:
+   the number and the unit have to sit on one baseline, and an image has no baseline worth aligning
+   to — left alone it drags the whole line down by its descender box. */
+.thl-trx { display: inline-flex; align-items: baseline; gap: 4px; }
+.thl-trx img { align-self: center; }
+.thl-trx-unit { font-size: 11.5px; font-weight: 700; color: var(--text-secondary); }
 
 .thl-card-foot { margin: 0; font-size: 11.5px; color: var(--text-secondary); }
 
@@ -506,7 +533,20 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
   max-width: 560px;
   animation: thl-rise .26s cubic-bezier(.2, .7, .2, 1);
 
-  /* The ivory palette, in the names the wizard's own rules already read. */
+  /* 🩸 THE WHOLE `--t-*` SET IS DECLARED HERE, AND THE WRAPPER NO LONGER CARRIES `.tn`.
+   *
+   * Ramin reported "a background behind the create popup": a large soft green-grey slab sitting
+   * behind the white card. `.tn` is not a token bag — it is the tournament PAGE's container, with
+   * `min-height: 100dvh`, 76px of top padding and
+   * `radial-gradient(120% 70% at 50% -10%, #0F2419 …)`. Wrapping the dialog in it therefore
+   * inflated a full-viewport-tall box and painted that gradient behind it, and the `#0F2419` is a
+   * LITERAL so re-pointing `--t-ground` at ivory could never have removed it.
+   *
+   * Dropping `.tn` fixes it at the cause. Every token it supplied is spelled out below — all twelve,
+   * including the three the wizard does not currently read (`--t-warn`, `--t-live`, `--t-slate`),
+   * because the next rule that reaches for one must not fall back to an invalid value: that is
+   * exactly how this stylesheet once produced an invisible "Pay 10 TRX" button.
+   */
   --t-ink: var(--text-primary);
   --t-muted: var(--text-secondary);
   --t-hint: var(--text-secondary);
@@ -516,6 +556,9 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
   --t-line-2: rgba(28, 63, 42, .22);
   --t-emerald: #2E6B50;
   --t-gold: var(--gold);
+  --t-warn: #B4762E;
+  --t-live: var(--error);
+  --t-slate: #5C7385;
 }
 @keyframes thl-rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
 
