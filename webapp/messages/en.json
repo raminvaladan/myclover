@@ -127,7 +127,8 @@
     "invite": "Invite",
     "plans": "Plans",
     "support": "Support",
-    "games": "Games"
+    "games": "Games",
+    "tournaments": "Tournaments"
   },
   "header": {
     "getPremium": "Get Premium",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "Take your seat",
       "state_resume": "Playing now"
     }
+  },
+  "tournamentsHub": {
+    "title": "Tournaments",
+    "lede": "Host a tournament for any game on MY CLOVER. The bracket is drawn provably fair, every round is public, and the prize division is verified before a single coin moves.",
+    "emptyTitle": "Nothing here yet",
+    "emptyBody": "This room is being built. Backgammon tournaments are open in the meantime from the Games section."
   }
 }

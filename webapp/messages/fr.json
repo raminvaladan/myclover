@@ -127,7 +127,8 @@
     "invite": "Inviter",
     "plans": "Forfaits",
     "support": "Assistance",
-    "games": "Jeux"
+    "games": "Jeux",
+    "tournaments": "Tournois"
   },
   "header": {
     "getPremium": "Obtenir Pro",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "Prendre ma place",
       "state_resume": "En train de jouer"
     }
+  },
+  "tournamentsHub": {
+    "title": "Tournois",
+    "lede": "Organisez un tournoi pour n’importe quel jeu sur MY CLOVER. Le tableau est tiré de façon prouvablement équitable, chaque tour est public et la répartition des prix est vérifiée avant qu’une seule pièce ne bouge.",
+    "emptyTitle": "Rien ici pour l’instant",
+    "emptyBody": "Cette salle est en construction. En attendant, les tournois de backgammon sont ouverts depuis la section Jeux."
   }
 }

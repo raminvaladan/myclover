@@ -45,9 +45,15 @@ export default function MobileNav() {
   // Games Phase 9. The five bottom-bar slots are all spoken for, so Games lives in the "More" sheet —
   // and only when the API says this viewer actually has a playable game. First in the sheet: it is the
   // newest thing here and the only one that is not a lottery screen.
+  // Tournament joins it on the same gate and directly after it — see the note in `Sidebar.tsx`. Both
+  // are in the sheet for the same reason: the five bottom-bar slots are spoken for.
   const games = useGamesNav()
   const more: Item[] = games.hubHref
-    ? [{ key: 'games', tkey: 'games', icon: 'games.png', href: games.hubHref }, ...MORE]
+    ? [
+        { key: 'games', tkey: 'games', icon: 'games.png', href: games.hubHref },
+        { key: 'tournaments', tkey: 'tournaments', icon: 'tournament.png', href: '/play/tournaments' },
+        ...MORE,
+      ]
     : MORE
 
   useEffect(() => {
@@ -87,12 +93,19 @@ export default function MobileNav() {
 
   const onDash = pathname === '/dashboard'
   const isTab = (key: string) => onDash && (key === 'overview' ? !tab : tab === key)
-  const isRoute = (href: string) => {
+  // 🩸 Longest match wins — Games is `/play` and Tournament is `/play/tournaments`, so a plain prefix
+  // test marks both of them active in the sheet at once. Same correction as `Sidebar.tsx`.
+  const routeLen = (href: string) => {
     const base = href.split('?')[0]
-    return pathname === base || pathname.startsWith(base + '/')
+    return pathname === base || pathname.startsWith(base + '/') ? base.length : 0
   }
+  const bestRouteLen = Math.max(
+    0, ...[...LEFT, ...RIGHT, ...more].filter(i => !i.href.startsWith('/dashboard')).map(i => routeLen(i.href)),
+  )
   const active = (it: Item) =>
-    it.href.startsWith('/dashboard') ? isTab(it.key) : isRoute(it.href)
+    it.href.startsWith('/dashboard')
+      ? isTab(it.key)
+      : routeLen(it.href) > 0 && routeLen(it.href) === bestRouteLen
   const moreActive = more.some(active)
   const createActive = pathname === '/create' || (onDash && tab === 'create')
 

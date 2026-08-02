@@ -127,7 +127,8 @@
     "invite": "Davet et",
     "plans": "Planlar",
     "support": "Destek",
-    "games": "Oyunlar"
+    "games": "Oyunlar",
+    "tournaments": "Turnuvalar"
   },
   "header": {
     "getPremium": "Pro'ya geç",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "Yerime geç",
       "state_resume": "Şu an oynuyor"
     }
+  },
+  "tournamentsHub": {
+    "title": "Turnuvalar",
+    "lede": "MY CLOVER’daki herhangi bir oyun için turnuva düzenleyin. Fikstür kanıtlanabilir biçimde adil çekilir, her tur herkese açıktır ve ödül paylaşımı tek bir jeton bile hareket etmeden doğrulanır.",
+    "emptyTitle": "Burada henüz bir şey yok",
+    "emptyBody": "Bu oda yapım aşamasında. Bu arada tavla turnuvaları Oyunlar bölümünden açık."
   }
 }

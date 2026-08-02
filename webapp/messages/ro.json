@@ -127,7 +127,8 @@
     "invite": "Invitați",
     "plans": "Planuri",
     "support": "Asistență",
-    "games": "Jocuri"
+    "games": "Jocuri",
+    "tournaments": "Turnee"
   },
   "header": {
     "getPremium": "Treceți la Pro",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "Ocupă locul",
       "state_resume": "Joci acum"
     }
+  },
+  "tournamentsHub": {
+    "title": "Turnee",
+    "lede": "Găzduiește un turneu pentru orice joc de pe MY CLOVER. Schema este trasă într-un mod demonstrabil corect, fiecare rundă este publică, iar împărțirea premiului este verificată înainte ca vreo monedă să se miște.",
+    "emptyTitle": "Încă nu este nimic aici",
+    "emptyBody": "Această sală este în construcție. Între timp, turneele de table sunt deschise din secțiunea Jocuri."
   }
 }

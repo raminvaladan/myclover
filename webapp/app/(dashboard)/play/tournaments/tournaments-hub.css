@@ -1,0 +1,113 @@
+/*
+ * MY CLOVER — the Tournament room's ground.
+ *
+ * Same decision `hub.css` and `play.css` made, for the same reason: the section's surfaces are a dark
+ * emerald cloth and the dashboard is ivory, so Tournament → a bracket → a board should not feel like
+ * changing product three times. Its own file rather than an import of `hub.css`, because the two rooms
+ * are about to diverge and a shared stylesheet is how one room's rebuild silently restyles the other.
+ */
+
+.th {
+  --th-ink: #F6F4ED;
+  --th-muted: rgba(246, 244, 237, 0.62);
+  --th-hint: rgba(246, 244, 237, 0.40);
+  --th-ground: #0A1811;
+  --th-card: rgba(246, 244, 237, 0.045);
+  --th-line: rgba(116, 186, 149, 0.16);
+  --th-line-2: rgba(116, 186, 149, 0.34);
+  --th-gold: #E8C578;
+
+  min-height: 100dvh;
+  padding: clamp(18px, 4vh, 40px) clamp(12px, 3vw, 28px) 64px;
+  color: var(--th-ink);
+  background:
+    radial-gradient(120% 70% at 50% -10%, #0F2419 0%, var(--th-ground) 60%),
+    var(--th-ground);
+}
+
+/* The room fills the content area rather than sitting in a card inside it — an ivory margin around a
+   dark panel reads as a mistake rather than as a design.
+   (The header's own dark-page correction is `body.db-dark` in `dashboard.css`, set by
+   `useDarkDashboard()` — a class rather than `:has()`, for the reason stated there.) */
+body:has(.th) .db-main { background: #0A1811; }
+
+/* 🩸 Below 900px the sidebar goes away and `.db-topbar` stays FIXED top-right, over this page — at
+   every width, not only on mobile. Clear it, or the title sits under the notification and chat
+   buttons. */
+@media (max-width: 900px) {
+  .th { padding-top: 68px; }
+}
+
+.th-in {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 3vw, 26px);
+}
+
+/* ── header ───────────────────────────────────────────────────────────────── */
+
+.th-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.th-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: linear-gradient(140deg, #2E6B50, #1C3F2A);
+  color: var(--th-gold);
+  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .9), inset 0 0 0 1px var(--th-line-2);
+}
+
+/* `/icons/tournament.png` is pure-black line art on transparent and this tile is dark green, so a
+   plain <img> would be invisible. The mask uses the PNG as a SHAPE only and fills it with the tile's
+   gold `currentColor`. */
+.th-mark-ico {
+  width: 32px;
+  height: 32px;
+  background: currentColor;
+  -webkit-mask: url('/icons/tournament.png') center / contain no-repeat;
+  mask: url('/icons/tournament.png') center / contain no-repeat;
+}
+
+.th-head > div { min-width: 0; }
+
+.th-title {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 30px);
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+
+.th-lede {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--th-muted);
+  max-width: 60ch;
+}
+
+/* ── nothing here yet ─────────────────────────────────────────────────────── */
+
+.th-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: clamp(34px, 8vw, 64px) 24px;
+  border-radius: 18px;
+  border: 1px dashed var(--th-line);
+  background: var(--th-card);
+  text-align: center;
+}
+
+.th-empty > span { font-size: 34px; line-height: 1; opacity: .5; }
+.th-empty h2 { margin: 4px 0 0; font-size: 16px; font-weight: 700; }
+.th-empty p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--th-hint); max-width: 44ch; }

@@ -127,7 +127,8 @@
     "invite": "Invita",
     "plans": "Piani",
     "support": "Assistenza",
-    "games": "Giochi"
+    "games": "Giochi",
+    "tournaments": "Tornei"
   },
   "header": {
     "getPremium": "Passa a Pro",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "Prendi posto",
       "state_resume": "Stai giocando"
     }
+  },
+  "tournamentsHub": {
+    "title": "Tornei",
+    "lede": "Organizza un torneo per qualsiasi gioco su MY CLOVER. Il tabellone viene sorteggiato in modo dimostrabilmente equo, ogni turno è pubblico e la divisione del montepremi è verificata prima che si muova una sola moneta.",
+    "emptyTitle": "Qui non c’è ancora nulla",
+    "emptyBody": "Questa sala è in costruzione. Nel frattempo i tornei di backgammon sono aperti dalla sezione Giochi."
   }
 }

@@ -127,7 +127,8 @@
     "invite": "邀请",
     "plans": "套餐",
     "support": "客服",
-    "games": "游戏"
+    "games": "游戏",
+    "tournaments": "锦标赛"
   },
   "header": {
     "getPremium": "获取 Pro",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "就座",
       "state_resume": "对局中"
     }
+  },
+  "tournamentsHub": {
+    "title": "锦标赛",
+    "lede": "为 MY CLOVER 上的任何游戏举办锦标赛。对阵表以可证明公平的方式抽签，每一轮都公开进行，奖金分配在任何一枚代币转出之前就已核验。",
+    "emptyTitle": "这里还没有内容",
+    "emptyBody": "此页面正在建设中。在此期间，双陆棋锦标赛可从「游戏」板块进入。"
   }
 }

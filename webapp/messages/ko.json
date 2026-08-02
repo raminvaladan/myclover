@@ -127,7 +127,8 @@
     "invite": "초대",
     "plans": "플랜",
     "support": "고객지원",
-    "games": "게임"
+    "games": "게임",
+    "tournaments": "토너먼트"
   },
   "header": {
     "getPremium": "Pro 받기",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "자리에 앉기",
       "state_resume": "경기 중"
     }
+  },
+  "tournamentsHub": {
+    "title": "토너먼트",
+    "lede": "MY CLOVER의 모든 게임으로 토너먼트를 개최하세요. 대진은 증명 가능하게 공정한 방식으로 추첨되고, 모든 라운드가 공개되며, 상금 배분은 코인이 한 개라도 움직이기 전에 검증됩니다.",
+    "emptyTitle": "아직 아무것도 없습니다",
+    "emptyBody": "이 공간은 준비 중입니다. 그동안 백개먼 토너먼트는 게임 섹션에서 열려 있습니다."
   }
 }

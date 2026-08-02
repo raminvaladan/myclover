@@ -33,6 +33,13 @@ export default function Sidebar() {
   // appears the moment an admin opens the section, and never points at a dark one. It leads to the
   // hub rather than to a table: with more than one game, a menu entry aimed at a table has to pick a
   // favourite, and would still be pointing at it after the second game shipped.
+  // Tournament rides the SAME gate, deliberately. A tournament is played with a game, so a room
+  // offered to somebody who has no game to play is a menu entry that leads nowhere — and the section
+  // already refuses to advertise a dark surface anywhere else. It sits directly under Games because
+  // that is what it is about, and the icon is the section's own rather than a second dice.
+  //
+  // ⚠️ `/play/tournaments`, NOT `/tournaments`: the latter is the PUBLIC bracket surface, matched by
+  // prefix in proxy.ts BEFORE the auth check. See the header of the page this points at.
   const games = useGamesNav()
   const items: NavItem[] = games.hubHref
     ? [
@@ -40,6 +47,7 @@ export default function Sidebar() {
         // items above it are, and it is not a money screen, which is what the ones below are.
         ...NAV.slice(0, 7),
         { key: 'games', tkey: 'games', icon: 'games.png', href: games.hubHref },
+        { key: 'tournaments', tkey: 'tournaments', icon: 'tournament.png', href: '/play/tournaments' },
         ...NAV.slice(7),
       ]
     : NAV
@@ -70,13 +78,24 @@ export default function Sidebar() {
     return () => { alive = false }
   }, [])
 
+  // 🩸 The MOST SPECIFIC match wins, and that is load-bearing rather than tidy. Games points at
+  // `/play` and Tournament at `/play/tournaments`, so a plain per-item prefix test lights BOTH up on
+  // the tournament room — the menu would be telling the reader they are in two places at once. The
+  // longest matching href is the one the reader is actually in.
+  const routeMatch = (href: string) =>
+    pathname === href || pathname.startsWith(href + '/') ? href.length : 0
+  const bestRouteLen = Math.max(
+    0, ...items.filter(i => !i.href.startsWith('/dashboard')).map(i => routeMatch(i.href)),
+  )
+
   const isActive = (item: NavItem) => {
     if (item.href.startsWith('/dashboard')) {
       if (pathname !== '/dashboard') return false
       if (item.key === 'home') return !tab
       return tab === item.key
     }
-    return pathname === item.href || pathname.startsWith(item.href + '/')
+    const len = routeMatch(item.href)
+    return len > 0 && len === bestRouteLen
   }
 
   const logout = async () => {

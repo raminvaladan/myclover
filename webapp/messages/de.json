@@ -127,7 +127,8 @@
     "invite": "Einladen",
     "plans": "Pläne",
     "support": "Support",
-    "games": "Spiele"
+    "games": "Spiele",
+    "tournaments": "Turniere"
   },
   "header": {
     "getPremium": "Pro holen",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "Platz nehmen",
       "state_resume": "Spielt gerade"
     }
+  },
+  "tournamentsHub": {
+    "title": "Turniere",
+    "lede": "Richte ein Turnier für jedes Spiel auf MY CLOVER aus. Der Turnierbaum wird beweisbar fair ausgelost, jede Runde ist öffentlich, und die Preisverteilung wird geprüft, bevor eine einzige Münze bewegt wird.",
+    "emptyTitle": "Hier ist noch nichts",
+    "emptyBody": "Dieser Raum wird gerade gebaut. Backgammon-Turniere sind währenddessen im Bereich Spiele offen."
   }
 }

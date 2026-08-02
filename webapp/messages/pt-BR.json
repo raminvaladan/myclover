@@ -127,7 +127,8 @@
     "invite": "Convidar",
     "plans": "Planos",
     "support": "Suporte",
-    "games": "Jogos"
+    "games": "Jogos",
+    "tournaments": "Torneios"
   },
   "header": {
     "getPremium": "Seja Pro",
@@ -2409,5 +2410,11 @@
       "state_seat_now": "Assumir meu lugar",
       "state_resume": "Jogando agora"
     }
+  },
+  "tournamentsHub": {
+    "title": "Torneios",
+    "lede": "Organize um torneio para qualquer jogo do MY CLOVER. A chave é sorteada de forma comprovadamente justa, cada rodada é pública e a divisão do prêmio é verificada antes de uma única moeda se mover.",
+    "emptyTitle": "Ainda não há nada aqui",
+    "emptyBody": "Esta sala está sendo construída. Enquanto isso, os torneios de gamão estão abertos na seção Jogos."
   }
 }

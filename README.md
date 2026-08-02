@@ -692,7 +692,23 @@ result, placement or payment is ever changed by it automatically. Everything els
 the frozen terms, the published commitment, the whole tree, and **who was paid what** rather than only
 a total that balances — is on the same page.
 
-**And there is a way in.** Signed in, the backgammon lobby's right‑hand rail carries a tournaments
+**And there is a way in — now a top‑level one.** Tournaments began life reachable only from inside
+backgammon, which was correct while backgammon was the only game and wrong the moment the section was
+meant to hold more than one. So the app's own navigation now carries **Tournament** as its own entry,
+beside Games rather than inside it, leading to `/play/tournaments` — a room that belongs to the
+section rather than to any single game. It appears on exactly the same condition Games does: if this
+viewer has no playable game, there is no tournament to host either and no entry is drawn. *(That room
+is currently a shell — the working surface is still backgammon's own, below; it exists so the section
+has somewhere of its own to be built.)*
+
+The URL is `/play/tournaments` and not `/tournaments` for a reason worth stating, because the
+tempting fix is the dangerous one. `/tournaments` is the **public** bracket surface, matched by prefix
+in `proxy.ts` and returned *before* the auth check — an authed page under it would be served to
+anybody, logged out, with no guard. Nor can it be repaired by protecting `/tournaments`: that list is
+tested with a plain `startsWith`, so protecting it would put a login wall in front of the one page the
+whole section exists to be seen on. `/play` is already guarded and contains no public route.
+
+Signed in, the backgammon lobby's right‑hand rail also carries a tournaments
 card under the open challenges: what a tournament is, in the destination page's own words and in all
 22 languages, and one button through to the room. It sits in the rail rather than the main column
 because the rail is the part of the lobby about other people — who is waiting, and what else is being
