@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Tournois",
-    "lede": "Organisez un tournoi pour n’importe quel jeu sur MY CLOVER. Le tableau est tiré de façon prouvablement équitable, chaque tour est public et la répartition des prix est vérifiée avant qu’une seule pièce ne bouge.",
+    "lede": "Organisez un tournoi pour n’importe quel jeu sur MY CLOVER : le tableau est tiré de façon prouvablement équitable, chaque tour est public et la répartition des prix est vérifiée avant qu’une seule pièce ne bouge.",
+    "host": "Organiser un tournoi",
+    "tabs": {
+      "all": "Tournois",
+      "mine": "Organisés par moi",
+      "players": "Meilleurs joueurs"
+    },
     "emptyTitle": "Rien ici pour l’instant",
-    "emptyBody": "Cette salle est en construction. En attendant, les tournois de backgammon sont ouverts depuis la section Jeux."
+    "emptyBody": "Aucun tournoi n’a encore été publié. Dès qu’un organisateur en ouvre un, il apparaît ici avec son droit d’entrée, son tableau et sa répartition des prix.",
+    "emptyMineTitle": "Vous n’en organisez encore aucun",
+    "emptyMineBody": "Appuyez sur « Organiser un tournoi ». Il est créé comme brouillon : rien n’est public et aucune condition n’est figée tant que vous ne l’avez pas publié.",
+    "emptyMineNotCreator": "Organiser un tournoi est réservé aux créateurs. Devenez-en un pour ouvrir votre propre tableau ici.",
+    "emptyPlayersTitle": "Pas encore de résultats",
+    "emptyPlayersBody": "Ce classement se remplit à mesure que les tournois se terminent. Chaque colonne compte quelque chose qui a eu lieu — titres, podiums, tournois joués — jamais une note.",
+    "board": {
+      "rank": "#",
+      "player": "Joueur",
+      "titles": "Titres",
+      "podiums": "Podiums",
+      "played": "Joués",
+      "won": "Gagné",
+      "you": "vous",
+      "note": "Compté uniquement à partir des tournois terminés, d’après le classement enregistré par le tableau lui-même. Un tournoi annulé ne compte pour personne."
+    },
+    "closesAt": "Inscriptions closes {when}",
+    "loadMore": "Charger plus",
+    "loading": "Chargement…",
+    "loadError": "Impossible de charger les tournois.",
+    "closed": "La section tournois est actuellement fermée.",
+    "yours": "à vous",
+    "youAreIn": "vous participez"
   }
 }

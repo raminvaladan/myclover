@@ -1,113 +1,568 @@
 /*
- * MY CLOVER — the Tournament room's ground.
+ * MY CLOVER — the Tournament room. IVORY, like the rest of the app.
  *
- * Same decision `hub.css` and `play.css` made, for the same reason: the section's surfaces are a dark
- * emerald cloth and the dashboard is ivory, so Tournament → a bracket → a board should not feel like
- * changing product three times. Its own file rather than an import of `hub.css`, because the two rooms
- * are about to diverge and a shared stylesheet is how one room's rebuild silently restyles the other.
+ * 🚨 The dark cloth belongs to the GAME. `hub.css`, `play.css` and `tournaments.css` are deep forest
+ * because a player is at a table there; the dashboard, the wallet, the lotteries and this room are
+ * the app's own ivory. So this file declares NO palette of its own — every colour is one of
+ * `globals.css`'s tokens (`--bg-card`, `--border`, `--accent`, `--gold`, `--text-*`). A page that
+ * hard-codes its greens is a page that stops matching the day the brand moves.
+ *
+ * 🩸 And it must NOT be paired with `useDarkDashboard()`. That hook exists to make the header's
+ * black PNG icons visible ON a dark page; on an ivory one it would invert them to white-on-ivory and
+ * cause the exact bug it was written to fix.
  */
 
-.th {
-  --th-ink: #F6F4ED;
-  --th-muted: rgba(246, 244, 237, 0.62);
-  --th-hint: rgba(246, 244, 237, 0.40);
-  --th-ground: #0A1811;
-  --th-card: rgba(246, 244, 237, 0.045);
-  --th-line: rgba(116, 186, 149, 0.16);
-  --th-line-2: rgba(116, 186, 149, 0.34);
-  --th-gold: #E8C578;
+/*
+ * 🩸 THE ONE GLOBAL RULE THIS PAGE HAS TO PUSH BACK ON, and it only bites once the wizard opens.
+ *
+ * `tournaments.css` carries `body:has(.tn) .db-main { background: #0A1811 }` — correct next door,
+ * where `.tn` IS the page. Here `.tn` is the wizard's modal wrapper, so the moment "Host a
+ * tournament" is pressed that selector starts matching and the ivory room turns near-black behind
+ * the dialog. Nothing in this file's own rules would show it: the culprit is a stylesheet imported
+ * for a component.
+ *
+ * Written with a leading `html` deliberately. Both selectors are (0,2,1); relying on import order to
+ * break the tie makes the fix depend on how the bundler happens to concatenate two files, which is
+ * not a thing to bet a visibly broken page on. `html` makes this (0,2,2) and it wins outright.
+ */
+html body:has(.thl) .db-main { background: var(--bg-primary); }
+
+.thl {
+  /* Semantic aliases only — every value comes from the app's own palette. Named locally so the
+     rules below read as intent ("the rail line") rather than as a token lookup. */
+  --thl-line: var(--border);
+  --thl-line-2: rgba(28, 63, 42, 0.20);
+  --thl-soft: rgba(28, 63, 42, 0.045);
+  --thl-shadow: 0 10px 34px -22px rgba(28, 63, 42, .55);
+  --thl-shadow-lift: 0 18px 44px -20px rgba(28, 63, 42, .42);
 
   min-height: 100dvh;
-  padding: clamp(18px, 4vh, 40px) clamp(12px, 3vw, 28px) 64px;
-  color: var(--th-ink);
-  background:
-    radial-gradient(120% 70% at 50% -10%, #0F2419 0%, var(--th-ground) 60%),
-    var(--th-ground);
+  background: var(--bg-primary);
+  /* 🩸 74px, and it is structural rather than taste. `.db-topbar` is `position: fixed; top: 14px;
+     right: 22px` at EVERY width — not only on mobile — and its buttons are 44px tall. The header
+     below puts the Host button at the top right of the content area, which is exactly where that
+     bar floats. 14 + 44 + 16 of air = 74. Reduce this and the button goes under the chrome. */
+  padding: 74px clamp(12px, 3vw, 28px) 64px;
 }
 
-/* The room fills the content area rather than sitting in a card inside it — an ivory margin around a
-   dark panel reads as a mistake rather than as a design.
-   (The header's own dark-page correction is `body.db-dark` in `dashboard.css`, set by
-   `useDarkDashboard()` — a class rather than `:has()`, for the reason stated there.) */
-body:has(.th) .db-main { background: #0A1811; }
-
-/* 🩸 Below 900px the sidebar goes away and `.db-topbar` stays FIXED top-right, over this page — at
-   every width, not only on mobile. Clear it, or the title sits under the notification and chat
-   buttons. */
-@media (max-width: 900px) {
-  .th { padding-top: 68px; }
-}
-
-.th-in {
-  max-width: 1080px;
+.thl-in {
+  max-width: 1100px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: clamp(18px, 3vw, 26px);
+  gap: clamp(16px, 2.4vw, 22px);
 }
 
 /* ── header ───────────────────────────────────────────────────────────────── */
 
-.th-head {
+.thl-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.th-mark {
+.thl-head-copy { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.thl-head-text { min-width: 0; }
+
+.thl-mark {
   flex: none;
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
+  width: 56px;
+  height: 56px;
   border-radius: 18px;
   background: linear-gradient(140deg, #2E6B50, #1C3F2A);
-  color: var(--th-gold);
-  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .9), inset 0 0 0 1px var(--th-line-2);
+  color: var(--gold-lite);
+  box-shadow: 0 14px 30px -16px rgba(28, 63, 42, .85);
 }
 
-/* `/icons/tournament.png` is pure-black line art on transparent and this tile is dark green, so a
-   plain <img> would be invisible. The mask uses the PNG as a SHAPE only and fills it with the tile's
-   gold `currentColor`. */
-.th-mark-ico {
-  width: 32px;
-  height: 32px;
+/* `/icons/tournament.png` is pure-black line art on transparent, and this tile is dark green — as a
+   plain <img> it would be invisible. The mask takes the PNG as a SHAPE only and fills it with the
+   tile's gold `currentColor`. Same correction `hub.css` makes for the dice. */
+.thl-mark-ico {
+  width: 30px;
+  height: 30px;
   background: currentColor;
   -webkit-mask: url('/icons/tournament.png') center / contain no-repeat;
   mask: url('/icons/tournament.png') center / contain no-repeat;
 }
 
-.th-head > div { min-width: 0; }
-
-.th-title {
+.thl-head h1 {
   margin: 0;
-  font-size: clamp(22px, 4vw, 30px);
-  font-weight: 800;
-  letter-spacing: -.025em;
+  font-family: var(--font-cormorant), 'Cormorant Garamond', serif;
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--accent);
 }
 
-.th-lede {
-  margin: 4px 0 0;
+.thl-head p {
+  margin: 3px 0 0;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--th-muted);
-  max-width: 60ch;
+  color: var(--text-secondary);
+  max-width: 62ch;
 }
 
-/* ── nothing here yet ─────────────────────────────────────────────────────── */
-
-.th-empty {
-  display: flex;
-  flex-direction: column;
+.thl-host {
+  flex: none;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: clamp(34px, 8vw, 64px) 24px;
-  border-radius: 18px;
-  border: 1px dashed var(--th-line);
-  background: var(--th-card);
+  padding: 12px 20px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1C3F2A, #2E6B50);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -8px rgba(28, 63, 42, .55);
+  transition: transform .14s, box-shadow .18s;
+}
+.thl-host:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -10px rgba(28, 63, 42, .6); }
+.thl-host:active { transform: translateY(0); }
+.thl-host-plus { font-size: 18px; font-weight: 800; line-height: 1; margin-top: -2px; }
+
+/* ── tabs ─────────────────────────────────────────────────────────────────── */
+
+.thl-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  /* The row scrolls rather than wrapping to a second line on a narrow phone: three pills plus their
+     counts do not fit at 360px, and a lone wrapped pill reads as a different control. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.thl-tabs::-webkit-scrollbar { display: none; }
+
+.thl-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 10px 18px;
+  border-radius: 13px;
+  border: 1px solid var(--thl-line);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .16s, color .16s, border-color .16s, box-shadow .18s, transform .12s;
+}
+.thl-tab:hover:not(.is-on) { border-color: var(--accent-hover); color: var(--accent); transform: translateY(-1px); }
+.thl-tab.is-on {
+  background: linear-gradient(135deg, #1C3F2A, #2E6B50);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 8px 20px -10px rgba(28, 63, 42, .7);
+}
+
+.thl-tab-n {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .2);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-.th-empty > span { font-size: 34px; line-height: 1; opacity: .5; }
-.th-empty h2 { margin: 4px 0 0; font-size: 16px; font-weight: 700; }
-.th-empty p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--th-hint); max-width: 44ch; }
+/* ── the grid of tournaments ──────────────────────────────────────────────── */
+
+.thl-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+@media (min-width: 620px) { .thl-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .thl-grid { grid-template-columns: repeat(3, 1fr); } }
+
+.thl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid var(--thl-line);
+  background: var(--bg-card);
+  box-shadow: var(--thl-shadow);
+  cursor: pointer;
+  transition: transform .16s, box-shadow .2s, border-color .18s;
+}
+.thl-card:hover { transform: translateY(-3px); box-shadow: var(--thl-shadow-lift); border-color: var(--accent-hover); }
+.thl-card:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+
+.thl-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.thl-card-top h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-primary);
+  /* Two lines, then an ellipsis: a long title must not push the facts row out of line with the
+     card beside it. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.thl-pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+/* One colour per meaning, not per status name: green = you can act, gold = in flight,
+   grey = over. */
+.thl-pill-registration { background: rgba(46, 107, 80, .10); color: var(--accent); border-color: rgba(46, 107, 80, .26); }
+.thl-pill-drawing,
+.thl-pill-running      { background: rgba(199, 146, 38, .12); color: #8A6416; border-color: rgba(199, 146, 38, .30); }
+.thl-pill-draft        { background: var(--bg-input); color: var(--text-secondary); border-color: var(--thl-line); }
+.thl-pill-finished     { background: rgba(28, 63, 42, .07); color: var(--text-secondary); border-color: var(--thl-line); }
+.thl-pill-cancelled    { background: rgba(192, 73, 47, .09); color: var(--error); border-color: rgba(192, 73, 47, .26); }
+
+.thl-card-host {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+.thl-card-host > span:nth-of-type(1) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.thl-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.thl-tag-in { background: rgba(46, 107, 80, .12); color: var(--accent); }
+
+/* The field meter. Its width is `entries_held / capacity` — how full it is, which is the number
+   registration decides on. */
+.thl-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+.thl-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2E6B50, #74BA95);
+  transition: width .5s cubic-bezier(.4, 0, .2, 1);
+}
+
+.thl-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 11px 0 0;
+  border-top: 1px solid var(--thl-line);
+}
+.thl-facts > div { min-width: 0; }
+.thl-facts dt {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.thl-facts dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.thl-of { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.thl-tbd { color: var(--text-secondary); font-weight: 600; }
+
+.thl-card-foot { margin: 0; font-size: 11.5px; color: var(--text-secondary); }
+
+/* ── the leaderboard ──────────────────────────────────────────────────────── */
+
+.thl-board {
+  border-radius: 20px;
+  border: 1px solid var(--thl-line);
+  background: var(--bg-card);
+  box-shadow: var(--thl-shadow);
+  overflow: hidden;
+}
+
+.thl-board-head,
+.thl-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 64px 64px 64px 116px;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.thl-board-head {
+  background: var(--thl-soft);
+  border-bottom: 1px solid var(--thl-line);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.thl-board-head > span:nth-child(n+3) { text-align: right; }
+
+.thl-row { border-bottom: 1px solid var(--thl-line); transition: background .16s; }
+.thl-row:last-of-type { border-bottom: none; }
+.thl-row:hover { background: var(--thl-soft); }
+/* The reader's own row, marked server-side so the page needs no second request to find it. */
+.thl-row.is-me { background: rgba(46, 107, 80, .07); box-shadow: inset 3px 0 0 var(--accent-hover); }
+
+.thl-rank {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+}
+/* Metals for the top three — the same gold/silver/bronze the lottery's winners use, so a rank
+   means the same thing in both halves of the product. */
+.thl-rank-1 { background: linear-gradient(140deg, #EAB308, #C79226); color: #2A1F02; }
+.thl-rank-2 { background: linear-gradient(140deg, #CBD5E1, #94A3B8); color: #1F2937; }
+.thl-rank-3 { background: linear-gradient(140deg, #E0A372, #CD7F32); color: #33200C; }
+
+.thl-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.thl-who-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.thl-who-name > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.thl-num {
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.thl-num-prize { color: var(--accent); }
+
+.thl-board-note {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--thl-line);
+  background: var(--thl-soft);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* Below 720px the six columns cannot hold. The row becomes a two-line block and each number is
+   labelled by its own `data-k`, so a column heading that has scrolled away is never needed. */
+@media (max-width: 720px) {
+  .thl-board-head { display: none; }
+  .thl-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    row-gap: 9px;
+    padding: 14px 14px;
+  }
+  .thl-who { grid-column: 2; }
+  .thl-num {
+    grid-column: span 1;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 5px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .thl-num:nth-of-type(1) { grid-column: 2; }
+  .thl-num::before {
+    content: attr(data-k);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+}
+
+/* ── states ───────────────────────────────────────────────────────────────── */
+
+.thl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: clamp(26px, 6vw, 46px) 24px clamp(30px, 7vw, 52px);
+  border-radius: 22px;
+  border: 1px dashed var(--thl-line-2);
+  background: var(--bg-card);
+  text-align: center;
+}
+.thl-empty h2 { margin: 2px 0 0; font-size: 17px; font-weight: 700; color: var(--text-primary); }
+.thl-empty p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--text-secondary); max-width: 46ch; }
+
+.thl-skels { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 620px) { .thl-skels { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .thl-skels { grid-template-columns: repeat(3, 1fr); } }
+
+/* Sized like a real card so the grid does not jump when the answer arrives. */
+.thl-skel {
+  min-height: 196px;
+  border-radius: 20px;
+  border: 1px solid var(--thl-line);
+  background:
+    linear-gradient(100deg, rgba(28, 63, 42, .03) 30%, rgba(28, 63, 42, .07) 50%, rgba(28, 63, 42, .03) 70%)
+    0 0 / 220% 100%;
+  animation: thl-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes thl-shimmer { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+@media (prefers-reduced-motion: reduce) { .thl-skel { animation: none; } }
+
+.thl-alert {
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(192, 73, 47, .28);
+  background: rgba(192, 73, 47, .07);
+  color: var(--error);
+  font-size: 13px;
+}
+
+.thl-more { display: flex; justify-content: center; }
+.thl-btn-quiet {
+  padding: 11px 24px;
+  border-radius: 13px;
+  border: 1px solid var(--thl-line);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .16s, color .16s, border-color .16s;
+}
+.thl-btn-quiet:hover:not(:disabled) { border-color: var(--accent-hover); color: var(--accent); background: var(--accent-glow); }
+.thl-btn-quiet:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ═══════════════════════ the host's wizard, skinned IVORY ═══════════════════════
+ *
+ * The wizard component is reused verbatim (it carries the distinct-`key` fix, without which one
+ * press both advances to the last step and submits it). Only its skin changes here.
+ *
+ * 🩸 Re-declaring the `--t-*` tokens is NOT enough on its own. Several rules in `tournaments.css`
+ * hard-code a dark literal — a near-black label on the emerald button, a near-black option
+ * background — precisely because they were written for a dark ground. Left alone they produce the
+ * failure that stylesheet already has a comment about: a label the same colour as its background.
+ * Every one of them is overridden below.
+ */
+
+.thl-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(16px, 5vh, 56px) 16px;
+  overflow-y: auto;
+  background: rgba(26, 24, 20, .42);
+  backdrop-filter: blur(3px);
+  animation: thl-fade .18s ease-out;
+}
+@keyframes thl-fade { from { opacity: 0 } to { opacity: 1 } }
+
+.thl-wiz {
+  width: 100%;
+  max-width: 560px;
+  animation: thl-rise .26s cubic-bezier(.2, .7, .2, 1);
+
+  /* The ivory palette, in the names the wizard's own rules already read. */
+  --t-ink: var(--text-primary);
+  --t-muted: var(--text-secondary);
+  --t-hint: var(--text-secondary);
+  --t-ground: var(--bg-card);
+  --t-card: rgba(28, 63, 42, .035);
+  --t-line: var(--border);
+  --t-line-2: rgba(28, 63, 42, .22);
+  --t-emerald: #2E6B50;
+  --t-gold: var(--gold);
+}
+@keyframes thl-rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+
+.thl-wiz .tn-panel {
+  background: var(--bg-card);
+  border-color: var(--border);
+  box-shadow: 0 24px 60px -24px rgba(28, 63, 42, .5);
+}
+.thl-wiz h2 { color: var(--accent); }
+
+/* The literals, one by one. Each was a deliberate dark-ground choice next door. */
+.thl-wiz .tn-btn { background: var(--bg-card); border-color: var(--border); color: var(--text-secondary); }
+.thl-wiz .tn-btn:hover:not(:disabled) { background: var(--accent-glow); color: var(--accent); }
+.thl-wiz .tn-btn-primary { background: linear-gradient(135deg, #1C3F2A, #2E6B50); border-color: transparent; color: #fff; }
+.thl-wiz .tn-btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #245236, #37805f); border-color: transparent; color: #fff; }
+.thl-wiz .tn-step.is-on .tn-step-n,
+.thl-wiz .tn-step.is-done .tn-step-n { background: linear-gradient(135deg, #1C3F2A, #2E6B50); color: #fff; }
+.thl-wiz .tn-choice { background: var(--bg-input); border-color: var(--border); color: var(--text-primary); }
+.thl-wiz .tn-choice:hover:not(:disabled) { border-color: var(--accent-hover); }
+.thl-wiz .tn-choice.is-on {
+  background: linear-gradient(180deg, rgba(46, 107, 80, .09), var(--bg-card));
+  border-color: transparent;
+  color: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--accent-hover);
+}
+.thl-wiz .tn-choice-s { color: var(--text-secondary); }
+.thl-wiz .tn-form input,
+.thl-wiz .tn-form textarea,
+.thl-wiz .tn-form select {
+  background: var(--bg-input);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.thl-wiz .tn-form input:focus,
+.thl-wiz .tn-form textarea:focus,
+.thl-wiz .tn-form select:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+/* The option list is painted by the OS from these two values; the dark pair next door renders
+   near-black text on near-black here. */
+.thl-wiz .tn-form select option,
+.thl-wiz .tn-cfilter select option { background: var(--bg-card); color: var(--text-primary); }
+.thl-wiz .tn-form-hint.is-bad { color: var(--error); }
+.thl-wiz .tn-note { background: rgba(46, 107, 80, .06); border-color: rgba(46, 107, 80, .18); color: var(--text-secondary); }
+.thl-wiz .tn-note-error { background: rgba(192, 73, 47, .07); border-color: rgba(192, 73, 47, .28); color: var(--error); }
+.thl-wiz .tn-pool,
+.thl-wiz .tn-summary { background: rgba(28, 63, 42, .035); border-color: var(--border); }
+.thl-wiz .tn-amount-unit { color: var(--text-secondary); }
+.thl-wiz .td-prize { background: var(--bg-card); border-color: var(--border); }

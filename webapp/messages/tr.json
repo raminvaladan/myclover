@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Turnuvalar",
-    "lede": "MY CLOVER’daki herhangi bir oyun için turnuva düzenleyin. Fikstür kanıtlanabilir biçimde adil çekilir, her tur herkese açıktır ve ödül paylaşımı tek bir jeton bile hareket etmeden doğrulanır.",
+    "lede": "MY CLOVER’daki herhangi bir oyun için turnuva düzenleyin — fikstür kanıtlanabilir biçimde adil çekilir, her tur herkese açıktır ve ödül paylaşımı tek bir jeton bile hareket etmeden doğrulanır.",
+    "host": "Turnuva düzenle",
+    "tabs": {
+      "all": "Turnuvalar",
+      "mine": "Benim düzenlediklerim",
+      "players": "En iyi oyuncular"
+    },
     "emptyTitle": "Burada henüz bir şey yok",
-    "emptyBody": "Bu oda yapım aşamasında. Bu arada tavla turnuvaları Oyunlar bölümünden açık."
+    "emptyBody": "Henüz yayımlanmış turnuva yok. Bir düzenleyici turnuva açtığında, katılım ücreti, kadrosu ve ödül paylaşımıyla burada görünür.",
+    "emptyMineTitle": "Henüz hiç düzenlemediniz",
+    "emptyMineBody": "Oluşturmak için «Turnuva düzenle»ye basın. Taslak olarak oluşturulur; siz yayımlayana kadar hiçbir şey herkese açık olmaz ve hiçbir koşul kilitlenmez.",
+    "emptyMineNotCreator": "Turnuva düzenlemek içerik üreticilerine özeldir. Üretici olun, kendi fikstürünüzü burada açın.",
+    "emptyPlayersTitle": "Henüz sonuç yok",
+    "emptyPlayersBody": "Bu tablo turnuvalar bittikçe dolar. Her sütun gerçekleşmiş bir şeyin sayısıdır — şampiyonluk, kürsü, oynanan turnuva — asla bir puan değil.",
+    "board": {
+      "rank": "#",
+      "player": "Oyuncu",
+      "titles": "Şampiyonluk",
+      "podiums": "Kürsü",
+      "played": "Katılım",
+      "won": "Kazanç",
+      "you": "siz",
+      "note": "Yalnızca tamamlanmış turnuvalardan, fikstürün kendi kaydettiği dereceye göre sayılır. İptal edilen turnuva kimse için sayılmaz."
+    },
+    "closesAt": "Kayıtlar {when} kapanıyor",
+    "loadMore": "Daha fazla",
+    "loading": "Yükleniyor…",
+    "loadError": "Turnuvalar yüklenemedi.",
+    "closed": "Turnuva bölümü şu anda kapalı.",
+    "yours": "sizin",
+    "youAreIn": "katıldınız"
   }
 }

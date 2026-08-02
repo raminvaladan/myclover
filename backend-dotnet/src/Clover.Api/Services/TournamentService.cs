@@ -272,13 +272,20 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
     /// still offered. A facet list that collapsed to the one option already chosen would be a
     /// dropdown you cannot change your mind in.</para>
     /// </summary>
+    /// <para><b><paramref name="mine"/> is a filter on the HOST, and it fails closed.</b> Asked by a
+    /// caller with no identity it returns nothing rather than everything: the question is "which of
+    /// these are mine", and an anonymous "all of them" is the one answer that is certainly wrong.</para>
     public async Task<string> ListJsonAsync(string? userId, string slug, int limit, int offset,
-        string? search = null, string? country = null, CancellationToken ct = default)
+        string? search = null, string? country = null, bool mine = false, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(slug)) throw new NotFoundException("Game not found");
 
         limit = Math.Clamp(limit, 1, 50);
         offset = Math.Max(0, offset);
+
+        // `mine` is carried as a plain bool into the SQL alongside @userId. A null userId with
+        // mine=true makes `t.creator_id = @userId::uuid` NULL for every row, which is not true, so
+        // the list comes back empty — the failing-closed direction, reached without a special case.
 
         // Empty string and whitespace both mean "no filter". Passed as NULL so the SQL's `@search is
         // null` short-circuits rather than running an ILIKE against '%%', which matches everything
@@ -303,6 +310,10 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
               where s.open
                 and g.slug = @slug
                 and (t.status <> 'draft' or t.creator_id = @userId::uuid)
+                -- The "hosted by me" tab. Parenthesised and written as `not @mine or …` so it is a
+                -- no-op when the flag is off; with a null @userId the equality is NULL rather than
+                -- true, which is how an anonymous `mine=true` comes back empty instead of whole.
+                and (not @mine or t.creator_id = @userId::uuid)
                 -- The title, or the host's name. Someone looking for "a tournament by @mahdi" is
                 -- searching for the person as often as for the event, and being told "no results"
                 -- because only titles are indexed is a search box that lies about what it searches.
@@ -365,9 +376,104 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
                   ) page
               ), '[]'::json)
             )::text
-            """, new { userId, slug, limit, offset, search = q, country = cc }, cancellationToken: ct));
+            """, new { userId, slug, limit, offset, search = q, country = cc, mine }, cancellationToken: ct));
 
         return json ?? """{"open":false,"total":0,"countries":[],"tournaments":[]}""";
+    }
+
+    /// <summary>
+    /// <b>The leaderboard, and every column on it is a count of something that happened.</b>
+    ///
+    /// <para>Built from FINISHED tournaments and from <c>placement</c>, which the engine writes once a
+    /// bracket resolves. There is no rating, no form curve and no partial credit for a tournament
+    /// still in flight: this platform's whole claim is that what it shows can be recomputed by a
+    /// stranger, and a leaderboard driven by a formula nobody can check would be the one screen that
+    /// cannot. A cancelled tournament contributes nothing — its entries were refunded, so counting
+    /// them as "played" would credit people for an event that did not take place.</para>
+    ///
+    /// <para><b>Ordered titles → podiums → prize → fewer tournaments.</b> Prize money is the third
+    /// key and never the first, because it ranks by the buy-in somebody could afford rather than by
+    /// how they played. The final tie-break prefers the player who needed fewer attempts.</para>
+    ///
+    /// <para>🚨 <c>prize_sun</c> is summed from the ENTRY rows, which is what the tournament awarded.
+    /// It is deliberately not read from <c>transactions</c>: a prize that is still retrying on chain
+    /// was still won, and a leaderboard that waits for a payout to confirm would silently demote a
+    /// champion for an infrastructure delay.</para>
+    /// </summary>
+    public async Task<string> ListTopPlayersJsonAsync(string? userId, string slug, int limit,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(slug)) throw new NotFoundException("Game not found");
+
+        limit = Math.Clamp(limit, 1, 50);
+
+        await using var conn = await db.OpenAsync(ct);
+        var json = await conn.ExecuteScalarAsync<string>(new CommandDefinition($"""
+            -- 🚨 The SAME surface CTE every other read uses, not a second opinion about whether this
+            -- section is open. That rule lives in one place (the master switch AND the tournaments
+            -- switch, with admins exempt) and a leaderboard with its own copy of it is exactly how a
+            -- dark section leaks through one route.
+            {ViewerCte},
+            played as (
+              -- One row per player per FINISHED tournament they were confirmed in. `status` is the
+              -- money lifecycle, so 'confirmed' is the only value that means "was actually in it";
+              -- a refunded or withdrawn entry never took a seat.
+              select e.user_id,
+                     e.placement,
+                     e.prize_sun
+                from public.game_tournament_entries e
+                join public.game_tournaments t on t.id = e.tournament_id
+                join public.games g on g.id = t.game_id
+               cross join surface s
+               where s.open
+                 and g.slug = @slug
+                 and t.status = 'finished'
+                 and e.status = 'confirmed'
+            ),
+            tally as (
+              select user_id,
+                     count(*)                                          as played,
+                     count(*) filter (where placement = 1)             as titles,
+                     count(*) filter (where placement between 1 and 3) as podiums,
+                     coalesce(sum(prize_sun), 0)                       as prize_sun
+                from played
+               group by user_id
+            ),
+            ranked as (
+              -- Ranked once, here, so the rank a player is shown is the rank they were paged by.
+              -- `user_id` is the last tie-break for the same reason the room's list has one: without
+              -- a total order, two equal players can swap places between two identical requests.
+              select y.*,
+                     row_number() over (order by y.titles desc, y.podiums desc,
+                                                 y.prize_sun desc, y.played asc, y.user_id) as rank
+                from tally y
+            )
+            select coalesce(json_agg(
+                     json_build_object(
+                       'rank',      r.rank,
+                       'user',      json_build_object(
+                                      'id',         u.id,
+                                      'username',   u.username,
+                                      'avatar_url', u.avatar_url,
+                                      'country',    u.country
+                                    ),
+                       'played',    r.played,
+                       'titles',    r.titles,
+                       'podiums',   r.podiums,
+                       'prize_sun', r.prize_sun,
+                       -- Marks the row belonging to whoever is reading, so the page can point at it
+                       -- without a second request. False for an anonymous reader.
+                       'is_me',     coalesce(u.id = @userId::uuid, false)
+                     ) order by r.rank
+                   ), '[]'::json)::text
+              -- 🩸 ORDER BY inside the subquery, not only in the aggregate. A LIMIT over a set with
+              -- no order of its own takes ARBITRARY rows and merely looks sorted afterwards — the
+              -- same trap the room's own paging carries a comment about.
+              from (select * from ranked order by rank limit @limit) r
+              join public.users u on u.id = r.user_id
+            """, new { slug, limit, userId }, cancellationToken: ct));
+
+        return $$"""{"players":{{json ?? "[]"}}}""";
     }
 
     /// <summary>

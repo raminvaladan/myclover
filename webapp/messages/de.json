@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Turniere",
-    "lede": "Richte ein Turnier für jedes Spiel auf MY CLOVER aus. Der Turnierbaum wird beweisbar fair ausgelost, jede Runde ist öffentlich, und die Preisverteilung wird geprüft, bevor eine einzige Münze bewegt wird.",
+    "lede": "Richte ein Turnier für jedes Spiel auf MY CLOVER aus — der Turnierbaum wird beweisbar fair ausgelost, jede Runde ist öffentlich, und die Preisverteilung wird geprüft, bevor eine einzige Münze bewegt wird.",
+    "host": "Turnier ausrichten",
+    "tabs": {
+      "all": "Turniere",
+      "mine": "Von mir ausgerichtet",
+      "players": "Top-Spieler"
+    },
     "emptyTitle": "Hier ist noch nichts",
-    "emptyBody": "Dieser Raum wird gerade gebaut. Backgammon-Turniere sind währenddessen im Bereich Spiele offen."
+    "emptyBody": "Es wurde noch kein Turnier veröffentlicht. Sobald jemand eines eröffnet, erscheint es hier mit Startgeld, Feld und Preisverteilung.",
+    "emptyMineTitle": "Du richtest noch keines aus",
+    "emptyMineBody": "Drücke „Turnier ausrichten“, um eines zu erstellen. Es entsteht als Entwurf — nichts ist öffentlich und keine Bedingung ist festgeschrieben, bis du es veröffentlichst.",
+    "emptyMineNotCreator": "Turniere auszurichten ist Creators vorbehalten. Werde einer, dann kannst du hier deinen eigenen Turnierbaum eröffnen.",
+    "emptyPlayersTitle": "Noch keine Ergebnisse",
+    "emptyPlayersBody": "Diese Tabelle füllt sich, sobald Turniere enden. Jede Spalte zählt etwas, das passiert ist — Titel, Podien, gespielte Turniere — niemals eine Wertungszahl.",
+    "board": {
+      "rank": "#",
+      "player": "Spieler",
+      "titles": "Titel",
+      "podiums": "Podien",
+      "played": "Turniere",
+      "won": "Gewonnen",
+      "you": "du",
+      "note": "Nur aus beendeten Turnieren gezählt, anhand der Platzierung, die der Turnierbaum selbst festgehalten hat. Ein abgesagtes Turnier zählt für niemanden."
+    },
+    "closesAt": "Anmeldung endet {when}",
+    "loadMore": "Mehr laden",
+    "loading": "Wird geladen…",
+    "loadError": "Die Turniere konnten nicht geladen werden.",
+    "closed": "Der Turnierbereich ist derzeit geschlossen.",
+    "yours": "deins",
+    "youAreIn": "du bist dabei"
   }
 }

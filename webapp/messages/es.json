@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Torneos",
-    "lede": "Organiza un torneo para cualquier juego de MY CLOVER. El cuadro se sortea de forma demostrablemente justa, cada ronda es pública y el reparto del premio se verifica antes de que se mueva una sola moneda.",
+    "lede": "Organiza un torneo para cualquier juego de MY CLOVER: el cuadro se sortea de forma demostrablemente justa, cada ronda es pública y el reparto del premio se verifica antes de que se mueva una sola moneda.",
+    "host": "Organizar un torneo",
+    "tabs": {
+      "all": "Torneos",
+      "mine": "Organizados por mí",
+      "players": "Mejores jugadores"
+    },
     "emptyTitle": "Aquí todavía no hay nada",
-    "emptyBody": "Esta sala se está construyendo. Mientras tanto, los torneos de backgammon están abiertos desde la sección Juegos."
+    "emptyBody": "Aún no se ha publicado ningún torneo. Cuando alguien abra uno, aparecerá aquí con su inscripción, su cuadro y su reparto de premios.",
+    "emptyMineTitle": "Aún no organizas ninguno",
+    "emptyMineBody": "Pulsa «Organizar un torneo» para crear uno. Se crea como borrador, así que nada es público ni queda ninguna condición fijada hasta que lo publiques.",
+    "emptyMineNotCreator": "Organizar torneos es para creadores. Hazte uno y podrás abrir tu propio cuadro aquí.",
+    "emptyPlayersTitle": "Todavía no hay resultados",
+    "emptyPlayersBody": "Esta tabla se llena a medida que terminan los torneos. Cada columna cuenta algo que ocurrió —títulos, podios, torneos jugados—, nunca una puntuación.",
+    "board": {
+      "rank": "#",
+      "player": "Jugador",
+      "titles": "Títulos",
+      "podiums": "Podios",
+      "played": "Jugados",
+      "won": "Ganado",
+      "you": "tú",
+      "note": "Se cuenta solo desde torneos finalizados, según la posición que registró el propio cuadro. Un torneo cancelado no cuenta para nadie."
+    },
+    "closesAt": "Las inscripciones cierran {when}",
+    "loadMore": "Cargar más",
+    "loading": "Cargando…",
+    "loadError": "No se pudieron cargar los torneos.",
+    "closed": "La sección de torneos está cerrada por ahora.",
+    "yours": "tuyo",
+    "youAreIn": "estás dentro"
   }
 }

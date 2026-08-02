@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Tornei",
-    "lede": "Organizza un torneo per qualsiasi gioco su MY CLOVER. Il tabellone viene sorteggiato in modo dimostrabilmente equo, ogni turno è pubblico e la divisione del montepremi è verificata prima che si muova una sola moneta.",
+    "lede": "Organizza un torneo per qualsiasi gioco su MY CLOVER: il tabellone viene sorteggiato in modo dimostrabilmente equo, ogni turno è pubblico e la divisione del montepremi è verificata prima che si muova una sola moneta.",
+    "host": "Organizza un torneo",
+    "tabs": {
+      "all": "Tornei",
+      "mine": "Organizzati da me",
+      "players": "Migliori giocatori"
+    },
     "emptyTitle": "Qui non c’è ancora nulla",
-    "emptyBody": "Questa sala è in costruzione. Nel frattempo i tornei di backgammon sono aperti dalla sezione Giochi."
+    "emptyBody": "Non è ancora stato pubblicato alcun torneo. Quando qualcuno ne apre uno, comparirà qui con la quota, il tabellone e la divisione del montepremi.",
+    "emptyMineTitle": "Non ne organizzi ancora",
+    "emptyMineBody": "Premi «Organizza un torneo» per crearne uno. Nasce come bozza: nulla è pubblico e nessuna condizione è bloccata finché non lo pubblichi.",
+    "emptyMineNotCreator": "Organizzare tornei è riservato ai creator. Diventalo e potrai aprire qui il tuo tabellone.",
+    "emptyPlayersTitle": "Ancora nessun risultato",
+    "emptyPlayersBody": "Questa classifica si riempie man mano che i tornei finiscono. Ogni colonna conta qualcosa che è successo — titoli, podi, tornei giocati — mai un punteggio.",
+    "board": {
+      "rank": "#",
+      "player": "Giocatore",
+      "titles": "Titoli",
+      "podiums": "Podi",
+      "played": "Giocati",
+      "won": "Vinto",
+      "you": "tu",
+      "note": "Contato solo dai tornei conclusi, in base al piazzamento registrato dal tabellone stesso. Un torneo annullato non conta per nessuno."
+    },
+    "closesAt": "Iscrizioni chiuse {when}",
+    "loadMore": "Carica altro",
+    "loading": "Caricamento…",
+    "loadError": "Impossibile caricare i tornei.",
+    "closed": "La sezione tornei è al momento chiusa.",
+    "yours": "tuo",
+    "youAreIn": "sei dentro"
   }
 }

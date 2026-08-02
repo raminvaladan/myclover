@@ -75,13 +75,35 @@ public sealed class TournamentsController(
     /// facet so a client can offer only the countries that actually host something rather than a
     /// list of 249 mostly-empty options.</para>
     /// </summary>
+    /// <para><paramref name="mine"/> narrows the list to tournaments this caller HOSTS. It is a
+    /// server-side filter for the same reason the search is: the room's tabs must not each become a
+    /// download of the whole table. An anonymous caller asking for <c>mine=true</c> gets an empty
+    /// list rather than everything — the safe direction for a filter that is about ownership.</para>
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> List(
         [FromQuery] string slug = "backgammon", [FromQuery] int limit = 20, [FromQuery] int offset = 0,
-        [FromQuery] string? q = null, [FromQuery] string? country = null,
+        [FromQuery] string? q = null, [FromQuery] string? country = null, [FromQuery] bool mine = false,
         CancellationToken ct = default)
-        => RawJson.Ok(await tournaments.ListJsonAsync(User.UserId(), slug, limit, offset, q, country, ct));
+        => RawJson.Ok(await tournaments.ListJsonAsync(User.UserId(), slug, limit, offset, q, country, mine, ct));
+
+    /// <summary>
+    /// <b>The players this section has actually produced.</b>
+    ///
+    /// <para>Ranked from FINISHED tournaments only, and from the entries' own <c>placement</c> — the
+    /// column the engine writes when a bracket resolves. Nothing here is a rating, an estimate or a
+    /// running score: every number is a count of something that provably happened, which is the only
+    /// kind of leaderboard this platform can put its name to.</para>
+    ///
+    /// <para>Anonymous-readable, and declared before <c>{idOrCode}</c> so a tournament whose share
+    /// code is "top-players" cannot shadow it — the same route-order trap <c>options</c> has.</para>
+    /// </summary>
+    [HttpGet("top-players")]
+    [AllowAnonymous]
+    public async Task<IActionResult> TopPlayers(
+        [FromQuery] string slug = "backgammon", [FromQuery] int limit = 20,
+        CancellationToken ct = default)
+        => RawJson.Ok(await tournaments.ListTopPlayersJsonAsync(User.UserId(), slug, limit, ct));
 
     /// <summary>
     /// Change a tournament that is still a draft. Creator-only; refused once it is published.

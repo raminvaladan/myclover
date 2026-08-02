@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Tournaments",
-    "lede": "Host a tournament for any game on MY CLOVER. The bracket is drawn provably fair, every round is public, and the prize division is verified before a single coin moves.",
+    "lede": "Host a tournament for any game on MY CLOVER — the bracket is drawn provably fair, every round is public, and the prize split is verified before a single coin moves.",
+    "host": "Host a tournament",
+    "tabs": {
+      "all": "Tournaments",
+      "mine": "Hosted by me",
+      "players": "Top players"
+    },
     "emptyTitle": "Nothing here yet",
-    "emptyBody": "This room is being built. Backgammon tournaments are open in the meantime from the Games section."
+    "emptyBody": "No tournament has been published yet. When a host opens one, it appears here with its buy-in, its field and its prize split.",
+    "emptyMineTitle": "You host none yet",
+    "emptyMineBody": "Press “Host a tournament” to build one. It is created as a draft, so nothing is public and no terms are locked until you publish it.",
+    "emptyMineNotCreator": "Hosting a tournament is for creators. Become one and you can open your own bracket here.",
+    "emptyPlayersTitle": "No results yet",
+    "emptyPlayersBody": "This board fills in as tournaments finish. Every column is a count of something that happened — titles, podiums, tournaments played — never a rating.",
+    "board": {
+      "rank": "#",
+      "player": "Player",
+      "titles": "Titles",
+      "podiums": "Podiums",
+      "played": "Played",
+      "won": "Won",
+      "you": "you",
+      "note": "Counted from finished tournaments only, using the placement the bracket itself recorded. A cancelled tournament counts for nobody."
+    },
+    "closesAt": "Entries close {when}",
+    "loadMore": "Load more",
+    "loading": "Loading…",
+    "loadError": "Could not load the tournaments.",
+    "closed": "The tournament section is currently closed.",
+    "yours": "yours",
+    "youAreIn": "you’re in"
   }
 }

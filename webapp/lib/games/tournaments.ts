@@ -304,6 +304,27 @@ export interface TournamentPayoutRow {
 /** One country that actually hosts something, and how many. The filter's options come from here. */
 export interface CountryFacet { code: string; count: number }
 
+/**
+ * One row of the leaderboard. Every field but `rank` and `is_me` is a tally of finished tournaments.
+ *
+ * 🚨 `prize_sun` is what the tournament AWARDED, read from the entry rather than from a confirmed
+ * transaction — a prize still retrying on chain was still won, and a board that waited for the
+ * payout to settle would demote a champion for an infrastructure delay.
+ */
+export interface TopPlayer {
+  rank: number
+  user: TournamentUser
+  /** Confirmed entries in tournaments that reached `finished`. Cancelled ones count for nobody. */
+  played: number
+  titles: number
+  podiums: number
+  prize_sun: number
+  /** True for the reader's own row, so the page can point at it without a second request. */
+  is_me: boolean
+}
+
+export interface TopPlayerList { players: TopPlayer[] }
+
 export interface TournamentList {
   /** False when the surface is dark for this viewer. The page says so instead of showing an empty list. */
   open: boolean
@@ -453,7 +474,7 @@ export const tournamentApi = {
    * loop. `q` matches title or host username; `country` is an ISO alpha-2 code.
    */
   list: (slug = 'backgammon', opts: {
-    limit?: number; offset?: number; q?: string; country?: string
+    limit?: number; offset?: number; q?: string; country?: string; mine?: boolean
   } = {}) => {
     const p = new URLSearchParams({
       slug,
@@ -465,8 +486,23 @@ export const tournamentApi = {
     // same question.
     if (opts.q?.trim()) p.set('q', opts.q.trim())
     if (opts.country) p.set('country', opts.country)
+    // The "hosted by me" tab. A server-side filter for the same reason the search is one — a tab
+    // that fetched the table and filtered it here would download every tournament to show a few.
+    if (opts.mine) p.set('mine', 'true')
     return request<TournamentList>(`/api/v1/games/tournaments?${p.toString()}`)
   },
+
+  /**
+   * The leaderboard: who this section has actually produced.
+   *
+   * 🎯 Every column is a COUNT of something that happened — tournaments played, titles, podiums,
+   * prize won — computed on the server from finished tournaments and the engine's own `placement`.
+   * There is no rating and no formula, deliberately: a platform whose claim is "recompute it
+   * yourself" cannot have one screen driven by a number nobody can check.
+   */
+  topPlayers: (slug = 'backgammon', limit = 20) =>
+    request<TopPlayerList>(
+      `/api/v1/games/tournaments/top-players?slug=${encodeURIComponent(slug)}&limit=${limit}`),
 
   /** By id or by share code — the server accepts either, so a share link needs no separate route. */
   get: (idOrCode: string) =>

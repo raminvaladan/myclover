@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Turnee",
-    "lede": "Găzduiește un turneu pentru orice joc de pe MY CLOVER. Schema este trasă într-un mod demonstrabil corect, fiecare rundă este publică, iar împărțirea premiului este verificată înainte ca vreo monedă să se miște.",
+    "lede": "Găzduiește un turneu pentru orice joc de pe MY CLOVER: schema este trasă într-un mod demonstrabil corect, fiecare rundă este publică, iar împărțirea premiului este verificată înainte ca vreo monedă să se miște.",
+    "host": "Găzduiește un turneu",
+    "tabs": {
+      "all": "Turnee",
+      "mine": "Găzduite de mine",
+      "players": "Cei mai buni jucători"
+    },
     "emptyTitle": "Încă nu este nimic aici",
-    "emptyBody": "Această sală este în construcție. Între timp, turneele de table sunt deschise din secțiunea Jocuri."
+    "emptyBody": "Niciun turneu nu a fost publicat încă. Când cineva deschide unul, apare aici cu taxa de intrare, componența și împărțirea premiului.",
+    "emptyMineTitle": "Încă nu găzduiești niciunul",
+    "emptyMineBody": "Apasă „Găzduiește un turneu” ca să creezi unul. Se creează ca ciornă, deci nimic nu este public și nicio condiție nu este blocată până îl publici.",
+    "emptyMineNotCreator": "Găzduirea turneelor este pentru creatori. Devino unul și îți poți deschide propria schemă aici.",
+    "emptyPlayersTitle": "Încă niciun rezultat",
+    "emptyPlayersBody": "Clasamentul se completează pe măsură ce turneele se termină. Fiecare coloană numără ceva ce s-a întâmplat — titluri, podiumuri, turnee jucate — niciodată un rating.",
+    "board": {
+      "rank": "#",
+      "player": "Jucător",
+      "titles": "Titluri",
+      "podiums": "Podiumuri",
+      "played": "Jucate",
+      "won": "Câștigat",
+      "you": "tu",
+      "note": "Se numără doar din turneele încheiate, după locul înregistrat chiar de schemă. Un turneu anulat nu contează pentru nimeni."
+    },
+    "closesAt": "Înscrierile se închid {when}",
+    "loadMore": "Încarcă mai multe",
+    "loading": "Se încarcă…",
+    "loadError": "Turneele nu au putut fi încărcate.",
+    "closed": "Secțiunea de turnee este momentan închisă.",
+    "yours": "al tău",
+    "youAreIn": "ești înscris"
   }
 }

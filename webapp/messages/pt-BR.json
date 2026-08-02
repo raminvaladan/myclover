@@ -2413,8 +2413,36 @@
   },
   "tournamentsHub": {
     "title": "Torneios",
-    "lede": "Organize um torneio para qualquer jogo do MY CLOVER. A chave é sorteada de forma comprovadamente justa, cada rodada é pública e a divisão do prêmio é verificada antes de uma única moeda se mover.",
+    "lede": "Organize um torneio para qualquer jogo do MY CLOVER: a chave é sorteada de forma comprovadamente justa, cada rodada é pública e a divisão do prêmio é verificada antes de uma única moeda se mover.",
+    "host": "Organizar torneio",
+    "tabs": {
+      "all": "Torneios",
+      "mine": "Organizados por mim",
+      "players": "Melhores jogadores"
+    },
     "emptyTitle": "Ainda não há nada aqui",
-    "emptyBody": "Esta sala está sendo construída. Enquanto isso, os torneios de gamão estão abertos na seção Jogos."
+    "emptyBody": "Nenhum torneio foi publicado ainda. Quando alguém abrir um, ele aparece aqui com a inscrição, o chaveamento e a divisão do prêmio.",
+    "emptyMineTitle": "Você ainda não organiza nenhum",
+    "emptyMineBody": "Toque em «Organizar torneio» para criar um. Ele nasce como rascunho, então nada é público e nenhuma condição fica travada até você publicar.",
+    "emptyMineNotCreator": "Organizar torneios é para criadores. Torne-se um e poderá abrir sua própria chave aqui.",
+    "emptyPlayersTitle": "Ainda sem resultados",
+    "emptyPlayersBody": "Esta tabela se preenche conforme os torneios terminam. Cada coluna conta algo que aconteceu — títulos, pódios, torneios jogados — nunca uma pontuação.",
+    "board": {
+      "rank": "#",
+      "player": "Jogador",
+      "titles": "Títulos",
+      "podiums": "Pódios",
+      "played": "Jogados",
+      "won": "Ganho",
+      "you": "você",
+      "note": "Contado apenas a partir de torneios finalizados, pela colocação que o próprio chaveamento registrou. Um torneio cancelado não conta para ninguém."
+    },
+    "closesAt": "Inscrições encerram {when}",
+    "loadMore": "Carregar mais",
+    "loading": "Carregando…",
+    "loadError": "Não foi possível carregar os torneios.",
+    "closed": "A seção de torneios está fechada no momento.",
+    "yours": "seu",
+    "youAreIn": "você está dentro"
   }
 }

@@ -697,9 +697,30 @@ backgammon, which was correct while backgammon was the only game and wrong the m
 meant to hold more than one. So the app's own navigation now carries **Tournament** as its own entry,
 beside Games rather than inside it, leading to `/play/tournaments` — a room that belongs to the
 section rather than to any single game. It appears on exactly the same condition Games does: if this
-viewer has no playable game, there is no tournament to host either and no entry is drawn. *(That room
-is currently a shell — the working surface is still backgammon's own, below; it exists so the section
-has somewhere of its own to be built.)*
+viewer has no playable game, there is no tournament to host either and no entry is drawn.
+
+**And that room is ivory, because the dark cloth belongs to the game.** The games hub, the backgammon
+lobby and the board are deep forest for one reason: a player is sitting at a table. Everything else on
+this platform — the dashboard, the wallet, the lotteries — is the ivory theme, and a tournament is an
+appointment you make rather than a game you are in. So the room takes its colours from the app's own
+tokens rather than declaring a palette, and it is the one page in `(dashboard)` that deliberately does
+**not** call `useDarkDashboard()` — on an ivory page that hook would invert the header icons to
+white‑on‑ivory and cause the exact bug it exists to fix.
+
+It carries three tabs, and each is a different question answered by the server rather than by a
+filter in the browser: **Tournaments** (everything this viewer may see), **Hosted by me**
+(`mine=true`, applied in SQL — and it fails closed, so an anonymous caller asking gets nothing rather
+than everything), and **Top players**. A creator also gets **Host a tournament**, which opens the
+existing wizard re‑skinned ivory rather than a second copy of it: that form carries fixes invisible in
+a diff, and a duplicate would be a duplicate of the bugs too.
+
+**The leaderboard counts; it does not rate.** Titles, podiums, tournaments played and prize won, all
+computed from **finished** tournaments and from the placement the bracket itself recorded — a
+cancelled tournament counts for nobody, and prize money is the third sort key rather than the first,
+because ranking by prize ranks by the buy‑in somebody could afford instead of by how they played.
+There is deliberately no rating number: this platform's whole claim is that a stranger can recompute
+what it shows, and a score derived from a formula nobody can check would be the one screen that
+cannot be checked.
 
 The URL is `/play/tournaments` and not `/tournaments` for a reason worth stating, because the
 tempting fix is the dangerous one. `/tournaments` is the **public** bracket surface, matched by prefix
