@@ -731,6 +731,15 @@ does not grey those controls out, it removes them: a disabled field still asks t
 would actually be playing for once the platform's fee and the host's are taken out — before
 publishing terms that a database trigger is about to freeze forever.
 
+**And no press ever does two things.** For a while the third step could not be reached: leaving the
+money step created the tournament outright, so every draft carried a field nobody had been asked
+about. The cause was that the rail's "Continue" and its "Create as draft" were the same button —
+identical markup in the same slot, which React keeps as one element and merely re-labels — so
+advancing to the last step rewrote, mid-press, what the button being pressed *was*, and the browser
+finished that same click by submitting the form. The two are now separate elements that mount and
+unmount, a press can only ever complete on the control it began on, and the form itself refuses to
+create from any step but the last, so the Enter key means "go on" everywhere it is not the end.
+
 **Everything with money on it follows the network the platform is switched to.** A tournament records
 its network the moment it is created, from the same setting the admin flips, and every wallet lookup,
 transaction row and gas reserve on its money path reads that value rather than a global — so a

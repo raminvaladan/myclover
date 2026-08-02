@@ -823,6 +823,10 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .tn-wizard { display: flex; flex-direction: column; gap: 18px; }
 .tn-wizard .tn-form { gap: 18px; }
+/* The step panel takes focus on every change of step, which is what keeps the keyboard OFF the rail's
+   primary button on arrival. It is a container, not a control — the stepper above it already says
+   where you are — so it does not draw a ring the size of the whole step. */
+.tn-wizard .tn-form:focus { outline: none; }
 .tn-ladder-head { margin-bottom: 8px; }
 
 /* ── the stepper ──────────────────────────────────────────────────────────── */

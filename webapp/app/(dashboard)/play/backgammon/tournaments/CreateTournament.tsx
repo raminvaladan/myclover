@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { tournamentApi, type Tournament, type TournamentOptions } from '@/lib/games/tournaments'
 
@@ -29,9 +29,43 @@ import { tournamentApi, type Tournament, type TournamentOptions } from '@/lib/ga
  * ⚠️ Creating leaves the tournament as a DRAFT. Publishing is a second, deliberate press on the
  * tournament's own page — a step that CREATES must be its branch's last press, and the moment a
  * tournament leaves draft a database trigger freezes its terms for good.
+ *
+ * ── 🩸 Step 3 was unreachable, and ONE CLICK did both things ─────────────────────────────────────
+ * Ramin reported that leaving step 2 created the tournament outright: the field was never asked
+ * about, so every draft carried the defaults. Nothing here calls create early. The bug was in the
+ * rail, and it is worth stating exactly, because it is invisible in a diff and reproducible in a
+ * ten-line harness.
+ *
+ * `{step &lt; 3 ? <button type="button"> : <button type="submit">}` was, to React, <b>one node</b> —
+ * same element type, same slot — so advancing to step 3 did not mount a new button, it rewrote the
+ * `type` attribute of the button that was <b>at that moment being clicked</b>. A click's default
+ * action runs AFTER its listeners, and React flushes a discrete update before then. So the browser
+ * finished the very same click by reading `type="submit"` off the node and submitting the form:
+ * <b>one press, advance and create</b>. Step 3 rendered and was gone in the same tick.
+ *
+ * 🚨 Note which fix does the work. The step guard in {@link submit} does NOT catch this one — by the
+ * time the default action runs, `step` is already 3 and the guard agrees. What catches it is the
+ * <b>`key`</b>: a distinct key makes the two buttons two nodes, so the node that was clicked is gone
+ * from the document before the browser can act on it. The guard closes the OTHER family — implicit
+ * submission, where Enter in step 1's title (the lone field that blocks it, in a form that carries
+ * no submit button at all before step 3) submits the form per spec.
+ *
+ * {@link CREATE_ARM_MS} is the third belt, for the second half of a double-click: a fresh node still
+ * occupies the same pixels.
  */
 
 type Step = 1 | 2 | 3
+
+/**
+ * How long after the last step appears before it will accept a create.
+ *
+ * 🩸 The press that ARRIVES at a step must not be the press that acts on it. "Continue" and "Create
+ * as draft" sit at the same point of the rail, so the second click of a double-click on step 2's
+ * Continue lands on step 3's Create — with a full set of defaults the creator never saw. Half a
+ * second is longer than any double-click and far shorter than reading a summary, so it swallows the
+ * accident and is invisible to anybody who meant it.
+ */
+const CREATE_ARM_MS = 500
 
 export default function CreateTournament({
   options, existing, onClose, onCreated,
@@ -119,9 +153,47 @@ export default function CreateTournament({
 
   const canLeave1 = title.trim().length >= 3
   const canLeave2 = buyInValid && feeValid
+  const canLeave = step === 1 ? canLeave1 : canLeave2
+
+  /**
+   * The step that is on screen, and when it got there.
+   *
+   * The panel is focused on every step change but the first — the first belongs to the title field's
+   * `autoFocus`, and stealing it would put the cursor nowhere on the one step that has an obvious
+   * place for it. Focusing the panel rather than the rail is also what takes the keyboard OFF the
+   * primary button on arrival, so an Enter meant for "the next Continue" has nothing to press.
+   */
+  const panelRef = useRef<HTMLDivElement>(null)
+  const shownAt = useRef(0)
+  const arrived = useRef(false)
+  useEffect(() => {
+    shownAt.current = Date.now()
+    if (!arrived.current) { arrived.current = true; return }
+    panelRef.current?.focus()
+  }, [step])
+
+  function advance() {
+    if (!canLeave) return
+    setStep((s) => Math.min(3, s + 1) as Step)
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+
+    /**
+     * 🚨 The only step this form is allowed to create from.
+     *
+     * `onSubmit` is reached by presses that have no button behind them at all: the browser submits a
+     * form implicitly when Enter is pressed in its lone blocking field, which on step 1 is the title,
+     * in a form that carries no submit button before step 3. On steps 1 and 2 that keystroke means
+     * "go on" and never "create", so it is treated as the press it was — which is also the friendlier
+     * reading of Enter in a wizard.
+     */
+    if (step < 3) { advance(); return }
+
+    // The last step has to have been LOOKED at. See CREATE_ARM_MS.
+    if (busy || !canLeave1 || !canLeave2 || Date.now() - shownAt.current < CREATE_ARM_MS) return
+
     setBusy(true)
     setError(null)
     try {
@@ -166,7 +238,7 @@ export default function CreateTournament({
 
       {/* ─────────────────────────── step 1 ─────────────────────────── */}
       {step === 1 && (
-        <div className="tn-form">
+        <div className="tn-form" ref={panelRef} tabIndex={-1}>
           <label>
             {t('titleLabel')}
             <input value={title} onChange={(e) => setTitle(e.target.value)}
@@ -199,7 +271,7 @@ export default function CreateTournament({
           buy-in, no host fee and no pool — so those controls are not disabled here, they are ABSENT.
           A greyed-out field still asks to be read. */}
       {step === 2 && (
-        <div className="tn-form">
+        <div className="tn-form" ref={panelRef} tabIndex={-1}>
           <fieldset className="tn-choice-set">
             <legend>{t('entryLabel')}</legend>
             <Choice
@@ -279,7 +351,7 @@ export default function CreateTournament({
 
       {/* ─────────────────────────── step 3 ─────────────────────────── */}
       {step === 3 && (
-        <div className="tn-form">
+        <div className="tn-form" ref={panelRef} tabIndex={-1}>
           <div className="tn-form-2">
             <label>
               {t('playersLabel')}
@@ -367,15 +439,23 @@ export default function CreateTournament({
         </div>
       )}
 
-      {/* ─────────────────────────── the rail ─────────────────────────── */}
+      {/* ─────────────────────────── the rail ───────────────────────────
+          🩸 Both pairs carry a `key`, and it is the fix, not a tidy-up. Two buttons of the same
+          element type in the same slot are ONE DOM node to React: it rewrites the attributes and
+          keeps the node, so the button being pressed changes what it DOES in the middle of the press
+          — and the browser reads the new `type` when it runs that click's default action. That is
+          how one press on "Continue" advanced to step 3 and created in the same tick. The quiet side
+          is the same footgun aimed elsewhere: "Back" becoming "Cancel" under a press would throw
+          away everything typed. Distinct keys make them separate nodes that mount and unmount, so a
+          press can only ever complete on the control it started on. */}
       <div className="tn-wizard-nav">
         {step > 1 ? (
-          <button type="button" className="tn-btn tn-btn-quiet" disabled={busy}
+          <button key="back" type="button" className="tn-btn tn-btn-quiet" disabled={busy}
                   onClick={() => setStep((s) => (s - 1) as Step)}>
             {t('back')}
           </button>
         ) : (
-          <button type="button" className="tn-btn tn-btn-quiet" onClick={onClose} disabled={busy}>
+          <button key="cancel" type="button" className="tn-btn tn-btn-quiet" onClick={onClose} disabled={busy}>
             {t('cancel')}
           </button>
         )}
@@ -383,18 +463,16 @@ export default function CreateTournament({
         <span className="tn-wizard-spacer" />
 
         {step < 3 ? (
-          <button
-            type="button" className="tn-btn tn-btn-primary"
-            disabled={step === 1 ? !canLeave1 : !canLeave2}
-            onClick={() => setStep((s) => (s + 1) as Step)}
-          >
+          <button key="next" type="button" className="tn-btn tn-btn-primary"
+                  disabled={!canLeave} onClick={advance}>
             {t('next')}
           </button>
         ) : (
           // 🚨 The only `type="submit"` in the form, and it is on the last step by design. A step
-          // that CREATES must be its branch's last press — and an Enter keystroke in a text field on
-          // step 1 must not create a tournament nobody finished describing.
-          <button type="submit" className="tn-btn tn-btn-primary" disabled={busy || !canLeave1 || !canLeave2}>
+          // that CREATES must be its branch's last press — which is a claim about the WHOLE form,
+          // not about this button, so `submit()` is what actually enforces it.
+          <button key="create" type="submit" className="tn-btn tn-btn-primary"
+                  disabled={busy || !canLeave1 || !canLeave2}>
             {busy ? t('creating') : isEdit ? t('saveEdit') : t('submit')}
           </button>
         )}
