@@ -614,25 +614,25 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
 
 /* ── the fields ── */
 .thl-wiz .tn-form input,
-.thl-wiz .tn-form textarea,
-.thl-wiz .tn-form select {
+.thl-wiz .tn-form textarea {
   background: var(--bg-input);
   border-color: var(--border);
   color: var(--text-primary);
 }
 .thl-wiz .tn-form input:focus,
-.thl-wiz .tn-form textarea:focus,
-.thl-wiz .tn-form select:focus {
+.thl-wiz .tn-form textarea:focus {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
-/* The option list is painted by the OS from these two values; the dark pair next door renders
-   near-black text on near-black here. */
-.thl-wiz .tn-form select option,
+/* The room's own country filter is still a native `<select>`; its option list is painted by the OS
+   from these two values, and the dark pair next door renders near-black on near-black here.
+ *
+ * 🩸 The wizard's three `.tn-pick` rules lived here and are DELETED along with the class. They were
+ * overrides for a restyled native `<select>` that no longer exists — and dead CSS naming a deleted
+ * control is exactly the kind of thing the next person restores instead of questioning. The wizard's
+ * dropdowns are `components/ui/Listbox.tsx` now, which needs NOTHING here: it already styles itself
+ * from the app's ivory tokens, so only the dark room overrides it (see `.tn .lbx-*` next door). */
 .thl-wiz .tn-cfilter select option { background: var(--bg-card); color: var(--text-primary); }
-.thl-wiz .tn-pick::after { border-color: var(--text-secondary); }
-.thl-wiz .tn-pick:focus-within::after { border-color: var(--accent-hover); }
-.thl-wiz .tn-pick select:-moz-focusring { text-shadow: 0 0 0 var(--text-primary); }
 .thl-wiz .tn-group-h { border-bottom-color: var(--border); }
 .thl-wiz .tn-fld-h.is-bad { color: var(--error); }
 .thl-wiz .tn-fld-h.is-warn { color: #B4762E; }

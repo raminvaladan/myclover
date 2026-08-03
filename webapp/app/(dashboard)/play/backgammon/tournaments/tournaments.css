@@ -937,9 +937,10 @@ a.tn-card-cancelled:hover { opacity: 1; }
 /* Half width on its own row — the buy-in, which is short and should not stretch to the panel. */
 .tn-fld-half { max-width: 260px; }
 
-/* One height for every control on the step, which is most of what "tidy" means here. */
+/* One height for every control on the step, which is most of what "tidy" means here. `select` is
+   gone from this list because it is gone from the wizard — every dropdown is a `Listbox` now, and it
+   sets its own 44px floor in `globals.css`. */
 .tn-wizard .tn-form input,
-.tn-wizard .tn-form select,
 .tn-wizard .tn-form textarea {
   min-height: 44px; border-radius: 12px; padding: 10px 13px;
   font-size: 14px;
