@@ -1290,7 +1290,9 @@ days for fields of up to 1024**, where a pairing may agree its own earlier start
 of it, players' and public alike, is in **all 22 languages**; players are told what happens to them as
 it happens; and an operator has a read‑only inspector covering the terms, the tree, who was paid what,
 and same‑address flags between entrants who actually met. The section was **opened to members on
-2026‑07‑31**; the platform is on TRON Nile testnet, so the first tournaments run there.
+2026‑07‑31**, and the tournaments that ran during the testnet period were test events by the
+operator's own accounts; they were removed when the platform moved to mainnet, so the first
+tournaments a member sees will be real ones.
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The
@@ -1312,14 +1314,23 @@ forgotten it — and it is tested against the engine's own recorded 70‑ply gam
 remains is the sound. Plan, measurements and the honest limits:
 [`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md).
 
-TRON is the live settlement chain; the admin switches it between the **Nile testnet** and
-**mainnet** from `/admin/network`. The .NET API, worker, and webapp resolve the active network
-**per request** (`active_network_dbvalue()`), so they follow the flag immediately. The Go wallet
-service is the exception: it binds one network at startup and is guarded by `NetworkGuard`, so a
-switch only takes effect there **after `clover-wallet` is restarted** — until then it refuses the
-new network outright (`network not supported: …`) rather than serving the old one. Pre‑launch
-secret rotation is **partially** done — one credential is still outstanding. Mainnet sign‑off
-rests on that plus the owner's live create→draw / deposit / withdrawal E2E.
+TRON is the live settlement chain, and **the platform settles on TRON mainnet as of 2026‑08‑03**;
+the admin switches it between the **Nile testnet** and **mainnet** from `/admin/network`. The .NET
+API, worker, and webapp resolve the active network **per request** (`active_network_dbvalue()`), so
+they follow the flag immediately. The Go wallet service is the exception: it binds one network at
+startup and is guarded by `NetworkGuard`, so a switch only takes effect there **after
+`clover-wallet` is restarted** — until then it refuses the new network outright (`network not
+supported: …`) rather than serving the old one.
+
+**A platform wallet is per‑network, and that is the thing a cutover forgets.** Treasury and game
+wallets are registered against the network they were minted on, so switching to mainnet does not
+carry a testnet wallet across — the money path that needs it fails closed and says so, rather than
+paying out of the wrong chain. On this cutover the fee and pro wallets were already minted on
+mainnet, but the **game escrow wallet existed only on testnet**, so staked play and tournaments
+refuse to start until its mainnet counterpart is generated. Pre‑launch secret rotation is
+**partially** done — one credential is still outstanding. Mainnet sign‑off rests on that, on
+funding the mainnet treasury wallets with real TRX, and on the owner's live create→draw / deposit /
+withdrawal E2E.
 
 ---
 
