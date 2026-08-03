@@ -1044,6 +1044,14 @@ the sitemap, and cross‑linked from the landing and each other. **Structured da
   privacy‑friendly, so no consent banner is needed; the tracker is opt‑in via a build‑time env var.
   Full roadmap: `docs/seo-implementation-plan.md`.
 
+  **Paid acquisition is a different problem, and none of it is live yet.** Google Ads, Meta and
+  the app stores all treat a paid‑entry lottery as regulated gambling, so the channels that remain
+  are the ones that knowingly accept the gambling and crypto verticals — Telegram, crypto ad
+  networks, push/pop networks and direct channel buys. The shortlist, the prices, the geo
+  blocklist and the 90‑day budget ladder are in
+  [`docs/advertising-plan.md`](docs/advertising-plan.md); the attribution work that has to land
+  before any of it can be bought is Phase 0 of that document.
+
 ### Chain support
 
 The wallet service ships three adapter families — **TRON**, **EVM**, and **Solana** — and the
