@@ -49,7 +49,28 @@ public sealed record TournamentSettings
     /// <summary>What the platform takes from a tournament pool, locked onto the row at creation.</summary>
     public int RakeBps { get; init; }
 
-    /// <summary>The ceiling on what a host may take. Their own choice is validated against it.</summary>
+    /// <summary>
+    /// What the HOST takes, and it is the platform's number rather than theirs — 2026-08-03.
+    ///
+    /// <para>🎯 This used to be a field on the host's form, bounded by <see cref="MaxCreatorFeeBps"/>,
+    /// and Ramin's reading of it was the correct one: it is not a question. A lottery on this platform
+    /// has paid <b>10% to the platform and 10% to the creator</b> since the first one — the live
+    /// <c>lotteries</c> rows carry exactly that, columns <c>platform_fee_percent</c> /
+    /// <c>creator_fee_percent</c> / <c>winners_percent</c> = 10 / 10 / 80 — so a tournament asking its
+    /// host to invent their own cut made the same product answer two different ways depending on which
+    /// surface you hosted from.</para>
+    ///
+    /// <para>Kept as a SETTING rather than a constant for the reason the buy-in ceiling is one: a term
+    /// an operator can read and change deliberately beats one buried in C# that a refactor deletes
+    /// without knowing what it was. <see cref="MaxCreatorFeeBps"/> survives as the bound this is read
+    /// through, so a fat-fingered 30% in the settings blob falls back rather than lands.</para>
+    /// </summary>
+    public int CreatorFeeBps { get; init; }
+
+    /// <summary>
+    /// The ceiling on the host's cut. No longer a range a creator picks inside of — see
+    /// <see cref="CreatorFeeBps"/> — but still the bound the configured value is read through.
+    /// </summary>
     public int MaxCreatorFeeBps { get; init; }
 
     /// <summary>Registration may not close sooner than this — a tournament nobody could have seen.</summary>
@@ -145,7 +166,12 @@ public sealed record TournamentSettings
         Enabled = false,
         MaxBuyInSun = 0,
         Capacities = DefaultCapacities,
-        RakeBps = 500,
+        // 🎯 1000 / 1000 — the platform's ten and the host's ten, the same division a lottery has made
+        // since the first one. The rake was 500 until 2026-08-03; see CreatorFeeBps for why both moved
+        // together. A tournament already created keeps the pair it was created with: both are
+        // snapshotted onto the row and frozen by a trigger the moment it leaves draft.
+        RakeBps = 1000,
+        CreatorFeeBps = 1000,
         MaxCreatorFeeBps = 1000,
         RegistrationMinMinutes = 15,
         RegistrationMaxDays = 30,
@@ -189,6 +215,10 @@ public sealed record TournamentSettings
             Capacities = UsableCapacities(t.Capacities) ?? d.Capacities,
             RakeBps = Bounded(t.RakeBps, d.RakeBps),
             MaxCreatorFeeBps = Bounded(t.MaxCreatorFeeBps, d.MaxCreatorFeeBps),
+            // Read through its own ceiling as well as the 0..2000 bound: a configured host share above
+            // what the platform says a host may take is a typo, and falling back to 10% is the reading
+            // that keeps the form's promise ("your fee is 10%") true instead of quietly generous.
+            CreatorFeeBps = HostShare(t.CreatorFeeBps, Bounded(t.MaxCreatorFeeBps, d.MaxCreatorFeeBps), d.CreatorFeeBps),
             RegistrationMinMinutes = t.RegistrationMinMinutes is > 0 ? t.RegistrationMinMinutes.Value : d.RegistrationMinMinutes,
             RegistrationMaxDays = t.RegistrationMaxDays is > 0 ? t.RegistrationMaxDays.Value : d.RegistrationMaxDays,
             PrizeSplits = UsableSplits(t.PrizeSplits) ?? d.PrizeSplits,
@@ -242,6 +272,17 @@ public sealed record TournamentSettings
 
     /// <summary>bps outside 0..2000 is a typo, not an instruction — the DB CHECK caps both at 2000.</summary>
     private static int Bounded(int? value, int fallback) => value is >= 0 and <= 2000 ? value.Value : fallback;
+
+    /// <summary>
+    /// The host's fixed share, read through BOTH bounds. Above the platform's own ceiling it is not a
+    /// generous setting, it is a typo — and one that would make the form's stated "your fee is 10%"
+    /// into a lie the creator only discovers at settlement.
+    /// </summary>
+    private static int HostShare(int? configured, int ceiling, int fallback)
+    {
+        var value = Bounded(configured, fallback);
+        return value <= ceiling ? value : fallback;
+    }
 
     /// <summary>
     /// Keep only capacities that are actually bracket-shaped: a power of two inside the DB's sanity
@@ -333,6 +374,74 @@ public sealed record TournamentSettings
         var wanted = (name ?? "").Trim().ToLowerInvariant();
         if (wanted.Length == 0) return null;
         return PrizeSplits.TryGetValue(wanted, out var slices) ? slices : null;
+    }
+
+    /// <summary>
+    /// A split the CREATOR drew, rather than one the platform named — 2026-08-03.
+    ///
+    /// <para>🎯 Why this exists: hosting a lottery on this platform has always meant choosing how many
+    /// winners there are and what each of them gets. A tournament offering four fixed presets instead
+    /// was the same product answering the same question two different ways, and Ramin asked for the
+    /// lottery's model here. The four named splits survive as <b>presets</b> the form can start from;
+    /// they are no longer the whole menu.</para>
+    ///
+    /// <para>🚨 Every rule below is one the database would raise on anyway
+    /// (<c>game_tournaments_guard()</c> checks the array shape, the repeated place and the 10000 sum).
+    /// This copy exists so a creator gets "the shares must add up to 100%" at the form instead of a 500
+    /// at creation — the same division of labour <see cref="UsableSplits"/> already keeps for the
+    /// operator's blob. It is deliberately NOT the only gate: the constraint is.</para>
+    ///
+    /// <para>Returns the slices in place order, or null with <paramref name="error"/> set. Places must
+    /// be exactly 1..n — a split that pays 1st and 3rd but not 2nd is a typo whose victim is whoever
+    /// came second.</para>
+    /// </summary>
+    public static IReadOnlyList<PrizeSlice>? ValidateCustomSplit(
+        IReadOnlyList<PrizeSlice>? slices, int capacity, out string? error)
+    {
+        error = null;
+        if (slices is null || slices.Count == 0)
+        {
+            error = "Choose at least one winner.";
+            return null;
+        }
+
+        var maxPlaces = capacity > 0 ? MaxPaidPlaces(capacity) : slices.Count;
+        if (slices.Count > maxPlaces)
+        {
+            error = $"A {capacity}-player tournament can pay at most {maxPlaces} places.";
+            return null;
+        }
+
+        var ordered = slices.OrderBy(s => s.Place).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            if (ordered[i].Place != i + 1)
+            {
+                error = "The paid places must run 1, 2, 3… with no gaps.";
+                return null;
+            }
+            // A place carrying nothing is not a winner, and listing it tells a player they placed in
+            // the money when they did not.
+            if (ordered[i].Bps <= 0)
+            {
+                error = "Every winner must get more than 0%.";
+                return null;
+            }
+        }
+
+        // 🚨 Exactly 10000, never "about". 9900 is not nearly all of it — it is 1% of somebody's prize
+        // pool with no owner, found by an accountant rather than by a constraint.
+        var sum = ordered.Sum(s => (long)s.Bps);
+        if (sum != 10000)
+        {
+            error = "The winners' shares must add up to exactly 100%.";
+            return null;
+        }
+
+        // Not enforced as an error, deliberately: a creator who pays 2nd more than 1st is making an
+        // unusual choice, not an invalid one, and the form already shows it back to them. Same posture
+        // ResolveLadder takes on a short final — the allow-list is the gate, taste is not.
+        return ordered;
     }
 
     /// <summary>
@@ -493,6 +602,7 @@ public sealed record TournamentSettings
         [JsonPropertyName("max_buy_in_sun")] public long? MaxBuyInSun { get; init; }
         [JsonPropertyName("capacities")] public int[]? Capacities { get; init; }
         [JsonPropertyName("rake_bps")] public int? RakeBps { get; init; }
+        [JsonPropertyName("creator_fee_bps")] public int? CreatorFeeBps { get; init; }
         [JsonPropertyName("max_creator_fee_bps")] public int? MaxCreatorFeeBps { get; init; }
         [JsonPropertyName("registration_min_minutes")] public int? RegistrationMinMinutes { get; init; }
         [JsonPropertyName("registration_max_days")] public int? RegistrationMaxDays { get; init; }

@@ -428,7 +428,8 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-form textarea:focus { outline: none; border-color: var(--t-line-2); }
 .tn-form textarea { resize: vertical; min-height: 72px; }
 .tn-form select option { background: #0A1811; color: var(--t-ink); }
-.tn-form-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+/* `.tn-form-2` lived here and is DELETED (2026-08-03): the wizard was its only caller and its
+   `auto-fit` is exactly what made step 3 ragged. See `.tn-grid-2` in the wizard block. */
 .tn-form-hint { font-size: 12px; color: var(--t-hint); }
 
 /* ── your next match (Phase 3) ────────────────────────────────────────────────
@@ -818,93 +819,360 @@ a.tn-card-cancelled:hover { opacity: 1; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
-   THE HOST WIZARD (2026-08-01) — three steps, and a fork in the middle.
+   THE HOST WIZARD — three steps, and a fork in the middle.
+   Built 2026-08-01; re-dressed 2026-08-03 after Ramin reviewed all three steps.
+
+   🎯 What that review found, because it is the brief this section answers:
+     • the stepper read as three tabs, not as progress
+     • the format cards stacked instead of sitting side by side (`minmax(240px)` in a 496px panel
+       cannot fit two, so `auto-fit` silently dropped to one column — the layout did what it was
+       told, and what it was told was wrong)
+     • the money field kept the DARK room's near-black slab on the ivory page, because the ivory
+       skin overrode `.tn-form input` and `.tn-amount` was not an input
+     • step 3 was a bag of controls at three different heights with the OS's own dropdown arrows
+
+   The whole step-3 layout is now explicit two- and four-column grids rather than `auto-fit`: a
+   ragged last row is the signature of a grid deciding for itself how many columns it has.
    ══════════════════════════════════════════════════════════════════════════════ */
 
-.tn-wizard { display: flex; flex-direction: column; gap: 18px; }
-.tn-wizard .tn-form { gap: 18px; }
+.tn-wizard { display: flex; flex-direction: column; gap: 20px; }
+.tn-wizard .tn-form { display: grid; gap: 18px; }
 /* The step panel takes focus on every change of step, which is what keeps the keyboard OFF the rail's
    primary button on arrival. It is a container, not a control — the stepper above it already says
    where you are — so it does not draw a ring the size of the whole step. */
 .tn-wizard .tn-form:focus { outline: none; }
-.tn-ladder-head { margin-bottom: 8px; }
+.tn-wizard > .tn-fld-h { margin-top: -4px; }
 
-/* ── the stepper ──────────────────────────────────────────────────────────── */
+/* 🩸 The spinner arrows Ramin asked to be rid of, killed at the stylesheet as well as at the markup.
+   Every numeric control in the wizard is a `type="text"` now (see CreateTournament.tsx — the arrows
+   were only half the reason), but a future `type="number"` slipped in here would bring them back
+   along with the clamping behaviour that rewrites a typed 20 into an 18. */
+.tn-wizard input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+.tn-wizard input[type='number']::-webkit-outer-spin-button,
+.tn-wizard input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ── the stepper ──────────────────────────────────────────────────────────────
+ *
+ * A rail: dots on a track that fills behind them. Each step draws the segment BACK to the previous
+ * dot with its own `::before`, which lands exactly between the two centres only because every step
+ * is `flex: 1 1 0` — equal width is what makes `left: -50%` mean "the previous dot's centre". The
+ * dot is opaque and painted above the line, so the track appears to run underneath it.
+ */
 
 .tn-steps {
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  display: flex; align-items: flex-start;
   margin: 0; padding: 0; list-style: none;
 }
 .tn-step {
-  display: flex; align-items: center; gap: 8px;
-  padding: 7px 13px 7px 8px; border-radius: 999px;
-  border: 1px solid var(--t-line); background: rgba(6, 17, 11, 0.42);
+  position: relative; flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 9px;
+  text-align: center;
 }
-.tn-step-n {
-  flex: none; width: 22px; height: 22px; border-radius: 999px;
+.tn-step + .tn-step::before {
+  content: ''; position: absolute; z-index: 0;
+  top: 16px; left: -50%; right: 50%; height: 2px;
+  background: var(--t-line); border-radius: 2px;
+  transition: background 220ms ease;
+}
+.tn-step.is-on::before,
+.tn-step.is-done::before { background: var(--t-emerald); }
+
+.tn-step-dot {
+  position: relative; z-index: 1;
+  width: 34px; height: 34px; border-radius: 999px;
   display: grid; place-items: center;
-  font-size: 11px; font-weight: 800;
-  background: rgba(246, 244, 237, 0.07); color: var(--t-hint);
+  font-size: 13px; font-weight: 800; line-height: 1;
+  background: var(--t-ground); border: 2px solid var(--t-line); color: var(--t-hint);
+  transition: background 200ms ease, border-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
 }
-.tn-step-l { font-size: 12.5px; font-weight: 700; color: var(--t-hint); white-space: nowrap; }
+.tn-step-l {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.01em; color: var(--t-hint);
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
 
-.tn-step.is-on { border-color: var(--t-emerald); background: rgba(116, 186, 149, 0.10); }
-.tn-step.is-on .tn-step-n { background: var(--t-emerald); color: #06110B; }
+.tn-step.is-on .tn-step-dot {
+  background: var(--t-emerald); border-color: var(--t-emerald); color: #06110B;
+  box-shadow: 0 0 0 5px rgba(116, 186, 149, 0.14);
+}
 .tn-step.is-on .tn-step-l { color: var(--t-ink); }
-
-.tn-step.is-done .tn-step-n { background: rgba(116, 186, 149, 0.22); color: var(--t-emerald); }
+/* 🩸 OPAQUE, and that is the requirement rather than the shade. The track runs from the previous
+   dot's centre to this one's and is painted UNDER the dot — a translucent fill lets it straight
+   through, so a completed step reads as a circle with a line drawn across its face. This is
+   `rgba(116,186,149,.20)` over `#0A1811`, resolved by hand. */
+.tn-step.is-done .tn-step-dot {
+  background: #1F382B; border-color: var(--t-emerald); color: var(--t-emerald);
+}
 .tn-step.is-done .tn-step-l { color: var(--t-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tn-step-dot, .tn-step + .tn-step::before { transition: none; }
+}
+
+/* ── a labelled control ───────────────────────────────────────────────────────
+ *
+ * ⚠️ `tn-fld`, NOT `tn-field`: `.tn-field` is the DETAIL page's entrant list, in this same shared
+ * stylesheet. Three pages read this file and two of them are never the one being looked at.
+ */
+
+.tn-fld { display: grid; gap: 7px; min-width: 0; }
+.tn-fld-l {
+  display: flex; align-items: baseline; gap: 7px;
+  font-size: 12.5px; font-weight: 650; letter-spacing: 0.01em; color: var(--t-muted);
+}
+.tn-fld-opt {
+  font-style: normal; font-size: 10px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-hint);
+}
+.tn-fld-h { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--t-hint); }
+.tn-fld-h.is-bad { color: #F0A9A0; }
+.tn-fld-h.is-warn { color: var(--t-warn); }
+/* Half width on its own row — the buy-in, which is short and should not stretch to the panel. */
+.tn-fld-half { max-width: 260px; }
+
+/* One height for every control on the step, which is most of what "tidy" means here. */
+.tn-wizard .tn-form input,
+.tn-wizard .tn-form select,
+.tn-wizard .tn-form textarea {
+  min-height: 44px; border-radius: 12px; padding: 10px 13px;
+  font-size: 14px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.tn-wizard .tn-form textarea { min-height: 86px; line-height: 1.55; }
+.tn-wizard .tn-form input::placeholder,
+.tn-wizard .tn-form textarea::placeholder { color: var(--t-hint); opacity: 1; }
+
+/* ── a select wearing the platform's chevron ──────────────────────────────────
+ *
+ * The native arrow is painted by the OS, at the OS's size, in the OS's colour — which is exactly why
+ * step 3's dropdowns looked like they belonged to another application. `appearance: none` plus one
+ * `::after` here replaces it without replacing the control: underneath is still a real `<select>`,
+ * so the keyboard, the mobile picker and the screen reader are untouched.
+ */
+
+.tn-pick { position: relative; display: block; min-width: 0; }
+.tn-pick select {
+  appearance: none; -webkit-appearance: none; -moz-appearance: none;
+  padding-right: 38px; cursor: pointer;
+}
+.tn-pick::after {
+  content: ''; position: absolute; right: 15px; top: 50%; pointer-events: none;
+  width: 8px; height: 8px; margin-top: -6px;
+  border-right: 2px solid var(--t-muted); border-bottom: 2px solid var(--t-muted);
+  border-radius: 1px;
+  transform: rotate(45deg);
+  transition: border-color 140ms ease;
+}
+.tn-pick:focus-within::after { border-color: var(--t-emerald); }
+/* Firefox paints the focus ring on the text, not the box, once `appearance` is cleared. */
+.tn-pick select:-moz-focusring { color: transparent; text-shadow: 0 0 0 var(--t-ink); }
+
+/* ── the grids ────────────────────────────────────────────────────────────────
+ *
+ * Explicit column counts, not `auto-fit`. `repeat(auto-fit, minmax(180px, 1fr))` is what produced
+ * the ragged step 3: a lone control in the last row, sized by whatever happened to fit, next to
+ * empty space. Two columns above 560px and one below is a decision; auto-fit is the absence of one.
+ */
+
+.tn-grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px 16px; }
+.tn-grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+@media (min-width: 560px) {
+  .tn-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tn-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* A named group of controls. Step 3 asks about three different things — who plays, when it closes,
+   how it plays — and three headed groups is the difference between a form and a pile. */
+.tn-group { display: grid; gap: 12px; }
+.tn-group-h {
+  margin: 0; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 0.09em; text-transform: uppercase; color: var(--t-hint);
+  padding-bottom: 8px; border-bottom: 1px solid var(--t-line);
+}
+
+.tn-rung { display: grid; gap: 5px; min-width: 0; }
+.tn-rung-l { font-size: 11px; font-weight: 650; color: var(--t-hint); }
 
 /* ── the big pickable cards ───────────────────────────────────────────────────
  *
  * Used for the format (live / scheduled) and for the fork that matters — free or paid. Big enough
  * that the SUBTITLE is part of the hit target, because in both pairs the difference between the two
  * options lives in the subtitle, not the name.
+ *
+ * 🩸 SIDE BY SIDE, and it takes an explicit column count to be so. This was
+ * `repeat(auto-fit, minmax(240px, 1fr))`, which needs 490px of track plus the gap — more than the
+ * 496px a 560px panel actually offers — so it quietly collapsed to one column and the pair stacked.
+ * Ramin remembered them horizontal because they were, until the panel got its padding.
  */
 
 .tn-choice-set {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px;
+  display: grid; grid-template-columns: 1fr; gap: 10px;
   border: 0; padding: 0; margin: 0; min-width: 0;
 }
+@media (min-width: 480px) {
+  .tn-choice-set { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .tn-choice-set legend {
-  padding: 0; margin-bottom: 8px;
-  font-size: 13px; color: var(--t-muted);
+  padding: 0; margin-bottom: 9px;
+  font-size: 12.5px; font-weight: 650; color: var(--t-muted);
 }
 
 .tn-choice {
-  display: flex; align-items: flex-start; gap: 12px; text-align: left;
-  padding: 14px 16px; border-radius: 16px; cursor: pointer;
-  font: inherit; color: inherit;
+  display: flex; flex-direction: column; align-items: stretch; gap: 7px; text-align: left;
+  padding: 13px 14px; border-radius: 15px; cursor: pointer;
+  font: inherit; color: inherit; min-width: 0;
   background: rgba(6, 17, 11, 0.42); border: 1px solid var(--t-line);
-  transition: border-color 140ms ease, background 140ms ease;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 .tn-choice:hover:not(:disabled) { border-color: var(--t-line-2); }
 .tn-choice.is-on { border-color: var(--t-emerald); background: rgba(116, 186, 149, 0.10); }
 .tn-choice:disabled { opacity: 0.42; cursor: not-allowed; }
 .tn-choice:focus-visible { outline: 2px solid var(--t-emerald); outline-offset: 2px; }
 
-.tn-choice-mark { flex: none; font-size: 22px; line-height: 1.15; }
-.tn-choice-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.tn-choice-t { font-size: 14.5px; font-weight: 750; letter-spacing: -0.01em; }
+/* Icon and name on one line: the pair is half as tall as it was, which is the "less space" half of
+   what Ramin asked for. The body copy keeps its own line underneath. */
+.tn-choice-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.tn-choice-mark { flex: none; line-height: 0; }
+.tn-choice-t { font-size: 13.5px; font-weight: 750; letter-spacing: -0.01em; min-width: 0; }
 .tn-choice.is-on .tn-choice-t { color: var(--t-emerald); }
-.tn-choice-s { font-size: 12px; line-height: 1.55; color: var(--t-hint); }
+.tn-choice-s { font-size: 11.5px; line-height: 1.5; color: var(--t-hint); }
 
-/* ── an amount with its unit welded on ────────────────────────────────────── */
+/* ── an amount with its unit welded on ────────────────────────────────────────
+ *
+ * 🩸 This is the control Ramin said did not match the theme, and the reason is worth keeping: the
+ * ivory skin next door overrides `.tn-form input`, and the near-black slab is on the WRAPPER, not on
+ * the input. A skin that re-colours the fields therefore left this one dark. Both files now carry
+ * it; see the ivory block in `tournaments-hub.css`.
+ */
 
 .tn-amount {
   display: flex; align-items: center; gap: 8px;
-  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 11px;
-  padding: 0 12px;
+  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 12px;
+  padding: 0 13px; min-height: 44px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .tn-amount:focus-within { border-color: var(--t-line-2); }
-.tn-amount input {
-  flex: 1 1 auto; min-width: 0;
-  background: transparent; border: 0; outline: none; padding: 10px 0;
-  font: inherit; font-size: 15px; font-weight: 700; color: var(--t-ink);
+.tn-wizard .tn-form .tn-amount input {
+  flex: 1 1 auto; min-width: 0; min-height: 0;
+  background: transparent; border: 0; outline: none; padding: 0;
+  font: inherit; font-size: 16px; font-weight: 700; color: var(--t-ink);
   font-variant-numeric: tabular-nums;
 }
-.tn-amount-unit { flex: none; font-size: 12.5px; font-weight: 700; color: var(--t-hint); }
-.tn-form-hint.is-bad { color: #F0A9A0; }
+.tn-amount-unit { flex: none; font-size: 12.5px; font-weight: 800; color: var(--t-hint); }
+
+/* ── where an entry fee goes ──────────────────────────────────────────────────
+ *
+ * 🎯 What replaced the "Your fee" input on 2026-08-03. Both cuts are the platform's — 10% and 10%,
+ * the same division a lottery has made since the first one — so the only honest control is none.
+ * A bar, because "two tenths come out first" is a thing to SEE.
+ */
+
+.tn-fees {
+  padding: 13px 15px 14px; border-radius: 15px;
+  background: rgba(116, 186, 149, 0.055); border: 1px solid var(--t-line);
+}
+.tn-fees-h {
+  margin: 0 0 10px; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-muted);
+}
+.tn-fees-bar {
+  display: flex; height: 10px; border-radius: 999px; overflow: hidden;
+  background: rgba(246, 244, 237, 0.06);
+}
+.tn-fees-seg { display: block; height: 100%; }
+.tn-fees-seg.is-pool { background: linear-gradient(90deg, #74BA95, #8CCBA8); }
+.tn-fees-seg.is-you { background: var(--t-gold); }
+.tn-fees-seg.is-platform { background: var(--t-slate); }
+
+.tn-fees-keys {
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  margin: 10px 0 0; padding: 0; list-style: none;
+  font-size: 11.5px; color: var(--t-hint);
+}
+.tn-fees-keys li { display: flex; align-items: baseline; gap: 5px; }
+/* The dot that ties each number to its segment. */
+.tn-fees-keys li::before {
+  content: ''; width: 7px; height: 7px; border-radius: 999px; flex: none;
+  transform: translateY(-1px);
+}
+.tn-fees-keys li.is-pool::before { background: var(--t-emerald); }
+.tn-fees-keys li.is-you::before { background: var(--t-gold); }
+.tn-fees-keys li.is-platform::before { background: var(--t-slate); }
+.tn-fees-keys b { font-size: 12.5px; font-weight: 800; color: var(--t-ink); font-variant-numeric: tabular-nums; }
+.tn-fees-b { margin: 9px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--t-hint); }
+
+/* ── how many winners, and what each gets ─────────────────────────────────────
+ *
+ * The lottery's own editor, brought here so hosting asks the same question whichever thing is being
+ * hosted. The medals are the lottery's three colours, and deliberately: a creator who has hosted one
+ * should recognise this on sight.
+ */
+
+.tn-winners { display: grid; gap: 10px; }
+.tn-winners-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.tn-count { display: flex; align-items: center; gap: 8px; flex: none; }
+.tn-count-b {
+  width: 30px; height: 30px; border-radius: 10px; flex: none;
+  background: rgba(6, 17, 11, 0.5); border: 1px solid var(--t-line); color: var(--t-ink);
+  font: inherit; font-size: 16px; font-weight: 800; line-height: 1;
+  cursor: pointer; display: grid; place-items: center;
+  transition: background 140ms ease, border-color 140ms ease, transform 90ms ease;
+}
+.tn-count-b:hover:not(:disabled) { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.14); }
+.tn-count-b:active:not(:disabled) { transform: scale(0.9); }
+.tn-count-b:disabled { opacity: 0.35; cursor: not-allowed; }
+.tn-count-v {
+  min-width: 26px; text-align: center;
+  font-size: 15px; font-weight: 800; color: var(--t-ink); font-variant-numeric: tabular-nums;
+}
+
+/* A preset is a starting point, not a term — so it is a quiet chip, not a control that looks chosen. */
+.tn-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.tn-presets-l { font-size: 11px; color: var(--t-hint); margin-right: 2px; }
+.tn-preset {
+  padding: 5px 10px; border-radius: 999px;
+  background: transparent; border: 1px dashed var(--t-line-2); color: var(--t-muted);
+  font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.tn-preset:hover { background: rgba(116, 186, 149, 0.12); color: var(--t-ink); border-style: solid; }
+
+.tn-places { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tn-place {
+  display: flex; align-items: center; gap: 11px;
+  padding: 8px 11px; border-radius: 13px;
+  background: rgba(6, 17, 11, 0.34); border: 1px solid var(--t-line);
+}
+.tn-medal {
+  flex: none; width: 26px; height: 26px; border-radius: 999px;
+  display: grid; place-items: center;
+  font-size: 11.5px; font-weight: 800; line-height: 1; color: #1A1814;
+}
+.tn-medal-1 { background: linear-gradient(140deg, #F3D77A, #C79226); }
+.tn-medal-2 { background: linear-gradient(140deg, #D8DEE4, #94A3B8); }
+.tn-medal-3 { background: linear-gradient(140deg, #E0A97C, #CD7F32); }
+.tn-medal-n { background: rgba(246, 244, 237, 0.10); color: var(--t-muted); }
+.tn-place-l { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--t-muted); }
+
+.tn-place-in {
+  flex: none; display: flex; align-items: center; gap: 5px;
+  font-size: 12px; color: var(--t-hint);
+}
+/* Wins over the shared height rule above: a percent box is not a full-width field. */
+.tn-wizard .tn-form .tn-place-in input {
+  width: 62px; min-height: 34px; padding: 6px 8px; text-align: center;
+  font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+  border-radius: 10px;
+}
+
+.tn-total {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 2px 3px 0;
+  font-size: 12px; color: var(--t-hint);
+}
+.tn-total-v { font-size: 13px; font-weight: 800; color: #F0A9A0; font-variant-numeric: tabular-nums; }
+.tn-total.is-ok .tn-total-v { color: var(--t-emerald); }
 
 /* ── what the field would play for ───────────────────────────────────────────
  *
@@ -948,7 +1216,11 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 /* ── the rail ─────────────────────────────────────────────────────────────── */
 
-.tn-wizard-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tn-wizard-nav {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding-top: 4px; border-top: 1px solid var(--t-line);
+}
+.tn-wizard-nav .tn-btn { min-width: 108px; }
 .tn-wizard-spacer { flex: 1 1 auto; }
 
 /* ── the match tooltip ────────────────────────────────────────────────────────

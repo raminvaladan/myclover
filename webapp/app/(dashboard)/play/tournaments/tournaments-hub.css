@@ -530,7 +530,10 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
 
 .thl-wiz {
   width: 100%;
-  max-width: 560px;
+  /* 620, not 560. Step 3's two-column grid turns on at 560px of VIEWPORT, and the panel's own
+     padding meant a 560px dialog never gave its content that much — so the "wide" layout was one
+     the dialog could not reach and every row rendered stacked. */
+  max-width: 620px;
   animation: thl-rise .26s cubic-bezier(.2, .7, .2, 1);
 
   /* 🩸 THE WHOLE `--t-*` SET IS DECLARED HERE, AND THE WRAPPER NO LONGER CARRIES `.tn`.
@@ -569,13 +572,35 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
 }
 .thl-wiz h2 { color: var(--accent); }
 
-/* The literals, one by one. Each was a deliberate dark-ground choice next door. */
+/* The literals, one by one. Each was a deliberate dark-ground choice next door.
+ *
+ * 🩸 THE RULE THIS LIST KEEPS GETTING WRONG, twice now: a skin that re-colours `.tn-form input` does
+ * NOT re-colour a dark slab painted on something that is not an input. `.tn-amount` is a wrapper —
+ * the entry-fee box Ramin reported as "not matching the theme" was `rgba(6,17,11,.55)` sitting on an
+ * ivory page for exactly that reason, and `.tn-place`, `.tn-count-b` and `.tn-step-dot` are the same
+ * shape of thing. When adding a surface to the wizard, ask what its BACKGROUND is, not whether it
+ * contains a field. */
 .thl-wiz .tn-btn { background: var(--bg-card); border-color: var(--border); color: var(--text-secondary); }
 .thl-wiz .tn-btn:hover:not(:disabled) { background: var(--accent-glow); color: var(--accent); }
 .thl-wiz .tn-btn-primary { background: linear-gradient(135deg, #1C3F2A, #2E6B50); border-color: transparent; color: #fff; }
 .thl-wiz .tn-btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #245236, #37805f); border-color: transparent; color: #fff; }
-.thl-wiz .tn-step.is-on .tn-step-n,
-.thl-wiz .tn-step.is-done .tn-step-n { background: linear-gradient(135deg, #1C3F2A, #2E6B50); color: #fff; }
+
+/* ── the stepper ── */
+.thl-wiz .tn-step-dot { background: var(--bg-card); border-color: var(--border); color: var(--text-secondary); }
+.thl-wiz .tn-step.is-on .tn-step-dot {
+  background: linear-gradient(135deg, #1C3F2A, #2E6B50);
+  border-color: transparent; color: #fff;
+  box-shadow: 0 0 0 5px var(--accent-glow);
+}
+/* 🩸 Opaque — `var(--accent-glow)` is 10% alpha, and the stepper's track is painted UNDER the dot,
+   so it showed straight through a completed step. This is that glow over `--bg-card`, resolved. */
+.thl-wiz .tn-step.is-done .tn-step-dot {
+  background: #E8ECEA; border-color: var(--accent-hover); color: var(--accent);
+}
+.thl-wiz .tn-step.is-on::before,
+.thl-wiz .tn-step.is-done::before { background: var(--accent-hover); }
+
+/* ── the pickable cards ── */
 .thl-wiz .tn-choice { background: var(--bg-input); border-color: var(--border); color: var(--text-primary); }
 .thl-wiz .tn-choice:hover:not(:disabled) { border-color: var(--accent-hover); }
 .thl-wiz .tn-choice.is-on {
@@ -584,7 +609,10 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
   color: var(--text-primary);
   box-shadow: 0 0 0 2px var(--accent-hover);
 }
+.thl-wiz .tn-choice.is-on .tn-choice-t { color: var(--accent); }
 .thl-wiz .tn-choice-s { color: var(--text-secondary); }
+
+/* ── the fields ── */
 .thl-wiz .tn-form input,
 .thl-wiz .tn-form textarea,
 .thl-wiz .tn-form select {
@@ -602,10 +630,51 @@ html body:has(.thl) .db-main { background: var(--bg-primary); }
    near-black text on near-black here. */
 .thl-wiz .tn-form select option,
 .thl-wiz .tn-cfilter select option { background: var(--bg-card); color: var(--text-primary); }
+.thl-wiz .tn-pick::after { border-color: var(--text-secondary); }
+.thl-wiz .tn-pick:focus-within::after { border-color: var(--accent-hover); }
+.thl-wiz .tn-pick select:-moz-focusring { text-shadow: 0 0 0 var(--text-primary); }
+.thl-wiz .tn-group-h { border-bottom-color: var(--border); }
+.thl-wiz .tn-fld-h.is-bad { color: var(--error); }
+.thl-wiz .tn-fld-h.is-warn { color: #B4762E; }
+
+/* 🩸 The wrapper, not the input. This is the one Ramin reported. */
+.thl-wiz .tn-amount { background: var(--bg-input); border-color: var(--border); }
+.thl-wiz .tn-amount:focus-within { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
+.thl-wiz .tn-amount input { color: var(--text-primary); }
+.thl-wiz .tn-amount-unit { color: var(--text-secondary); }
+
+/* ── where an entry fee goes ── */
+.thl-wiz .tn-fees { background: rgba(46, 107, 80, .045); border-color: rgba(46, 107, 80, .16); }
+.thl-wiz .tn-fees-h { color: var(--accent); }
+.thl-wiz .tn-fees-bar { background: rgba(28, 63, 42, .10); }
+.thl-wiz .tn-fees-seg.is-pool { background: linear-gradient(90deg, #1C3F2A, #2E6B50); }
+.thl-wiz .tn-fees-seg.is-you { background: var(--gold); }
+.thl-wiz .tn-fees-seg.is-platform { background: #8FA9BD; }
+.thl-wiz .tn-fees-keys li.is-pool::before { background: var(--accent-hover); }
+.thl-wiz .tn-fees-keys b { color: var(--text-primary); }
+.thl-wiz .tn-fees-keys,
+.thl-wiz .tn-fees-b { color: var(--text-secondary); }
+
+/* ── the winners editor ── */
+.thl-wiz .tn-count-b { background: var(--bg-input); border-color: var(--border); color: var(--text-primary); }
+.thl-wiz .tn-count-b:hover:not(:disabled) { background: var(--accent-glow); border-color: var(--accent-hover); }
+.thl-wiz .tn-count-v { color: var(--text-primary); }
+.thl-wiz .tn-preset { border-color: rgba(28, 63, 42, .28); color: var(--text-secondary); }
+.thl-wiz .tn-preset:hover { background: var(--accent-glow); color: var(--accent); border-color: var(--accent-hover); }
+.thl-wiz .tn-place { background: rgba(28, 63, 42, .025); border-color: var(--border); }
+.thl-wiz .tn-place-l { color: var(--text-secondary); }
+.thl-wiz .tn-medal-n { background: var(--bg-input); color: var(--text-secondary); }
+.thl-wiz .tn-total { color: var(--text-secondary); }
+.thl-wiz .tn-total-v { color: var(--error); }
+.thl-wiz .tn-total.is-ok .tn-total-v { color: var(--success); }
+
+/* ── the rest ── */
 .thl-wiz .tn-form-hint.is-bad { color: var(--error); }
 .thl-wiz .tn-note { background: rgba(46, 107, 80, .06); border-color: rgba(46, 107, 80, .18); color: var(--text-secondary); }
 .thl-wiz .tn-note-error { background: rgba(192, 73, 47, .07); border-color: rgba(192, 73, 47, .28); color: var(--error); }
 .thl-wiz .tn-pool,
 .thl-wiz .tn-summary { background: rgba(28, 63, 42, .035); border-color: var(--border); }
-.thl-wiz .tn-amount-unit { color: var(--text-secondary); }
+.thl-wiz .tn-pool { border-color: rgba(199, 146, 38, .28); }
+.thl-wiz .tn-pool-row { border-bottom-color: var(--border); }
+.thl-wiz .tn-wizard-nav { border-top-color: var(--border); }
 .thl-wiz .td-prize { background: var(--bg-card); border-color: var(--border); }

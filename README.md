@@ -132,6 +132,8 @@ API or otherwise — that moves the ticket price, the deadline, the number of pr
 
 ### Fees & payouts
 - Split per lottery: **80% winners · 10% creator · 10% platform** (set at creation)
+- Split per paid tournament: the **same 80 / 10 / 10** — both cuts fixed by the platform, snapshotted
+  onto the event at creation and frozen the moment it is published
 - Automatic on‑chain payouts; a payout that *fails* falls back to a claimable record and retries
 - Native fees come out of each participant's own balance — no platform gas pool to drain
 - A prize counts as **paid only once the chain confirms it** — never merely because it was sent
@@ -636,8 +638,8 @@ operator had already withdrawn.
 **And the money is divided.** An entry fee leaves the player's own wallet when they register and is
 counted only once the chain calls it final — a payment that has merely been broadcast never occupies
 a seat, never counts toward the host's minimum, and never enters the draw. At the end the pool is
-split by the shares the host locked in when they published, the platform's and the host's cuts come
-off the top, and every prize goes out with the same retry-until-confirmed machinery the lottery
+split by the shares the host locked in when they published, the platform's 10% and the host's 10%
+come off the top, and every prize goes out with the same retry-until-confirmed machinery the lottery
 payouts use. If the tournament is called off, or never reaches its minimum, every entry comes back in
 full. **Whatever came in is exactly what goes out** — the database refuses to record a division that
 does not add up, so an unbalanced tournament cannot exist rather than merely being reported later.
@@ -788,11 +790,31 @@ of the footnote it used to be.
 
 **Hosting one asks the money question first.** The form is three steps — what it is, what it costs,
 who plays — and the middle step is a fork rather than a field. A free tournament genuinely has no
-buy‑in, no host fee, no pool and no split to argue about; it plays for the title. So choosing "free"
-does not grey those controls out, it removes them: a disabled field still asks to be read. Choosing
-"paid" brings back the entry fee, the host's own cut and the prize split, and shows what a full field
-would actually be playing for once the platform's fee and the host's are taken out — before
-publishing terms that a database trigger is about to freeze forever.
+buy‑in, no pool and no split to argue about; it plays for the title. So choosing "free" does not grey
+those controls out, it removes them: a disabled field still asks to be read. Choosing "paid" brings
+back the entry fee and the prize split, and shows what a full field would actually be playing for
+once both cuts are taken out — before publishing terms that a database trigger is about to freeze
+forever.
+
+**The host does not set their own fee, and never should have.** A lottery here has always paid
+**10% to the platform and 10% to the creator**, leaving 80% for the winners. A tournament used to
+take 5% and then ask its host to invent their own cut somewhere between nothing and a tenth — the
+same product answering the same question two different ways depending on which thing you were
+hosting. Both numbers are now the platform's, they are the lottery's numbers, and the form **states**
+them instead of asking: a bar showing where every entry fee goes, and the note that both shares are
+fixed. The server does not read a host fee out of the request at all. They are still settings an
+operator can see and change rather than constants buried in code, and every tournament records the
+pair it was created with, so retuning the platform never touches an event already advertised.
+
+**And the split itself is the host's to draw.** Choosing between four named presets was the other
+place a tournament asked less than a lottery does. Now it asks the same thing: how many winners, and
+what each of them gets — medals, a running total that has to reach exactly 100%, and a cap of half
+the field, because paying somebody knocked out in round one turns a tournament into a partial refund
+with extra steps. The four old splits survive as starting points. **No numeric field on that form
+starts at zero or rewrites what was typed** — both are bugs that have bitten here before: a prefilled
+`0` a creator does not notice ends up in front of the number they meant, and a stepped numeric input
+will quietly turn a typed 20 into an 18. Every one of them keeps the raw string exactly as entered
+and *reports* whether it is valid.
 
 **And no press ever does two things.** For a while the third step could not be reached: leaving the
 money step created the tournament outright, so every draft carried a field nobody had been asked

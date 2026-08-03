@@ -846,6 +846,10 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
             max_buy_in_sun = s.MaxBuyInSun,
             paid_tournaments_open = s.MaxBuyInSun > 0,
             rake_bps = s.RakeBps,
+            // The host's cut, published so the form can STATE it rather than ask for it. Both numbers
+            // go down the wire because the form shows the creator where every basis point of an entry
+            // fee goes before they publish terms a trigger is about to freeze.
+            creator_fee_bps = s.CreatorFeeBps,
             max_creator_fee_bps = s.MaxCreatorFeeBps,
             registration_min_minutes = s.RegistrationMinMinutes,
             registration_max_days = s.RegistrationMaxDays,
@@ -978,6 +982,13 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
                    buy_in_sun            = @BuyInSun,
                    prize_split           = @split::jsonb,
                    creator_fee_bps       = @CreatorFeeBps,
+                   -- 🩸 Re-snapshotted on edit, and it has to be. A draft created before the rake
+                   -- moved to 10% still carries the old one, and the form now STATES the platform's
+                   -- share rather than reading it off the row — so a draft the creator reopens must
+                   -- come back out agreeing with what the form just promised them. Legal here and
+                   -- nowhere else: `game_tournaments_guard()` freezes rake_bps the moment the row
+                   -- leaves draft, and this statement only ever touches drafts.
+                   rake_bps              = @rakeBps,
                    capacity              = @Capacity,
                    min_players           = @MinPlayers,
                    round_window_hours    = @RoundWindowHours,
@@ -990,7 +1001,7 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
         {
             id, r.Title, r.Description, r.Type, r.BuyInSun,
             split = JsonSerializer.Serialize(r.Split.Select(p => new { place = p.Place, bps = p.Bps })),
-            r.CreatorFeeBps, r.Capacity, r.MinPlayers, r.RoundWindowHours,
+            r.CreatorFeeBps, rakeBps = s.RakeBps, r.Capacity, r.MinPlayers, r.RoundWindowHours,
             ladder = JsonSerializer.Serialize(r.Ladder.ToJsonShape()),
             r.Speed, r.ClosesAt, startsAt = input.StartsAt ?? r.ClosesAt,
         }, tx, cancellationToken: ct));
@@ -1082,16 +1093,33 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
                 : $"The buy-in may not exceed {s.MaxBuyInSun} sun.");
         }
 
-        var creatorFeeBps = input.CreatorFeeBps ?? 0;
-        if (creatorFeeBps < 0 || creatorFeeBps > s.MaxCreatorFeeBps)
-            errors.Add($"Your fee must be between 0 and {s.MaxCreatorFeeBps} bps.");
+        // 🚨 THE HOST'S CUT IS NOT READ FROM THE REQUEST — 2026-08-03. It is the platform's 10%, the
+        // same ten a lottery pays its creator, and `input.CreatorFeeBps` is ignored on purpose rather
+        // than validated. A creator does not negotiate the terms of the house; see
+        // TournamentSettings.CreatorFeeBps. Free tournaments still pay nobody anything: with a zero
+        // buy-in there is no pool for a percentage to be a percentage OF.
+        var creatorFeeBps = s.CreatorFeeBps;
 
-        // The split is a NAME. The client never sends basis points — see TournamentSettings.
-        var split = s.ResolvePrizeSplit(input.PrizeSplit);
-        if (split is null)
-            errors.Add($"Prize split must be one of: {string.Join(", ", s.PrizeSplits.Keys.Order())}.");
-        else if (capacity > 0 && split.Count > TournamentSettings.MaxPaidPlaces(capacity))
-            errors.Add($"A {capacity}-player tournament can pay at most {TournamentSettings.MaxPaidPlaces(capacity)} places.");
+        // The split: the creator's own, if they drew one, else a preset NAME.
+        //
+        // 🩸 Note the ORDER, and that `Winners` being present is what decides — not whether it happens
+        // to be valid. Falling back to the named preset when a drawn split fails validation would take
+        // a creator who typed shares adding to 99% and quietly pay their field by a division they
+        // never chose. A refusal they can see beats a silent substitution on a money term, always.
+        IReadOnlyList<TournamentSettings.PrizeSlice>? split;
+        if (input.Winners is { Count: > 0 })
+        {
+            split = TournamentSettings.ValidateCustomSplit(input.Winners, capacity, out var splitError);
+            if (splitError is not null) errors.Add(splitError);
+        }
+        else
+        {
+            split = s.ResolvePrizeSplit(input.PrizeSplit);
+            if (split is null)
+                errors.Add($"Prize split must be one of: {string.Join(", ", s.PrizeSplits.Keys.Order())}.");
+            else if (capacity > 0 && split.Count > TournamentSettings.MaxPaidPlaces(capacity))
+                errors.Add($"A {capacity}-player tournament can pay at most {TournamentSettings.MaxPaidPlaces(capacity)} places.");
+        }
 
         // ── play terms ──
         var settings = MatchSettings.FromPlatform(platformJson, 0);
@@ -1458,7 +1486,21 @@ public sealed class TournamentService(Db db, TournamentMoneyService money)
 /// clock, and a bracket the client built. Every term is a NAME or a number checked against an
 /// allow-list, because these are the terms of an event other people pay to enter.
 /// </summary>
-/// <param name="PrizeSplit">A NAME — <c>winner_takes_all</c>, <c>top_2</c>, <c>top_3</c>, <c>top_4</c>.</param>
+/// <param name="PrizeSplit">
+/// A preset NAME — <c>winner_takes_all</c>, <c>top_2</c>, <c>top_3</c>, <c>top_4</c>. Read only when
+/// <paramref name="Winners"/> is absent, so an older client keeps working unchanged.
+/// </param>
+/// <param name="Winners">
+/// The split the creator DREW: one entry per paid place, <c>place</c> 1..n with no gaps and
+/// <c>bps</c> summing to exactly 10000. Added 2026-08-03 so hosting a tournament asks the same
+/// question hosting a lottery does. Wins over <paramref name="PrizeSplit"/> when both are sent.
+/// </param>
+/// <param name="CreatorFeeBps">
+/// 🚨 <b>IGNORED, and deliberately.</b> The host's cut is the platform's number
+/// (<see cref="TournamentSettings.CreatorFeeBps"/>, 10%), not a field on a form — see that property
+/// for why. Kept on the record so an older client that still sends it gets a tournament rather than a
+/// 400, and so the reason it does nothing is written where somebody would look for it.
+/// </param>
 /// <param name="MinPlayers">
 /// Below this many confirmed entries at the deadline the tournament cancels and refunds in full.
 /// Defaults to the capacity. Above it the field always plays — a count that is not a power of two is
@@ -1477,6 +1519,7 @@ public sealed record CreateTournamentInput(
     long? BuyInSun,
     int? CreatorFeeBps,
     string? PrizeSplit,
+    IReadOnlyList<TournamentSettings.PrizeSlice>? Winners,
     string? Speed,
     int? MatchToDefault,
     int? MatchToQuarter,

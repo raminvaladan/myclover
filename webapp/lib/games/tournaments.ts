@@ -364,7 +364,14 @@ export interface TournamentOptions {
   /** 🚨 0 until Phase 4 can pay a prize out. The form disables the buy-in rather than let it be typed. */
   max_buy_in_sun: number
   paid_tournaments_open: boolean
+  /** What the platform takes. 1000 bps = 10%, the same ten a lottery takes. */
   rake_bps: number
+  /**
+   * What the HOST takes, and it is stated rather than asked for — 2026-08-03. The wizard shows this
+   * number; it does not offer a field to change it. See `TournamentSettings.CreatorFeeBps`.
+   */
+  creator_fee_bps: number
+  /** The ceiling `creator_fee_bps` is read through. No longer a range a creator picks inside of. */
   max_creator_fee_bps: number
   registration_min_minutes: number
   registration_max_days: number
@@ -388,9 +395,19 @@ export interface CreateTournamentBody {
   capacity: number
   minPlayers?: number | null
   buyInSun?: number
-  creatorFeeBps?: number
-  /** A NAME — `winner_takes_all` | `top_2` | `top_3` | `top_4`. Never basis points. */
-  prizeSplit: string
+  /**
+   * A preset NAME — `winner_takes_all` | `top_2` | `top_3` | `top_4`. Read only when `winners` is
+   * absent; the wizard sends `winners` and leaves this off.
+   */
+  prizeSplit?: string
+  /**
+   * 🎯 The split the CREATOR drew, which is what hosting a lottery here has always meant: one entry
+   * per paid place, `place` 1..n with no gaps, `bps` summing to exactly 10000. Wins over `prizeSplit`.
+   *
+   * ⚠️ Basis points, not percent — 33% is 3300. The conversion happens once, at submit, in the same
+   * place TRX becomes sun.
+   */
+  winners?: PrizeSlice[]
   /** A NAME resolved against the platform's presets. Never a number of seconds. */
   speed?: string | null
   matchToDefault?: number | null

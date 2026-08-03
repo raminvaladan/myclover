@@ -1,8 +1,8 @@
 'use client'
 
-import { createElement, useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { tournamentApi, type Tournament, type TournamentOptions } from '@/lib/games/tournaments'
+import { tournamentApi, type PrizeSlice, type Tournament, type TournamentOptions } from '@/lib/games/tournaments'
 
 /**
  * A static glyph from `/public/icons`, via `createElement` so the `next/no-img-element` lint rule
@@ -15,60 +15,65 @@ import { tournamentApi, type Tournament, type TournamentOptions } from '@/lib/ga
  * skins — this component is shared with the dark room at `/play/backgammon/tournaments`, where a
  * pure-black PNG would be invisible.
  */
-const Glyph = ({ src, size = 26 }: { src: string; size?: number }) =>
+const Glyph = ({ src, size = 24 }: { src: string; size?: number }) =>
   createElement('img', {
     src, alt: '', width: size, height: size, 'aria-hidden': true,
     style: { width: size, height: size, objectFit: 'contain', display: 'block' },
   })
 
 /**
- * The host's wizard. Tournaments Phase 1; rebuilt as a three-step flow 2026-08-01.
+ * The host's wizard. Tournaments Phase 1; rebuilt as a three-step flow 2026-08-01; the money step
+ * rebuilt around the LOTTERY's model and the whole thing re-dressed 2026-08-03.
  *
  * ── The fork this exists for ─────────────────────────────────────────────────────────────────────
  * A tournament is either FREE or PAID, and almost every other question depends on which. A free one
- * has no buy-in, no host fee, no prize pool and no split to argue about — it plays for the title —
- * so asking those four questions and then ignoring the answers is how a form teaches people not to
- * read it. Step 2 asks the money question first and then shows only what that answer implies.
+ * has no buy-in, no prize pool and no split to argue about — it plays for the title — so asking
+ * those questions and then ignoring the answers is how a form teaches people not to read it. Step 2
+ * asks the money question first and then shows only what that answer implies.
  *
- * 🩸 <b>Until this rewrite the form sent a hardcoded `buyInSun: 0`</b>, so a creator could not host a
- * paid tournament at all — the server has accepted a buy-in since Phase 4 and the platform's ceiling
- * has been 100 TRX since the surface opened. The whole paid path was reachable only by calling the
- * API by hand.
+ * ── 🎯 The two questions this form no longer asks (2026-08-03) ────────────────────────────────────
+ * <b>"What is your fee?"</b> is gone, and it should never have been a question. Hosting a LOTTERY on
+ * this platform has always paid <b>10% to the platform and 10% to the creator</b> — the live rows
+ * carry 10/10/80 in `platform_fee_percent`/`creator_fee_percent`/`winners_percent` — so a tournament
+ * asking its host to invent their own cut made one product answer the same question two ways. Both
+ * numbers now come down the wire (`rake_bps`, `creator_fee_bps`) and this form <b>states</b> them.
+ * The server ignores a `creatorFeeBps` in the request entirely; see `TournamentSettings`.
  *
- * ── What is still NOT invented here ──────────────────────────────────────────────────────────────
- * <b>Every control is populated from the server's allow-lists</b> (`GET /games/tournaments/options`),
- * never from a list written in this file: the capacities, the clocks, the match lengths, the prize
- * splits, the buy-in ceiling and the host-fee ceiling all come down the wire. The section already
- * learned that a lobby offering a term the server would refuse is a control that only ever produces
- * a 400. The prize split in particular is a <b>name</b> — this form never sends basis points,
- * because the division of other people's money is a term the platform owns.
+ * <b>"Which of our four splits?"</b> is gone too. The creator draws their own: how many winners, and
+ * what each one gets — the lottery's model, down to the medals and the running total. The four named
+ * splits survive as PRESETS to start from. The wire carries `winners: [{place, bps}]`; the server
+ * validates the shape it will have to divide money by, and the DB trigger refuses anything that does
+ * not sum to 10000 bps.
+ *
+ * ── 🩸 Number fields, and the two ways they have bitten Ramin ─────────────────────────────────────
+ * Every numeric control here is a `type="text"` with an `inputMode`, and that is not a stylistic
+ * preference — it is the fix for both bugs he named, plus the spinner arrows he asked to be rid of:
+ *
+ *   1. <b>A prefilled `0` a creator has to notice and delete</b> ends up in front of or behind the
+ *      number they meant (`0` + `20` = `020`, or `20` + `0` = `200`). Nothing starts at zero here:
+ *      an empty field with a PLACEHOLDER says the same thing and cannot be typed into by accident.
+ *   2. <b>A typed number that changes itself.</b> `type="number"` with `min`/`max`/`step` lets the
+ *      browser snap and clamp — type 20 into a stepped field and get 18 back. {@link onlyDigits} and
+ *      {@link onlyDecimal} keep the RAW string exactly as typed and never rewrite it; validity is
+ *      something the form REPORTS, never something it silently corrects.
  *
  * ⚠️ Creating leaves the tournament as a DRAFT. Publishing is a second, deliberate press on the
  * tournament's own page — a step that CREATES must be its branch's last press, and the moment a
  * tournament leaves draft a database trigger freezes its terms for good.
  *
  * ── 🩸 Step 3 was unreachable, and ONE CLICK did both things ─────────────────────────────────────
- * Ramin reported that leaving step 2 created the tournament outright: the field was never asked
- * about, so every draft carried the defaults. Nothing here calls create early. The bug was in the
- * rail, and it is worth stating exactly, because it is invisible in a diff and reproducible in a
- * ten-line harness.
- *
- * `{step &lt; 3 ? <button type="button"> : <button type="submit">}` was, to React, <b>one node</b> —
+ * `{step < 3 ? <button type="button"> : <button type="submit">}` was, to React, <b>one node</b> —
  * same element type, same slot — so advancing to step 3 did not mount a new button, it rewrote the
  * `type` attribute of the button that was <b>at that moment being clicked</b>. A click's default
  * action runs AFTER its listeners, and React flushes a discrete update before then. So the browser
  * finished the very same click by reading `type="submit"` off the node and submitting the form:
- * <b>one press, advance and create</b>. Step 3 rendered and was gone in the same tick.
+ * <b>one press, advance and create</b>.
  *
  * 🚨 Note which fix does the work. The step guard in {@link submit} does NOT catch this one — by the
  * time the default action runs, `step` is already 3 and the guard agrees. What catches it is the
- * <b>`key`</b>: a distinct key makes the two buttons two nodes, so the node that was clicked is gone
- * from the document before the browser can act on it. The guard closes the OTHER family — implicit
- * submission, where Enter in step 1's title (the lone field that blocks it, in a form that carries
- * no submit button at all before step 3) submits the form per spec.
- *
- * {@link CREATE_ARM_MS} is the third belt, for the second half of a double-click: a fresh node still
- * occupies the same pixels.
+ * <b>`key`</b> on each branch. The guard closes the OTHER family — implicit submission, where Enter
+ * in step 1's title submits the form per spec. {@link CREATE_ARM_MS} is the third belt, for the
+ * second half of a double-click: a fresh node still occupies the same pixels.
  */
 
 type Step = 1 | 2 | 3
@@ -83,6 +88,9 @@ type Step = 1 | 2 | 3
  * accident and is invisible to anybody who meant it.
  */
 const CREATE_ARM_MS = 500
+
+/** The most places any bracket may pay, before the capacity's own half-the-field cap is applied. */
+const MAX_WINNERS = 32
 
 export default function CreateTournament({
   options, existing, onClose, onCreated,
@@ -113,21 +121,28 @@ export default function CreateTournament({
 
   // ── step 2: the money ──
   const [paid, setPaid] = useState((existing?.buy_in_sun ?? 0) > 0)
-  /** In TRX, because that is the unit a person types. Converted to sun exactly once, on submit. */
-  const [buyIn, setBuyIn] = useState(existing && existing.buy_in_sun > 0 ? String(existing.buy_in_sun / 1e6) : '')
-  /** The host's own cut, as a percentage. Converted to bps on submit. */
-  const [feePct, setFeePct] = useState(String((existing?.creator_fee_bps ?? 0) / 100))
-  const [prizeSplit, setPrizeSplit] = useState(
-    // 🩸 The row stores the RESOLVED slices, not the name it was picked by. Matching them back to a
-    // name keeps the editor on the same term the creator chose rather than silently re-picking the
-    // first split in the list — which on a paid tournament would change who gets paid what.
-    () => splitNameOf(options, existing) ?? Object.keys(options.prize_splits)[0] ?? 'winner_takes_all')
+  /**
+   * In TRX, because that is the unit a person types, and as the RAW STRING they typed it in. Empty
+   * rather than "0" — see the header note on the prefilled zero. Converted to sun exactly once, on
+   * submit.
+   */
+  const [buyIn, setBuyIn] = useState(existing && existing.buy_in_sun > 0 ? trimZeros(existing.buy_in_sun / 1e6) : '')
+
+  /**
+   * The winners, as PERCENT STRINGS in place order — `['50', '30', '20']`.
+   *
+   * Strings, not numbers, and that is the whole point: a controlled numeric value cannot be cleared,
+   * cannot hold "1" on the way to "15", and snaps back to something the creator did not type. The
+   * string is converted to bps once, at submit.
+   */
+  const [winners, setWinners] = useState<string[]>(() => initialWinners(existing))
 
   // ── step 3: the field ──
   const [capacity, setCapacity] = useState(existing?.capacity ?? options.capacities[0] ?? 8)
   const [roundWindowHours, setRoundWindowHours] = useState(
     existing?.round_window_hours ?? options.round_window_hours[1] ?? 24)
-  const [minPlayers, setMinPlayers] = useState<number | ''>(existing?.min_players ?? '')
+  /** Also a raw string, also empty by default — the placeholder shows the capacity it defaults to. */
+  const [minPlayers, setMinPlayers] = useState(existing?.min_players ? String(existing.min_players) : '')
   const [speed, setSpeed] = useState(existing?.speed ?? 'standard')
   const [ladder, setLadder] = useState({
     default: existing?.match_lengths?.default ?? 3,
@@ -140,17 +155,24 @@ export default function CreateTournament({
 
   const capacities = type === 'scheduled' ? options.scheduled_capacities : options.capacities
   const maxBuyInTrx = options.max_buy_in_sun / 1e6
-  const maxFeePct = options.max_creator_fee_bps / 100
+  const rakePct = options.rake_bps / 100
+  const feePct = options.creator_fee_bps / 100
+  const poolPct = Math.max(0, 100 - rakePct - feePct)
 
   /**
-   * A split may not pay more places than half the field: paying someone knocked out in round one
-   * turns a tournament into a partial refund with extra steps. The server enforces it; the form
-   * stops offering it, so the rule is visible before it is a rejection.
+   * How many places this field may pay: half of it, and never more. Paying somebody knocked out in
+   * round one turns a tournament into a partial refund with extra steps — the server enforces it, and
+   * the form stops offering it so the rule is visible before it is a rejection.
    */
-  const splits = useMemo(() => {
-    const maxPlaces = options.max_paid_places[String(capacity)] ?? Math.max(1, capacity / 2)
-    return Object.entries(options.prize_splits).filter(([, slices]) => slices.length <= maxPlaces)
-  }, [options, capacity])
+  const maxWinners = Math.min(
+    MAX_WINNERS, options.max_paid_places[String(capacity)] ?? Math.max(1, Math.floor(capacity / 2)))
+
+  const percents = winners.map((w) => Number(w) || 0)
+  const totalPercent = percents.reduce((s, n) => s + n, 0)
+  /** Place 1 ≥ place 2 ≥ … Not an error — an unusual choice, shown back rather than refused. */
+  const descending = percents.every((n, i) => i === 0 || n <= percents[i - 1])
+  const winnersValid = !paid
+    || (winners.length > 0 && winners.length <= maxWinners && totalPercent === 100 && percents.every((n) => n > 0))
 
   /**
    * Switching format re-picks the field size when the current one is not on the new list — a live
@@ -160,16 +182,45 @@ export default function CreateTournament({
   function chooseType(next: 'live' | 'scheduled') {
     setType(next)
     const allowed = next === 'scheduled' ? options.scheduled_capacities : options.capacities
-    if (!allowed.includes(capacity)) setCapacity(allowed[0] ?? 8)
+    if (!allowed.includes(capacity)) chooseCapacity(allowed[0] ?? 8)
+  }
+
+  /**
+   * 🩸 The cross-step dependency, handled where it happens. Winners are drawn on step 2 and the field
+   * is sized on step 3, so shrinking the field can strand a split that pays more places than the new
+   * bracket may. Trimming alone would leave a total that no longer reaches 100% on a step the creator
+   * has already left and would find broken without having touched it — so the trimmed shares are
+   * folded back into first place and the split still closes.
+   */
+  function chooseCapacity(next: number) {
+    setCapacity(next)
+    const cap = Math.min(MAX_WINNERS, options.max_paid_places[String(next)] ?? Math.max(1, Math.floor(next / 2)))
+    setWinners((prev) => (prev.length <= cap ? prev : fold(prev, cap)))
+  }
+
+  function setWinnerCount(n: number) {
+    const count = Math.max(1, Math.min(maxWinners, n))
+    setWinners((prev) => {
+      if (count <= prev.length) return fold(prev, count)
+      // A new place starts EMPTY, never at 0 — the same rule every other numeric field here keeps.
+      return [...prev, ...Array.from({ length: count - prev.length }, () => '')]
+    })
+  }
+
+  /** A preset is a starting point, not a term: it fills the editor the creator then edits. */
+  function applyPreset(slices: PrizeSlice[]) {
+    setWinners([...slices].sort((a, b) => a.place - b.place).map((s) => trimZeros(s.bps / 100)))
   }
 
   const buyInNum = Number(buyIn)
-  const feeNum = Number(feePct)
-  const buyInValid = !paid || (buyIn.trim() !== '' && Number.isFinite(buyInNum) && buyInNum > 0 && buyInNum <= maxBuyInTrx)
-  const feeValid = !paid || (Number.isFinite(feeNum) && feeNum >= 0 && feeNum <= maxFeePct)
+  const buyInValid = !paid
+    || (buyIn.trim() !== '' && Number.isFinite(buyInNum) && buyInNum > 0 && buyInNum <= maxBuyInTrx)
+  const minNum = minPlayers.trim() === '' ? capacity : Number(minPlayers)
+  const minValid = minPlayers.trim() === '' || (Number.isInteger(minNum) && minNum >= 4 && minNum <= capacity)
 
   const canLeave1 = title.trim().length >= 3
-  const canLeave2 = buyInValid && feeValid
+  const canLeave2 = buyInValid && winnersValid
+  const canLeave3 = minValid
   const canLeave = step === 1 ? canLeave1 : canLeave2
 
   /**
@@ -209,7 +260,7 @@ export default function CreateTournament({
     if (step < 3) { advance(); return }
 
     // The last step has to have been LOOKED at. See CREATE_ARM_MS.
-    if (busy || !canLeave1 || !canLeave2 || Date.now() - shownAt.current < CREATE_ARM_MS) return
+    if (busy || !canLeave1 || !canLeave2 || !canLeave3 || Date.now() - shownAt.current < CREATE_ARM_MS) return
 
     setBusy(true)
     setError(null)
@@ -223,12 +274,13 @@ export default function CreateTournament({
         // rather than ignoring it, because a creator who set one meant something by it.
         roundWindowHours: type === 'scheduled' ? roundWindowHours : null,
         capacity,
-        minPlayers: minPlayers === '' ? null : Number(minPlayers),
-        // 🎯 The one line this whole rewrite exists for. TRX → sun happens HERE and nowhere else, and
-        // it rounds rather than truncates so a typed 0.1 cannot become 99999 sun.
+        minPlayers: minPlayers.trim() === '' ? null : Number(minPlayers),
+        // 🎯 TRX → sun happens HERE and nowhere else, and it rounds rather than truncates so a typed
+        // 0.1 cannot become 99999 sun.
         buyInSun: paid ? Math.round(buyInNum * 1e6) : 0,
-        creatorFeeBps: paid ? Math.round(feeNum * 100) : 0,
-        prizeSplit,
+        // …and percent → bps here, the same once-only conversion. A free tournament still sends a
+        // split: the server stores one on every row, and `winner_takes_all` is what a title is.
+        winners: paid ? toSlices(percents) : [{ place: 1, bps: 10000 }],
         speed: speed === 'standard' ? null : speed,
         matchToDefault: ladder.default,
         matchToQuarter: ladder.quarter,
@@ -256,14 +308,16 @@ export default function CreateTournament({
       {/* ─────────────────────────── step 1 ─────────────────────────── */}
       {step === 1 && (
         <div className="tn-form" ref={panelRef} tabIndex={-1}>
-          <label>
-            {t('titleLabel')}
+          <label className="tn-fld">
+            <span className="tn-fld-l">{t('titleLabel')}</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)}
                    placeholder={t('titlePlaceholder')} maxLength={120} minLength={3} autoFocus />
           </label>
 
-          <label>
-            {t('descriptionLabel')} <span className="tn-form-hint">{t('optional')}</span>
+          <label className="tn-fld">
+            <span className="tn-fld-l">
+              {t('descriptionLabel')} <em className="tn-fld-opt">{t('optional')}</em>
+            </span>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)}
                       maxLength={2000} placeholder={t('descriptionPlaceholder')} />
           </label>
@@ -285,7 +339,7 @@ export default function CreateTournament({
 
       {/* ─────────────────────────── step 2: the fork ───────────────────────────
           The money question, asked before anything it decides. A free tournament genuinely has no
-          buy-in, no host fee and no pool — so those controls are not disabled here, they are ABSENT.
+          buy-in, no fees and no pool — so those controls are not disabled here, they are ABSENT.
           A greyed-out field still asks to be read. */}
       {step === 2 && (
         <div className="tn-form" ref={panelRef} tabIndex={-1}>
@@ -307,56 +361,47 @@ export default function CreateTournament({
 
           {paid ? (
             <>
-              <div className="tn-form-2">
-                <label>
-                  {t('buyInLabel')}
-                  <div className="tn-amount">
-                    <input
-                      type="number" inputMode="decimal" min={0.000001} max={maxBuyInTrx} step="0.000001"
-                      value={buyIn} onChange={(e) => setBuyIn(e.target.value)}
-                      placeholder={t('buyInPlaceholder')}
-                    />
-                    <span className="tn-amount-unit">TRX</span>
-                  </div>
-                  <span className={`tn-form-hint${buyIn.trim() !== '' && !buyInValid ? ' is-bad' : ''}`}>
-                    {t('buyInHint', { max: fmtTrx(maxBuyInTrx) })}
-                  </span>
-                </label>
-
-                <label>
-                  {t('feeLabel')}
-                  <div className="tn-amount">
-                    <input
-                      type="number" inputMode="decimal" min={0} max={maxFeePct} step="0.01"
-                      value={feePct} onChange={(e) => setFeePct(e.target.value)}
-                    />
-                    <span className="tn-amount-unit">%</span>
-                  </div>
-                  <span className={`tn-form-hint${!feeValid ? ' is-bad' : ''}`}>
-                    {t('feeHint', { max: fmtTrx(maxFeePct) })}
-                  </span>
-                </label>
-              </div>
-
-              <label>
-                {t('prizesLabel')}
-                <select value={prizeSplit} onChange={(e) => setPrizeSplit(e.target.value)}>
-                  {splits.map(([name, slices]) => (
-                    <option key={name} value={name}>
-                      {name.replace(/_/g, ' ')} — {slices.map((s) => `${s.bps / 100}%`).join(' / ')}
-                    </option>
-                  ))}
-                </select>
+              <label className="tn-fld tn-fld-half">
+                <span className="tn-fld-l">{t('buyInLabel')}</span>
+                <div className="tn-amount">
+                  {/* 🩸 `type="text"`, and every one of the three reasons matters: no spinner arrows,
+                      no browser clamping a typed number into a different one, and no `0` sitting in
+                      the box waiting to be prepended to what the creator meant. */}
+                  <input
+                    type="text" inputMode="decimal" autoComplete="off"
+                    value={buyIn} onChange={(e) => setBuyIn(onlyDecimal(e.target.value))}
+                    placeholder={t('buyInPlaceholder')} aria-label={t('buyInLabel')}
+                  />
+                  <span className="tn-amount-unit">TRX</span>
+                </div>
+                <span className={`tn-fld-h${buyIn.trim() !== '' && !buyInValid ? ' is-bad' : ''}`}>
+                  {t('buyInHint', { max: fmtTrx(maxBuyInTrx) })}
+                </span>
               </label>
 
-              {/* What the field would actually be playing for, at this buy-in and a full house. The
-                  platform's rake and the host's fee are both taken out of it, and a creator should
-                  see that before publishing rather than after somebody asks. */}
-              {buyInValid && buyInNum > 0 && (
+              {/* 🎯 What replaced the "Your fee" input. Both numbers are the platform's and neither is
+                  a question, so this STATES them — and shows the division as a bar, because "10% and
+                  10% come out first" is a thing to see rather than to read twice. */}
+              <FeeNotice rake={rakePct} fee={feePct} pool={poolPct} t={t} />
+
+              <WinnersEditor
+                winners={winners} total={totalPercent} descending={descending}
+                max={maxWinners} capacity={capacity}
+                presets={options.prize_splits}
+                onCount={setWinnerCount}
+                onPercent={(i, v) => setWinners((prev) => prev.map((w, j) => (j === i ? v : w)))}
+                onPreset={applyPreset}
+                t={t}
+              />
+
+              {/* What the field would actually be playing for, at this buy-in and a full house. Both
+                  cuts come out of it, and a creator should see that before publishing rather than
+                  after somebody asks. */}
+              {buyInValid && buyInNum > 0 && winnersValid && (
                 <PoolPreview
                   buyInTrx={buyInNum} capacity={capacity}
-                  rakeBps={options.rake_bps} feeBps={Math.round(feeNum * 100)}
-                  splits={options.prize_splits[prizeSplit] ?? []}
+                  rakeBps={options.rake_bps} feeBps={options.creator_fee_bps}
+                  splits={toSlices(percents)}
                 />
               )}
             </>
@@ -366,92 +411,107 @@ export default function CreateTournament({
         </div>
       )}
 
-      {/* ─────────────────────────── step 3 ─────────────────────────── */}
+      {/* ─────────────────────────── step 3 ───────────────────────────
+          Three named groups rather than one long ladder of controls. Every row is a real two-column
+          grid — `auto-fit` used to leave a lone half-width control stranded beside empty space, which
+          is what made this step look assembled rather than designed. */}
       {step === 3 && (
         <div className="tn-form" ref={panelRef} tabIndex={-1}>
-          <div className="tn-form-2">
-            <label>
-              {t('playersLabel')}
-              <select value={capacity} onChange={(e) => setCapacity(Number(e.target.value))}>
-                {capacities.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
+          <section className="tn-group">
+            <h3 className="tn-group-h">{t('sectionField')}</h3>
+            <div className="tn-grid-2">
+              <label className="tn-fld">
+                <span className="tn-fld-l">{t('playersLabel')}</span>
+                <Pick value={String(capacity)} onChange={(v) => chooseCapacity(Number(v))}>
+                  {capacities.map((c) => <option key={c} value={c}>{t('playersOption', { n: c })}</option>)}
+                </Pick>
+              </label>
 
-            <label>
-              {t('minimumLabel')}
-              <input type="number" min={4} max={capacity} value={minPlayers}
-                     placeholder={String(capacity)}
-                     onChange={(e) => setMinPlayers(e.target.value === '' ? '' : Number(e.target.value))} />
-              <span className="tn-form-hint">{t('minimumHint')}</span>
-            </label>
+              <label className="tn-fld">
+                <span className="tn-fld-l">{t('minimumLabel')}</span>
+                {/* Empty by default; the placeholder shows the capacity it falls back to. */}
+                <input type="text" inputMode="numeric" autoComplete="off"
+                       value={minPlayers} placeholder={String(capacity)}
+                       onChange={(e) => setMinPlayers(onlyDigits(e.target.value))} />
+                <span className={`tn-fld-h${minValid ? '' : ' is-bad'}`}>
+                  {minValid ? t('minimumHint') : t('minimumBad', { max: capacity })}
+                </span>
+              </label>
+            </div>
+          </section>
 
-            {type === 'scheduled' && (
-              <label>
-                {t('windowLabel')}
-                <select value={roundWindowHours} onChange={(e) => setRoundWindowHours(Number(e.target.value))}>
-                  {options.round_window_hours.map((h) => (
-                    <option key={h} value={h}>{t('hours', { n: h })}</option>
-                  ))}
-                </select>
-                <span className="tn-form-hint">
-                  {t('windowHint', {
-                    players: capacity,
-                    rounds: roundsFor(capacity),
-                    length: formatDays(roundsFor(capacity) * roundWindowHours, t),
+          <section className="tn-group">
+            <h3 className="tn-group-h">{t('sectionSchedule')}</h3>
+            <div className="tn-grid-2">
+              <label className="tn-fld">
+                <span className="tn-fld-l">{t('closesLabel')}</span>
+                <input type="datetime-local" value={closesAt}
+                       onChange={(e) => setClosesAt(e.target.value)} required />
+                <span className="tn-fld-h">
+                  {t('closesHint', {
+                    min: options.registration_min_minutes,
+                    max: options.registration_max_days,
                   })}
                 </span>
               </label>
-            )}
-          </div>
 
-          <div className="tn-form-2">
-            <label>
-              {t('closesLabel')}
-              <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} required />
-              <span className="tn-form-hint">
-                {t('closesHint', {
-                  min: options.registration_min_minutes,
-                  max: options.registration_max_days,
-                })}
-              </span>
-            </label>
+              {type === 'scheduled' && (
+                <label className="tn-fld">
+                  <span className="tn-fld-l">{t('windowLabel')}</span>
+                  <Pick value={String(roundWindowHours)} onChange={(v) => setRoundWindowHours(Number(v))}>
+                    {options.round_window_hours.map((h) => (
+                      <option key={h} value={h}>{t('hours', { n: h })}</option>
+                    ))}
+                  </Pick>
+                  <span className="tn-fld-h">
+                    {t('windowHint', {
+                      players: capacity,
+                      rounds: roundsFor(capacity),
+                      length: formatDays(roundsFor(capacity) * roundWindowHours, t),
+                    })}
+                  </span>
+                </label>
+              )}
+            </div>
+          </section>
 
-            <label>
-              {t('clockLabel')}
-              <select value={speed} onChange={(e) => setSpeed(e.target.value)}>
+          <section className="tn-group">
+            <h3 className="tn-group-h">{t('sectionPlay')}</h3>
+            <label className="tn-fld">
+              <span className="tn-fld-l">{t('clockLabel')}</span>
+              <Pick value={speed} onChange={setSpeed}>
                 {options.speed_presets.map((p) => (
                   <option key={p.name} value={p.name}>
                     {p.name} — {t('clockPreset', { perMove: p.per_move_seconds, reserve: p.reserve_seconds })}
                   </option>
                 ))}
-              </select>
+              </Pick>
             </label>
-          </div>
 
-          {/* The ladder: short early, longer as you go deeper — the worldwide custom. Each rung is
-              validated against the platform's match lengths separately, so an unoffered final is
-              reported as "the final match length is not on offer" rather than as one vague error. */}
-          <div>
-            <div className="tn-form-hint tn-ladder-head">{t('ladderHeading')}</div>
-            <div className="tn-form-2">
-              {(['default', 'quarter', 'semi', 'final'] as const).map((rung) => (
-                <label key={rung}>
-                  {t(`rung_${rung}`)}
-                  <select value={ladder[rung]}
-                          onChange={(e) => setLadder({ ...ladder, [rung]: Number(e.target.value) })}>
-                    {options.match_lengths.map((n) => (
-                      <option key={n} value={n}>{t(n === 1 ? 'pointOne' : 'points', { n })}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
+            {/* The ladder: short early, longer as you go deeper — the worldwide custom. Each rung is
+                validated against the platform's match lengths separately, so an unoffered final is
+                reported as "the final match length is not on offer" rather than as one vague error. */}
+            <div className="tn-fld">
+              <span className="tn-fld-l">{t('ladderHeading')}</span>
+              <div className="tn-grid-4">
+                {(['default', 'quarter', 'semi', 'final'] as const).map((rung) => (
+                  <label key={rung} className="tn-rung">
+                    <span className="tn-rung-l">{t(`rung_${rung}`)}</span>
+                    <Pick value={String(ladder[rung])}
+                          onChange={(v) => setLadder({ ...ladder, [rung]: Number(v) })}>
+                      {options.match_lengths.map((n) => (
+                        <option key={n} value={n}>{t(n === 1 ? 'pointOne' : 'points', { n })}</option>
+                      ))}
+                    </Pick>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
+          </section>
 
           <Summary
             title={title.trim()} type={type} capacity={capacity}
-            paid={paid} buyInTrx={paid ? buyInNum : 0} feePct={paid ? feeNum : 0}
-            split={paid ? prizeSplit : null} t={t}
+            paid={paid} buyInTrx={paid ? buyInNum : 0} places={paid ? winners.length : 1} t={t}
           />
         </div>
       )}
@@ -489,19 +549,27 @@ export default function CreateTournament({
           // that CREATES must be its branch's last press — which is a claim about the WHOLE form,
           // not about this button, so `submit()` is what actually enforces it.
           <button key="create" type="submit" className="tn-btn tn-btn-primary"
-                  disabled={busy || !canLeave1 || !canLeave2}>
+                  disabled={busy || !canLeave1 || !canLeave2 || !canLeave3}>
             {busy ? t('creating') : isEdit ? t('saveEdit') : t('submit')}
           </button>
         )}
       </div>
 
-      <p className="tn-form-hint">{isEdit ? t('editNote') : t('draftNote')}</p>
+      <p className="tn-fld-h">{isEdit ? t('editNote') : t('draftNote')}</p>
     </form>
   )
 }
 
 /* ───────────────────────── pieces ───────────────────────── */
 
+/**
+ * The progress rail. Numbered dots on a track that FILLS behind them, with the labels underneath.
+ *
+ * The track segments are drawn by each step's own `::before`, spanning from its dot's centre back to
+ * the previous one's — which works only because every step is `flex: 1 1 0`, i.e. exactly equal
+ * width. A pill-per-step row (what this replaced) has no way to show progress as a continuous thing;
+ * it reads as three tabs, which is what Ramin was looking at when he said it was not a design.
+ */
 function Stepper({ step, labels }: { step: number; labels: string[] }) {
   return (
     <ol className="tn-steps">
@@ -509,13 +577,34 @@ function Stepper({ step, labels }: { step: number; labels: string[] }) {
         const n = i + 1
         const state = n < step ? 'done' : n === step ? 'on' : 'todo'
         return (
-          <li key={label} className={`tn-step is-${state}`}>
-            <span className="tn-step-n" aria-hidden="true">{state === 'done' ? '✓' : n}</span>
+          <li key={label} className={`tn-step is-${state}`} aria-current={state === 'on' ? 'step' : undefined}>
+            <span className="tn-step-dot" aria-hidden="true">{state === 'done' ? '✓' : n}</span>
             <span className="tn-step-l">{label}</span>
           </li>
         )
       })}
     </ol>
+  )
+}
+
+/**
+ * A `<select>` with the platform's own chevron instead of the operating system's.
+ *
+ * The native control paints its arrow in the OS's colour at the OS's size, which is why the two
+ * dropdowns on step 3 looked like they belonged to a different application than everything above
+ * them. `appearance: none` on the select plus one `::after` on this wrapper is the whole fix; the
+ * element underneath is still a real `<select>`, so the keyboard, the mobile picker and the
+ * screen-reader semantics are untouched.
+ */
+function Pick({ value, onChange, children }: {
+  value: string
+  onChange: (value: string) => void
+  children: React.ReactNode
+}) {
+  return (
+    <span className="tn-pick">
+      <select value={value} onChange={(e) => onChange(e.target.value)}>{children}</select>
+    </span>
   )
 }
 
@@ -541,12 +630,134 @@ function Choice({ on, onPick, icon, title, body, disabled }: {
       disabled={disabled}
       onClick={onPick}
     >
-      <span className="tn-choice-mark" aria-hidden="true"><Glyph src={icon} /></span>
-      <span className="tn-choice-body">
+      <span className="tn-choice-head">
+        <span className="tn-choice-mark" aria-hidden="true"><Glyph src={icon} /></span>
         <span className="tn-choice-t">{title}</span>
-        <span className="tn-choice-s">{body}</span>
       </span>
+      <span className="tn-choice-s">{body}</span>
     </button>
+  )
+}
+
+/**
+ * Where an entry fee goes, as a bar and three numbers. Replaced the "Your fee" input on 2026-08-03.
+ *
+ * 🎯 Both cuts are the platform's and neither is negotiable, so the only honest control is no control
+ * at all. It reads its numbers from `GET /games/tournaments/options` rather than from a constant
+ * here: the day an operator retunes the rake, a hard-coded "10%" in this file becomes a promise the
+ * settlement function does not keep.
+ */
+function FeeNotice({ rake, fee, pool, t }: {
+  rake: number
+  fee: number
+  pool: number
+  t: (key: string, values?: Record<string, string | number | Date>) => string
+}) {
+  return (
+    <div className="tn-fees">
+      <p className="tn-fees-h">{t('feeNoticeHeading')}</p>
+      <div className="tn-fees-bar" aria-hidden="true">
+        <span className="tn-fees-seg is-pool" style={{ width: `${pool}%` }} />
+        <span className="tn-fees-seg is-you" style={{ width: `${fee}%` }} />
+        <span className="tn-fees-seg is-platform" style={{ width: `${rake}%` }} />
+      </div>
+      <ul className="tn-fees-keys">
+        <li className="is-pool"><b>{fmtTrx(pool)}%</b> {t('feeNoticePool')}</li>
+        <li className="is-you"><b>{fmtTrx(fee)}%</b> {t('feeNoticeYou')}</li>
+        <li className="is-platform"><b>{fmtTrx(rake)}%</b> {t('feeNoticePlatform')}</li>
+      </ul>
+      <p className="tn-fees-b">{t('feeNoticeBody', { fee: fmtTrx(fee) })}</p>
+    </div>
+  )
+}
+
+/**
+ * How many winners, and what each of them gets — the LOTTERY's model, brought here on 2026-08-03
+ * because hosting on this platform should ask the same question whichever thing you are hosting.
+ *
+ * 🩸 The percent boxes hold the RAW STRING typed into them. That is what lets a field be empty on the
+ * way to a number, and it is the fix for the two bugs Ramin named: nothing starts at "0", and nothing
+ * rewrites what was typed. The total is REPORTED underneath — a form that silently corrected the last
+ * box to make the row add up would be deciding how somebody else's prize pool is divided.
+ */
+function WinnersEditor({
+  winners, total, descending, max, capacity, presets, onCount, onPercent, onPreset, t,
+}: {
+  winners: string[]
+  total: number
+  descending: boolean
+  max: number
+  capacity: number
+  presets: Record<string, PrizeSlice[]>
+  onCount: (n: number) => void
+  onPercent: (index: number, value: string) => void
+  onPreset: (slices: PrizeSlice[]) => void
+  t: (key: string, values?: Record<string, string | number | Date>) => string
+}) {
+  // A preset that pays more places than this field may is not offered — the same rule the count
+  // stepper keeps, so the two controls can never disagree about what is possible.
+  const usable = Object.entries(presets).filter(([, slices]) => slices.length <= max)
+
+  return (
+    <div className="tn-winners">
+      <div className="tn-winners-top">
+        <span className="tn-fld-l">{t('winnersLabel')}</span>
+        <div className="tn-count">
+          <button type="button" className="tn-count-b" onClick={() => onCount(winners.length - 1)}
+                  disabled={winners.length <= 1} aria-label={t('winnersFewer')}>−</button>
+          <span className="tn-count-v">{winners.length}</span>
+          <button type="button" className="tn-count-b" onClick={() => onCount(winners.length + 1)}
+                  disabled={winners.length >= max} aria-label={t('winnersMore')}>+</button>
+        </div>
+      </div>
+
+      {usable.length > 1 && (
+        <div className="tn-presets">
+          <span className="tn-presets-l">{t('presetsLabel')}</span>
+          {usable.map(([name, slices]) => (
+            <button key={name} type="button" className="tn-preset" onClick={() => onPreset(slices)}>
+              {slices.map((s) => `${fmtTrx(s.bps / 100)}%`).join(' / ')}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <ol className="tn-places">
+        {winners.map((w, i) => (
+          <li key={i} className="tn-place">
+            <span className={`tn-medal tn-medal-${i < 3 ? i + 1 : 'n'}`} aria-hidden="true">{i + 1}</span>
+            <span className="tn-place-l">{placeLabel(i, t)}</span>
+            <span className="tn-place-in">
+              <input
+                type="text" inputMode="numeric" autoComplete="off"
+                value={w} placeholder="0" aria-label={placeLabel(i, t)}
+                onChange={(e) => onPercent(i, onlyDigits(e.target.value))}
+              />
+              <span aria-hidden="true">%</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <div className={`tn-total${total === 100 ? ' is-ok' : ''}`}>
+        <span>{t('totalLabel')}</span>
+        <span className="tn-total-v">
+          {total}%
+          {total === 100 ? ' ✓' : total < 100
+            ? ` · ${t('totalShort', { n: 100 - total })}`
+            : ` · ${t('totalOver', { n: total - 100 })}`}
+        </span>
+      </div>
+
+      <p className="tn-fld-h">{t('winnersHint', { max, players: capacity })}</p>
+      {!descending && <p className="tn-fld-h is-warn">{t('winnersOrderWarn')}</p>}
+      {/* A place the creator TYPED a zero into, not one they have not filled in yet. A place added a
+          second ago is empty, and greeting that with a red line would be scolding somebody for the
+          state the "+" button just put them in — the running total already says what is missing. */}
+      {winners.some((w) => w.trim() !== '' && Number(w) === 0) && (
+        <p className="tn-fld-h is-bad">{t('winnersZero')}</p>
+      )}
+    </div>
   )
 }
 
@@ -555,7 +766,7 @@ function Choice({ on, onPick, icon, title, body, disabled }: {
  *
  * 🚨 A PREVIEW, and it says so. The real division happens in `settle_game_tournament` against the
  * money that provably arrived, never against an advertised figure — this exists so a creator can see
- * that the platform's rake and their own fee both come out of the pool BEFORE they publish terms a
+ * that the platform's cut and their own both come out of the pool BEFORE they publish terms a
  * database trigger is about to freeze.
  */
 function PoolPreview({ buyInTrx, capacity, rakeBps, feeBps, splits }: {
@@ -563,7 +774,7 @@ function PoolPreview({ buyInTrx, capacity, rakeBps, feeBps, splits }: {
   capacity: number
   rakeBps: number
   feeBps: number
-  splits: { place: number; bps: number }[]
+  splits: PrizeSlice[]
 }) {
   const t = useTranslations('tournaments.create')
   const tp = useTranslations('tournaments.prizes')
@@ -583,7 +794,7 @@ function PoolPreview({ buyInTrx, capacity, rakeBps, feeBps, splits }: {
         {splits.map((s, i) => (
           <div className={`td-prize td-prize-${i < 3 ? i + 1 : 'n'}`} key={s.place}>
             <span className="td-prize-place">{tp('place', { place: s.place })}</span>
-            <span className="td-prize-pct">{s.bps / 100}%</span>
+            <span className="td-prize-pct">{fmtTrx(s.bps / 100)}%</span>
             <span className="td-prize-amt">{fmtTrx((pool * s.bps) / 10000)} TRX</span>
           </div>
         ))}
@@ -601,14 +812,13 @@ function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
 }
 
 /** The terms, said back before the press that freezes them. */
-function Summary({ title, type, capacity, paid, buyInTrx, feePct, split, t }: {
+function Summary({ title, type, capacity, paid, buyInTrx, places, t }: {
   title: string
   type: 'live' | 'scheduled'
   capacity: number
   paid: boolean
   buyInTrx: number
-  feePct: number
-  split: string | null
+  places: number
   t: (key: string, values?: Record<string, string | number | Date>) => string
 }) {
   return (
@@ -620,7 +830,7 @@ function Summary({ title, type, capacity, paid, buyInTrx, feePct, split, t }: {
         {' · '}{t('summaryPlayers', { n: capacity })}
         {' · '}
         {paid
-          ? t('summaryPaid', { amount: fmtTrx(buyInTrx), fee: fmtTrx(feePct), split: (split ?? '').replace(/_/g, ' ') })
+          ? t('summaryPaid', { amount: fmtTrx(buyInTrx), places })
           : t('summaryFree')}
       </p>
     </div>
@@ -630,22 +840,74 @@ function Summary({ title, type, capacity, paid, buyInTrx, feePct, split, t }: {
 /* ───────────────────────── helpers ───────────────────────── */
 
 /**
- * Which NAMED split a stored slice list corresponds to.
+ * 🩸 Digits and nothing else, and the RAW string is what gets kept.
  *
- * 🩸 The row keeps `[{place,bps},…]`, because that is what settlement divides by; the form picks a
- * name. Reopening a draft therefore has to match them back — falling through to "the first split in
- * the list" would silently change who gets paid what on a paid tournament the creator only meant to
- * rename. Compared by place and basis points in order, so it cannot be fooled by ordering.
+ * This is the fix for the second bug Ramin named — a typed 20 coming back as 18. That is what
+ * `type="number"` does with a `step`/`min`/`max`: the browser snaps and clamps a value the person is
+ * still typing. Here an out-of-range number stays exactly as typed and the form says so underneath;
+ * the value is only ever REJECTED, never rewritten.
  */
-function splitNameOf(options: TournamentOptions, t: Tournament | undefined): string | null {
-  if (!t?.prize_split?.length) return null
-  const key = (s: { place: number; bps: number }[]) =>
-    [...s].sort((a, b) => a.place - b.place).map((p) => `${p.place}:${p.bps}`).join(',')
-  const want = key(t.prize_split)
-  for (const [name, slices] of Object.entries(options.prize_splits)) {
-    if (key(slices) === want) return name
-  }
-  return null
+function onlyDigits(raw: string): string {
+  return raw.replace(/\D/g, '')
+}
+
+/**
+ * The same rule for an amount: digits and at most one decimal point, kept exactly as typed.
+ *
+ * A second dot is dropped rather than the whole keystroke, so "1.5.5" is impossible without "1.5"
+ * ever having been thrown away. A leading dot is left alone — `Number('.5')` is 0.5, and correcting
+ * it to "0.5" mid-typing is precisely the behaviour this file exists to stop.
+ */
+function onlyDecimal(raw: string): string {
+  const cleaned = raw.replace(/[^\d.]/g, '')
+  const first = cleaned.indexOf('.')
+  if (first === -1) return cleaned
+  return cleaned.slice(0, first + 1) + cleaned.slice(first + 1).replace(/\./g, '')
+}
+
+/**
+ * Percent strings → the wire's basis points, in place order. Called once, at submit, next to the
+ * TRX → sun conversion, because a unit should change in exactly one place in a file.
+ */
+function toSlices(percents: number[]): PrizeSlice[] {
+  return percents.map((p, i) => ({ place: i + 1, bps: Math.round(p * 100) }))
+}
+
+/**
+ * Shrink a split to `count` places WITHOUT breaking the 100% it has to add up to: everything the
+ * dropped places held goes to first. See `chooseCapacity` for when this happens and why leaving the
+ * total short would be worse than moving somebody's share.
+ */
+function fold(winners: string[], count: number): string[] {
+  const kept = winners.slice(0, count)
+  const dropped = winners.slice(count).reduce((s, w) => s + (Number(w) || 0), 0)
+  if (dropped === 0) return kept
+  kept[0] = String((Number(kept[0]) || 0) + dropped)
+  return kept
+}
+
+/**
+ * The split a draft is being reopened with, as percent strings.
+ *
+ * 🩸 Read from the ROW, not matched back to a preset name. The row stores the resolved slices, which
+ * is what settlement divides by; the old form had to guess which named split they came from and fell
+ * through to "the first one in the list" when it could not — which on a paid tournament silently
+ * changed who gets paid what. Drawing them straight into the editor cannot get that wrong.
+ */
+function initialWinners(existing: Tournament | undefined): string[] {
+  const split = existing?.prize_split
+  if (!split?.length) return ['100']
+  return [...split].sort((a, b) => a.place - b.place).map((s) => trimZeros(s.bps / 100))
+}
+
+function placeLabel(
+  index: number,
+  t: (key: string, values?: Record<string, string | number | Date>) => string,
+): string {
+  if (index === 0) return t('place1')
+  if (index === 1) return t('place2')
+  if (index === 2) return t('place3')
+  return t('placeN', { place: index + 1 })
 }
 
 /**
@@ -661,6 +923,16 @@ function localInput(d: Date): string {
 function fmtTrx(n: number): string {
   if (!Number.isFinite(n)) return '0'
   return n.toLocaleString(undefined, { maximumFractionDigits: 6 })
+}
+
+/**
+ * The same trim, but for a value going back INTO a text field — so it must not be localised. A
+ * French `toLocaleString` writes "1,5", which `Number()` then reads as NaN and the creator sees their
+ * own draft's buy-in vanish.
+ */
+function trimZeros(n: number): string {
+  if (!Number.isFinite(n)) return ''
+  return String(Number(n.toFixed(6)))
 }
 
 /**

@@ -24,13 +24,19 @@ namespace Clover.ContractTests;
 public class TournamentSettingsTests
 {
     /// <summary>
-    /// The production <c>platform_settings['games_settings']</c> row, re-read from the box 2026-08-01
-    /// after the Phase 3 migration added the two window knobs, verbatim. If this file and the box
-    /// disagree, the box is right and this string is stale — but a test that reads a blob nobody has
-    /// ever seen in production tests nothing worth knowing.
+    /// The production <c>platform_settings['games_settings']</c> row, re-read from the box 2026-08-03
+    /// immediately after the fee migration landed (rake 500 → 1000, and the new
+    /// <c>creator_fee_bps</c>), verbatim. If this file and the box disagree, the box is right and this
+    /// string is stale — but a test that reads a blob nobody has ever seen in production tests nothing
+    /// worth knowing.
+    ///
+    /// <para>⚠️ It is a LIVE blob in every sense now: <c>enabled</c> is true and <c>max_buy_in_sun</c>
+    /// is 100 TRX, because the surface is open and paid tournaments are possible. The 2026-08-01 copy
+    /// still had the pre-launch <c>false</c> / <c>0</c>, which quietly made two of the assertions below
+    /// claims about a platform that no longer exists.</para>
     /// </summary>
     private const string LiveBlob = """
-        {"clock": {"presets": {"speed": {"reserve_seconds": 60, "per_move_seconds": 10}, "casual": {"reserve_seconds": 180, "per_move_seconds": 30}}, "reserve_seconds": 120, "per_move_seconds": 20, "grace_floor_seconds": 30, "grace_trigger_seconds": 15}, "match": {"cube": true, "lengths": [1, 3, 5, 7, 9, 11, 13, 15]}, "enabled": true, "matchmaking": {"queue_timeout_seconds": 120, "challenge_expiry_seconds": 900}, "tournaments": {"enabled": false, "rake_bps": 500, "capacities": [8, 16, 32, 64], "prize_splits": {"top_2": [{"bps": 6500, "place": 1}, {"bps": 3500, "place": 2}], "top_3": [{"bps": 5000, "place": 1}, {"bps": 3000, "place": 2}, {"bps": 2000, "place": 3}], "top_4": [{"bps": 4000, "place": 1}, {"bps": 2500, "place": 2}, {"bps": 2000, "place": 3}, {"bps": 1500, "place": 4}], "winner_takes_all": [{"bps": 10000, "place": 1}]}, "max_buy_in_sun": 0, "max_creator_fee_bps": 1000, "round_break_seconds": 60, "registration_max_days": 30, "presence_window_seconds": 300, "registration_min_minutes": 15}, "default_rake_bps": 500, "abuse_window_hours": 24, "abuse_timeout_limit": 3, "daily_stake_cap_sun": 2000000000, "abandon_matched_seconds": 300}
+        {"clock": {"presets": {"speed": {"reserve_seconds": 60, "per_move_seconds": 10}, "casual": {"reserve_seconds": 180, "per_move_seconds": 30}}, "reserve_seconds": 120, "per_move_seconds": 20, "grace_floor_seconds": 30, "grace_trigger_seconds": 15}, "match": {"cube": true, "lengths": [1, 3, 5, 7, 9, 11, 13, 15]}, "enabled": true, "matchmaking": {"queue_timeout_seconds": 120, "challenge_expiry_seconds": 900}, "tournaments": {"enabled": true, "rake_bps": 1000, "capacities": [8, 16, 32, 64], "prize_splits": {"top_2": [{"bps": 6500, "place": 1}, {"bps": 3500, "place": 2}], "top_3": [{"bps": 5000, "place": 1}, {"bps": 3000, "place": 2}, {"bps": 2000, "place": 3}], "top_4": [{"bps": 4000, "place": 1}, {"bps": 2500, "place": 2}, {"bps": 2000, "place": 3}, {"bps": 1500, "place": 4}], "winner_takes_all": [{"bps": 10000, "place": 1}]}, "max_buy_in_sun": 100000000, "creator_fee_bps": 1000, "round_window_hours": [12, 24, 48], "max_creator_fee_bps": 1000, "round_break_seconds": 60, "scheduled_capacities": [8, 16, 32, 64, 128, 256, 512, 1024], "registration_max_days": 30, "reminder_lead_minutes": 60, "presence_window_seconds": 300, "registration_min_minutes": 15}, "default_rake_bps": 500, "abuse_window_hours": 24, "abuse_timeout_limit": 3, "daily_stake_cap_sun": 2000000000, "abandon_matched_seconds": 300}
         """;
 
     /// <summary>
@@ -51,7 +57,7 @@ public class TournamentSettingsTests
     public void TheBlobIsActuallyRead_NotSilentlyFallenBackFrom()
     {
         var mutated = LiveBlob
-            .Replace("\"rake_bps\": 500", "\"rake_bps\": 700")
+            .Replace("\"rake_bps\": 1000", "\"rake_bps\": 700")
             .Replace("\"capacities\": [8, 16, 32, 64]", "\"capacities\": [16, 32]")
             .Replace("\"registration_min_minutes\": 15", "\"registration_min_minutes\": 45")
             // Phase 3's two window knobs get the same treatment, for the same reason: the migration
@@ -87,10 +93,12 @@ public class TournamentSettingsTests
     {
         var s = TournamentSettings.FromPlatform(LiveBlob);
 
-        Assert.False(s.Enabled);                       // the surface ships dark
-        Assert.Equal(0, s.MaxBuyInSun);                // 🚨 the money gate
+        Assert.True(s.Enabled);                        // the surface is OPEN (Ramin, 2026-07-31)
+        Assert.Equal(100_000_000, s.MaxBuyInSun);      // 🚨 the money gate — 100 TRX, and lifted
         Assert.Equal([8, 16, 32, 64], s.Capacities);
-        Assert.Equal(500, s.RakeBps);
+        // 🎯 The platform's ten and the host's ten, live since 2026-08-03. The rake was 500 here.
+        Assert.Equal(1000, s.RakeBps);
+        Assert.Equal(1000, s.CreatorFeeBps);
         Assert.Equal(1000, s.MaxCreatorFeeBps);
         Assert.Equal(15, s.RegistrationMinMinutes);
         Assert.Equal(30, s.RegistrationMaxDays);
@@ -257,5 +265,111 @@ public class TournamentSettingsTests
         // the quarter rung is simply never reached — which is the whole point of naming by depth.
         Assert.Equal(7, TournamentSettings.ResolveRound(ladder, round: 1, rounds: 2));
         Assert.Equal(11, TournamentSettings.ResolveRound(ladder, round: 2, rounds: 2));
+    }
+
+    /* ═════════════════ the two fees, and the split a creator draws (2026-08-03) ═════════════════ */
+
+    /// <summary>
+    /// 🎯 The platform's ten and the host's ten — the same division a lottery has made since the first
+    /// one (`lotteries.platform_fee_percent` / `.creator_fee_percent` / `.winners_percent` = 10/10/80
+    /// on every live row). A tournament took 5% and asked its host to invent their own cut until this.
+    ///
+    /// <para>Asserted on <see cref="TournamentSettings.Defaults"/> rather than on a blob because that
+    /// is the value a platform with no settings row hosts on, and "the settings row is missing" must
+    /// never be the reason the two surfaces disagree again.</para>
+    /// </summary>
+    [Fact]
+    public void TheDefaultFeesAreTheLotterysTenAndTen()
+    {
+        Assert.Equal(1000, TournamentSettings.Defaults.RakeBps);
+        Assert.Equal(1000, TournamentSettings.Defaults.CreatorFeeBps);
+        Assert.Equal(1000, TournamentSettings.Defaults.MaxCreatorFeeBps);
+    }
+
+    /// <summary>The host's share is configurable — an operator can still lower it deliberately.</summary>
+    [Fact]
+    public void AConfiguredHostShareIsRead()
+        => Assert.Equal(400,
+            TournamentSettings.FromPlatform("""{"tournaments":{"creator_fee_bps":400}}""").CreatorFeeBps);
+
+    /// <summary>
+    /// …but not raised past the platform's own ceiling. A host share above <c>max_creator_fee_bps</c>
+    /// is a typo, and one whose victim is a form that has already told the creator "your fee is 10%".
+    /// </summary>
+    [Theory]
+    [InlineData("""{"tournaments":{"creator_fee_bps":3000}}""")]                             // past the 0..2000 bound
+    [InlineData("""{"tournaments":{"creator_fee_bps":1500}}""")]                             // past the default ceiling
+    [InlineData("""{"tournaments":{"creator_fee_bps":900,"max_creator_fee_bps":500}}""")]    // past a lowered ceiling
+    [InlineData("""{"tournaments":{"creator_fee_bps":-100}}""")]
+    public void AHostShareAboveTheCeilingFallsBackRatherThanLands(string blob)
+        => Assert.Equal(1000, TournamentSettings.FromPlatform(blob).CreatorFeeBps);
+
+    /// <summary>A split the CREATOR drew, which is what hosting a lottery here has always meant.</summary>
+    [Fact]
+    public void AcceptsASplitTheCreatorDrew()
+    {
+        var drawn = TournamentSettings.ValidateCustomSplit(
+            [new(2, 3000), new(1, 5000), new(3, 2000)], capacity: 8, out var error);
+
+        Assert.Null(error);
+        Assert.NotNull(drawn);
+        Assert.Equal([1, 2, 3], drawn!.Select(p => p.Place));   // returned in place order, not as sent
+        Assert.Equal([5000, 3000, 2000], drawn.Select(p => p.Bps));
+    }
+
+    /// <summary>
+    /// 🚨 Every refusal, each paired with the acceptance above. The last one is the one worth having:
+    /// 9900 is not "nearly all of it", it is 1% of a prize pool with no owner — and the database
+    /// raises on it too, so this copy exists only to make it a sentence at the form.
+    /// </summary>
+    [Theory]
+    [InlineData(new[] { 1, 5000, 2, 4000 }, 8, "add up")]              // sums to 9000
+    [InlineData(new[] { 1, 5000, 2, 6000 }, 8, "add up")]              // sums to 11000
+    [InlineData(new[] { 1, 10000, 2, 0 }, 8, "more than 0")]           // a place carrying nothing
+    [InlineData(new[] { 1, 6000, 3, 4000 }, 8, "no gaps")]             // pays 1st and 3rd, not 2nd
+    [InlineData(new[] { 2, 6000, 3, 4000 }, 8, "no gaps")]             // does not start at 1st
+    [InlineData(new[] { 1, 4000, 2, 3000, 3, 2000, 4, 1000 }, 4, "at most")]  // more places than half the field
+    public void RefusesASplitThatIsNotPayable_Drawn(int[] flat, int capacity, string expect)
+    {
+        var slices = new List<TournamentSettings.PrizeSlice>();
+        for (var i = 0; i < flat.Length; i += 2) slices.Add(new(flat[i], flat[i + 1]));
+
+        Assert.Null(TournamentSettings.ValidateCustomSplit(slices, capacity, out var error));
+        Assert.NotNull(error);
+        Assert.Contains(expect, error!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Nothing at all is a refusal, not an empty tournament that pays nobody.</summary>
+    [Fact]
+    public void RefusesAnEmptyDrawnSplit()
+    {
+        Assert.Null(TournamentSettings.ValidateCustomSplit([], capacity: 8, out var a));
+        Assert.NotNull(a);
+        Assert.Null(TournamentSettings.ValidateCustomSplit(null, capacity: 8, out var b));
+        Assert.NotNull(b);
+    }
+
+    /// <summary>
+    /// Half the field and never more, at every size the product offers. Paying somebody knocked out in
+    /// round one turns a tournament into a partial refund with extra steps.
+    /// </summary>
+    [Theory]
+    [InlineData(8, 4)]
+    [InlineData(16, 8)]
+    [InlineData(64, 32)]
+    public void ADrawnSplitMayNotPayMoreThanHalfTheField(int capacity, int maxPlaces)
+    {
+        // Exactly half is accepted…
+        var evenShare = 10000 / maxPlaces;
+        var atTheLimit = Enumerable.Range(1, maxPlaces)
+            .Select(p => new TournamentSettings.PrizeSlice(p, p == 1 ? 10000 - evenShare * (maxPlaces - 1) : evenShare))
+            .ToList();
+        Assert.NotNull(TournamentSettings.ValidateCustomSplit(atTheLimit, capacity, out var okError));
+        Assert.Null(okError);
+
+        // …one place past it is not, and the message names the number rather than saying "invalid".
+        var overTheLimit = atTheLimit.Concat([new TournamentSettings.PrizeSlice(maxPlaces + 1, 0)]).ToList();
+        Assert.Null(TournamentSettings.ValidateCustomSplit(overTheLimit, capacity, out var error));
+        Assert.Contains(maxPlaces.ToString(), error!);
     }
 }

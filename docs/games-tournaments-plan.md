@@ -59,6 +59,54 @@ and that is CORRECT, not stale.** All three are gated on `tournaments.length > 0
 `lib/games/tournaments-public.ts` is `cache: 'no-store'`, so there is no cache to be stale. They
 appear the moment a creator publishes the first tournament.
 
+> ## 💰 2026-08-03 — THE TWO FEES BECAME THE LOTTERY'S TWO FEES, and the host draws the split
+>
+> **Live now.** `games_settings.tournaments` on the box reads `rake_bps: 1000`, `creator_fee_bps: 1000`.
+> Migration `20260803140000_tournament_fees_match_the_lottery.sql`, applied by hand and verified.
+>
+> **Why.** Ramin reviewed the host wizard and read the "Your fee" field correctly: it is not a
+> question. A LOTTERY here has paid **10% platform / 10% creator / 80% winners** since the first one
+> — the live `lotteries` rows carry exactly that — while a tournament took a **5%** rake and asked
+> its host to invent their own cut in 0..10%. One product, one question, two answers.
+>
+> **What changed, and what deliberately did not:**
+> - `TournamentSettings.CreatorFeeBps` is new and the request's `creatorFeeBps` is now **ignored**,
+>   not validated. The host's cut is the house's number. `/options` publishes it so the form can
+>   **state** it — a bar showing where every entry fee goes — instead of asking for it.
+> - `TournamentSettings.ValidateCustomSplit` is new: the creator draws their own split (how many
+>   winners, what each gets), which is what hosting a lottery has always meant. The four named splits
+>   survive as presets. The wire carries `winners: [{place, bps}]`; `prizeSplit` (a name) still works
+>   when `winners` is absent, so an older client is not broken.
+> - 🚨 **Every existing tournament is untouched.** `rake_bps` and `creator_fee_bps` are snapshotted
+>   onto each row at creation and frozen by `game_tournaments_guard()` once it leaves draft. Verified
+>   on the box after the migration: all 6 rows still read `500`. **Drafts are the one exception, and
+>   deliberately** — `UpdateDraftAsync` now re-snapshots the rake, so a draft reopened in the new form
+>   comes back agreeing with what that form just promised.
+>
+> **The wizard itself was rebuilt** — Ramin's words were "پر از باگ و بی نظمی و زشته". The stepper is a
+> filled progress rail instead of three pills; step 1's format cards sit side by side again (the
+> `auto-fit, minmax(240px)` could not fit two in a 496px panel, so it silently stacked them); step 3
+> is three headed groups on explicit 2- and 4-column grids with the platform's own `<select>` chevron.
+> The dialog is 620px, not 560, because step 3's two-column layout turns on at 560 and the panel's own
+> padding meant it could never reach it.
+>
+> 🩸 **Two numeric-field bugs he named are closed at the root, and they are worth carrying forward:**
+> a prefilled `0` ends up in front of or behind the number a creator meant, and `type="number"` with a
+> `step`/`min`/`max` lets the browser rewrite a typed 20 into an 18. **Every numeric control in the
+> wizard is now `type="text"` + `inputMode`, keeps the raw typed string, and never rewrites it** —
+> validity is REPORTED, never corrected. That also removes the spinner arrows he asked to be rid of.
+> Proven in a static replica harness: 13/13, including `.5` not becoming `0.5` and `1.5.5` losing only
+> the second dot.
+>
+> 🩸 **The ivory skin's rule, broken twice now:** re-colouring `.tn-form input` does **not** re-colour a
+> dark slab painted on something that is not an input. `.tn-amount` is a wrapper — that is exactly why
+> the entry-fee box was still `rgba(6,17,11,.55)` on an ivory page. Same for `.tn-place`, `.tn-count-b`
+> and `.tn-step-dot`. Ask what a surface's BACKGROUND is, not whether it contains a field.
+>
+> ⚠️ And the stepper's completed dot must be **opaque**: the track is painted under it, so a 10%-alpha
+> fill let the line straight through the middle of a finished step. Caught in the harness, not by
+> reading the CSS.
+
 **Read next, in order:** [🏁 Phase 7, as built](#-phase-7-as-built--what-happened-to-you-and-who-can-see-it) ·
 [🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
 [▶ What Phase 5 decided](#-what-phase-5-decided-and-what-it-found) ·
@@ -944,9 +992,10 @@ failure, it is silence.
 
 ## ▶ HANDOFF — what is left
 
-**Read this first.** Phases 0–7 are built and deployed. The surface is DARK. **The planned scope of
-this initiative is finished** — there is no Phase 8 waiting to be started. What follows is what a
-next session could pick up, and it is a shorter list than any previous handoff.
+**Read this first.** Phases 0–7 are built and deployed. **The surface is OPEN** — Ramin flipped it on
+2026-07-31, and the two sentences below that still said "DARK" were stale from the moment he did.
+**The planned scope of this initiative is finished** — there is no Phase 8 waiting to be started.
+What follows is what a next session could pick up, and it is a shorter list than any previous handoff.
 
 ### ▶ Nothing is half-finished, and these are the open items
 
@@ -970,8 +1019,10 @@ appointment at the round deadline if they agree nothing, announced and then remi
 platform's clock seals at the registration deadline, draws a provably-fair bracket once a committed
 future TRON block is final, plays every round to a champion, and divides the money with
 `Σ(in) = Σ(out)` asserted inside Postgres. Anyone can recompute the draw at `/verify/tournament/[id]`
-and watch the whole thing at `/tournaments/[id]` in 22 languages, without an account. **Members still
-cannot see any of it** — `games_settings.tournaments.enabled` is `false`, which is Ramin's switch.
+and watch the whole thing at `/tournaments/[id]` in 22 languages, without an account. **Members can
+see all of it** — `games_settings.tournaments.enabled` has been `true` since 2026-07-31.
+A paid tournament divides its pool **80 / 10 / 10**, the same as a lottery, and the host draws the
+winners' side of that themselves (2026-08-03).
 
 ### 🚫 What anything touching this must NOT do — the standing list
 
@@ -979,7 +1030,11 @@ Every one of these is a rule an earlier phase paid for. They outlive Phase 7.
 
 - **Do not re-derive a pairing or a bracket.** `TournamentDraw` owns it under a cross-language
   contract; `lib/games/tournament-verify.ts` must stay byte-compatible.
-- **Do not open the surface.** A settings row, and Ramin's call.
+- ~~**Do not open the surface.**~~ Done — Ramin opened it 2026-07-31.
+- **Do not put a fee back on the host's form.** 10 / 10 is the platform's, matching every lottery
+  here; the server ignores a `creatorFeeBps` in the request on purpose (2026-08-03).
+- **Do not give a numeric field a prefilled `0`, and do not use `type="number"` with `step`/`min`/
+  `max` in the wizard.** Both rewrite what a creator typed. See the 2026-08-03 block at the top.
 - **Do not put an authed route under `/tournaments/…`.** That prefix is in `proxy.ts`
   `localizedRoutes`, which matches by prefix and returns **before** the auth check. The authed room is
   `/play/backgammon/tournaments`, under the protected `/play` prefix.
