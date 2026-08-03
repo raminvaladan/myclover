@@ -471,14 +471,23 @@ function Node({ node, lp, tr, isHit, scheduled, hasFeeders }: {
         bye={node.status === 'bye'}
         tr={tr}
       />
-      <span className="tp-node-tag">
-        {node.status === 'in_progress' && <span className="tp-live-dot" aria-hidden />}
-        {tagFor(node, tr)}
-        {replay && <> · {tr('node.replay')}</>}
+      {/*
+        * The status block is ONE element, and that is load-bearing rather than tidiness: on a wide
+        * screen it is lifted out of flow so the connectors' `top: 50%` lands on the seats' midpoint
+        * instead of being dragged below them. A scheduled pairing adds a second line here, so
+        * positioning the tag and the due-time separately would mean two offsets to keep in step —
+        * and the second one would land wherever the first one's height happened to be.
+        */}
+      <span className="tp-node-foot">
+        <span className="tp-node-tag">
+          {node.status === 'in_progress' && <span className="tp-live-dot" aria-hidden />}
+          {tagFor(node, tr)}
+          {replay && <> · {tr('node.replay')}</>}
+        </span>
+        {/* Rendered in the reader's own locale from an instant — a tournament that runs for days is
+            watched from more than one timezone, and a server wall-clock would be wrong for most of it. */}
+        {due && <span className="tp-node-due">{tr('node.dueAt', { when: due.toLocaleString() })}</span>}
       </span>
-      {/* Rendered in the reader's own locale from an instant — a tournament that runs for days is
-          watched from more than one timezone, and a server wall-clock would be wrong for most of it. */}
-      {due && <span className="tp-node-due">{tr('node.dueAt', { when: due.toLocaleString() })}</span>}
     </>
   )
 

@@ -763,7 +763,9 @@ a.tn-card-cancelled:hover { opacity: 1; }
  */
 .br-m {
   position: relative;
-  flex: 1 1 0; min-height: calc(var(--seat) * 2 + 30px);
+  /* Tall enough that the now-absolute status tag still lands INSIDE the card box in the tightest
+     round — otherwise it would hang into the next match's slot. Asserted in the harness. */
+  flex: 1 1 0; min-height: calc(var(--seat) * 2 + 44px);
   display: flex; flex-direction: column; justify-content: center; gap: 5px;
   margin: var(--m-gap) 0; border-radius: 16px;
 }
@@ -937,6 +939,34 @@ a.tn-card-cancelled:hover { opacity: 1; }
   /* Wide: the tree is whole, so the chips become emphasis rather than a filter. */
   .br-round:not(.is-active) { opacity: 0.82; }
   .br-round.is-active .br-round-name { color: var(--t-blue); }
+
+  /*
+   * 🩸 THE TAG COMES OUT OF FLOW, AND THAT IS A CORRECTNESS FIX, NOT A TIDY-UP (2026-08-03, Ramin:
+   * «خطهای اتصال روی فیلد درست نیست»).
+   *
+   * Every connector anchors on `top: 50%` of the match. While the status line sat in the flex column
+   * beneath the two seats, centring the content put that 50% BELOW the seats' midpoint by half the
+   * tag block — measured at exactly **7.5px** — so every line left the card grazing the lower pill
+   * and looked like it belonged to the player who had just lost.
+   *
+   * 🔬 And this is precisely the error the first probe could not see: it compared each card's BOX
+   * centre to the next card's BOX centre, and both carry the same offset, so they agreed with each
+   * other while sitting visibly wrong. **A geometry probe must assert against what a reader looks at
+   * — here the midpoint of the two seat pills — not against a box the layout invented.**
+   *
+   * Taking it out of flow (rather than subtracting a `--tag` constant from every `top`) is the
+   * robust half of the choice: the card's centre becomes the seats' midpoint *by construction*, so
+   * nothing breaks when a locale wraps "WALKOVER" onto two lines. All the elbow/stub arithmetic
+   * above is unchanged, because the distance from a card's centre to its slot edge did not move.
+   *
+   * ⚠️ The offset is measured from the SEATS' own geometry, not guessed: from the midpoint, the
+   * lower pill's bottom edge is `gap/2 + --seat + its two 1px borders` ≈ `--seat + 4.5px`. Anything
+   * smaller puts the tag on top of the name it describes — which the first attempt did, by 10px.
+   */
+  .br-m-tag {
+    position: absolute; left: 0; right: 0;
+    top: 50%; margin-top: calc(var(--seat) + 8px);
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════

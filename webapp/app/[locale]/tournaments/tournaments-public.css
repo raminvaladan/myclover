@@ -241,6 +241,27 @@
     pointer-events: none;
   }
   .tp-join.is-lit { border-top-color: var(--tp-edge-done); }
+
+  /*
+   * 🩸 THE STATUS BLOCK COMES OUT OF FLOW, AND IT IS A CORRECTNESS FIX (2026-08-03, Ramin: «خطهای
+   * اتصال روی فیلد درست نیست»). Identical to the authed bracket's — see the long note beside
+   * `.br-m-tag` in `tournaments.css`, which is the same bug on the same day.
+   *
+   * Every connector anchors on `top: 50%` of the match. While the status line sat in the flex column
+   * beneath the two seats, centring the content put that 50% BELOW the seats' midpoint — measured at
+   * **9px here** — so each line left the card grazing the lower pill.
+   *
+   * 🔬 The first probe could not see it: it compared each card's BOX centre to the next card's BOX
+   * centre, and both carry the same offset, so they agreed while sitting visibly wrong. **Assert
+   * against what a reader looks at — the midpoint of the two seat pills.**
+   *
+   * The offset is the seats' own geometry: from the midpoint, the lower pill's bottom edge is
+   * `gap/2 + its height` ≈ 1.85rem, so the block starts a hair below that.
+   */
+  .tp-node-foot {
+    position: absolute; left: 0; right: 0;
+    top: 50%; margin-top: 2.1rem;
+  }
 }
 
 /* Below 820px only one column is on screen, so every connector would be a line to a card that is
@@ -276,11 +297,15 @@
 .tp-node {
   position: relative;
   display: flex; flex-direction: column; justify-content: center; gap: .28rem;
-  min-height: 78px;
+  /* Tall enough that the now-absolute status block still lands inside the card in the tightest
+     round, including the two-line scheduled case. Asserted in the harness. */
+  min-height: 96px;
   text-decoration: none; color: inherit;
   padding: .1rem 0; border-radius: 15px;
   transition: opacity .14s ease;
 }
+/* In flow on a phone: there are no connectors there, so nothing depends on where the centre is. */
+.tp-node-foot { display: block; }
 a.tp-node:hover .tp-seat { border-color: var(--g-line-2); }
 
 /* Live gets a gold rule down the left of the pair rather than a wash: at eight matches a column,
