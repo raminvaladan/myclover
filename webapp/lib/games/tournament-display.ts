@@ -53,6 +53,25 @@ export function prizeRows(t: Tournament): { place: number; bps: number; sun: num
     .map((s) => ({ place: s.place, bps: s.bps, sun: Math.floor((pool * s.bps) / 10000) }))
 }
 
+/**
+ * The medal for a finishing place, as a path under `public/`.
+ *
+ * Three places have a medal and everything below shares the cup — which is the truth about a podium
+ * rather than a shortcut: there is no fourth-place medal to draw. Keyed on the PLACE and never on a
+ * row index, because a split is a list of places and a page is free to render them in any order; an
+ * index would hand the silver to whoever happened to be printed second.
+ *
+ * ⚠️ These four files live in `webapp/public/icons/`. The medals are 350×512 and the cup is 64×64,
+ * so anything rendering them needs a fixed box with `object-fit: contain` — one shared width and
+ * height would squash the cup.
+ */
+export function placeIcon(place: number): string {
+  return place === 1 ? '/icons/1st.png'
+    : place === 2 ? '/icons/2nd.png'
+    : place === 3 ? '/icons/3rd.png'
+    : '/icons/cup.png'
+}
+
 /** TRX from sun for display, trimmed of trailing zeros. Money is never COMPUTED here, only printed. */
 export function trxLabel(sun: number, locale?: string): string {
   return (sun / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 6 })

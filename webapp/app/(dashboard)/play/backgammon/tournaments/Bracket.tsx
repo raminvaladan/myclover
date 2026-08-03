@@ -22,6 +22,19 @@ import type {
  * — which are precisely the midpoints of their feeding pairs. The geometry falls out of the layout
  * rather than being computed, so it stays correct at 8 players and at 1024.
  *
+ * ── 2026-08-03: the match stopped being a box, and the edges learned to curve ─────────────────────
+ * `flex: 1` over a shared height means a later round's SLOT is enormous — in an 8-player tree the
+ * final's is four times a quarterfinal's. The old card painted that slot, so two names sat marooned
+ * in a huge grey rectangle and the whole tree read as three columns of boxes. Now nothing paints
+ * the slot: the two SEATS are the cards and everything between them is air.
+ *
+ * The edges changed with it. Each match draws ONE rounded elbow out of its own right side — a short
+ * horizontal, a quarter-arc corner, then a vertical run to the point where it meets its sibling.
+ * Both halves stand on the same x and touch, so a pair still reads as one continuous line, but each
+ * belongs to its own match: the line leaving a DECIDED match lights up, which makes a player's route
+ * through the tree traceable at a glance. That is the whole reason it is two elements instead of the
+ * one spanning bracket it used to be.
+ *
  * ── The tooltip is `position: fixed`, and that is not a style choice ─────────────────────────────
  * 🩸 `.br-scroll` sets `overflow-x: auto`, and per spec a non-visible overflow on one axis computes
  * the other to `auto` as well — so an absolutely-positioned tooltip inside a match card is clipped
@@ -141,7 +154,19 @@ function Match({ node, round, meId, hasFeeders, onOpen, onClose }: {
   const decided = !!node.winner || node.status === 'bye' || node.status === 'walkover'
   const replay = node.status === 'finished' && node.match_id ? `/verify/game/${node.match_id}` : null
 
+  /**
+   * Which way this match's outgoing elbow turns. `TournamentDraw.FeedFrom` is the authority and it
+   * is unambiguous: node (r, s) feeds (r+1, s/2), an EVEN slot into that node's player_a. So an even
+   * slot is the upper feeder of its pair and curves down towards the meeting point; an odd one
+   * curves up. Read off `slot` rather than the array index because the slot is what the draw
+   * published — an index would agree only for as long as the round is dense.
+   */
+  const isLowerFeeder = node.slot % 2 === 1
+  /** Has anyone actually arrived in this match? Then the edge that carried them is lit. */
+  const arrived = !!(node.player_a || node.player_b)
+
   const cls = `br-m br-m-${node.status}${mine ? ' is-mine' : ''}${replay ? ' is-watchable' : ''}`
+    + `${isLowerFeeder ? ' is-up' : ''}${decided ? ' is-advanced' : ''}`
   // Pointer AND keyboard: a tooltip only a mouse can open is a tooltip half the readers never see.
   const handlers = {
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => onOpen(node, round, e.currentTarget),
@@ -152,10 +177,11 @@ function Match({ node, round, meId, hasFeeders, onOpen, onClose }: {
 
   const inner = (
     <>
-      {/* The incoming edge. Only rounds past the first have one, and it is a real element rather
-          than a pseudo because it carries two strokes — the vertical spanning its feeders and the
-          short horizontal into this card. */}
-      {hasFeeders && <i className={`br-join${decided ? ' is-done' : ''}`} aria-hidden="true" />}
+      {/* The last stretch of the incoming edge: the short horizontal from where the two feeders
+          meet into this match. The rest of that path — the corner and the vertical run — is drawn
+          by each FEEDER as its own elbow, so that half can be lit on its own. Only rounds past the
+          first have one; round 1's players come from the draw, not from a match. */}
+      {hasFeeders && <i className={`br-join${arrived ? ' is-lit' : ''}`} aria-hidden="true" />}
 
       <Seat
         player={node.player_a}

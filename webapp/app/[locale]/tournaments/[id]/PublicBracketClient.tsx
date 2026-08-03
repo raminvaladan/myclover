@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import {
   getPublicTournament, getPublicBracket, getPublicEntries,
 } from '@/lib/games/tournaments-public'
-import { roundKey, playedForSun, prizeRows, trxLabel } from '@/lib/games/tournament-display'
+import { roundKey, playedForSun, prizeRows, trxLabel, placeIcon } from '@/lib/games/tournament-display'
 import type {
   Tournament, TournamentBracket, TournamentEntry, BracketNode, TournamentUser,
 } from '@/lib/games/tournaments'
@@ -308,6 +308,10 @@ export default function PublicBracketClient({ id, lp }: { id: string; lp: string
               const holders = byPlacement.get(row.place) ?? []
               return (
                 <div className="tp-prize-row" key={row.place}>
+                  {/* Gold, silver, bronze, then the cup — keyed on the PLACE, never on a row index,
+                      so a split printed in any order still hands each medal to its own place.
+                      `alt=""` because the place is already spelled beside it in words. */}
+                  <img className="tp-prize-medal" src={placeIcon(row.place)} alt="" aria-hidden="true" />
                   <span className="tp-prize-place">{tr('prizes.place', { place: row.place })}</span>
                   <span className="tp-prize-who">
                     {holders.length === 0
@@ -430,14 +434,26 @@ function Node({ node, lp, tr, isHit, scheduled, hasFeeders }: {
     ? new Date(node.scheduled_at)
     : null
 
+  /**
+   * Which way this match's outgoing elbow turns. `TournamentDraw.FeedFrom` is the authority and it
+   * is unambiguous: node (r, s) feeds (r+1, s/2), an EVEN slot into that node's player_a. So an even
+   * slot is the upper feeder of its pair and curves down towards the meeting point; an odd one
+   * curves up. Read off `slot` rather than the array index because the slot is what the draw
+   * published — an index would agree only for as long as the round is dense.
+   */
+  const isLowerFeeder = node.slot % 2 === 1
+  const decided = !!node.winner || node.status === 'bye' || node.status === 'walkover'
+  /** Has anyone actually arrived in this match? Then the edge that carried them is lit. */
+  const arrived = !!(node.player_a || node.player_b)
+
   const inner = (
     <>
-      {/* The incoming edge — a real element, not a pseudo, because it carries TWO strokes: the
-          vertical spanning its two feeders and the short horizontal into this card. A decided match
-          brightens it, so a player's path is traceable backwards through the tree as well as
-          forwards. */}
+      {/* The last stretch of the incoming edge: the short horizontal from where the two feeders
+          meet into this match. The rest of that path — the corner and the vertical run — is drawn
+          by each FEEDER as its own elbow, so that half can be lit on its own and a player's route
+          is traceable backwards through the tree as well as forwards. */}
       {hasFeeders && (
-        <i className={`tp-join${node.winner ? ' is-done' : ''}`} aria-hidden="true" />
+        <i className={`tp-join${arrived ? ' is-lit' : ''}`} aria-hidden="true" />
       )}
 
       <Seat
@@ -467,6 +483,7 @@ function Node({ node, lp, tr, isHit, scheduled, hasFeeders }: {
   )
 
   const className = `tp-node tp-node-${node.status}${onPath ? ' is-path' : ''}`
+    + `${isLowerFeeder ? ' is-up' : ''}${decided ? ' is-advanced' : ''}`
   return replay
     ? <a className={className} href={replay}>{inner}</a>
     : <div className={className}>{inner}</div>
@@ -492,7 +509,7 @@ function Seat({ player, score, won, hit, bye, tr }: {
   tr: Tr
 }) {
   return (
-    <div className={`tp-seat${won ? ' is-winner' : ''}${hit ? ' is-hit' : ''}`}>
+    <div className={`tp-seat${won ? ' is-winner' : ''}${hit ? ' is-hit' : ''}${player ? '' : ' is-empty'}`}>
       <span className="tp-seat-name">
         {player?.username ? `@${player.username}` : bye ? '—' : tr('node.tbd')}
       </span>

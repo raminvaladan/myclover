@@ -624,7 +624,14 @@ noise, and on a phone it would be noise sitting on top of the board.
 **And anyone can watch, in their own language, without an account.** `/tournaments/[id]` is the public
 bracket: the tree round by round, live scores that refresh themselves while a round is being played,
 a round selector that shows one round at a time on a phone and the whole tree on a desktop, and a
-player search that lights up one person's path through a field of hundreds. Every finished match links
+player search that lights up one person's path through a field of hundreds. **The tree itself shows
+the route, before anyone searches for it:** each match draws one rounded connector into the match it
+feeds, and the connector leaving a decided match is lit — so a winner's way through the rounds is a
+line you follow with your eye. A match is not a box, deliberately. The two seats are the cards and
+everything between them is air, because the layout that keeps the tree aligned also makes a later
+round's slot several times taller than an early one, and painting that slot marooned two names in the
+middle of an enormous rectangle. On a phone, where the connectors would point at columns that are not
+on screen, a rail down the left of each pairing says the same thing instead. Every finished match links
 to its own replay page, and the draw links to the page that re-derives it. It is a **reader** and
 nothing else — the tree comes from the server that drew it, never recomputed, because a page that
 worked out its own pairings would be a second opinion about who is playing whom. It carries
@@ -652,7 +659,10 @@ between them. Paying one of them more because a random draw had seeded them lowe
 on a coin flip, and playing extra matches to separate them is not the tournament anybody entered.
 Rounding never favours the house: leftover fractions go to the champion. The public prize table says
 this out loud rather than quietly picking one of them: a shared place lists **every** player who holds
-it, and the amount beside them is labelled as the band's rather than any one person's.
+it, and the amount beside them is labelled as the band's rather than any one person's. The table wears
+its podium: gold, silver and bronze for the first three places and a cup for every place below them,
+keyed to the place itself rather than to the row's position, so a split written in any order still
+hands each medal to the place that earned it.
 
 **Nobody is put on a clock they were not told about, and nobody is thrown out of a game they are in
 the middle of.** A pairing gets a fixed window to take its seat; the platform announces it, and a

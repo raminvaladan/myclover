@@ -10,6 +10,7 @@ import {
   tournamentApi, bracketSizeFor, byesFor, trx,
   type Tournament, type TournamentEntry, type TournamentBracket, type TournamentUser,
 } from '@/lib/games/tournaments'
+import { placeIcon } from '@/lib/games/tournament-display'
 import Bracket from '../Bracket'
 import ConfirmDialog from '../ConfirmDialog'
 import CreateTournament from '../CreateTournament'
@@ -592,13 +593,19 @@ export default function TournamentDetailClient({ id }: { id: string }) {
             <div className="td-prizes">
               {t.prize_split.map((s, i) => (
                 <div className={`td-prize td-prize-${i < 3 ? i + 1 : 'n'}`} key={s.place}>
-                  <span className="td-prize-place">{tp('place', { place: s.place })}</span>
-                  <span className="td-prize-pct">{s.bps / 100}%</span>
-                  {shownPool > 0 && (
-                    <span className={`td-prize-amt${showProjection ? ' is-projected' : ''}`}>
-                      {showProjection && '≈ '}{trx(Math.floor((shownPool * s.bps) / 10000))} TRX
-                    </span>
-                  )}
+                  {/* Gold, silver, bronze, then the cup — keyed on the PLACE, never on the row's
+                      index, so a split printed out of order still hands each medal to its own
+                      place. `alt=""` because the place is already spelled beside it in words. */}
+                  <img className="td-prize-medal" src={placeIcon(s.place)} alt="" aria-hidden="true" />
+                  <span className="td-prize-body">
+                    <span className="td-prize-place">{tp('place', { place: s.place })}</span>
+                    <span className="td-prize-pct">{s.bps / 100}%</span>
+                    {shownPool > 0 && (
+                      <span className={`td-prize-amt${showProjection ? ' is-projected' : ''}`}>
+                        {showProjection && '≈ '}{trx(Math.floor((shownPool * s.bps) / 10000))} TRX
+                      </span>
+                    )}
+                  </span>
                 </div>
               ))}
             </div>

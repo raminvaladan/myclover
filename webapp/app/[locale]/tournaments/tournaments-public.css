@@ -163,10 +163,11 @@
  */
 
 .tp-bracket {
-  --tp-gap: 44px;        /* the horizontal space between rounds; the connectors live inside it */
-  --tp-m-gap: 5px;       /* a match card's vertical margin — the join maths below depends on it */
-  --tp-edge: rgba(116, 186, 149, .26);
-  --tp-edge-done: rgba(116, 186, 149, .62);
+  --tp-gap: 46px;        /* the horizontal space between rounds; the connectors live inside it */
+  --tp-m-gap: 6px;       /* a match's vertical margin — the elbow maths below depends on it */
+  --tp-r: 12px;          /* the connectors' corner radius */
+  --tp-edge: rgba(246, 244, 237, .14);
+  --tp-edge-done: rgba(116, 186, 149, .70);
   display: grid; gap: 1rem;
 }
 
@@ -198,106 +199,132 @@
   .tp-node { flex: 1 1 0; margin: var(--tp-m-gap) 0; }
 
   /*
-   * The outgoing edge: a horizontal stub from this card's right edge into the middle of the gap.
+   * ── THE OUTGOING EDGE: one rounded elbow per match (2026-08-03) ────────────────────────────────
    *
-   * 🩸 `+ 2px`, and it is not a fudge. An absolutely-positioned pseudo-element resolves `left: 100%`
-   * against the PADDING box, so on a card with a 1px border the stub starts one pixel inside the
-   * visible edge and stops one pixel short of the vertical it should meet. Overshooting by 2px hides
-   * the junction under the vertical's own stroke and stops the join depending on the border width.
+   * Out of the card, a quarter-arc corner, then a vertical run to the exact point where this match
+   * and its sibling meet. Both siblings' verticals stand on the same x and touch there, so the pair
+   * reads as one continuous line — but each half is its own element, which is the point: the line
+   * leaving a DECIDED match is lit, so a player's route through the tree is traceable at a glance.
+   *
+   * 🩸 The vertical run is `50% + var(--tp-m-gap)`, exact rather than eyeballed. Percentages on an
+   * absolutely-positioned child resolve against the card's padding box, but the siblings' centres
+   * are laid out against the card's SLOT, taller by its two vertical margins. From the card's centre
+   * to its slot's edge is therefore half the card plus one margin. The superseded code paid the same
+   * debt from the other end (`25% − m-gap/2`) — same arithmetic, and it is why the margin is a
+   * variable instead of a number typed twice.
    */
   .tp-node::after {
-    content: ''; position: absolute; top: 50%; left: 100%;
-    width: calc(var(--tp-gap) / 2 + 2px); border-top: 2px solid var(--tp-edge);
-  }
-  .tp-round-col:last-child .tp-node::after { content: none; }
-
-  /*
-   * The incoming edge, two strokes on one element:
-   *   • `border-left` — the vertical spanning the two feeders' centres
-   *   • `::after`     — the short horizontal from that vertical into this card's left edge
-   *
-   * 🩸 `25% − var(--tp-m-gap)/2`. A plain `top: 25%` is 25% of the card's RENDERED height, but the
-   * feeders' centres are laid out against the card's SLOT, which is taller by its vertical margins —
-   * the line comes out short at each end. Half the margin is the exact correction, which is why the
-   * margin is a variable and is spelled here rather than typed twice.
-   */
-  .tp-join {
-    position: absolute;
-    top: calc(25% - var(--tp-m-gap) / 2);
-    bottom: calc(25% - var(--tp-m-gap) / 2);
-    left: calc(var(--tp-gap) / -2); width: calc(var(--tp-gap) / 2);
-    border-left: 2px solid var(--tp-edge);
+    content: ''; position: absolute; left: 100%; top: 50%;
+    width: calc(var(--tp-gap) / 2); height: calc(50% + var(--tp-m-gap));
+    border-top: 2px solid var(--tp-edge);
+    border-right: 2px solid var(--tp-edge);
+    border-top-right-radius: var(--tp-r);
     pointer-events: none;
   }
-  .tp-join::after {
-    content: ''; position: absolute; top: 50%; left: 0; right: 0;
-    border-top: 2px solid var(--tp-edge);
+  /* An ODD slot is the lower feeder of its pair — `TournamentDraw.FeedFrom` is the authority: node
+     (r, s) feeds (r+1, s/2), even into player_a. So its elbow turns up instead of down. */
+  .tp-node.is-up::after {
+    top: auto; bottom: 50%;
+    border-top: 0; border-bottom: 2px solid var(--tp-edge);
+    border-top-right-radius: 0; border-bottom-right-radius: var(--tp-r);
   }
-  .tp-join.is-done { border-left-color: var(--tp-edge-done); }
-  .tp-join.is-done::after { border-top-color: var(--tp-edge-done); }
+  /* Declared AFTER `.is-up` deliberately: equal specificity, so source order is what lets the
+     colour win over the shorthand above. */
+  .tp-node.is-advanced::after { border-color: var(--tp-edge-done); }
+  .tp-round-col:last-child .tp-node::after { content: none; }
+
+  /* The short horizontal from the siblings' meeting point into this match. Lit once anyone has
+     actually arrived, so a travelled path runs unbroken from the feeder's seat to this one. */
+  .tp-join {
+    position: absolute; top: 50%; left: calc(var(--tp-gap) / -2);
+    width: calc(var(--tp-gap) / 2); border-top: 2px solid var(--tp-edge);
+    pointer-events: none;
+  }
+  .tp-join.is-lit { border-top-color: var(--tp-edge-done); }
 }
 
 /* Below 820px only one column is on screen, so every connector would be a line to a card that is
    not there. */
 @media (max-width: 819px) {
   .tp-join { display: none; }
+
+  /* The connectors are gone, so the PAIRING needs saying another way: a rail down the left binds
+     two seats into one match, carrying the same colour the tree uses for a travelled path. Without
+     it a phone shows a flat run of pills and nothing says which two of them played each other —
+     which is exactly what Ramin could not read on his phone. */
+  .tp-round-nodes { gap: .95rem; }
+  .tp-node { padding-left: .8rem; }
+  .tp-node::before {
+    content: ''; position: absolute; left: 0; top: .3rem; bottom: .3rem; width: 3px;
+    border-radius: 999px; background: var(--tp-edge);
+  }
+  .tp-node.is-advanced::before { background: var(--tp-edge-done); }
+  .tp-node.is-path::before { background: var(--g-emerald); }
 }
 
 /* ── one node ──────────────────────────────────────────────────────────────── */
 
+/*
+ * 🚨 A MATCH IS NOT A BOX, and that is the 2026-08-03 change (the authed bracket got the same one).
+ *
+ * `flex: 1 1 0` over a shared column height means a later round's SLOT is enormous — in an
+ * 8-player tree the final's is four times a quarterfinal's. The old card painted that slot, so two
+ * names sat marooned in a huge rectangle and the tree read as columns of boxes rather than a tree.
+ * The slot still stretches (the connector geometry above depends on it) but nothing paints it: the
+ * two SEATS are the cards and everything between them is air.
+ */
 .tp-node {
   position: relative;
-  display: flex; flex-direction: column; justify-content: center; gap: .12rem;
+  display: flex; flex-direction: column; justify-content: center; gap: .28rem;
   min-height: 78px;
   text-decoration: none; color: inherit;
-  padding: .55rem .65rem; border-radius: 13px;
-  background: linear-gradient(180deg, rgba(246, 244, 237, .045), rgba(6, 17, 13, .30));
-  border: 1px solid var(--g-line);
-  transition: border-color .14s ease, background .14s ease, opacity .14s ease, transform .14s ease;
+  padding: .1rem 0; border-radius: 15px;
+  transition: opacity .14s ease;
 }
-a.tp-node:hover {
-  border-color: var(--g-line-2);
-  background: linear-gradient(180deg, rgba(246, 244, 237, .075), rgba(6, 17, 13, .30));
-  transform: translateY(-1px);
-}
+a.tp-node:hover .tp-seat { border-color: var(--g-line-2); }
 
-/* Live gets a gold LEFT edge rather than a wash on the whole card: at eight cards a column, four
-   tinted rectangles read as noise, but a single bright rule down one side reads as "here". */
-.tp-node-in_progress {
-  border-color: rgba(232, 197, 120, .34);
-  box-shadow: inset 3px 0 0 0 var(--g-gold-lite);
-}
-.tp-node-ready { border-color: var(--g-line-2); }
+/* Live gets a gold rule down the left of the pair rather than a wash: at eight matches a column,
+   four tinted rectangles read as noise, but a single bright edge reads as "here". */
+.tp-node-in_progress .tp-seat { border-color: rgba(232, 197, 120, .30); }
 .tp-node-bye,
 .tp-node-walkover { opacity: .62; }
 .tp-node-void { opacity: .4; }
 
 /* The searched player's path. Deliberately louder than "live", because the whole reason someone typed
    a name is that they came to follow one person through a field of hundreds. */
-.tp-node.is-path {
-  border-color: var(--g-emerald); background: rgba(116, 186, 149, .1);
-  box-shadow: 0 0 0 1px rgba(116, 186, 149, .28);
-  opacity: 1;
+.tp-node.is-path { opacity: 1; }
+.tp-node.is-path .tp-seat {
+  border-color: rgba(116, 186, 149, .55); background: rgba(116, 186, 149, .10);
 }
 .tp-bracket.is-searching .tp-node:not(.is-path) { opacity: .3; }
 
+/* ── one seat: this is the card now ────────────────────────────────────────── */
+
 .tp-seat {
-  display: flex; align-items: baseline; gap: .5rem;
-  font-size: .84rem; color: var(--g-muted); padding: .2rem 0; min-width: 0;
+  display: flex; align-items: center; gap: .5rem;
+  font-size: .84rem; color: var(--g-muted); min-width: 0;
+  padding: .34rem .7rem; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(246, 244, 237, .055), rgba(6, 17, 13, .34));
+  border: 1px solid var(--g-line);
+  transition: border-color .14s ease, background .14s ease;
 }
-/* A hairline between the two seats: it is a PAIRING, and the divider is what says so at a glance. */
-.tp-seat + .tp-seat { border-top: 1px solid rgba(246, 244, 237, .06); }
+/* A seat nobody has reached yet is a ghost of one: present, so the tree keeps its shape, but never
+   competing with a seat that holds a name. */
+.tp-seat.is-empty { background: rgba(246, 244, 237, .025); border-color: transparent; }
 .tp-seat-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-seat-score {
   flex: none; font-variant-numeric: tabular-nums; font-weight: 700;
   min-width: 1.1rem; text-align: right;
 }
-.tp-seat.is-winner { color: var(--g-ivory); font-weight: 650; }
+.tp-seat.is-winner {
+  color: var(--g-ivory); font-weight: 650;
+  border-color: rgba(116, 186, 149, .42);
+}
 .tp-seat.is-winner .tp-seat-score { color: var(--g-emerald); }
 .tp-seat.is-hit .tp-seat-name { color: var(--g-emerald); }
 
 .tp-node-tag {
-  display: flex; align-items: center; gap: .3rem; margin-top: .3rem;
+  display: flex; align-items: center; gap: .3rem; margin-top: .1rem; padding: 0 .7rem;
   font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--g-muted);
 }
 .tp-node-in_progress .tp-node-tag { color: var(--g-gold-lite); }
@@ -320,11 +347,20 @@ a.tp-node:hover {
 
 .tp-prizes { display: grid; gap: .4rem; max-width: 460px; }
 .tp-prize-row {
-  display: flex; align-items: baseline; gap: .7rem;
+  display: flex; align-items: center; gap: .7rem;
   padding: .45rem 0; border-bottom: 1px solid rgba(246, 244, 237, .06);
   font-size: .9rem; color: var(--g-muted);
 }
 .tp-prize-row:last-child { border-bottom: 0; }
+/*
+ * 🩸 A FIXED BOX plus `object-fit: contain`, not dimensions matching the art. The three medals are
+ * 350×512 and the cup is 64×64 — one shared pair of dimensions would stretch the cup into a
+ * rectangle. Reserving the box also stops the table reflowing as the PNGs arrive.
+ */
+.tp-prize-medal {
+  flex: none; width: 22px; height: 28px; object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .35));
+}
 .tp-prize-place { flex: none; width: 3.2rem; color: var(--g-muted); font-size: .8rem; }
 .tp-prize-who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--g-ivory); }
 .tp-prize-amt { flex: none; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--g-ivory); }

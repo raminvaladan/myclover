@@ -655,11 +655,21 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 /* ── prizes, with the podium said in colour ───────────────────────────────── */
 
-.td-prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.td-prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); gap: 10px; }
 .td-prize {
-  display: flex; flex-direction: column; gap: 3px;
+  display: flex; align-items: center; gap: 12px;
   padding: 12px 14px; border-radius: 14px;
   background: var(--t-sunk); border: 1px solid rgba(46, 107, 80, 0.10);
+}
+.td-prize-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/*
+ * 🩸 A FIXED BOX plus `object-fit: contain`, not a width and a height that match the art. The three
+ * medals are 350×512 and the cup is 64×64 — one shared pair of dimensions would stretch the cup into
+ * a rectangle. Reserving the box also keeps the row from reflowing as the PNGs arrive.
+ */
+.td-prize-medal {
+  flex: none; width: 34px; height: 42px; object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(28, 63, 42, 0.18));
 }
 .td-prize-place {
   font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
@@ -712,11 +722,14 @@ a.tn-card-cancelled:hover { opacity: 1; }
    ══════════════════════════════════════════════════════════════════════════════ */
 
 .br {
-  --gap: 46px;          /* horizontal space between rounds; the connectors live in it */
-  --seat: 30px;         /* one seat's height — two of these plus padding is a match card */
-  --m-gap: 5px;         /* vertical margin on a match card — the join maths below depends on it */
-  --edge: rgba(47, 109, 168, 0.34);
-  --edge-done: rgba(46, 107, 80, 0.55);
+  --gap: 48px;          /* horizontal space between rounds; the connectors live in it */
+  --seat: 32px;         /* one seat's height — two of these plus the tag is a match */
+  --m-gap: 6px;         /* vertical margin on a match — the elbow maths below depends on it */
+  --r: 12px;            /* the connectors' corner radius */
+  /* An untravelled edge is a hairline: it says the topology exists without competing with the
+     names. The travelled one is the app's emerald, the same hue a won seat already carries. */
+  --edge: rgba(28, 63, 42, 0.15);
+  --edge-done: rgba(46, 107, 80, 0.62);
 
   display: flex; align-items: stretch; gap: var(--gap);
   min-height: 100%;
@@ -724,7 +737,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .br-scroll { overflow-x: auto; padding: 4px 0 10px; scrollbar-width: thin; }
 
-.br-round { flex: none; width: 224px; display: flex; flex-direction: column; }
+.br-round { flex: none; width: 226px; display: flex; flex-direction: column; }
 .br-round-name {
   margin: 0 0 10px; font-size: 10.5px; font-weight: 800;
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--t-hint);
@@ -738,83 +751,99 @@ a.tn-card-cancelled:hover { opacity: 1; }
  */
 .br-col { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-around; }
 
+/*
+ * 🚨 A MATCH IS NOT A BOX, and that is the 2026-08-03 change.
+ *
+ * It used to be a bordered, filled card — and because it is `flex: 1` over a shared column height,
+ * a later round's card is TALL: in an 8-player tree a semifinal's slot is twice a quarterfinal's
+ * and the final's is four times. Painting that slot drew a pair of small names marooned in a huge
+ * grey rectangle, which is what Ramin saw and what this now stops doing. The slot still stretches —
+ * the connector geometry above depends on it — but nothing paints it. The two SEATS are the cards;
+ * everything between them is air.
+ */
 .br-m {
   position: relative;
-  flex: 1 1 0; min-height: calc(var(--seat) * 2 + 20px);
-  display: flex; flex-direction: column; justify-content: center; gap: 3px;
-  padding: 7px 8px; border-radius: 13px;
-  background: var(--t-sunk); border: 1px solid var(--t-line);
-  margin: var(--m-gap) 0;
+  flex: 1 1 0; min-height: calc(var(--seat) * 2 + 30px);
+  display: flex; flex-direction: column; justify-content: center; gap: 5px;
+  margin: var(--m-gap) 0; border-radius: 16px;
 }
-.br-m.is-mine { border-color: var(--t-line-2); background: rgba(46, 107, 80, 0.07); }
-.br-m-in_progress { border-color: rgba(180, 118, 46, 0.48); }
-.br-m-bye, .br-m-walkover { opacity: 0.74; }
+.br-m-bye, .br-m-walkover { opacity: 0.78; }
 .br-m-void { opacity: 0.45; }
 
 /*
- * The outgoing edge: a horizontal line from this card's right edge into the middle of the gap.
+ * ── THE OUTGOING EDGE: one rounded elbow per match ───────────────────────────────────────────────
  *
- * 🩸 `+ 2px`, and it is not a fudge. An absolutely-positioned pseudo-element resolves `left: 100%`
- * against the padding box, so on a card with a 1px border the stub starts one pixel INSIDE the
- * visible right edge and finishes one pixel short of the vertical it is supposed to meet. Measured:
- * stub ended at x=320, the vertical stood at x=321. Deliberately overshooting by 2px hides the
- * junction under the 2px vertical stroke and stops the join depending on the border width at all.
+ * Out of the card, a quarter-arc corner, then a vertical run to the exact point where this match
+ * and its sibling meet. Both siblings' verticals stand on the same x and touch at that point, so
+ * the pair reads as one continuous line — but each half is its OWN element, which is the whole
+ * reason it is drawn this way: a half can then be lit on its own, and the line leaving a decided
+ * match is the path its winner actually travelled.
+ *
+ * 🩸 The vertical run is `50% + var(--m-gap)`, exact rather than eyeballed. Percentages on an
+ * absolutely-positioned child resolve against the card's padding box, but the sibling centres are
+ * laid out against the card's SLOT, which is taller by its two vertical margins. From the card's
+ * centre to its slot's edge is therefore half the card plus one margin. The old code paid the same
+ * debt from the other side (`25% − m-gap/2`) — same arithmetic, and it is why the margin is a
+ * variable instead of a number typed twice.
  */
 .br-m::after {
-  content: ''; position: absolute; top: 50%; left: 100%;
-  width: calc(var(--gap) / 2 + 2px); border-top: 2px solid var(--edge);
+  content: '';
+  position: absolute; left: 100%; top: 50%;
+  width: calc(var(--gap) / 2); height: calc(50% + var(--m-gap));
+  border-top: 2px solid var(--edge);
+  border-right: 2px solid var(--edge);
+  border-top-right-radius: var(--r);
+  pointer-events: none;
 }
+/* An ODD slot is the lower feeder of its pair — `TournamentDraw.FeedFrom` is the authority: node
+   (r, s) feeds (r+1, s/2), even into player_a. So its elbow turns up instead of down. */
+.br-m.is-up::after {
+  top: auto; bottom: 50%;
+  border-top: 0; border-bottom: 2px solid var(--edge);
+  border-top-right-radius: 0; border-bottom-right-radius: var(--r);
+}
+/* Somebody came out of this match. Declared AFTER `.is-up` deliberately — equal specificity, so
+   source order is what makes the colour win over the shorthand above. */
+.br-m.is-advanced::after { border-color: var(--edge-done); }
 /* The last round has nowhere to go. */
 .br-round:last-child .br-m::after { content: none; }
 
-/*
- * The incoming edge, in two strokes on one element:
- *   • `border-left` — the vertical, spanning the two feeder centres
- *   • `::after`     — the short horizontal from that vertical into this card's left edge.
- *
- * 🩸 `25% − var(--m-gap)/2`, measured rather than guessed. A plain `top: 25%` is 25% of the card's
- * RENDERED height, but the feeders' centres are laid out against the card's SLOT, which is taller by
- * its vertical margins. The line came out 3px short at each end (verified in a harness against the
- * live 8-player tree). Half the margin is the exact correction, which is why the margin is a
- * variable and is spelled here rather than typed twice.
- */
+/* The short horizontal from the siblings' meeting point into this card. Lit once anyone has
+   actually arrived here, so a travelled path is unbroken from the feeder's seat to this one. */
 .br-join {
-  position: absolute;
-  top: calc(25% - var(--m-gap) / 2);
-  bottom: calc(25% - var(--m-gap) / 2);
-  left: calc(var(--gap) / -2); width: calc(var(--gap) / 2);
-  border-left: 2px solid var(--edge);
+  position: absolute; top: 50%; left: calc(var(--gap) / -2);
+  width: calc(var(--gap) / 2); border-top: 2px solid var(--edge);
   pointer-events: none;
 }
-.br-join::after {
-  content: ''; position: absolute; top: 50%; left: 0; right: 0;
-  border-top: 2px solid var(--edge);
-}
-/* A decided match brightens its own incoming edge, so the path a player took through the tree is
-   traceable backwards as well as forwards. */
-.br-join.is-done { border-left-color: var(--edge-done); }
-.br-join.is-done::after { border-top-color: var(--edge-done); }
+.br-join.is-lit { border-top-color: var(--edge-done); }
 
-/* ── one seat ─────────────────────────────────────────────────────────────── */
+/* ── one seat: this is the card now ───────────────────────────────────────── */
 
 .br-seat {
   display: flex; align-items: center; gap: 8px; min-width: 0;
-  height: var(--seat); padding: 0 8px 0 4px; border-radius: 999px;
-  background: var(--t-veil);
-  transition: background 140ms ease;
+  height: var(--seat); padding: 0 10px 0 5px; border-radius: 999px;
+  background: var(--t-card); border: 1px solid var(--t-line);
+  box-shadow: 0 1px 2px rgba(28, 63, 42, 0.05);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
-.br-seat.is-empty { background: transparent; border: 1px dashed rgba(46, 107, 80, 0.16); }
-.br-seat.is-won { background: rgba(46, 107, 80, 0.15); }
-.br-seat.is-lost { opacity: 0.5; }
-.br-seat.is-me { box-shadow: inset 0 0 0 1px var(--t-line-2); }
+/* A seat nobody has reached yet is a ghost of one — present, so the tree keeps its shape, but it
+   never competes with a seat holding a name. */
+.br-seat.is-empty { background: var(--t-veil); border-color: transparent; box-shadow: none; }
+.br-seat.is-won { border-color: rgba(46, 107, 80, 0.40); box-shadow: 0 1px 3px rgba(28, 63, 42, 0.10); }
+.br-seat.is-lost { background: transparent; border-color: var(--t-hair); box-shadow: none; opacity: 0.66; }
+/* Your own match, findable at a glance in a field of hundreds — a ring on the seat rather than a
+   panel around the pair, which is the thing this redesign is removing. */
+.br-m.is-mine .br-seat { border-color: rgba(46, 107, 80, 0.30); }
+.br-m.is-mine .br-seat.is-me { border-color: var(--t-emerald); box-shadow: 0 0 0 2px rgba(46, 107, 80, 0.13); }
+.br-m-in_progress .br-seat { border-color: rgba(180, 118, 46, 0.46); }
 
 .br-ava {
-  flex: none; width: 22px; height: 22px; border-radius: 999px;
+  flex: none; width: 24px; height: 24px; border-radius: 999px;
   display: grid; place-items: center; overflow: hidden;
-  font-size: 10px; font-weight: 800; color: var(--t-hint);
+  font-size: 10.5px; font-weight: 800; color: var(--t-hint);
   /* When a real avatar loads it covers the monogram; when it does not, the monogram IS the avatar.
      A background-image cannot render a broken-image glyph, which is the whole reason it is one. */
-  background: rgba(46, 107, 80, 0.16) center / cover no-repeat;
+  background: rgba(46, 107, 80, 0.14) center / cover no-repeat;
 }
 .br-seat.is-won .br-ava { color: var(--t-emerald); }
 
@@ -834,18 +863,20 @@ a.tn-card-cancelled:hover { opacity: 1; }
 }
 .br-seat.is-won .br-seat-score { color: var(--t-emerald); }
 
-/* The winner's mark — the one piece of the reference layout that carries meaning rather than
-   decoration: it is what lets a reader follow one person rightwards through a field of hundreds. */
+/* The winner's mark, sitting at the pill's right edge where the line leaves it — the one piece of
+   the reference layout that carries meaning rather than decoration: it is what lets a reader
+   follow one person rightwards through a field of hundreds. */
 .br-seat-dot {
-  flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--t-emerald);
+  flex: none; width: 7px; height: 7px; border-radius: 999px;
+  background: var(--t-emerald); box-shadow: 0 0 0 2px rgba(46, 107, 80, 0.16);
 }
 
 .br-m-tag {
-  display: flex; align-items: center; gap: 5px; padding: 0 8px; margin-top: 2px;
+  display: flex; align-items: center; gap: 5px; padding: 0 10px;
   font-size: 9.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
   color: var(--t-hint);
 }
-.br-m-in_progress .br-m-tag { color: var(--t-warn); }
+.br-m-in_progress .br-m-tag { color: var(--t-warn-ink); }
 .br-live {
   width: 5px; height: 5px; border-radius: 999px; background: var(--t-live); flex: none;
   animation: tn-pulse 1.6s ease-in-out infinite;
@@ -877,7 +908,29 @@ a.tn-card-cancelled:hover { opacity: 1; }
   .br-round:not(.is-active) { display: none; }
   .br-round-name { display: none; }
   .br-m::after, .br-join { display: none; }
-  .br-m { margin: 4px 0; }
+
+  /*
+   * 🩸 `flex: none` — the phone's whole complaint in one line. With `flex: 1 1 0` a column of four
+   * matches divides the height between them, so on a tall phone every match became a stretched
+   * slot with two names lost in the middle of it and no way to tell one pairing from the next.
+   * Off the tree, a match has no reason to be any taller than the two seats it holds.
+   */
+  .br-m { flex: none; min-height: 0; margin: 0; padding: 4px 0 4px 14px; }
+  .br-col { justify-content: flex-start; gap: 14px; }
+
+  /* The connectors are gone (an edge towards a column that is off screen is a line to nowhere), so
+     the pairing needs saying another way: a rail down the left binds two seats into one match, and
+     it carries the same colour the tree uses for a path somebody travelled. */
+  .br-m::before {
+    content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px;
+    border-radius: 999px; background: var(--edge);
+  }
+  .br-m.is-advanced::before { background: var(--edge-done); }
+  .br-m.is-mine::before { background: var(--t-emerald); }
+
+  /* Room to read: on a phone the column is 100% wide and there is no second column to fit. */
+  .br { --seat: 38px; }
+  .br-seat-name { font-size: 13.5px; }
 }
 
 @media (min-width: 900px) {
@@ -1343,10 +1396,18 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .br-tip-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--t-muted); }
 .br-tip-cta { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; color: var(--t-blue); }
 
-/* A watchable match says so, because nothing else on the card would. */
+/* A watchable match says so, because nothing else on the card would.
+   ⚠️ The hover lands on the SEATS, not on the match: since 2026-08-03 the match paints nothing, so
+   a background or border set here would tint a rectangle that is invisible the rest of the time —
+   which is the shape this redesign removed. */
 .br-m.is-watchable { text-decoration: none; color: inherit; cursor: pointer; }
-.br-m.is-watchable:hover { border-color: rgba(47, 109, 168, 0.5); background: rgba(47, 109, 168, 0.06); }
-.br-m:focus-visible { outline: 2px solid var(--t-blue); outline-offset: 2px; }
+/* `:not(.is-won):not(.is-me)` — a hover must not repaint the two borders that MEAN something. Both
+   of those selectors are less specific than this one, so without the guard pointing at a finished
+   match would erase the very ring that says who won it. */
+.br-m:hover .br-seat:not(.is-won):not(.is-me) { border-color: var(--t-line-2); }
+.br-m.is-watchable:hover .br-seat:not(.is-won):not(.is-me) { border-color: rgba(47, 109, 168, 0.45); }
+.br-m.is-watchable:hover .br-seat { box-shadow: 0 2px 8px -3px rgba(47, 109, 168, 0.55); }
+.br-m:focus-visible { outline: 2px solid var(--t-blue); outline-offset: 0; }
 .br-m-watch { color: var(--t-blue); }
 .br-m-out { font-style: normal; font-size: 10px; margin-left: 2px; }
 

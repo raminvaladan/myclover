@@ -3,6 +3,7 @@
 import { createElement, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { tournamentApi, type PrizeSlice, type Tournament, type TournamentOptions } from '@/lib/games/tournaments'
+import { placeIcon } from '@/lib/games/tournament-display'
 import Listbox from '@/components/ui/Listbox'
 import DateTimePicker from '../../../create/DateTimePicker'
 
@@ -792,9 +793,14 @@ function PoolPreview({ buyInTrx, capacity, rakeBps, feeBps, splits }: {
       <div className="td-prizes tn-pool-prizes">
         {splits.map((s, i) => (
           <div className={`td-prize td-prize-${i < 3 ? i + 1 : 'n'}`} key={s.place}>
-            <span className="td-prize-place">{tp('place', { place: s.place })}</span>
-            <span className="td-prize-pct">{fmtTrx(s.bps / 100)}%</span>
-            <span className="td-prize-amt">{fmtTrx((pool * s.bps) / 10000)} TRX</span>
+            {/* The same medals the tournament's own page shows, so a host sees what they are
+                publishing rather than a plainer preview of it. */}
+            <img className="td-prize-medal" src={placeIcon(s.place)} alt="" aria-hidden="true" />
+            <span className="td-prize-body">
+              <span className="td-prize-place">{tp('place', { place: s.place })}</span>
+              <span className="td-prize-pct">{fmtTrx(s.bps / 100)}%</span>
+              <span className="td-prize-amt">{fmtTrx((pool * s.bps) / 10000)} TRX</span>
+            </span>
           </div>
         ))}
       </div>
