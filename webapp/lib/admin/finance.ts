@@ -249,7 +249,13 @@ export interface GameWalletSplit {
   gameSlug: string
   gameName: string
   role: string
-  address: string
+  /**
+   * 🚨 `null` means this game has NO wallet on the ACTIVE network — not that the balance is unknown.
+   * Platform wallets are registered per (role, network), so switching to mainnet does not carry a
+   * testnet wallet across; until one is minted here, staked play and tournaments for this game
+   * refuse to start. The screen must offer to generate it rather than hide the game.
+   */
+  address: string | null
   walletId: string | null
   balance: number | null
   owedToWinners: number
@@ -269,13 +275,30 @@ export interface GameWalletSplit {
 
 const sun = (v: unknown) => Number(v ?? 0) / 1e6
 
+/**
+ * Every game's wallet position on the ACTIVE network — including the games that do not have one yet.
+ *
+ * 🩸 It used to read only `game_wallets_on_network`, which joins games to wallets and therefore drops
+ * any game whose wallet has not been minted on this network. That made the one state an operator most
+ * needs to see invisible: after the 2026-08-03 mainnet cutover the escrow existed only on testnet, so
+ * this returned `[]`, the whole "Game wallets" section disappeared from Settings, and the games screen's
+ * "generate one in Finance → Settings" pointed at a button that was not on the page. The wallet could
+ * not be created from the admin panel at all. Now the games table is the spine and the wallet is the
+ * optional part, so a missing wallet renders as an offer to generate it.
+ */
 export async function getGameWallets(): Promise<GameWalletSplit[]> {
   const db = createAdminClient()
   const network = (await getActiveNetwork()).dbValue
 
-  const { data: regs } = await db.rpc('game_wallets_on_network', { p_network: network })
+  const [{ data: regs }, { data: gameRows }] = await Promise.all([
+    db.rpc('game_wallets_on_network', { p_network: network }),
+    db.from('games').select('slug, name_i18n, sort_order').order('sort_order'),
+  ])
   const rows = (regs || []) as { game_slug: string; game_name: string; role: string; address: string; wallet_id: string | null; label: string | null }[]
-  if (rows.length === 0) return []
+  const bySlug = new Map(rows.map((r) => [r.game_slug, r]))
+  const gameList = ((gameRows || []) as { slug: string; name_i18n: Record<string, string> | null; sort_order: number | null }[])
+    .map((g) => ({ slug: g.slug, name: g.name_i18n?.en || g.slug }))
+  if (gameList.length === 0) return []
 
   // The four sweep knobs live under `{role}_*`, derived rather than listed — same reason as everywhere
   // else in this feature: a game added later must not need an edit here.
@@ -284,7 +307,38 @@ export async function getGameWallets(): Promise<GameWalletSplit[]> {
   const sNum = (k: string, d: number) => { const n = Number(s.get(k)); return Number.isFinite(n) ? n : d }
   const sStr = (k: string) => { const v = s.get(k); return typeof v === 'string' && v.trim() ? v.trim() : null }
 
-  return Promise.all(rows.map(async (r) => {
+  return Promise.all(gameList.map(async (g) => {
+    const r = bySlug.get(g.slug)
+    // The role a game's wallet MUST carry, whether or not it exists — `{slug}_wallet`, the same shape
+    // the API validates and the DB CHECK allows. Derived, so a new game needs no edit here.
+    const role = r?.role ?? `${g.slug}_wallet`
+
+    // No wallet on this network: report the gap plainly. Zeroes here are facts (nothing has been
+    // collected through a wallet that does not exist), but `balance`/`sweepable` stay null because
+    // "unknown" and "nothing" must not look alike on a money screen.
+    if (!r) {
+      return {
+        gameSlug: g.slug,
+        gameName: g.name,
+        role,
+        address: null,
+        walletId: null,
+        balance: null,
+        owedToWinners: 0,
+        matchesInFlight: 0,
+        liveHolds: 0,
+        rakeEarned: 0,
+        rakeSwept: 0,
+        stakesCollected: 0,
+        payoutsSent: 0,
+        reserve: sNum(`${role}_sweep_reserve`, 5),
+        threshold: sNum(`${role}_sweep_threshold`, 50),
+        destination: sStr(`${role}_cold_wallet_address`),
+        autoSweepEnabled: s.get(`${role}_auto_sweep_enabled`) === true,
+        sweepable: null,
+      }
+    }
+
     const [{ data: acctRows }, bal] = await Promise.all([
       db.rpc('game_wallet_accounting', { p_game_slug: r.game_slug, p_network: network }),
       getWalletBalance(r.address, SYSTEM_USER_ID),

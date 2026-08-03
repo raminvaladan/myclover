@@ -54,7 +54,9 @@ interface Settings {
 interface GameWalletLite {
   gameSlug: string
   gameName: string
-  address: string
+  role: string
+  /** null ⇒ this game has NO wallet on the active network yet. See the not-minted branch below. */
+  address: string | null
   balance: number | null
   owedToWinners: number
   matchesInFlight: number
@@ -611,6 +613,44 @@ export default function SettingsClient(
                 : gameColdDirty(g.gameSlug) ? 'Save the new destination before sweeping.'
                 : canSend <= 0 ? `Nothing of the platform’s is free to move${g.owedToWinners > 0 ? ` — ${amt(g.owedToWinners)} ${N} is owed to settling winners` : ''}.`
                 : null
+
+              /*
+               * 🚨 NO WALLET ON THIS NETWORK — the state that used to make this whole section vanish.
+               *
+               * Platform wallets are registered per (role, network), so a switch to mainnet does not
+               * carry the testnet wallet across: staked play and tournaments for this game refuse to
+               * start until one is minted here. That is precisely when an operator needs a button, so
+               * this branch renders the game with the gap stated and a Generate that mints on the
+               * ACTIVE network. Everything below it — balances, sweep, destination — is meaningless
+               * without a wallet and is deliberately not drawn.
+               */
+              if (!g.address) {
+                return (
+                  <fieldset className="fs-policy" key={g.gameSlug} disabled={pending}>
+                    <legend>
+                      <span className="fs-dot missing" />{g.gameName}
+                      <em className="fs-tag">no wallet on this network</em>
+                    </legend>
+
+                    <div className="adm-warn">
+                      <b>{g.gameName} has no <code>{g.role}</code> wallet on the active network.</b>{' '}
+                      Staked matches and tournaments for this game refuse to start until one exists —
+                      generate it here, and it will be minted on whichever network the platform is
+                      currently set to.
+                    </div>
+
+                    <div className="fs-genrow">
+                      <button
+                        type="button" className="adm-actbtn" disabled={pending}
+                        onClick={() => run(`gen-${g.role}`, () => adminGenerateWallet(g.role),
+                          `${g.gameName} wallet generated — staked play can start.`)}
+                      >
+                        {busy === `gen-${g.role}` ? 'Generating…' : '+ Generate wallet'}
+                      </button>
+                    </div>
+                  </fieldset>
+                )
+              }
 
               return (
                 <fieldset className="fs-policy" key={g.gameSlug} disabled={pending}>
