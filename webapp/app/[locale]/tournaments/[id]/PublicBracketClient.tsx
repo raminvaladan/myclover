@@ -189,7 +189,8 @@ export default function PublicBracketClient({ id, lp }: { id: string; lp: string
       <div className="tp-facts">
         <Fact v={`${t.entries_held} / ${t.capacity}`} l={tr('facts.field')} />
         <Fact v={t.is_free ? tr('facts.free') : `${trxLabel(t.buy_in_sun)} TRX`} l={tr('facts.entry')} />
-        <Fact v={`${trxLabel(pool)} TRX`} l={tr('facts.prizePool')} />
+        {/* Gold, and only this one: it is the number most people opened the page to see. */}
+        <Fact v={`${trxLabel(pool)} TRX`} l={tr('facts.prizePool')} gold={!t.is_free && pool > 0} />
         {/* Before the draw there is no bracket to name, so the fourth tile says what the field is
             playing FOR instead of inventing a size that could still change. */}
         {t.bracket_size
@@ -281,7 +282,10 @@ export default function PublicBracketClient({ id, lp }: { id: string; lp: string
                   <div className="tp-round-nodes">
                     {r.nodes.map((n) => (
                       <Node key={n.slot} node={n} lp={lp} tr={tr} isHit={isHit}
-                            scheduled={t.type === 'scheduled'} />
+                            scheduled={t.type === 'scheduled'}
+                            /* Every round past the first is fed by two matches below it, and that
+                               is what earns a connector. See `.tp-join` in the stylesheet. */
+                            hasFeeders={r.round > rounds[0].round} />
                     ))}
                   </div>
                 </div>
@@ -372,9 +376,16 @@ export default function PublicBracketClient({ id, lp }: { id: string; lp: string
 
 /* ───────────────────────── pieces ───────────────────────── */
 
-function Fact({ v, l }: { v: string; l: string }) {
+/**
+ * One tile of the fact strip.
+ *
+ * ⚠️ The label is the SECOND child and the tile reverses them in CSS — so the value stays first in
+ * the DOM for a screen reader (which wants the answer, not the caption) while the eye gets the name
+ * first. Flipping the markup instead would have traded one reader's clarity for the other's.
+ */
+function Fact({ v, l, gold }: { v: string; l: string; gold?: boolean }) {
   return (
-    <div className="tp-fact">
+    <div className={`tp-fact${gold ? ' tp-fact-gold' : ''}`}>
       <div className="tp-fact-v">{v}</div>
       <div className="tp-fact-l">{l}</div>
     </div>
@@ -391,13 +402,18 @@ type Tr = ReturnType<typeof useTranslations>
  * walkover reach the same outcome from opposite facts (nobody was drawn against you / somebody was
  * and did not come), and the two statuses exist precisely so this can say which.
  */
-function Node({ node, lp, tr, isHit, scheduled }: {
+function Node({ node, lp, tr, isHit, scheduled, hasFeeders }: {
   node: BracketNode
   lp: string
   tr: Tr
   isHit: (p: TournamentUser | null) => boolean
   /** Phase 6: in a scheduled tournament a pending node has an APPOINTMENT worth showing. */
   scheduled: boolean
+  /**
+   * Is this match fed by two below it? Only then does it draw an incoming connector — the first
+   * round's players come from the draw, not from a match, so a line into it would point at nothing.
+   */
+  hasFeeders: boolean
 }) {
   const hitA = isHit(node.player_a)
   const hitB = isHit(node.player_b)
@@ -416,6 +432,14 @@ function Node({ node, lp, tr, isHit, scheduled }: {
 
   const inner = (
     <>
+      {/* The incoming edge — a real element, not a pseudo, because it carries TWO strokes: the
+          vertical spanning its two feeders and the short horizontal into this card. A decided match
+          brightens it, so a player's path is traceable backwards through the tree as well as
+          forwards. */}
+      {hasFeeders && (
+        <i className={`tp-join${node.winner ? ' is-done' : ''}`} aria-hidden="true" />
+      )}
+
       <Seat
         player={node.player_a}
         score={node.score_a}

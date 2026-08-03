@@ -19,7 +19,7 @@
   padding: clamp(1.2rem, 4vw, 2.2rem) 0 0;
 }
 .tp-head-copy { flex: 1 1 300px; min-width: 0; }
-.tp-eyebrow { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--g-hint); margin: 0 0 .5rem; }
+.tp-eyebrow { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--g-muted); margin: 0 0 .5rem; }
 .tp-eyebrow a { color: inherit; }
 .tp-eyebrow a:hover { color: var(--g-gold-lite); }
 .tp-head h1 {
@@ -33,7 +33,7 @@
 .tp-section { padding: clamp(1.4rem, 4vw, 2.4rem) 0 0; }
 .tp-section > h2 {
   margin: 0 0 .9rem; font-size: .82rem; font-weight: 700;
-  letter-spacing: .09em; text-transform: uppercase; color: var(--g-hint);
+  letter-spacing: .09em; text-transform: uppercase; color: var(--g-muted);
 }
 
 /* ── the status pill ───────────────────────────────────────────────────────── */
@@ -54,14 +54,30 @@
 
 .tp-facts {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: .8rem; margin-top: 1.3rem;
+  gap: .7rem; margin-top: 1.3rem;
 }
+/* The label goes ABOVE the value now. A reader scanning five tiles is looking for one of them by
+   NAME, and putting the name second means finding it requires reading the number first. */
 .tp-fact {
-  background: var(--g-card); border: 1px solid var(--g-line); border-radius: 14px;
+  display: flex; flex-direction: column-reverse; gap: .2rem;
+  background: linear-gradient(180deg, rgba(246, 244, 237, .045), rgba(6, 17, 13, .25));
+  border: 1px solid var(--g-line); border-radius: 14px;
   padding: .75rem .9rem;
 }
-.tp-fact-v { font-size: 1.12rem; font-weight: 700; color: var(--g-ivory); letter-spacing: -.01em; }
-.tp-fact-l { font-size: .74rem; color: var(--g-hint); margin-top: .18rem; letter-spacing: .03em; }
+.tp-fact-v {
+  font-size: 1.2rem; font-weight: 700; color: var(--g-ivory); letter-spacing: -.015em;
+  font-variant-numeric: tabular-nums; line-height: 1.15;
+}
+.tp-fact-l {
+  /* 🩸 muted, not hint: `--g-hint` is 40% alpha and measures 3.56:1 on this ground — under AA at
+     the 11px these labels are set in. A label somebody is scanning FOR has to be readable. */
+  font-size: .68rem; color: var(--g-muted);
+  letter-spacing: .07em; text-transform: uppercase; font-weight: 650;
+}
+/* The prize pool is the one number most people opened the page for. */
+.tp-fact-gold { border-color: rgba(232, 197, 120, .30); background: linear-gradient(180deg, rgba(232, 197, 120, .10), rgba(232, 197, 120, .02)); }
+.tp-fact-gold .tp-fact-v { color: var(--g-gold-lite); }
+.tp-fact-gold .tp-fact-l { color: rgba(232, 197, 120, .70); }
 
 /* ── the champion banner ───────────────────────────────────────────────────── */
 
@@ -92,13 +108,17 @@
 .tp-controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
 
 .tp-search {
-  flex: 1 1 210px; min-width: 0;
+  flex: 1 1 210px; min-width: 0; height: 42px;
   font: inherit; font-size: .88rem; color: var(--g-ivory);
-  background: rgba(6, 17, 13, .6); border: 1px solid var(--g-line); border-radius: 11px;
-  padding: .55rem .8rem;
+  background: rgba(6, 17, 13, .55); border: 1px solid var(--g-line); border-radius: 12px;
+  padding: 0 .85rem;
+  transition: border-color .16s ease, box-shadow .16s ease;
 }
 .tp-search::placeholder { color: var(--g-hint); }
-.tp-search:focus { outline: none; border-color: var(--g-line-2); }
+.tp-search:focus {
+  outline: none; border-color: var(--g-emerald);
+  box-shadow: 0 0 0 3px rgba(116, 186, 149, .14);
+}
 
 .tp-clear {
   font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
@@ -116,22 +136,44 @@
 .tp-round-chip {
   flex: none; font: inherit; font-size: .8rem; font-weight: 650; cursor: pointer;
   color: var(--g-muted); background: rgba(246, 244, 237, .04);
-  border: 1px solid var(--g-line); border-radius: 999px; padding: .42rem .8rem;
+  border: 1px solid var(--g-line); border-radius: 999px; padding: .46rem .85rem;
   white-space: nowrap;
+  transition: color .14s ease, background .14s ease, border-color .14s ease;
 }
-.tp-round-chip:hover { color: var(--g-ivory); border-color: var(--g-line-2); }
+.tp-round-chip:hover { color: var(--g-ivory); border-color: var(--g-line-2); background: rgba(246, 244, 237, .07); }
 .tp-round-chip.is-active {
   color: #06110D; background: var(--g-emerald); border-color: var(--g-emerald);
+  box-shadow: 0 4px 14px -6px rgba(116, 186, 149, .7);
 }
 
-/* ── the tree ──────────────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE TREE — rebuilt 2026-08-03 as a real bracket with edges.
+   ══════════════════════════════════════════════════════════════════════════════
+ *
+ * 🩸 What was here before was three independent `display: grid` columns with `align-content: start`.
+ * Nothing lined up with anything: round 2's match sat beside round 1's SECOND match rather than on
+ * the midpoint of the two that feed it, and no line was drawn between them, so the page showed three
+ * lists that happened to be next to each other and called it a bracket. Ramin's note — the bracket
+ * "still uses the old pattern" — was exactly this.
+ *
+ * 🎯 The alignment now rests on ONE rule, the same one the authed bracket uses: every round
+ * distributes its matches with `space-around` over the SAME height and each match takes an equal
+ * share (`flex: 1 1 0`), so round 2's match i lands exactly on the midpoint of round 1's matches 2i
+ * and 2i+1. No measurement, no ResizeObserver, and correct at 8 players and at 1024.
+ */
 
-.tp-bracket { display: grid; gap: 1rem; }
+.tp-bracket {
+  --tp-gap: 44px;        /* the horizontal space between rounds; the connectors live inside it */
+  --tp-m-gap: 5px;       /* a match card's vertical margin — the join maths below depends on it */
+  --tp-edge: rgba(116, 186, 149, .26);
+  --tp-edge-done: rgba(116, 186, 149, .62);
+  display: grid; gap: 1rem;
+}
 
 .tp-round-col { min-width: 0; }
 .tp-round-col > h3 {
   margin: 0 0 .55rem; font-size: .72rem; font-weight: 700;
-  letter-spacing: .09em; text-transform: uppercase; color: var(--g-hint);
+  letter-spacing: .09em; text-transform: uppercase; color: var(--g-muted);
 }
 .tp-round-nodes { display: grid; gap: .5rem; align-content: start; }
 
@@ -141,30 +183,94 @@
 
 @media (min-width: 820px) {
   .tp-bracket {
-    display: flex; gap: .9rem; align-items: flex-start;
-    overflow-x: auto; padding-bottom: .6rem; scrollbar-width: thin;
+    display: flex; gap: var(--tp-gap); align-items: stretch;
+    overflow-x: auto; padding: 2px 0 .6rem; scrollbar-width: thin;
   }
-  .tp-round-col { flex: none; width: 218px; }
+  .tp-round-col { flex: none; width: 218px; display: flex; flex-direction: column; }
   /* Every column is visible; `is-active` becomes emphasis rather than a filter. */
-  .tp-round-col:not(.is-active) { display: block; opacity: .78; }
+  .tp-round-col:not(.is-active) { display: flex; opacity: .82; }
   .tp-round-col.is-active > h3 { color: var(--g-emerald); }
+
+  /* The rule the whole tree rests on. */
+  .tp-round-nodes {
+    flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-around; gap: 0;
+  }
+  .tp-node { flex: 1 1 0; margin: var(--tp-m-gap) 0; }
+
+  /*
+   * The outgoing edge: a horizontal stub from this card's right edge into the middle of the gap.
+   *
+   * 🩸 `+ 2px`, and it is not a fudge. An absolutely-positioned pseudo-element resolves `left: 100%`
+   * against the PADDING box, so on a card with a 1px border the stub starts one pixel inside the
+   * visible edge and stops one pixel short of the vertical it should meet. Overshooting by 2px hides
+   * the junction under the vertical's own stroke and stops the join depending on the border width.
+   */
+  .tp-node::after {
+    content: ''; position: absolute; top: 50%; left: 100%;
+    width: calc(var(--tp-gap) / 2 + 2px); border-top: 2px solid var(--tp-edge);
+  }
+  .tp-round-col:last-child .tp-node::after { content: none; }
+
+  /*
+   * The incoming edge, two strokes on one element:
+   *   • `border-left` — the vertical spanning the two feeders' centres
+   *   • `::after`     — the short horizontal from that vertical into this card's left edge
+   *
+   * 🩸 `25% − var(--tp-m-gap)/2`. A plain `top: 25%` is 25% of the card's RENDERED height, but the
+   * feeders' centres are laid out against the card's SLOT, which is taller by its vertical margins —
+   * the line comes out short at each end. Half the margin is the exact correction, which is why the
+   * margin is a variable and is spelled here rather than typed twice.
+   */
+  .tp-join {
+    position: absolute;
+    top: calc(25% - var(--tp-m-gap) / 2);
+    bottom: calc(25% - var(--tp-m-gap) / 2);
+    left: calc(var(--tp-gap) / -2); width: calc(var(--tp-gap) / 2);
+    border-left: 2px solid var(--tp-edge);
+    pointer-events: none;
+  }
+  .tp-join::after {
+    content: ''; position: absolute; top: 50%; left: 0; right: 0;
+    border-top: 2px solid var(--tp-edge);
+  }
+  .tp-join.is-done { border-left-color: var(--tp-edge-done); }
+  .tp-join.is-done::after { border-top-color: var(--tp-edge-done); }
+}
+
+/* Below 820px only one column is on screen, so every connector would be a line to a card that is
+   not there. */
+@media (max-width: 819px) {
+  .tp-join { display: none; }
 }
 
 /* ── one node ──────────────────────────────────────────────────────────────── */
 
 .tp-node {
-  display: block; text-decoration: none; color: inherit;
-  padding: .5rem .6rem; border-radius: 12px;
-  background: rgba(6, 17, 13, .5); border: 1px solid var(--g-line);
-  transition: border-color .14s ease, background .14s ease, opacity .14s ease;
+  position: relative;
+  display: flex; flex-direction: column; justify-content: center; gap: .12rem;
+  min-height: 78px;
+  text-decoration: none; color: inherit;
+  padding: .55rem .65rem; border-radius: 13px;
+  background: linear-gradient(180deg, rgba(246, 244, 237, .045), rgba(6, 17, 13, .30));
+  border: 1px solid var(--g-line);
+  transition: border-color .14s ease, background .14s ease, opacity .14s ease, transform .14s ease;
 }
-a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237, .05); }
+a.tp-node:hover {
+  border-color: var(--g-line-2);
+  background: linear-gradient(180deg, rgba(246, 244, 237, .075), rgba(6, 17, 13, .30));
+  transform: translateY(-1px);
+}
 
-.tp-node-in_progress { border-color: rgba(232, 197, 120, .5); background: rgba(232, 197, 120, .06); }
+/* Live gets a gold LEFT edge rather than a wash on the whole card: at eight cards a column, four
+   tinted rectangles read as noise, but a single bright rule down one side reads as "here". */
+.tp-node-in_progress {
+  border-color: rgba(232, 197, 120, .34);
+  box-shadow: inset 3px 0 0 0 var(--g-gold-lite);
+}
 .tp-node-ready { border-color: var(--g-line-2); }
 .tp-node-bye,
-.tp-node-walkover { opacity: .68; }
-.tp-node-void { opacity: .45; }
+.tp-node-walkover { opacity: .62; }
+.tp-node-void { opacity: .4; }
 
 /* The searched player's path. Deliberately louder than "live", because the whole reason someone typed
    a name is that they came to follow one person through a field of hundreds. */
@@ -173,21 +279,26 @@ a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237,
   box-shadow: 0 0 0 1px rgba(116, 186, 149, .28);
   opacity: 1;
 }
-.tp-bracket.is-searching .tp-node:not(.is-path) { opacity: .32; }
+.tp-bracket.is-searching .tp-node:not(.is-path) { opacity: .3; }
 
 .tp-seat {
   display: flex; align-items: baseline; gap: .5rem;
-  font-size: .84rem; color: var(--g-muted); padding: .12rem 0; min-width: 0;
+  font-size: .84rem; color: var(--g-muted); padding: .2rem 0; min-width: 0;
 }
+/* A hairline between the two seats: it is a PAIRING, and the divider is what says so at a glance. */
+.tp-seat + .tp-seat { border-top: 1px solid rgba(246, 244, 237, .06); }
 .tp-seat-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-seat-score { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tp-seat-score {
+  flex: none; font-variant-numeric: tabular-nums; font-weight: 700;
+  min-width: 1.1rem; text-align: right;
+}
 .tp-seat.is-winner { color: var(--g-ivory); font-weight: 650; }
 .tp-seat.is-winner .tp-seat-score { color: var(--g-emerald); }
 .tp-seat.is-hit .tp-seat-name { color: var(--g-emerald); }
 
 .tp-node-tag {
-  display: flex; align-items: center; gap: .3rem; margin-top: .28rem;
-  font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--g-hint);
+  display: flex; align-items: center; gap: .3rem; margin-top: .3rem;
+  font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--g-muted);
 }
 .tp-node-in_progress .tp-node-tag { color: var(--g-gold-lite); }
 
@@ -195,7 +306,7 @@ a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237,
    long, and squeezing it onto a 218px column's status row would truncate one of the two. */
 .tp-node-due {
   display: block; margin-top: .2rem;
-  font-size: .66rem; color: var(--g-hint); letter-spacing: .02em;
+  font-size: .66rem; color: var(--g-muted); letter-spacing: .02em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tp-live-dot {
@@ -214,7 +325,7 @@ a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237,
   font-size: .9rem; color: var(--g-muted);
 }
 .tp-prize-row:last-child { border-bottom: 0; }
-.tp-prize-place { flex: none; width: 3.2rem; color: var(--g-hint); font-size: .8rem; }
+.tp-prize-place { flex: none; width: 3.2rem; color: var(--g-muted); font-size: .8rem; }
 .tp-prize-who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--g-ivory); }
 .tp-prize-amt { flex: none; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--g-ivory); }
 /* "shared" — the band's total belongs to more than one player. Quiet, but never absent. */
@@ -228,7 +339,7 @@ a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237,
   padding: .3rem .6rem; border-radius: 999px; font-size: .82rem;
   background: rgba(246, 244, 237, .04); border: 1px solid var(--g-line); color: var(--g-muted);
 }
-.tp-player-seed { font-size: .68rem; color: var(--g-hint); font-variant-numeric: tabular-nums; }
+.tp-player-seed { font-size: .68rem; color: var(--g-muted); font-variant-numeric: tabular-nums; }
 
 /* ── the index page ────────────────────────────────────────────────────────── */
 
@@ -241,7 +352,7 @@ a.tp-node:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237,
 a.tp-card:hover { border-color: var(--g-line-2); background: rgba(246, 244, 237, .06); }
 .tp-card-top { display: flex; align-items: flex-start; gap: .7rem; }
 .tp-card h3 { margin: 0; font-size: 1rem; font-weight: 650; color: var(--g-ivory); flex: 1 1 auto; min-width: 0; }
-.tp-card-by { margin: .25rem 0 0; font-size: .8rem; color: var(--g-hint); }
+.tp-card-by { margin: .25rem 0 0; font-size: .8rem; color: var(--g-muted); }
 .tp-card-facts { margin-top: .7rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .82rem; color: var(--g-muted); }
 .tp-card-facts b { color: var(--g-ivory); font-weight: 650; }
 

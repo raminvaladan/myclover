@@ -189,6 +189,40 @@ appear the moment a creator publishes the first tournament.
 > 🎯 The **14.99%** Ramin spotted was **not a bug**: that draft predates the fee change and carries
 > `rake_bps=500` + `creator_fee_bps=999` frozen on its own row. One Edit re-snapshots it to 10/10.
 
+> ## 🌲 2026-08-03 — the PUBLIC bracket became a real tree (stays dark)
+>
+> Ramin: the public page *«انگار نسخهٔ قدیمیمه … بخشِ bracket هنوز از الگوی قدیمی استفاده می‌کنه»*.
+> The theme was not the problem — **the tree was**. It stays dark (it belongs to the public Games
+> section) and was rebuilt.
+>
+> 🩸 **What was there were three independent `display: grid` columns with `align-content: start`.**
+> Nothing aligned with anything: round 2's match sat beside round 1's *second* match instead of on the
+> midpoint of the two feeding it, and no line was drawn between them. Three lists, adjacent, called a
+> bracket. ⇒ Same geometry the authed bracket uses: every round distributes with `space-around` over
+> the **same height**, each match `flex: 1 1 0`, so match i of round 2 lands exactly on the midpoint
+> of 2i and 2i+1 — no measurement, correct at 8 and at 1024. Connectors are `::after` (outgoing) plus
+> a real `<i class="tp-join">` carrying two strokes (incoming); a decided match brightens its own
+> edge. Below 820px every connector is hidden — one column is on screen, so a line points nowhere.
+>
+> ✨ Also: fact labels moved **above** their values (`column-reverse`, so the DOM order still gives a
+> screen reader the answer first), the prize pool tile went gold, and a live match gets a gold **left
+> rule** instead of a wash — at eight cards a column, four tinted rectangles are noise.
+>
+> 🔬 Geometry 13/13, contrast 14/14. **And my probe was wrong twice, which is the lesson:**
+> 1. It reported the connector stub as "1.6px, want 2px" — but a border known to be `1px` also read
+>    `0.8px`. Everything was ×0.8 (dpr 1.25); the CSS was right and the assertion was comparing the
+>    *authored* value against the *used* one.
+> 2. The contrast pass returned **17.45:1 for every single colour** — it was reading the first three
+>    numbers of `rgba()` and **discarding the alpha**, so 40%-alpha text measured as opaque.
+>    Compositing alpha over the ground first surfaced a real failure: the micro-labels on `--g-hint`
+>    were **3.56:1**. All moved to `--g-muted` (7.05:1) — hierarchy by size and weight, the same call
+>    the ivory theme made.
+>
+> 🎯 **A probe without a control proves nothing.** Both times the control is what showed the tool was
+> broken rather than the code.
+> ⚠️ The browser pane again refused to composite — `requestAnimationFrame` never fires there, which is
+> why probes have to be invoked directly. **The layout was measured, not seen.**
+
 **Read next, in order:** [🏁 Phase 7, as built](#-phase-7-as-built--what-happened-to-you-and-who-can-see-it) ·
 [🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
 [▶ What Phase 5 decided](#-what-phase-5-decided-and-what-it-found) ·

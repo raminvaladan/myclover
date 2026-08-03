@@ -806,6 +806,17 @@ fixed. The server does not read a host fee out of the request at all. They are s
 operator can see and change rather than constants buried in code, and every tournament records the
 pair it was created with, so retuning the platform never touches an event already advertised.
 
+**The public bracket is a tree, not three lists side by side.** Anyone can watch a tournament without
+an account, and that page stays dark like the rest of the public Games section — but what it drew was
+three independent columns that happened to be adjacent: a semifinal sat beside round one's *second*
+match rather than on the midpoint of the two feeding it, with no line between them. Now every round
+distributes its matches over the same height and takes an equal share each, so round two's match
+lands exactly on the midpoint of its two feeders — no measurement, correct at eight players and at a
+thousand — and real connectors are drawn between them, brightening once a match is decided so a
+player's path reads backwards as well as forwards. Below the width where the whole tree fits, one
+round shows at a time and the connectors disappear rather than pointing at columns that are not
+there.
+
 **The whole section is the app's own ivory, and the dark cloth stays with the game.** A player at a
 board is at a table — the lobby and the board itself are deep forest for that reason. A tournament
 page is not a table: it is terms, money, a field list and a bracket you read, which is paperwork and
