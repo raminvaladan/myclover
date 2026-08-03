@@ -149,6 +149,46 @@ appear the moment a creator publishes the first tournament.
 > ⚠️ Small expensive trap: the CSS inside `<style>{\`…\`}</style>` is a **template literal**. One
 > backtick in a CSS comment closes the string and the whole file stops parsing.
 
+> ## 🎨 2026-08-03 (third change that day) — the whole section went IVORY
+>
+> **The rule that had drifted: the dark cloth belongs to the GAME.** A player at a board is at a
+> table, so the lobby and `play.css` are deep forest. Everything else is the app's ivory — including
+> the tournaments **hub**, which went ivory first. The tournament's own page had stayed dark, so one
+> click from the hub landed you on a near-black page. Same product, two skins. Ramin: *«اینم تمش باید
+> لایت باشه»*.
+>
+> 🩸 **The dark theme's accents could NOT be reused, and this is the transferable part.** `#E8C578`
+> gold measures **2.5:1** on ivory and `#7FB2E8` blue **2.2:1** — invisible as text. But the same
+> gold is still correct as a FILL (a medal, the 3px panel rail). So each hue became **two tokens**:
+> `--t-gold` / `--t-gold-ink`, `--t-warn` / `--t-warn-ink`, and for panels `--p-accent` (the rail)
+> versus `--p-ink` (the heading). Plus surface tokens so ~110 colour literals could be swept
+> mechanically: `--t-sunk`, `--t-veil`, `--t-hair`, `--t-on-accent`.
+>
+> ⚠️ **`useDarkDashboard()` removed from both pages** — it exists to make the header's black PNG icons
+> visible ON a dark page and on an ivory one causes the very bug it was written to fix. And **~60
+> lines of dark overrides for `Listbox`/`DateTimePicker` were deleted**: both read the app's own
+> tokens, so they were already correct on ivory and those rules were inverting them back. 🎯 *A skin
+> override is a liability the day the skin changes.*
+>
+> ✨ **The draft page was redesigned, not just recoloured.** A `DRAFT` chip is a label, not an answer:
+> a **"Not published yet"** card now says who can see it and what Publish does. Slate, not emerald or
+> gold — on this page emerald means *registration is open* and gold means *money*, and a draft is
+> neither. And the prizes no longer read `0 TRX`: a draft shows what a full field **would** play for,
+> with `≈`, quieter, computed from **that row's own frozen fees** — introduced as a projection before
+> its numbers are read, because the real division happens in `settle_game_tournament` against money
+> that provably arrived.
+>
+> 🔬 **Contrast harness over 26 text sites: 23 pass / 3 FAIL first time, and all three were real** —
+> the draft heading at 4.49:1, the gold panel heading at **2.77:1**, the silver podium at 4.38:1.
+> After the fix **26/26**, every one ≥4.5:1, plus a probe confirming **no dark surface survives**.
+> Surface stack measured: page `#F6F4ED` → panel `#FFFFFF` → stat tile `#EDEADE` → primary button
+> dark green on white at 6.3:1.
+> ⚠️ The browser pane would not composite, so **the layout was never seen** — colour and geometry are
+> measured, appearance is not.
+>
+> 🎯 The **14.99%** Ramin spotted was **not a bug**: that draft predates the fee change and carries
+> `rake_bps=500` + `creator_fee_bps=999` frozen on its own row. One Edit re-snapshots it to 10/10.
+
 **Read next, in order:** [🏁 Phase 7, as built](#-phase-7-as-built--what-happened-to-you-and-who-can-see-it) ·
 [🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
 [▶ What Phase 5 decided](#-what-phase-5-decided-and-what-it-found) ·

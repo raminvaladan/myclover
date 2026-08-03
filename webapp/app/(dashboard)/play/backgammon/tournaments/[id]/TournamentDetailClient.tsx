@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { countryName, flagClass, isCountryCode } from '@/lib/countries'
 import { networkFromDbValue, explorerTxUrl } from '@/lib/network'
-import { useDarkDashboard } from '../../../../useDarkDashboard'
 import {
   tournamentApi, bracketSizeFor, byesFor, trx,
   type Tournament, type TournamentEntry, type TournamentBracket, type TournamentUser,
@@ -54,7 +53,9 @@ interface PendingConfirm {
  * `Bracket.tsx` and became an actual tree with edges.
  */
 export default function TournamentDetailClient({ id }: { id: string }) {
-  useDarkDashboard()
+  // 🩸 NO `useDarkDashboard()` here — this page went IVORY on 2026-08-03. That hook exists to
+  // make the header's black PNG icons visible ON a dark page; calling it on an ivory one
+  // inverts them to white-on-ivory and causes the exact bug it was written to fix.
   const tr = useTranslations('tournaments.room')
   const ts = useTranslations('tournaments.status')
   const tp = useTranslations('tournaments.prizes')
@@ -273,6 +274,25 @@ export default function TournamentDetailClient({ id }: { id: string }) {
    */
   const collected = openForEntry ? t.entries_confirmed * t.buy_in_sun : t.prize_pool_sun
   const pool = Math.max(0, collected - Math.floor((collected * (t.rake_bps + t.creator_fee_bps)) / 10000))
+
+  /**
+   * What a FULL field would play for — used only while nothing has actually been collected.
+   *
+   * 🎯 A draft that reads "0 TRX" beside every prize percentage tells its creator nothing except
+   * that they have not published yet, which they knew. The projection answers the question they
+   * came with: what is this event worth? It is computed from the row's OWN frozen fee snapshot, not
+   * from the platform's current settings, so a tournament created before the fees moved keeps
+   * quoting the terms it was created with.
+   *
+   * 🚨 Shown ONLY as a projection and labelled as one. The real division happens in
+   * `settle_game_tournament` against money that provably arrived — never against an advertised
+   * figure — and a page that blurred the two would be the page that got quoted back at us.
+   */
+  const projectedPool = t.is_free ? 0 : Math.max(0, Math.floor(
+    (t.capacity * t.buy_in_sun * (10000 - t.rake_bps - t.creator_fee_bps)) / 10000))
+  const showProjection = pool === 0 && projectedPool > 0
+    && (t.status === 'draft' || t.status === 'registration')
+  const shownPool = showProjection ? projectedPool : pool
   const champion = entries.find((e) => e.placement === 1)?.user ?? null
 
   /*
@@ -325,6 +345,21 @@ export default function TournamentDetailClient({ id }: { id: string }) {
       </header>
 
       {error && <div className="tn-note tn-note-error">{error}</div>}
+
+      {/* ── the draft, said out loud ────────────────────────────────────────────────────────────
+             A `DRAFT` pill in the corner is a label, not an answer. The two questions a creator
+             actually has at this moment are "can anyone see this?" and "what happens when I press
+             Publish?", and neither was answered anywhere on the page. Creator-only: a draft is not
+             visible to anybody else, so nobody else can ever read this. */}
+      {t.status === 'draft' && t.viewer.is_creator && (
+        <div className="td-draft">
+          <span className="td-draft-mark" aria-hidden="true">✎</span>
+          <div>
+            <h2>{tr('draftHeading')}</h2>
+            <p>{tr('draftBody')}</p>
+          </div>
+        </div>
+      )}
 
       {t.status === 'cancelled' && (
         <div className="tn-note tn-note-warn">
@@ -559,17 +594,22 @@ export default function TournamentDetailClient({ id }: { id: string }) {
                 <div className={`td-prize td-prize-${i < 3 ? i + 1 : 'n'}`} key={s.place}>
                   <span className="td-prize-place">{tp('place', { place: s.place })}</span>
                   <span className="td-prize-pct">{s.bps / 100}%</span>
-                  {pool > 0 && (
-                    <span className="td-prize-amt">{trx(Math.floor((pool * s.bps) / 10000))} TRX</span>
+                  {shownPool > 0 && (
+                    <span className={`td-prize-amt${showProjection ? ' is-projected' : ''}`}>
+                      {showProjection && '≈ '}{trx(Math.floor((shownPool * s.bps) / 10000))} TRX
+                    </span>
                   )}
                 </div>
               ))}
             </div>
             <p className="tn-form-hint">
-              {t.status === 'registration'
-                ? tr('inSoFar', { amount: trx(t.entries_confirmed * t.buy_in_sun) })
-                : tr('collected', { amount: trx(t.prize_pool_sun) })}
-              {(t.rake_bps > 0 || t.creator_fee_bps > 0) &&
+              {/* A projection is introduced BEFORE its numbers, not footnoted after them. */}
+              {showProjection
+                ? tr('projected', { players: t.capacity, amount: trx(projectedPool) })
+                : t.status === 'registration'
+                  ? tr('inSoFar', { amount: trx(t.entries_confirmed * t.buy_in_sun) })
+                  : tr('collected', { amount: trx(t.prize_pool_sun) })}
+              {!showProjection && (t.rake_bps > 0 || t.creator_fee_bps > 0) &&
                 ` · ${tr('cutsNote', {
                   percent: ((t.rake_bps + t.creator_fee_bps) / 100).toFixed(2),
                   played: trx(pool),

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { countryName, flagClass, isCountryCode } from '@/lib/countries'
-import { useDarkDashboard } from '../../../useDarkDashboard'
 import {
   tournamentApi, byesFor, bracketSizeFor, trx,
   type CountryFacet, type Tournament, type TournamentOptions,
@@ -39,7 +38,9 @@ const PAGE_SIZE = 12
 const SEARCH_DEBOUNCE_MS = 350
 
 export default function TournamentsClient() {
-  useDarkDashboard()
+  // 🩸 NO `useDarkDashboard()` here — this page went IVORY on 2026-08-03. That hook exists to
+  // make the header's black PNG icons visible ON a dark page; calling it on an ivory one
+  // inverts them to white-on-ivory and causes the exact bug it was written to fix.
   const t = useTranslations('tournaments.room')
   const locale = useLocale()
 

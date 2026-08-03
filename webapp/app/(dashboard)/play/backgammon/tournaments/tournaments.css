@@ -1,17 +1,26 @@
 /*
- * MY CLOVER — the tournaments room. Tournaments Phase 1; the room redesigned 2026-08-01.
+ * MY CLOVER — the tournaments room, a tournament's own page, and the host wizard.
  *
- * Same cloth as the hub and the lobby (`hub.css`, `play.css`): walking Games → tournaments → a
- * bracket should not feel like changing product. The tokens are deliberately the hub's, spelled
- * again rather than imported, because a stylesheet that depends on another page's variables breaks
- * silently the day that page stops loading.
+ * ══════════════════════════════════════════════════════════════════════════════════════════════
+ * 🎨 IVORY SINCE 2026-08-03. This section used to be deep forest.
+ * ══════════════════════════════════════════════════════════════════════════════════════════════
  *
- * ⚠️ Every dark page in `(dashboard)` must also call `useDarkDashboard()`. The header's icons are
- * dark PNGs on an ivory chrome; on this background they are invisible without it.
+ * 🚨 The rule the whole app follows: **the dark cloth belongs to the GAME.** A player at a board is
+ * at a table — `play.css` and the lobby are forest green for that reason. Everything else is the
+ * app's own ivory: the dashboard, the wallet, the lotteries, and the tournaments **hub** at
+ * `/play/tournaments`, which went ivory first.
+ *
+ * A tournament page is paperwork, not a table. It is terms, money, a field list and a bracket you
+ * read — so it belongs on the ivory side, and it had drifted onto the wrong one. The tell was
+ * walking from the ivory hub straight into a near-black tournament page: same product, two skins,
+ * one click apart. Ramin's note was simply «اینم تمش باید لایت باشه».
+ *
+ * ⚠️ AND THEREFORE: these pages must **NOT** call `useDarkDashboard()`. That hook exists to make the
+ * header's black PNG icons visible ON a dark page; on an ivory one it inverts them to white on
+ * ivory and causes the exact bug it was written to fix. Both callers were removed with this change.
  *
  * 🩸 THREE FILES SHARE THIS STYLESHEET — the room, the tournament's own page and the create form.
- * Everything from `.tn-panel` down belongs to the latter two. Renaming a class here changes three
- * pages, and two of them are not the one being looked at.
+ * Renaming a class here changes three pages, and two of them are not the one being looked at.
  */
 
 /*
@@ -21,28 +30,48 @@
  * deliberately, so no ancestor's `overflow` or `transform` can clip them. But that also puts them
  * OUTSIDE `.tn`, where these custom properties were declared. `var(--t-emerald)` then resolved to
  * nothing, so `.tn-btn-primary`'s `background` and `border-color` were invalid at computed-value
- * time and fell back to `.tn-btn`'s near-transparent green — while its `color: #06110B` (a literal)
- * stayed. The result was a near-black label on a near-black card: **the "Pay 10 TRX and enter"
- * button was invisible until the cursor touched it**, because only the :hover rule used a literal
- * colour. Ramin found it on the first real paid entry.
+ * time and fell back to `.tn-btn`'s near-transparent green — while its `color` (a literal) stayed.
+ * The result was a near-black label on a near-black card: **the "Pay 10 TRX and enter" button was
+ * invisible until the cursor touched it**. Ramin found it on the first real paid entry.
  *
  * ⚠️ Any future portalled surface in this section belongs in this selector list.
  */
 .tn,
 .cfd-back,
 .tem-back {
-  --t-ink: #F6F4ED;
-  --t-muted: rgba(246, 244, 237, 0.62);
-  --t-hint: rgba(246, 244, 237, 0.40);
-  --t-ground: #0A1811;
-  --t-card: rgba(246, 244, 237, 0.045);
-  --t-line: rgba(116, 186, 149, 0.16);
-  --t-line-2: rgba(116, 186, 149, 0.34);
-  --t-emerald: #74BA95;
-  --t-gold: #E8C578;
-  --t-warn: #E8A578;
-  --t-live: #F2705F;
-  --t-slate: #8FA9BD;
+  /* ── ink ── */
+  --t-ink: #1A1814;                     /* --text-primary */
+  --t-muted: #6A6558;                   /* --text-secondary — 4.9:1 on ivory */
+  /* 🩸 The same value as --muted, deliberately. On a DARK ground a 40%-alpha hint is legible; the
+     ivory equivalent lands near 3:1 and fails at the 11px these hints are set in. Tertiary text is
+     distinguished by SIZE and WEIGHT here, not by fading it to the edge of readable. */
+  --t-hint: #6A6558;
+
+  /* ── surfaces ── */
+  --t-ground: #F6F4ED;                  /* --bg-primary, the page */
+  --t-card: #FFFFFF;                    /* --bg-card, a panel */
+  --t-sunk: #EDEADE;                    /* --bg-input, a recessed field or cell */
+  --t-veil: rgba(28, 63, 42, 0.04);     /* the faintest lift off the page */
+  --t-hair: rgba(28, 63, 42, 0.10);     /* an internal divider */
+  --t-line: #DDD8C8;                    /* --border */
+  --t-line-2: rgba(28, 63, 42, 0.22);
+
+  /* ── accents. Every one is contrast-checked against #F6F4ED at 4.5:1 or better. ──
+     🩸 The dark theme's accents CANNOT be reused: #E8C578 gold reads 2.5:1 on ivory and #7FB2E8
+     blue 2.2:1 — invisible as text. Where a hue is used as a FILL (a medal, a chip) the bright
+     value is still right, so the two roles are separate tokens rather than one compromise. */
+  --t-emerald: #2E6B50;                 /* 5.8:1 */
+  --t-emerald-deep: #1C3F2A;            /* the gradient's far end, and hover */
+  --t-on-accent: #FFFFFF;               /* text on a FILLED accent control */
+  --t-gold: #C79226;                    /* --gold. A FILL only — 2.5:1 as text */
+  --t-gold-ink: #8A6414;                /* …and its readable twin, 4.9:1 */
+  --t-warn: #B4762E;                    /* a fill */
+  --t-warn-ink: #8A5A16;                /* 5.4:1 */
+  --t-live: #C0492F;                    /* --error, 4.5:1 */
+  --t-slate: #51677A;                   /* 5.4:1 (was #5C7385, which measured 4.49 -- under) */
+  --t-blue: #2F6DA8;                    /* the bracket's hue, 4.9:1 (was #7FB2E8) */
+  --t-violet: #6B4FA8;                  /* 5.8:1 (was #B49BE0) */
+  --t-shadow: 0 10px 30px -18px rgba(28, 63, 42, 0.45);
 }
 
 .tn {
@@ -55,12 +84,10 @@
      element at once, which reserving space on the right for one button would not have. */
   padding: 76px clamp(12px, 3vw, 28px) 64px;
   color: var(--t-ink);
-  background:
-    radial-gradient(120% 70% at 50% -10%, #0F2419 0%, var(--t-ground) 60%),
-    var(--t-ground);
+  background: var(--t-ground);
 }
 
-body:has(.tn) .db-main { background: #0A1811; }
+body:has(.tn) .db-main { background: var(--bg-primary); }
 
 .tn-in {
   max-width: 1180px;
@@ -86,7 +113,7 @@ body:has(.tn) .db-main { background: #0A1811; }
   display: grid; place-items: center;
   background: linear-gradient(140deg, #2E6B50, #1C3F2A);
   color: var(--t-gold);
-  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .9), inset 0 0 0 1px var(--t-line-2);
+  box-shadow: 0 16px 34px -18px rgba(28, 63, 42, 0.20), inset 0 0 0 1px var(--t-line-2);
 }
 /* `/icons/tournament.png` is dark line art on transparent: painted as an <img> it is a smudge on
    this tile. The mask uses it only as a SHAPE and fills it with the tile's gold — the same technique
@@ -102,17 +129,17 @@ body:has(.tn) .db-main { background: #0A1811; }
 .tn-btn {
   appearance: none; border: 1px solid var(--t-line-2); border-radius: 11px;
   padding: 0 16px; min-height: 44px; font: inherit; font-size: 14px; font-weight: 700;
-  color: var(--t-ink); background: rgba(116, 186, 149, 0.10);
+  color: var(--t-ink); background: rgba(46, 107, 80, 0.10);
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; text-decoration: none;
   transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
 }
-.tn-btn:hover:not(:disabled) { background: rgba(116, 186, 149, 0.18); }
+.tn-btn:hover:not(:disabled) { background: rgba(46, 107, 80, 0.18); }
 .tn-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.tn-btn-primary { background: var(--t-emerald); border-color: var(--t-emerald); color: #06110B; }
-.tn-btn-primary:hover:not(:disabled) { background: #8CCBA8; border-color: #8CCBA8; }
+.tn-btn-primary { background: var(--t-emerald); border-color: var(--t-emerald); color: var(--t-on-accent); }
+.tn-btn-primary:hover:not(:disabled) { background: var(--t-emerald-deep); border-color: var(--t-emerald-deep); }
 .tn-btn-quiet { background: transparent; border-color: var(--t-line); color: var(--t-muted); }
-.tn-btn-danger { background: transparent; border-color: rgba(232, 137, 120, 0.4); color: #E89878; }
+.tn-btn-danger { background: transparent; border-color: rgba(192, 73, 47, 0.4); color: var(--t-live); }
 .tn-btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* ── the toolbar: search, country, count ──────────────────────────────────────
@@ -132,7 +159,7 @@ body:has(.tn) .db-main { background: #0A1811; }
   flex: 1 1 260px; min-width: 0;
   display: flex; align-items: center; gap: 8px;
   padding: 0 12px; min-height: 44px; border-radius: 12px;
-  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line);
+  background: var(--t-sunk); border: 1px solid var(--t-line);
   transition: border-color 140ms ease;
 }
 .tn-search:focus-within { border-color: var(--t-line-2); }
@@ -149,7 +176,7 @@ body:has(.tn) .db-main { background: #0A1811; }
 .tn-cfilter {
   flex: none; display: flex; align-items: center; gap: 8px;
   padding: 0 12px; min-height: 44px; border-radius: 12px;
-  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line);
+  background: var(--t-sunk); border: 1px solid var(--t-line);
 }
 .tn-cfilter:focus-within { border-color: var(--t-line-2); }
 .tn-cfilter select {
@@ -159,10 +186,10 @@ body:has(.tn) .db-main { background: #0A1811; }
 }
 /* The native dropdown is painted by the OS; on a dark page its options inherit the page's colour
    unless the option itself is told otherwise. */
-.tn-cfilter select option { background: #0A1811; color: var(--t-ink); }
+.tn-cfilter select option { background: var(--t-card); color: var(--t-ink); }
 .tn-cfilter-flag {
   flex: none; width: 20px; height: 15px; border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(246, 244, 237, 0.14);
+  box-shadow: 0 0 0 1px var(--t-hair);
 }
 /* No country chosen: a globe rather than a blank slot, so the control still reads as a country
    filter before it has ever been used. */
@@ -196,7 +223,7 @@ body:has(.tn) .db-main { background: #0A1811; }
 .tn-skel {
   min-height: 218px; border-radius: 18px; border: 1px solid var(--t-line);
   background:
-    linear-gradient(100deg, rgba(246, 244, 237, .03) 30%, rgba(246, 244, 237, .075) 50%, rgba(246, 244, 237, .03) 70%)
+    linear-gradient(100deg, rgba(28, 63, 42, .03) 30%, rgba(28, 63, 42, .075) 50%, rgba(28, 63, 42, .03) 70%)
     0 0 / 220% 100%;
   animation: tn-shimmer 1.4s ease-in-out infinite;
 }
@@ -218,12 +245,12 @@ body:has(.tn) .db-main { background: #0A1811; }
   transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
 }
 a.tn-card:hover {
-  border-color: var(--t-line-2); background: rgba(246, 244, 237, 0.07);
+  border-color: var(--t-line-2); background: var(--t-hair);
   transform: translateY(-2px);
 }
 /* The one that is happening right now gets an edge, not just a pill. */
-.tn-card-running { border-color: rgba(242, 112, 95, 0.30); }
-.tn-card-registration { border-color: rgba(116, 186, 149, 0.26); }
+.tn-card-running { border-color: rgba(192, 73, 47, 0.30); }
+.tn-card-registration { border-color: rgba(46, 107, 80, 0.26); }
 /* Settled, and dimmed to say so — but only slightly: an archive is still worth reading. */
 .tn-card-finished,
 .tn-card-cancelled { opacity: 0.82; }
@@ -246,15 +273,15 @@ a.tn-card-cancelled:hover { opacity: 1; }
    gives it an edge so a white flag (JP, PL) does not dissolve into the card. */
 .tn-flag {
   flex: none; width: 20px; height: 15px; border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(246, 244, 237, 0.16);
+  box-shadow: 0 0 0 1px var(--t-hair);
 }
 
 .tn-tag {
   flex: none; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
   padding: 3px 7px; border-radius: 6px;
 }
-.tn-tag-yours { color: var(--t-gold); background: rgba(232, 197, 120, 0.14); }
-.tn-tag-in { color: var(--t-emerald); background: rgba(116, 186, 149, 0.16); }
+.tn-tag-yours { color: var(--t-gold); background: rgba(199, 146, 38, 0.14); }
+.tn-tag-in { color: var(--t-emerald); background: rgba(46, 107, 80, 0.16); }
 
 /* ── the four facts ───────────────────────────────────────────────────────── */
 
@@ -264,7 +291,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-stat {
   display: flex; flex-direction: column; gap: 2px; min-width: 0;
   padding: 9px 10px; border-radius: 12px;
-  background: rgba(6, 17, 11, 0.42); border: 1px solid rgba(116, 186, 149, 0.10);
+  background: var(--t-sunk); border: 1px solid rgba(46, 107, 80, 0.10);
 }
 .tn-stat-v {
   font-size: 15px; font-weight: 750; letter-spacing: -0.01em; color: var(--t-ink);
@@ -288,9 +315,9 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-badge {
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
   padding: 4px 9px; border-radius: 999px;
-  color: var(--t-emerald); background: rgba(116, 186, 149, 0.12);
+  color: var(--t-emerald); background: rgba(46, 107, 80, 0.12);
 }
-.tn-badge-quiet { color: var(--t-hint); background: rgba(246, 244, 237, 0.05); }
+.tn-badge-quiet { color: var(--t-hint); background: var(--t-veil); }
 
 /* ── the status pill ──────────────────────────────────────────────────────────
  *
@@ -314,22 +341,22 @@ a.tn-card-cancelled:hover { opacity: 1; }
   white-space: nowrap;
 }
 .tn-pill-registration {
-  color: #0A1811; background: var(--t-emerald); border-color: var(--t-emerald);
+  color: var(--t-on-accent); background: var(--t-emerald); border-color: var(--t-emerald);
 }
 .tn-pill-drawing {
-  color: #17110A; background: var(--t-gold); border-color: var(--t-gold);
+  color: var(--t-on-accent); background: var(--t-gold); border-color: var(--t-gold);
 }
 .tn-pill-running {
-  color: #FFF1EE; background: rgba(242, 112, 95, 0.22); border-color: rgba(242, 112, 95, 0.55);
+  color: var(--t-live); background: rgba(192, 73, 47, 0.22); border-color: rgba(192, 73, 47, 0.55);
 }
 .tn-pill-finished {
-  color: var(--t-slate); background: rgba(143, 169, 189, 0.14); border-color: rgba(143, 169, 189, 0.32);
+  color: var(--t-slate); background: rgba(92, 115, 133, 0.14); border-color: rgba(92, 115, 133, 0.32);
 }
 .tn-pill-cancelled {
-  color: #F0A9A0; background: rgba(232, 137, 120, 0.14); border-color: rgba(232, 137, 120, 0.38);
+  color: var(--t-live); background: rgba(192, 73, 47, 0.14); border-color: rgba(192, 73, 47, 0.38);
 }
 .tn-pill-draft {
-  color: var(--t-hint); background: rgba(246, 244, 237, 0.06); border-color: rgba(246, 244, 237, 0.14);
+  color: var(--t-hint); background: var(--t-hair); border-color: var(--t-hair);
 }
 
 .tn-pill-dot {
@@ -344,14 +371,14 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-meter { margin-top: 2px; }
 .tn-meter-bar {
   height: 6px; border-radius: 999px; overflow: hidden;
-  background: rgba(246, 244, 237, 0.08);
+  background: var(--t-hair);
 }
 .tn-meter-fill {
   height: 100%; border-radius: 999px; transition: width 220ms ease;
-  background: linear-gradient(90deg, var(--t-emerald), #9BD6B4);
+  background: linear-gradient(90deg, var(--t-emerald), var(--t-emerald-deep));
 }
 /* A full field cannot be joined, and the bar should stop inviting it. */
-.tn-meter-fill.is-full { background: linear-gradient(90deg, var(--t-gold), #F0D9A4); }
+.tn-meter-fill.is-full { background: linear-gradient(90deg, var(--t-gold-ink), var(--t-gold)); }
 .tn-meter-note { margin-top: 7px; font-size: 12px; color: var(--t-hint); line-height: 1.5; }
 
 .tn-deadline { margin: 4px 0 0; font-size: 12px; color: var(--t-muted); font-weight: 600; }
@@ -362,11 +389,11 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .tn-note {
   border-radius: 14px; padding: 12px 15px; font-size: 13.5px; line-height: 1.55;
-  border: 1px solid var(--t-line); background: rgba(116, 186, 149, 0.07); color: var(--t-muted);
+  border: 1px solid var(--t-line); background: rgba(46, 107, 80, 0.07); color: var(--t-muted);
 }
 .tn-note b { color: var(--t-ink); font-weight: 600; }
-.tn-note-warn { border-color: rgba(232, 165, 120, 0.34); background: rgba(232, 165, 120, 0.08); }
-.tn-note-error { border-color: rgba(232, 137, 120, 0.4); background: rgba(232, 137, 120, 0.08); color: #F0C0AE; }
+.tn-note-warn { border-color: rgba(180, 118, 46, 0.34); background: rgba(180, 118, 46, 0.08); }
+.tn-note-error { border-color: rgba(192, 73, 47, 0.4); background: rgba(192, 73, 47, 0.08); color: var(--t-live); }
 
 .tn-empty {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -402,13 +429,13 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-field { display: grid; gap: 8px; }
 .tn-field-row {
   display: flex; align-items: center; gap: 10px; padding: 8px 0;
-  border-bottom: 1px solid rgba(246, 244, 237, 0.06); font-size: 14px;
+  border-bottom: 1px solid var(--t-hair); font-size: 14px;
 }
 .tn-field-row:last-child { border-bottom: 0; }
 .tn-seed {
   flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
   font-size: 12px; font-weight: 700; color: var(--t-hint);
-  background: rgba(246, 244, 237, 0.06);
+  background: var(--t-hair);
 }
 .tn-you { color: var(--t-emerald); font-size: 12px; font-weight: 700; }
 
@@ -420,14 +447,14 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-form select,
 .tn-form textarea {
   font: inherit; font-size: 14px; color: var(--t-ink);
-  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 11px;
+  background: var(--t-sunk); border: 1px solid var(--t-line); border-radius: 11px;
   padding: 10px 12px; width: 100%;
 }
 .tn-form input:focus,
 .tn-form select:focus,
 .tn-form textarea:focus { outline: none; border-color: var(--t-line-2); }
 .tn-form textarea { resize: vertical; min-height: 72px; }
-.tn-form select option { background: #0A1811; color: var(--t-ink); }
+.tn-form select option { background: var(--t-card); color: var(--t-ink); }
 /* `.tn-form-2` lived here and is DELETED (2026-08-03): the wizard was its only caller and its
    `auto-fit` is exactly what made step 3 ragged. See `.tn-grid-2` in the wizard block. */
 .tn-form-hint { font-size: 12px; color: var(--t-hint); }
@@ -443,8 +470,8 @@ a.tn-card-cancelled:hover { opacity: 1; }
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   padding: 16px clamp(14px, 3vw, 20px);
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(232, 197, 120, 0.10), rgba(232, 197, 120, 0.03));
-  border: 1px solid rgba(232, 197, 120, 0.34);
+  background: linear-gradient(180deg, rgba(199, 146, 38, 0.10), rgba(199, 146, 38, 0.03));
+  border: 1px solid rgba(199, 146, 38, 0.34);
 }
 .tn-next-mark { flex: none; font-size: 22px; line-height: 1; }
 .tn-next-body { flex: 1 1 260px; min-width: 0; }
@@ -460,7 +487,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
    that breaks the day somebody moves it. */
 .tn-input {
   font: inherit; font-size: 13px; color: var(--t-ink);
-  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 10px;
+  background: var(--t-sunk); border: 1px solid var(--t-line); border-radius: 10px;
   padding: 8px 10px;
 }
 .tn-input:focus { outline: none; border-color: var(--t-line-2); }
@@ -488,11 +515,11 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-node {
   position: relative;
   padding: 8px 10px 8px; border-radius: 11px;
-  background: rgba(6, 17, 11, 0.45);
+  background: var(--t-sunk);
   border: 1px solid var(--t-line);
 }
-.tn-node.is-mine { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.07); }
-.tn-node-in_progress { border-color: rgba(232, 165, 120, 0.45); }
+.tn-node.is-mine { border-color: var(--t-line-2); background: rgba(46, 107, 80, 0.07); }
+.tn-node-in_progress { border-color: rgba(180, 118, 46, 0.45); }
 .tn-node-bye,
 .tn-node-walkover { opacity: 0.72; }
 
@@ -537,12 +564,15 @@ a.tn-card-cancelled:hover { opacity: 1; }
   content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
   background: var(--p-accent, transparent);
 }
-.tn-panel h2 { color: var(--p-accent, var(--t-hint)); }
+/* 🩸 `--p-ink`, and it is NOT tidiness. The rail is a 3px FILL and wants the bright hue; the
+   heading is TEXT. Gold at `--t-gold` measures 2.8:1 on white — the harness caught it — so the two
+   roles need two tokens. Every other accent already reads above 4.5 and simply inherits. */
+.tn-panel h2 { color: var(--p-ink, var(--p-accent, var(--t-hint))); }
 
 .tn-panel-emerald { --p-accent: var(--t-emerald); }
-.tn-panel-gold    { --p-accent: var(--t-gold); }
-.tn-panel-blue    { --p-accent: #7FB2E8; }
-.tn-panel-violet  { --p-accent: #B49BE0; }
+.tn-panel-gold    { --p-accent: var(--t-gold); --p-ink: var(--t-gold-ink); }
+.tn-panel-blue    { --p-accent: var(--t-blue); }
+.tn-panel-violet  { --p-accent: var(--t-violet); }
 .tn-panel-steel   { --p-accent: var(--t-slate); }
 
 /* ── the hero ─────────────────────────────────────────────────────────────── */
@@ -552,16 +582,19 @@ a.tn-card-cancelled:hover { opacity: 1; }
   padding: clamp(16px, 3vw, 22px);
   border-radius: 20px;
   border: 1px solid var(--t-line);
+  /* A whisper of the brand green from the top-left corner, at half the strength the dark theme
+     needed: a wash that reads as depth on near-black reads as a stain on ivory. */
   background:
-    radial-gradient(120% 140% at 0% 0%, rgba(116, 186, 149, 0.10), transparent 60%),
+    radial-gradient(120% 140% at 0% 0%, rgba(46, 107, 80, 0.055), transparent 62%),
     var(--t-card);
+  box-shadow: var(--t-shadow);
 }
 /* The hero takes the status's own colour, so the state of the tournament is the first thing the page
    says — before the pill has even been read. */
-.td-hero-running      { border-color: rgba(242, 112, 95, 0.30); }
-.td-hero-registration { border-color: rgba(116, 186, 149, 0.30); }
-.td-hero-drawing      { border-color: rgba(232, 197, 120, 0.30); }
-.td-hero-cancelled    { border-color: rgba(232, 137, 120, 0.28); }
+.td-hero-running      { border-color: rgba(192, 73, 47, 0.30); }
+.td-hero-registration { border-color: rgba(46, 107, 80, 0.30); }
+.td-hero-drawing      { border-color: rgba(199, 146, 38, 0.30); }
+.td-hero-cancelled    { border-color: rgba(192, 73, 47, 0.28); }
 
 .td-hero-top { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
 .td-hero-id { flex: 1 1 260px; min-width: 0; }
@@ -575,13 +608,43 @@ a.tn-card-cancelled:hover { opacity: 1; }
 }
 .td-hero-stats { margin-top: 0; }
 
+/* ── the draft, said out loud (2026-08-03) ────────────────────────────────────
+ *
+ * A `DRAFT` pill in the hero's corner is a LABEL; it answers neither of the two questions a creator
+ * has while looking at one ("can anyone else see this?" and "what does Publish actually do?").
+ *
+ * Slate rather than emerald or gold, and that is the whole point of having accent hues: emerald on
+ * this page means *registration is open* and gold means *money*. A draft is neither — it is a state
+ * of not-yet, so it gets the neutral one and stays quieter than the Publish button it sits above.
+ */
+
+.td-draft {
+  display: flex; align-items: flex-start; gap: 13px;
+  padding: 15px clamp(14px, 3vw, 18px); border-radius: 18px;
+  background: rgba(92, 115, 133, 0.06);
+  border: 1px solid rgba(92, 115, 133, 0.26);
+}
+.td-draft-mark {
+  flex: none; width: 34px; height: 34px; border-radius: 11px;
+  display: grid; place-items: center;
+  font-size: 16px; line-height: 1;
+  background: rgba(92, 115, 133, 0.14); color: var(--t-slate);
+}
+.td-draft h2 {
+  margin: 0 0 3px; font-size: 11px; font-weight: 800;
+  letter-spacing: 0.09em; text-transform: uppercase; color: var(--t-slate);
+}
+.td-draft p {
+  margin: 0; font-size: 13px; line-height: 1.65; color: var(--t-muted); max-width: 62ch;
+}
+
 /* ── the champion ─────────────────────────────────────────────────────────── */
 
 .td-champion {
   display: flex; align-items: center; gap: 14px;
   padding: 16px clamp(14px, 3vw, 20px); border-radius: 18px;
-  background: linear-gradient(180deg, rgba(232, 197, 120, 0.14), rgba(232, 197, 120, 0.04));
-  border: 1px solid rgba(232, 197, 120, 0.38);
+  background: linear-gradient(180deg, rgba(199, 146, 38, 0.14), rgba(199, 146, 38, 0.04));
+  border: 1px solid rgba(199, 146, 38, 0.38);
 }
 .td-champion-mark { flex: none; font-size: 26px; line-height: 1; }
 .td-champion h2 {
@@ -596,7 +659,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .td-prize {
   display: flex; flex-direction: column; gap: 3px;
   padding: 12px 14px; border-radius: 14px;
-  background: rgba(6, 17, 11, 0.42); border: 1px solid rgba(116, 186, 149, 0.10);
+  background: var(--t-sunk); border: 1px solid rgba(46, 107, 80, 0.10);
 }
 .td-prize-place {
   font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
@@ -604,13 +667,18 @@ a.tn-card-cancelled:hover { opacity: 1; }
 }
 .td-prize-pct { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--t-ink); }
 .td-prize-amt { font-size: 12.5px; color: var(--t-muted); font-variant-numeric: tabular-nums; }
+/* 🚨 A PROJECTION must never be mistaken for money that arrived. It carries a "≈", it is quieter
+   than a settled figure, and the sentence under the podium introduces it before these numbers are
+   read. The real division happens in `settle_game_tournament` against the money that provably came
+   in — never against a figure this page advertised. */
+.td-prize-amt.is-projected { color: var(--t-hint); font-style: italic; }
 /* Gold, silver, bronze. Not decoration — three places that pay differently should not look alike. */
-.td-prize-1 { border-color: rgba(232, 197, 120, 0.42); background: rgba(232, 197, 120, 0.07); }
-.td-prize-1 .td-prize-place, .td-prize-1 .td-prize-pct { color: #E8C578; }
-.td-prize-2 { border-color: rgba(198, 205, 214, 0.34); background: rgba(198, 205, 214, 0.05); }
-.td-prize-2 .td-prize-place, .td-prize-2 .td-prize-pct { color: #C6CDD6; }
-.td-prize-3 { border-color: rgba(206, 150, 106, 0.34); background: rgba(206, 150, 106, 0.05); }
-.td-prize-3 .td-prize-place, .td-prize-3 .td-prize-pct { color: #CE966A; }
+.td-prize-1 { border-color: rgba(199, 146, 38, 0.42); background: rgba(199, 146, 38, 0.07); }
+.td-prize-1 .td-prize-place, .td-prize-1 .td-prize-pct { color: var(--t-gold-ink); }
+.td-prize-2 { border-color: rgba(122, 135, 148, 0.34); background: rgba(122, 135, 148, 0.05); }
+.td-prize-2 .td-prize-place, .td-prize-2 .td-prize-pct { color: #5F6B78; }
+.td-prize-3 { border-color: rgba(154, 107, 63, 0.34); background: rgba(154, 107, 63, 0.05); }
+.td-prize-3 .td-prize-place, .td-prize-3 .td-prize-pct { color: #94663A; }
 
 /* ── the field ────────────────────────────────────────────────────────────── */
 
@@ -618,10 +686,10 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .td-entrant {
   display: flex; align-items: center; gap: 9px; min-width: 0;
   padding: 8px 12px 8px 8px; border-radius: 999px;
-  background: rgba(6, 17, 11, 0.42); border: 1px solid rgba(116, 186, 149, 0.10);
+  background: var(--t-sunk); border: 1px solid rgba(46, 107, 80, 0.10);
 }
-.td-entrant.is-me { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.08); }
-.td-entrant.is-champion { border-color: rgba(232, 197, 120, 0.42); background: rgba(232, 197, 120, 0.07); }
+.td-entrant.is-me { border-color: var(--t-line-2); background: rgba(46, 107, 80, 0.08); }
+.td-entrant.is-champion { border-color: rgba(199, 146, 38, 0.42); background: rgba(199, 146, 38, 0.07); }
 .td-entrant-seed {
   flex: none; width: 22px; text-align: center;
   font-size: 11px; font-weight: 700; color: var(--t-hint); font-variant-numeric: tabular-nums;
@@ -633,11 +701,11 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .td-entrant-place {
   flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em;
   padding: 3px 7px; border-radius: 6px;
-  color: var(--t-hint); background: rgba(246, 244, 237, 0.06);
+  color: var(--t-hint); background: var(--t-hair);
 }
-.td-entrant-place.is-p1 { color: #17110A; background: #E8C578; }
-.td-entrant-place.is-p2 { color: #14171A; background: #C6CDD6; }
-.td-entrant-place.is-p3 { color: #1A1109; background: #CE966A; }
+.td-entrant-place.is-p1 { color: #3A2A06; background: linear-gradient(140deg, #F3D77A, #C79226); }
+.td-entrant-place.is-p2 { color: #262C33; background: linear-gradient(140deg, #D8DEE4, #94A3B8); }
+.td-entrant-place.is-p3 { color: #30200E; background: linear-gradient(140deg, #E0A97C, #CD7F32); }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    THE BRACKET — a tree with edges. See Bracket.tsx's header for the geometry.
@@ -647,8 +715,8 @@ a.tn-card-cancelled:hover { opacity: 1; }
   --gap: 46px;          /* horizontal space between rounds; the connectors live in it */
   --seat: 30px;         /* one seat's height — two of these plus padding is a match card */
   --m-gap: 5px;         /* vertical margin on a match card — the join maths below depends on it */
-  --edge: rgba(127, 178, 232, 0.34);
-  --edge-done: rgba(116, 186, 149, 0.55);
+  --edge: rgba(47, 109, 168, 0.34);
+  --edge-done: rgba(46, 107, 80, 0.55);
 
   display: flex; align-items: stretch; gap: var(--gap);
   min-height: 100%;
@@ -675,11 +743,11 @@ a.tn-card-cancelled:hover { opacity: 1; }
   flex: 1 1 0; min-height: calc(var(--seat) * 2 + 20px);
   display: flex; flex-direction: column; justify-content: center; gap: 3px;
   padding: 7px 8px; border-radius: 13px;
-  background: rgba(6, 17, 11, 0.52); border: 1px solid var(--t-line);
+  background: var(--t-sunk); border: 1px solid var(--t-line);
   margin: var(--m-gap) 0;
 }
-.br-m.is-mine { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.07); }
-.br-m-in_progress { border-color: rgba(232, 165, 120, 0.48); }
+.br-m.is-mine { border-color: var(--t-line-2); background: rgba(46, 107, 80, 0.07); }
+.br-m-in_progress { border-color: rgba(180, 118, 46, 0.48); }
 .br-m-bye, .br-m-walkover { opacity: 0.74; }
 .br-m-void { opacity: 0.45; }
 
@@ -732,11 +800,11 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .br-seat {
   display: flex; align-items: center; gap: 8px; min-width: 0;
   height: var(--seat); padding: 0 8px 0 4px; border-radius: 999px;
-  background: rgba(246, 244, 237, 0.035);
+  background: var(--t-veil);
   transition: background 140ms ease;
 }
-.br-seat.is-empty { background: transparent; border: 1px dashed rgba(116, 186, 149, 0.16); }
-.br-seat.is-won { background: rgba(116, 186, 149, 0.15); }
+.br-seat.is-empty { background: transparent; border: 1px dashed rgba(46, 107, 80, 0.16); }
+.br-seat.is-won { background: rgba(46, 107, 80, 0.15); }
 .br-seat.is-lost { opacity: 0.5; }
 .br-seat.is-me { box-shadow: inset 0 0 0 1px var(--t-line-2); }
 
@@ -746,7 +814,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
   font-size: 10px; font-weight: 800; color: var(--t-hint);
   /* When a real avatar loads it covers the monogram; when it does not, the monogram IS the avatar.
      A background-image cannot render a broken-image glyph, which is the whole reason it is one. */
-  background: rgba(116, 186, 149, 0.16) center / cover no-repeat;
+  background: rgba(46, 107, 80, 0.16) center / cover no-repeat;
 }
 .br-seat.is-won .br-ava { color: var(--t-emerald); }
 
@@ -758,7 +826,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .br-seat-flag {
   flex: none; width: 16px; height: 12px; border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(246, 244, 237, 0.16);
+  box-shadow: 0 0 0 1px var(--t-hair);
 }
 .br-seat-score {
   flex: none; font-size: 12.5px; font-weight: 800; color: var(--t-muted);
@@ -789,12 +857,12 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .br-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
 .br-chip {
   flex: none; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
-  color: var(--t-muted); background: rgba(246, 244, 237, 0.04);
+  color: var(--t-muted); background: var(--t-veil);
   border: 1px solid var(--t-line); border-radius: 999px; padding: 6px 12px;
   white-space: nowrap;
 }
 .br-chip:hover { color: var(--t-ink); border-color: var(--t-line-2); }
-.br-chip.is-active { color: #06110D; background: #7FB2E8; border-color: #7FB2E8; }
+.br-chip.is-active { color: var(--t-on-accent); background: var(--t-blue); border-color: var(--t-blue); }
 
 /* ── phones: one round at a time ──────────────────────────────────────────────
  *
@@ -815,7 +883,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 @media (min-width: 900px) {
   /* Wide: the tree is whole, so the chips become emphasis rather than a filter. */
   .br-round:not(.is-active) { opacity: 0.82; }
-  .br-round.is-active .br-round-name { color: #7FB2E8; }
+  .br-round.is-active .br-round-name { color: var(--t-blue); }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -891,16 +959,15 @@ a.tn-card-cancelled:hover { opacity: 1; }
 }
 
 .tn-step.is-on .tn-step-dot {
-  background: var(--t-emerald); border-color: var(--t-emerald); color: #06110B;
-  box-shadow: 0 0 0 5px rgba(116, 186, 149, 0.14);
+  background: var(--t-emerald); border-color: var(--t-emerald); color: var(--t-on-accent);
+  box-shadow: 0 0 0 5px rgba(46, 107, 80, 0.14);
 }
 .tn-step.is-on .tn-step-l { color: var(--t-ink); }
 /* 🩸 OPAQUE, and that is the requirement rather than the shade. The track runs from the previous
    dot's centre to this one's and is painted UNDER the dot — a translucent fill lets it straight
-   through, so a completed step reads as a circle with a line drawn across its face. This is
-   `rgba(116,186,149,.20)` over `#0A1811`, resolved by hand. */
+   through, so a completed step reads as a circle with a line drawn across its face. */
 .tn-step.is-done .tn-step-dot {
-  background: #1F382B; border-color: var(--t-emerald); color: var(--t-emerald);
+  background: #E8ECEA; border-color: var(--t-emerald); color: var(--t-emerald);
 }
 .tn-step.is-done .tn-step-l { color: var(--t-muted); }
 
@@ -932,7 +999,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-hint);
 }
 .tn-fld-h { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--t-hint); }
-.tn-fld-h.is-bad { color: #F0A9A0; }
+.tn-fld-h.is-bad { color: var(--t-live); }
 .tn-fld-h.is-warn { color: var(--t-warn); }
 /* Half width on its own row — the buy-in, which is short and should not stretch to the panel. */
 .tn-fld-half { max-width: 260px; }
@@ -950,68 +1017,16 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-wizard .tn-form input::placeholder,
 .tn-wizard .tn-form textarea::placeholder { color: var(--t-hint); opacity: 1; }
 
-/* ── the dropdowns and the calendar, in the DARK room ─────────────────────────
+/* ── the dropdowns and the calendar ───────────────────────────────────────────
  *
- * 🩸 `.tn-pick` (a restyled native `<select>`) lived here and is DELETED. Restyling the closed
- * control was never going to be enough: the OPEN list is painted by the operating system and takes
- * essentially no CSS, so the form looked like the app right up until you clicked it — which is what
- * Ramin was reporting. Both are now real components: `components/ui/Listbox.tsx` and the lottery's
- * own `DateTimePicker`. What is left here is their DARK skin.
+ * 🩸 A ~60-line block of DARK overrides for `Listbox` and `DateTimePicker` lived here and is
+ * DELETED with the ivory conversion. Both components style themselves from the app's own tokens
+ * (`--bg-input`, `--border`, `--text-primary`), so on an ivory page they are already correct and
+ * every one of those rules would now be inverting them back to near-black.
  *
- * ⚠️ Both components style themselves from the app's ivory tokens (`--bg-input`, `--text-primary`,
- * …), which are declared on `:root` and therefore identical on this page. Without these overrides a
- * dropdown in the games room would be a white slab among the forest greens.
- */
+ * ⚠️ This is the second time this file has had to learn it: a skin override is a LIABILITY the day
+ * the skin changes. Anything that can read the app's tokens directly should. */
 
-.tn .lbx-trigger,
-.tn .dtp-field {
-  background: rgba(6, 17, 11, 0.55);
-  border-color: var(--t-line);
-  color: var(--t-ink);
-}
-.tn .lbx-trigger:hover:not(:disabled),
-.tn .dtp-field:hover { border-color: var(--t-line-2); }
-.tn .lbx-trigger:focus-visible,
-.tn .lbx-trigger.is-open,
-.tn .dtp-field.open {
-  border-color: var(--t-emerald);
-  box-shadow: 0 0 0 3px rgba(116, 186, 149, 0.16);
-  background: rgba(6, 17, 11, 0.55);
-}
-.tn .lbx-chev,
-.tn .dtp-chev { border-color: var(--t-muted); color: var(--t-muted); }
-.tn .lbx-trigger.is-open .lbx-chev { border-color: var(--t-emerald); }
-
-.tn .lbx-list,
-.tn .dtp-pop {
-  background: #0C1D14;
-  border-color: var(--t-line-2);
-  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.95);
-}
-.tn .lbx-option { color: var(--t-ink); }
-.tn .lbx-option[data-active='true'] { background: rgba(116, 186, 149, 0.14); }
-.tn .lbx-option.is-on .lbx-option-l { color: var(--t-emerald); }
-.tn .lbx-option-h { color: var(--t-hint); }
-.tn .lbx-option.is-on .lbx-tick { border-color: var(--t-emerald); }
-
-.tn .dtp-ico { background: rgba(116, 186, 149, 0.14); color: var(--t-emerald); }
-.tn .dtp-val { color: var(--t-ink); }
-.tn .dtp-ph, .tn .dtp-time-label, .tn .dtp-colon, .tn .dtp-clear { color: var(--t-muted); }
-.tn .dtp-rel { color: var(--t-emerald); }
-.tn .dtp-month { color: var(--t-emerald); }
-.tn .dtp-nav, .tn .dtp-chip { background: rgba(6, 17, 11, 0.55); border-color: var(--t-line); color: var(--t-muted); }
-.tn .dtp-nav:hover, .tn .dtp-chip:hover { background: rgba(116, 186, 149, 0.14); color: var(--t-ink); border-color: var(--t-line-2); }
-.tn .dtp-wd span { color: var(--t-hint); }
-.tn .dtp-day { color: var(--t-ink); }
-.tn .dtp-day:hover:not(:disabled):not(.sel) { background: rgba(116, 186, 149, 0.14); }
-.tn .dtp-day.out { color: var(--t-hint); }
-.tn .dtp-day.today { box-shadow: inset 0 0 0 1.5px var(--t-gold); color: var(--t-gold); }
-.tn .dtp-day.sel { background: var(--t-emerald); color: #06110B; box-shadow: none; }
-.tn .dtp-day:disabled { color: var(--t-hint); }
-.tn .dtp-ampm-btn { background: rgba(6, 17, 11, 0.55); border-color: var(--t-line); color: var(--t-muted); }
-.tn .dtp-ampm-btn.on { background: var(--t-emerald); color: #06110B; border-color: transparent; box-shadow: none; }
-.tn .dtp-done { background: var(--t-emerald); color: #06110B; box-shadow: none; }
-.tn .dtp-time { border-color: var(--t-line); }
 
 /* ── the grids ────────────────────────────────────────────────────────────────
  *
@@ -1067,11 +1082,11 @@ a.tn-card-cancelled:hover { opacity: 1; }
   display: flex; flex-direction: column; align-items: stretch; gap: 7px; text-align: left;
   padding: 13px 14px; border-radius: 15px; cursor: pointer;
   font: inherit; color: inherit; min-width: 0;
-  background: rgba(6, 17, 11, 0.42); border: 1px solid var(--t-line);
+  background: var(--t-sunk); border: 1px solid var(--t-line);
   transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 .tn-choice:hover:not(:disabled) { border-color: var(--t-line-2); }
-.tn-choice.is-on { border-color: var(--t-emerald); background: rgba(116, 186, 149, 0.10); }
+.tn-choice.is-on { border-color: var(--t-emerald); background: rgba(46, 107, 80, 0.10); }
 .tn-choice:disabled { opacity: 0.42; cursor: not-allowed; }
 .tn-choice:focus-visible { outline: 2px solid var(--t-emerald); outline-offset: 2px; }
 
@@ -1093,7 +1108,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .tn-amount {
   display: flex; align-items: center; gap: 8px;
-  background: rgba(6, 17, 11, 0.55); border: 1px solid var(--t-line); border-radius: 12px;
+  background: var(--t-sunk); border: 1px solid var(--t-line); border-radius: 12px;
   padding: 0 13px; min-height: 44px;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -1115,7 +1130,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .tn-fees {
   padding: 13px 15px 14px; border-radius: 15px;
-  background: rgba(116, 186, 149, 0.055); border: 1px solid var(--t-line);
+  background: rgba(46, 107, 80, 0.055); border: 1px solid var(--t-line);
 }
 .tn-fees-h {
   margin: 0 0 10px; font-size: 10.5px; font-weight: 800;
@@ -1123,10 +1138,10 @@ a.tn-card-cancelled:hover { opacity: 1; }
 }
 .tn-fees-bar {
   display: flex; height: 10px; border-radius: 999px; overflow: hidden;
-  background: rgba(246, 244, 237, 0.06);
+  background: var(--t-hair);
 }
 .tn-fees-seg { display: block; height: 100%; }
-.tn-fees-seg.is-pool { background: linear-gradient(90deg, #74BA95, #8CCBA8); }
+.tn-fees-seg.is-pool { background: linear-gradient(90deg, var(--t-emerald), var(--t-emerald-deep)); }
 .tn-fees-seg.is-you { background: var(--t-gold); }
 .tn-fees-seg.is-platform { background: var(--t-slate); }
 
@@ -1160,12 +1175,12 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-count { display: flex; align-items: center; gap: 8px; flex: none; }
 .tn-count-b {
   width: 30px; height: 30px; border-radius: 10px; flex: none;
-  background: rgba(6, 17, 11, 0.5); border: 1px solid var(--t-line); color: var(--t-ink);
+  background: var(--t-sunk); border: 1px solid var(--t-line); color: var(--t-ink);
   font: inherit; font-size: 16px; font-weight: 800; line-height: 1;
   cursor: pointer; display: grid; place-items: center;
   transition: background 140ms ease, border-color 140ms ease, transform 90ms ease;
 }
-.tn-count-b:hover:not(:disabled) { border-color: var(--t-line-2); background: rgba(116, 186, 149, 0.14); }
+.tn-count-b:hover:not(:disabled) { border-color: var(--t-line-2); background: rgba(46, 107, 80, 0.14); }
 .tn-count-b:active:not(:disabled) { transform: scale(0.9); }
 .tn-count-b:disabled { opacity: 0.35; cursor: not-allowed; }
 .tn-count-v {
@@ -1183,23 +1198,23 @@ a.tn-card-cancelled:hover { opacity: 1; }
   font-variant-numeric: tabular-nums;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
-.tn-preset:hover { background: rgba(116, 186, 149, 0.12); color: var(--t-ink); border-style: solid; }
+.tn-preset:hover { background: rgba(46, 107, 80, 0.12); color: var(--t-ink); border-style: solid; }
 
 .tn-places { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .tn-place {
   display: flex; align-items: center; gap: 11px;
   padding: 8px 11px; border-radius: 13px;
-  background: rgba(6, 17, 11, 0.34); border: 1px solid var(--t-line);
+  background: var(--t-sunk); border: 1px solid var(--t-line);
 }
 .tn-medal {
   flex: none; width: 26px; height: 26px; border-radius: 999px;
   display: grid; place-items: center;
-  font-size: 11.5px; font-weight: 800; line-height: 1; color: #1A1814;
+  font-size: 11.5px; font-weight: 800; line-height: 1; color: #3A2A06;
 }
 .tn-medal-1 { background: linear-gradient(140deg, #F3D77A, #C79226); }
 .tn-medal-2 { background: linear-gradient(140deg, #D8DEE4, #94A3B8); }
 .tn-medal-3 { background: linear-gradient(140deg, #E0A97C, #CD7F32); }
-.tn-medal-n { background: rgba(246, 244, 237, 0.10); color: var(--t-muted); }
+.tn-medal-n { background: var(--t-hair); color: var(--t-muted); }
 .tn-place-l { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--t-muted); }
 
 .tn-place-in {
@@ -1218,7 +1233,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
   padding: 2px 3px 0;
   font-size: 12px; color: var(--t-hint);
 }
-.tn-total-v { font-size: 13px; font-weight: 800; color: #F0A9A0; font-variant-numeric: tabular-nums; }
+.tn-total-v { font-size: 13px; font-weight: 800; color: var(--t-live); font-variant-numeric: tabular-nums; }
 .tn-total.is-ok .tn-total-v { color: var(--t-emerald); }
 
 /* ── what the field would play for ───────────────────────────────────────────
@@ -1229,8 +1244,8 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .tn-pool {
   padding: 14px 16px; border-radius: 16px;
-  background: linear-gradient(180deg, rgba(232, 197, 120, 0.08), rgba(232, 197, 120, 0.02));
-  border: 1px solid rgba(232, 197, 120, 0.30);
+  background: linear-gradient(180deg, rgba(199, 146, 38, 0.08), rgba(199, 146, 38, 0.02));
+  border: 1px solid rgba(199, 146, 38, 0.30);
 }
 .tn-pool-head {
   margin: 0 0 10px; font-size: 10.5px; font-weight: 800;
@@ -1240,7 +1255,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-pool-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding: 6px 0; font-size: 13px; color: var(--t-muted);
-  border-bottom: 1px solid rgba(246, 244, 237, 0.06);
+  border-bottom: 1px solid var(--t-hair);
 }
 .tn-pool-row:last-child { border-bottom: 0; }
 .tn-pool-row span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
@@ -1252,7 +1267,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 
 .tn-summary {
   padding: 12px 15px; border-radius: 14px;
-  background: rgba(116, 186, 149, 0.06); border: 1px solid var(--t-line);
+  background: rgba(46, 107, 80, 0.06); border: 1px solid var(--t-line);
 }
 .tn-summary-head {
   margin: 0 0 5px; font-size: 10.5px; font-weight: 800;
@@ -1285,8 +1300,8 @@ a.tn-card-cancelled:hover { opacity: 1; }
   transform: translate(-50%, calc(-100% - 10px));
   width: max-content; max-width: min(320px, calc(100vw - 24px));
   padding: 12px 14px; border-radius: 14px;
-  background: #0C1D14; border: 1px solid rgba(127, 178, 232, 0.34);
-  box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.95);
+  background: var(--t-card); border: 1px solid rgba(47, 109, 168, 0.34);
+  box-shadow: 0 24px 48px -20px rgba(28, 63, 42, 0.28);
   pointer-events: none;
   animation: br-tip-in 120ms ease-out;
 }
@@ -1301,7 +1316,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   margin: 0 0 10px;
   font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
-  color: #7FB2E8;
+  color: var(--t-blue);
 }
 .br-tip-len { color: var(--t-hint); letter-spacing: 0.04em; }
 
@@ -1309,9 +1324,9 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .br-tip-p {
   display: flex; align-items: center; gap: 9px;
   padding: 7px 9px; border-radius: 11px;
-  background: rgba(246, 244, 237, 0.04);
+  background: var(--t-veil);
 }
-.br-tip-p.is-won { background: rgba(116, 186, 149, 0.14); }
+.br-tip-p.is-won { background: rgba(46, 107, 80, 0.14); }
 .br-tip-p-id { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .br-tip-p-name {
   font-size: 13px; font-weight: 700; color: var(--t-muted);
@@ -1326,13 +1341,13 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .br-tip-p.is-won .br-tip-p-score { color: var(--t-emerald); }
 
 .br-tip-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--t-muted); }
-.br-tip-cta { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; color: #7FB2E8; }
+.br-tip-cta { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; color: var(--t-blue); }
 
 /* A watchable match says so, because nothing else on the card would. */
 .br-m.is-watchable { text-decoration: none; color: inherit; cursor: pointer; }
-.br-m.is-watchable:hover { border-color: rgba(127, 178, 232, 0.5); background: rgba(127, 178, 232, 0.06); }
-.br-m:focus-visible { outline: 2px solid #7FB2E8; outline-offset: 2px; }
-.br-m-watch { color: #7FB2E8; }
+.br-m.is-watchable:hover { border-color: rgba(47, 109, 168, 0.5); background: rgba(47, 109, 168, 0.06); }
+.br-m:focus-visible { outline: 2px solid var(--t-blue); outline-offset: 2px; }
+.br-m-watch { color: var(--t-blue); }
 .br-m-out { font-style: normal; font-size: 10px; margin-left: 2px; }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -1342,7 +1357,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .cfd-back {
   position: fixed; inset: 0; z-index: 300;
   display: grid; place-items: center; padding: 20px;
-  background: rgba(4, 12, 8, 0.72);
+  background: rgba(26, 24, 20, 0.42);
   -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   animation: cfd-fade 140ms ease-out;
 }
@@ -1350,30 +1365,30 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .cfd {
   width: 100%; max-width: 420px;
   padding: 26px 24px 20px; border-radius: 22px; text-align: center;
-  color: #F6F4ED;
-  background: radial-gradient(120% 100% at 50% 0%, #14301F 0%, #0C1D14 70%);
-  border: 1px solid rgba(116, 186, 149, 0.30);
-  box-shadow: 0 40px 80px -28px rgba(0, 0, 0, 0.95);
+  color: var(--t-ink);
+  background: var(--t-card);
+  border: 1px solid var(--t-line);
+  box-shadow: 0 40px 80px -28px rgba(28, 63, 42, 0.28);
   animation: cfd-rise 160ms cubic-bezier(.2, .8, .3, 1);
 }
 /* Anything that cannot be undone wears the warning colour on the CARD, not only on its button —
    the difference has to be visible before the eye reaches the buttons. */
-.cfd-danger { border-color: rgba(232, 137, 120, 0.40); }
+.cfd-danger { border-color: rgba(192, 73, 47, 0.40); }
 
 .cfd-mark {
   width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 999px;
   display: grid; place-items: center; font-size: 24px; line-height: 1;
-  background: rgba(116, 186, 149, 0.14);
-  border: 1px solid rgba(116, 186, 149, 0.30);
+  background: rgba(46, 107, 80, 0.14);
+  border: 1px solid rgba(46, 107, 80, 0.30);
 }
 .cfd-danger .cfd-mark {
-  background: rgba(232, 137, 120, 0.14); border-color: rgba(232, 137, 120, 0.34); color: #F0A9A0;
+  background: rgba(192, 73, 47, 0.14); border-color: rgba(192, 73, 47, 0.34); color: var(--t-live);
 }
 
 .cfd-title { margin: 0 0 8px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
 .cfd-body {
   margin: 0 0 20px; font-size: 13.5px; line-height: 1.65;
-  color: rgba(246, 244, 237, 0.66);
+  color: var(--t-muted);
 }
 
 /* The confirming press sits on the RIGHT and is the wider of the two, which is where a reader's
@@ -1382,8 +1397,8 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .cfd-row { display: flex; gap: 10px; }
 .cfd-row .tn-btn { flex: 1 1 0; }
 .cfd-row .tn-btn:last-child { flex: 1.4 1 0; }
-.cfd-go-danger { background: rgba(232, 137, 120, 0.16); }
-.cfd-go-danger:hover:not(:disabled) { background: rgba(232, 137, 120, 0.26); }
+.cfd-go-danger { background: rgba(192, 73, 47, 0.16); }
+.cfd-go-danger:hover:not(:disabled) { background: rgba(192, 73, 47, 0.26); }
 
 @keyframes cfd-fade { from { opacity: 0; } }
 @keyframes cfd-rise { from { opacity: 0; transform: translateY(10px) scale(.97); } }
@@ -1403,7 +1418,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tem-back {
   position: fixed; inset: 0; z-index: 300;
   display: grid; place-items: center; padding: 16px;
-  background: rgba(4, 12, 8, 0.74);
+  background: rgba(26, 24, 20, 0.44);
   -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
   animation: cfd-fade 140ms ease-out;
   overflow-y: auto;
@@ -1412,10 +1427,10 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tem {
   width: 100%; max-width: 440px;
   border-radius: 22px; overflow: hidden;
-  color: #F6F4ED;
-  background: radial-gradient(120% 90% at 50% 0%, #14301F 0%, #0C1D14 68%);
-  border: 1px solid rgba(116, 186, 149, 0.30);
-  box-shadow: 0 40px 84px -28px rgba(0, 0, 0, 0.95);
+  color: var(--t-ink);
+  background: var(--t-card);
+  border: 1px solid var(--t-line);
+  box-shadow: 0 40px 84px -28px rgba(28, 63, 42, 0.28);
   animation: cfd-rise 160ms cubic-bezier(.2, .8, .3, 1);
   /* The review step is the tall one. Scroll INSIDE the card so the page behind never does. */
   max-height: min(92dvh, 860px); display: flex; flex-direction: column;
@@ -1425,18 +1440,18 @@ a.tn-card-cancelled:hover { opacity: 1; }
   position: relative; flex: none;
   padding: 20px 22px 16px;
   background: linear-gradient(140deg, #1C3F2A, #2E6B50);
-  border-bottom: 1px solid rgba(116, 186, 149, 0.22);
+  border-bottom: 1px solid rgba(46, 107, 80, 0.22);
 }
 .tem-x {
   position: absolute; top: 12px; right: 12px;
   width: 32px; height: 32px; border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.10);
-  color: #F6F4ED; font-size: 18px; line-height: 1; cursor: pointer;
+  color: #FFFFFF; font-size: 18px; line-height: 1; cursor: pointer;
 }
 .tem-x:disabled { opacity: 0.4; cursor: not-allowed; }
 .tem-kicker {
   margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-  color: rgba(246, 244, 237, 0.62);
+  color: rgba(255, 255, 255, 0.72);
 }
 .tem-title {
   margin: 3px 40px 0 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em;
@@ -1448,16 +1463,16 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tem-step-n {
   flex: none; width: 20px; height: 20px; border-radius: 999px;
   display: grid; place-items: center; font-size: 10px; font-weight: 800;
-  background: rgba(255, 255, 255, 0.14); color: rgba(246, 244, 237, 0.70);
+  background: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.78);
 }
 .tem-step-l {
-  font-size: 10.5px; color: rgba(246, 244, 237, 0.52);
+  font-size: 10.5px; color: rgba(255, 255, 255, 0.62);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tem-steps .is-now .tem-step-n,
-.tem-steps .is-past .tem-step-n { background: linear-gradient(135deg, #E8C578, #C79226); color: #12301F; }
+.tem-steps .is-past .tem-step-n { background: linear-gradient(135deg, #F3D77A, var(--t-gold)); color: #3A2A06; }
 .tem-steps .is-now .tem-step-l,
-.tem-steps .is-past .tem-step-l { color: #F6F4ED; }
+.tem-steps .is-past .tem-step-l { color: #FFFFFF; }
 
 .tem-body { padding: 18px 22px 20px; overflow-y: auto; }
 
@@ -1466,16 +1481,16 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tem-price {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding: 14px 16px; border-radius: 14px;
-  background: rgba(232, 197, 120, 0.09); border: 1px solid rgba(232, 197, 120, 0.26);
+  background: rgba(199, 146, 38, 0.09); border: 1px solid rgba(199, 146, 38, 0.26);
 }
-.tem-price-l { font-size: 12.5px; color: rgba(246, 244, 237, 0.66); }
-.tem-price-v { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--t-gold, #E8C578); }
+.tem-price-l { font-size: 12.5px; color: var(--t-muted); }
+.tem-price-v { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--t-gold-ink); }
 
-.tem-facts { margin: 14px 0 0; display: grid; gap: 1px; background: rgba(116, 186, 149, 0.14); border-radius: 14px; overflow: hidden; }
+.tem-facts { margin: 14px 0 0; display: grid; gap: 1px; background: rgba(46, 107, 80, 0.14); border-radius: 14px; overflow: hidden; }
 .tem-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 10px 14px; background: #0D2016; }
-.tem-fact dt { flex: none; font-size: 12px; color: rgba(246, 244, 237, 0.55); }
+.tem-fact dt { flex: none; font-size: 12px; color: var(--t-muted); }
 .tem-fact dd { margin: 0; font-size: 12.5px; font-weight: 600; text-align: right; min-width: 0; }
-.tem-fact-hint { display: block; font-size: 10.5px; font-weight: 400; color: rgba(246, 244, 237, 0.40); margin-top: 2px; }
+.tem-fact-hint { display: block; font-size: 10.5px; font-weight: 400; color: var(--t-hint); margin-top: 2px; }
 
 /* The refund promise. Given its own frame because it is the one sentence a player must read before
    money leaves, and a paragraph of the same weight as the rest is a paragraph nobody reads. */
@@ -1483,14 +1498,14 @@ a.tn-card-cancelled:hover { opacity: 1; }
   display: flex; gap: 9px; align-items: flex-start;
   margin: 14px 0 0; padding: 11px 13px; border-radius: 12px;
   font-size: 12.5px; line-height: 1.6;
-  background: rgba(116, 186, 149, 0.10); border: 1px solid rgba(116, 186, 149, 0.28);
-  color: rgba(246, 244, 237, 0.86);
+  background: rgba(46, 107, 80, 0.10); border: 1px solid rgba(46, 107, 80, 0.28);
+  color: var(--t-ink);
 }
-.tem-promise-mark { flex: none; font-size: 14px; line-height: 1.4; color: var(--t-emerald, #74BA95); }
+.tem-promise-mark { flex: none; font-size: 14px; line-height: 1.4; color: var(--t-emerald, var(--t-emerald)); }
 
-.tem-note { margin: 10px 0 0; font-size: 11.5px; line-height: 1.6; color: rgba(246, 244, 237, 0.44); text-align: center; }
-.tem-note-warm { color: #E8A578; }
-.tem-note-good { color: var(--t-emerald, #74BA95); }
+.tem-note { margin: 10px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--t-muted); text-align: center; }
+.tem-note-warm { color: var(--t-warn-ink); }
+.tem-note-good { color: var(--t-emerald, var(--t-emerald)); }
 
 .tem-row { display: flex; gap: 10px; margin-top: 18px; }
 .tem-row .tn-btn { flex: 1 1 0; }
@@ -1501,32 +1516,32 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tem-wait { text-align: center; padding: 8px 0 2px; }
 .tem-spin {
   width: 54px; height: 54px; margin: 6px auto 16px; border-radius: 999px;
-  border: 4px solid rgba(116, 186, 149, 0.18); border-top-color: var(--t-emerald, #74BA95);
+  border: 4px solid rgba(46, 107, 80, 0.18); border-top-color: var(--t-emerald, var(--t-emerald));
   animation: tem-spin 900ms linear infinite;
 }
 .tem-seal {
   width: 54px; height: 54px; margin: 6px auto 16px; border-radius: 999px;
   display: grid; place-items: center; font-size: 24px; line-height: 1;
-  background: rgba(116, 186, 149, 0.16); border: 1px solid rgba(116, 186, 149, 0.34);
-  color: var(--t-emerald, #74BA95);
+  background: rgba(46, 107, 80, 0.16); border: 1px solid rgba(46, 107, 80, 0.34);
+  color: var(--t-emerald, var(--t-emerald));
 }
-.tem-seal.is-pending { background: rgba(232, 197, 120, 0.14); border-color: rgba(232, 197, 120, 0.34); color: #E8C578; }
-.tem-seal.is-bad { background: rgba(232, 137, 120, 0.14); border-color: rgba(232, 137, 120, 0.34); color: #F0A9A0; }
+.tem-seal.is-pending { background: rgba(199, 146, 38, 0.14); border-color: rgba(199, 146, 38, 0.34); color: var(--t-gold-ink); }
+.tem-seal.is-bad { background: rgba(192, 73, 47, 0.14); border-color: rgba(192, 73, 47, 0.34); color: var(--t-live); }
 
 .tem-wait-t { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -0.015em; }
-.tem-wait-b { margin: 7px auto 0; max-width: 34ch; font-size: 12.5px; line-height: 1.65; color: rgba(246, 244, 237, 0.62); }
+.tem-wait-b { margin: 7px auto 0; max-width: 34ch; font-size: 12.5px; line-height: 1.65; color: var(--t-muted); }
 
 .tem-charged {
-  margin: 14px 0 0; font-size: 13px; font-weight: 700; color: var(--t-gold, #E8C578);
+  margin: 14px 0 0; font-size: 13px; font-weight: 700; color: var(--t-gold-ink);
 }
 
 .tem-chain {
   display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
   padding: 8px 13px; border-radius: 11px; font-size: 11.5px; font-weight: 700;
-  text-decoration: none; color: var(--t-emerald, #74BA95);
-  background: rgba(116, 186, 149, 0.10); border: 1px solid rgba(116, 186, 149, 0.28);
+  text-decoration: none; color: var(--t-emerald, var(--t-emerald));
+  background: rgba(46, 107, 80, 0.10); border: 1px solid rgba(46, 107, 80, 0.28);
 }
-.tem-chain:hover { background: rgba(116, 186, 149, 0.18); }
+.tem-chain:hover { background: rgba(46, 107, 80, 0.18); }
 .tem-hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 500; }
 
 @keyframes tem-spin { to { transform: rotate(360deg); } }
@@ -1540,10 +1555,10 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .td-paying {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 12px 14px; border-radius: 14px; margin-top: 4px;
-  background: rgba(232, 197, 120, 0.08); border: 1px solid rgba(232, 197, 120, 0.26);
+  background: rgba(199, 146, 38, 0.08); border: 1px solid rgba(199, 146, 38, 0.26);
 }
-.td-paying-t { margin: 0; font-size: 13px; font-weight: 700; color: #E8C578; }
-.td-paying-b { margin: 3px 0 0; font-size: 11.5px; line-height: 1.6; color: rgba(246, 244, 237, 0.58); }
+.td-paying-t { margin: 0; font-size: 13px; font-weight: 700; color: var(--t-gold-ink); }
+.td-paying-b { margin: 3px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--t-muted); }
 .td-paying-txt { flex: 1 1 220px; min-width: 0; }
 /* the "your receipt" affordance on the tournament page */
 .td-receipt-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }

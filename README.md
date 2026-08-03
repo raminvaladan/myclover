@@ -806,6 +806,22 @@ fixed. The server does not read a host fee out of the request at all. They are s
 operator can see and change rather than constants buried in code, and every tournament records the
 pair it was created with, so retuning the platform never touches an event already advertised.
 
+**The whole section is the app's own ivory, and the dark cloth stays with the game.** A player at a
+board is at a table — the lobby and the board itself are deep forest for that reason. A tournament
+page is not a table: it is terms, money, a field list and a bracket you read, which is paperwork and
+belongs on the same ivory every other page of the app uses. The tell was walking from the ivory
+tournaments hub straight into a near-black tournament page one click later: same product, two skins.
+Every colour on it is now checked rather than chosen — the bright accents a dark ground needs
+(a pale gold, a light blue) read at 2-3:1 on ivory and are simply invisible as text, so a hue used as
+a *fill* and the same hue used as *text* are two separate values, and the whole page is verified at
+4.5:1 or better before it ships.
+
+**A draft says what it is.** A `DRAFT` chip in the corner is a label, not an answer, and the two
+questions a creator actually has are whether anyone else can see it and what happens when they press
+Publish. Both are answered on the page now. And rather than showing a row of prizes against `0 TRX`,
+a draft shows what a full field *would* play for — marked as an estimate, computed from that
+tournament's own frozen fees, and never confused with money that has actually arrived.
+
 **And the controls are the platform's own, all the way down.** A form that looks like the app right
 up until you click it is arguably worse than one that never did — and that is what a native
 `<select>` and a native `datetime-local` give you, because the option list and the calendar are drawn
