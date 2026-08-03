@@ -446,6 +446,15 @@ function Node({ node, lp, tr, isHit, scheduled, hasFeeders }: {
   /** Has anyone actually arrived in this match? Then the edge that carried them is lit. */
   const arrived = !!(node.player_a || node.player_b)
 
+  /**
+   * WHICH SEAT the outgoing line leaves from — the winner's, never the pair's midpoint. Leaving from
+   * the midpoint made every decided match look like it was sending the player who had just lost
+   * onwards, whenever the winner happened to be the upper seat. Undecided matches keep the midpoint,
+   * because there is nobody to leave from yet. Same change as the authed bracket's, same day.
+   */
+  const wonTop = !!node.winner && node.winner === node.player_a?.id
+  const wonBottom = !!node.winner && node.winner === node.player_b?.id
+
   const inner = (
     <>
       {/* The last stretch of the incoming edge: the short horizontal from where the two feeders
@@ -493,6 +502,7 @@ function Node({ node, lp, tr, isHit, scheduled, hasFeeders }: {
 
   const className = `tp-node tp-node-${node.status}${onPath ? ' is-path' : ''}`
     + `${isLowerFeeder ? ' is-up' : ''}${decided ? ' is-advanced' : ''}`
+    + `${wonTop ? ' is-won-a' : wonBottom ? ' is-won-b' : ''}`
   return replay
     ? <a className={className} href={replay}>{inner}</a>
     : <div className={className}>{inner}</div>

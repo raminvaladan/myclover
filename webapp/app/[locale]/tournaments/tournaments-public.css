@@ -166,6 +166,13 @@
   --tp-gap: 46px;        /* the horizontal space between rounds; the connectors live inside it */
   --tp-m-gap: 6px;       /* a match's vertical margin — the elbow maths below depends on it */
   --tp-r: 12px;          /* the connectors' corner radius */
+  --tp-seat: 28px;       /* one seat pill's height — declared, so the geometry below can use it */
+  /* Half the distance between the two seat centres: the pill plus the .28rem column gap, halved. It
+     is what lets a connector leave the WINNER's row rather than the pair's middle.
+     🩸 NO `+ 2px` for the borders here, unlike the authed bracket's `--pair`: this stylesheet's
+     seats are BORDER-box (a declared 28px renders 28px) while `.br-seat` is content-box (32px
+     renders 34px). Adding them landed the line 1px off the winner, which the harness caught. */
+  --tp-pair: calc((var(--tp-seat) + .28rem) / 2);
   --tp-edge: rgba(246, 244, 237, .14);
   --tp-edge-done: rgba(116, 186, 149, .70);
   display: grid; gap: 1rem;
@@ -228,6 +235,26 @@
     border-top: 0; border-bottom: 2px solid var(--tp-edge);
     border-top-right-radius: 0; border-bottom-right-radius: var(--tp-r);
   }
+  /*
+   * 🎯 THE LINE LEAVES THE WINNER'S ROW, NOT THE PAIR'S MIDPOINT. Same change and same reason as the
+   * authed bracket's — see the long note beside `.br-m:not(.is-up).is-won-a` in `tournaments.css`.
+   * Only the START moves; each vertical still ENDS on the siblings' meeting point, which is why the
+   * height gains exactly what the top loses. `:not(.is-up)` is required, not decorative: `.is-up`
+   * sets `top: auto; bottom: 50%`, and a bare rule would re-set `top` and stretch the box.
+   */
+  .tp-node:not(.is-up).is-won-a::after {
+    top: calc(50% - var(--tp-pair)); height: calc(50% + var(--tp-m-gap) + var(--tp-pair));
+  }
+  .tp-node:not(.is-up).is-won-b::after {
+    top: calc(50% + var(--tp-pair)); height: calc(50% + var(--tp-m-gap) - var(--tp-pair));
+  }
+  .tp-node.is-up.is-won-a::after {
+    bottom: calc(50% + var(--tp-pair)); height: calc(50% + var(--tp-m-gap) - var(--tp-pair));
+  }
+  .tp-node.is-up.is-won-b::after {
+    bottom: calc(50% - var(--tp-pair)); height: calc(50% + var(--tp-m-gap) + var(--tp-pair));
+  }
+
   /* Declared AFTER `.is-up` deliberately: equal specificity, so source order is what lets the
      colour win over the shorthand above. */
   .tp-node.is-advanced::after { border-color: var(--tp-edge-done); }
@@ -325,10 +352,12 @@ a.tp-node:hover .tp-seat { border-color: var(--g-line-2); }
 
 /* ── one seat: this is the card now ────────────────────────────────────────── */
 
+/* 🩸 An EXPLICIT height, not padding-derived. The connectors need to know where a seat's centre is
+   (`--tp-pair` above), and a height that falls out of font metrics cannot be expressed in calc. */
 .tp-seat {
   display: flex; align-items: center; gap: .5rem;
   font-size: .84rem; color: var(--g-muted); min-width: 0;
-  padding: .34rem .7rem; border-radius: 999px;
+  height: var(--tp-seat); padding: 0 .7rem; border-radius: 999px;
   background: linear-gradient(180deg, rgba(246, 244, 237, .055), rgba(6, 17, 13, .34));
   border: 1px solid var(--g-line);
   transition: border-color .14s ease, background .14s ease;

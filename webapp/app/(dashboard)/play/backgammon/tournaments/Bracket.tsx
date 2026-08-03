@@ -165,8 +165,21 @@ function Match({ node, round, meId, hasFeeders, onOpen, onClose }: {
   /** Has anyone actually arrived in this match? Then the edge that carried them is lit. */
   const arrived = !!(node.player_a || node.player_b)
 
+  /**
+   * WHICH SEAT the outgoing line leaves from — the winner's, never the pair's midpoint.
+   *
+   * 🩸 Leaving from the midpoint is the classic bracket idiom and it reads WRONG here: when the
+   * winner is the upper seat, the line emerges beside the LOWER one, so every quarterfinal looked
+   * like it was sending the player who had just lost onwards. Ramin's reference draws it from the
+   * winner's pill, with a dot at the departure point — the same dot this card already carries.
+   * Undecided matches keep the midpoint, because there is nobody to leave from yet.
+   */
+  const wonTop = !!node.winner && node.winner === node.player_a?.id
+  const wonBottom = !!node.winner && node.winner === node.player_b?.id
+
   const cls = `br-m br-m-${node.status}${mine ? ' is-mine' : ''}${replay ? ' is-watchable' : ''}`
     + `${isLowerFeeder ? ' is-up' : ''}${decided ? ' is-advanced' : ''}`
+    + `${wonTop ? ' is-won-a' : wonBottom ? ' is-won-b' : ''}`
   // Pointer AND keyboard: a tooltip only a mouse can open is a tooltip half the readers never see.
   const handlers = {
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => onOpen(node, round, e.currentTarget),

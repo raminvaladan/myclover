@@ -726,6 +726,9 @@ a.tn-card-cancelled:hover { opacity: 1; }
   --seat: 32px;         /* one seat's height — two of these plus the tag is a match */
   --m-gap: 6px;         /* vertical margin on a match — the elbow maths below depends on it */
   --r: 12px;            /* the connectors' corner radius */
+  /* Half the distance between the two seat centres: `--seat` + its two 1px borders + the 5px column
+     gap, halved. It is what lets a connector leave the WINNER's row instead of the pair's midpoint. */
+  --pair: calc((var(--seat) + 7px) / 2);
   /* An untravelled edge is a hairline: it says the topology exists without competing with the
      names. The travelled one is the app's emerald, the same hue a won seat already carries. */
   --edge: rgba(28, 63, 42, 0.15);
@@ -804,6 +807,34 @@ a.tn-card-cancelled:hover { opacity: 1; }
   border-top: 0; border-bottom: 2px solid var(--edge);
   border-top-right-radius: 0; border-bottom-right-radius: var(--r);
 }
+/*
+ * 🎯 THE LINE LEAVES THE WINNER'S ROW, NOT THE PAIR'S MIDPOINT (2026-08-03, Ramin's second look).
+ *
+ * The midpoint is the classic bracket idiom and it reads wrong here: when the winner is the upper
+ * seat — which it was in all four quarterfinals he was looking at — the line emerges beside the
+ * LOWER pill, so every match appeared to be sending the player who had just lost onwards. His
+ * reference draws it from the winner's pill, at the dot this card already carries. An undecided
+ * match keeps the midpoint, because there is nobody to leave from yet.
+ *
+ * ⚠️ Only the START moves. Each vertical still ENDS on the siblings' meeting point — that is why the
+ * height gains exactly what the top lost — so the pair still joins and still feeds one stub.
+ *
+ * 🩸 `:not(.is-up)` is not decoration. `.is-up` sets `top: auto; bottom: 50%`; a bare `.is-won-a`
+ * rule would re-set `top` on an up-elbow and, with `bottom` also set, stretch the box between them.
+ */
+.br-m:not(.is-up).is-won-a::after {
+  top: calc(50% - var(--pair)); height: calc(50% + var(--m-gap) + var(--pair));
+}
+.br-m:not(.is-up).is-won-b::after {
+  top: calc(50% + var(--pair)); height: calc(50% + var(--m-gap) - var(--pair));
+}
+.br-m.is-up.is-won-a::after {
+  bottom: calc(50% + var(--pair)); height: calc(50% + var(--m-gap) - var(--pair));
+}
+.br-m.is-up.is-won-b::after {
+  bottom: calc(50% - var(--pair)); height: calc(50% + var(--m-gap) + var(--pair));
+}
+
 /* Somebody came out of this match. Declared AFTER `.is-up` deliberately — equal specificity, so
    source order is what makes the colour win over the shorthand above. */
 .br-m.is-advanced::after { border-color: var(--edge-done); }
