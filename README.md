@@ -1327,7 +1327,10 @@ wallets are registered against the network they were minted on, so switching to 
 carry a testnet wallet across — the money path that needs it fails closed and says so, rather than
 paying out of the wrong chain. On this cutover the fee and pro wallets were already minted on
 mainnet, but the **game escrow wallet existed only on testnet**, so staked play and tournaments
-refuse to start until its mainnet counterpart is generated. Pre‑launch secret rotation is
+refused to start; its mainnet counterpart has since been generated, and the admin panel gained the
+control that was missing — a game with no wallet on the active network is now listed with the gap
+stated and a button to mint one, where before it simply vanished from the screen. Pre‑launch
+secret rotation is
 **partially** done — one credential is still outstanding. Mainnet sign‑off rests on that, on
 funding the mainnet treasury wallets with real TRX, and on the owner's live create→draw / deposit /
 withdrawal E2E.
