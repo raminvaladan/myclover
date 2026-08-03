@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} ثانية لكل نقلة، و{reserve} ثانية احتياطي",
       "closesHint": "بعد {min} دقيقة على الأقل من الآن، وبحد أقصى {max} يومًا.",
       "closesLabel": "إغلاق التسجيل",
+      "closesPlaceholder": "اختر موعد إغلاق التسجيل…",
       "creating": "جارٍ الإنشاء…",
       "dayOne": "يوم واحد",
       "days": "{n} يومًا",
@@ -2465,5 +2466,18 @@
     "closed": "قسم البطولات مغلق حاليًا.",
     "yours": "لك",
     "youAreIn": "أنت مشارك"
+  },
+  "datePicker": {
+    "clear": "مسح",
+    "done": "تم",
+    "hour": "ساعة",
+    "minute": "دقيقة",
+    "nextMonth": "الشهر التالي",
+    "placeholder": "اختر التاريخ والوقت…",
+    "plusDays": "+{n} أيام",
+    "plusMonth": "+شهر",
+    "plusWeek": "+أسبوع",
+    "prevMonth": "الشهر السابق",
+    "time": "الوقت"
   }
 }

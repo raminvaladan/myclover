@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
+import { useAnchoredPopup } from '@/lib/ui/use-anchored-popup'
+import Listbox from '@/components/ui/Listbox'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
@@ -14,21 +16,46 @@ function parse(value: string) {
   return { y: +m[1], mo: +m[2] - 1, d: +m[3], h: +m[4], min: +m[5] }
 }
 
+/**
+ * The platform's own date-and-time control. Built for the lottery form; the tournament host wizard
+ * uses it too since 2026-08-03, which is the point — a creator setting a draw time and a creator
+ * setting a registration deadline should be handling the same control, not one custom calendar and
+ * one browser-default `datetime-local` that looks like it belongs to a different application.
+ *
+ * The value format is deliberately identical to `<input type="datetime-local">` — local
+ * `YYYY-MM-DDTHH:mm`, no zone — so swapping one for the other changes nothing downstream.
+ */
 export default function DateTimePicker({
   value,
   onChange,
   min,
   max,
+  placeholder,
+  escapeClipping = false,
 }: {
   value: string
   onChange: (v: string) => void
   min?: Date
   max?: Date
+  /** What the trigger says when nothing is chosen. Passed in because only the caller knows the noun. */
+  placeholder?: string
+  /**
+   * Position the popup in VIEWPORT coordinates instead of under the trigger.
+   *
+   * 🩸 Off by default so the lottery form keeps the behaviour it has always had. The tournament
+   * wizard needs it: `.tn-panel` sets `overflow: hidden` to round its accent rail, which cuts the
+   * calendar off at the panel edge — precisely where the deadline field sits. See
+   * {@link useAnchoredPopup}.
+   */
+  escapeClipping?: boolean
 }) {
   const locale = useLocale()
+  const t = useTranslations('datePicker')
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  useAnchoredPopup(open && escapeClipping, ref, popRef, { gap: 8 })
   const parsed = parse(value)
 
   useEffect(() => { const id = requestAnimationFrame(() => setMounted(true)); return () => cancelAnimationFrame(id) }, [])
@@ -118,10 +145,10 @@ export default function DateTimePicker({
     setView(new Date(target.getFullYear(), target.getMonth(), 1))
   }
   const PRESETS: { label: string; offset: { days?: number; months?: number } }[] = [
-    { label: '+1 day', offset: { days: 1 } },
-    { label: '+3 days', offset: { days: 3 } },
-    { label: '+1 week', offset: { days: 7 } },
-    { label: '+1 month', offset: { months: 1 } },
+    { label: t('plusDays', { n: 1 }), offset: { days: 1 } },
+    { label: t('plusDays', { n: 3 }), offset: { days: 3 } },
+    { label: t('plusWeek'), offset: { days: 7 } },
+    { label: t('plusMonth'), offset: { months: 1 } },
   ]
 
   // build the 6-week grid for the visible month
@@ -154,7 +181,7 @@ export default function DateTimePicker({
           </svg>
         </span>
         <span className="dtp-txt">
-          <span className={label ? 'dtp-val' : 'dtp-ph'}>{label || 'Select draw date & time…'}</span>
+          <span className={label ? 'dtp-val' : 'dtp-ph'}>{label || placeholder || t('placeholder')}</span>
           {relative && <span className="dtp-rel">{relative}</span>}
         </span>
         <svg className="dtp-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -163,7 +190,7 @@ export default function DateTimePicker({
       </button>
 
       {open && (
-        <div className="dtp-pop">
+        <div className={`dtp-pop${escapeClipping ? ' dtp-pop-fixed' : ''}`} ref={popRef}>
           {/* quick presets */}
           <div className="dtp-presets">
             {PRESETS.map(p => (
@@ -175,9 +202,9 @@ export default function DateTimePicker({
             {/* calendar */}
             <div className="dtp-cal">
               <div className="dtp-cal-head">
-                <button type="button" className="dtp-nav" aria-label="Previous month" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))}>‹</button>
+                <button type="button" className="dtp-nav" aria-label={t('prevMonth')} onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))}>‹</button>
                 <span className="dtp-month">{monthLabel}</span>
-                <button type="button" className="dtp-nav" aria-label="Next month" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))}>›</button>
+                <button type="button" className="dtp-nav" aria-label={t('nextMonth')} onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))}>›</button>
               </div>
               <div className="dtp-wd">{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
               <div className="dtp-grid">
@@ -200,19 +227,22 @@ export default function DateTimePicker({
 
             {/* time */}
             <div className="dtp-time">
-              <div className="dtp-time-label">Time</div>
+              <div className="dtp-time-label">{t('time')}</div>
+              {/* 🩸 Themed listboxes, not `<select>`s. An `<option>` list is painted by the OS and
+                  takes essentially no CSS, so these two were the last place in the wizard where
+                  clicking a control opened something that did not look like the app. */}
               <div className="dtp-time-row">
-                <div className="dtp-selwrap">
-                  <select className="dtp-sel" value={hour12} onChange={e => setHour12(+e.target.value)}>
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map(h => <option key={h} value={h}>{pad(h)}</option>)}
-                  </select>
-                </div>
+                <Listbox
+                  className="dtp-lbx" label={t('hour')} value={String(hour12)}
+                  onChange={v => setHour12(+v)}
+                  options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: pad(i + 1) }))}
+                />
                 <span className="dtp-colon">:</span>
-                <div className="dtp-selwrap">
-                  <select className="dtp-sel" value={minute} onChange={e => setMinute(+e.target.value)}>
-                    {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{pad(m)}</option>)}
-                  </select>
-                </div>
+                <Listbox
+                  className="dtp-lbx" label={t('minute')} value={String(minute)}
+                  onChange={v => setMinute(+v)}
+                  options={Array.from({ length: 60 }, (_, i) => ({ value: String(i), label: pad(i) }))}
+                />
                 <div className="dtp-ampm">
                   {(['AM', 'PM'] as const).map(ap => (
                     <button key={ap} type="button" className={`dtp-ampm-btn${ampm === ap ? ' on' : ''}`} onClick={() => setAmpm(ap)}>{ap}</button>
@@ -220,8 +250,8 @@ export default function DateTimePicker({
                 </div>
               </div>
               <div className="dtp-foot">
-                <button type="button" className="dtp-clear" onClick={() => { onChange('') }}>Clear</button>
-                <button type="button" className="dtp-done" onClick={() => setOpen(false)}>Done</button>
+                <button type="button" className="dtp-clear" onClick={() => { onChange('') }}>{t('clear')}</button>
+                <button type="button" className="dtp-done" onClick={() => setOpen(false)}>{t('done')}</button>
               </div>
             </div>
           </div>
@@ -256,6 +286,14 @@ export default function DateTimePicker({
           background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
           box-shadow: 0 24px 70px rgba(28,63,42,.22); padding: 14px; min-width: 312px;
           animation: dtp-in .18s cubic-bezier(.2,.8,.2,1);
+        }
+        /* The escape hatch: viewport coordinates written straight onto the node by
+           useAnchoredPopup, so no ancestor's overflow can cut the calendar in half. The offsets are
+           reset here because the hook sets whichever of top/bottom it picked.
+           NOTE: this whole block is a JS template literal -- no backticks in these comments. */
+        .dtp-pop-fixed {
+          position: fixed; z-index: 220; top: auto; left: auto;
+          max-width: calc(100vw - 16px); overflow: auto;
         }
         @keyframes dtp-in { from { opacity: 0; transform: translateY(-8px) scale(.98) } to { opacity: 1; transform: none } }
 
@@ -301,19 +339,9 @@ export default function DateTimePicker({
         .dtp-time { flex: 1; min-width: 152px; display: flex; flex-direction: column; padding-left: 8px; }
         .dtp-time-label { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); margin: 2px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
         .dtp-time-row { display: flex; align-items: center; gap: 6px; }
-        .dtp-selwrap { position: relative; }
-        .dtp-selwrap::after {
-          content: ''; position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; pointer-events: none;
-          border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary);
-          transform: translateY(-70%) rotate(45deg);
-        }
-        .dtp-sel {
-          appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center;
-          background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary);
-          border-radius: 10px; padding: 10px 20px 10px 12px; font-size: 15px; font-weight: 700; cursor: pointer; outline: none;
-          font-variant-numeric: tabular-nums; transition: border-color .15s, box-shadow .15s;
-        }
-        .dtp-sel:focus { border-color: var(--accent-hover); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .dtp-lbx { width: 66px; flex: none; }
+        .dtp-lbx .lbx-trigger { padding: 9px 8px 9px 11px; font-size: 15px; font-weight: 700; }
+        .dtp-lbx .lbx-value { font-variant-numeric: tabular-nums; }
         .dtp-colon { font-weight: 800; color: var(--text-secondary); }
         .dtp-ampm { display: flex; flex-direction: column; gap: 4px; margin-left: 4px; }
         .dtp-ampm-btn {

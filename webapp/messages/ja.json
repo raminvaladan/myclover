@@ -2233,6 +2233,7 @@
       "clockPreset": "1手 {perMove} 秒、予備 {reserve} 秒",
       "closesHint": "いまから最短 {min} 分後、最長 {max} 日後まで。",
       "closesLabel": "受付締切",
+      "closesPlaceholder": "受付終了の日時を選択…",
       "creating": "作成中…",
       "dayOne": "1日",
       "days": "{n} 日",
@@ -2465,5 +2466,18 @@
     "closed": "トーナメントセクションは現在閉じています。",
     "yours": "あなたの",
     "youAreIn": "参加中"
+  },
+  "datePicker": {
+    "clear": "クリア",
+    "done": "完了",
+    "hour": "時",
+    "minute": "分",
+    "nextMonth": "次の月",
+    "placeholder": "日時を選択…",
+    "plusDays": "+{n}日",
+    "plusMonth": "+1か月",
+    "plusWeek": "+1週間",
+    "prevMonth": "前の月",
+    "time": "時刻"
   }
 }

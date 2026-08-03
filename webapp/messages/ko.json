@@ -2233,6 +2233,7 @@
       "clockPreset": "수당 {perMove}초, 예비 {reserve}초",
       "closesHint": "지금부터 최소 {min}분 뒤, 최대 {max}일 이내.",
       "closesLabel": "접수 마감",
+      "closesPlaceholder": "등록 마감 시점 선택…",
       "creating": "만드는 중…",
       "dayOne": "하루",
       "days": "{n}일",
@@ -2465,5 +2466,18 @@
     "closed": "토너먼트 섹션이 현재 닫혀 있습니다.",
     "yours": "내 것",
     "youAreIn": "참가 중"
+  },
+  "datePicker": {
+    "clear": "지우기",
+    "done": "완료",
+    "hour": "시",
+    "minute": "분",
+    "nextMonth": "다음 달",
+    "placeholder": "날짜와 시간 선택…",
+    "plusDays": "+{n}일",
+    "plusMonth": "+1개월",
+    "plusWeek": "+1주",
+    "prevMonth": "이전 달",
+    "time": "시간"
   }
 }

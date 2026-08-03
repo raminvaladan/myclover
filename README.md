@@ -806,6 +806,16 @@ fixed. The server does not read a host fee out of the request at all. They are s
 operator can see and change rather than constants buried in code, and every tournament records the
 pair it was created with, so retuning the platform never touches an event already advertised.
 
+**And the controls are the platform's own, all the way down.** A form that looks like the app right
+up until you click it is arguably worse than one that never did — and that is what a native
+`<select>` and a native `datetime-local` give you, because the option list and the calendar are drawn
+by the *operating system* in its colours, at its size, with its blue selection bar. No amount of CSS
+reaches either of them. So the wizard has a real listbox — a button, a popup, arrow keys, Home/End,
+type-ahead, and the ARIA a screen reader needs — and it shares the lottery's calendar rather than
+carrying a second one. Both popups position themselves in viewport coordinates, because the panel
+they live in clips its own contents to round the accent rail down its left edge, and a dropdown on
+the last row of a step would otherwise be cut in half.
+
 **And the split itself is the host's to draw.** Choosing between four named presets was the other
 place a tournament asked less than a lottery does. Now it asks the same thing: how many winners, and
 what each of them gets — medals, a running total that has to reach exactly 100%, and a cap of half

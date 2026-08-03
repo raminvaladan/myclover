@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} s pro Zug, {reserve} s Reserve",
       "closesHint": "Mindestens {min} Minuten ab jetzt, höchstens {max} Tage.",
       "closesLabel": "Anmeldeschluss",
+      "closesPlaceholder": "Wähle, wann die Anmeldung schließt…",
       "creating": "Wird erstellt…",
       "dayOne": "einen Tag",
       "days": "{n} Tage",
@@ -2465,5 +2466,18 @@
     "closed": "Der Turnierbereich ist derzeit geschlossen.",
     "yours": "deins",
     "youAreIn": "du bist dabei"
+  },
+  "datePicker": {
+    "clear": "Löschen",
+    "done": "Fertig",
+    "hour": "Stunde",
+    "minute": "Minute",
+    "nextMonth": "Nächster Monat",
+    "placeholder": "Datum und Uhrzeit wählen…",
+    "plusDays": "+{n} Tage",
+    "plusMonth": "+1 Monat",
+    "plusWeek": "+1 Woche",
+    "prevMonth": "Vorheriger Monat",
+    "time": "Uhrzeit"
   }
 }

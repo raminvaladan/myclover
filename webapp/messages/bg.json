@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} с на ход, {reserve} с резерв",
       "closesHint": "Най-малко {min} минути от сега, най-много {max} дни.",
       "closesLabel": "Край на записването",
+      "closesPlaceholder": "Изберете кога спира записването…",
       "creating": "Създаване…",
       "dayOne": "един ден",
       "days": "{n} дни",
@@ -2465,5 +2466,18 @@
     "closed": "Разделът за турнири в момента е затворен.",
     "yours": "ваш",
     "youAreIn": "участвате"
+  },
+  "datePicker": {
+    "clear": "Изчисти",
+    "done": "Готово",
+    "hour": "Час",
+    "minute": "Минута",
+    "nextMonth": "Следващ месец",
+    "placeholder": "Изберете дата и час…",
+    "plusDays": "+{n} дни",
+    "plusMonth": "+1 месец",
+    "plusWeek": "+1 седмица",
+    "prevMonth": "Предишен месец",
+    "time": "Час"
   }
 }

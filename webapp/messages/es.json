@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} s por jugada, {reserve} s de reserva",
       "closesHint": "Al menos {min} minutos desde ahora, como mucho {max} días.",
       "closesLabel": "Cierre de inscripciones",
+      "closesPlaceholder": "Elige cuándo cierran las inscripciones…",
       "creating": "Creando…",
       "dayOne": "un día",
       "days": "{n} días",
@@ -2465,5 +2466,18 @@
     "closed": "La sección de torneos está cerrada por ahora.",
     "yours": "tuyo",
     "youAreIn": "estás dentro"
+  },
+  "datePicker": {
+    "clear": "Borrar",
+    "done": "Listo",
+    "hour": "Hora",
+    "minute": "Minuto",
+    "nextMonth": "Mes siguiente",
+    "placeholder": "Elige fecha y hora…",
+    "plusDays": "+{n} días",
+    "plusMonth": "+1 mes",
+    "plusWeek": "+1 semana",
+    "prevMonth": "Mes anterior",
+    "time": "Hora"
   }
 }

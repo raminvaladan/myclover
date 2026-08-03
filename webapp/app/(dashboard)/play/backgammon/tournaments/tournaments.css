@@ -914,7 +914,15 @@ a.tn-card-cancelled:hover { opacity: 1; }
  * stylesheet. Three pages read this file and two of them are never the one being looked at.
  */
 
-.tn-fld { display: grid; gap: 7px; min-width: 0; }
+/* 🩸 `align-content: start` is the fix for the "نامنظم" step 3, and it is not cosmetic padding.
+ *
+ * Each cell of `.tn-grid-2` is stretched to the row's height (grid items default to `stretch`), and
+ * this is itself a grid, so its `align-content` — `normal`, i.e. `stretch` — hands the leftover
+ * height to its own AUTO ROWS in equal shares. A cell with two children (label + control) therefore
+ * pushes its control down by half the slack, while the cell beside it with three (label + control +
+ * hint) pushes by a third: the two controls in one row end up at visibly different heights, with no
+ * rule anywhere saying so. `start` packs the rows to the top and the row lines up. */
+.tn-fld { display: grid; gap: 7px; min-width: 0; align-content: start; }
 .tn-fld-l {
   display: flex; align-items: baseline; gap: 7px;
   font-size: 12.5px; font-weight: 650; letter-spacing: 0.01em; color: var(--t-muted);
@@ -941,30 +949,68 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .tn-wizard .tn-form input::placeholder,
 .tn-wizard .tn-form textarea::placeholder { color: var(--t-hint); opacity: 1; }
 
-/* ── a select wearing the platform's chevron ──────────────────────────────────
+/* ── the dropdowns and the calendar, in the DARK room ─────────────────────────
  *
- * The native arrow is painted by the OS, at the OS's size, in the OS's colour — which is exactly why
- * step 3's dropdowns looked like they belonged to another application. `appearance: none` plus one
- * `::after` here replaces it without replacing the control: underneath is still a real `<select>`,
- * so the keyboard, the mobile picker and the screen reader are untouched.
+ * 🩸 `.tn-pick` (a restyled native `<select>`) lived here and is DELETED. Restyling the closed
+ * control was never going to be enough: the OPEN list is painted by the operating system and takes
+ * essentially no CSS, so the form looked like the app right up until you clicked it — which is what
+ * Ramin was reporting. Both are now real components: `components/ui/Listbox.tsx` and the lottery's
+ * own `DateTimePicker`. What is left here is their DARK skin.
+ *
+ * ⚠️ Both components style themselves from the app's ivory tokens (`--bg-input`, `--text-primary`,
+ * …), which are declared on `:root` and therefore identical on this page. Without these overrides a
+ * dropdown in the games room would be a white slab among the forest greens.
  */
 
-.tn-pick { position: relative; display: block; min-width: 0; }
-.tn-pick select {
-  appearance: none; -webkit-appearance: none; -moz-appearance: none;
-  padding-right: 38px; cursor: pointer;
+.tn .lbx-trigger,
+.tn .dtp-field {
+  background: rgba(6, 17, 11, 0.55);
+  border-color: var(--t-line);
+  color: var(--t-ink);
 }
-.tn-pick::after {
-  content: ''; position: absolute; right: 15px; top: 50%; pointer-events: none;
-  width: 8px; height: 8px; margin-top: -6px;
-  border-right: 2px solid var(--t-muted); border-bottom: 2px solid var(--t-muted);
-  border-radius: 1px;
-  transform: rotate(45deg);
-  transition: border-color 140ms ease;
+.tn .lbx-trigger:hover:not(:disabled),
+.tn .dtp-field:hover { border-color: var(--t-line-2); }
+.tn .lbx-trigger:focus-visible,
+.tn .lbx-trigger.is-open,
+.tn .dtp-field.open {
+  border-color: var(--t-emerald);
+  box-shadow: 0 0 0 3px rgba(116, 186, 149, 0.16);
+  background: rgba(6, 17, 11, 0.55);
 }
-.tn-pick:focus-within::after { border-color: var(--t-emerald); }
-/* Firefox paints the focus ring on the text, not the box, once `appearance` is cleared. */
-.tn-pick select:-moz-focusring { color: transparent; text-shadow: 0 0 0 var(--t-ink); }
+.tn .lbx-chev,
+.tn .dtp-chev { border-color: var(--t-muted); color: var(--t-muted); }
+.tn .lbx-trigger.is-open .lbx-chev { border-color: var(--t-emerald); }
+
+.tn .lbx-list,
+.tn .dtp-pop {
+  background: #0C1D14;
+  border-color: var(--t-line-2);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.95);
+}
+.tn .lbx-option { color: var(--t-ink); }
+.tn .lbx-option[data-active='true'] { background: rgba(116, 186, 149, 0.14); }
+.tn .lbx-option.is-on .lbx-option-l { color: var(--t-emerald); }
+.tn .lbx-option-h { color: var(--t-hint); }
+.tn .lbx-option.is-on .lbx-tick { border-color: var(--t-emerald); }
+
+.tn .dtp-ico { background: rgba(116, 186, 149, 0.14); color: var(--t-emerald); }
+.tn .dtp-val { color: var(--t-ink); }
+.tn .dtp-ph, .tn .dtp-time-label, .tn .dtp-colon, .tn .dtp-clear { color: var(--t-muted); }
+.tn .dtp-rel { color: var(--t-emerald); }
+.tn .dtp-month { color: var(--t-emerald); }
+.tn .dtp-nav, .tn .dtp-chip { background: rgba(6, 17, 11, 0.55); border-color: var(--t-line); color: var(--t-muted); }
+.tn .dtp-nav:hover, .tn .dtp-chip:hover { background: rgba(116, 186, 149, 0.14); color: var(--t-ink); border-color: var(--t-line-2); }
+.tn .dtp-wd span { color: var(--t-hint); }
+.tn .dtp-day { color: var(--t-ink); }
+.tn .dtp-day:hover:not(:disabled):not(.sel) { background: rgba(116, 186, 149, 0.14); }
+.tn .dtp-day.out { color: var(--t-hint); }
+.tn .dtp-day.today { box-shadow: inset 0 0 0 1.5px var(--t-gold); color: var(--t-gold); }
+.tn .dtp-day.sel { background: var(--t-emerald); color: #06110B; box-shadow: none; }
+.tn .dtp-day:disabled { color: var(--t-hint); }
+.tn .dtp-ampm-btn { background: rgba(6, 17, 11, 0.55); border-color: var(--t-line); color: var(--t-muted); }
+.tn .dtp-ampm-btn.on { background: var(--t-emerald); color: #06110B; border-color: transparent; box-shadow: none; }
+.tn .dtp-done { background: var(--t-emerald); color: #06110B; box-shadow: none; }
+.tn .dtp-time { border-color: var(--t-line); }
 
 /* ── the grids ────────────────────────────────────────────────────────────────
  *
@@ -989,7 +1035,7 @@ a.tn-card-cancelled:hover { opacity: 1; }
   padding-bottom: 8px; border-bottom: 1px solid var(--t-line);
 }
 
-.tn-rung { display: grid; gap: 5px; min-width: 0; }
+.tn-rung { display: grid; gap: 5px; min-width: 0; align-content: start; }
 .tn-rung-l { font-size: 11px; font-weight: 650; color: var(--t-hint); }
 
 /* ── the big pickable cards ───────────────────────────────────────────────────

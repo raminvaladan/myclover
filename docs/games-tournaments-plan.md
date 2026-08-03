@@ -107,6 +107,48 @@ appear the moment a creator publishes the first tournament.
 > fill let the line straight through the middle of a finished step. Caught in the harness, not by
 > reading the CSS.
 
+> ## 🎛️ 2026-08-03 (later the same day) — the dropdowns and the calendar became ours
+>
+> Ramin's verdict on the first pass at step 3: *"هیچ فرقی نکرده"*. Correct, and three separate causes.
+>
+> 1. **The open option list is OS chrome.** I had restyled the *closed* `<select>` — border, radius,
+>    our own chevron — which leaves a form that looks like the app right up until you click it and a
+>    Windows menu with a blue selection bar appears. `<option>` takes essentially no CSS anywhere. ⇒
+>    `components/ui/Listbox.tsx`: button + popup + `role="listbox"`, arrow keys, Home/End, type-ahead.
+>    ⚠️ `aria-activedescendant` is **ignored on `role="button"`** — the ARIA 1.2 select-only pattern
+>    needs `role="combobox"` on the trigger. **eslint caught that, not me** (`role-supports-aria-props`).
+> 2. **The calendar was Chrome's.** `type="datetime-local"` opens the browser's picker. It now uses
+>    the **lottery's own `DateTimePicker`**, so a creator meets one calendar on this platform, not two.
+>    🩸 That component had *"Time" / "Clear" / "Done" / "+1 day"* hard-coded in English inside a
+>    22-locale app — invisible because only the lottery form reached it. New `datePicker` namespace;
+>    the lottery form is now localised too.
+> 3. **"نامنظم" had a precise cause.** Each `.tn-grid-2` cell is a *stretched* grid item that is
+>    itself a grid, so its default `align-content` (`normal` → `stretch`) hands the leftover height to
+>    its own auto rows: a 2-child cell pushes its control down by half the slack, the 3-child cell
+>    beside it by a third, and the row is visibly crooked with no rule saying so. ⇒ `align-content: start`.
+>
+> 🩸 **The trap underneath all of it: `.tn-panel { overflow: hidden }`** — deliberate, it rounds the
+> 3px accent rail — which clips any absolutely-positioned popup exactly where the last controls on a
+> step are. ⇒ `lib/ui/use-anchored-popup.ts` puts both popups in **viewport coordinates**. Same
+> lesson `.br-tip` inside `.br-scroll` already paid for. ⚠️ The hook writes coordinates **straight to
+> the DOM**, not to state — the state version is what `react-hooks/set-state-in-effect` rejects and
+> what `next build` compiles happily.
+>
+> 🔬 Harness 9/9, and the two that matter are proof rather than assertion: `.tn-panel`'s computed
+> `overflow` **is** `hidden`, and the last rung's list is `fixed`, **extends past the panel**, stays
+> inside the viewport and matches its trigger's width. Computed colours checked in both skins — option
+> highlight is `rgba(28,63,42,.1)` on ivory and `rgba(116,186,149,.14)` in the dark room, **no OS blue
+> anywhere**.
+>
+> 🩸 **A harness lesson worth more than the fix:** the first probes ran synchronously at parse time and
+> reported an **80px misalignment that did not exist** — the browser had not finished layout. A second
+> measurement disagreed, and *when two measurements disagree one of your conclusions is wrong; go find
+> out which rather than picking*. **A harness that measures too early invents bugs, which is worse than
+> one that finds none.** ⇒ two `requestAnimationFrame`s.
+>
+> ⚠️ Small expensive trap: the CSS inside `<style>{\`…\`}</style>` is a **template literal**. One
+> backtick in a CSS comment closes the string and the whole file stops parsing.
+
 **Read next, in order:** [🏁 Phase 7, as built](#-phase-7-as-built--what-happened-to-you-and-who-can-see-it) ·
 [🏁 Phase 6, as built](#-phase-6-as-built--the-scheduled-deadline-type) ·
 [▶ What Phase 5 decided](#-what-phase-5-decided-and-what-it-found) ·

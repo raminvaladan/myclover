@@ -2233,6 +2233,7 @@
       "clockPreset": "hamle başına {perMove} sn, {reserve} sn yedek",
       "closesHint": "Şu andan en az {min} dakika sonra, en fazla {max} gün.",
       "closesLabel": "Kayıtların kapanışı",
+      "closesPlaceholder": "Kayıtların ne zaman kapanacağını seçin…",
       "creating": "Oluşturuluyor…",
       "dayOne": "bir gün",
       "days": "{n} gün",
@@ -2465,5 +2466,18 @@
     "closed": "Turnuva bölümü şu anda kapalı.",
     "yours": "sizin",
     "youAreIn": "katıldınız"
+  },
+  "datePicker": {
+    "clear": "Temizle",
+    "done": "Tamam",
+    "hour": "Saat",
+    "minute": "Dakika",
+    "nextMonth": "Sonraki ay",
+    "placeholder": "Tarih ve saat seçin…",
+    "plusDays": "+{n} gün",
+    "plusMonth": "+1 ay",
+    "plusWeek": "+1 hafta",
+    "prevMonth": "Önceki ay",
+    "time": "Saat"
   }
 }

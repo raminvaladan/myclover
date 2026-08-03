@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} วิ ต่อตา, สำรอง {reserve} วิ",
       "closesHint": "อย่างน้อย {min} นาทีจากนี้ และไม่เกิน {max} วัน",
       "closesLabel": "ปิดรับสมัคร",
+      "closesPlaceholder": "เลือกเวลาปิดรับสมัคร…",
       "creating": "กำลังสร้าง…",
       "dayOne": "หนึ่งวัน",
       "days": "{n} วัน",
@@ -2465,5 +2466,18 @@
     "closed": "ส่วนทัวร์นาเมนต์ปิดอยู่ในขณะนี้",
     "yours": "ของคุณ",
     "youAreIn": "คุณเข้าร่วมแล้ว"
+  },
+  "datePicker": {
+    "clear": "ล้าง",
+    "done": "เสร็จ",
+    "hour": "ชั่วโมง",
+    "minute": "นาที",
+    "nextMonth": "เดือนถัดไป",
+    "placeholder": "เลือกวันและเวลา…",
+    "plusDays": "+{n} วัน",
+    "plusMonth": "+1 เดือน",
+    "plusWeek": "+1 สัปดาห์",
+    "prevMonth": "เดือนก่อนหน้า",
+    "time": "เวลา"
   }
 }

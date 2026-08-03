@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} שנ' למהלך, {reserve} שנ' רזרבה",
       "closesHint": "לפחות {min} דקות מעכשיו, לכל היותר {max} ימים.",
       "closesLabel": "סגירת ההרשמה",
+      "closesPlaceholder": "בחרו מתי ההרשמה נסגרת…",
       "creating": "יוצר…",
       "dayOne": "יום",
       "days": "{n} ימים",
@@ -2465,5 +2466,18 @@
     "closed": "מדור הטורנירים סגור כרגע.",
     "yours": "שלכם",
     "youAreIn": "אתם רשומים"
+  },
+  "datePicker": {
+    "clear": "ניקוי",
+    "done": "סיום",
+    "hour": "שעה",
+    "minute": "דקה",
+    "nextMonth": "החודש הבא",
+    "placeholder": "בחרו תאריך ושעה…",
+    "plusDays": "+{n} ימים",
+    "plusMonth": "+חודש",
+    "plusWeek": "+שבוע",
+    "prevMonth": "החודש הקודם",
+    "time": "שעה"
   }
 }

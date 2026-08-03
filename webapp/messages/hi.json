@@ -2233,6 +2233,7 @@
       "clockPreset": "प्रति चाल {perMove} सेकंड, {reserve} सेकंड रिज़र्व",
       "closesHint": "अभी से कम से कम {min} मिनट बाद, अधिकतम {max} दिन।",
       "closesLabel": "पंजीकरण बंद होने का समय",
+      "closesPlaceholder": "पंजीकरण कब बंद हो, चुनें…",
       "creating": "बन रहा है…",
       "dayOne": "एक दिन",
       "days": "{n} दिन",
@@ -2465,5 +2466,18 @@
     "closed": "टूर्नामेंट अनुभाग फ़िलहाल बंद है।",
     "yours": "आपका",
     "youAreIn": "आप शामिल हैं"
+  },
+  "datePicker": {
+    "clear": "साफ़ करें",
+    "done": "हो गया",
+    "hour": "घंटा",
+    "minute": "मिनट",
+    "nextMonth": "अगला महीना",
+    "placeholder": "तारीख़ और समय चुनें…",
+    "plusDays": "+{n} दिन",
+    "plusMonth": "+1 महीना",
+    "plusWeek": "+1 सप्ताह",
+    "prevMonth": "पिछला महीना",
+    "time": "समय"
   }
 }

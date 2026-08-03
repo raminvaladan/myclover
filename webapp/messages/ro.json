@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} s pe mutare, {reserve} s rezervă",
       "closesHint": "Cel puțin {min} minute de acum, cel mult {max} zile.",
       "closesLabel": "Închiderea înscrierilor",
+      "closesPlaceholder": "Alege când se închid înscrierile…",
       "creating": "Se creează…",
       "dayOne": "o zi",
       "days": "{n} zile",
@@ -2465,5 +2466,18 @@
     "closed": "Secțiunea de turnee este momentan închisă.",
     "yours": "al tău",
     "youAreIn": "ești înscris"
+  },
+  "datePicker": {
+    "clear": "Șterge",
+    "done": "Gata",
+    "hour": "Oră",
+    "minute": "Minut",
+    "nextMonth": "Luna următoare",
+    "placeholder": "Alege data și ora…",
+    "plusDays": "+{n} zile",
+    "plusMonth": "+1 lună",
+    "plusWeek": "+1 săptămână",
+    "prevMonth": "Luna anterioară",
+    "time": "Ora"
   }
 }

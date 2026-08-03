@@ -317,6 +317,79 @@ body {
 .country-flag { flex: none; font-size: 1.05em; border-radius: 2px; box-shadow: 0 0 0 1px rgba(28, 63, 42, 0.12); }
 .country-tag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ── Listbox — the platform's own <select> (components/ui/Listbox.tsx) ─────────────────────────
+ *
+ * 🩸 It exists because an `<option>` list is drawn by the OPERATING SYSTEM and takes essentially no
+ * CSS. Restyling the closed control — border, radius, our own chevron — leaves a form that looks
+ * like the app right up until you click it, which is what Ramin was looking at when he said the
+ * dropdowns did not match the theme.
+ *
+ * Lives here rather than beside one page because two very different surfaces use it: the ivory
+ * lottery/tournament forms and the deep-forest games room. Colours come from the app's own tokens
+ * and are overridden per-skin (see `.tn .lbx-*` in tournaments.css).
+ */
+
+.lbx { position: relative; min-width: 0; }
+
+.lbx-trigger {
+  width: 100%; min-height: 44px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 13px; border-radius: 12px;
+  background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  transition: border-color .16s, box-shadow .16s, background .16s;
+}
+.lbx-trigger:hover:not(:disabled) { border-color: var(--accent-hover); }
+.lbx-trigger:focus-visible,
+.lbx-trigger.is-open { outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
+.lbx-trigger:disabled { opacity: .5; cursor: not-allowed; }
+
+.lbx-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The chevron, drawn rather than fetched — one element, no sprite, no icon font. */
+.lbx-chev {
+  flex: none; width: 8px; height: 8px; margin-top: -3px;
+  border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary);
+  border-radius: 1px; transform: rotate(45deg);
+  transition: transform .2s, border-color .16s;
+}
+.lbx-trigger.is-open .lbx-chev { transform: rotate(-135deg); margin-top: 3px; border-color: var(--accent); }
+
+/* Positioned in VIEWPORT coordinates by useAnchoredPopup — `top`/`left`/`width` arrive inline. */
+.lbx-list {
+  position: fixed; z-index: 220;
+  margin: 0; padding: 5px; list-style: none;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 22px 60px -18px rgba(28, 63, 42, .40);
+  overflow-y: auto; overscroll-behavior: contain;
+  animation: lbx-in .14s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes lbx-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lbx-list { animation: none; } }
+
+.lbx-option {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px;
+  padding: 9px 11px; border-radius: 10px; cursor: pointer;
+  font-size: 13.5px; color: var(--text-primary);
+}
+.lbx-option-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbx-option-h {
+  grid-column: 1; font-size: 11.5px; line-height: 1.4; color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Highlight follows the KEYBOARD as well as the pointer — `data-active` is set by both. */
+.lbx-option[data-active='true'] { background: var(--accent-glow); }
+.lbx-option.is-on .lbx-option-l { font-weight: 700; color: var(--accent); }
+.lbx-option.is-off { opacity: .4; cursor: not-allowed; }
+
+/* The tick, also drawn: a rotated two-sided box is a checkmark. */
+.lbx-tick { grid-row: 1 / -1; grid-column: 2; width: 6px; height: 11px; opacity: 0; }
+.lbx-option.is-on .lbx-tick {
+  opacity: 1;
+  border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent);
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
 /* Hide scrollbars (keep scroll functionality) — اسکرول کار می‌کنه ولی نوار دیده نمی‌شه */
 html {
   scrollbar-width: none;     /* Firefox */

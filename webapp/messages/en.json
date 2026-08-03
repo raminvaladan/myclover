@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove}s per move, {reserve}s reserve",
       "closesHint": "At least {min} minutes from now, at most {max} days.",
       "closesLabel": "Registration closes",
+      "closesPlaceholder": "Pick when registration closes…",
       "creating": "Creating…",
       "dayOne": "a day",
       "days": "{n} days",
@@ -2465,5 +2466,18 @@
     "closed": "The tournament section is currently closed.",
     "yours": "yours",
     "youAreIn": "you’re in"
+  },
+  "datePicker": {
+    "clear": "Clear",
+    "done": "Done",
+    "hour": "Hour",
+    "minute": "Minute",
+    "nextMonth": "Next month",
+    "placeholder": "Pick a date and time…",
+    "plusDays": "+{n} days",
+    "plusMonth": "+1 month",
+    "plusWeek": "+1 week",
+    "prevMonth": "Previous month",
+    "time": "Time"
   }
 }

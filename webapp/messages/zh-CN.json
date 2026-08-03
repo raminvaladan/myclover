@@ -2233,6 +2233,7 @@
       "clockPreset": "每步 {perMove} 秒，储备 {reserve} 秒",
       "closesHint": "至少在 {min} 分钟之后，最多 {max} 天之内。",
       "closesLabel": "报名截止",
+      "closesPlaceholder": "选择报名截止时间…",
       "creating": "创建中…",
       "dayOne": "一天",
       "days": "{n} 天",
@@ -2465,5 +2466,18 @@
     "closed": "锦标赛板块目前已关闭。",
     "yours": "你的",
     "youAreIn": "已报名"
+  },
+  "datePicker": {
+    "clear": "清除",
+    "done": "完成",
+    "hour": "时",
+    "minute": "分",
+    "nextMonth": "下个月",
+    "placeholder": "选择日期和时间…",
+    "plusDays": "+{n} 天",
+    "plusMonth": "+1 个月",
+    "plusWeek": "+1 周",
+    "prevMonth": "上个月",
+    "time": "时间"
   }
 }

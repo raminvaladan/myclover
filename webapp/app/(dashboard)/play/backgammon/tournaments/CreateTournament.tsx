@@ -3,6 +3,8 @@
 import { createElement, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { tournamentApi, type PrizeSlice, type Tournament, type TournamentOptions } from '@/lib/games/tournaments'
+import Listbox from '@/components/ui/Listbox'
+import DateTimePicker from '../../../create/DateTimePicker'
 
 /**
  * A static glyph from `/public/icons`, via `createElement` so the `next/no-img-element` lint rule
@@ -420,12 +422,14 @@ export default function CreateTournament({
           <section className="tn-group">
             <h3 className="tn-group-h">{t('sectionField')}</h3>
             <div className="tn-grid-2">
-              <label className="tn-fld">
+              <div className="tn-fld">
                 <span className="tn-fld-l">{t('playersLabel')}</span>
-                <Pick value={String(capacity)} onChange={(v) => chooseCapacity(Number(v))}>
-                  {capacities.map((c) => <option key={c} value={c}>{t('playersOption', { n: c })}</option>)}
-                </Pick>
-              </label>
+                <Listbox
+                  label={t('playersLabel')} value={String(capacity)}
+                  onChange={(v) => chooseCapacity(Number(v))}
+                  options={capacities.map((c) => ({ value: String(c), label: t('playersOption', { n: c }) }))}
+                />
+              </div>
 
               <label className="tn-fld">
                 <span className="tn-fld-l">{t('minimumLabel')}</span>
@@ -443,26 +447,38 @@ export default function CreateTournament({
           <section className="tn-group">
             <h3 className="tn-group-h">{t('sectionSchedule')}</h3>
             <div className="tn-grid-2">
-              <label className="tn-fld">
+              <div className="tn-fld">
                 <span className="tn-fld-l">{t('closesLabel')}</span>
-                <input type="datetime-local" value={closesAt}
-                       onChange={(e) => setClosesAt(e.target.value)} required />
+                {/* 🩸 The platform's own calendar, not `type="datetime-local"`. The native control
+                    opens the BROWSER's picker — Chrome's blue-and-white one — which is the same
+                    complaint as the dropdowns: a form that looks like the app until you click it.
+                    This is the identical component the lottery's draw time uses, so a creator meets
+                    one calendar on this platform rather than two. `escapeClipping` because
+                    `.tn-panel` is `overflow: hidden`. */}
+                <DateTimePicker
+                  value={closesAt} onChange={setClosesAt} escapeClipping
+                  min={minutesFromNow(options.registration_min_minutes)}
+                  max={daysFromNow(options.registration_max_days)}
+                  placeholder={t('closesPlaceholder')}
+                />
                 <span className="tn-fld-h">
                   {t('closesHint', {
                     min: options.registration_min_minutes,
                     max: options.registration_max_days,
                   })}
                 </span>
-              </label>
+              </div>
 
               {type === 'scheduled' && (
-                <label className="tn-fld">
+                <div className="tn-fld">
                   <span className="tn-fld-l">{t('windowLabel')}</span>
-                  <Pick value={String(roundWindowHours)} onChange={(v) => setRoundWindowHours(Number(v))}>
-                    {options.round_window_hours.map((h) => (
-                      <option key={h} value={h}>{t('hours', { n: h })}</option>
-                    ))}
-                  </Pick>
+                  <Listbox
+                    label={t('windowLabel')} value={String(roundWindowHours)}
+                    onChange={(v) => setRoundWindowHours(Number(v))}
+                    options={options.round_window_hours.map((h) => ({
+                      value: String(h), label: t('hours', { n: h }),
+                    }))}
+                  />
                   <span className="tn-fld-h">
                     {t('windowHint', {
                       players: capacity,
@@ -470,23 +486,26 @@ export default function CreateTournament({
                       length: formatDays(roundsFor(capacity) * roundWindowHours, t),
                     })}
                   </span>
-                </label>
+                </div>
               )}
             </div>
           </section>
 
           <section className="tn-group">
             <h3 className="tn-group-h">{t('sectionPlay')}</h3>
-            <label className="tn-fld">
+            <div className="tn-fld">
               <span className="tn-fld-l">{t('clockLabel')}</span>
-              <Pick value={speed} onChange={setSpeed}>
-                {options.speed_presets.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name} — {t('clockPreset', { perMove: p.per_move_seconds, reserve: p.reserve_seconds })}
-                  </option>
-                ))}
-              </Pick>
-            </label>
+              <Listbox
+                label={t('clockLabel')} value={speed} onChange={setSpeed}
+                options={options.speed_presets.map((p) => ({
+                  value: p.name,
+                  label: p.name,
+                  // The clock's difference lives in the seconds, not the name — so the seconds get
+                  // their own line instead of being an em-dash tail the trigger would truncate.
+                  hint: t('clockPreset', { perMove: p.per_move_seconds, reserve: p.reserve_seconds }),
+                }))}
+              />
+            </div>
 
             {/* The ladder: short early, longer as you go deeper — the worldwide custom. Each rung is
                 validated against the platform's match lengths separately, so an unoffered final is
@@ -495,15 +514,16 @@ export default function CreateTournament({
               <span className="tn-fld-l">{t('ladderHeading')}</span>
               <div className="tn-grid-4">
                 {(['default', 'quarter', 'semi', 'final'] as const).map((rung) => (
-                  <label key={rung} className="tn-rung">
+                  <div key={rung} className="tn-rung">
                     <span className="tn-rung-l">{t(`rung_${rung}`)}</span>
-                    <Pick value={String(ladder[rung])}
-                          onChange={(v) => setLadder({ ...ladder, [rung]: Number(v) })}>
-                      {options.match_lengths.map((n) => (
-                        <option key={n} value={n}>{t(n === 1 ? 'pointOne' : 'points', { n })}</option>
-                      ))}
-                    </Pick>
-                  </label>
+                    <Listbox
+                      label={t(`rung_${rung}`)} value={String(ladder[rung])}
+                      onChange={(v) => setLadder({ ...ladder, [rung]: Number(v) })}
+                      options={options.match_lengths.map((n) => ({
+                        value: String(n), label: t(n === 1 ? 'pointOne' : 'points', { n }),
+                      }))}
+                    />
+                  </div>
                 ))}
               </div>
             </div>
@@ -584,27 +604,6 @@ function Stepper({ step, labels }: { step: number; labels: string[] }) {
         )
       })}
     </ol>
-  )
-}
-
-/**
- * A `<select>` with the platform's own chevron instead of the operating system's.
- *
- * The native control paints its arrow in the OS's colour at the OS's size, which is why the two
- * dropdowns on step 3 looked like they belonged to a different application than everything above
- * them. `appearance: none` on the select plus one `::after` on this wrapper is the whole fix; the
- * element underneath is still a real `<select>`, so the keyboard, the mobile picker and the
- * screen-reader semantics are untouched.
- */
-function Pick({ value, onChange, children }: {
-  value: string
-  onChange: (value: string) => void
-  children: React.ReactNode
-}) {
-  return (
-    <span className="tn-pick">
-      <select value={value} onChange={(e) => onChange(e.target.value)}>{children}</select>
-    </span>
   )
 }
 
@@ -908,6 +907,20 @@ function placeLabel(
   if (index === 1) return t('place2')
   if (index === 2) return t('place3')
   return t('placeN', { place: index + 1 })
+}
+
+/**
+ * The window the deadline may fall in, as real Dates for the calendar to grey out.
+ *
+ * 🎯 They are the SERVER's two numbers (`registration_min_minutes`, `registration_max_days`), not a
+ * pair written here — so a day the API would refuse is a day the picker will not offer, and the rule
+ * is visible before it is a rejection. Same discipline the capacities and clocks already follow.
+ */
+function minutesFromNow(minutes: number): Date {
+  return new Date(Date.now() + minutes * 60_000)
+}
+function daysFromNow(days: number): Date {
+  return new Date(Date.now() + days * 86_400_000)
 }
 
 /**

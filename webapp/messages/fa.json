@@ -2233,6 +2233,7 @@
       "clockPreset": "{perMove} ثانیه برای هر حرکت، {reserve} ثانیه ذخیره",
       "closesHint": "دست‌کم {min} دقیقه از حالا، حداکثر {max} روز.",
       "closesLabel": "پایان ثبت‌نام",
+      "closesPlaceholder": "زمان بسته‌شدن ثبت‌نام را انتخاب کنید…",
       "creating": "در حال ساخت…",
       "dayOne": "یک روز",
       "days": "{n} روز",
@@ -2465,5 +2466,18 @@
     "closed": "بخش تورنمنت در حال حاضر بسته است.",
     "yours": "مالِ شما",
     "youAreIn": "ثبت‌نام شده"
+  },
+  "datePicker": {
+    "clear": "پاک کردن",
+    "done": "تمام",
+    "hour": "ساعت",
+    "minute": "دقیقه",
+    "nextMonth": "ماه بعد",
+    "placeholder": "تاریخ و ساعت را انتخاب کنید…",
+    "plusDays": "+{n} روز",
+    "plusMonth": "+۱ ماه",
+    "plusWeek": "+۱ هفته",
+    "prevMonth": "ماه قبل",
+    "time": "ساعت"
   }
 }
