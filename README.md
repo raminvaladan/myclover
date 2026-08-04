@@ -1381,14 +1381,16 @@ secret rotation is
 funding the mainnet treasury wallets with real TRX, and on the owner's live create→draw / deposit /
 withdrawal E2E.
 
-**The public Telegram channel is connected, and nothing has been posted to it from the platform yet.**
-The bot is an administrator of [@mycloverwin](https://t.me/mycloverwin) with the right to post, and the
-connection was verified against the live channel — which has real subscribers — **without publishing
-anything**, by reading it rather than sending to it. What exists today is the manual composer at
-`/admin/telegram`; the channel is write‑only from the platform's side, so nothing is read back and the
-bot answers no commands. Automatic announcements of draw and tournament results are **not built**: the
-client is already registered in the worker for them, but it is inert there until a token is configured,
-and adding that token is part of whatever phase builds those hooks.
+**The public Telegram channel is live and has published its first two posts.**
+[@mycloverwin](https://t.me/mycloverwin) — the platform's launch post and one on backgammon and
+tournaments — went out on 2026‑08‑04. Before either of them the connection had been verified against
+the live channel, which has thousands of real subscribers, **without publishing anything**: by reading
+it rather than sending to it. What exists today is the manual composer at `/admin/telegram`; the channel
+is write‑only from the platform's side, so nothing is read back and the bot answers no commands. Post
+images are served from `webapp/public/social/` because Telegram fetches a photo by URL. Automatic
+announcements of draw and tournament results are **not built**: the client is already registered in the
+worker for them, but it is inert there until a token is configured, and adding that token is part of
+whatever phase builds those hooks.
 
 ---
 

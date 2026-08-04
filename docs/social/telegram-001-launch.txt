@@ -1,0 +1,9 @@
+🍀 MY CLOVER is live.
+
+An on-chain lottery you don't have to trust — you can check it.
+
+Every draw is seeded by a TRON block nobody can predict. The inputs are published, and anyone can re-run the maths on a public page. Prizes settle on-chain, automatically.
+
+The lotteries aren't ours. Creators host them — they set the ticket price, the prize and the deadline, and keep 10% of every ticket sold.
+
+80% to winners · 10% to the creator · 10% to us. Set when the lottery is created.
