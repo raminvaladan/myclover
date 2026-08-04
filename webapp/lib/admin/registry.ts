@@ -242,6 +242,55 @@ async function execBroadcast(
   return { ok: true, count: ids.length }
 }
 
+/* ── telegram channel post (broadcast.telegram) ── delegated to the API, which holds the token ── */
+
+export interface TelegramPostPayload {
+  text: string
+  imageUrl?: string
+  linkPreview?: boolean
+  silent?: boolean
+  buttonText?: string
+  buttonUrl?: string
+}
+
+/**
+ * Publish to the public @mycloverwin channel.
+ *
+ * The work happens in the .NET API rather than here, for the same reason the lottery-lifecycle actions do:
+ * the credential lives there. `callEngine` sends the CALLER's JWT, so when an approved request runs it runs
+ * under the approver — who holds `broadcast.telegram = allow` and therefore passes the API's capability
+ * guard — while `actorId` keeps the audit row pointed at whoever actually asked for the post.
+ *
+ * A rejection by Telegram comes back as HTTP 200 with `ok:false` (that is the Bot API's shape, preserved by
+ * our endpoint), so success is read from the body, never from the status code.
+ */
+async function execTelegramPost(p: TelegramPostPayload, actorId: string): Promise<GateResult> {
+  const text = (p.text || '').trim()
+  const image = (p.imageUrl || '').trim()
+  if (!text && !image) return { ok: false, error: 'The post is empty' }
+
+  const r = await callEngine('admin/telegram/post', {
+    text,
+    imageUrl: image || null,
+    linkPreview: p.linkPreview !== false,
+    silent: p.silent === true,
+    buttonText: (p.buttonText || '').trim() || null,
+    buttonUrl: (p.buttonUrl || '').trim() || null,
+  })
+  if (!r.ok) return r
+
+  const posted = r.data as { ok?: boolean; error?: string; messageId?: number; url?: string } | undefined
+  if (!posted?.ok) return { ok: false, error: posted?.error || 'Telegram rejected the post' }
+
+  // Store the text, not just the fact: a channel post cannot be recalled, so what went out is the part
+  // worth being able to look up later.
+  await audit(actorId, 'telegram.post', 'telegram', String(posted.messageId ?? ''), {
+    messageId: posted.messageId, url: posted.url, hasImage: !!image, silent: p.silent === true, text,
+  })
+  revalidatePath('/admin/telegram')
+  return { ok: true, link: posted.url }
+}
+
 /* ── message a user (users.message) ── */
 
 async function execMessageUser(p: { userId: string; body: string }, actorId: string): Promise<GateResult> {
@@ -1824,6 +1873,16 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'broadcast.send',
     describe: (p) => `Send a broadcast to “${p.audience}”`,
     execute: execBroadcast,
+  },
+  'telegram.post': {
+    capability: 'broadcast.telegram',
+    // The approver reviewing this in the queue is authorising something that cannot be unsent, so the
+    // description carries the opening of the actual copy rather than just naming the action.
+    describe: (p: TelegramPostPayload) => {
+      const preview = (p.text || '').trim().replace(/\s+/g, ' ').slice(0, 80)
+      return `Post to the Telegram channel${p.imageUrl ? ' (with image)' : ''}: “${preview}${preview.length >= 80 ? '…' : ''}”`
+    },
+    execute: execTelegramPost,
   },
   'user.message': {
     capability: 'users.message',

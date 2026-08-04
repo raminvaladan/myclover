@@ -266,6 +266,8 @@ own format, since one chain's rule says nothing about another's.
 - Public profiles with avatars, bios, follower graphs, and Active/Closed hosted‑lottery tabs
 - Real‑time notifications, direct messaging (with blocking + bulk deletion), per‑lottery comments
 - Points and referral rewards
+- A public **Telegram channel** — [@mycloverwin](https://t.me/mycloverwin) — published to from the admin
+  panel. Announcements only; the platform reads nothing back from it, and the bot answers no commands
 
 ### Support
 - Full helpdesk: user tickets with attachments, an admin queue with triage and assignment, and
@@ -284,6 +286,13 @@ own format, since one chain's rule says nothing about another's.
   what the platform owns versus what it owes settling winners, with its own sweep threshold and
   destination. The ≈USD figures come from the **live price oracle** — the same one that prices tickets
   — and fall back to a stored rate only when it cannot be reached, saying so when they do
+- **Telegram** — compose and publish to the public channel, with the live connection state above the
+  composer: which channel the token resolves to, how many subscribers will receive the post, and whether
+  the bot actually holds the right to post. That check is made by *reading* the channel, never by sending
+  a test message to it. Posts support a formatting subset, an optional image and an optional link button;
+  anything outside the subset is published as plain text, so a stray `<` or `&` cannot fail a post.
+  Gated on its own capability, separate from Broadcast, because the audience is outside the platform and
+  a post cannot be unsent
 - **Comments** — global feed, bulk delete, timed mutes, content filter
 - **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
   outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve
@@ -1047,6 +1056,13 @@ The plan, the phases and what is left are in
   as **exactly one instance** — it is the sole consumer. One of those schedulers is the payout
   reconciler, which is the **only** thing that marks a prize paid: settlement is not complete until
   it has confirmed the transfer against the chain.
+- **Telegram** — outbound only. The bot token lives in the API's gitignored `appsettings`, never in the
+  web tier, so the admin panel asks the API to publish rather than calling Telegram itself: one process
+  holds the credential and one endpoint can post. The Bot API carries that token **in the request URL**,
+  so the client's default HTTP logger is switched off — otherwise every pm2 log line would contain it.
+  Author text is escaped in full and only properly nested tags from a small allowlist are re‑opened,
+  which is why no draft can produce the malformed markup that would make Telegram refuse a whole post.
+  No webhook is registered and no updates are polled: nothing the channel receives can reach the platform.
 - **Rate limiting** — two tiers, because they are two processes on two ports:
   - **API (`:5080`)** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 60 req/min per user (or per
     IP when anonymous), with tighter buckets on register (5), login (10), forgot‑password (3), and
@@ -1139,7 +1155,8 @@ lottery-app/
 │  ├─ src/Clover.Core/     #   pure domain (the provably-fair draw engine, the backgammon rules
 │  │                       #   engine, the match clock) — no I/O anywhere in it
 │  ├─ src/Clover.Worker/   #   pgmq consumer + schedulers
-│  └─ tests/               #   xUnit — draw engine, backgammon engine + clock + stakes, rate limits
+│  └─ tests/               #   xUnit — draw engine, backgammon engine + clock + stakes, rate limits,
+│                          #   Telegram post sanitizer + Bot API payload mapping
 ├─ crypto-wallet-service/  # Go service — custodial wallets & on-chain transfers
 ├─ apps/mobile/            # Expo (React Native) iOS/Android app
 ├─ supabase/
@@ -1169,7 +1186,7 @@ Each service reads its own configuration. **Never commit secrets.**
 | Service | File | Key values |
 |---------|------|-----------|
 | Web app | `webapp/.env.local` | Supabase URL & keys, `NEXT_PUBLIC_API_URL`, wallet‑service URL & internal key, optional `REDIS_URL` |
-| API | `backend-dotnet/src/Clover.Api/appsettings.Development.json` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, CoinGecko key, `ALLOWED_ORIGINS`, optional `Clover:RedisUrl` |
+| API | `backend-dotnet/src/Clover.Api/appsettings.Development.json` | Supabase service‑role key, JWKS, wallet‑service URL & internal key, CoinGecko key, `ALLOWED_ORIGINS`, optional `Clover:RedisUrl`, optional `Clover:Telegram:BotToken` |
 | Wallet service | `crypto-wallet-service/config.yaml` | database URL (direct self‑host Postgres, or pooler), TRON network, internal key, encryption key |
 | Wallet service | `crypto-wallet-service/.env` | `EVM_RPC_*` / `SOLANA_RPC_*` — only needed to wake a dormant chain |
 | Mobile | `apps/mobile/.env` | `EXPO_PUBLIC_*` (built from the web app's env) |
@@ -1212,7 +1229,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 918 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + the doubling cube + fair dice + stakes + replay, rate limits
+dotnet test Clover.slnx # 1,168 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + the doubling cube + fair dice + stakes + replay, rate limits, the Telegram post sanitizer + Bot API payload mapping
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters
@@ -1359,6 +1376,15 @@ secret rotation is
 **partially** done — one credential is still outstanding. Mainnet sign‑off rests on that, on
 funding the mainnet treasury wallets with real TRX, and on the owner's live create→draw / deposit /
 withdrawal E2E.
+
+**The public Telegram channel is connected, and nothing has been posted to it from the platform yet.**
+The bot is an administrator of [@mycloverwin](https://t.me/mycloverwin) with the right to post, and the
+connection was verified against the live channel — which has real subscribers — **without publishing
+anything**, by reading it rather than sending to it. What exists today is the manual composer at
+`/admin/telegram`; the channel is write‑only from the platform's side, so nothing is read back and the
+bot answers no commands. Automatic announcements of draw and tournament results are **not built**: the
+client is already registered in the worker for them, but it is inert there until a token is configured,
+and adding that token is part of whatever phase builds those hooks.
 
 ---
 

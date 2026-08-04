@@ -28,6 +28,7 @@ const I = {
   inbox: <><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
   award: <><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></>,
   lifebuoy: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" /><line x1="4.93" y1="4.93" x2="9.17" y2="9.17" /><line x1="14.83" y1="14.83" x2="19.07" y2="19.07" /><line x1="14.83" y1="9.17" x2="19.07" y2="4.93" /><line x1="4.93" y1="19.07" x2="9.17" y2="14.83" /></>,
+  send: <><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></>,
 }
 
 const Svg = ({ children }: { children: React.ReactNode }) => (
@@ -52,6 +53,9 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'Communication', items: [
     { label: 'Support', icon: I.lifebuoy, href: '/admin/support', cap: 'support.view' },
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
+    // Separate from Broadcast because it reaches a different audience: subscribers outside the platform,
+    // on a post that cannot be unsent. Its own capability, so the two grants can be held apart.
+    { label: 'Telegram', icon: I.send, href: '/admin/telegram', cap: 'broadcast.telegram' },
   ] },
   { title: 'Finance', items: [
     { label: 'Wallets & Fees', icon: I.dollar, href: '/admin/finance', cap: 'finance.view' },

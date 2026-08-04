@@ -1,0 +1,122 @@
+using System.Text.Json.Serialization;
+
+namespace Clover.Api.Telegram;
+
+/// <summary>
+/// The slice of the Telegram Bot API's response shapes MY CLOVER actually reads.
+///
+/// <para>Every field carries an explicit <see cref="JsonPropertyNameAttribute"/> rather than relying on a
+/// naming policy. Telegram's payloads are snake_case while the API project's global JSON convention is
+/// camelCase, and a silently-unmapped property here would not throw — it would arrive as null/false and be
+/// reported as "the bot has no rights", which is a lie that looks like a permissions bug. Naming the wire
+/// key at every field makes that failure impossible.</para>
+/// </summary>
+public static class TelegramTypes
+{
+    // Marker type only — the records below are the payload.
+}
+
+/// <summary>
+/// The Bot API envelope. EVERY method returns this shape: <c>{"ok":true,"result":…}</c> on success and
+/// <c>{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}</c> on failure — and it
+/// answers <b>HTTP 200 for plenty of logical failures</b>, so the HTTP status alone must never be read as
+/// success. <see cref="Ok"/> is the only trustworthy verdict.
+/// </summary>
+/// <typeparam name="T">The method's result payload.</typeparam>
+public sealed class TelegramEnvelope<T>
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("result")] public T? Result { get; set; }
+    [JsonPropertyName("error_code")] public int? ErrorCode { get; set; }
+    [JsonPropertyName("description")] public string? Description { get; set; }
+}
+
+/// <summary>Who the token belongs to (<c>getMe</c>).</summary>
+public sealed class TelegramBotIdentity
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("username")] public string? Username { get; set; }
+    [JsonPropertyName("first_name")] public string? FirstName { get; set; }
+}
+
+/// <summary>The target channel (<c>getChat</c>).</summary>
+public sealed class TelegramChat
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("title")] public string? Title { get; set; }
+    [JsonPropertyName("username")] public string? Username { get; set; }
+    [JsonPropertyName("type")] public string? Type { get; set; }
+    [JsonPropertyName("description")] public string? Description { get; set; }
+}
+
+/// <summary>
+/// The bot's own membership in the channel (<c>getChatMember</c>). Only the rights that decide whether a
+/// post can succeed are modelled: <see cref="Status"/> must be "administrator" and
+/// <see cref="CanPostMessages"/> must be true, or every send will come back 400 "not enough rights".
+/// </summary>
+public sealed class TelegramChatMember
+{
+    [JsonPropertyName("status")] public string? Status { get; set; }
+    [JsonPropertyName("can_post_messages")] public bool CanPostMessages { get; set; }
+    [JsonPropertyName("can_edit_messages")] public bool CanEditMessages { get; set; }
+    [JsonPropertyName("can_delete_messages")] public bool CanDeleteMessages { get; set; }
+}
+
+/// <summary>A message the bot placed in the channel (<c>sendMessage</c> / <c>sendPhoto</c>).</summary>
+public sealed class TelegramMessage
+{
+    [JsonPropertyName("message_id")] public long MessageId { get; set; }
+    /// <summary>Unix seconds. Telegram sends an integer — never a string — so this stays a long.</summary>
+    [JsonPropertyName("date")] public long Date { get; set; }
+}
+
+/// <summary>
+/// A read-only health snapshot of the channel connection, assembled by
+/// <see cref="TelegramClient.ProbeAsync"/> out of getMe + getChat + getChatMemberCount + getChatMember.
+///
+/// <para>This is the <b>connection test that does not post</b>. The channel has thousands of real
+/// subscribers; "send a test message and see if it lands" is not an acceptable way to check a credential
+/// here, and this type exists so nobody is ever tempted to write one.</para>
+/// </summary>
+public sealed class TelegramStatus
+{
+    /// <summary>False when this environment holds no bot token — everything below is then unset.</summary>
+    public bool Configured { get; set; }
+
+    /// <summary>True only when the bot answered, the channel resolved, and it may post there.</summary>
+    public bool Ready { get; set; }
+
+    /// <summary>Why <see cref="Ready"/> is false — Telegram's own description, verbatim, or null when ready.</summary>
+    public string? Error { get; set; }
+
+    public string? BotUsername { get; set; }
+    public long? BotId { get; set; }
+
+    public long? ChatId { get; set; }
+    public string? ChannelTitle { get; set; }
+    public string? ChannelUsername { get; set; }
+    public string? ChannelUrl { get; set; }
+
+    /// <summary>Live subscriber count. Shown in the admin panel so the blast radius of a post is never abstract.</summary>
+    public int? MemberCount { get; set; }
+
+    /// <summary>The bot's membership status in the channel, e.g. "administrator".</summary>
+    public string? BotStatus { get; set; }
+    public bool CanPostMessages { get; set; }
+    public bool CanEditMessages { get; set; }
+    public bool CanDeleteMessages { get; set; }
+}
+
+/// <summary>
+/// The outcome of a publish attempt. A failure carries Telegram's own <see cref="Error"/> text because it
+/// is genuinely diagnostic ("chat not found", "not enough rights", "can't parse entities at byte offset N")
+/// and the admin who pressed the button is the person who can act on it.
+/// </summary>
+public sealed class TelegramPostResult
+{
+    public bool Ok { get; set; }
+    public string? Error { get; set; }
+    public long? MessageId { get; set; }
+    /// <summary>Permalink to the published post, when the channel has a public username.</summary>
+    public string? Url { get; set; }
+}

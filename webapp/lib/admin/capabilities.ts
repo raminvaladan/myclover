@@ -117,10 +117,15 @@ export const SECTIONS: Section[] = [
   {
     key: 'broadcast',
     label: 'Broadcast',
-    blurb: 'Platform-wide announcements.',
+    blurb: 'Platform-wide announcements and the public Telegram channel.',
     viewCap: 'broadcast.send',
     capabilities: [
       { key: 'broadcast.send', label: 'Send broadcast', description: 'Push an announcement to users’ notification feeds.', approvable: true },
+      // A separate grant from broadcast.send on purpose. A feed notification reaches signed-up users
+      // inside the product and can be read later; a channel post is published to thousands of outside
+      // subscribers, is quoted and forwarded, and cannot be meaningfully unsent. Different blast radius,
+      // different permission — and approvable, like every other action with an audience.
+      { key: 'broadcast.telegram', label: 'Post to Telegram', description: 'Publish a post to the public @mycloverwin Telegram channel.', approvable: true },
     ],
   },
   {

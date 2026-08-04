@@ -40,6 +40,10 @@ export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
  */
 const CATEGORY_RESOURCES: Partial<Record<AuditCategory, string[]>> = {
   game: ['game', 'game_match'],
+  // Broadcast covers both announcement surfaces: the in-app notification feed and the Telegram channel.
+  // Keep this in step with categoryOf() below — a resource that maps into a category here but not there
+  // would appear under the filter and then be labelled as something else in the row.
+  broadcast: ['broadcast', 'telegram'],
 }
 
 /** Known action taxonomy — powers the grouped "action" filter dropdown. */
@@ -56,7 +60,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
     'lottery.force_draw', 'lottery.cancel',
   ] },
   { label: 'Comment', actions: ['comment.delete', 'comment.restore', 'comment.ban', 'comment.unban', 'comment.moderation_update'] },
-  { label: 'Broadcast', actions: ['broadcast.send'] },
+  { label: 'Broadcast', actions: ['broadcast.send', 'telegram.post'] },
   // `finance.withdraw` and `finance.gas_topup` are retired actions — kept here (and in the formatter
   // below) so historical audit rows still render with a label instead of a raw key.
   { label: 'Finance', actions: [
@@ -77,6 +81,10 @@ const HIGH_RISK = new Set<string>([
   // Games: awarding a disputed match moves real TRX between two accounts; voiding one refunds both;
   // opening the section changes what every visitor can reach. The other games actions are ordinary.
   'game.award_match', 'game.void_match', 'game.section_toggle',
+  // A channel post leaves the platform: thousands of outside subscribers receive it, it gets forwarded
+  // and quoted, and deleting it later does not unsend it. Irreversible and public is the same reason the
+  // rest of this set is here.
+  'telegram.post',
 ])
 // every `finance.*` action is high-risk too (treasury config / on-chain money movement)
 
@@ -84,6 +92,9 @@ function categoryOf(resource: string | null, action: string): AuditCategory {
   const r = (resource || action.split('.')[0] || '').toLowerCase()
   if (r === 'user' || r === 'lottery' || r === 'finance' || r === 'comment' || r === 'broadcast') return r
   if (r === 'game' || r === 'game_match') return 'game'
+  // Telegram posts file under Broadcast: an operator filtering "announcements" means both the in-app
+  // feed and the channel, and splitting them would hide half the answer behind a chip nobody clicks.
+  if (r === 'telegram') return 'broadcast'
   return 'other'
 }
 
@@ -140,6 +151,13 @@ function summarize(action: string, m: Meta): string {
     case 'comment.moderation_update':
       return `filter: links ${x.blockLinks ? 'on' : 'off'} · ${x.domains ?? 0} domains · ${x.words ?? 0} words`
     case 'broadcast.send': return `→ ${x.audience ?? 'all'} (${x.count ?? '?'} users)`
+    case 'telegram.post': {
+      // The copy itself, because a channel post cannot be recalled and "posted to Telegram" tells an
+      // auditor nothing about what went out.
+      const preview = String(x.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 70)
+      const kind = x.hasImage ? 'photo' : 'post'
+      return preview ? `Telegram ${kind}: “${preview}${preview.length >= 70 ? '…' : ''}”` : `Telegram ${kind}`
+    }
     case 'finance.wallet_generate': return `${x.role} · ${short(x.address)}`
     case 'finance.wallet_set_active': return `active → ${x.role}`
     case 'finance.sweep': return `${x.amount ?? '?'} ${PLATFORM_NATIVE_SYMBOL} · ${x.role === 'pro' ? 'Pro' : 'fee'} → ${short(x.to)}`

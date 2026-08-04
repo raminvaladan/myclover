@@ -134,6 +134,17 @@ builder.Services.AddHttpClient(Clover.Api.Services.IndexNowClient.HttpClientName
 });
 builder.Services.AddScoped<IndexNowClient>();
 
+// Telegram channel publishing (@mycloverwin). RemoveAllLoggers() is not tidiness — it is the security
+// control: the Bot API carries the token in the URL PATH, and IHttpClientFactory's default logger writes
+// the full request URI at Information level, which would publish the credential into every pm2 log and
+// crash report. TelegramClient logs method names and Telegram's own error text, never a URL.
+// Short timeout — the caller is an admin waiting on a button, and later a best-effort announcement on the
+// draw path; neither may be held by a slow social network.
+builder.Services.AddHttpClient<Clover.Api.Telegram.TelegramClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+}).RemoveAllLoggers();
+
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services
     .AddControllers(options => options.Conventions.Add(new GlobalRoutePrefixConvention("api/v1")))

@@ -66,6 +66,12 @@ public sealed class CloverOptions
     /// <summary>IndexNow live-ping settings (SEO Phase 4). Empty <see cref="IndexNowOptions.Key"/> ⇒ disabled.</summary>
     public IndexNowOptions IndexNow { get; set; } = new();
 
+    /// <summary>
+    /// Telegram channel publishing. Empty <see cref="TelegramOptions.BotToken"/> ⇒ the whole module is a
+    /// no-op, so an environment without the secret simply cannot post.
+    /// </summary>
+    public TelegramOptions Telegram { get; set; } = new();
+
     /// <summary>The Supabase GoTrue issuer / JWKS authority: {SupabaseUrl}/auth/v1.</summary>
     public string SupabaseAuthAuthority => $"{SupabaseUrl.TrimEnd('/')}/auth/v1";
 
@@ -124,5 +130,40 @@ public sealed class CloverOptions
         public string SiteUrl { get; set; } = "https://myclover.win";
         /// <summary>IndexNow submission endpoint (the shared aggregator fans out to all participating engines).</summary>
         public string Endpoint { get; set; } = "https://api.indexnow.org/indexnow";
+    }
+
+    /// <summary>
+    /// Telegram Bot API settings for publishing to the public MY CLOVER channel (@mycloverwin).
+    ///
+    /// <para>The split here is deliberate: everything that is <b>public knowledge</b> — which channel we post
+    /// to, where the API lives — is committed in appsettings.json, and the ONE secret, the bot token, lives
+    /// only in the gitignored appsettings.Development.json (or the environment). The token is a full
+    /// credential: anyone holding it can post to a channel with thousands of real subscribers, so it is
+    /// treated exactly like the wallet internal key — never in a committed file, never in a log line.</para>
+    ///
+    /// <para><see cref="ChannelId"/> is stored as the numeric chat id rather than "@mycloverwin" because a
+    /// channel's username can be changed or transferred while its id cannot; posting by id means a rename
+    /// can never silently redirect our announcements at someone else's channel.</para>
+    /// </summary>
+    public sealed class TelegramOptions
+    {
+        /// <summary>Bot token from @BotFather ("&lt;id&gt;:&lt;secret&gt;"). SECRET. Empty ⇒ the module is off.</summary>
+        public string BotToken { get; set; } = "";
+
+        /// <summary>Target chat id — the numeric channel id (e.g. -1002915598752), not the @username.</summary>
+        public string ChannelId { get; set; } = "";
+
+        /// <summary>Public @username of the channel, without the @. Used only to build human-facing t.me links.</summary>
+        public string ChannelUsername { get; set; } = "";
+
+        /// <summary>Bot API origin. Overridable so a self-hosted Bot API server can be pointed at later.</summary>
+        public string ApiBaseUrl { get; set; } = "https://api.telegram.org";
+
+        /// <summary>True when this environment holds both the secret and a target — i.e. it can actually post.</summary>
+        public bool Configured => !string.IsNullOrWhiteSpace(BotToken) && !string.IsNullOrWhiteSpace(ChannelId);
+
+        /// <summary>Public channel link, e.g. https://t.me/mycloverwin. Empty when no username is configured.</summary>
+        public string ChannelUrl =>
+            string.IsNullOrWhiteSpace(ChannelUsername) ? "" : $"https://t.me/{ChannelUsername.TrimStart('@')}";
     }
 }

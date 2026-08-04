@@ -49,6 +49,17 @@ public static class WorkerServiceCollectionExtensions
         });
         services.AddScoped<IndexNowClient>();
 
+        // Telegram channel client. Registered here even though nothing in the worker posts YET: the
+        // draw/tournament announcement hooks are the reason this module exists, and they will run in this
+        // process. It is inert until a BotToken is configured (the worker's gitignored appsettings
+        // deliberately has none today) — see the note in Clover.Worker/appsettings.json.
+        // RemoveAllLoggers(): the token is in the request URI, so the default HttpClient logger would
+        // write it into the worker's pm2 log. Same reasoning as the API registration.
+        services.AddHttpClient<Clover.Api.Telegram.TelegramClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+        }).RemoveAllLoggers();
+
         services.AddSingleton<DrawLock>();
         services.AddScoped<NotificationService>();
         services.AddScoped<QueueClient>();
