@@ -287,6 +287,17 @@ own format, since one chain's rule says nothing about another's.
 - **Comments** — global feed, bulk delete, timed mutes, content filter
 - **Alerts** — system‑generated feed (health, low gas, treasury, failed payouts, payments whose
   outcome is unknown, network mismatch) with severity, de‑duplication, and acknowledge/resolve
+- **System health** — the machine, the tiers and the database, in that order. CPU (overall and
+  per‑core, with the sampled split between user, system, I/O wait and steal), memory and what it is
+  actually spent on, every mounted filesystem with its inode headroom, live network traffic and the
+  totals since boot, and the kernel's own pressure‑stall figures — the honest answer to "is this box
+  suffering", which a load average cannot give. Then each tier that can fail on its own (the API, the
+  wallet service, Redis, Postgres) with its response time, and the wallet's answer carries the chain
+  head it can currently see. The host figures are read straight from `/proc` on the machine serving
+  the page, so there is no metrics service to be down and no credential to expire; they match what
+  `df` and `free` report on the same box, deliberately, because a dashboard that disagrees with the
+  shell is a dashboard nobody believes. Every non‑obvious number carries a tooltip saying what it
+  means and what a healthy value looks like
 - **Games** — the section master switch, each game's status and per‑group visibility, stake bounds,
   rake, the clock/fair‑play knobs, the two choosable speed presets, the match lengths the lobby offers
   and whether the section plays with the **doubling cube**; a live‑match monitor with real

@@ -600,14 +600,80 @@ select.adm-input { cursor:pointer }
 .adm-banrow-sub b { color:var(--txt); font-weight:600 }
 
 /* ════════════════════════════════════════════════════════════════
-   System Health / monitoring (phase 7)
-   Severity is driven by a single per-element pair of vars (--lc / --lc-bg)
-   set by the .lvl-ok / .lvl-warn / .lvl-crit classes, so every widget
-   (ring, meter, queue, check, hero) tints itself consistently.
+   System Health / monitoring — rebuilt 2026-08-04 for the self-hosted box.
+
+   Severity is driven by ONE pair of custom properties per element
+   (--lc / --lc-bg) set by .lvl-ok / .lvl-warn / .lvl-crit, so every
+   widget — ring, meter, tile, core bar, pressure row, service card,
+   check — tints itself from the same source. Adding a widget means
+   using var(--lc); it never means picking a green.
    ════════════════════════════════════════════════════════════════ */
 .adm .lvl-ok   { --lc:#2E6B50; --lc-bg:rgba(46,107,80,.12) }
 .adm .lvl-warn { --lc:#C79226; --lc-bg:rgba(199,146,38,.15) }
 .adm .lvl-crit { --lc:#C0492F; --lc-bg:rgba(192,73,47,.13) }
+
+/* ════════════════════ the explain-this-number tooltip ════════════════════
+   Dark on an ivory page, deliberately: a floating layer has to read as a
+   layer. The bubble is the same forest gradient as the sidebar, so it
+   belongs to the product rather than looking like a browser default.
+   Pure CSS — :hover for a mouse, :focus-within for a keyboard AND for a
+   phone, where there is no hover at all. */
+.tip { position:relative; display:inline-flex; vertical-align:middle; margin-left:.35rem; line-height:0 }
+.tip-btn {
+  width:15px; height:15px; padding:0; border-radius:50%; cursor:help;
+  display:inline-flex; align-items:center; justify-content:center;
+  color:var(--hint); background:transparent; border:1px solid var(--bd);
+  transition:color .15s, border-color .15s, background .15s;
+}
+.tip-btn svg { width:9px; height:9px }
+.tip:hover .tip-btn, .tip:focus-within .tip-btn { color:var(--gr2); border-color:rgba(46,107,80,.45); background:rgba(46,107,80,.09) }
+.tip-btn:focus-visible { outline:2px solid var(--gr2); outline-offset:2px }
+
+/* 🩸 THE BUBBLE IS ANCHORED TO ITS CONTAINER, NOT TO THE TRIGGER — and that is a fix, not a style.
+   Trigger-anchored bubbles with a caller-chosen alignment were MEASURED escaping the page twice on
+   one screen: left:-155px on a left-edge fact, and right:1305px in a 1280px window on the last card
+   of a repeat(auto-fit,…) grid — which gave the whole admin page a horizontal scrollbar. The caller
+   could not have prevented it: in an auto-fit grid, WHICH card sits at the edge depends on the
+   viewport width, and JSX cannot know that.
+   These containers are short header rows that already span their card and already sit inside the
+   page. With left:14px and max-width:calc(100% - 28px), a bubble's right edge is at most
+   container.right - 14px. Inside its card ⊆ inside the page, at every width, in every column. */
+.mon-tile-h, .mon-svc-h, .adm-panel-h, .mon-sec, .mon-facts, .mon-meter-top { position:relative }
+.mon-tile-h .tip, .mon-svc-h .tip, .adm-panel-h .tip,
+.mon-sec .tip, .mon-facts .tip, .mon-meter-top .tip { position:static }
+
+.tip-pop {
+  position:absolute; bottom:calc(100% + 9px); left:14px; z-index:80;
+  /* 🩸 border-box, or max-width clamps the CONTENT and the padding escapes it. Measured: a bubble
+     capped at 268px rendered 293px wide — 268 + .72rem of padding each side + 2 borders — and those
+     25px were enough to put the page back into horizontal scroll. */
+  box-sizing:border-box;
+  width:max-content; max-width:min(268px, calc(100vw - 40px));
+  display:flex; flex-direction:column; gap:.3rem;
+  padding:.62rem .72rem; border-radius:11px;
+  background:linear-gradient(165deg,#245038 0%,#1C3F2A 55%,#142E1E 100%);
+  border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 14px 34px -12px rgba(20,46,30,.55), 0 2px 6px rgba(20,46,30,.2);
+  opacity:0; visibility:hidden; transform:translateY(4px);
+  transition:opacity .16s ease, transform .16s ease, visibility .16s;
+  pointer-events:none; text-align:left; line-height:1.5;
+}
+/* Inside a container the cap is the CONTAINER's width, which is what makes the bubble a subset of
+   its card. Two class selectors, so it beats the base rule above; a tooltip outside every container
+   keeps that base viewport cap instead. */
+.mon-tile-h .tip-pop, .mon-svc-h .tip-pop, .adm-panel-h .tip-pop,
+.mon-sec .tip-pop, .mon-facts .tip-pop, .mon-meter-top .tip-pop { max-width:min(268px, calc(100% - 28px)) }
+.tip:hover .tip-pop, .tip:focus-within .tip-pop { opacity:1; visibility:visible; transform:translateY(0) }
+.tip-pop b  { font-size:.76rem; font-weight:700; color:#fff; letter-spacing:.01em }
+.tip-pop span { font-size:.72rem; color:rgba(237,234,222,.86) }
+.tip-pop em { font-size:.7rem; font-style:normal; color:rgba(199,146,38,.95); border-top:1px solid rgba(255,255,255,.11); padding-top:.34rem; margin-top:.06rem }
+/* the little arrow — a rotated square borrowing the bubble's own bottom edge */
+.tip-pop::after {
+  content:''; position:absolute; top:100%; margin-top:-4px; width:8px; height:8px;
+  background:#142E1E; border-right:1px solid rgba(255,255,255,.1); border-bottom:1px solid rgba(255,255,255,.1);
+  transform:rotate(45deg);
+}
+.tip-pop::after { left:20px }
 
 /* ── header refresher ── */
 .mon-refresh { display:inline-flex; align-items:center; gap:.5rem; background:var(--card); border:1px solid var(--bd); border-radius:999px; padding:.35rem .5rem .35rem .85rem }
@@ -621,42 +687,137 @@ select.adm-input { cursor:pointer }
 .mon-refresh-toggle { font-size:.66rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; border:1px solid var(--bd); background:var(--card); color:var(--muted); border-radius:999px; padding:.25rem .6rem; cursor:pointer; transition:color .15s, border-color .15s, background .15s }
 .mon-refresh-toggle.on { color:var(--gr2); border-color:rgba(46,107,80,.3); background:rgba(46,107,80,.08) }
 
-/* ── overall status hero ── */
+/* ── overall status hero, with the machine's identity on the right ── */
 .mon-hero { display:flex; align-items:center; gap:1rem; margin-bottom:1.3rem; background:var(--card); border:1px solid var(--bd); border-left:4px solid var(--lc); border-radius:16px; padding:1.1rem 1.3rem }
 .mon-hero-ic { width:46px; height:46px; border-radius:13px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:var(--lc-bg); color:var(--lc) }
 .mon-hero-ic svg { width:26px; height:26px }
 .mon-hero-txt { flex:1; min-width:0 }
 .mon-hero-txt h2 { font-family:var(--font-cormorant),serif; font-size:1.5rem; font-weight:600; color:var(--txt); line-height:1.1 }
 .mon-hero-txt p { font-size:.84rem; color:var(--muted); margin-top:.15rem }
-.mon-hero-meta { display:flex; flex-direction:column; gap:.18rem; text-align:right; font-size:.76rem; color:var(--hint); flex-shrink:0 }
-.mon-hero-meta span { white-space:nowrap }
+.mon-hero-id { display:grid; grid-template-columns:auto auto; gap:.2rem 1.4rem; flex-shrink:0; padding-left:1.3rem; border-left:1px solid var(--bd) }
+.mon-hero-id-row { display:contents }
+.mon-hero-id-row span { font-size:.68rem; color:var(--hint); text-transform:uppercase; letter-spacing:.05em; align-self:center }
+.mon-hero-id-row b { font-size:.78rem; font-weight:600; color:var(--txt); white-space:nowrap; text-align:right }
 
-/* ── ring gauges ── */
-.mon-gauges { display:grid; grid-template-columns:repeat(4,1fr); gap:.9rem; margin-bottom:1.3rem }
-.mon-gauge { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:1.1rem; display:flex; flex-direction:column; align-items:center; text-align:center }
-.mon-ring-wrap { position:relative; width:96px; height:96px; margin-bottom:.55rem }
-.mon-ring-wrap svg { width:96px; height:96px; display:block }
+/* ── band headings: "The machine" / "The tiers" / "The database" ── */
+.mon-sec { margin:1.8rem 0 .9rem }
+.mon-sec:first-of-type { margin-top:1.4rem }
+.mon-sec h2 { display:flex; align-items:center; font-family:var(--font-cormorant),serif; font-size:1.28rem; font-weight:600; color:var(--txt); line-height:1.2 }
+.mon-sec p { font-size:.77rem; color:var(--hint); margin-top:.15rem; max-width:78ch }
+
+/* ── the four headline tiles ── */
+.mon-tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:.9rem; margin-bottom:1.1rem }
+.mon-tile { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:.95rem 1rem 1.05rem; display:flex; flex-direction:column; align-items:center; text-align:center; position:relative }
+.mon-tile::before { content:''; position:absolute; inset:0 0 auto; height:3px; border-radius:16px 16px 0 0; background:var(--lc); opacity:.85 }
+.mon-tile-h { display:flex; align-items:center; gap:.4rem; align-self:stretch; margin-bottom:.7rem }
+.mon-tile-ic { width:26px; height:26px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:var(--lc); background:var(--lc-bg) }
+.mon-tile-ic svg { width:15px; height:15px }
+.mon-tile-lbl { font-size:.8rem; font-weight:700; color:var(--txt); letter-spacing:.01em }
+.mon-tile-h .tip { margin-left:auto }
+.mon-tile-sub { font-size:.71rem; color:var(--hint); margin-top:.5rem; line-height:1.45 }
+
+/* ── ring gauge ── */
+.mon-ring-wrap { position:relative; width:92px; height:92px }
+.mon-ring-wrap svg { width:92px; height:92px; display:block }
 .mon-ring-bg { fill:none; stroke:var(--iv2); stroke-width:7 }
 .mon-ring-fg { fill:none; stroke:var(--lc); stroke-width:7; transition:stroke-dashoffset .6s ease }
-.mon-ring-val { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1.45rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums }
-.mon-ring-val i { font-size:.78rem; font-weight:600; font-style:normal; margin-left:1px }
-.mon-gauge-lbl { font-size:.85rem; font-weight:700; color:var(--txt) }
-.mon-gauge-sub { font-size:.72rem; color:var(--hint); margin-top:.15rem }
-.mon-gauge-note { justify-content:center; gap:.35rem }
-.mon-gauge-note b { font-size:.82rem; color:var(--txt) }
-.mon-gauge-note span { font-size:.72rem; color:var(--muted); line-height:1.4 }
+.mon-ring-val { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1.32rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums }
+.mon-ring-val i { font-size:.72rem; font-weight:600; font-style:normal; margin-left:1px }
+
+/* ── the traffic tile: a rate, not a ring (see NetTile's comment) ── */
+.mon-net-body { width:100%; display:flex; flex-direction:column; gap:.42rem; padding:.35rem 0 .1rem }
+.mon-net-total { font-size:1.32rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums; line-height:1.1; margin-bottom:.2rem }
+.mon-net-row { display:flex; align-items:center; gap:.45rem }
+.mon-net-dir { font-size:.8rem; font-weight:700; line-height:1; flex-shrink:0; width:11px }
+.mon-net-dir.dn { color:#2E6B50 }
+.mon-net-dir.up { color:#8A6414 }
+.mon-net-track { flex:1; height:7px; border-radius:999px; background:var(--iv2); overflow:hidden }
+.mon-net-fill { height:100%; border-radius:999px; transition:width .6s ease }
+.mon-net-fill.dn { background:linear-gradient(90deg,#3E8C68,#2E6B50) }
+.mon-net-fill.up { background:linear-gradient(90deg,#E8C578,#C79226) }
+.mon-net-row b { font-size:.68rem; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; min-width:62px; text-align:right }
+
+/* ── per-core CPU bars ── */
+.mon-cores { display:flex; align-items:flex-end; gap:4px; height:74px; margin-bottom:1.1rem }
+.mon-core { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:.25rem; height:100% }
+.mon-core-track { flex:1; width:100%; border-radius:4px; background:var(--iv2); display:flex; align-items:flex-end; overflow:hidden }
+.mon-core-fill { width:100%; border-radius:4px; background:var(--lc); transition:height .6s ease }
+.mon-core span { font-size:.56rem; color:var(--hint); font-variant-numeric:tabular-nums }
+
+/* ── stacked proportion bar (CPU time, memory composition) ── */
+.mon-splitbar { margin-bottom:1rem }
+.mon-splitbar-track { display:flex; height:9px; border-radius:999px; overflow:hidden; background:var(--iv2) }
+.mon-splitbar.is-big .mon-splitbar-track { height:14px; border-radius:8px }
+.mon-seg { height:100%; transition:width .6s ease }
+.mon-seg.tone-a { background:#2E6B50 }
+.mon-seg.tone-b { background:#5C9A79 }
+.mon-seg.tone-c { background:#C79226 }
+.mon-seg.tone-d { background:#C0492F }
+.mon-seg.tone-e { background:#DDD8C8 }
+.mon-splitbar-key { display:flex; flex-wrap:wrap; gap:.3rem .95rem; margin-top:.5rem }
+.mon-splitbar-key span { display:inline-flex; align-items:center; gap:.32rem; font-size:.71rem; color:var(--muted) }
+.mon-splitbar-key i { width:8px; height:8px; border-radius:2px; flex-shrink:0 }
+.mon-splitbar-key i.tone-a { background:#2E6B50 }
+.mon-splitbar-key i.tone-b { background:#5C9A79 }
+.mon-splitbar-key i.tone-c { background:#C79226 }
+.mon-splitbar-key i.tone-d { background:#C0492F }
+.mon-splitbar-key i.tone-e { background:#DDD8C8 }
+.mon-splitbar-key b { font-weight:700; color:var(--txt); font-variant-numeric:tabular-nums }
+
+/* ── key/value fact grid ── */
+.mon-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:.5rem }
+.mon-fact { padding:.5rem .65rem; border:1px solid var(--bd); border-radius:10px; background:var(--iv) }
+.mon-fact.is-toned { border-color:color-mix(in srgb, var(--lc) 34%, transparent); background:var(--lc-bg) }
+.mon-fact-k { display:flex; align-items:center; font-size:.66rem; color:var(--hint); text-transform:uppercase; letter-spacing:.045em }
+.mon-fact-v { display:block; font-size:.92rem; font-weight:700; color:var(--txt); font-variant-numeric:tabular-nums; margin-top:.18rem }
+.mon-fact.is-toned .mon-fact-v { color:var(--lc) }
 
 /* ── horizontal meters ── */
 .mon-meters { display:flex; flex-direction:column; gap:1.05rem }
-.mon-meter-top { display:flex; align-items:baseline; justify-content:space-between; font-size:.82rem; color:var(--muted); margin-bottom:.35rem }
-.mon-meter-top b { font-size:.95rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums }
+.mon-meter-top { display:flex; align-items:baseline; justify-content:space-between; gap:.6rem; font-size:.82rem; color:var(--muted); margin-bottom:.35rem }
+.mon-meter-top b { font-size:.95rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums; flex-shrink:0 }
 .mon-meter-track { height:10px; border-radius:999px; background:var(--iv2); overflow:hidden }
 .mon-meter-fill { height:100%; border-radius:999px; background:var(--lc); transition:width .6s ease }
-.mon-meter-foot { display:flex; justify-content:space-between; font-size:.7rem; color:var(--hint); margin-top:.3rem }
-.mon-loadline { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; padding-top:.7rem; margin-top:.2rem; border-top:1px solid var(--bd); font-size:.8rem; color:var(--muted) }
-.mon-loadline span { margin-right:auto }
-.mon-loadline b { font-weight:700; color:var(--txt); font-variant-numeric:tabular-nums }
-.mon-loadline i { font-style:normal; font-size:.66rem; color:var(--hint); margin-right:.35rem }
+.mon-meter-foot { display:flex; justify-content:space-between; gap:.6rem; font-size:.7rem; color:var(--hint); margin-top:.3rem }
+
+/* ── the inode line under each filesystem ── */
+.mon-inode { display:flex; align-items:center; gap:.45rem; margin-top:.42rem; font-size:.66rem; color:var(--hint) }
+.mon-inode > span { text-transform:uppercase; letter-spacing:.05em; flex-shrink:0 }
+.mon-inode-track { flex:1; height:4px; border-radius:999px; background:var(--iv2); overflow:hidden }
+.mon-inode-fill { height:100%; border-radius:999px; background:var(--lc) }
+.mon-inode b { color:var(--lc); font-weight:700; font-variant-numeric:tabular-nums; flex-shrink:0 }
+.mon-inode i { font-style:normal; flex-shrink:0 }
+
+/* ── kernel pressure ── */
+.mon-psi-list { display:flex; flex-direction:column; gap:.85rem }
+.mon-psi { display:flex; align-items:center; gap:.7rem }
+.mon-psi-lbl { width:58px; flex-shrink:0; font-size:.78rem; font-weight:600; color:var(--txt) }
+.mon-psi-track { flex:1; height:8px; border-radius:999px; background:var(--iv2); overflow:hidden }
+.mon-psi-fill { height:100%; border-radius:999px; background:var(--lc); transition:width .6s ease }
+.mon-psi-vals { width:112px; flex-shrink:0; text-align:right }
+.mon-psi-vals b { font-size:.85rem; font-weight:700; color:var(--lc); font-variant-numeric:tabular-nums }
+.mon-psi-vals i { display:block; font-style:normal; font-size:.62rem; color:var(--hint); font-variant-numeric:tabular-nums }
+
+/* ── service tier cards ── */
+.mon-svcs { display:grid; grid-template-columns:repeat(auto-fit,minmax(255px,1fr)); gap:.85rem; margin-bottom:1.3rem }
+.mon-svc { background:var(--card); border:1px solid var(--bd); border-left:3px solid var(--lc); border-radius:14px; padding:.85rem .95rem }
+.mon-svc-h { display:flex; align-items:center; gap:.45rem }
+.mon-svc-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; background:var(--lc); box-shadow:0 0 0 3px var(--lc-bg) }
+.mon-svc-h b { font-size:.85rem; font-weight:700; color:var(--txt) }
+.mon-svc-state { margin-left:auto; display:inline-flex; align-items:center; gap:.35rem; font-size:.6rem; font-weight:700; letter-spacing:.06em; color:var(--lc); background:var(--lc-bg); border-radius:6px; padding:.22rem .45rem; flex-shrink:0 }
+.mon-svc-state i { font-style:normal; font-weight:600; letter-spacing:0; color:var(--muted); font-variant-numeric:tabular-nums }
+.mon-svc-err { font-size:.71rem; color:var(--err); margin-top:.42rem; line-height:1.45 }
+.mon-svc-facts { display:flex; flex-wrap:wrap; gap:.28rem .9rem; margin-top:.6rem; padding-top:.55rem; border-top:1px solid var(--bd) }
+.mon-svc-facts div { display:flex; align-items:baseline; gap:.3rem; font-size:.7rem }
+.mon-svc-facts span { color:var(--hint) }
+.mon-svc-facts b { font-weight:600; color:var(--txt); font-variant-numeric:tabular-nums }
+
+/* ── the "no /proc here" card ── */
+.mon-unavail { display:flex; flex-direction:column; gap:.3rem; margin-bottom:1.3rem; border-left:3px solid var(--gold) }
+.mon-unavail b { font-size:.9rem; color:var(--txt) }
+.mon-unavail span { font-size:.76rem; color:var(--muted); line-height:1.55 }
+.mon-unavail-note { color:var(--hint) !important }
+.mon-unavail code { font-family:ui-monospace,Menlo,monospace; font-size:.92em }
 
 /* ── on-chain queue card ── */
 .mon-queue { display:flex; align-items:center; gap:.8rem; padding:.9rem; border:1px solid var(--bd); border-left:3px solid var(--lc); border-radius:12px; background:var(--iv) }
@@ -674,11 +835,22 @@ select.adm-input { cursor:pointer }
 /* ── tables ── */
 .mon-schema { font-size:.58rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:var(--iv2); border-radius:5px; padding:.1rem .32rem; margin-right:.45rem; vertical-align:middle }
 .mon-tname { font-weight:600; color:var(--txt) }
+.mon-tag { font-size:.56rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); background:var(--iv2); border-radius:5px; padding:.12rem .34rem; margin-left:.4rem; vertical-align:middle; white-space:nowrap }
+.mon-tag.ok  { color:var(--gr2); background:rgba(46,107,80,.12) }
+.mon-tag.bad { color:var(--err); background:rgba(192,73,47,.12) }
 .mon-bad { color:var(--err); font-weight:700 }
+.mon-nettable td { font-variant-numeric:tabular-nums }
+.mon-nic-phys td { background:rgba(46,107,80,.035) }
 .mon-qtable td:first-child { max-width:340px }
 .mon-q { font-family:ui-monospace,Menlo,monospace; font-size:.72rem; color:var(--muted); display:block; max-width:340px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.mon-ministats { grid-template-columns:repeat(auto-fit,minmax(112px,1fr)) }
+
+/* ── sub-heading inside a panel ── */
+.mon-sub-h { font-size:.64rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--hint); margin:1.1rem 0 .6rem }
+.mon-sub-h:first-child { margin-top:0 }
 
 /* ── health checklist ── */
+.mon-checkgroup + .mon-checkgroup { margin-top:1.1rem }
 .mon-checks { display:grid; grid-template-columns:repeat(2,1fr); gap:.6rem }
 .mon-check { display:flex; align-items:center; gap:.75rem; padding:.7rem .85rem; border:1px solid var(--bd); border-radius:11px; background:var(--iv) }
 .mon-check-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; background:var(--lc); box-shadow:0 0 0 3px var(--lc-bg) }
@@ -687,12 +859,22 @@ select.adm-input { cursor:pointer }
 .mon-check-txt span { font-size:.72rem; color:var(--muted) }
 .mon-check-state { font-size:.6rem; font-weight:700; letter-spacing:.06em; color:var(--lc); background:var(--lc-bg); border-radius:6px; padding:.22rem .45rem; flex-shrink:0 }
 
-.mon-foot { font-size:.72rem; color:var(--hint); text-align:center; margin-top:.4rem }
+.mon-foot { font-size:.72rem; color:var(--hint); text-align:center; margin-top:.4rem; line-height:1.7 }
 .mon-foot code { font-family:ui-monospace,Menlo,monospace; font-size:.92em; color:var(--muted) }
 
-@media (max-width:1100px) { .mon-gauges { grid-template-columns:repeat(2,1fr) } .mon-checks { grid-template-columns:1fr } }
-@media (max-width:900px)  { .mon-hero-meta { display:none } }
-@media (max-width:560px)  { .mon-gauges { grid-template-columns:1fr 1fr } .mon-hero-txt h2 { font-size:1.25rem } }
+@media (max-width:1240px) { .mon-tiles { grid-template-columns:repeat(2,1fr) } }
+@media (max-width:1100px) { .mon-checks { grid-template-columns:1fr } .mon-cores { height:60px } }
+@media (max-width:900px)  { .mon-hero-id { display:none } }
+@media (max-width:560px)  {
+  .mon-tiles { grid-template-columns:1fr }
+  .mon-hero-txt h2 { font-size:1.25rem }
+  .mon-psi-vals { width:88px }
+  /* Narrower cap on a phone; the container anchoring already guarantees it stays on screen. */
+  .tip-pop { left:10px; max-width:min(240px, calc(100vw - 32px)) }
+  .mon-tile-h .tip-pop, .mon-svc-h .tip-pop, .adm-panel-h .tip-pop,
+  .mon-sec .tip-pop, .mon-facts .tip-pop, .mon-meter-top .tip-pop { max-width:min(240px, calc(100% - 20px)) }
+  .tip-pop::after { left:16px }
+}
 
 /* ════════════════════════════════════════════════════════════════
    Network switcher (/admin/network) — testnet=gold, mainnet=green;
