@@ -1148,8 +1148,12 @@ lottery-app/
 ├─ webapp/                 # Next.js web app — public site, creator dashboard, admin panel
 │  ├─ public/email/        #   branded auth email templates — served over HTTPS because
 │  │                       #   self-hosted GoTrue fetches them by URL (docs/email-templates.md)
-│  └─ public/game-art/     #   game card + link-preview artwork, pointed at by games.cover_image_url
-│                          #   (deliberately NOT /games/, which is a route)
+│  ├─ public/game-art/     #   game card + link-preview artwork, pointed at by games.cover_image_url
+│  │                       #   (deliberately NOT /games/, which is a route)
+│  └─ public/social/       #   images for Telegram channel posts — Telegram fetches a photo by URL, so
+│                          #   they must be reachable publicly; served from our own domain
+│                          #   ⚠️ next start snapshots public/'s DIRECTORY LIST at build time: a new
+│                          #   file in an existing dir serves at once, a NEW SUBDIR needs a rebuild
 ├─ backend-dotnet/         # ASP.NET Core (.NET 10)
 │  ├─ src/Clover.Api/      #   HTTP API
 │  ├─ src/Clover.Core/     #   pure domain (the provably-fair draw engine, the backgammon rules
