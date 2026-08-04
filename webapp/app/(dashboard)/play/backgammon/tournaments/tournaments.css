@@ -1684,3 +1684,76 @@ a.tn-card-cancelled:hover { opacity: 1; }
 .td-paying-txt { flex: 1 1 220px; min-width: 0; }
 /* the "your receipt" affordance on the tournament page */
 .td-receipt-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+/* ── the link a published tournament lives at (2026-08-04) ────────────────────
+ *
+ * Emerald, and that is the accent system working rather than a default: on this page emerald means
+ * *registration is open* — the state in which sharing a link is the useful thing to do.
+ *
+ * A strip like `.td-draft` and `.td-champion` rather than a sixth `.tn-panel` hue, because it
+ * ANNOUNCES a state ("this is live, and here is where it lives") instead of listing terms — and
+ * because five panel accents that each mean something is exactly as many as a reader can hold.
+ */
+
+.td-share {
+  display: flex; align-items: center; gap: clamp(14px, 3vw, 20px); flex-wrap: wrap;
+  padding: clamp(14px, 3vw, 18px); border-radius: 18px;
+  background: linear-gradient(180deg, rgba(46, 107, 80, 0.10), rgba(46, 107, 80, 0.03));
+  border: 1px solid rgba(46, 107, 80, 0.30);
+}
+
+/* The QR gets its own white tile: this card's ground is a tinted ivory, and a scanner wants the
+   quiet zone around the code to be the brightest thing in the frame. */
+.td-share-qr {
+  flex: none; padding: 8px; border-radius: 14px; line-height: 0;
+  background: #FFFFFF; border: 1px solid rgba(46, 107, 80, 0.16);
+  box-shadow: 0 8px 20px -14px rgba(28, 63, 42, 0.45);
+}
+/* Holds the space while the origin is read on the client, so the card does not jump a frame in. */
+.td-share-qr-wait { width: 112px; height: 112px; border-radius: 8px; background: var(--t-sunk); }
+
+.td-share-body { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.td-share-body h2 {
+  margin: 0; display: flex; align-items: center; gap: 7px;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--t-emerald);
+}
+.td-share-mark { font-size: 13px; line-height: 1; }
+.td-share-note {
+  margin: 0 0 6px; font-size: 12.5px; line-height: 1.6; color: var(--t-muted); max-width: 62ch;
+}
+
+.td-share-fields { display: grid; gap: 8px; }
+.td-share-field { display: grid; gap: 4px; min-width: 0; }
+.td-share-k { font-size: 11px; color: var(--t-hint); }
+.td-share-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 6px 6px 6px 12px; border-radius: 12px;
+  background: var(--t-card); border: 1px solid var(--t-line);
+}
+/* 🩸 `min-width: 0` AND the ellipsis, both. A flex child sizes to its CONTENT by default, so a
+   60-character URL does not shrink — it pushes the Copy button clean off the card on a phone. */
+.td-share-v {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--t-ink);
+}
+.td-share-v.is-code {
+  font-size: 14px; font-weight: 700; letter-spacing: 0.08em; color: var(--t-emerald);
+}
+
+.td-share-copy {
+  flex: none; appearance: none; cursor: pointer; font: inherit;
+  min-width: 64px; min-height: 34px; padding: 0 12px; border-radius: 9px;
+  font-size: 12px; font-weight: 700;
+  color: var(--t-emerald); background: rgba(46, 107, 80, 0.10);
+  border: 1px solid rgba(46, 107, 80, 0.24);
+  transition: background 140ms ease;
+}
+.td-share-copy:hover:not(:disabled) { background: rgba(46, 107, 80, 0.20); }
+.td-share-copy:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.td-share-open {
+  margin-top: 10px; align-self: flex-start;
+  font-size: 12.5px; font-weight: 700; color: var(--t-emerald);
+  text-decoration: underline; text-underline-offset: 3px;
+}

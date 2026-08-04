@@ -621,6 +621,20 @@ tab itself becomes the countdown**, title and icon, which is what reaches a play
 in another tab. It goes silent at the table: a banner telling you to go where you already are is
 noise, and on a phone it would be noise sitting on top of the board.
 
+**And a published tournament tells its host where it now lives.** Publishing used to move a pill from
+*draft* to *registration* and stop there, which answers the wrong question: the host's next move is to
+send people to it, and the only mention of the public address was a quiet link at the very foot of the
+page, below the terms. A published tournament now carries a share card directly under its controls — a
+QR code, the link, the short code behind it, and a copy button on each. The link is built from that
+short code rather than the tournament's id, because the API resolves either and ten characters survive
+being pasted into a chat message where thirty-six do not; the public page still declares the id as its
+canonical, so only one of the two is ever indexed. It is deliberately not called a *referral* link,
+unlike the lottery's: nothing pays a host for bringing somebody in, and a label promising otherwise
+would be a promise the settlement code has never made. Everyone sees it rather than the host alone — a
+field fills faster when the players already in it can invite too. A **draft** never shows it, because
+nobody but its creator can open a draft and the link would 404 for every person the host sent it to;
+neither does a cancelled one, there being nothing left to invite anybody to.
+
 **And anyone can watch, in their own language, without an account.** `/tournaments/[id]` is the public
 bracket: the tree round by round, live scores that refresh themselves while a round is being played,
 a round selector that shows one round at a time on a phone and the whole tree on a desktop, and a

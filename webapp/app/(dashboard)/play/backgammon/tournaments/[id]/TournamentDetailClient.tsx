@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { QRCodeSVG } from 'qrcode.react'
 import { useLocale, useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { countryName, flagClass, isCountryCode } from '@/lib/countries'
@@ -557,6 +558,20 @@ export default function TournamentDetailClient({ id }: { id: string }) {
         )}
       </section>
 
+      {/* ── the link to share ───────────────────────────────────────────────────────────────────
+             🩸 Ramin, 2026-08-04: publishing a tournament told its host nothing about WHERE it now
+             lives. Publish flipped a pill from DRAFT to REGISTRATION and that was the whole of the
+             feedback — the one thing the host needs next, the URL to paste into a group chat, was a
+             quiet "Public bracket page" button at the very bottom of the page, below the terms.
+
+             Shown to EVERYBODY once it is published, not just the host: a field fills faster when
+             the players already in it can invite too, and the page this points at is public anyway.
+
+             🚨 Never on a DRAFT — nobody else can open one, so the link would 404 for every person
+             the host sent it to, which is worse than no link at all. Never on a CANCELLED one
+             either: there is nothing left to invite anybody to. ── */}
+      {t.status !== 'draft' && t.status !== 'cancelled' && <ShareCard t={t} />}
+
       {/* ── the purchase. Paid tournaments only; a free entry is one press. ── */}
       {entering && (
         <TournamentEntryModal
@@ -751,6 +766,116 @@ function Cell({ k, v, small }: { k: string; v: string; small?: boolean }) {
       <dt>{k}</dt>
       <dd className={small ? 'is-small' : undefined}>{v}</dd>
     </div>
+  )
+}
+
+/**
+ * The link a published tournament actually lives at, the code behind it, and a QR of the same.
+ *
+ * ⚠️ ITS OWN COMPONENT, not a block inlined into the page. The page returns early for `loading` and
+ * for `notFound`, so the `useState`/`useEffect` this needs would be hooks below an early return —
+ * which `tsc` and `next build` both accept and only `eslint` catches, right before it breaks the
+ * page at runtime. See `docs/` and the eslint note in the webapp README.
+ *
+ * ── Why the link is built from `share_code` and not from the id ─────────────────────────────────
+ * `TournamentService.GetJsonAsync` resolves either ("one tournament, by id or by share code"), and
+ * the controller's route is `{idOrCode}` rather than `{id:guid}`, so both URLs serve the same page.
+ * The code is ten characters against a UUID's thirty-six, which is the difference between a link
+ * that survives being pasted into a chat message and one that gets wrapped. Nothing is duplicated
+ * in a search index either: `/tournaments/[id]`'s canonical is written from the resolved `t.id`,
+ * so whichever of the two a visitor arrives on, one URL is the one that gets indexed.
+ *
+ * ── Why "tournament link" and not "referral link" ───────────────────────────────────────────────
+ * The lottery's card calls its twin a REFERRAL link, and this deliberately does not. Nothing pays a
+ * tournament host for bringing someone in — there is no referral credit on this path — and a label
+ * promising one would be a promise the settlement code has never made. It is a share link.
+ */
+function ShareCard({ t }: { t: Tournament }) {
+  const tr = useTranslations('tournaments.room')
+  /** Client-only, so the server render and the first client render agree. */
+  const [origin, setOrigin] = useState('')
+  const [copied, setCopied] = useState<'link' | 'code' | null>(null)
+
+  // 🩸 Through a frame, not straight out of the effect body: `react-hooks/set-state-in-effect`
+  // refuses a synchronous setState in an effect, and `next build` would NOT have told us — the same
+  // trap the webapp README records. `LotteryDetailClient` reads its own origin exactly this way.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setOrigin(window.location.origin))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  const link = origin ? `${origin}/tournaments/${t.share_code}` : ''
+
+  /** `writeText` rejects on a denied permission and outside a secure context; a copy button that
+   *  did not work must not also throw an unhandled rejection into the console. */
+  const copy = (what: 'link' | 'code', value: string) => {
+    if (!value) return
+    void navigator.clipboard?.writeText(value).then(
+      () => { setCopied(what); setTimeout(() => setCopied((c) => (c === what ? null : c)), 2000) },
+      () => {},
+    )
+  }
+
+  return (
+    <section className="td-share">
+      <div className="td-share-qr">
+        {link ? (
+          <QRCodeSVG
+            value={link}
+            size={112}
+            /* H, because the clover in the middle covers modules that the code then has to be able
+               to reconstruct. Same settings as the lottery ticket's QR. */
+            level="H"
+            fgColor="#1C3F2A"
+            bgColor="#FFFFFF"
+            imageSettings={{ src: '/logo-black.png', height: 26, width: 26, excavate: true }}
+            title={tr('shareHeading')}
+          />
+        ) : (
+          /* Reserve the box while the origin is being read, so the card does not jump. */
+          <div className="td-share-qr-wait" aria-hidden="true" />
+        )}
+      </div>
+
+      <div className="td-share-body">
+        <h2><span className="td-share-mark" aria-hidden="true">🔗</span>{tr('shareHeading')}</h2>
+        <p className="td-share-note">{tr('shareBody')}</p>
+
+        <div className="td-share-fields">
+          <div className="td-share-field">
+            <span className="td-share-k">{tr('shareLink')}</span>
+            <div className="td-share-row">
+              <span className="td-share-v">{link || '…'}</span>
+              <button type="button" className="td-share-copy" disabled={!link}
+                      aria-label={`${tr('copy')} — ${tr('shareLink')}`}
+                      onClick={() => copy('link', link)}>
+                {copied === 'link' ? '✓' : tr('copy')}
+              </button>
+            </div>
+          </div>
+
+          <div className="td-share-field">
+            <span className="td-share-k">{tr('shareCode')}</span>
+            <div className="td-share-row">
+              <span className="td-share-v is-code">{t.share_code}</span>
+              <button type="button" className="td-share-copy"
+                      aria-label={`${tr('copy')} — ${tr('shareCode')}`}
+                      onClick={() => copy('code', t.share_code)}>
+                {copied === 'code' ? '✓' : tr('copy')}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* A plain <a>, not next/Link — `/tournaments` is a different route group served through the
+            intl middleware, and a client-side navigation into it would skip the locale resolution
+            it depends on. Same reason as the row at the foot of the page. */}
+        <a className="td-share-open" href={link || `/tournaments/${t.share_code}`}
+           target="_blank" rel="noopener noreferrer">
+          {tr('shareOpen')}
+        </a>
+      </div>
+    </section>
   )
 }
 
