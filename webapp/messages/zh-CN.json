@@ -232,6 +232,7 @@
     "countryPlaceholder": "选择您的国家/地区",
     "dobLabel": "出生日期",
     "dobHint": "您必须年满 18 周岁才能使用 MY CLOVER。",
+    "agreeLabel": "我同意<terms>条款和条件</terms>以及<privacy>隐私政策</privacy>。",
     "submit": "注册账户",
     "submitting": "注册中…",
     "haveAccount": "已有账户？",
@@ -262,7 +263,8 @@
       "country": "请选择您的国家/地区",
       "passwordMatch": "两次输入的密码不一致",
       "dobRequired": "请选择您的出生日期",
-      "dobUnderage": "您必须年满 18 周岁才能创建账户。"
+      "dobUnderage": "您必须年满 18 周岁才能创建账户。",
+      "agreeRequired": "请接受条款和隐私政策以继续。"
     }
   },
   "onboarding": {

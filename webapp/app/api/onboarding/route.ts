@@ -44,7 +44,10 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
 
-  let body: { display_name?: unknown; username?: unknown; country?: unknown; date_of_birth?: unknown }
+  let body: {
+    display_name?: unknown; username?: unknown; country?: unknown
+    date_of_birth?: unknown; terms_accepted?: unknown
+  }
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid body' }, { status: 400 }) }
 
   // ── validate ────────────────────────────────────────────────────────────────
@@ -82,6 +85,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `You must be at least ${MIN_AGE} to use MY CLOVER.` }, { status: 422 })
   }
 
+  // Consent. Strict `!== true` so a truthy string like "false" cannot pass for agreement.
+  if (body.terms_accepted !== true) {
+    return NextResponse.json({ error: 'Please accept the Terms and the Privacy Policy.' }, { status: 400 })
+  }
+
   // ── guard: only while not yet onboarded ──────────────────────────────────────
   const { data: current, error: curErr } = await admin
     .from('users')
@@ -111,6 +119,7 @@ export async function POST(req: NextRequest) {
       display_name: displayName,
       country,
       date_of_birth: dobRaw,
+      terms_accepted_at: new Date().toISOString(),
       onboarded_at: new Date().toISOString(),
     })
     .eq('id', user.id)

@@ -232,6 +232,7 @@
     "countryPlaceholder": "בחר את המדינה שלך",
     "dobLabel": "תאריך לידה",
     "dobHint": "יש להיות בני 18 ומעלה כדי להשתמש ב-MY CLOVER.",
+    "agreeLabel": "אני מסכים/ה <terms>לתנאים ולהגבלות</terms> ול<privacy>מדיניות הפרטיות</privacy>.",
     "submit": "יצירת חשבון",
     "submitting": "יוצר חשבון…",
     "haveAccount": "כבר יש לך חשבון?",
@@ -262,7 +263,8 @@
       "country": "יש לבחור מדינה",
       "passwordMatch": "הסיסמאות אינן תואמות",
       "dobRequired": "יש לבחור תאריך לידה",
-      "dobUnderage": "יש להיות בני 18 לפחות כדי ליצור חשבון."
+      "dobUnderage": "יש להיות בני 18 לפחות כדי ליצור חשבון.",
+      "agreeRequired": "יש לאשר את התנאים ואת מדיניות הפרטיות כדי להמשיך."
     }
   },
   "onboarding": {

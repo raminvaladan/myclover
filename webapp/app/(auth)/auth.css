@@ -236,6 +236,46 @@
 /* quiet helper line under a field (the 18+ rule, before it becomes an error) */
 .au-hint { font-size:.73rem; line-height:1.5; color:var(--hint) }
 
+/* ── consent row: "I agree to the Terms and the Privacy Policy" ──────────────────
+   A real <input type="checkbox"> is kept for semantics, keyboard and form state and is only
+   visually replaced — `appearance:none` plus a pseudo-element checkmark is not dependable enough
+   across browsers to be the only tick a legal consent draws. Focus is forwarded from the hidden
+   input to the drawn box, so tabbing to it still shows a ring. */
+.au-consent-wrap { display:flex; flex-direction:column; gap:.42rem; margin-top:.1rem }
+.au-consent {
+  display:flex; align-items:flex-start; gap:.7rem; cursor:pointer;
+  padding:.75rem .85rem; border-radius:12px;
+  background:rgba(246,244,237,.03); border:1px solid var(--line);
+  transition:border-color .2s, background .2s;
+}
+.au-consent:hover { border-color:var(--line2); background:rgba(116,186,149,.05) }
+/* agreed → the row itself confirms it, not just the box */
+.au-consent:has(.au-consent-input:checked) { border-color:var(--line2); background:rgba(116,186,149,.07) }
+.au-consent.is-err { border-color:rgba(236,140,116,.5); background:rgba(236,140,116,.06) }
+
+.au-consent-input { position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none }
+.au-consent-box {
+  flex:none; width:20px; height:20px; margin-top:.05rem; border-radius:6px;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(246,244,237,.05); border:1.5px solid var(--line2); color:transparent;
+  transition:background .2s, border-color .2s, color .15s, box-shadow .2s, transform .15s;
+}
+.au-consent-box svg { width:12px; height:12px; display:block }
+.au-consent:hover .au-consent-box { border-color:var(--grl) }
+.au-consent-input:checked + .au-consent-box {
+  background:linear-gradient(135deg, var(--gr2), var(--grl));
+  border-color:transparent; color:var(--g0);
+  box-shadow:0 4px 14px rgba(116,186,149,.32);
+}
+.au-consent-input:active + .au-consent-box { transform:scale(.92) }
+.au-consent-input:focus-visible + .au-consent-box { box-shadow:0 0 0 3px rgba(116,186,149,.24) }
+.au-consent.is-err .au-consent-box { border-color:rgba(236,140,116,.6) }
+
+.au-consent-txt { font-size:.8rem; line-height:1.55; color:var(--muted) }
+.au-consent-txt .au-link { font-weight:600 }
+/* the links are real navigation inside a clickable row — keep the underline offset readable */
+.au-consent-txt .au-link { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:2px }
+
 .au-alert { border-radius:12px; padding:.7rem 1rem; font-size:.83rem; line-height:1.5 }
 .au-alert--err { background:rgba(236,140,116,.1); border:1px solid rgba(236,140,116,.32); color:#F1A78F }
 /* the same alert, sized to sit under a single field rather than above the whole form */

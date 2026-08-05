@@ -232,6 +232,7 @@
     "countryPlaceholder": "国を選択",
     "dobLabel": "生年月日",
     "dobHint": "MY CLOVER のご利用は18歳以上に限られます。",
+    "agreeLabel": "<terms>利用規約</terms>および<privacy>プライバシーポリシー</privacy>に同意します。",
     "submit": "アカウントを作成",
     "submitting": "アカウントを作成しています…",
     "haveAccount": "すでにアカウントをお持ちですか？",
@@ -262,7 +263,8 @@
       "country": "国を選択してください",
       "passwordMatch": "パスワードが一致しません",
       "dobRequired": "生年月日を選択してください",
-      "dobUnderage": "アカウントを作成するには18歳以上である必要があります。"
+      "dobUnderage": "アカウントを作成するには18歳以上である必要があります。",
+      "agreeRequired": "続行するには利用規約とプライバシーポリシーに同意してください。"
     }
   },
   "onboarding": {

@@ -232,6 +232,7 @@
     "countryPlaceholder": "Selecciona tu país",
     "dobLabel": "Fecha de nacimiento",
     "dobHint": "Debes tener 18 años o más para usar MY CLOVER.",
+    "agreeLabel": "Acepto los <terms>Términos y Condiciones</terms> y la <privacy>Política de Privacidad</privacy>.",
     "submit": "Crear cuenta",
     "submitting": "Creando cuenta…",
     "haveAccount": "¿Ya tienes una cuenta?",
@@ -262,7 +263,8 @@
       "country": "Por favor, selecciona tu país",
       "passwordMatch": "Las contraseñas no coinciden",
       "dobRequired": "Por favor, selecciona tu fecha de nacimiento",
-      "dobUnderage": "Debes tener al menos 18 años para crear una cuenta."
+      "dobUnderage": "Debes tener al menos 18 años para crear una cuenta.",
+      "agreeRequired": "Por favor, acepta los Términos y la Política de Privacidad para continuar."
     }
   },
   "onboarding": {

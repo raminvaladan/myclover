@@ -258,11 +258,16 @@ own format, since one chain's rule says nothing about another's.
   trigger inside Postgres, so a client that never loads the form cannot create the row
   either. The declared date is stored and readable only by the account that gave it — we
   do not check it against identity documents, and the Terms say so
+- **Consent is recorded, not just collected** — registration cannot complete without
+  agreeing to the Terms and the Privacy Policy, and the moment of agreement is stamped
+  on the account, so "when did this user accept?" has an answer instead of a shrug. The
+  two links open in a new tab, in the reader's own language, so a half‑filled form is
+  never lost to a click
 - **Guided onboarding for new Google sign‑ups** — Google gives us no username, name,
   country, or date of birth, so first‑time Google users complete a one‑time step to
-  choose them (the same 18+ gate applies here, since this is where that path finishes
-  registering), plus an optional nudge to turn on two‑factor auth (skippable, set up
-  anytime later)
+  choose them (the 18+ gate and the consent record apply here too, since this is where
+  that path finishes registering), plus an optional nudge to turn on two‑factor auth
+  (skippable, set up anytime later)
 - **First‑run dashboard tour** — a new user's first dashboard visit opens a one‑time guided
   tour that leads with two‑factor auth (a nudge to turn it on, or a ✓ if it is already on),
   then spotlights each menu section in turn to explain what it's for — the sidebar on desktop,

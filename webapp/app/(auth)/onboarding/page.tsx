@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
@@ -58,14 +59,19 @@ function OnboardingWizard() {
     date_of_birth: z.string()
       .refine((v) => parseISODate(v) !== null, tr('validation.dobRequired'))
       .refine((v) => isAdult(v), tr('validation.dobUnderage')),
+    // Same reason as the date of birth: a Google signup finishes registering HERE, so this is
+    // the only place that path can be asked to accept anything.
+    terms_accepted: z.boolean().refine((v) => v === true, tr('validation.agreeRequired')),
   })
   type FormData = z.infer<typeof schema>
 
   const { register, handleSubmit, control, reset, setError, formState: { errors, isSubmitting } } =
     useForm<FormData>({
       resolver: zodResolver(schema),
-      defaultValues: { name: '', username: '', country: '', date_of_birth: '' },
+      defaultValues: { name: '', username: '', country: '', date_of_birth: '', terms_accepted: false },
     })
+
+  const lp = localePrefix(useLocale())
 
   // Prefill from the freshly-created row. If the user is already onboarded (came
   // here by hand), send them on; if not signed in, the middleware would normally
@@ -105,6 +111,7 @@ function OnboardingWizard() {
           username: data.username,
           country: data.country,
           date_of_birth: data.date_of_birth,
+          terms_accepted: true,
         }),
       })
       const json = await res.json().catch(() => ({}))
@@ -238,6 +245,28 @@ function OnboardingWizard() {
               )}
             />
             {errors.country && <p className="au-err">{errors.country.message}</p>}
+          </div>
+
+          <div className="au-consent-wrap">
+            <label className={`au-consent${errors.terms_accepted ? ' is-err' : ''}`}>
+              <input type="checkbox" className="au-consent-input" {...register('terms_accepted')} />
+              <span className="au-consent-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12.4l4.6 4.6L19 7.4" />
+                </svg>
+              </span>
+              <span className="au-consent-txt">
+                {tr.rich('agreeLabel', {
+                  terms: (c) => (
+                    <a href={`${lp}/terms`} target="_blank" rel="noopener noreferrer" className="au-link">{c}</a>
+                  ),
+                  privacy: (c) => (
+                    <a href={`${lp}/privacy`} target="_blank" rel="noopener noreferrer" className="au-link">{c}</a>
+                  ),
+                })}
+              </span>
+            </label>
+            {errors.terms_accepted && <p className="au-err">{errors.terms_accepted.message}</p>}
           </div>
 
           <button type="submit" disabled={isSubmitting} className="au-btn">

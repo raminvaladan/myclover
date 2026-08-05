@@ -232,6 +232,7 @@
     "countryPlaceholder": "Ülkeni seç",
     "dobLabel": "Doğum tarihi",
     "dobHint": "MY CLOVER'ı kullanmak için 18 yaşında veya daha büyük olmalısın.",
+    "agreeLabel": "<terms>Şartlar ve Koşullar</terms>'ı ve <privacy>Gizlilik Politikası</privacy>'nı kabul ediyorum.",
     "submit": "Hesap oluştur",
     "submitting": "Hesap oluşturuluyor…",
     "haveAccount": "Zaten hesabın var mı?",
@@ -262,7 +263,8 @@
       "country": "Lütfen ülkeni seç",
       "passwordMatch": "Parolalar eşleşmiyor",
       "dobRequired": "Lütfen doğum tarihini seç",
-      "dobUnderage": "Hesap oluşturmak için en az 18 yaşında olmalısın."
+      "dobUnderage": "Hesap oluşturmak için en az 18 yaşında olmalısın.",
+      "agreeRequired": "Devam etmek için lütfen Şartlar ve Koşullar'ı ve Gizlilik Politikası'nı kabul et."
     }
   },
   "onboarding": {

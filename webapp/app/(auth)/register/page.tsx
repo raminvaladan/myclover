@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
+import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
@@ -47,6 +48,9 @@ function RegisterForm() {
       .regex(/[^a-zA-Z0-9]/, t('validation.passwordSpecial')),
     confirmPassword: z.string().min(1, t('validation.passwordMatch')),
     referral_code: z.string().optional(),
+    // Consent is a record, not a formality — the same flag is stamped into
+    // users.terms_accepted_at, so an account can always answer "when did they agree?".
+    terms_accepted: z.boolean().refine((v) => v === true, t('validation.agreeRequired')),
   }).refine((d) => d.password === d.confirmPassword, {
     message: t('validation.passwordMatch'),
     path: ['confirmPassword'],
@@ -55,8 +59,12 @@ function RegisterForm() {
 
   const { register, handleSubmit, control, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { country: '', date_of_birth: '' },
+    defaultValues: { country: '', date_of_birth: '', terms_accepted: false },
   })
+
+  // The consent links must land on the reader's own language, and the auth pages are
+  // cookie-routed rather than locale-prefixed, so the prefix is built here.
+  const lp = localePrefix(useLocale())
 
   // referral code از URL
   useEffect(() => {
@@ -108,6 +116,7 @@ function RegisterForm() {
             country: data.country,
             display_name: data.name,
             date_of_birth: data.date_of_birth,
+            terms_accepted: true,
           },
           emailRedirectTo: confirmRedirect(),
         },
@@ -318,6 +327,33 @@ function RegisterForm() {
           <div className="au-field">
             <label className="au-label">{t('referralLabel')} <span className="au-opt">{t('optional')}</span></label>
             <input {...register('referral_code')} placeholder={t('referralPlaceholder')} className="au-input" />
+          </div>
+
+          {/* Consent sits last, immediately above the button it gates — the reader agrees to
+              something they have just finished reading the form for, not something from three
+              fields ago. The two links open in a new tab so a half-filled form is never lost. */}
+          <div className="au-consent-wrap">
+            <label className={`au-consent${errors.terms_accepted ? ' is-err' : ''}`}>
+              <input type="checkbox" className="au-consent-input" {...register('terms_accepted')} />
+              <span className="au-consent-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12.4l4.6 4.6L19 7.4" />
+                </svg>
+              </span>
+              {/* An <a> is interactive content, so per the HTML spec a click on one of these does
+                  NOT activate the surrounding label — the links open without toggling the box. */}
+              <span className="au-consent-txt">
+                {t.rich('agreeLabel', {
+                  terms: (c) => (
+                    <a href={`${lp}/terms`} target="_blank" rel="noopener noreferrer" className="au-link">{c}</a>
+                  ),
+                  privacy: (c) => (
+                    <a href={`${lp}/privacy`} target="_blank" rel="noopener noreferrer" className="au-link">{c}</a>
+                  ),
+                })}
+              </span>
+            </label>
+            {errors.terms_accepted && <p className="au-err">{errors.terms_accepted.message}</p>}
           </div>
 
           <button type="submit" disabled={isSubmitting} className="au-btn">
