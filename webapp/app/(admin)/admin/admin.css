@@ -1249,6 +1249,189 @@ select.adm-input { cursor:pointer }
   .apr-actions { width:100%; justify-content:flex-end }
 }
 
+/* ══════════════ creator applications — review desk ══════════════
+   Built around the three things a reviewer must open before approving (channel, promo post,
+   screenshot), because approving writes role='creator' and fires a notification that cannot be
+   unsent. Facts on the left, evidence rail on the right, the applicant's prose collapsed until
+   asked for. Lives here rather than in a component <style> — see the note above the .bdp rules in
+   app/(auth)/auth.css for what an inline <style> did to /register. */
+.ca { max-width:1080px }
+
+/* toolbar: tabs on the left, search on the right */
+.ca-bar { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1.1rem }
+.ca-tabs { margin-bottom:0; border-bottom:none; flex:1 }
+.ca-search {
+  position:relative; display:flex; align-items:center; gap:.5rem; flex-shrink:0;
+  height:36px; padding:0 .75rem; min-width:280px;
+  background:var(--card); border:1px solid var(--bd); border-radius:10px;
+  transition:border-color .16s, box-shadow .16s;
+}
+.ca-search:focus-within { border-color:var(--gr2); box-shadow:0 0 0 3px rgba(46,107,80,.1) }
+.ca-search > svg { width:15px; height:15px; color:var(--hint); flex-shrink:0 }
+.ca-search input { flex:1; min-width:0; border:none; outline:none; background:none; font:inherit; font-size:.83rem; color:var(--txt) }
+.ca-search input::placeholder { color:var(--hint) }
+.ca-search-x { display:grid; place-items:center; width:20px; height:20px; border:none; background:none; cursor:pointer; color:var(--hint); border-radius:5px }
+.ca-search-x:hover { background:var(--iv2); color:var(--txt) }
+.ca-search-x svg { width:13px; height:13px }
+
+.ca-list { display:flex; flex-direction:column; gap:.9rem }
+.ca-card {
+  background:var(--card); border:1px solid var(--bd); border-radius:16px; overflow:hidden;
+  transition:border-color .16s, box-shadow .16s;
+}
+.ca-card:hover { border-color:rgba(28,63,42,.18); box-shadow:0 6px 22px -14px rgba(28,63,42,.3) }
+
+/* header */
+.ca-hd { display:flex; align-items:center; gap:.8rem; padding:.95rem 1.15rem; border-bottom:1px solid var(--bd) }
+.ca-av { width:42px; height:42px; border-radius:50%; object-fit:cover; flex-shrink:0 }
+.ca-av-fb { display:grid; place-items:center; background:var(--iv2); color:var(--gr2); font-weight:800; font-size:16px }
+.ca-hd-txt { min-width:0; flex:1 }
+.ca-hd-line { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap }
+.ca-name { font-size:.98rem; font-weight:700; color:var(--txt); text-decoration:none }
+.ca-name:hover { color:var(--gr2); text-decoration:underline }
+.ca-role { font-size:10px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--gr2); background:rgba(46,107,80,.12); padding:.15rem .45rem; border-radius:20px }
+.ca-sub { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-size:.76rem; color:var(--muted); margin-top:.15rem }
+.ca-sub > span + span::before { content:'·'; margin-inline-end:.5rem; color:var(--hint) }
+.ca-sub-em { max-width:26ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.ca-hd-right { display:flex; flex-direction:column; align-items:flex-end; gap:.25rem; flex-shrink:0 }
+.ca-when { font-size:.74rem; color:var(--muted) }
+
+/* body: claim | evidence */
+.ca-body { display:grid; grid-template-columns:minmax(0,1fr) 264px; gap:1.15rem; padding:1.05rem 1.15rem }
+.ca-claim { min-width:0; display:flex; flex-direction:column; gap:.85rem }
+
+.ca-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:.7rem 1.2rem; margin:0 }
+.ca-facts > div { min-width:0 }
+.ca-facts dt { font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--hint) }
+.ca-facts dd { margin:.15rem 0 0; font-size:.92rem; font-weight:700; color:var(--txt); overflow-wrap:anywhere }
+.ca-facts dd.is-warn { color:var(--gold) }
+.ca-handle { font-weight:500; color:var(--muted) }
+
+/* the one thing prose can hide from a skimming reviewer */
+.ca-flag {
+  display:flex; gap:.6rem; align-items:flex-start;
+  padding:.6rem .8rem; border-radius:11px;
+  background:rgba(199,146,38,.08); border:1px solid rgba(199,146,38,.28);
+  font-size:.79rem; line-height:1.55; color:#7A5A12;
+}
+.ca-flag svg { width:15px; height:15px; flex-shrink:0; margin-top:.12rem; color:var(--gold) }
+.ca-flag b { font-weight:800 }
+
+.ca-letter { position:relative; font-size:.83rem; line-height:1.7; color:var(--muted) }
+.ca-letter p {
+  margin:0; white-space:pre-wrap; overflow:hidden;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3;
+}
+.ca-letter.is-open p { display:block; -webkit-line-clamp:unset }
+.ca-letter-more {
+  margin-top:.35rem; padding:0; border:none; background:none; cursor:pointer;
+  font:inherit; font-size:.78rem; font-weight:700; color:var(--gr2);
+}
+.ca-letter-more:hover { text-decoration:underline }
+.ca-noletter { font-size:.8rem; font-style:italic; color:var(--hint); margin:0 }
+
+/* evidence rail */
+.ca-ev { display:flex; flex-direction:column; gap:.6rem; min-width:0 }
+.ca-shot {
+  position:relative; display:block; width:100%; padding:0; cursor:pointer;
+  border:1px solid var(--bd); border-radius:12px; overflow:hidden; background:var(--iv2);
+  transition:border-color .16s, transform .16s;
+}
+.ca-shot:hover { border-color:var(--gr2); transform:translateY(-1px) }
+.ca-shot img { display:block; width:100%; height:150px; object-fit:cover; object-position:top center }
+.ca-shot-tag {
+  position:absolute; inset-inline:0; bottom:0; display:flex; align-items:center; justify-content:center; gap:.35rem;
+  padding:.4rem; font-size:.72rem; font-weight:700; color:#fff;
+  background:linear-gradient(transparent,rgba(10,24,17,.82) 45%);
+  opacity:0; transition:opacity .16s;
+}
+.ca-shot:hover .ca-shot-tag { opacity:1 }
+.ca-shot-tag svg { width:13px; height:13px }
+.ca-shot-none {
+  height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.4rem;
+  cursor:default; color:var(--hint); font-size:.76rem; border-style:dashed;
+}
+.ca-shot-none:hover { border-color:var(--bd); transform:none }
+.ca-shot-none svg { width:20px; height:20px }
+
+.ca-ev-btns { display:flex; flex-direction:column; gap:.4rem }
+.ca-ev-btn {
+  display:flex; align-items:center; gap:.5rem; height:34px; padding:0 .7rem;
+  border:1px solid var(--bd); border-radius:9px; background:var(--card);
+  font-size:.79rem; font-weight:600; color:var(--txt); text-decoration:none;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.ca-ev-btn svg { width:14px; height:14px; color:var(--gr2); flex-shrink:0 }
+.ca-ev-btn:hover { background:rgba(46,107,80,.07); border-color:var(--gr2); color:var(--gr) }
+.ca-ev-btn.is-off { color:var(--hint); border-style:dashed; cursor:default }
+.ca-ev-btn.is-off svg { color:var(--hint) }
+.ca-ev-btn.is-off:hover { background:var(--card); border-color:var(--bd); color:var(--hint) }
+
+.ca-codewrap { display:flex; flex-direction:column; gap:.25rem }
+.ca-codelbl { font-size:.66rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--hint) }
+.ca-code-btn {
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; height:34px; padding:0 .7rem;
+  border:1px dashed rgba(46,107,80,.35); border-radius:9px; background:rgba(46,107,80,.05); cursor:pointer;
+  font:inherit; transition:background .15s, border-color .15s;
+}
+.ca-code-btn:hover { background:rgba(46,107,80,.1); border-color:var(--gr2) }
+.ca-code-btn.is-done { border-style:solid; border-color:var(--gr2) }
+.ca-code-val { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.8rem; font-weight:700; letter-spacing:.04em; color:var(--gr) }
+.ca-code-btn svg { width:14px; height:14px; color:var(--gr2); flex-shrink:0 }
+
+/* decided footnote */
+.ca-decided { display:flex; flex-direction:column; gap:.35rem; padding:0 1.15rem 1rem }
+.ca-review-by { font-size:.78rem; color:var(--muted) }
+.ca-review-by b { color:var(--txt) }
+
+/* footer: the decision */
+.ca-foot {
+  display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+  padding:.8rem 1.15rem; border-top:1px solid var(--bd); background:rgba(28,63,42,.02);
+}
+.ca-foot-hint { font-size:.76rem; color:var(--hint) }
+.ca-foot-btns { display:flex; gap:.45rem; margin-inline-start:auto }
+.ca-confirm { width:100%; display:flex; flex-direction:column; gap:.6rem }
+.ca-confirm-msg { margin:0; font-size:.81rem; line-height:1.6; color:var(--muted) }
+.ca-confirm-msg b { color:var(--txt) }
+.ca-confirm.ok { border-inline-start:3px solid var(--gr2); padding-inline-start:.8rem }
+.ca-confirm.bad { border-inline-start:3px solid var(--err); padding-inline-start:.8rem }
+.ca-confirm-row { display:flex; align-items:center; gap:.45rem; flex-wrap:wrap }
+.ca-confirm-row .adm-input { flex:1; min-width:200px; height:34px }
+
+/* screenshot viewer — rendered inside .adm (never portalled to <body>), so it keeps the palette */
+.ca-zoom {
+  position:fixed; inset:0; z-index:200; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:.7rem; padding:2.5rem 1.5rem; background:rgba(10,20,14,.82); backdrop-filter:blur(4px); cursor:zoom-out;
+  animation:caZoomIn .16s ease-out;
+}
+@keyframes caZoomIn { from { opacity:0 } to { opacity:1 } }
+.ca-zoom img { max-width:min(920px,100%); max-height:78vh; object-fit:contain; border-radius:12px; cursor:default; box-shadow:0 30px 80px rgba(0,0,0,.5) }
+.ca-zoom-bar { display:flex; align-items:center; gap:1rem; color:#EDEADE; font-size:.83rem; font-weight:600 }
+.ca-zoom-bar a { color:var(--gold-lite); text-decoration:none; font-weight:700 }
+.ca-zoom-bar a:hover { text-decoration:underline }
+.ca-zoom-bar button { display:grid; place-items:center; width:28px; height:28px; border:1px solid rgba(255,255,255,.25); border-radius:8px; background:none; color:#EDEADE; cursor:pointer }
+.ca-zoom-bar button:hover { background:rgba(255,255,255,.12) }
+.ca-zoom-bar button svg { width:14px; height:14px }
+
+@media (max-width:880px) {
+  .ca-body { grid-template-columns:1fr }
+  .ca-ev { flex-direction:row; flex-wrap:wrap; align-items:flex-start }
+  .ca-shot { width:200px; flex-shrink:0 }
+  .ca-ev-btns { flex:1; min-width:180px }
+  .ca-codewrap { width:100% }
+}
+@media (max-width:560px) {
+  .ca-bar { flex-direction:column; align-items:stretch }
+  .ca-search { min-width:0 }
+  .ca-hd { flex-wrap:wrap }
+  .ca-hd-right { flex-direction:row; align-items:center; gap:.5rem; width:100%; justify-content:flex-start }
+  .ca-ev { flex-direction:column }
+  .ca-shot { width:100% }
+  .ca-foot-btns { width:100%; margin-inline-start:0 }
+  .ca-foot-btns .acc-btn { flex:1; justify-content:center }
+}
+
 /* ══════════════ finance settings — treasury vaults, cold storage, confirmations ══════════════ */
 
 /* security preamble */

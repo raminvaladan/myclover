@@ -291,7 +291,13 @@ own format, since one chain's rule says nothing about another's.
 - **Lotteries** — edit, pin, hide, force‑draw, cancel
 - **Draws** — monitor in‑flight draws, audit provably‑fair inputs, force‑reveal, retry payouts,
   retune the draw knobs
-- **Creators** — application review queue, plan catalog, intake/invite policy, welcome bonus
+- **Creators** — plan catalog, intake/invite policy, welcome bonus, and a **review desk** built
+  around what a reviewer actually has to do before approving: open the channel, open the promo post
+  carrying the applicant's code (one click to copy it), and view the proof screenshot full size.
+  Approving is not a status change — it writes the creator role and sends a notification that cannot
+  be unsent — so it asks for confirmation, and an audience figure that disagrees with the number
+  written in the applicant's own letter is lifted out as an advisory instead of being left buried in
+  the prose
 - **Support** — ticket queue, triage, categories
 - **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, and native‑coin P&L accounting
   (all figures in TRX, scoped to the active network). Per‑game wallets appear here too, each showing
