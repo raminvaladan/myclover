@@ -230,6 +230,8 @@
     "referralPlaceholder": "जैसे ab3f92c1",
     "countryLabel": "देश",
     "countryPlaceholder": "अपना देश चुनें",
+    "dobLabel": "जन्म तिथि",
+    "dobHint": "MY CLOVER का उपयोग करने के लिए आपकी आयु 18 वर्ष या अधिक होनी चाहिए।",
     "submit": "खाता बनाएं",
     "submitting": "खाता बन रहा है…",
     "haveAccount": "पहले से खाता है?",
@@ -258,7 +260,9 @@
       "passwordNumber": "एक संख्या",
       "passwordSpecial": "एक विशेष वर्ण",
       "country": "कृपया अपना देश चुनें",
-      "passwordMatch": "पासवर्ड मेल नहीं खाते"
+      "passwordMatch": "पासवर्ड मेल नहीं खाते",
+      "dobRequired": "कृपया अपनी जन्म तिथि चुनें",
+      "dobUnderage": "खाता बनाने के लिए आपकी आयु कम से कम 18 वर्ष होनी चाहिए।"
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1 सप्ताह",
     "prevMonth": "पिछला महीना",
     "time": "समय"
+  },
+  "birthDate": {
+    "placeholder": "अपनी जन्म तिथि चुनें",
+    "year": "वर्ष चुनें",
+    "prevMonth": "पिछला महीना",
+    "nextMonth": "अगला महीना",
+    "age": "{n} वर्ष",
+    "hint": "शामिल होने के लिए आपकी आयु 18 वर्ष या अधिक होनी चाहिए।",
+    "eligible": "आयु सत्यापित",
+    "underage": "18 से कम — आप अभी शामिल नहीं हो सकते",
+    "clear": "साफ़ करें"
   }
 }

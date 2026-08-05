@@ -230,6 +230,8 @@
     "referralPlaceholder": "예: ab3f92c1",
     "countryLabel": "국가",
     "countryPlaceholder": "국가를 선택하세요",
+    "dobLabel": "생년월일",
+    "dobHint": "MY CLOVER는 만 18세 이상만 이용할 수 있습니다.",
     "submit": "계정 만들기",
     "submitting": "계정 생성 중…",
     "haveAccount": "이미 계정이 있으신가요?",
@@ -258,7 +260,9 @@
       "passwordNumber": "숫자 1개",
       "passwordSpecial": "특수문자 1개",
       "country": "국가를 선택해 주세요",
-      "passwordMatch": "비밀번호가 일치하지 않습니다"
+      "passwordMatch": "비밀번호가 일치하지 않습니다",
+      "dobRequired": "생년월일을 선택해 주세요",
+      "dobUnderage": "계정을 만들려면 만 18세 이상이어야 합니다."
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1주",
     "prevMonth": "이전 달",
     "time": "시간"
+  },
+  "birthDate": {
+    "placeholder": "생년월일 선택",
+    "year": "연도 선택",
+    "prevMonth": "이전 달",
+    "nextMonth": "다음 달",
+    "age": "{n}세",
+    "hint": "가입은 만 18세 이상만 가능합니다.",
+    "eligible": "연령 확인 완료",
+    "underage": "만 18세 미만 — 아직 가입할 수 없습니다",
+    "clear": "지우기"
   }
 }

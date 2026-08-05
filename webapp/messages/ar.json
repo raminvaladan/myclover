@@ -230,6 +230,8 @@
     "referralPlaceholder": "مثال: ab3f92c1",
     "countryLabel": "الدولة",
     "countryPlaceholder": "اختر دولتك",
+    "dobLabel": "تاريخ الميلاد",
+    "dobHint": "يجب أن يكون عمرك 18 عامًا أو أكثر لاستخدام MY CLOVER.",
     "submit": "إنشاء حساب",
     "submitting": "جارٍ إنشاء الحساب…",
     "haveAccount": "لديك حساب بالفعل؟",
@@ -258,7 +260,9 @@
       "passwordNumber": "رقم واحد",
       "passwordSpecial": "رمز خاص واحد",
       "country": "يرجى اختيار دولتك",
-      "passwordMatch": "كلمتا المرور غير متطابقتين"
+      "passwordMatch": "كلمتا المرور غير متطابقتين",
+      "dobRequired": "يرجى اختيار تاريخ ميلادك",
+      "dobUnderage": "يجب أن يكون عمرك 18 عامًا على الأقل لإنشاء حساب."
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+أسبوع",
     "prevMonth": "الشهر السابق",
     "time": "الوقت"
+  },
+  "birthDate": {
+    "placeholder": "اختر تاريخ ميلادك",
+    "year": "اختر سنة",
+    "prevMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي",
+    "age": "{n} سنة",
+    "hint": "يجب أن يكون عمرك 18 عامًا أو أكثر للانضمام.",
+    "eligible": "تم تأكيد العمر",
+    "underage": "أقل من 18 عامًا — لا يمكنك الانضمام بعد",
+    "clear": "مسح"
   }
 }

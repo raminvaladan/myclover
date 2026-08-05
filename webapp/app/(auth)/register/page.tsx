@@ -13,6 +13,7 @@ import { authApi } from '@/lib/api'
 import CountrySelect from '@/components/CountrySelect'
 import PasswordInput from '@/components/PasswordInput'
 import GoogleSignInButton from '@/components/GoogleSignInButton'
+import BirthDatePicker, { isAdult, parseISODate, ageFrom, MIN_AGE } from '@/components/BirthDatePicker'
 
 function RegisterForm() {
   const t = useTranslations('register')
@@ -33,6 +34,11 @@ function RegisterForm() {
     username: z.string().min(3, t('validation.usernameMin')).max(30).regex(/^[a-zA-Z0-9_]+$/, t('validation.usernameChars')),
     name: z.string().min(2, t('validation.nameMin')).max(60),
     country: z.string().min(2, t('validation.country')),
+    // The 18+ gate the Terms have always claimed. Two refinements, deliberately: "you left it
+    // blank" and "you are too young" are different answers and the user is owed the right one.
+    date_of_birth: z.string()
+      .refine((v) => parseISODate(v) !== null, t('validation.dobRequired'))
+      .refine((v) => isAdult(v), t('validation.dobUnderage')),
     password: z.string()
       .min(8, t('validation.passwordMin'))
       .regex(/[A-Z]/, t('validation.passwordUpper'))
@@ -49,7 +55,7 @@ function RegisterForm() {
 
   const { register, handleSubmit, control, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { country: '' },
+    defaultValues: { country: '', date_of_birth: '' },
   })
 
   // referral code از URL
@@ -90,13 +96,19 @@ function RegisterForm() {
     const supabase = createClient()
 
     try {
-      // Step 1: Supabase signup — username/country/display_name flow into public.users
-      // via the handle_new_auth_user trigger.
+      // Step 1: Supabase signup — username/country/display_name/date_of_birth flow into
+      // public.users via the handle_new_auth_user trigger, which re-checks the age itself.
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
         options: {
-          data: { username: data.username, role: 'user', country: data.country, display_name: data.name },
+          data: {
+            username: data.username,
+            role: 'user',
+            country: data.country,
+            display_name: data.name,
+            date_of_birth: data.date_of_birth,
+          },
           emailRedirectTo: confirmRedirect(),
         },
       })
@@ -104,6 +116,10 @@ function RegisterForm() {
       if (signUpError) {
         if (signUpError.message.toLowerCase().includes('already registered')) {
           setServerError(t('errorEmailTaken'))
+        } else if (signUpError.message.includes('CLOVER_AGE_GATE')) {
+          // The database refused it. Only reachable by a client that skipped this form, but the
+          // raw trigger text must never be what the user reads.
+          setServerError(t('validation.dobUnderage'))
         } else {
           setServerError(signUpError.message)
         }
@@ -223,6 +239,45 @@ function RegisterForm() {
             <input {...register('name')} placeholder={t('namePlaceholder')} autoComplete="name"
               className={`au-input ${errors.name ? 'au-input--err' : ''}`} />
             {errors.name && <p className="au-err">{errors.name.message}</p>}
+          </div>
+
+          <div className="au-field">
+            <label className="au-label" htmlFor="dob-picker">{t('dobLabel')}</label>
+            {/* The picker and its verdict share the Controller's render, which is what makes the
+                warning appear the moment a date is picked instead of on submit — being told you
+                are too young only AFTER choosing a password is a worse way to find out. (Reading
+                the value here rather than through `watch()` also keeps React Compiler able to
+                memoize this component; `useForm().watch` opts the whole form out.) */}
+            <Controller
+              control={control}
+              name="date_of_birth"
+              render={({ field }) => {
+                // '' until the user picks a date, so no "today" is ever computed during SSR and
+                // there is nothing for hydration to disagree about.
+                const age = ageFrom(field.value || '')
+                const underage = age !== null && age < MIN_AGE
+                return (
+                  <>
+                    <BirthDatePicker
+                      id="dob-picker"
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                      ariaLabel={t('dobLabel')}
+                      invalid={!!errors.date_of_birth || underage}
+                    />
+                    {underage ? (
+                      <div className="au-alert au-alert--err au-alert--inline" role="alert">
+                        {t('validation.dobUnderage')}
+                      </div>
+                    ) : errors.date_of_birth ? (
+                      <p className="au-err">{errors.date_of_birth.message}</p>
+                    ) : (
+                      <p className="au-hint">{t('dobHint')}</p>
+                    )}
+                  </>
+                )
+              }}
+            />
           </div>
 
           <div className="au-field">

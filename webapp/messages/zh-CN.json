@@ -230,6 +230,8 @@
     "referralPlaceholder": "例如 ab3f92c1",
     "countryLabel": "国家/地区",
     "countryPlaceholder": "选择您的国家/地区",
+    "dobLabel": "出生日期",
+    "dobHint": "您必须年满 18 周岁才能使用 MY CLOVER。",
     "submit": "注册账户",
     "submitting": "注册中…",
     "haveAccount": "已有账户？",
@@ -258,7 +260,9 @@
       "passwordNumber": "一个数字",
       "passwordSpecial": "一个特殊字符",
       "country": "请选择您的国家/地区",
-      "passwordMatch": "两次输入的密码不一致"
+      "passwordMatch": "两次输入的密码不一致",
+      "dobRequired": "请选择您的出生日期",
+      "dobUnderage": "您必须年满 18 周岁才能创建账户。"
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1 周",
     "prevMonth": "上个月",
     "time": "时间"
+  },
+  "birthDate": {
+    "placeholder": "选择您的出生日期",
+    "year": "选择年份",
+    "prevMonth": "上个月",
+    "nextMonth": "下个月",
+    "age": "{n} 岁",
+    "hint": "您必须年满 18 周岁才能加入。",
+    "eligible": "年龄已确认",
+    "underage": "未满 18 周岁 — 暂时无法加入",
+    "clear": "清除"
   }
 }

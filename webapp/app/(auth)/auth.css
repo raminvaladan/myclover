@@ -233,8 +233,13 @@
 .au .cs-chev { width:14px; height:14px; color:var(--hint); flex:none; transition:transform .2s ease, color .2s ease }
 .au .cs[data-open="true"] .cs-chev { transform:rotate(180deg); color:var(--grl) }
 
+/* quiet helper line under a field (the 18+ rule, before it becomes an error) */
+.au-hint { font-size:.73rem; line-height:1.5; color:var(--hint) }
+
 .au-alert { border-radius:12px; padding:.7rem 1rem; font-size:.83rem; line-height:1.5 }
 .au-alert--err { background:rgba(236,140,116,.1); border:1px solid rgba(236,140,116,.32); color:#F1A78F }
+/* the same alert, sized to sit under a single field rather than above the whole form */
+.au-alert--inline { padding:.55rem .8rem; font-size:.78rem; border-radius:10px }
 
 /* primary button — emerald gradient pill with shine (matches landing .l3-btn-fill) */
 .au-btn {
@@ -399,4 +404,159 @@
 @media (prefers-reduced-motion: reduce) {
   .au *, .au *::before, .au *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important }
   .au-aside-line > span, .au-aside-line > em { transform:none }
+}
+
+/* ── date-of-birth picker (components/BirthDatePicker.tsx) ──────────────────────
+   🩸 THIS LIVES HERE, NOT IN A `<style>` INSIDE THE COMPONENT, AND THAT IS LOAD-BEARING.
+   The first version shipped its CSS as an inline <style> the way DateTimePicker does. `next build`
+   was happy, tsc was happy, eslint was happy — and /register rendered as an endless spinner: React
+   19 treats <style> as a hoistable resource, so the whole RegisterForm Suspense boundary stopped
+   resolving during SSR and the form stayed parked in the hidden staging div (`<div hidden id="S:0">`
+   plus a `$RC(…)` call that never fired). The tell was that the server HTML was 144 KB and complete
+   while the visible form measured 0×0. The control that proved it: the same page built from HEAD
+   emitted no `$RC` at all, exactly like production.
+   Keep these rules in a stylesheet. `.cs-*` (CountrySelect) is next door for the same reason. */
+.bdp {
+  position: relative;
+  --bdp-ink: var(--iv, #F6F4ED);
+  --bdp-dim: var(--muted, rgba(246,244,237,.6));
+  --bdp-faint: var(--faint, rgba(246,244,237,.28));
+  --bdp-line: var(--line, rgba(116,186,149,.14));
+  --bdp-line2: var(--line2, rgba(116,186,149,.28));
+  --bdp-green: var(--grl, #74BA95);
+  --bdp-gold: var(--goldl, #E8C578);
+  --bdp-err: var(--err, #EC8C74);
+  --bdp-deep: var(--g0, #06110D);
+}
+
+/* ── trigger: mirrors .au-input exactly, so the form reads as one column ── */
+.bdp-field {
+  width: 100%; display: flex; align-items: center; gap: .6rem;
+  background: rgba(246,244,237,.045); border: 1px solid var(--bdp-line); border-radius: 12px;
+  padding: .8rem 1rem; font-size: .92rem; color: var(--bdp-ink); font-family: inherit;
+  cursor: pointer; text-align: start;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.bdp-field:hover { border-color: var(--bdp-line2); }
+.bdp-field.is-open, .bdp-field:focus-visible {
+  outline: none; border-color: var(--bdp-green);
+  background: rgba(116,186,149,.06); box-shadow: 0 0 0 3px rgba(116,186,149,.14);
+}
+.bdp--err .bdp-field { border-color: rgba(236,140,116,.6); }
+.bdp--err .bdp-field.is-open, .bdp--err .bdp-field:focus-visible { box-shadow: 0 0 0 3px rgba(236,140,116,.15); }
+.bdp-ico { flex: none; width: 17px; height: 17px; color: var(--bdp-green); opacity: .85; }
+.bdp-ico svg { width: 100%; height: 100%; display: block; }
+.bdp-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdp-val { color: var(--bdp-ink); }
+.bdp-ph { color: var(--bdp-faint); }
+.bdp-age {
+  flex: none; font-size: .68rem; font-weight: 700; letter-spacing: .02em;
+  padding: .16rem .5rem; border-radius: 999px; white-space: nowrap;
+}
+.bdp-age.ok { color: var(--bdp-green); background: rgba(116,186,149,.12); }
+.bdp-age.no { color: var(--bdp-err); background: rgba(236,140,116,.13); }
+.bdp-chev { width: 14px; height: 14px; flex: none; color: var(--bdp-faint); transition: transform .2s, color .2s; }
+.bdp-field.is-open .bdp-chev { transform: rotate(180deg); color: var(--bdp-green); }
+
+/* ── popup ── */
+.bdp-pop {
+  position: fixed; z-index: 80; width: 302px; padding: .85rem;
+  display: flex; flex-direction: column;
+  background: linear-gradient(168deg, rgba(16,36,26,.99), rgba(6,17,13,.99));
+  border: 1px solid var(--bdp-line2); border-radius: 18px;
+  box-shadow: 0 30px 80px rgba(2,7,5,.72), inset 0 1px 0 rgba(246,244,237,.05);
+  backdrop-filter: blur(14px) saturate(130%); -webkit-backdrop-filter: blur(14px) saturate(130%);
+  overflow: auto; overscroll-behavior: contain;
+  animation: bdpIn .18s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes bdpIn { from { opacity: 0; transform: translateY(-6px) scale(.985) } to { opacity: 1; transform: none } }
+
+.bdp-head { display: flex; align-items: center; gap: .3rem; margin-bottom: .55rem; }
+.bdp-nav {
+  width: 30px; height: 30px; flex: none; border-radius: 9px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; border: 1px solid transparent; color: var(--bdp-dim);
+  transition: background .15s, color .15s, opacity .15s;
+}
+.bdp-nav svg { width: 15px; height: 15px; }
+.bdp-nav:hover:not(:disabled) { background: rgba(116,186,149,.12); color: var(--bdp-green); }
+.bdp-nav:disabled { opacity: 0; pointer-events: none; }
+.bdp-caption {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: .38rem;
+  background: transparent; border: none; cursor: pointer; padding: .3rem .5rem; border-radius: 9px;
+  font-family: var(--font-cormorant), 'Cormorant Garamond', serif;
+  font-size: 1.12rem; font-weight: 600; color: var(--bdp-ink); letter-spacing: .01em;
+  text-transform: capitalize; transition: color .15s, background .15s;
+}
+.bdp-caption:hover { background: rgba(116,186,149,.1); color: var(--bdp-green); }
+.bdp-caption svg { width: 13px; height: 13px; color: var(--bdp-green); transition: transform .2s; }
+.bdp-caption.is-open svg { transform: rotate(180deg); }
+
+.bdp-wd { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: .2rem; }
+.bdp-wd span {
+  text-align: center; padding: .3rem 0; font-size: .64rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--bdp-faint);
+}
+.bdp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.bdp-day {
+  aspect-ratio: 1; border: none; background: none; border-radius: 10px; cursor: pointer;
+  font-family: inherit; font-size: .82rem; font-weight: 500; color: var(--bdp-ink);
+  transition: background .13s, color .13s, transform .12s;
+}
+.bdp-day:hover:not(:disabled):not(.sel) { background: rgba(116,186,149,.14); transform: scale(1.06); }
+.bdp-day:focus-visible { outline: 2px solid var(--bdp-green); outline-offset: -2px; }
+.bdp-day.out { color: var(--bdp-faint); }
+.bdp-day.today { box-shadow: inset 0 0 0 1.5px rgba(232,197,120,.55); color: var(--bdp-gold); }
+/* born after the 18th-birthday cutoff: still clickable — a minor deserves the reason, not a
+   dead control — but visibly not the happy path */
+.bdp-day.na { color: var(--bdp-err); opacity: .55; }
+.bdp-day.na:hover:not(.sel) { background: rgba(236,140,116,.14); opacity: 1; }
+.bdp-day.sel {
+  background: linear-gradient(135deg, var(--gr2, #2E6B50), var(--bdp-green));
+  color: var(--bdp-deep); font-weight: 800;
+  box-shadow: 0 5px 16px rgba(116,186,149,.32);
+}
+.bdp-day.sel.na { background: linear-gradient(135deg, #8E4B39, var(--bdp-err)); color: #2A0E07; opacity: 1; }
+.bdp-day:disabled { color: var(--bdp-faint); opacity: .3; cursor: not-allowed; }
+
+.bdp-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 224px; overflow-y: auto; padding-inline-end: 3px; }
+.bdp-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: .4rem 0; }
+.bdp-cell {
+  padding: .55rem .2rem; border: 1px solid transparent; border-radius: 10px; cursor: pointer;
+  background: rgba(246,244,237,.04); color: var(--bdp-ink);
+  font-family: inherit; font-size: .8rem; font-weight: 600; text-transform: capitalize;
+  transition: background .13s, color .13s, border-color .13s;
+}
+.bdp-months .bdp-cell { padding: .7rem .2rem; }
+.bdp-cell:hover:not(:disabled):not(.sel) { background: rgba(116,186,149,.16); color: var(--bdp-green); }
+.bdp-cell:focus-visible { outline: 2px solid var(--bdp-green); outline-offset: 1px; }
+.bdp-cell.na { color: var(--bdp-err); }
+.bdp-cell.sel {
+  background: linear-gradient(135deg, var(--gr2, #2E6B50), var(--bdp-green));
+  color: var(--bdp-deep); font-weight: 800; border-color: transparent;
+}
+.bdp-cell:disabled { opacity: .3; cursor: not-allowed; }
+.bdp-years::-webkit-scrollbar, .bdp-pop::-webkit-scrollbar { width: 6px; }
+.bdp-years::-webkit-scrollbar-thumb, .bdp-pop::-webkit-scrollbar-thumb { background: var(--bdp-line2); border-radius: 3px; }
+
+.bdp-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  margin-top: .7rem; padding-top: .6rem; border-top: 1px solid var(--bdp-line);
+}
+.bdp-hint { font-size: .7rem; color: var(--bdp-faint); line-height: 1.45; }
+.bdp-verdict { display: inline-flex; align-items: center; gap: .35rem; font-size: .74rem; font-weight: 700; line-height: 1.35; }
+.bdp-verdict svg { width: 13px; height: 13px; flex: none; }
+.bdp-verdict.ok { color: var(--bdp-green); }
+.bdp-verdict.no { color: var(--bdp-err); }
+.bdp-clear {
+  flex: none; background: none; border: none; cursor: pointer; font-family: inherit;
+  font-size: .72rem; font-weight: 600; color: var(--bdp-faint); padding: .2rem .1rem;
+  transition: color .15s;
+}
+.bdp-clear:hover { color: var(--bdp-err); }
+
+@media (max-width: 360px) { .bdp-pop { width: calc(100vw - 24px); } }
+@media (prefers-reduced-motion: reduce) {
+  .bdp-pop { animation: none; }
+  .bdp-day, .bdp-cell, .bdp-chev, .bdp-caption svg { transition: none; }
 }

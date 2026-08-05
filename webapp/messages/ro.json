@@ -230,6 +230,8 @@
     "referralPlaceholder": "ex. ab3f92c1",
     "countryLabel": "Țară",
     "countryPlaceholder": "Selectați țara dumneavoastră",
+    "dobLabel": "Data nașterii",
+    "dobHint": "Trebuie să aveți 18 ani sau mai mult pentru a folosi MY CLOVER.",
     "submit": "Creați cont",
     "submitting": "Se creează contul…",
     "haveAccount": "Aveți deja un cont?",
@@ -258,7 +260,9 @@
       "passwordNumber": "O cifră",
       "passwordSpecial": "Un caracter special",
       "country": "Vă rugăm să selectați țara dumneavoastră",
-      "passwordMatch": "Parolele nu coincid"
+      "passwordMatch": "Parolele nu coincid",
+      "dobRequired": "Vă rugăm să selectați data nașterii",
+      "dobUnderage": "Trebuie să aveți cel puțin 18 ani pentru a crea un cont."
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1 săptămână",
     "prevMonth": "Luna anterioară",
     "time": "Ora"
+  },
+  "birthDate": {
+    "placeholder": "Selectați data nașterii",
+    "year": "Selectați un an",
+    "prevMonth": "Luna anterioară",
+    "nextMonth": "Luna următoare",
+    "age": "{n} ani",
+    "hint": "Trebuie să aveți 18 ani sau mai mult pentru a vă înscrie.",
+    "eligible": "Vârstă confirmată",
+    "underage": "Sub 18 ani — încă nu vă puteți înscrie",
+    "clear": "Șterge"
   }
 }

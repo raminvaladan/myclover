@@ -11,6 +11,7 @@ import { useAuthStore } from '@/store/auth.store'
 import { authApi } from '@/lib/api'
 import CountrySelect from '@/components/CountrySelect'
 import TwoFactorAuth from '@/components/dashboard/TwoFactorAuth'
+import BirthDatePicker, { isAdult, parseISODate, ageFrom, MIN_AGE } from '@/components/BirthDatePicker'
 
 /**
  * Post-signup onboarding — shown to OAuth (Google) users, whose accounts land
@@ -52,11 +53,19 @@ function OnboardingWizard() {
       .max(20, tr('validation.usernameChars'))
       .regex(/^[a-zA-Z0-9_]+$/, tr('validation.usernameChars')),
     country: z.string().min(2, tr('validation.country')),
+    // The register form asks for this too. An OAuth signup skips that form entirely, so without
+    // it here the 18+ gate would have a Google-shaped hole straight through it.
+    date_of_birth: z.string()
+      .refine((v) => parseISODate(v) !== null, tr('validation.dobRequired'))
+      .refine((v) => isAdult(v), tr('validation.dobUnderage')),
   })
   type FormData = z.infer<typeof schema>
 
   const { register, handleSubmit, control, reset, setError, formState: { errors, isSubmitting } } =
-    useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { name: '', username: '', country: '' } })
+    useForm<FormData>({
+      resolver: zodResolver(schema),
+      defaultValues: { name: '', username: '', country: '', date_of_birth: '' },
+    })
 
   // Prefill from the freshly-created row. If the user is already onboarded (came
   // here by hand), send them on; if not signed in, the middleware would normally
@@ -91,10 +100,16 @@ function OnboardingWizard() {
       const res = await fetch('/api/onboarding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_name: data.name, username: data.username, country: data.country }),
+        body: JSON.stringify({
+          display_name: data.name,
+          username: data.username,
+          country: data.country,
+          date_of_birth: data.date_of_birth,
+        }),
       })
       const json = await res.json().catch(() => ({}))
       if (res.status === 409) { setError('username', { message: t('usernameTaken') }); return }
+      if (res.status === 422) { setError('date_of_birth', { message: tr('validation.dobUnderage') }); return }
       if (!res.ok) { setServerError(t('errGeneric')); return }
       if (json.alreadyOnboarded) { router.replace(next); return }
       // Refresh the cached profile so the dashboard shows the chosen name at once.
@@ -172,6 +187,38 @@ function OnboardingWizard() {
             <input {...register('username')} placeholder={tr('usernamePlaceholder')} maxLength={20}
               className={`au-input ${errors.username ? 'au-input--err' : ''}`} />
             {errors.username && <p className="au-err">{errors.username.message}</p>}
+          </div>
+
+          <div className="au-field">
+            <label className="au-label" htmlFor="onb-dob">{tr('dobLabel')}</label>
+            <Controller
+              control={control}
+              name="date_of_birth"
+              render={({ field }) => {
+                const age = ageFrom(field.value || '')
+                const underage = age !== null && age < MIN_AGE
+                return (
+                  <>
+                    <BirthDatePicker
+                      id="onb-dob"
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                      ariaLabel={tr('dobLabel')}
+                      invalid={!!errors.date_of_birth || underage}
+                    />
+                    {underage ? (
+                      <div className="au-alert au-alert--err au-alert--inline" role="alert">
+                        {tr('validation.dobUnderage')}
+                      </div>
+                    ) : errors.date_of_birth ? (
+                      <p className="au-err">{errors.date_of_birth.message}</p>
+                    ) : (
+                      <p className="au-hint">{tr('dobHint')}</p>
+                    )}
+                  </>
+                )
+              }}
+            />
           </div>
 
           <div className="au-field">

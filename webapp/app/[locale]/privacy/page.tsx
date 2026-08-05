@@ -45,7 +45,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <p>We collect only what we need to run the Platform:</p>
         <ul>
-          <li><strong>Account data</strong> — your email address and login credentials (handled by our authentication provider).</li>
+          <li><strong>Account data</strong> — your email address and login credentials (handled by our authentication provider), plus the country and date of birth you give at registration. The date of birth is used to enforce our 18+ rule and is never shown on your public profile.</li>
           <li><strong>Profile data</strong> — the display name, bio, and avatar you choose to add.</li>
           <li><strong>Wallet and activity data</strong> — the blockchain wallet addresses linked to your account and lotteries, and your lottery, ticket, and transaction activity.</li>
           <li><strong>Technical data</strong> — your IP address and basic device or browser information, used to operate and secure the service.</li>
@@ -194,7 +194,7 @@ export default function PrivacyPage() {
       title="Privacy"
       titleEm="Policy"
       lede="What we collect, why, and the choices you have. We collect only what we need, and we never sell your data."
-      updated="July 11, 2026"
+      updated="August 5, 2026"
       toc={SECTIONS.map(({ id, title }) => ({ id, title }))}
     >
       <div className="legal-callout">

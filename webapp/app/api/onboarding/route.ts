@@ -9,6 +9,23 @@ const admin = createAdminClient(
 )
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+/** Kept in step with MIN_AGE in components/BirthDatePicker.tsx and the DB trigger. */
+const MIN_AGE = 18
+
+/**
+ * Completed years, in UTC. The client computes the same number in the user's own timezone, so the
+ * two can differ by a day for someone born exactly 18 years ago — the client is the lenient side
+ * only where it is already midnight locally, and a day either way on a birthday is not a hole worth
+ * a timezone round-trip. What matters is that the server never accepts an obvious minor.
+ */
+function ageFrom(y: number, mo: number, d: number): number {
+  const now = new Date()
+  let age = now.getUTCFullYear() - y
+  const had = now.getUTCMonth() + 1 > mo || (now.getUTCMonth() + 1 === mo && now.getUTCDate() >= d)
+  if (!had) age -= 1
+  return age
+}
 
 /**
  * One-time onboarding for OAuth (Google) signups. Google gives us no chance to
@@ -27,7 +44,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
 
-  let body: { display_name?: unknown; username?: unknown; country?: unknown }
+  let body: { display_name?: unknown; username?: unknown; country?: unknown; date_of_birth?: unknown }
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid body' }, { status: 400 }) }
 
   // ── validate ────────────────────────────────────────────────────────────────
@@ -44,6 +61,25 @@ export async function POST(req: NextRequest) {
   const country = String(body.country ?? '').trim().toUpperCase()
   if (!isCountryCode(country)) {
     return NextResponse.json({ error: 'Please select your country.' }, { status: 400 })
+  }
+
+  // ── the 18+ gate ────────────────────────────────────────────────────────────
+  // This route runs with the SERVICE ROLE, which is exactly why the check has to be here: the
+  // signup trigger's age check guards INSERTs into public.users, and this is an UPDATE that flies
+  // straight past it. A client that posts its own JSON never touches the register form's zod.
+  const dobRaw = String(body.date_of_birth ?? '').trim()
+  const m = DATE_RE.exec(dobRaw)
+  if (!m) return NextResponse.json({ error: 'Please enter your date of birth.' }, { status: 400 })
+  const [y, mo, d] = [+m[1], +m[2], +m[3]]
+  // Reject 2001-02-30: round-trip through Date and demand the same numbers back.
+  const probe = new Date(Date.UTC(y, mo - 1, d))
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() + 1 !== mo || probe.getUTCDate() !== d) {
+    return NextResponse.json({ error: 'Please enter a valid date of birth.' }, { status: 400 })
+  }
+  const age = ageFrom(y, mo, d)
+  if (age < MIN_AGE || age > 120) {
+    // 422, not 400 — the client tells these apart to show the age message on the right field.
+    return NextResponse.json({ error: `You must be at least ${MIN_AGE} to use MY CLOVER.` }, { status: 422 })
   }
 
   // ── guard: only while not yet onboarded ──────────────────────────────────────
@@ -74,6 +110,7 @@ export async function POST(req: NextRequest) {
       username,
       display_name: displayName,
       country,
+      date_of_birth: dobRaw,
       onboarded_at: new Date().toISOString(),
     })
     .eq('id', user.id)

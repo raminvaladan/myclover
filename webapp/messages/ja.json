@@ -230,6 +230,8 @@
     "referralPlaceholder": "例：ab3f92c1",
     "countryLabel": "国",
     "countryPlaceholder": "国を選択",
+    "dobLabel": "生年月日",
+    "dobHint": "MY CLOVER のご利用は18歳以上に限られます。",
     "submit": "アカウントを作成",
     "submitting": "アカウントを作成しています…",
     "haveAccount": "すでにアカウントをお持ちですか？",
@@ -258,7 +260,9 @@
       "passwordNumber": "数字を 1 つ",
       "passwordSpecial": "特殊文字を 1 つ",
       "country": "国を選択してください",
-      "passwordMatch": "パスワードが一致しません"
+      "passwordMatch": "パスワードが一致しません",
+      "dobRequired": "生年月日を選択してください",
+      "dobUnderage": "アカウントを作成するには18歳以上である必要があります。"
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1週間",
     "prevMonth": "前の月",
     "time": "時刻"
+  },
+  "birthDate": {
+    "placeholder": "生年月日を選択",
+    "year": "年を選択",
+    "prevMonth": "前の月",
+    "nextMonth": "次の月",
+    "age": "{n}歳",
+    "hint": "ご登録は18歳以上に限られます。",
+    "eligible": "年齢を確認しました",
+    "underage": "18歳未満 — まだご登録いただけません",
+    "clear": "クリア"
   }
 }

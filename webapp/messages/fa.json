@@ -230,6 +230,8 @@
     "referralPlaceholder": "مثلاً ab3f92c1",
     "countryLabel": "کشور",
     "countryPlaceholder": "کشور خود را انتخاب کنید",
+    "dobLabel": "تاریخ تولد",
+    "dobHint": "برای استفاده از MY CLOVER باید ۱۸ سال یا بیشتر داشته باشید.",
     "submit": "ساخت حساب",
     "submitting": "در حال ساخت حساب…",
     "haveAccount": "از قبل حساب دارید؟",
@@ -258,7 +260,9 @@
       "passwordNumber": "یک عدد",
       "passwordSpecial": "یک کاراکتر ویژه",
       "country": "لطفاً کشور خود را انتخاب کنید",
-      "passwordMatch": "رمزهای عبور یکسان نیستند"
+      "passwordMatch": "رمزهای عبور یکسان نیستند",
+      "dobRequired": "لطفاً تاریخ تولدتان را انتخاب کنید",
+      "dobUnderage": "برای ساخت حساب باید دست‌کم ۱۸ سال داشته باشید."
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+۱ هفته",
     "prevMonth": "ماه قبل",
     "time": "ساعت"
+  },
+  "birthDate": {
+    "placeholder": "تاریخ تولدتان را انتخاب کنید",
+    "year": "یک سال را انتخاب کنید",
+    "prevMonth": "ماه قبل",
+    "nextMonth": "ماه بعد",
+    "age": "{n} سال",
+    "hint": "برای عضویت باید ۱۸ سال یا بیشتر داشته باشید.",
+    "eligible": "سن تأیید شد",
+    "underage": "زیر ۱۸ سال — هنوز نمی‌توانید عضو شوید",
+    "clear": "پاک کردن"
   }
 }

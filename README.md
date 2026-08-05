@@ -251,9 +251,18 @@ own format, since one chain's rule says nothing about another's.
 ### Accounts & auth
 - Email + password, **Sign in with Google**, and email confirmation on signup
 - **Two‑factor auth** (TOTP / Google Authenticator) with recovery codes
-- **Guided onboarding for new Google sign‑ups** — Google gives us no username, name, or
-  country, so first‑time Google users complete a one‑time step to choose them, plus an
-  optional nudge to turn on two‑factor auth (skippable, set up anytime later)
+- **18+ only, enforced at signup** — registration asks for a date of birth through the
+  platform's own calendar (three taps to any date in the last 120 years, no OS date field
+  in sight) and refuses to complete under 18, saying so the moment the date is picked
+  rather than after the password is chosen. The rule is enforced again in the signup
+  trigger inside Postgres, so a client that never loads the form cannot create the row
+  either. The declared date is stored and readable only by the account that gave it — we
+  do not check it against identity documents, and the Terms say so
+- **Guided onboarding for new Google sign‑ups** — Google gives us no username, name,
+  country, or date of birth, so first‑time Google users complete a one‑time step to
+  choose them (the same 18+ gate applies here, since this is where that path finishes
+  registering), plus an optional nudge to turn on two‑factor auth (skippable, set up
+  anytime later)
 - **First‑run dashboard tour** — a new user's first dashboard visit opens a one‑time guided
   tour that leads with two‑factor auth (a nudge to turn it on, or a ✓ if it is already on),
   then spotlights each menu section in turn to explain what it's for — the sidebar on desktop,

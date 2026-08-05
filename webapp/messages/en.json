@@ -230,6 +230,8 @@
     "referralPlaceholder": "e.g. ab3f92c1",
     "countryLabel": "Country",
     "countryPlaceholder": "Select your country",
+    "dobLabel": "Date of birth",
+    "dobHint": "You must be 18 or older to use MY CLOVER.",
     "submit": "Create account",
     "submitting": "Creating account…",
     "haveAccount": "Already have an account?",
@@ -258,7 +260,9 @@
       "passwordNumber": "One number",
       "passwordSpecial": "One special character",
       "country": "Please select your country",
-      "passwordMatch": "Passwords do not match"
+      "passwordMatch": "Passwords do not match",
+      "dobRequired": "Please select your date of birth",
+      "dobUnderage": "You must be at least 18 years old to create an account."
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1 week",
     "prevMonth": "Previous month",
     "time": "Time"
+  },
+  "birthDate": {
+    "placeholder": "Select your date of birth",
+    "year": "Select a year",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "age": "{n} yrs",
+    "hint": "You must be 18 or older to join.",
+    "eligible": "Age confirmed",
+    "underage": "Under 18 — you can't join yet",
+    "clear": "Clear"
   }
 }

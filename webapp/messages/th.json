@@ -230,6 +230,8 @@
     "referralPlaceholder": "เช่น ab3f92c1",
     "countryLabel": "ประเทศ",
     "countryPlaceholder": "เลือกประเทศของคุณ",
+    "dobLabel": "วันเกิด",
+    "dobHint": "คุณต้องมีอายุ 18 ปีขึ้นไปจึงจะใช้ MY CLOVER ได้",
     "submit": "สร้างบัญชี",
     "submitting": "กำลังสร้างบัญชี…",
     "haveAccount": "มีบัญชีอยู่แล้ว?",
@@ -258,7 +260,9 @@
       "passwordNumber": "ตัวเลข 1 ตัว",
       "passwordSpecial": "อักขระพิเศษ 1 ตัว",
       "country": "กรุณาเลือกประเทศของคุณ",
-      "passwordMatch": "รหัสผ่านไม่ตรงกัน"
+      "passwordMatch": "รหัสผ่านไม่ตรงกัน",
+      "dobRequired": "กรุณาเลือกวันเกิดของคุณ",
+      "dobUnderage": "คุณต้องมีอายุอย่างน้อย 18 ปีจึงจะสร้างบัญชีได้"
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1 สัปดาห์",
     "prevMonth": "เดือนก่อนหน้า",
     "time": "เวลา"
+  },
+  "birthDate": {
+    "placeholder": "เลือกวันเกิดของคุณ",
+    "year": "เลือกปี",
+    "prevMonth": "เดือนก่อนหน้า",
+    "nextMonth": "เดือนถัดไป",
+    "age": "{n} ปี",
+    "hint": "คุณต้องมีอายุ 18 ปีขึ้นไปจึงจะสมัครได้",
+    "eligible": "ยืนยันอายุแล้ว",
+    "underage": "อายุต่ำกว่า 18 ปี — ยังสมัครไม่ได้",
+    "clear": "ล้าง"
   }
 }

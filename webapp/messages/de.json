@@ -230,6 +230,8 @@
     "referralPlaceholder": "z. B. ab3f92c1",
     "countryLabel": "Land",
     "countryPlaceholder": "Wählen Sie Ihr Land",
+    "dobLabel": "Geburtsdatum",
+    "dobHint": "Sie müssen 18 Jahre oder älter sein, um MY CLOVER zu nutzen.",
     "submit": "Konto erstellen",
     "submitting": "Konto wird erstellt…",
     "haveAccount": "Schon ein Konto?",
@@ -258,7 +260,9 @@
       "passwordNumber": "Eine Zahl",
       "passwordSpecial": "Ein Sonderzeichen",
       "country": "Bitte wählen Sie Ihr Land aus",
-      "passwordMatch": "Die Passwörter stimmen nicht überein"
+      "passwordMatch": "Die Passwörter stimmen nicht überein",
+      "dobRequired": "Bitte wählen Sie Ihr Geburtsdatum aus",
+      "dobUnderage": "Sie müssen mindestens 18 Jahre alt sein, um ein Konto zu erstellen."
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1 Woche",
     "prevMonth": "Vorheriger Monat",
     "time": "Uhrzeit"
+  },
+  "birthDate": {
+    "placeholder": "Geburtsdatum auswählen",
+    "year": "Jahr auswählen",
+    "prevMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "age": "{n} Jahre",
+    "hint": "Sie müssen 18 Jahre oder älter sein, um beizutreten.",
+    "eligible": "Alter bestätigt",
+    "underage": "Unter 18 — eine Anmeldung ist noch nicht möglich",
+    "clear": "Löschen"
   }
 }

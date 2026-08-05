@@ -48,9 +48,10 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
     body: (
       <>
         <p>
-          You must be at least <strong>18 years old</strong> to use the Platform. We do not
-          currently run formal age verification, but the Platform is strictly for adults. If we find
-          that an account belongs to someone under 18 — at any stage, and regardless of activity or
+          You must be at least <strong>18 years old</strong> to use the Platform. We ask for your
+          date of birth when you register and refuse any account that declares an age under 18, but
+          that is a declaration — we do not verify it against identity documents. If we find that an
+          account belongs to someone under 18 — at any stage, and regardless of activity or
           balance — we may suspend or cancel it.
         </p>
         <p>
@@ -301,7 +302,7 @@ export default function TermsPage() {
       title="Terms of"
       titleEm="Service"
       lede="The agreement between you and MY CLOVER — please read it before you host or join a lottery."
-      updated="July 11, 2026"
+      updated="August 5, 2026"
       toc={SECTIONS.map(({ id, title }) => ({ id, title }))}
     >
       <div className="legal-callout">

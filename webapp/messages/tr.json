@@ -230,6 +230,8 @@
     "referralPlaceholder": "örn. ab3f92c1",
     "countryLabel": "Ülke",
     "countryPlaceholder": "Ülkeni seç",
+    "dobLabel": "Doğum tarihi",
+    "dobHint": "MY CLOVER'ı kullanmak için 18 yaşında veya daha büyük olmalısın.",
     "submit": "Hesap oluştur",
     "submitting": "Hesap oluşturuluyor…",
     "haveAccount": "Zaten hesabın var mı?",
@@ -258,7 +260,9 @@
       "passwordNumber": "Bir rakam",
       "passwordSpecial": "Bir özel karakter",
       "country": "Lütfen ülkeni seç",
-      "passwordMatch": "Parolalar eşleşmiyor"
+      "passwordMatch": "Parolalar eşleşmiyor",
+      "dobRequired": "Lütfen doğum tarihini seç",
+      "dobUnderage": "Hesap oluşturmak için en az 18 yaşında olmalısın."
     }
   },
   "onboarding": {
@@ -2488,5 +2492,16 @@
     "plusWeek": "+1 hafta",
     "prevMonth": "Önceki ay",
     "time": "Saat"
+  },
+  "birthDate": {
+    "placeholder": "Doğum tarihini seç",
+    "year": "Bir yıl seç",
+    "prevMonth": "Önceki ay",
+    "nextMonth": "Sonraki ay",
+    "age": "{n} yaşında",
+    "hint": "Katılmak için 18 yaşında veya daha büyük olmalısın.",
+    "eligible": "Yaş doğrulandı",
+    "underage": "18 yaşından küçük — henüz katılamazsın",
+    "clear": "Temizle"
   }
 }
