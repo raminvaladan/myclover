@@ -18,8 +18,30 @@ namespace Clover.Api.Controllers;
 public sealed class AdminSocialController(
     AdminAccessService access,
     SocialDirectoryService directory,
+    TelegramUpdateService updates,
     ILogger<AdminSocialController> logger) : ControllerBase
 {
+    /// <summary>
+    /// GET /api/v1/admin/social/groups — the groups the bot has been added to, and whether the update
+    /// poller is switched on.
+    ///
+    /// <para>The list is discovered rather than typed in: the poller records every chat whose membership
+    /// changes, so the panel can offer a group by name instead of asking an admin to find a negative
+    /// thirteen-digit chat id somewhere.</para>
+    /// </summary>
+    [HttpGet("groups")]
+    public async Task<IActionResult> Groups(CancellationToken ct)
+    {
+        await access.EnsureAdminAsync(User.UserId(), User.Role(), ct);
+        var (enabled, offset) = await updates.GetStateAsync(ct);
+        return Ok(new
+        {
+            pollingEnabled = enabled,
+            offset,
+            groups = await updates.ListGroupsAsync(ct),
+        });
+    }
+
     /// <summary>
     /// GET /api/v1/admin/social/directory — the schedule, the channels, the per-country counts, and the
     /// post exactly as it would go out right now.

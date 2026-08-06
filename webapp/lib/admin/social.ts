@@ -1,7 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient as createServerClient } from '@/lib/supabase/server'
-import type { ChannelInput, SocialSnapshot } from './social-types'
+import type { ChannelInput, SocialSnapshot, TelegramGroupsSnapshot } from './social-types'
 
 // The shapes, the cap and the validator are client-safe and live in social-types.ts; re-exported here
 // so a server caller has one import rather than two.
@@ -94,4 +94,55 @@ export async function saveSchedule(enabled: boolean, intervalDays: number) {
   return db.from('platform_settings')
     .update({ value: { ...current, enabled, interval_days: intervalDays } })
     .eq('key', 'social_directory')
+}
+
+/* ───────────────────────── group cleanup ───────────────────────── */
+
+/**
+ * The groups the bot has been added to, and whether polling is on.
+ *
+ * Read from the API rather than straight from the table because the polling switch and the offset live
+ * in `platform_settings` next to the poller's own state — one reader keeps "what the panel shows" and
+ * "what the worker does" from being two different answers.
+ */
+export async function getTelegramGroups(): Promise<TelegramGroupsSnapshot> {
+  const empty = (message: string): TelegramGroupsSnapshot =>
+    ({ pollingEnabled: false, offset: 0, groups: [], blockedReason: message })
+
+  const supabase = await createServerClient()
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) return empty('Not signed in')
+
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
+  try {
+    const res = await fetch(`${base}/api/v1/admin/social/groups`, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+      cache: 'no-store',
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      return empty(body?.message || `API answered HTTP ${res.status}`)
+    }
+    const d = await res.json()
+    return { ...d, blockedReason: null } as TelegramGroupsSnapshot
+  } catch {
+    return empty('The application API is unreachable.')
+  }
+}
+
+/** Turn the worker's Telegram long-poll on or off. Nothing is received while this is false. */
+export async function savePolling(enabled: boolean) {
+  const db = createAdminClient()
+  const { data } = await db.from('platform_settings').select('value').eq('key', 'telegram_updates').maybeSingle()
+  const current = (data?.value || {}) as Record<string, unknown>
+  // `offset` is the poller's place in the update stream and is never written from here — resetting it
+  // from a settings form would either replay old updates or skip a window of new ones.
+  return db.from('platform_settings').update({ value: { ...current, enabled } }).eq('key', 'telegram_updates')
+}
+
+/** Per-group switch: does the bot delete this group's join/leave notices? */
+export async function saveGroupCleanup(chatId: number, cleanupJoins: boolean) {
+  return createAdminClient().from('telegram_groups')
+    .update({ cleanup_joins: cleanupJoins, updated_at: new Date().toISOString() })
+    .eq('chat_id', chatId)
 }

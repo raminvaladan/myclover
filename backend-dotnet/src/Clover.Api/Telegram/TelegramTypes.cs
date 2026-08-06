@@ -68,6 +68,41 @@ public sealed class TelegramMessage
     [JsonPropertyName("message_id")] public long MessageId { get; set; }
     /// <summary>Unix seconds. Telegram sends an integer — never a string — so this stays a long.</summary>
     [JsonPropertyName("date")] public long Date { get; set; }
+
+    /// <summary>Which chat this arrived in. Present on received messages; absent on our own send results.</summary>
+    [JsonPropertyName("chat")] public TelegramChat? Chat { get; set; }
+
+    /* ── the service-message markers ──
+       These are the ONLY fields of an incoming message this platform looks at. There is deliberately no
+       `text` property: the bot's privacy mode already stops ordinary member conversation from reaching
+       us, and not modelling the field means a future change of that setting still could not make this
+       code start reading what people write. */
+
+    /// <summary>Present on "X joined the group". Non-null ⇒ this is a join service message.</summary>
+    [JsonPropertyName("new_chat_members")] public List<TelegramBotIdentity>? NewChatMembers { get; set; }
+
+    /// <summary>Present on "X left the group".</summary>
+    [JsonPropertyName("left_chat_member")] public TelegramBotIdentity? LeftChatMember { get; set; }
+
+    /// <summary>True when this message is one of the service notices we are asked to tidy away.</summary>
+    [JsonIgnore]
+    public bool IsJoinOrLeaveNotice => (NewChatMembers is { Count: > 0 }) || LeftChatMember is not null;
+}
+
+/// <summary>One entry from <c>getUpdates</c>. Only the update kinds this platform acts on are modelled.</summary>
+public sealed class TelegramUpdate
+{
+    [JsonPropertyName("update_id")] public long UpdateId { get; set; }
+    [JsonPropertyName("message")] public TelegramMessage? Message { get; set; }
+    /// <summary>The bot's own membership changing — how a group is discovered, and how removal is noticed.</summary>
+    [JsonPropertyName("my_chat_member")] public TelegramChatMemberUpdate? MyChatMember { get; set; }
+}
+
+/// <summary>The bot's status in a chat changed (<c>my_chat_member</c>).</summary>
+public sealed class TelegramChatMemberUpdate
+{
+    [JsonPropertyName("chat")] public TelegramChat? Chat { get; set; }
+    [JsonPropertyName("new_chat_member")] public TelegramChatMember? NewChatMember { get; set; }
 }
 
 /// <summary>

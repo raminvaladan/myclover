@@ -215,6 +215,56 @@ public sealed class TelegramClient(HttpClient http, IOptions<CloverOptions> opti
         return ToResult(env);
     }
 
+    /* ───────────────────────────── receiving ───────────────────────────── */
+
+    /// <summary>
+    /// Long-poll for updates. Telegram holds the request open until something happens or
+    /// <paramref name="timeoutSeconds"/> elapses, so this is one idle connection rather than a busy loop.
+    ///
+    /// <para><b>Polling, not a webhook — on purpose.</b> A webhook is a public endpoint anyone can POST
+    /// to, which then has to prove every caller is really Telegram. This is the worker making the same
+    /// outbound call it already makes for sending. Nothing new listens on the box, so the platform's
+    /// "Telegram cannot reach in" property is unchanged by adding this.</para>
+    ///
+    /// <para><b>Exactly one process may call this.</b> Telegram answers 409 Conflict if two pollers share
+    /// a token, so this belongs to the worker — which runs as a single instance — and never to the API,
+    /// which does not.</para>
+    ///
+    /// <para><paramref name="allowedUpdates"/> is a real privacy control, not an optimisation: Telegram
+    /// will not send the types we do not ask for. Combined with the bot's privacy mode (which we leave
+    /// ON), that means ordinary member conversation never reaches this platform at all.</para>
+    /// </summary>
+    /// <param name="offset">One past the last update id handled. 0 ⇒ whatever is queued.</param>
+    /// <param name="timeoutSeconds">
+    /// How long Telegram holds the request open. MUST stay comfortably under this client's own 15-second
+    /// timeout, or every poll is aborted by us mid-wait and no update is ever seen — a failure that looks
+    /// like "the bot receives nothing" rather than like a misconfigured timeout. Ten seconds leaves room
+    /// for the round trip; the send path keeps the short timeout it wants.
+    /// </param>
+    public async Task<TelegramEnvelope<List<TelegramUpdate>>> GetUpdatesAsync(
+        long offset, string[] allowedUpdates, int timeoutSeconds = 10, CancellationToken ct = default)
+    {
+        return await CallAsync<List<TelegramUpdate>>("getUpdates", new
+        {
+            offset = offset > 0 ? offset : (long?)null,
+            timeout = timeoutSeconds,
+            limit = 100,
+            allowed_updates = allowedUpdates,
+        }, ct);
+    }
+
+    /// <summary>
+    /// Delete one message. Returns true only when Telegram confirms it — a failure here is expected and
+    /// ordinary (the message may already be gone, or older than the 48 hours Telegram allows a bot to
+    /// delete within), so the caller treats false as "nothing to do" rather than as an error.
+    /// </summary>
+    public async Task<bool> DeleteMessageAsync(long chatId, long messageId, CancellationToken ct = default)
+    {
+        if (!_cfg.Configured) return false;
+        var env = await CallAsync<bool>("deleteMessage", new { chat_id = chatId, message_id = messageId }, ct);
+        return env is { Ok: true, Result: true };
+    }
+
     /* ───────────────────────────── helpers ───────────────────────────── */
 
     /// <summary>A single-button inline keyboard, or null when no valid button was asked for.</summary>

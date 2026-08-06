@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { can } from './capabilities'
 import { gateAction } from './gate'
 import type { ActionResult } from './actions'
-import { insertChannel, updateChannel, deleteChannel, saveSchedule } from './social'
+import { insertChannel, updateChannel, deleteChannel, saveSchedule, savePolling, saveGroupCleanup } from './social'
 import { validateChannel, type ChannelInput } from './social-types'
 
 /**
@@ -123,4 +123,37 @@ export async function adminSocialSaveSchedule(enabled: boolean, intervalDays: nu
 /** Publish the roundup now. Approvable — same audience, same irreversibility as a hand-written post. */
 export async function adminSocialPostNow(): Promise<ActionResult> {
   return gateAction('social.post_directory', {})
+}
+
+/* ───────────────────────── group cleanup ───────────────────────── */
+
+/**
+ * Turn the worker's Telegram long-poll on or off.
+ *
+ * This is the switch that decides whether the platform receives ANYTHING from Telegram. Off by default
+ * and off unless someone deliberately turns it on — even though what it can receive is narrow (the bot's
+ * privacy mode and our allowed_updates list mean member conversation never arrives), "receives nothing"
+ * is a property worth having to choose to give up.
+ */
+export async function adminSocialSetPolling(enabled: boolean): Promise<ActionResult> {
+  const gate = await requireSocial()
+  if (!gate.ok) return gate
+
+  const { error } = await savePolling(enabled)
+  if (error) return { ok: false, error: error.message }
+  await audit(gate.adminId, 'social.polling_update', null, { enabled })
+  revalidatePath('/admin/social/groups')
+  return { ok: true }
+}
+
+/** Per-group: should the bot delete this group's "X joined" / "X left" notices? */
+export async function adminSocialSetGroupCleanup(chatId: number, cleanupJoins: boolean): Promise<ActionResult> {
+  const gate = await requireSocial()
+  if (!gate.ok) return gate
+
+  const { error } = await saveGroupCleanup(chatId, cleanupJoins)
+  if (error) return { ok: false, error: error.message }
+  await audit(gate.adminId, 'social.group_cleanup', String(chatId), { chatId, cleanupJoins })
+  revalidatePath('/admin/social/groups')
+  return { ok: true }
 }

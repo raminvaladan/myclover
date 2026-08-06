@@ -28,6 +28,9 @@ builder.Services.AddHostedService<CreatorSubscriptionScheduler>();
 // Publishes the founding-creator roundup to the Telegram channel on the admin's interval. Inert until
 // BOTH a bot token is configured for this process AND an admin enables it in /admin/social.
 builder.Services.AddHostedService<SocialDirectoryScheduler>();
+// The bot's only ear: long-polls Telegram and deletes group join/leave notices. Inert until a token
+// is configured AND an admin enables it. Belongs here and nowhere else — see the class comment.
+builder.Services.AddHostedService<TelegramUpdatePoller>();
 builder.Services.AddHostedService<WorkerHeartbeat>();
 
 var host = builder.Build();

@@ -71,3 +71,23 @@ export function validateChannel(input: ChannelInput): { ok: true; value: Channel
 
   return { ok: true, value: { url, title, countryCode, note: (input.note || '').trim() || null } }
 }
+
+/* ───────────────────────── group cleanup ───────────────────────── */
+
+export interface TelegramGroup {
+  chatId: number
+  title: string | null
+  /** The bot's status in that chat — "administrator" is the only one that can delete anything. */
+  botStatus: string | null
+  /** Whether the bot deletes that group's join/leave service notices. */
+  cleanupJoins: boolean
+  discoveredAt: string
+}
+
+export interface TelegramGroupsSnapshot {
+  /** Whether the worker is long-polling Telegram at all. Everything below is inert while this is false. */
+  pollingEnabled: boolean
+  offset: number
+  groups: TelegramGroup[]
+  blockedReason: string | null
+}

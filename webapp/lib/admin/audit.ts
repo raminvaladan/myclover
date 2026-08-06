@@ -63,7 +63,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
   { label: 'Broadcast', actions: [
     'broadcast.send', 'telegram.post',
     'social.directory_post', 'social.channel_add', 'social.channel_update', 'social.channel_delete',
-    'social.schedule_update',
+    'social.schedule_update', 'social.polling_update', 'social.group_cleanup',
   ] },
   // `finance.withdraw` and `finance.gas_topup` are retired actions — kept here (and in the formatter
   // below) so historical audit rows still render with a label instead of a raw key.
@@ -159,6 +159,8 @@ function summarize(action: string, m: Meta): string {
     case 'social.channel_add': return `added ${x.url ?? 'a channel'}${x.country ? ` (${x.country})` : ''}`
     case 'social.channel_update': return x.isActive === false ? 'hid a channel' : x.isActive === true ? 'showed a channel' : 'edited a channel'
     case 'social.channel_delete': return 'removed a channel'
+    case 'social.polling_update': return x.enabled ? 'bot started reading Telegram updates' : 'bot stopped reading Telegram updates'
+    case 'social.group_cleanup': return x.cleanupJoins ? 'clearing join notices in a group' : 'stopped clearing join notices'
     case 'social.schedule_update':
       return x.enabled ? `roundup on, every ${x.intervalDays ?? '?'}d` : 'roundup off'
     case 'telegram.post': {

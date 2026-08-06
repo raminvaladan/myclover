@@ -61,6 +61,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'Social', items: [
     { label: 'Telegram post', icon: I.send, href: '/admin/social/telegram', cap: 'broadcast.telegram' },
     { label: 'Creator directory', icon: I.list, href: '/admin/social/directory', cap: 'broadcast.telegram' },
+    { label: 'Groups', icon: I.users, href: '/admin/social/groups', cap: 'broadcast.telegram' },
   ] },
   { title: 'Finance', items: [
     { label: 'Wallets & Fees', icon: I.dollar, href: '/admin/finance', cap: 'finance.view' },

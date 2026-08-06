@@ -149,6 +149,10 @@ builder.Services.AddHttpClient<Clover.Api.Telegram.TelegramClient>(client =>
 // resolve this same service, so the preview an admin reads is byte-identical to what gets published.
 builder.Services.AddScoped<Clover.Api.Telegram.SocialDirectoryService>();
 
+// Group cleanup: the API resolves this to LIST groups for the admin panel. It must never run the
+// polling loop — that lives in the worker, which is the one process guaranteed to be a single instance.
+builder.Services.AddScoped<Clover.Api.Telegram.TelegramUpdateService>();
+
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services
     .AddControllers(options => options.Conventions.Add(new GlobalRoutePrefixConvention("api/v1")))
