@@ -60,6 +60,10 @@ public static class WorkerServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(15);
         }).RemoveAllLoggers();
 
+        // Composes and publishes the founding-creator roundup. Registered for the worker (the scheduler
+        // resolves it) and separately in the API's Program.cs (the admin panel's preview + "post now").
+        services.AddScoped<Clover.Api.Telegram.SocialDirectoryService>();
+
         services.AddSingleton<DrawLock>();
         services.AddScoped<NotificationService>();
         services.AddScoped<QueueClient>();

@@ -25,6 +25,9 @@ builder.Services.AddHostedService<DrawShowPacer>();
 builder.Services.AddHostedService<AlertsSchedulerService>();
 builder.Services.AddHostedService<TreasurySchedulerService>();
 builder.Services.AddHostedService<CreatorSubscriptionScheduler>();
+// Publishes the founding-creator roundup to the Telegram channel on the admin's interval. Inert until
+// BOTH a bot token is configured for this process AND an admin enables it in /admin/social.
+builder.Services.AddHostedService<SocialDirectoryScheduler>();
 builder.Services.AddHostedService<WorkerHeartbeat>();
 
 var host = builder.Build();

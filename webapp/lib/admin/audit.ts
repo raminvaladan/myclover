@@ -43,7 +43,7 @@ const CATEGORY_RESOURCES: Partial<Record<AuditCategory, string[]>> = {
   // Broadcast covers both announcement surfaces: the in-app notification feed and the Telegram channel.
   // Keep this in step with categoryOf() below — a resource that maps into a category here but not there
   // would appear under the filter and then be labelled as something else in the row.
-  broadcast: ['broadcast', 'telegram'],
+  broadcast: ['broadcast', 'telegram', 'social'],
 }
 
 /** Known action taxonomy — powers the grouped "action" filter dropdown. */
@@ -60,7 +60,11 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: string[] }[] = [
     'lottery.force_draw', 'lottery.cancel',
   ] },
   { label: 'Comment', actions: ['comment.delete', 'comment.restore', 'comment.ban', 'comment.unban', 'comment.moderation_update'] },
-  { label: 'Broadcast', actions: ['broadcast.send', 'telegram.post'] },
+  { label: 'Broadcast', actions: [
+    'broadcast.send', 'telegram.post',
+    'social.directory_post', 'social.channel_add', 'social.channel_update', 'social.channel_delete',
+    'social.schedule_update',
+  ] },
   // `finance.withdraw` and `finance.gas_topup` are retired actions — kept here (and in the formatter
   // below) so historical audit rows still render with a label instead of a raw key.
   { label: 'Finance', actions: [
@@ -94,7 +98,7 @@ function categoryOf(resource: string | null, action: string): AuditCategory {
   if (r === 'game' || r === 'game_match') return 'game'
   // Telegram posts file under Broadcast: an operator filtering "announcements" means both the in-app
   // feed and the channel, and splitting them would hide half the answer behind a chip nobody clicks.
-  if (r === 'telegram') return 'broadcast'
+  if (r === 'telegram' || r === 'social') return 'broadcast'
   return 'other'
 }
 
@@ -151,6 +155,12 @@ function summarize(action: string, m: Meta): string {
     case 'comment.moderation_update':
       return `filter: links ${x.blockLinks ? 'on' : 'off'} · ${x.domains ?? 0} domains · ${x.words ?? 0} words`
     case 'broadcast.send': return `→ ${x.audience ?? 'all'} (${x.count ?? '?'} users)`
+    case 'social.directory_post': return 'published the creator directory'
+    case 'social.channel_add': return `added ${x.url ?? 'a channel'}${x.country ? ` (${x.country})` : ''}`
+    case 'social.channel_update': return x.isActive === false ? 'hid a channel' : x.isActive === true ? 'showed a channel' : 'edited a channel'
+    case 'social.channel_delete': return 'removed a channel'
+    case 'social.schedule_update':
+      return x.enabled ? `roundup on, every ${x.intervalDays ?? '?'}d` : 'roundup off'
     case 'telegram.post': {
       // The copy itself, because a channel post cannot be recalled and "posted to Telegram" tells an
       // auditor nothing about what went out.

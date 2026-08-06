@@ -287,7 +287,30 @@ async function execTelegramPost(p: TelegramPostPayload, actorId: string): Promis
   await audit(actorId, 'telegram.post', 'telegram', String(posted.messageId ?? ''), {
     messageId: posted.messageId, url: posted.url, hasImage: !!image, silent: p.silent === true, text,
   })
-  revalidatePath('/admin/telegram')
+  revalidatePath('/admin/social/telegram')
+  return { ok: true, link: posted.url }
+}
+
+/* ── the founding-creator roundup (broadcast.telegram) ── composed by the API at RUN time ── */
+
+/**
+ * Publish the directory roundup to the channel.
+ *
+ * Nothing about the post is queued — only the intent. The API re-reads the directory and composes the
+ * text when this executes, which matters for an approvable action: a payload captured at request time
+ * could sit in the queue for a day and then publish a list that is already wrong.
+ */
+async function execSocialPostDirectory(_p: Record<string, never>, actorId: string): Promise<GateResult> {
+  const r = await callEngine('admin/social/directory/post')
+  if (!r.ok) return r
+
+  const posted = r.data as { ok?: boolean; error?: string; messageId?: number; url?: string } | undefined
+  if (!posted?.ok) return { ok: false, error: posted?.error || 'Telegram rejected the post' }
+
+  await audit(actorId, 'social.directory_post', 'social', String(posted.messageId ?? ''), {
+    messageId: posted.messageId, url: posted.url,
+  })
+  revalidatePath('/admin/social/directory')
   return { ok: true, link: posted.url }
 }
 
@@ -1873,6 +1896,11 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'broadcast.send',
     describe: (p) => `Send a broadcast to “${p.audience}”`,
     execute: execBroadcast,
+  },
+  'social.post_directory': {
+    capability: 'broadcast.telegram',
+    describe: () => 'Publish the founding-creator directory to the Telegram channel',
+    execute: execSocialPostDirectory,
   },
   'telegram.post': {
     capability: 'broadcast.telegram',

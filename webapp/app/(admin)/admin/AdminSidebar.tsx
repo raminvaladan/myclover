@@ -29,6 +29,7 @@ const I = {
   award: <><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></>,
   lifebuoy: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" /><line x1="4.93" y1="4.93" x2="9.17" y2="9.17" /><line x1="14.83" y1="14.83" x2="19.07" y2="19.07" /><line x1="14.83" y1="9.17" x2="19.07" y2="4.93" /><line x1="4.93" y1="19.07" x2="9.17" y2="14.83" /></>,
   send: <><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></>,
+  list: <><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="3.5" cy="6" r="1.2" /><circle cx="3.5" cy="12" r="1.2" /><circle cx="3.5" cy="18" r="1.2" /></>,
 }
 
 const Svg = ({ children }: { children: React.ReactNode }) => (
@@ -53,9 +54,13 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   { title: 'Communication', items: [
     { label: 'Support', icon: I.lifebuoy, href: '/admin/support', cap: 'support.view' },
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
-    // Separate from Broadcast because it reaches a different audience: subscribers outside the platform,
-    // on a post that cannot be unsent. Its own capability, so the two grants can be held apart.
-    { label: 'Telegram', icon: I.send, href: '/admin/telegram', cap: 'broadcast.telegram' },
+  ] },
+  // Social is its own section, not a row under Communication, because everything in it reaches an
+  // audience OUTSIDE the platform on posts that cannot be unsent — a different blast radius from a
+  // support reply or an in-app announcement. It is where every further channel tool lands.
+  { title: 'Social', items: [
+    { label: 'Telegram post', icon: I.send, href: '/admin/social/telegram', cap: 'broadcast.telegram' },
+    { label: 'Creator directory', icon: I.list, href: '/admin/social/directory', cap: 'broadcast.telegram' },
   ] },
   { title: 'Finance', items: [
     { label: 'Wallets & Fees', icon: I.dollar, href: '/admin/finance', cap: 'finance.view' },

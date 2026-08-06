@@ -145,6 +145,10 @@ builder.Services.AddHttpClient<Clover.Api.Telegram.TelegramClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 }).RemoveAllLoggers();
 
+// The founding-creator directory's composer. The admin panel's preview and the worker's scheduler both
+// resolve this same service, so the preview an admin reads is byte-identical to what gets published.
+builder.Services.AddScoped<Clover.Api.Telegram.SocialDirectoryService>();
+
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services
     .AddControllers(options => options.Conventions.Add(new GlobalRoutePrefixConvention("api/v1")))

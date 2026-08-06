@@ -3,7 +3,7 @@ import { getAdminContext } from '@/lib/admin/guard'
 import { canSee, stateOf } from '@/lib/admin/capabilities'
 import { getTelegramStatus } from '@/lib/admin/telegram'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { fmtDateTime, num } from '../ui'
+import { fmtDateTime, num } from '../../ui'
 import TelegramComposer from './TelegramComposer'
 
 export const dynamic = 'force-dynamic'
