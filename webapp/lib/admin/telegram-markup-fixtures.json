@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "note": "Shared corpus for the Telegram HTML sanitizer. Held by backend-dotnet TelegramMarkupFixtureTests (C#, the authority) and webapp `npm run telegram:markup-check` (TypeScript, the composer). Regenerating one side alone is exactly the drift these fixtures exist to catch.",
+  "cases": [
+    {
+      "why": "punctuation an author actually types",
+      "input": "Tickets & prizes",
+      "html": "Tickets &amp; prizes",
+      "visible": 16
+    },
+    {
+      "why": "a less-than that is not a tag",
+      "input": "<24h left",
+      "html": "&lt;24h left",
+      "visible": 9
+    },
+    {
+      "why": "a greater-than on its own",
+      "input": "5 > 3",
+      "html": "5 &gt; 3",
+      "visible": 5
+    },
+    {
+      "why": "both, mixed with a tag-shaped word",
+      "input": "A&B <C> D",
+      "html": "A&amp;B &lt;C&gt; D",
+      "visible": 9
+    },
+    {
+      "why": "newlines are line breaks in HTML mode, so they pass through",
+      "input": "one\ntwo\n\nthree",
+      "html": "one\ntwo\n\nthree",
+      "visible": 14
+    },
+    {
+      "why": "bold",
+      "input": "<b>Hot</b> lottery",
+      "html": "<b>Hot</b> lottery",
+      "visible": 11
+    },
+    {
+      "why": "italic",
+      "input": "<i>soon</i>",
+      "html": "<i>soon</i>",
+      "visible": 4
+    },
+    {
+      "why": "underline",
+      "input": "<u>note</u>",
+      "html": "<u>note</u>",
+      "visible": 4
+    },
+    {
+      "why": "strike",
+      "input": "<s>old</s>",
+      "html": "<s>old</s>",
+      "visible": 3
+    },
+    {
+      "why": "monospace",
+      "input": "<code>ABC123</code>",
+      "html": "<code>ABC123</code>",
+      "visible": 6
+    },
+    {
+      "why": "a preformatted block",
+      "input": "<pre>ticket 001</pre>",
+      "html": "<pre>ticket 001</pre>",
+      "visible": 10
+    },
+    {
+      "why": "quote",
+      "input": "<blockquote>quoted</blockquote>",
+      "html": "<blockquote>quoted</blockquote>",
+      "visible": 6
+    },
+    {
+      "why": "spoiler",
+      "input": "<tg-spoiler>winner</tg-spoiler>",
+      "html": "<tg-spoiler>winner</tg-spoiler>",
+      "visible": 6
+    },
+    {
+      "why": "the long-form synonyms share behaviour with the short ones",
+      "input": "<strong>a</strong> <em>b</em> <ins>c</ins> <del>d</del> <strike>e</strike>",
+      "html": "<strong>a</strong> <em>b</em> <ins>c</ins> <del>d</del> <strike>e</strike>",
+      "visible": 9
+    },
+    {
+      "why": "tag names are normalised to lowercase",
+      "input": "<B>Hot</B>",
+      "html": "<b>Hot</b>",
+      "visible": 3
+    },
+    {
+      "why": "nesting is re-opened at every level",
+      "input": "<b>bold <i>and italic</i></b>",
+      "html": "<b>bold <i>and italic</i></b>",
+      "visible": 15
+    },
+    {
+      "why": "an unknown tag is not markup",
+      "input": "<script>alert(1)</script>",
+      "html": "&lt;script&gt;alert(1)&lt;/script&gt;",
+      "visible": 25
+    },
+    {
+      "why": "neither is a layout tag",
+      "input": "<div>hi</div>",
+      "html": "&lt;div&gt;hi&lt;/div&gt;",
+      "visible": 13
+    },
+    {
+      "why": "an orphan open stays literal instead of becoming a 400",
+      "input": "<b>never closed",
+      "html": "&lt;b&gt;never closed",
+      "visible": 15
+    },
+    {
+      "why": "an orphan close likewise",
+      "input": "never opened</b>",
+      "html": "never opened&lt;/b&gt;",
+      "visible": 16
+    },
+    {
+      "why": "an orphan anchor close likewise",
+      "input": "</a>",
+      "html": "&lt;/a&gt;",
+      "visible": 4
+    },
+    {
+      "why": "crossed tags are balanced by count and Telegram refuses them anyway",
+      "input": "<b>crossed<i>over</b></i>",
+      "html": "&lt;b&gt;crossed<i>over&lt;/b&gt;</i>",
+      "visible": 18
+    },
+    {
+      "why": "an attribute on a formatting tag is not honoured",
+      "input": "<b class=\"x\">hi</b>",
+      "html": "&lt;b class=\"x\"&gt;hi&lt;/b&gt;",
+      "visible": 19
+    },
+    {
+      "why": "whitespace counts as an attribute, so this one is not honoured either",
+      "input": "<b >x</b>",
+      "html": "&lt;b &gt;x&lt;/b&gt;",
+      "visible": 9
+    },
+    {
+      "why": "a name that merely starts with an allowed one is not matched",
+      "input": "<span>x</span>",
+      "html": "&lt;span&gt;x&lt;/span&gt;",
+      "visible": 14
+    },
+    {
+      "why": "nor one that extends it",
+      "input": "<strong2>x</strong2>",
+      "html": "&lt;strong2&gt;x&lt;/strong2&gt;",
+      "visible": 20
+    },
+    {
+      "why": "an https anchor",
+      "input": "<a href=\"https://myclover.win/browse\">Browse</a>",
+      "html": "<a href=\"https://myclover.win/browse\">Browse</a>",
+      "visible": 6
+    },
+    {
+      "why": "an http anchor",
+      "input": "<a href=\"http://myclover.win\">plain</a>",
+      "html": "<a href=\"http://myclover.win\">plain</a>",
+      "visible": 5
+    },
+    {
+      "why": "trailing space inside the anchor tag is allowed",
+      "input": "<a href=\"https://myclover.win\" >Go</a>",
+      "html": "<a href=\"https://myclover.win\">Go</a>",
+      "visible": 2
+    },
+    {
+      "why": "a query string keeps its ampersands escaped, as an attribute requires",
+      "input": "<a href=\"https://myclover.win/b?a=1&b=2\">Go</a>",
+      "html": "<a href=\"https://myclover.win/b?a=1&amp;b=2\">Go</a>",
+      "visible": 2
+    },
+    {
+      "why": "javascript: never becomes a link",
+      "input": "<a href=\"javascript:alert(1)\">x</a>",
+      "html": "&lt;a href=\"javascript:alert(1)\"&gt;x&lt;/a&gt;",
+      "visible": 35
+    },
+    {
+      "why": "data: never becomes a link",
+      "input": "<a href=\"data:text/html,x\">x</a>",
+      "html": "&lt;a href=\"data:text/html,x\"&gt;x&lt;/a&gt;",
+      "visible": 32
+    },
+    {
+      "why": "an anchor with no href is not a link",
+      "input": "<a>no href</a>",
+      "html": "&lt;a&gt;no href&lt;/a&gt;",
+      "visible": 14
+    },
+    {
+      "why": "formatting inside a link is re-opened too",
+      "input": "<a href=\"https://myclover.win\">Buy <b>now</b></a>",
+      "html": "<a href=\"https://myclover.win\">Buy <b>now</b></a>",
+      "visible": 7
+    },
+    {
+      "why": "a spoiler inside a link",
+      "input": "<a href=\"https://myclover.win\">see <tg-spoiler>the winner</tg-spoiler></a>",
+      "html": "<a href=\"https://myclover.win\">see <tg-spoiler>the winner</tg-spoiler></a>",
+      "visible": 14
+    },
+    {
+      "why": "two independent pairs",
+      "input": "<b>a</b> and <i>b</i>",
+      "html": "<b>a</b> and <i>b</i>",
+      "visible": 7
+    },
+    {
+      "why": "a quote spanning lines",
+      "input": "<blockquote>first\nsecond</blockquote>",
+      "html": "<blockquote>first\nsecond</blockquote>",
+      "visible": 12
+    },
+    {
+      "why": "an orphan tag is measured as the literal text it becomes",
+      "input": "<b>x",
+      "html": "&lt;b&gt;x",
+      "visible": 4
+    },
+    {
+      "why": "an entity the author typed by hand is literal text, four characters",
+      "input": "&lt;",
+      "html": "&amp;lt;",
+      "visible": 4
+    },
+    {
+      "why": "an ampersand draws one character",
+      "input": "A&B",
+      "html": "A&amp;B",
+      "visible": 3
+    },
+    {
+      "why": "a surrogate pair is two UTF-16 units on both sides",
+      "input": "🍀 <b>win</b>",
+      "html": "🍀 <b>win</b>",
+      "visible": 6
+    },
+    {
+      "why": "empty",
+      "input": "",
+      "html": "",
+      "visible": 0
+    }
+  ]
+}

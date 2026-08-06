@@ -299,6 +299,19 @@ own format, since one chain's rule says nothing about another's.
   written in the applicant's own letter is lifted out as an advisory instead of being left buried in
   the prose
 - **Support** — ticket queue, triage, categories
+- **Social** — its own section rather than a row under Communication, because everything in it reaches
+  an audience *outside* the platform on posts that cannot be unsent. **Telegram post** composes and
+  publishes to the public channel; **Creator directory** keeps the founding‑creator channel list and
+  the recurring weekly roundup composed from it; **Groups** lets the bot clear a group's join and
+  leave notices. Posting is gated on its own capability, so it can be set to **approval** and queued
+  for a senior admin independently of in‑app broadcasts.
+  The composer is a **highlighted source editor**: the field holds the exact characters the server
+  sanitizes, toolbar buttons wrap the selection in Telegram's own tags (and unwrap it on a second
+  press), and a layer painted underneath colours each tag family in its own hue so it is obvious which
+  words a tag actually covers. Markup that is *not* a complete pair is flagged rather than hidden,
+  because the server posts it as the literal text it is. Nothing is translated between what is edited
+  and what is sent, so there is no preview that can drift; the recogniser and the server's sanitizer
+  are pinned to one shared corpus checked from both languages
 - **Finance** — platform wallet registry, on‑chain sweeps, gas top‑ups, and native‑coin P&L accounting
   (all figures in TRX, scoped to the active network). Per‑game wallets appear here too, each showing
   what the platform owns versus what it owes settling winners, with its own sweep threshold and

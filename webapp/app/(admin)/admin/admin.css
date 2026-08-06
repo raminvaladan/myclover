@@ -1575,3 +1575,128 @@ select.adm-input { cursor:pointer }
   .fs-vaults, .fs-policies { grid-template-columns:1fr }
   .fs-savebar { left:1rem; right:1rem }
 }
+
+/* ══════════════ telegram composer — the markup editor ══════════════
+   A highlighted source editor, not a WYSIWYG one. The textarea still holds the EXACT characters the
+   server will sanitize — `<b>bold</b>`, typed or written by a button — and a <pre> underneath paints
+   the same string in colour. Nothing is translated between what is edited and what is sent, so there
+   is no representation to drift out of sync with TelegramText.cs; the only claim the paint makes is
+   "the server will read these characters as a tag", and telegram-markup-fixtures.json holds both
+   languages to that one answer.
+
+   🩸 THE CONSTRAINT THAT GOVERNS EVERY RULE BELOW: the <pre> and the <textarea> must lay out
+   IDENTICALLY, character for character, or the colour drifts away from the text it is colouring. So a
+   mark may only use properties that DO NOT change glyph metrics — colour, background, text-decoration,
+   text-shadow, box-shadow. Real `font-weight:bold` or `font-style:italic` on a mark would widen the
+   run and misalign every character after it on the line. That is why bold is drawn as a tinted colour
+   with a hairline text-shadow rather than as bold, and why the quote's rail is a box-shadow rather
+   than a border-left. Anything added here must pass the same test. */
+.tge {
+  /* One hue per tag, and the same hue on the button that writes it — the button's underline IS the
+     colour the text will turn. Synonyms share: <strong> is bold, <em> is italic, as far as a reader
+     is concerned. All eight are measured against the ivory field WITH the tint composited over it by
+     `npm run telegram:markup-check`, because the dark theme's accents do not survive this surface. */
+  --tge-b:#0B6E4F;        /* bold      — emerald */
+  --tge-i:#6D45C9;        /* italic    — violet  */
+  --tge-u:#0E6E78;        /* underline — teal    */
+  --tge-s:#A8452C;        /* strike    — rust    */
+  --tge-code:#8A5A00;     /* mono      — amber   */
+  --tge-quote:#566072;    /* quote     — slate   */
+  --tge-spoiler:#A32E70;  /* spoiler   — magenta */
+  --tge-link:#1257A8;     /* link      — blue    */
+  --tge-tint:12%;         /* mirrored by the contrast harness in scripts/telegram-markup-check.mjs */
+}
+
+/* ── the toolbar ── */
+.tge-lbl { display:block; font-size:.74rem; font-weight:600; color:var(--muted); margin-bottom:.35rem }
+.tge-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-bottom:.4rem }
+.tge-tool {
+  display:grid; place-items:center; min-width:34px; height:31px; padding:0 .45rem;
+  border:1px solid var(--bd); border-bottom:2px solid var(--c); border-radius:8px;
+  background:var(--card); color:var(--c); font-family:inherit; font-size:.85rem; font-weight:700;
+  line-height:1; cursor:pointer; transition:background .13s, transform .13s;
+}
+.tge-tool:hover:not(:disabled) { background:color-mix(in srgb, var(--c) 10%, var(--card)) }
+.tge-tool:active:not(:disabled) { transform:translateY(1px) }
+.tge-tool:disabled { opacity:.4; cursor:default }
+.tge-tool.u { text-decoration:underline; text-underline-offset:2px }
+.tge-tool.s { text-decoration:line-through }
+/* The four icon tools draw with currentColor, so each one is already its own tag's hue. */
+.tge-tool svg { display:block }
+.tge-bar-sep { width:1px; height:20px; background:var(--bd); margin:0 .18rem }
+.tge-clear {
+  height:31px; padding:0 .6rem; border:1px solid var(--bd); border-radius:8px; background:var(--card);
+  color:var(--muted); font-family:inherit; font-size:.72rem; font-weight:600; cursor:pointer;
+}
+.tge-clear:hover:not(:disabled) { background:var(--iv2); color:var(--txt) }
+.tge-clear:disabled { opacity:.4; cursor:default }
+
+/* ── the link row: appears in place, because opening it steals focus and the selection must survive ── */
+.tge-linkrow { display:flex; gap:.4rem; align-items:center; margin-bottom:.4rem }
+.tge-linkrow .adm-input { height:34px; font-size:.78rem }
+.tge-linkrow .adm-btn { height:34px; padding:0 .8rem; font-size:.76rem }
+
+/* ── the stack: <pre> painted underneath, <textarea> transparent on top ── */
+.tge-stack { position:relative; border-radius:10px }
+/* Every property here decides where a character lands, so the two layers share ONE declaration. */
+.tge-hl, .tge-ta {
+  margin:0; width:100%; box-sizing:border-box;
+  padding:.6rem .8rem; border:1px solid transparent; border-radius:10px;
+  font-family:inherit; font-size:.88rem; line-height:1.5; letter-spacing:normal; font-weight:400;
+  white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; tab-size:4;
+  scrollbar-gutter:stable;
+}
+.tge-hl {
+  position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0;
+  background:var(--iv); border-color:var(--bd); color:var(--txt);
+  transition:border-color .15s, background .15s;
+}
+.tge-ta {
+  position:relative; z-index:1; display:block; overflow-y:auto; resize:vertical;
+  background:transparent; color:transparent; caret-color:var(--txt); outline:none;
+}
+/* The textarea's own glyphs are invisible; only its selection is painted, so it must be translucent
+   enough for the coloured text underneath to read through it. */
+.tge-ta::selection { background:rgba(46,107,80,.24) }
+.tge-stack:focus-within .tge-hl { border-color:var(--gr2); background:var(--card); box-shadow:0 0 0 3px rgba(46,107,80,.1) }
+.tge-stack.over .tge-hl, .tge-stack.over:focus-within .tge-hl { border-color:var(--err); box-shadow:0 0 0 3px rgba(192,73,47,.08) }
+.tge-stack.off .tge-hl { background:var(--iv2); color:var(--muted) }
+.tge-ta:disabled { cursor:default }
+.tge-ta::placeholder { color:var(--hint) }
+
+/* ── a mark: the run of text a pair covers, plus its two delimiters ── */
+.tge-m { border-radius:4px; background:color-mix(in srgb, var(--c) var(--tge-tint), transparent) }
+/* 🩸 `font-weight:700` here is the exact mistake the rule above warns about, and it shipped once: bold
+   delimiters are WIDER than the characters the textarea lays out, so a line holding several tags wrapped
+   one word early in the paint layer and every colour after it sat on the wrong text. The alignment
+   harness caught it as pre 125px vs textarea 104px. text-shadow thickens the glyph without moving it. */
+.tge-d { color:var(--c); text-shadow:0 0 .35px currentColor }
+/* Metric-safe only — see the constraint at the top of this block. */
+.tge-m.b   > .tge-body { text-shadow:0 0 .38px currentColor }
+.tge-m.u   > .tge-body { text-decoration:underline; text-underline-offset:2px }
+.tge-m.s   > .tge-body { text-decoration:line-through }
+.tge-m.quote { box-shadow:-3px 0 0 var(--tge-quote) }
+.tge-m.link  > .tge-body { text-decoration:underline; text-decoration-color:var(--tge-link); text-underline-offset:2px }
+
+/* Tag-shaped, but the sanitizer will post it as the literal characters typed — an unclosed tag, a
+   crossed pair, <div>. Marked as a warning rather than dimmed: it is still the author's message text,
+   and it must stay as readable as the rest of the draft. */
+.tge-inert {
+  background:rgba(192,73,47,.1); border-radius:3px;
+  text-decoration:underline dotted; text-decoration-color:var(--err); text-underline-offset:2px;
+}
+
+/* ── the line under the editor ── */
+.tge-foot { display:flex; align-items:baseline; justify-content:space-between; gap:.7rem; margin-top:.3rem }
+.tge-legend { display:flex; flex-wrap:wrap; gap:.5rem; font-size:.68rem; color:var(--hint); min-width:0 }
+.tge-legend b { display:inline-flex; align-items:center; gap:.25rem; font-weight:600; color:var(--muted) }
+.tge-legend b::before { content:''; width:8px; height:8px; border-radius:2px; background:var(--c) }
+.tge-legend .warn { color:var(--err); font-weight:600 }
+.tge-count { flex-shrink:0; font-size:.68rem; color:var(--hint); text-align:right }
+.tge-count.over { color:var(--err); font-weight:700 }
+.tge-count em { font-style:normal; color:var(--hint) }
+
+@media (max-width:640px) {
+  .tge-legend { display:none }
+  .tge-foot { justify-content:flex-end }
+}

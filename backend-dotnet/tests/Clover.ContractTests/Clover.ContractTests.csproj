@@ -35,6 +35,10 @@
     <!-- The tournament draw's cross-language contract, same arrangement and same reason: both sides
          are held to ONE file, because a golden generated per language only proves each equals itself. -->
     <None Include="..\..\..\webapp\lib\games\tournament-fixtures.json" Link="tournament-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Telegram HTML sanitizer's contract with the admin composer's highlighter. The composer
+         colours a draft as it is typed, so it must agree with TelegramText about which characters are
+         markup — and about the visible length, which is what its character budget spends. -->
+    <None Include="..\..\..\webapp\lib\admin\telegram-markup-fixtures.json" Link="telegram-markup-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

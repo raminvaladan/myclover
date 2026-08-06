@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "i18n:check": "node scripts/i18n-check.mjs",
+    "telegram:markup-check": "node --experimental-strip-types scripts/telegram-markup-check.mjs",
     "games:verify-check": "node --experimental-strip-types scripts/games-verify-check.mjs",
     "games:sound-check": "node --experimental-strip-types scripts/games-sound-check.mjs",
     "games:admin-probe": "node --experimental-strip-types scripts/games-admin-probe.mjs",
