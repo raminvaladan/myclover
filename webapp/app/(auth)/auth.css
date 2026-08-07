@@ -400,6 +400,11 @@
   --text-primary: var(--iv);
   --text-secondary: var(--muted);
   --accent: var(--grl);
+  /* The filled-accent pair. --accent here is the LIGHT mint, so the ink on it must be dark: white
+     measured 2.28:1 on it, the deep green 8.41:1. And the gradient's second stop stays in the light
+     range for the same reason — the app default (#2E6B50) would have put dark ink on a mid green. */
+  --accent-hover: var(--grpale, #C9E0D3);
+  --accent-ink: var(--g0, #06110D);
   --success: var(--grl);
   --error: var(--err);
 }

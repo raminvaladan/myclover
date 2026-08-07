@@ -248,10 +248,16 @@ export default function TwoFactorAuth({ onToast }: { onToast?: (msg: string, ok:
             <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{t('security.twoFactor.offTitle')}</p>
             <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('security.twoFactor.offDesc')}</p>
           </div>
-          <button onClick={startEnroll} disabled={busy}
-            className="text-xs font-semibold px-3.5 py-2 rounded-lg flex-shrink-0"
-            style={{ background: 'var(--accent)', color: '#fff', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+          {/* .tfa-cta rather than inline styles: this control renders on the ivory dashboard AND in the
+              dark auth shell, and the two need different ink on the accent. See --accent-ink. */}
+          <button onClick={startEnroll} disabled={busy} className="tfa-cta">
             {busy ? '…' : t('security.twoFactor.enable')}
+            {!busy && (
+              <svg className="tfa-cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h13M13 6l6 6-6 6" />
+              </svg>
+            )}
           </button>
         </div>
       )}
@@ -332,7 +338,7 @@ export default function TwoFactorAuth({ onToast }: { onToast?: (msg: string, ok:
             </button>
           </div>
 
-          <button onClick={finishCodes} className="w-full mt-2 py-2.5 rounded-lg text-sm font-semibold" style={{ background: 'var(--accent)', color: '#fff', cursor: 'pointer' }}>
+          <button onClick={finishCodes} className="w-full mt-2 py-2.5 rounded-lg text-sm font-semibold" style={{ background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer' }}>
             {t('security.twoFactor.savedContinue')}
           </button>
         </div>
