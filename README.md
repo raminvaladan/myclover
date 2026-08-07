@@ -79,7 +79,10 @@ creator already had.
 ### Tickets
 - **Multi‑ticket purchase** — up to 100 per transaction, each its own draw entry
 - **16‑digit ticket codes**, collision‑checked and unique
-- **Shareable PNG + printable PDF receipts** with a QR code
+- **Shareable PNG + printable PDF receipts** with a QR code — and they fit the phone they are read on:
+  every receipt and money modal sits above the app's own header and bottom bar rather than under them,
+  is bounded by the *visible* viewport rather than by `vh` (which ignores a mobile browser's collapsing
+  URL bar), and scrolls from its own top when it is longer than the screen
 - **One click, one charge** — a batch is settled by whichever job wins a single atomic claim
 
 A purchase is one on‑chain transfer for the whole batch, and exactly one attempt may ever make it.

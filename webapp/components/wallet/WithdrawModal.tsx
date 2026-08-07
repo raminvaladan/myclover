@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { ReceiptData } from './ReceiptModal'
 import { isValidAddress, type AddressFormat } from '@/lib/chains'
+import { useModalChrome } from '@/lib/ui/use-modal-chrome'
 
 type Step = 'details' | 'review'
 const STEPS: Step[] = ['details', 'review']
@@ -53,6 +54,7 @@ export default function WithdrawModal({
   const [err, setErr] = useState('')
   const [fee, setFee] = useState<FeeEstimate | null>(null)
   const [feeLoading, setFeeLoading] = useState(false)
+  useModalChrome()
 
   // Reserve the REAL fee for the entered destination (0 / ~0.27 / ~1.1 TRX) plus a small margin, so the
   // user can withdraw almost their whole balance instead of a flat 2 TRX being stranded. Until a valid
@@ -142,10 +144,8 @@ export default function WithdrawModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: 'rgba(16,30,22,0.55)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
-      <div className="w-full max-w-md rounded-3xl overflow-hidden relative" onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: '0 30px 80px -30px rgba(0,0,0,0.6)', maxHeight: '92vh', overflowY: 'auto' }}>
+    <div className="app-modal" onClick={onClose}>
+      <div className="app-modal-card" onClick={e => e.stopPropagation()}>
 
         {/* header + stepper */}
         <div className="px-6 pt-5 pb-4" style={{ borderBottom: '1px solid var(--border)' }}>

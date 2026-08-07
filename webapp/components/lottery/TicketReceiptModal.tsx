@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
 import LottieIcon from '@/components/LottieIcon'
 import { explorerTxUrl, type NetworkCode } from '@/lib/network'
+import { useModalChrome } from '@/lib/ui/use-modal-chrome'
 
 // A lottery TICKET receipt — the buyer's proof of entry. Rendered as a single branded SVG that is the
 // source of truth for both the shareable PNG and the printable (vector) PDF, exactly like the wallet
@@ -241,6 +242,7 @@ export default function TicketReceiptModal({ receipt, onClose }: { receipt: Tick
   const [done, setDone] = useState<string | null>(null)
   const [busy, setBusy] = useState<null | 'share' | 'pdf'>(null)
   const qrWrapRef = useRef<HTMLDivElement>(null)
+  useModalChrome(!!receipt)
 
   if (!receipt) return null
   const r = receipt
@@ -287,9 +289,8 @@ export default function TicketReceiptModal({ receipt, onClose }: { receipt: Tick
   }
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ background: 'rgba(16,30,22,0.55)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
-      <div className="w-full max-w-md rounded-3xl overflow-hidden relative" onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: '0 30px 80px -30px rgba(0,0,0,0.6)', maxHeight: '92vh', overflowY: 'auto' }}>
+    <div className="app-modal" onClick={onClose}>
+      <div className="app-modal-card" onClick={e => e.stopPropagation()}>
 
         {/* header band */}
         <div className="relative px-6 pt-7 pb-6 text-center" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)' }}>

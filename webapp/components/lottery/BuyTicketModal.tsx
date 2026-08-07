@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { networkFromDbValue, explorerTxUrl } from '@/lib/network'
 import TicketReceiptModal, { type TicketReceiptData } from './TicketReceiptModal'
+import { useModalChrome } from '@/lib/ui/use-modal-chrome'
 
 export interface BuyLottery {
   id: string
@@ -57,6 +58,7 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
   const [tickets, setTickets] = useState<ReservedTicket[]>([])
   const [quote, setQuote] = useState<Quote | null>(null)
   const [receipt, setReceipt] = useState<TicketReceiptData | null>(null)
+  useModalChrome()
   const [confirm, setConfirm] = useState<{ hash: string; network: string | null } | null>(null)  // recorded on-chain, awaiting finality
 
   const paidRef = useRef(false)          // once payment is enqueued, never release
@@ -197,9 +199,8 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
   const stepIndex = step === 'quantity' ? 0 : step === 'numbers' ? 1 : 2
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: 'rgba(16,30,22,0.55)', backdropFilter: 'blur(4px)' }} onClick={close}>
-      <div className="w-full max-w-md rounded-3xl overflow-hidden relative" onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', boxShadow: '0 30px 80px -30px rgba(0,0,0,0.6)', maxHeight: '92vh', overflowY: 'auto' }}>
+    <div className="app-modal" onClick={close}>
+      <div className="app-modal-card" onClick={e => e.stopPropagation()}>
 
         {/* header */}
         <div className="relative px-6 pt-6 pb-5" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)' }}>

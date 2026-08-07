@@ -486,3 +486,43 @@ input:-webkit-autofill {
    hero is streamed in via <Suspense> after the client has already mounted. */
 html.ssr-hydrated .ssr-hero { display: none !important; }
 
+
+/* ══════════════ app modals — above the chrome, inside the VISIBLE viewport ══════════════
+   🩸 Both halves of this were real bugs on a phone, reported together (2026-08-07).
+
+   1. Z-ORDER. The receipt overlays were `z-[100]` and `z-[110]`, while the dashboard's own chrome is
+      higher: sidebar 120, top bar 130, and the MOBILE BOTTOM NAV 140. So a full-screen modal was drawn
+      UNDER the bar it was supposed to cover, and the top and bottom of every receipt disappeared behind
+      the app. 300 clears all of it (and stays under the tournament receipt's 310 and the tour's 9990).
+
+   2. HEIGHT. `max-height: 92vh` on the card is wrong on a phone twice over: `vh` is the LARGE viewport,
+      so it ignores the browser's own collapsing URL bar, and the card was centred in a box that was
+      never the visible area to begin with. Here the OVERLAY carries the safe-area padding and is clamped
+      to `100dvh`, and the card is simply `max-height: 100%` of what is left — which is, by construction,
+      the part of the screen the user can actually see.
+
+   🩸 `margin: auto` on the card, NOT `align-items: center` on the overlay. They centre identically until
+   the card is taller than the screen, at which point centring CLIPS THE TOP and makes it unreachable —
+   you cannot scroll up to content a flex container centred out of view. `margin: auto` degrades to
+   top-aligned-and-scrollable instead, which is the behaviour a long receipt needs. */
+.app-modal {
+  position: fixed; inset: 0; z-index: 300;
+  max-height: 100dvh;
+  display: flex; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgba(16, 30, 22, 0.55);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.app-modal-card {
+  margin: auto;
+  width: 100%; max-width: 28rem;
+  max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  position: relative; border-radius: 24px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.6);
+}
+
+/* The "Replay tour" FAB is fixed at z-index 9990 — above every modal by design, because the tour has to
+   be reachable from anywhere. While a modal is open it is not: it lands on the receipt's own buttons.
+   Same mechanism the chat drawer already uses, so there is one way to do this rather than two. */
+body.app-modal-open .clvt-fab { display: none; }

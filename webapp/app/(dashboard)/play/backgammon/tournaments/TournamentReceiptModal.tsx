@@ -9,6 +9,7 @@ import type { Tournament, TournamentEntryDetail, TournamentPayout } from '@/lib/
 // same receipt and does not import `tournaments.css`. Styles left in that file rendered the document
 // completely unstyled on every page outside the tournaments section.
 import './receipt.css'
+import { useModalChrome } from '@/lib/ui/use-modal-chrome'
 
 /**
  * The document a paid tournament entry leaves behind — entry-receipt Phase 3.
@@ -391,6 +392,7 @@ export default function TournamentReceiptModal({ receipt, onClose }: {
   const [flash, setFlash] = useState<string | null>(null)
   const [busy, setBusy] = useState<null | 'png' | 'pdf'>(null)
   const qrWrapRef = useRef<HTMLDivElement>(null)
+  useModalChrome(!!receipt)
 
   if (!receipt || typeof document === 'undefined') return null
   const r = receipt
