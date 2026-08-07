@@ -31,12 +31,17 @@ public sealed class TelegramEnvelope<T>
     [JsonPropertyName("description")] public string? Description { get; set; }
 }
 
-/// <summary>Who the token belongs to (<c>getMe</c>).</summary>
+/// <summary>Who the token belongs to (<c>getMe</c>) — and, on an incoming message, who sent it.</summary>
 public sealed class TelegramBotIdentity
 {
     [JsonPropertyName("id")] public long Id { get; set; }
     [JsonPropertyName("username")] public string? Username { get; set; }
     [JsonPropertyName("first_name")] public string? FirstName { get; set; }
+    /// <summary>Telegram's own answer to "is this account a bot". The guard's whole input.</summary>
+    [JsonPropertyName("is_bot")] public bool IsBot { get; set; }
+
+    /// <summary>For logs. A username when there is one, the numeric id otherwise — never a message.</summary>
+    public string Label => Username is { Length: > 0 } u ? $"@{u}" : Id.ToString();
 }
 
 /// <summary>The target channel (<c>getChat</c>).</summary>
@@ -72,11 +77,30 @@ public sealed class TelegramMessage
     /// <summary>Which chat this arrived in. Present on received messages; absent on our own send results.</summary>
     [JsonPropertyName("chat")] public TelegramChat? Chat { get; set; }
 
+    /* ── who sent it ──
+       WHO, never WHAT. There is still deliberately no `text` property, and that is the property worth
+       protecting: the platform can tell a bot's post from a person's without being able to read a single
+       word of either. Nothing below is persisted — it is read, acted on, and dropped.
+
+       ⚠️ This DOES narrow one of the three privacy reasons stated on TelegramUpdateService. The bot is an
+       administrator of the group, and an admin bot receives every message regardless of privacy mode, so
+       "Telegram never sends us member messages" was already only true for groups where it is not an
+       admin. The reason that still holds without qualification is the absence of `text` — keep it. */
+
+    /// <summary>The sender. Absent on channel posts and on messages sent by an anonymous admin.</summary>
+    [JsonPropertyName("from")] public TelegramBotIdentity? From { get; set; }
+
+    /// <summary>
+    /// Set when a human sent this through an INLINE bot (@gif and friends). The sender in
+    /// <see cref="From"/> is then a person, so a guard that only looked at `from.is_bot` would wave
+    /// bot-authored content through — which is most of what group ad-spam actually is.
+    /// </summary>
+    [JsonPropertyName("via_bot")] public TelegramBotIdentity? ViaBot { get; set; }
+
     /* ── the service-message markers ──
-       These are the ONLY fields of an incoming message this platform looks at. There is deliberately no
-       `text` property: the bot's privacy mode already stops ordinary member conversation from reaching
-       us, and not modelling the field means a future change of that setting still could not make this
-       code start reading what people write. */
+       There is deliberately no `text` property: not modelling the field means no future change to the
+       privacy setting, the allowed-updates list, or this class's other fields could make this code start
+       reading what people write. */
 
     /// <summary>Present on "X joined the group". Non-null ⇒ this is a join service message.</summary>
     [JsonPropertyName("new_chat_members")] public List<TelegramBotIdentity>? NewChatMembers { get; set; }

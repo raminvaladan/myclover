@@ -303,7 +303,14 @@ own format, since one chain's rule says nothing about another's.
   an audience *outside* the platform on posts that cannot be unsent. **Telegram post** composes and
   publishes to the public channel; **Creator directory** keeps the founding‑creator channel list and
   the recurring weekly roundup composed from it; **Groups** lets the bot clear a group's join and
-  leave notices. Posting is gated on its own capability, so it can be set to **approval** and queued
+  leave notices and delete what a bot other than ours posts there. That second switch is described by
+  what it can actually do rather than by what was asked for: Telegram does not let a bot see another
+  bot's messages — even an admin bot, which otherwise receives everything — so a post made *directly*
+  by a third-party bot never reaches ours. What it does catch is bot content a person pushes into the
+  chat through an inline bot, which is what most group ad-spam is, since a plain account cannot attach
+  the buttons those posts carry. Spam from an account holding *admin* rights is nobody's bot to stop.
+  Throughout, the bot can tell a bot's post from a person's and can read neither: the incoming-message
+  type has no text field, and a test asserts it never grows one. Posting is gated on its own capability, so it can be set to **approval** and queued
   for a senior admin independently of in‑app broadcasts.
   The composer is a **highlighted source editor**: the field holds the exact characters the server
   sanitizes, toolbar buttons wrap the selection in Telegram's own tags (and unwrap it on a second

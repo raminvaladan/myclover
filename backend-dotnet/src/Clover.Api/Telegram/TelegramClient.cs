@@ -41,6 +41,20 @@ public sealed class TelegramClient(HttpClient http, IOptions<CloverOptions> opti
     /// <summary>Public channel link (https://t.me/…), or empty when no username is configured.</summary>
     public string ChannelUrl => _cfg.ChannelUrl;
 
+    /// <summary>
+    /// Our own bot's user id — the digits before the colon in the token, which is exactly what
+    /// <c>getMe</c> would return.
+    ///
+    /// <para>Taken from the token rather than fetched because the guard below compares against it on
+    /// every message: a network call would need caching, and a cache that failed to fill would leave
+    /// <c>BotId</c> at 0, where "is this our bot?" answers no and the bot starts deleting its OWN posts.
+    /// A value derived from the secret cannot be missing while the secret is present.</para>
+    ///
+    /// <para>0 when unconfigured or malformed, and every caller treats 0 as "do not act".</para>
+    /// </summary>
+    public long BotId =>
+        long.TryParse(_cfg.BotToken.Split(':', 2)[0], out var id) ? id : 0;
+
     /* ───────────────────────────── transport ───────────────────────────── */
 
     /// <summary>

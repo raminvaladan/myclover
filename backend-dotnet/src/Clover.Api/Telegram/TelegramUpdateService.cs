@@ -12,11 +12,22 @@ namespace Clover.Api.Telegram;
 /// messages the client writes into the history, and the only way to be rid of them is for an admin to
 /// delete each one — which is a bot's job or nobody's.</para>
 ///
-/// <para><b>What it deliberately cannot do.</b> The bot's privacy mode stays ON, so Telegram never sends
-/// it ordinary member conversation; it asks for only two update kinds, so Telegram sends nothing else;
-/// and <see cref="TelegramMessage"/> has no `text` field, so even a future change to either of those
-/// could not make this code start reading what people write. Three independent reasons the platform
-/// cannot see the group's chat, rather than one setting somebody might flip.</para>
+/// <para><b>🩸 The bot-guard half, and the promise it CANNOT keep.</b> The Bot API documents that "bots
+/// generally cannot see messages from other bots", and that holds even for an admin bot, which otherwise
+/// receives every message in its group. <b>A message genuinely sent by a third-party bot never reaches
+/// this code and cannot be deleted by it.</b> No implementation changes that. What the guard does catch
+/// is bot-authored content a HUMAN pushes into the chat through an inline bot — which is most of what
+/// group ad-spam is in practice, because a plain account cannot attach the inline keyboard those join
+/// buttons sit on. The admin panel states the limit rather than implying a blanket block.</para>
+///
+/// <para><b>What it still cannot read.</b> <see cref="TelegramMessage"/> has no `text` field, so this code
+/// cannot see a single word of what anybody writes — it can tell a bot's post from a person's, and keeps
+/// neither. That is the privacy property worth defending, and it is unconditional.</para>
+///
+/// <para>⚠️ Two weaker guarantees that used to be claimed here are corrected rather than repeated:
+/// privacy mode does NOT keep member messages away from a bot that is a group ADMIN (Telegram exempts
+/// admin bots, and ours is one), and "message" was always among the update kinds requested. The absence
+/// of a `text` field is the reason that actually holds on its own.</para>
 ///
 /// <para><b>One poller, ever.</b> Telegram answers 409 Conflict when two processes poll the same token,
 /// so this runs in the worker — a single instance — and never in the API, which runs behind a load
@@ -38,6 +49,7 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
         public string? Title { get; set; }
         public string? BotStatus { get; set; }
         public bool CleanupJoins { get; set; }
+        public bool GuardBots { get; set; }
         public DateTimeOffset DiscoveredAt { get; set; }
     }
 
@@ -75,6 +87,7 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
                    title         as Title,
                    bot_status    as BotStatus,
                    cleanup_joins as CleanupJoins,
+                   guard_bots    as GuardBots,
                    discovered_at as DiscoveredAt
             from public.telegram_groups
             order by discovered_at
@@ -146,20 +159,52 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
         var msg = u.Message;
         if (msg?.Chat is null) return;
 
-        // Everything that is not a join/leave notice is ignored without being looked at any further.
-        if (!msg.IsJoinOrLeaveNotice) return;
-
-        // Discover the group even if cleanup is off, so it can be switched on from the panel later.
+        // Discover the group even when every switch is off, so it can be turned on from the panel later.
         if (!managed.TryGetValue(msg.Chat.Id, out var group))
         {
             await UpsertGroupAsync(msg.Chat.Id, msg.Chat.Title, null, ct);
             return;
         }
-        if (!group.CleanupJoins) return;
+
+        if (msg.IsJoinOrLeaveNotice)
+        {
+            if (!group.CleanupJoins) return;
+            var tidied = await telegram.DeleteMessageAsync(msg.Chat.Id, msg.MessageId, ct);
+            logger.LogInformation("Join/leave notice in {Title} ({ChatId}) message {MessageId}: {Outcome}",
+                msg.Chat.Title, msg.Chat.Id, msg.MessageId, tidied ? "deleted" : "could not delete");
+            return;
+        }
+
+        if (!group.GuardBots) return;
+
+        // Bot-authored, and not ours. `via_bot` is checked first and matters more: a plain account cannot
+        // attach the inline keyboard that group ad-spam is built on, so a human pushing a bot's payload
+        // into the chat arrives with a HUMAN `from` and only `via_bot` gives it away.
+        var culprit = Culprit(msg, telegram.BotId);
+        if (culprit is null) return;
 
         var deleted = await telegram.DeleteMessageAsync(msg.Chat.Id, msg.MessageId, ct);
-        logger.LogInformation("Join/leave notice in {Title} ({ChatId}) message {MessageId}: {Outcome}",
-            msg.Chat.Title, msg.Chat.Id, msg.MessageId, deleted ? "deleted" : "could not delete");
+        // The label is a username or a numeric id. Never any part of what the message said.
+        logger.LogInformation("Bot post by {Culprit} in {Title} ({ChatId}) message {MessageId}: {Outcome}",
+            culprit, msg.Chat.Title, msg.Chat.Id, msg.MessageId, deleted ? "deleted" : "could not delete");
+    }
+
+    /// <summary>
+    /// Which bot authored this, or null when nothing did — and null for our own bot, always.
+    ///
+    /// <para>Our own id is compared before anything else because getting it wrong is the one failure that
+    /// matters here: a guard that deleted MY CLOVER's own announcements would be worse than no guard.
+    /// <see cref="TelegramClient.BotId"/> is 0 when unconfigured, and 0 never equals a real sender id, so
+    /// an unconfigured bot deletes nothing rather than everything.</para>
+    /// </summary>
+    /// <remarks>Public and static so the contract tests can hold it to the cases above without a poller,
+    /// a token or a database — the decision is pure, and that is the point.</remarks>
+    public static string? Culprit(TelegramMessage msg, long ourBotId)
+    {
+        if (ourBotId == 0) return null;
+        if (msg.ViaBot is { } via) return via.Id == ourBotId ? null : via.Label;
+        if (msg.From is { IsBot: true } from) return from.Id == ourBotId ? null : from.Label;
+        return null;
     }
 
     /// <summary>

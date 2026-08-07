@@ -81,6 +81,8 @@ export interface TelegramGroup {
   botStatus: string | null
   /** Whether the bot deletes that group's join/leave service notices. */
   cleanupJoins: boolean
+  /** Whether the bot deletes what a bot OTHER than ours posts. See the caveat on the panel. */
+  guardBots: boolean
   discoveredAt: string
 }
 

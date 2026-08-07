@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { can } from './capabilities'
 import { gateAction } from './gate'
 import type { ActionResult } from './actions'
-import { insertChannel, updateChannel, deleteChannel, saveSchedule, savePolling, saveGroupCleanup } from './social'
+import { insertChannel, updateChannel, deleteChannel, saveSchedule, savePolling, saveGroupCleanup, saveGroupBotGuard } from './social'
 import { validateChannel, type ChannelInput } from './social-types'
 
 /**
@@ -154,6 +154,23 @@ export async function adminSocialSetGroupCleanup(chatId: number, cleanupJoins: b
   const { error } = await saveGroupCleanup(chatId, cleanupJoins)
   if (error) return { ok: false, error: error.message }
   await audit(gate.adminId, 'social.group_cleanup', String(chatId), { chatId, cleanupJoins })
+  revalidatePath('/admin/social/groups')
+  return { ok: true }
+}
+
+/**
+ * Per-group: should the bot delete what another bot posts?
+ *
+ * Audited like every other switch that makes the bot delete other people's messages — turning it on is
+ * a moderation decision about a live community, and the log is where "who told it to" lives.
+ */
+export async function adminSocialSetGroupBotGuard(chatId: number, guardBots: boolean): Promise<ActionResult> {
+  const gate = await requireSocial()
+  if (!gate.ok) return gate
+
+  const { error } = await saveGroupBotGuard(chatId, guardBots)
+  if (error) return { ok: false, error: error.message }
+  await audit(gate.adminId, 'social.group_bot_guard', String(chatId), { chatId, guardBots })
   revalidatePath('/admin/social/groups')
   return { ok: true }
 }

@@ -146,3 +146,10 @@ export async function saveGroupCleanup(chatId: number, cleanupJoins: boolean) {
     .update({ cleanup_joins: cleanupJoins, updated_at: new Date().toISOString() })
     .eq('chat_id', chatId)
 }
+
+/** Per-group switch: does the bot delete posts authored by a bot other than ours? */
+export async function saveGroupBotGuard(chatId: number, guardBots: boolean) {
+  return createAdminClient().from('telegram_groups')
+    .update({ guard_bots: guardBots, updated_at: new Date().toISOString() })
+    .eq('chat_id', chatId)
+}

@@ -161,6 +161,7 @@ function summarize(action: string, m: Meta): string {
     case 'social.channel_delete': return 'removed a channel'
     case 'social.polling_update': return x.enabled ? 'bot started reading Telegram updates' : 'bot stopped reading Telegram updates'
     case 'social.group_cleanup': return x.cleanupJoins ? 'clearing join notices in a group' : 'stopped clearing join notices'
+    case 'social.group_bot_guard': return x.guardBots ? 'deleting other bots’ posts in a group' : 'stopped deleting other bots’ posts'
     case 'social.schedule_update':
       return x.enabled ? `roundup on, every ${x.intervalDays ?? '?'}d` : 'roundup off'
     case 'telegram.post': {

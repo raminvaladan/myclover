@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { TelegramGroupsSnapshot } from '@/lib/admin/social-types'
-import { adminSocialSetPolling, adminSocialSetGroupCleanup } from '@/lib/admin/social-actions'
+import { adminSocialSetPolling, adminSocialSetGroupCleanup, adminSocialSetGroupBotGuard } from '@/lib/admin/social-actions'
 import { fmtDateTime } from '../../ui'
 
 export default function GroupsClient({
@@ -90,7 +90,7 @@ export default function GroupsClient({
         ) : (
           <table className="adm-table">
             <thead>
-              <tr><th>Group</th><th>Bot</th><th>Clear join &amp; leave notices</th><th>Seen</th></tr>
+              <tr><th>Group</th><th>Bot</th><th>Clear join &amp; leave notices</th><th>Block other bots</th><th>Seen</th></tr>
             </thead>
             <tbody>
               {snapshot.groups.map((g) => {
@@ -118,6 +118,13 @@ export default function GroupsClient({
                         <div className="adm-ucell-sub">needs admin rights in the group</div>
                       )}
                     </td>
+                    <td>
+                      <button type="button" className="adm-switch"
+                        data-on={g.guardBots} aria-pressed={g.guardBots}
+                        disabled={!canEdit || busy || !canDelete}
+                        onClick={() => run(() => adminSocialSetGroupBotGuard(g.chatId, !g.guardBots),
+                          g.guardBots ? 'Bot posts will stay.' : 'Bot posts will be deleted.')} />
+                    </td>
                     <td className="muted">{fmtDateTime(g.discoveredAt)}</td>
                   </tr>
                 )
@@ -131,6 +138,23 @@ export default function GroupsClient({
           chat. If a member&apos;s phone had already made a sound in those few seconds, that part is the
           client&apos;s and cannot be taken back — but the group history stays clean.
         </p>
+
+        <div className="adm-alert warn" style={{ marginTop: '.9rem' }}>
+          <span className="ic">⚠️</span>
+          <div>
+            <b>What &ldquo;block other bots&rdquo; can and cannot do.</b> Telegram does not let a bot see
+            another bot&apos;s messages — the Bot API says so outright, and it holds even for an admin bot,
+            which otherwise receives everything. So a post made <i>directly</i> by a third-party bot never
+            reaches ours and cannot be deleted by it. What this switch does catch is bot content a{' '}
+            <b>person</b> puts in the chat through an inline bot, which is what most group ad-spam
+            actually is: a plain account cannot attach the inline buttons those &ldquo;join&rdquo; posts
+            carry.
+            <br />
+            <b>If spam is coming from an account with the</b> <i>admin</i> <b>badge, no bot can stop it</b>
+            {' '}— an administrator&apos;s posts are theirs to make. That is fixed by removing the
+            administrator, in Telegram, by you.
+          </div>
+        </div>
       </div>
     </>
   )
