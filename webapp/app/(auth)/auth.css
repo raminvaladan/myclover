@@ -456,8 +456,21 @@
    while the visible form measured 0×0. The control that proved it: the same page built from HEAD
    emitted no `$RC` at all, exactly like production.
    Keep these rules in a stylesheet. `.cs-*` (CountrySelect) is next door for the same reason. */
-.bdp {
-  position: relative;
+.bdp { position: relative; }
+
+/* 🩸 The palette is declared on the POPUP as well as the root, and that is not belt-and-braces.
+   `.bdp-pop` is portalled to <body> (it has to be — the auth card clips it and its backdrop-filter
+   breaks position:fixed; see BirthDatePicker.tsx). Custom properties inherit down the DOM, not down
+   the stylesheet, so the moment the popup left `.bdp` every one of these went undefined and every
+   `var(--bdp-*)` fell back to inherited/initial: the calendar came out with near-black text and a
+   near-black border on a dark panel — legible in the DOM, unreadable on screen. Measured on the live
+   page: color computed to rgb(26,24,20), the body's ink, and --bdp-ink read as undefined.
+
+   The inner fallbacks are what make this work off the auth page: `--iv`, `--line2` and friends are
+   the auth shell's own tokens and are also out of scope at <body>, so each one resolves to the
+   literal beside it — which IS the auth palette. Nothing here depends on where the popup is mounted. */
+.bdp,
+.bdp-pop {
   --bdp-ink: var(--iv, #F6F4ED);
   --bdp-dim: var(--muted, rgba(246,244,237,.6));
   --bdp-faint: var(--faint, rgba(246,244,237,.28));
@@ -509,7 +522,12 @@
   overflow: auto; overscroll-behavior: contain;
   animation: bdpIn .18s cubic-bezier(.2,.8,.2,1);
 }
-@keyframes bdpIn { from { opacity: 0; transform: translateY(-6px) scale(.985) } to { opacity: 1; transform: none } }
+/* 🩸 No `opacity` in here. It used to start at 0, which means a browser that never advances the
+   animation leaves the calendar fully invisible — and this project has already lost a whole page to
+   exactly that family of bug (a rAF that never fired in a non-compositing tab). Caught again while
+   verifying this fix: computed opacity 0, animationPlayState "running", currentTime stuck at 0.
+   Movement alone still reads as an entrance, and a stalled animation now costs a slide, not the UI. */
+@keyframes bdpIn { from { transform: translateY(-6px) scale(.985) } to { transform: none } }
 
 .bdp-head { display: flex; align-items: center; gap: .3rem; margin-bottom: .55rem; }
 .bdp-nav {
