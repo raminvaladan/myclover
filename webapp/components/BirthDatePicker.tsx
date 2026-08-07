@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocale, useTranslations } from 'next-intl'
 import { useAnchoredPopup } from '@/lib/ui/use-anchored-popup'
 
@@ -290,7 +291,24 @@ export default function BirthDatePicker({
         </svg>
       </button>
 
-      {open && (
+      {/*
+        🩸 PORTALLED TO <body>, and both reasons are in `.au-split` — the card this field sits in:
+
+          .au-split { overflow: hidden;                       ← clips the calendar away entirely
+                      backdrop-filter: blur(18px) ... }       ← makes it the containing block for
+                                                                 position:fixed descendants
+
+        The second is the one that hides rather than merely trims. `useAnchoredPopup` writes VIEWPORT
+        coordinates, and a fixed element inside a backdrop-filtered ancestor resolves them against that
+        ancestor instead — measured on the real stylesheet: asked for 680,188 and landed at 1112,248,
+        off by exactly the card's own origin. Then overflow:hidden clipped what was left. The field
+        looked like it did nothing at all.
+
+        A portal fixes both at once: <body> has no clipping ancestor and no containing block, so the
+        hook's coordinates mean what they say. `mounted` keeps it off the server, where there is no
+        document — it is the hydration-safe flag above, NOT a rAF one; see the note on it.
+      */}
+      {open && mounted && createPortal(
         <div className="bdp-pop" ref={popRef} role="dialog" aria-label={ariaLabel || t('placeholder')}>
           {/* header — the label is a button: it is how you get to years without scrolling */}
           <div className="bdp-head">
@@ -389,7 +407,8 @@ export default function BirthDatePicker({
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
