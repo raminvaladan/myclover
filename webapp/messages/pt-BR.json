@@ -801,7 +801,9 @@
       "imageFile": "Escolha um arquivo de imagem",
       "imageSize": "A imagem deve ter menos de 5 MB",
       "uploadFailed": "Falha no envio: {error}",
-      "requestFailed": "A solicitação falhou"
+      "requestFailed": "A solicitação falhou",
+      "networkFailed": "Não foi possível conectar ao servidor — verifique sua conexão e tente novamente. Nada foi salvo e seu rascunho continua aqui.",
+      "serverError": "O servidor retornou uma resposta inesperada ({status}). Tente novamente."
     }
   },
   "pro": {

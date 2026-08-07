@@ -801,7 +801,9 @@
       "imageFile": "Bitte wähle eine Bilddatei",
       "imageSize": "Das Bild muss unter 5 MB sein",
       "uploadFailed": "Upload fehlgeschlagen: {error}",
-      "requestFailed": "Anfrage fehlgeschlagen"
+      "requestFailed": "Anfrage fehlgeschlagen",
+      "networkFailed": "Server nicht erreichbar — bitte Verbindung prüfen und erneut versuchen. Es wurde nichts gespeichert, dein Entwurf ist noch da.",
+      "serverError": "Der Server hat eine unerwartete Antwort gesendet ({status}). Bitte versuche es erneut."
     }
   },
   "pro": {

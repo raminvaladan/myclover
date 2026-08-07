@@ -909,7 +909,10 @@ reaches either of them. So the wizard has a real listbox — a button, a popup, 
 type-ahead, and the ARIA a screen reader needs — and it shares the lottery's calendar rather than
 carrying a second one. Both popups position themselves in viewport coordinates, because the panel
 they live in clips its own contents to round the accent rail down its left edge, and a dropdown on
-the last row of a step would otherwise be cut in half.
+the last row of a step would otherwise be cut in half. A dropdown also matches its trigger's width
+without ever being *starved* by it: on a control as narrow as the picker's hour box, the list's own
+padding, the tick column and a scrollbar between them left nothing for the text, so every hour read
+as an ellipsis. It now takes whichever is wider — the trigger, or what the options actually need.
 
 **And the split itself is the host's to draw.** Choosing between four named presets was the other
 place a tournament asked less than a lottery does. Now it asks the same thing: how many winners, and

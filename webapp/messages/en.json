@@ -801,7 +801,9 @@
       "imageFile": "Please choose an image file",
       "imageSize": "Image must be under 5 MB",
       "uploadFailed": "Upload failed: {error}",
-      "requestFailed": "Request failed"
+      "requestFailed": "Request failed",
+      "networkFailed": "Couldn’t reach the server — check your connection and try again. Nothing was saved, and your draft is still here.",
+      "serverError": "The server returned an unexpected response ({status}). Please try again."
     }
   },
   "pro": {

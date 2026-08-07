@@ -801,7 +801,9 @@
       "imageFile": "Escolha um ficheiro de imagem",
       "imageSize": "A imagem deve ter menos de 5 MB",
       "uploadFailed": "Falha no carregamento: {error}",
-      "requestFailed": "O pedido falhou"
+      "requestFailed": "O pedido falhou",
+      "networkFailed": "Não foi possível contactar o servidor — verifique a sua ligação e tente novamente. Nada foi guardado e o seu rascunho continua aqui.",
+      "serverError": "O servidor devolveu uma resposta inesperada ({status}). Tente novamente."
     }
   },
   "pro": {

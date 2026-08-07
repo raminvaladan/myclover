@@ -801,7 +801,9 @@
       "imageFile": "Veuillez choisir un fichier image",
       "imageSize": "L'image doit faire moins de 5 Mo",
       "uploadFailed": "Échec du téléversement : {error}",
-      "requestFailed": "Échec de la requête"
+      "requestFailed": "Échec de la requête",
+      "networkFailed": "Impossible de joindre le serveur — vérifiez votre connexion et réessayez. Rien n’a été enregistré, votre brouillon est toujours là.",
+      "serverError": "Le serveur a renvoyé une réponse inattendue ({status}). Veuillez réessayer."
     }
   },
   "pro": {

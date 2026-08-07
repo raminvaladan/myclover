@@ -801,7 +801,9 @@
       "imageFile": "Elige un archivo de imagen",
       "imageSize": "La imagen debe pesar menos de 5 MB",
       "uploadFailed": "La subida falló: {error}",
-      "requestFailed": "La solicitud falló"
+      "requestFailed": "La solicitud falló",
+      "networkFailed": "No se pudo conectar con el servidor: comprueba tu conexión e inténtalo de nuevo. No se guardó nada y tu borrador sigue aquí.",
+      "serverError": "El servidor devolvió una respuesta inesperada ({status}). Inténtalo de nuevo."
     }
   },
   "pro": {

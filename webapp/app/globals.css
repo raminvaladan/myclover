@@ -363,7 +363,14 @@ body {
   box-shadow: 0 22px 60px -18px rgba(28, 63, 42, .40);
   overflow-y: auto; overscroll-behavior: contain;
   animation: lbx-in .14s cubic-bezier(.2, .8, .2, 1);
+  /* 🩸 No visible scrollbar — the same choice `html` already makes below, and here it is load-bearing
+     rather than cosmetic. A classic scrollbar is 17px, and on a narrow trigger (the date picker's
+     66px hour box) that 17px was the difference between an option reading "09" and reading "…".
+     useAnchoredPopup measures the natural width with no scrollbar present, so a visible one would
+     spend exactly the room that measurement just reserved. */
+  scrollbar-width: none;
 }
+.lbx-list::-webkit-scrollbar { display: none; }
 @keyframes lbx-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lbx-list { animation: none; } }
 

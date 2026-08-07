@@ -50,7 +50,33 @@ export function useAnchoredPopup(
 
     // The popup is already in the DOM when this runs, so its own size is a measurement rather than a
     // guess — which is what lets the flip decision be correct on the very first frame.
-    if (matchWidth) popup.style.width = `${Math.round(r.width)}px`
+    //
+    // 🩸 `matchWidth` MATCHES the trigger, it does not STARVE the popup. Making the list exactly as
+    // wide as its button reads as the obvious behaviour and is right until the button is narrow: the
+    // date picker's hour box is 66px, and after the list's border and padding, an option's padding,
+    // the grid gap, the tick column and a 17px scrollbar there was **0px left for the text**. Every
+    // hour rendered as a bare ellipsis. So take the wider of the two — the trigger's width and what
+    // the content actually needs — and only then clamp to the viewport.
+    if (matchWidth) {
+      popup.style.width = 'max-content'
+      // maxHeight is set at the end of this function; clearing it first keeps a scrollbar from
+      // appearing during the measurement and being counted as if it were content.
+      const heldMaxHeight = popup.style.maxHeight
+      popup.style.maxHeight = 'none'
+      // getBoundingClientRect, not offsetWidth: offsetWidth is an INTEGER and rounds DOWN, so a
+      // content width of 67.31px came back as 67 and the third of a pixel it dropped was exactly
+      // what "09" needed — one option in twelve ellipsized, which looks like a font bug rather than
+      // a rounding one. Ceil it: a width the content requires must never be rounded down.
+      const natural = Math.ceil(popup.getBoundingClientRect().width)
+      popup.style.maxHeight = heldMaxHeight
+      // ⚠️ `natural` is measured with no scrollbar present. A popup that scrolls must therefore not
+      // spend width on one — `.lbx-list` hides it, the way `html` already does app-wide — or it will
+      // eat into the text this measurement just made room for. That was half of the 0px above.
+      popup.style.width = `${Math.min(
+        Math.max(Math.round(r.width), natural),
+        window.innerWidth - margin * 2,
+      )}px`
+    }
     const width = popup.offsetWidth || r.width
     const wanted = popup.offsetHeight || 260
 

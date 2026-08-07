@@ -135,15 +135,50 @@ export default function CreateLotteryPage() {
     }
   }, [network, tokenOptions, token])
 
+  /**
+   * One wizard step → one API call, with the three ways it can fail kept apart.
+   *
+   * <p>🩸 They used to be one. `fetch()` rejects only when the request never completed — no
+   * connection, a TLS failure, the link dropping mid-flight — and the browser's word for that is the
+   * bare English string <b>"Failed to fetch"</b>, which this form printed verbatim above the draw-date
+   * field. A creator on a flaky link set a draw time, lost the connection, read "Failed to fetch" as
+   * the form refusing their date, waited, tried again and it worked — and reported a date-validation
+   * bug. There is none: no minimum lead time exists in the client, the API or the database. The
+   * connection dropped, and the message did not say so.</p>
+   *
+   * <p>The second failure was quieter: `res.json()` on a gateway's HTML error page throws a
+   * `SyntaxError` about an unexpected token, which replaces the status code — the one useful fact such
+   * a page carries — with a parser complaint.</p>
+   */
   const apiCall = async (method: string, url: string, body?: object) => {
     const proxyUrl = url.replace('/lottery/', '/api/lottery/')
-    const res = await fetch(proxyUrl, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    const data = await res.json()
-    if (!res.ok) throw new Error(data.message || t('errors.requestFailed'))
+
+    let res: Response
+    try {
+      res = await fetch(proxyUrl, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    } catch {
+      // Never reached the server, so nothing was written and pressing the button again is safe —
+      // which is what the message says, because the alternative is a creator starting over.
+      throw new Error(t('errors.networkFailed'))
+    }
+
+    // Read as text first: a response is not guaranteed to be JSON, and finding that out must not
+    // destroy the status we would otherwise report.
+    const raw = await res.text()
+    let data: Record<string, unknown> | null
+    try { data = raw ? JSON.parse(raw) : {} } catch { data = null }
+
+    if (!res.ok) {
+      const message = data && typeof data.message === 'string' ? data.message : null
+      if (message) throw new Error(message)
+      throw new Error(data ? t('errors.requestFailed') : t('errors.serverError', { status: res.status }))
+    }
+    // A 200 that is not JSON is not a success we can use — the caller reads fields off this.
+    if (data === null) throw new Error(t('errors.serverError', { status: res.status }))
     return data
   }
 
@@ -159,6 +194,9 @@ export default function CreateLotteryPage() {
         network: network || undefined,
         token: token || undefined,
       })
+      // A step1 that answered 2xx without an id would leave the wizard pointing at nothing and fail
+      // confusingly two steps later, so it is caught here instead.
+      if (typeof data.id !== 'string' || !data.id) throw new Error(t('errors.requestFailed'))
       setLotteryId(data.id)
       setStep(2)
     } catch (e: unknown) { setError((e as Error).message) }

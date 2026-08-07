@@ -336,9 +336,18 @@ export default function DateTimePicker({
         }
         .dtp-day:disabled { color: var(--text-secondary); opacity: .28; cursor: not-allowed; }
 
-        .dtp-time { flex: 1; min-width: 152px; display: flex; flex-direction: column; padding-left: 8px; }
+        /* 🩸 min-width has to be what the ROW actually needs, not a guess. It said 152px while the
+           row (two 66px listboxes, a colon, a 6px gap each side and the AM/PM stack) measures 202px,
+           so flex was free to squeeze this column to 165px — and because a flex row overflows rather
+           than shrinks its items, AM/PM simply escaped through the right edge of the popup instead of
+           the column wrapping under the calendar the way the dtp-body flex-wrap intends. Ramin's
+           screenshot is that, ~40px out. The honest minimum makes the wrap happen.
+           (No backticks in here — see the note above dtp-pop-fixed: this block is a template literal.) */
+        .dtp-time { flex: 1; min-width: 208px; display: flex; flex-direction: column; padding-left: 8px; }
         .dtp-time-label { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); margin: 2px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
-        .dtp-time-row { display: flex; align-items: center; gap: 6px; }
+        /* Wrap is the backstop: if a future control or a longer translation ever makes the row wider
+           than the column again, AM/PM drops to a second line instead of leaving the card. */
+        .dtp-time-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .dtp-lbx { width: 66px; flex: none; }
         .dtp-lbx .lbx-trigger { padding: 9px 8px 9px 11px; font-size: 15px; font-weight: 700; }
         .dtp-lbx .lbx-value { font-variant-numeric: tabular-nums; }

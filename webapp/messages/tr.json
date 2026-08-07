@@ -801,7 +801,9 @@
       "imageFile": "Lütfen bir görsel dosyası seç",
       "imageSize": "Görsel 5 MB'ın altında olmalı",
       "uploadFailed": "Yükleme başarısız: {error}",
-      "requestFailed": "İstek başarısız"
+      "requestFailed": "İstek başarısız",
+      "networkFailed": "Sunucuya ulaşılamadı — bağlantınızı kontrol edip tekrar deneyin. Hiçbir şey kaydedilmedi, taslağınız duruyor.",
+      "serverError": "Sunucu beklenmeyen bir yanıt döndürdü ({status}). Lütfen tekrar deneyin."
     }
   },
   "pro": {

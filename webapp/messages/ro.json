@@ -801,7 +801,9 @@
       "imageFile": "Alegeți un fișier imagine",
       "imageSize": "Imaginea trebuie să fie sub 5 MB",
       "uploadFailed": "Încărcarea a eșuat: {error}",
-      "requestFailed": "Cererea a eșuat"
+      "requestFailed": "Cererea a eșuat",
+      "networkFailed": "Serverul nu a putut fi contactat — verifică conexiunea și încearcă din nou. Nu s-a salvat nimic, iar ciorna ta este încă aici.",
+      "serverError": "Serverul a returnat un răspuns neașteptat ({status}). Te rugăm să încerci din nou."
     }
   },
   "pro": {

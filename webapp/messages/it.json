@@ -801,7 +801,9 @@
       "imageFile": "Scegli un file immagine",
       "imageSize": "L'immagine deve essere sotto i 5 MB",
       "uploadFailed": "Caricamento non riuscito: {error}",
-      "requestFailed": "Richiesta non riuscita"
+      "requestFailed": "Richiesta non riuscita",
+      "networkFailed": "Impossibile raggiungere il server: controlla la connessione e riprova. Non è stato salvato nulla e la tua bozza è ancora qui.",
+      "serverError": "Il server ha restituito una risposta imprevista ({status}). Riprova."
     }
   },
   "pro": {

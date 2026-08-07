@@ -801,7 +801,9 @@
       "imageFile": "请选择图片文件",
       "imageSize": "图片必须小于 5 MB",
       "uploadFailed": "上传失败：{error}",
-      "requestFailed": "请求失败"
+      "requestFailed": "请求失败",
+      "networkFailed": "无法连接服务器 — 请检查网络后重试。未保存任何内容，草稿仍在。",
+      "serverError": "服务器返回了意外响应（{status}）。请重试。"
     }
   },
   "pro": {
