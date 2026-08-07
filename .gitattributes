@@ -1,0 +1,8 @@
+# Shell scripts MUST keep LF endings.
+#
+# 🩸 This repo is developed on Windows, where git checks files out with CRLF. That is harmless for
+# source the toolchain parses, and fatal for a script the KERNEL parses: `#!/usr/bin/env bash\r` makes
+# Linux look for an interpreter literally named "bash\r", and the deploy dies with
+# `/usr/bin/env: 'bash\r': No such file or directory`. Caught the first time scripts/deploy-web.sh ran
+# on the box (2026-08-07).
+*.sh text eol=lf
