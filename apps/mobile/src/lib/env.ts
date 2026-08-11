@@ -33,10 +33,17 @@ if (!SUPABASE_ANON_KEY) {
 }
 
 /**
- * Where the NestJS backend lives. In a production build set EXPO_PUBLIC_API_URL.
- * In dev we default to the machine that serves Metro on port 3000, so Expo Go
- * on a phone (same Wi-Fi) and emulators both reach the backend with no config.
+ * Where the platform API lives. In a production build set EXPO_PUBLIC_API_URL.
+ * In dev we default to the machine that serves Metro, so Expo Go on a phone
+ * (same Wi-Fi) and emulators both reach the backend with no config.
+ *
+ * 🅿️ This app is parked (see README). The port below moved while it sat still: the NestJS backend
+ * on :3000 was replaced by ASP.NET Core on **:5080**, so the old default pointed at a server that
+ * no longer exists. Repointed rather than left to rot — but note that nothing in this app has been
+ * exercised against the .NET API yet.
  */
+const API_PORT = 5080
+
 function resolveApiUrl(): string {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL
 
@@ -45,8 +52,8 @@ function resolveApiUrl(): string {
     (Constants.expoGoConfig?.debuggerHost as string | undefined) ??
     ''
   const host = hostUri.split(':')[0]
-  if (host && host !== 'localhost') return `http://${host}:3000`
-  return 'http://localhost:3000'
+  if (host && host !== 'localhost') return `http://${host}:${API_PORT}`
+  return `http://localhost:${API_PORT}`
 }
 
 export const env = {

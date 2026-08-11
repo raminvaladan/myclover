@@ -1032,8 +1032,12 @@ are in
 The plan, the phases and what is left are in
 [`docs/games-tournaments-plan.md`](docs/games-tournaments-plan.md).
 
-### Native mobile app
+### Native mobile app — **parked, and kept on purpose**
 - iOS / Android client built with Expo (React Native), sharing the same backend and auth
+- 🅿️ **Half-finished and deliberately not being worked on.** A lottery app cannot be listed on the
+  App Store or Google Play, so shipping this one was not going to end anywhere — it was stopped
+  rather than finished. The code stays in the tree to be picked up later; it is not dead code and
+  is not a candidate for deletion
 
 ### Languages (i18n)
 - **22 languages live.** Public pages carry the locale in the URL (`/fa/browse`, `/de/lottery/…`;
@@ -1250,7 +1254,7 @@ cd webapp
 npm install
 npm run dev
 
-# 4) Mobile (Expo) — optional
+# 4) Mobile (Expo) — PARKED, half-finished; see apps/mobile/README.md before running
 cd apps/mobile
 npm install
 npm start
@@ -1362,7 +1366,9 @@ denies all client access, and the API, admin panel and wallet service read them 
 
 **Live in production at [myclover.win](https://myclover.win)** — Next.js web, .NET API + worker,
 the Go wallet service, and a self‑hosted Supabase stack, all behind Cloudflare on a single dedicated
-host. The native mobile app is in progress. The **Games** section (backgammon first) is **open**: the
+host. The native mobile app is **parked half-finished** — the store policies that govern lottery apps
+made a listing unreachable, so it was stopped rather than shipped, and it is kept for later rather
+than deleted. The **Games** section (backgammon first) is **open**: the
 section master switch is on and backgammon's status is *live*, so any signed‑in member can sit down at
 a table and the public pages, the sitemap and the AI‑crawler guide all list it. Staked play is
 working — a real staked match has run the whole money path and settled with a clean audit. Each game
