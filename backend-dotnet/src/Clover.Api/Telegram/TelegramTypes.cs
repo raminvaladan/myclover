@@ -65,6 +65,13 @@ public sealed class TelegramChatMember
     [JsonPropertyName("can_post_messages")] public bool CanPostMessages { get; set; }
     [JsonPropertyName("can_edit_messages")] public bool CanEditMessages { get; set; }
     [JsonPropertyName("can_delete_messages")] public bool CanDeleteMessages { get; set; }
+
+    /// <summary>
+    /// Who this membership belongs to. Only read from <c>getChatAdministrators</c>, where the answer is a
+    /// list and the ids are the whole point — the link guard needs to know which senders are the group's
+    /// own staff so it does not delete a moderator posting a link on purpose.
+    /// </summary>
+    [JsonPropertyName("user")] public TelegramBotIdentity? User { get; set; }
 }
 
 /// <summary>A message the bot placed in the channel (<c>sendMessage</c> / <c>sendPhoto</c>).</summary>
@@ -97,10 +104,22 @@ public sealed class TelegramMessage
     /// </summary>
     [JsonPropertyName("via_bot")] public TelegramBotIdentity? ViaBot { get; set; }
 
-    /* ── the service-message markers ──
+    /* ── the shape of the message, never its content ──
        There is deliberately no `text` property: not modelling the field means no future change to the
        privacy setting, the allowed-updates list, or this class's other fields could make this code start
        reading what people write. */
+
+    /// <summary>
+    /// The formatting markers Telegram found in the text — <b>types only</b>, see
+    /// <see cref="TelegramMessageEntity"/>. This is how the link guard can know a message contains a link
+    /// without the platform being able to read the message, or even the link.
+    /// </summary>
+    [JsonPropertyName("entities")] public List<TelegramMessageEntity>? Entities { get; set; }
+
+    /// <summary>The same markers for a photo/video caption. Same type, same "no content" property.</summary>
+    [JsonPropertyName("caption_entities")] public List<TelegramMessageEntity>? CaptionEntities { get; set; }
+
+    /* ── the service-message markers ── */
 
     /// <summary>Present on "X joined the group". Non-null ⇒ this is a join service message.</summary>
     [JsonPropertyName("new_chat_members")] public List<TelegramBotIdentity>? NewChatMembers { get; set; }
@@ -108,9 +127,34 @@ public sealed class TelegramMessage
     /// <summary>Present on "X left the group".</summary>
     [JsonPropertyName("left_chat_member")] public TelegramBotIdentity? LeftChatMember { get; set; }
 
+    /// <summary>
+    /// Present on "X changed the group name to …", and carrying the new name.
+    ///
+    /// <para>This is the ONE piece of message content this class reads, and it is not a member's writing —
+    /// it is the group's own title, which <see cref="TelegramChat.Title"/> already records on every
+    /// sighting. The title guard needs it to answer "is the name still the one that was locked?" without
+    /// a round trip to <c>getChat</c> on every rename.</para>
+    /// </summary>
+    [JsonPropertyName("new_chat_title")] public string? NewChatTitle { get; set; }
+
     /// <summary>True when this message is one of the service notices we are asked to tidy away.</summary>
     [JsonIgnore]
     public bool IsJoinOrLeaveNotice => (NewChatMembers is { Count: > 0 }) || LeftChatMember is not null;
+}
+
+/// <summary>
+/// One entity Telegram parsed out of a message — <b>its kind, and nothing else</b>.
+///
+/// <para>The wire object also carries <c>offset</c>, <c>length</c>, and for a <c>text_link</c> the target
+/// <c>url</c>. None of those are modelled, and that is the whole design: the guard is allowed to learn
+/// <i>"this message contains a link"</i> and is structurally unable to learn <i>which</i> link, or where
+/// in the message it sits. A URL is message content — it is the part of a spam post that identifies the
+/// campaign — and reading it would give away the property the rest of this module is built on.</para>
+/// </summary>
+public sealed class TelegramMessageEntity
+{
+    /// <summary>"url", "text_link", "mention", "bold", … — Telegram's own vocabulary.</summary>
+    [JsonPropertyName("type")] public string? Type { get; set; }
 }
 
 /// <summary>One entry from <c>getUpdates</c>. Only the update kinds this platform acts on are modelled.</summary>
@@ -118,6 +162,14 @@ public sealed class TelegramUpdate
 {
     [JsonPropertyName("update_id")] public long UpdateId { get; set; }
     [JsonPropertyName("message")] public TelegramMessage? Message { get; set; }
+
+    /// <summary>
+    /// A message that was edited after it was sent. Asked for because the guards would otherwise have an
+    /// obvious hole: post a clean message, wait for it to pass, then edit the link in. An edit is handled
+    /// exactly like the original — same guards, same deletion.
+    /// </summary>
+    [JsonPropertyName("edited_message")] public TelegramMessage? EditedMessage { get; set; }
+
     /// <summary>The bot's own membership changing — how a group is discovered, and how removal is noticed.</summary>
     [JsonPropertyName("my_chat_member")] public TelegramChatMemberUpdate? MyChatMember { get; set; }
 }

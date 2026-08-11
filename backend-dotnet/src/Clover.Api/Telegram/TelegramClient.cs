@@ -279,6 +279,96 @@ public sealed class TelegramClient(HttpClient http, IOptions<CloverOptions> opti
         return env is { Ok: true, Result: true };
     }
 
+    /* ───────────────────────────── group moderation ───────────────────────────── */
+
+    /// <summary>
+    /// Who administers a group. The link guard reads this so a moderator posting a link on purpose is not
+    /// treated as a spammer — the caller caches it, because this is a network call and messages arrive far
+    /// faster than an admin list changes.
+    /// </summary>
+    /// <returns>An empty list on any failure, which the caller must read as "assume nobody is exempt"
+    /// rather than "assume everybody is": failing the other way would switch the guard off silently.</returns>
+    public async Task<List<TelegramChatMember>> GetChatAdministratorsAsync(long chatId, CancellationToken ct = default)
+    {
+        if (!_cfg.Configured) return [];
+        var env = await CallAsync<List<TelegramChatMember>>("getChatAdministrators", new { chat_id = chatId }, ct);
+        return env.Result ?? [];
+    }
+
+    /// <summary>
+    /// Rewrite a group's <b>default member permissions</b> — what an ordinary, unrestricted member may do.
+    ///
+    /// <para>⚠️ <b>This method replaces the whole set, every time.</b> Telegram has no "change one right"
+    /// call: any right absent from the payload is stored as <i>false</i>. Sending
+    /// <c>{can_change_info:false}</c> alone therefore does not lock the group's name — it MUTES the group,
+    /// for everyone, permanently, until someone notices. Every right is written explicitly below and the
+    /// two arguments are the only ones that vary; do not "optimise" the rest away.</para>
+    ///
+    /// <para><c>use_independent_chat_permissions</c> is true so each right means what it says. With it
+    /// false, Telegram derives the media rights from <c>can_send_messages</c>, which makes the payload
+    /// read one way and behave another.</para>
+    ///
+    /// <para>Admins are unaffected by any of this — default permissions apply to ordinary members only.
+    /// An administrator can still rename the group, which is why the title guard also watches for the
+    /// rename itself.</para>
+    /// </summary>
+    /// <param name="chatId">The group.</param>
+    /// <param name="allowChangeInfo">May a member change the group's name, photo and description?</param>
+    /// <param name="allowInvites">May a member add other users — including bots — to the group?</param>
+    public async Task<TelegramEnvelope<bool>> SetChatPermissionsAsync(
+        long chatId, bool allowChangeInfo, bool allowInvites, CancellationToken ct = default)
+    {
+        if (!_cfg.Configured) return new TelegramEnvelope<bool> { Ok = false, Description = "Telegram is not configured in this environment." };
+
+        return await CallAsync<bool>("setChatPermissions", new
+        {
+            chat_id = chatId,
+            use_independent_chat_permissions = true,
+            permissions = new
+            {
+                // Ordinary conversation — untouched. This group is being locked down, not silenced.
+                can_send_messages = true,
+                can_send_audios = true,
+                can_send_documents = true,
+                can_send_photos = true,
+                can_send_videos = true,
+                can_send_video_notes = true,
+                can_send_voice_notes = true,
+                can_send_polls = true,
+                can_send_other_messages = true,
+                can_add_web_page_previews = true,
+                can_pin_messages = true,
+
+                // The two that this call exists to set.
+                can_change_info = allowChangeInfo,
+                can_invite_users = allowInvites,
+
+                // Forum topics are group structure, not conversation — they follow the info lock.
+                can_manage_topics = allowChangeInfo,
+            },
+        }, ct);
+    }
+
+    /// <summary>
+    /// Remove a member from a group and keep them out. Used on a bot a member added — a plain removal is
+    /// a ban followed by an unban, and unbanning is exactly what makes the next "add" succeed.
+    ///
+    /// <para><c>revoke_messages</c> is deliberately false: it would delete the target's entire history in
+    /// the chat, which is a far bigger action than "this bot should not be here" and not what was asked.</para>
+    /// </summary>
+    public async Task<TelegramEnvelope<bool>> BanChatMemberAsync(long chatId, long userId, CancellationToken ct = default)
+    {
+        if (!_cfg.Configured) return new TelegramEnvelope<bool> { Ok = false, Description = "Telegram is not configured in this environment." };
+        return await CallAsync<bool>("banChatMember", new { chat_id = chatId, user_id = userId, revoke_messages = false }, ct);
+    }
+
+    /// <summary>Put a group's name back. Requires the bot to hold "Change group info" as an administrator.</summary>
+    public async Task<TelegramEnvelope<bool>> SetChatTitleAsync(long chatId, string title, CancellationToken ct = default)
+    {
+        if (!_cfg.Configured) return new TelegramEnvelope<bool> { Ok = false, Description = "Telegram is not configured in this environment." };
+        return await CallAsync<bool>("setChatTitle", new { chat_id = chatId, title }, ct);
+    }
+
     /* ───────────────────────────── helpers ───────────────────────────── */
 
     /// <summary>A single-button inline keyboard, or null when no valid button was asked for.</summary>

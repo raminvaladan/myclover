@@ -63,9 +63,12 @@ public static class WorkerServiceCollectionExtensions
         // Composes and publishes the founding-creator roundup. Registered for the worker (the scheduler
         // resolves it) and separately in the API's Program.cs (the admin panel's preview + "post now").
         services.AddScoped<Clover.Api.Telegram.SocialDirectoryService>();
-        // Reads Telegram updates and tidies group join/leave notices. The POLLER that drives it is
-        // registered in Clover.Worker only — two pollers on one token get 409 from Telegram.
+        // Reads Telegram updates and enforces each group's switched-on house rules. The POLLER that drives
+        // it is registered in Clover.Worker only — two pollers on one token get 409 from Telegram.
         services.AddScoped<Clover.Api.Telegram.TelegramUpdateService>();
+        // SINGLETON on purpose: the service above is rebuilt every poll cycle, so the cached admin lists
+        // and the record of which groups have had their permissions written have to live outside it.
+        services.AddSingleton<Clover.Api.Telegram.TelegramGuardState>();
 
         services.AddSingleton<DrawLock>();
         services.AddScoped<NotificationService>();

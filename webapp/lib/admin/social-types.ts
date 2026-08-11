@@ -83,6 +83,16 @@ export interface TelegramGroup {
   cleanupJoins: boolean
   /** Whether the bot deletes what a bot OTHER than ours posts. See the caveat on the panel. */
   guardBots: boolean
+  /** Whether a member's message carrying a link is deleted. Group admins are exempt. */
+  guardLinks: boolean
+  /** Whether a bot a member adds is removed from the group on sight. */
+  guardBotAdds: boolean
+  /** Whether the group's name is locked: members cannot change it, and an admin rename is undone. */
+  lockTitle: boolean
+  /** The name the group is held to while {@link lockTitle} is on. */
+  lockedTitle: string | null
+  /** Whether members may add anyone at all. The airtight anti-bot switch, off by default. */
+  blockMemberInvites: boolean
   discoveredAt: string
 }
 

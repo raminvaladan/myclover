@@ -140,16 +140,55 @@ export async function savePolling(enabled: boolean) {
   return db.from('platform_settings').update({ value: { ...current, enabled } }).eq('key', 'telegram_updates')
 }
 
-/** Per-group switch: does the bot delete this group's join/leave notices? */
-export async function saveGroupCleanup(chatId: number, cleanupJoins: boolean) {
-  return createAdminClient().from('telegram_groups')
-    .update({ cleanup_joins: cleanupJoins, updated_at: new Date().toISOString() })
-    .eq('chat_id', chatId)
-}
+/**
+ * The per-group house rules an admin can switch on, as an allowlist.
+ *
+ * A single writer with a fixed set of column names, rather than one near-identical function per switch:
+ * these all do the same thing to the same row, and the union is what keeps a column name from ever being
+ * assembled from an argument.
+ */
+export const TELEGRAM_GROUP_SWITCHES = {
+  /** Delete the group's "X joined" / "X left" notices. */
+  cleanupJoins: 'cleanup_joins',
+  /** Delete what a bot other than ours posts — including a bot that is an administrator. */
+  guardBots: 'guard_bots',
+  /** Delete a member's message that carries a link. Group admins are exempt. */
+  guardLinks: 'guard_links',
+  /** Remove a bot the moment a member adds it. */
+  guardBotAdds: 'guard_bot_adds',
+  /** Lock the group's name: members cannot change it, and an admin rename is undone. */
+  lockTitle: 'lock_title',
+  /** Members may add nobody at all — the airtight version of "no member may add a bot". */
+  blockMemberInvites: 'block_member_invites',
+} as const
 
-/** Per-group switch: does the bot delete posts authored by a bot other than ours? */
-export async function saveGroupBotGuard(chatId: number, guardBots: boolean) {
-  return createAdminClient().from('telegram_groups')
-    .update({ guard_bots: guardBots, updated_at: new Date().toISOString() })
-    .eq('chat_id', chatId)
+export type TelegramGroupSwitch = keyof typeof TELEGRAM_GROUP_SWITCHES
+
+/**
+ * Flip one per-group switch.
+ *
+ * <p>The title lock carries a second write: the baseline. Switching it ON captures the group's current
+ * name as the one to hold it to, and switching it OFF clears that name. Capturing it here — rather than
+ * only in the poller — is what makes the lock work in a quiet group, where nothing may be said for days
+ * and the poller would have nothing to learn the name from.</p>
+ */
+export async function saveGroupSwitch(chatId: number, name: TelegramGroupSwitch, on: boolean) {
+  const db = createAdminClient()
+  const patch: Record<string, unknown> = {
+    [TELEGRAM_GROUP_SWITCHES[name]]: on,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (name === 'lockTitle') {
+    if (on) {
+      const { data } = await db.from('telegram_groups').select('title').eq('chat_id', chatId).maybeSingle()
+      patch.locked_title = data?.title ?? null
+    } else {
+      // Cleared so that switching the lock on again re-baselines against whatever the name is then. A
+      // stale baseline would silently rename the group back to something nobody remembers choosing.
+      patch.locked_title = null
+    }
+  }
+
+  return db.from('telegram_groups').update(patch).eq('chat_id', chatId)
 }

@@ -2,9 +2,68 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { TelegramGroupsSnapshot } from '@/lib/admin/social-types'
-import { adminSocialSetPolling, adminSocialSetGroupCleanup, adminSocialSetGroupBotGuard } from '@/lib/admin/social-actions'
+import type { TelegramGroup, TelegramGroupsSnapshot } from '@/lib/admin/social-types'
+import { adminSocialSetPolling, adminSocialSetGroupSwitch } from '@/lib/admin/social-actions'
+import type { TelegramGroupSwitch } from '@/lib/admin/social'
 import { fmtDateTime } from '../../ui'
+
+/**
+ * One house rule, as the admin reads it.
+ *
+ * `on` and `blurb` are functions of the group rather than fixed strings because the sentence that helps
+ * is the one about THIS group — "members cannot rename My Clover Iran" says more than "the name is
+ * locked", and a switch whose effect is invisible is a switch nobody trusts.
+ */
+const RULES: {
+  key: TelegramGroupSwitch
+  label: string
+  on: (g: TelegramGroup) => boolean
+  blurb: (g: TelegramGroup) => string
+}[] = [
+  {
+    key: 'guardBots',
+    label: 'No bot may post',
+    on: (g) => g.guardBots,
+    blurb: () =>
+      'Anything a bot other than ours posts is deleted the moment it arrives — an admin badge on a bot makes no difference. Read the note below for what Telegram does not let any bot see.',
+  },
+  {
+    key: 'guardBotAdds',
+    label: 'Remove bots that members add',
+    on: (g) => g.guardBotAdds,
+    blurb: () =>
+      'A bot a member adds is banned as its join notice arrives, and the notice goes with it. There is a second or two between the two events that nothing can close.',
+  },
+  {
+    key: 'guardLinks',
+    label: 'No links from members',
+    on: (g) => g.guardLinks,
+    blurb: () =>
+      'A member’s message carrying a link is deleted. Group admins are exempt, so moderators can still post one on purpose.',
+  },
+  {
+    key: 'lockTitle',
+    label: 'Lock the group name',
+    on: (g) => g.lockTitle,
+    blurb: (g) =>
+      g.lockedTitle
+        ? `Members cannot rename the group, and a rename by an admin is put back to “${g.lockedTitle}”.`
+        : 'Members cannot rename the group. The name to hold it to is captured when this is switched on.',
+  },
+  {
+    key: 'cleanupJoins',
+    label: 'Clear join and leave notices',
+    on: (g) => g.cleanupJoins,
+    blurb: () => 'The “X joined the group” lines are deleted as Telegram reports them.',
+  },
+  {
+    key: 'blockMemberInvites',
+    label: 'Members may add nobody at all',
+    on: (g) => g.blockMemberInvites,
+    blurb: () =>
+      'The airtight version of “no member may add a bot” — but it also stops members inviting real people. Off unless you want that trade.',
+  },
+]
 
 export default function GroupsClient({
   snapshot, canEdit,
@@ -34,7 +93,7 @@ export default function GroupsClient({
       <header className="adm-head">
         <div>
           <h1>Groups</h1>
-          <p>Groups the bot administers, and whether it clears their join and leave notices.</p>
+          <p>Groups the bot administers, and the house rules it enforces in each of them.</p>
         </div>
       </header>
 
@@ -56,7 +115,7 @@ export default function GroupsClient({
           <div className="adm-toggle-txt">
             <b>Let the bot read updates</b>
             <span>
-              The worker asks Telegram for updates and clears the notices below. Nothing on this page
+              The worker asks Telegram for updates and enforces the rules below. Nothing on this page
               works while this is off.
             </span>
           </div>
@@ -71,90 +130,91 @@ export default function GroupsClient({
           The worker <b>asks</b> Telegram for updates — Telegram is never given a way to call us. Nothing
           new listens on the server, so this changes what the platform reads, not what can reach it.
           <br /><br />
-          <b>What it can read is narrow, in three independent ways:</b> the bot&apos;s privacy mode is on,
-          so Telegram does not send it members&apos; ordinary messages; it asks only for service messages
-          and its own membership changes; and the code has no field for message text, so it could not
-          store a conversation even if the first two were changed.
+          <b>It still cannot read what anyone writes.</b> The code has no field for message text and none
+          for a caption, so a conversation could not be stored even if every other setting were changed.
+          The link rule works from the <i>kinds</i> of thing Telegram marks in a message — it can tell that
+          a link is there, and cannot tell where it points.
         </p>
       </div>
 
       {/* ── the groups ── */}
-      <div className="adm-panel">
-        <div className="adm-panel-h"><h3>Groups</h3><span>{snapshot.groups.length}</span></div>
-
-        {snapshot.groups.length === 0 ? (
+      {snapshot.groups.length === 0 ? (
+        <div className="adm-panel">
+          <div className="adm-panel-h"><h3>Groups</h3><span>0</span></div>
           <div className="adm-empty">
             No groups yet. Add the bot to a group as an administrator with permission to delete
-            messages — it appears here on its own within a minute of the switch above being on 👥
-          </div>
-        ) : (
-          <table className="adm-table">
-            <thead>
-              <tr><th>Group</th><th>Bot</th><th>Clear join &amp; leave notices</th><th>Block other bots</th><th>Seen</th></tr>
-            </thead>
-            <tbody>
-              {snapshot.groups.map((g) => {
-                // Only an administrator can delete anyone else's message. Saying so beside the switch
-                // beats letting someone turn it on and wonder why nothing happens.
-                const canDelete = g.botStatus === 'administrator'
-                return (
-                  <tr key={g.chatId}>
-                    <td>
-                      <div className="adm-ucell-name">{g.title || 'Untitled group'}</div>
-                      <div className="adm-ucell-sub">{g.chatId}</div>
-                    </td>
-                    <td>
-                      <span className={`adm-pill ${canDelete ? 'active' : 'failed'}`}>
-                        {g.botStatus || 'unknown'}
-                      </span>
-                    </td>
-                    <td>
-                      <button type="button" className="adm-switch"
-                        data-on={g.cleanupJoins} aria-pressed={g.cleanupJoins}
-                        disabled={!canEdit || busy || !canDelete}
-                        onClick={() => run(() => adminSocialSetGroupCleanup(g.chatId, !g.cleanupJoins),
-                          g.cleanupJoins ? 'Notices will stay.' : 'Notices will be cleared.')} />
-                      {!canDelete && (
-                        <div className="adm-ucell-sub">needs admin rights in the group</div>
-                      )}
-                    </td>
-                    <td>
-                      <button type="button" className="adm-switch"
-                        data-on={g.guardBots} aria-pressed={g.guardBots}
-                        disabled={!canEdit || busy || !canDelete}
-                        onClick={() => run(() => adminSocialSetGroupBotGuard(g.chatId, !g.guardBots),
-                          g.guardBots ? 'Bot posts will stay.' : 'Bot posts will be deleted.')} />
-                    </td>
-                    <td className="muted">{fmtDateTime(g.discoveredAt)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-
-        <p className="adm-fieldhint">
-          The bot deletes the notice as soon as Telegram reports it, which clears the message from the
-          chat. If a member&apos;s phone had already made a sound in those few seconds, that part is the
-          client&apos;s and cannot be taken back — but the group history stays clean.
-        </p>
-
-        <div className="adm-alert warn" style={{ marginTop: '.9rem' }}>
-          <span className="ic">⚠️</span>
-          <div>
-            <b>What &ldquo;block other bots&rdquo; can and cannot do.</b> Telegram does not let a bot see
-            another bot&apos;s messages — the Bot API says so outright, and it holds even for an admin bot,
-            which otherwise receives everything. So a post made <i>directly</i> by a third-party bot never
-            reaches ours and cannot be deleted by it. What this switch does catch is bot content a{' '}
-            <b>person</b> puts in the chat through an inline bot, which is what most group ad-spam
-            actually is: a plain account cannot attach the inline buttons those &ldquo;join&rdquo; posts
-            carry.
-            <br />
-            <b>If spam is coming from an account with the</b> <i>admin</i> <b>badge, no bot can stop it</b>
-            {' '}— an administrator&apos;s posts are theirs to make. That is fixed by removing the
-            administrator, in Telegram, by you.
+            messages, ban users and change group info — it appears here on its own within a minute of the
+            switch above being on 👥
           </div>
         </div>
+      ) : snapshot.groups.map((g) => {
+        // Only an administrator can delete anyone else's message, remove anyone, or set permissions.
+        // Saying so beside the switches beats letting someone turn them on and wonder why nothing happens.
+        const canModerate = g.botStatus === 'administrator'
+        return (
+          <div className="adm-panel adm-mb" key={g.chatId}>
+            <div className="adm-panel-h">
+              <h3>{g.title || 'Untitled group'}</h3>
+              <span className={`adm-pill ${canModerate ? 'active' : 'failed'}`}>{g.botStatus || 'unknown'}</span>
+            </div>
+
+            <div className="adm-ucell-sub" style={{ marginBottom: '.6rem' }}>
+              {g.chatId} · seen {fmtDateTime(g.discoveredAt)}
+            </div>
+
+            {!canModerate && (
+              <div className="adm-warn">
+                The bot is not an administrator here, so it can enforce none of this. Give it{' '}
+                <b>Delete messages</b>, <b>Ban users</b> and <b>Change group info</b> in Telegram.
+              </div>
+            )}
+
+            {RULES.map((rule) => {
+              const on = rule.on(g)
+              return (
+                <div className="adm-toggle-row" key={rule.key}>
+                  <div className="adm-toggle-txt">
+                    <b>{rule.label}</b>
+                    <span>{rule.blurb(g)}</span>
+                  </div>
+                  <button type="button" className="adm-switch"
+                    data-on={on} aria-pressed={on} aria-label={rule.label}
+                    disabled={!canEdit || busy || !canModerate}
+                    onClick={() => run(
+                      () => adminSocialSetGroupSwitch(g.chatId, rule.key, !on),
+                      on ? `${rule.label} — off.` : `${rule.label} — on.`)} />
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+
+      <div className="adm-panel">
+        <div className="adm-panel-h"><h3>What these rules can and cannot do</h3></div>
+
+        <div className="adm-alert warn">
+          <span className="ic">⚠️</span>
+          <div>
+            <b>Telegram does not show a bot another bot&apos;s messages.</b> The Bot API says so outright,
+            and it holds even for an admin bot, which otherwise receives everything. So a post made{' '}
+            <i>directly</i> by a third-party bot never reaches ours and cannot be deleted by it. What{' '}
+            <b>No bot may post</b> does catch is bot content a <b>person</b> puts in the chat through an
+            inline bot, which is what most group ad-spam actually is: a plain account cannot attach the
+            inline buttons those &ldquo;join&rdquo; posts carry. <b>Remove bots that members add</b> is the
+            answer to the rest — a bot that cannot be silenced can still be thrown out.
+            <br /><br />
+            <b>If spam is coming from an account with the</b> <i>admin</i> <b>badge, no bot can stop it</b>
+            {' '}— an administrator&apos;s posts are theirs to make, and the link rule exempts them on
+            purpose. That is fixed by removing the administrator, in Telegram, by you.
+          </div>
+        </div>
+
+        <p className="adm-fieldhint">
+          A message is deleted as soon as Telegram reports it, which clears it from the chat. If a
+          member&apos;s phone had already made a sound in those few seconds, that part is the client&apos;s
+          and cannot be taken back — but the group history stays clean.
+        </p>
       </div>
     </>
   )

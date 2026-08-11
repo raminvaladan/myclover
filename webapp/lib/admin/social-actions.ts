@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { can } from './capabilities'
 import { gateAction } from './gate'
 import type { ActionResult } from './actions'
-import { insertChannel, updateChannel, deleteChannel, saveSchedule, savePolling, saveGroupCleanup, saveGroupBotGuard } from './social'
+import { insertChannel, updateChannel, deleteChannel, saveSchedule, savePolling, saveGroupSwitch, type TelegramGroupSwitch } from './social'
 import { validateChannel, type ChannelInput } from './social-types'
 
 /**
@@ -146,31 +146,23 @@ export async function adminSocialSetPolling(enabled: boolean): Promise<ActionRes
   return { ok: true }
 }
 
-/** Per-group: should the bot delete this group's "X joined" / "X left" notices? */
-export async function adminSocialSetGroupCleanup(chatId: number, cleanupJoins: boolean): Promise<ActionResult> {
-  const gate = await requireSocial()
-  if (!gate.ok) return gate
-
-  const { error } = await saveGroupCleanup(chatId, cleanupJoins)
-  if (error) return { ok: false, error: error.message }
-  await audit(gate.adminId, 'social.group_cleanup', String(chatId), { chatId, cleanupJoins })
-  revalidatePath('/admin/social/groups')
-  return { ok: true }
-}
-
 /**
- * Per-group: should the bot delete what another bot posts?
+ * Per-group: flip one of the bot's house rules for a group.
  *
- * Audited like every other switch that makes the bot delete other people's messages — turning it on is
- * a moderation decision about a live community, and the log is where "who told it to" lives.
+ * Every one of these is audited, because every one of them either deletes other people's messages or
+ * removes somebody from a group. Turning one on is a moderation decision about a live community, and the
+ * log is where "who told it to" lives. The switch name goes into the audit row so the entry says which
+ * rule changed, not merely that something did.
  */
-export async function adminSocialSetGroupBotGuard(chatId: number, guardBots: boolean): Promise<ActionResult> {
+export async function adminSocialSetGroupSwitch(
+  chatId: number, name: TelegramGroupSwitch, on: boolean,
+): Promise<ActionResult> {
   const gate = await requireSocial()
   if (!gate.ok) return gate
 
-  const { error } = await saveGroupBotGuard(chatId, guardBots)
+  const { error } = await saveGroupSwitch(chatId, name, on)
   if (error) return { ok: false, error: error.message }
-  await audit(gate.adminId, 'social.group_bot_guard', String(chatId), { chatId, guardBots })
+  await audit(gate.adminId, 'social.group_rule', String(chatId), { chatId, rule: name, on })
   revalidatePath('/admin/social/groups')
   return { ok: true }
 }

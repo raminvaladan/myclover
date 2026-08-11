@@ -10,7 +10,15 @@ public sealed class CloverOptions
 {
     public const string SectionName = "Clover";
 
-    /// <summary>Public Supabase project URL, e.g. https://&lt;ref&gt;.supabase.co (used to build the JWKS issuer).</summary>
+    /// <summary>
+    /// Public origin of the Supabase stack — <c>https://db.myclover.win</c>, the SELF-HOSTED stack on
+    /// the OVH box. Used to build the GoTrue/JWKS issuer.
+    ///
+    /// <para>🩸 Not a <c>*.supabase.co</c> address, and it must never become one again: the managed
+    /// project was retired at the 2026-07-29 cutover. Because this value is what
+    /// <see cref="SupabaseAuthAuthority"/> validates tokens against, pointing it at the wrong origin
+    /// does not fail loudly — it rejects every real user's token as unsigned.</para>
+    /// </summary>
     public string SupabaseUrl { get; set; } = "";
 
     /// <summary>Supabase anon key (used by the auth module in Phase 1 for GoTrue password sign-in).</summary>

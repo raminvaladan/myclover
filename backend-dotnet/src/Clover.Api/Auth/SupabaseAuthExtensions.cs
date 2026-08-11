@@ -29,7 +29,7 @@ public static class SupabaseAuthExtensions
             {
                 // OIDC discovery gives JwtBearer automatic JWKS fetch + key rotation + caching
                 // (replaces the manual jwks-rsa cache in the NestJS strategy).
-                options.Authority = clover.SupabaseAuthAuthority;      // https://<ref>.supabase.co/auth/v1
+                options.Authority = clover.SupabaseAuthAuthority;      // https://db.myclover.win/auth/v1 (self-hosted)
                 options.RequireHttpsMetadata = true;
 
                 // Keep raw JWT claim names ("sub" stays "sub", not remapped to nameidentifier).
