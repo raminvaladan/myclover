@@ -24,17 +24,24 @@ namespace Clover.Api.Telegram;
 /// sit on. <see cref="AddedBots"/> is the honest answer to the rest: a bot that cannot be silenced can
 /// still be removed the moment it is added.</para>
 ///
-/// <para><b>What it still cannot read.</b> <see cref="TelegramMessage"/> has no `text` field and no
-/// `caption` field, so this code cannot see a single word of what anybody writes. The link guard works off
-/// <see cref="TelegramMessageEntity"/>, which models a URL's <i>existence</i> and deliberately not its
-/// value — the platform can tell that a member posted a link without being able to tell where it points.
-/// The one exception, stated rather than buried, is <see cref="TelegramMessage.NewChatTitle"/>: the
-/// group's own name, which the title lock has to compare against.</para>
+/// <para><b>What it reads, and what it still does not.</b> 🩸 This paragraph used to say the message type
+/// had no `text` field at all, so not a word of anybody's writing could be seen. <b>That stopped being
+/// true on 2026-08-11</b>, and pretending otherwise in a comment is how a privacy claim becomes a lie:
+/// links to MY CLOVER's own site now survive the link guard, an allowlist is a rule about where a link
+/// POINTS, and a bare pasted address exists nowhere except inside the message text. So `text` and
+/// `caption` are modelled — and read by exactly one method, <see cref="LinkTargets"/>, which returns only
+/// the spans Telegram itself marked as links. The words around them are never returned, never logged and
+/// never stored, and a contract test feeds a sentence containing a name and a phone number through it to
+/// prove only the URL comes back. Two other exceptions are stated rather than buried:
+/// <see cref="TelegramMessage.NewChatTitle"/>, the group's own name for the title lock, and a
+/// <c>text_link</c>'s target, which must be read INSTEAD of its visible words — "myclover.win" written
+/// over a link to somewhere else is the ordinary shape of phishing.</para>
 ///
 /// <para>⚠️ Two weaker guarantees that used to be claimed here are corrected rather than repeated:
 /// privacy mode does NOT keep member messages away from a bot that is a group ADMIN (Telegram exempts
 /// admin bots, and ours is one), and "message" was always among the update kinds requested. The absence
-/// of message text is the reason that actually holds on its own.</para>
+/// of message text used to be the reason that held on its own; now that it is gone, the guarantee is
+/// enforced in code and by test — one reader, link spans only — instead of by a missing field.</para>
 ///
 /// <para><b>One poller, ever.</b> Telegram answers 409 Conflict when two processes poll the same token,
 /// so this runs in the worker — a single instance — and never in the API, which runs behind a load
@@ -68,6 +75,22 @@ public sealed class TelegramUpdateService(
     /// </summary>
     private static readonly HashSet<string> LinkEntities =
         new(StringComparer.OrdinalIgnoreCase) { "url", "text_link" };
+
+    /// <summary>
+    /// The hosts a member's link may point at and survive: MY CLOVER's own site, and nothing else.
+    ///
+    /// <para>Ramin's ask, 2026-08-11: "any link starting with <c>https://myclover.win/</c> must not be
+    /// deleted, the rest must be." Members share their own lottery and match links constantly, and a guard
+    /// that ate those was deleting the traffic the group exists to carry.</para>
+    ///
+    /// <para>🩸 <b>Matched on the parsed HOST, never as a string prefix.</b> <c>https://myclover.win.evil.com/x</c>
+    /// starts with our address and belongs to somebody else; so does <c>https://evil.com/?go=https://myclover.win/</c>.
+    /// A prefix test waves both through, and an allowlist that can be walked past is worse than none because
+    /// it is trusted. Subdomains are deliberately NOT included — <c>stats.myclover.win</c> is the analytics
+    /// console, not something a member has any reason to post.</para>
+    /// </summary>
+    private static readonly HashSet<string> OurHosts =
+        new(StringComparer.OrdinalIgnoreCase) { "myclover.win", "www.myclover.win" };
 
     public sealed class Group
     {
@@ -328,8 +351,12 @@ public sealed class TelegramUpdateService(
     }
 
     /// <summary>
-    /// Delete a member's message that carries a link — unless it is ours, or the sender administers the
-    /// group.
+    /// Delete a member's message that carries a link — unless every link in it points at MY CLOVER's own
+    /// site, the sender administers the group, or the sender is us.
+    ///
+    /// <para>The site allowlist is <see cref="OurHosts"/> and the reasoning is there. It is what makes the
+    /// guard usable in a community group: members post their own lottery and match links all day, and those
+    /// are the messages the group is for.</para>
     ///
     /// <para>The admin exemption is the difference between a spam guard and a broken group: moderators
     /// post links on purpose, and this is a community whose own channel link is the point. It costs one
@@ -342,7 +369,7 @@ public sealed class TelegramUpdateService(
     /// </summary>
     private async Task GuardLinkAsync(TelegramMessage msg, CancellationToken ct)
     {
-        if (!HasLink(msg)) return;
+        if (!HasForeignLink(msg)) return;
 
         // Our own announcements are links, and they are the reason the channel exists.
         var senderId = msg.From?.Id;
@@ -354,7 +381,9 @@ public sealed class TelegramUpdateService(
         if (admins.Contains(senderId.Value)) return;
 
         var deleted = await telegram.DeleteMessageAsync(chatId, msg.MessageId, ct);
-        // Who and where. Never the link, which this code could not name if it wanted to.
+        // Who and where — never the link itself. The code CAN name it now (that is what the allowlist
+        // reads), which is exactly why it must not be logged: a log line is where message content leaks
+        // out of a module that is otherwise careful with it.
         logger.LogInformation("Link from {Sender} in {Title} ({ChatId}) message {MessageId}: {Outcome}",
             msg.From!.Label, msg.Chat.Title, chatId, msg.MessageId, deleted ? "deleted" : "could not delete");
     }
@@ -406,6 +435,87 @@ public sealed class TelegramUpdateService(
 
     private static bool Contains(List<TelegramMessageEntity>? entities)
         => entities is not null && entities.Any(e => e.Type is not null && LinkEntities.Contains(e.Type));
+
+    /// <summary>
+    /// Does this message carry a link that is not MY CLOVER's own? This is what the guard deletes on.
+    ///
+    /// <para>One foreign link condemns the whole message, because the message is what gets deleted and
+    /// "our link plus a spam link" is the shape spam takes the moment an allowlist exists. A member who
+    /// only posted our own addresses keeps their message.</para>
+    ///
+    /// <para>⚠️ A link whose destination cannot be established counts as foreign. The alternative — treat
+    /// what we failed to parse as ours — makes the allowlist opt-out, and anything unparseable becomes the
+    /// way through it. Note this is the opposite default from the admin lookup in
+    /// <see cref="GuardLinkAsync"/>, which does nothing when it fails: there, uncertainty is about WHO and
+    /// the risk is deleting a moderator; here it is about WHERE, and the message is already known to carry
+    /// a link a member posted.</para>
+    /// </summary>
+    /// <remarks>Public and static for the same reason as <see cref="Culprit"/>.</remarks>
+    public static bool HasForeignLink(TelegramMessage msg)
+        => LinkTargets(msg).Any(t => !IsOurLink(t));
+
+    /// <summary>
+    /// The destination of every link in the message — and nothing else out of what was written.
+    ///
+    /// <para>This is the ONLY code that reads <see cref="TelegramMessage.Text"/> or
+    /// <see cref="TelegramMessage.Caption"/>, and it reads only the spans Telegram itself marked as links.
+    /// A <c>text_link</c> carries its target directly; a bare <c>url</c> is an offset into the text, so the
+    /// span is cut out. Words around the link are never returned, and a test asserts it.</para>
+    ///
+    /// <para>An entity that points outside the string it indexes yields <c>""</c> rather than throwing —
+    /// unverifiable, and therefore foreign. Telegram's offsets are UTF-16 code units, the same units C#
+    /// indexes with, but a caption entity paired with a null caption is still reachable.</para>
+    /// </summary>
+    /// <remarks>Public and static for the same reason as <see cref="Culprit"/>.</remarks>
+    public static List<string> LinkTargets(TelegramMessage msg)
+    {
+        var targets = new List<string>();
+        Collect(msg.Entities, msg.Text, targets);
+        Collect(msg.CaptionEntities, msg.Caption, targets);
+        return targets;
+
+        static void Collect(List<TelegramMessageEntity>? entities, string? source, List<string> into)
+        {
+            if (entities is null) return;
+            foreach (var e in entities)
+            {
+                if (e.Type is null || !LinkEntities.Contains(e.Type)) continue;
+
+                // text_link: Telegram hands us the target, and the visible words are irrelevant.
+                if (e.Url is { Length: > 0 }) { into.Add(e.Url); continue; }
+
+                // url: the address is the span itself.
+                if (source is null || e.Offset < 0 || e.Length <= 0 || e.Offset + e.Length > source.Length)
+                {
+                    into.Add("");            // cannot be read ⇒ cannot be ours
+                    continue;
+                }
+                into.Add(source.Substring(e.Offset, e.Length));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Does this destination belong to MY CLOVER? Parsed, then compared on <see cref="Uri.Host"/> against
+    /// <see cref="OurHosts"/> — never with <c>StartsWith</c>, see the note there.
+    ///
+    /// <para>A bare address ("myclover.win/browse") has no scheme and will not parse as absolute, so one is
+    /// assumed — Telegram marks it as a link either way. Anything that is not http(s) after that is
+    /// foreign: a <c>tg://</c> or <c>javascript:</c> target is not our website whatever it says.</para>
+    /// </summary>
+    /// <remarks>Public and static for the same reason as <see cref="Culprit"/>.</remarks>
+    public static bool IsOurLink(string? target)
+    {
+        if (string.IsNullOrWhiteSpace(target)) return false;
+
+        var candidate = target.Trim();
+        if (!candidate.Contains("://", StringComparison.Ordinal)) candidate = "https://" + candidate;
+
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri)) return false;
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
+
+        return OurHosts.Contains(uri.Host);
+    }
 
     /// <summary>
     /// The bots in a join notice, ours excluded — the accounts to remove when a member adds a bot.

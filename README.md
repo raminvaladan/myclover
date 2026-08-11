@@ -318,15 +318,26 @@ own format, since one chain's rule says nothing about another's.
   halves, because the permission that stops members does not bind administrators: members get
   `can_change_info = false` pushed to Telegram, and an admin rename is undone from the name captured
   when the lock went on. Spam from an account holding *admin* rights is nobody's bot to stop, and the
-  link rule exempts admins on purpose so moderators can still post one. Four of the six arrive **on** —
+  link rule exempts admins on purpose so moderators can still post one. It also exempts **MY CLOVER's own
+  site**: a member's message survives when every link in it points at `myclover.win`, because members
+  sharing their own lottery and match links is the traffic the group exists to carry. One foreign link
+  still takes the message with it, since wrapping a payload in a legitimate link is the shape spam takes
+  the day an allowlist exists. The destination is compared as a parsed **host**, never as the start of a
+  string — `https://myclover.win.evil.com/` begins with our address and belongs to somebody else — and a
+  link written behind other words is judged by where it actually goes rather than by the words, which is
+  the ordinary shape of phishing rather than an edge case. Four of the six arrive **on** —
   the three bot/link/name rules and the ban — because a group that has just been handed to the bot is
   exactly the one nobody is watching; the two that arrive **off** are the ones with a cost a house rule
   should not decide for an owner: clearing join and leave notices rewrites history, and "members may add
   nobody" is the airtight answer to bot-adds only because it also stops ordinary people being invited.
   Throughout, the bot can tell a
-  bot's post from a person's and can read neither: the incoming-message type has no text field and no
-  caption field, the link rule works from the *kinds* of thing Telegram marks in a message so it can
-  tell a link is present and not where it points, and tests assert both. Posting is gated on its own capability, so it can be set to **approval** and queued
+  bot's post from a person's without reading their conversation — though that guarantee is now narrower
+  than it was, and narrower honestly: allowing our own links is a rule about where a link *points*, and a
+  guard that cannot see a destination cannot implement one. Message text is therefore modelled, read by a
+  single function that returns only the spans Telegram itself marked as links, and never logged, stored or
+  acted on beyond them. What used to be a promise kept by a missing field is now kept by tests: one feeds a
+  sentence carrying a name and a phone number through that function and asserts only the address comes
+  back. Posting is gated on its own capability, so it can be set to **approval** and queued
   for a senior admin independently of in‑app broadcasts.
   The composer is a **highlighted source editor**: the field holds the exact characters the server
   sanitizes, toolbar buttons wrap the selection in Telegram's own tags (and unwrap it on a second

@@ -36,10 +36,10 @@ const RULES: {
   },
   {
     key: 'guardLinks',
-    label: 'No links from members',
+    label: 'No links from members, except ours',
     on: (g) => g.guardLinks,
     blurb: () =>
-      'A member’s message carrying a link is deleted. Group admins are exempt, so moderators can still post one on purpose.',
+      'A member’s message carrying a link is deleted, unless every link in it points at myclover.win — members share their own lottery and match links, and those are the point of the group. Group admins are exempt entirely, so moderators can still post any link on purpose.',
   },
   {
     key: 'lockTitle',
@@ -130,10 +130,13 @@ export default function GroupsClient({
           The worker <b>asks</b> Telegram for updates — Telegram is never given a way to call us. Nothing
           new listens on the server, so this changes what the platform reads, not what can reach it.
           <br /><br />
-          <b>It still cannot read what anyone writes.</b> The code has no field for message text and none
-          for a caption, so a conversation could not be stored even if every other setting were changed.
-          The link rule works from the <i>kinds</i> of thing Telegram marks in a message — it can tell that
-          a link is there, and cannot tell where it points.
+          <b>It reads link addresses, and nothing else anyone writes.</b> Letting our own links through is
+          a rule about where a link <i>points</i>, so the guard has to be able to see one — for a pasted
+          address that means the message text, because that is the only place Telegram puts it. One piece
+          of code cuts out the spans Telegram itself marked as links and reads only those; the words around
+          them are never kept, never written to a log and never stored, and a test feeds a sentence with a
+          name and a phone number through it to prove only the address comes back. A link written behind
+          other words is judged by where it actually goes, not by what it says.
         </p>
       </div>
 

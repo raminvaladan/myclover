@@ -85,14 +85,15 @@ public sealed class TelegramMessage
     [JsonPropertyName("chat")] public TelegramChat? Chat { get; set; }
 
     /* ── who sent it ──
-       WHO, never WHAT. There is still deliberately no `text` property, and that is the property worth
-       protecting: the platform can tell a bot's post from a person's without being able to read a single
-       word of either. Nothing below is persisted — it is read, acted on, and dropped.
+       WHO, and — since 2026-08-11 — as little of WHAT as the rules can be enforced with. Nothing below is
+       persisted: it is read, acted on, and dropped.
 
        ⚠️ This DOES narrow one of the three privacy reasons stated on TelegramUpdateService. The bot is an
        administrator of the group, and an admin bot receives every message regardless of privacy mode, so
        "Telegram never sends us member messages" was already only true for groups where it is not an
-       admin. The reason that still holds without qualification is the absence of `text` — keep it. */
+       admin. The absence of `text` used to be the reason that held without qualification. It no longer
+       holds — see the note on Text — so the property that replaces it is enforced in code instead: only
+       the spans Telegram itself marked as links are ever looked at, and LinkTargets is the only reader. */
 
     /// <summary>The sender. Absent on channel posts and on messages sent by an anonymous admin.</summary>
     [JsonPropertyName("from")] public TelegramBotIdentity? From { get; set; }
@@ -104,19 +105,40 @@ public sealed class TelegramMessage
     /// </summary>
     [JsonPropertyName("via_bot")] public TelegramBotIdentity? ViaBot { get; set; }
 
-    /* ── the shape of the message, never its content ──
-       There is deliberately no `text` property: not modelling the field means no future change to the
-       privacy setting, the allowed-updates list, or this class's other fields could make this code start
-       reading what people write. */
+    /* ── the shape of the message, and the link spans inside it ──
+       🩸 THIS CLASS USED TO HAVE NO `text` FIELD AT ALL, and a test asserted it never would. That changed
+       on 2026-08-11, and the reason is worth writing down because the old comment here argued the opposite
+       case well: Ramin asked that links to MY CLOVER's own site survive the link guard while every other
+       link is deleted. An allowlist is a statement about WHERE a link points, so a guard that cannot see a
+       destination cannot implement one. There is no clever way around it — for a bare pasted address
+       Telegram puts the URL in the message text and only tells us its offset, so the text is the only
+       place the destination exists.
+
+       What replaces the old guarantee: `Text` and `Caption` exist so that TelegramUpdateService.LinkTargets
+       can cut the marked link spans out of them. Nothing else reads them, nothing logs them, nothing
+       stores them, and a test feeds an ordinary sentence through and asserts only the URL comes back. */
 
     /// <summary>
-    /// The formatting markers Telegram found in the text — <b>types only</b>, see
-    /// <see cref="TelegramMessageEntity"/>. This is how the link guard can know a message contains a link
-    /// without the platform being able to read the message, or even the link.
+    /// The message text. Present ONLY so a <c>url</c> entity's span can be cut out of it — Telegram sends
+    /// a bare address as an offset into this string rather than as a value.
+    ///
+    /// <para>⚠️ Read exclusively by <see cref="TelegramUpdateService.LinkTargets"/>. Do not log it, persist
+    /// it, put it in an exception message, or take a decision on any part of it that Telegram did not mark
+    /// as a link.</para>
+    /// </summary>
+    [JsonPropertyName("text")] public string? Text { get; set; }
+
+    /// <summary>A photo or video caption. Same purpose and the same restriction as <see cref="Text"/>.</summary>
+    [JsonPropertyName("caption")] public string? Caption { get; set; }
+
+    /// <summary>
+    /// The formatting markers Telegram found in the text — the kinds, and for links the destination, see
+    /// <see cref="TelegramMessageEntity"/>. This is how the link guard knows both that a message contains
+    /// a link and whether that link is one of ours.
     /// </summary>
     [JsonPropertyName("entities")] public List<TelegramMessageEntity>? Entities { get; set; }
 
-    /// <summary>The same markers for a photo/video caption. Same type, same "no content" property.</summary>
+    /// <summary>The same markers for a photo/video caption, indexing into <see cref="Caption"/>.</summary>
     [JsonPropertyName("caption_entities")] public List<TelegramMessageEntity>? CaptionEntities { get; set; }
 
     /* ── the service-message markers ── */
@@ -143,18 +165,34 @@ public sealed class TelegramMessage
 }
 
 /// <summary>
-/// One entity Telegram parsed out of a message — <b>its kind, and nothing else</b>.
+/// One entity Telegram parsed out of a message: its kind, where it sits, and — for a <c>text_link</c> —
+/// where it points.
 ///
-/// <para>The wire object also carries <c>offset</c>, <c>length</c>, and for a <c>text_link</c> the target
-/// <c>url</c>. None of those are modelled, and that is the whole design: the guard is allowed to learn
-/// <i>"this message contains a link"</i> and is structurally unable to learn <i>which</i> link, or where
-/// in the message it sits. A URL is message content — it is the part of a spam post that identifies the
-/// campaign — and reading it would give away the property the rest of this module is built on.</para>
+/// <para>🩸 <b>This type used to model <c>type</c> and nothing else</b>, so that the guard could learn
+/// "there is a link here" and was structurally unable to learn which link. That property was given up
+/// deliberately on 2026-08-11: an allowlist for MY CLOVER's own links is a rule about destinations, and it
+/// cannot be written by code that cannot see one. The two fields below are the smallest addition that
+/// makes it possible — a span to cut out of the text, and the target of a link hidden behind words.</para>
+///
+/// <para>⚠️ <see cref="Url"/> is the <b>real</b> destination of a <c>text_link</c>, which is exactly why
+/// the allowlist must read it and never the words it is hidden behind: "myclover.win" as visible text
+/// pointing at somewhere else is the ordinary shape of a phishing post, not an edge case.</para>
 /// </summary>
 public sealed class TelegramMessageEntity
 {
     /// <summary>"url", "text_link", "mention", "bold", … — Telegram's own vocabulary.</summary>
     [JsonPropertyName("type")] public string? Type { get; set; }
+
+    /// <summary>Start of the entity in the message text, in UTF-16 code units — the same units C# indexes
+    /// a string in, so the span can be taken with no conversion.</summary>
+    [JsonPropertyName("offset")] public int Offset { get; set; }
+
+    /// <summary>Length of the entity, in the same units as <see cref="Offset"/>.</summary>
+    [JsonPropertyName("length")] public int Length { get; set; }
+
+    /// <summary>The target of a <c>text_link</c> — a link written behind other words. Null for a bare
+    /// <c>url</c>, whose address lives in the message text at <see cref="Offset"/>.</summary>
+    [JsonPropertyName("url")] public string? Url { get; set; }
 }
 
 /// <summary>One entry from <c>getUpdates</c>. Only the update kinds this platform acts on are modelled.</summary>
