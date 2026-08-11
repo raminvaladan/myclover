@@ -9,14 +9,18 @@ server:
   read_timeout: 30s
   write_timeout: 30s
 
-# Database - Supabase Session Pooler (IPv4-friendly; use the pooler host, not db.<ref>.supabase.co)
+# Database — SELF-HOSTED Supabase on the OVH box, via supavisor's SESSION pooler.
+# Bound to localhost only, and on 5434 rather than 5432 because umami's PG16 owns host 5432.
+# 🩸 Never point this at Supabase Cloud: that project was retired at the 2026-07-29 cutover and any
+# host ending in .supabase.com / .supabase.co is the wrong database.
 database:
-  host: "aws-1-eu-central-1.pooler.supabase.com"
-  port: "5432"
-  user: "postgres.<project-ref>"
-  password: "<DB_PASSWORD>"
+  host: "127.0.0.1"
+  port: "5434"
+  user: "postgres.<tenant>"
+  password: "<DB_PASSWORD from /opt/supabase/.env>"
   dbname: "postgres"
-  sslmode: "require"
+  # The connection never leaves the machine, so TLS buys nothing here.
+  sslmode: "disable"
   max_open_conns: 10
   max_idle_conns: 3
   conn_max_lifetime: 5m

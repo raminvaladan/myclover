@@ -6,12 +6,31 @@ import Constants from 'expo-constants'
  * Override any value with an `EXPO_PUBLIC_*` entry in `.env`.
  */
 
-// Public Supabase project (same project the web app uses).
-const SUPABASE_URL =
-  process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://hqgpmgdfwzajmsgdoxab.supabase.co'
-// Modern publishable key (copy-safe). `.env` overrides with the exact anon key.
-const SUPABASE_ANON_KEY =
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? 'sb_publishable_sun3Dkkg5SeEyCvaN3I6eQ_0SWo1XdT'
+/**
+ * The self-hosted Supabase stack on the OVH box — the SAME origin the web app and the .NET backend
+ * use (`Clover:SupabaseUrl` in both appsettings.json files).
+ *
+ * 🩸 This used to default to `https://hqgpmgdfwzajmsgdoxab.supabase.co`, the managed project the
+ * platform left at the 2026-07-29 cutover. A default is not a harmless convenience when it names a
+ * retired backend: a build made without `.env` pointed the app at a database frozen in July, where
+ * sign-in fails for reasons that look like a bug in the app. Nothing in this platform may reach
+ * Supabase Cloud any more, and a fallback is exactly how that happens by accident.
+ */
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://db.myclover.win'
+
+/**
+ * No fallback, on purpose. The old literal here was the retired project's publishable key, and a key
+ * that does not match {@link SUPABASE_URL} does not fail at startup — it fails later, as an
+ * unauthorised request that reads like a broken screen. Missing config should say so, loudly, at the
+ * moment it is missing.
+ */
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
+if (!SUPABASE_ANON_KEY) {
+  throw new Error(
+    'EXPO_PUBLIC_SUPABASE_ANON_KEY is not set. Copy the anon key from the self-hosted stack ' +
+      `(${SUPABASE_URL}) into apps/mobile/.env — there is deliberately no built-in default.`,
+  )
+}
 
 /**
  * Where the NestJS backend lives. In a production build set EXPO_PUBLIC_API_URL.

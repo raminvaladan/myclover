@@ -1214,7 +1214,10 @@ lottery-app/
   standard‑library vulnerabilities the service actually calls. With the default `GOTOOLCHAIN=auto`
   an older Go fetches it for you; `GOTOOLCHAIN=local` will silently build against your own,
   possibly vulnerable, standard library.
-- A Supabase stack — **self‑hosted** (Docker, as in production) or a cloud Supabase project (Postgres + Auth + Storage)
+- A Supabase stack — **self‑hosted via Docker**, as in production (Postgres + Auth + Storage). A managed
+  cloud project is not an alternative here: the platform left Supabase Cloud at the 2026‑07‑29 cutover,
+  nothing in the codebase points at a `*.supabase.co` origin any more, and pointing a local environment
+  at one is how a session ends up reading a database that has not been production for months
 - TRON access — Nile **testnet** for development
 
 ### Configuration
@@ -1295,7 +1298,11 @@ show it.
 ## Database
 
 The schema is managed through versioned SQL migrations in `supabase/migrations/`, applied to the
-self‑hosted Postgres that backs production. **Row‑Level Security is enabled on every table.**
+self‑hosted Postgres that backs production — on the box, by piping the file into the container:
+`cat supabase/migrations/<file>.sql | docker exec -i supabase-db psql -U supabase_admin -d postgres`.
+There is no remote path in: production Postgres is bound to localhost, and the Supabase management API
+reaches only the retired cloud project, so a migration "applied" through it lands nowhere real.
+**Row‑Level Security is enabled on every table.**
 Core groups:
 
 | Area | Tables |
