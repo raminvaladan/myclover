@@ -318,7 +318,12 @@ own format, since one chain's rule says nothing about another's.
   halves, because the permission that stops members does not bind administrators: members get
   `can_change_info = false` pushed to Telegram, and an admin rename is undone from the name captured
   when the lock went on. Spam from an account holding *admin* rights is nobody's bot to stop, and the
-  link rule exempts admins on purpose so moderators can still post one. Throughout, the bot can tell a
+  link rule exempts admins on purpose so moderators can still post one. Four of the six arrive **on** —
+  the three bot/link/name rules and the ban — because a group that has just been handed to the bot is
+  exactly the one nobody is watching; the two that arrive **off** are the ones with a cost a house rule
+  should not decide for an owner: clearing join and leave notices rewrites history, and "members may add
+  nobody" is the airtight answer to bot-adds only because it also stops ordinary people being invited.
+  Throughout, the bot can tell a
   bot's post from a person's and can read neither: the incoming-message type has no text field and no
   caption field, the link rule works from the *kinds* of thing Telegram marks in a message so it can
   tell a link is present and not where it points, and tests assert both. Posting is gated on its own capability, so it can be set to **approval** and queued
