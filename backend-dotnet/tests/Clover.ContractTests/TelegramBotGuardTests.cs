@@ -192,7 +192,7 @@ public class TelegramBotGuardTests
         // The link guard's whole claim. Telegram sends offset, length and — for a text_link — the target
         // url alongside the type; modelling any of them would turn "a link is present" into "here is the
         // campaign being advertised", which is message content by another name.
-        var props = typeof(TelegramMessageEntity).GetProperties().Select(p => p.Name).ToList();
-        Assert.Equal(["Type"], props);
+        var props = typeof(TelegramMessageEntity).GetProperties().Select(p => p.Name).ToArray();
+        Assert.Equal(new[] { "Type" }, props);
     }
 }
