@@ -160,8 +160,22 @@ function summarize(action: string, m: Meta): string {
     case 'social.channel_update': return x.isActive === false ? 'hid a channel' : x.isActive === true ? 'showed a channel' : 'edited a channel'
     case 'social.channel_delete': return 'removed a channel'
     case 'social.polling_update': return x.enabled ? 'bot started reading Telegram updates' : 'bot stopped reading Telegram updates'
+    // Kept: rows written before the switches were folded into one action still read correctly.
     case 'social.group_cleanup': return x.cleanupJoins ? 'clearing join notices in a group' : 'stopped clearing join notices'
     case 'social.group_bot_guard': return x.guardBots ? 'deleting other bots’ posts in a group' : 'stopped deleting other bots’ posts'
+    case 'social.group_rule': {
+      // Named in terms of what the group experiences, not the column that moved.
+      const rules: Record<string, string> = {
+        cleanupJoins: 'clearing join and leave notices',
+        guardBots: 'deleting other bots’ posts',
+        guardLinks: 'deleting members’ links',
+        guardBotAdds: 'removing bots members add',
+        lockTitle: 'locking the group name',
+        blockMemberInvites: 'blocking member invites',
+      }
+      const rule = rules[String(x.rule)] ?? String(x.rule ?? 'a group rule')
+      return x.on ? `started ${rule} in a group` : `stopped ${rule} in a group`
+    }
     case 'social.schedule_update':
       return x.enabled ? `roundup on, every ${x.intervalDays ?? '?'}d` : 'roundup off'
     case 'telegram.post': {

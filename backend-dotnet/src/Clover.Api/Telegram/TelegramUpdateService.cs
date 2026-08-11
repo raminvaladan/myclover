@@ -5,43 +5,69 @@ using Dapper;
 namespace Clover.Api.Telegram;
 
 /// <summary>
-/// The bot's only ear: long-polls Telegram and deletes the "X joined the group" / "X left the group"
-/// notices in groups an admin has asked it to tidy.
+/// The bot's only ear: long-polls Telegram and enforces, per group, the handful of house rules an admin
+/// has switched on — clearing join/leave notices, deleting what a bot posts, deleting a member's links,
+/// removing a bot somebody added, and keeping the group's name from being changed.
 ///
-/// <para><b>Why this exists at all.</b> Telegram has no setting for it. Those notices are service
-/// messages the client writes into the history, and the only way to be rid of them is for an admin to
-/// delete each one — which is a bot's job or nobody's.</para>
+/// <para><b>Why this exists at all.</b> Telegram has settings for almost none of it. Join notices are
+/// service messages the client writes into the history and only an admin can delete; there is no
+/// "members may invite people but not bots" permission; and nothing stops a bot that has been made an
+/// administrator from posting. Each guard below is the workaround for a missing switch.</para>
 ///
 /// <para><b>🩸 The bot-guard half, and the promise it CANNOT keep.</b> The Bot API documents that "bots
 /// generally cannot see messages from other bots", and that holds even for an admin bot, which otherwise
 /// receives every message in its group. <b>A message genuinely sent by a third-party bot never reaches
-/// this code and cannot be deleted by it.</b> No implementation changes that. What the guard does catch
-/// is bot-authored content a HUMAN pushes into the chat through an inline bot — which is most of what
-/// group ad-spam is in practice, because a plain account cannot attach the inline keyboard those join
-/// buttons sit on. The admin panel states the limit rather than implying a blanket block.</para>
+/// this code and cannot be deleted by it.</b> No implementation changes that — including making our bot an
+/// administrator, which changes what it may do and not what it is shown. What the guard does catch is
+/// bot-authored content a HUMAN pushes into the chat through an inline bot — which is most of what group
+/// ad-spam is in practice, because a plain account cannot attach the inline keyboard those join buttons
+/// sit on. <see cref="AddedBots"/> is the honest answer to the rest: a bot that cannot be silenced can
+/// still be removed the moment it is added.</para>
 ///
-/// <para><b>What it still cannot read.</b> <see cref="TelegramMessage"/> has no `text` field, so this code
-/// cannot see a single word of what anybody writes — it can tell a bot's post from a person's, and keeps
-/// neither. That is the privacy property worth defending, and it is unconditional.</para>
+/// <para><b>What it still cannot read.</b> <see cref="TelegramMessage"/> has no `text` field and no
+/// `caption` field, so this code cannot see a single word of what anybody writes. The link guard works off
+/// <see cref="TelegramMessageEntity"/>, which models a URL's <i>existence</i> and deliberately not its
+/// value — the platform can tell that a member posted a link without being able to tell where it points.
+/// The one exception, stated rather than buried, is <see cref="TelegramMessage.NewChatTitle"/>: the
+/// group's own name, which the title lock has to compare against.</para>
 ///
 /// <para>⚠️ Two weaker guarantees that used to be claimed here are corrected rather than repeated:
 /// privacy mode does NOT keep member messages away from a bot that is a group ADMIN (Telegram exempts
 /// admin bots, and ours is one), and "message" was always among the update kinds requested. The absence
-/// of a `text` field is the reason that actually holds on its own.</para>
+/// of message text is the reason that actually holds on its own.</para>
 ///
 /// <para><b>One poller, ever.</b> Telegram answers 409 Conflict when two processes poll the same token,
 /// so this runs in the worker — a single instance — and never in the API, which runs behind a load
 /// balancer's worth of assumptions it does not meet.</para>
 /// </summary>
-public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogger<TelegramUpdateService> logger)
+public sealed class TelegramUpdateService(
+    Db db,
+    TelegramClient telegram,
+    TelegramGuardState guards,
+    ILogger<TelegramUpdateService> logger)
 {
     private const string SettingsKey = "telegram_updates";
 
     /// <summary>
     /// The only update kinds we ask Telegram for. Anything absent from this list is never sent — which is
     /// why it is a privacy boundary and not a filter we apply after the fact.
+    ///
+    /// <para><c>edited_message</c> is here because the guards would otherwise be trivially defeated:
+    /// send something harmless, let it pass, then edit the link in. An edit arrives as its own update and
+    /// is judged by the same rules as the original.</para>
     /// </summary>
-    private static readonly string[] AllowedUpdates = ["message", "my_chat_member"];
+    private static readonly string[] AllowedUpdates = ["message", "edited_message", "my_chat_member"];
+
+    /// <summary>
+    /// The entity kinds that mean "there is a link in here". <c>url</c> is a bare address Telegram parsed
+    /// out of the text; <c>text_link</c> is one hidden behind words.
+    ///
+    /// <para><c>mention</c> (@someone) is deliberately NOT in this list. It is technically a t.me link,
+    /// but it is also how members address each other, and a guard that deleted every message where one
+    /// person tagged another would be read as the group being broken.</para>
+    /// </summary>
+    private static readonly HashSet<string> LinkEntities =
+        new(StringComparer.OrdinalIgnoreCase) { "url", "text_link" };
 
     public sealed class Group
     {
@@ -50,7 +76,16 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
         public string? BotStatus { get; set; }
         public bool CleanupJoins { get; set; }
         public bool GuardBots { get; set; }
+        public bool GuardLinks { get; set; }
+        public bool GuardBotAdds { get; set; }
+        public bool LockTitle { get; set; }
+        public string? LockedTitle { get; set; }
+        public bool BlockMemberInvites { get; set; }
         public DateTimeOffset DiscoveredAt { get; set; }
+
+        /// <summary>True when Telegram itself has to be told something about this group's permissions.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool WantsPermissionLock => LockTitle || BlockMemberInvites;
     }
 
     /* ───────────────────────────── state ───────────────────────────── */
@@ -83,12 +118,17 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
     {
         await using var conn = await db.OpenAsync(ct);
         var rows = await conn.QueryAsync<Group>(new CommandDefinition("""
-            select chat_id       as ChatId,
-                   title         as Title,
-                   bot_status    as BotStatus,
-                   cleanup_joins as CleanupJoins,
-                   guard_bots    as GuardBots,
-                   discovered_at as DiscoveredAt
+            select chat_id              as ChatId,
+                   title                as Title,
+                   bot_status           as BotStatus,
+                   cleanup_joins        as CleanupJoins,
+                   guard_bots           as GuardBots,
+                   guard_links          as GuardLinks,
+                   guard_bot_adds       as GuardBotAdds,
+                   lock_title           as LockTitle,
+                   locked_title         as LockedTitle,
+                   block_member_invites as BlockMemberInvites,
+                   discovered_at        as DiscoveredAt
             from public.telegram_groups
             order by discovered_at
             """, cancellationToken: ct));
@@ -111,6 +151,12 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
 
         var (enabled, offset) = await GetStateAsync(ct);
         if (!enabled) return;
+
+        // Telegram-side permissions are pushed on a timer rather than on an update, because the groups
+        // that most need locking are the quiet ones — waiting for somebody to speak before enforcing
+        // "members may not rename this group" would leave the lock off for as long as nobody spoke.
+        if (guards.DueForSync(DateTimeOffset.UtcNow))
+            await SyncPermissionsAsync(ct);
 
         // 10s, not 25: the shared HttpClient aborts at 15, and a long poll that outlives its own client
         // never returns an update at all. See the note on GetUpdatesAsync.
@@ -144,6 +190,50 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
         await SaveOffsetAsync(offset, ct);
     }
 
+    /// <summary>
+    /// Write each locked group's default member permissions to Telegram, for the groups where that has
+    /// not already been done with these exact settings.
+    ///
+    /// <para>Idempotent and re-run after every restart, because the alternative — recording "done" in the
+    /// database — would quietly stop enforcing if someone changed the permissions in the Telegram client
+    /// afterwards. Re-sending an unchanged permission set costs one API call per group per process.</para>
+    /// </summary>
+    private async Task SyncPermissionsAsync(CancellationToken ct)
+    {
+        List<Group> groups;
+        try { groups = await ListGroupsAsync(ct); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogWarning("Telegram permission sync could not read groups: {Message}", e.Message);
+            return;
+        }
+
+        foreach (var g in groups)
+        {
+            if (!g.WantsPermissionLock) continue;
+
+            var allowChangeInfo = !g.LockTitle;
+            var allowInvites = !g.BlockMemberInvites;
+            if (!guards.NeedsPermissionPush(g.ChatId, allowChangeInfo, allowInvites)) continue;
+
+            var res = await telegram.SetChatPermissionsAsync(g.ChatId, allowChangeInfo, allowInvites, ct);
+            if (res.Ok)
+            {
+                guards.PermissionsPushed(g.ChatId, allowChangeInfo, allowInvites);
+                logger.LogInformation(
+                    "Telegram permissions applied to {Title} ({ChatId}): members may change info = {Info}, may invite = {Invite}",
+                    g.Title, g.ChatId, allowChangeInfo, allowInvites);
+            }
+            else
+            {
+                // Not recorded ⇒ retried on the next sync. The usual cause is the bot not being an
+                // administrator with "Change group info", and that is worth reading verbatim.
+                logger.LogWarning("Telegram permissions rejected for {Title} ({ChatId}): {Description}",
+                    g.Title, g.ChatId, res.Description);
+            }
+        }
+    }
+
     private async Task HandleAsync(TelegramUpdate u, Dictionary<long, Group> managed, CancellationToken ct)
     {
         // The bot was added to, promoted in, or removed from a chat. Recording it is what lets the admin
@@ -151,12 +241,15 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
         if (u.MyChatMember?.Chat is { } chat)
         {
             await UpsertGroupAsync(chat.Id, chat.Title, u.MyChatMember.NewChatMember?.Status, ct);
+            // A membership change is also the moment other promotions and demotions tend to happen.
+            guards.ForgetAdmins(chat.Id);
             logger.LogInformation("Telegram membership change in {Title} ({ChatId}): now {Status}",
                 chat.Title, chat.Id, u.MyChatMember.NewChatMember?.Status);
             return;
         }
 
-        var msg = u.Message;
+        // An edit is judged exactly like the message it replaces — see AllowedUpdates.
+        var msg = u.Message ?? u.EditedMessage;
         if (msg?.Chat is null) return;
 
         // Discover the group even when every switch is off, so it can be turned on from the panel later.
@@ -166,28 +259,121 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
             return;
         }
 
-        if (msg.IsJoinOrLeaveNotice)
+        if (await HandleServiceMessageAsync(msg, group, ct)) return;
+
+        // Bot-authored, and not ours. Checked BEFORE the link guard and without regard to whether the
+        // author is an administrator: "no bot but ours posts here" is the rule, and an admin badge on a
+        // bot does not change it. `via_bot` is checked first inside Culprit and matters more — a plain
+        // account cannot attach the inline keyboard that group ad-spam is built on, so a human pushing a
+        // bot's payload into the chat arrives with a HUMAN `from` and only `via_bot` gives it away.
+        if (group.GuardBots && Culprit(msg, telegram.BotId) is { } culprit)
         {
-            if (!group.CleanupJoins) return;
-            var tidied = await telegram.DeleteMessageAsync(msg.Chat.Id, msg.MessageId, ct);
-            logger.LogInformation("Join/leave notice in {Title} ({ChatId}) message {MessageId}: {Outcome}",
-                msg.Chat.Title, msg.Chat.Id, msg.MessageId, tidied ? "deleted" : "could not delete");
+            var deleted = await telegram.DeleteMessageAsync(msg.Chat.Id, msg.MessageId, ct);
+            // The label is a username or a numeric id. Never any part of what the message said.
+            logger.LogInformation("Bot post by {Culprit} in {Title} ({ChatId}) message {MessageId}: {Outcome}",
+                culprit, msg.Chat.Title, msg.Chat.Id, msg.MessageId, deleted ? "deleted" : "could not delete");
             return;
         }
 
-        if (!group.GuardBots) return;
-
-        // Bot-authored, and not ours. `via_bot` is checked first and matters more: a plain account cannot
-        // attach the inline keyboard that group ad-spam is built on, so a human pushing a bot's payload
-        // into the chat arrives with a HUMAN `from` and only `via_bot` gives it away.
-        var culprit = Culprit(msg, telegram.BotId);
-        if (culprit is null) return;
-
-        var deleted = await telegram.DeleteMessageAsync(msg.Chat.Id, msg.MessageId, ct);
-        // The label is a username or a numeric id. Never any part of what the message said.
-        logger.LogInformation("Bot post by {Culprit} in {Title} ({ChatId}) message {MessageId}: {Outcome}",
-            culprit, msg.Chat.Title, msg.Chat.Id, msg.MessageId, deleted ? "deleted" : "could not delete");
+        if (group.GuardLinks) await GuardLinkAsync(msg, ct);
     }
+
+    /// <summary>
+    /// The service notices — somebody joined, somebody left, somebody renamed the group. Returns true when
+    /// this message was one of them and no further guard should look at it.
+    /// </summary>
+    private async Task<bool> HandleServiceMessageAsync(TelegramMessage msg, Group group, CancellationToken ct)
+    {
+        var chatId = msg.Chat!.Id;
+
+        if (msg.NewChatTitle is { } renamed)
+        {
+            if (!group.LockTitle) return true;
+
+            // Restore first, delete second: the restore itself produces another rename notice, and doing
+            // it in this order means the group spends no time carrying the name it was given.
+            if (group.LockedTitle is { Length: > 0 } locked && !string.Equals(renamed, locked, StringComparison.Ordinal))
+            {
+                var restored = await telegram.SetChatTitleAsync(chatId, locked, ct);
+                logger.LogInformation("Group {ChatId} was renamed; restoring the locked name: {Outcome}",
+                    chatId, restored.Ok ? "restored" : restored.Description);
+            }
+
+            await telegram.DeleteMessageAsync(chatId, msg.MessageId, ct);
+            return true;
+        }
+
+        if (!msg.IsJoinOrLeaveNotice) return false;
+
+        // A bot somebody added. Removing it is the only thing that works: Telegram will not show us its
+        // messages to delete, and there is no permission that allows member invites but forbids bots.
+        List<TelegramBotIdentity> intruders = group.GuardBotAdds ? AddedBots(msg, telegram.BotId) : [];
+        foreach (var bot in intruders)
+        {
+            var banned = await telegram.BanChatMemberAsync(chatId, bot.Id, ct);
+            logger.LogInformation("Bot {Label} was added to {Title} ({ChatId}) and is being removed: {Outcome}",
+                bot.Label, msg.Chat.Title, chatId, banned.Ok ? "removed" : banned.Description);
+        }
+
+        // The notice goes when the admin asked for a tidy chat, and also whenever we just removed a bot —
+        // leaving "X added @spam_bot" behind would advertise exactly what was being kept out.
+        if (group.CleanupJoins || intruders.Count > 0)
+        {
+            var tidied = await telegram.DeleteMessageAsync(chatId, msg.MessageId, ct);
+            logger.LogInformation("Join/leave notice in {Title} ({ChatId}) message {MessageId}: {Outcome}",
+                msg.Chat.Title, chatId, msg.MessageId, tidied ? "deleted" : "could not delete");
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Delete a member's message that carries a link — unless it is ours, or the sender administers the
+    /// group.
+    ///
+    /// <para>The admin exemption is the difference between a spam guard and a broken group: moderators
+    /// post links on purpose, and this is a community whose own channel link is the point. It costs one
+    /// <c>getChatAdministrators</c> per group per five minutes, cached in
+    /// <see cref="TelegramGuardState"/>.</para>
+    ///
+    /// <para>When that lookup fails the guard does nothing at all. Failing the other way would delete a
+    /// moderator's post because Telegram was briefly unreachable, and an over-eager delete cannot be
+    /// undone — a link that survives can always be removed by hand.</para>
+    /// </summary>
+    private async Task GuardLinkAsync(TelegramMessage msg, CancellationToken ct)
+    {
+        if (!HasLink(msg)) return;
+
+        // Our own announcements are links, and they are the reason the channel exists.
+        var senderId = msg.From?.Id;
+        if (senderId is null || senderId == telegram.BotId) return;
+
+        var chatId = msg.Chat!.Id;
+        var admins = await AdminsAsync(chatId, ct);
+        if (admins is null || admins.Count == 0) return;   // unknown ⇒ do nothing, see the note above
+        if (admins.Contains(senderId.Value)) return;
+
+        var deleted = await telegram.DeleteMessageAsync(chatId, msg.MessageId, ct);
+        // Who and where. Never the link, which this code could not name if it wanted to.
+        logger.LogInformation("Link from {Sender} in {Title} ({ChatId}) message {MessageId}: {Outcome}",
+            msg.From!.Label, msg.Chat.Title, chatId, msg.MessageId, deleted ? "deleted" : "could not delete");
+    }
+
+    /// <summary>The group's admin ids, from cache when fresh. Null when Telegram could not be asked.</summary>
+    private async Task<HashSet<long>?> AdminsAsync(long chatId, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (guards.TryGetAdmins(chatId, now) is { } cached) return cached;
+
+        var members = await telegram.GetChatAdministratorsAsync(chatId, ct);
+        if (members.Count == 0) return null;
+
+        var ids = members.Where(m => m.User is not null).Select(m => m.User!.Id).ToHashSet();
+        guards.RememberAdmins(chatId, ids, now);
+        return ids;
+    }
+
+    /* ───────────────────────────── the pure decisions ───────────────────────────── */
 
     /// <summary>
     /// Which bot authored this, or null when nothing did — and null for our own bot, always.
@@ -196,6 +382,9 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
     /// matters here: a guard that deleted MY CLOVER's own announcements would be worse than no guard.
     /// <see cref="TelegramClient.BotId"/> is 0 when unconfigured, and 0 never equals a real sender id, so
     /// an unconfigured bot deletes nothing rather than everything.</para>
+    ///
+    /// <para>Nothing here consults the sender's status in the group. That is the point: a bot that has
+    /// been made an administrator is still a bot, and still may not post.</para>
     /// </summary>
     /// <remarks>Public and static so the contract tests can hold it to the cases above without a poller,
     /// a token or a database — the decision is pure, and that is the point.</remarks>
@@ -208,20 +397,55 @@ public sealed class TelegramUpdateService(Db db, TelegramClient telegram, ILogge
     }
 
     /// <summary>
-    /// Record or refresh a group. The title is refreshed on every sighting (groups get renamed) but
-    /// <c>cleanup_joins</c> is never touched here — that is the admin's switch, and a rediscovery must
-    /// not turn it back off.
+    /// Does this message contain a link? Answered from the entity <i>types</i> Telegram sends alongside the
+    /// text, in both the text and a caption — never from the text, which this platform does not receive.
+    /// </summary>
+    /// <remarks>Public and static for the same reason as <see cref="Culprit"/>.</remarks>
+    public static bool HasLink(TelegramMessage msg)
+        => Contains(msg.Entities) || Contains(msg.CaptionEntities);
+
+    private static bool Contains(List<TelegramMessageEntity>? entities)
+        => entities is not null && entities.Any(e => e.Type is not null && LinkEntities.Contains(e.Type));
+
+    /// <summary>
+    /// The bots in a join notice, ours excluded — the accounts to remove when a member adds a bot.
+    ///
+    /// <para>Empty when the platform has no token (<paramref name="ourBotId"/> is 0), so an unconfigured
+    /// deployment removes nobody rather than everybody, exactly as <see cref="Culprit"/> does.</para>
+    /// </summary>
+    /// <remarks>Public and static for the same reason as <see cref="Culprit"/>.</remarks>
+    public static List<TelegramBotIdentity> AddedBots(TelegramMessage msg, long ourBotId)
+    {
+        if (ourBotId == 0 || msg.NewChatMembers is not { Count: > 0 } joined) return [];
+        return [.. joined.Where(m => m.IsBot && m.Id != ourBotId)];
+    }
+
+    /* ───────────────────────────── persistence ───────────────────────────── */
+
+    /// <summary>
+    /// Record or refresh a group. The title is refreshed on every sighting (groups get renamed) but no
+    /// switch is ever touched here — those are the admin's, and a rediscovery must not turn one back off.
+    ///
+    /// <para><c>locked_title</c> is filled in on the first sighting after the title lock is switched on,
+    /// and never overwritten afterwards: it is the name the group is being held to, so a rename must not
+    /// be allowed to become the new baseline.</para>
     /// </summary>
     private async Task UpsertGroupAsync(long chatId, string? title, string? status, CancellationToken ct)
     {
         await using var conn = await db.OpenAsync(ct);
         await conn.ExecuteAsync(new CommandDefinition("""
-            insert into public.telegram_groups (chat_id, title, bot_status)
-            values (@chatId, @title, @status)
+            insert into public.telegram_groups (chat_id, title, bot_status, locked_title)
+            values (@chatId, @title, @status, @title)
             on conflict (chat_id) do update
-               set title      = coalesce(excluded.title, public.telegram_groups.title),
-                   bot_status = coalesce(excluded.bot_status, public.telegram_groups.bot_status),
-                   updated_at = now()
+               set title        = coalesce(excluded.title, public.telegram_groups.title),
+                   bot_status   = coalesce(excluded.bot_status, public.telegram_groups.bot_status),
+                   locked_title = case
+                                    when public.telegram_groups.lock_title
+                                     and public.telegram_groups.locked_title is null
+                                    then coalesce(excluded.title, public.telegram_groups.title)
+                                    else public.telegram_groups.locked_title
+                                  end,
+                   updated_at   = now()
             """, new { chatId, title, status }, cancellationToken: ct));
     }
 }

@@ -152,6 +152,9 @@ builder.Services.AddScoped<Clover.Api.Telegram.SocialDirectoryService>();
 // Group cleanup: the API resolves this to LIST groups for the admin panel. It must never run the
 // polling loop — that lives in the worker, which is the one process guaranteed to be a single instance.
 builder.Services.AddScoped<Clover.Api.Telegram.TelegramUpdateService>();
+// Its cache of group admin ids and pushed permissions. Registered here only because the scoped service
+// above declares it as a dependency; nothing in the API path reads or fills it.
+builder.Services.AddSingleton<Clover.Api.Telegram.TelegramGuardState>();
 
 // ── MVC controllers: /api/v1 prefix + strict JSON parity with NestJS ─────────
 builder.Services

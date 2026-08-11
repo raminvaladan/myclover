@@ -305,15 +305,23 @@ own format, since one chain's rule says nothing about another's.
 - **Social** — its own section rather than a row under Communication, because everything in it reaches
   an audience *outside* the platform on posts that cannot be unsent. **Telegram post** composes and
   publishes to the public channel; **Creator directory** keeps the founding‑creator channel list and
-  the recurring weekly roundup composed from it; **Groups** lets the bot clear a group's join and
-  leave notices and delete what a bot other than ours posts there. That second switch is described by
-  what it can actually do rather than by what was asked for: Telegram does not let a bot see another
-  bot's messages — even an admin bot, which otherwise receives everything — so a post made *directly*
-  by a third-party bot never reaches ours. What it does catch is bot content a person pushes into the
-  chat through an inline bot, which is what most group ad-spam is, since a plain account cannot attach
-  the buttons those posts carry. Spam from an account holding *admin* rights is nobody's bot to stop.
-  Throughout, the bot can tell a bot's post from a person's and can read neither: the incoming-message
-  type has no text field, and a test asserts it never grows one. Posting is gated on its own capability, so it can be set to **approval** and queued
+  the recurring weekly roundup composed from it; **Groups** carries the bot's house rules for each group
+  it administers, as six switches: no bot may post, remove bots that members add, no links from
+  members, lock the group name, clear join and leave notices, and members may add nobody at all.
+  Each is described by what it can actually do rather than by what was asked for. Telegram does not
+  let a bot see another bot's messages — even an admin bot, which otherwise receives everything — so a
+  post made *directly* by a third-party bot never reaches ours. What that switch does catch is bot
+  content a person pushes into the chat through an inline bot, which is what most group ad-spam is,
+  since a plain account cannot attach the buttons those posts carry; and since a bot that cannot be
+  silenced can still be thrown out, the second switch bans one the moment a member adds it — there is
+  no "members may invite people but not bots" permission to use instead. The name lock is likewise two
+  halves, because the permission that stops members does not bind administrators: members get
+  `can_change_info = false` pushed to Telegram, and an admin rename is undone from the name captured
+  when the lock went on. Spam from an account holding *admin* rights is nobody's bot to stop, and the
+  link rule exempts admins on purpose so moderators can still post one. Throughout, the bot can tell a
+  bot's post from a person's and can read neither: the incoming-message type has no text field and no
+  caption field, the link rule works from the *kinds* of thing Telegram marks in a message so it can
+  tell a link is present and not where it points, and tests assert both. Posting is gated on its own capability, so it can be set to **approval** and queued
   for a senior admin independently of in‑app broadcasts.
   The composer is a **highlighted source editor**: the field holds the exact characters the server
   sanitizes, toolbar buttons wrap the selection in Telegram's own tags (and unwrap it on a second
