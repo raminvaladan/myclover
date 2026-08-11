@@ -1192,6 +1192,7 @@ lottery-app/
 │  ├─ migrations/          #   versioned Postgres schema migrations
 │  └─ functions/           #   Deno Edge Functions (wallet-signer: address verification)
 ├─ docs/                   # per-initiative plans and status trackers
+│  └─ marketing/           #   promo copy, with every claim traced back to the product
 └─ tests/                  # design assets + a k6 load probe (NOT a test suite)
 ```
 
