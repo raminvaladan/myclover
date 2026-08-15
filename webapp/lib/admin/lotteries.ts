@@ -159,7 +159,12 @@ export interface LotteryDetail {
     wallet: { address: string | null; balance: WalletBalance | null; offline: boolean }
   }
   drawSeed: string | null
-  participants: { userId: string; name: string; ticket: number; entries: number; at: string }[]
+  /** how many of the tickets below were bought by somebody other than their owner */
+  giftCount: number
+  // `paidBy` is null for an ordinary purchase and names the payer for a gift. The owner is still the
+  // participant — they are the only one of the two who can win — so the row is unchanged apart from
+  // saying who footed it.
+  participants: { userId: string; name: string; ticket: number; entries: number; at: string; paidBy: { userId: string; name: string } | null }[]
   // paid = confirmed on-chain; sending = broadcast, awaiting the reconciler's verdict. Not the same thing.
   winners: { userId: string; name: string; place: number; prizeUsdt: number; percent: number; pool: string | null; paid: boolean; sending: boolean; txHash: string | null }[]
   transactions: { id: string; type: string; status: string; usdt: number; currency: string; txHash: string | null; createdAt: string }[]
@@ -177,7 +182,10 @@ export async function getLotteryDetail(id: string): Promise<LotteryDetail | null
   if (!l) return null
 
   const [ticketsR, winnersR, txR, prizeR, refundR, commentsR] = await Promise.all([
-    db.from('lottery_tickets').select('user_id, ticket_number, referral_entries, purchased_at, user:users!lottery_tickets_user_id_fkey(username, display_name)').eq('lottery_id', id).order('ticket_number').limit(200),
+    // TWO embeds of `users` from one table, so BOTH must name their FK: lottery_tickets now references
+    // users twice (owner and payer) and an unhinted `users(...)` would be ambiguous — PostgREST rejects
+    // the whole query, which shows up as an empty participants table rather than an error.
+    db.from('lottery_tickets').select('user_id, ticket_number, referral_entries, purchased_at, purchased_by, user:users!lottery_tickets_user_id_fkey(username, display_name), payer:users!lottery_tickets_purchased_by_fkey(username, display_name)').eq('lottery_id', id).order('ticket_number').limit(200),
     db.from('lottery_winners').select('user_id, place, prize_amount, prize_percent, draw_pool, draw_seed, paid_at, tx_hash, user:users!lottery_winners_user_id_fkey(username, display_name)').eq('lottery_id', id).order('place'),
     db.from('transactions').select('id, type, status, amount, currency, tx_hash, created_at').eq('lottery_id', id).order('created_at', { ascending: false }).limit(80),
     db.from('prize_claims').select('id, prize_amount, status, user:users!prize_claims_user_id_fkey(username, display_name)').eq('lottery_id', id),
@@ -240,9 +248,18 @@ export async function getLotteryDetail(id: string): Promise<LotteryDetail | null
       wallet: { address: l.lottery_wallet_address || null, balance: wallet, offline: !!l.lottery_wallet_address && wallet === null },
     },
     drawSeed,
+    giftCount: ((ticketsR.data || []) as { purchased_by?: string | null }[]).filter((t) => t.purchased_by).length,
     participants: ((ticketsR.data || []) as any[]).map((t) => {
       const u = oneOf(t.user)
-      return { userId: t.user_id, name: u?.display_name || u?.username || '—', ticket: Number(t.ticket_number || 0), entries: Number(t.referral_entries || 1), at: t.purchased_at }
+      const p = oneOf(t.payer)
+      return {
+        userId: t.user_id,
+        name: u?.display_name || u?.username || '—',
+        ticket: Number(t.ticket_number || 0),
+        entries: Number(t.referral_entries || 1),
+        at: t.purchased_at,
+        paidBy: t.purchased_by ? { userId: String(t.purchased_by), name: p?.display_name || p?.username || '—' } : null,
+      }
     }),
     winners,
     transactions: txs.map((t) => ({ id: t.id, type: t.type, status: t.status, usdt: toUnit(t.amount), currency: t.currency || 'USDT', txHash: t.tx_hash, createdAt: t.created_at })),

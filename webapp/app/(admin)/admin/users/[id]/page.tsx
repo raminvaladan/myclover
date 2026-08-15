@@ -134,8 +134,12 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
             <Stat label="Lotteries created" value={num(stats.lotteriesCreated)} />
             <Stat label="Total raised" value={usdt(stats.totalRaisedUsdt)} unit={PLATFORM_NATIVE_SYMBOL} gold />
             <Stat label="Participated in" value={num(stats.participations)} />
-            <Stat label="Tickets bought" value={num(stats.ticketsBought)} />
+            {/* "held", not "bought": a gifted ticket is theirs and is a full entry in the draw, but they
+                did not buy it. "Spent" excludes those, so the two figures no longer contradict. */}
+            <Stat label="Tickets held" value={num(stats.ticketsBought)} />
             <Stat label="Spent on tickets" value={usdt(stats.spentUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
+            <Stat label="Gifts sent" value={num(stats.giftsSent)} />
+            <Stat label="Gifts received" value={num(stats.giftsReceived)} />
             <Stat label="Wins" value={num(stats.wins)} />
             <Stat label="Total won" value={usdt(stats.totalWonUsdt)} unit={PLATFORM_NATIVE_SYMBOL} gold />
             <Stat label="Points" value={num(u.points)} />

@@ -1441,8 +1441,10 @@ column the draw and the refund engine already read, not rules added on top of th
 change. Deployed: that path end to end, the notifications on both sides, and a **"Gifts I sent"** view
 in My Tickets — one row per payment, with the recipient, the coin, the time, the receipt, the
 transaction and the explorer link, searchable and filterable by amount, period and lottery; and the
-**lottery's own on-chain card now names both people on a gift**, with the two faces overlapped and an
-arrow between them. Still to come: the admin view. Plan and the traps it had to pay for:
+**lottery's own on-chain card names both people on a gift**, with the two faces overlapped and an arrow
+between them. The admin sees who paid for whose ticket on a lottery, and gifts sent/received on a user —
+and its "spent on tickets" figure now excludes tickets somebody was given, which it would otherwise have
+counted against the person who never paid. Plan and the traps it had to pay for:
 [`docs/gift-tickets-plan.md`](docs/gift-tickets-plan.md).
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the

@@ -195,6 +195,11 @@ export interface UserDetail {
     totalWonUsdt: number
     depositsUsdt: number
     withdrawalsUsdt: number
+    /** tickets this user PAID FOR that belong to somebody else */
+    giftsSent: number
+    /** tickets this user HOLDS that somebody else paid for — these still count as their own entries,
+     *  because the owner is who the draw reads */
+    giftsReceived: number
   }
   lotteries: { id: string; title: string; status: string; collectedUsdt: number; ticketPriceUsdt: number; ticketsSold: number; endsAt: string | null; timezone: string | null; createdAt: string }[]
   participations: { lotteryId: string; title: string; tickets: number; spentUsdt: number; status: string }[]
@@ -220,14 +225,19 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
   // NOTE: the legacy `subscriptions` table is deliberately NOT read here. It backed the old USDT
   // "Pro" purchase, which Creator Access replaced; nothing grants quota from it any more. Creator
   // plan + bonus quota is read by getUserCreatorQuota() in ./creator-grants.ts.
-  const [walletR, lotteriesR, ticketsR, winnersR, txR, convR, auditR] = await Promise.all([
+  const [walletR, lotteriesR, ticketsR, winnersR, txR, convR, auditR, giftsSentR] = await Promise.all([
     db.from('wallets').select('deposit_address, network').eq('user_id', id).eq('network', net.dbValue).eq('is_active', true).maybeSingle(),
     db.from('lotteries').select('id, title, status, total_collected, tickets_sold, ends_at, timezone, created_at, ticket_price').eq('creator_id', id).order('created_at', { ascending: false }),
-    db.from('lottery_tickets').select('lottery_id, lottery:lotteries!lottery_tickets_lottery_id_fkey(title, ticket_price, status)').eq('user_id', id),
+    // `purchased_by` rides along on the tickets this user OWNS, so "gifts received" costs no extra query.
+    db.from('lottery_tickets').select('lottery_id, purchased_by, lottery:lotteries!lottery_tickets_lottery_id_fkey(title, ticket_price, status)').eq('user_id', id),
     db.from('lottery_winners').select('id, lottery_id, place, prize_amount, paid_at, tx_hash, won_at, lottery:lotteries!lottery_winners_lottery_id_fkey(title)').eq('user_id', id).order('won_at', { ascending: false }),
     db.from('transactions').select('id, type, status, amount, currency, tx_hash, created_at').eq('user_id', id).order('created_at', { ascending: false }).limit(60),
     db.from('conversations').select('id, participant1, participant2, last_message, last_message_at, p1:users!conversations_participant1_fkey(id, username, display_name), p2:users!conversations_participant2_fkey(id, username, display_name)').or(`participant1.eq.${id},participant2.eq.${id}`).order('last_message_at', { ascending: false, nullsFirst: false }),
     db.from('audit_logs').select('id, action, created_at, metadata').eq('resource', 'user').eq('resource_id', id).order('created_at', { ascending: false }).limit(20),
+    // Tickets this user PAID FOR that belong to somebody else. `head: true` + `count` asks the database
+    // for the number and returns no rows — the figure is a stat, and there is no reason to ship a
+    // gifter's whole ticket list across the wire to produce it.
+    db.from('lottery_tickets').select('id', { count: 'exact', head: true }).eq('purchased_by', id),
   ])
 
   const wallet = walletR.data as { deposit_address: string | null; network: string | null } | null
@@ -243,12 +253,22 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
     const l = oneOf(t.lottery)
     const cur = partMap.get(t.lottery_id) || { lotteryId: t.lottery_id, title: l?.title || '—', tickets: 0, spentUsdt: 0, status: l?.status || '—' }
     cur.tickets += 1
-    cur.spentUsdt += toUnit(l?.ticket_price)
+    // A ticket somebody ELSE paid for cost this user nothing, so it must not be added to what they
+    // spent. The ticket still counts as a participation and a full entry — the draw reads the owner —
+    // but "spent" is a money figure an operator acts on, and gifts would have inflated it silently.
+    if (!t.purchased_by) cur.spentUsdt += toUnit(l?.ticket_price)
     partMap.set(t.lottery_id, cur)
   }
   const participations = [...partMap.values()].sort((a, b) => b.tickets - a.tickets)
   const ticketsBought = participations.reduce((s, p) => s + p.tickets, 0)
   const spentUsdt = participations.reduce((s, p) => s + p.spentUsdt, 0)
+
+  // ── gifts ──
+  // Received: of the tickets this user holds, the ones somebody else paid for. They remain full
+  // participations and full entries — the draw reads the OWNER — which is why `ticketsBought` above
+  // still counts them and the UI calls that figure "tickets held" rather than "bought".
+  const giftsReceived = ((ticketsR.data || []) as { purchased_by?: string | null }[]).filter((t) => t.purchased_by).length
+  const giftsSent = giftsSentR.count ?? 0
 
   // ── wins ──
   const wins = ((winnersR.data || []) as any[]).map((w) => ({
@@ -305,6 +325,7 @@ export async function getUserDetail(id: string): Promise<UserDetail | null> {
       lotteriesCreated: lotteries.length, totalRaisedUsdt,
       participations: participations.length, ticketsBought, spentUsdt,
       wins: wins.length, totalWonUsdt, depositsUsdt, withdrawalsUsdt,
+      giftsSent, giftsReceived,
     },
     lotteries: lotteries.map((l) => ({
       id: l.id, title: l.title, status: l.status, collectedUsdt: toUnit(l.total_collected),

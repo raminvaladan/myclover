@@ -139,12 +139,52 @@ name too (it is *their* ticket, so searching only the sender would hide their ow
 the copy went stale the moment the row gained fields, and a second declaration of one API's payload has
 no way to notice it has drifted.
 
-### Phase 4 — admin + polish
+### Phase 4 — admin ✅ *shipped*
 
-Gift visibility in the admin lottery detail (who paid for whose ticket), gifter/recipient search, and
-the i18n sync across all 22 locales.
+Ramin's brief was *"if it needs a special admin tool, add it; if not, no need at all"* — so this is the
+smallest thing an operator actually cannot work without, and nothing else.
+
+**Lottery detail.** The Participants table gains a **Paid by** column: `self`, or 🎁 + the payer's name
+linking to their admin user page. The USER column is who *holds* the ticket and who can win, which for a
+gift is not who spent the coin — without this column an operator reading that table cannot tell the two
+apart at all. A `Gifted` stat and a `· n gifted` count in the panel header give the same fact at a glance.
+
+**User detail.** `Gifts sent` and `Gifts received`, beside the existing lifetime figures.
+
+Two corrections the feature forced, both in the admin's own numbers:
+
+* **`Spent on tickets` was counting gifted tickets against the person who was given them.** They spent
+  nothing. Gifts are now excluded from `spentUsdt` (per-lottery too). It is a money figure an operator
+  acts on, and it would have inflated silently.
+* **`Tickets bought` → `Tickets held`.** A gifted ticket is theirs and is a full entry in the draw — the
+  draw reads the owner — but they did not buy it. With `spent` corrected, the two figures would otherwise
+  contradict each other.
+
+And a pre-existing bug the column surfaced: the Participants table was keyed on `userId`, so a
+multi-ticket buyer produced **duplicate React keys**. Now keyed on `userId-ticketNumber`.
+
+⚠️ **`lottery_tickets` references `users` TWICE now** (owner and payer), so every embed of `users` from
+that table must name its FK. An unhinted `users(...)` is not a warning — PostgREST answers **300
+`PGRST201`**, the whole query fails, and it surfaces as an empty participants table rather than an error.
+Proven both ways against live PostgREST: hinted → 200 with both embeds, unhinted → 300.
+
+No i18n: the admin panel is English-only.
 
 ---
+
+## 🏁 All four phases shipped (2026-08-15/16)
+
+`4a2e106` P1 · `14129b8` proxy fix · `7c6cb48` P2 · `649a9f1` P3 · P4 in this batch.
+
+**Deliberately not done, and why.** A *gifter/recipient free-text search* across the admin was on the
+original sketch; it is not here. The two places an operator arrives from — a lottery, or a user — now
+both state the relationship, and each name is a link to the other party, so the relationship is already
+walkable. A third search box over the same two facts is a surface to maintain, not a capability.
+
+**The one open product question**, unchanged since Phase 1: a host may not gift into their own lottery
+(`CREATOR_CANNOT_GIFT`). The conservative answer shipped because funding your own pool is exactly how
+fake volume is manufactured — but a host giving tickets away to promote a lottery is a real thing to
+want. It is a decision for Ramin, not a bug.
 
 ## Notes for whoever picks this up
 

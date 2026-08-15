@@ -92,6 +92,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
             <Stat label="Creator fee" value={usdt(d.money.creatorFeeUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
             <Stat label="Paid out" value={usdt(d.money.paidOutUsdt)} unit={PLATFORM_NATIVE_SYMBOL} />
             <Stat label="Tickets" value={num(d.participants.length)} />
+            {d.giftCount > 0 && <Stat label="Gifted" value={num(d.giftCount)} />}
           </div>
           <div className="adm-wallet-addr" style={{ marginTop: '.7rem' }}>
             <span className="muted">Lottery wallet</span>
@@ -193,15 +194,29 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
       <section className="adm-grid">
         {/* participants */}
         <div className="adm-panel">
-          <div className="adm-panel-h"><h3>Participants</h3><span>{num(d.participants.length)}</span></div>
+          <div className="adm-panel-h">
+            <h3>Participants</h3>
+            <span>{num(d.participants.length)}{d.giftCount > 0 ? ` · ${num(d.giftCount)} gifted` : ''}</span>
+          </div>
           {d.participants.length === 0 ? <div className="adm-empty">None</div> : (
             <table className="adm-table">
-              <thead><tr><th>#</th><th>User</th><th style={{ textAlign: 'right' }}>Entries</th><th>When</th></tr></thead>
+              {/* "Paid by" is the whole point of this column: the USER column is who holds the ticket and
+                  who can win, which for a gift is not who spent the coin. Without it an operator reading
+                  this table cannot tell the two apart at all. */}
+              <thead><tr><th>#</th><th>User</th><th>Paid by</th><th style={{ textAlign: 'right' }}>Entries</th><th>When</th></tr></thead>
               <tbody>
+                {/* keyed on the ticket number, which is unique per lottery — `userId` was the key here
+                    before, and one person may hold many tickets, so a multi-ticket buyer produced
+                    duplicate React keys in this table. */}
                 {d.participants.map((p) => (
-                  <tr key={p.userId}>
+                  <tr key={`${p.userId}-${p.ticket}`}>
                     <td className="muted">{p.ticket}</td>
                     <td><Link className="adm-tlink" href={`/admin/users/${p.userId}`}>{p.name}</Link></td>
+                    <td>
+                      {p.paidBy
+                        ? <span title={`${p.paidBy.name} bought this ticket for ${p.name}`}>🎁 <Link className="adm-tlink" href={`/admin/users/${p.paidBy.userId}`}>{p.paidBy.name}</Link></span>
+                        : <span className="muted">self</span>}
+                    </td>
                     <td className="num">{num(p.entries)}</td>
                     <td className="muted">{ago(p.at)}</td>
                   </tr>
