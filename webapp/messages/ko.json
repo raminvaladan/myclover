@@ -1204,6 +1204,8 @@
     "noTx": "아직 온체인 거래가 없습니다. 첫 번째가 되어 보세요!",
     "noTxSub": "입금과 지급은 체인에 기록되는 즉시 여기에 표시됩니다",
     "platformBadge": "플랫폼",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "알 수 없음",
     "received": "수령",
     "sent": "전송",

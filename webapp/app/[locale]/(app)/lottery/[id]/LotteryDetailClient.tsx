@@ -7,7 +7,7 @@ import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
 import LotteryComments from '@/components/ui/LotteryComments'
 import BuyTicketModal from '@/components/lottery/BuyTicketModal'
-import OnChainTransactions from '@/components/lottery/OnChainTransactions'
+import OnChainTransactions, { type OnChainTx } from '@/components/lottery/OnChainTransactions'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
 import LotteryStatsChart from '@/components/ui/LotteryStatsChart'
@@ -96,21 +96,10 @@ export interface Lottery {
   timezone?: string | null
 }
 
-interface OnChainTx {
-  tx_hash: string
-  from: string
-  to: string
-  amount_native: number
-  timestamp: number
-  direction: 'in' | 'out'
-  counterparty_address: string
-  counterparty_username: string | null
-  counterparty_display_name: string | null
-  counterparty_avatar_url: string | null
-  is_platform_user: boolean
-  counterparty_label: string | null
-  sender_username: string | null
-}
+// OnChainTx is imported from the component that renders it, not redeclared here. There used to be a
+// private copy of this shape in this file; it went stale the moment the row gained the gift fields, and
+// a second declaration of one API's payload has no way to notice that it has drifted. (The copy also
+// carried four fields — from/to/counterparty_address/sender_username — that nothing here ever read.)
 
 interface LotteryWalletData {
   native_balance: number
@@ -300,6 +289,9 @@ export default function LotteryDetailClient({ id }: { id: string }) {
       lottery?.creator?.username,
       ...winners.map(w => w.user?.username),
       ...(walletData?.transactions ?? []).map(t => t.counterparty_username),
+      // A gift row names two people, and the second one is a member too — without this the recipient
+      // of a gifted ticket is the only person on the page whose Pro tick silently goes missing.
+      ...(walletData?.transactions ?? []).map(t => t.recipient_username),
     ]
     if (names.filter(Boolean).length === 0) return
     let alive = true

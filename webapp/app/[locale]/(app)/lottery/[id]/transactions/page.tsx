@@ -56,7 +56,9 @@ export default function LotteryTransactionsPage() {
         setSymbol(w?.native_symbol || 'TRX')
         setNetwork(networkFromDbValue(w?.network ?? detail.network))
         // Pro badges for platform-user counterparties (best-effort, mirrors the lottery page).
-        proUsernameSet(list.map(x => x.counterparty_username)).then(set => { if (alive && set.size) setProNames(set) })
+        // Both parties on a gift row, or the recipient's Pro tick is the one thing missing from the page.
+        proUsernameSet([...list.map(x => x.counterparty_username), ...list.map(x => x.recipient_username)])
+          .then(set => { if (alive && set.size) setProNames(set) })
       } catch { /* leave empty on any failure — the page still renders its shell */ }
       finally { if (alive) setLoading(false) }
     })()
@@ -64,13 +66,17 @@ export default function LotteryTransactionsPage() {
   }, [id])
 
   // Search by transaction hash first (the primary ask), then counterparty name/label as a convenience.
+  // A gift row names TWO people, and the recipient is the one a participant is most likely to look for —
+  // it is their ticket. Searching only the sender would hide their own row from them.
   const query = search.trim().toLowerCase()
   const filtered = query
     ? txs.filter(tx =>
         (tx.tx_hash || '').toLowerCase().includes(query)
         || (tx.counterparty_username || '').toLowerCase().includes(query)
         || (tx.counterparty_display_name || '').toLowerCase().includes(query)
-        || (tx.counterparty_label || '').toLowerCase().includes(query))
+        || (tx.counterparty_label || '').toLowerCase().includes(query)
+        || (tx.recipient_username || '').toLowerCase().includes(query)
+        || (tx.recipient_display_name || '').toLowerCase().includes(query))
     : txs
   const pageCount = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
   const safePage = Math.min(page, pageCount)

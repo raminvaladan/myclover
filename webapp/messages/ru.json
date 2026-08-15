@@ -1204,6 +1204,8 @@
     "noTx": "Транзакций on-chain пока нет. Станьте первым!",
     "noTxSub": "Депозиты и выплаты появятся здесь, как только попадут в блокчейн",
     "platformBadge": "платформа",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "Неизвестно",
     "received": "получено",
     "sent": "отправлено",

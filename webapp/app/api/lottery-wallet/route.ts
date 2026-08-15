@@ -44,14 +44,17 @@ class WalletCheckFailed extends Error {}
  * upset by a duplicate the way a single-row expectation can. The error is returned, never swallowed —
  * a failed check is not "not a wallet", and it is certainly not "go ahead".
  */
-async function assertLotteryWallet(address: string): Promise<void> {
+async function assertLotteryWallet(address: string): Promise<string> {
   const { data, error } = await supabaseAdmin
     .from('lotteries').select('id').eq('lottery_wallet_address', address).limit(1)
   if (error) throw new WalletCheckFailed(error.message)
   if (!data || data.length === 0) throw new UnknownWallet()
+  // Returned, not discarded: the gift lookup below scopes itself by lottery, and this call has already
+  // paid for the row that names it.
+  return String(data[0].id)
 }
 
-async function buildLotteryWallet(address: string, net: NetworkConfig) {
+async function buildLotteryWallet(address: string, net: NetworkConfig, lotteryId: string) {
   // ── 1) Native balance + symbol from the Go wallet service (best-effort). Under native-coin-only the
   //    lottery pool IS the chain's native coin; the Go /balance response carries it in native_balance
   //    (and the back-compat usdt_balance key — both native now, see TronAdapter.Balance).
@@ -130,6 +133,57 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
     }
   } catch { /* username enrichment is optional */ }
 
+  // ── which of these transfers bought a ticket FOR SOMEBODY ELSE ──
+  //
+  // On the chain a gift and an ordinary purchase are the identical transfer: coin leaves the payer's
+  // wallet and arrives at the lottery's. So this card, built from the chain, cannot tell them apart —
+  // and left alone it says "@payer bought a ticket", which for a gift is actively WRONG: it implies the
+  // payer is a participant when they cannot win. Naming both parties does not weaken the transparency
+  // claim this card exists to make; it is what makes the card true.
+  //
+  // Three narrow reads rather than one nested embed: PostgREST filtering across an embedded resource is
+  // easy to get subtly wrong, and each of these is an indexed lookup on a key we already hold.
+  //
+  // Scoped by LOTTERY, not by a list of hashes. Filtering on `in(tx_hash, […])` would put one 64-char
+  // hash per on-chain transfer into the request URI — a busy lottery's ledger runs to hundreds, which is
+  // a multi-kilobyte query string and eventually a request nginx refuses. The lottery id is one value,
+  // this endpoint already paid for it while validating the address, and it selects exactly the same rows.
+  type Cp = { username: string; display_name: string | null; avatar_url: string | null }
+  const hashToGiftRecipient: Record<string, Cp> = {}
+  try {
+    {
+      const { data: txRows } = await supabaseAdmin
+        .from('transactions').select('id, tx_hash')
+        .eq('lottery_id', lotteryId)
+        .eq('type', 'ticket_purchase')
+        .not('tx_hash', 'is', null)
+      if (txRows?.length) {
+        const hashById: Record<string, string> = {}
+        for (const r of txRows as any[]) hashById[r.id] = r.tx_hash
+        // `purchased_by not null` IS the definition of a gift — one predicate, and it cannot drift.
+        const { data: gifted } = await supabaseAdmin
+          .from('lottery_tickets').select('transaction_id, user_id')
+          .in('transaction_id', Object.keys(hashById))
+          .not('purchased_by', 'is', null)
+        if (gifted?.length) {
+          const ownerIds = [...new Set((gifted as any[]).map((g) => g.user_id))]
+          const { data: owners } = await supabaseAdmin
+            .from('users').select('id, username, display_name, avatar_url').in('id', ownerIds)
+          const ownerById: Record<string, Cp> = {}
+          for (const u of (owners ?? []) as any[]) {
+            if (u?.username) ownerById[u.id] = { username: u.username, display_name: u.display_name ?? null, avatar_url: u.avatar_url ?? null }
+          }
+          // A batch is one payment for one recipient, so the last write per hash is also the only one.
+          for (const g of gifted as any[]) {
+            const hash = hashById[g.transaction_id]
+            const owner = ownerById[g.user_id]
+            if (hash && owner) hashToGiftRecipient[hash] = owner
+          }
+        }
+      }
+    }
+  } catch { /* gift enrichment is optional — the ledger still renders without it */ }
+
   // ── platform/system wallets (NULL user_id → never in the users join) ──
   const ROLE_LABEL: Record<string, string> = {
     platform_fee: 'Platform',
@@ -157,6 +211,9 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
     const isIncoming = tx.type === 'in'
     const counterpartyAddr = isIncoming ? tx.from : tx.to
     const cp = addressToUser[counterpartyAddr] ?? null
+    // Only an INCOMING transfer can be a ticket purchase; a payout leaving the wallet never is. The
+    // hash map could not match one anyway, but saying so here keeps the rule where it is read.
+    const gift = isIncoming ? (hashToGiftRecipient[tx.tx_hash] ?? null) : null
 
     return {
       tx_hash: tx.tx_hash,
@@ -172,6 +229,11 @@ async function buildLotteryWallet(address: string, net: NetworkConfig) {
       is_platform_user: !!cp,
       counterparty_label: cp ? null : (addressToPlatform[counterpartyAddr] ?? null),
       sender_username: addressToUser[tx.from]?.username ?? null,
+      // The person the ticket actually belongs to — the only one of the two who can win it.
+      is_gift: !!gift,
+      recipient_username: gift?.username ?? null,
+      recipient_display_name: gift?.display_name ?? null,
+      recipient_avatar_url: gift?.avatar_url ?? null,
     }
   })
 
@@ -204,8 +266,8 @@ export async function GET(req: NextRequest) {
   // anyone can type.
   try {
     const data = await cache.get(`${net.code}:${address}`, async () => {
-      await assertLotteryWallet(address)
-      return buildLotteryWallet(address, net)
+      const lotteryId = await assertLotteryWallet(address)
+      return buildLotteryWallet(address, net, lotteryId)
     })
     return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {

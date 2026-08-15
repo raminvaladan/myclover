@@ -1204,6 +1204,8 @@
     "noTx": "オンチェーン取引はまだありません。最初の一人になりましょう！",
     "noTxSub": "入金と支払いは、チェーンに記録された時点でここに表示されます",
     "platformBadge": "プラットフォーム",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "不明",
     "received": "受領",
     "sent": "送信",

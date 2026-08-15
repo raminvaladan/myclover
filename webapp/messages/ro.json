@@ -1204,6 +1204,8 @@
     "noTx": "Încă nicio tranzacție on-chain. Fiți primul!",
     "noTxSub": "Depunerile și plățile apar aici imediat ce ajung pe blockchain",
     "platformBadge": "platformă",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "Necunoscut",
     "received": "primit",
     "sent": "trimis",

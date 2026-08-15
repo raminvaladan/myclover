@@ -127,6 +127,12 @@ would invent three purchases. It searches by person, lottery, ticket number or t
 filters by amount range, period and lottery — that last list drawn from every lottery the member has
 bought into, for themselves or for anyone else.
 
+**On the lottery's own ledger a gift shows both people.** That card is built from the chain, where a gift
+and an ordinary purchase are the same transfer — so left alone it would say "@payer bought a ticket",
+which presents as a participant somebody who cannot win. A gift row instead carries both avatars,
+overlapped so neither is hidden and the recipient's ringed in gold, and reads *payer → recipient*, with
+both names linking to their profiles.
+
 ### The Live Glass Draw
 
 The draw is a two‑phase commit‑reveal, presented as a live show:
@@ -1434,9 +1440,10 @@ the payer holds the receipt and is who a refund would go back to. Both of those 
 column the draw and the refund engine already read, not rules added on top of them — so neither had to
 change. Deployed: that path end to end, the notifications on both sides, and a **"Gifts I sent"** view
 in My Tickets — one row per payment, with the recipient, the coin, the time, the receipt, the
-transaction and the explorer link, searchable and filterable by amount, period and lottery. Still to
-come: the lottery page's transaction card showing both faces on a gift, and the admin view. Plan and the
-traps it had to pay for: [`docs/gift-tickets-plan.md`](docs/gift-tickets-plan.md).
+transaction and the explorer link, searchable and filterable by amount, period and lottery; and the
+**lottery's own on-chain card now names both people on a gift**, with the two faces overlapped and an
+arrow between them. Still to come: the admin view. Plan and the traps it had to pay for:
+[`docs/gift-tickets-plan.md`](docs/gift-tickets-plan.md).
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

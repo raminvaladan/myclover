@@ -1204,6 +1204,8 @@
     "noTx": "لا توجد معاملات على السلسلة بعد. كن الأول!",
     "noTxSub": "تظهر الإيداعات والمدفوعات هنا فور تسجيلها على السلسلة",
     "platformBadge": "المنصة",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "غير معروف",
     "received": "مستلَم",
     "sent": "مُرسَل",

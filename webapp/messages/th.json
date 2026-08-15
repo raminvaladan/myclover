@@ -1204,6 +1204,8 @@
     "noTx": "ยังไม่มีธุรกรรมออนเชน มาเป็นคนแรกกันเถอะ!",
     "noTxSub": "เงินฝากและการจ่ายเงินจะแสดงที่นี่ทันทีที่บันทึกลงเชน",
     "platformBadge": "แพลตฟอร์ม",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "ไม่ทราบ",
     "received": "รับแล้ว",
     "sent": "ส่งแล้ว",

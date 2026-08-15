@@ -1204,6 +1204,8 @@
     "noTx": "Aún no hay transacciones on-chain. ¡Sé el primero!",
     "noTxSub": "Los depósitos y los pagos aparecen aquí en cuanto llegan a la cadena",
     "platformBadge": "plataforma",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "Desconocido",
     "received": "recibido",
     "sent": "enviado",

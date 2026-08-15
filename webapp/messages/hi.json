@@ -1204,6 +1204,8 @@
     "noTx": "अभी तक कोई ऑन-चेन लेनदेन नहीं। पहले बनें!",
     "noTxSub": "जमा और भुगतान चेन पर आते ही यहाँ दिखाई देंगे",
     "platformBadge": "प्लेटफ़ॉर्म",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "अज्ञात",
     "received": "प्राप्त हुआ",
     "sent": "भेजा गया",

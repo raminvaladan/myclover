@@ -1204,6 +1204,8 @@
     "noTx": "אין עדיין עסקאות על-השרשרת. היו הראשונים!",
     "noTxSub": "הפקדות ותשלומים מופיעים כאן ברגע שהם נרשמים בשרשרת",
     "platformBadge": "פלטפורמה",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "לא ידוע",
     "received": "התקבל",
     "sent": "נשלח",

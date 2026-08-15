@@ -1204,6 +1204,8 @@
     "noTx": "Δεν υπάρχουν on-chain συναλλαγές ακόμη. Γίνετε ο πρώτος!",
     "noTxSub": "Οι καταθέσεις και οι πληρωμές εμφανίζονται εδώ μόλις καταγραφούν στην αλυσίδα",
     "platformBadge": "πλατφόρμα",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "Άγνωστο",
     "received": "ελήφθη",
     "sent": "στάλθηκε",

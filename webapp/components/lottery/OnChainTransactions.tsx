@@ -31,6 +31,12 @@ export interface OnChainTx {
   counterparty_avatar_url: string | null
   is_platform_user: boolean
   counterparty_label: string | null
+  /** this payment bought a ticket for somebody OTHER than the sender */
+  is_gift?: boolean
+  /** who the ticket belongs to — the only one of the two who can win it */
+  recipient_username?: string | null
+  recipient_display_name?: string | null
+  recipient_avatar_url?: string | null
 }
 
 function DirectionArrow({ dir }: { dir: 'in' | 'out' }) {
@@ -51,6 +57,37 @@ function DirectionArrow({ dir }: { dir: 'in' | 'out' }) {
       <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
         {inbound ? <><path d="M12 5v14" /><path d="M19 12l-7 7-7-7" /></> : <><path d="M12 19V5" /><path d="M5 12l7-7 7 7" /></>}
       </svg>
+    </span>
+  )
+}
+
+/**
+ * One person's name, linked to their profile.
+ *
+ * Module scope, deliberately: declared inside the row it would be a NEW component type on every
+ * render, so React would unmount and remount it each time instead of updating it (eslint
+ * `react-hooks/static-components` catches exactly this). It is self-contained — its own router and
+ * translations — for the same reason `OnChainTxRow` is: either caller can drop it in.
+ *
+ * It exists so a gift row and an ordinary row cannot drift in how a person is rendered: same size,
+ * same weight, same link, same keyboard behaviour.
+ */
+function NameLink({ username, label }: { username: string | null; label: string | null }) {
+  const router = useRouter()
+  const t = useTranslations('lottery')
+  if (!username) return <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('unknown')}</span>
+  const go = () => router.push(`/u/${username}`)
+  return (
+    <span
+      role="link"
+      tabIndex={0}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); go() }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go() } }}
+      className="text-sm font-semibold hover:underline truncate"
+      style={{ cursor: 'pointer' }}
+      title={t('viewProfile', { username })}
+    >
+      {label ?? `@${username}`}
     </span>
   )
 }
@@ -85,6 +122,10 @@ export function OnChainTxRow({ tx, symbol, network, proNames }: {
     new Date(ts).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
   const goProfile = (username: string) => router.push(`/u/${username}`)
   const inbound = tx.direction === 'in'
+  const gift = !!tx.is_gift && !!tx.recipient_username
+  const payerName = tx.counterparty_display_name || (tx.counterparty_username ? `@${tx.counterparty_username}` : null)
+  const recipientName = tx.recipient_display_name || (tx.recipient_username ? `@${tx.recipient_username}` : null)
+
   return (
     <a
       href={explorerTxUrl(tx.tx_hash, network)}
@@ -97,22 +138,55 @@ export function OnChainTxRow({ tx, symbol, network, proNames }: {
       <span aria-hidden className="absolute left-0 top-0 bottom-0"
         style={{ width: 3, background: inbound ? 'var(--success)' : 'var(--error)', opacity: 0.5 }} />
 
-      {/* who */}
-      <div className="relative flex-shrink-0" style={{ width: 38, height: 38 }}>
-        {tx.is_platform_user ? (
-          <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_username} size={38} />
-        ) : tx.counterparty_label ? (
-          <Avatar name={tx.counterparty_label} size={38} />
-        ) : (
-          <div className="w-full h-full rounded-full flex items-center justify-center text-sm font-bold"
-            style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>?</div>
-        )}
-        <DirectionArrow dir={tx.direction} />
-      </div>
+      {/* who — one face, or two when this payment was a gift.
+          The pair overlaps so the row height never changes, but only by a third: the payer sits in
+          front on the left (they sent the coin, and left-to-right is the direction the sentence reads)
+          and the recipient behind on the right, ringed in the card's own colour so the two discs stay
+          separate rather than merging into one blob. The recipient's ring is GOLD — of the two people,
+          they are the one holding the ticket. */}
+      {gift ? (
+        <div className="relative flex-shrink-0" style={{ width: 54, height: 38 }}
+          title={t('giftedBy', { payer: payerName ?? t('unknown'), recipient: recipientName ?? '' })}>
+          <span className="absolute" style={{ left: 20, top: 2, zIndex: 1, borderRadius: '50%', padding: 2, background: 'var(--bg-card)', display: 'block' }}>
+            <Avatar src={tx.recipient_avatar_url} name={tx.recipient_display_name || tx.recipient_username} size={30} />
+            <span aria-hidden className="absolute inset-0" style={{ borderRadius: '50%', border: '2px solid var(--gold)', pointerEvents: 'none' }} />
+          </span>
+          <span className="absolute" style={{ left: 0, top: 2, zIndex: 2, borderRadius: '50%', padding: 2, background: 'var(--bg-card)', display: 'block' }}>
+            <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_display_name || tx.counterparty_username} size={30} />
+          </span>
+          <DirectionArrow dir={tx.direction} />
+        </div>
+      ) : (
+        <div className="relative flex-shrink-0" style={{ width: 38, height: 38 }}>
+          {tx.is_platform_user ? (
+            <Avatar src={tx.counterparty_avatar_url} name={tx.counterparty_username} size={38} />
+          ) : tx.counterparty_label ? (
+            <Avatar name={tx.counterparty_label} size={38} />
+          ) : (
+            <div className="w-full h-full rounded-full flex items-center justify-center text-sm font-bold"
+              style={{ background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>?</div>
+          )}
+          <DirectionArrow dir={tx.direction} />
+        </div>
+      )}
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
-          {tx.is_platform_user && tx.counterparty_username ? (
+          {gift ? (
+            // "who bought for whom", stated rather than implied. Without it this row reads as though the
+            // payer is a participant, and a payer cannot win — the arrow is the correction.
+            <>
+              <NameLink username={tx.counterparty_username} label={payerName} />
+              {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
+              <span aria-hidden style={{ color: 'var(--gold)', fontWeight: 700, fontSize: 13 }}>→</span>
+              <NameLink username={tx.recipient_username ?? null} label={recipientName} />
+              {tx.recipient_username && proNames.has(tx.recipient_username) && <ProBadge size={12} />}
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
+                style={{ background: 'rgba(199,146,38,0.12)', color: 'var(--gold)', border: '1px solid rgba(199,146,38,0.3)' }}>
+                🎁 {t('giftPill')}
+              </span>
+            </>
+          ) : tx.is_platform_user && tx.counterparty_username ? (
             <span
               role="link"
               tabIndex={0}
@@ -135,14 +209,21 @@ export function OnChainTxRow({ tx, symbol, network, proNames }: {
           ) : (
             <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('unknown')}</span>
           )}
-          {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
-          <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
-            style={{
-              background: inbound ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)',
-              color: inbound ? 'var(--success)' : 'var(--error)',
-            }}>
-            {inbound ? t('received') : t('sent')}
-          </span>
+          {/* On a gift the Pro badges are rendered inline beside each name above, and the direction is
+              already said twice — by the green arrow on the avatar and by the gift pill — so the
+              received/sent chip is dropped rather than making a phone row wrap to three lines. */}
+          {!gift && (
+            <>
+              {tx.counterparty_username && proNames.has(tx.counterparty_username) && <ProBadge size={12} />}
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold uppercase tracking-wide"
+                style={{
+                  background: inbound ? 'rgba(46,107,80,0.1)' : 'rgba(192,73,47,0.08)',
+                  color: inbound ? 'var(--success)' : 'var(--error)',
+                }}>
+                {inbound ? t('received') : t('sent')}
+              </span>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2 mt-1 flex-wrap">
           <span className="text-xs font-mono inline-flex items-center gap-1 group-hover:underline" style={{ color: 'var(--accent)', opacity: 0.85 }}>

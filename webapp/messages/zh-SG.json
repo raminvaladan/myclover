@@ -1204,6 +1204,8 @@
     "noTx": "暂无链上交易。来做第一个吧！",
     "noTxSub": "存入与派奖一经上链即在此显示",
     "platformBadge": "平台",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "未知",
     "received": "已接收",
     "sent": "已发送",

@@ -1204,6 +1204,8 @@
     "noTx": "Henüz on-chain işlem yok. İlk sen ol!",
     "noTxSub": "Yatırımlar ve ödemeler zincire düştüğü anda burada görünür",
     "platformBadge": "platform",
+    "giftPill": "gift",
+    "giftedBy": "{payer} bought this ticket for {recipient}",
     "unknown": "Bilinmiyor",
     "received": "alındı",
     "sent": "gönderildi",

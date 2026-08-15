@@ -109,12 +109,35 @@ the amount bounds with the raw string kept, never prefilled with `0`, and validi
 than corrected — an inverted range says so and stops applying itself instead of silently swapping ends.
 Period is preset pills, not a native calendar.
 
-### Phase 3 — the lottery page's transaction card
+### Phase 3 — the lottery page's transaction card ✅ *shipped*
 
-A gift purchase shows **both** avatars, overlapped so neither is hidden, and states who bought for whom.
-Needs `/api/lottery-wallet` to resolve `tx_hash → (payer, recipient)`, because that card is built from
-the chain, where a gift and an ordinary purchase are the same transfer. Applies equally to
-`/lottery/[id]/transactions`.
+A gift shows **both** faces, overlapped so neither is hidden, and says who bought for whom:
+`Salina → Arash Farshidfar 🎁 gift`, both names linking to their profiles.
+
+**Why this belongs on the transparency card rather than being decoration.** On the chain a gift and an
+ordinary purchase are the *identical* transfer — coin leaves a wallet, arrives at the lottery's — so a
+card built from the chain cannot tell them apart, and left alone it renders "@payer bought a ticket".
+For a gift that is **actively wrong**: it presents the payer as a participant when they cannot win.
+Naming both parties is not a softening of the transparency claim; it is what makes the row true.
+
+`/api/lottery-wallet` resolves `tx_hash → recipient` in three narrow reads — the lottery's ticket
+purchases, then the ones whose tickets carry `purchased_by`, then those owners' identities.
+⚠️ **Scoped by `lottery_id`, never by a list of hashes**: `in(tx_hash, […])` puts one 64-character hash
+per on-chain transfer into the request URI, and a busy ledger's few hundred transfers become a
+multi-kilobyte query string nginx eventually refuses. The lottery id is one value, already paid for while
+validating the address, and selects the same rows.
+
+Measured on a replica: the discs overlap by 14 px with the recipient's **60 % visible** and ringed in
+gold (of the two, they are the one holding the ticket); the avatar box is the same height as an ordinary
+row's, so nothing shifts. At desktop the gift row is **exactly** the height of an ordinary row; on a
+phone the name line wraps to two and the row grows 24 px — the honest cost of naming two people.
+
+Three things folded in because the change surfaced them: both parties now enter the Pro-badge lookup (the
+recipient's tick was the one that would have gone missing); the full-history page searches the recipient's
+name too (it is *their* ticket, so searching only the sender would hide their own row from them); and
+`LotteryDetailClient`'s **private duplicate of `OnChainTx` was deleted** in favour of the shared type —
+the copy went stale the moment the row gained fields, and a second declaration of one API's payload has
+no way to notice it has drifted.
 
 ### Phase 4 — admin + polish
 
