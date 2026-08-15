@@ -24,6 +24,7 @@ import {
   PLATFORM_NATIVE_SYMBOL,
 } from '@/lib/chains'
 import AccountTab, { tierFor } from '@/components/dashboard/AccountTab'
+import GiftsSentTab, { type SentGift, type GiftLotteryOption } from '@/components/dashboard/GiftsSentTab'
 import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
 import CreatorBadge from '@/components/ui/CreatorBadge'
@@ -209,6 +210,10 @@ export default function DashboardPage() {
   // On-chain native movements for the active TRON wallet (deposits etc. that the DB ledger may lack).
   const [nativeFeed, setNativeFeed] = useState<NativeMovement[]>([])
   const [myTickets, setMyTickets] = useState<UserTicketData[]>([])
+  // Tickets this member bought FOR OTHER PEOPLE, grouped one row per payment (a batch of three is one
+  // transfer at one price, not three purchases). Loaded alongside myTickets — same tab, one round trip.
+  const [myGifts, setMyGifts] = useState<SentGift[]>([])
+  const [ticketsView, setTicketsView] = useState<'mine' | 'gifts'>('mine')
   const [myWins, setMyWins] = useState<Record<string, { place: number; prize_amount: number; ticket_id: string | null }>>({})
   const [ticketsLoaded, setTicketsLoaded] = useState(false)
   const [ticketFilter, setTicketFilter] = useState<'all' | 'active' | 'completed'>('all')
@@ -388,7 +393,7 @@ export default function DashboardPage() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    const [{ data: tickets }, { data: claims }, { data: wins }, { data: purchases }] = await Promise.all([
+    const [{ data: tickets }, { data: claims }, { data: wins }, { data: purchases }, { data: sent }] = await Promise.all([
       // NOTE the `!lottery_tickets_transaction_id_fkey` hint: there are TWO FKs between lottery_tickets and
       // transactions (ticket.transaction_id → tx, and tx.ticket_id → ticket), so an unhinted `transactions(...)`
       // embed is AMBIGUOUS and PostgREST rejects the whole query → the tickets tab silently showed "No tickets".
@@ -401,6 +406,13 @@ export default function DashboardPage() {
       // the counterpart's username, which `users` own-row RLS also hides). Self-purchases get the same rows,
       // so the merge below has one code path, not two.
       supabase.rpc('my_ticket_purchases'),
+      // Tickets bought FOR someone else. Readable because `tickets_select_own` is
+      // `user_id = uid OR purchased_by = uid`; the transaction embed works here without help, since on a
+      // gift the payment belongs to the caller — it is the RECIPIENT's side that needs the RPC, not this one.
+      supabase.from('lottery_tickets')
+        .select('id,ticket_number,ticket_code,status,purchased_at,lottery_id,transaction_id,user_id,lotteries(id,title,ends_at,ticket_price,type,target_amount),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)')
+        .eq('purchased_by', user.id)
+        .order('purchased_at', { ascending: false }),
     ])
     const byTicket = new Map<string, Record<string, unknown>>(
       (purchases ?? []).map((p: Record<string, unknown>) => [String(p.ticket_id), p]))
@@ -421,6 +433,55 @@ export default function DashboardPage() {
         gifted_by: t.purchased_by != null ? (p?.payer_username != null ? String(p.payer_username) : '') : null,
       }
     }) as unknown as UserTicketData[])
+    // ── gifts sent: ONE ROW PER PAYMENT, not per ticket ──
+    // A gift of three tickets is a single on-chain transfer at a single price. Listing it three times
+    // would invent three purchases and show the amount three times over, so the batch collapses on its
+    // transaction id — the same grouping the ticket receipt already uses. A ticket still 'reserved' was
+    // never paid for and will be released, so it is not a gift yet and is left out entirely.
+    const giftRows = (sent ?? []).filter((t: Record<string, unknown>) => t.status === 'active' || t.status === 'confirming')
+    const giftGroups = new Map<string, SentGift>()
+    for (const t of giftRows as Record<string, unknown>[]) {
+      const tx = t.transactions ? (Array.isArray(t.transactions) ? t.transactions[0] : t.transactions) as Record<string, unknown> : null
+      const lot = t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) as Record<string, unknown> : null
+      const p = byTicket.get(String(t.id))
+      // Fall back to the ticket id so a batch whose transaction has not been written yet still appears
+      // as its own row instead of every such batch merging under one empty key.
+      const key = t.transaction_id != null ? `tx:${String(t.transaction_id)}` : `tk:${String(t.id)}`
+      const existing = giftGroups.get(key)
+      if (existing) {
+        if (t.ticket_code != null) existing.ticketCodes.push(String(t.ticket_code))
+        if (t.status === 'confirming') existing.pending = true
+        continue
+      }
+      giftGroups.set(key, {
+        key,
+        txId: t.transaction_id != null ? String(t.transaction_id) : null,
+        txHash: tx?.tx_hash != null ? String(tx.tx_hash) : null,
+        network: tx?.network != null ? String(tx.network) : null,
+        // The tx amount is the batch TOTAL in native smallest units, so it is read once per group and
+        // never summed across the tickets it already covers.
+        amountNative: tx?.amount != null ? Number(tx.amount) / 1_000_000 : 0,
+        symbol: tx?.currency != null ? String(tx.currency) : PLATFORM_NATIVE_SYMBOL,
+        purchasedAt: String(t.purchased_at),
+        pending: t.status === 'confirming',
+        ticketCodes: t.ticket_code != null ? [String(t.ticket_code)] : [],
+        recipient: {
+          id: t.user_id != null ? String(t.user_id) : null,
+          username: p?.owner_username != null ? String(p.owner_username) : null,
+          displayName: p?.owner_display_name != null ? String(p.owner_display_name) : null,
+          avatarUrl: p?.owner_avatar_url != null ? String(p.owner_avatar_url) : null,
+        },
+        lottery: lot ? {
+          id: String(lot.id),
+          title: String(lot.title),
+          ticketPriceUsd: Number(lot.ticket_price ?? 0) / 1_000_000,
+          endsAt: lot.ends_at != null ? String(lot.ends_at) : null,
+          type: lot.type != null ? String(lot.type) : null,
+          targetNative: lot.target_amount != null ? Number(lot.target_amount) / 1_000_000 : undefined,
+        } : null,
+      })
+    }
+    setMyGifts([...giftGroups.values()])
     setPendingClaims((claims ?? []).map((c: Record<string, unknown>) => ({ id: String(c.id), lottery_id: String(c.lottery_id), prize_amount: Number(c.prize_amount), status: String(c.status), created_at: String(c.created_at), lottery: c.lotteries ? (Array.isArray(c.lotteries) ? c.lotteries[0] : c.lotteries) : { title: '' } })) as unknown as PrizeClaimData[])
     setMyWins(Object.fromEntries((wins ?? []).map((w: Record<string, unknown>) => [String(w.lottery_id), { place: Number(w.place), prize_amount: Number(w.prize_amount), ticket_id: w.ticket_id != null ? String(w.ticket_id) : null }])))
     setTicketsLoaded(true)
@@ -615,6 +676,41 @@ export default function DashboardPage() {
   const ticketPageCount = Math.max(1, Math.ceil(filteredTickets.length / TICKETS_PER_PAGE))
   const safeTicketPage = Math.min(ticketPage, ticketPageCount)
   const pagedTickets = filteredTickets.slice((safeTicketPage - 1) * TICKETS_PER_PAGE, safeTicketPage * TICKETS_PER_PAGE)
+
+  // Every lottery this member has bought into — for THEMSELVES or for someone else — which is exactly
+  // what the gifts filter promises. A Map keyed by id dedupes across the two sources, and the union is
+  // what makes "filter by lottery" answer the question that was actually asked.
+  const giftLotteryOptions: GiftLotteryOption[] = (() => {
+    const m = new Map<string, string>()
+    // NB `tk`/`g`, not `t` — `t` is the translation function in this scope, and shadowing it here made
+    // the fallback below call a ticket.
+    for (const tk of myTickets) if (tk.lottery?.id) m.set(tk.lottery.id, tk.lottery.title || t('lotteryFallback'))
+    for (const g of myGifts) if (g.lottery?.id) m.set(g.lottery.id, g.lottery.title || t('lotteryFallback'))
+    return [...m.entries()].map(([id, title]) => ({ id, title })).sort((a, b) => a.title.localeCompare(b.title))
+  })()
+
+  // The payer's own receipt for a gift. Built from the grouped row rather than from one ticket, because
+  // the group already holds every code the single payment bought.
+  const openGiftReceipt = (g: SentGift) => {
+    const count = Math.max(g.ticketCodes.length, 1)
+    const priceUsd = g.lottery?.ticketPriceUsd ?? 0
+    setTicketReceipt({
+      status: g.txHash && !g.pending ? 'success' : 'pending',
+      lotteryTitle: g.lottery?.title ?? '',
+      ticketCodes: g.ticketCodes,
+      coinAmount: g.amountNative,
+      coinSymbol: g.symbol,
+      priceUsd,
+      totalUsd: priceUsd * count,
+      drawAt: g.lottery?.endsAt ?? null,
+      purchasedAt: g.purchasedAt,
+      txHash: g.txHash,
+      networkCode: networkFromDbValue(g.network),
+      lotteryType: g.lottery?.type ?? undefined,
+      targetNative: g.lottery?.targetNative,
+      giftedTo: g.recipient.username,
+    })
+  }
 
   // Open the ticket receipt (PDF / QR / share). Tickets bought together share one on-chain payment, so
   // group by tx hash → the receipt lists every number from that purchase with the total coin paid.
@@ -1213,6 +1309,40 @@ export default function DashboardPage() {
         {tab === 'tickets' && (
           <div className="space-y-5 max-w-2xl mx-auto">
 
+            {/* ── Which half of "my tickets" am I looking at ──
+                Tickets I hold, and tickets I paid for that somebody else holds. They are two different
+                records — one is what I can win, the other is what I spent on other people — so they get
+                two views rather than one list with a badge. */}
+            <div className="flex items-center gap-1 p-1 rounded-2xl" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)' }}>
+              {([
+                { key: 'mine' as const, label: t('tickets.viewMine'), count: myTickets.length },
+                { key: 'gifts' as const, label: t('gifts.viewSent'), count: myGifts.length },
+              ]).map(v => {
+                const on = ticketsView === v.key
+                return (
+                  <button key={v.key} onClick={() => setTicketsView(v.key)}
+                    className="flex-1 py-2 rounded-xl text-xs font-bold transition-colors"
+                    style={on
+                      ? { background: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--border)', cursor: 'pointer', boxShadow: '0 1px 3px rgba(28,63,42,0.08)' }
+                      : { background: 'transparent', color: 'var(--text-secondary)', border: '1px solid transparent', cursor: 'pointer' }}>
+                    {v.label}
+                    {v.count > 0 && <span style={{ opacity: 0.6 }}> · {v.count}</span>}
+                  </button>
+                )
+              })}
+            </div>
+
+            {ticketsView === 'gifts' ? (
+              <GiftsSentTab
+                gifts={myGifts}
+                lotteryOptions={giftLotteryOptions}
+                loaded={ticketsLoaded}
+                onOpenReceipt={openGiftReceipt}
+                onBrowse={() => setTab('lotteries')}
+              />
+            ) : (
+            <>
+
             {/* ── Hero summary (only when the user has tickets) ── */}
             {myTickets.length > 0 && (
               <div className="rounded-3xl p-6 relative overflow-hidden"
@@ -1437,6 +1567,8 @@ export default function DashboardPage() {
                 </div>
               )}
               </>
+            )}
+            </>
             )}
           </div>
         )}

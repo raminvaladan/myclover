@@ -78,12 +78,36 @@ asks the question.
   username or referral code → a confirmed recipient card; the recipient's ticket in **My Tickets**
   carries a "🎁 gifted by @x" line so an unexplained ticket never appears.
 
-### Phase 2 — "Gifts I sent"
+### Phase 2 — "Gifts I sent" ✅ *shipped*
 
-A new tab beside My Tickets listing every ticket bought for someone else: recipient, lottery, amount in
-the settlement coin, date **and** time, the transaction detail and a TronScan link. Search and filters —
-by amount range, by recipient, by date, and by lottery across *every* lottery the user has bought into
-(for themselves or for others).
+A second view beside My Tickets, reached by a segmented control, listing every ticket bought for someone
+else: recipient (face and handle), lottery, amount in the settlement coin, date **and** time, the ticket
+numbers, and three ways onward — the receipt, the payment's own row in `/transactions`, and TronScan.
+Search and filters: free text (person, lottery, ticket code, hash), amount range, period, sort, and
+lottery — the last populated from the union of *every* lottery the member has bought into, for
+themselves or for anyone else, which is what that filter was asked to mean.
+
+**A row is one PAYMENT, not one ticket.** A gift of three tickets is a single on-chain transfer at a
+single price; three rows would invent three purchases and print the amount three times. The rows collapse
+on `transaction_id` — the same grouping the ticket receipt already uses. A still-`reserved` ticket was
+never paid for and will be released, so it is not a gift and is excluded outright.
+
+Two things it needed underneath:
+
+* `my_ticket_purchases()` now also returns each party's **display name and avatar** — `users` is own-row
+  under RLS, so a recipient's face cannot come from an ordinary join, and a list of people with no faces
+  is a list of strings. Phase 3 needs exactly these two columns as well.
+  ⚠️ Adding columns to a `RETURNS TABLE` changes the return type, which `create or replace` refuses
+  ("cannot change return type of existing function") — so it is `DROP` then `CREATE`, **with the grants
+  restated**, or Supabase's default privileges hand `EXECUTE` straight back to `anon`.
+* `/transactions` now reads `?search=` from the URL, so "Transaction" on a gift row lands on that one
+  payment instead of dropping the reader into a full history to search by hand.
+
+The controls follow the scars rather than reinventing them: `Listbox` for the two dropdowns (a native
+`<select>`'s open list is drawn by the OS and takes no CSS), `type="text"` + `inputMode="decimal"` for
+the amount bounds with the raw string kept, never prefilled with `0`, and validity **reported** rather
+than corrected — an inverted range says so and stops applying itself instead of silently swapping ends.
+Period is preset pills, not a native calendar.
 
 ### Phase 3 — the lottery page's transaction card
 

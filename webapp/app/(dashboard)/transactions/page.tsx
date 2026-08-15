@@ -94,11 +94,16 @@ export default function TransactionsPage() {
   const [opening, setOpening] = useState<string | null>(null)
   const [meName, setMeName] = useState<string | null>(null)
 
-  // Read ?network= from the URL on mount (client-only, so no Suspense boundary needed — mirrors the
-  // dashboard's ?tab= handling). Absent → stays 'all', identical to the ACTIVITY full-history view.
+  // Read ?network= and ?search= from the URL on mount (client-only, so no Suspense boundary needed —
+  // mirrors the dashboard's ?tab= handling). Absent → stays 'all', identical to the ACTIVITY full-history
+  // view. ?search= is what makes "Transaction" on a gift row mean something: it lands here already
+  // narrowed to that one payment, instead of on a full history the reader then has to search by hand.
   useEffect(() => {
-    const n = new URLSearchParams(window.location.search).get('network')
+    const p = new URLSearchParams(window.location.search)
+    const n = p.get('network')
     if (n) setNetFilter(n)
+    const q = p.get('search')
+    if (q) setSearch(q)
   }, [])
 
   useEffect(() => {

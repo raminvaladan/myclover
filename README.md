@@ -118,6 +118,15 @@ transaction on their ledger naming who it was for, and the recipient gets the ti
 its own type, and a receipt that names who gave it. Nothing about the payer's wallet — least of all its
 balance — is visible to the recipient in the process.
 
+**My Tickets has two views**, because "what I can win" and "what I spent on other people" are different
+records. **Gifts I sent** lists every ticket bought for somebody else — their face and handle, the
+lottery, the coin paid, the date and the time, the ticket numbers, and three ways onward: the receipt,
+that payment's own row in the transaction history, and the chain explorer. A row is one *payment*, not
+one ticket: a gift of three tickets is a single transfer at a single price, and listing it three times
+would invent three purchases. It searches by person, lottery, ticket number or transaction hash, and
+filters by amount range, period and lottery — that last list drawn from every lottery the member has
+bought into, for themselves or for anyone else.
+
 ### The Live Glass Draw
 
 The draw is a two‑phase commit‑reveal, presented as a live show:
@@ -1423,10 +1432,11 @@ asking who the ticket is for; a recipient is named by username or referral code 
 handle before anything is committed. The recipient holds the ticket and is the only one who can win it;
 the payer holds the receipt and is who a refund would go back to. Both of those are properties of which
 column the draw and the refund engine already read, not rules added on top of them — so neither had to
-change. What is deployed is that path end to end plus the notifications on both sides. Still to come: a
-"gifts I sent" tab with its own search and filters, the lottery page's transaction card showing both
-faces on a gift, and the admin view. Plan and the traps it had to pay for:
-[`docs/gift-tickets-plan.md`](docs/gift-tickets-plan.md).
+change. Deployed: that path end to end, the notifications on both sides, and a **"Gifts I sent"** view
+in My Tickets — one row per payment, with the recipient, the coin, the time, the receipt, the
+transaction and the explorer link, searchable and filterable by amount, period and lottery. Still to
+come: the lottery page's transaction card showing both faces on a gift, and the admin view. Plan and the
+traps it had to pay for: [`docs/gift-tickets-plan.md`](docs/gift-tickets-plan.md).
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The
