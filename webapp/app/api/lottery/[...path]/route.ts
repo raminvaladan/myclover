@@ -21,7 +21,12 @@ async function proxyRequest(req: NextRequest, params: { path: string[] }, method
   const { data: { session } } = await supabase.auth.getSession()
 
   const path = params.path.join('/')
-  const url = `${BACKEND}/api/v1/lottery/${path}`
+  // Forward the query string. Every caller so far happened to put everything in the path or the body, so
+  // dropping it was invisible — until the first GET that carries a parameter (the gift recipient lookup,
+  // `?q=`), which would have reached the backend with no query at all and answered "no such user" for
+  // every name ever typed. A proxy that silently discards half the request is a trap for the next one too.
+  const qs = req.nextUrl.search
+  const url = `${BACKEND}/api/v1/lottery/${path}${qs}`
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
