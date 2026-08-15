@@ -99,6 +99,10 @@ public sealed class LotteryReadService(Db db)
     // (reserved / transient) | { status:'active', …, tx_hash, amount (batch total, native smallest), currency,
     // network, confirmed_at }. The tx fields let the buy popup show an explorer link while confirming, then
     // render the on-chain receipt (QR / PDF) the moment the ticket settles.
+    //
+    // Scoped to owner-OR-payer (`coalesce(purchased_by, user_id)`), not to the owner. On a gift the person
+    // watching this poll is the PAYER, and a `user_id = @userId` filter answered them 'gone' — their own
+    // purchase reported as vanished, one second after they paid for it.
     public async Task<object> GetTicketStatusAsync(string userId, string ticketId, CancellationToken ct = default)
     {
         if (!Guid.TryParse(ticketId, out _)) return new { status = "gone" };
@@ -109,7 +113,7 @@ public sealed class LotteryReadService(Db db)
                    tx.tx_hash as TxHash, tx.amount as Amount, tx.currency as Currency, tx.network as Network, tx.confirmed_at as ConfirmedAt
             from lottery_tickets t
             left join transactions tx on tx.id = t.transaction_id
-            where t.id = @ticketId::uuid and t.user_id = @userId::uuid
+            where t.id = @ticketId::uuid and coalesce(t.purchased_by, t.user_id) = @userId::uuid
             """,
             new { ticketId, userId }, cancellationToken: ct));
         if (row is null) return new { status = "gone" };

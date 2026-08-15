@@ -121,14 +121,23 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
     [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
     [HttpPost("{id}/tickets")]
     public async Task<IActionResult> BuyTicket(string id, [FromBody] BuyTicketDto? dto, CancellationToken ct)
-        => StatusCode(201, await write.BuyTicketAsync(User.RequireUserId(), id, dto?.ReferralCode, dto?.Quantity ?? 1, ct));
+        => StatusCode(201, await write.BuyTicketAsync(User.RequireUserId(), id, dto?.ReferralCode, dto?.Quantity ?? 1, dto?.RecipientId, ct));
+
+    // GET /lottery/:id/recipient?q= — resolve a username or referral code to the one account a gift would go
+    // to, before the buyer commits to anything. Authenticated + rate-limited: it is an exact-match lookup on
+    // two UNIQUE columns, never a prefix search, so it answers "does this person exist" without being a
+    // directory anyone can walk.
+    [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
+    [HttpGet("{id}/recipient")]
+    public async Task<IActionResult> ResolveRecipient(string id, [FromQuery] string? q, CancellationToken ct)
+        => Ok(await write.ResolveRecipientAsync(User.RequireUserId(), id, q, ct));
 
     // POST /lottery/:id/reserve — 3-step popup STEP 1: reserve N tickets (assign 16-digit numbers) + return a
     // live price quote, WITHOUT paying. Held 'reserved' until pay/release. Rate-limited per user (money path).
     [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
     [HttpPost("{id}/reserve")]
     public async Task<IActionResult> ReserveTickets(string id, [FromBody] ReserveTicketsDto? dto, CancellationToken ct)
-        => Ok(await write.ReserveTicketsAsync(User.RequireUserId(), id, dto?.Quantity ?? 1, ct));
+        => Ok(await write.ReserveTicketsAsync(User.RequireUserId(), id, dto?.Quantity ?? 1, dto?.RecipientId, ct));
 
     // POST /lottery/tickets/pay — STEP 2: pay for already-reserved tickets → { status:'processing', tickets }.
     [EnableRateLimiting(RateLimitPolicies.BuyTicket)]
@@ -291,17 +300,24 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
 /// <summary>Shape returned to clients: { id, name, slug, icon }.</summary>
 public sealed record LotteryCategory(Guid Id, string Name, string Slug, string? Icon);
 
-/// <summary>POST /lottery/:id/tickets body — optional referral code + how many tickets to buy (default 1).</summary>
+/// <summary>
+/// POST /lottery/:id/tickets body — optional referral code + how many tickets to buy (default 1), and
+/// optionally who the tickets are FOR. Omitting <c>recipient_id</c> is an ordinary purchase, which is why
+/// every existing caller (mobile, direct API) keeps working untouched.
+/// </summary>
 public sealed class BuyTicketDto
 {
     [JsonPropertyName("referral_code")] public string? ReferralCode { get; set; }
     [JsonPropertyName("quantity")] public int? Quantity { get; set; }
+    [JsonPropertyName("recipient_id")] public string? RecipientId { get; set; }
 }
 
-/// <summary>POST /lottery/:id/reserve body — how many tickets to reserve (default 1).</summary>
+/// <summary>POST /lottery/:id/reserve body — how many tickets to reserve (default 1) and, for a gift, the
+/// id returned by GET /lottery/:id/recipient. Null → the caller is buying for themselves.</summary>
 public sealed class ReserveTicketsDto
 {
     [JsonPropertyName("quantity")] public int? Quantity { get; set; }
+    [JsonPropertyName("recipient_id")] public string? RecipientId { get; set; }
 }
 
 /// <summary>POST /lottery/tickets/pay | /release body — the reserved ticket ids (+ optional referral on pay).</summary>

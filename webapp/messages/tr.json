@@ -654,7 +654,9 @@
       "wonPlace": "{place}. sırada kazandın",
       "searchPlaceholder": "Search by ticket number or transaction",
       "receipt": "Receipt",
-      "confirming": "İşleniyor"
+      "confirming": "İşleniyor",
+      "giftedBy": "🎁 Gifted by {name}",
+      "someone": "someone"
     },
     "claim": {
       "success": "✓ Ödül alındı! TX: {hash}…",
@@ -1215,9 +1217,31 @@
     "close": "Close",
     "back": "Back",
     "steps": {
+      "forWho": "For",
       "numbers": "Number",
       "price": "Pay",
       "receipt": "Receipt"
+    },
+    "recipient": {
+      "title": "Who is this ticket for?",
+      "subtitle": "Buy one for yourself, or give one to someone else.",
+      "forMyself": "For myself",
+      "forMyselfHint": "The ticket and the chance to win are yours.",
+      "forSomeone": "For someone else",
+      "forSomeoneHint": "You pay, they hold the ticket.",
+      "lookupLabel": "Their username or referral code",
+      "lookupPlaceholder": "username or referral code",
+      "find": "Find",
+      "change": "Change",
+      "buyingFor": "Buying for {name}",
+      "onlyOwnerWins": "You pay for it, but the ticket is theirs — only they can win the prize.",
+      "onlyOwnerWinsShort": "Only they can win with this ticket.",
+      "reason": {
+        "not_found": "No account matches that username or referral code.",
+        "self": "That is you — choose “For myself” instead.",
+        "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+      }
     },
     "quantityLabel": "How many tickets?",
     "perTicket": "{price} each",

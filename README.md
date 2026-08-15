@@ -78,6 +78,8 @@ creator already had.
 
 ### Tickets
 - **Multi‑ticket purchase** — up to 100 per transaction, each its own draw entry
+- **Buy one for someone else** — the first thing the buy flow asks is who the ticket is for; name the
+  person by username or referral code and they receive it
 - **16‑digit ticket codes**, collision‑checked and unique
 - **Shareable PNG + printable PDF receipts** with a QR code — and they fit the phone they are read on:
   every receipt and money modal sits above the app's own header and bottom bar rather than under them,
@@ -101,6 +103,20 @@ unknown is never treated as a failure: if its hash is known it is recorded confi
 settles it; only a hashless "no reply" is held for a human, because undoing a transfer that actually
 landed would take the buyer's coin *and* their tickets. A purchase that reverts on‑chain charges nobody —
 the coin never left the buyer's wallet.
+
+**Buying for someone else** splits one purchase between two people, and the split is a schema fact rather
+than a rule enforced somewhere: the ticket's owner is the recipient, and the payment's owner is whoever
+paid. Two consequences follow without a line of code asking for them. **Only the recipient can win** —
+the draw freezes its participant line from the ticket's owner column, so the person who paid is simply not
+in it. And **a refund goes back to whoever paid** — refunds are grouped by the payment's owner, so a
+lottery that misses its target returns the coin to the wallet it came from, not to the person who was
+given a present. Loyalty points follow the ticket, because points are draw weight. The host of a lottery
+can neither receive a ticket in it nor buy one for anybody else in it.
+
+Both people see the purchase, and each sees the half that is theirs: the payer gets the receipt and a
+transaction on their ledger naming who it was for, and the recipient gets the ticket, a notification of
+its own type, and a receipt that names who gave it. Nothing about the payer's wallet — least of all its
+balance — is visible to the recipient in the process.
 
 ### The Live Glass Draw
 
@@ -1401,6 +1417,16 @@ and same‑address flags between entrants who actually met. The section was **op
 2026‑07‑31**, and the tournaments that ran during the testnet period were test events by the
 operator's own accounts; they were removed when the platform moved to mainnet, so the first
 tournaments a member sees will be real ones.
+
+**A ticket can now be bought for someone else, and the money half of it is done.** The buy flow opens by
+asking who the ticket is for; a recipient is named by username or referral code and confirmed by face and
+handle before anything is committed. The recipient holds the ticket and is the only one who can win it;
+the payer holds the receipt and is who a refund would go back to. Both of those are properties of which
+column the draw and the refund engine already read, not rules added on top of them — so neither had to
+change. What is deployed is that path end to end plus the notifications on both sides. Still to come: a
+"gifts I sent" tab with its own search and filters, the lottery page's transaction card showing both
+faces on a gift, and the admin view. Plan and the traps it had to pay for:
+[`docs/gift-tickets-plan.md`](docs/gift-tickets-plan.md).
 
 **The phone table was measured rather than guessed at, and three of its four problems are fixed — the
 layout, the landing hint and the movement; what is left is the sound.** The

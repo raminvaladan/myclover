@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { networkFromDbValue, explorerTxUrl } from '@/lib/network'
 import TicketReceiptModal, { type TicketReceiptData } from './TicketReceiptModal'
+import Avatar from '@/components/ui/Avatar'
 import { useModalChrome } from '@/lib/ui/use-modal-chrome'
 
 export interface BuyLottery {
@@ -23,8 +24,10 @@ interface Quote {
   per_ticket_native: number; total_native: number
   native_symbol: string; usd_per_native: number; network: string
 }
+/** The one account a gift would go to, as resolved by the backend — never a string the buyer typed. */
+interface Recipient { id: string; username: string; display_name: string | null; avatar_url: string | null }
 
-type Step = 'quantity' | 'numbers' | 'pay' | 'processing' | 'receipt' | 'error'
+type Step = 'recipient' | 'quantity' | 'numbers' | 'pay' | 'processing' | 'receipt' | 'error'
 
 const groupCode = (c: string) => (c || '').replace(/(\d{4})(?=\d)/g, '$1 ')
 const fmtUsd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -51,13 +54,19 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
   const symbol = lottery.token || 'TRX'
   const cap = Math.max(1, Math.min(100, maxRemaining && maxRemaining > 0 ? maxRemaining : 100))
 
-  const [step, setStep] = useState<Step>('quantity')
+  const [step, setStep] = useState<Step>('recipient')
   const [qty, setQty] = useState(1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [tickets, setTickets] = useState<ReservedTicket[]>([])
   const [quote, setQuote] = useState<Quote | null>(null)
   const [receipt, setReceipt] = useState<TicketReceiptData | null>(null)
+  // Who the tickets are FOR. null = the buyer themselves, which is what "for myself" means all the way
+  // down: the reserve simply omits recipient_id and the purchase is an ordinary one.
+  const [forWhom, setForWhom] = useState<'self' | 'other' | null>(null)
+  const [lookup, setLookup] = useState('')
+  const [lookupError, setLookupError] = useState('')
+  const [recipient, setRecipient] = useState<Recipient | null>(null)
   useModalChrome()
   const [confirm, setConfirm] = useState<{ hash: string; network: string | null } | null>(null)  // recorded on-chain, awaiting finality
 
@@ -92,10 +101,26 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
     releaseIfNeeded(); onClose()
   }
 
+  // Resolve a username or referral code to ONE account, and show the buyer that account's face before a
+  // single coin is committed. The backend answers a reason rather than a bare miss, so "that's you" and
+  // "they're hosting this lottery" are said here — at the search box — instead of surfacing later as a
+  // failed reserve the buyer cannot interpret.
+  const findRecipient = async () => {
+    const q = lookup.trim().replace(/^@/, '')
+    if (!q) return
+    setBusy(true); setLookupError(''); setRecipient(null)
+    try {
+      const data = await api('GET', `${lottery.id}/recipient?q=${encodeURIComponent(q)}`)
+      if (data.found) setRecipient(data as Recipient)
+      else setLookupError(t(`recipient.reason.${data.reason || 'not_found'}`))
+    } catch (e) { setLookupError((e as Error).message) }
+    finally { setBusy(false) }
+  }
+
   const reserve = async () => {
     setBusy(true); setError('')
     try {
-      const data = await api('POST', `${lottery.id}/reserve`, { quantity: qty })
+      const data = await api('POST', `${lottery.id}/reserve`, { quantity: qty, recipient_id: recipient?.id ?? null })
       const ts: ReservedTicket[] = data.tickets || []
       setTickets(ts)
       ticketIdsRef.current = ts.map(x => x.id)
@@ -165,6 +190,7 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
       networkCode: networkFromDbValue(network ?? lottery.network),
       lotteryType: lottery.type ?? undefined,
       targetNative: lottery.target_amount != null ? lottery.target_amount / 1_000_000 : undefined,
+      giftedTo: recipient?.username ?? null,
     })
     setBusy(false)
     setStep('receipt')
@@ -188,6 +214,7 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
       networkCode: networkFromDbValue(s.network ?? lottery.network),
       lotteryType: lottery.type ?? undefined,
       targetNative: lottery.target_amount != null ? lottery.target_amount / 1_000_000 : undefined,
+      giftedTo: recipient?.username ?? null,
     })
   }
 
@@ -196,7 +223,8 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
     return <TicketReceiptModal receipt={receipt} onClose={() => { onClose() }} />
   }
 
-  const stepIndex = step === 'quantity' ? 0 : step === 'numbers' ? 1 : 2
+  const stepIndex = step === 'recipient' ? 0 : step === 'quantity' ? 1 : step === 'numbers' ? 2 : 3
+  const stepLabels = [t('steps.forWho'), t('steps.numbers'), t('steps.price'), t('steps.receipt')]
 
   return (
     <div className="app-modal" onClick={close}>
@@ -209,24 +237,133 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
           <p className="text-xs font-semibold tracking-wide" style={{ color: 'rgba(255,255,255,0.7)' }}>{t('title')}</p>
           <p className="text-lg font-bold truncate pr-8" style={{ color: '#fff' }}>{lottery.title}</p>
           {/* stepper */}
-          <div className="flex items-center gap-1.5 mt-3">
-            {[t('steps.numbers'), t('steps.price'), t('steps.receipt')].map((label, i) => (
-              <div key={i} className="flex items-center gap-1.5 flex-1">
+          <div className="flex items-center gap-1 mt-3">
+            {stepLabels.map((label, i) => (
+              <div key={i} className="flex items-center gap-1 flex-1 min-w-0">
                 <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0"
                   style={{ background: i <= stepIndex ? 'linear-gradient(135deg,#E8C578,#C79226)' : 'rgba(255,255,255,0.16)', color: i <= stepIndex ? '#1C3F2A' : 'rgba(255,255,255,0.7)' }}>
                   {i < stepIndex ? '✓' : i + 1}
                 </div>
                 <span className="text-[10px] truncate" style={{ color: i <= stepIndex ? '#fff' : 'rgba(255,255,255,0.55)' }}>{label}</span>
-                {i < 2 && <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.2)' }} />}
+                {i < stepLabels.length - 1 && <div className="flex-1 h-px min-w-[6px]" style={{ background: 'rgba(255,255,255,0.2)' }} />}
               </div>
             ))}
           </div>
         </div>
 
         <div className="px-6 py-5">
+          {/* STEP: recipient — the first question, before quantity or price.
+              Choosing "myself" advances immediately: it is the common case and it needs no confirmation. */}
+          {step === 'recipient' && (
+            <div className="space-y-4">
+              <div className="text-center">
+                <div className="text-3xl mb-1">🎁</div>
+                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{t('recipient.title')}</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{t('recipient.subtitle')}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {([
+                  { key: 'self' as const, icon: '🎟️', label: t('recipient.forMyself'), hint: t('recipient.forMyselfHint') },
+                  { key: 'other' as const, icon: '🎁', label: t('recipient.forSomeone'), hint: t('recipient.forSomeoneHint') },
+                ]).map(opt => {
+                  const on = forWhom === opt.key
+                  return (
+                    <button key={opt.key}
+                      onClick={() => {
+                        setForWhom(opt.key); setLookupError('')
+                        // Switching back to "myself" must drop any recipient already found, or the reserve
+                        // would still carry their id and quietly gift a ticket the buyer meant to keep.
+                        if (opt.key === 'self') { setRecipient(null); setStep('quantity') }
+                      }}
+                      className="rounded-2xl px-3 py-4 text-center transition-colors"
+                      style={{
+                        background: on ? 'rgba(46,107,80,0.08)' : 'var(--bg-input)',
+                        border: `1.5px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
+                        cursor: 'pointer',
+                      }}>
+                      <div className="text-2xl mb-1.5">{opt.icon}</div>
+                      <p className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{opt.label}</p>
+                      <p className="text-[10px] mt-1 leading-snug" style={{ color: 'var(--text-secondary)' }}>{opt.hint}</p>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {forWhom === 'other' && (
+                <div className="space-y-3">
+                  {!recipient ? (
+                    <>
+                      <div>
+                        <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('recipient.lookupLabel')}</label>
+                        <div className="flex gap-2 mt-1.5">
+                          <input
+                            value={lookup}
+                            onChange={e => { setLookup(e.target.value); setLookupError('') }}
+                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); findRecipient() } }}
+                            placeholder={t('recipient.lookupPlaceholder')}
+                            autoComplete="off" spellCheck={false}
+                            className="flex-1 min-w-0 rounded-xl px-3 py-2.5 text-sm"
+                            style={{ background: 'var(--bg-input)', border: `1px solid ${lookupError ? 'var(--error)' : 'var(--border)'}`, color: 'var(--text-primary)', outline: 'none' }} />
+                          <button onClick={findRecipient} disabled={busy || !lookup.trim()}
+                            className="px-4 rounded-xl text-sm font-bold flex-shrink-0"
+                            style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: busy || !lookup.trim() ? 'default' : 'pointer', opacity: busy || !lookup.trim() ? 0.6 : 1 }}>
+                            {busy ? '…' : t('recipient.find')}
+                          </button>
+                        </div>
+                        {lookupError && <p className="text-xs mt-2" style={{ color: 'var(--error)' }}>{lookupError}</p>}
+                      </div>
+                      <p className="text-[11px] leading-relaxed px-1" style={{ color: 'var(--text-secondary)' }}>
+                        💡 {t('recipient.onlyOwnerWins')}
+                      </p>
+                    </>
+                  ) : (
+                    <div className="rounded-2xl p-3.5 flex items-center gap-3"
+                      style={{ background: 'rgba(199,146,38,0.06)', border: '1px solid rgba(199,146,38,0.3)' }}>
+                      <Avatar src={recipient.avatar_url} name={recipient.display_name || recipient.username} size={42} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>{recipient.display_name || recipient.username}</p>
+                        <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>@{recipient.username}</p>
+                      </div>
+                      <button onClick={() => { setRecipient(null); setLookup(''); setLookupError('') }}
+                        className="text-xs font-semibold px-2.5 py-1.5 rounded-lg flex-shrink-0"
+                        style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                        {t('recipient.change')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Distinct key: React reuses a DOM node that sits in the same slot across two conditional
+                  branches, and this button changes what it DOES between them. */}
+              {forWhom === 'other' && (
+                <button key="recipient-continue" onClick={() => setStep('quantity')} disabled={!recipient}
+                  className="w-full py-3 rounded-xl text-sm font-bold"
+                  style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: recipient ? 'pointer' : 'default', opacity: recipient ? 1 : 0.5 }}>
+                  {t('continue')}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* STEP: quantity */}
           {step === 'quantity' && (
             <div className="space-y-5">
+              {recipient && (
+                <div className="rounded-xl px-3 py-2.5 flex items-center gap-2.5"
+                  style={{ background: 'rgba(199,146,38,0.06)', border: '1px solid rgba(199,146,38,0.28)' }}>
+                  <Avatar src={recipient.avatar_url} name={recipient.display_name || recipient.username} size={26} />
+                  <span className="text-xs flex-1 min-w-0 truncate" style={{ color: 'var(--text-secondary)' }}>
+                    {t('recipient.buyingFor', { name: recipient.display_name || `@${recipient.username}` })}
+                  </span>
+                  <button onClick={() => setStep('recipient')}
+                    className="text-[11px] font-semibold flex-shrink-0"
+                    style={{ color: 'var(--accent)', background: 'transparent', cursor: 'pointer' }}>
+                    {t('recipient.change')}
+                  </button>
+                </div>
+              )}
               <div>
                 <label className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{t('quantityLabel')}</label>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('perTicket', { price: `$${fmtUsd(perTicketUsd)}` })} · {t('moreChances')}</p>
@@ -244,9 +381,12 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
                 <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('estTotal')}</span>
                 <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>${fmtUsd(perTicketUsd * qty)}</span>
               </div>
-              <button onClick={reserve} disabled={busy} className="w-full py-3 rounded-xl text-sm font-bold" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1 }}>
-                {busy ? t('reserving') : t('getNumbers', { n: qty })}
-              </button>
+              <div className="flex gap-2">
+                <button onClick={() => setStep('recipient')} className="px-4 py-3 rounded-xl text-sm font-medium flex-shrink-0" style={{ background: 'var(--bg-input)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>{t('back')}</button>
+                <button key="quantity-reserve" onClick={reserve} disabled={busy} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ background: 'linear-gradient(135deg,#1C3F2A,#2E6B50)', color: '#fff', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1 }}>
+                  {busy ? t('reserving') : t('getNumbers', { n: qty })}
+                </button>
+              </div>
             </div>
           )}
 
@@ -273,6 +413,20 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
           {step === 'pay' && quote && (
             <div className="space-y-4">
               <p className="text-sm font-semibold text-center" style={{ color: 'var(--text-primary)' }}>{t('priceTitle')}</p>
+              {/* The last screen before coin moves states who ends up holding the ticket. A gift is the one
+                  purchase where "what am I paying for" and "what do I get" have different answers. */}
+              {recipient && (
+                <div className="rounded-xl px-3 py-2.5 flex items-center gap-2.5"
+                  style={{ background: 'rgba(199,146,38,0.06)', border: '1px solid rgba(199,146,38,0.28)' }}>
+                  <Avatar src={recipient.avatar_url} name={recipient.display_name || recipient.username} size={28} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                      {t('recipient.buyingFor', { name: recipient.display_name || `@${recipient.username}` })}
+                    </p>
+                    <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('recipient.onlyOwnerWinsShort')}</p>
+                  </div>
+                </div>
+              )}
               <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
                 <div className="px-4 py-3 flex items-center justify-between" style={{ background: 'var(--bg-input)' }}>
                   <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('perTicketRow')}</span>

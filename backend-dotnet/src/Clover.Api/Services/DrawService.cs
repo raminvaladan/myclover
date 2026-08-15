@@ -885,13 +885,19 @@ public sealed class DrawService(
         if (lotteryId is null || tx.UserId is null) return;
 
         // One read for everything the side effects need (the tickets are 'active' now, linked by transaction_id).
-        var info = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, string Type, long TotalCollected, long? TargetAmount, string Symbol, int Decimals, string? Note, int Qty, int? LastNum)?>(new CommandDefinition(
+        //
+        // OwnerId comes from the TICKETS, never from tx.UserId. On a gift those are two different people —
+        // tx.UserId is whoever paid — and everything below that belongs to the ticket rather than to the
+        // payment (the points, the "you were given a ticket" message) has to follow the ticket.
+        var info = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, string Type, long TotalCollected, long? TargetAmount, string Symbol, int Decimals, string? Note, int Qty, int? LastNum, Guid? OwnerId, Guid? PurchasedBy)?>(new CommandDefinition(
             """
             select l.creator_id as CreatorId, l.type::text as Type, l.total_collected as TotalCollected,
                    l.target_amount as TargetAmount, coalesce(c.native_symbol, l.token) as Symbol,
                    coalesce(c.native_decimals, 6) as Decimals, t.note as Note,
                    (select count(*) from lottery_tickets where transaction_id = t.id)::int as Qty,
-                   (select max(ticket_number) from lottery_tickets where transaction_id = t.id) as LastNum
+                   (select max(ticket_number) from lottery_tickets where transaction_id = t.id) as LastNum,
+                   (select user_id from lottery_tickets where transaction_id = t.id order by ticket_number limit 1) as OwnerId,
+                   (select purchased_by from lottery_tickets where transaction_id = t.id order by ticket_number limit 1) as PurchasedBy
             from transactions t join lotteries l on l.id = t.lottery_id
             left join chains c on c.code = t.network
             where t.id = @id::uuid
@@ -899,13 +905,19 @@ public sealed class DrawService(
         if (info is null) return;
         var scale = Math.Pow(10, info.Value.Decimals);
         var qty = Math.Max(info.Value.Qty, 1);
+        // Fall back to the payer only when the batch is gone (a revert raced this tick) — never as the
+        // normal path, or a gift would quietly award the gifter.
+        var ownerId = (info.Value.OwnerId ?? tx.UserId.Value).ToString();
+        var isGift = info.Value.PurchasedBy is not null;
 
-        // +10 loyalty points PER ticket (more tickets → more merit-pool weight at draw).
+        // +10 loyalty points PER ticket (more tickets → more merit-pool weight at draw). To the HOLDER: the
+        // points are draw weight, and giving them to a gifter would buy a stranger an edge in every future
+        // lottery on the strength of a ticket they cannot win with.
         try
         {
             await conn.ExecuteAsync(new CommandDefinition(
                 "select award_points_for_ticket(@uid::uuid, @lid::uuid, @pts)",
-                new { uid = tx.UserId.Value.ToString(), lid = lotteryId, pts = 10 * qty }, cancellationToken: ct));
+                new { uid = ownerId, lid = lotteryId, pts = 10 * qty }, cancellationToken: ct));
         }
         catch (Exception e) { logger.LogWarning("award_points for ticket tx {Id} failed: {Message}", tx.Id, e.Message); }
 
@@ -930,19 +942,81 @@ public sealed class DrawService(
         }
         catch (Exception e) { logger.LogWarning("creator ticket-sold notify for tx {Id} failed: {Message}", tx.Id, e.Message); }
 
+        // Who the two parties are by name, for the two messages below. Best-effort: a missing handle just
+        // makes a message read a little blander, and must never cost anyone their notification.
+        string? payerName = null, ownerName = null;
+        if (isGift)
+        {
+            try
+            {
+                var names = await conn.QueryAsync<(Guid Id, string Username)>(new CommandDefinition(
+                    "select id, username from users where id = any(@ids::uuid[])",
+                    new { ids = new[] { tx.UserId.Value.ToString(), ownerId } }, cancellationToken: ct));
+                foreach (var (id, username) in names)
+                {
+                    if (id.ToString() == ownerId) ownerName = username;
+                    else payerName = username;
+                }
+            }
+            catch (Exception e) { logger.LogWarning("gift name lookup for tx {Id} failed: {Message}", tx.Id, e.Message); }
+        }
+
         // Buyer "🎫 Ticket Purchased" — DR3: notify_on_transaction fires only on INSERT-when-completed, so it
         // never sees the confirming→completed UPDATE. Send it here, matching the trigger's content (body = the
         // batch note; same data shape) so the buyer's notification is identical to the old immediate flow.
+        // On a gift it goes to the PAYER, because it is a receipt for coin that left their wallet — and it
+        // says who it was for, so a debit never appears without an explanation attached.
         try
         {
+            var body = info.Value.Note ?? $"You purchased {qty} lottery ticket(s).";
+            if (isGift)
+                body = ownerName is not null
+                    ? $"{body} — bought for @{ownerName}."
+                    : $"{body} — bought as a gift.";
             await notifications.SendAsync(new NotificationService.Payload(
                 UserId: tx.UserId.Value.ToString(),
                 Type: "ticket_purchased",
-                Title: "🎫 Ticket Purchased",
-                Body: info.Value.Note ?? $"You purchased {qty} lottery ticket(s).",
-                DataJson: JsonSerializer.Serialize(new { amount = tx.Amount / scale, symbol = info.Value.Symbol, tx_hash = tx.TxHash ?? "", transaction_id = tx.Id.ToString() })), ct);
+                Title: isGift ? "🎁 Gift Sent" : "🎫 Ticket Purchased",
+                Body: body,
+                DataJson: JsonSerializer.Serialize(new
+                {
+                    amount = tx.Amount / scale, symbol = info.Value.Symbol, tx_hash = tx.TxHash ?? "",
+                    transaction_id = tx.Id.ToString(),
+                    lottery_id = lotteryId,
+                    gifted_to = isGift ? ownerId : null,
+                    gifted_to_username = isGift ? ownerName : null,
+                })), ct);
         }
         catch (Exception e) { logger.LogWarning("buyer purchase notify for tx {Id} failed: {Message}", tx.Id, e.Message); }
+
+        // Recipient "🎁 A ticket is yours" — the ONLY thing that tells someone a lottery entry has appeared
+        // in their account that they never bought. Its own type, not a flavour of ticket_purchased: that
+        // type means "you spent coin, here is your receipt", and putting a purchase the recipient never made
+        // in front of them is the one thing a money notification must not do.
+        if (isGift)
+        {
+            try
+            {
+                var from = payerName is not null ? $"@{payerName}" : "Someone";
+                await notifications.SendAsync(new NotificationService.Payload(
+                    UserId: ownerId,
+                    Type: "ticket_gifted",
+                    Title: "🎁 A ticket is yours",
+                    Body: qty > 1
+                        ? $"{from} bought you {qty} tickets for \"{tx.LotteryTitle ?? "a lottery"}\". They are in your account and the chance to win is yours."
+                        : $"{from} bought you a ticket for \"{tx.LotteryTitle ?? "a lottery"}\". It is in your account and the chance to win is yours.",
+                    DataJson: JsonSerializer.Serialize(new
+                    {
+                        lottery_id = lotteryId,
+                        ticket_count = qty,
+                        symbol = info.Value.Symbol,
+                        tx_hash = tx.TxHash ?? "",
+                        gifted_by = tx.UserId.Value.ToString(),
+                        gifted_by_username = payerName,
+                    })), ct);
+            }
+            catch (Exception e) { logger.LogWarning("gift notify for tx {Id} failed: {Message}", tx.Id, e.Message); }
+        }
     }
 
     // Chain says the buyer's transfer reverted: the coin never left their custodial wallet. Delete the

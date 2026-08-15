@@ -26,6 +26,10 @@ export interface TicketReceiptData {
   txHash?: string | null
   network?: string               // display label override, e.g. 'TRON (Nile)'
   networkCode?: NetworkCode
+  /** gift: the username the ticket was bought FOR (set on the payer's receipt) */
+  giftedTo?: string | null
+  /** gift: the username who paid for it (set on the recipient's receipt) */
+  giftedBy?: string | null
 }
 
 const netCodeOf = (r: TicketReceiptData): NetworkCode => r.networkCode ?? 'nile'
@@ -124,6 +128,9 @@ function buildTicketSVG(r: TicketReceiptData, a: Assets): { svg: string; width: 
 
   // detail rows
   const rows: Array<[string, string, { mono?: boolean; icon?: string | null; small?: boolean }]> = [
+    // A gift's receipt has to name the other party, or it documents a payment with no visible reason.
+    ...(r.giftedTo ? [['Bought for', `@${r.giftedTo}`, {}]] as typeof rows : []),
+    ...(r.giftedBy ? [['Gift from', `@${r.giftedBy}`, {}]] as typeof rows : []),
     ['Coin paid', `${fmtAmt(r.coinAmount)} ${r.coinSymbol}`, { icon: a.assetIcon }],
     ['Ticket price', `$${fmtUsd(r.priceUsd)}${count > 1 ? ` × ${count} = $${fmtUsd(totalUsd)}` : ''}`, {}],
     ...(r.lotteryType === 'target_based' && r.targetNative ? [['Fundraising target', `${fmtAmt(r.targetNative)} ${r.coinSymbol}`, {}]] as typeof rows : []),
@@ -339,6 +346,8 @@ export default function TicketReceiptModal({ receipt, onClose }: { receipt: Tick
 
         {/* details */}
         <div className="px-6 pt-4 pb-4">
+          {r.giftedTo && <Row k="Bought for" v={`@${r.giftedTo}`} accent="var(--gold)" />}
+          {r.giftedBy && <Row k="Gift from" v={`@${r.giftedBy}`} accent="var(--gold)" />}
           <Row k="Coin paid" v={
             <span className="inline-flex items-center gap-1.5" style={{ verticalAlign: 'middle' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

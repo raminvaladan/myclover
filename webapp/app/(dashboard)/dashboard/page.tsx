@@ -43,7 +43,7 @@ interface ChainBalance { network: string; token: number; tokenSymbol: string; to
 interface NativeMovement { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
 interface Transaction { id: string; type: string; status: string; amount: number; currency: string; tx_hash: string; note: string; created_at: string; from_address?: string | null; to_address?: string | null; network?: string | null }
 interface TicketTx { tx_hash: string | null; amount: number | null; confirmed_at: string | null; currency: string | null; network: string | null }
-interface UserTicketData { id: string; ticket_number: string; ticket_code?: string; status?: string; purchased_at: string; transaction?: TicketTx | null; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number; token?: string | null; network?: string | null; type?: string | null; target_amount?: number | null } }
+interface UserTicketData { id: string; ticket_number: string; ticket_code?: string; status?: string; purchased_at: string; transaction?: TicketTx | null; /** username of whoever bought this ticket FOR the viewer; null when they bought it themselves */ gifted_by?: string | null; lottery: { id: string; title: string; status: string; ends_at: string; ticket_price: number; token?: string | null; network?: string | null; type?: string | null; target_amount?: number | null } }
 const groupTicketCode = (c?: string) => (c || '').replace(/(\d{4})(?=\d)/g, '$1 ')
 interface PrizeClaimData { id: string; lottery_id: string; prize_amount: number; status: string; created_at: string; lottery: { title: string } }
 interface MyLottery { id: string; title: string; description: string | null; status: string; type: string; ticket_price: number; tickets_sold: number; ends_at: string; total_collected: number; target_amount: number | null; cover_image: string | null; share_code: string | null }
@@ -388,15 +388,39 @@ export default function DashboardPage() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    const [{ data: tickets }, { data: claims }, { data: wins }] = await Promise.all([
+    const [{ data: tickets }, { data: claims }, { data: wins }, { data: purchases }] = await Promise.all([
       // NOTE the `!lottery_tickets_transaction_id_fkey` hint: there are TWO FKs between lottery_tickets and
       // transactions (ticket.transaction_id → tx, and tx.ticket_id → ticket), so an unhinted `transactions(...)`
       // embed is AMBIGUOUS and PostgREST rejects the whole query → the tickets tab silently showed "No tickets".
-      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,status,purchased_at,lottery_id,transaction_id,lotteries(id,title,status,ends_at,ticket_price,token,network,type,target_amount),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
+      supabase.from('lottery_tickets').select('id,ticket_number,ticket_code,status,purchased_at,lottery_id,transaction_id,purchased_by,lotteries(id,title,status,ends_at,ticket_price,token,network,type,target_amount),transactions!lottery_tickets_transaction_id_fkey(tx_hash,amount,confirmed_at,currency,network)').eq('user_id', user.id).order('purchased_at', { ascending: false }),
       supabase.from('prize_claims').select('id,lottery_id,prize_amount,status,created_at,lotteries(title)').eq('user_id', user.id).eq('status', 'pending'),
       supabase.from('lottery_winners').select('lottery_id,ticket_id,place,prize_amount').eq('user_id', user.id),
+      // 🩸 A GIFTED ticket's transaction belongs to whoever PAID, and `transactions_select_own` scopes it to
+      // them — so the embed above comes back NULL rather than erroring, and the receipt would have been
+      // built with no hash and no explorer link. This RPC is the scoped way back to those five fields (plus
+      // the counterpart's username, which `users` own-row RLS also hides). Self-purchases get the same rows,
+      // so the merge below has one code path, not two.
+      supabase.rpc('my_ticket_purchases'),
     ])
-    setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => ({ id: String(t.id), ticket_number: String(t.ticket_number), ticket_code: t.ticket_code != null ? String(t.ticket_code) : undefined, status: t.status != null ? String(t.status) : undefined, purchased_at: String(t.purchased_at), lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null, transaction: t.transactions ? (Array.isArray(t.transactions) ? t.transactions[0] : t.transactions) : null })) as unknown as UserTicketData[])
+    const byTicket = new Map<string, Record<string, unknown>>(
+      (purchases ?? []).map((p: Record<string, unknown>) => [String(p.ticket_id), p]))
+    setMyTickets((tickets ?? []).map((t: Record<string, unknown>) => {
+      const embedded = t.transactions ? (Array.isArray(t.transactions) ? t.transactions[0] : t.transactions) : null
+      const p = byTicket.get(String(t.id))
+      return {
+        id: String(t.id),
+        ticket_number: String(t.ticket_number),
+        ticket_code: t.ticket_code != null ? String(t.ticket_code) : undefined,
+        status: t.status != null ? String(t.status) : undefined,
+        purchased_at: String(t.purchased_at),
+        lottery: t.lotteries ? (Array.isArray(t.lotteries) ? t.lotteries[0] : t.lotteries) : null,
+        // Prefer the embed when RLS let it through; fall back to the RPC for a gift.
+        transaction: embedded ?? (p?.tx_hash
+          ? { tx_hash: p.tx_hash, amount: p.amount, confirmed_at: p.confirmed_at, currency: p.currency, network: p.network }
+          : null),
+        gifted_by: t.purchased_by != null ? (p?.payer_username != null ? String(p.payer_username) : '') : null,
+      }
+    }) as unknown as UserTicketData[])
     setPendingClaims((claims ?? []).map((c: Record<string, unknown>) => ({ id: String(c.id), lottery_id: String(c.lottery_id), prize_amount: Number(c.prize_amount), status: String(c.status), created_at: String(c.created_at), lottery: c.lotteries ? (Array.isArray(c.lotteries) ? c.lotteries[0] : c.lotteries) : { title: '' } })) as unknown as PrizeClaimData[])
     setMyWins(Object.fromEntries((wins ?? []).map((w: Record<string, unknown>) => [String(w.lottery_id), { place: Number(w.place), prize_amount: Number(w.prize_amount), ticket_id: w.ticket_id != null ? String(w.ticket_id) : null }])))
     setTicketsLoaded(true)
@@ -616,6 +640,8 @@ export default function DashboardPage() {
       networkCode: networkFromDbValue(tx?.network ?? tk.lottery?.network ?? null),
       lotteryType: tk.lottery?.type ?? undefined,
       targetNative: tk.lottery?.target_amount != null ? tk.lottery.target_amount / 1_000_000 : undefined,
+      // This tab lists tickets the viewer OWNS, so a gift here is always one they received.
+      giftedBy: tk.gifted_by || null,
     })
   }
 
@@ -1362,6 +1388,16 @@ export default function DashboardPage() {
                           <span className="transition-transform group-hover:translate-x-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.4 }}>→</span>
                         </div>
                       </div>
+                      {/* Gift banner — the only thing that explains a ticket the viewer never bought.
+                          `gifted_by` is '' rather than null when the handle could not be resolved, so the
+                          row still appears and just reads "someone". */}
+                      {tk.gifted_by != null && (
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ marginTop: 12, background: 'rgba(199,146,38,0.09)', border: '1px solid rgba(199,146,38,0.22)' }}>
+                          <span className="text-xs font-semibold" style={{ color: 'var(--gold)' }}>
+                            {t('tickets.giftedBy', { name: tk.gifted_by ? `@${tk.gifted_by}` : t('tickets.someone') })}
+                          </span>
+                        </div>
+                      )}
                       {/* ticket number + downloadable receipt */}
                       {tk.ticket_code && (
                         <div className="flex items-center justify-between gap-2 mt-3 pt-3" style={{ borderTop: '1px dashed var(--border)' }}>

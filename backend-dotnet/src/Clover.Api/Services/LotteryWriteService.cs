@@ -305,20 +305,37 @@ public sealed class LotteryWriteService(
     }
 
     // Everything the on-chain ticket_payment job needs, gathered once by the reserve step.
+    //
+    // UserId is the PAYER — the wallet, the balance figures and the queue job are all theirs. OwnerId is
+    // who ends up HOLDING the tickets, and is the only one of the two with a chance of winning. They are
+    // the same person for an ordinary purchase; a gift is exactly the case where they differ.
     private sealed record ReserveContext(
-        string UserId, string LotteryId,
+        string UserId, string OwnerId, string LotteryId,
         List<(Guid Id, int Number, string Code)> Tickets,
         long TicketPriceSun, string LotteryTitle, string LotteryWalletAddress,
         string Network, string NativeSymbol, int NativeDecimals,
         Guid UserWalletId, string UserWalletAddress,
-        System.Numerics.BigInteger PerTicketNativeSmallest);
+        System.Numerics.BigInteger PerTicketNativeSmallest)
+    {
+        public bool IsGift => !string.Equals(UserId, OwnerId, StringComparison.OrdinalIgnoreCase);
+    }
 
     // Atomic BATCH reserve (money-safe) + fast wallet/balance pre-check. Leaves the tickets in 'reserved'
     // and returns the full context the payment step needs. On ANY pre-payment failure the reserved slots are
     // released (nothing moved on-chain) and the error propagates.
-    private async Task<ReserveContext> ReserveCoreAsync(string userId, string lotteryId, int quantity, CancellationToken ct)
+    //
+    // <paramref name="recipientId"/> null → an ordinary purchase for oneself. Non-null → a gift: the tickets
+    // are written against the recipient and only they can win, while every money field below stays the
+    // payer's, because the payer is who is being charged.
+    private async Task<ReserveContext> ReserveCoreAsync(string userId, string lotteryId, int quantity, string? recipientId, CancellationToken ct)
     {
         var qty = Math.Clamp(quantity <= 0 ? 1 : quantity, 1, 100);
+        // Normalise "a gift to myself" to an ordinary purchase before it reaches the database, where it is a
+        // hard error. A client that sends its own id is not making a mistake worth failing a purchase over.
+        if (string.Equals(recipientId, userId, StringComparison.OrdinalIgnoreCase)) recipientId = null;
+        if (recipientId is not null && !Guid.TryParse(recipientId, out _))
+            throw new BadRequestException("That recipient is not valid — search for them again.");
+        var ownerId = recipientId ?? userId;
 
         List<(Guid TicketId, int TicketNumber, string TicketCode, long TicketPrice, string LotteryTitle, string LotteryWalletAddress, Guid LotteryWalletId)> reserved;
         try
@@ -327,9 +344,9 @@ public sealed class LotteryWriteService(
             reserved = (await conn.QueryAsync<(Guid, int, string, long, string, string, Guid)>(new CommandDefinition(
                 """
                 select ticket_id, ticket_number, ticket_code, ticket_price, lottery_title, lottery_wallet_address, lottery_wallet_id
-                from reserve_lottery_tickets(@lid::uuid, @uid::uuid, @qty)
+                from reserve_lottery_tickets(@lid::uuid, @uid::uuid, @qty, @payer::uuid)
                 """,
-                new { lid = lotteryId, uid = userId, qty }, cancellationToken: ct))).ToList();
+                new { lid = lotteryId, uid = ownerId, qty, payer = recipientId is null ? null : userId }, cancellationToken: ct))).ToList();
         }
         catch (PostgresException e)
         {
@@ -389,7 +406,7 @@ public sealed class LotteryWriteService(
             }
 
             return new ReserveContext(
-                userId, lotteryId,
+                userId, ownerId, lotteryId,
                 reserved.Select(r => (r.TicketId, r.TicketNumber, r.TicketCode)).ToList(),
                 ticketPriceSun, reserved[0].LotteryTitle, reserved[0].LotteryWalletAddress,
                 network, symbol, decimals, userWalletId, userWalletAddress, perTicketNativeSmallest);
@@ -436,23 +453,26 @@ public sealed class LotteryWriteService(
             tickets = c.Tickets.Select(t => new { id = t.Id.ToString(), ticket_number = t.Number, ticket_code = t.Code }).ToArray(),
             quantity = c.Tickets.Count,
             lottery_wallet = c.LotteryWalletAddress,
-            message = "Payment is being confirmed on-chain. Your ticket activates once it settles.",
+            is_gift = c.IsGift,
+            message = c.IsGift
+                ? "Payment is being confirmed on-chain. The ticket reaches its new owner once it settles."
+                : "Payment is being confirmed on-chain. Your ticket activates once it settles.",
         };
     }
 
     // POST /lottery/:id/tickets (201) — atomic buy (reserve + pay in one call). Kept for API back-compat
     // (mobile / direct callers). The webapp's 3-step popup uses reserve → pay instead.
-    public async Task<object> BuyTicketAsync(string userId, string lotteryId, string? referralCode, int quantity, CancellationToken ct = default)
+    public async Task<object> BuyTicketAsync(string userId, string lotteryId, string? referralCode, int quantity, string? recipientId = null, CancellationToken ct = default)
     {
-        var ctx = await ReserveCoreAsync(userId, lotteryId, quantity, ct);
+        var ctx = await ReserveCoreAsync(userId, lotteryId, quantity, recipientId, ct);
         return await EnqueuePaymentAsync(ctx, referralCode, ct);
     }
 
     // POST /lottery/:id/reserve — STEP 1 of the popup: reserve N tickets (assign their 16-digit numbers) and
     // return a live price quote, WITHOUT paying. The tickets are held 'reserved' until pay or release.
-    public async Task<object> ReserveTicketsAsync(string userId, string lotteryId, int quantity, CancellationToken ct = default)
+    public async Task<object> ReserveTicketsAsync(string userId, string lotteryId, int quantity, string? recipientId = null, CancellationToken ct = default)
     {
-        var c = await ReserveCoreAsync(userId, lotteryId, quantity, ct);
+        var c = await ReserveCoreAsync(userId, lotteryId, quantity, recipientId, ct);
         var qty = c.Tickets.Count;
         var perTicketUsd = c.TicketPriceSun / 1_000_000m;
         var perTicketNative = (double)c.PerTicketNativeSmallest / Math.Pow(10, c.NativeDecimals);
@@ -462,6 +482,7 @@ public sealed class LotteryWriteService(
             tickets = c.Tickets.Select(t => new { id = t.Id.ToString(), ticket_number = t.Number, ticket_code = t.Code }).ToArray(),
             quantity = qty,
             lottery_wallet = c.LotteryWalletAddress,
+            is_gift = c.IsGift,
             quote = new
             {
                 per_ticket_usd = perTicketUsd,
@@ -484,8 +505,16 @@ public sealed class LotteryWriteService(
         if (ids.Length == 0) throw new BadRequestException("No valid tickets to pay");
 
         await using var conn = await db.OpenAsync(ct);
-        var rows = (await conn.QueryAsync<(Guid Id, int Number, string Code, string Status, DateTimeOffset? Attempted, Guid LotteryId)>(new CommandDefinition(
-            "select id, ticket_number, ticket_code, status::text, payment_attempted_at, lottery_id from lottery_tickets where id = any(@ids::uuid[]) and user_id = @uid::uuid",
+        // "Yours to pay for" is `purchased_by = me` on a gift and `user_id = me` on an ordinary purchase —
+        // NEVER just `user_id`, which on a gift is the RECIPIENT. Reserving a gift and then being told at
+        // the pay step that the tickets are not yours is precisely the shape this predicate had before.
+        var rows = (await conn.QueryAsync<(Guid Id, int Number, string Code, string Status, DateTimeOffset? Attempted, Guid LotteryId, Guid OwnerId, Guid? PurchasedBy)>(new CommandDefinition(
+            """
+            select id, ticket_number, ticket_code, status::text, payment_attempted_at, lottery_id, user_id, purchased_by
+            from lottery_tickets
+            where id = any(@ids::uuid[])
+              and coalesce(purchased_by, user_id) = @uid::uuid
+            """,
             new { ids, uid = userId }, cancellationToken: ct))).ToList();
         if (rows.Count == 0) throw new BadRequestException("Tickets not found");
         if (rows.Count != ids.Length) throw new BadRequestException("Some of those tickets are not yours");
@@ -493,6 +522,11 @@ public sealed class LotteryWriteService(
             throw new BadRequestException("These tickets can no longer be paid — please start over");
         var lotteryId = rows[0].LotteryId;
         if (rows.Any(r => r.LotteryId != lotteryId)) throw new BadRequestException("Tickets span multiple lotteries");
+        // One payment settles one batch, and a batch has exactly one owner: the ledger row, the receipt and
+        // the gift notification all name a single recipient, so a batch that spanned two would have to lie
+        // to one of them.
+        var ownerId = rows[0].OwnerId;
+        if (rows.Any(r => r.OwnerId != ownerId)) throw new BadRequestException("Those tickets belong to different people");
 
         var lot = await conn.QuerySingleOrDefaultAsync<(long Price, string Title, string? Wallet, string Network, string Symbol, int Decimals)?>(new CommandDefinition(
             """
@@ -509,12 +543,65 @@ public sealed class LotteryWriteService(
 
         var perTicketNativeSmallest = await oracle.UsdToNativeSmallestAsync(lot.Value.Price / 1_000_000m, lot.Value.Symbol, lot.Value.Decimals, ct);
         var ctx = new ReserveContext(
-            userId, lotteryId.ToString(),
+            userId, ownerId.ToString(), lotteryId.ToString(),
             rows.Select(r => (r.Id, r.Number, r.Code)).ToList(),
             lot.Value.Price, lot.Value.Title, lot.Value.Wallet!,
             lot.Value.Network, lot.Value.Symbol, lot.Value.Decimals,
             userWallet.Value.Item1, userWallet.Value.Item2, perTicketNativeSmallest);
         return await EnqueuePaymentAsync(ctx, referralCode, ct);
+    }
+
+    /// <summary>
+    /// GET /lottery/:id/recipient?q= — resolve who a gift would go to, BEFORE any money moves.
+    ///
+    /// <para>Accepts a username or a referral code and answers with the one account that matches, so the
+    /// buyer confirms a face and a name rather than a string they typed. Scoped to the lottery on purpose:
+    /// "they are hosting this one" and "that is you" are the two answers that must arrive here, at the
+    /// search box, instead of surfacing as a failed reserve after the buyer has committed to a quantity.</para>
+    ///
+    /// <para>Exact match only, never a prefix search. Both columns are UNIQUE, so an exact lookup answers
+    /// "does this person exist" and nothing else — a LIKE search would turn an authenticated endpoint into
+    /// a directory anyone could walk. Usernames are already public (every profile lives at /u/{username})
+    /// and a referral code is a thing its owner hands out, so resolving one is not a disclosure; enumerating
+    /// the user table would be.</para>
+    /// </summary>
+    public async Task<object> ResolveRecipientAsync(string callerId, string lotteryId, string? query, CancellationToken ct = default)
+    {
+        var q = (query ?? "").Trim().TrimStart('@');
+        if (q.Length is 0 or > 64) return new { found = false, reason = "not_found" };
+        if (!Guid.TryParse(lotteryId, out _)) throw new NotFoundException("Lottery not found");
+
+        await using var conn = await db.OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Username, string? DisplayName, string? AvatarUrl)?>(new CommandDefinition(
+            """
+            select id, username, display_name, avatar_url
+            from users
+            where lower(username) = lower(@q) or referral_code = @q
+            limit 1
+            """, new { q }, cancellationToken: ct));
+        if (row is null) return new { found = false, reason = "not_found" };
+
+        var (id, username, displayName, avatarUrl) = row.Value;
+        if (string.Equals(id.ToString(), callerId, StringComparison.OrdinalIgnoreCase))
+            return new { found = false, reason = "self" };
+
+        var creatorId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+            "select creator_id from lotteries where id = @lid::uuid", new { lid = lotteryId }, cancellationToken: ct));
+        if (creatorId is null) throw new NotFoundException("Lottery not found");
+        if (creatorId.Value == id) return new { found = false, reason = "host" };
+        // The host cannot fund a ticket in their own lottery either, and finding that out here rather than
+        // at the reserve keeps the buyer from picking a person before being told the whole path is closed.
+        if (string.Equals(creatorId.Value.ToString(), callerId, StringComparison.OrdinalIgnoreCase))
+            return new { found = false, reason = "you_are_host" };
+
+        return new
+        {
+            found = true,
+            id = id.ToString(),
+            username,
+            display_name = displayName,
+            avatar_url = avatarUrl,
+        };
     }
 
     // POST /lottery/tickets/release — free reserved-but-unpaid tickets (the popup calls this on cancel/close so
@@ -524,8 +611,11 @@ public sealed class LotteryWriteService(
         var ids = (ticketIds ?? []).Where(s => Guid.TryParse(s, out _)).Select(Guid.Parse).ToArray();
         if (ids.Length == 0) return new { released = 0 };
         await using var conn = await db.OpenAsync(ct);
+        // Same owner-or-payer predicate as the pay step, and for the same reason: on a gift the closer of
+        // the popup is the PAYER, so a `user_id = me` filter would have released nothing and quietly left
+        // the abandoned reservation holding a slot (and inflating tickets_sold) until nothing freed it.
         var owned = (await conn.QueryAsync<Guid>(new CommandDefinition(
-            "select id from lottery_tickets where id = any(@ids) and user_id = @uid::uuid and status = 'reserved' and payment_attempted_at is null",
+            "select id from lottery_tickets where id = any(@ids) and coalesce(purchased_by, user_id) = @uid::uuid and status = 'reserved' and payment_attempted_at is null",
             new { ids, uid = userId }, cancellationToken: ct))).ToArray();
         if (owned.Length == 0) return new { released = 0 };
         await conn.ExecuteAsync(new CommandDefinition(
@@ -698,6 +788,9 @@ public sealed class LotteryWriteService(
     {
         var m = message ?? "";
         if (m.Contains("LOTTERY_NOT_FOUND") || m.Contains("LOTTERY_NOT_ACTIVE")) return "Lottery not found or not active";
+        if (m.Contains("SELF_GIFT")) return "That is your own account — choose \"For myself\" instead";
+        if (m.Contains("RECIPIENT_IS_HOST")) return "They are hosting this lottery, so they cannot hold a ticket in it";
+        if (m.Contains("CREATOR_CANNOT_GIFT")) return "You are hosting this lottery, so you cannot buy tickets in it for anyone";
         if (m.Contains("OWN_LOTTERY")) return "You cannot buy tickets for your own lottery";
         if (m.Contains("LOTTERY_ENDED")) return "Lottery has ended";
         if (m.Contains("WALLET_NOT_READY")) return "Lottery wallet not set up yet. Please try again shortly.";
