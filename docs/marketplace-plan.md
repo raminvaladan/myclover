@@ -3,7 +3,8 @@
 **Status: APPROVED by Ramin 2026-08-16 — nothing implemented yet.** Written after a
 four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
 Every file reference below was verified against the working tree at commit `9997dd2`.
-Amendment on approval: dedicated, mutually independent escrow wallets (§2.5).
+Amendments on approval: dedicated, mutually independent escrow wallets (§2.5) and
+the platform fee console (§2.4, phase F1). **18 phases; next up: M0 (§9).**
 
 Two features, one shared core:
 
@@ -200,9 +201,9 @@ Shared tables (M2–M4), used by both product lotteries and auctions:
 - Seller/creator **fulfilment reputation**: shipped-on-time count, disputes lost,
   strikes; shown on profile and on every product page.
 
-### 2.4 Fees (proposal — Ramin decides, §7)
+### 2.4 Fees: admin-configurable, snapshotted per entity *(Ramin, 2026-08-16)*
 
-One product, one answer: **the platform keeps 10% everywhere.**
+Defaults keep the one-product-one-answer rule: **the platform keeps 10% everywhere.**
 
 - Product lottery: `winners_percent = 0, creator = 90, platform = 10` — satisfies the
   existing `=100` CHECK unchanged; "creator fee" simply *is* the sale revenue, and
@@ -210,6 +211,17 @@ One product, one answer: **the platform keeps 10% everywhere.**
   draw; both move at escrow resolution.
 - Auction: platform commission 10% of the hammer price, deducted at escrow release
   (seller nets 90%). Listing is free at launch.
+
+**These are seeded defaults, not constants.** Phase F1 builds a single Finance
+console where every split on the platform is managed: classic-lottery
+platform/creator/winners %, product-lottery platform/creator %, auction commission,
+plus a window onto the existing games rake / tournament fee knobs. The load-bearing
+semantic: **splits are snapshotted onto the entity at creation** (lotteries already
+store their percentages on the row and DrawService reads the row, not a constant —
+`DrawService.cs:1252-1255`). A fee change therefore affects only entities created
+after it; nobody who already bought a ticket or placed a bid has their split changed
+under them. That is what makes an admin fee knob compatible with the
+transparency-first positioning.
 
 ### 2.5 Wallet topology: dedicated, independent escrow wallets *(Ramin, 2026-08-16)*
 
@@ -256,8 +268,9 @@ admin-tested in production, then opened — the pattern that already worked for 
 
 ## 3. Phases
 
-Four initiatives. Strict order: **M0 → AD1 → M1 → M2 → M3 → M4 → P1 → P2 → P3 → P4
-→ A1 → A2 → A3 → A4 → A5 → A6 → AD2 (continuous)**. Each phase is deployable and
+Five initiatives, **18 phases total** (AD2 is a continuous slice, counted once).
+Strict order: **M0 → AD1 → F1 → M1 → M2 → M3 → M4 → P1 → P2 → P3 → P4
+→ A1 → A2 → A3 → A4 → A5 → A6**, with **AD2 continuous**. Each phase is deployable and
 gated on `next build` + `npx eslint app lib` + `i18n:check` green; money phases
 additionally get a live-DB probe with a control (per the standing verification
 policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
@@ -271,6 +284,12 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 | **M2 — Product model** | `products`, `product_images` (+ bucket + upload route with gallery, order, delete), shipping-coverage picker component, condition/value fields. No consumer yet — dark. | M |
 | **M3 — Escrow + fulfilment engine** | Provision the `lottery_escrow` + `auction_escrow` platform wallets (§2.5) incl. the `escrow_fund` tx_type + DrawService denylist entry; `escrows`, `fulfillments` tables + state machine as SQL functions (one transaction per transition, invariants asserted); address form (winner-side) with strict RLS; tracking entry (seller-side); auto-confirm/deadline **sweeper** (IntervalService clone) incl. the per-wallet balance audit; alert checks in `admin_run_alert_checks()` (categories `escrow`, `shipping`); notifications to both parties at every transition. | L |
 | **M4 — Disputes + arbitration** | `disputes` + evidence upload; user-side dispute UI inside the fulfilment view; admin queue as a filter chip (games precedent); capabilities `marketplace.moderate` / `marketplace.adjudicate` (approvable); settlement DB functions (release-to-seller / compensate-winner) wired through the approval registry; strikes + fulfilment reputation on profiles. | L |
+
+### Initiative F — Platform fee console
+
+| Phase | Contents | Size |
+|---|---|---|
+| **F1 — Fee management console** | New `/admin/finance/fees` page (Finance section): classic-lottery split (platform/creator/winners, sum-100 validated) + referral boost; product-lottery split (platform/creator, winners fixed 0); auction commission; and read/write panels for the existing `games_settings` rake + tournament fee knobs (**those keys stay where they are** — this page is the one console, not a second source of truth). New `platform_settings.fee_settings` jsonb seeded with today's values (`jsonb_set` idiom). `LotteryWriteService.CreateStep1JsonAsync` stops hardcoding `10,10,80,10` (`:53-54`) and reads `fee_settings` at insert; P1/A3 creation paths read their sections the same way. Governance: capability `finance.fees` with `approvable: true`, registry action + audit row + info-level alert on every change, bounds validation. **Snapshot-at-creation semantics per §2.4 — existing rows never change.** | M |
 
 ### Initiative AD — Admin rewrite (starts early, finishes continuous)
 
@@ -301,7 +320,8 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 
 ### Dependency notes
 
-- M0 and AD1 are independent of each other — either can go first.
+- M0, AD1 and F1 are independent of each other — order among them is preference;
+  M0 first because it is the security fix.
 - P can ship fully before A starts (recommended: validates the fulfilment core with
   the simpler consumer — one winner per lottery, no bidding concurrency).
 - A1 depends only on M0 (holds); A4 depends on M3/M4.
@@ -373,8 +393,8 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 
 | # | Decision | Proposal on the table |
 |---|---|---|
-| 1 | Product-lottery split | platform 10 / creator 90 / winners 0 |
-| 2 | Auction commission | flat 10% of hammer price, free listing |
+| 1 | Product-lottery split | seeded 10/90/0 — adjustable in the F1 console after it ships |
+| 2 | Auction commission | seeded 10% of hammer price, free listing — adjustable in F1 |
 | 3 | Retraction rule | free while live, blocked inside anti-snipe window |
 | 4 | Deadlines | address 7d · ship 7d · auto-confirm 30d |
 | 5 | Cash alternative default | ON, creator may disable |
@@ -392,3 +412,36 @@ Toys & Hobbies · Collectibles & Art · Books & Media · Other
 
 (Localized names for all 22 locales via the `support_categories` i18n model; slugs
 stay English for URLs.)
+
+## 9. Kickoff — the next session starts with M0
+
+**M0 — Spendable balance.** Goal: one SQL function is the only place "available
+balance" is computed, and every spend path uses it.
+
+1. **Migration**: `spendable_balance_sun(p_user uuid, p_network text,
+   p_chain_balance bigint) returns bigint` — chain balance − in-flight withdrawals
+   (network-scoped, non-failed, ≤180s) − `users.frozen_amount` −
+   `game_escrow_hold_sun(user, network)`. Fee reserve stays a caller-side add-on
+   (it varies per operation). `is distinct from` network gating; revoke EXECUTE from
+   `anon, authenticated`. Applied **by hand on the box** per the deploy runbook.
+2. **Rewire the SQL claimants**: `claim_withdrawal`
+   (`20260726120000:584-675`) and `claim_game_stakes` (`:254-362`) call the shared
+   function instead of inlining the formula. Behavior must be provably identical —
+   replay both with literals on the live DB before/after, **mutation-test the probe**.
+3. **Rewire the app-level pre-checks** onto the same subtraction list:
+   `LotteryWriteService.cs:397-406` (adds the missing game-hold term),
+   `CreatorInviteService.cs:273-283`, `CreatorPlanService.cs:134-144`,
+   `TicketPaymentHandler.cs:196-206`.
+4. **Close the tournament gap**: `TournamentMoneyService.ChargeEntryAsync`
+   (`:59-179`) gets a real availability check before the claim write.
+5. **Surface it**: `webapp/app/api/balance/route.ts` returns
+   `{ total, available, held }`; dashboard balance shows held amounts (small line
+   under the balance, existing token styles). New GET params — mind the
+   `[...path]` proxy query-string trap.
+6. **Gates**: `next build` + `npx eslint app lib` + live-DB probe with a control
+   (a user with a live game hold: withdrawal and ticket reserve both refuse the held
+   amount; a hold-free control user is unaffected). `.lotto_context.md` + README
+   check + commit.
+
+Out of scope for M0: any new table, any auction/product code. It must be a pure
+correctness/refactor phase deployable on its own.
