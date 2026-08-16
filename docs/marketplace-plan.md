@@ -1,0 +1,357 @@
+# Marketplace Plan — Product-Prize Lotteries + Auctions
+
+**Status: PLANNING ONLY — nothing here is implemented.** Written 2026-08-16 after a
+four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
+Every file reference below was verified against the working tree at commit `9997dd2`.
+
+Two features, one shared core:
+
+1. **Product-prize lottery** — a third `lottery_type` where the creator lists a
+   physical product (a PS5, a 10-pack of skincare, anything) as the prize. Tickets are
+   still paid in the native coin; the winner receives the product by mail.
+2. **Auction house** — an eBay-style auction system. Bids reserve funds in the
+   bidder's wallet; funds are released on outbid/retraction/loss and captured into
+   escrow on a win, followed by the same shipping/confirmation flow as (1).
+
+---
+
+## 0. Ground truth (what the code says today)
+
+Facts the whole plan is built on — re-verify these if the plan is picked up much later.
+
+- **There is no internal balance.** A user's money *is* the on-chain balance of their
+  custodial wallet; `transactions` is an audit ledger, not a source of truth
+  (`supabase/migrations/20260726120000_games_p5_escrow_settlement_rake.sql:8-29`,
+  `GameEscrowService.cs:13-18`). A "hold" is therefore a **ledger row that every spend
+  path must subtract**, never a column decrement.
+- The prior art for holds is `game_ledger.stake_lock` (append-only, unique per
+  subject, `released_at IS NULL` = live, summed by `game_escrow_hold_sun()`), with the
+  asymmetric release rule: the loser's hold is released **only when the collect
+  transfer confirms on-chain** (`GameEscrowService.cs:698-704`), never at decision time.
+- The available-balance formula (`chain − in-flight withdrawals − frozen − game holds
+  − fee reserve`) is **hand-copied in five places**, and two spend paths are already
+  inconsistent: the ticket *reserve* pre-check omits game holds
+  (`LotteryWriteService.cs:397-398`) and **tournament buy-in checks nothing at all**
+  (`TournamentMoneyService.cs:59-179`). There is no shared `spendable_balance` function.
+- `DrawService.ReconcileConfirmingPayoutsAsync` is a **greedy reconciler with a
+  denylist** (`DrawService.cs:601-632`). Any new `tx_type` must be added to that
+  denylist **in the same commit** that first writes it, and `ReconcilerOwnershipTests`
+  guards this.
+- `lottery_type` is a Postgres enum (`'time_based' | 'target_based'`,
+  `backup/2026-07-12_2014/schema.sql:56`) — extending it is `ALTER TYPE … ADD VALUE`,
+  which is non-transactional and must ship in its own migration.
+- The DB enforces `platform_fee_percent + creator_fee_percent + winners_percent = 100`
+  (`schema.sql:2099`); DrawService computes the split from the row, not constants
+  (`DrawService.cs:1252-1255`).
+- `lottery_winners` is entirely money-shaped — no fulfilment state, no shipment ref
+  (`schema.sql:2238-2254`).
+- **No shipping address exists anywhere.** The only geo datum is `users.country`
+  (ISO alpha-2, set at onboarding, `schema.sql:2421-2423`).
+- **Categories already exist end-to-end except the UI**: `lottery_categories` (10 live
+  rows), `lotteries.category_id`, `GET /api/v1/lottery/categories`, and
+  `CreateLotteryStep1Dto.CategoryId` are all wired — the create wizard never sends it
+  and nothing renders it (`LotteryController.cs:23-31,337`, `create/page.tsx`).
+- One `cover_image` per lottery; the upload route overwrites on re-upload
+  (`app/api/lottery-cover/route.ts:73`). A product gallery is new work.
+- The settlement fork for all lottery types is one query in
+  `LotteryDrawScheduler.cs:39-54` (+ the refund decision at `:65-66`).
+- Admin has a complete RBAC + approval-queue + alert bus. The games dispute flow
+  (`games.moderate` / `games.adjudicate` split, `MatchVerdicts.tsx`, one-transaction
+  DB settlement functions) is the exact precedent for dispute arbitration.
+  Admin UI primitives are near-zero, though: tables/toolbars/pagers/modals are
+  copy-pasted across ~26 files against `admin.css`, and `listLotteries` fetches every
+  row and paginates in JS (`lib/admin/lotteries.ts:54-122`).
+- Frontend patterns to copy are documented in §5; the Expo mobile app is parked and
+  both features ship **web-only** (the responsive web app is the mobile experience).
+
+---
+
+## 1. The three trust problems, and the answers
+
+### Problem 1 — What guarantees the creator ships the product?
+
+**Escrow: the creator is paid from the ticket revenue only after confirmed delivery.**
+The money already sits in the per-lottery wallet; the change is simply that a product
+draw does *not* pay the creator at draw time. Concretely:
+
+- At draw: winner is drawn exactly as today (same fair-draw engine, same verifier
+  bytes — the draw does not change), but **no prize transfer happens and no creator
+  fee is paid**. The pot stays in the lottery wallet, tracked by an `escrows` row.
+- On confirmed delivery (or auto-confirmation timeout, see Problem 2): creator
+  receives their share, platform receives its fee, escrow closes.
+- On confirmed non-delivery (dispute upheld, or creator never ships within the
+  deadline): the creator's share of the pot is paid **to the winner as cash
+  compensation** instead, the creator takes a strike (visible fulfilment stats,
+  escalating to suspension of product lotteries), and the platform fee still applies.
+  Participants' money therefore always becomes either product-to-winner or
+  cash-to-winner — it can never end up with a non-shipping creator.
+- Product lotteries are creator-gated (already true for all lotteries) and behind a
+  per-creator allowlist knob at first (see P1). A refundable creator **bond** for
+  high-value items is deliberately deferred to v2 — the escrowed pot already exceeds
+  what participants paid, so the bond adds friction before it adds safety.
+
+### Problem 2 — What guarantees the winner confirms receipt?
+
+**Deadlines with auto-confirmation, so silence can never freeze money forever**
+(the codebase's own rule: *"a hold that nothing releases is indistinguishable from
+taking the money"*, `GameRecoverySweeper.cs:9-13`):
+
+- Winner must provide a shipping address within **N_addr days** of the draw
+  (default 7). No address → treated as forfeit → cash-compensation path is offered,
+  and if the winner stays silent entirely, escrow resolves per the forfeit rule in §7.
+- Creator must submit shipment + tracking number within **N_ship days** of receiving
+  the address (default 7). No shipment → non-delivery path of Problem 1.
+- After shipment, the winner has **N_confirm days** (default 30) to press
+  "received" or open a dispute. **Silence = auto-confirm**: escrow releases to the
+  creator. Confirming early is encouraged (small loyalty-points bonus).
+- A dispute freezes the clock and lands in the admin arbitration queue (M4), which
+  reuses the games adjudication pattern: mandatory written verdict, `approvable`
+  capability, settlement via a single DB function that asserts the escrow invariant
+  in the same transaction.
+- Every deadline is enforced by a **sweeper** (not queue messages), mirroring
+  `GameSettlementSweeper`, and surfaced via `admin_run_alert_checks()` before it
+  expires (warn at T-24h, crit at breach).
+
+### Problem 3 — The winner lives somewhere the product can't reach
+
+**Prevention at purchase time, plus a cash fallback:**
+
+- At creation the creator declares **shipping coverage**: worldwide, or an explicit
+  ISO-2 country list (multi-select with regional presets). Shown prominently on the
+  lottery page ("Ships to: …").
+- **Ticket purchase is gated on the ticket OWNER's country** being inside the
+  coverage — the owner, not the payer, because gifts exist and only
+  `lottery_tickets.user_id` can win. A user without `users.country` set is asked to
+  complete their profile first. The recipient-lookup step of the gift flow performs
+  the same check server-side.
+- **Cash alternative**: the creator can enable "winner may choose the cash value
+  instead" at creation (default ON, recommended). If delivery to the winner proves
+  impossible despite the gate (war, carrier suspension, an emigrated winner), the
+  winner receives the creator-share of the pot in coin — the same compensation rail
+  as Problem 1, so no new money path.
+
+These three answers share one machine: **escrow + fulfilment state machine +
+dispute arbitration**. Auctions need the identical machine after a win. That is why
+the plan builds a shared core (M-phases) before either feature ships.
+
+---
+
+## 2. Architecture decisions
+
+### 2.1 Money: one availability function, then holds
+
+**M0 creates `spendable_balance_sun(user, network, chain_balance) → bigint`** in SQL
+— the single formula for "chain balance minus everything already committed" — and
+rewires all five duplicated sites onto it, fixing the two live gaps (ticket-reserve
+pre-check, tournament buy-in) as a bonus for the existing product. Every later hold
+(auction bids, anything else) is added **in this one place**. The displayed balance
+(`app/api/balance/route.ts`) also starts returning `{ total, available }` so a user
+with a live hold sees why they can't spend.
+
+### 2.2 Auction bid = a hold row; win = capture-then-release
+
+- New `auction_ledger` table cloned from the `game_ledger` shape: `kind`
+  (`bid_hold | capture | release | …`), `amount_sun`, `network`, `released_at`,
+  append-only trigger, one-live-hold-per-(auction,user) unique index. Summed into
+  `spendable_balance_sun`. (A third XOR arm on `game_ledger` was considered;
+  a separate table keeps the games invariant untouched.)
+- **Bid placement follows the `claim_game_stakes` shape, not `claim_withdrawal`**:
+  chain balances read *outside* the transaction and passed in as parameters; inside,
+  `auctions FOR UPDATE` then affected `users` rows locked `ORDER BY id` in a single
+  statement; conditional writes; invariant asserted before commit. Only the **top
+  bidder holds funds**: a new highest bid atomically writes the new hold and releases
+  the previous one in the same transaction (with proxy bidding, the hold covers the
+  bidder's **max** bid).
+- **Outbid / retraction / loss** release is a `released_at` stamp — nothing moved,
+  nothing to wait for.
+- **Win capture is the hard leg**: transfer winner-wallet → auction escrow wallet,
+  written claim-row-first (`write the claim row BEFORE the side effect`), and the
+  hold is released **only when the capture confirms on-chain** — the exact
+  loser-side asymmetry of `GameEscrowService.cs:698-704`. Capture failure (drained
+  wallet despite holds — should be impossible once M0 lands, but code defensively)
+  → strike + second-chance offer to the runner-up.
+- New tx_types (`auction_capture`, `escrow_release`, `escrow_compensation`) go into
+  the `DrawService.cs:628-629` denylist **in the same commit**, with
+  `ReconcilerOwnershipTests` updated.
+
+### 2.3 One fulfilment core, two consumers
+
+Shared tables (M2–M4), used by both product lotteries and auctions:
+
+- `products` — title, description, condition, `estimated_value_sun`, `category_id`,
+  `ships_worldwide bool` + `ships_to text[]`, `cash_alternative bool`, seller/creator
+  id. A lottery or an auction references a product; the product doesn't know which.
+- `product_images` — gallery (path `{uid}/{productId}/{n}.webp` in a new
+  `product-images` bucket; the existing single-cover route overwrites and can't do
+  galleries). Cap ~6 images, sharp → WebP like the cover route.
+- `fulfillments` — the state machine:
+  `awaiting_address → address_provided → shipped → confirmed | disputed |
+  failed | cash_settled`, with `address jsonb` (entered per-fulfilment, **no address
+  book** — less stored PII), `tracking_carrier/tracking_number`, per-state deadline
+  timestamps. RLS: winner sees own; seller sees address only from
+  `address_provided` onward; admin all. Strict column grants per the RLS recipe
+  (row policy + named-column grants, never blanket).
+- `escrows` — amount, source wallet, beneficiary resolution
+  (`seller | winner_compensation`), status, links to lottery-or-auction.
+- `disputes` — opened-by, reason, evidence (images), verdict, arbiter, timestamps;
+  arbitration via the admin approval-queue precedent.
+- Seller/creator **fulfilment reputation**: shipped-on-time count, disputes lost,
+  strikes; shown on profile and on every product page.
+
+### 2.4 Fees (proposal — Ramin decides, §7)
+
+One product, one answer: **the platform keeps 10% everywhere.**
+
+- Product lottery: `winners_percent = 0, creator = 90, platform = 10` — satisfies the
+  existing `=100` CHECK unchanged; "creator fee" simply *is* the sale revenue, and
+  DrawService's formula yields a zero prize pool naturally. Neither share is paid at
+  draw; both move at escrow resolution.
+- Auction: platform commission 10% of the hammer price, deducted at escrow release
+  (seller nets 90%). Listing is free at launch.
+
+### 2.5 Rollout switches
+
+Each feature gets a `platform_settings` master switch cloned from `games_settings`
+(fail-closed registry read, per-audience visibility), so both can be dark-launched,
+admin-tested in production, then opened — the pattern that already worked for Games.
+
+---
+
+## 3. Phases
+
+Four initiatives. Strict order: **M0 → AD1 → M1 → M2 → M3 → M4 → P1 → P2 → P3 → P4
+→ A1 → A2 → A3 → A4 → A5 → A6 → AD2 (continuous)**. Each phase is deployable and
+gated on `next build` + `npx eslint app lib` + `i18n:check` green; money phases
+additionally get a live-DB probe with a control (per the standing verification
+policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
+
+### Initiative M — Marketplace core
+
+| Phase | Contents | Size |
+|---|---|---|
+| **M0 — Spendable balance** | `spendable_balance_sun()` SQL function; rewire the 5 call sites; fix ticket-reserve + tournament-entry gaps; `/api/balance` returns `{total, available}`; UI shows held amounts. **Pure win for the existing product; prerequisite for every hold that follows.** | M |
+| **M1 — Categories go live** | Reconcile the 10 live `lottery_categories` rows with the proposed list (§8, live-DB read first); wizard category picker (required for the future product type, optional for existing types); `/browse/[category]` server-rendered pages (copy `/games`+`/games/[slug]` pair); category chips on browse; `CollectionPage` JSON-LD; sitemap rows; 22-locale names via the `support_categories` i18n model. | M |
+| **M2 — Product model** | `products`, `product_images` (+ bucket + upload route with gallery, order, delete), shipping-coverage picker component, condition/value fields. No consumer yet — dark. | M |
+| **M3 — Escrow + fulfilment engine** | `escrows`, `fulfillments` tables + state machine as SQL functions (one transaction per transition, invariants asserted); address form (winner-side) with strict RLS; tracking entry (seller-side); auto-confirm/deadline **sweeper** (IntervalService clone); alert checks in `admin_run_alert_checks()` (categories `escrow`, `shipping`); notifications to both parties at every transition. | L |
+| **M4 — Disputes + arbitration** | `disputes` + evidence upload; user-side dispute UI inside the fulfilment view; admin queue as a filter chip (games precedent); capabilities `marketplace.moderate` / `marketplace.adjudicate` (approvable); settlement DB functions (release-to-seller / compensate-winner) wired through the approval registry; strikes + fulfilment reputation on profiles. | L |
+
+### Initiative AD — Admin rewrite (starts early, finishes continuous)
+
+| Phase | Contents | Size |
+|---|---|---|
+| **AD1 — Primitives** | Extract `AdminTable`, `AdminToolbar` (debounced search + chips + sort), `AdminPager`, `AdminModal`, `useGatedAction()` from the 7 copy-pasted implementations; migrate the **lotteries** pages onto them as proof; move `listLotteries` to server-side filtering/pagination (it currently loads every row); add the missing capability gates on `/admin/alerts`, `/admin/audit`, `/admin/monitoring`. Done *before* new admin surfaces so nothing new is built on copy-paste. | M |
+| **AD2 — Marketplace + auction consoles** | Built per-phase on AD1 primitives as their features land: escrow monitor (state, age, deadline), fulfilment board, dispute queue, category manager, product-lottery detail (fulfilment panel replacing the money panel where it doesn't apply), auction list/detail (bids, holds, captures), `hydrate()` target labels for `dispute`/`auction`/`escrow`, alert categories in `AlertsBoard`. | continuous |
+
+### Initiative P — Product-prize lottery
+
+| Phase | Contents | Size |
+|---|---|---|
+| **P1 — Third type, dark** | `ALTER TYPE lottery_type ADD VALUE 'product_prize'` (own migration); wizard branch: type tile #3 → product step (reuses M2 model; category **required**; coverage required; cash-alternative toggle); backend `ValidateStep2` + `CreateStep2JsonAsync` branch (`winners_percent=0/90/10` split); `platform_settings.marketplace_settings.product_lotteries_enabled` master switch + per-creator allowlist; stale `webapp/types/index.ts` status union fixed while touching it. | M |
+| **P2 — Public page + gated purchase** | Detail page product variant (gallery hero, value, coverage, category, seller reputation); **country gate** in `reserve_lottery_tickets` (owner's country ∈ coverage, gifts included) with a clear client-side pre-check message; `Product` + `Offer` JSON-LD; browse/category cards show product badge; 22-locale strings. | M |
+| **P3 — Draw + resolution** | `LotteryDrawScheduler` third arm (product = time-based seal; no target logic); DrawService product branch: draw winner, **skip prize + creator-fee transfers**, open `escrow` + `fulfillment` rows instead; resolution payouts (seller / compensation / cash-alternative) through M3/M4 functions; refund path unchanged (product lottery with zero sales at end → simple cancel). Live-DB probe: full lifecycle on testnet incl. a compensation path, **with a control** (a normal time-based draw in the same probe stays byte-identical — `draw-verify.ts` must not change). | L |
+| **P4 — Polish + open** | Admin fulfilment tooling complete (AD2 slice); E2E on the box; flip the master switch; README + landing/how-it-works updated; Telegram announcement (Ramin posts). | S |
+
+### Initiative A — Auctions
+
+| Phase | Contents | Size |
+|---|---|---|
+| **A1 — Hold engine, dark** | `auctions`, `auction_bids` (append-only), `auction_ledger`; `claim_auction_bid` / `release_auction_hold` / `retract_bid` SQL functions (locking idiom §2.2); holds wired into `spendable_balance_sun`; new tx_types + DrawService denylist + `ReconcilerOwnershipTests` same commit; `AuctionSweeper` (end-of-auction, anti-snipe extension, deadline alerts); REPLICA IDENTITY FULL on tables consumed by filtered realtime. Probe: two concurrent bidders, mutation-tested. | L |
+| **A2 — Bidding UX** | Auction detail page: live bid feed (event table + poll backstop, copy `useDrawState`; poll-only for anonymous spectators per `PublicBracketClient` reasoning); bid box (raw-string numeric input rules); **proxy bidding** (enter max, system bids increments); increment table; anti-snipe window (+5 min if bid in final 5, configurable); **retraction** button while live *except* inside the anti-snipe window (prevents hide-the-price griefing), instant hold release; outbid notifications. | L |
+| **A3 — Listings + discovery** | Seller create-auction wizard (M2 product model; start/reserve/duration; schedule); public `/auctions` list + `/auction/[id]` (prefixes must not nest with authed routes — register in `proxy.ts` `localizedRoutes`); category pages, search, sort (ending-soon, price, newest); watchlist + "watching" counts; `Product`+`Offer` JSON-LD with `priceValidUntil`/`availability`; sitemap; 22-locale strings; master switch `auctions_enabled`. | L |
+| **A4 — Settlement + fulfilment** | Winner capture (§2.2) into a dedicated auction escrow platform wallet; second-chance offer to runner-up on capture failure or winner forfeit; reserve-not-met → no sale; then **hand off to M3/M4** — fulfilment, confirmation, disputes, compensation all shared. Probe: capture-confirm-release ordering verified on-chain. | L |
+| **A5 — eBay parity** | Buy-It-Now (instant capture path), reserve price UX, seller ratings + reviews (post-fulfilment only, one per transaction), public Q&A on listings (moderated via existing comment-moderation rails), seller page (active listings + reputation), saved searches. | M |
+| **A6 — Hardening + open** | Concurrency load test on bidding (scripted parallel bidders on testnet); rate limits on bid endpoints (existing ASP.NET RateLimiter); RLS audit per the column-grant recipe on every new table; `eslint` + full E2E on the box; flip the switch. | M |
+
+### Dependency notes
+
+- M0 and AD1 are independent of each other — either can go first.
+- P can ship fully before A starts (recommended: validates the fulfilment core with
+  the simpler consumer — one winner per lottery, no bidding concurrency).
+- A1 depends only on M0 (holds); A4 depends on M3/M4.
+- AD2 is not a phase to schedule; it is a slice inside every M/P/A phase that has an
+  admin surface, built on AD1 primitives.
+
+---
+
+## 4. UI/UX guardrails (from the codebase's own scars)
+
+- Native `<select>`/date inputs never appear — `components/ui/Listbox.tsx` + themed
+  pickers; popups must escape `overflow:hidden` ancestors.
+- Numeric fields (bid amount, product value): `type="text"` + `inputMode`, keep the
+  raw string, report validity — never rewrite what was typed.
+- Multi-step wizards: two conditional buttons in one slot are one DOM node — distinct
+  `key` per step action.
+- Public pages: a body that `await`s must contain zero client components — fetch in a
+  `<Suspense>` child, client islands as siblings; JSON-LD sibling of the SSR hero.
+- Light theme only; ivory + forest green + gold tokens from `globals.css`; per-route
+  CSS files (`marketplace.css`, `auction.css`) with BEM-ish prefixes.
+- Fill the two known gaps once, in M-phases, instead of a sixth copy: a shared toast
+  and a shared skeleton/shimmer component.
+- Countdown/urgency UI (auction ending) follows `LotteryCard`'s cleared-interval
+  pattern; live regions announce outbid events for a11y.
+- Images through `coverThumb()`/`ogImageUrl()` rewriting (always `resize=contain`
+  square box), plain `<img>` + lazy/decoding attrs, CSP `img-src` already covers the
+  Supabase origin.
+
+## 5. SEO plan (both features)
+
+- Server-rendered, crawlable list pages with `<a>` pagination (copy
+  `/browse/page.tsx`), `revalidate` 30–60s; detail pages dynamic with the TTL-cache
+  reader pattern (`lib/seo/snapshots.ts` shape) — mind the cached-read-outlives-source
+  trap when anything gates visibility.
+- `localizedAlternates()` hreflang clusters + one sitemap row per canonical URL;
+  register public prefixes in `proxy.ts` before the auth check, never nested with an
+  authed prefix.
+- JSON-LD: `Product` + `Offer`/`AggregateOffer` (product lotteries),
+  `Product` + `Offer` with `priceValidUntil`/`availability` (auctions — schema.org
+  has no auction type; Merchant-listing rich results on Product are the play),
+  `CollectionPage`+`ItemList` for categories, `BreadcrumbList` everywhere.
+- Category landing pages are the SEO backbone: `/browse/[category]` and
+  `/auctions/[category]` with localized titles/descriptions.
+- New long-form explainers ("How product lotteries work", "How bidding works") via
+  `ContentPage.tsx`, English-first with the deferred-locale precedent.
+
+## 6. Security checklist (applies to every phase)
+
+- Every new table: RLS row policy **plus named-column grants** (never blanket) per
+  the §2026-07-25 recipe; revoke function EXECUTE from `anon, authenticated` unless
+  deliberately granted; verify on the **live** DB.
+- Every money mutation: claim row **before** the side effect; conditional write must
+  assert it landed (`if linked != 1 → rollback`).
+- Every new tx_type: DrawService denylist + `ReconcilerOwnershipTests`, same commit.
+- Every new claim function: network family gated with `is distinct from`; chain
+  balance passed in as a parameter, never read inside the lock.
+- Filtered realtime UPDATE consumers: REPLICA IDENTITY FULL on the table.
+- New GET endpoints with query params: the `[...path]` proxy drops `?query=` — route
+  accordingly and test the param end-to-end.
+- Bid/dispute endpoints behind the existing ASP.NET RateLimiter with sensible
+  per-user policies.
+- Fulfilment addresses: minimum retention (purge `address` jsonb N days after
+  `confirmed`/`cash_settled`), never in URLs, never in logs, RLS-verified with a
+  live probe including a **control** (stranger sees zero rows).
+- Dapper row classes for new queries: every snake_case column `as PropertyName`.
+- `make_interval`: int casts for every field but `secs`.
+
+## 7. Open product decisions (Ramin)
+
+| # | Decision | Proposal on the table |
+|---|---|---|
+| 1 | Product-lottery split | platform 10 / creator 90 / winners 0 |
+| 2 | Auction commission | flat 10% of hammer price, free listing |
+| 3 | Retraction rule | free while live, blocked inside anti-snipe window |
+| 4 | Deadlines | address 7d · ship 7d · auto-confirm 30d |
+| 5 | Cash alternative default | ON, creator may disable |
+| 6 | Winner silent on address | offer cash-alt; if fully silent → creator-share to creator after 30d (they were ready to ship), or to platform? — **needs a call** |
+| 7 | Creator bond for high-value items | deferred to v2 |
+| 8 | Anti-snipe window | 5 min trigger / +5 min extension, configurable |
+| 9 | Category list (§8) | confirm/trim before M1 |
+| 10 | Digital goods (gift cards, codes) | out of scope v1 — fulfilment is postal-only |
+
+## 8. Proposed categories (~12, reconcile with the 10 live rows first)
+
+Electronics & Gadgets · Phones & Accessories · Gaming & Consoles · Beauty & Personal
+Care · Fashion & Clothing · Watches & Jewelry · Home & Kitchen · Sports & Outdoors ·
+Toys & Hobbies · Collectibles & Art · Books & Media · Other
+
+(Localized names for all 22 locales via the `support_categories` i18n model; slugs
+stay English for URLs.)
