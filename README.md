@@ -245,6 +245,19 @@ Sub-dust transfers — the 1–6 sun sprays that TRON address-poisoning is built
 booked, so a scammer cannot litter a user's ledger with phantom "+0.00" deposits to bait a future
 copy-paste mistake.
 
+**The chain's number is a ceiling, not a balance.** There is no internal balance here: your money *is*
+the coin in your own custodial wallet, which means anything already committed out of it is still sitting
+there in plain sight — a stake held by a match you are still playing, a withdrawal that has been signed
+but not yet mined, an amount frozen by an admin. Every one of those is a row somebody has to remember to
+subtract, and for a while every spend path remembered separately: the same formula was hand‑copied into
+five places, and two had already drifted apart. That is not untidiness — a hold only some paths respect
+is not a hold, and the way you find out is a match winner who cannot be paid because the loser spent the
+stake mid‑game. So the subtraction list is now **one function in the database**, and buying a ticket,
+entering a tournament, upgrading a plan, accepting an invitation, starting a staked match and withdrawing
+all ask it the same question. A new kind of hold is added in one place and is respected everywhere at once.
+Your dashboard asks it too: when something is committed, the wallet card stops calling the whole balance
+"available" and tells you how much is on hold and why.
+
 **A withdrawal cannot be signed twice against the same balance.** Coin leaves only after the request has
 *won the right to send it*: one statement locks the account, re‑reads its admin controls, subtracts every
 withdrawal already signed for but not yet visible on the chain, and writes the ledger row — before the
@@ -503,8 +516,10 @@ game's money is never mixed with the first's. What exists today:
   game — because every table is a claim on the same wallet; a second one is refused, naming where they
   already are. Second, the stake is a **hold** recorded the instant the board is dealt, and *every*
   path that can spend coin subtracts it: withdrawals, lottery tickets, creator plans and invitations,
-  and joining another match. A hold only some paths respect is not a hold — the failure mode is not a
-  refused transfer, it is a winner who cannot be paid. The hold is taken as a **write under a row
+  tournament buy‑ins, and joining another match. A hold only some paths respect is not a hold — the
+  failure mode is not a refused transfer, it is a winner who cannot be paid. That sentence used to be
+  an intention repeated in five hand‑copied formulas, two of which had already drifted; it is now a
+  single SQL function every one of those paths calls (see *Wallets & payments*). The hold is taken as a **write under a row
   lock**, both players locked in a deterministic order, so two matches racing for the same last coin
   serialize instead of both succeeding; and it is released when the collection **confirms on‑chain**,
   not when the match ends, because that gap is exactly the window in which the chain still shows coin
@@ -1466,6 +1481,17 @@ half‑finished turn — which matters, because the snapshot carrying the last m
 forgotten it — and it is tested against the engine's own recorded 70‑ply game, 140 moves of it. What
 remains is the sound. Plan, measurements and the honest limits:
 [`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md).
+
+**Next up is a marketplace — product‑prize lotteries and an auction house — and its first phase is
+groundwork the existing product needed anyway.** Both features rest on being able to reserve money that
+has not moved yet, so the first thing built was the answer to *how much of this wallet is actually
+spendable* — one database function, called by every path that can spend a user's coin, replacing five
+hand‑copied formulas. Two of those five were already wrong: buying a lottery ticket ignored the stake
+held by a match the buyer was still playing, and entering a paid tournament checked nothing at all. Both
+are closed, the dashboard now shows what is on hold rather than calling a committed balance "available",
+and none of it required a new table. **Committed, not yet live** — it ships with a hand‑applied migration
+on the next deploy. The eighteen‑phase plan, including how escrow and shipping are meant to work:
+[`docs/marketplace-plan.md`](docs/marketplace-plan.md).
 
 TRON is the live settlement chain, and **the platform settles on TRON mainnet as of 2026‑08‑03**;
 the admin switches it between the **Nile testnet** and **mainnet** from `/admin/network`. The .NET

@@ -269,17 +269,14 @@ public sealed class CreatorInviteService(
             throw new BadRequestException("The inviter's wallet isn't available right now. Please try again later.");
 
         // Insufficient-funds pre-check: price + a small native fee reserve for the invitee's own transfer
-        // burn, + anything a live staked match is holding (games Phase 5 — see GameStakeHold).
+        // burn, against what is actually spendable. Marketplace M0 moved the subtraction list (in-flight
+        // withdrawals, the admin freeze, live game holds) into spendable_balance_parts() — this site used
+        // to inline only the game-hold term by inflating `required`.
         var feeReserveHuman = ChainGas.For(net).NativeFeeReserveSmallest / scale;
-        var requiredNative = priceSun / scale + feeReserveHuman
-                           + await GameStakeHold.NativeAsync(conn, userId, net, scale, ct);
-        var balance = await wallet.CheckBalanceAsync(inviteeWallet.Value.Address, requiredNative, net, symbol, ct);
-        if (!balance.HasEnoughUsdt)
-        {
-            var have = (balance.UsdtBalance ?? 0d).ToString("F4", CultureInfo.InvariantCulture);
-            var need = requiredNative.ToString("F4", CultureInfo.InvariantCulture);
-            throw new BadRequestException($"Insufficient {symbol}: you have {have}, need {need} {symbol}.");
-        }
+        var requiredNative = priceSun / scale + feeReserveHuman;
+        var verdict = await SpendableBalance.AffordAsync(
+            conn, wallet, userId, net, inviteeWallet.Value.Address, symbol, requiredNative, scale, ct);
+        if (!verdict.Ok) throw new BadRequestException(verdict.Message);
 
         await queue.EnqueueAsync(new
         {

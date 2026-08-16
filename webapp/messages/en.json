@@ -586,6 +586,8 @@
       "totalBalance": "TOTAL BALANCE",
       "liveOnChain": "live · on-chain",
       "available": "Available to spend & withdraw",
+      "availableToSpend": "available to spend & withdraw",
+      "onHold": "{amount} {symbol} on hold",
       "lowGas": "⚠ Low gas — top up TRX",
       "gasFor": "Gas for network fees",
       "copyAddress": "⧉ Copy address",

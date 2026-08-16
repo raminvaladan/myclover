@@ -586,6 +586,8 @@
       "totalBalance": "कुल बैलेंस",
       "liveOnChain": "लाइव · ऑन-चेन",
       "available": "खर्च और निकासी के लिए उपलब्ध",
+      "availableToSpend": "खर्च और निकासी के लिए उपलब्ध",
+      "onHold": "{amount} {symbol} होल्ड पर",
       "lowGas": "⚠ कम गैस — TRX टॉप अप करें",
       "gasFor": "नेटवर्क शुल्क के लिए गैस",
       "copyAddress": "⧉ पता कॉपी करें",

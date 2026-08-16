@@ -586,6 +586,8 @@
       "totalBalance": "יתרה כוללת",
       "liveOnChain": "חי · על-השרשרת",
       "available": "זמין להוצאה ולמשיכה",
+      "availableToSpend": "זמין להוצאה ולמשיכה",
+      "onHold": "{amount} {symbol} מוקפאים",
       "lowGas": "⚠ גז נמוך — טען TRX",
       "gasFor": "גז לעמלות רשת",
       "copyAddress": "⧉ העתקת כתובת",

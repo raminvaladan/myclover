@@ -586,6 +586,8 @@
       "totalBalance": "موجودی کل",
       "liveOnChain": "زنده · روی زنجیره",
       "available": "قابل خرج و برداشت",
+      "availableToSpend": "قابل خرج و برداشت",
+      "onHold": "{amount} {symbol} در رزرو",
       "lowGas": "⚠ گس کم — TRX شارژ کنید",
       "gasFor": "گس برای کارمزد شبکه",
       "copyAddress": "⧉ کپی آدرس",

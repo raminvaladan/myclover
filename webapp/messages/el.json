@@ -586,6 +586,8 @@
       "totalBalance": "ΣΥΝΟΛΙΚΟ ΥΠΟΛΟΙΠΟ",
       "liveOnChain": "ζωντανά · on-chain",
       "available": "Διαθέσιμο για δαπάνη και ανάληψη",
+      "availableToSpend": "διαθέσιμο για δαπάνη και ανάληψη",
+      "onHold": "{amount} {symbol} δεσμευμένα",
       "lowGas": "⚠ Χαμηλό gas — προσθέστε TRX",
       "gasFor": "Gas για προμήθειες δικτύου",
       "copyAddress": "⧉ Αντιγραφή διεύθυνσης",

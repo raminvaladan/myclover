@@ -586,6 +586,8 @@
       "totalBalance": "SOLD TOTAL",
       "liveOnChain": "live · on-chain",
       "available": "Disponibil pentru cheltuieli și retrageri",
+      "availableToSpend": "disponibil pentru cheltuieli și retrageri",
+      "onHold": "{amount} {symbol} rezervați",
       "lowGas": "⚠ Gaz scăzut — alimentați cu TRX",
       "gasFor": "Gaz pentru comisioanele de rețea",
       "copyAddress": "⧉ Copiați adresa",

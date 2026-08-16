@@ -586,6 +586,8 @@
       "totalBalance": "SALDO TOTAL",
       "liveOnChain": "en vivo · on-chain",
       "available": "Disponible para gastar y retirar",
+      "availableToSpend": "disponible para gastar y retirar",
+      "onHold": "{amount} {symbol} retenidos",
       "lowGas": "⚠ Gas bajo — recarga TRX",
       "gasFor": "Gas para comisiones de red",
       "copyAddress": "⧉ Copiar dirección",

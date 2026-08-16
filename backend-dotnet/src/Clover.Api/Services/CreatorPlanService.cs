@@ -128,19 +128,15 @@ public sealed class CreatorPlanService(Db db, WalletServiceClient wallet, QueueC
             throw new BadRequestException("Plan purchases aren't available right now. Please try again later.");
 
         // insufficient-funds pre-check: price + a small native fee reserve for the buyer's own transfer burn,
-        // + anything a live staked match is holding (games Phase 5 — see GameStakeHold). The same figure is
-        // subtracted again at execution; it is repeated here so the buyer is refused with a message rather
-        // than left with a pending purchase that quietly never settles.
+        // against what is actually spendable (marketplace M0 — spendable_balance_parts() subtracts in-flight
+        // withdrawals, the admin freeze and live game holds in one place). The same figure is subtracted
+        // again at execution; it is repeated here so the buyer is refused with a message rather than left
+        // with a pending purchase that quietly never settles.
         var feeReserveHuman = ChainGas.For(net).NativeFeeReserveSmallest / scale;
-        var requiredNative = priceSun / scale + feeReserveHuman
-                           + await GameStakeHold.NativeAsync(conn, userId, net, scale, ct);
-        var balance = await wallet.CheckBalanceAsync(buyerWallet.Value.Address, requiredNative, net, symbol, ct);
-        if (!balance.HasEnoughUsdt)
-        {
-            var have = (balance.UsdtBalance ?? 0d).ToString("F4", CultureInfo.InvariantCulture);
-            var need = requiredNative.ToString("F4", CultureInfo.InvariantCulture);
-            throw new BadRequestException($"Insufficient {symbol}: you have {have}, need {need} {symbol}.");
-        }
+        var requiredNative = priceSun / scale + feeReserveHuman;
+        var verdict = await SpendableBalance.AffordAsync(
+            conn, wallet, userId, net, buyerWallet.Value.Address, symbol, requiredNative, scale, ct);
+        if (!verdict.Ok) throw new BadRequestException(verdict.Message);
 
         // reserve a pending purchase (the one-pending-per-user partial unique index blocks a double-click),
         // then enqueue the on-chain job (transfer + renewal-stacking activation run in the worker).

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createClient as createServiceClient } from '@supabase/supabase-js'
 import { createTtlCache } from '@/lib/ttl-cache'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 import { walletInternalKey } from '@/lib/internal-key'
@@ -13,6 +14,25 @@ type Balance = {
   usdt_balance: number; trx_balance: number
   token_balance: number; token_symbol: string
   native_balance: number; native_symbol: string
+}
+
+// Marketplace M0. The chain's number is a CEILING, not the answer: this platform has no internal
+// balance, so coin promised to a live match, frozen by an admin, or already on its way out in a
+// signed withdrawal is still sitting in the wallet where the chain can see it. Every spend path
+// subtracts that list (SQL `spendable_balance_parts`), so the dashboard has to as well — otherwise
+// a user reads 100 TRX, is refused a 60 TRX ticket, and has no way to find out why.
+//
+// `null` means "we could not determine it" (no network given, not this user's wallet, or the chain
+// read itself failed) and is NOT the same as zero — callers fall back to showing the plain balance.
+type Spendable = {
+  available: number | null
+  held: number | null
+  held_game: number | null
+  held_withdrawal: number | null
+  held_frozen: number | null
+}
+const UNKNOWN_SPENDABLE: Spendable = {
+  available: null, held: null, held_game: null, held_withdrawal: null, held_frozen: null,
 }
 
 // Balances are per-(address, network, token), so the cache key includes all three. A short TTL
@@ -53,6 +73,67 @@ async function fetchBalance(address: string, network: string | null, token: stri
   }
 }
 
+// `chains.native_decimals` for a chain code — needed to turn the human balance back into the sun the
+// SQL function speaks. The registry changes about once per chain activation, so cache it for a while.
+const decimalsCache = createTtlCache<number>(5 * 60_000)
+
+/**
+ * What of this balance is actually spendable, for the SESSION user.
+ *
+ * Two rules make this safe. The holds are looked up by `userId` from the session — NEVER by the
+ * `?address=` parameter, which any caller can set to anyone's address. And the address must be
+ * proven to be one of that user's own active wallets on this network, because "someone else's chain
+ * balance minus MY holds" is not a meaningful number even though it leaks nothing. Fail either test
+ * and the answer is `null`, not a guess.
+ */
+async function fetchSpendable(userId: string, address: string, network: string, nativeBalance: number): Promise<Spendable> {
+  try {
+    const db = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false, autoRefreshToken: false } }
+    )
+
+    const { data: owned } = await db
+      .from('wallets').select('id')
+      .eq('user_id', userId).eq('network', network).eq('deposit_address', address)
+      .eq('is_active', true).maybeSingle()
+    if (!owned) return UNKNOWN_SPENDABLE
+
+    const decimals = await decimalsCache.get(network, async () => {
+      const { data } = await db.from('chains').select('native_decimals').eq('code', network).maybeSingle()
+      return Number(data?.native_decimals ?? 6)
+    })
+    const scale = Math.pow(10, decimals)
+
+    // The ONE subtraction list — the same function claim_withdrawal and every C# pre-check ask.
+    // Adding a copy of the formula here is precisely what M0 exists to prevent.
+    const { data: rows, error } = await db.rpc('spendable_balance_parts', {
+      p_user_id: userId,
+      p_network: network,
+      p_chain_balance: Math.round(nativeBalance * scale),
+    })
+    if (error) return UNKNOWN_SPENDABLE
+    const p = (rows as { available: number; in_flight: number; frozen: number; game_hold: number }[] | null)?.[0]
+    if (!p) return UNKNOWN_SPENDABLE
+
+    const game = Number(p.game_hold) / scale
+    const inflight = Number(p.in_flight) / scale
+    const frozen = Number(p.frozen) / scale
+    return {
+      // Clamped for DISPLAY only. The arithmetic keeps the signed figure (a frozen account with a
+      // live hold is genuinely underwater); a balance card is not the place to render that.
+      available: Math.max(Number(p.available) / scale, 0),
+      held: game + inflight + frozen,
+      held_game: game,
+      held_withdrawal: inflight,
+      held_frozen: frozen,
+    }
+  } catch {
+    return UNKNOWN_SPENDABLE
+  }
+}
+
 export async function GET(req: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -66,7 +147,18 @@ export async function GET(req: NextRequest) {
   const fresh = req.nextUrl.searchParams.get('refresh') === '1'
   const key = `${address}|${network ?? ''}|${token ?? ''}`
   const data = await cache.get(key, () => fetchBalance(address, network, token), fresh)
+
+  // Holds are deliberately NOT in that cache: it is keyed by address, and these figures belong to a
+  // user. They are also the fast-moving half — a match starting must dim the spendable number now,
+  // not in ten seconds — and the query behind them is a pair of indexed lookups.
+  //
+  // A blank native_symbol is fetchBalance's "the read failed" signal (see EMPTY). Subtracting real
+  // holds from a placeholder zero would invent a scary, wrong number, so that case stays unknown.
+  const spendable = network && data.native_symbol
+    ? await fetchSpendable(user.id, address, network, data.native_balance)
+    : UNKNOWN_SPENDABLE
+
   // no-store: the browser always asks us, and the server-side cache above does the
   // real work — so ?refresh=1 is honoured immediately and never served a stale CDN copy.
-  return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } })
+  return NextResponse.json({ ...data, ...spendable }, { headers: { 'Cache-Control': 'no-store' } })
 }

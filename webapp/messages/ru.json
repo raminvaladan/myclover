@@ -586,6 +586,8 @@
       "totalBalance": "ОБЩИЙ БАЛАНС",
       "liveOnChain": "онлайн · on-chain",
       "available": "Доступно для трат и вывода",
+      "availableToSpend": "доступно для трат и вывода",
+      "onHold": "{amount} {symbol} удержано",
       "lowGas": "⚠ Мало газа — пополните TRX",
       "gasFor": "Газ для комиссий сети",
       "copyAddress": "⧉ Копировать адрес",

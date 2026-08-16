@@ -586,6 +586,8 @@
       "totalBalance": "合計残高",
       "liveOnChain": "ライブ · オンチェーン",
       "available": "利用・出金が可能",
+      "availableToSpend": "利用・出金が可能",
+      "onHold": "{amount} {symbol} を保留中",
       "lowGas": "⚠ ガス不足——TRX を補充してください",
       "gasFor": "ネットワーク手数料用のガス",
       "copyAddress": "⧉ アドレスをコピー",

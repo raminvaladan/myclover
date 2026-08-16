@@ -38,7 +38,11 @@ interface Wallet { deposit_address: string; network: string }
 // `tokens` holds EVERY active settlement token on the chain (e.g. USDT + USDC); `token`/`tokenSymbol`
 // mirror the primary (first) one, kept for the aggregate total, the breakdown and withdraw.
 interface TokenBalance { symbol: string; amount: number }
-interface ChainBalance { network: string; token: number; tokenSymbol: string; tokens: TokenBalance[]; native: number; nativeSymbol: string }
+// `native` is what the CHAIN says. `available` is what is actually spendable once everything already
+// committed out of that balance is subtracted — a live game stake, a signed-but-unconfirmed
+// withdrawal, an admin freeze (marketplace M0, SQL `spendable_balance_parts`). Both are null when the
+// API could not determine them, which is NOT zero: the card then just shows the chain figure.
+interface ChainBalance { network: string; token: number; tokenSymbol: string; tokens: TokenBalance[]; native: number; nativeSymbol: string; available: number | null; held: number | null }
 // A raw on-chain native movement (from the Go deposit monitor) — the source of truth for native
 // deposits, which aren't always mirrored into the `transactions` ledger.
 interface NativeMovement { tx_hash: string; type: 'in' | 'out'; amount_trx: number; amount_sun: number; from: string; to: string; timestamp: number }
@@ -255,6 +259,9 @@ export default function DashboardPage() {
       const native = Number(d?.native_balance ?? d?.trx_balance ?? 0)
       // || (not ??) so a blank symbol from an errored read falls back to the registry.
       const nativeSymbol = (d?.native_symbol as string) || chain?.native_symbol || 'TRX'
+      // null (not 0) when the route couldn't scope the holds to this user + wallet — see /api/balance.
+      const available = d?.available === null || d?.available === undefined ? null : Number(d.available)
+      const held = d?.held === null || d?.held === undefined ? null : Number(d.held)
       const cb: ChainBalance = {
         network: w.network,
         token: native,
@@ -262,6 +269,8 @@ export default function DashboardPage() {
         tokens: [{ symbol: nativeSymbol, amount: native }],
         native,
         nativeSymbol,
+        available,
+        held,
       }
       return [w.network, cb] as const
     }))
@@ -591,6 +600,12 @@ export default function DashboardPage() {
   const heroTokenSymbol = heroChain === 'all'
     ? (primaryBalance?.nativeSymbol ?? 'TRX')
     : (heroBalance?.nativeSymbol ?? heroChainMeta?.native_symbol ?? 'TRX')
+  // Marketplace M0. Only shown when something is ACTUALLY on hold, which for almost every user is
+  // never — a permanent "0 on hold" line would be noise. The aggregate view has no held figure
+  // because holds are per-network and summing across chains that hold different coins is meaningless.
+  const heroHeld = heroChain === 'all' ? null : heroBalance?.held ?? null
+  const heroAvailable = heroChain === 'all' ? null : heroBalance?.available ?? null
+  const showHeld = heroHeld !== null && heroHeld > 0 && heroAvailable !== null
   // Address / withdraw target follow the selected chain (aggregate uses the active wallet).
   const heroGasBalance = heroChain === 'all' ? primaryBalance : heroBalance
   const heroGasWallet = heroChain === 'all' ? primaryWallet : (wallets.find(w => w.network === heroChain) ?? null)
@@ -1075,7 +1090,20 @@ export default function DashboardPage() {
                   <span className="font-bold tabular-nums leading-none" style={{ fontSize: 46, color: '#fff' }}>{balancesLoaded ? heroAmount.toFixed(2) : '—'}</span>
                   <span className="text-base font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>{heroTokenSymbol}</span>
                 </div>
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>{t('wallet.available')}</p>
+                {/* The big number is what the CHAIN holds, so when part of it is committed elsewhere
+                    the old flat "available" label was simply untrue. With a hold, the line names both
+                    figures and says where the difference went; with none, the two are equal and it
+                    reads exactly as before. */}
+                {showHeld ? (
+                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.62)' }}>
+                    <span style={{ color: '#fff', fontWeight: 600 }}>{heroAvailable!.toFixed(2)} {heroTokenSymbol}</span>
+                    {' '}{t('wallet.availableToSpend')}
+                    <span style={{ color: 'rgba(255,255,255,0.4)' }}>{' · '}</span>
+                    {t('wallet.onHold', { amount: heroHeld!.toFixed(2), symbol: heroTokenSymbol })}
+                  </p>
+                ) : (
+                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>{t('wallet.available')}</p>
+                )}
 
                 <div className="h-px my-5" style={{ background: 'rgba(255,255,255,0.12)' }} />
 

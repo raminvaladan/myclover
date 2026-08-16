@@ -74,19 +74,19 @@ public sealed class CreatorInvitePaymentHandler(
             var priceHuman = priceSun / scale;
             var feeReserveHuman = ChainGas.For(net).NativeFeeReserveSmallest / scale;
 
-            // Games Phase 5: coin held by a live staked match is in this wallet, but it is not the
-            // invitee's to spend — see GameStakeHold.
-            var gameHold = await GameStakeHold.NativeAsync(conn, inviteeId, net, scale, ct);
-
-            // Re-check balance at execution (native — it may have changed since the API pre-check).
-            var balance = await wallet.CheckBalanceAsync(inviteeWalletAddress, priceHuman + feeReserveHuman + gameHold, net, symbol, ct);
-            if (!balance.HasEnoughUsdt)
+            // Re-check balance at execution (native — it may have changed since the API pre-check),
+            // against what is actually spendable: coin held by a live staked match, a pending withdrawal
+            // or an admin freeze is in this wallet but is not the invitee's to spend. Marketplace M0 —
+            // see SpendableBalance.
+            var verdict = await SpendableBalance.AffordAsync(
+                conn, wallet, inviteeId, net, inviteeWalletAddress, symbol, priceHuman + feeReserveHuman, scale, ct);
+            if (!verdict.Ok)
             {
                 // Nothing moved and there is no reservation to release — leave the invite pending & payable.
-                logger.LogWarning("creator_invite_payment: {Id} insufficient funds at execution — left pending", invitationId);
+                logger.LogWarning("creator_invite_payment: {Id} insufficient funds at execution — left pending ({Msg})", invitationId, verdict.Message);
                 return;
             }
-            var balanceBefore = (long)Math.Round((balance.UsdtBalance ?? 0) * scale, MidpointRounding.AwayFromZero);
+            var balanceBefore = (long)Math.Round(verdict.ChainNative * scale, MidpointRounding.AwayFromZero);
 
             // ── The atomic claim: win the right to charge, or charge nothing ──
             // One conditional write replaces a SELECT-then-UPDATE that a double-clicked Pay walked straight

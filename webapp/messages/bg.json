@@ -586,6 +586,8 @@
       "totalBalance": "ОБЩ БАЛАНС",
       "liveOnChain": "на живо · on-chain",
       "available": "Достъпно за харчене и теглене",
+      "availableToSpend": "достъпно за харчене и теглене",
+      "onHold": "{amount} {symbol} задържани",
       "lowGas": "⚠ Нисък газ — захранете с TRX",
       "gasFor": "Газ за мрежови такси",
       "copyAddress": "⧉ Копирайте адреса",

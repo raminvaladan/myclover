@@ -586,6 +586,8 @@
       "totalBalance": "ยอดคงเหลือทั้งหมด",
       "liveOnChain": "เรียลไทม์ · ออนเชน",
       "available": "ใช้และถอนได้",
+      "availableToSpend": "ใช้และถอนได้",
+      "onHold": "ถูกพัก {amount} {symbol}",
       "lowGas": "⚠ แก๊สต่ำ — เติม TRX",
       "gasFor": "แก๊สสำหรับค่าธรรมเนียมเครือข่าย",
       "copyAddress": "⧉ คัดลอกที่อยู่",

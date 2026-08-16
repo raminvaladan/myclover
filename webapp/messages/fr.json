@@ -586,6 +586,8 @@
       "totalBalance": "SOLDE TOTAL",
       "liveOnChain": "en direct · on-chain",
       "available": "Disponible à dépenser et à retirer",
+      "availableToSpend": "disponible à dépenser et à retirer",
+      "onHold": "{amount} {symbol} bloqués",
       "lowGas": "⚠ Gaz faible — rechargez des TRX",
       "gasFor": "Gaz pour les frais de réseau",
       "copyAddress": "⧉ Copier l'adresse",

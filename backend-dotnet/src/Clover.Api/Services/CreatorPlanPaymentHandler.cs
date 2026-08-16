@@ -77,20 +77,20 @@ public sealed class CreatorPlanPaymentHandler(
             var priceHuman = priceSun / scale;
             var feeReserveHuman = ChainGas.For(net).NativeFeeReserveSmallest / scale;
 
-            // Games Phase 5: coin held by a live staked match is in this wallet, but it is not the
-            // buyer's to spend — see GameStakeHold.
-            var gameHold = await GameStakeHold.NativeAsync(conn, userId, net, scale, ct);
-
-            // Re-check balance at execution (native — it may have changed since the API pre-check).
-            var balance = await wallet.CheckBalanceAsync(buyerWalletAddress, priceHuman + feeReserveHuman + gameHold, net, symbol, ct);
-            if (!balance.HasEnoughUsdt)
+            // Re-check balance at execution (native — it may have changed since the API pre-check),
+            // against what is actually spendable: coin held by a live staked match, a pending withdrawal
+            // or an admin freeze is in this wallet but is not the buyer's to spend. Marketplace M0 —
+            // see SpendableBalance.
+            var verdict = await SpendableBalance.AffordAsync(
+                conn, wallet, userId, net, buyerWalletAddress, symbol, priceHuman + feeReserveHuman, scale, ct);
+            if (!verdict.Ok)
             {
                 // Nothing moved and there is no reservation to release — leave the purchase pending
                 // (the buyer can cancel it from the plans page and try again with more balance).
-                logger.LogWarning("creator_plan_payment: {Id} insufficient funds at execution — left pending", subId);
+                logger.LogWarning("creator_plan_payment: {Id} insufficient funds at execution — left pending ({Msg})", subId, verdict.Message);
                 return;
             }
-            var balanceBefore = (long)Math.Round((balance.UsdtBalance ?? 0) * scale, MidpointRounding.AwayFromZero);
+            var balanceBefore = (long)Math.Round(verdict.ChainNative * scale, MidpointRounding.AwayFromZero);
 
             // ── The atomic claim: win the right to charge, or charge nothing ──
             // Same race, same shape as the ticket + invite handlers: a SELECT-then-UPDATE lets two

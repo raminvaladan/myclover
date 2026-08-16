@@ -586,6 +586,8 @@
       "totalBalance": "TOPLAM BAKİYE",
       "liveOnChain": "canlı · on-chain",
       "available": "Harcamak ve çekmek için kullanılabilir",
+      "availableToSpend": "harcamak ve çekmek için kullanılabilir",
+      "onHold": "{amount} {symbol} beklemede",
       "lowGas": "⚠ Düşük gas — TRX yükle",
       "gasFor": "Ağ ücretleri için gas",
       "copyAddress": "⧉ Adresi kopyala",

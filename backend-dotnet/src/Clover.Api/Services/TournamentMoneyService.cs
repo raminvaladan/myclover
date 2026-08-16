@@ -66,7 +66,9 @@ public sealed class TournamentMoneyService(
                    t.network::text    as Network,
                    uw.id              as FromWalletId,
                    uw.deposit_address as FromAddress,
-                   pw.address         as ToAddress
+                   pw.address         as ToAddress,
+                   coalesce(c.native_symbol, 'TRX') as NativeSymbol,
+                   coalesce(c.native_decimals, 6)   as NativeDecimals
               from public.game_tournament_entries e
               join public.game_tournaments t on t.id = e.tournament_id
               join public.games g on g.id = t.game_id
@@ -74,6 +76,7 @@ public sealed class TournamentMoneyService(
                 on uw.user_id = e.user_id and uw.network::text = t.network::text and uw.is_active
               join public.platform_wallets pw
                 on pw.role = g.slug || '_wallet' and pw.network = t.network::text and pw.is_active
+              left join public.chains c on c.code = t.network::text
              where e.tournament_id = @tournamentId and e.user_id = @userId
              limit 1
             """, new { tournamentId, userId }, cancellationToken: ct));
@@ -81,6 +84,38 @@ public sealed class TournamentMoneyService(
         if (r is null)
             return "Your wallet on this network, or the game's wallet, could not be found — nothing was charged.";
         if (r.AmountSun <= 0) return null;   // free: nothing to move
+
+        // ── Can they actually afford it? (marketplace M0) ──
+        // Until M0 this path asked NOTHING. It wrote the claim row and handed the transfer to the wallet
+        // service, whose only opinion is the raw chain balance — so a player could pay a buy-in with coin
+        // already promised to a live match, or frozen by an admin, or on its way out in a withdrawal we
+        // had already signed. Every other spend path on this platform subtracted those; this one did not,
+        // and a hold only some paths respect is not a hold.
+        //
+        // Placed BEFORE the claim write, which is what makes a refusal honest: nothing has been written,
+        // so "nothing was charged" is a fact and not a hope. A non-null return is the caller's contract
+        // for a definite refusal — TournamentService deletes the seat row and the player may try again.
+        //
+        // The player pays their own transfer's burn, so the reserve is required on top of the buy-in.
+        var scale = Math.Pow(10, r.NativeDecimals);
+        var required = r.AmountSun / scale + ChainGas.For(r.Network).NativeFeeReserveSmallest / scale;
+        SpendableBalance.Verdict verdict;
+        try
+        {
+            verdict = await SpendableBalance.AffordAsync(
+                conn, wallet, userId.ToString(), r.Network, r.FromAddress, r.NativeSymbol, required, scale, ct);
+        }
+        catch (Exception e)
+        {
+            // Fail-CLOSED. The balance read is an HTTP hop; an outage must not become "sure, charge them".
+            log.LogWarning(e, "Tournament {Id}: balance check unavailable for {User} — refusing entry", tournamentId, userId);
+            return "We couldn't verify your balance just now — nothing was charged. Please try again in a moment.";
+        }
+        if (!verdict.Ok)
+        {
+            log.LogInformation("Tournament {Id}: entry refused for {User} — {Msg}", tournamentId, userId, verdict.Message);
+            return verdict.Message;
+        }
 
         Guid txId;
         await using (var tx = await conn.BeginTransactionAsync(ct))
@@ -720,6 +755,11 @@ public sealed class TournamentMoneyService(
         public Guid FromWalletId { get; init; }
         public string FromAddress { get; init; } = "";
         public string ToAddress { get; init; } = "";
+        // The chain's native coin — the buy-in's denomination, needed to scale sun ↔ coin for the
+        // affordability check. Defaulted in SQL, so a chain row missing from the registry degrades to
+        // TRON's 6 decimals rather than dividing by 10^0 and refusing everybody.
+        public string NativeSymbol { get; init; } = "TRX";
+        public int NativeDecimals { get; init; } = 6;
     }
 
     private sealed class InFlightTx

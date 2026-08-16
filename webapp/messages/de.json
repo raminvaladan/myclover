@@ -586,6 +586,8 @@
       "totalBalance": "GESAMTGUTHABEN",
       "liveOnChain": "live · on-chain",
       "available": "Verfügbar zum Ausgeben & Auszahlen",
+      "availableToSpend": "verfügbar zum Ausgeben & Auszahlen",
+      "onHold": "{amount} {symbol} reserviert",
       "lowGas": "⚠ Wenig Gas — TRX aufladen",
       "gasFor": "Gas für Netzwerkgebühren",
       "copyAddress": "⧉ Adresse kopieren",

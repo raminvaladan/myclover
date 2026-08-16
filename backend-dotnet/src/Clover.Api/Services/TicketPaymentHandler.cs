@@ -190,21 +190,22 @@ public sealed class TicketPaymentHandler(
             // reserve and the withdrawal fee buffer. No external gas subsidy is sent anymore.
             var feeReserveHuman = chainGas.NativeFeeReserveSmallest / nativeScale;
 
-            // Games Phase 5: coin promised to a staked match is in this wallet and in this balance, but
-            // it is not this buyer's to spend — losing that match has to be payable. Required, not
-            // available, because CheckBalanceAsync compares against what it is given.
-            var gameHold = await GameStakeHold.NativeAsync(conn, userId, net, nativeScale, ct);
-
-            // Re-check balance at execution (native — it may have changed since reserve). Safe to release
-            // here: we hold the claim, so these rows are ours and no other job can be paying for them.
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, totalNativeHuman + feeReserveHuman + gameHold, net, nativeSymbol, ct);
-            if (!balance.HasEnoughUsdt)
+            // Re-check balance at execution (native — it may have changed since reserve), against what is
+            // actually SPENDABLE: coin promised to a staked match, to a pending withdrawal or frozen by an
+            // admin sits in this wallet and in this balance, but it is not the buyer's to spend — losing
+            // that match has to be payable. Marketplace M0 put that subtraction list in one SQL function.
+            // Safe to release here: we hold the claim, so these rows are ours and no other job can be
+            // paying for them.
+            var verdict = await SpendableBalance.AffordAsync(
+                conn, wallet, userId, net, userWalletAddress, nativeSymbol,
+                totalNativeHuman + feeReserveHuman, nativeScale, ct);
+            if (!verdict.Ok)
             {
                 await ReleaseAsync(conn, ticketIds, ct);
-                logger.LogWarning("ticket_payment: {Id} (×{Qty}) insufficient funds at execution — released", firstTicketId, quantity);
+                logger.LogWarning("ticket_payment: {Id} (×{Qty}) insufficient funds at execution — released ({Msg})", firstTicketId, quantity, verdict.Message);
                 return;
             }
-            var balanceBeforePurchase = (long)Math.Round((balance.UsdtBalance ?? 0) * nativeScale, MidpointRounding.AwayFromZero);
+            var balanceBeforePurchase = (long)Math.Round(verdict.ChainNative * nativeScale, MidpointRounding.AwayFromZero);
 
             // ── ONE native transfer of quantity × per-ticket price → the lottery wallet ──
             //

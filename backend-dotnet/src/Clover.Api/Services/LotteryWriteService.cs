@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Clover.Api.Controllers;
 using Clover.Api.Infrastructure;
@@ -397,12 +396,15 @@ public sealed class LotteryWriteService(
             var feeReserveNative = ChainGas.For(network).NativeFeeReserveSmallest / scale;
             var requiredNative = (double)totalNativeSmallest / scale + feeReserveNative;
 
-            var balance = await wallet.CheckBalanceAsync(userWalletAddress, requiredNative, network, symbol, ct);
-            if (!balance.HasEnoughUsdt)
+            // Marketplace M0: this pre-check used to compare against the raw CHAIN balance, so coin
+            // already promised to a live match — or to a pending withdrawal, or frozen by an admin —
+            // counted as spendable here even though every other path knew better. The buyer is the
+            // PAYER (`userId`), not the ticket's recipient: a gift is paid out of the giver's wallet.
+            await using (var balConn = await db.OpenAsync(ct))
             {
-                var have = (balance.UsdtBalance ?? 0d).ToString("F4", CultureInfo.InvariantCulture);
-                var need = requiredNative.ToString("F4", CultureInfo.InvariantCulture);
-                throw new BadRequestException($"Insufficient {symbol}: you have {have}, need {need} {symbol}");
+                var verdict = await SpendableBalance.AffordAsync(
+                    balConn, wallet, userId, network, userWalletAddress, symbol, requiredNative, scale, ct);
+                if (!verdict.Ok) throw new BadRequestException(verdict.Message);
             }
 
             return new ReserveContext(

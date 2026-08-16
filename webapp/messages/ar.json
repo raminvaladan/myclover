@@ -586,6 +586,8 @@
       "totalBalance": "الرصيد الكلي",
       "liveOnChain": "حيّ · على السلسلة",
       "available": "متاح للإنفاق والسحب",
+      "availableToSpend": "متاح للإنفاق والسحب",
+      "onHold": "{amount} {symbol} محجوزة",
       "lowGas": "⚠ غاز منخفض — اشحن TRX",
       "gasFor": "غاز لرسوم الشبكة",
       "copyAddress": "⧉ نسخ العنوان",

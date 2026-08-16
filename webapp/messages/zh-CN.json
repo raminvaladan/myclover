@@ -586,6 +586,8 @@
       "totalBalance": "总余额",
       "liveOnChain": "实时 · 链上",
       "available": "可用于消费和提现",
+      "availableToSpend": "可用于消费和提现",
+      "onHold": "{amount} {symbol} 已冻结",
       "lowGas": "⚠ Gas 不足——请充值 TRX",
       "gasFor": "用于网络手续费的 Gas",
       "copyAddress": "⧉ 复制地址",

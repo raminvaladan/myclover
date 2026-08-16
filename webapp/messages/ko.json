@@ -586,6 +586,8 @@
       "totalBalance": "총 잔액",
       "liveOnChain": "실시간 · 온체인",
       "available": "사용 및 출금 가능",
+      "availableToSpend": "사용 및 출금 가능",
+      "onHold": "{amount} {symbol} 보류 중",
       "lowGas": "⚠ 가스 부족——TRX를 충전하세요",
       "gasFor": "네트워크 수수료용 가스",
       "copyAddress": "⧉ 주소 복사",

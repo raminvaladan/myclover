@@ -1,6 +1,7 @@
 # Marketplace Plan — Product-Prize Lotteries + Auctions
 
-**Status: APPROVED by Ramin 2026-08-16 — nothing implemented yet.** Written after a
+**Status: APPROVED by Ramin 2026-08-16. M0 is BUILT (committed, awaiting its hand-applied
+migration + deploy); AD1 is next.** Written after a
 four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
 Every file reference below was verified against the working tree at commit `9997dd2`.
 Amendments on approval: dedicated, mutually independent escrow wallets (§2.5) and
@@ -279,7 +280,7 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 
 | Phase | Contents | Size |
 |---|---|---|
-| **M0 — Spendable balance** | `spendable_balance_sun()` SQL function; rewire the 5 call sites; fix ticket-reserve + tournament-entry gaps; `/api/balance` returns `{total, available}`; UI shows held amounts. **Pure win for the existing product; prerequisite for every hold that follows.** | M |
+| **M0 — Spendable balance** ✅ | `spendable_balance_sun()` SQL function; rewire the 5 call sites; fix ticket-reserve + tournament-entry gaps; `/api/balance` returns `{total, available}`; UI shows held amounts. **Pure win for the existing product; prerequisite for every hold that follows.** — *Built 2026-08-16: migration `20260816120000_m0_spendable_balance.sql` (+ a `spendable_balance_parts()` companion so callers needing the breakdown don't become copy six), `SpendableBalance.cs`, 6 C# sites rewired, `GameStakeHold.cs` deleted as a redundant second front door, `/api/balance` + wallet card, 22 locales.* | M |
 | **M1 — Categories go live** | Reconcile the 10 live `lottery_categories` rows with the proposed list (§8, live-DB read first); wizard category picker (required for the future product type, optional for existing types); `/browse/[category]` server-rendered pages (copy `/games`+`/games/[slug]` pair); category chips on browse; `CollectionPage` JSON-LD; sitemap rows; 22-locale names via the `support_categories` i18n model. | M |
 | **M2 — Product model** | `products`, `product_images` (+ bucket + upload route with gallery, order, delete), shipping-coverage picker component, condition/value fields. No consumer yet — dark. | M |
 | **M3 — Escrow + fulfilment engine** | Provision the `lottery_escrow` + `auction_escrow` platform wallets (§2.5) incl. the `escrow_fund` tx_type + DrawService denylist entry; `escrows`, `fulfillments` tables + state machine as SQL functions (one transaction per transition, invariants asserted); address form (winner-side) with strict RLS; tracking entry (seller-side); auto-confirm/deadline **sweeper** (IntervalService clone) incl. the per-wallet balance audit; alert checks in `admin_run_alert_checks()` (categories `escrow`, `shipping`); notifications to both parties at every transition. | L |
