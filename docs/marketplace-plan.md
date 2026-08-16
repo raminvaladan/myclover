@@ -1,8 +1,9 @@
 # Marketplace Plan — Product-Prize Lotteries + Auctions
 
-**Status: PLANNING ONLY — nothing here is implemented.** Written 2026-08-16 after a
+**Status: APPROVED by Ramin 2026-08-16 — nothing implemented yet.** Written after a
 four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
 Every file reference below was verified against the working tree at commit `9997dd2`.
+Amendment on approval: dedicated, mutually independent escrow wallets (§2.5).
 
 Two features, one shared core:
 
@@ -76,7 +77,8 @@ draw does *not* pay the creator at draw time. Concretely:
 
 - At draw: winner is drawn exactly as today (same fair-draw engine, same verifier
   bytes — the draw does not change), but **no prize transfer happens and no creator
-  fee is paid**. The pot stays in the lottery wallet, tracked by an `escrows` row.
+  fee is paid**. The pot moves from the per-lottery wallet into the **dedicated
+  lottery-escrow platform wallet** (§2.5), tracked by an `escrows` row.
 - On confirmed delivery (or auto-confirmation timeout, see Problem 2): creator
   receives their share, platform receives its fee, escrow closes.
 - On confirmed non-delivery (dispute upheld, or creator never ships within the
@@ -209,7 +211,42 @@ One product, one answer: **the platform keeps 10% everywhere.**
 - Auction: platform commission 10% of the hammer price, deducted at escrow release
   (seller nets 90%). Listing is free at launch.
 
-### 2.5 Rollout switches
+### 2.5 Wallet topology: dedicated, independent escrow wallets *(Ramin, 2026-08-16)*
+
+Two **new** `platform_wallets` roles, each its own wallet, deliberately independent
+of the game wallet **and of each other**:
+
+- **`lottery_escrow`** — holds every product-lottery pot from draw until resolution.
+  Funded at draw by an on-chain transfer per-lottery-wallet → escrow wallet (new
+  tx_type `escrow_fund`, claim-row-first, reconciled like every payout; the
+  per-lottery wallet then closes out normally via the existing residual sweep).
+- **`auction_escrow`** — receives every winner capture (§2.2) and pays out sellers /
+  compensations from there.
+
+Why separate wallets instead of reusing the game wallet: **accounting isolation**
+(each wallet's chain balance answers exactly one question) and **blast-radius
+containment** (a defect in one product line can't touch another's funds).
+
+**The invariant, per escrow wallet** (the game wallet's rake model, generalized):
+
+```
+chain_balance = Σ open escrows (user-owed: sellers + pending compensations)
+              + accrued platform fees not yet swept   (platform-owed)
+              ± in-flight transfers
+```
+
+asserted by a periodic audit in the escrow sweeper (the `game_settlement_audit()`
+pattern) and raised as a `crit` alert on drift.
+
+**Admin (Finance section, exactly like the existing wallets):** both wallets appear
+in `/admin/finance` with the platform-owed / user-owed split displayed (the same
+way game finance shows rake vs player funds); `/admin/finance/settings` gets
+per-wallet **sweep management** (cold-address target, threshold, auto-sweep toggle,
+manual sweep action through the approval-gated registry). Sweeps may move **only the
+platform-owed share** — the sweep endpoint computes it from the escrow ledger and
+refuses more, so user-owed funds are structurally unsweepable.
+
+### 2.6 Rollout switches
 
 Each feature gets a `platform_settings` master switch cloned from `games_settings`
 (fail-closed registry read, per-audience visibility), so both can be dark-launched,
@@ -232,7 +269,7 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 | **M0 — Spendable balance** | `spendable_balance_sun()` SQL function; rewire the 5 call sites; fix ticket-reserve + tournament-entry gaps; `/api/balance` returns `{total, available}`; UI shows held amounts. **Pure win for the existing product; prerequisite for every hold that follows.** | M |
 | **M1 — Categories go live** | Reconcile the 10 live `lottery_categories` rows with the proposed list (§8, live-DB read first); wizard category picker (required for the future product type, optional for existing types); `/browse/[category]` server-rendered pages (copy `/games`+`/games/[slug]` pair); category chips on browse; `CollectionPage` JSON-LD; sitemap rows; 22-locale names via the `support_categories` i18n model. | M |
 | **M2 — Product model** | `products`, `product_images` (+ bucket + upload route with gallery, order, delete), shipping-coverage picker component, condition/value fields. No consumer yet — dark. | M |
-| **M3 — Escrow + fulfilment engine** | `escrows`, `fulfillments` tables + state machine as SQL functions (one transaction per transition, invariants asserted); address form (winner-side) with strict RLS; tracking entry (seller-side); auto-confirm/deadline **sweeper** (IntervalService clone); alert checks in `admin_run_alert_checks()` (categories `escrow`, `shipping`); notifications to both parties at every transition. | L |
+| **M3 — Escrow + fulfilment engine** | Provision the `lottery_escrow` + `auction_escrow` platform wallets (§2.5) incl. the `escrow_fund` tx_type + DrawService denylist entry; `escrows`, `fulfillments` tables + state machine as SQL functions (one transaction per transition, invariants asserted); address form (winner-side) with strict RLS; tracking entry (seller-side); auto-confirm/deadline **sweeper** (IntervalService clone) incl. the per-wallet balance audit; alert checks in `admin_run_alert_checks()` (categories `escrow`, `shipping`); notifications to both parties at every transition. | L |
 | **M4 — Disputes + arbitration** | `disputes` + evidence upload; user-side dispute UI inside the fulfilment view; admin queue as a filter chip (games precedent); capabilities `marketplace.moderate` / `marketplace.adjudicate` (approvable); settlement DB functions (release-to-seller / compensate-winner) wired through the approval registry; strikes + fulfilment reputation on profiles. | L |
 
 ### Initiative AD — Admin rewrite (starts early, finishes continuous)
@@ -240,7 +277,7 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 | Phase | Contents | Size |
 |---|---|---|
 | **AD1 — Primitives** | Extract `AdminTable`, `AdminToolbar` (debounced search + chips + sort), `AdminPager`, `AdminModal`, `useGatedAction()` from the 7 copy-pasted implementations; migrate the **lotteries** pages onto them as proof; move `listLotteries` to server-side filtering/pagination (it currently loads every row); add the missing capability gates on `/admin/alerts`, `/admin/audit`, `/admin/monitoring`. Done *before* new admin surfaces so nothing new is built on copy-paste. | M |
-| **AD2 — Marketplace + auction consoles** | Built per-phase on AD1 primitives as their features land: escrow monitor (state, age, deadline), fulfilment board, dispute queue, category manager, product-lottery detail (fulfilment panel replacing the money panel where it doesn't apply), auction list/detail (bids, holds, captures), `hydrate()` target labels for `dispute`/`auction`/`escrow`, alert categories in `AlertsBoard`. | continuous |
+| **AD2 — Marketplace + auction consoles** | Built per-phase on AD1 primitives as their features land: escrow monitor (state, age, deadline), fulfilment board, dispute queue, category manager, product-lottery detail (fulfilment panel replacing the money panel where it doesn't apply), auction list/detail (bids, holds, captures), `hydrate()` target labels for `dispute`/`auction`/`escrow`, alert categories in `AlertsBoard`. Finance console: both escrow wallets listed in `/admin/finance` with the platform-owed / user-owed split (game-finance model), and per-wallet sweep management in `/admin/finance/settings` that can only ever sweep the platform-owed share (§2.5). | continuous |
 
 ### Initiative P — Product-prize lottery
 
