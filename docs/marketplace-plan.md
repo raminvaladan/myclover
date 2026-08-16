@@ -1,6 +1,6 @@
 # Marketplace Plan — Product-Prize Lotteries + Auctions
 
-**Status: APPROVED by Ramin 2026-08-16. M0 and AD1 are BUILT AND DEPLOYED; F1 is next.** Written after a
+**Status: APPROVED by Ramin 2026-08-16. M0, AD1 and F1 are BUILT AND DEPLOYED; M1 is next.** Written after a
 four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
 Every file reference below was verified against the working tree at commit `9997dd2`.
 Amendments on approval: dedicated, mutually independent escrow wallets (§2.5) and
@@ -289,7 +289,7 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 
 | Phase | Contents | Size |
 |---|---|---|
-| **F1 — Fee management console** | New `/admin/finance/fees` page (Finance section): classic-lottery split (platform/creator/winners, sum-100 validated) + referral boost; product-lottery split (platform/creator, winners fixed 0); auction commission; and read/write panels for the existing `games_settings` rake + tournament fee knobs (**those keys stay where they are** — this page is the one console, not a second source of truth). New `platform_settings.fee_settings` jsonb seeded with today's values (`jsonb_set` idiom). `LotteryWriteService.CreateStep1JsonAsync` stops hardcoding `10,10,80,10` (`:53-54`) and reads `fee_settings` at insert; P1/A3 creation paths read their sections the same way. Governance: capability `finance.fees` with `approvable: true`, registry action + audit row + info-level alert on every change, bounds validation. **Snapshot-at-creation semantics per §2.4 — existing rows never change.** | M |
+| **F1 — Fee management console** ✅ *(built 2026-08-16: `fee_settings` seeded from the LIVE values + a `fee_settings_guard` trigger enforcing sum-100 where the value is edited; capability `finance.fees` separate from `finance.settings`; `LotteryWriteService` reads it inline with a per-field coalesce. 🩸 The console REFUSES a tournament host fee above `max_creator_fee_bps` — `TournamentSettings.From()` falls back to the default rather than clamping, so saving it would look like it worked and silently wouldn't.)* | New `/admin/finance/fees` page (Finance section): classic-lottery split (platform/creator/winners, sum-100 validated) + referral boost; product-lottery split (platform/creator, winners fixed 0); auction commission; and read/write panels for the existing `games_settings` rake + tournament fee knobs (**those keys stay where they are** — this page is the one console, not a second source of truth). New `platform_settings.fee_settings` jsonb seeded with today's values (`jsonb_set` idiom). `LotteryWriteService.CreateStep1JsonAsync` stops hardcoding `10,10,80,10` (`:53-54`) and reads `fee_settings` at insert; P1/A3 creation paths read their sections the same way. Governance: capability `finance.fees` with `approvable: true`, registry action + audit row + info-level alert on every change, bounds validation. **Snapshot-at-creation semantics per §2.4 — existing rows never change.** | M |
 
 ### Initiative AD — Admin rewrite (starts early, finishes continuous)
 

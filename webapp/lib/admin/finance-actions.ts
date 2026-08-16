@@ -1,7 +1,7 @@
 'use server'
 
 import { gateAction } from './gate'
-import type { SaveSettingsInput, SweepRole } from './registry'
+import type { SaveSettingsInput, SaveFeesInput, SweepRole } from './registry'
 
 /**
  * MY CLOVER — admin finance write actions.
@@ -56,4 +56,17 @@ export async function adminSweepGameNow(game: string, amount?: number): Promise<
 
 export async function adminSaveSettings(input: SaveSettingsInput): Promise<ActionResult> {
   return gateAction('finance.save_settings', { input })
+}
+
+/**
+ * Change the platform's fee splits (marketplace F1). Gated on its OWN capability, `finance.fees`,
+ * rather than on `finance.settings`: sweep policy and the house's cut are different powers, and an
+ * operator who should be able to move treasury funds to cold storage is not automatically someone
+ * who should be able to change what creators earn.
+ *
+ * 🎯 Applies to entities created AFTERWARDS only — splits are snapshotted onto each lottery,
+ * tournament and auction at creation, so nothing already sold can change under anyone.
+ */
+export async function adminSaveFees(input: SaveFeesInput): Promise<ActionResult> {
+  return gateAction('finance.save_fees', { input })
 }

@@ -50,7 +50,23 @@ public sealed class LotteryWriteService(
                     @creatorId::uuid, @title, @description, @coverImage, @categoryId::uuid,
                     array(select json_array_elements_text(@tagsJson::json))::text[],
                     'draft'::lottery_status, 1, 'time_based'::lottery_type, 0, 1, '[]'::jsonb,
-                    10, 10, 80, 10,
+                    -- Marketplace F1: the split is SNAPSHOTTED here from the fee console, not hardcoded.
+                    -- Read inline so the value written is the one that was live at this instant — a
+                    -- read-then-insert could snapshot a number an admin changed in between.
+                    --
+                    -- coalesce to the historical 10/10/80/10 per FIELD: this is the row that carries a
+                    -- lottery's terms for its whole life, and it must never be written from a missing or
+                    -- malformed setting. A fee_settings key that has not been seeded yet, or a jsonb that
+                    -- lost a field, therefore produces exactly today's behaviour rather than a zero cut
+                    -- or a NULL that trips the sum-to-100 CHECK at the creator's expense.
+                    coalesce((select (value->'lottery'->>'platform_percent')::int
+                                from platform_settings where key = 'fee_settings'), 10),
+                    coalesce((select (value->'lottery'->>'creator_percent')::int
+                                from platform_settings where key = 'fee_settings'), 10),
+                    coalesce((select (value->'lottery'->>'winners_percent')::int
+                                from platform_settings where key = 'fee_settings'), 80),
+                    coalesce((select (value->'lottery'->>'referral_boost_percent')::int
+                                from platform_settings where key = 'fee_settings'), 10),
                     @network, @token
                   )
                   returning *

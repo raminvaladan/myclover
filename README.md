@@ -168,6 +168,15 @@ API or otherwise — that moves the ticket price, the deadline, the number of pr
 - Split per lottery: **80% winners · 10% creator · 10% platform** (set at creation)
 - Split per paid tournament: the **same 80 / 10 / 10** — both cuts fixed by the platform, snapshotted
   onto the event at creation and frozen the moment it is published
+
+**Those numbers are a setting, and the reason that is safe is worth stating.** Every split on the
+platform is managed in one admin console rather than scattered through the code — and each lottery,
+tournament and auction records *its own* split at the moment it is created, with settlement reading
+that stored value. So a fee change reaches only things created after it. Nobody who has already
+bought a ticket, entered a bracket or placed a bid can have their terms changed underneath them,
+which is the only version of an adjustable fee that belongs on a platform whose pitch is that you
+don't have to trust it. The console refuses a split that doesn't total 100%, and refuses a tournament
+host fee above the platform ceiling rather than saving a number the engine would quietly ignore.
 - Automatic on‑chain payouts; a payout that *fails* falls back to a claimable record and retries
 - Native fees come out of each participant's own balance — no platform gas pool to drain
 - A prize counts as **paid only once the chain confirms it** — never merely because it was sent
@@ -415,6 +424,9 @@ own format, since one chain's rule says nothing about another's.
   connection state; a match
   inspector showing the position, the transcript and the money; the disputed‑match queue with its
   verdicts; the escrow ledger and settlement audit; and usage metrics
+- **Fee splits** — one console for every cut the platform takes: lottery, product lottery, auction
+  commission, match rake and tournament fees. Its own capability, separate from treasury settings —
+  moving funds to cold storage and changing what creators earn are different powers.
 - **Network** — switch the platform between testnet and mainnet
 - **Access** — per‑admin capabilities in three states (**allow / approval / block**). An
   `approval` capability queues the request for a senior admin instead of running it; only raw

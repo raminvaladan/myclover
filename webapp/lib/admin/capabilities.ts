@@ -135,7 +135,8 @@ export const SECTIONS: Section[] = [
     viewCap: 'finance.view',
     capabilities: [
       { key: 'finance.view', label: 'View finances', description: 'See platform wallets, fees, accounting and treasury status.', approvable: false },
-      { key: 'finance.settings', label: 'Settings & sweeps', description: 'Change fees and sweep/treasury settings and trigger wallet sweeps.', approvable: true },
+      { key: 'finance.settings', label: 'Settings & sweeps', description: 'Change sweep/treasury settings and trigger wallet sweeps.', approvable: true },
+      { key: 'finance.fees', label: 'Fee splits', description: 'Change what the platform, creators and winners each take — on lotteries, product lotteries, auctions, games and tournaments. Applies to entities created afterwards; never to existing ones.', approvable: true },
     ],
   },
   {

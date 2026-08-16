@@ -764,6 +764,171 @@ export interface SaveSettingsInput {
   autoAlertEnabled?: boolean
 }
 
+/* ════════════════════════ fee console (marketplace F1, finance.fees) ════════════════════════ */
+
+export interface SaveFeesInput {
+  lottery?: { platformPercent: number; creatorPercent: number; winnersPercent: number; referralBoostPercent: number }
+  productLottery?: { platformPercent: number; creatorPercent: number }
+  auction?: { commissionPercent: number }
+  games?: { matchRakeBps?: number; tournamentRakeBps?: number; tournamentCreatorFeeBps?: number }
+}
+
+/** bps outside 0..2000 is a typo — the same bound `TournamentSettings.Bounded` applies. */
+const MAX_FEE_BPS = 2000
+
+/** A shallow copy of a jsonb value as an object. Anything else (null, array, scalar) reads as empty,
+ *  so a malformed settings row is rebuilt from scratch rather than spread-crashing mid-write. */
+const asObject = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? { ...(v as Record<string, unknown>) } : {}
+
+/**
+ * Change what the platform, creators and winners each take.
+ *
+ * ── The two things this has to get right ─────────────────────────────────────────────────────────
+ *
+ * **1. It must refuse what the backend would silently ignore.** `TournamentSettings.From()` reads
+ * `creator_fee_bps` through BOTH the 0..2000 bound and `max_creator_fee_bps`, and on a violation it
+ * does not clamp — it falls back to the DEFAULT. So a console that accepted a host share above the
+ * ceiling would save a number, show it saved, and the platform would quietly keep using 10%. A knob
+ * that appears to work and doesn't is worse than one that refuses.
+ *
+ * **2. It writes `games_settings` IN PLACE**, merging into the existing jsonb rather than replacing
+ * it — that key carries capacities, windows, prize splits and the master switch, none of which this
+ * console owns. A whole-object write here would silently reset the games section.
+ *
+ * The `lotteries` sum-to-100 CHECK is validated here so the operator gets a sentence naming the
+ * field, and again by the `fee_settings_guard` trigger so nothing can reach the column that would
+ * later fail at a creator's INSERT.
+ */
+async function execSaveFees(p: { input: SaveFeesInput }, actorId: string): Promise<GateResult> {
+  const input = p.input || {}
+  if (!input.lottery && !input.productLottery && !input.auction && !input.games) {
+    return { ok: false, error: 'Nothing to update' }
+  }
+  const db = createAdminClient()
+
+  const pct = (v: number, label: string): string | null => {
+    const n = Number(v)
+    if (!Number.isFinite(n) || n < 0 || n > 100) return `${label} must be between 0 and 100.`
+    if (Math.round(n) !== n) return `${label} must be a whole percent.`
+    return null
+  }
+  const bps = (v: number, label: string): string | null => {
+    const n = Number(v)
+    if (!Number.isFinite(n) || n < 0 || n > MAX_FEE_BPS) return `${label} must be between 0 and ${MAX_FEE_BPS} bps (0–${MAX_FEE_BPS / 100}%).`
+    if (Math.round(n) !== n) return `${label} must be a whole number of basis points.`
+    return null
+  }
+
+  /* ── fee_settings: lottery / product lottery / auction ── */
+  const { data: curFee } = await db.from('platform_settings').select('value').eq('key', 'fee_settings').maybeSingle()
+  const feeValue: Record<string, unknown> = asObject(curFee?.value)
+  const changed: Record<string, unknown> = {}
+
+  if (input.lottery) {
+    const l = input.lottery
+    const err = pct(l.platformPercent, 'Lottery platform share')
+      || pct(l.creatorPercent, 'Lottery creator share')
+      || pct(l.winnersPercent, 'Lottery winners share')
+      || pct(l.referralBoostPercent, 'Referral boost')
+    if (err) return { ok: false, error: err }
+    const sum = l.platformPercent + l.creatorPercent + l.winnersPercent
+    if (sum !== 100) {
+      return { ok: false, error: `The lottery split must add up to 100% — platform ${l.platformPercent} + creator ${l.creatorPercent} + winners ${l.winnersPercent} = ${sum}%.` }
+    }
+    feeValue.lottery = {
+      platform_percent: l.platformPercent, creator_percent: l.creatorPercent,
+      winners_percent: l.winnersPercent, referral_boost_percent: l.referralBoostPercent,
+    }
+    changed.lottery = feeValue.lottery
+  }
+
+  if (input.productLottery) {
+    const p2 = input.productLottery
+    const err = pct(p2.platformPercent, 'Product-lottery platform share') || pct(p2.creatorPercent, 'Product-lottery creator share')
+    if (err) return { ok: false, error: err }
+    const sum = p2.platformPercent + p2.creatorPercent
+    if (sum !== 100) {
+      // The prize is the product, so there is no winners share to absorb a remainder.
+      return { ok: false, error: `The product-lottery split must add up to 100% — platform ${p2.platformPercent} + creator ${p2.creatorPercent} = ${sum}%. There is no winners share: the prize is the product.` }
+    }
+    feeValue.product_lottery = { platform_percent: p2.platformPercent, creator_percent: p2.creatorPercent }
+    changed.product_lottery = feeValue.product_lottery
+  }
+
+  if (input.auction) {
+    const err = pct(input.auction.commissionPercent, 'Auction commission')
+    if (err) return { ok: false, error: err }
+    feeValue.auction = { commission_percent: input.auction.commissionPercent }
+    changed.auction = feeValue.auction
+  }
+
+  if (Object.keys(changed).length > 0) {
+    const { error } = await db.from('platform_settings').upsert(
+      { key: 'fee_settings', value: feeValue, updated_at: new Date().toISOString(), updated_by: actorId },
+      { onConflict: 'key' },
+    )
+    // The trigger's message is already written for a human; surface it rather than a generic failure.
+    if (error) return { ok: false, error: error.message }
+  }
+
+  /* ── games_settings: merged in place, never replaced ── */
+  if (input.games) {
+    const g = input.games
+    const { data: curGames } = await db.from('platform_settings').select('value').eq('key', 'games_settings').maybeSingle()
+    const gv: Record<string, unknown> = asObject(curGames?.value)
+    const tv: Record<string, unknown> = asObject(gv.tournaments)
+
+    const err = (g.matchRakeBps !== undefined ? bps(g.matchRakeBps, 'Match rake') : null)
+      || (g.tournamentRakeBps !== undefined ? bps(g.tournamentRakeBps, 'Tournament rake') : null)
+      || (g.tournamentCreatorFeeBps !== undefined ? bps(g.tournamentCreatorFeeBps, 'Tournament host fee') : null)
+    if (err) return { ok: false, error: err }
+
+    if (g.tournamentCreatorFeeBps !== undefined) {
+      // The ceiling is NOT edited here — it is the platform's own policy bound. Read it live.
+      const ceiling = Number(tv.max_creator_fee_bps ?? 1000)
+      if (g.tournamentCreatorFeeBps > ceiling) {
+        return {
+          ok: false,
+          error: `The tournament host fee (${(g.tournamentCreatorFeeBps / 100).toFixed(2)}%) is above the platform ceiling of ${(ceiling / 100).toFixed(2)}%. The backend would ignore it and keep using the default, so it is refused here instead of appearing to save.`,
+        }
+      }
+      tv.creator_fee_bps = g.tournamentCreatorFeeBps
+      changed.tournament_creator_fee_bps = g.tournamentCreatorFeeBps
+    }
+    if (g.tournamentRakeBps !== undefined) { tv.rake_bps = g.tournamentRakeBps; changed.tournament_rake_bps = g.tournamentRakeBps }
+    if (g.matchRakeBps !== undefined) { gv.default_rake_bps = g.matchRakeBps; changed.match_rake_bps = g.matchRakeBps }
+    gv.tournaments = tv
+
+    const { error } = await db.from('platform_settings').upsert(
+      { key: 'games_settings', value: gv, updated_at: new Date().toISOString(), updated_by: actorId },
+      { onConflict: 'key' },
+    )
+    if (error) return { ok: false, error: error.message }
+  }
+
+  await audit(actorId, 'finance.fees_update', 'settings', null, changed)
+
+  // An info alert, not a warn: nothing is wrong, but "who changed the house's cut, and when" is
+  // exactly the question that gets asked months later with no way to answer it. The audit row is the
+  // record; this is the part somebody actually sees.
+  try {
+    await db.from('admin_alerts').insert({
+      level: 'info',
+      category: 'finance',
+      title: 'Platform fee splits changed',
+      detail: 'New entities created from now on will carry the new split. Lotteries, tournaments and auctions that already exist keep the terms they were created with.',
+      data: changed,
+      source: 'admin',
+      status: 'open',
+    })
+  } catch { /* an alert must never fail the action it is reporting */ }
+
+  revalidatePath('/admin/finance')
+  revalidatePath('/admin/finance/fees')
+  return { ok: true }
+}
+
 const TRON_ADDR = /^T[1-9A-HJ-NP-Za-km-z]{33}$/
 
 function refreshFinance() {
@@ -2080,6 +2245,21 @@ export const REGISTRY: Record<string, RegistryEntry> = {
     capability: 'finance.settings',
     describe: () => `Update finance settings`,
     execute: execSaveSettings,
+  },
+  'finance.save_fees': {
+    capability: 'finance.fees',
+    describe: (p: { input?: SaveFeesInput }) => {
+      // The approval queue shows this sentence to the admin deciding. "Update fee settings" tells
+      // them nothing they can judge — the numbers are the whole decision.
+      const i = p?.input || {}
+      const parts: string[] = []
+      if (i.lottery) parts.push(`lottery ${i.lottery.platformPercent}/${i.lottery.creatorPercent}/${i.lottery.winnersPercent}`)
+      if (i.productLottery) parts.push(`product ${i.productLottery.platformPercent}/${i.productLottery.creatorPercent}`)
+      if (i.auction) parts.push(`auction ${i.auction.commissionPercent}%`)
+      if (i.games) parts.push('games rake/tournament fees')
+      return `Change the platform fee splits — ${parts.join(', ') || 'no change'}`
+    },
+    execute: execSaveFees,
   },
 
   /* ── draw control room (Phase 6) ── */
