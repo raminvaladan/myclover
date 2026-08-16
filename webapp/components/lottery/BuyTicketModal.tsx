@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { networkFromDbValue, explorerTxUrl } from '@/lib/network'
 import TicketReceiptModal, { type TicketReceiptData } from './TicketReceiptModal'
 import Avatar from '@/components/ui/Avatar'
+import LottieIcon from '@/components/LottieIcon'
 import { useModalChrome } from '@/lib/ui/use-modal-chrome'
 
 export interface BuyLottery {
@@ -257,15 +258,18 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
           {step === 'recipient' && (
             <div className="space-y-4">
               <div className="text-center">
-                <div className="text-3xl mb-1">🎁</div>
+                {/* Lottie rather than an emoji: an emoji is drawn by the OS in its own style, so the
+                    same glyph is a different picture on every platform. LottieIcon reserves its box
+                    before the animation mounts, so nothing shifts while it loads. */}
+                <LottieIcon src="/lottie/ticket.json" style={{ width: 56, height: 56, margin: '0 auto' }} />
                 <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{t('recipient.title')}</p>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{t('recipient.subtitle')}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 {([
-                  { key: 'self' as const, icon: '🎟️', label: t('recipient.forMyself'), hint: t('recipient.forMyselfHint') },
-                  { key: 'other' as const, icon: '🎁', label: t('recipient.forSomeone'), hint: t('recipient.forSomeoneHint') },
+                  { key: 'self' as const, icon: '/lottie/Star.json', label: t('recipient.forMyself'), hint: t('recipient.forMyselfHint') },
+                  { key: 'other' as const, icon: '/lottie/gift_premium.json', label: t('recipient.forSomeone'), hint: t('recipient.forSomeoneHint') },
                 ]).map(opt => {
                   const on = forWhom === opt.key
                   return (
@@ -282,7 +286,7 @@ export default function BuyTicketModal({ lottery, maxRemaining, onClose, onCompl
                         border: `1.5px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
                         cursor: 'pointer',
                       }}>
-                      <div className="text-2xl mb-1.5">{opt.icon}</div>
+                      <LottieIcon src={opt.icon} style={{ width: 44, height: 44, margin: '0 auto 6px' }} />
                       <p className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{opt.label}</p>
                       <p className="text-[10px] mt-1 leading-snug" style={{ color: 'var(--text-secondary)' }}>{opt.hint}</p>
                     </button>
