@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { listAuditLogs, type AuditRow } from '@/lib/admin/audit'
+import { requireCapability } from '@/lib/admin/guard'
 import { num, fmtDateTime, ago } from '../ui'
 import AuditToolbar from './AuditToolbar'
 import AuditExport from './AuditExport'
@@ -61,6 +62,9 @@ export default async function AdminAuditPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>
 }) {
+  // AD1: gated at last. This is the record of what every other admin did — of all the pages that
+  // were reachable by URL regardless of grants, this was the one that mattered most.
+  await requireCapability('system.audit')
   const sp = await searchParams
   const page = Math.max(1, Number(sp.page || 1) || 1)
   const { rows, total, perPage, counts, admins } = await listAuditLogs({

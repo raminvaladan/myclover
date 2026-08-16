@@ -1,4 +1,5 @@
 import { getActiveAlerts, getResolvedAlerts } from '@/lib/admin/alerts'
+import { requireCapability } from '@/lib/admin/guard'
 import AlertsBoard from './AlertsBoard'
 
 export const dynamic = 'force-dynamic'
@@ -11,6 +12,10 @@ export const dynamic = 'force-dynamic'
  * a live unresolved-count badge.
  */
 export default async function AlertsPage() {
+  // AD1: the admin LAYOUT only proves you are an admin — it does not read your grants, so until
+  // now any admin could open this page by typing the URL even with system.alerts blocked. The
+  // sidebar hid the link, which is not the same thing as a gate.
+  await requireCapability('system.alerts')
   const [active, resolved] = await Promise.all([getActiveAlerts(), getResolvedAlerts()])
 
   return (

@@ -419,7 +419,9 @@ own format, since one chain's rule says nothing about another's.
 - **Access** — per‑admin capabilities in three states (**allow / approval / block**). An
   `approval` capability queues the request for a senior admin instead of running it; only raw
   inputs are queued, and executors re‑resolve balances and recipients at approval time so a stale
-  payload can never be replayed.
+  payload can never be replayed. Capabilities gate *reading* as well as doing: a section an admin
+  is not granted is refused at the page itself, not merely dropped from the sidebar — a hidden link
+  is a tidier menu, not a permission.
 - **Audit log** — append‑only record of every administrative action
 
 ### Games — live, and staked play has settled a real match end to end

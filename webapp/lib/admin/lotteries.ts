@@ -47,30 +47,112 @@ export interface ListLotteriesParams {
   perPage?: number
 }
 
+const LOTTERY_COLS =
+  'id, title, status, type, target_amount, ticket_price, total_collected, tickets_sold, max_tickets, ' +
+  'winner_count, ends_at, created_at, pinned, hidden, creator_id, ' +
+  'creator:users!lotteries_creator_id_fkey(username, display_name)'
+
+/** `sort` → the column the database orders by, and its direction. */
+const SORT_COLUMN: Record<NonNullable<ListLotteriesParams['sort']>, { col: string; asc: boolean }> = {
+  recent: { col: 'created_at', asc: false },
+  collected: { col: 'total_collected', asc: false },
+  tickets: { col: 'tickets_sold', asc: false },
+  ending: { col: 'ends_at', asc: true },
+}
+
+/** Narrow `status` (which doubles as a view selector) to a real query predicate. */
+function applyStatus<T extends { eq: any; in: any }>(q: T, status: NonNullable<ListLotteriesParams['status']>): T {
+  if (status === 'all') return q
+  if (status === 'pinned') return q.eq('pinned', true)
+  if (status === 'hidden') return q.eq('hidden', true)
+  if (status === 'refunds') return q.in('status', ['refunding', 'refunded'])
+  return q.eq('status', status)
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The admin lottery list — filtered, sorted, counted and paginated **by the database**.
+ *
+ * ── Why this changed (marketplace AD1) ───────────────────────────────────────────────────────────
+ * It used to `select()` every lottery with no `.range()`, then filter, sort and slice in JavaScript.
+ * With 14 rows live that was invisible; it is still the wrong shape, and the marketplace is about to
+ * add product lotteries and auctions to the same table. A list page whose cost grows with the whole
+ * table is a page that works right up until the day it doesn't — and the fix is much cheaper now
+ * than after two more consoles have copied it.
+ *
+ * 🎯 **Pinned still floats to the top of whatever view you are in**, which is the one behaviour that
+ * had to survive the move: it is now the FIRST `.order()` rather than a comparator, so it holds
+ * across pages instead of only within the slice that happened to be rendered.
+ *
+ * 🔀 **Behaviour change, deliberate:** the chip counts are now computed WITH the search applied. They
+ * used to be counted over the whole table, so searching left "All 14 · Active 9" sitting above two
+ * result rows — a chip that misstates what clicking it returns. They now answer "how many rows will
+ * I get if I click this", and the page header drops the word "total" while a search is active.
+ *
+ * ⚠️ Search spans a JOINED column (the creator's name), and PostgREST cannot `or` across an embedded
+ * resource. So creator matches are resolved to ids first and folded into the same `or` — two round
+ * trips, still O(page) rows over the wire. A full-UUID search matches the id exactly; partial-id
+ * search was dropped deliberately (`ilike` does not apply to a uuid column), and nothing in the
+ * panel offers a truncated id to paste.
+ */
 export async function listLotteries(params: ListLotteriesParams = {}): Promise<ListLotteriesResult> {
   const db = createAdminClient()
   const { search = '', status = 'all', sort = 'recent', page = 1, perPage = 25 } = params
+  const q = search.trim()
 
-  const { data } = await db
-    .from('lotteries')
-    .select('id, title, status, type, target_amount, ticket_price, total_collected, tickets_sold, max_tickets, winner_count, ends_at, created_at, pinned, hidden, creator_id, creator:users!lotteries_creator_id_fkey(username, display_name)')
-    .order('created_at', { ascending: false })
-
-  const all = (data || []) as any[]
-
-  const counts = {
-    all: all.length,
-    active: all.filter((l) => l.status === 'active').length,
-    drawing: all.filter((l) => l.status === 'drawing').length,
-    refunds: all.filter((l) => l.status === 'refunding' || l.status === 'refunded').length,
-    completed: all.filter((l) => l.status === 'completed').length,
-    draft: all.filter((l) => l.status === 'draft').length,
-    cancelled: all.filter((l) => l.status === 'cancelled').length,
-    pinned: all.filter((l) => l.pinned).length,
-    hidden: all.filter((l) => l.hidden).length,
+  // ── the search predicate, built once and applied to both the count and the page ──
+  let orFilter: string | null = null
+  if (q) {
+    const esc = q.replace(/[%,()]/g, ' ')   // PostgREST's or() is comma/paren delimited
+    const { data: creators } = await db
+      .from('users')
+      .select('id')
+      .or(`username.ilike.%${esc}%,display_name.ilike.%${esc}%`)
+      .limit(200)
+    const ids = (creators || []).map((c: any) => c.id)
+    const clauses = [`title.ilike.%${esc}%`]
+    if (ids.length) clauses.push(`creator_id.in.(${ids.join(',')})`)
+    if (UUID_RE.test(q)) clauses.push(`id.eq.${q}`)
+    orFilter = clauses.join(',')
   }
 
-  let rows: LotteryRow[] = all.map((l) => {
+  const withFilters = <T extends { eq: any; in: any; or: any }>(base: T, s: NonNullable<ListLotteriesParams['status']>): T => {
+    let x = applyStatus(base, s)
+    if (orFilter) x = x.or(orFilter)
+    return x
+  }
+
+  // ── the chip counts ──
+  // Each chip states how many rows ITS filter would return, with the search applied — so the numbers
+  // agree with what clicking the chip actually shows. `head: true` sends no rows back.
+  const countFor = async (s: NonNullable<ListLotteriesParams['status']>) => {
+    const { count } = await withFilters(
+      db.from('lotteries').select('id', { count: 'exact', head: true }) as any, s)
+    return count || 0
+  }
+  // `total` is counted for the ACTIVE status rather than read out of `counts`. The chip set does not
+  // cover every value the URL can carry — `?status=refunding` is a real LotteryStatus with no chip —
+  // and a lookup that misses would silently fall back to the unfiltered total, giving a pager that
+  // promises pages the query cannot fill.
+  const [all, active, drawing, refunds, completed, draft, cancelled, pinned, hidden, total] = await Promise.all([
+    countFor('all'), countFor('active'), countFor('drawing'), countFor('refunds'),
+    countFor('completed'), countFor('draft'), countFor('cancelled'), countFor('pinned'), countFor('hidden'),
+    countFor(status),
+  ])
+  const counts = { all, active, drawing, refunds, completed, draft, cancelled, pinned, hidden }
+
+  // ── the page itself ──
+  const order = SORT_COLUMN[sort] || SORT_COLUMN.recent
+  const from = (page - 1) * perPage
+
+  const { data } = await withFilters(db.from('lotteries').select(LOTTERY_COLS) as any, status)
+    .order('pinned', { ascending: false })
+    .order(order.col, { ascending: order.asc, nullsFirst: false })
+    .order('id', { ascending: true })   // tie-break: without it, equal sort keys can repeat or skip a row across pages
+    .range(from, from + perPage - 1)
+
+  const rows: LotteryRow[] = ((data || []) as any[]).map((l) => {
     const c = oneOf(l.creator)
     return {
       id: l.id,
@@ -92,34 +174,7 @@ export async function listLotteries(params: ListLotteriesParams = {}): Promise<L
     }
   })
 
-  // filter
-  if (status === 'pinned') rows = rows.filter((r) => r.pinned)
-  else if (status === 'hidden') rows = rows.filter((r) => r.hidden)
-  else if (status === 'refunds') rows = rows.filter((r) => r.status === 'refunding' || r.status === 'refunded')
-  else if (status !== 'all') rows = rows.filter((r) => r.status === status)
-  if (search.trim()) {
-    const q = search.trim().toLowerCase()
-    rows = rows.filter((r) =>
-      (r.title || '').toLowerCase().includes(q) ||
-      (r.creator || '').toLowerCase().includes(q) ||
-      r.id.toLowerCase().includes(q)
-    )
-  }
-
-  // sort (pinned always float to the top within the current view)
-  rows.sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
-    switch (sort) {
-      case 'collected': return b.collectedUsdt - a.collectedUsdt
-      case 'tickets': return b.ticketsSold - a.ticketsSold
-      case 'ending': return (a.endsAt || '9999').localeCompare(b.endsAt || '9999')
-      default: return (b.createdAt || '').localeCompare(a.createdAt || '')
-    }
-  })
-
-  const total = rows.length
-  const start = (page - 1) * perPage
-  return { rows: rows.slice(start, start + perPage), total, page, perPage, counts }
+  return { rows, total, page, perPage, counts }
 }
 
 /* ─────────────────────────── detail ─────────────────────────── */

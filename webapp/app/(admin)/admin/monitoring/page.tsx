@@ -3,6 +3,7 @@ import {
   type Level, type ServiceStatus, type HealthCheck,
 } from '@/lib/admin/monitoring'
 import type { Pressure } from '@/lib/admin/host-metrics'
+import { requireCapability } from '@/lib/admin/guard'
 import { Kpi, Breakdown, num, ago } from '../ui'
 import { Tip, SectionHead } from '../Tip'
 import Refresher from './Refresher'
@@ -60,6 +61,9 @@ const HERO = {
 }
 
 export default async function MonitoringPage() {
+  // AD1: this page reports the box's own CPU, memory, disk and service topology — infrastructure
+  // detail an admin without system.monitoring was never meant to read.
+  await requireCapability('system.monitoring')
   const h = await getSystemHealth()
   const { db, host, services } = h
   const t = db.throughput

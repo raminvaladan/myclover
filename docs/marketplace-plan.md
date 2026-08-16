@@ -1,7 +1,6 @@
 # Marketplace Plan — Product-Prize Lotteries + Auctions
 
-**Status: APPROVED by Ramin 2026-08-16. M0 is BUILT (committed, awaiting its hand-applied
-migration + deploy); AD1 is next.** Written after a
+**Status: APPROVED by Ramin 2026-08-16. M0 and AD1 are BUILT AND DEPLOYED; F1 is next.** Written after a
 four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
 Every file reference below was verified against the working tree at commit `9997dd2`.
 Amendments on approval: dedicated, mutually independent escrow wallets (§2.5) and
@@ -296,7 +295,7 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 
 | Phase | Contents | Size |
 |---|---|---|
-| **AD1 — Primitives** | Extract `AdminTable`, `AdminToolbar` (debounced search + chips + sort), `AdminPager`, `AdminModal`, `useGatedAction()` from the 7 copy-pasted implementations; migrate the **lotteries** pages onto them as proof; move `listLotteries` to server-side filtering/pagination (it currently loads every row); add the missing capability gates on `/admin/alerts`, `/admin/audit`, `/admin/monitoring`. Done *before* new admin surfaces so nothing new is built on copy-paste. | M |
+| **AD1 — Primitives** ✅ | Extract `AdminTable`, `AdminToolbar` (debounced search + chips + sort), `AdminPager`, `AdminModal`, `useGatedAction()` from the 7 copy-pasted implementations; migrate the **lotteries** pages onto them as proof; move `listLotteries` to server-side filtering/pagination (it currently loads every row); add the missing capability gates on `/admin/alerts`, `/admin/audit`, `/admin/monitoring`. Done *before* new admin surfaces so nothing new is built on copy-paste. — *Built 2026-08-16. The three pages had NO gate at all (the layout proves admin-ness, not grants, so the URL was reachable). The shared toolbar also retires the native `<select>` — `Listbox` + an `.adm-lb` token remap — and `AdminModal` adds the Escape / scroll-lock / focus-move that all seven copies were missing. ⏳ AD2 migrates the remaining toolbars.* | M |
 | **AD2 — Marketplace + auction consoles** | Built per-phase on AD1 primitives as their features land: escrow monitor (state, age, deadline), fulfilment board, dispute queue, category manager, product-lottery detail (fulfilment panel replacing the money panel where it doesn't apply), auction list/detail (bids, holds, captures), `hydrate()` target labels for `dispute`/`auction`/`escrow`, alert categories in `AlertsBoard`. Finance console: both escrow wallets listed in `/admin/finance` with the platform-owed / user-owed split (game-finance model), and per-wallet sweep management in `/admin/finance/settings` that can only ever sweep the platform-owed share (§2.5). | continuous |
 
 ### Initiative P — Product-prize lottery

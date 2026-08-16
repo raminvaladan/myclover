@@ -1700,3 +1700,35 @@ select.adm-input { cursor:pointer }
   .tge-legend { display:none }
   .tge-foot { justify-content:flex-end }
 }
+
+/* ══════════════════ AD1 — the shared toolbar's dropdown (Listbox, not <select>) ══════════════════
+   `.adm-select` is a native <select>, and this platform already paid for that lesson once: <option>
+   takes almost no CSS, so the OPEN list is painted by the operating system in its own colours no
+   matter how well the closed control is themed. `components/ui/Listbox.tsx` is the real control, and
+   `AdminToolbar` uses it — which retires the native dropdown from every list page at once.
+
+   Listbox is styled in globals.css against the APP's token names. The admin panel runs its own
+   ivory palette (--iv/--gr/--bd/--card…), so rather than restyle a shared component for one
+   consumer — which is how a component ends up with a per-page skin — we REMAP the tokens it reads.
+   Change the admin palette and the dropdown follows, because it is reading the same variables
+   everything else on the page reads. */
+.adm-lb {
+  --bg-input: var(--card);
+  --bg-card: var(--card);
+  --border: var(--bd);
+  --border-focus: var(--gr2);
+  --accent: var(--gr2);
+  --accent-hover: var(--gr2);
+  --accent-glow: rgba(46, 107, 80, .1);
+  --text-primary: var(--txt);
+  --text-secondary: var(--muted);
+  flex: 0 0 auto; min-width: 172px;
+}
+/* Match `.adm-select`'s metrics exactly so the bar's height doesn't shift as pages migrate. */
+.adm-lb .lbx-trigger {
+  min-height: 42px; padding: 0 .8rem; border-radius: 11px;
+  font-size: .82rem; font-weight: 500;
+}
+.adm-lb .lbx-list { border-radius: 11px; font-size: .82rem }
+
+@media (max-width: 640px) { .adm-lb { flex: 1 1 100%; min-width: 0 } }

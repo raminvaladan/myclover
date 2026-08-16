@@ -2,10 +2,63 @@ import Link from 'next/link'
 import { listLotteries, type LotteryRow } from '@/lib/admin/lotteries'
 import { requireCapability } from '@/lib/admin/guard'
 import { num, usdt, fmtDate, ago } from '../ui'
+import AdminTable, { type AdminColumn } from '../AdminTable'
+import AdminPager from '../AdminPager'
 import LotteriesToolbar from './LotteriesToolbar'
 import { PLATFORM_NATIVE_SYMBOL } from '@/lib/chains'
 
 export const dynamic = 'force-dynamic'
+
+/**
+ * /admin/lotteries — the proof case for the AD1 primitives.
+ *
+ * This page used to hand-roll the panel wrapper, the empty state, the `<table>`, the `qs()` query
+ * builder and the pager. It is the first consumer of `AdminTable` / `AdminPager` on purpose: the
+ * point of extracting primitives before building the marketplace consoles is to find out whether
+ * they actually fit a real page while there is still only one caller to change.
+ */
+
+const COLUMNS: AdminColumn<LotteryRow>[] = [
+  {
+    key: 'lottery',
+    header: 'Lottery',
+    render: (l) => (
+      <Link href={`/admin/lotteries/${l.id}`} className="adm-ucell">
+        <span className="adm-ucell-txt">
+          <span className="adm-ucell-name">
+            {l.pinned && <span className="adm-flag freeze" title="Pinned to top">📌</span>}
+            {l.title || 'Untitled'}
+            {l.hidden && <span className="adm-flag block" title="Hidden from public">🚫</span>}
+          </span>
+          <span className="adm-ucell-sub">
+            {l.type === 'target_based' ? '🎯 Target' : '⏰ Timed'} · {l.winnerCount} winner{l.winnerCount === 1 ? '' : 's'} · {ago(l.createdAt)}
+          </span>
+        </span>
+      </Link>
+    ),
+  },
+  { key: 'status', header: 'Status', render: (l) => <span className={`adm-pill ${l.status}`}>{l.status}</span> },
+  { key: 'creator', header: 'Creator', cellClass: 'muted', render: (l) => l.creator },
+  {
+    key: 'price', header: 'Price', align: 'right',
+    render: (l) => <>{usdt(l.ticketPriceUsdt)} <span className="muted">USD</span></>,
+  },
+  {
+    key: 'collected', header: 'Collected', align: 'right',
+    render: (l) => (
+      <>
+        {usdt(l.collectedUsdt)}
+        {l.type === 'target_based' && l.targetNative ? <span className="muted">/{usdt(l.targetNative)}</span> : ''}
+        {' '}<span className="muted">{PLATFORM_NATIVE_SYMBOL}</span>
+      </>
+    ),
+  },
+  {
+    key: 'tickets', header: 'Tickets', align: 'right',
+    render: (l) => <>{num(l.ticketsSold)}{l.maxTickets ? <span className="muted">/{num(l.maxTickets)}</span> : ''}</>,
+  },
+  { key: 'ends', header: 'Ends', cellClass: 'muted', render: (l) => fmtDate(l.endsAt) },
+]
 
 export default async function AdminLotteriesPage({
   searchParams,
@@ -22,83 +75,32 @@ export default async function AdminLotteriesPage({
     page,
   })
 
-  const pages = Math.max(1, Math.ceil(total / perPage))
-  const from = total === 0 ? 0 : (page - 1) * perPage + 1
-  const to = Math.min(page * perPage, total)
-  const qs = (p: number) => {
-    const u = new URLSearchParams()
-    if (sp.q) u.set('q', sp.q)
-    if (sp.status && sp.status !== 'all') u.set('status', sp.status)
-    if (sp.sort && sp.sort !== 'recent') u.set('sort', sp.sort)
-    u.set('page', String(p))
-    return `?${u.toString()}`
-  }
-
   return (
     <>
       <header className="adm-head">
         <div>
           <h1>Lotteries</h1>
-          <p>{num(counts.all)} total · {num(counts.active)} active · {num(counts.pinned)} pinned · {num(counts.hidden)} hidden</p>
+          {/* The chip counts now answer "how many rows will I get if I click this", which means they
+              narrow with the search. So the summary must stop saying "total" while a search is
+              active — it would be describing the matches, not the platform. */}
+          <p>
+            {sp.q
+              ? <>{num(counts.all)} matching “{sp.q}” · {num(counts.active)} active</>
+              : <>{num(counts.all)} total · {num(counts.active)} active · {num(counts.pinned)} pinned · {num(counts.hidden)} hidden</>}
+          </p>
         </div>
       </header>
 
       <LotteriesToolbar counts={counts} />
 
-      <div className="adm-panel" style={{ padding: 0, overflow: 'hidden' }}>
-        {rows.length === 0 ? (
-          <div className="adm-empty">No lotteries match these filters 🍃</div>
-        ) : (
-          <table className="adm-table adm-utable">
-            <thead>
-              <tr>
-                <th>Lottery</th>
-                <th>Status</th>
-                <th>Creator</th>
-                <th style={{ textAlign: 'right' }}>Price</th>
-                <th style={{ textAlign: 'right' }}>Collected</th>
-                <th style={{ textAlign: 'right' }}>Tickets</th>
-                <th>Ends</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((l: LotteryRow) => (
-                <tr key={l.id}>
-                  <td>
-                    <Link href={`/admin/lotteries/${l.id}`} className="adm-ucell">
-                      <span className="adm-ucell-txt">
-                        <span className="adm-ucell-name">
-                          {l.pinned && <span className="adm-flag freeze" title="Pinned to top">📌</span>}
-                          {l.title || 'Untitled'}
-                          {l.hidden && <span className="adm-flag block" title="Hidden from public">🚫</span>}
-                        </span>
-                        <span className="adm-ucell-sub">{l.type === 'target_based' ? '🎯 Target' : '⏰ Timed'} · {l.winnerCount} winner{l.winnerCount === 1 ? '' : 's'} · {ago(l.createdAt)}</span>
-                      </span>
-                    </Link>
-                  </td>
-                  <td><span className={`adm-pill ${l.status}`}>{l.status}</span></td>
-                  <td className="muted">{l.creator}</td>
-                  <td className="num">{usdt(l.ticketPriceUsdt)} <span className="muted">USD</span></td>
-                  <td className="num">{usdt(l.collectedUsdt)}{l.type === 'target_based' && l.targetNative ? <span className="muted">/{usdt(l.targetNative)}</span> : ''} <span className="muted">{PLATFORM_NATIVE_SYMBOL}</span></td>
-                  <td className="num">{num(l.ticketsSold)}{l.maxTickets ? <span className="muted">/{num(l.maxTickets)}</span> : ''}</td>
-                  <td className="muted">{fmtDate(l.endsAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <AdminTable
+        columns={COLUMNS}
+        rows={rows}
+        rowKey={(l) => l.id}
+        empty="No lotteries match these filters 🍃"
+      />
 
-      {total > perPage && (
-        <div className="adm-pager">
-          <span className="muted">{from}–{to} of {num(total)}</span>
-          <div className="adm-pager-btns">
-            {page > 1 ? <Link href={qs(page - 1)} className="adm-pgbtn">← Prev</Link> : <span className="adm-pgbtn disabled">← Prev</span>}
-            <span className="adm-pgnow">{page} / {pages}</span>
-            {page < pages ? <Link href={qs(page + 1)} className="adm-pgbtn">Next →</Link> : <span className="adm-pgbtn disabled">Next →</span>}
-          </div>
-        </div>
-      )}
+      <AdminPager page={page} perPage={perPage} total={total} params={sp} />
     </>
   )
 }
