@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import { getLocale, getTranslations } from 'next-intl/server'
 import SsrLotteryCard from './SsrLotteryCard'
+import CategoryChips from './CategoryChips'
 import { getPublicLotteries, type PublicLottery } from '@/lib/seo/public-lotteries'
+import { getPublicCategories } from '@/lib/seo/categories'
 import { getPublicRegistry } from '@/lib/games/public'
 import { localePrefix } from '@/i18n/config'
 import { localizedAlternates } from '@/lib/seo/hreflang'
@@ -79,7 +81,8 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
   ])
   // Keep every public link on the visitor's locale (SEO Phase 5a-2): '' for en, '/<code>' otherwise.
   // Only public destinations are prefixed; the /login and /register links below stay unprefixed.
-  const lp = localePrefix(await getLocale())
+  const locale = await getLocale()
+  const lp = localePrefix(locale)
 
   // DB unreachable → empty state, never a 500 for the whole page (same posture as app/sitemap.ts).
   let all: PublicLottery[] = []
@@ -88,6 +91,10 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
   } catch {
     /* fall through to the empty state */
   }
+
+  // Marketplace M1 — the crawl paths into /browse/[category]. Returns [] on any failure, so losing
+  // the strip can never take the grid down with it.
+  const categories = await getPublicCategories(locale)
 
   // Games Phase 8 — the inbound crawl path into /games. Shown only when a logged-out visitor can
   // actually reach it: `getPublicRegistry` asks the API with no credentials, so a dark section yields
@@ -130,6 +137,8 @@ export default async function BrowsePage({ searchParams }: SearchParams) {
           <h1 className="text-3xl sm:text-4xl font-bold" style={{ color: 'var(--text-primary)' }}>{t('title')}</h1>
           <p className="mt-2 max-w-2xl" style={{ color: 'var(--text-secondary)' }}>{t('subtitle')}</p>
         </div>
+
+        <CategoryChips categories={categories} activeSlug={null} localePrefix={lp} allLabel={t('allCategories')} />
 
         {all.length === 0 ? (
           <div className="text-center py-20 rounded-2xl" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>

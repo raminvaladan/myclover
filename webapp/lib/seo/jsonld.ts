@@ -386,3 +386,42 @@ export function faqJsonLd(items: { q: string; a: string }[]): object[] {
     ]),
   ]
 }
+
+/**
+ * `/browse/[category]`: a CollectionPage naming the category, its lotteries as an ItemList, and a
+ * breadcrumb placing it under Browse (marketplace M1).
+ *
+ * CollectionPage rather than a bare ItemList because the page IS the collection — the title, the
+ * count and the items describe one named set. That is also what lets a search engine show the
+ * category as a destination rather than as an anonymous list of links.
+ */
+export function categoryPageJsonLd(
+  category: { slug: string; name: string },
+  items: { id: string; title: string }[],
+  offset: number,
+): object[] {
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: category.name,
+      url: `${SITE_URL}/browse/${category.slug}`,
+      isPartOf: { '@type': 'WebSite', url: SITE_URL, name: 'MY CLOVER' },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: items.length,
+        itemListElement: items.map((l, i) => ({
+          '@type': 'ListItem',
+          position: offset + i + 1,
+          url: `${SITE_URL}/lottery/${l.id}`,
+          name: l.title,
+        })),
+      },
+    },
+    breadcrumbList([
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'Browse', url: `${SITE_URL}/browse` },
+      { name: category.name, url: `${SITE_URL}/browse/${category.slug}` },
+    ]),
+  ]
+}

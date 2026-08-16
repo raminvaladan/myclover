@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { localePrefix } from '@/i18n/config'
 import { createClient } from '@/lib/supabase/client'
+import Listbox from '@/components/ui/Listbox'
 import {
   type Chain, type Token, CHAIN_COLUMNS, TOKEN_COLUMNS,
   creatorChainOptions, settlementTokens, chainIcon,
@@ -42,6 +43,11 @@ export default function CreateLotteryPage() {
   const [description, setDescription] = useState('')
   const [chains, setChains] = useState<Chain[]>([])
   const [tokens, setTokens] = useState<Token[]>([])
+  // Marketplace M1. Optional for the cash lottery types — a creator who does not care should not be
+  // stopped by a taxonomy — but it is what puts the lottery on a /browse/[category] page, so it is
+  // offered rather than buried. It becomes REQUIRED for the product type in P1.
+  const [categories, setCategories] = useState<{ id: string; slug: string; name: string; icon: string | null }[]>([])
+  const [categoryId, setCategoryId] = useState('')
   const [activeNet, setActiveNet] = useState<string | null>(null)
   const [network, setNetwork] = useState('')
   const [token, setToken] = useState('')
@@ -112,7 +118,19 @@ export default function CreateLotteryPage() {
     fetch('/api/active-network').then(r => r.ok ? r.json() : null)
       .then(j => { if (j?.dbValue) setActiveNet(j.dbValue) })
       .catch(() => {})
-  }, [])
+    // Marketplace M1 — categories, same public-read RLS as the chain registry above. The localized
+    // name is resolved here from `name_i18n`, falling back to the English `name` column, so a locale
+    // the jsonb happens to be missing still renders a word rather than an empty option.
+    supabase.from('lottery_categories')
+      .select('id, slug, name, icon, name_i18n')
+      .eq('is_active', true)
+      .order('sort_order')
+      .then(({ data }) => {
+        if (!data) return
+        setCategories((data as { id: string; slug: string; name: string; icon: string | null; name_i18n: Record<string, string> | null }[])
+          .map(c => ({ id: c.id, slug: c.slug, icon: c.icon, name: c.name_i18n?.[locale] || c.name })))
+      })
+  }, [locale])
 
   // Collapse chains into one selectable "brand" per family; default to the first servable one.
   const chainOptions = creatorChainOptions(chains, activeNet)
@@ -193,6 +211,9 @@ export default function CreateLotteryPage() {
         description: description.trim() || undefined,
         network: network || undefined,
         token: token || undefined,
+        // snake_case: the DTO binds `category_id` (LotteryController). Omitted when unset — the
+        // column is nullable and the backend rejects a non-UUID rather than ignoring it.
+        category_id: categoryId || undefined,
       })
       // A step1 that answered 2xx without an id would leave the wizard pointing at nothing and fail
       // confusingly two steps later, so it is caught here instead.
@@ -346,6 +367,29 @@ export default function CreateLotteryPage() {
                 placeholder={t('step1.descPlaceholder')} rows={3}
                 style={{ ...inputStyle, resize: 'none' }} />
             </div>
+
+            {/* Category (marketplace M1). Optional here — a creator who does not care is not blocked
+                by a taxonomy — but it decides which /browse/[category] page the lottery appears on,
+                so the hint says that rather than leaving it looking decorative.
+                Listbox, never a native <select>: an <option> list is painted by the operating system
+                and reverts to OS grey the moment it opens. */}
+            {categories.length > 0 && (
+              <div>
+                <label style={labelStyle}>{t('step1.categoryLabel')}</label>
+                <Listbox
+                  label={t('step1.categoryLabel')}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  options={[
+                    { value: '', label: t('step1.categoryNone') },
+                    ...categories.map(c => ({ value: c.id, label: c.icon ? `${c.icon} ${c.name}` : c.name })),
+                  ]}
+                />
+                <p style={{ fontSize: '.75rem', color: 'var(--text-secondary)', marginTop: '.35rem' }}>
+                  {t('step1.categoryHint')}
+                </p>
+              </div>
+            )}
 
             {/* settlement network — one card per servable chain (usually TRON) */}
             <div>

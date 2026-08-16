@@ -1496,6 +1496,14 @@ forgotten it — and it is tested against the engine's own recorded 70‑ply gam
 remains is the sound. Plan, measurements and the honest limits:
 [`docs/games-mobile-table-plan.md`](docs/games-mobile-table-plan.md).
 
+**Lotteries are now filed under categories, and each one is its own crawlable page.** Seventeen
+categories — the platform's original themes (Music, Travel, Art & Design) merged with the product
+types a physical prize needs (Phones, Watches & Jewelry, Home & Kitchen) — named in all 22 languages,
+with English slugs so a category has one URL rather than twenty‑two. A creator picks one while
+creating (optional; it decides which browse page the lottery lands on), visitors filter by chips on
+`/browse`, and every category has a server‑rendered `/browse/[category]` page carrying `CollectionPage`
+structured data, hreflang and a sitemap entry.
+
 **Next up is a marketplace — product‑prize lotteries and an auction house — and its first phase is
 groundwork the existing product needed anyway.** Both features rest on being able to reserve money that
 has not moved yet, so the first thing built was the answer to *how much of this wallet is actually

@@ -4,6 +4,7 @@ import { SITE_URL } from '@/lib/site'
 import { hreflangLanguages } from '@/lib/seo/hreflang'
 import { getPublicRegistry } from '@/lib/games/public'
 import { listPublicTournaments } from '@/lib/games/tournaments-public'
+import { getPublicCategories } from '@/lib/seo/categories'
 
 // Always render at request time. Two reasons: (1) the build host cannot always
 // reach Supabase (geo-restricted), so prerendering at build would bake an empty
@@ -56,6 +57,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     /* the API being unreachable means "cannot confirm it is public" ⇒ list nothing */
   }
   staticEntries.push(...gameEntries)
+
+  // Categories (marketplace M1). Unlike games and tournaments there is no dark-launch switch to
+  // respect — a category page is public the moment the row is active, and it renders its own empty
+  // state rather than 404ing when nothing is filed under it yet. Priority sits below /browse: these
+  // are facets of it, not competitors to it.
+  try {
+    for (const c of await getPublicCategories('en')) {
+      staticEntries.push({
+        url: `${SITE_URL}/browse/${c.slug}`,
+        changeFrequency: 'daily',
+        priority: 0.6,
+        alternates: { languages: hreflangLanguages(`/browse/${c.slug}`) },
+      })
+    }
+  } catch {
+    /* categories unreachable ⇒ list none, exactly like every other section here */
+  }
 
   // Tournaments (Phase 5) — same rule, same reason. `listPublicTournaments` asks the API with no
   // credentials and returns an empty array while `games_settings.tournaments.enabled` is false, so a

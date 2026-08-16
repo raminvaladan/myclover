@@ -41,6 +41,10 @@ export interface PublicLottery {
   token: string | null
   max_tickets: number | null
   creator_username: string | null
+  /** Marketplace M1 — drives `/browse/[category]`. Null until a creator picks one (every lottery
+   *  that existed before M1 has none, which is why the category pages must read as empty rather
+   *  than broken when a category has no lotteries yet). */
+  category_id: string | null
 }
 
 // Cached (P3/P4 + scale-topology P4): the public grid is identical for every visitor, so serve
@@ -62,7 +66,7 @@ export async function getPublicLotteries(): Promise<PublicLottery[]> {
   return cache.get('public-grid', async () => {
     const { data, error } = await supabaseAdmin
       .from('lotteries')
-      .select('id,title,description,status,type,ticket_price,tickets_sold,ends_at,winner_count,total_collected,target_amount,creator_id,cover_image,share_code,pinned,network,token,max_tickets,creator:users!creator_id(username)')
+      .select('id,title,description,status,type,ticket_price,tickets_sold,ends_at,winner_count,total_collected,target_amount,creator_id,cover_image,share_code,pinned,network,token,max_tickets,category_id,creator:users!creator_id(username)')
       .neq('status', 'draft')                                // everything except private drafts (sealed/refunding/drawing included)
       .eq('hidden', false)                                   // admin-hidden lotteries never show publicly
       .order('pinned', { ascending: false })                // pinned lotteries first

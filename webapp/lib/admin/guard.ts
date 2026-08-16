@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { type AccessSnapshot, type PermState, can } from './capabilities'
+import { SYSTEM_ACCOUNT_ID } from './constants'
 
 export interface AdminUser {
   id: string
@@ -39,6 +40,25 @@ export async function requireAdmin(): Promise<AdminUser> {
     .single()
 
   if (!profile || profile.role !== 'admin') redirect('/dashboard')
+
+  // 🚨 The platform's SYSTEM account (`000…001`) carries `role = 'admin'`, and this is the one place
+  // that decides admin-panel entry from `role` alone — so it is the one place that has to say no.
+  //
+  // That row is a bookkeeping counterparty: every platform fee, residual sweep and treasury sweep
+  // books its `transactions` row against it so those movements stay out of user-facing feeds. It has
+  // no `auth.users` row, no password and no `admin_access` grants, and `ensure_system_user()`'s own
+  // comment calls its admin role "inert" because capabilities are gated by `admin_access`.
+  //
+  // That reasoning is *almost* right, and the gap is exactly here: capabilities are gated by
+  // `admin_access`, but ENTRY is gated by this function, on `role`. `public.users` has no foreign key
+  // to `auth.users`, so nothing in the schema prevents an auth identity being created for that id
+  // later — by a restore, a migration, or someone signing up in a way that reuses it. The day that
+  // happens, "inert" silently becomes a way into the panel.
+  //
+  // So it is refused by ID, not by role: the guarantee then holds no matter what the row's role says,
+  // and survives any future clean-slate that re-seeds it. Everything else already treats this account
+  // as unmanageable (see `lib/admin/access.ts` and `access-actions.ts`) — this closes the entrance.
+  if (profile.id === SYSTEM_ACCOUNT_ID) redirect('/dashboard')
 
   return profile as AdminUser
 }

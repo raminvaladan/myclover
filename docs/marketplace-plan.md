@@ -1,6 +1,8 @@
 # Marketplace Plan — Product-Prize Lotteries + Auctions
 
-**Status: APPROVED by Ramin 2026-08-16. M0, AD1 and F1 are BUILT AND DEPLOYED; M1 is next.** Written after a
+**Status: APPROVED by Ramin 2026-08-16. M0, AD1, F1 and M1 are BUILT AND DEPLOYED; M2 is next.**
+§8's category list was reconciled with the 10 live rows by MERGING them (Ramin's call): 17 categories,
+no existing slug changed. Written after a
 four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
 Every file reference below was verified against the working tree at commit `9997dd2`.
 Amendments on approval: dedicated, mutually independent escrow wallets (§2.5) and
