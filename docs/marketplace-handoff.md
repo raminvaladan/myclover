@@ -236,6 +236,27 @@ ready to ship); `'platform'` is the alternative. It is a **setting** precisely s
 
 ## Open items, honestly listed
 
+### ⛔ THE BLOCKER ON P1 — one unanswered product question about where money goes
+
+**"The winner vanished."** A creator offers a phone, tickets sell, the draw picks a winner — and the
+winner never enters a shipping address. The 7-day clock runs out. The creator did nothing wrong. **Who
+gets the creator's 90% share?**
+
+`marketplace_settings.silent_winner_resolution` is currently `'seller'`, which is the **seeded default
+from the original plan, not a decision.** Nothing reads it and no escrow exists, so nothing moves
+either way — which is why deferring it was safe.
+
+⚠️ **Building M3 exposed a flaw in the plan's own proposal:** "pay the creator, they were ready to ship"
+means the creator is paid for a phone **they still physically own**. Money and goods both. That is what
+turned this from a detail into a gate. A third option — **refund the ticket buyers** — is not in the
+original plan and is probably the fairest; it costs a new resolution arm rather than a settings flip.
+
+**Raised and deferred by Ramin on 2026-08-17. He leaned toward "platform", then withdrew it to think,
+so it is NOT decided.** Full write-up, options table and costs: `docs/marketplace-plan.md` §7.1.
+
+⛔ **Whoever picks up P1: ask this question before writing any code.** P1 funds the first real escrow,
+which is the moment this setting starts deciding where a real person's money goes.
+
 ### Ramin's, and only Ramin's — live E2E after deploy
 None of these are blocked; they need a real signed-in person and real money movement.
 - **M0** — a user with a live game hold: the wallet card should show the held line, and both a

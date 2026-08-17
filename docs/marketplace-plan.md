@@ -402,11 +402,40 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 | 3 | Retraction rule | free while live, blocked inside anti-snipe window |
 | 4 | Deadlines | address 7d · ship 7d · auto-confirm 30d |
 | 5 | Cash alternative default | ON, creator may disable |
-| 6 | Winner silent on address | offer cash-alt; if fully silent → creator-share to creator after 30d (they were ready to ship), or to platform? — **needs a call** |
+| 6 | Winner silent on address | 🚨 **STILL OPEN — deliberately deferred by Ramin 2026-08-17. THIS IS A GATE ON P1.** See §7.1 below. |
 | 7 | Creator bond for high-value items | deferred to v2 |
 | 8 | Anti-snipe window | 5 min trigger / +5 min extension, configurable |
 | 9 | Category list (§8) | confirm/trim before M1 |
 | 10 | Digital goods (gift cards, codes) | out of scope v1 — fulfilment is postal-only |
+
+### 7.1 🚨 The one open decision that GATES P1 — "the winner vanished"
+
+**Status: open. Raised 2026-08-17, deferred by Ramin the same day, to be decided before P1 ships.**
+Currently `marketplace_settings.silent_winner_resolution = 'seller'` — the *seeded default from the
+original proposal*, **not a decision**. Nothing reads it yet, and no escrow exists, so no money can
+move either way until P1. That is the whole reason it was safe to defer.
+
+**The scenario.** A creator offers a phone. Tickets sell. The draw picks a winner. The pot sits in
+escrow. Then the winner simply never enters a shipping address, and the 7-day clock runs out. The
+creator did nothing wrong — they were ready to post it. The winner is gone. **Who gets the creator's
+90% share?**
+
+**⚠️ The flaw in the original proposal, found while building M3.** §7's proposal was "pay the creator,
+they were ready to ship". But if the parcel never goes, **the creator is paid for a phone they still
+physically own** — money and goods both. The plan did not account for that, which is what turned this
+from a detail into a gate.
+
+| Option | Who ends up with what | Cost to implement |
+|---|---|---|
+| **Refund the ticket buyers** | Creator keeps the phone, buyers get their money back, nobody gains from the winner vanishing. **Claude's recommendation.** | A new resolution arm — the refund rail exists (cancelled lotteries use it) but escrow has to learn to fan out to buyers. Days, not minutes. |
+| **Pay the creator** (current seeded default) | Creator gets money *and* keeps the phone. | Zero — already the default. |
+| **Pay the platform** | Creator keeps the phone, platform takes the pot. Hardest to square with the transparency-first positioning: the platform profits from a member disappearing. | One `UPDATE`. |
+
+**Ramin leaned toward "platform" in conversation and then withdrew it to think, so it is NOT decided.**
+
+⛔ **P1 must not ship without an answer here.** P1 is the phase that funds the first real escrow, which
+is the moment this setting starts deciding where somebody's money goes. Whoever picks P1 up: ask this
+question first.
 
 ## 8. Proposed categories (~12, reconcile with the 10 live rows first)
 
