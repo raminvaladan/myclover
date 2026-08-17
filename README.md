@@ -1379,7 +1379,13 @@ show it.
 
 The schema is managed through versioned SQL migrations in `supabase/migrations/`, applied to the
 self‑hosted Postgres that backs production — on the box, by piping the file into the container:
-`cat supabase/migrations/<file>.sql | docker exec -i supabase-db psql -U supabase_admin -d postgres`.
+`docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction < supabase/migrations/<file>.sql`.
+Connect as **`postgres`, not `supabase_admin`**: every money function on this database is owned by
+`postgres`, so a `CREATE OR REPLACE` from the other role fails on ownership. `ON_ERROR_STOP` and
+`--single-transaction` are not optional — without them a failure leaves a half‑applied schema nobody
+has a name for. **Nothing tracks what has been applied**: there is no `schema_migrations` table here,
+so a file sitting in `supabase/migrations/` is *not* applied until somebody runs it, and the way to
+find out is to ask `pg_proc` / `information_schema` on the box.
 There is no remote path in: production Postgres is bound to localhost, and the Supabase management API
 reaches only the retired cloud project, so a migration "applied" through it lands nowhere real.
 **Row‑Level Security is enabled on every table.**
@@ -1395,13 +1401,17 @@ Core groups:
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
+| Marketplace | `products`, `product_images` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family, `platform_settings` and `deposit_scan_cursors` are **service‑served**: RLS
-denies all client access, and the API, admin panel and wallet service read them with the service role.
+The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's `products` /
+`product_images` are **service‑served**: RLS denies all client access, and the API, admin panel and
+wallet service read them with the service role. On the marketplace pair the closed door is the *grant*
+rather than the policy — the browser holds no privilege on either table, so a future phase that wants
+one has to name the columns it opens, and every column added after it stays denied by default.
 
 > `subscriptions` is a **parked legacy table** from the retired USDT "Pro" purchase. Nothing reads
 > it for quota; creator capacity comes from `creator_subscriptions` + `creator_lottery_grants`.
@@ -1504,16 +1514,27 @@ creating (optional; it decides which browse page the lottery lands on), visitors
 `/browse`, and every category has a server‑rendered `/browse/[category]` page carrying `CollectionPage`
 structured data, hreflang and a sitemap entry.
 
-**Next up is a marketplace — product‑prize lotteries and an auction house — and its first phase is
-groundwork the existing product needed anyway.** Both features rest on being able to reserve money that
+**A marketplace — product‑prize lotteries and an auction house — is being built underneath the running
+product, and its first five phases are live.** Both features rest on being able to reserve money that
 has not moved yet, so the first thing built was the answer to *how much of this wallet is actually
 spendable* — one database function, called by every path that can spend a user's coin, replacing five
 hand‑copied formulas. Two of those five were already wrong: buying a lottery ticket ignored the stake
 held by a match the buyer was still playing, and entering a paid tournament checked nothing at all. Both
-are closed, the dashboard now shows what is on hold rather than calling a committed balance "available",
-and none of it required a new table. **Committed, not yet live** — it ships with a hand‑applied migration
-on the next deploy. The eighteen‑phase plan, including how escrow and shipping are meant to work:
-[`docs/marketplace-plan.md`](docs/marketplace-plan.md).
+are closed, and the dashboard now shows what is on hold rather than calling a committed balance
+"available". On top of that came the admin primitives every new operator screen is built from, the fee
+console above, and the seventeen categories.
+
+The newest phase is the **product model**: what a physical prize *is* — its title, condition,
+estimated value, category, and the countries it can actually be shipped to — plus a six‑photo gallery
+that can be ordered and edited, in its own storage bucket. It is shared groundwork: a product does not
+know whether it will be raffled or auctioned, which is what lets one description serve both. **It ships
+dark, and the dark is enforced rather than promised** — a master switch in `platform_settings` is seeded
+off and the endpoints refuse while it is, because an upload route that exists before any page links to
+it is an open door regardless of what the menu shows. Nothing in the product changes for a member yet;
+the phase that turns it into a listing is next. The eighteen‑phase plan, including how escrow and
+shipping are meant to work: [`docs/marketplace-plan.md`](docs/marketplace-plan.md), with the current
+state and the traps each phase has already paid for in
+[`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).
 
 TRON is the live settlement chain, and **the platform settles on TRON mainnet as of 2026‑08‑03**;
 the admin switches it between the **Nile testnet** and **mainnet** from `/admin/network`. The .NET

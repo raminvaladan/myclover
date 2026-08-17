@@ -1,12 +1,12 @@
 # Marketplace Plan — Product-Prize Lotteries + Auctions
 
-**Status: APPROVED by Ramin 2026-08-16. M0, AD1, F1 and M1 are BUILT AND DEPLOYED; M2 is next.**
+**Status: APPROVED by Ramin 2026-08-16. M0, AD1, F1, M1 and M2 are BUILT AND DEPLOYED; M3 is next.**
 §8's category list was reconciled with the 10 live rows by MERGING them (Ramin's call): 17 categories,
 no existing slug changed. Written after a
 four-way code reconnaissance (lottery domain, money paths, admin panel, frontend/SEO).
 Every file reference below was verified against the working tree at commit `9997dd2`.
 Amendments on approval: dedicated, mutually independent escrow wallets (§2.5) and
-the platform fee console (§2.4, phase F1). **18 phases; next up: M0 (§9).**
+the platform fee console (§2.4, phase F1). **18 phases; next up: M3 (§2.3 + §2.5).**
 
 Two features, one shared core:
 
@@ -283,7 +283,7 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 |---|---|---|
 | **M0 — Spendable balance** ✅ | `spendable_balance_sun()` SQL function; rewire the 5 call sites; fix ticket-reserve + tournament-entry gaps; `/api/balance` returns `{total, available}`; UI shows held amounts. **Pure win for the existing product; prerequisite for every hold that follows.** — *Built 2026-08-16: migration `20260816120000_m0_spendable_balance.sql` (+ a `spendable_balance_parts()` companion so callers needing the breakdown don't become copy six), `SpendableBalance.cs`, 6 C# sites rewired, `GameStakeHold.cs` deleted as a redundant second front door, `/api/balance` + wallet card, 22 locales.* | M |
 | **M1 — Categories go live** ✅ | Reconcile the 10 live `lottery_categories` rows with the proposed list (§8, live-DB read first); wizard category picker (required for the future product type, optional for existing types); `/browse/[category]` server-rendered pages (copy `/games`+`/games/[slug]` pair); category chips on browse; `CollectionPage` JSON-LD; sitemap rows; 22-locale names via the `support_categories` i18n model. — *Built 2026-08-16 (`cc0040a`). Ramin chose to MERGE the two lists, not replace: **17 categories** (10 themes + 7 product types), 5 renamed. 🚨 **No existing slug changed, and none ever may** — a slug is the indexed URL. `lib/seo/categories.ts` is the reader; `/browse/[category]` + `CategoryChips` are 100% server. ⏳ `CollectionPage` JSON-LD only renders on a NON-empty category, so it is unexercised until the first lottery is filed under one.* | M |
-| **M2 — Product model** | `products`, `product_images` (+ bucket + upload route with gallery, order, delete), shipping-coverage picker component, condition/value fields. No consumer yet — dark. | M |
+| **M2 — Product model** ✅ | `products`, `product_images` (+ bucket + upload route with gallery, order, delete), shipping-coverage picker component, condition/value fields. No consumer yet — dark. — *Built 2026-08-17: migration `20260817120000_m2_product_model.sql`, `lib/marketplace/{products,settings,guard}.ts`, `app/api/products/**`, `components/marketplace/{ProductFields,ShippingCoverage,ProductGallery}.tsx`, 50 keys × 22 locales. 🩸 **Dark is enforced by a fail-closed `marketplace_settings.products_enabled` switch seeded FALSE and checked BEFORE auth (404, not 401)** — a route is callable whether or not a page links to it. Browser holds **no grant** on either table. Gallery order permutes in one statement against a DEFERRABLE unique constraint (`product_images_reorder()`, returns the row count); deletion re-compacts via a statement trigger. Storage key uses a uuid, not the plan's `{n}` — `{n}` is display order and display order changes.* | M |
 | **M3 — Escrow + fulfilment engine** | Provision the `lottery_escrow` + `auction_escrow` platform wallets (§2.5) incl. the `escrow_fund` tx_type + DrawService denylist entry; `escrows`, `fulfillments` tables + state machine as SQL functions (one transaction per transition, invariants asserted); address form (winner-side) with strict RLS; tracking entry (seller-side); auto-confirm/deadline **sweeper** (IntervalService clone) incl. the per-wallet balance audit; alert checks in `admin_run_alert_checks()` (categories `escrow`, `shipping`); notifications to both parties at every transition. | L |
 | **M4 — Disputes + arbitration** | `disputes` + evidence upload; user-side dispute UI inside the fulfilment view; admin queue as a filter chip (games precedent); capabilities `marketplace.moderate` / `marketplace.adjudicate` (approvable); settlement DB functions (release-to-seller / compensate-winner) wired through the approval registry; strikes + fulfilment reputation on profiles. | L |
 

@@ -2582,5 +2582,67 @@
     "eligible": "Age confirmed",
     "underage": "Under 18 — you can't join yet",
     "clear": "Clear"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "Product title",
+      "titlePlaceholder": "e.g. PlayStation 5 Slim, 1 TB",
+      "descLabel": "Description",
+      "descPlaceholder": "Condition details, what’s in the box, anything a winner should know.",
+      "categoryLabel": "Category",
+      "categoryPlaceholder": "Choose a category",
+      "conditionLabel": "Condition",
+      "conditionPlaceholder": "Choose a condition",
+      "valueLabel": "Estimated value ({symbol})",
+      "valuePlaceholder": "0.00",
+      "valueHint": "What the item is worth. It is never charged — it sets what a winner is compensated if the item can’t be delivered.",
+      "cashAlternativeLabel": "Offer a cash alternative",
+      "cashAlternativeHint": "If the winner can’t receive the item, pay its estimated value in {symbol} instead."
+    },
+    "condition": {
+      "new": "New",
+      "like_new": "Like new",
+      "used_good": "Used — good",
+      "used_fair": "Used — fair",
+      "refurbished": "Refurbished"
+    },
+    "coverage": {
+      "label": "Where can you ship it?",
+      "worldwide": "Ships worldwide",
+      "worldwideHint": "Anyone can enter, wherever they live.",
+      "searchPlaceholder": "Search countries",
+      "noResults": "No country matches that search.",
+      "selected": "Selected: {count}",
+      "remove": "Remove {country}"
+    },
+    "gallery": {
+      "label": "Photos",
+      "hint": "Up to {max} photos. The first one is the cover.",
+      "empty": "No photos yet.",
+      "add": "Add a photo",
+      "adding": "⏳ Uploading…",
+      "full": "All slots used",
+      "cover": "Cover",
+      "moveEarlier": "Move earlier",
+      "moveLater": "Move later",
+      "remove": "Remove photo",
+      "imageAlt": "Product photo {index}"
+    },
+    "errors": {
+      "title": "Give the product a title between 3 and 140 characters.",
+      "description": "The description is too long.",
+      "category": "Choose a category.",
+      "condition": "Choose a condition.",
+      "value": "Enter the value as a number, for example 250 or 249.99.",
+      "coverage": "Choose at least one country, or turn on worldwide shipping.",
+      "fileTooBig": "Each photo must be under 5 MB.",
+      "fileType": "Use a PNG, JPG, WEBP or GIF image.",
+      "galleryFull": "This product already has the maximum number of photos.",
+      "slotTaken": "Another upload just took that slot. Please try again.",
+      "badOrder": "That order couldn’t be applied. Reload the page and try again.",
+      "notFound": "That item no longer exists.",
+      "notDraft": "This product is already in use and can no longer be edited.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }

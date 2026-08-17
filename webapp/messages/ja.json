@@ -2582,5 +2582,67 @@
     "eligible": "年齢を確認しました",
     "underage": "18歳未満 — まだご登録いただけません",
     "clear": "クリア"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "商品名",
+      "titlePlaceholder": "例: PlayStation 5 Slim, 1 TB",
+      "descLabel": "説明",
+      "descPlaceholder": "状態の詳細、同梱物、当選者に伝えるべきことを記載してください。",
+      "categoryLabel": "カテゴリ",
+      "categoryPlaceholder": "カテゴリを選択",
+      "conditionLabel": "状態",
+      "conditionPlaceholder": "状態を選択",
+      "valueLabel": "推定価値（{symbol}）",
+      "valuePlaceholder": "0.00",
+      "valueHint": "商品の価値です。請求されることはありません。商品を届けられない場合に当選者へ補償する金額の基準になります。",
+      "cashAlternativeLabel": "現金での代替を提供する",
+      "cashAlternativeHint": "当選者が商品を受け取れない場合、推定価値を {symbol} で支払います。"
+    },
+    "condition": {
+      "new": "新品",
+      "like_new": "ほぼ新品",
+      "used_good": "中古 — 良好",
+      "used_fair": "中古 — 可",
+      "refurbished": "整備済み"
+    },
+    "coverage": {
+      "label": "発送可能な地域は？",
+      "worldwide": "世界中に発送",
+      "worldwideHint": "どこに住んでいる人でも参加できます。",
+      "searchPlaceholder": "国を検索",
+      "noResults": "該当する国がありません。",
+      "selected": "選択済み: {count}",
+      "remove": "{country} を削除"
+    },
+    "gallery": {
+      "label": "写真",
+      "hint": "最大 {max} 枚。1 枚目がカバーになります。",
+      "empty": "まだ写真がありません。",
+      "add": "写真を追加",
+      "adding": "⏳ アップロード中…",
+      "full": "すべての枠が埋まっています",
+      "cover": "カバー",
+      "moveEarlier": "前へ移動",
+      "moveLater": "後ろへ移動",
+      "remove": "写真を削除",
+      "imageAlt": "商品写真 {index}"
+    },
+    "errors": {
+      "title": "商品名は 3〜140 文字で入力してください。",
+      "description": "説明が長すぎます。",
+      "category": "カテゴリを選択してください。",
+      "condition": "状態を選択してください。",
+      "value": "価値は数値で入力してください（例: 250 または 249.99）。",
+      "coverage": "少なくとも 1 か国を選ぶか、世界中への発送をオンにしてください。",
+      "fileTooBig": "写真は 1 枚あたり 5 MB 未満にしてください。",
+      "fileType": "PNG、JPG、WEBP、GIF の画像を使用してください。",
+      "galleryFull": "この商品はすでに写真の上限に達しています。",
+      "slotTaken": "別のアップロードがその枠を取得しました。もう一度お試しください。",
+      "badOrder": "その並び順を適用できませんでした。ページを再読み込みしてお試しください。",
+      "notFound": "この項目はすでに存在しません。",
+      "notDraft": "この商品は使用中のため、編集できません。",
+      "generic": "問題が発生しました。もう一度お試しください。"
+    }
   }
 }

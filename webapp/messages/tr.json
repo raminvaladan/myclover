@@ -2582,5 +2582,67 @@
     "eligible": "Yaş doğrulandı",
     "underage": "18 yaşından küçük — henüz katılamazsın",
     "clear": "Temizle"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "Ürün başlığı",
+      "titlePlaceholder": "örn. PlayStation 5 Slim, 1 TB",
+      "descLabel": "Açıklama",
+      "descPlaceholder": "Durum ayrıntıları, kutu içeriği ve kazananın bilmesi gereken her şey.",
+      "categoryLabel": "Kategori",
+      "categoryPlaceholder": "Bir kategori seçin",
+      "conditionLabel": "Durum",
+      "conditionPlaceholder": "Bir durum seçin",
+      "valueLabel": "Tahmini değer ({symbol})",
+      "valuePlaceholder": "0.00",
+      "valueHint": "Ürünün değeri. Asla tahsil edilmez — ürün teslim edilemezse kazanana ödenecek tazminatı belirler.",
+      "cashAlternativeLabel": "Nakit alternatifi sun",
+      "cashAlternativeHint": "Kazanan ürünü alamazsa, tahmini değerini {symbol} olarak ödeyin."
+    },
+    "condition": {
+      "new": "Sıfır",
+      "like_new": "Sıfır gibi",
+      "used_good": "İkinci el — iyi durumda",
+      "used_fair": "İkinci el — idare eder",
+      "refurbished": "Yenilenmiş"
+    },
+    "coverage": {
+      "label": "Nereye gönderebilirsiniz?",
+      "worldwide": "Dünya geneline gönderim",
+      "worldwideHint": "Nerede yaşarsa yaşasın herkes katılabilir.",
+      "searchPlaceholder": "Ülke ara",
+      "noResults": "Bu aramayla eşleşen ülke yok.",
+      "selected": "Seçilen: {count}",
+      "remove": "{country} ülkesini kaldır"
+    },
+    "gallery": {
+      "label": "Fotoğraflar",
+      "hint": "En fazla {max} fotoğraf. İlki kapak olur.",
+      "empty": "Henüz fotoğraf yok.",
+      "add": "Fotoğraf ekle",
+      "adding": "⏳ Yükleniyor…",
+      "full": "Tüm yerler dolu",
+      "cover": "Kapak",
+      "moveEarlier": "Öne al",
+      "moveLater": "Arkaya al",
+      "remove": "Fotoğrafı kaldır",
+      "imageAlt": "Ürün fotoğrafı {index}"
+    },
+    "errors": {
+      "title": "Başlık 3 ile 140 karakter arasında olmalı.",
+      "description": "Açıklama çok uzun.",
+      "category": "Bir kategori seçin.",
+      "condition": "Bir durum seçin.",
+      "value": "Değeri sayı olarak girin, örneğin 250 veya 249.99.",
+      "coverage": "En az bir ülke seçin ya da dünya geneline gönderimi açın.",
+      "fileTooBig": "Her fotoğraf 5 MB’ın altında olmalı.",
+      "fileType": "PNG, JPG, WEBP veya GIF görseli kullanın.",
+      "galleryFull": "Bu ürün zaten en fazla sayıda fotoğrafa sahip.",
+      "slotTaken": "Başka bir yükleme az önce o yeri aldı. Tekrar deneyin.",
+      "badOrder": "Bu sıralama uygulanamadı. Sayfayı yenileyip tekrar deneyin.",
+      "notFound": "Bu öğe artık mevcut değil.",
+      "notDraft": "Bu ürün zaten kullanımda ve artık düzenlenemez.",
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    }
   }
 }

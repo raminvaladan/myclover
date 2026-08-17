@@ -2582,5 +2582,67 @@
     "eligible": "Idade confirmada",
     "underage": "Menor de 18 — ainda não se pode registar",
     "clear": "Limpar"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "Título do produto",
+      "titlePlaceholder": "ex.: PlayStation 5 Slim, 1 TB",
+      "descLabel": "Descrição",
+      "descPlaceholder": "Detalhes do estado, o que vem na caixa e tudo o que o vencedor deve saber.",
+      "categoryLabel": "Categoria",
+      "categoryPlaceholder": "Escolha uma categoria",
+      "conditionLabel": "Estado",
+      "conditionPlaceholder": "Escolha um estado",
+      "valueLabel": "Valor estimado ({symbol})",
+      "valuePlaceholder": "0.00",
+      "valueHint": "Quanto vale o artigo. Nunca é cobrado — define a compensação do vencedor caso o artigo não possa ser entregue.",
+      "cashAlternativeLabel": "Oferecer alternativa em dinheiro",
+      "cashAlternativeHint": "Se o vencedor não puder receber o artigo, pague o seu valor estimado em {symbol}."
+    },
+    "condition": {
+      "new": "Novo",
+      "like_new": "Como novo",
+      "used_good": "Usado — bom estado",
+      "used_fair": "Usado — estado razoável",
+      "refurbished": "Recondicionado"
+    },
+    "coverage": {
+      "label": "Para onde pode enviar?",
+      "worldwide": "Envio para todo o mundo",
+      "worldwideHint": "Qualquer pessoa pode participar, onde quer que viva.",
+      "searchPlaceholder": "Procurar países",
+      "noResults": "Nenhum país corresponde a essa procura.",
+      "selected": "Selecionados: {count}",
+      "remove": "Remover {country}"
+    },
+    "gallery": {
+      "label": "Fotografias",
+      "hint": "Até {max} fotografias. A primeira é a capa.",
+      "empty": "Ainda não há fotografias.",
+      "add": "Adicionar fotografia",
+      "adding": "⏳ A enviar…",
+      "full": "Todos os lugares ocupados",
+      "cover": "Capa",
+      "moveEarlier": "Mover para antes",
+      "moveLater": "Mover para depois",
+      "remove": "Remover fotografia",
+      "imageAlt": "Fotografia do produto {index}"
+    },
+    "errors": {
+      "title": "O título deve ter entre 3 e 140 caracteres.",
+      "description": "A descrição é demasiado longa.",
+      "category": "Escolha uma categoria.",
+      "condition": "Escolha um estado.",
+      "value": "Introduza o valor como número, por exemplo 250 ou 249.99.",
+      "coverage": "Escolha pelo menos um país ou ative o envio para todo o mundo.",
+      "fileTooBig": "Cada fotografia deve ter menos de 5 MB.",
+      "fileType": "Utilize uma imagem PNG, JPG, WEBP ou GIF.",
+      "galleryFull": "Este produto já tem o número máximo de fotografias.",
+      "slotTaken": "Outro envio ocupou esse lugar. Tente novamente.",
+      "badOrder": "Não foi possível aplicar essa ordem. Recarregue a página e tente novamente.",
+      "notFound": "Este item já não existe.",
+      "notDraft": "Este produto já está em utilização e não pode ser editado.",
+      "generic": "Algo correu mal. Tente novamente."
+    }
   }
 }

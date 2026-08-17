@@ -2582,5 +2582,67 @@
     "eligible": "הגיל אומת",
     "underage": "מתחת לגיל 18 — עדיין אי אפשר להצטרף",
     "clear": "ניקוי"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "כותרת המוצר",
+      "titlePlaceholder": "לדוגמה: PlayStation 5 Slim, ‏1 TB",
+      "descLabel": "תיאור",
+      "descPlaceholder": "פרטי המצב, מה יש באריזה וכל מה שהזוכה צריך לדעת.",
+      "categoryLabel": "קטגוריה",
+      "categoryPlaceholder": "בחרו קטגוריה",
+      "conditionLabel": "מצב",
+      "conditionPlaceholder": "בחרו מצב",
+      "valueLabel": "שווי מוערך ({symbol})",
+      "valuePlaceholder": "0.00",
+      "valueHint": "כמה הפריט שווה. הסכום לעולם לא נגבה — הוא קובע את הפיצוי לזוכה אם לא ניתן לספק את הפריט.",
+      "cashAlternativeLabel": "הצעת חלופה במזומן",
+      "cashAlternativeHint": "אם הזוכה לא יכול לקבל את הפריט, שלמו את שוויו המוערך ב־{symbol}."
+    },
+    "condition": {
+      "new": "חדש",
+      "like_new": "כמו חדש",
+      "used_good": "משומש — מצב טוב",
+      "used_fair": "משומש — מצב סביר",
+      "refurbished": "מחודש"
+    },
+    "coverage": {
+      "label": "לאן אפשר לשלוח?",
+      "worldwide": "משלוח לכל העולם",
+      "worldwideHint": "כל אחד יכול להשתתף, מכל מקום.",
+      "searchPlaceholder": "חיפוש מדינות",
+      "noResults": "אין מדינה שתואמת את החיפוש.",
+      "selected": "נבחרו: {count}",
+      "remove": "הסרת {country}"
+    },
+    "gallery": {
+      "label": "תמונות",
+      "hint": "עד {max} תמונות. הראשונה היא תמונת השער.",
+      "empty": "עדיין אין תמונות.",
+      "add": "הוספת תמונה",
+      "adding": "⏳ מעלה…",
+      "full": "כל המקומות תפוסים",
+      "cover": "שער",
+      "moveEarlier": "הזזה אחורה",
+      "moveLater": "הזזה קדימה",
+      "remove": "הסרת תמונה",
+      "imageAlt": "תמונת מוצר {index}"
+    },
+    "errors": {
+      "title": "הכותרת צריכה להיות באורך 3 עד 140 תווים.",
+      "description": "התיאור ארוך מדי.",
+      "category": "בחרו קטגוריה.",
+      "condition": "בחרו מצב.",
+      "value": "הזינו את השווי כמספר, למשל 250 או 249.99.",
+      "coverage": "בחרו לפחות מדינה אחת, או הפעילו משלוח עולמי.",
+      "fileTooBig": "כל תמונה חייבת להיות קטנה מ־5 MB.",
+      "fileType": "השתמשו בתמונת PNG, ‏JPG, ‏WEBP או GIF.",
+      "galleryFull": "למוצר הזה כבר יש את מספר התמונות המרבי.",
+      "slotTaken": "העלאה אחרת תפסה את המקום הזה. נסו שוב.",
+      "badOrder": "לא ניתן היה להחיל את הסדר הזה. רעננו את הדף ונסו שוב.",
+      "notFound": "הפריט הזה כבר לא קיים.",
+      "notDraft": "המוצר הזה כבר בשימוש ולא ניתן לערוך אותו.",
+      "generic": "משהו השתבש. נסו שוב."
+    }
   }
 }

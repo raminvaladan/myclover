@@ -2582,5 +2582,67 @@
     "eligible": "Alter bestätigt",
     "underage": "Unter 18 — eine Anmeldung ist noch nicht möglich",
     "clear": "Löschen"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "Produkttitel",
+      "titlePlaceholder": "z. B. PlayStation 5 Slim, 1 TB",
+      "descLabel": "Beschreibung",
+      "descPlaceholder": "Angaben zum Zustand, Lieferumfang und alles, was der Gewinner wissen sollte.",
+      "categoryLabel": "Kategorie",
+      "categoryPlaceholder": "Kategorie wählen",
+      "conditionLabel": "Zustand",
+      "conditionPlaceholder": "Zustand wählen",
+      "valueLabel": "Geschätzter Wert ({symbol})",
+      "valuePlaceholder": "0.00",
+      "valueHint": "Was der Artikel wert ist. Er wird nie abgebucht — er legt fest, was der Gewinner erhält, falls der Artikel nicht geliefert werden kann.",
+      "cashAlternativeLabel": "Barauszahlung als Alternative anbieten",
+      "cashAlternativeHint": "Kann der Gewinner den Artikel nicht erhalten, wird stattdessen der geschätzte Wert in {symbol} ausgezahlt."
+    },
+    "condition": {
+      "new": "Neu",
+      "like_new": "Wie neu",
+      "used_good": "Gebraucht — gut",
+      "used_fair": "Gebraucht — akzeptabel",
+      "refurbished": "Generalüberholt"
+    },
+    "coverage": {
+      "label": "Wohin können Sie versenden?",
+      "worldwide": "Weltweiter Versand",
+      "worldwideHint": "Alle können teilnehmen, egal wo sie wohnen.",
+      "searchPlaceholder": "Länder suchen",
+      "noResults": "Kein Land passt zu dieser Suche.",
+      "selected": "Ausgewählt: {count}",
+      "remove": "{country} entfernen"
+    },
+    "gallery": {
+      "label": "Fotos",
+      "hint": "Bis zu {max} Fotos. Das erste ist das Titelbild.",
+      "empty": "Noch keine Fotos.",
+      "add": "Foto hinzufügen",
+      "adding": "⏳ Wird hochgeladen…",
+      "full": "Alle Plätze belegt",
+      "cover": "Titelbild",
+      "moveEarlier": "Nach vorne",
+      "moveLater": "Nach hinten",
+      "remove": "Foto entfernen",
+      "imageAlt": "Produktfoto {index}"
+    },
+    "errors": {
+      "title": "Der Titel muss zwischen 3 und 140 Zeichen lang sein.",
+      "description": "Die Beschreibung ist zu lang.",
+      "category": "Wählen Sie eine Kategorie.",
+      "condition": "Wählen Sie einen Zustand.",
+      "value": "Geben Sie den Wert als Zahl ein, z. B. 250 oder 249.99.",
+      "coverage": "Wählen Sie mindestens ein Land oder aktivieren Sie den weltweiten Versand.",
+      "fileTooBig": "Jedes Foto muss kleiner als 5 MB sein.",
+      "fileType": "Verwenden Sie ein PNG-, JPG-, WEBP- oder GIF-Bild.",
+      "galleryFull": "Dieses Produkt hat bereits die maximale Anzahl an Fotos.",
+      "slotTaken": "Ein anderer Upload hat diesen Platz gerade belegt. Bitte erneut versuchen.",
+      "badOrder": "Diese Reihenfolge konnte nicht übernommen werden. Seite neu laden und erneut versuchen.",
+      "notFound": "Dieses Element existiert nicht mehr.",
+      "notDraft": "Dieses Produkt ist bereits im Einsatz und kann nicht mehr bearbeitet werden.",
+      "generic": "Etwas ist schiefgelaufen. Bitte erneut versuchen."
+    }
   }
 }

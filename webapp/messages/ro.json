@@ -2582,5 +2582,67 @@
     "eligible": "Vârstă confirmată",
     "underage": "Sub 18 ani — încă nu vă puteți înscrie",
     "clear": "Șterge"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "Titlul produsului",
+      "titlePlaceholder": "ex.: PlayStation 5 Slim, 1 TB",
+      "descLabel": "Descriere",
+      "descPlaceholder": "Detalii despre stare, ce conține cutia și tot ce trebuie să știe câștigătorul.",
+      "categoryLabel": "Categorie",
+      "categoryPlaceholder": "Alege o categorie",
+      "conditionLabel": "Stare",
+      "conditionPlaceholder": "Alege starea",
+      "valueLabel": "Valoare estimată ({symbol})",
+      "valuePlaceholder": "0.00",
+      "valueHint": "Cât valorează obiectul. Nu se percepe niciodată — stabilește despăgubirea câștigătorului dacă obiectul nu poate fi livrat.",
+      "cashAlternativeLabel": "Oferă o alternativă în bani",
+      "cashAlternativeHint": "Dacă câștigătorul nu poate primi obiectul, plătește valoarea estimată în {symbol}."
+    },
+    "condition": {
+      "new": "Nou",
+      "like_new": "Ca nou",
+      "used_good": "Folosit — stare bună",
+      "used_fair": "Folosit — stare acceptabilă",
+      "refurbished": "Recondiționat"
+    },
+    "coverage": {
+      "label": "Unde poți expedia?",
+      "worldwide": "Expediere în toată lumea",
+      "worldwideHint": "Oricine poate participa, oriunde ar locui.",
+      "searchPlaceholder": "Caută țări",
+      "noResults": "Nicio țară nu corespunde căutării.",
+      "selected": "Selectate: {count}",
+      "remove": "Elimină {country}"
+    },
+    "gallery": {
+      "label": "Fotografii",
+      "hint": "Până la {max} fotografii. Prima este coperta.",
+      "empty": "Încă nu există fotografii.",
+      "add": "Adaugă o fotografie",
+      "adding": "⏳ Se încarcă…",
+      "full": "Toate locurile sunt ocupate",
+      "cover": "Copertă",
+      "moveEarlier": "Mută mai devreme",
+      "moveLater": "Mută mai târziu",
+      "remove": "Elimină fotografia",
+      "imageAlt": "Fotografia produsului {index}"
+    },
+    "errors": {
+      "title": "Titlul trebuie să aibă între 3 și 140 de caractere.",
+      "description": "Descrierea este prea lungă.",
+      "category": "Alege o categorie.",
+      "condition": "Alege starea.",
+      "value": "Introdu valoarea ca număr, de exemplu 250 sau 249.99.",
+      "coverage": "Alege cel puțin o țară sau activează expedierea în toată lumea.",
+      "fileTooBig": "Fiecare fotografie trebuie să aibă sub 5 MB.",
+      "fileType": "Folosește o imagine PNG, JPG, WEBP sau GIF.",
+      "galleryFull": "Acest produs are deja numărul maxim de fotografii.",
+      "slotTaken": "O altă încărcare tocmai a ocupat acel loc. Încearcă din nou.",
+      "badOrder": "Ordinea nu a putut fi aplicată. Reîncarcă pagina și încearcă din nou.",
+      "notFound": "Acest element nu mai există.",
+      "notDraft": "Acest produs este deja folosit și nu mai poate fi editat.",
+      "generic": "Ceva nu a mers bine. Încearcă din nou."
+    }
   }
 }

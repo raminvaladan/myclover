@@ -2582,5 +2582,67 @@
     "eligible": "年龄已确认",
     "underage": "未满 18 周岁 — 暂时无法加入",
     "clear": "清除"
+  },
+  "marketplace": {
+    "product": {
+      "titleLabel": "商品名称",
+      "titlePlaceholder": "例如：PlayStation 5 Slim，1 TB",
+      "descLabel": "描述",
+      "descPlaceholder": "成色细节、包装内含物，以及中奖者需要知道的一切。",
+      "categoryLabel": "分类",
+      "categoryPlaceholder": "选择分类",
+      "conditionLabel": "成色",
+      "conditionPlaceholder": "选择成色",
+      "valueLabel": "估计价值（{symbol}）",
+      "valuePlaceholder": "0.00",
+      "valueHint": "该物品的价值。绝不会从您户头扣除——它决定了物品无法送达时对中奖者的赔偿金额。",
+      "cashAlternativeLabel": "提供现金替代方案",
+      "cashAlternativeHint": "如果中奖者无法收货，则改为按估计价值以 {symbol} 支付。"
+    },
+    "condition": {
+      "new": "全新",
+      "like_new": "几乎全新",
+      "used_good": "二手 — 品相良好",
+      "used_fair": "二手 — 品相一般",
+      "refurbished": "翻新"
+    },
+    "coverage": {
+      "label": "您可以寄往哪些地区？",
+      "worldwide": "全球配送",
+      "worldwideHint": "无论身在何处，任何人都可以参与。",
+      "searchPlaceholder": "搜索国家/地区",
+      "noResults": "没有符合搜索条件的国家/地区。",
+      "selected": "已选择：{count}",
+      "remove": "移除 {country}"
+    },
+    "gallery": {
+      "label": "照片",
+      "hint": "最多 {max} 张。第一张为封面。",
+      "empty": "还没有照片。",
+      "add": "添加照片",
+      "adding": "⏳ 上传中…",
+      "full": "所有位置已占满",
+      "cover": "封面",
+      "moveEarlier": "前移",
+      "moveLater": "后移",
+      "remove": "移除照片",
+      "imageAlt": "商品照片 {index}"
+    },
+    "errors": {
+      "title": "标题需为 3 至 140 个字符。",
+      "description": "描述过长。",
+      "category": "请选择分类。",
+      "condition": "请选择成色。",
+      "value": "请以数字填写价值，例如 250 或 249.99。",
+      "coverage": "请至少选择一个国家/地区，或开启全球配送。",
+      "fileTooBig": "每张照片须小于 5 MB。",
+      "fileType": "请使用 PNG、JPG、WEBP 或 GIF 图片。",
+      "galleryFull": "该商品的照片数量已达上限。",
+      "slotTaken": "该位置刚被另一次上传占用，请重试。",
+      "badOrder": "无法应用该顺序。请刷新页面后重试。",
+      "notFound": "该项目已不存在。",
+      "notDraft": "该商品已在使用中，无法再编辑。",
+      "generic": "出了点问题，请重试。"
+    }
   }
 }
