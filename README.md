@@ -1401,17 +1401,20 @@ Core groups:
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
-| Marketplace | `products`, `product_images` |
+| Marketplace | `products`, `product_images`, `escrows`, `fulfillments` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's `products` /
-`product_images` are **service‑served**: RLS denies all client access, and the API, admin panel and
-wallet service read them with the service role. On the marketplace pair the closed door is the *grant*
-rather than the policy — the browser holds no privilege on either table, so a future phase that wants
-one has to name the columns it opens, and every column added after it stays denied by default.
+The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's four tables
+are **service‑served**: RLS denies all client access, and the API, admin panel and wallet service read
+them with the service role. On the marketplace tables the closed door is the *grant* rather than the
+policy — the browser holds no privilege on any of them, so a future phase that wants one has to name
+the columns it opens, and every column added after it stays denied by default. That matters most on
+`fulfillments`, which holds a postal address: "the seller sees it only once the winner has given it"
+is a rule about a **column**, and row‑level security cannot express one, so it is enforced where it
+can be — in the code that projects the row.
 
 > `subscriptions` is a **parked legacy table** from the retired USDT "Pro" purchase. Nothing reads
 > it for quota; creator capacity comes from `creator_subscriptions` + `creator_lottery_grants`.
@@ -1524,16 +1527,27 @@ are closed, and the dashboard now shows what is on hold rather than calling a co
 "available". On top of that came the admin primitives every new operator screen is built from, the fee
 console above, and the seventeen categories.
 
-The newest phase is the **product model**: what a physical prize *is* — its title, condition,
-estimated value, category, and the countries it can actually be shipped to — plus a six‑photo gallery
-that can be ordered and edited, in its own storage bucket. It is shared groundwork: a product does not
-know whether it will be raffled or auctioned, which is what lets one description serve both. **It ships
-dark, and the dark is enforced rather than promised** — a master switch in `platform_settings` is seeded
-off and the endpoints refuse while it is, because an upload route that exists before any page links to
-it is an open door regardless of what the menu shows. Nothing in the product changes for a member yet;
-the phase that turns it into a listing is next. The eighteen‑phase plan, including how escrow and
-shipping are meant to work: [`docs/marketplace-plan.md`](docs/marketplace-plan.md), with the current
-state and the traps each phase has already paid for in
+Then came the **product model**: what a physical prize *is* — its title, condition, estimated value,
+category, and the countries it can actually be shipped to — plus a six‑photo gallery that can be
+ordered and edited, in its own storage bucket. It is shared groundwork: a product does not know whether
+it will be raffled or auctioned, which is what lets one description serve both. **It ships dark, and
+the dark is enforced rather than promised** — a master switch in `platform_settings` is seeded off and
+the endpoints refuse while it is, because an upload route that exists before any page links to it is an
+open door regardless of what the menu shows.
+
+The newest phase is the part that has to be trustworthy: **escrow and fulfilment**. The promise is that
+money a stranger paid for a ticket can only ever become the product in the winner's hands, or coin in
+the winner's wallet — never a payment to a creator who did not ship. So a product draw pays nobody. The
+pot moves into a dedicated escrow wallet, a delivery runs on deadlines (address, shipment, confirmation),
+and whichever way that delivery ends is what decides where the escrow pays. **Silence is never a state
+that keeps money**: every deadline expires into a resolution, and the one that matters most runs the
+other way — silence *after* a parcel is posted confirms it, because a seller who did everything asked of
+them must not be held hostage by a winner who never clicks anything. A background sweeper runs that
+clock every minute, an audit asks the database every quarter of an hour whether any escrow fails to add
+up, and both feed the operator alert bus. All of it is a machine with nothing in it yet — the phase that
+creates the first escrow is next. The eighteen‑phase plan, including how the auction half reuses the
+same machine: [`docs/marketplace-plan.md`](docs/marketplace-plan.md), with the current state and the
+traps each phase has already paid for in
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).
 
 TRON is the live settlement chain, and **the platform settles on TRON mainnet as of 2026‑08‑03**;

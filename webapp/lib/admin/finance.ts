@@ -39,11 +39,24 @@ export const GAME_WALLET_ROLE = /^[a-z][a-z0-9_]*_wallet$/
 export const isGameWalletRole = (r: string) => GAME_WALLET_ROLE.test(r)
 export const gameSlugOfRole = (r: string) => r.replace(/_wallet$/, '')
 
+/**
+ * The marketplace's escrow wallets (M3, plan §2.5). They deliberately carry the `%_wallet` shape so
+ * `platform_wallets`' existing CHECK and the admin generate action both accept them with no edit —
+ * but that shape is ALSO how a per-game wallet is recognised, so without naming them here an operator
+ * would see a pot of escrowed customer money labelled as if it were a game.
+ * ⚠️ These are NOT sweepable wholesale: most of the balance is owed to sellers and winners, so they
+ *    are absent from `SWEEP_ROLES` and stay absent until the sweep can compute the platform's share.
+ */
+export const ESCROW_WALLET_ROLES = ['lottery_escrow_wallet', 'auction_escrow_wallet'] as const
+export const isEscrowWalletRole = (r: string) => (ESCROW_WALLET_ROLES as readonly string[]).includes(r)
+
 /** "backgammon_wallet" → "Backgammon". Used wherever a wallet needs a human name. */
 export function roleDisplayName(role: string): string {
   if (role === 'platform_fee') return 'Platform fee'
   if (role === 'pro') return 'Pro'
   if (role === 'cold_external') return 'Cold storage'
+  if (role === 'lottery_escrow_wallet') return 'Lottery escrow'
+  if (role === 'auction_escrow_wallet') return 'Auction escrow'
   const slug = gameSlugOfRole(role).replace(/_/g, ' ')
   return slug.charAt(0).toUpperCase() + slug.slice(1)
 }

@@ -15,7 +15,7 @@ Everything below was verified against the **live** database and the deployed sit
 | **F1 — Fee console** | ✅ built, deployed, verified | `b297ccd` |
 | **M1 — Categories live** | ✅ built, deployed, verified | `cc0040a` |
 | **M2 — Product model** | ✅ built, deployed, verified | `fdf6376` |
-| **M3 — Escrow + fulfilment** | ▶ **NEXT** | — |
+| **M3 — Escrow + fulfilment** | 🟡 **engine built + deployed**; the two forms and the wallets remain | see `git log` |
 | M4, P1–P4, A1–A6, AD2 | not started | — |
 
 `master` is clean and pushed. The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online,
@@ -31,6 +31,9 @@ M1  categories                 : 17    M1  fully translated (22 loc) : 17
 M2  products / product_images  : 0/0   M2  products_enabled switch   : false
 M2  client grants: table 0, column 0, function EXECUTE 0
 M2  product-images bucket      : public, 5 MB, image mimes only
+M3  escrows / fulfillments     : 0/0   M3  deadline knobs            : 7 / 7 / 30 days
+M3  client grants: table 0, column 0, function EXECUTE 0
+M3  escrow wallets minted      : 0     M3  silent_winner_resolution  : seller
 ```
 
 Re-verified 2026-08-17 after the M2 deploy, on the box. The **three zero grant counts are the check
@@ -118,21 +121,93 @@ Migration: `supabase/migrations/20260817120000_m2_product_model.sql`. Code:
 - **Any numeric field**: `type="text"` + `inputMode`, keep the raw string, report validity — never
   rewrite what was typed. `coinToSun()` does string arithmetic and returns `null`, never a coerced 0.
 
-## M3 — Escrow + fulfilment (the next phase)
+## M3 — Escrow + fulfilment: the engine is built and live
 
-From the plan §2.3/§2.5: `fulfillments` (the `awaiting_address → address_provided → shipped →
-confirmed | disputed | failed | cash_settled` state machine, `address jsonb` per fulfilment with **no
-address book** — less stored PII), `escrows`, the two independent escrow platform wallets
-(`lottery_escrow`, `auction_escrow`), and the sweepers whose silence auto-confirms.
+The plan sizes M3 at **L ≈ 4+ sessions**, and it is a money path, so it is being shipped as coherent
+slices rather than one pass. **Slice 1 — the whole server-side engine — is deployed.** What is left is
+listed under "What M3 still owes" below.
 
-### What M3 builds on, now live
-- **`products.estimated_value_sun`** — sizes the compensation arm when delivery fails.
-- **`products.cash_alternative`** — the unshippable-winner fallback the state machine branches on.
-- **`spendable_balance_parts()`** — every new hold goes there and nowhere else.
-- **The fee console** — `fee_settings.product_lottery` is seeded 10 / 90 and validated (there is no
-  winners share because the prize is the product). Escrow resolution is where both shares move.
-- ⚠️ New tx_types (`escrow_fund`, `escrow_release`, `escrow_compensation`, `auction_capture`) go into
-  the `DrawService.cs` denylist **in the same commit that starts writing them**.
+Migrations: `20260817180000_m3_enum_labels.sql` **then** `20260817180100_m3_escrow_fulfilment.sql`.
+Code: `MarketplaceEscrowService.cs`, `MarketplaceEscrowSweeper.cs`, the `DrawService` denylist entry,
+`AlertsService`, `ReconcilerOwnershipTests`, `lib/admin/finance.ts`.
+
+### What is live
+
+- **`escrows`** — the pot, plus the split **snapshotted at draw**, with `seller_share_sun +
+  platform_fee_sun = amount_sun` as a CHECK rather than an intention. One escrow per lottery.
+- **`fulfillments`** — `awaiting_address → address_provided → shipped → confirmed | disputed | failed
+  | cash_settled`, with `address jsonb` entered per fulfilment and **no address book** (less stored
+  PII). A shipped row must carry a tracking number; a row past `awaiting_address` must carry an
+  address. Both enforced by CHECKs.
+- **Nine transition functions**, one transaction each, every one taking the ACTING user and refusing
+  the wrong party. They RAISE rather than return a soft failure, because a transition that quietly
+  does nothing is the bug that took nine days to find in the lotteries policy.
+- **`fulfilment_expire_deadlines()`** + `MarketplaceEscrowSweeper` (every minute) — the clock.
+- **`escrow_settlement_audit()`** + `marketplace_run_alert_checks()` (categories `escrow`,
+  `shipping`) — raised as a crit, auto-resolved when clean, wired into the alerts scheduler.
+- **Three new tx_types**, added to `DrawService`'s reconciler exclusion list *in the same commit that
+  minted the labels* — i.e. before a row of any of them could exist.
+
+### The six things M3 decided that a later phase can break
+
+1. **🩸 The enum labels are their own migration, and the split is not cosmetic.** `ALTER TYPE … ADD
+   VALUE` is legal inside a transaction on PG12+, but the new label **cannot be USED until that
+   transaction commits** — so the proof block writing a `fulfilment_address_needed` notification fails
+   with *"unsafe use of new value"*. Dropping `--single-transaction` is not the alternative. **Any
+   future phase adding an enum label plus code that uses it needs the same two files.** Worse than the
+   error is the near-miss: had the proof merely *cast* a literal, it would have failed on run 1 and
+   passed on run 2 — a migration that only goes green when re-run.
+
+2. **Silence resolves, and it resolves in BOTH directions.** An overdue address or shipment *fails* the
+   delivery and compensates the winner. An overdue confirmation **confirms** and pays the seller. Get
+   that second one backwards and a seller who did everything right is punished by a winner who never
+   clicked anything. The codebase's own rule is that a hold nothing releases is indistinguishable from
+   taking the money.
+
+3. **A money path gets exactly one owner, and the owner shipped with the labels.**
+   `MarketplaceEscrowService.InFlightSql` claims the three escrow types; `DrawService` excludes them;
+   `ReconcilerOwnershipTests` reads both and fails if that stops being true (mutation-tested: removing
+   one entry fails the suite). Nothing here *initiates* a transfer — P1 funds, and the confirmation
+   half is what is live.
+
+4. **An escrow closes only when the COMPLETED transfers sum to the pot.** The seller's leg and the
+   platform's fee are separate transfers, so `CloseIfFullyPaidAsync` makes the close conditional on the
+   arithmetic. That is the audit's own rule asserted at write time — which is what makes the audit able
+   to find *only* rows that bypassed the machine.
+
+5. **The escrow wallets are `lottery_escrow_wallet` / `auction_escrow_wallet`, not the plan's bare
+   names.** The `%_wallet` shape is `platform_wallets`' own extension point, so the CHECK and the admin
+   generate action accept them with **no code change**. ⚠️ That shape is also how a per-game wallet is
+   recognised, so `roleDisplayName()` names them explicitly — without that an operator would see a pot
+   of escrowed customer money labelled as if it were a game. They are **absent from `SWEEP_ROLES` and
+   must stay absent** until a sweep can compute the platform-owed share (§2.5).
+
+6. **`admin_run_alert_checks()` was not touched.** The marketplace's checks are their own function
+   called alongside it, with its own try/catch. A `CREATE OR REPLACE` on 5 KB of rules this phase did
+   not write is a silent revert waiting to happen, and that has happened on this database before.
+
+### ❓ Ramin's open call, encoded as a setting
+
+§7 decision **#6** — the winner never provides an address at all. Who gets the seller's share?
+`marketplace_settings.silent_winner_resolution` is seeded `'seller'` (the plan's proposal: they were
+ready to ship); `'platform'` is the alternative. It is a **setting** precisely so the answer costs one
+`UPDATE` rather than a migration, and nothing reads it until P1 can create an escrow.
+
+### What M3 still owes
+
+- **The two forms.** Winner-side address entry and seller-side tracking entry, plus the fulfilment view
+  they live in, and their 22 locales. The DB functions they will call are done and proven; there is no
+  UI. Dark either way — no fulfilment exists to display until P1.
+- **The two wallets.** The roles are legal and generatable through the existing admin action, but a
+  wallet is a KEY minted by the Go service and no migration can honestly invent one. **Neither exists
+  yet**, and `escrow_fund` cannot be sent before they do.
+- **The transfer-initiating legs.** Funding at draw is P1's fork; sending the release / compensation
+  transfers belongs with the phase that has a funded escrow to release.
+- **The §2.5 admin surface** — both wallets in `/admin/finance` with the platform-owed / user-owed
+  split and per-wallet sweep management that can move **only** the platform share. That is an admin
+  slice (AD2/P4), not M3's row.
+- **Disputes** are M4. `fulfillments.status = 'disputed'` exists and freezes the clock; nothing can
+  currently set it, and the alert checks report any that appear.
 
 ---
 

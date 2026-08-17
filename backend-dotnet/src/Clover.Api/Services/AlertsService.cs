@@ -62,6 +62,20 @@ public sealed class AlertsService(Db db, ILogger<AlertsService> logger)
         {
             await using var conn = await db.OpenAsync(ct);
             await conn.ExecuteAsync(new CommandDefinition("select admin_run_alert_checks()", cancellationToken: ct));
+
+            // Marketplace M3 (escrow + shipping). A SEPARATE function called alongside, deliberately not
+            // merged into the one above: that body is 5 KB of rules this phase did not write, and a
+            // CREATE OR REPLACE on a function you did not last write is a silent revert waiting to
+            // happen — it has already happened once on this database. Its own try/catch for the same
+            // reason: a marketplace check that throws must not take the platform's health checks with it.
+            try
+            {
+                await conn.ExecuteAsync(new CommandDefinition("select marketplace_run_alert_checks()", cancellationToken: ct));
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning("marketplace_run_alert_checks failed: {Message}", e.Message);
+            }
         }
         catch (Exception e)
         {

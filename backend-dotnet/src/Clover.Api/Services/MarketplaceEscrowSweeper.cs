@@ -1,0 +1,94 @@
+namespace Clover.Api.Services;
+
+/// <summary>
+/// The thing that makes a marketplace deadline mean something. Marketplace M3.
+///
+/// <para><b>A sweeper, not a queue job, and it is the same argument the games sweepers make.</b> "This
+/// fulfilment's clock has run out" is a fact about rows in the database, so the component that acts on
+/// it should READ that fact rather than depend on a message having been published at the right moment
+/// days earlier. A queue entry can be lost by the very crash that makes the deadline interesting; a
+/// query cannot. It also means the recovery story and the happy path are the same code, which is the
+/// only way the recovery story is ever actually tested.</para>
+///
+/// <para><b>🩸 And it is why the deadlines are safe to promise at all.</b> The codebase's own rule is
+/// that a hold nothing releases is indistinguishable from taking the money
+/// (<c>GameRecoverySweeper.cs</c>). An escrow is that hold, on a bigger pot and a longer clock: without
+/// something that reliably expires it, "the creator is paid after confirmed delivery" would mean
+/// "money sits for ever if the winner stops answering". This is that something.</para>
+///
+/// <para>Three things happen on a tick, in this order, and the order is deliberate:</para>
+/// <list type="number">
+/// <item><b>Reconcile</b> the legs already in flight, so an escrow whose funding confirmed a moment ago
+/// opens its fulfilment on THIS tick rather than the next.</item>
+/// <item><b>Expire</b> the deadlines that have passed.</item>
+/// <item><b>Audit</b>, periodically — ask the database whether any escrow fails to add up. Every
+/// invariant is asserted at write time, so this can only find what did NOT go through the machine.</item>
+/// </list>
+///
+/// <para>It runs in the API process alongside the games sweepers because <c>clover-api</c> is a single
+/// PM2 <c>fork</c>. If that ever becomes several instances, two sweepers would race and lose
+/// harmlessly: every transition is a conditional write under the row's own lock, so the second one
+/// finds the row already moved and does nothing.</para>
+///
+/// <para><b>Until P1 exists there is nothing to sweep</b> — no product lottery means no escrow — and
+/// every tick will find zero rows. That is the correct amount of work for a machine with nothing in
+/// it, and it is why this ships now rather than later: the clock has to be running BEFORE the first
+/// real escrow, not added after somebody's money is already sitting in one.</para>
+/// </summary>
+public sealed class MarketplaceEscrowSweeper(
+    IServiceScopeFactory scopes,
+    ILogger<MarketplaceEscrowSweeper> log) : BackgroundService
+{
+    /// <summary>
+    /// One minute. The deadlines here are measured in DAYS, so this is not a race — but a minute keeps
+    /// the alert checks honest: <c>marketplace_run_alert_checks()</c> raises a crit on anything still
+    /// overdue after an hour, and that threshold is only meaningful if the sweep is much faster than it.
+    /// </summary>
+    private static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
+
+    /// <summary>How often the invariant is re-asked. Cheap, but it is a full scan of open escrows.</summary>
+    private static readonly TimeSpan AuditEvery = TimeSpan.FromMinutes(15);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // The first audit runs at startup, not fifteen minutes in: "the process restarted mid-payout"
+        // is precisely the scenario worth checking, and a delayed first pass is the one that would
+        // miss it.
+        var nextAudit = DateTimeOffset.UtcNow;
+
+        using var timer = new PeriodicTimer(Tick);
+        while (await SafeWaitAsync(timer, stoppingToken))
+        {
+            try
+            {
+                using var scope = scopes.CreateScope();
+                var escrow = scope.ServiceProvider.GetRequiredService<MarketplaceEscrowService>();
+
+                await escrow.ReconcileAsync(stoppingToken);
+                await escrow.ExpireDeadlinesAsync(stoppingToken);
+
+                if (DateTimeOffset.UtcNow >= nextAudit)
+                {
+                    nextAudit = DateTimeOffset.UtcNow + AuditEvery;
+                    await escrow.AuditAsync(stoppingToken);
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception e)
+            {
+                // A tick that throws must not kill the sweeper: the next tick is a fresh attempt, and a
+                // dead sweeper is exactly the failure this whole design is meant to survive.
+                log.LogError(e, "Marketplace escrow sweeper: tick failed");
+            }
+        }
+    }
+
+    private static async Task<bool> SafeWaitAsync(PeriodicTimer timer, CancellationToken ct)
+    {
+        try { return await timer.WaitForNextTickAsync(ct); }
+        catch (OperationCanceledException) { return false; }
+    }
+}

@@ -78,6 +78,13 @@ builder.Services.AddHostedService<GameRecoverySweeper>();
 // advance the bracket round by round. A field of sixty-four cannot depend on the host being awake, so
 // a deploy that forgets this line leaves every tournament frozen wherever it stood.
 builder.Services.AddHostedService<TournamentSweeper>();
+// Marketplace M3: the escrow clock. It confirms escrow legs and expires fulfilment deadlines, and it
+// is what makes "the creator is paid only after confirmed delivery" a promise rather than a way for a
+// pot to sit for ever if the winner stops answering. Registered BEFORE the first real escrow can
+// exist, on purpose — a clock added after somebody's money is already held is a clock that was missing
+// when it mattered. Until P1 there is nothing to sweep and every tick finds zero rows.
+builder.Services.AddScoped<MarketplaceEscrowService>();
+builder.Services.AddHostedService<MarketplaceEscrowSweeper>();
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();

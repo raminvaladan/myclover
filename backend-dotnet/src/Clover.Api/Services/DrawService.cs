@@ -625,8 +625,18 @@ public sealed class DrawService(
               -- 🎯 The rule this keeps breaking is already written above: a money path gets exactly one
               -- owner. **A new tx_type belongs in this list in the same commit that starts writing it**
               -- — see `ReconcilerOwnershipTests`, which now fails if one does not.
+              --
+              -- ✅ AND THE ESCROW TRIO, ADDED BY MARKETPLACE M3 IN THE SAME COMMIT THAT MINTED THE
+              -- LABELS — i.e. before a single row of any of these types can exist. Their owner is
+              -- `MarketplaceEscrowService.ReconcileAsync`, which does work this method knows nothing
+              -- about: stamping an escrow `held` when its funding lands, closing it when the seller is
+              -- paid, and paying the platform fee only after the seller's leg confirms. Claimed here,
+              -- an escrow would sit in `funding` for ever while its coin had already moved — the exact
+              -- shape of the 2026-08-01 tournament incident, on a bigger pot.
               and t.type not in ('game_stake'::tx_type, 'game_payout'::tx_type,
-                                 'tournament_entry'::tx_type, 'tournament_prize'::tx_type)
+                                 'tournament_entry'::tx_type, 'tournament_prize'::tx_type,
+                                 'escrow_fund'::tx_type, 'escrow_release'::tx_type,
+                                 'escrow_compensation'::tx_type)
             order by t.created_at asc
             limit 200
             """;

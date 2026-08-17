@@ -47,6 +47,7 @@ public class ReconcilerOwnershipTests
 
     private static string LotterySql() => Sql(typeof(DrawService), "ConfirmingPayoutsSql");
     private static string TournamentSql() => Sql(typeof(TournamentMoneyService), "InFlightSql");
+    private static string MarketplaceSql() => Sql(typeof(MarketplaceEscrowService), "InFlightSql");
 
     /* ═══════════════════════ the invariant ═══════════════════════ */
 
@@ -80,6 +81,48 @@ public class ReconcilerOwnershipTests
     [InlineData("game_payout")]
     public void TheGameEscrowTypesStayExcludedFromTheLotteryReconciler(string type)
         => Assert.Contains($"'{type}'::tx_type", NotInClause(WithoutComments(LotterySql())));
+
+    /// <summary>
+    /// 🎯 The same invariant for the MARKETPLACE reconciler, and this one is the reason the rule finally
+    /// has a third party to it: marketplace M3 added its three tx_types and its owner in one commit,
+    /// which is what the tournament incident's post-mortem asked for. Anything
+    /// <see cref="MarketplaceEscrowService"/> claims, the lottery reconciler must exclude.
+    /// </summary>
+    [Fact]
+    public void EveryTypeTheMarketplaceReconcilerClaimsIsExcludedByTheLotteryOne()
+    {
+        var claimed = TxTypes(MarketplaceSql());
+        var lottery = WithoutComments(LotterySql());
+
+        Assert.NotEmpty(claimed);
+        foreach (var type in claimed)
+            Assert.Contains($"'{type}'::tx_type", NotInClause(lottery));
+    }
+
+    /// <summary>
+    /// And it must claim all three. An escrow leg the reconciler does not look at is a pot that stays
+    /// <c>funding</c> for ever after its coin has already moved — the tournament failure, on a bigger
+    /// number.
+    /// </summary>
+    [Theory]
+    [InlineData("escrow_fund")]
+    [InlineData("escrow_release")]
+    [InlineData("escrow_compensation")]
+    public void TheMarketplaceReconcilerClaimsEveryEscrowLeg(string type)
+        => Assert.Contains(type, TxTypes(MarketplaceSql()));
+
+    /// <summary>
+    /// The marketplace and tournament reconcilers must not overlap either. The rule is pairwise, and
+    /// checking only against the lottery one would miss the day two SPECIALISED reconcilers both claim
+    /// a shared label.
+    /// </summary>
+    [Fact]
+    public void TheSpecialisedReconcilersClaimDisjointSets()
+    {
+        var marketplace = TxTypes(MarketplaceSql());
+        var tournament = TxTypes(TournamentSql());
+        Assert.Empty(marketplace.Intersect(tournament));
+    }
 
     /// <summary>
     /// 🚨 The control, and without it every assertion above passes on a query that excludes
