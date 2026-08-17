@@ -15,7 +15,7 @@ Everything below was verified against the **live** database and the deployed sit
 | **F1 — Fee console** | ✅ built, deployed, verified | `b297ccd` |
 | **M1 — Categories live** | ✅ built, deployed, verified | `cc0040a` |
 | **M2 — Product model** | ✅ built, deployed, verified | `fdf6376` |
-| **M3 — Escrow + fulfilment** | 🟡 **engine built + deployed**; the two forms and the wallets remain | see `git log` |
+| **M3 — Escrow + fulfilment** | 🟡 **engine built + deployed**; the two forms and the wallets remain | `cf03c59` |
 | M4, P1–P4, A1–A6, AD2 | not started | — |
 
 `master` is clean and pushed. The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online,
