@@ -14,7 +14,7 @@ Everything below was verified against the **live** database and the deployed sit
 | **AD1 — Admin primitives** | ✅ built, deployed, verified | `7dba975` |
 | **F1 — Fee console** | ✅ built, deployed, verified | `b297ccd` |
 | **M1 — Categories live** | ✅ built, deployed, verified | `cc0040a` |
-| **M2 — Product model** | ✅ built, deployed, verified | see `git log` |
+| **M2 — Product model** | ✅ built, deployed, verified | `fdf6376` |
 | **M3 — Escrow + fulfilment** | ▶ **NEXT** | — |
 | M4, P1–P4, A1–A6, AD2 | not started | — |
 
@@ -28,9 +28,15 @@ M0  spendable_balance_parts fn : 1     M0  spendable_balance_sun fn  : 1
 F1  fee_settings key           : 1     F1  fee_settings_guard trigger: 1
 SEC system account role        : user  SEC human admins              : 1
 M1  categories                 : 17    M1  fully translated (22 loc) : 17
-M2  products / product_images  : 0     M2  products_enabled switch   : false
-M2  client grants on the pair  : 0     M2  product-images bucket     : public
+M2  products / product_images  : 0/0   M2  products_enabled switch   : false
+M2  client grants: table 0, column 0, function EXECUTE 0
+M2  product-images bucket      : public, 5 MB, image mimes only
 ```
+
+Re-verified 2026-08-17 after the M2 deploy, on the box. The **three zero grant counts are the check
+that matters** — `pg_default_acl` hands `ALL` to anon/authenticated on every new table *and*
+`EXECUTE` on every new function, so a migration that only writes `GRANT` statements leaves all three
+non-zero. Ask `information_schema` after applying; the migration text is not evidence.
 
 ⚠️ **Nothing tracks applied migrations** — there is no `schema_migrations` table. A file in
 `supabase/migrations/` is *not* applied. The four applied this session are
