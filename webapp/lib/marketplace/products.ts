@@ -227,9 +227,14 @@ export interface ProductImageRow {
 }
 
 /**
- * ⚠️ `estimated_value_sun` is a bigint, and PostgREST serializes bigint as a STRING. Reading it
- * straight into a number field would put `"1000000"` where a number belongs and make every
- * comparison a string comparison — the same class of silent trap as the unaliased Dapper column.
+ * ⚠️ `estimated_value_sun` is a bigint, so it is coerced with `Number()` rather than trusted.
+ *
+ * Measured, not assumed: this stack's PostgREST returns it as a JSON **number** (verified against the
+ * live database — an earlier version of this comment claimed "string" and was wrong). The coercion
+ * stays because it normalizes either shape, and because the shape is a property of the serializer
+ * rather than of our schema: a config change or a value past 2^53 could make it a string, and then a
+ * number field would silently hold `"1000000"` and every comparison would become a string comparison.
+ * Our cap is 1e15 sun, comfortably inside the safe-integer range, so the number form is lossless today.
  */
 export function mapProduct(row: ProductRow): Product {
   return {

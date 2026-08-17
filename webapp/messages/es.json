@@ -2642,7 +2642,100 @@
       "badOrder": "No se pudo aplicar ese orden. Recarga la página e inténtalo de nuevo.",
       "notFound": "Ese elemento ya no existe.",
       "notDraft": "Este producto ya está en uso y no se puede editar.",
-      "generic": "Algo salió mal. Inténtalo de nuevo."
+      "generic": "Algo salió mal. Inténtalo de nuevo.",
+      "tracking": "Introduce el número de seguimiento.",
+      "recipient": "Introduce el nombre del destinatario.",
+      "line1": "Introduce la dirección.",
+      "city": "Introduce la ciudad.",
+      "country": "Elige un país.",
+      "wrongParty": "Esa acción no te corresponde en este envío.",
+      "wrongState": "Este envío ya ha avanzado. Recarga la página.",
+      "invalid": "Revisa los campos de arriba."
+    },
+    "value": "Vale unos {amount}",
+    "common": {
+      "cancel": "Cancelar"
+    },
+    "deliveries": {
+      "title": "Envíos",
+      "subtitle": "Premios en camino hacia ti, y los que debes enviar.",
+      "empty": "Aún no hay envíos.",
+      "emptyHint": "Cuando ganes un producto — o alguien gane el tuyo — el paquete se sigue aquí.",
+      "finished": "Finalizados"
+    },
+    "status": {
+      "awaiting_address": "Esperando dirección de envío",
+      "address_provided": "Esperando ser enviado",
+      "shipped": "En camino",
+      "confirmed": "Entregado",
+      "disputed": "En disputa",
+      "failed": "No entregado",
+      "cash_settled": "Liquidado en efectivo"
+    },
+    "role": {
+      "youWon": "lo ganaste",
+      "youSell": "tú lo envías",
+      "counterpart": "con {name}"
+    },
+    "waiting": {
+      "you": "Es tu turno.",
+      "them": "Esperando a la otra parte."
+    },
+    "deadline": {
+      "overdue": "Vencido — resolviéndose ahora",
+      "daysLeft": "quedan {days} días",
+      "hoursLeft": "quedan {hours} horas",
+      "thenCompensated": "después se te paga su valor en su lugar",
+      "thenFailed": "después se paga su valor al ganador",
+      "thenAutoConfirmed": "después cuenta como entregado"
+    },
+    "outcome": {
+      "confirmed": "Entregado y confirmado. Se pagó al vendedor desde el depósito.",
+      "failed": "No se entregó, así que su valor se pagó al ganador desde el depósito.",
+      "cash_settled": "Liquidado en efectivo — el ganador tomó el valor en vez del artículo."
+    },
+    "address": {
+      "title": "¿A dónde debe ir?",
+      "privacyNote": "Se usa una vez, solo para este paquete. No guardamos una libreta de direcciones.",
+      "recipient": "Nombre del destinatario",
+      "recipientPlaceholder": "¿A nombre de quién va el paquete?",
+      "line1": "Dirección",
+      "line1Placeholder": "Calle y número",
+      "line2": "Piso, puerta, etc.",
+      "city": "Ciudad",
+      "state": "Provincia",
+      "postalCode": "Código postal",
+      "country": "País",
+      "countryPlaceholder": "Elige un país",
+      "phone": "Teléfono",
+      "phonePlaceholder": "Para el mensajero, si lo necesita",
+      "submit": "Enviar mi dirección",
+      "saving": "⏳ Guardando…",
+      "yours": "Enviando a"
+    },
+    "tracking": {
+      "title": "Envíalo y añade el número de seguimiento",
+      "whyTracking": "Una vez enviado, el ganador tiene 30 días para confirmar — y si no dice nada, el depósito te paga. El número de seguimiento es lo que hace justo ese plazo para él.",
+      "shipTo": "Enviar a",
+      "noAddressYet": "El ganador aún no ha enviado una dirección.",
+      "carrier": "Transportista",
+      "carrierPlaceholder": "DHL, UPS, correos…",
+      "number": "Número de seguimiento",
+      "numberPlaceholder": "Tal como aparece en el recibo",
+      "numberHint": "El ganador lo ve para seguir el paquete.",
+      "submit": "Marcar como enviado",
+      "saving": "⏳ Guardando…",
+      "shipped": "Seguimiento"
+    },
+    "confirm": {
+      "title": "¿Confirmas que llegó?",
+      "message": "Esto libera el depósito al vendedor y no se puede deshacer. Si no haces nada, se confirma solo a los 30 días — así que púlsalo solo si el artículo llegó de verdad.",
+      "button": "Llegó"
+    },
+    "cash": {
+      "title": "¿Tomar el efectivo en su lugar?",
+      "message": "Se te pagarán unos {amount} desde el depósito y el artículo no se enviará. Esto no se puede deshacer.",
+      "button": "Tomar el efectivo"
     }
   }
 }

@@ -3,6 +3,7 @@ import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { productsEnabled } from '@/lib/marketplace/settings'
 import { PRODUCT_WITH_IMAGES_COLUMNS, mapProduct, type Product, type ProductRow } from '@/lib/marketplace/products'
+import { FULFILMENT_COLUMNS, type FulfilmentRow } from '@/lib/marketplace/fulfilments'
 
 /**
  * MY CLOVER — the three questions every product route asks, asked once (marketplace M2). SERVER-ONLY.
@@ -73,4 +74,45 @@ export async function requireOwnProduct(productId: string): Promise<ProductAcces
 export function requireDraft(product: Product): Denied | null {
   if (product.status !== 'draft') return { ok: false, response: json('notDraft', 409) }
   return null
+}
+
+/* ═══════════════════════════ fulfilments ═══════════════════════════ */
+
+export type FulfilmentAccess = Denied | { ok: true; userId: string; row: FulfilmentRow }
+
+/**
+ * Signed in, and a PARTY to this fulfilment — either its winner or its seller.
+ *
+ * 🎯 **No feature switch here, deliberately, and it is the opposite call from `requireProductAccess`.**
+ * A product is a feature and sits behind `products_enabled`. A fulfilment is money somebody is already
+ * owed: gating "confirm you received your prize" on a toggle would mean an operator could strand a
+ * winner's compensation behind it. The only gate is being party to it — which is also what keeps this
+ * dark today, since no fulfilment can exist until P1 funds an escrow.
+ *
+ * 🩸 A fulfilment that exists but belongs to somebody else answers **404, not 403**. 403 confirms the
+ * id is real, and these ids will sit next to lottery ids in URLs.
+ */
+export async function requireFulfilmentParty(fulfilmentId: string): Promise<FulfilmentAccess> {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { ok: false, response: json('notSignedIn', 401) }
+
+  if (!/^[0-9a-f-]{36}$/i.test(fulfilmentId)) return { ok: false, response: json('notFound', 404) }
+
+  const db = createAdminClient()
+  const { data, error } = await db
+    .from('fulfillments')
+    .select(FULFILMENT_COLUMNS)
+    .eq('id', fulfilmentId)
+    .maybeSingle()
+
+  if (error) return { ok: false, response: json('serverError', 500) }
+  if (!data) return { ok: false, response: json('notFound', 404) }
+
+  const row = data as unknown as FulfilmentRow
+  if (row.winner_id !== user.id && row.seller_id !== user.id) {
+    return { ok: false, response: json('notFound', 404) }
+  }
+
+  return { ok: true, userId: user.id, row }
 }

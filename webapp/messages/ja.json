@@ -2642,7 +2642,100 @@
       "badOrder": "その並び順を適用できませんでした。ページを再読み込みしてお試しください。",
       "notFound": "この項目はすでに存在しません。",
       "notDraft": "この商品は使用中のため、編集できません。",
-      "generic": "問題が発生しました。もう一度お試しください。"
+      "generic": "問題が発生しました。もう一度お試しください。",
+      "tracking": "追跡番号を入力してください。",
+      "recipient": "受取人名を入力してください。",
+      "line1": "住所を入力してください。",
+      "city": "市区町村を入力してください。",
+      "country": "国を選択してください。",
+      "wrongParty": "この配送でその操作を行う権限はありません。",
+      "wrongState": "この配送は既に次の段階へ進んでいます。ページを再読み込みしてください。",
+      "invalid": "上の項目を確認してください。"
+    },
+    "value": "価値はおよそ {amount}",
+    "common": {
+      "cancel": "キャンセル"
+    },
+    "deliveries": {
+      "title": "配送",
+      "subtitle": "あなたに届く景品と、あなたが送る景品。",
+      "empty": "配送はまだありません。",
+      "emptyHint": "商品に当選したとき — またはあなたの商品が当選されたとき — 荷物はここで追跡されます。",
+      "finished": "完了"
+    },
+    "status": {
+      "awaiting_address": "配送先の入力待ち",
+      "address_provided": "発送待ち",
+      "shipped": "配送中",
+      "confirmed": "受取済み",
+      "disputed": "異議申立て中",
+      "failed": "未配送",
+      "cash_settled": "現金で精算"
+    },
+    "role": {
+      "youWon": "あなたの当選",
+      "youSell": "あなたが発送",
+      "counterpart": "{name} さんと"
+    },
+    "waiting": {
+      "you": "あなたの操作待ちです。",
+      "them": "相手の対応待ちです。"
+    },
+    "deadline": {
+      "overdue": "期限切れ — 処理中",
+      "daysLeft": "残り {days} 日",
+      "hoursLeft": "残り {hours} 時間",
+      "thenCompensated": "その後、代わりに価値相当額が支払われます",
+      "thenFailed": "その後、価値相当額が当選者に支払われます",
+      "thenAutoConfirmed": "その後、受取済みとして扱われます"
+    },
+    "outcome": {
+      "confirmed": "受取が確認されました。エスクローから出品者へ支払われました。",
+      "failed": "配送されなかったため、エスクローから当選者へ価値相当額が支払われました。",
+      "cash_settled": "現金で精算 — 当選者は商品の代わりに価値相当額を受け取りました。"
+    },
+    "address": {
+      "title": "どこへ送りますか？",
+      "privacyNote": "この荷物のために一度だけ使用します。住所録は保存しません。",
+      "recipient": "受取人名",
+      "recipientPlaceholder": "荷物の宛名は？",
+      "line1": "住所",
+      "line1Placeholder": "番地・通り",
+      "line2": "建物名・部屋番号など",
+      "city": "市区町村",
+      "state": "都道府県",
+      "postalCode": "郵便番号",
+      "country": "国",
+      "countryPlaceholder": "国を選択",
+      "phone": "電話番号",
+      "phonePlaceholder": "配達員が必要な場合のため",
+      "submit": "住所を送信",
+      "saving": "⏳ 保存中…",
+      "yours": "送付先"
+    },
+    "tracking": {
+      "title": "発送して追跡番号を入力",
+      "whyTracking": "発送後、当選者には確認のための 30 日間があります。何も言わなければエスクローはあなたに支払われます。追跡番号はその期限を相手にとって公正にするものです。",
+      "shipTo": "送付先",
+      "noAddressYet": "当選者はまだ住所を送っていません。",
+      "carrier": "配送業者",
+      "carrierPlaceholder": "ヤマト、日本郵便、DHL…",
+      "number": "追跡番号",
+      "numberPlaceholder": "控えに印字されたとおり",
+      "numberHint": "当選者が荷物を追跡するために表示されます。",
+      "submit": "発送済みにする",
+      "saving": "⏳ 保存中…",
+      "shipped": "追跡"
+    },
+    "confirm": {
+      "title": "到着を確認しますか？",
+      "message": "エスクローが出品者へ支払われ、取り消せません。何もしなければ 30 日後に自動で確認されます。実際に届いた場合のみ押してください。",
+      "button": "届きました"
+    },
+    "cash": {
+      "title": "代わりに現金を受け取りますか？",
+      "message": "エスクローから約 {amount} が支払われ、商品は発送されません。取り消せません。",
+      "button": "現金を受け取る"
     }
   }
 }

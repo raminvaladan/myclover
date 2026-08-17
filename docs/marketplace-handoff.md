@@ -15,7 +15,7 @@ Everything below was verified against the **live** database and the deployed sit
 | **F1 — Fee console** | ✅ built, deployed, verified | `b297ccd` |
 | **M1 — Categories live** | ✅ built, deployed, verified | `cc0040a` |
 | **M2 — Product model** | ✅ built, deployed, verified | `fdf6376` |
-| **M3 — Escrow + fulfilment** | 🟡 **engine built + deployed**; the two forms and the wallets remain | `cf03c59` |
+| **M3 — Escrow + fulfilment** | 🟡 **engine + both forms built and deployed**; the wallets and the transfer-initiating legs remain | `cf03c59`, see `git log` |
 | M4, P1–P4, A1–A6, AD2 | not started | — |
 
 `master` is clean and pushed. The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online,
@@ -121,11 +121,11 @@ Migration: `supabase/migrations/20260817120000_m2_product_model.sql`. Code:
 - **Any numeric field**: `type="text"` + `inputMode`, keep the raw string, report validity — never
   rewrite what was typed. `coinToSun()` does string arithmetic and returns `null`, never a coerced 0.
 
-## M3 — Escrow + fulfilment: the engine is built and live
+## M3 — Escrow + fulfilment: the engine and both forms are built and live
 
-The plan sizes M3 at **L ≈ 4+ sessions**, and it is a money path, so it is being shipped as coherent
-slices rather than one pass. **Slice 1 — the whole server-side engine — is deployed.** What is left is
-listed under "What M3 still owes" below.
+The plan sizes M3 at **L ≈ 4+ sessions**, and it is a money path, so it shipped as coherent slices
+rather than one pass. **Slice 1 — the whole server-side engine — and slice 2 — the two fulfilment
+forms — are deployed.** What is left is listed under "What M3 still owes" below.
 
 Migrations: `20260817180000_m3_enum_labels.sql` **then** `20260817180100_m3_escrow_fulfilment.sql`.
 Code: `MarketplaceEscrowService.cs`, `MarketplaceEscrowSweeper.cs`, the `DrawService` denylist entry,
@@ -193,11 +193,34 @@ Code: `MarketplaceEscrowService.cs`, `MarketplaceEscrowSweeper.cs`, the `DrawSer
 ready to ship); `'platform'` is the alternative. It is a **setting** precisely so the answer costs one
 `UPDATE` rather than a migration, and nothing reads it until P1 can create an escrow.
 
+### The two forms — built
+
+`/fulfilments` (dashboard), `GET/POST /api/fulfilments[/id]`, `AddressForm`, `TrackingForm`,
+`FulfilmentPanel`, `lib/marketplace/fulfilments.ts`, 71 keys × 22 locales.
+
+- 🎯 **No feature switch on these routes, and it is the OPPOSITE call from M2's products.** A product
+  is a feature and sits behind `products_enabled`. A fulfilment is money somebody is already owed:
+  gating "confirm you received your prize" on a toggle would let an operator strand a winner's
+  compensation behind it. The only gate is being a party to it — which is also what keeps this dark,
+  since no fulfilment can exist until P1 funds an escrow.
+- 🩸 **"The seller sees the address only from `address_provided` onward" is a PROJECTION rule, and it
+  could not be an RLS rule.** RLS scopes rows, never columns. `addressVisibleTo()` is where it lives,
+  applied at the one place a row becomes a response; the seller loses sight of the address once the
+  delivery has failed or settled in cash, because no parcel is going anywhere and the platform should
+  stop handing out a home address.
+- 🩸 **A tracking number is required, and that is a fairness rule rather than tidiness.** Pressing
+  "posted" starts the winner's 30-day clock, and when that clock runs out the escrow pays the SELLER —
+  so it is the moment a seller's own claim starts earning them money. A claim with nothing to check is
+  indistinguishable from a false one.
+- ⚠️ **There is no nav link to `/fulfilments` yet, deliberately.** A sidebar entry would point at an
+  empty page for every member on the platform. **P1 adds the link** at the same time it makes the page
+  able to hold something.
+- 🩸 **A component declared inside another component's render loses the caret on every keystroke.**
+  `AddressForm`'s `Field` started life inside the render and eslint's `react-hooks/static-components`
+  caught it; shipped, it would have read as "the address form is broken". Hoisted to module level.
+
 ### What M3 still owes
 
-- **The two forms.** Winner-side address entry and seller-side tracking entry, plus the fulfilment view
-  they live in, and their 22 locales. The DB functions they will call are done and proven; there is no
-  UI. Dark either way — no fulfilment exists to display until P1.
 - **The two wallets.** The roles are legal and generatable through the existing admin action, but a
   wallet is a KEY minted by the Go service and no migration can honestly invent one. **Neither exists
   yet**, and `escrow_fund` cannot be sent before they do.

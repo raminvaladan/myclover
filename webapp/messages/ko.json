@@ -2642,7 +2642,100 @@
       "badOrder": "해당 순서를 적용할 수 없습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
       "notFound": "해당 항목이 더 이상 존재하지 않습니다.",
       "notDraft": "이 상품은 이미 사용 중이라 수정할 수 없습니다.",
-      "generic": "문제가 발생했습니다. 다시 시도해 주세요."
+      "generic": "문제가 발생했습니다. 다시 시도해 주세요.",
+      "tracking": "운송장 번호를 입력하세요.",
+      "recipient": "수령인 이름을 입력하세요.",
+      "line1": "도로명 주소를 입력하세요.",
+      "city": "도시를 입력하세요.",
+      "country": "국가를 선택하세요.",
+      "wrongParty": "이 배송에서 해당 작업을 수행할 권한이 없습니다.",
+      "wrongState": "이 배송은 이미 다음 단계로 넘어갔습니다. 페이지를 새로고침하세요.",
+      "invalid": "위 항목을 확인하세요."
+    },
+    "value": "가치 약 {amount}",
+    "common": {
+      "cancel": "취소"
+    },
+    "deliveries": {
+      "title": "배송",
+      "subtitle": "당신에게 오는 상품과, 당신이 보내야 하는 상품.",
+      "empty": "아직 배송이 없습니다.",
+      "emptyHint": "상품에 당첨되면 — 또는 누군가 당신의 상품에 당첨되면 — 소포가 여기서 추적됩니다.",
+      "finished": "완료"
+    },
+    "status": {
+      "awaiting_address": "배송 주소 대기 중",
+      "address_provided": "발송 대기 중",
+      "shipped": "배송 중",
+      "confirmed": "수령 완료",
+      "disputed": "분쟁 중",
+      "failed": "미배송",
+      "cash_settled": "현금 정산"
+    },
+    "role": {
+      "youWon": "당첨하셨습니다",
+      "youSell": "발송하실 상품",
+      "counterpart": "{name} 님과"
+    },
+    "waiting": {
+      "you": "당신의 차례입니다.",
+      "them": "상대방을 기다리는 중입니다."
+    },
+    "deadline": {
+      "overdue": "기한 초과 — 지금 처리 중",
+      "daysLeft": "{days}일 남음",
+      "hoursLeft": "{hours}시간 남음",
+      "thenCompensated": "이후에는 대신 가치가 지급됩니다",
+      "thenFailed": "이후에는 가치가 당첨자에게 지급됩니다",
+      "thenAutoConfirmed": "이후에는 수령한 것으로 처리됩니다"
+    },
+    "outcome": {
+      "confirmed": "수령이 확인되었습니다. 에스크로에서 판매자에게 지급되었습니다.",
+      "failed": "배송되지 않아 에스크로에서 당첨자에게 가치가 지급되었습니다.",
+      "cash_settled": "현금 정산 — 당첨자가 물품 대신 가치를 받았습니다."
+    },
+    "address": {
+      "title": "어디로 보낼까요?",
+      "privacyNote": "이 소포에만 한 번 사용됩니다. 주소록은 보관하지 않습니다.",
+      "recipient": "수령인 이름",
+      "recipientPlaceholder": "소포를 누구 이름으로 보낼까요?",
+      "line1": "주소",
+      "line1Placeholder": "도로명과 번호",
+      "line2": "동·호수 등",
+      "city": "도시",
+      "state": "시/도",
+      "postalCode": "우편번호",
+      "country": "국가",
+      "countryPlaceholder": "국가 선택",
+      "phone": "전화번호",
+      "phonePlaceholder": "배송기사가 필요할 경우",
+      "submit": "내 주소 보내기",
+      "saving": "⏳ 저장 중…",
+      "yours": "받는 곳"
+    },
+    "tracking": {
+      "title": "발송하고 운송장 번호를 입력하세요",
+      "whyTracking": "발송 후 당첨자는 30일 안에 확인해야 하며, 아무 말이 없으면 에스크로가 당신에게 지급됩니다. 운송장 번호는 그 기한을 상대방에게 공정하게 만드는 근거입니다.",
+      "shipTo": "받는 곳",
+      "noAddressYet": "당첨자가 아직 주소를 보내지 않았습니다.",
+      "carrier": "택배사",
+      "carrierPlaceholder": "CJ대한통운, 우체국, DHL…",
+      "number": "운송장 번호",
+      "numberPlaceholder": "영수증에 인쇄된 대로",
+      "numberHint": "당첨자가 소포를 추적하는 데 사용합니다.",
+      "submit": "발송 완료로 표시",
+      "saving": "⏳ 저장 중…",
+      "shipped": "배송 추적"
+    },
+    "confirm": {
+      "title": "도착을 확인하시겠습니까?",
+      "message": "에스크로가 판매자에게 지급되며 되돌릴 수 없습니다. 아무것도 하지 않으면 30일 후 자동으로 확인되니, 실제로 도착한 경우에만 누르세요.",
+      "button": "도착했습니다"
+    },
+    "cash": {
+      "title": "대신 현금을 받으시겠습니까?",
+      "message": "에스크로에서 약 {amount}이 지급되고 물품은 발송되지 않습니다. 되돌릴 수 없습니다.",
+      "button": "현금 받기"
     }
   }
 }

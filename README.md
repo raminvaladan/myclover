@@ -1544,11 +1544,19 @@ that keeps money**: every deadline expires into a resolution, and the one that m
 other way — silence *after* a parcel is posted confirms it, because a seller who did everything asked of
 them must not be held hostage by a winner who never clicks anything. A background sweeper runs that
 clock every minute, an audit asks the database every quarter of an hour whether any escrow fails to add
-up, and both feed the operator alert bus. All of it is a machine with nothing in it yet — the phase that
-creates the first escrow is next. The eighteen‑phase plan, including how the auction half reuses the
-same machine: [`docs/marketplace-plan.md`](docs/marketplace-plan.md), with the current state and the
-traps each phase has already paid for in
-[`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).
+up, and both feed the operator alert bus.
+
+Both sides of the parcel have their screen: the winner says where to send it, the seller sees that
+address and enters a tracking number, and either can watch the clock and read what it will do when it
+reaches zero. Two details there are deliberate. The address is typed once per parcel and **there is no
+address book** — the platform never accumulates a table of where its members live — and the seller
+stops being shown it once the delivery has failed or been settled in cash, because no parcel is going
+anywhere. And a tracking number is required rather than optional: pressing "posted" is what starts the
+clock that eventually pays the seller, so a claim with nothing to check would not be fair to the person
+on the other end. All of it is a machine with nothing in it yet — the phase that creates the first
+escrow is next. The eighteen‑phase plan, including how the auction half reuses the same machine:
+[`docs/marketplace-plan.md`](docs/marketplace-plan.md), with the current state and the traps each phase
+has already paid for in [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).
 
 TRON is the live settlement chain, and **the platform settles on TRON mainnet as of 2026‑08‑03**;
 the admin switches it between the **Nile testnet** and **mainnet** from `/admin/network`. The .NET

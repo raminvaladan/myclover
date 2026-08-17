@@ -2642,7 +2642,100 @@
       "badOrder": "Não foi possível aplicar essa ordem. Recarregue a página e tente novamente.",
       "notFound": "Este item já não existe.",
       "notDraft": "Este produto já está em utilização e não pode ser editado.",
-      "generic": "Algo correu mal. Tente novamente."
+      "generic": "Algo correu mal. Tente novamente.",
+      "tracking": "Introduza o número de rastreio.",
+      "recipient": "Introduza o nome do destinatário.",
+      "line1": "Introduza a rua e o número.",
+      "city": "Introduza a cidade.",
+      "country": "Escolha um país.",
+      "wrongParty": "Essa ação não lhe pertence nesta entrega.",
+      "wrongState": "Esta entrega já avançou. Recarregue a página.",
+      "invalid": "Verifique os campos acima."
+    },
+    "value": "Vale cerca de {amount}",
+    "common": {
+      "cancel": "Cancelar"
+    },
+    "deliveries": {
+      "title": "Entregas",
+      "subtitle": "Prémios a caminho e os que tem de enviar.",
+      "empty": "Ainda não há entregas.",
+      "emptyHint": "Quando ganhar um produto — ou alguém ganhar o seu — a encomenda é acompanhada aqui.",
+      "finished": "Concluídas"
+    },
+    "status": {
+      "awaiting_address": "À espera do endereço de envio",
+      "address_provided": "À espera de ser enviado",
+      "shipped": "Em trânsito",
+      "confirmed": "Entregue",
+      "disputed": "Em litígio",
+      "failed": "Não entregue",
+      "cash_settled": "Liquidado em dinheiro"
+    },
+    "role": {
+      "youWon": "ganhou isto",
+      "youSell": "é você que envia",
+      "counterpart": "com {name}"
+    },
+    "waiting": {
+      "you": "É a sua vez.",
+      "them": "À espera da outra parte."
+    },
+    "deadline": {
+      "overdue": "Prazo expirado — a ser resolvido",
+      "daysLeft": "faltam {days} dias",
+      "hoursLeft": "faltam {hours} horas",
+      "thenCompensated": "depois é-lhe pago o valor em vez do artigo",
+      "thenFailed": "depois o valor é pago ao vencedor",
+      "thenAutoConfirmed": "depois conta como entregue"
+    },
+    "outcome": {
+      "confirmed": "Entregue e confirmado. O vendedor foi pago a partir da caução.",
+      "failed": "Não foi entregue, pelo que o valor foi pago ao vencedor a partir da caução.",
+      "cash_settled": "Liquidado em dinheiro — o vencedor ficou com o valor em vez do artigo."
+    },
+    "address": {
+      "title": "Para onde deve ir?",
+      "privacyNote": "Usado uma vez, apenas para esta encomenda. Não guardamos um livro de endereços.",
+      "recipient": "Nome do destinatário",
+      "recipientPlaceholder": "Em nome de quem vai a encomenda?",
+      "line1": "Endereço",
+      "line1Placeholder": "Rua e número",
+      "line2": "Andar, fração, etc.",
+      "city": "Cidade",
+      "state": "Distrito",
+      "postalCode": "Código postal",
+      "country": "País",
+      "countryPlaceholder": "Escolha um país",
+      "phone": "Telefone",
+      "phonePlaceholder": "Para o estafeta, se necessário",
+      "submit": "Enviar o meu endereço",
+      "saving": "⏳ A guardar…",
+      "yours": "A enviar para"
+    },
+    "tracking": {
+      "title": "Envie e adicione o número de rastreio",
+      "whyTracking": "Depois de enviado, o vencedor tem 30 dias para confirmar — e se não disser nada, a caução paga-lhe a você. O número de rastreio é o que torna esse prazo justo para ele.",
+      "shipTo": "Enviar para",
+      "noAddressYet": "O vencedor ainda não enviou um endereço.",
+      "carrier": "Transportadora",
+      "carrierPlaceholder": "CTT, DHL, UPS…",
+      "number": "Número de rastreio",
+      "numberPlaceholder": "Como está impresso no recibo",
+      "numberHint": "O vencedor vê isto para acompanhar a encomenda.",
+      "submit": "Marcar como enviado",
+      "saving": "⏳ A guardar…",
+      "shipped": "Rastreio"
+    },
+    "confirm": {
+      "title": "Confirmar que chegou?",
+      "message": "Isto liberta a caução ao vendedor e não pode ser desfeito. Se não fizer nada, confirma-se sozinho após 30 dias — por isso só prima se o artigo realmente chegou.",
+      "button": "Chegou"
+    },
+    "cash": {
+      "title": "Receber o dinheiro em vez disso?",
+      "message": "Receberá cerca de {amount} da caução e o artigo não será enviado. Não pode ser desfeito.",
+      "button": "Receber o dinheiro"
     }
   }
 }

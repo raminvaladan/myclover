@@ -2642,7 +2642,100 @@
       "badOrder": "Ordinea nu a putut fi aplicată. Reîncarcă pagina și încearcă din nou.",
       "notFound": "Acest element nu mai există.",
       "notDraft": "Acest produs este deja folosit și nu mai poate fi editat.",
-      "generic": "Ceva nu a mers bine. Încearcă din nou."
+      "generic": "Ceva nu a mers bine. Încearcă din nou.",
+      "tracking": "Introdu numărul de urmărire.",
+      "recipient": "Introdu numele destinatarului.",
+      "line1": "Introdu strada și numărul.",
+      "city": "Introdu orașul.",
+      "country": "Alege o țară.",
+      "wrongParty": "Această acțiune nu îți aparține pentru această livrare.",
+      "wrongState": "Această livrare a avansat deja. Reîncarcă pagina.",
+      "invalid": "Verifică câmpurile de mai sus."
+    },
+    "value": "Valorează aproximativ {amount}",
+    "common": {
+      "cancel": "Anulează"
+    },
+    "deliveries": {
+      "title": "Livrări",
+      "subtitle": "Premiile care vin spre tine și cele pe care le datorezi.",
+      "empty": "Încă nicio livrare.",
+      "emptyHint": "Când câștigi un produs — sau când cineva câștigă produsul tău — coletul este urmărit aici.",
+      "finished": "Finalizate"
+    },
+    "status": {
+      "awaiting_address": "Se așteaptă adresa de livrare",
+      "address_provided": "Se așteaptă expedierea",
+      "shipped": "În tranzit",
+      "confirmed": "Livrat",
+      "disputed": "În dispută",
+      "failed": "Nelivrat",
+      "cash_settled": "Decontat în bani"
+    },
+    "role": {
+      "youWon": "l-ai câștigat",
+      "youSell": "tu îl trimiți",
+      "counterpart": "cu {name}"
+    },
+    "waiting": {
+      "you": "Este rândul tău.",
+      "them": "Se așteaptă cealaltă parte."
+    },
+    "deadline": {
+      "overdue": "Termen depășit — se rezolvă acum",
+      "daysLeft": "{days} zile rămase",
+      "hoursLeft": "{hours} ore rămase",
+      "thenCompensated": "apoi ți se plătește valoarea în locul lui",
+      "thenFailed": "apoi valoarea se plătește câștigătorului",
+      "thenAutoConfirmed": "apoi se consideră livrat"
+    },
+    "outcome": {
+      "confirmed": "Livrat și confirmat. Vânzătorul a fost plătit din escrow.",
+      "failed": "Nu a fost livrat, așa că valoarea a fost plătită câștigătorului din escrow.",
+      "cash_settled": "Decontat în bani — câștigătorul a luat valoarea în locul obiectului."
+    },
+    "address": {
+      "title": "Unde trebuie trimis?",
+      "privacyNote": "Folosit o singură dată, doar pentru acest colet. Nu păstrăm o agendă de adrese.",
+      "recipient": "Numele destinatarului",
+      "recipientPlaceholder": "Pe numele cui să fie coletul?",
+      "line1": "Adresa",
+      "line1Placeholder": "Strada și numărul",
+      "line2": "Apartament, scara etc.",
+      "city": "Oraș",
+      "state": "Județ",
+      "postalCode": "Cod poștal",
+      "country": "Țară",
+      "countryPlaceholder": "Alege o țară",
+      "phone": "Telefon",
+      "phonePlaceholder": "Pentru curier, dacă e nevoie",
+      "submit": "Trimite adresa mea",
+      "saving": "⏳ Se salvează…",
+      "yours": "Se trimite către"
+    },
+    "tracking": {
+      "title": "Expediază-l și adaugă numărul de urmărire",
+      "whyTracking": "După expediere, câștigătorul are 30 de zile să confirme — iar dacă nu spune nimic, escrow te plătește pe tine. Numărul de urmărire este ceea ce face acel termen corect pentru el.",
+      "shipTo": "Trimite către",
+      "noAddressYet": "Câștigătorul nu a trimis încă o adresă.",
+      "carrier": "Curier",
+      "carrierPlaceholder": "Poșta Română, DHL, UPS…",
+      "number": "Număr de urmărire",
+      "numberPlaceholder": "Cum este tipărit pe chitanță",
+      "numberHint": "Câștigătorul îl vede pentru a urmări coletul.",
+      "submit": "Marchează ca expediat",
+      "saving": "⏳ Se salvează…",
+      "shipped": "Urmărire"
+    },
+    "confirm": {
+      "title": "Confirmi că a ajuns?",
+      "message": "Aceasta eliberează escrow-ul către vânzător și nu poate fi anulată. Dacă nu faci nimic, se confirmă singură după 30 de zile — deci apasă doar dacă obiectul a ajuns cu adevărat.",
+      "button": "A ajuns"
+    },
+    "cash": {
+      "title": "Iei banii în schimb?",
+      "message": "Ți se vor plăti aproximativ {amount} din escrow și obiectul nu va fi trimis. Nu poate fi anulat.",
+      "button": "Iau banii"
     }
   }
 }

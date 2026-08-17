@@ -2642,7 +2642,100 @@
       "badOrder": "Non è stato possibile applicare quell’ordine. Ricarica la pagina e riprova.",
       "notFound": "Questo elemento non esiste più.",
       "notDraft": "Questo prodotto è già in uso e non può più essere modificato.",
-      "generic": "Qualcosa è andato storto. Riprova."
+      "generic": "Qualcosa è andato storto. Riprova.",
+      "tracking": "Inserisci il codice di tracciamento.",
+      "recipient": "Inserisci il nome del destinatario.",
+      "line1": "Inserisci via e numero.",
+      "city": "Inserisci la città.",
+      "country": "Scegli un paese.",
+      "wrongParty": "Quell'azione non ti spetta su questa spedizione.",
+      "wrongState": "Questa spedizione è già andata avanti. Ricarica la pagina.",
+      "invalid": "Controlla i campi sopra."
+    },
+    "value": "Vale circa {amount}",
+    "common": {
+      "cancel": "Annulla"
+    },
+    "deliveries": {
+      "title": "Spedizioni",
+      "subtitle": "I premi in arrivo per te e quelli che devi spedire.",
+      "empty": "Nessuna spedizione per ora.",
+      "emptyHint": "Quando vinci un prodotto — o qualcuno vince il tuo — il pacco viene seguito qui.",
+      "finished": "Concluse"
+    },
+    "status": {
+      "awaiting_address": "In attesa dell'indirizzo",
+      "address_provided": "In attesa di spedizione",
+      "shipped": "In viaggio",
+      "confirmed": "Consegnato",
+      "disputed": "In contestazione",
+      "failed": "Non consegnato",
+      "cash_settled": "Liquidato in denaro"
+    },
+    "role": {
+      "youWon": "l'hai vinto",
+      "youSell": "lo spedisci tu",
+      "counterpart": "con {name}"
+    },
+    "waiting": {
+      "you": "Tocca a te.",
+      "them": "In attesa dell'altra parte."
+    },
+    "deadline": {
+      "overdue": "Scaduto — in via di risoluzione",
+      "daysLeft": "{days} giorni rimasti",
+      "hoursLeft": "{hours} ore rimaste",
+      "thenCompensated": "poi ti viene pagato il suo valore",
+      "thenFailed": "poi il valore viene pagato al vincitore",
+      "thenAutoConfirmed": "poi conta come consegnato"
+    },
+    "outcome": {
+      "confirmed": "Consegnato e confermato. Il venditore è stato pagato dal deposito.",
+      "failed": "Non è stato consegnato, quindi il suo valore è stato pagato al vincitore dal deposito.",
+      "cash_settled": "Liquidato in denaro — il vincitore ha preso il valore invece dell'oggetto."
+    },
+    "address": {
+      "title": "Dove va spedito?",
+      "privacyNote": "Usato una volta, solo per questo pacco. Non conserviamo una rubrica di indirizzi.",
+      "recipient": "Nome del destinatario",
+      "recipientPlaceholder": "A chi va intestato il pacco?",
+      "line1": "Indirizzo",
+      "line1Placeholder": "Via e numero",
+      "line2": "Interno, piano, ecc.",
+      "city": "Città",
+      "state": "Provincia",
+      "postalCode": "CAP",
+      "country": "Paese",
+      "countryPlaceholder": "Scegli un paese",
+      "phone": "Telefono",
+      "phonePlaceholder": "Per il corriere, se serve",
+      "submit": "Invia il mio indirizzo",
+      "saving": "⏳ Salvataggio…",
+      "yours": "Spedizione a"
+    },
+    "tracking": {
+      "title": "Spediscilo e aggiungi il codice di tracciamento",
+      "whyTracking": "Dopo la spedizione il vincitore ha 30 giorni per confermare — e se non dice nulla, il deposito paga te. Il codice di tracciamento è ciò che rende quella scadenza equa per lui.",
+      "shipTo": "Spedire a",
+      "noAddressYet": "Il vincitore non ha ancora inviato un indirizzo.",
+      "carrier": "Corriere",
+      "carrierPlaceholder": "DHL, UPS, Poste…",
+      "number": "Codice di tracciamento",
+      "numberPlaceholder": "Come stampato sulla ricevuta",
+      "numberHint": "Il vincitore lo vede per seguire il pacco.",
+      "submit": "Segna come spedito",
+      "saving": "⏳ Salvataggio…",
+      "shipped": "Tracciamento"
+    },
+    "confirm": {
+      "title": "Confermi che è arrivato?",
+      "message": "Questo libera il deposito al venditore e non è reversibile. Se non fai nulla, si conferma da sé dopo 30 giorni — quindi premi solo se l'oggetto è davvero arrivato.",
+      "button": "È arrivato"
+    },
+    "cash": {
+      "title": "Prendere il denaro invece?",
+      "message": "Ti verranno pagati circa {amount} dal deposito e l'oggetto non sarà spedito. Non è reversibile.",
+      "button": "Prendo il denaro"
     }
   }
 }

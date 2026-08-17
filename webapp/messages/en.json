@@ -2642,7 +2642,100 @@
       "badOrder": "That order couldn’t be applied. Reload the page and try again.",
       "notFound": "That item no longer exists.",
       "notDraft": "This product is already in use and can no longer be edited.",
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "tracking": "Enter the tracking number.",
+      "recipient": "Enter the recipient's name.",
+      "line1": "Enter the street address.",
+      "city": "Enter the city.",
+      "country": "Choose a country.",
+      "wrongParty": "That action isn't yours to take on this delivery.",
+      "wrongState": "This delivery has already moved on. Reload the page.",
+      "invalid": "Please check the fields above."
+    },
+    "value": "Worth about {amount}",
+    "common": {
+      "cancel": "Cancel"
+    },
+    "deliveries": {
+      "title": "Deliveries",
+      "subtitle": "Prizes on their way to you, and the ones you owe.",
+      "empty": "No deliveries yet.",
+      "emptyHint": "When you win a product — or someone wins yours — the parcel is tracked here.",
+      "finished": "Finished"
+    },
+    "status": {
+      "awaiting_address": "Waiting for a shipping address",
+      "address_provided": "Waiting to be posted",
+      "shipped": "In the post",
+      "confirmed": "Delivered",
+      "disputed": "In dispute",
+      "failed": "Not delivered",
+      "cash_settled": "Settled in cash"
+    },
+    "role": {
+      "youWon": "you won this",
+      "youSell": "you are sending this",
+      "counterpart": "with {name}"
+    },
+    "waiting": {
+      "you": "It's your move.",
+      "them": "Waiting on the other side."
+    },
+    "deadline": {
+      "overdue": "Overdue — resolving now",
+      "daysLeft": "{days} days left",
+      "hoursLeft": "{hours} hours left",
+      "thenCompensated": "then you're paid its value instead",
+      "thenFailed": "then the winner is paid its value instead",
+      "thenAutoConfirmed": "then it counts as delivered"
+    },
+    "outcome": {
+      "confirmed": "Delivered and confirmed. The seller has been paid from escrow.",
+      "failed": "This was not delivered, so its value was paid to the winner from escrow.",
+      "cash_settled": "Settled in cash — the winner took the value instead of the item."
+    },
+    "address": {
+      "title": "Where should it go?",
+      "privacyNote": "Used once, for this parcel only. We don't keep an address book.",
+      "recipient": "Recipient name",
+      "recipientPlaceholder": "Who should the parcel be addressed to?",
+      "line1": "Address",
+      "line1Placeholder": "Street and number",
+      "line2": "Apartment, suite, etc.",
+      "city": "City",
+      "state": "State / province",
+      "postalCode": "Postal code",
+      "country": "Country",
+      "countryPlaceholder": "Choose a country",
+      "phone": "Phone",
+      "phonePlaceholder": "For the courier, if they need it",
+      "submit": "Send my address",
+      "saving": "⏳ Saving…",
+      "yours": "Sending to"
+    },
+    "tracking": {
+      "title": "Post it and add the tracking number",
+      "whyTracking": "Once it's in the post, the winner has 30 days to confirm — and if they say nothing, escrow pays you. The tracking number is what makes that deadline fair to them.",
+      "shipTo": "Ship to",
+      "noAddressYet": "The winner has not sent an address yet.",
+      "carrier": "Carrier",
+      "carrierPlaceholder": "DHL, UPS, national post…",
+      "number": "Tracking number",
+      "numberPlaceholder": "As printed on the receipt",
+      "numberHint": "The winner sees this, so they can follow the parcel.",
+      "submit": "Mark as posted",
+      "saving": "⏳ Saving…",
+      "shipped": "Tracking"
+    },
+    "confirm": {
+      "title": "Confirm it arrived?",
+      "message": "This releases the escrow to the seller and cannot be undone. If you do nothing, it confirms itself when the 30 days are up — so only press this if the item really arrived.",
+      "button": "It arrived"
+    },
+    "cash": {
+      "title": "Take the cash instead?",
+      "message": "You'll be paid about {amount} from escrow and the item will not be sent. This cannot be undone.",
+      "button": "Take the cash"
     }
   }
 }

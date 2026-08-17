@@ -2642,7 +2642,100 @@
       "badOrder": "Diese Reihenfolge konnte nicht übernommen werden. Seite neu laden und erneut versuchen.",
       "notFound": "Dieses Element existiert nicht mehr.",
       "notDraft": "Dieses Produkt ist bereits im Einsatz und kann nicht mehr bearbeitet werden.",
-      "generic": "Etwas ist schiefgelaufen. Bitte erneut versuchen."
+      "generic": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
+      "tracking": "Sendungsnummer eingeben.",
+      "recipient": "Namen des Empfängers eingeben.",
+      "line1": "Straße und Hausnummer eingeben.",
+      "city": "Stadt eingeben.",
+      "country": "Land wählen.",
+      "wrongParty": "Diese Aktion steht Ihnen bei dieser Lieferung nicht zu.",
+      "wrongState": "Diese Lieferung ist weiter fortgeschritten. Seite neu laden.",
+      "invalid": "Bitte prüfen Sie die Felder oben."
+    },
+    "value": "Wert etwa {amount}",
+    "common": {
+      "cancel": "Abbrechen"
+    },
+    "deliveries": {
+      "title": "Lieferungen",
+      "subtitle": "Gewinne auf dem Weg zu Ihnen — und die, die Sie schulden.",
+      "empty": "Noch keine Lieferungen.",
+      "emptyHint": "Wenn Sie ein Produkt gewinnen — oder jemand Ihres — wird das Paket hier verfolgt.",
+      "finished": "Abgeschlossen"
+    },
+    "status": {
+      "awaiting_address": "Wartet auf Lieferadresse",
+      "address_provided": "Wartet auf Versand",
+      "shipped": "Unterwegs",
+      "confirmed": "Geliefert",
+      "disputed": "Im Streitfall",
+      "failed": "Nicht geliefert",
+      "cash_settled": "In Bar abgelöst"
+    },
+    "role": {
+      "youWon": "Sie haben gewonnen",
+      "youSell": "Sie versenden",
+      "counterpart": "mit {name}"
+    },
+    "waiting": {
+      "you": "Sie sind am Zug.",
+      "them": "Warten auf die andere Seite."
+    },
+    "deadline": {
+      "overdue": "Überfällig — wird jetzt geklärt",
+      "daysLeft": "{days} Tage übrig",
+      "hoursLeft": "{hours} Stunden übrig",
+      "thenCompensated": "danach wird Ihnen der Wert ausgezahlt",
+      "thenFailed": "danach wird dem Gewinner der Wert ausgezahlt",
+      "thenAutoConfirmed": "danach gilt es als geliefert"
+    },
+    "outcome": {
+      "confirmed": "Geliefert und bestätigt. Der Verkäufer wurde aus dem Treuhandkonto bezahlt.",
+      "failed": "Nicht geliefert — der Wert wurde dem Gewinner aus dem Treuhandkonto ausgezahlt.",
+      "cash_settled": "In Bar abgelöst — der Gewinner nahm den Wert statt des Artikels."
+    },
+    "address": {
+      "title": "Wohin soll es gehen?",
+      "privacyNote": "Einmalig, nur für dieses Paket. Wir führen kein Adressbuch.",
+      "recipient": "Name des Empfängers",
+      "recipientPlaceholder": "An wen soll das Paket adressiert werden?",
+      "line1": "Adresse",
+      "line1Placeholder": "Straße und Hausnummer",
+      "line2": "Wohnung, Etage usw.",
+      "city": "Stadt",
+      "state": "Bundesland",
+      "postalCode": "Postleitzahl",
+      "country": "Land",
+      "countryPlaceholder": "Land wählen",
+      "phone": "Telefon",
+      "phonePlaceholder": "Für den Kurier, falls nötig",
+      "submit": "Adresse senden",
+      "saving": "⏳ Wird gespeichert…",
+      "yours": "Versand an"
+    },
+    "tracking": {
+      "title": "Versenden und Sendungsnummer eintragen",
+      "whyTracking": "Nach dem Versand hat der Gewinner 30 Tage zum Bestätigen — sagt er nichts, zahlt das Treuhandkonto an Sie. Die Sendungsnummer macht diese Frist für ihn fair.",
+      "shipTo": "Versand an",
+      "noAddressYet": "Der Gewinner hat noch keine Adresse gesendet.",
+      "carrier": "Versanddienst",
+      "carrierPlaceholder": "DHL, UPS, Post…",
+      "number": "Sendungsnummer",
+      "numberPlaceholder": "Wie auf dem Belegausdruck",
+      "numberHint": "Der Gewinner sieht dies, um das Paket zu verfolgen.",
+      "submit": "Als versendet markieren",
+      "saving": "⏳ Wird gespeichert…",
+      "shipped": "Sendungsverfolgung"
+    },
+    "confirm": {
+      "title": "Ankunft bestätigen?",
+      "message": "Das gibt das Treuhandkonto an den Verkäufer frei und ist nicht rückgängig zu machen. Wenn Sie nichts tun, bestätigt es sich nach 30 Tagen selbst — drücken Sie also nur, wenn der Artikel wirklich angekommen ist.",
+      "button": "Ist angekommen"
+    },
+    "cash": {
+      "title": "Stattdessen Geld nehmen?",
+      "message": "Ihnen werden etwa {amount} aus dem Treuhandkonto ausgezahlt und der Artikel wird nicht versendet. Das ist nicht rückgängig zu machen.",
+      "button": "Geld nehmen"
     }
   }
 }

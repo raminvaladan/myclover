@@ -2642,7 +2642,100 @@
       "badOrder": "无法应用该顺序。请刷新页面后重试。",
       "notFound": "该项目已不存在。",
       "notDraft": "该商品已在使用中，无法再编辑。",
-      "generic": "出了点问题，请重试。"
+      "generic": "出了点问题，请重试。",
+      "tracking": "请填写快递单号。",
+      "recipient": "请填写收件人姓名。",
+      "line1": "请填写街道地址。",
+      "city": "请填写城市。",
+      "country": "请选择国家/地区。",
+      "wrongParty": "在这笔配送中，您无权执行该操作。",
+      "wrongState": "这笔配送已进入下一阶段。请刷新页面。",
+      "invalid": "请检查上面的字段。"
+    },
+    "value": "价值约 {amount}",
+    "common": {
+      "cancel": "取消"
+    },
+    "deliveries": {
+      "title": "配送",
+      "subtitle": "正在送往您处的奖品，以及您需要寄出的奖品。",
+      "empty": "暂无配送。",
+      "emptyHint": "当您赢得商品——或有人赢得您的商品时——包裹将在此处跟踪。",
+      "finished": "已完成"
+    },
+    "status": {
+      "awaiting_address": "等待收货地址",
+      "address_provided": "等待寄出",
+      "shipped": "运送中",
+      "confirmed": "已送达",
+      "disputed": "争议中",
+      "failed": "未送达",
+      "cash_settled": "已折现结算"
+    },
+    "role": {
+      "youWon": "您赢得了此商品",
+      "youSell": "由您寄出",
+      "counterpart": "与 {name}"
+    },
+    "waiting": {
+      "you": "轮到您了。",
+      "them": "等待对方处理。"
+    },
+    "deadline": {
+      "overdue": "已逾期——正在处理",
+      "daysLeft": "剩余 {days} 天",
+      "hoursLeft": "剩余 {hours} 小时",
+      "thenCompensated": "之后将改为向您支付其价值",
+      "thenFailed": "之后将改为向中奖者支付其价值",
+      "thenAutoConfirmed": "之后将视为已送达"
+    },
+    "outcome": {
+      "confirmed": "已送达并确认。卖家已从托管中获得付款。",
+      "failed": "未能送达，因此已从托管中向中奖者支付其价值。",
+      "cash_settled": "已折现结算——中奖者选择了价值而非实物。"
+    },
+    "address": {
+      "title": "寄往何处？",
+      "privacyNote": "仅为本次包裹使用一次。我们不保存地址簿。",
+      "recipient": "收件人姓名",
+      "recipientPlaceholder": "包裹应写谁的名字？",
+      "line1": "地址",
+      "line1Placeholder": "街道与门牌号",
+      "line2": "单元、楼层等",
+      "city": "城市",
+      "state": "州/省",
+      "postalCode": "邮政编码",
+      "country": "国家/地区",
+      "countryPlaceholder": "选择国家/地区",
+      "phone": "电话",
+      "phonePlaceholder": "供快递员在需要时联系",
+      "submit": "发送我的地址",
+      "saving": "⏳ 保存中…",
+      "yours": "寄往"
+    },
+    "tracking": {
+      "title": "寄出并填写快递单号",
+      "whyTracking": "寄出后，中奖者有 30 天时间确认——如果他们不作声，托管款项将支付给您。快递单号正是让这一期限对他们公平的依据。",
+      "shipTo": "寄往",
+      "noAddressYet": "中奖者尚未提供地址。",
+      "carrier": "快递公司",
+      "carrierPlaceholder": "SingPost、DHL、UPS…",
+      "number": "快递单号",
+      "numberPlaceholder": "如收据上所印",
+      "numberHint": "中奖者可凭此跟踪包裹。",
+      "submit": "标记为已寄出",
+      "saving": "⏳ 保存中…",
+      "shipped": "物流跟踪"
+    },
+    "confirm": {
+      "title": "确认已收到？",
+      "message": "此操作会将托管款项释放给卖家，且无法撤销。若您不作任何操作，30 天后将自动确认——因此请仅在确实收到时点击。",
+      "button": "已收到"
+    },
+    "cash": {
+      "title": "改为领取现金？",
+      "message": "将从托管中向您支付约 {amount}，商品将不会寄出。此操作无法撤销。",
+      "button": "领取现金"
     }
   }
 }

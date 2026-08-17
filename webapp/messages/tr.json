@@ -2642,7 +2642,100 @@
       "badOrder": "Bu sıralama uygulanamadı. Sayfayı yenileyip tekrar deneyin.",
       "notFound": "Bu öğe artık mevcut değil.",
       "notDraft": "Bu ürün zaten kullanımda ve artık düzenlenemez.",
-      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+      "tracking": "Takip numarasını girin.",
+      "recipient": "Alıcının adını girin.",
+      "line1": "Sokak ve numarayı girin.",
+      "city": "Şehri girin.",
+      "country": "Bir ülke seçin.",
+      "wrongParty": "Bu teslimatta bu işlem size ait değil.",
+      "wrongState": "Bu teslimat çoktan ilerledi. Sayfayı yenileyin.",
+      "invalid": "Lütfen yukarıdaki alanları kontrol edin."
+    },
+    "value": "Yaklaşık {amount} değerinde",
+    "common": {
+      "cancel": "Vazgeç"
+    },
+    "deliveries": {
+      "title": "Teslimatlar",
+      "subtitle": "Size gelen ödüller ve göndermeniz gerekenler.",
+      "empty": "Henüz teslimat yok.",
+      "emptyHint": "Bir ürün kazandığınızda — ya da biri sizinkini kazandığında — kargo burada takip edilir.",
+      "finished": "Tamamlanan"
+    },
+    "status": {
+      "awaiting_address": "Teslimat adresi bekleniyor",
+      "address_provided": "Gönderilmesi bekleniyor",
+      "shipped": "Yolda",
+      "confirmed": "Teslim edildi",
+      "disputed": "İtiraz sürecinde",
+      "failed": "Teslim edilmedi",
+      "cash_settled": "Nakit olarak kapatıldı"
+    },
+    "role": {
+      "youWon": "siz kazandınız",
+      "youSell": "gönderen sizsiniz",
+      "counterpart": "{name} ile"
+    },
+    "waiting": {
+      "you": "Sıra sizde.",
+      "them": "Karşı taraf bekleniyor."
+    },
+    "deadline": {
+      "overdue": "Süresi geçti — şimdi sonuçlanıyor",
+      "daysLeft": "{days} gün kaldı",
+      "hoursLeft": "{hours} saat kaldı",
+      "thenCompensated": "sonrasında bunun yerine değeri size ödenir",
+      "thenFailed": "sonrasında değeri kazanana ödenir",
+      "thenAutoConfirmed": "sonrasında teslim edilmiş sayılır"
+    },
+    "outcome": {
+      "confirmed": "Teslim edildi ve onaylandı. Satıcıya emanetten ödeme yapıldı.",
+      "failed": "Teslim edilmedi, bu yüzden değeri kazanana emanetten ödendi.",
+      "cash_settled": "Nakit olarak kapatıldı — kazanan ürün yerine değerini aldı."
+    },
+    "address": {
+      "title": "Nereye gönderilsin?",
+      "privacyNote": "Yalnızca bu kargo için bir kez kullanılır. Adres defteri tutmuyoruz.",
+      "recipient": "Alıcı adı",
+      "recipientPlaceholder": "Kargo kimin adına olsun?",
+      "line1": "Adres",
+      "line1Placeholder": "Sokak ve numara",
+      "line2": "Daire, kat vb.",
+      "city": "Şehir",
+      "state": "İl / bölge",
+      "postalCode": "Posta kodu",
+      "country": "Ülke",
+      "countryPlaceholder": "Bir ülke seçin",
+      "phone": "Telefon",
+      "phonePlaceholder": "Kurye gerekirse diye",
+      "submit": "Adresimi gönder",
+      "saving": "⏳ Kaydediliyor…",
+      "yours": "Gönderilecek adres"
+    },
+    "tracking": {
+      "title": "Kargoya verin ve takip numarasını girin",
+      "whyTracking": "Kargoya verildikten sonra kazananın onaylamak için 30 günü var — hiçbir şey demezse emanet size ödenir. Takip numarası, bu süreyi onun için adil kılan şeydir.",
+      "shipTo": "Gönderilecek adres",
+      "noAddressYet": "Kazanan henüz bir adres göndermedi.",
+      "carrier": "Kargo firması",
+      "carrierPlaceholder": "PTT, DHL, UPS…",
+      "number": "Takip numarası",
+      "numberPlaceholder": "Fişte yazdığı gibi",
+      "numberHint": "Kazanan kargoyu takip etmek için bunu görür.",
+      "submit": "Kargoya verildi olarak işaretle",
+      "saving": "⏳ Kaydediliyor…",
+      "shipped": "Takip"
+    },
+    "confirm": {
+      "title": "Ulaştığını onaylıyor musunuz?",
+      "message": "Bu, emaneti satıcıya serbest bırakır ve geri alınamaz. Hiçbir şey yapmazsanız 30 gün sonra kendiliğinden onaylanır — bu yüzden yalnızca ürün gerçekten ulaştıysa basın.",
+      "button": "Ulaştı"
+    },
+    "cash": {
+      "title": "Yerine nakit alalım mı?",
+      "message": "Emanetten yaklaşık {amount} ödenecek ve ürün gönderilmeyecek. Geri alınamaz.",
+      "button": "Nakdi alıyorum"
     }
   }
 }

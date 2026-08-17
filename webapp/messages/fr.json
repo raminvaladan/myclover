@@ -2642,7 +2642,100 @@
       "badOrder": "Cet ordre n’a pas pu être appliqué. Rechargez la page et réessayez.",
       "notFound": "Cet élément n’existe plus.",
       "notDraft": "Ce produit est déjà utilisé et ne peut plus être modifié.",
-      "generic": "Une erreur est survenue. Veuillez réessayer."
+      "generic": "Une erreur est survenue. Veuillez réessayer.",
+      "tracking": "Saisissez le numéro de suivi.",
+      "recipient": "Saisissez le nom du destinataire.",
+      "line1": "Saisissez la rue et le numéro.",
+      "city": "Saisissez la ville.",
+      "country": "Choisissez un pays.",
+      "wrongParty": "Cette action ne vous revient pas sur cette livraison.",
+      "wrongState": "Cette livraison a déjà avancé. Rechargez la page.",
+      "invalid": "Veuillez vérifier les champs ci-dessus."
+    },
+    "value": "Vaut environ {amount}",
+    "common": {
+      "cancel": "Annuler"
+    },
+    "deliveries": {
+      "title": "Livraisons",
+      "subtitle": "Les lots en route vers vous, et ceux que vous devez envoyer.",
+      "empty": "Aucune livraison pour l'instant.",
+      "emptyHint": "Quand vous gagnez un produit — ou que quelqu'un gagne le vôtre — le colis est suivi ici.",
+      "finished": "Terminées"
+    },
+    "status": {
+      "awaiting_address": "En attente d'une adresse",
+      "address_provided": "En attente d'expédition",
+      "shipped": "En transit",
+      "confirmed": "Livré",
+      "disputed": "En litige",
+      "failed": "Non livré",
+      "cash_settled": "Réglé en espèces"
+    },
+    "role": {
+      "youWon": "vous l'avez gagné",
+      "youSell": "c'est vous qui l'envoyez",
+      "counterpart": "avec {name}"
+    },
+    "waiting": {
+      "you": "C'est à vous.",
+      "them": "En attente de l'autre partie."
+    },
+    "deadline": {
+      "overdue": "En retard — règlement en cours",
+      "daysLeft": "{days} jours restants",
+      "hoursLeft": "{hours} heures restantes",
+      "thenCompensated": "ensuite sa valeur vous est versée à la place",
+      "thenFailed": "ensuite sa valeur est versée au gagnant",
+      "thenAutoConfirmed": "ensuite il est considéré comme livré"
+    },
+    "outcome": {
+      "confirmed": "Livré et confirmé. Le vendeur a été payé depuis le séquestre.",
+      "failed": "Non livré : sa valeur a été versée au gagnant depuis le séquestre.",
+      "cash_settled": "Réglé en espèces — le gagnant a pris la valeur au lieu de l'article."
+    },
+    "address": {
+      "title": "Où faut-il l'envoyer ?",
+      "privacyNote": "Utilisée une seule fois, pour ce colis uniquement. Nous ne conservons pas de carnet d'adresses.",
+      "recipient": "Nom du destinataire",
+      "recipientPlaceholder": "À quel nom adresser le colis ?",
+      "line1": "Adresse",
+      "line1Placeholder": "Rue et numéro",
+      "line2": "Appartement, étage, etc.",
+      "city": "Ville",
+      "state": "Région",
+      "postalCode": "Code postal",
+      "country": "Pays",
+      "countryPlaceholder": "Choisissez un pays",
+      "phone": "Téléphone",
+      "phonePlaceholder": "Pour le livreur, si besoin",
+      "submit": "Envoyer mon adresse",
+      "saving": "⏳ Enregistrement…",
+      "yours": "Envoi à"
+    },
+    "tracking": {
+      "title": "Postez-le et ajoutez le numéro de suivi",
+      "whyTracking": "Une fois posté, le gagnant a 30 jours pour confirmer — et s'il ne dit rien, le séquestre vous paie. Le numéro de suivi est ce qui rend ce délai équitable pour lui.",
+      "shipTo": "Envoyer à",
+      "noAddressYet": "Le gagnant n'a pas encore envoyé d'adresse.",
+      "carrier": "Transporteur",
+      "carrierPlaceholder": "DHL, UPS, La Poste…",
+      "number": "Numéro de suivi",
+      "numberPlaceholder": "Tel qu'imprimé sur le reçu",
+      "numberHint": "Le gagnant le voit pour suivre le colis.",
+      "submit": "Marquer comme posté",
+      "saving": "⏳ Enregistrement…",
+      "shipped": "Suivi"
+    },
+    "confirm": {
+      "title": "Confirmer la réception ?",
+      "message": "Cela libère le séquestre au vendeur et est irréversible. Si vous ne faites rien, cela se confirme tout seul au bout de 30 jours — n'appuyez donc que si l'article est réellement arrivé.",
+      "button": "C'est arrivé"
+    },
+    "cash": {
+      "title": "Prendre l'argent à la place ?",
+      "message": "Environ {amount} vous seront versés depuis le séquestre et l'article ne sera pas envoyé. Irréversible.",
+      "button": "Prendre l'argent"
     }
   }
 }
