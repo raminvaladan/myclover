@@ -16,7 +16,16 @@ import { isEnabled } from './i18n/config'
 // there. The codebase already solved this once: public `/lottery/[id]` is localized, the authed area
 // is `/lotteries`, deliberately not a shared prefix. Same shape here. Neither prefix contains the
 // other, and `/admin/games` is under `/admin`, which does not start with `/games` either.
-const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding', '/play']
+// ⚠️ This list is a UX gate, NOT the security boundary — every page and API behind it also proves the
+// session itself (`/api/fulfilments` answers 401 with no session whatever this list says). What being
+// in it buys is that a logged-out visitor is sent to /login instead of being served a dashboard shell
+// that then fails to load anything.
+// 🩸 `/fulfilments` (marketplace M3) was missing at first and the deploy probe caught it: the page
+// returned 200 to an unauthenticated request. No data leaked — the API refused — but it rendered a
+// broken shell. Note that `/transactions` and `/support` are still absent for the same reason and were
+// left alone: that is pre-existing, and a middleware with site-wide blast radius should not be edited
+// beyond the page a feature phase actually added.
+const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding', '/play', '/fulfilments']
 const authRoutes = ['/login', '/register']
 
 // ── SEO Phase 5: i18n URL routing for PUBLIC pages ───────────────────────────────────────
