@@ -22,19 +22,20 @@ Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
 | **P1 — Product-prize lottery** | ✅ built, deployed, probed | `8e82416` + `f27771f` |
 | **P1b — Forfeit reminders** | ✅ built, deployed, probed | `5896618` |
 | **P2 — Public page + gated purchase** | ✅ built, deployed, probed | this session |
-| AD2 — Remaining admin tooling | ▶ **NEXT** (or A1) | — |
-| P3–P4, A1–A6 | not started | — |
+| **A1 — Auction hold engine (dark)** | ✅ built, deployed, probed | this session |
+| AD2 — Remaining admin tooling | ▶ **NEXT** (or A2) | — |
+| P3–P4, A2–A6 | not started | — |
 
 `master` is clean and pushed at `2064c8f`. The box (`54.37.99.20`) is at the same code, 8/8 pm2
 processes online, `https://myclover.win` → 200.
 
 ### 🎯 The one sentence that explains the state
 
-**Both halves of the product lottery now work.** A creator can file one, a stranger can see the actual
-object on its public page, and only somebody the seller can post to may buy into it — enforced in the
-same function that reserves the ticket, on the ticket HOLDER's country rather than the payer's. What is
-left on this initiative is operator tooling (AD2) and the auction house (A1–A6); nothing on the lottery
-side is owed.
+**Both halves of the product lottery now work, and the auction house has its money floor.** A creator
+can file a product lottery, a stranger can see the object and buy into it only if the seller can post to
+them, and — as of A1 — an auction can hold a bidder's coin honestly: reserved when it is provably there,
+released the instant it stops being owed, never doubled. What is left is the auction SURFACE (A2/A3),
+its capture leg (A4) and operator tooling (AD2). Nothing on the lottery side is owed.
 
 ---
 
@@ -65,7 +66,8 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `20260816210000` (M1), `20260817120000` (M2), `20260817180000`+`20260817180100` (M3),
 `20260818090000` (the ruling), `20260818120000`+`20260818120100` (M4),
 `20260819100000`+`20260819100100` (P1), `20260819160000` (P1b),
-`20260819180000` (country mandatory), `20260820100000` (P2 — the country gate).
+`20260819180000` (country mandatory), `20260820100000` (P2 — the country gate),
+`20260821100000`+`20260821100100` (A1 — the auction hold engine).
 
 ### SQL functions live on the box
 
@@ -76,7 +78,9 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `marketplace_run_alert_checks` · **P1:** `fulfilment_forfeit_to_redraw` · `escrow_open_redraw` ·
 `escrow_apply_redraw` · `escrow_begin_refund` · `escrow_redraw_exhausted` · **P1b:**
 `fulfilment_reminders_due` · `fulfilment_send_reminders` · **P2:** `coverage_admits` ·
-`product_ships_to` (+ the gate inside `reserve_lottery_tickets`'s 4-arg overload)
+`product_ships_to` (+ the gate inside `reserve_lottery_tickets`'s 4-arg overload) · **A1:**
+`auction_hold_sun` · `claim_auction_bid` · `release_auction_hold` · `retract_bid` · `auction_close_due`
+(+ `spendable_balance_parts` rebuilt with a fifth OUT column, `auction_hold`)
 
 ### Code surfaces
 
@@ -219,6 +223,65 @@ including the lottery delete that had already succeeded. Set `status = 'draft'` 
 `tick failed`, **0** web errors after the reload, `/` `/browse` `/faq` all 200, **0** open alerts,
 **0** settlement-audit rows, and the database back to 0 products / 0 images / 0 escrows / 16 lotteries.
 
+## 3d. ✅ A1 — the auction hold engine (dark)
+
+Migrations `20260821100000` (labels) then `20260821100100` (the engine). Ships with
+`auctions_enabled = false`, no routes and no pages: A1 is the money floor everything above stands on.
+
+**Three tables** — `auctions`, `auction_bids` (append-only), `auction_ledger` (append-only, cloned from
+`game_ledger` rather than adding a third XOR arm to it). **Five functions** — `auction_hold_sun`,
+`claim_auction_bid`, `release_auction_hold`, `retract_bid`, `auction_close_due`. **One sweeper**,
+ticking every ten seconds.
+
+### The design decisions worth knowing
+
+- 🎯 **Only the TOP bidder holds funds.** A new highest bid writes the new hold and releases the
+  previous one *in the same transaction*, so an outbid bidder's coin is free before they finish reading
+  the notification. The consequence: the platform is only ever guaranteed ONE bidder's funds — which is
+  what A4's second-chance offer to the runner-up exists for.
+- 🎯 **With proxy bidding the hold covers the MAX, not the visible bid.** The platform may be asked to
+  capture the authorised ceiling, so that is what must be reserved. Holding the board price would let
+  somebody authorise 500 with 50 in their wallet, and the failure would land *after* the seller has been
+  told they sold it.
+- 🩸 **The anti-snipe extension is in `claim_auction_bid`, NOT the sweeper** — the phase table says
+  sweeper and the phase table is wrong. An extension has to be inside the transaction that accepts the
+  late bid; a sweeper only ever sees an auction whose clock has already run out, by which point the
+  snipe has worked.
+- 🩸 **Retraction is refused inside the anti-snipe window.** Otherwise a bidder runs the price up, pulls
+  out in the last seconds, and leaves the item to a partner at the underbid.
+- 🩸 **A SOLD auction keeps its winner's hold** until A4's capture confirms on-chain — the loser-side
+  asymmetry `GameEscrowService` already uses. An UNSOLD one (reserve not met) releases every hold: that
+  bidder owes nothing.
+- **The sweeper ticks every 10s, not 60s.** Every other deadline here is measured in days; the last ten
+  seconds of an auction are the whole event.
+- ✅ **`auction_capture` entered BOTH reconcilers in this commit** — excluded by `DrawService`, claimed
+  by `MarketplaceEscrowService` — though nothing writes one until A4. A leg the lottery reconciler
+  ignores and nobody watches sits `confirming` for ever. Two new tests; removing the denylist entry
+  fails two of them.
+
+### 🩸 What the probe found that the gates could not
+
+15 assertion groups, whole fixture inside `BEGIN … ROLLBACK` on production, zero rows left. It found
+**two real bugs on its first two runs**:
+
+1. **`retract_bid` promoted every one of a bidder's `outbid` rows**, not the one being restored — and
+   `auction_bids_one_active_per_bidder` then refused the second with a unique violation. Any retraction
+   on an auction where somebody had bid twice would have thrown. Fixed by promoting **by id**.
+2. **The `RETURNS TABLE` scope trap, again.** `auction_close_due`'s OUT columns `auction_id` and
+   `amount_sun` shadow real columns on `auction_bids`, so `WHERE auction_id = …` was ambiguous — **at
+   runtime only**. Every OUT column now carries a `res_` prefix and every table in the body is aliased.
+
+And **one bug in the migration's own proof block**: `information_schema.columns` does not list a
+function's OUT parameters, so the check that `spendable_balance_parts` had gained `auction_hold`
+answered 0/5 for a function that was perfectly correct. It failed loudly on the first apply, which is
+the argument for writing assertions that can fail.
+
+**Mutation-tested twice.** Neutering every hold release was caught by `claim_auction_bid`'s own
+invariant (it refuses to commit a state with more than one live hold). Breaking *only* the bulk release
+— a bug that invariant cannot see, because closing never calls it — failed **exactly one** assertion,
+15c, and left the other fourteen groups passing. That is the discrimination that makes the probe worth
+having.
+
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
 So a later phase can tell what exists without reading five commits.
@@ -351,11 +414,13 @@ one item that was outstanding when this section was first written — the day-1/
 forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c8f`).
 
 ### Owed by later phases
+- **A2/A3** — the bidding UX and the listings/discovery surface, on top of A1's engine. **A2 is where
+  `REPLICA IDENTITY FULL` on the three auction tables starts mattering** (it is already set).
+- **A4** — the capture leg. ⚠️ It must book the auction escrow's `amount_sun` the way P1 does — what
+  the wallet RECEIVES, not the headline — and it is what releases the winner's hold.
 - **AD2** — the remaining five admin toolbars, and the §2.5 escrow-wallet surface in `/admin/finance`
   (platform-owed / user-owed split, sweep management).
-- **A1–A6** — auctions, on the same fulfilment core. ⚠️ An auction escrow must book `amount_sun` the
-  same way P1 does — what the wallet RECEIVES, not the headline pot — or the settlement audit fails
-  on every row.
+- **A5–A6** — eBay parity and the hardening pass, then the switch.
 
 ### Not caused by this initiative, still true
 - 🩸 **The whole site serves soft 404s.** `/lottery/<bogus>` and paths matching no route return

@@ -110,8 +110,23 @@ public class ReconcilerOwnershipTests
     [InlineData("escrow_compensation")]
     [InlineData("escrow_refund")]
     [InlineData("escrow_postage")]
+    // Marketplace A1. Claimed BEFORE anything writes one (A4 does), because a leg the lottery
+    // reconciler has been told to ignore and nobody has been told to watch is a transfer that sits
+    // `confirming` for ever — the tournament incident, on a bigger number.
+    [InlineData("auction_capture")]
     public void TheMarketplaceReconcilerClaimsEveryEscrowLeg(string type)
         => Assert.Contains(type, TxTypes(MarketplaceSql()));
+
+    /// <summary>
+    /// 🎯 The invariant stated the other way round, and the one that actually protects a member's coin:
+    /// <c>auction_capture</c> is the ONLY leg on this platform that moves money OUT of a member's own
+    /// wallet on the platform's initiative. If the lottery reconciler ever stopped excluding it, two
+    /// reconcilers would both walk the same transfer — and the loser of that race marks a confirmed
+    /// capture as reverted, releasing a hold on coin that has already left.
+    /// </summary>
+    [Fact]
+    public void TheAuctionCaptureIsExcludedByTheLotteryReconciler()
+        => Assert.Contains("'auction_capture'::tx_type", NotInClause(WithoutComments(LotterySql())));
 
     /// <summary>
     /// The marketplace and tournament reconcilers must not overlap either. The rule is pairwise, and

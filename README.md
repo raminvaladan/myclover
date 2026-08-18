@@ -1417,13 +1417,13 @@ Core groups:
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
-| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `fulfilment_reminders`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds` |
+| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `fulfilment_reminders`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds`, `auctions`, `auction_bids`, `auction_ledger` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's eleven tables
+The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's fourteen tables
 are **service‑served**: RLS denies all client access, and the API, admin panel and wallet service read
 them with the service role. On the marketplace tables the closed door is the *grant* rather than the
 policy — the browser holds no privilege on any of them, so a future phase that wants one has to name
@@ -1534,8 +1534,8 @@ creating (optional; it decides which browse page the lottery lands on), visitors
 structured data, hreflang and a sitemap entry.
 
 **A marketplace — product‑prize lotteries and an auction house — is being built underneath the running
-product. Nine phases are live, and as of 2026‑08‑20 the whole lottery half of it works: a creator can
-raffle a real object, and a stranger can see it and buy into it.** Both features rest on being able to
+product. Ten phases are live: as of 2026‑08‑20 the whole lottery half works — a creator can raffle a
+real object, and a stranger can see it and buy into it — and the auction house has its money floor.** Both features rest on being able to
 reserve money that has not moved, so the
 first thing built was the answer to *how much of this wallet is actually spendable* — one database
 function replacing five hand‑copied formulas, two of which were already wrong. Then the admin
@@ -1585,10 +1585,27 @@ step. Coverage is stated once as a rule, not copied: *ships worldwide* overrides
 rather than being merged with it, and the list is deliberately kept when the switch is on, so anything
 reading the list alone would refuse every buyer of every worldwide item.
 
+Underneath all of that, the auction house has begun — with the money, because that is the part that
+has to be right before anything else is worth building. **On a platform with no internal balance,
+"bidding" cannot mean "we took your money."** It means the coin has been checked and written down as
+spoken for: a row that the one balance function subtracts, released by stamping a timestamp. Nothing
+moves on chain until an auction is won.
+
+Two rules shape everything above it. **Only the top bidder holds funds** — a higher bid takes the new
+reservation and frees the previous one in the same transaction, so an outbid member's coin is available
+again before they have finished reading the notification. And **a proxy bid reserves the maximum it
+authorises, not the price on the board**, because the ceiling is what the platform may actually be
+asked to collect; reserving the visible price would let somebody authorise ten times what they hold and
+push the failure past the point where a seller has been told their item sold. The last seconds are
+guarded too: a bid placed inside the closing window extends the auction, and a bid cannot be withdrawn
+inside that same window — otherwise running the price up and pulling out at the end is a way to hand an
+item to a partner cheaply.
+
 **What a member can do today**: file a product‑prize lottery from the create wizard, and have anyone
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
-it draw into escrow with the delivery clock running. **What is still owed**: the remaining operator
-tooling for deliveries, the escrow‑wallet view in `/admin/finance`, and the auction house.
+it draw into escrow with the delivery clock running. **What is still owed**: the auction's own pages
+and bidding UI, the leg that collects a winner's payment, the remaining operator tooling for
+deliveries, and the escrow‑wallet view in `/admin/finance`.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

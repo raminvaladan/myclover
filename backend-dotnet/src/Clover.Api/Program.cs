@@ -85,6 +85,13 @@ builder.Services.AddHostedService<TournamentSweeper>();
 // when it mattered. Until P1 there is nothing to sweep and every tick finds zero rows.
 builder.Services.AddScoped<MarketplaceEscrowService>();
 builder.Services.AddHostedService<MarketplaceEscrowSweeper>();
+// Marketplace A1: the auction hold engine's clock. Same reasoning one phase later — the sweeper that
+// closes an auction ships BEFORE the surface that creates one, because a hold nothing releases is
+// indistinguishable from taking the money. It ticks every TEN SECONDS rather than every minute: every
+// other deadline on this platform is measured in days, but the last ten seconds of an auction are the
+// whole event. `auctions_enabled` is false and nothing creates a row yet, so every tick finds zero.
+builder.Services.AddScoped<AuctionService>();
+builder.Services.AddHostedService<AuctionSweeper>();
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).
 builder.Services.AddSingleton<DrawLock>();

@@ -30,9 +30,12 @@ type Spendable = {
   held_game: number | null
   held_withdrawal: number | null
   held_frozen: number | null
+  /** Marketplace A1: reserved against a live auction bid. */
+  held_auction: number | null
 }
 const UNKNOWN_SPENDABLE: Spendable = {
   available: null, held: null, held_game: null, held_withdrawal: null, held_frozen: null,
+  held_auction: null,
 }
 
 // Balances are per-(address, network, token), so the cache key includes all three. A short TTL
@@ -114,18 +117,23 @@ async function fetchSpendable(userId: string, address: string, network: string, 
       p_chain_balance: Math.round(nativeBalance * scale),
     })
     if (error) return UNKNOWN_SPENDABLE
-    const p = (rows as { available: number; in_flight: number; frozen: number; game_hold: number }[] | null)?.[0]
+    const p = (rows as { available: number; in_flight: number; frozen: number; game_hold: number; auction_hold: number }[] | null)?.[0]
     if (!p) return UNKNOWN_SPENDABLE
 
     const game = Number(p.game_hold) / scale
     const inflight = Number(p.in_flight) / scale
     const frozen = Number(p.frozen) / scale
+    // Marketplace A1. `available` above already has this subtracted — SQL does the arithmetic — but
+    // `held` is the number that EXPLAINS the gap, and a breakdown that omits a hold leaves a member
+    // looking at coin they cannot spend with nothing on screen accounting for it.
+    const auction = Number(p.auction_hold ?? 0) / scale
     return {
       // Clamped for DISPLAY only. The arithmetic keeps the signed figure (a frozen account with a
       // live hold is genuinely underwater); a balance card is not the place to render that.
       available: Math.max(Number(p.available) / scale, 0),
-      held: game + inflight + frozen,
+      held: game + inflight + frozen + auction,
       held_game: game,
+      held_auction: auction,
       held_withdrawal: inflight,
       held_frozen: frozen,
     }

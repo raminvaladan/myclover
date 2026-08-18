@@ -638,11 +638,16 @@ public sealed class DrawService(
               -- never found a winner, and the escrow closes only when EVERY such row has landed —
               -- follow-up this method has no concept of. `escrow_postage` reimburses a seller whose
               -- parcel came back. Both are owned by the same marketplace reconciler as the trio above.
+              -- ✅ AND A1'S ONE. `auction_capture` moves coin OUT of a winning bidder's wallet into
+              -- the auction escrow — the only leg on this platform that does. It is the marketplace
+              -- reconciler's, and it is excluded here in the SAME commit that minted the label, before
+              -- A4 writes the first one.
               and t.type not in ('game_stake'::tx_type, 'game_payout'::tx_type,
                                  'tournament_entry'::tx_type, 'tournament_prize'::tx_type,
                                  'escrow_fund'::tx_type, 'escrow_release'::tx_type,
                                  'escrow_compensation'::tx_type,
-                                 'escrow_refund'::tx_type, 'escrow_postage'::tx_type)
+                                 'escrow_refund'::tx_type, 'escrow_postage'::tx_type,
+                                 'auction_capture'::tx_type)
             order by t.created_at asc
             limit 200
             """;

@@ -44,6 +44,13 @@ public sealed class MarketplaceEscrowService(
     /// The in-flight legs THIS reconciler owns. Named rather than inlined so
     /// <c>ReconcilerOwnershipTests</c> can read the real SQL and prove no type is claimed twice — the
     /// counterpart of <c>DrawService.ConfirmingPayoutsSql</c>'s exclusion clause.
+    ///
+    /// <para>🩸 <b>Marketplace A1 added <c>auction_capture</c> here BEFORE anything writes one.</b>
+    /// Nothing does until A4. The temptation is to add the claim when the writer arrives, and it is
+    /// the exact shape of the tournament incident: a leg the lottery reconciler has been told to
+    /// ignore and no other reconciler has been told to watch is a transfer that sits <c>confirming</c>
+    /// for ever. The denylist entry and the claim are one decision, so they ship together — an empty
+    /// claim costs one <c>where</c> clause that matches no rows.</para>
     /// </summary>
     private const string InFlightSql = """
         select t.id as Id, t.tx_hash as TxHash, t.type::text as TxType, t.network as Network,
@@ -52,7 +59,8 @@ public sealed class MarketplaceEscrowService(
          where t.status = 'confirming'::tx_status and t.tx_hash is not null
            and t.type in ('escrow_fund'::tx_type, 'escrow_release'::tx_type,
                           'escrow_compensation'::tx_type,
-                          'escrow_refund'::tx_type, 'escrow_postage'::tx_type)
+                          'escrow_refund'::tx_type, 'escrow_postage'::tx_type,
+                          'auction_capture'::tx_type)
          order by t.created_at
          limit 100
         """;

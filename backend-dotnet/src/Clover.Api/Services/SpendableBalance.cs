@@ -40,9 +40,11 @@ internal static class SpendableBalance
         public long InFlight { get; init; }
         public long Frozen { get; init; }
         public long GameHold { get; init; }
+        /// <summary>Marketplace A1: coin reserved against a live auction bid (the bidder's authorised max).</summary>
+        public long AuctionHold { get; init; }
 
         /// <summary>Everything spoken for that is still sitting in the wallet, in sun.</summary>
-        public long HeldTotal => InFlight + Frozen + GameHold;
+        public long HeldTotal => InFlight + Frozen + GameHold + AuctionHold;
     }
 
     /// <summary>
@@ -53,7 +55,8 @@ internal static class SpendableBalance
         NpgsqlConnection conn, string userId, string network, long chainBalanceSun, CancellationToken ct)
         => await conn.QuerySingleAsync<Parts>(new CommandDefinition(
             """
-            select available as Available, in_flight as InFlight, frozen as Frozen, game_hold as GameHold
+            select available as Available, in_flight as InFlight, frozen as Frozen,
+                   game_hold as GameHold, auction_hold as AuctionHold
               from public.spendable_balance_parts(@uid::uuid, @net, @chain)
             """,
             new { uid = userId, net = network, chain = chainBalanceSun }, cancellationToken: ct));
