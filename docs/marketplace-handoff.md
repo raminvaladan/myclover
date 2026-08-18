@@ -282,6 +282,33 @@ invariant (it refuses to commit a state with more than one live hold). Breaking 
 15c, and left the other fourteen groups passing. That is the discrimination that makes the probe worth
 having.
 
+### 🔬 And then the sweeper was watched doing it, on the box
+
+Bytes prove a deploy; behaviour proves a service. Two auctions were armed on production with expired
+clocks and then **left alone**:
+
+| | |
+|---|---|
+| no bidder | closed `unsold_no_bids` **8.5s** after its clock ran out |
+| one real bid (20 authorised, board at 10) | closed `sold` → `settling` **7.5s** after, winner recorded, bid marked `won`, notification written |
+
+Both inside the ten-second tick, both logged by the sweeper itself
+(`Auction <id>: sold (winner <id>, 10000000 sun)`). **The winner's hold was still 20000000 afterwards** —
+the authorised max, not the board price, and still held because a sold auction keeps it until A4
+captures. Torn down: 0 auctions / 0 bids / 0 ledger / 0 products / 0 notifications.
+
+🩸 **Two marker probes were wrong before they were right, and the control is what said so.** `strings`
+found zero of the new SQL literals (they are UTF-16 in the `#US` heap → `strings -el`), and then
+`strings -el` found zero of the new CLASS names (those are UTF-8 in the `#Strings` heap → plain
+`strings`). Each time, `MarketplaceEscrowSweeper` — which predates this deploy and must be present in
+BOTH dlls — read 0/0 and gave the probe away.
+
+⚠️ **Four `warn` alerts appeared during this session and are NOT from A1 or P2.** A real user's lottery
+(`0eb42c84…`, "Lucky Carnival") drew on its own timer at 18:35; the winner was paid, but both fee legs
+are 0.302 TRX against TRON's 0.5 TRX fee reserve, so they parked as STALLED with an alert. The
+machinery behaved correctly. What is unanswered is a product question — what should happen to a fee
+smaller than the cost of sending it — and it is queued as its own task.
+
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
 So a later phase can tell what exists without reading five commits.
