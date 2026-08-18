@@ -20,6 +20,7 @@ memory.** Where something is unproven, it says so.
 | **M3 — the two fulfilment forms** | ✅ built, deployed, verified | `0860c12`, `f6ac7b3` |
 | **M4 — Disputes + arbitration** | ✅ built, deployed, verified | `fd8540f` |
 | **P1 — Product-prize lottery** | ✅ built, deployed, probed | `8e82416` + `f27771f` |
+| **P1b — Forfeit reminders** | ✅ built, deployed, probed | this commit |
 | **P2 — Public page + gated purchase** | ▶ **NEXT** | — |
 | P3–P4, A1–A6, AD2 | not started | — |
 
@@ -41,7 +42,7 @@ stopping somebody winning an item that cannot be posted to them. **That is P2, a
 ```
 tables    products, product_images, escrows, fulfillments, disputes, dispute_evidence,
           marketplace_strikes, lottery_redraws, lottery_redraw_entries,
-          escrow_refunds                                                       ← all 10 exist
+          escrow_refunds, fulfilment_reminders                                 ← all 11 exist
 rows      products=0  escrows=0  fulfillments=0  disputes=0  redraws=0  refunds=0
                                             ← still nothing real; P1 opened the door, nobody walked in
 grants    browser privileges across all 10 tables ......................... 0   ← THE check that matters
@@ -71,7 +72,8 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `fulfilment_choose_cash` · `fulfilment_expire_deadlines` · `fulfilment_open_dispute` ·
 `dispute_rule` · `seller_fulfilment_stats` · `escrow_settlement_audit` ·
 `marketplace_run_alert_checks` · **P1:** `fulfilment_forfeit_to_redraw` · `escrow_open_redraw` ·
-`escrow_apply_redraw` · `escrow_begin_refund` · `escrow_redraw_exhausted`
+`escrow_apply_redraw` · `escrow_begin_refund` · `escrow_redraw_exhausted` · **P1b:**
+`fulfilment_reminders_due` · `fulfilment_send_reminders`
 
 ### Code surfaces
 
@@ -114,10 +116,12 @@ P1 made a product lottery **creatable and drawable**. P2 makes it **buyable by t
 
 ### ⏳ Owed by P1 and deliberately not done
 
-- **The day-1/3/6 reminders before a forfeit.** The ruling says "never burn a winner the platform
-  failed to reach", and `fulfillments.reminded_at` exists for exactly this — but nothing writes it.
-  A forfeit is correct today, but not yet *provably* preceded by an attempt to reach the winner.
-  **This is the highest-value thing left in initiative P.**
+- ✅ **The day-1/3/6 reminders — DONE in P1b** (`20260819160000`). `fulfilment_reminders` is the
+  evidence (a row, not a counter), `fulfilment_send_reminders()` is the sender, and
+  `fulfilment_forfeit_to_redraw()` now **RETURNS `'deferred'`** and extends the deadline rather than
+  forfeiting anybody whose promised reminders are missing. 🩸 It returns rather than raises because
+  **a RAISE rolls back the function's own writes** — the first version's deferral silently undid its
+  own deadline extension and alert.
 - **The §2.5 admin surface**: both escrow wallets in `/admin/finance` with the platform-owed /
   user-owed split, and per-wallet sweep management. They are absent from `SWEEP_ROLES` and must stay
   absent until the sweep can compute the platform's share.

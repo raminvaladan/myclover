@@ -16,12 +16,15 @@ namespace Clover.Api.Services;
 /// something that reliably expires it, "the creator is paid after confirmed delivery" would mean
 /// "money sits for ever if the winner stops answering". This is that something.</para>
 ///
-/// <para>Five things happen on a tick, in this order, and the order is the whole design — each step
+/// <para>Six things happen on a tick, in this order, and the order is the whole design — each step
 /// can create work for the next, so one pass carries an event all the way from "the clock ran out" to
 /// "the coin has been sent" instead of advancing it one stage per minute:</para>
 /// <list type="number">
 /// <item><b>Reconcile</b> the legs already in flight, so an escrow whose funding confirmed a moment ago
 /// opens its fulfilment on THIS tick rather than the next.</item>
+/// <item><b>Remind</b> (P1b) — day 1/3/6, before the deadline that would cost somebody their prize.
+/// A forfeit REFUSES to run on a winner whose reminders are missing, so this step is a precondition
+/// of the next one rather than a courtesy beside it.</item>
 /// <item><b>Expire</b> the deadlines that have passed.</item>
 /// <item><b>Re-draw</b> (P1) — an address deadline that just expired forfeits its winner and parks the
 /// escrow at <c>awaiting_redraw</c>; this opens, seals and reveals the rounds that follow.</item>
@@ -71,6 +74,11 @@ public sealed class MarketplaceEscrowSweeper(
                 var draws = scope.ServiceProvider.GetRequiredService<DrawService>();
 
                 await escrow.ReconcileAsync(stoppingToken);
+                // Marketplace P1b. BEFORE the deadlines, and the order is the whole point: a forfeit
+                // refuses to run on somebody whose promised reminders are missing, so sending them
+                // first is what lets a deadline that has genuinely elapsed resolve on this tick
+                // rather than deferring once and waiting for the next.
+                await escrow.SendRemindersAsync(stoppingToken);
                 await escrow.ExpireDeadlinesAsync(stoppingToken);
                 // Marketplace P1. After the deadlines, because an address deadline that just expired
                 // parks its escrow at `awaiting_redraw` and this is what picks it up — on the same tick

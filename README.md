@@ -1404,13 +1404,13 @@ Core groups:
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
-| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds` |
+| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `fulfilment_reminders`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's ten tables
+The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's eleven tables
 are **service‑served**: RLS denies all client access, and the API, admin panel and wallet service read
 them with the service role. On the marketplace tables the closed door is the *grant* rather than the
 policy — the browser holds no privilege on any of them, so a future phase that wants one has to name
@@ -1550,6 +1550,13 @@ block and its own participant hash**, and publishes who was excluded, so a secon
 checkable by a stranger as the first — the original draw is never rewritten, because it is the thing
 `/verify` proves. After three rounds the ticket buyers are refunded, one payment per person who
 actually paid.
+
+And a prize is never taken from somebody the platform failed to reach. Reminders go out on days one,
+three and six, each one recorded as its own row — and **the forfeit reads those rows and refuses to
+run without them**. If a reminder that was due never went out, the deadline is extended and an alert
+is raised instead: the platform failed, not the winner. It resolves itself on the next sweep, so the
+escrow always moves; the failure mode of a broken reminder is a visible backlog rather than a quietly
+forfeited prize.
 
 **What a member can do today**: file a product‑prize lottery from the create wizard, sell tickets for
 it, and have it draw into escrow with the delivery clock running. **What is still owed**: the public

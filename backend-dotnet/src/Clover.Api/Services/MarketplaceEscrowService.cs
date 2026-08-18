@@ -719,6 +719,42 @@ public sealed class MarketplaceEscrowService(
     }
 
     /// <summary>
+    /// Send the day 1/3/6 reminders. Marketplace P1b, and the clause of Ramin's ruling that makes the
+    /// forfeit fair rather than merely correct: <b>never burn a winner the platform failed to reach.</b>
+    ///
+    /// <para><b>🩸 This method is load-bearing in a way a "courtesy notification" never is.</b>
+    /// <c>fulfilment_forfeit_to_redraw()</c> reads the reminder rows and REFUSES to forfeit anybody
+    /// whose promised reminders are missing — it extends their deadline and raises a crit alert
+    /// instead. So if this step stops running, no prize is ever taken from a silent winner; the
+    /// escrows pile up in <c>awaiting_address</c> and the alert says why. That is the correct failure
+    /// direction, and it is why the guard was worth building: the bad outcome of a broken reminder is
+    /// a visible backlog, not a quietly forfeited prize.</para>
+    ///
+    /// <para>The schedule and the idempotency both live in SQL — one definition, read by the sender
+    /// and by the guard, so the two can never disagree about what was promised. Each reminder claims
+    /// its row before the notification is written, so an at-least-once sweeper cannot double-send.</para>
+    /// </summary>
+    public async Task<int> SendRemindersAsync(CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var rows = (await conn.QueryAsync<(Guid v_fulfilment_id, string v_stage, int v_day_offset)>(
+            new CommandDefinition(
+                "select v_fulfilment_id, v_stage, v_day_offset from public.fulfilment_send_reminders()",
+                cancellationToken: ct))).AsList();
+        if (rows.Count == 0) return 0;
+
+        foreach (var (id, stage, offset) in rows)
+        {
+            if (stage.StartsWith("error:", StringComparison.Ordinal))
+                log.LogError("Marketplace fulfilment {Id}: a reminder could not be sent — {Error}", id, stage[6..]);
+            else
+                log.LogInformation("Marketplace fulfilment {Id}: day-{Day} {Stage} reminder sent", id, offset, stage);
+        }
+        return rows.Count;
+    }
+
+    /// <summary>
     /// Ask the database whether any escrow fails to add up, and let the alert bus tell a person.
     ///
     /// <para>Every invariant the audit tests is asserted at write time by a constraint or a transition
