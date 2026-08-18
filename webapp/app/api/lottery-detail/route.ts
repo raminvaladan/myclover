@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { PRODUCT_PRIZE_EMBED } from '@/lib/marketplace/public'
+import { getSellerReputation } from '@/lib/marketplace/public-read'
 
 // service role — میتونه همه users رو ببینه
 const supabaseAdmin = createClient(
@@ -36,7 +38,8 @@ export async function GET(req: NextRequest) {
     .select(`
       *,
       creator:users!creator_id(username, display_name, avatar_url),
-      category:lottery_categories(name, icon)
+      category:lottery_categories(name, icon),
+      ${PRODUCT_PRIZE_EMBED}
     `)
     .eq('id', id)
     .single()
@@ -59,5 +62,16 @@ export async function GET(req: NextRequest) {
     winners = winnersData ?? []
   }
 
-  return NextResponse.json({ ...data, winners })
+  // Marketplace P2 — the seller's fulfilment record, for the product panel. Read from the PRODUCT's
+  // `seller_id` and not the lottery's `creator_id`: those two are held equal by
+  // AssertProductIsGiveableAsync ("you can only give away a product you listed yourself"), and a
+  // display that leans on an invariant it does not own is a display that lies the day it changes.
+  //
+  // Only for a product lottery, and never fatal: `getSellerReputation` answers null on any failure,
+  // and the panel renders its neutral "first item from this seller" line rather than nothing.
+  let seller_reputation: unknown = null
+  const sellerId = (data as { product?: { seller_id?: string } | null }).product?.seller_id
+  if (sellerId) seller_reputation = await getSellerReputation(sellerId)
+
+  return NextResponse.json({ ...data, winners, seller_reputation })
 }

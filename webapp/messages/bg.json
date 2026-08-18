@@ -747,7 +747,8 @@
     "winners": "Печеливши",
     "sold": "Продадени",
     "prizePool": "Награден фонд",
-    "target": "Цел"
+    "target": "Цел",
+    "productPrize": "Предметна награда"
   },
   "filter": {
     "searchPlaceholder": "Търсене по име или реферален код…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Тази награда не може да бъде изпратена до тяхната страна, затова не могат да притежават билет в нея."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Пратката се върна при продавача, затова тегленето ще се проведе отново."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Наградата",
+    "worth": "Приблизителна стойност",
+    "cashAlternative": "Ако не може да бъде изпратена",
+    "cashAlternativeYes": "Стойността ѝ в монети вместо това",
+    "shipsWorldwide": "Това може да бъде изпратено навсякъде по света.",
+    "shipsToTitle": "Къде може да бъде изпратено ({count})",
+    "coveredYou": "Може да бъде изпратено до {country}.",
+    "notCoveredYou": "Не може да бъде изпратено до {country}.",
+    "notCoveredWhy": "Могат да участват само хора, до които продавачът може да изпрати — така никой не печели награда, която никога няма да го стигне.",
+    "cannotShipToYou": "Не е налично във вашата страна",
+    "cannotBuyNotCovered": "Тази награда не може да бъде изпратена до {country}, затова там не се продават билети.",
+    "sellerRecord": "Историята на продавача",
+    "delivered": "Доставени {delivered} от {settled}",
+    "inFlight": "В момента на път: {count}",
+    "strikes": "Нарушения срещу този продавач: {count}",
+    "firstItem": "Първата им вещ — още няма история на доставки.",
+    "escrowPromise": "Парите от билетите се държат в ескроу, докато победителят потвърди, че вещта е пристигнала. Ако никога не пристигне, победителят получава пълната ѝ приблизителна стойност.",
+    "collectedIsEscrow": "Държи се в ескроу, докато победителят потвърди пристигането."
   }
 }

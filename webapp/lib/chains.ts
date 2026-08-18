@@ -143,6 +143,26 @@ export function chainBrand(code: string): string {
   return i === -1 ? code : code.slice(0, i)
 }
 
+// ── Native settlement symbol per brand ────────────────────────────────────────────────────────
+
+/**
+ * Native coin symbol for a chain code, e.g. 'tron_mainnet' → 'TRX'. Brand-keyed, so testnet and
+ * mainnet answer the same thing, and TRX is the fallback for an unmapped brand.
+ *
+ * Lived in `lib/seo/snapshots.ts` until marketplace P2 needed it in `lib/seo/jsonld.ts`, which is
+ * deliberately kept free of `import 'server-only'` — a value import from snapshots would have
+ * dragged the service-role client into a module the client bundle can reach. It belongs here anyway:
+ * "which coin does this chain settle in" is a property of the chain registry, not of SEO, and it is
+ * already keyed by this file's own `chainBrand`.
+ */
+const SYMBOL_BY_BRAND: Record<string, string> = {
+  tron: 'TRX', bsc: 'BNB', base: 'ETH', arbitrum: 'ETH', ethereum: 'ETH', polygon: 'POL', solana: 'SOL',
+}
+export function nativeSymbolForNetwork(network?: string | null): string {
+  if (!network) return PLATFORM_NATIVE_SYMBOL
+  return SYMBOL_BY_BRAND[chainBrand(network)] ?? PLATFORM_NATIVE_SYMBOL
+}
+
 // ── Chain glyphs (brand-keyed PNG icons under /public/icons) ──────────────────────────────────
 
 /**

@@ -17,6 +17,7 @@ import { coverThumb } from '@/lib/image-url'
 const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to text)
 const LOTTIE_TIME = '/lottie/lottery_time.json'   // time-based → clock/hourglass
 const LOTTIE_TARGET = '/lottie/target.json'       // target-based → bullseye
+const LOTTIE_GIFT = '/lottie/gift_premium.json'   // product_prize → a wrapped gift (same asset the create wizard's third type tile uses)
 // Closed cards render a STATIC mark (ClosedGlyph below), never a Lottie — a browse grid full of closed
 // lotteries would otherwise pay one lottie-web load + SVG animation per card for no motion benefit.
 
@@ -161,6 +162,11 @@ export default function LotteryCard(props: LotteryCardProps) {
   }, [isClosed])
   const isTimeBased = type === 'time_based'
   const isTargetBased = type === 'target_based'
+  // Marketplace P2. Before this, `type` was a two-way question and every branch was written as
+  // `isTimeBased ? … : …` — so a product lottery inherited the target-based answer everywhere: it was
+  // LABELLED "target based", drew a bullseye, and counted down to "draw closes in" instead of to its
+  // own deadline. Naming the third type is what makes those branches say what they mean.
+  const isProduct = type === 'product_prize'
   const targetPct = isTargetBased && targetAmount ? Math.min(100, Math.round((totalCollected / targetAmount) * 100)) : 0
 
   const statusStyle: Record<string, { bg: string; fg: string; bd: string }> = {
@@ -217,7 +223,7 @@ export default function LotteryCard(props: LotteryCardProps) {
         <div className="absolute top-3 left-3">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
             style={{ background: 'rgba(26,24,20,0.55)', backdropFilter: 'blur(6px)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}>
-            {isTimeBased ? t('timeBased') : t('targetBased')}
+            {isProduct ? `🎁 ${t('productPrize')}` : isTimeBased ? t('timeBased') : t('targetBased')}
           </span>
         </div>
 
@@ -244,7 +250,9 @@ export default function LotteryCard(props: LotteryCardProps) {
             <ClosedGlyph />
           ) : (
             <LottieIcon
-              src={isTimeBased ? LOTTIE_TIME : LOTTIE_TARGET}
+              // A product lottery is DEADLINE-driven (it has ends_at and no target), so it takes the
+              // clock's semantics with its own glyph — the gift the create wizard already uses for it.
+              src={isProduct ? LOTTIE_GIFT : isTimeBased ? LOTTIE_TIME : LOTTIE_TARGET}
               style={{ width: 46, height: 46, flexShrink: 0 }}
               loop
             />
@@ -257,7 +265,7 @@ export default function LotteryCard(props: LotteryCardProps) {
           ) : (
             <div className="flex-1">
               <p className="mb-1 font-medium" style={{ fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-                {isTimeBased ? t('timeRemaining') : t('drawClosesIn')}
+                {isTimeBased || isProduct ? t('timeRemaining') : t('drawClosesIn')}
               </p>
               <div className="flex items-end justify-center gap-2">
                 <CountdownUnit value={parts.d} label={t('days')} />

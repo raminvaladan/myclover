@@ -747,7 +747,8 @@
     "winners": "זוכים",
     "sold": "נמכרו",
     "prizePool": "קופת פרסים",
-    "target": "יעד"
+    "target": "יעד",
+    "productPrize": "פרס מוחשי"
   },
   "filter": {
     "searchPlaceholder": "חיפוש לפי שם או קוד הפניה…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "לא ניתן לשלוח את הפרס הזה לארץ שלו, ולכן הוא לא יכול להחזיק בו כרטיס."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "החבילה חזרה אל המוכר, ולכן ההגרלה הזו תיערך שוב."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "הפרס",
+    "worth": "שווי משוער",
+    "cashAlternative": "אם לא ניתן לשלוח אותו",
+    "cashAlternativeYes": "במקום זאת, שוויו במטבע",
+    "shipsWorldwide": "אפשר לשלוח את זה לכל מקום בעולם.",
+    "shipsToTitle": "לאן אפשר לשלוח ({count})",
+    "coveredYou": "אפשר לשלוח את זה ל{country}.",
+    "notCoveredYou": "לא ניתן לשלוח את זה ל{country}.",
+    "notCoveredWhy": "רק מי שהמוכר יכול לשלוח אליו יכול להשתתף — כדי שאף אחד לא יזכה בפרס שלא יגיע אליו לעולם.",
+    "cannotShipToYou": "לא זמין בארץ שלך",
+    "cannotBuyNotCovered": "לא ניתן לשלוח את הפרס הזה ל{country}, ולכן אין שם כרטיסים למכירה.",
+    "sellerRecord": "הרקורד של המוכר",
+    "delivered": "נמסרו {delivered} מתוך {settled}",
+    "inFlight": "בדרך כרגע: {count}",
+    "strikes": "הפרות נגד המוכר הזה: {count}",
+    "firstItem": "הפריט הראשון שלו — אין עדיין היסטוריית מסירות להציג.",
+    "escrowPromise": "כספי הכרטיסים מוחזקים בנאמנות עד שהזוכה מאשר שהפריט הגיע. אם הוא לא מגיע כלל, הזוכה מקבל את שוויו המשוער במלואו.",
+    "collectedIsEscrow": "מוחזק בנאמנות עד שהזוכה מאשר שהפריט הגיע."
   }
 }

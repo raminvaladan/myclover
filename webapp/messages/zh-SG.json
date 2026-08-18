@@ -747,7 +747,8 @@
     "winners": "中奖者",
     "sold": "已售",
     "prizePool": "奖池",
-    "target": "目标"
+    "target": "目标",
+    "productPrize": "实物奖品"
   },
   "filter": {
     "searchPlaceholder": "按名称或推荐码搜寻…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "此奖品无法寄往对方所在的国家，因此对方不能持有本次彩票。"
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "包裹已退回卖家，因此本次抽奖将重新进行。"
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "奖品",
+    "worth": "估计价值",
+    "cashAlternative": "如果无法寄送",
+    "cashAlternativeYes": "改为按其价值支付代币",
+    "shipsWorldwide": "此奖品可寄往世界各地。",
+    "shipsToTitle": "可寄往的地区（{count}）",
+    "coveredYou": "可以寄往{country}。",
+    "notCoveredYou": "无法寄往{country}。",
+    "notCoveredWhy": "只有卖家能够寄达的人才可参与——这样就不会有人中了一件永远收不到的奖品。",
+    "cannotShipToYou": "您所在的国家暂不开放",
+    "cannotBuyNotCovered": "此奖品无法寄往{country}，因此该地区不出售彩票。",
+    "sellerRecord": "卖家记录",
+    "delivered": "已送达 {delivered} / {settled}",
+    "inFlight": "正在寄送中：{count}",
+    "strikes": "该卖家的处罚记录：{count}",
+    "firstItem": "这是他的第一件物品——暂无送达记录可供参考。",
+    "escrowPromise": "彩票款项将托管保存，直到中奖者确认收到物品。若物品始终未送达，中奖者将获得其全额估计价值。",
+    "collectedIsEscrow": "托管保存，直到中奖者确认收到物品。"
   }
 }

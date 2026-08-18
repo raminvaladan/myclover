@@ -747,7 +747,8 @@
     "winners": "Winners",
     "sold": "Sold",
     "prizePool": "Prize Pool",
-    "target": "Target"
+    "target": "Target",
+    "productPrize": "Product Prize"
   },
   "filter": {
     "searchPlaceholder": "Search by name or referral code…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "This prize cannot be sent to their country, so they cannot hold a ticket in it."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "The parcel came back to the seller, so this lottery will be drawn again."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "The prize",
+    "worth": "Estimated value",
+    "cashAlternative": "If it can't be sent",
+    "cashAlternativeYes": "Its value in coin instead",
+    "shipsWorldwide": "This can be sent anywhere in the world.",
+    "shipsToTitle": "Where this can be sent ({count})",
+    "coveredYou": "It can be sent to {country}.",
+    "notCoveredYou": "It cannot be sent to {country}.",
+    "notCoveredWhy": "Only people the seller can post to may enter — so nobody wins a prize that can never reach them.",
+    "cannotShipToYou": "Not available in your country",
+    "cannotBuyNotCovered": "This prize cannot be sent to {country}, so tickets are not on sale there.",
+    "sellerRecord": "The seller's record",
+    "delivered": "Delivered {delivered} of {settled}",
+    "inFlight": "On the way right now: {count}",
+    "strikes": "Strikes against this seller: {count}",
+    "firstItem": "Their first item — there is no delivery history to show yet.",
+    "escrowPromise": "Ticket money is held in escrow until the winner confirms the item arrived. If it never arrives, the winner is paid its full estimated value instead.",
+    "collectedIsEscrow": "Held in escrow until the winner confirms the item arrived."
   }
 }

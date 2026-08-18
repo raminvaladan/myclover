@@ -73,6 +73,9 @@ export default function SsrLotteryCard({ lottery: l, t, tStatus }: { lottery: Pu
   const sym = nativeSymbolForNetwork(l.network)
   const isTimeBased = l.type === 'time_based'
   const isTargetBased = l.type === 'target_based'
+  // Marketplace P2 — the same third branch LotteryCard needed. This is the CRAWLED copy of a browse
+  // card, so getting it wrong labels a product lottery 'target based' in the index, not just on screen.
+  const isProduct = l.type === 'product_prize'
   const endMs = l.ends_at ? new Date(l.ends_at).getTime() : 0
   const diff = endMs - Date.now()
   const ended = endMs > 0 && diff <= 0
@@ -113,7 +116,7 @@ export default function SsrLotteryCard({ lottery: l, t, tStatus }: { lottery: Pu
         <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(26,24,20,0.32) 0%, transparent 38%)' }} />
         <div className="absolute top-3 left-3">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: 'rgba(26,24,20,0.55)', backdropFilter: 'blur(6px)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}>
-            {isTimeBased ? t('timeBased') : t('targetBased')}
+            {isProduct ? `🎁 ${t('productPrize')}` : isTimeBased ? t('timeBased') : t('targetBased')}
           </span>
         </div>
         <div className="absolute top-3 right-3">
@@ -136,7 +139,7 @@ export default function SsrLotteryCard({ lottery: l, t, tStatus }: { lottery: Pu
           ) : (
             <div className="flex-1">
               <p className="mb-0.5 font-medium" style={{ fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-                {isTimeBased ? t('timeRemaining') : t('drawClosesIn')}
+                {isTimeBased || isProduct ? t('timeRemaining') : t('drawClosesIn')}
               </p>
               <p className="font-bold tabular-nums" style={{ fontSize: 15, color: 'var(--text-primary)' }}>
                 {d}

@@ -747,7 +747,8 @@
     "winners": "Kazananlar",
     "sold": "Satıldı",
     "prizePool": "Ödül havuzu",
-    "target": "Hedef"
+    "target": "Hedef",
+    "productPrize": "Ürün ödülü"
   },
   "filter": {
     "searchPlaceholder": "Ada veya davet koduna göre ara…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Bu ödül onun ülkesine gönderilemiyor, bu yüzden bu çekilişte bilet sahibi olamaz."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Kargo satıcıya geri döndü, bu yüzden bu çekiliş yeniden yapılacak."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Ödül",
+    "worth": "Tahmini değer",
+    "cashAlternative": "Gönderilemezse",
+    "cashAlternativeYes": "Bunun yerine değeri kadar coin",
+    "shipsWorldwide": "Bu ödül dünyanın her yerine gönderilebilir.",
+    "shipsToTitle": "Nereye gönderilebilir ({count})",
+    "coveredYou": "{country} ülkesine gönderilebilir.",
+    "notCoveredYou": "{country} ülkesine gönderilemez.",
+    "notCoveredWhy": "Yalnızca satıcının kargo gönderebildiği kişiler katılabilir — böylece kimse kendisine hiç ulaşmayacak bir ödül kazanmaz.",
+    "cannotShipToYou": "Ülkenizde satışta değil",
+    "cannotBuyNotCovered": "Bu ödül {country} ülkesine gönderilemiyor, bu yüzden orada bilet satılmıyor.",
+    "sellerRecord": "Satıcının geçmişi",
+    "delivered": "{settled} üründen {delivered} tanesi teslim edildi",
+    "inFlight": "Şu anda yolda: {count}",
+    "strikes": "Bu satıcıya verilen ihlaller: {count}",
+    "firstItem": "İlk ürünü — henüz gösterilecek bir teslim geçmişi yok.",
+    "escrowPromise": "Bilet parası, kazanan ürünün ulaştığını onaylayana kadar emanette tutulur. Ürün hiç ulaşmazsa kazanana tahmini değerinin tamamı ödenir.",
+    "collectedIsEscrow": "Kazanan ürünün ulaştığını onaylayana kadar emanette tutulur."
   }
 }

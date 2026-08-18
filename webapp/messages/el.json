@@ -747,7 +747,8 @@
     "winners": "Νικητές",
     "sold": "Πουλήθηκαν",
     "prizePool": "Σύνολο επάθλων",
-    "target": "Στόχος"
+    "target": "Στόχος",
+    "productPrize": "Έπαθλο σε προϊόν"
   },
   "filter": {
     "searchPlaceholder": "Αναζήτηση κατά όνομα ή κωδικό παραπομπής…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Αυτό το έπαθλο δεν μπορεί να σταλεί στη χώρα τους, γι’ αυτό δεν μπορούν να κρατήσουν εισιτήριο σε αυτό."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Το πακέτο επέστρεψε στον πωλητή, οπότε η κλήρωση θα γίνει ξανά."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Το έπαθλο",
+    "worth": "Εκτιμώμενη αξία",
+    "cashAlternative": "Αν δεν μπορεί να σταλεί",
+    "cashAlternativeYes": "Η αξία του σε νόμισμα αντ’ αυτού",
+    "shipsWorldwide": "Αυτό μπορεί να σταλεί οπουδήποτε στον κόσμο.",
+    "shipsToTitle": "Πού μπορεί να σταλεί ({count})",
+    "coveredYou": "Μπορεί να σταλεί στη {country}.",
+    "notCoveredYou": "Δεν μπορεί να σταλεί στη {country}.",
+    "notCoveredWhy": "Συμμετέχουν μόνο όσοι μπορεί να ταχυδρομήσει ο πωλητής — ώστε κανείς να μην κερδίσει έπαθλο που δεν θα φτάσει ποτέ.",
+    "cannotShipToYou": "Δεν διατίθεται στη χώρα σας",
+    "cannotBuyNotCovered": "Αυτό το έπαθλο δεν μπορεί να σταλεί στη {country}, γι’ αυτό δεν πωλούνται εισιτήρια εκεί.",
+    "sellerRecord": "Το ιστορικό του πωλητή",
+    "delivered": "Παραδόθηκαν {delivered} από {settled}",
+    "inFlight": "Καθ’ οδόν τώρα: {count}",
+    "strikes": "Παραβάσεις αυτού του πωλητή: {count}",
+    "firstItem": "Το πρώτο του αντικείμενο — δεν υπάρχει ακόμη ιστορικό παραδόσεων.",
+    "escrowPromise": "Τα χρήματα των εισιτηρίων κρατούνται σε μεσεγγύηση ώσπου ο νικητής βεβαιώσει την παραλαβή. Αν δεν φτάσει ποτέ, ο νικητής πληρώνεται ολόκληρη την εκτιμώμενη αξία.",
+    "collectedIsEscrow": "Κρατείται σε μεσεγγύηση ώσπου ο νικητής βεβαιώσει την παραλαβή."
   }
 }

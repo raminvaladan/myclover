@@ -1,9 +1,9 @@
-# Marketplace — everything shipped, everything owed, and how P2 starts
+# Marketplace — everything shipped, everything owed, and where it goes next
 
-**Rewritten 2026-08-19, at the close of the session that shipped P1.**
+**Rewritten 2026-08-20, at the close of the session that shipped P2.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
-**Every number below was read off the live database and the deployed site on 2026-08-19, not from
-memory.** Where something is unproven, it says so.
+**Every number below was read off the live database and the deployed site, not from memory** —
+§2 on 2026-08-19 and §3 on 2026-08-20. Where something is unproven, it says so.
 
 ---
 
@@ -21,19 +21,20 @@ memory.** Where something is unproven, it says so.
 | **M4 — Disputes + arbitration** | ✅ built, deployed, verified | `fd8540f` |
 | **P1 — Product-prize lottery** | ✅ built, deployed, probed | `8e82416` + `f27771f` |
 | **P1b — Forfeit reminders** | ✅ built, deployed, probed | `5896618` |
-| **P2 — Public page + gated purchase** | ▶ **NEXT** | — |
-| P3–P4, A1–A6, AD2 | not started | — |
+| **P2 — Public page + gated purchase** | ✅ built, deployed, probed | this session |
+| AD2 — Remaining admin tooling | ▶ **NEXT** (or A1) | — |
+| P3–P4, A1–A6 | not started | — |
 
 `master` is clean and pushed at `2064c8f`. The box (`54.37.99.20`) is at the same code, 8/8 pm2
 processes online, `https://myclover.win` → 200.
 
 ### 🎯 The one sentence that explains the state
 
-**The creator half is reachable; the public half is not.** P1 connected the machinery to the product:
-a creator can file a product-prize lottery from the wizard, it sells tickets like any other, and at
-the draw the pot moves into escrow and the delivery clock starts. What a BUYER still cannot see is
-the product itself — there is no product variant of the lottery detail page, and no country gate
-stopping somebody winning an item that cannot be posted to them. **That is P2, and it is next.**
+**Both halves of the product lottery now work.** A creator can file one, a stranger can see the actual
+object on its public page, and only somebody the seller can post to may buy into it — enforced in the
+same function that reserves the ticket, on the ticket HOLDER's country rather than the payer's. What is
+left on this initiative is operator tooling (AD2) and the auction house (A1–A6); nothing on the lottery
+side is owed.
 
 ---
 
@@ -63,7 +64,8 @@ audit     escrow_settlement_audit() rows: 0 · open marketplace alerts: 0
 Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `20260816200000`,
 `20260816210000` (M1), `20260817120000` (M2), `20260817180000`+`20260817180100` (M3),
 `20260818090000` (the ruling), `20260818120000`+`20260818120100` (M4),
-`20260819100000`+`20260819100100` (P1).
+`20260819100000`+`20260819100100` (P1), `20260819160000` (P1b),
+`20260819180000` (country mandatory), `20260820100000` (P2 — the country gate).
 
 ### SQL functions live on the box
 
@@ -73,7 +75,8 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `dispute_rule` · `seller_fulfilment_stats` · `escrow_settlement_audit` ·
 `marketplace_run_alert_checks` · **P1:** `fulfilment_forfeit_to_redraw` · `escrow_open_redraw` ·
 `escrow_apply_redraw` · `escrow_begin_refund` · `escrow_redraw_exhausted` · **P1b:**
-`fulfilment_reminders_due` · `fulfilment_send_reminders`
+`fulfilment_reminders_due` · `fulfilment_send_reminders` · **P2:** `coverage_admits` ·
+`product_ships_to` (+ the gate inside `reserve_lottery_tickets`'s 4-arg overload)
 
 ### Code surfaces
 
@@ -87,73 +90,91 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
   `MarketplaceEscrowService.SettleAsync` / `DriveRedrawsAsync`, `LotteryWriteService`'s product arm
 - **Webapp (P1)**: `app/(dashboard)/create/page.tsx` (third type tile + product section),
   `app/api/marketplace/settings`, the `/fulfilments` nav entry in `Sidebar.tsx`
-- **i18n**: the `marketplace` namespace, 144 keys × 22 locales, plus 15 P1 keys in `createLottery`/`nav`
+- **Webapp (P2)**: `lib/marketplace/public.ts` + `public-read.ts`,
+  `components/marketplace/ProductPrizePanel.tsx`, the product block in `SsrLotteryHero`, the
+  `PRODUCT_PRIZE_EMBED` in `lib/seo/snapshots.ts` and `/api/lottery-detail`, `productPrizeJsonLd` in
+  `lib/seo/jsonld.ts`, the third type branch in both browse cards, `.cl-pp-*` in `app/globals.css`
+- **.NET (P2)**: `MapReserveError`'s two gate tokens + `CountryFromToken`, and the
+  `country_not_covered` arm of `ResolveRecipientAsync`
+- **i18n**: the `marketplace` namespace, 144 keys × 22 locales, plus 15 P1 keys in `createLottery`/`nav`,
+  plus P2's 20 (`productPrize`, `lotteryCard.productPrize`, one `buyTicket.recipient.reason`)
 
 ---
 
-## 3. ⛔ What P2 must do — the brief
+## 3. ✅ What P2 built — the record
 
-P1 made a product lottery **creatable and drawable**. P2 makes it **visible, and buyable only by
-people it can actually be sent to.** Those are the two halves, and the second is a money-adjacent
-correctness problem rather than a UI one: a winner nobody can post to is an escrow that can only ever
-resolve as a failure.
+P1 made a product lottery creatable and drawable. P2 made it **visible, and buyable only by people it
+can actually be sent to.** Both halves shipped; the second was the money-adjacent one, because a winner
+nobody can post to is an escrow whose only remaining outcome is failure.
 
-### 3.1 The public product page
+### 3.1 The public product page ✅
 
-A product variant of `/lottery/[id]`: gallery hero, estimated value, condition, shipping coverage,
-category, and the seller's fulfilment reputation (`seller_fulfilment_stats()` is already live).
+`ProductPrizePanel` on `/lottery/[id]` (client) plus a product block in `SsrLotteryHero` (the crawled
+copy): gallery with thumbnails, estimated value, condition, category, shipping coverage, and the
+seller's `seller_fulfilment_stats()` record.
 
-- ⚠️ **100% server-rendered.** A client component in that page's body strands its client sibling
-  behind this app's async next-intl layout — a blank screen with **no console error**. Any fetch goes
-  inside a `<Suspense>` child. See `server-page-fetch-hydration-hang` in memory.
-- ⚠️ **No `next: { revalidate: N }` on it.** A cached public read outlives what it read; a product
-  whose lottery has since drawn would keep rendering as buyable. `lib/games/public.ts` still has the
-  shape to copy from.
-- The gallery is `product_images` ordered by `sort_order`; the browser holds **no grant** on it, so
-  the page reads through the service role like every other marketplace surface.
+- ✅ **No `revalidate` was added anywhere.** `getLotterySnapshot` is React `cache()` — per-request only.
+- ✅ **Nothing was added to the page BODY.** The product rides on the snapshot the existing `<Suspense>`
+  hero child already awaits, and the interactive panel lives inside `LotteryDetailClient`, which was
+  already a client sibling. The hydration-hang shape was never approached.
+- 🩸 **Reputation is stated honestly.** A new seller and a seller who failed everything both have
+  `delivered = 0`; `hasTrackRecord()` picks between real counts and a neutral "first item" line, because
+  rendering "0 delivered" for the first is an accusation the data does not support.
+- 🩸 **The gold prize-pool block is suppressed for a product lottery, and that is a correctness fix.**
+  `lotteries_product_no_prize_pool` forces `winners_percent = 0`, so the page's most prominent number
+  read "0% of the pool" over 0.00 — a page about a physical object announcing that the prize is nothing.
+- 🩸 **`nativeSymbolForNetwork` moved from `lib/seo/snapshots.ts` to `lib/chains.ts`.** `jsonld.ts`
+  needed it and is deliberately free of `import 'server-only'`; a VALUE import from snapshots would have
+  pulled the service-role client into a module the client bundle can reach.
 
-### 3.2 🚨 The country gate — the part that has to be right
+### 3.2 ✅ The country gate
 
-The ticket **OWNER's** country must be in the product's coverage.
+Migration `20260820100000_p2_country_gate.sql`. Three objects: `coverage_admits()` (the rule),
+`product_ships_to()` (the rule applied to a stored product), and the gate inside
+`reserve_lottery_tickets(uuid, uuid, int, uuid)`.
 
-- 🩸 **Owner, not payer.** A gift is bought by one person for another and only `lottery_tickets.user_id`
-  can win, so gating on the buyer would let somebody gift a phone to a country the seller cannot post
-  to. `users.country` exists; the owner is `p_user_id`, the payer is `p_purchased_by`.
-- 🩸 **`reserve_lottery_tickets` has TWO overloads and they are ONE door.** `(uuid, uuid, int)` is a
-  two-line wrapper that delegates to `(uuid, uuid, int, uuid)`, which holds all 72 lines of real
-  logic — and the .NET path (`LotteryWriteService:465`) calls the 4-arg one directly. **Put the gate
-  in the 4-arg function only.** Adding it to both would double-check it; adding it only to the
-  3-arg wrapper would leave the live path ungated.
-- 🩸 **Call `productShipsTo()`; never re-derive coverage.** `ships_worldwide` DOMINATES `ships_to`,
-  and the list is deliberately never cleared when worldwide is switched on — a re-derivation that
-  reads `ships_to` alone would refuse everybody on a worldwide product. It is one implementation in
-  `lib/marketplace/products.ts`; the SQL gate needs the same rule stated once, not a second copy that
-  can drift.
-- **A client-side pre-check too**, so nobody discovers this at the payment step — but the SQL gate is
-  the enforcement, because the pre-check is advisory and the API is callable directly.
-- ✅ **ANSWERED 2026-08-19 — the question no longer exists.** Ramin made country **mandatory**
-  (`20260819180000_country_is_mandatory.sql`): a trigger on `public.users` refuses to mark an account
-  complete without one, and refuses to let one be cleared. So P2's gate can assume every account it
-  can see has a country, and does not need a "what about members without one" branch at all.
-  ⚠️ The one case that still exists is a half-finished OAuth account (`onboarded_at IS NULL`) — but
-  `proxy.ts` holds those on `/onboarding`, so they cannot reach a purchase.
+- ✅ **The 4-arg overload ONLY**, and the proof block asserts the gate is *absent* from the 3-arg
+  wrapper. The probe then showed the wrapper refuses anyway — because it delegates. One door, one gate.
+- ✅ **The OWNER's country** (`p_user_id`), never the payer's. Mutation-tested: injecting
+  `coalesce(p_purchased_by, p_user_id)` failed **exactly one** assertion, the gift one, and left the
+  other five groups passing — so the probe discriminates rather than failing on anything.
+- ✅ **Placed after every cheap refusal and BEFORE the `tickets_sold` bump**, so a refusal writes nothing.
+  Asserted directly (`tickets_sold` unchanged, zero ticket rows).
+- 🩸 **The rule is TWO functions on purpose.** This database holds zero products, so a single
+  `product_ships_to(uuid, text)` would have had a branch no fixture-free proof could reach. Splitting the
+  pure predicate out means the whole truth table runs **on zero rows**, every apply.
+- 🩸 **Two error tokens**, for the same reason `OWN_LOTTERY` and `RECIPIENT_IS_HOST` are two. In C#
+  the ORDER is load-bearing: `COUNTRY_NOT_COVERED` is a substring of `RECIPIENT_COUNTRY_NOT_COVERED`.
+- 🩸 **`NONE` must not be compared by its first two characters — "NO" is Norway.** The first
+  `CountryFromToken` truncated to 2 chars and would have told every Norwegian buyer "your country".
+- ✅ **The pre-check is in two places**, both advisory: the detail page (client, via `productShipsTo()`)
+  and `ResolveRecipientAsync` (server, via `product_ships_to()`, answering `country_not_covered` at the
+  recipient search box — where every other refusal in that flow is already said).
+- ⚠️ **The gate reads NO feature switch**, per rule 5. `products_enabled` gates product *creation*; this
+  protects a promise already made on a lottery that is already selling.
 
-### 3.3 The rest
+### 3.3 ✅ The rest
 
-- `Product` + `Offer` JSON-LD on the detail page; a product badge on the browse/category cards; the
-  sitemap row. M1's `CollectionPage` JSON-LD only renders on a NON-empty category, so it stays
-  unexercised until a creator files the first product lottery under one.
-- 22-locale strings for everything above.
+- ✅ `Product` + `Offer` JSON-LD. **The Offer's price is the TICKET price, not the item's value** — what
+  is for sale here is an entry, and publishing the item's worth as the price would advertise a £500 item
+  on a page where nothing costs £500. The worth goes in `priceSpecification`; `shippingDestination` is
+  the machine-readable half of the gate (worldwide publishes no country list at all).
+- ✅ Product badge on both browse cards. 🩸 **Both cards treated `type` as a two-way question**
+  (`isTimeBased ? … : …`), so a product lottery was LABELLED "Target Based", drew a bullseye and counted
+  down to "draw closes in". The SSR card is the crawled copy, so that error was heading for the index.
+- ✅ **The sitemap row already existed** and was not invented. `app/sitemap.ts` and
+  `lib/seo/public-lotteries.ts` both state the RULE (`status <> 'draft'`) rather than an allow-list of
+  types, so a product lottery is included by construction. Verified rather than assumed.
+- ✅ 20 new keys × 22 locales, **no ICU plurals**: every count is phrased so one and many read the same,
+  so 22 locales do not each need plural categories for a number that is almost always 0 or 1.
 
-### What P2 can lean on, already proven
+### What P2 leaned on, and what it proved about the stack
 
-- `productShipsTo()` — the ONE coverage implementation (M2).
-- `seller_fulfilment_stats()` — reputation, live since M4.
-- The whole creation → draw → escrow → delivery → settlement → re-draw path, probed end to end on the
-  live database with a control and a mutation test (P1), and the reminder step watched actually
-  firing on the box (P1b).
-
----
+- `productShipsTo()` (M2) and `seller_fulfilment_stats()` (M4), both used rather than re-derived.
+- 🔬 **The embed shape was MEASURED, with a negative control.** `product:products!product_id(…)` returns
+  an **object or null** (to-one FK), and a deliberately misspelled relationship answered **400** — which
+  is what makes the 200 evidence instead of a coincidence. `seller_fulfilment_stats` through PostgREST
+  returns an **array** even for its single row, the mirror image of M4's trap.
 
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
@@ -186,7 +207,7 @@ M2's `ProductFields`/`ShippingCoverage`/`ProductGallery` · `GET /api/marketplac
 
 ---
 
-## 3c. ⏳ Owed, and NOT by P2
+## 3c. ⏳ Owed, and NOT by the lottery half
 
 Listed apart so P2 does not absorb them by accident.
 
@@ -280,13 +301,13 @@ Each of these cost an apply, a build or a deploy. They are listed because P1 wil
 
 ## 7. Open items, honestly listed
 
-### Owed by P1 — done, except one thing
-Everything on P1's list shipped: both wallets minted on mainnet, the draw fork, all five
-coin-moving legs, the automatic re-draw, the replacement of M3's address-expiry arm, the wizard and
-the switch. **What did NOT ship is the day-1/3/6 reminder before a forfeit** — see §3.
+### Owed by P1 — nothing
+Everything on P1's list shipped: both wallets minted on mainnet, the draw fork, all five coin-moving
+legs, the automatic re-draw, the replacement of M3's address-expiry arm, the wizard and the switch. The
+one item that was outstanding when this section was first written — the day-1/3/6 reminder before a
+forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c8f`).
 
 ### Owed by later phases
-- **P2** — the public product page and the country gate (see §3).
 - **AD2** — the remaining five admin toolbars, and the §2.5 escrow-wallet surface in `/admin/finance`
   (platform-owed / user-owed split, sweep management).
 - **A1–A6** — auctions, on the same fulfilment core. ⚠️ An auction escrow must book `amount_sun` the
@@ -310,9 +331,11 @@ item and its shipping coverage → photos → publish. It sells tickets like any
 its end date the draw runs, the pot moves into the escrow wallet, and the winner is asked for an
 address on `/fulfilments`.
 
-⚠️ **What a tester should know before trying it:** there is no public product page yet (P2), so a
-buyer sees an ordinary lottery card with no photo of the item, and **nothing yet stops somebody in an
-uncovered country buying a ticket** — that gate is P2's. On mainnet, a real draw moves real TRX into
+✅ **And the BUYER path is live too, as of P2.** The lottery's page now shows the item itself, and a
+member in a country the seller did not tick cannot buy a ticket at all — the button says so, and the
+database refuses it even if the API is called directly. ⚠️ Worth knowing while testing: the gate reads
+the ticket HOLDER's country, so gifting to somebody in an uncovered country is refused at the recipient
+search box, not at payment. On mainnet, a real draw moves real TRX into
 `TSnTrExwZP6XcCgyW9y1bXnpxzwbLHzKs1`. A small-value test lottery is the sensible first run.
 
 ⏱️ **The clocks are in days, so a full manual E2E takes a week** unless the deadlines are shortened.

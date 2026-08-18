@@ -1,7 +1,9 @@
 import 'server-only'
 import { cache } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { chainBrand } from '@/lib/chains'
+import { nativeSymbolForNetwork } from '@/lib/chains'
+import { PRODUCT_PRIZE_EMBED, type ProductPrizeRow, type SellerReputation } from '@/lib/marketplace/public'
+import { getSellerReputation } from '@/lib/marketplace/public-read'
 
 /**
  * Server-only public snapshots for the SEO/SSR page wrappers (Phase 2).
@@ -29,14 +31,15 @@ const supabase = createClient(
 // is what /verify recomputes from). Any future secret column on `lotteries` must be added here too.
 const DRAW_SECRETS = ['server_seed', 'master_seed'] as const
 
-/** Native settlement symbol for a lottery's `network` (e.g. 'tron_mainnet' → 'TRX'). Defaults TRX. */
-const SYMBOL_BY_BRAND: Record<string, string> = {
-  tron: 'TRX', bsc: 'BNB', base: 'ETH', arbitrum: 'ETH', ethereum: 'ETH', polygon: 'POL', solana: 'SOL',
-}
-export function nativeSymbolForNetwork(network?: string | null): string {
-  if (!network) return 'TRX'
-  return SYMBOL_BY_BRAND[chainBrand(network)] ?? 'TRX'
-}
+/**
+ * Native settlement symbol for a lottery's `network` (e.g. 'tron_mainnet' → 'TRX').
+ *
+ * Re-exported, not defined here: it moved to `lib/chains.ts` for marketplace P2, because
+ * `lib/seo/jsonld.ts` needs it and that module must stay importable from a client bundle — a value
+ * import from THIS file would have pulled `import 'server-only'` and the service-role key's client in
+ * with it. The re-export keeps `SsrLotteryCard`'s existing import path working.
+ */
+export { nativeSymbolForNetwork }
 
 export interface LotterySnapshot {
   id: string
@@ -52,6 +55,12 @@ export interface LotterySnapshot {
   hidden: boolean | null
   drawn_at: string | null
   creator: { username: string; display_name: string | null; avatar_url: string | null } | null
+  /** Marketplace P1: the physical prize. Set exactly when this is a product lottery. */
+  product_id: string | null
+  /** Marketplace P2: that product, embedded. An OBJECT or null — `product_id` is a to-one FK. */
+  product: ProductPrizeRow | null
+  /** Marketplace P2: `seller_fulfilment_stats()` for the product's seller. null when not a product. */
+  seller_reputation: SellerReputation | null
   // The full lotteries row + joins flow through to the client as `initial`; keep it open.
   [key: string]: unknown
 }
@@ -71,7 +80,8 @@ export const getLotterySnapshot = cache(async (id: string): Promise<LotterySnaps
     .select(`
       *,
       creator:users!creator_id(username, display_name, avatar_url),
-      category:lottery_categories(name, icon)
+      category:lottery_categories(name, icon),
+      ${PRODUCT_PRIZE_EMBED}
     `)
     .eq('id', id)
     .maybeSingle()
@@ -92,7 +102,14 @@ export const getLotterySnapshot = cache(async (id: string): Promise<LotterySnaps
     winners = w ?? []
   }
 
-  return { ...(data as LotterySnapshot), winners }
+  // Marketplace P2 — the seller's fulfilment record, so the SSR hero and the JSON-LD can state it.
+  // Only for a product lottery, and never fatal (getSellerReputation answers null on any failure).
+  // The PRODUCT's seller_id, not the lottery's creator_id: the two are held equal by the .NET write
+  // path, and a read that leans on somebody else's invariant breaks quietly when it changes.
+  const sellerId = (data as { product?: { seller_id?: string } | null }).product?.seller_id
+  const seller_reputation = sellerId ? await getSellerReputation(sellerId) : null
+
+  return { ...(data as LotterySnapshot), winners, seller_reputation }
 })
 
 /** Human-readable pieces derived once, shared by generateMetadata and the SSR hero. */

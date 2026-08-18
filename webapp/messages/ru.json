@@ -747,7 +747,8 @@
     "winners": "Победители",
     "sold": "Продано",
     "prizePool": "Призовой фонд",
-    "target": "Цель"
+    "target": "Цель",
+    "productPrize": "Приз-товар"
   },
   "filter": {
     "searchPlaceholder": "Поиск по названию или реферальному коду…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Этот приз нельзя отправить в его страну, поэтому он не может держать билет в этой лотерее."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Посылка вернулась продавцу, поэтому розыгрыш будет проведён заново."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Приз",
+    "worth": "Оценочная стоимость",
+    "cashAlternative": "Если отправить не получится",
+    "cashAlternativeYes": "Вместо него — его стоимость в монетах",
+    "shipsWorldwide": "Это можно отправить в любую точку мира.",
+    "shipsToTitle": "Куда можно отправить ({count})",
+    "coveredYou": "Это можно отправить в {country}.",
+    "notCoveredYou": "Это нельзя отправить в {country}.",
+    "notCoveredWhy": "Участвовать могут только те, кому продавец может отправить посылку, — чтобы никто не выиграл приз, который до него не дойдёт.",
+    "cannotShipToYou": "Недоступно в вашей стране",
+    "cannotBuyNotCovered": "Этот приз нельзя отправить в {country}, поэтому билеты там не продаются.",
+    "sellerRecord": "История продавца",
+    "delivered": "Доставлено {delivered} из {settled}",
+    "inFlight": "Сейчас в пути: {count}",
+    "strikes": "Нарушения этого продавца: {count}",
+    "firstItem": "Его первый товар — истории доставок пока нет.",
+    "escrowPromise": "Деньги за билеты хранятся на escrow-счёте, пока победитель не подтвердит, что товар пришёл. Если он так и не придёт, победителю выплачивается вся оценочная стоимость.",
+    "collectedIsEscrow": "Хранится на escrow-счёте до подтверждения получения победителем."
   }
 }

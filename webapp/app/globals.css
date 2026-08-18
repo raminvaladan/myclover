@@ -578,3 +578,117 @@ body.app-modal-open .clvt-fab { display: none; }
   .tfa-cta:hover:not(:disabled) { transform: none; }
   .tfa-cta:hover:not(:disabled)::after { transform: translateX(-130%); }
 }
+
+/* ══════════════ the product prize panel (marketplace P2) ══════════════
+   `ProductPrizePanel` on a public /lottery/[id] whose type is product_prize.
+
+   🩸 These rules live HERE and not in a `<style>` inside the component, and that is not a style
+   preference. A component-level <style> tag on this app's public pages froze a Suspense boundary
+   forever: build, tsc and eslint all green, page permanently blank, no console error. See
+   `component-style-tag-freezes-suspense`.
+
+   Every colour is a token. The ivory theme is the only skin this panel is ever rendered on, but the
+   panel states a REFUSAL ("we cannot ship to you") and a WARNING (strikes), and those two need to keep
+   their contrast wherever they end up — so they are expressed as a tinted FILL plus a separate INK,
+   the split `dark-accents-dont-survive-a-light-theme` exists to enforce, rather than one colour doing
+   both jobs. */
+.cl-pp {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 18px;
+  margin-top: 18px;
+  box-shadow: 0 1px 2px rgba(28, 63, 42, 0.04), 0 8px 24px rgba(28, 63, 42, 0.06);
+}
+.cl-pp-head { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+.cl-pp-tag {
+  align-self: flex-start;
+  padding: 3px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--accent); background: var(--accent-glow);
+  border: 1px solid var(--border);
+}
+.cl-pp-title { font-size: 20px; font-weight: 700; line-height: 1.25; color: var(--text-primary); margin: 0; }
+
+/* ── gallery ── */
+.cl-pp-gallery { display: flex; flex-direction: column; gap: 9px; }
+.cl-pp-hero {
+  width: 100%; max-height: 420px; object-fit: contain;
+  display: block; border-radius: 14px;
+  background: var(--bg-input);
+}
+/* Scrolls sideways rather than wrapping: six thumbnails must not push the facts off a phone screen. */
+.cl-pp-thumbs {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+.cl-pp-thumb {
+  flex: 0 0 auto; width: 62px; height: 62px; padding: 0;
+  border: 2px solid var(--border); border-radius: 10px; overflow: hidden;
+  background: var(--bg-input); cursor: pointer;
+  transition: border-color .16s, transform .16s;
+}
+.cl-pp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cl-pp-thumb.sel { border-color: var(--accent-hover); }
+.cl-pp-thumb:hover { transform: translateY(-1px); }
+.cl-pp-thumb:focus-visible { outline: none; border-color: var(--accent-hover); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+/* ── facts ── */
+.cl-pp-facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px; margin: 16px 0 0;
+}
+.cl-pp-fact { background: var(--bg-primary); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.cl-pp-fact dt {
+  font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--text-secondary); margin-bottom: 3px;
+}
+.cl-pp-fact dd { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--text-primary); }
+.cl-pp-desc {
+  margin: 14px 0 0; font-size: 14px; line-height: 1.65;
+  color: var(--text-secondary); white-space: pre-wrap;
+}
+
+/* ── coverage ── */
+.cl-pp-cov {
+  margin-top: 16px; padding: 12px 14px; border-radius: 13px;
+  background: var(--bg-primary); border: 1px solid var(--border);
+}
+.cl-pp-cov.ok  { background: color-mix(in srgb, var(--success) 8%, var(--bg-card)); border-color: color-mix(in srgb, var(--success) 28%, transparent); }
+.cl-pp-cov.bad { background: color-mix(in srgb, var(--error) 8%, var(--bg-card));   border-color: color-mix(in srgb, var(--error) 32%, transparent); }
+.cl-pp-cov-head { margin: 0; font-size: 13px; font-weight: 700; color: var(--text-primary); }
+/* The INK, separate from the FILL above — a tint light enough to read black text on is far too light
+   to BE the text, which is the whole reason these are two tokens and not one. */
+.cl-pp-cov.ok  .cl-pp-cov-verdict { color: var(--success); }
+.cl-pp-cov.bad .cl-pp-cov-verdict { color: var(--error); }
+.cl-pp-cov-verdict { margin: 6px 0 0; font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+.cl-pp-cov-why { font-weight: 500; color: var(--text-secondary); }
+.cl-pp-cov-list {
+  list-style: none; margin: 9px 0 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.cl-pp-cov-list li {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 12px; color: var(--text-secondary);
+  background: var(--bg-card); border: 1px solid var(--border);
+}
+.cl-pp-cov-list li.me { color: var(--text-primary); font-weight: 700; border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+.cl-pp-cov-list .fi { width: 15px; height: 11px; border-radius: 2px; flex: none; }
+
+/* ── the seller's record ── */
+.cl-pp-rep { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.cl-pp-rep-head {
+  margin: 0 0 5px; font-size: 10.5px; font-weight: 600; letter-spacing: .05em;
+  text-transform: uppercase; color: var(--text-secondary);
+}
+.cl-pp-rep-line { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.cl-pp-rep-sub  { margin: 3px 0 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+.cl-pp-rep-warn { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--error); }
+
+.cl-pp-promise {
+  margin: 14px 0 0; padding: 10px 12px; border-radius: 11px;
+  font-size: 12.5px; line-height: 1.6;
+  color: var(--text-secondary);
+  background: var(--accent-glow); border: 1px solid var(--border);
+}

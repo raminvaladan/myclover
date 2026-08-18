@@ -11,6 +11,9 @@
 import type { LotterySnapshot, ProfileSnapshot, VerifySnapshot } from './snapshots'
 import { ogImageUrl } from '@/lib/image-url'
 import { SITE_URL } from '@/lib/site'
+// A VALUE import, and only safe because it comes from the client-safe chain registry rather than from
+// ./snapshots — see the note on nativeSymbolForNetwork in lib/chains.ts.
+import { nativeSymbolForNetwork } from '@/lib/chains'
 
 const BRAND_DESC =
   "A crypto-native, creator-hosted lottery platform. Verified creators launch transparent, " +
@@ -101,7 +104,94 @@ export function lotteryJsonLd(snap: LotterySnapshot): object[] {
     { name: 'Browse', url: `${SITE_URL}/browse` },
     { name: snap.title, url: canonical },
   ])
-  return [event, breadcrumb]
+
+  // Marketplace P2 — a product lottery is ALSO a physical item, so it gets a Product node.
+  const product = productPrizeJsonLd(snap, canonical)
+  return product ? [event, product, breadcrumb] : [event, breadcrumb]
+}
+
+/**
+ * The `Product` (+ nested `Offer`) node for a product-prize lottery. Null for a cash one.
+ *
+ * ── Why the Offer's price is the TICKET price, not the item's value ──────────────────────────────
+ * What is actually for sale on this page is an entry, at `ticket_price`; the item's
+ * `estimated_value_sun` is what a winner is compensated if it never arrives. Publishing the item's
+ * worth as the offer price would advertise a PS5 for $500 on a page where nothing costs $500 — a
+ * misrepresentation to a shopping crawler, and one that would price-compare against real listings.
+ * The worth is still stated, as the schema.org field that actually means it (`valueAddedTaxIncluded`
+ * is not it either): a `PriceSpecification` on the offer, labelled as the item's value.
+ *
+ * ── availability ────────────────────────────────────────────────────────────────────────────────
+ * `InStock` only while the lottery is `active`. Every other status — sealed, drawing, completed,
+ * cancelled — means no further entry is possible, and a crawler that kept showing it as buyable would
+ * send people to a closed page.
+ *
+ * `image` is the product's own gallery (sorted, so [0] is the cover), NOT the lottery cover: those are
+ * different pictures, and the item's photos are the ones a Product node is about.
+ */
+function productPrizeJsonLd(snap: LotterySnapshot, canonical: string): object | null {
+  const p = snap.product
+  if (!p) return null
+
+  const images = (p.product_images ?? [])
+    .slice()
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((i) => i.url)
+    .filter(Boolean)
+
+  const ticketUsd = (Number(snap.ticket_price) || 0) / 1_000_000
+  const valueCoin = Number(p.estimated_value_sun) / 1_000_000
+
+  const node: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.title,
+    url: canonical,
+    // The five labels `products.condition` accepts, mapped onto the schema.org enumeration. `used_good`
+    // and `used_fair` both land on UsedCondition — schema.org has no grading, and inventing one would
+    // put a value in there no consumer understands.
+    itemCondition: ({
+      new: 'https://schema.org/NewCondition',
+      like_new: 'https://schema.org/UsedCondition',
+      used_good: 'https://schema.org/UsedCondition',
+      used_fair: 'https://schema.org/UsedCondition',
+      refurbished: 'https://schema.org/RefurbishedCondition',
+    } as Record<string, string>)[p.condition] ?? 'https://schema.org/UsedCondition',
+  }
+  if (images.length) node.image = images
+  const desc = p.description?.trim()
+  if (desc) node.description = desc.slice(0, 500)
+  if (p.category?.name) node.category = p.category.name
+
+  if (ticketUsd > 0) {
+    const offer: Record<string, unknown> = {
+      '@type': 'Offer',
+      price: ticketUsd.toFixed(2),
+      priceCurrency: 'USD',
+      url: canonical,
+      availability: snap.status === 'active' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+    }
+    // Where the item can actually go. `shippingDestination` is the only field that carries this, and
+    // it is the machine-readable half of the country gate: worldwide DOMINATES, so a worldwide product
+    // publishes no country list at all rather than the (kept, non-empty) `ships_to` behind the flag.
+    offer.shippingDetails = p.ships_worldwide
+      ? { '@type': 'OfferShippingDetails', shippingDestination: { '@type': 'DefinedRegion', name: 'Worldwide' } }
+      : {
+          '@type': 'OfferShippingDetails',
+          shippingDestination: (p.ships_to ?? []).map((c) => ({ '@type': 'DefinedRegion', addressCountry: c })),
+        }
+    if (valueCoin > 0) {
+      offer.priceSpecification = {
+        '@type': 'PriceSpecification',
+        name: 'Estimated value of the prize',
+        price: valueCoin.toFixed(2),
+        priceCurrency: nativeSymbolForNetwork(snap.network),
+      }
+    }
+    node.offers = offer
+  }
+
+  return node
 }
 
 /** /u/[username]: ProfilePage wrapping a Person + BreadcrumbList. */

@@ -747,7 +747,8 @@
     "winners": "Gewinner",
     "sold": "Verkauft",
     "prizePool": "Gewinnpool",
-    "target": "Ziel"
+    "target": "Ziel",
+    "productPrize": "Sachpreis"
   },
   "filter": {
     "searchPlaceholder": "Nach Name oder Empfehlungscode suchen…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Dieser Preis kann nicht in ihr Land versendet werden, daher können sie darin kein Ticket halten."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Das Paket kam zum Verkäufer zurück, daher wird diese Verlosung erneut gezogen."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Der Preis",
+    "worth": "Geschätzter Wert",
+    "cashAlternative": "Wenn er nicht versendet werden kann",
+    "cashAlternativeYes": "Stattdessen sein Wert in Coins",
+    "shipsWorldwide": "Dieser Preis kann überall auf der Welt versendet werden.",
+    "shipsToTitle": "Wohin versendet werden kann ({count})",
+    "coveredYou": "Er kann nach {country} versendet werden.",
+    "notCoveredYou": "Er kann nicht nach {country} versendet werden.",
+    "notCoveredWhy": "Teilnehmen darf nur, wem der Verkäufer auch versenden kann — so gewinnt niemand einen Preis, der ihn nie erreicht.",
+    "cannotShipToYou": "In deinem Land nicht verfügbar",
+    "cannotBuyNotCovered": "Dieser Preis kann nicht nach {country} versendet werden, dort sind daher keine Tickets im Verkauf.",
+    "sellerRecord": "Die Bilanz des Verkäufers",
+    "delivered": "{delivered} von {settled} geliefert",
+    "inFlight": "Gerade unterwegs: {count}",
+    "strikes": "Verwarnungen gegen diesen Verkäufer: {count}",
+    "firstItem": "Sein erster Artikel — es gibt noch keine Lieferhistorie.",
+    "escrowPromise": "Das Ticketgeld liegt im Treuhandkonto, bis der Gewinner den Erhalt bestätigt. Kommt der Artikel nie an, wird dem Gewinner stattdessen der volle geschätzte Wert ausgezahlt.",
+    "collectedIsEscrow": "Liegt im Treuhandkonto, bis der Gewinner den Erhalt bestätigt."
   }
 }

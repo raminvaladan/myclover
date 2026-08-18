@@ -75,7 +75,8 @@ creator already had.
 - **Target‑based lotteries** — miss the target and every buyer is automatically refunded
 - **Product‑prize lotteries** — the prize is a real object rather than coin. The draw pays nobody:
   the pot goes into escrow, the winner gives a shipping address, and the creator is paid only once
-  delivery is confirmed. One winner, because there is one parcel
+  delivery is confirmed. One winner, because there is one parcel. The public page shows the item
+  itself — photos, worth, condition, where it can be sent, and the seller's delivery record
 - Optional ticket caps, categories, cover images, and shareable referral codes
 - `draft → active → sealed → drawing → completed` (plus `refunding` / `cancelled`)
 
@@ -91,6 +92,10 @@ creator already had.
 - **Multi‑ticket purchase** — up to 100 per transaction, each its own draw entry
 - **Buy one for someone else** — the first thing the buy flow asks is who the ticket is for; name the
   person by username or referral code and they receive it
+- **A physical prize can only be entered from a country it can reach.** The rule is enforced in the
+  database, on the *ticket holder's* country rather than the buyer's — a gift is bought by one person
+  for another, and only the holder can win. The page says so before anyone chooses a quantity, and the
+  recipient search says so before anyone chooses a person
 - **16‑digit ticket codes**, collision‑checked and unique
 - **Shareable PNG + printable PDF receipts** with a QR code — and they fit the phone they are read on:
   every receipt and money modal sits above the app's own header and bottom bar rather than under them,
@@ -1529,8 +1534,9 @@ creating (optional; it decides which browse page the lottery lands on), visitors
 structured data, hreflang and a sitemap entry.
 
 **A marketplace — product‑prize lotteries and an auction house — is being built underneath the running
-product. Eight phases are live, and as of 2026‑08‑19 the first half of it is reachable: a creator can
-raffle a real object.** Both features rest on being able to reserve money that has not moved, so the
+product. Nine phases are live, and as of 2026‑08‑20 the whole lottery half of it works: a creator can
+raffle a real object, and a stranger can see it and buy into it.** Both features rest on being able to
+reserve money that has not moved, so the
 first thing built was the answer to *how much of this wallet is actually spendable* — one database
 function replacing five hand‑copied formulas, two of which were already wrong. Then the admin
 primitives every new operator screen is built from, the fee console, the seventeen categories, and the
@@ -1566,9 +1572,23 @@ is raised instead: the platform failed, not the winner. It resolves itself on th
 escrow always moves; the failure mode of a broken reminder is a visible backlog rather than a quietly
 forfeited prize.
 
-**What a member can do today**: file a product‑prize lottery from the create wizard, sell tickets for
-it, and have it draw into escrow with the delivery clock running. **What is still owed**: the public
-product page and the country gate that stops somebody winning an item that cannot be posted to them.
+Between the draw and all of that sits the thing a buyer sees first: **the item, and whether it can
+reach them.** A product lottery's page carries the gallery, the estimated value, the condition, the
+category and the seller's own fulfilment record — and it states plainly whether the prize can be sent
+to the country the reader is signed in from. The refusal itself lives in the database, in the same
+function that reserves a ticket, because that endpoint is callable without ever loading the page; and
+it asks about the **ticket holder's** country rather than the payer's, since a gift is bought by one
+person for another and only the holder can win. Gating the payer instead would have let a phone be
+gifted into a country the seller cannot post to — the one route into this failure that looks like a
+favour. The page and the recipient search are advance warnings, so nobody meets the rule at a payment
+step. Coverage is stated once as a rule, not copied: *ships worldwide* overrides the country list
+rather than being merged with it, and the list is deliberately kept when the switch is on, so anything
+reading the list alone would refuse every buyer of every worldwide item.
+
+**What a member can do today**: file a product‑prize lottery from the create wizard, and have anyone
+who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
+it draw into escrow with the delivery clock running. **What is still owed**: the remaining operator
+tooling for deliveries, the escrow‑wallet view in `/admin/finance`, and the auction house.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

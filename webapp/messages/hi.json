@@ -747,7 +747,8 @@
     "winners": "विजेता",
     "sold": "बिके",
     "prizePool": "इनाम पूल",
-    "target": "लक्ष्य"
+    "target": "लक्ष्य",
+    "productPrize": "वस्तु इनाम"
   },
   "filter": {
     "searchPlaceholder": "नाम या रेफ़रल कोड से खोजें…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "यह इनाम उनके देश नहीं भेजा जा सकता, इसलिए वे इसमें टिकट नहीं रख सकते।"
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "पार्सल विक्रेता के पास लौट आया, इसलिए यह लॉटरी दोबारा निकाली जाएगी।"
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "इनाम",
+    "worth": "अनुमानित मूल्य",
+    "cashAlternative": "अगर इसे भेजा न जा सके",
+    "cashAlternativeYes": "इसके बदले इसका मूल्य कॉइन में",
+    "shipsWorldwide": "इसे दुनिया में कहीं भी भेजा जा सकता है।",
+    "shipsToTitle": "कहाँ भेजा जा सकता है ({count})",
+    "coveredYou": "इसे {country} भेजा जा सकता है।",
+    "notCoveredYou": "इसे {country} नहीं भेजा जा सकता।",
+    "notCoveredWhy": "सिर्फ़ वे लोग शामिल हो सकते हैं जिन तक विक्रेता भेज सके — ताकि कोई ऐसा इनाम न जीते जो उसके पास कभी पहुँचे ही नहीं।",
+    "cannotShipToYou": "आपके देश में उपलब्ध नहीं",
+    "cannotBuyNotCovered": "यह इनाम {country} नहीं भेजा जा सकता, इसलिए वहाँ टिकट बिक्री पर नहीं हैं।",
+    "sellerRecord": "विक्रेता का रिकॉर्ड",
+    "delivered": "{settled} में से {delivered} पहुँचाए गए",
+    "inFlight": "अभी रास्ते में: {count}",
+    "strikes": "इस विक्रेता के विरुद्ध चेतावनियाँ: {count}",
+    "firstItem": "यह उनकी पहली वस्तु है — दिखाने के लिए अभी कोई डिलीवरी इतिहास नहीं है।",
+    "escrowPromise": "टिकट का पैसा एस्क्रो में रखा जाता है जब तक विजेता पुष्टि न कर दे कि वस्तु पहुँच गई। अगर वह कभी नहीं पहुँचती, तो विजेता को उसका पूरा अनुमानित मूल्य दिया जाता है।",
+    "collectedIsEscrow": "एस्क्रो में रखा है जब तक विजेता वस्तु मिलने की पुष्टि न करे।"
   }
 }

@@ -747,7 +747,8 @@
     "winners": "Ganhadores",
     "sold": "Vendidos",
     "prizePool": "Prêmio acumulado",
-    "target": "Meta"
+    "target": "Meta",
+    "productPrize": "Prêmio em produto"
   },
   "filter": {
     "searchPlaceholder": "Busque por nome ou código de indicação…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Este prêmio não pode ser enviado para o país dessa pessoa, então ela não pode ter um bilhete."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "A encomenda voltou ao vendedor, então esta loteria será sorteada de novo."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "O prêmio",
+    "worth": "Valor estimado",
+    "cashAlternative": "Se não puder ser enviado",
+    "cashAlternativeYes": "O valor dele em moeda, no lugar",
+    "shipsWorldwide": "Isto pode ser enviado para qualquer lugar do mundo.",
+    "shipsToTitle": "Para onde pode ser enviado ({count})",
+    "coveredYou": "Pode ser enviado para {country}.",
+    "notCoveredYou": "Não pode ser enviado para {country}.",
+    "notCoveredWhy": "Só podem participar as pessoas para quem o vendedor consegue enviar — assim ninguém ganha um prêmio que nunca vai chegar.",
+    "cannotShipToYou": "Indisponível no seu país",
+    "cannotBuyNotCovered": "Este prêmio não pode ser enviado para {country}, então não há bilhetes à venda lá.",
+    "sellerRecord": "O histórico do vendedor",
+    "delivered": "Entregues {delivered} de {settled}",
+    "inFlight": "A caminho agora: {count}",
+    "strikes": "Penalidades contra este vendedor: {count}",
+    "firstItem": "É o primeiro item dele — ainda não há histórico de entregas.",
+    "escrowPromise": "O dinheiro dos bilhetes fica em custódia até o ganhador confirmar que o item chegou. Se nunca chegar, o ganhador recebe o valor estimado integral.",
+    "collectedIsEscrow": "Em custódia até o ganhador confirmar que o item chegou."
   }
 }

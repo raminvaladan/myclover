@@ -15,10 +15,14 @@ import Avatar from '@/components/ui/Avatar'
 import ProBadge from '@/components/ui/ProBadge'
 import CreatorBadge from '@/components/ui/CreatorBadge'
 import LiveDraw from '@/components/draw/LiveDraw'
+import ProductPrizePanel from '@/components/marketplace/ProductPrizePanel'
+import { productShipsTo } from '@/lib/marketplace/products'
+import { mapProductPrize, type ProductPrizeRow, type SellerReputation } from '@/lib/marketplace/public'
 import { proUsernameSet } from '@/lib/pro'
 import { explorerTxUrl, networkFromDbValue } from '@/lib/network'
 import { PLATFORM_NATIVE_SYMBOL, chainIcon } from '@/lib/chains'
 import { formatInZone, detectTimeZone } from '@/lib/tz'
+import { countryName } from '@/lib/countries'
 import { QRCodeSVG } from 'qrcode.react'
 
 const NATIVE_ICON = '/icons/tron.png' // native-coin glyph (TRON art; other chains fall back to the symbol text)
@@ -94,6 +98,12 @@ export interface Lottery {
   drawn_at?: string | null
   /** creator's canonical IANA timezone for displaying ends_at (Model B); null → viewer-local */
   timezone?: string | null
+  /** Marketplace P1: the physical prize's id. Set exactly when `type === 'product_prize'`. */
+  product_id?: string | null
+  /** Marketplace P2: that product, embedded by /api/lottery-detail. An OBJECT or null, never an array. */
+  product?: ProductPrizeRow | null
+  /** Marketplace P2: `seller_fulfilment_stats()` for the product's seller. null for a cash lottery. */
+  seller_reputation?: SellerReputation | null
 }
 
 // OnChainTx is imported from the component that renders it, not redeclared here. There used to be a
@@ -179,6 +189,7 @@ export default function LotteryDetailClient({ id }: { id: string }) {
   const tCard = useTranslations('lotteryCard')
   const tStatus = useTranslations('status')
   const tBuy = useTranslations('dashboard.buy')
+  const tPrize = useTranslations('productPrize')
   const locale = useLocale()
   // Locale prefix for public navigations (SEO Phase 5a-2). /login stays unprefixed (cookie-based).
   const lp = localePrefix(locale)
@@ -200,6 +211,11 @@ export default function LotteryDetailClient({ id }: { id: string }) {
   const [copiedCode, setCopiedCode] = useState(false)
   const [origin, setOrigin] = useState('')
   const [now, setNow] = useState(() => Date.now())
+  // Marketplace P2 — the signed-in viewer's own ISO country, for the coverage pre-check. null while
+  // unknown (nobody signed in, or the read has not returned), which the panel renders as "no verdict"
+  // rather than as a refusal: telling a stranger we cannot post to them before knowing where they are
+  // is worse than saying nothing.
+  const [viewerCountry, setViewerCountry] = useState<string | null>(null)
 
   // absolute origin for the shareable referral link (client only → avoids hydration mismatch)
   useEffect(() => { const id = requestAnimationFrame(() => setOrigin(window.location.origin)); return () => cancelAnimationFrame(id) }, [])
@@ -249,6 +265,15 @@ export default function LotteryDetailClient({ id }: { id: string }) {
 
     const res = await fetch(`/api/lottery-detail?id=${id}`)
     const data = res.ok ? await res.json() : null
+
+    // Marketplace P2 — the viewer's country, but ONLY for a product lottery: this is one extra query
+    // and on the ~99% of pages that raffle coin there is nothing to check it against. `users` RLS is
+    // own-row, so this reads the caller's own row through their own client (the pattern
+    // /onboarding already uses) rather than widening any server route to hand out countries.
+    if (user && data?.product) {
+      const { data: me } = await supabase.from('users').select('country').eq('id', user.id).maybeSingle()
+      setViewerCountry(me?.country ?? null)
+    }
 
     setLottery(data)
     if (data?.winners?.length > 0) setWinners(data.winners)
@@ -304,6 +329,17 @@ export default function LotteryDetailClient({ id }: { id: string }) {
   const openBuy = () => {
     if (!authUserId) { router.push('/login'); return }
     if (lottery?.creator_id === authUserId) { setBuyError(tBuy('cannotBuyOwn')); return }
+    // Marketplace P2 — the pre-check. Advisory only: the database refuses this purchase regardless
+    // (`COUNTRY_NOT_COVERED`), because the API is callable without ever loading this page. What this
+    // buys is that nobody reaches a wallet dialog for a purchase that was never going to complete.
+    //
+    // 🩸 Refuse ONLY on an explicit `false`. `undefined` means we have not established where the
+    // viewer is, and turning "don't know" into "no" would lock out every buyer whose country read is
+    // still in flight — a race that would look exactly like a broken button.
+    if (prizeReachesViewer === false) {
+      setBuyError(tPrize('cannotBuyNotCovered', { country: countryName(viewerCountry as string, locale) }))
+      return
+    }
     setBuyError('')
     setBuyModalOpen(true)
   }
@@ -337,6 +373,14 @@ export default function LotteryDetailClient({ id }: { id: string }) {
 
   const isOwn = lottery?.creator_id === authUserId
   const isTimeBased = lottery?.type === 'time_based'
+  // Marketplace P2 — branch on the embedded PRODUCT, never on `type`. `lotteries_product_shape` only
+  // holds the two equal for a published lottery, and the product is what there is to render.
+  const prize = mapProductPrize(lottery?.product, locale, lottery?.seller_reputation ?? null)
+  // The advisory half of the country gate. `undefined` = not asked (nobody signed in, or the country
+  // read has not landed); `false` = asked and refused. The template needs those apart, so this is
+  // deliberately not collapsed to a boolean. The ENFORCEMENT is `reserve_lottery_tickets` — this only
+  // stops a buyer discovering it at the payment step.
+  const prizeReachesViewer = prize && viewerCountry ? productShipsTo(prize.product, viewerCountry) : undefined
   const isClosed = lottery ? (lottery.status !== 'active' || cd.ended) : false
   // Model B: the draw instant is absolute (UTC). Show it in the creator's canonical zone, and echo
   // the viewer's own local time when they differ. detectTimeZone() is only read inside the
@@ -572,6 +616,24 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                 )}
 
                 {/* prize pool spotlight */}
+                {/* 🩸 The gold prize-pool block is SUPPRESSED for a product lottery, and that is a
+                    correctness fix rather than a layout choice. `lotteries_product_no_prize_pool`
+                    forces `winners_percent = 0` on one, so this block rendered "0% of the pool" over
+                    a 0.00 figure — the page's most prominent number, stating that the prize is
+                    nothing, on a page whose whole point is a physical object. What is collected still
+                    matters (it is the escrow the fulfilment guarantee is paid from), so it moves into
+                    a plain line rather than disappearing. */}
+                {prize ? (
+                  <div className="rounded-2xl mt-4 px-4 py-3.5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('collected')}</p>
+                      <NativeAmount n={collected} symbol={nativeSymbol} size={16} />
+                    </div>
+                    <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      {tPrize('collectedIsEscrow')}
+                    </p>
+                  </div>
+                ) : (
                 <div className="rounded-2xl mt-4 px-4 py-4 relative overflow-hidden"
                   style={{ background: 'linear-gradient(135deg, rgba(199,146,38,0.12), rgba(232,197,120,0.16))', border: '1px solid rgba(199,146,38,0.3)' }}>
                   <div className="absolute pointer-events-none" style={{ width: 130, height: 130, right: -30, top: -40, background: 'radial-gradient(circle, rgba(199,146,38,0.18), transparent 70%)' }} />
@@ -591,6 +653,18 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                     </div>
                   </div>
                 </div>
+                )}
+
+                {/* ── the prize itself (marketplace P2) ── */}
+                {prize && (
+                  <ProductPrizePanel
+                    product={prize.product}
+                    category={prize.category}
+                    reputation={prize.reputation}
+                    viewerCountry={viewerCountry}
+                    symbol={nativeSymbol}
+                  />
+                )}
 
                 {/* target progress (target_based only) — collected vs the fund-raising goal */}
                 {targetNativeH > 0 && (
@@ -618,17 +692,25 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                         ⚠️ {buyError}
                       </div>
                     )}
-                    <button onClick={openBuy} disabled={isOwn}
+                    {/* Marketplace P2 — `blocked` folds in "we cannot post this to you". Only an
+                        explicit false blocks: `undefined` means the country read has not landed, and
+                        a button that greys itself out during a race reads as broken. */}
+                    <button onClick={openBuy} disabled={isOwn || prizeReachesViewer === false}
                       className="ld-buy w-full py-4 rounded-2xl text-sm font-bold transition-transform hover:-translate-y-0.5"
-                      style={{
-                        background: isOwn ? 'var(--bg-input)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)',
-                        color: isOwn ? 'var(--text-secondary)' : '#fff',
-                        border: isOwn ? '1px solid var(--border)' : 'none',
-                        boxShadow: isOwn ? 'none' : '0 8px 24px rgba(28,63,42,0.28)',
-                        cursor: isOwn ? 'not-allowed' : 'pointer',
-                      }}>
+                      style={(() => {
+                        const blocked = isOwn || prizeReachesViewer === false
+                        return {
+                          background: blocked ? 'var(--bg-input)' : 'linear-gradient(135deg,#1C3F2A,#2E6B50)',
+                          color: blocked ? 'var(--text-secondary)' : '#fff',
+                          border: blocked ? '1px solid var(--border)' : 'none',
+                          boxShadow: blocked ? 'none' : '0 8px 24px rgba(28,63,42,0.28)',
+                          cursor: blocked ? 'not-allowed' : 'pointer',
+                        }
+                      })()}>
                       <span className="flex items-center justify-center gap-2">
-                        {isOwn ? `🍀 ${tBuy('yourLottery')}` : (
+                        {isOwn ? `🍀 ${tBuy('yourLottery')}`
+                          : prizeReachesViewer === false ? `🚫 ${tPrize('cannotShipToYou')}`
+                          : (
                           <>
                             <LottieIcon src={LOTTIE_BUY} style={{ width: 28, height: 28, flexShrink: 0 }} />
                             {tBuy('buyTicket', { price: fmt(lottery.ticket_price) })}

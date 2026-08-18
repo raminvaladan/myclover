@@ -747,7 +747,8 @@
     "winners": "Câștigători",
     "sold": "Vândute",
     "prizePool": "Fond de premii",
-    "target": "Țintă"
+    "target": "Țintă",
+    "productPrize": "Premiu în produs"
   },
   "filter": {
     "searchPlaceholder": "Căutați după nume sau cod de recomandare…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Acest premiu nu poate fi trimis în țara lui, așa că nu poate deține un bilet."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Coletul s-a întors la vânzător, așa că această tragere se va repeta."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Premiul",
+    "worth": "Valoare estimată",
+    "cashAlternative": "Dacă nu poate fi trimis",
+    "cashAlternativeYes": "În schimb, valoarea lui în monedă",
+    "shipsWorldwide": "Acesta poate fi trimis oriunde în lume.",
+    "shipsToTitle": "Unde poate fi trimis ({count})",
+    "coveredYou": "Poate fi trimis în {country}.",
+    "notCoveredYou": "Nu poate fi trimis în {country}.",
+    "notCoveredWhy": "Pot participa doar persoanele cărora vânzătorul le poate expedia — ca nimeni să nu câștige un premiu care nu ajunge niciodată la el.",
+    "cannotShipToYou": "Indisponibil în țara ta",
+    "cannotBuyNotCovered": "Acest premiu nu poate fi trimis în {country}, așa că acolo nu se vând bilete.",
+    "sellerRecord": "Istoricul vânzătorului",
+    "delivered": "Livrate {delivered} din {settled}",
+    "inFlight": "Pe drum chiar acum: {count}",
+    "strikes": "Sancțiuni împotriva acestui vânzător: {count}",
+    "firstItem": "Primul lui articol — încă nu există istoric de livrări.",
+    "escrowPromise": "Banii din bilete stau în escrow până când câștigătorul confirmă că articolul a ajuns. Dacă nu ajunge niciodată, câștigătorul primește întreaga valoare estimată.",
+    "collectedIsEscrow": "Ținuți în escrow până când câștigătorul confirmă primirea."
   }
 }

@@ -706,14 +706,32 @@ public sealed class LotteryWriteService(
         if (string.Equals(id.ToString(), callerId, StringComparison.OrdinalIgnoreCase))
             return new { found = false, reason = "self" };
 
-        var creatorId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
-            "select creator_id from lotteries where id = @lid::uuid", new { lid = lotteryId }, cancellationToken: ct));
-        if (creatorId is null) throw new NotFoundException("Lottery not found");
-        if (creatorId.Value == id) return new { found = false, reason = "host" };
+        var lot = await conn.QuerySingleOrDefaultAsync<(Guid CreatorId, Guid? ProductId)?>(new CommandDefinition(
+            "select creator_id, product_id from lotteries where id = @lid::uuid", new { lid = lotteryId }, cancellationToken: ct));
+        if (lot is null) throw new NotFoundException("Lottery not found");
+        var (creatorId, productId) = lot.Value;
+        if (creatorId == id) return new { found = false, reason = "host" };
         // The host cannot fund a ticket in their own lottery either, and finding that out here rather than
         // at the reserve keeps the buyer from picking a person before being told the whole path is closed.
-        if (string.Equals(creatorId.Value.ToString(), callerId, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(creatorId.ToString(), callerId, StringComparison.OrdinalIgnoreCase))
             return new { found = false, reason = "you_are_host" };
+
+        // Marketplace P2 — the gift half of the country gate, answered HERE for the same reason every
+        // other refusal above is: this endpoint's whole job is to say no at the search box rather than
+        // let a buyer choose a face, pick a quantity and open a wallet dialog for a purchase
+        // `reserve_lottery_tickets` was always going to refuse.
+        //
+        // 🎯 It is the RECIPIENT's country that decides, because only they can win — so this asks about
+        // `id`, never about `callerId`. And it asks `product_ships_to()`, the one SQL statement of the
+        // coverage rule: re-deriving it here would be a third copy, and the copy most likely to forget
+        // that `ships_worldwide` DOMINATES a `ships_to` list that is deliberately never cleared.
+        if (productId is not null)
+        {
+            var reaches = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "select product_ships_to(@pid::uuid, (select country from users where id = @uid::uuid))",
+                new { pid = productId.Value, uid = id }, cancellationToken: ct));
+            if (!reaches) return new { found = false, reason = "country_not_covered" };
+        }
 
         return new
         {
@@ -927,9 +945,41 @@ public sealed class LotteryWriteService(
                 : $"Only {rem} ticket(s) left — reduce the quantity";
         }
         if (m.Contains("SOLD_OUT")) return "Lottery is sold out";
+        // Marketplace P2 — the country gate. Two tokens for the same reason OWN_LOTTERY and
+        // RECIPIENT_IS_HOST are two: told the wrong one, a buyer goes and checks their own address for
+        // nothing while the actual problem is where their FRIEND lives. The token carries the owner's
+        // country ("COUNTRY_NOT_COVERED:IR"), or the literal NONE when they have not set one.
+        //
+        // A buyer should almost never see either of these: the detail page pre-checks coverage and the
+        // recipient lookup answers `country_not_covered` before a name is even chosen. These are the
+        // messages for the paths that skip the page — a direct API call, or a coverage that changed
+        // between page load and purchase.
+        // 🩸 RECIPIENT_ FIRST, and it is load-bearing: "COUNTRY_NOT_COVERED" is a SUBSTRING of
+        // "RECIPIENT_COUNTRY_NOT_COVERED", so the other order would answer the self-purchase message to
+        // every gift — telling a buyer their own country is the problem when it is not.
+        if (m.Contains("RECIPIENT_COUNTRY_NOT_COVERED"))
+            return $"This prize cannot be shipped to {CountryFromToken(m, "RECIPIENT_COUNTRY_NOT_COVERED:")} — the person you are buying for cannot receive it";
+        if (m.Contains("COUNTRY_NOT_COVERED"))
+            return $"This prize cannot be shipped to {CountryFromToken(m, "COUNTRY_NOT_COVERED:")}, so tickets are not available in your country";
         // legacy singular-reserve tokens (kept for safety; the batch function no longer raises these)
         if (m.Contains("ALREADY_OWNED")) return "You have already purchased a ticket for this lottery";
         if (m.Contains("PURCHASE_IN_PROGRESS")) return "A purchase for this lottery is already in progress — please wait a moment.";
         return "Could not reserve a ticket — please try again";
+    }
+
+    // The ISO country riding on a P2 gate token ("…_NOT_COVERED:IR"). Falls back to "your country" for
+    // the sentinel NONE — a member with no country cannot reach a purchase (trg_users_require_country
+    // plus the /onboarding hold), so that arm exists only so the sentence still reads if one ever does.
+    //
+    // 🩸 Take the WHOLE run of capitals and compare it to "NONE", never the first two characters: the
+    // two-character prefix of NONE is "NO", which is Norway. Truncating first would have quietly told
+    // every Norwegian buyer "your country" instead of naming it — a bug with no error, on a message
+    // that only ever appears when somebody is already being refused.
+    private static string CountryFromToken(string message, string token)
+    {
+        var i = message.IndexOf(token, StringComparison.Ordinal);
+        if (i < 0) return "your country";
+        var run = new string(message[(i + token.Length)..].TakeWhile(char.IsAsciiLetterUpper).ToArray());
+        return run.Length == 2 ? run : "your country";
     }
 }

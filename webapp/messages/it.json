@@ -747,7 +747,8 @@
     "winners": "Vincitori",
     "sold": "Venduti",
     "prizePool": "Montepremi",
-    "target": "Obiettivo"
+    "target": "Obiettivo",
+    "productPrize": "Premio in prodotto"
   },
   "filter": {
     "searchPlaceholder": "Cerca per nome o codice invito…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Questo premio non può essere spedito nel suo Paese, quindi non può detenere un biglietto."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Il pacco è tornato al venditore, quindi questa lotteria sarà estratta di nuovo."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Il premio",
+    "worth": "Valore stimato",
+    "cashAlternative": "Se non può essere spedito",
+    "cashAlternativeYes": "Il suo valore in moneta, invece",
+    "shipsWorldwide": "Questo premio può essere spedito in tutto il mondo.",
+    "shipsToTitle": "Dove può essere spedito ({count})",
+    "coveredYou": "Può essere spedito in {country}.",
+    "notCoveredYou": "Non può essere spedito in {country}.",
+    "notCoveredWhy": "Possono partecipare solo le persone a cui il venditore può spedire — così nessuno vince un premio che non gli arriverà mai.",
+    "cannotShipToYou": "Non disponibile nel tuo Paese",
+    "cannotBuyNotCovered": "Questo premio non può essere spedito in {country}, quindi lì non ci sono biglietti in vendita.",
+    "sellerRecord": "Lo storico del venditore",
+    "delivered": "Consegnati {delivered} su {settled}",
+    "inFlight": "In viaggio adesso: {count}",
+    "strikes": "Sanzioni contro questo venditore: {count}",
+    "firstItem": "Il suo primo articolo — non c’è ancora uno storico di consegne.",
+    "escrowPromise": "Il denaro dei biglietti resta in deposito fino a quando il vincitore conferma di aver ricevuto l’articolo. Se non arriva mai, al vincitore viene pagato l’intero valore stimato.",
+    "collectedIsEscrow": "In deposito fino a quando il vincitore conferma di aver ricevuto l’articolo."
   }
 }

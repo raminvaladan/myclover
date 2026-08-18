@@ -747,7 +747,8 @@
     "winners": "当選者",
     "sold": "販売済み",
     "prizePool": "賞金プール",
-    "target": "目標"
+    "target": "目標",
+    "productPrize": "実物賞品"
   },
   "filter": {
     "searchPlaceholder": "名前または紹介コードで検索…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "この賞品はその方の国へ発送できないため、その方はチケットを保有できません。"
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "荷物が出品者へ返送されたため、この抽選はもう一度行われます。"
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "賞品",
+    "worth": "推定価値",
+    "cashAlternative": "発送できない場合",
+    "cashAlternativeYes": "代わりに同額のコイン",
+    "shipsWorldwide": "この賞品は世界中どこへでも発送できます。",
+    "shipsToTitle": "発送できる地域（{count}）",
+    "coveredYou": "{country} へ発送できます。",
+    "notCoveredYou": "{country} へは発送できません。",
+    "notCoveredWhy": "出品者が発送できる相手だけが参加できます。届かない賞品を誰かが当てることがないようにするためです。",
+    "cannotShipToYou": "お住まいの国では購入できません",
+    "cannotBuyNotCovered": "この賞品は {country} へ発送できないため、そこではチケットを販売していません。",
+    "sellerRecord": "出品者の実績",
+    "delivered": "{settled} 件中 {delivered} 件を配送済み",
+    "inFlight": "現在配送中: {count}",
+    "strikes": "この出品者への警告: {count}",
+    "firstItem": "初めての出品です。まだ配送履歴はありません。",
+    "escrowPromise": "チケット代金は、当選者が品物の到着を確認するまでエスクローで保管されます。届かなかった場合は、推定価値の全額が当選者に支払われます。",
+    "collectedIsEscrow": "当選者が到着を確認するまでエスクローで保管されます。"
   }
 }

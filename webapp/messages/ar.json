@@ -747,7 +747,8 @@
     "winners": "فائزون",
     "sold": "مُباع",
     "prizePool": "مجمّع الجوائز",
-    "target": "الهدف"
+    "target": "الهدف",
+    "productPrize": "جائزة عينية"
   },
   "filter": {
     "searchPlaceholder": "ابحث بالاسم أو رمز الإحالة…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "لا يمكن إرسال هذه الجائزة إلى بلدهم، لذلك لا يمكنهم امتلاك تذكرة فيها."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "عادت الشحنة إلى البائع، لذا ستُجرى القرعة من جديد."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "الجائزة",
+    "worth": "القيمة التقديرية",
+    "cashAlternative": "إذا تعذّر إرسالها",
+    "cashAlternativeYes": "قيمتها بالعملة بدلاً منها",
+    "shipsWorldwide": "يمكن إرسال هذه الجائزة إلى أي مكان في العالم.",
+    "shipsToTitle": "أين يمكن إرسالها ({count})",
+    "coveredYou": "يمكن إرسالها إلى {country}.",
+    "notCoveredYou": "لا يمكن إرسالها إلى {country}.",
+    "notCoveredWhy": "يُسمح بالمشاركة فقط لمن يستطيع البائع الإرسال إليهم — حتى لا يفوز أحد بجائزة لا تصله أبداً.",
+    "cannotShipToYou": "غير متاحة في بلدك",
+    "cannotBuyNotCovered": "لا يمكن إرسال هذه الجائزة إلى {country}، لذلك التذاكر غير معروضة للبيع هناك.",
+    "sellerRecord": "سجل البائع",
+    "delivered": "تم تسليم {delivered} من {settled}",
+    "inFlight": "في الطريق الآن: {count}",
+    "strikes": "مخالفات على هذا البائع: {count}",
+    "firstItem": "هذه أول قطعة له — لا يوجد سجل تسليم لعرضه بعد.",
+    "escrowPromise": "تُحفظ أموال التذاكر في حساب ضمان حتى يؤكد الفائز وصول القطعة. وإن لم تصل أبداً، يُدفع للفائز كامل قيمتها التقديرية بدلاً منها.",
+    "collectedIsEscrow": "محفوظة في حساب ضمان حتى يؤكد الفائز وصول القطعة."
   }
 }

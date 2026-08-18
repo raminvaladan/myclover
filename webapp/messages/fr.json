@@ -747,7 +747,8 @@
     "winners": "Gagnants",
     "sold": "Vendus",
     "prizePool": "Cagnotte",
-    "target": "Objectif"
+    "target": "Objectif",
+    "productPrize": "Lot en nature"
   },
   "filter": {
     "searchPlaceholder": "Rechercher par nom ou code de parrainage…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "Ce lot ne peut pas être envoyé dans son pays ; cette personne ne peut donc pas détenir de billet."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "Le colis est revenu au vendeur, cette loterie sera donc tirée à nouveau."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "Le lot",
+    "worth": "Valeur estimée",
+    "cashAlternative": "S’il ne peut pas être envoyé",
+    "cashAlternativeYes": "Sa valeur en pièces à la place",
+    "shipsWorldwide": "Ce lot peut être envoyé partout dans le monde.",
+    "shipsToTitle": "Où il peut être envoyé ({count})",
+    "coveredYou": "Il peut être envoyé en {country}.",
+    "notCoveredYou": "Il ne peut pas être envoyé en {country}.",
+    "notCoveredWhy": "Seules les personnes que le vendeur peut livrer peuvent participer — ainsi personne ne gagne un lot qui ne lui parviendra jamais.",
+    "cannotShipToYou": "Indisponible dans votre pays",
+    "cannotBuyNotCovered": "Ce lot ne peut pas être envoyé en {country} ; aucun billet n’y est donc en vente.",
+    "sellerRecord": "Le historique du vendeur",
+    "delivered": "{delivered} livrés sur {settled}",
+    "inFlight": "En route en ce moment : {count}",
+    "strikes": "Sanctions contre ce vendeur : {count}",
+    "firstItem": "Son premier article — aucun historique de livraison à afficher pour l’instant.",
+    "escrowPromise": "L’argent des billets est séquestré jusqu’à ce que le gagnant confirme la réception. Si l’article n’arrive jamais, le gagnant reçoit l’intégralité de sa valeur estimée.",
+    "collectedIsEscrow": "Séquestré jusqu’à ce que le gagnant confirme la réception."
   }
 }

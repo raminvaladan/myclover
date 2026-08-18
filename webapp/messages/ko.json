@@ -747,7 +747,8 @@
     "winners": "당첨자",
     "sold": "판매됨",
     "prizePool": "상금 풀",
-    "target": "목표"
+    "target": "목표",
+    "productPrize": "실물 상품"
   },
   "filter": {
     "searchPlaceholder": "이름 또는 추천 코드로 검색…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "이 상품은 그분의 국가로 보낼 수 없으므로 티켓을 보유할 수 없습니다."
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "소포가 판매자에게 반송되어 이 추첨은 다시 진행됩니다."
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "상품",
+    "worth": "추정 가치",
+    "cashAlternative": "보낼 수 없는 경우",
+    "cashAlternativeYes": "대신 같은 가치의 코인",
+    "shipsWorldwide": "이 상품은 전 세계 어디로든 보낼 수 있습니다.",
+    "shipsToTitle": "보낼 수 있는 지역 ({count})",
+    "coveredYou": "{country}(으)로 보낼 수 있습니다.",
+    "notCoveredYou": "{country}(으)로는 보낼 수 없습니다.",
+    "notCoveredWhy": "판매자가 배송할 수 있는 사람만 참여할 수 있습니다. 받을 수 없는 상품에 당첨되는 일이 없도록 하기 위한 규칙입니다.",
+    "cannotShipToYou": "거주 국가에서는 구매할 수 없습니다",
+    "cannotBuyNotCovered": "이 상품은 {country}(으)로 보낼 수 없으므로 해당 지역에서는 티켓을 판매하지 않습니다.",
+    "sellerRecord": "판매자 기록",
+    "delivered": "{settled}건 중 {delivered}건 배송 완료",
+    "inFlight": "현재 배송 중: {count}",
+    "strikes": "이 판매자에 대한 제재: {count}",
+    "firstItem": "첫 상품입니다 — 아직 보여 드릴 배송 기록이 없습니다.",
+    "escrowPromise": "티켓 대금은 당첨자가 물품 수령을 확인할 때까지 에스크로에 보관됩니다. 끝내 도착하지 않으면 당첨자에게 추정 가치 전액이 지급됩니다.",
+    "collectedIsEscrow": "당첨자가 수령을 확인할 때까지 에스크로에 보관됩니다."
   }
 }

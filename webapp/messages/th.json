@@ -747,7 +747,8 @@
     "winners": "ผู้ชนะ",
     "sold": "ขายแล้ว",
     "prizePool": "กองรางวัล",
-    "target": "เป้าหมาย"
+    "target": "เป้าหมาย",
+    "productPrize": "รางวัลเป็นสิ่งของ"
   },
   "filter": {
     "searchPlaceholder": "ค้นหาด้วยชื่อหรือรหัสแนะนำ…",
@@ -1306,7 +1307,8 @@
         "not_found": "No account matches that username or referral code.",
         "self": "That is you — choose “For myself” instead.",
         "host": "They are hosting this lottery, so they cannot hold a ticket in it.",
-        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone."
+        "you_are_host": "You are hosting this lottery, so you cannot buy tickets in it for anyone.",
+        "country_not_covered": "ของรางวัลนี้ส่งไปประเทศของเขาไม่ได้ เขาจึงถือตั๋วในรายการนี้ไม่ได้"
       }
     },
     "quantityLabel": "How many tickets?",
@@ -2779,5 +2781,25 @@
         "redraw": "พัสดุถูกส่งกลับไปยังผู้ขาย การจับรางวัลนี้จึงจะจัดใหม่"
       }
     }
+  },
+  "productPrize": {
+    "sectionTag": "ของรางวัล",
+    "worth": "มูลค่าประมาณ",
+    "cashAlternative": "หากส่งไม่ได้",
+    "cashAlternativeYes": "รับเป็นเหรียญตามมูลค่าแทน",
+    "shipsWorldwide": "ของรางวัลนี้ส่งได้ทุกที่ในโลก",
+    "shipsToTitle": "ส่งไปที่ไหนได้ ({count})",
+    "coveredYou": "ส่งไป {country} ได้",
+    "notCoveredYou": "ส่งไป {country} ไม่ได้",
+    "notCoveredWhy": "เฉพาะผู้ที่ผู้ขายส่งถึงได้จึงเข้าร่วมได้ เพื่อไม่ให้มีใครถูกรางวัลที่ส่งไปไม่ถึง",
+    "cannotShipToYou": "ไม่มีจำหน่ายในประเทศของคุณ",
+    "cannotBuyNotCovered": "ของรางวัลนี้ส่งไป {country} ไม่ได้ จึงไม่มีการขายตั๋วที่นั่น",
+    "sellerRecord": "ประวัติของผู้ขาย",
+    "delivered": "ส่งถึงแล้ว {delivered} จาก {settled}",
+    "inFlight": "กำลังจัดส่งอยู่ตอนนี้: {count}",
+    "strikes": "การลงโทษผู้ขายรายนี้: {count}",
+    "firstItem": "เป็นสิ่งของชิ้นแรก — ยังไม่มีประวัติการจัดส่งให้ดู",
+    "escrowPromise": "เงินค่าตั๋วถูกเก็บไว้ในบัญชีคุ้มครองจนกว่าผู้ชนะจะยืนยันว่าได้รับของแล้ว หากของไม่ถึงเลย ผู้ชนะจะได้รับมูลค่าประมาณเต็มจำนวนแทน",
+    "collectedIsEscrow": "เก็บไว้ในบัญชีคุ้มครองจนกว่าผู้ชนะจะยืนยันว่าได้รับของ"
   }
 }
