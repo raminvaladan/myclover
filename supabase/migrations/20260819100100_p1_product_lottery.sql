@@ -184,8 +184,14 @@ CREATE TABLE IF NOT EXISTS public.lottery_redraws (
 
   -- A sealed round has published a commitment and a block to check it against. Without both, "sealed"
   -- would be a state in which the outcome could be chosen after the fact.
+  --
+  -- 🩸 `exhausted` is exempt, and the deploy probe is what found that out. A round is exhausted when
+  -- the line comes back EMPTY — every remaining ticket belongs to somebody who has already forfeited —
+  -- and that is discovered while sealing, before there is anything to commit to. Requiring a
+  -- commitment there would make the terminal state unreachable for the one case that most needs it,
+  -- and `escrow_begin_refund()` would raise instead of refunding the buyers.
   CONSTRAINT lottery_redraws_sealed_is_committed CHECK (
-    status = 'pending'
+    status IN ('pending', 'exhausted')
     OR (draw_commitment IS NOT NULL AND server_seed IS NOT NULL
         AND participants_hash IS NOT NULL AND beacon_block_height IS NOT NULL)
   ),
