@@ -501,7 +501,7 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                 <div className="absolute bottom-3 left-3">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
                     style={{ background: 'rgba(199,146,38,0.92)', color: '#1A1814', border: '1px solid rgba(255,255,255,0.25)' }}>
-                    {isTimeBased ? tCard('timeBased') : tCard('targetBased')}
+                    {prize ? `🎁 ${tCard('productPrize')}` : isTimeBased ? tCard('timeBased') : tCard('targetBased')}
                   </span>
                 </div>
                 {/* network badge — the settlement chain glyph (mirrors the create page's network card) */}
@@ -545,7 +545,7 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                   ) : (
                     <div className="flex-1">
                       <p className="mb-1.5 font-medium" style={{ fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-                        {isTimeBased ? tCard('timeRemaining') : tCard('drawClosesIn')}
+                        {isTimeBased || prize ? tCard('timeRemaining') : tCard('drawClosesIn')}
                       </p>
                       <div className="flex items-end gap-2">
                         <CountdownUnit value={cd.d} label={tCard('days')} />
@@ -788,8 +788,13 @@ export default function LotteryDetailClient({ id }: { id: string }) {
               </div>
             </div>
 
-            {/* ── Prize distribution ── */}
-            {lottery.winners_config?.length > 0 && (
+            {/* ── Prize distribution ──
+                🩸 Suppressed for a product lottery. `lotteries_product_single_winner` forces
+                winners_config to [{place:1,percent:100}] and `…_no_prize_pool` forces
+                winners_percent to 0, so this table rendered "1st Place · 100% · 0.00 TRX" — a
+                confident, itemised statement that the winner receives nothing. The prize is the
+                object, and ProductPrizePanel is where it is described. */}
+            {!prize && lottery.winners_config?.length > 0 && (
               <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
                 <div className="flex items-center gap-2 mb-3">
                   <LottieIcon src={LOTTIE_PREMIUM} style={{ width: 34, height: 34, flexShrink: 0 }} />
@@ -842,7 +847,10 @@ export default function LotteryDetailClient({ id }: { id: string }) {
                 <div style={{ width: `${lottery.creator_fee_percent}%`, background: 'var(--gold-lite)' }} />
               </div>
               {[
-                { dot: '#2E6B50', label: t('prizePoolPct', { percent: lottery.winners_percent }), val: prizePool },
+                // 🩸 The prize-pool row is dropped for a product lottery — its share is 0 by
+                // construction, so it read "Prize Pool (0%) · 0.00". The platform and creator
+                // rows stay: those are real, and 0/10/90 is exactly what a buyer should see.
+                ...(prize ? [] : [{ dot: '#2E6B50', label: t('prizePoolPct', { percent: lottery.winners_percent }), val: prizePool }]),
                 { dot: 'var(--gold)', label: t('platformFeePct', { percent: lottery.platform_fee_percent }), val: platformCut },
                 { dot: 'var(--gold-lite)', label: t('creatorFeePct', { percent: lottery.creator_fee_percent }), val: creatorCut },
               ].map(({ dot, label, val }) => (
