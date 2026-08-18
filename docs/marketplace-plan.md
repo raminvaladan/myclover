@@ -402,40 +402,62 @@ policy). Sizes: S ≈ a session, M ≈ 2–3, L ≈ 4+.
 | 3 | Retraction rule | free while live, blocked inside anti-snipe window |
 | 4 | Deadlines | address 7d · ship 7d · auto-confirm 30d |
 | 5 | Cash alternative default | ON, creator may disable |
-| 6 | Winner silent on address | 🚨 **STILL OPEN — deliberately deferred by Ramin 2026-08-17. THIS IS A GATE ON P1.** See §7.1 below. |
+| 6 | Winner silent on address | ✅ **DECIDED 2026-08-18 — and neither option on this table won.** The draw RE-RUNS. See §7.1. |
 | 7 | Creator bond for high-value items | deferred to v2 |
 | 8 | Anti-snipe window | 5 min trigger / +5 min extension, configurable |
 | 9 | Category list (§8) | confirm/trim before M1 |
 | 10 | Digital goods (gift cards, codes) | out of scope v1 — fulfilment is postal-only |
 
-### 7.1 🚨 The one open decision that GATES P1 — "the winner vanished"
+### 7.1 ✅ "The winner vanished" — DECIDED 2026-08-18
 
-**Status: open. Raised 2026-08-17, deferred by Ramin the same day, to be decided before P1 ships.**
-Currently `marketplace_settings.silent_winner_resolution = 'seller'` — the *seeded default from the
-original proposal*, **not a decision**. Nothing reads it yet, and no escrow exists, so no money can
-move either way until P1. That is the whole reason it was safe to defer.
+**The plan asked the wrong question.** §7 #6 offered "pay the creator" or "pay the platform", and both
+answers share one flaw: **the lottery never happens.** Either the creator keeps the phone *and* takes
+the money, or the platform profits from a member disappearing. This session also proposed a third —
+refund the ticket buyers — which is fairer but still unwinds the lottery instead of finishing it.
 
-**The scenario.** A creator offers a phone. Tickets sell. The draw picks a winner. The pot sits in
-escrow. Then the winner simply never enters a shipping address, and the 7-day clock runs out. The
-creator did nothing wrong — they were ready to post it. The winner is gone. **Who gets the creator's
-90% share?**
+**Ramin's ruling makes the lottery COMPLETE instead.** The prize goes to a real participant, the
+creator sells what they listed, and nobody is enriched by somebody else's silence.
 
-**⚠️ The flaw in the original proposal, found while building M3.** §7's proposal was "pay the creator,
-they were ready to ship". But if the parcel never goes, **the creator is paid for a phone they still
-physically own** — money and goods both. The plan did not account for that, which is what turned this
-from a detail into a gate.
+The ruling splits on a question the M3 state machine already answers — **did the winner ever give an
+address?** — so it needs no redesign, only new arms.
 
-| Option | Who ends up with what | Cost to implement |
-|---|---|---|
-| **Refund the ticket buyers** | Creator keeps the phone, buyers get their money back, nobody gains from the winner vanishing. **Claude's recommendation.** | A new resolution arm — the refund rail exists (cancelled lotteries use it) but escrow has to learn to fan out to buyers. Days, not minutes. |
-| **Pay the creator** (current seeded default) | Creator gets money *and* keeps the phone. | Zero — already the default. |
-| **Pay the platform** | Creator keeps the phone, platform takes the pot. Hardest to square with the transparency-first positioning: the platform profits from a member disappearing. | One `UPDATE`. |
+#### Case A — the winner never appeared (no address, ever)
 
-**Ramin leaned toward "platform" in conversation and then withdrew it to think, so it is NOT decided.**
+`awaiting_address` expires ⇒ **the draw runs again without them, automatically.**
 
-⛔ **P1 must not ship without an answer here.** P1 is the phase that funds the first real escrow, which
-is the moment this setting starts deciding where somebody's money goes. Whoever picks P1 up: ask this
-question first.
+| Rule | Why it is that way |
+|---|---|
+| **Automatic on the deadline, never a button.** | A creator-triggered re-draw is a lever: they could re-draw or not depending on who came up next. Worse, a creator who would rather keep the item can simply never press it, and the buyers' money sits in escrow for ever — the one outcome this whole design forbids. |
+| **At most 3 re-draws, then refund the ticket buyers.** | "Until someone turns up" has no upper bound, and every cycle is another 7 days of blameless buyers waiting. The tail case has to terminate. |
+| **Each re-draw carries its own commitment + beacon, and publishes the excluded winner.** | The platform's claim is a draw a stranger can verify. "We drew again, trust us" breaks exactly the thing this product sells. **This is the load-bearing part of the ruling, not a detail.** |
+| **The vanished winner forfeits — no compensation, no ticket refund.** | They won and walked away. |
+| **Do not forfeit a winner the platform failed to reach.** | Reminders at day 1, 3 and 6 must be *proven sent* before the deadline can burn someone. People are on holiday, or in hospital. |
+
+#### Case B — the winner gave an address but never took delivery
+
+Goes to **admin arbitration** (the M4 dispute path — no new architecture, this is what M4 is).
+The arbiter's form asks one **mandatory** question:
+
+| Did the parcel come back to the seller? | Outcome |
+|---|---|
+| **No** — lost, destroyed, still at a depot | The seller genuinely lost the goods ⇒ **release the pot to them, less the 10% platform fee.** |
+| **Yes** — returned to sender | The seller has the item back, so paying in full is the double-benefit flaw again ⇒ **re-draw as in Case A**, and reimburse the seller's wasted postage from the pot. |
+
+⚠️ **This also fixes a hole in code that is already live.** M3's 30-day auto-confirm assumes a shipped
+parcel arrived: on silence it pays the seller. If the parcel bounced back, that pays them for goods
+they still hold. The returned-parcel question is what closes it.
+
+#### Settings, and what is still owed
+
+`marketplace_settings.silent_winner_resolution = 'redraw'`, `silent_winner_max_redraws = 3`
+(migration `20260818090000_m3_silent_winner_rule.sql`, applied). **Nothing reads them yet.**
+
+🩸 **P1 MUST replace one arm of code M3 already shipped:** `fulfilment_expire_deadlines()` currently
+resolves an expired address deadline to `failed` + compensate-the-winner. Under this ruling a vanished
+winner is compensated nothing. It was left in place deliberately — the replacement needs the re-draw
+that only P1 can build, and a half-built machine is worse than one honestly labelled.
+
+**Owners:** Case A ⇒ P1 (it owns the draw). Case B ⇒ M4 (it owns arbitration).
 
 ## 8. Proposed categories (~12, reconcile with the 10 live rows first)
 

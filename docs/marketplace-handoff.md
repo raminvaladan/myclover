@@ -33,7 +33,7 @@ M2  client grants: table 0, column 0, function EXECUTE 0
 M2  product-images bucket      : public, 5 MB, image mimes only
 M3  escrows / fulfillments     : 0/0   M3  deadline knobs            : 7 / 7 / 30 days
 M3  client grants: table 0, column 0, function EXECUTE 0
-M3  escrow wallets minted      : 0     M3  silent_winner_resolution  : seller
+M3  escrow wallets minted      : 0     M3  silent_winner_resolution  : redraw (max 3)
 ```
 
 Re-verified 2026-08-17 after the M2 deploy, on the box. The **three zero grant counts are the check
@@ -236,26 +236,38 @@ ready to ship); `'platform'` is the alternative. It is a **setting** precisely s
 
 ## Open items, honestly listed
 
-### ⛔ THE BLOCKER ON P1 — one unanswered product question about where money goes
+### ✅ "The winner vanished" — DECIDED 2026-08-18, and it is now WORK rather than a blocker
 
-**"The winner vanished."** A creator offers a phone, tickets sell, the draw picks a winner — and the
-winner never enters a shipping address. The 7-day clock runs out. The creator did nothing wrong. **Who
-gets the creator's 90% share?**
+The plan asked "creator or platform?" and **neither answer won.** Both leave the lottery unfinished:
+the creator keeps the phone *and* the money, or the platform profits from a member disappearing.
+Ramin's ruling makes the lottery **complete** instead — the draw runs again.
 
-`marketplace_settings.silent_winner_resolution` is currently `'seller'`, which is the **seeded default
-from the original plan, not a decision.** Nothing reads it and no escrow exists, so nothing moves
-either way — which is why deferring it was safe.
+It splits on a question M3's state machine already answers — *did the winner ever give an address?* —
+so it needs no redesign, only new arms. Full rules, rationale and guard-rails: `docs/marketplace-plan.md` §7.1.
 
-⚠️ **Building M3 exposed a flaw in the plan's own proposal:** "pay the creator, they were ready to ship"
-means the creator is paid for a phone **they still physically own**. Money and goods both. That is what
-turned this from a detail into a gate. A third option — **refund the ticket buyers** — is not in the
-original plan and is probably the fairest; it costs a new resolution arm rather than a settings flip.
+**Case A — never appeared.** `awaiting_address` expires ⇒ the draw re-runs **automatically** (never a
+creator button: that is a lever, and a creator who would rather keep the item could simply never press
+it and leave the buyers' money in escrow for ever). **Max 3 re-draws, then refund the buyers.** Each
+re-draw needs **its own commitment + beacon and must publish the excluded winner** — "we drew again,
+trust us" would break the one claim this product sells. Don't burn a winner the platform failed to
+reach: reminders at day 1/3/6 must be provably sent. **Owner: P1.**
 
-**Raised and deferred by Ramin on 2026-08-17. He leaned toward "platform", then withdrew it to think,
-so it is NOT decided.** Full write-up, options table and costs: `docs/marketplace-plan.md` §7.1.
+**Case B — gave an address, never took delivery.** Admin arbitration — this *is* the M4 dispute path,
+no new architecture. The arbiter's form asks one mandatory question, **"did the parcel come back?"**:
+returned ⇒ the seller has the goods, so re-draw as in Case A and reimburse their postage; not returned
+⇒ release the pot to them **less the 10% platform fee**. **Owner: M4.**
 
-⛔ **Whoever picks up P1: ask this question before writing any code.** P1 funds the first real escrow,
-which is the moment this setting starts deciding where a real person's money goes.
+⚠️ **Case B also closes a hole in live code**: M3's 30-day auto-confirm assumes a shipped parcel
+arrived, so on silence it pays the seller — which, if the parcel bounced back, pays them for goods
+they still hold.
+
+🩸 **P1 MUST REPLACE AN ARM M3 ALREADY SHIPPED.** `fulfilment_expire_deadlines()` resolves an expired
+address deadline to `failed` + compensate-the-winner. Under this ruling a vanished winner forfeits and
+is compensated nothing. Left in place deliberately — the replacement needs the re-draw only P1 can
+build, and a half-built machine is worse than an honestly labelled one.
+
+Settings recorded (`20260818090000_m3_silent_winner_rule.sql`, applied + idempotent):
+`silent_winner_resolution = 'redraw'`, `silent_winner_max_redraws = 3`. **Nothing reads them yet.**
 
 ### Ramin's, and only Ramin's — live E2E after deploy
 None of these are blocked; they need a real signed-in person and real money movement.
