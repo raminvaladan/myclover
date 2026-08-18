@@ -178,6 +178,14 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     /// dark surface testable on production before it is opened, which is the whole point of shipping
     /// one dark. A missing key, a malformed value or a database that will not answer all resolve to
     /// CLOSED.</para>
+    ///
+    /// <para>🩸 <b>This is why the write routes carry <c>[AllowAnonymous]</c> and resolve their caller
+    /// by hand.</b> The API's <c>FallbackPolicy</c> requires an authenticated user, and it runs in
+    /// middleware — before any action code. Left to it, an anonymous POST to a bid route would answer
+    /// <b>401 while the surface is dark</b>, which tells a prober the path is real; a route that does
+    /// not exist answers 404. The switch has to be asked before the session for the two to be
+    /// indistinguishable, and middleware cannot do that, so the actions opt out and this runs
+    /// first.</para>
     /// </summary>
     private static async Task AssertSurfaceOpenAsync(NpgsqlConnection conn, string? userId, CancellationToken ct)
     {
@@ -254,13 +262,14 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     /// <para>🩸 <paramref name="maxSun"/> is what the bidder AUTHORISES. The hold covers it, not the
     /// board price. The UI has to say so; this method simply passes it through.</para>
     /// </summary>
-    public async Task<BidResult> BidAsync(Guid auctionId, string userId, long maxSun, CancellationToken ct = default)
+    public async Task<BidResult> BidAsync(Guid auctionId, string? userId, long maxSun, CancellationToken ct = default)
     {
-        if (maxSun <= 0) throw new BadRequestException("A bid has to be an amount.");
-        var bidder = ParseUserId(userId);
-
         await using var conn = await db.OpenAsync(ct);
+        // Switch, THEN session. Reversing these two lines is the whole leak — see AssertSurfaceOpenAsync.
         await AssertSurfaceOpenAsync(conn, userId, ct);
+        var bidder = RequireUser(userId);
+
+        if (maxSun <= 0) throw new BadRequestException("A bid has to be an amount.");
 
         var ctx = await LoadBidContextAsync(conn, auctionId, bidder, ct);
         if (ctx.Address is null)
@@ -298,12 +307,11 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     /// under the row lock, and its <c>insufficient</c> answer carries the authoritative figure. This
     /// exists so a bidder is told before they commit rather than refused after.</para>
     /// </summary>
-    public async Task<Affordability> AffordabilityAsync(Guid auctionId, string userId, CancellationToken ct = default)
+    public async Task<Affordability> AffordabilityAsync(Guid auctionId, string? userId, CancellationToken ct = default)
     {
-        var uid = ParseUserId(userId);
-
         await using var conn = await db.OpenAsync(ct);
         await AssertSurfaceOpenAsync(conn, userId, ct);
+        var uid = RequireUser(userId);
 
         var ctx = await LoadBidContextAsync(conn, auctionId, uid, ct);
         if (ctx.Address is null)
@@ -331,20 +339,26 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     }
 
     /// <summary>Withdraw a live bid, from an HTTP caller. The switch, then <see cref="RetractAsync"/>.</summary>
-    public async Task<string> RetractForUserAsync(Guid auctionId, string userId, CancellationToken ct = default)
+    public async Task<string> RetractForUserAsync(Guid auctionId, string? userId, CancellationToken ct = default)
     {
-        var bidder = ParseUserId(userId);
+        Guid bidder;
         await using (var conn = await db.OpenAsync(ct))
         {
             await AssertSurfaceOpenAsync(conn, userId, ct);
+            bidder = RequireUser(userId);
         }
         return await RetractAsync(auctionId, bidder, ct);
     }
 
     /// <summary>
-    /// A user id from a JWT claim. Refused as 400 rather than allowed to become a cast error inside a
-    /// money function — <c>GameMatchService</c> makes the same call for the same reason.
+    /// The caller's own id, or 401 — asked only AFTER the surface has been found open, so that a dark
+    /// route cannot be told apart from one that does not exist. A malformed claim is refused as 400
+    /// rather than allowed to become a cast error inside a money function, the call
+    /// <c>GameMatchService</c> makes for the same reason.
     /// </summary>
-    private static Guid ParseUserId(string userId)
-        => Guid.TryParse(userId, out var id) ? id : throw new BadRequestException("Not a valid account id.");
+    private static Guid RequireUser(string? userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
+        return Guid.TryParse(userId, out var id) ? id : throw new BadRequestException("Not a valid account id.");
+    }
 }

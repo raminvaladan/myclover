@@ -22,8 +22,10 @@ namespace Clover.Api.Controllers;
 ///
 /// <para><b>🩸 The whole surface is behind <c>auctions_enabled</c>, and the switch is asked FIRST —
 /// before authentication.</b> While dark, every route here answers <b>404</b>, so a probe cannot tell
-/// this apart from a path that does not exist; a 401 would confirm it is real. Admins bypass, which is
-/// what makes the surface testable on production before it is opened. Note the asymmetry A1 already
+/// this apart from a path that does not exist; a 401 would confirm it is real. That is why the write
+/// routes carry <c>[AllowAnonymous]</c> and resolve their caller by hand: the API's
+/// <c>FallbackPolicy</c> is middleware and would 401 a dark route before any of this code ran. Admins
+/// bypass, which is what makes the surface testable on production before it is opened. Note the asymmetry A1 already
 /// encodes and this preserves: <c>AuctionSweeper</c> reads NO switch, because closing an auction
 /// somebody has bid on is an obligation, and an operator flipping a flag must never be able to strand
 /// reserved coin. Rule 5 of this initiative.</para>
@@ -75,9 +77,15 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// auction, no wallet.</para>
     /// </summary>
     [HttpPost("{id:guid}/bid")]
+    [AllowAnonymous]
     public async Task<IActionResult> Bid(Guid id, [FromBody] BidRequest body, CancellationToken ct)
     {
-        var r = await auctions.BidAsync(id, User.RequireUserId(), body.MaxSun, ct);
+        // 🩸 `[AllowAnonymous]` + a NULLABLE caller, on a route that plainly requires an account.
+        // The API's FallbackPolicy runs in middleware, before any action code, so leaving it in
+        // charge would answer 401 to an anonymous probe WHILE THE SURFACE IS DARK — and 401 says
+        // "this path is real", where an absent route says 404. `BidAsync` asks the switch first and
+        // the session second, which is the only order in which the two are indistinguishable.
+        var r = await auctions.BidAsync(id, User.UserId(), body.MaxSun, ct);
         return Ok(new
         {
             outcome = r.Outcome,
@@ -103,9 +111,10 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// committed to a number.</para>
     /// </summary>
     [HttpGet("{id:guid}/affordability")]
+    [AllowAnonymous]
     public async Task<IActionResult> Affordability(Guid id, CancellationToken ct)
     {
-        var a = await auctions.AffordabilityAsync(id, User.RequireUserId(), ct);
+        var a = await auctions.AffordabilityAsync(id, User.UserId(), ct);
         return Ok(new
         {
             available_sun = a.AvailableSun,
@@ -123,6 +132,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// The window is <c>retract_bid</c>'s decision; this route only carries the token back.</para>
     /// </summary>
     [HttpPost("{id:guid}/retract")]
+    [AllowAnonymous]
     public async Task<IActionResult> Retract(Guid id, CancellationToken ct)
-        => Ok(new { outcome = await auctions.RetractForUserAsync(id, User.RequireUserId(), ct) });
+        => Ok(new { outcome = await auctions.RetractForUserAsync(id, User.UserId(), ct) });
 }
