@@ -2801,5 +2801,105 @@
     "firstItem": "初めての出品です。まだ配送履歴はありません。",
     "escrowPromise": "チケット代金は、当選者が品物の到着を確認するまでエスクローで保管されます。届かなかった場合は、推定価値の全額が当選者に支払われます。",
     "collectedIsEscrow": "当選者が到着を確認するまでエスクローで保管されます。"
+  },
+  "auctions": {
+    "loading": "読み込み中…",
+    "openingBid": "開始価格",
+    "currentBid": "現在の入札",
+    "bidCount": "{count, plural, other {# 件の入札}}",
+    "noBids": "まだ入札はありません",
+    "bidderCount": "{count, plural, other {入札者 # 名}}",
+    "reserveMet": "最低落札価格に達しました",
+    "reserveNotMet": "最低落札価格に未達",
+    "startsSoon": "このオークションはまだ開始していません。",
+    "endsIn": "終了まで",
+    "daysAnd": "{days}日 {time}",
+    "antiSnipeNote": "残り {seconds} 秒以内の入札は終了時刻を延長します。最後に来ただけで落札できることはありません。",
+    "extended": "{count, plural, other {終了間際の入札により # 回延長されました}}",
+    "shipsWorldwide": "世界中どこへでも",
+    "coveredYou": "お客様宛に発送できます。",
+    "notCoveredYou": "お客様の国へは発送できません。",
+    "meta": {
+      "notFoundTitle": "オークションが見つかりません",
+      "titleSuffix": "MY CLOVER のオークション",
+      "descriptionFallback": "{price} TRX から入札受付中。決済はオンチェーンで行われ、落札者が受け取りを確認するまで商品はエスクローで保管されます。"
+    },
+    "notAvailable": {
+      "title": "このオークションはご利用いただけません",
+      "body": "取り下げられたか、まだ一般公開されていない可能性があります。"
+    },
+    "facts": {
+      "condition": "状態",
+      "worth": "推定価値",
+      "shipping": "発送可能な地域"
+    },
+    "verdict": {
+      "closing": "時間切れです。オークションを終了しています…",
+      "sold": "{price} TRX で落札されました。",
+      "youWon": "このオークションに落札しました。",
+      "wonBy": "{who} が落札しました。",
+      "settling": "支払いを決済中です。確認され次第、出品者に発送を依頼します。",
+      "unsold": "このオークションは落札されずに終了しました。",
+      "holdsReleased": "請求は一切行われず、確保されていた金額はすべて解放されました。",
+      "cancelled": "このオークションは取り消されました。"
+    },
+    "seller": {
+      "title": "出品者",
+      "delivered": "{settled} 件中 {delivered} 件を配達済み",
+      "inFlight": "現在配送中: {count}",
+      "strikes": "この出品者の違反: {count}",
+      "firstItem": "最初の出品です。表示できる配達履歴はまだありません。",
+      "escrowPromise": "落札額は、落札者が商品の到着を確認するまでエスクローで保管されます。"
+    },
+    "history": {
+      "title": "入札履歴",
+      "none": "まだ入札はありません。最初の入札者になりましょう。",
+      "you": "あなた",
+      "bidder": "入札者 {n}",
+      "status": {
+        "outbid": "上回られました",
+        "retracted": "取り消し",
+        "won": "落札",
+        "lost": "落選"
+      }
+    },
+    "bidBox": {
+      "lead": "入札する",
+      "youAreWinning": "あなたが最高額入札者です。",
+      "label": "上限額",
+      "minimum": "最低 {min} TRX",
+      "incrementIs": "入札は {step} TRX 刻みで上がります",
+      "maximumExplainer": "これはお支払いいただく額ではなく、支払ってもよい上限額です。あなたが先頭を保てる分だけ自動で入札しますが、ウォレットでは上限額の全額を確保します。請求の可能性がある金額がそれだからです。",
+      "yourMax": "ここでのあなたの上限: {max} TRX",
+      "yourHold": "{hold} TRX を確保中",
+      "available": "入札に使える残高は {available} TRX です。",
+      "availableUnknown": "ただ今残高を確認できませんでした。入札は可能で、その時点で確認されます。",
+      "notANumber": "金額を数字で入力してください。",
+      "belowMinimum": "ここでの最低額は {min} TRX です。",
+      "overBalance": "利用可能な {available} TRX を超えています。",
+      "submit": "入札する",
+      "raiseMax": "上限を引き上げる",
+      "working": "処理中…",
+      "retract": "入札を取り消す",
+      "retractClosed": "終了直前のため入札は取り消せません。",
+      "yourOwnAuction": "ご自身のオークションのため入札できません。",
+      "signInLead": "この商品に入札するにはサインインしてください。",
+      "signIn": "サインイン",
+      "outcome": {
+        "ok": "入札を受け付けました。",
+        "outbidByProxy": "すでにそれ以上の上限を設定している方がいるため、まだ先頭は入れ替わっていません。あなたのウォレットからは何も確保されていません。",
+        "tooLow": "金額が低すぎます。現在の最低額は {min} TRX です。",
+        "insufficient": "利用可能な残高ではその上限額をまかなえません。",
+        "ownAuction": "ご自身のオークションには入札できません。",
+        "ended": "このオークションは終了しました。",
+        "notLive": "このオークションは入札を受け付けていません。",
+        "gone": "このオークションは存在しません。",
+        "blocked": "現在、お客様のアカウントでは入札できません。",
+        "retracted": "入札を取り消しました。確保していた残高は解放されています。",
+        "tooLateToRetract": "終了直前のため入札は取り消せません。",
+        "noActiveBid": "取り消せる有効な入札がありません。",
+        "generic": "処理できませんでした。もう一度お試しください。"
+      }
+    }
   }
 }

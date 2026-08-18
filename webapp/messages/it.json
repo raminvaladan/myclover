@@ -2801,5 +2801,105 @@
     "firstItem": "Il suo primo articolo — non c’è ancora uno storico di consegne.",
     "escrowPromise": "Il denaro dei biglietti resta in deposito fino a quando il vincitore conferma di aver ricevuto l’articolo. Se non arriva mai, al vincitore viene pagato l’intero valore stimato.",
     "collectedIsEscrow": "In deposito fino a quando il vincitore conferma di aver ricevuto l’articolo."
+  },
+  "auctions": {
+    "loading": "Caricamento…",
+    "openingBid": "Offerta iniziale",
+    "currentBid": "Offerta attuale",
+    "bidCount": "{count, plural, one {# offerta} other {# offerte}}",
+    "noBids": "Ancora nessuna offerta",
+    "bidderCount": "{count, plural, one {# offerente} other {# offerenti}}",
+    "reserveMet": "Prezzo di riserva raggiunto",
+    "reserveNotMet": "Prezzo di riserva non raggiunto",
+    "startsSoon": "Questa asta non è ancora iniziata.",
+    "endsIn": "Termina tra",
+    "daysAnd": "{days} g {time}",
+    "antiSnipeNote": "Un'offerta negli ultimi {seconds} secondi sposta avanti l'orologio: nessuno vince solo perché arriva per ultimo.",
+    "extended": "{count, plural, one {# proroga per un'offerta last-minute} other {# proroghe per offerte last-minute}}",
+    "shipsWorldwide": "In tutto il mondo",
+    "coveredYou": "Può essere spedito a lei.",
+    "notCoveredYou": "Non può essere spedito nel suo Paese.",
+    "meta": {
+      "notFoundTitle": "Asta non trovata",
+      "titleSuffix": "asta su MY CLOVER",
+      "descriptionFallback": "Le offerte partono da {price} TRX. Regolamento on-chain, con l'oggetto in deposito fino a quando il vincitore conferma di averlo ricevuto."
+    },
+    "notAvailable": {
+      "title": "Questa asta non è disponibile",
+      "body": "Potrebbe essere stata rimossa, oppure non è ancora aperta al pubblico."
+    },
+    "facts": {
+      "condition": "Condizioni",
+      "worth": "Valore stimato",
+      "shipping": "Spedizione verso"
+    },
+    "verdict": {
+      "closing": "Il tempo è scaduto. Chiusura dell'asta in corso…",
+      "sold": "Venduto a {price} TRX.",
+      "youWon": "Ha vinto questa asta.",
+      "wonBy": "Vinta da {who}.",
+      "settling": "Il pagamento è in fase di regolamento. Al venditore sarà chiesto di spedire non appena verrà confermato.",
+      "unsold": "Questa asta si è conclusa senza vendita.",
+      "holdsReleased": "Non è stato addebitato nulla e tutti gli importi riservati sono stati liberati.",
+      "cancelled": "Questa asta è stata annullata."
+    },
+    "seller": {
+      "title": "Il venditore",
+      "delivered": "{delivered} consegnati su {settled}",
+      "inFlight": "In viaggio in questo momento: {count}",
+      "strikes": "Richiami a carico di questo venditore: {count}",
+      "firstItem": "Il suo primo oggetto: non c'è ancora uno storico di consegne.",
+      "escrowPromise": "L'importo vincente resta in deposito finché il vincitore non conferma di aver ricevuto l'oggetto."
+    },
+    "history": {
+      "title": "Storico delle offerte",
+      "none": "Ancora nessuna offerta. Sia il primo.",
+      "you": "Lei",
+      "bidder": "Offerente {n}",
+      "status": {
+        "outbid": "Superata",
+        "retracted": "Ritirata",
+        "won": "Vinta",
+        "lost": "Persa"
+      }
+    },
+    "bidBox": {
+      "lead": "Fai un'offerta",
+      "youAreWinning": "È lei il miglior offerente.",
+      "label": "Il suo massimo",
+      "minimum": "Minimo {min} TRX",
+      "incrementIs": "le offerte salgono a scatti di {step} TRX",
+      "maximumExplainer": "È il massimo che è disposto a pagare, non ciò che paga. Rilanciamo solo quanto serve per tenerla in testa, ma riserviamo l'intero massimo nel suo portafoglio, perché è quello che potremmo dover addebitare.",
+      "yourMax": "Il suo massimo qui: {max} TRX",
+      "yourHold": "{hold} TRX riservati",
+      "available": "Ha {available} TRX disponibili per offrire.",
+      "availableUnknown": "Non è stato possibile controllare il suo saldo in questo momento. Può comunque offrire: il controllo avverrà allora.",
+      "notANumber": "Inserisca un importo, in cifre.",
+      "belowMinimum": "Il minimo qui è {min} TRX.",
+      "overBalance": "È più dei {available} TRX di cui dispone.",
+      "submit": "Offri",
+      "raiseMax": "Alza il massimo",
+      "working": "In corso…",
+      "retract": "Ritira la mia offerta",
+      "retractClosed": "Un'offerta non può essere ritirata così vicino alla fine.",
+      "yourOwnAuction": "Questa è la sua asta, quindi non può offrire.",
+      "signInLead": "Acceda per offrire su questo oggetto.",
+      "signIn": "Accedi",
+      "outcome": {
+        "ok": "La sua offerta è stata registrata.",
+        "outbidByProxy": "Qualcuno aveva già autorizzato di più ed è ancora in testa. Dal suo portafoglio non è stato riservato nulla.",
+        "tooLow": "Troppo bassa: il minimo ora è {min} TRX.",
+        "insufficient": "Il suo saldo disponibile non copre quel massimo.",
+        "ownAuction": "Non può offrire sulla sua stessa asta.",
+        "ended": "Questa asta è terminata.",
+        "notLive": "Questa asta non accetta offerte.",
+        "gone": "Questa asta non esiste più.",
+        "blocked": "Il suo account non può offrire in questo momento.",
+        "retracted": "La sua offerta è stata ritirata e i suoi fondi sono di nuovo liberi.",
+        "tooLateToRetract": "Un'offerta non può essere ritirata così vicino alla fine.",
+        "noActiveBid": "Non ha offerte attive da ritirare.",
+        "generic": "Non è andata a buon fine. Riprovi."
+      }
+    }
   }
 }

@@ -2801,5 +2801,105 @@
     "firstItem": "Sein erster Artikel — es gibt noch keine Lieferhistorie.",
     "escrowPromise": "Das Ticketgeld liegt im Treuhandkonto, bis der Gewinner den Erhalt bestätigt. Kommt der Artikel nie an, wird dem Gewinner stattdessen der volle geschätzte Wert ausgezahlt.",
     "collectedIsEscrow": "Liegt im Treuhandkonto, bis der Gewinner den Erhalt bestätigt."
+  },
+  "auctions": {
+    "loading": "Wird geladen…",
+    "openingBid": "Startgebot",
+    "currentBid": "Aktuelles Gebot",
+    "bidCount": "{count, plural, one {# Gebot} other {# Gebote}}",
+    "noBids": "Noch keine Gebote",
+    "bidderCount": "{count, plural, one {# Bieter} other {# Bieter}}",
+    "reserveMet": "Mindestpreis erreicht",
+    "reserveNotMet": "Mindestpreis nicht erreicht",
+    "startsSoon": "Diese Auktion hat noch nicht begonnen.",
+    "endsIn": "Endet in",
+    "daysAnd": "{days} T {time}",
+    "antiSnipeNote": "Ein Gebot in den letzten {seconds} Sekunden verlängert die Uhr — so gewinnt niemand allein dadurch, dass er zuletzt kommt.",
+    "extended": "{count, plural, one {# Verlängerung durch ein spätes Gebot} other {# Verlängerungen durch späte Gebote}}",
+    "shipsWorldwide": "Weltweit",
+    "coveredYou": "Der Versand an Sie ist möglich.",
+    "notCoveredYou": "Ein Versand in Ihr Land ist nicht möglich.",
+    "meta": {
+      "notFoundTitle": "Auktion nicht gefunden",
+      "titleSuffix": "Auktion auf MY CLOVER",
+      "descriptionFallback": "Die Gebote starten bei {price} TRX. Abwicklung on-chain, der Artikel bleibt treuhänderisch verwahrt, bis der Gewinner den Erhalt bestätigt."
+    },
+    "notAvailable": {
+      "title": "Diese Auktion ist nicht verfügbar",
+      "body": "Möglicherweise wurde sie entfernt oder sie ist noch nicht öffentlich."
+    },
+    "facts": {
+      "condition": "Zustand",
+      "worth": "Geschätzter Wert",
+      "shipping": "Versand nach"
+    },
+    "verdict": {
+      "closing": "Die Zeit ist abgelaufen. Die Auktion wird jetzt geschlossen…",
+      "sold": "Verkauft für {price} TRX.",
+      "youWon": "Sie haben diese Auktion gewonnen.",
+      "wonBy": "Gewonnen von {who}.",
+      "settling": "Die Zahlung wird abgewickelt. Sobald sie bestätigt ist, wird der Verkäufer zum Versand aufgefordert.",
+      "unsold": "Diese Auktion endete ohne Verkauf.",
+      "holdsReleased": "Es wurde nichts abgebucht, und alle reservierten Beträge sind wieder frei.",
+      "cancelled": "Diese Auktion wurde abgebrochen."
+    },
+    "seller": {
+      "title": "Der Verkäufer",
+      "delivered": "{delivered} von {settled} geliefert",
+      "inFlight": "Aktuell unterwegs: {count}",
+      "strikes": "Verstöße dieses Verkäufers: {count}",
+      "firstItem": "Sein erster Artikel — es gibt noch keine Lieferhistorie.",
+      "escrowPromise": "Der Gewinnbetrag wird treuhänderisch verwahrt, bis der Gewinner den Erhalt des Artikels bestätigt."
+    },
+    "history": {
+      "title": "Gebotsverlauf",
+      "none": "Noch keine Gebote. Seien Sie der Erste.",
+      "you": "Sie",
+      "bidder": "Bieter {n}",
+      "status": {
+        "outbid": "Überboten",
+        "retracted": "Zurückgezogen",
+        "won": "Gewonnen",
+        "lost": "Verloren"
+      }
+    },
+    "bidBox": {
+      "lead": "Gebot abgeben",
+      "youAreWinning": "Sie sind Höchstbietender.",
+      "label": "Ihr Maximum",
+      "minimum": "Mindestens {min} TRX",
+      "incrementIs": "Gebote steigen in Schritten von {step} TRX",
+      "maximumExplainer": "Das ist der Höchstbetrag, den Sie zu zahlen bereit sind — nicht der Betrag, den Sie zahlen. Wir bieten nur so viel, wie nötig ist, damit Sie vorn bleiben. Reserviert wird in Ihrer Wallet aber Ihr volles Maximum, denn genau das könnten wir einziehen müssen.",
+      "yourMax": "Ihr Maximum hier: {max} TRX",
+      "yourHold": "{hold} TRX reserviert",
+      "available": "Ihnen stehen {available} TRX zum Bieten zur Verfügung.",
+      "availableUnknown": "Ihr Guthaben konnte gerade nicht geprüft werden. Sie können trotzdem bieten — die Prüfung erfolgt dann.",
+      "notANumber": "Bitte einen Betrag in Ziffern eingeben.",
+      "belowMinimum": "Das Minimum liegt hier bei {min} TRX.",
+      "overBalance": "Das ist mehr als die {available} TRX, die Ihnen zur Verfügung stehen.",
+      "submit": "Gebot abgeben",
+      "raiseMax": "Maximum erhöhen",
+      "working": "Wird ausgeführt…",
+      "retract": "Mein Gebot zurückziehen",
+      "retractClosed": "So kurz vor Ende kann ein Gebot nicht mehr zurückgezogen werden.",
+      "yourOwnAuction": "Das ist Ihre eigene Auktion — Sie können nicht darauf bieten.",
+      "signInLead": "Melden Sie sich an, um auf diesen Artikel zu bieten.",
+      "signIn": "Anmelden",
+      "outcome": {
+        "ok": "Ihr Gebot ist eingegangen.",
+        "outbidByProxy": "Jemand hatte bereits mehr autorisiert und liegt weiterhin vorn. Aus Ihrer Wallet wurde nichts reserviert.",
+        "tooLow": "Zu niedrig — das Minimum liegt jetzt bei {min} TRX.",
+        "insufficient": "Ihr verfügbares Guthaben deckt dieses Maximum nicht.",
+        "ownAuction": "Sie können nicht auf Ihre eigene Auktion bieten.",
+        "ended": "Diese Auktion ist beendet.",
+        "notLive": "Diese Auktion nimmt keine Gebote an.",
+        "gone": "Diese Auktion existiert nicht mehr.",
+        "blocked": "Ihr Konto kann derzeit nicht bieten.",
+        "retracted": "Ihr Gebot wurde zurückgezogen und Ihr Guthaben ist wieder frei.",
+        "tooLateToRetract": "So kurz vor Ende kann ein Gebot nicht mehr zurückgezogen werden.",
+        "noActiveBid": "Sie haben kein aktives Gebot zum Zurückziehen.",
+        "generic": "Das hat nicht geklappt. Bitte versuchen Sie es erneut."
+      }
+    }
   }
 }

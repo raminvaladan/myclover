@@ -2801,5 +2801,105 @@
     "firstItem": "Son premier article — aucun historique de livraison à afficher pour l’instant.",
     "escrowPromise": "L’argent des billets est séquestré jusqu’à ce que le gagnant confirme la réception. Si l’article n’arrive jamais, le gagnant reçoit l’intégralité de sa valeur estimée.",
     "collectedIsEscrow": "Séquestré jusqu’à ce que le gagnant confirme la réception."
+  },
+  "auctions": {
+    "loading": "Chargement…",
+    "openingBid": "Mise à prix",
+    "currentBid": "Enchère actuelle",
+    "bidCount": "{count, plural, one {# enchère} other {# enchères}}",
+    "noBids": "Aucune enchère",
+    "bidderCount": "{count, plural, one {# enchérisseur} other {# enchérisseurs}}",
+    "reserveMet": "Prix de réserve atteint",
+    "reserveNotMet": "Prix de réserve non atteint",
+    "startsSoon": "Cette vente n'a pas encore commencé.",
+    "endsIn": "Se termine dans",
+    "daysAnd": "{days} j {time}",
+    "antiSnipeNote": "Une enchère dans les {seconds} dernières secondes repousse le chrono : personne ne gagne simplement en arrivant en dernier.",
+    "extended": "{count, plural, one {# prolongation due à une enchère tardive} other {# prolongations dues à des enchères tardives}}",
+    "shipsWorldwide": "Partout dans le monde",
+    "coveredYou": "L'envoi jusqu'à vous est possible.",
+    "notCoveredYou": "L'envoi vers votre pays n'est pas possible.",
+    "meta": {
+      "notFoundTitle": "Vente introuvable",
+      "titleSuffix": "vente aux enchères sur MY CLOVER",
+      "descriptionFallback": "Les enchères sont ouvertes à {price} TRX. Règlement on-chain, l'objet reste sous séquestre jusqu'à ce que le gagnant confirme sa réception."
+    },
+    "notAvailable": {
+      "title": "Cette vente n'est pas disponible",
+      "body": "Elle a peut-être été retirée, ou elle n'est pas encore ouverte au public."
+    },
+    "facts": {
+      "condition": "État",
+      "worth": "Valeur estimée",
+      "shipping": "Envoi possible vers"
+    },
+    "verdict": {
+      "closing": "Le temps est écoulé. Clôture de la vente en cours…",
+      "sold": "Vendu {price} TRX.",
+      "youWon": "Vous avez remporté cette vente.",
+      "wonBy": "Remportée par {who}.",
+      "settling": "Le paiement est en cours de règlement. Le vendeur sera invité à expédier dès confirmation.",
+      "unsold": "Cette vente s'est terminée sans acquéreur.",
+      "holdsReleased": "Rien n'a été débité et tous les montants réservés ont été libérés.",
+      "cancelled": "Cette vente a été annulée."
+    },
+    "seller": {
+      "title": "Le vendeur",
+      "delivered": "{delivered} livrés sur {settled}",
+      "inFlight": "En cours d'acheminement : {count}",
+      "strikes": "Manquements de ce vendeur : {count}",
+      "firstItem": "Son premier objet — il n'y a pas encore d'historique de livraison.",
+      "escrowPromise": "Le montant remporté est placé sous séquestre jusqu'à ce que le gagnant confirme la réception de l'objet."
+    },
+    "history": {
+      "title": "Historique des enchères",
+      "none": "Aucune enchère pour l'instant. Soyez le premier.",
+      "you": "Vous",
+      "bidder": "Enchérisseur {n}",
+      "status": {
+        "outbid": "Surenchéri",
+        "retracted": "Retirée",
+        "won": "Gagnée",
+        "lost": "Perdue"
+      }
+    },
+    "bidBox": {
+      "lead": "Enchérir",
+      "youAreWinning": "Vous êtes le meilleur enchérisseur.",
+      "label": "Votre maximum",
+      "minimum": "Minimum {min} TRX",
+      "incrementIs": "les enchères montent par paliers de {step} TRX",
+      "maximumExplainer": "C'est le maximum que vous acceptez de payer, pas ce que vous payez. Nous n'enchérissons que le nécessaire pour vous garder en tête — mais nous réservons l'intégralité de votre maximum dans votre portefeuille, car c'est ce que nous pourrions avoir à prélever.",
+      "yourMax": "Votre maximum ici : {max} TRX",
+      "yourHold": "{hold} TRX réservés",
+      "available": "Vous disposez de {available} TRX pour enchérir.",
+      "availableUnknown": "Impossible de vérifier votre solde à l'instant. Vous pouvez tout de même enchérir — la vérification aura lieu à ce moment-là.",
+      "notANumber": "Saisissez un montant, en chiffres.",
+      "belowMinimum": "Le minimum ici est de {min} TRX.",
+      "overBalance": "C'est plus que les {available} TRX dont vous disposez.",
+      "submit": "Placer l'enchère",
+      "raiseMax": "Augmenter mon maximum",
+      "working": "En cours…",
+      "retract": "Retirer mon enchère",
+      "retractClosed": "Une enchère ne peut plus être retirée si près de la fin.",
+      "yourOwnAuction": "C'est votre propre vente : vous ne pouvez pas y enchérir.",
+      "signInLead": "Connectez-vous pour enchérir sur cet objet.",
+      "signIn": "Se connecter",
+      "outcome": {
+        "ok": "Votre enchère est enregistrée.",
+        "outbidByProxy": "Quelqu'un avait déjà autorisé davantage et reste en tête. Rien n'a été réservé sur votre portefeuille.",
+        "tooLow": "Trop bas — le minimum est désormais de {min} TRX.",
+        "insufficient": "Votre solde disponible ne couvre pas ce maximum.",
+        "ownAuction": "Vous ne pouvez pas enchérir sur votre propre vente.",
+        "ended": "Cette vente est terminée.",
+        "notLive": "Cette vente n'accepte pas d'enchères.",
+        "gone": "Cette vente n'existe plus.",
+        "blocked": "Votre compte ne peut pas enchérir pour le moment.",
+        "retracted": "Votre enchère a été retirée et vos fonds sont de nouveau libres.",
+        "tooLateToRetract": "Une enchère ne peut plus être retirée si près de la fin.",
+        "noActiveBid": "Vous n'avez aucune enchère active à retirer.",
+        "generic": "L'opération n'a pas abouti. Veuillez réessayer."
+      }
+    }
   }
 }

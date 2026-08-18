@@ -2801,5 +2801,105 @@
     "firstItem": "Their first item — there is no delivery history to show yet.",
     "escrowPromise": "Ticket money is held in escrow until the winner confirms the item arrived. If it never arrives, the winner is paid its full estimated value instead.",
     "collectedIsEscrow": "Held in escrow until the winner confirms the item arrived."
+  },
+  "auctions": {
+    "loading": "Loading…",
+    "openingBid": "Opening bid",
+    "currentBid": "Current bid",
+    "bidCount": "{count, plural, one {# bid} other {# bids}}",
+    "noBids": "No bids yet",
+    "bidderCount": "{count, plural, one {# bidder} other {# bidders}}",
+    "reserveMet": "Reserve met",
+    "reserveNotMet": "Reserve not met",
+    "startsSoon": "This auction has not started yet.",
+    "endsIn": "Ends in",
+    "daysAnd": "{days}d {time}",
+    "antiSnipeNote": "A bid in the last {seconds} seconds pushes the clock back, so nobody can win by arriving last.",
+    "extended": "{count, plural, one {# extension from a late bid} other {# extensions from late bids}}",
+    "shipsWorldwide": "Anywhere in the world",
+    "coveredYou": "It can be sent to you.",
+    "notCoveredYou": "It cannot be sent to your country.",
+    "meta": {
+      "notFoundTitle": "Auction not found",
+      "titleSuffix": "auction on MY CLOVER",
+      "descriptionFallback": "Bidding is open at {price} TRX. Settled on-chain, with the item held in escrow until the winner confirms it arrived."
+    },
+    "notAvailable": {
+      "title": "This auction is not available",
+      "body": "It may have been removed, or it is not open to the public yet."
+    },
+    "facts": {
+      "condition": "Condition",
+      "worth": "Estimated value",
+      "shipping": "Can be sent to"
+    },
+    "verdict": {
+      "closing": "The clock has run out. Closing this auction now…",
+      "sold": "Sold for {price} TRX.",
+      "youWon": "You won this auction.",
+      "wonBy": "Won by {who}.",
+      "settling": "Payment is being settled. The seller will be asked to send the item once it confirms.",
+      "unsold": "This auction ended without a sale.",
+      "holdsReleased": "Nothing was charged, and every reserved amount has been released.",
+      "cancelled": "This auction was cancelled."
+    },
+    "seller": {
+      "title": "The seller",
+      "delivered": "Delivered {delivered} of {settled}",
+      "inFlight": "On the way right now: {count}",
+      "strikes": "Strikes against this seller: {count}",
+      "firstItem": "Their first item — there is no delivery history to show yet.",
+      "escrowPromise": "The winning amount is held in escrow until the winner confirms the item arrived."
+    },
+    "history": {
+      "title": "Bidding history",
+      "none": "No bids yet. Be the first.",
+      "you": "You",
+      "bidder": "Bidder {n}",
+      "status": {
+        "outbid": "Outbid",
+        "retracted": "Withdrawn",
+        "won": "Won",
+        "lost": "Lost"
+      }
+    },
+    "bidBox": {
+      "lead": "Place a bid",
+      "youAreWinning": "You are the highest bidder.",
+      "label": "Your maximum",
+      "minimum": "Minimum {min} TRX",
+      "incrementIs": "bids go up in steps of {step} TRX",
+      "maximumExplainer": "This is the most you are willing to pay, not what you pay. We bid only as much as it takes to keep you in front — but we reserve your full maximum in your wallet, because that is what we may need to charge.",
+      "yourMax": "Your maximum here is {max} TRX",
+      "yourHold": "{hold} TRX reserved",
+      "available": "You have {available} TRX available to bid.",
+      "availableUnknown": "We could not check your balance just now. You can still bid — it will be checked when you do.",
+      "notANumber": "Enter an amount, using digits.",
+      "belowMinimum": "The minimum here is {min} TRX.",
+      "overBalance": "That is more than the {available} TRX you have available.",
+      "submit": "Place bid",
+      "raiseMax": "Raise your maximum",
+      "working": "Working…",
+      "retract": "Withdraw my bid",
+      "retractClosed": "A bid cannot be withdrawn this close to the end.",
+      "yourOwnAuction": "This is your own auction, so you cannot bid on it.",
+      "signInLead": "Sign in to bid on this item.",
+      "signIn": "Sign in",
+      "outcome": {
+        "ok": "Your bid is in.",
+        "outbidByProxy": "Someone had already authorised more than that, so they are still in front. Nothing was reserved from your wallet.",
+        "tooLow": "Too low — the minimum is now {min} TRX.",
+        "insufficient": "You do not have enough available to cover that maximum.",
+        "ownAuction": "You cannot bid on your own auction.",
+        "ended": "This auction has ended.",
+        "notLive": "This auction is not taking bids.",
+        "gone": "This auction no longer exists.",
+        "blocked": "Your account cannot bid right now.",
+        "retracted": "Your bid has been withdrawn and your coin is free again.",
+        "tooLateToRetract": "A bid cannot be withdrawn this close to the end.",
+        "noActiveBid": "You have no live bid to withdraw.",
+        "generic": "That did not go through. Please try again."
+      }
+    }
   }
 }

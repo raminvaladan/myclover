@@ -1534,8 +1534,9 @@ creating (optional; it decides which browse page the lottery lands on), visitors
 structured data, hreflang and a sitemap entry.
 
 **A marketplace — product‑prize lotteries and an auction house — is being built underneath the running
-product. Ten phases are live: as of 2026‑08‑20 the whole lottery half works — a creator can raffle a
-real object, and a stranger can see it and buy into it — and the auction house has its money floor.** Both features rest on being able to
+product. Eleven phases are live: as of 2026‑08‑21 the whole lottery half works — a creator can raffle a
+real object, and a stranger can see it and buy into it — and the auction house has its money floor and
+its bidding surface.** Both features rest on being able to
 reserve money that has not moved, so the
 first thing built was the answer to *how much of this wallet is actually spendable* — one database
 function replacing five hand‑copied formulas, two of which were already wrong. Then the admin
@@ -1601,11 +1602,22 @@ guarded too: a bid placed inside the closing window extends the auction, and a b
 inside that same window — otherwise running the price up and pulling out at the end is a way to hand an
 item to a partner cheaply.
 
+That engine now has a face. An auction has a public page — photographs, condition, where it can be
+sent, the seller's delivery record, a clock that counts against the *server's* time rather than the
+reader's, and a price board anyone can watch without an account. The bid box asks for a **maximum**
+and says so plainly, because the reservation covers the ceiling rather than the visible price, and a
+bidder who does not know that will go looking for coin that is merely spoken for. **The price board is
+public; the people on it are not** — a bidder appears as "bidder 2" for the life of that auction and
+nowhere else, since naming losers beside what they were willing to pay would publish somebody's budget
+permanently. The seller is named, because you are buying from a person. The reserve is reported only as
+met or unmet, never as a number, and one bidder's standing maximum is never shown to another.
+
 **What a member can do today**: file a product‑prize lottery from the create wizard, and have anyone
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
-it draw into escrow with the delivery clock running. **What is still owed**: the auction's own pages
-and bidding UI, the leg that collects a winner's payment, the remaining operator tooling for
-deliveries, and the escrow‑wallet view in `/admin/finance`.
+it draw into escrow with the delivery clock running. **What is still owed**: the seller's
+create‑an‑auction flow and the public auction listings, the leg that collects a winner's payment, the
+remaining operator tooling for deliveries, and the escrow‑wallet view in `/admin/finance`. The auction
+surface ships switched off — an operator opens it.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

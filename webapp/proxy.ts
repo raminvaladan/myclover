@@ -47,7 +47,18 @@ const handleIntlRouting = createIntlMiddleware(routing)
 // tournament room is '/play/backgammon/tournaments', which is under '/play' — a protected prefix that
 // does NOT start with '/tournaments', so neither list can swallow the other. Adding an authed route
 // at '/tournaments/…' would serve it with no guard at all; put it under '/play' like its siblings.
-const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator', '/how-it-works', '/faq', '/games', '/tournaments']
+// '/auction' + '/auctions' (marketplace A2) are the PUBLIC marketplace pages: the item page A2 ships,
+// and the listing A3 will. Both are registered now so A3 does not have to edit a file with site-wide
+// blast radius to add a page. ⚠️ They are safe here only while nothing authenticated lives under
+// either prefix — `isLocalizedPublicPath` matches on PREFIX and returns before any auth logic runs, so
+// an authed route added at '/auction/…' would be served with no guard at all. The seller's own
+// tooling belongs under an authed prefix (the '/lottery' vs '/lotteries' arrangement), and a new
+// (dashboard) page needs a `protectedRoutes` entry instead — the step '/fulfilments' missed, which is
+// why it answered 200 to logged-out requests until a deploy probe found it.
+// Note both are listed: neither string is a path-prefix of the other under this matcher
+// ('/auctions' is not '/auction' and does not start with '/auction/'), so one entry would not cover
+// both.
+const localizedRoutes = ['/browse', '/terms', '/privacy', '/verify', '/lottery', '/u', '/become-creator', '/how-it-works', '/faq', '/games', '/tournaments', '/auction', '/auctions']
 
 // Strip a leading /{locale} — only for a KNOWN enabled locale — so both the localized-route test and
 // the auth/ratelimit matching see the real path. '/fa/browse' → '/browse', '/de' → '/', and anything

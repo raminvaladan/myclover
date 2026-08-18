@@ -1,0 +1,188 @@
+/* ══════════════════════════════════════════════════════════════════════════════════════════════
+   /auction/[id] — the public auction page. Marketplace A2.
+
+   Scoped to `cl-au-*`, imported by the page, and built entirely on the platform's existing tokens
+   (--text-primary, --surface-*, --brand-*) so it inherits the light theme rather than restating it.
+
+   🩸 No hard-coded colour that carries meaning. `dark-accents-dont-survive-a-light-theme` is the
+   scar: every hue here is a token, and the two that are not (the ending-soon red, the ok green) are
+   declared once at the top as their own variables so a theme change has one place to visit.
+   ══════════════════════════════════════════════════════════════════════════════════════════════ */
+
+.cl-au-wrap {
+  --au-ok: #157347;
+  --au-warn: #9a3412;
+  --au-hot: #b91c1c;
+
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px 16px 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+/* One column on a phone, gallery first. The board and the bid box must never be below the fold on a
+   surface whose whole point is a number counting down. */
+@media (max-width: 860px) {
+  .cl-au-wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}
+
+.cl-au-main { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+
+/* ── gallery ── */
+.cl-au-gallery { min-width: 0; position: sticky; top: 88px; }
+@media (max-width: 860px) { .cl-au-gallery { position: static; } }
+
+.cl-au-hero {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  /* `contain`, not `cover`: this is a real object somebody is buying, and cropping the corners off a
+     photograph of the thing being sold is the one thing a marketplace image must not do. */
+  object-fit: contain;
+  background: var(--surface-2, #f4f4f5);
+  border-radius: 16px;
+  display: block;
+}
+
+.cl-au-thumbs { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.cl-au-thumb {
+  width: 64px; height: 64px; padding: 0; border-radius: 10px; overflow: hidden;
+  border: 2px solid transparent; background: var(--surface-2, #f4f4f5); cursor: pointer;
+}
+.cl-au-thumb.is-active { border-color: var(--brand-primary, #16a34a); }
+.cl-au-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ── head ── */
+.cl-au-cat { font-size: 13px; color: var(--text-secondary); }
+.cl-au-title { font-size: 26px; font-weight: 700; line-height: 1.2; color: var(--text-primary); margin-top: 4px; }
+.cl-au-h2 { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+
+/* ── the board ── */
+.cl-au-price {
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--surface-1, #fff);
+}
+.cl-au-price-label { display: block; font-size: 13px; color: var(--text-secondary); }
+.cl-au-price-value { display: block; font-size: 34px; font-weight: 800; color: var(--text-primary); line-height: 1.1; }
+.cl-au-price-value em { font-style: normal; font-size: 18px; font-weight: 600; color: var(--text-secondary); }
+.cl-au-price-meta { margin-top: 6px; font-size: 13px; color: var(--text-secondary); }
+
+.cl-au-clock { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.cl-au-clock-label { font-size: 13px; color: var(--text-secondary); }
+.cl-au-clock-value { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; color: var(--text-primary); }
+.cl-au-clock-note { font-size: 12px; color: var(--text-secondary); }
+/* The last minutes are the whole event — the clock says so without moving, because an animation on
+   the one element a bidder is staring at is a distraction, not information. */
+.cl-au-clock.is-ending .cl-au-clock-value { color: var(--au-hot); }
+
+/* ── the bid box ── */
+.cl-au-box {
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--surface-1, #fff);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cl-au-box--muted { background: var(--surface-2, #f9fafb); color: var(--text-secondary); }
+.cl-au-box-lead { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+
+.cl-au-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.cl-au-field { display: flex; align-items: stretch; gap: 0; }
+.cl-au-input {
+  flex: 1; min-width: 0;
+  font-size: 18px; font-variant-numeric: tabular-nums;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #d4d4d8);
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--surface-1, #fff);
+  color: var(--text-primary);
+}
+.cl-au-input:focus { outline: 2px solid var(--brand-primary, #16a34a); outline-offset: -2px; }
+.cl-au-suffix {
+  display: flex; align-items: center; padding: 0 12px;
+  border: 1px solid var(--border-color, #d4d4d8);
+  border-radius: 0 10px 10px 0;
+  background: var(--surface-2, #f4f4f5);
+  color: var(--text-secondary); font-size: 14px; font-weight: 600;
+}
+
+.cl-au-help { font-size: 12px; color: var(--text-secondary); }
+/* The sentence the whole bid box exists for — that the field is a ceiling, not a price. Given its own
+   weight deliberately: it is the difference between a bidder understanding their hold and filing a
+   support ticket about missing coin. */
+.cl-au-maxnote {
+  font-size: 13px; line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--surface-2, #f4f4f5);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.cl-au-note { font-size: 13px; color: var(--text-secondary); }
+.cl-au-note--dim { opacity: .75; }
+.cl-au-dim { color: var(--text-secondary); }
+
+.cl-au-cta {
+  margin-top: 4px;
+  padding: 11px 16px;
+  border: 0; border-radius: 10px;
+  background: var(--brand-primary, #16a34a);
+  color: #fff; font-size: 15px; font-weight: 700;
+  cursor: pointer; text-align: center; text-decoration: none;
+}
+.cl-au-cta:disabled { opacity: .5; cursor: not-allowed; }
+.cl-au-link {
+  background: none; border: 0; padding: 4px 0;
+  color: var(--text-secondary); font-size: 13px; text-decoration: underline; cursor: pointer;
+  align-self: flex-start;
+}
+
+.cl-au-msg { font-size: 13px; line-height: 1.5; }
+.cl-au-msg--ok { color: var(--au-ok); }
+.cl-au-msg--warn { color: var(--au-warn); }
+.cl-au-msg--bad { color: var(--au-hot); }
+.cl-au-ok { color: var(--au-ok); }
+.cl-au-warn { color: var(--au-warn); }
+
+/* ── the item ── */
+.cl-au-desc { font-size: 15px; line-height: 1.65; color: var(--text-secondary); white-space: pre-wrap; }
+
+.cl-au-facts { display: flex; flex-direction: column; gap: 10px; }
+.cl-au-facts > div { display: flex; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.cl-au-facts dt { min-width: 120px; color: var(--text-secondary); }
+.cl-au-facts dd { color: var(--text-primary); flex: 1; min-width: 0; }
+
+.cl-au-seller { border-top: 1px solid var(--border-color, #e5e7eb); padding-top: 16px; }
+.cl-au-seller-row { display: flex; align-items: center; gap: 8px; }
+.cl-au-seller-name { font-weight: 600; color: var(--text-primary); text-decoration: none; }
+.cl-au-seller-name:hover { text-decoration: underline; }
+
+/* ── the price board ── */
+.cl-au-history { border-top: 1px solid var(--border-color, #e5e7eb); padding-top: 16px; }
+.cl-au-bids { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cl-au-bid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-color, #f1f1f4);
+  font-size: 14px;
+}
+.cl-au-bid-who { color: var(--text-primary); font-weight: 600; min-width: 0; }
+.cl-au-bid-amt { font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.cl-au-bid-when { font-size: 12px; color: var(--text-secondary); }
+.cl-au-bid-tag {
+  grid-column: 1 / -1;
+  font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary);
+}
+/* A retracted bid is struck through rather than removed: the board is a public record of what people
+   were shown when they decided to bid, and quietly deleting a line rewrites that. */
+.cl-au-bid.is-retracted .cl-au-bid-amt { text-decoration: line-through; opacity: .6; }
+.cl-au-bid.is-won .cl-au-bid-amt { color: var(--au-ok); font-weight: 700; }

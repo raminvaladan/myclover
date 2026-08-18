@@ -2801,5 +2801,105 @@
     "firstItem": "Primul lui articol — încă nu există istoric de livrări.",
     "escrowPromise": "Banii din bilete stau în escrow până când câștigătorul confirmă că articolul a ajuns. Dacă nu ajunge niciodată, câștigătorul primește întreaga valoare estimată.",
     "collectedIsEscrow": "Ținuți în escrow până când câștigătorul confirmă primirea."
+  },
+  "auctions": {
+    "loading": "Se încarcă…",
+    "openingBid": "Ofertă de pornire",
+    "currentBid": "Oferta curentă",
+    "bidCount": "{count, plural, one {# ofertă} few {# oferte} other {# de oferte}}",
+    "noBids": "Încă nicio ofertă",
+    "bidderCount": "{count, plural, one {# ofertant} few {# ofertanți} other {# de ofertanți}}",
+    "reserveMet": "Prețul de rezervă atins",
+    "reserveNotMet": "Prețul de rezervă neatins",
+    "startsSoon": "Această licitație nu a început încă.",
+    "endsIn": "Se încheie în",
+    "daysAnd": "{days} z {time}",
+    "antiSnipeNote": "O ofertă în ultimele {seconds} secunde amână ceasul, așa că nimeni nu câștigă doar pentru că a venit ultimul.",
+    "extended": "{count, plural, one {# prelungire din cauza unei oferte târzii} few {# prelungiri din cauza ofertelor târzii} other {# de prelungiri din cauza ofertelor târzii}}",
+    "shipsWorldwide": "Oriunde în lume",
+    "coveredYou": "Poate fi trimis către dumneavoastră.",
+    "notCoveredYou": "Nu poate fi trimis în țara dumneavoastră.",
+    "meta": {
+      "notFoundTitle": "Licitație negăsită",
+      "titleSuffix": "licitație pe MY CLOVER",
+      "descriptionFallback": "Licitarea începe de la {price} TRX. Decontare on-chain, obiectul rămâne în escrow până când câștigătorul confirmă că a ajuns."
+    },
+    "notAvailable": {
+      "title": "Această licitație nu este disponibilă",
+      "body": "Este posibil să fi fost retrasă sau să nu fie încă deschisă publicului."
+    },
+    "facts": {
+      "condition": "Stare",
+      "worth": "Valoare estimată",
+      "shipping": "Poate fi trimis în"
+    },
+    "verdict": {
+      "closing": "Timpul a expirat. Se închide licitația…",
+      "sold": "Vândut cu {price} TRX.",
+      "youWon": "Ați câștigat această licitație.",
+      "wonBy": "Câștigată de {who}.",
+      "settling": "Plata se decontează. Vânzătorului i se va cere să expedieze imediat ce se confirmă.",
+      "unsold": "Licitația s-a încheiat fără vânzare.",
+      "holdsReleased": "Nu s-a reținut nimic, iar toate sumele rezervate au fost eliberate.",
+      "cancelled": "Această licitație a fost anulată."
+    },
+    "seller": {
+      "title": "Vânzătorul",
+      "delivered": "{delivered} livrate din {settled}",
+      "inFlight": "Pe drum chiar acum: {count}",
+      "strikes": "Abateri ale acestui vânzător: {count}",
+      "firstItem": "Primul lui obiect — încă nu există istoric de livrări.",
+      "escrowPromise": "Suma câștigătoare este ținută în escrow până când câștigătorul confirmă că obiectul a ajuns."
+    },
+    "history": {
+      "title": "Istoricul ofertelor",
+      "none": "Încă nicio ofertă. Fiți primul.",
+      "you": "Dumneavoastră",
+      "bidder": "Ofertantul {n}",
+      "status": {
+        "outbid": "Depășită",
+        "retracted": "Retrasă",
+        "won": "Câștigătoare",
+        "lost": "Pierdută"
+      }
+    },
+    "bidBox": {
+      "lead": "Faceți o ofertă",
+      "youAreWinning": "Sunteți cel mai mare ofertant.",
+      "label": "Maximul dumneavoastră",
+      "minimum": "Minim {min} TRX",
+      "incrementIs": "ofertele cresc în pași de {step} TRX",
+      "maximumExplainer": "Acesta este maximul pe care sunteți dispus să îl plătiți, nu suma pe care o plătiți. Licităm doar cât este nevoie ca să rămâneți în față — dar rezervăm în portofel maximul întreg, pentru că exact acesta ar putea fi reținut.",
+      "yourMax": "Maximul dumneavoastră aici: {max} TRX",
+      "yourHold": "{hold} TRX rezervați",
+      "available": "Aveți {available} TRX disponibili pentru licitare.",
+      "availableUnknown": "Nu am putut verifica soldul acum. Puteți licita oricum — verificarea are loc atunci.",
+      "notANumber": "Introduceți o sumă, în cifre.",
+      "belowMinimum": "Minimul aici este {min} TRX.",
+      "overBalance": "Este mai mult decât cei {available} TRX de care dispuneți.",
+      "submit": "Licitați",
+      "raiseMax": "Măriți maximul",
+      "working": "Se procesează…",
+      "retract": "Retrageți oferta mea",
+      "retractClosed": "O ofertă nu poate fi retrasă atât de aproape de final.",
+      "yourOwnAuction": "Este propria dumneavoastră licitație, deci nu puteți licita.",
+      "signInLead": "Autentificați-vă pentru a licita la acest obiect.",
+      "signIn": "Autentificare",
+      "outcome": {
+        "ok": "Oferta dumneavoastră a fost înregistrată.",
+        "outbidByProxy": "Cineva autorizase deja mai mult și rămâne în față. Din portofelul dumneavoastră nu s-a rezervat nimic.",
+        "tooLow": "Prea mică — minimul este acum {min} TRX.",
+        "insufficient": "Soldul disponibil nu acoperă acest maxim.",
+        "ownAuction": "Nu puteți licita la propria licitație.",
+        "ended": "Această licitație s-a încheiat.",
+        "notLive": "Această licitație nu acceptă oferte.",
+        "gone": "Această licitație nu mai există.",
+        "blocked": "Contul dumneavoastră nu poate licita momentan.",
+        "retracted": "Oferta a fost retrasă, iar fondurile sunt din nou libere.",
+        "tooLateToRetract": "O ofertă nu poate fi retrasă atât de aproape de final.",
+        "noActiveBid": "Nu aveți nicio ofertă activă de retras.",
+        "generic": "Nu s-a putut finaliza. Încercați din nou."
+      }
+    }
   }
 }

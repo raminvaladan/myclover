@@ -2801,5 +2801,105 @@
     "firstItem": "É o primeiro item dele — ainda não há histórico de entregas.",
     "escrowPromise": "O dinheiro dos bilhetes fica em custódia até o ganhador confirmar que o item chegou. Se nunca chegar, o ganhador recebe o valor estimado integral.",
     "collectedIsEscrow": "Em custódia até o ganhador confirmar que o item chegou."
+  },
+  "auctions": {
+    "loading": "Carregando…",
+    "openingBid": "Lance inicial",
+    "currentBid": "Lance atual",
+    "bidCount": "{count, plural, one {# lance} other {# lances}}",
+    "noBids": "Ainda sem lances",
+    "bidderCount": "{count, plural, one {# participante} other {# participantes}}",
+    "reserveMet": "Preço mínimo atingido",
+    "reserveNotMet": "Preço mínimo não atingido",
+    "startsSoon": "Este leilão ainda não começou.",
+    "endsIn": "Termina em",
+    "daysAnd": "{days} d {time}",
+    "antiSnipeNote": "Um lance nos últimos {seconds} segundos empurra o relógio para frente — assim ninguém ganha só por chegar por último.",
+    "extended": "{count, plural, one {# prorrogação por lance de última hora} other {# prorrogações por lances de última hora}}",
+    "shipsWorldwide": "Para qualquer lugar do mundo",
+    "coveredYou": "Pode ser enviado para você.",
+    "notCoveredYou": "Não pode ser enviado para o seu país.",
+    "meta": {
+      "notFoundTitle": "Leilão não encontrado",
+      "titleSuffix": "leilão na MY CLOVER",
+      "descriptionFallback": "Os lances começam em {price} TRX. Liquidação on-chain, com o item em custódia até o vencedor confirmar que chegou."
+    },
+    "notAvailable": {
+      "title": "Este leilão não está disponível",
+      "body": "Ele pode ter sido removido, ou ainda não está aberto ao público."
+    },
+    "facts": {
+      "condition": "Estado",
+      "worth": "Valor estimado",
+      "shipping": "Pode ser enviado para"
+    },
+    "verdict": {
+      "closing": "O tempo acabou. Encerrando o leilão…",
+      "sold": "Vendido por {price} TRX.",
+      "youWon": "Você venceu este leilão.",
+      "wonBy": "Vencido por {who}.",
+      "settling": "O pagamento está sendo liquidado. O vendedor será acionado para enviar assim que confirmar.",
+      "unsold": "Este leilão terminou sem venda.",
+      "holdsReleased": "Nada foi cobrado, e todos os valores reservados foram liberados.",
+      "cancelled": "Este leilão foi cancelado."
+    },
+    "seller": {
+      "title": "O vendedor",
+      "delivered": "{delivered} entregues de {settled}",
+      "inFlight": "A caminho agora: {count}",
+      "strikes": "Ocorrências contra este vendedor: {count}",
+      "firstItem": "O primeiro item dele — ainda não há histórico de entregas.",
+      "escrowPromise": "O valor vencedor fica em custódia até o vencedor confirmar que o item chegou."
+    },
+    "history": {
+      "title": "Histórico de lances",
+      "none": "Ainda sem lances. Seja o primeiro.",
+      "you": "Você",
+      "bidder": "Participante {n}",
+      "status": {
+        "outbid": "Superado",
+        "retracted": "Retirado",
+        "won": "Vencedor",
+        "lost": "Perdido"
+      }
+    },
+    "bidBox": {
+      "lead": "Dar um lance",
+      "youAreWinning": "Você é o maior lance.",
+      "label": "Seu máximo",
+      "minimum": "Mínimo de {min} TRX",
+      "incrementIs": "os lances sobem em passos de {step} TRX",
+      "maximumExplainer": "Este é o máximo que você aceita pagar, não o que você paga. Damos apenas o lance necessário para manter você na frente — mas reservamos o seu máximo inteiro na carteira, porque é isso que podemos precisar cobrar.",
+      "yourMax": "Seu máximo aqui: {max} TRX",
+      "yourHold": "{hold} TRX reservados",
+      "available": "Você tem {available} TRX disponíveis para dar lances.",
+      "availableUnknown": "Não foi possível verificar seu saldo agora. Você ainda pode dar um lance — a verificação acontece nesse momento.",
+      "notANumber": "Digite um valor, em números.",
+      "belowMinimum": "O mínimo aqui é {min} TRX.",
+      "overBalance": "Isso é mais do que os {available} TRX que você tem disponíveis.",
+      "submit": "Dar lance",
+      "raiseMax": "Aumentar meu máximo",
+      "working": "Processando…",
+      "retract": "Retirar meu lance",
+      "retractClosed": "Um lance não pode ser retirado tão perto do fim.",
+      "yourOwnAuction": "Este leilão é seu, então você não pode dar lances nele.",
+      "signInLead": "Entre para dar um lance neste item.",
+      "signIn": "Entrar",
+      "outcome": {
+        "ok": "Seu lance foi registrado.",
+        "outbidByProxy": "Alguém já havia autorizado mais e continua na frente. Nada foi reservado da sua carteira.",
+        "tooLow": "Baixo demais — o mínimo agora é {min} TRX.",
+        "insufficient": "Você não tem saldo disponível suficiente para cobrir esse máximo.",
+        "ownAuction": "Você não pode dar lances no seu próprio leilão.",
+        "ended": "Este leilão terminou.",
+        "notLive": "Este leilão não está aceitando lances.",
+        "gone": "Este leilão não existe mais.",
+        "blocked": "Sua conta não pode dar lances no momento.",
+        "retracted": "Seu lance foi retirado e suas moedas estão livres novamente.",
+        "tooLateToRetract": "Um lance não pode ser retirado tão perto do fim.",
+        "noActiveBid": "Você não tem lance ativo para retirar.",
+        "generic": "Não foi possível concluir. Tente novamente."
+      }
+    }
   }
 }

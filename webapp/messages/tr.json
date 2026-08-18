@@ -2801,5 +2801,105 @@
     "firstItem": "İlk ürünü — henüz gösterilecek bir teslim geçmişi yok.",
     "escrowPromise": "Bilet parası, kazanan ürünün ulaştığını onaylayana kadar emanette tutulur. Ürün hiç ulaşmazsa kazanana tahmini değerinin tamamı ödenir.",
     "collectedIsEscrow": "Kazanan ürünün ulaştığını onaylayana kadar emanette tutulur."
+  },
+  "auctions": {
+    "loading": "Yükleniyor…",
+    "openingBid": "Açılış teklifi",
+    "currentBid": "Güncel teklif",
+    "bidCount": "{count, plural, one {# teklif} other {# teklif}}",
+    "noBids": "Henüz teklif yok",
+    "bidderCount": "{count, plural, one {# teklif veren} other {# teklif veren}}",
+    "reserveMet": "Rezerv fiyatına ulaşıldı",
+    "reserveNotMet": "Rezerv fiyatına ulaşılmadı",
+    "startsSoon": "Bu açık artırma henüz başlamadı.",
+    "endsIn": "Bitişine",
+    "daysAnd": "{days} g {time}",
+    "antiSnipeNote": "Son {seconds} saniyede verilen bir teklif süreyi ileri atar; böylece kimse yalnızca en son geldiği için kazanamaz.",
+    "extended": "{count, plural, one {# uzatma (geç teklif)} other {# uzatma (geç teklifler)}}",
+    "shipsWorldwide": "Dünyanın her yerine",
+    "coveredYou": "Size gönderilebilir.",
+    "notCoveredYou": "Ülkenize gönderilemiyor.",
+    "meta": {
+      "notFoundTitle": "Açık artırma bulunamadı",
+      "titleSuffix": "MY CLOVER açık artırması",
+      "descriptionFallback": "Teklifler {price} TRX'ten açık. Zincir üstünde takas edilir; ürün, kazanan ulaştığını onaylayana kadar emanette tutulur."
+    },
+    "notAvailable": {
+      "title": "Bu açık artırma kullanılamıyor",
+      "body": "Kaldırılmış olabilir ya da henüz herkese açık değildir."
+    },
+    "facts": {
+      "condition": "Durum",
+      "worth": "Tahmini değer",
+      "shipping": "Gönderilebilecek yerler"
+    },
+    "verdict": {
+      "closing": "Süre doldu. Açık artırma kapatılıyor…",
+      "sold": "{price} TRX karşılığında satıldı.",
+      "youWon": "Bu açık artırmayı kazandınız.",
+      "wonBy": "{who} kazandı.",
+      "settling": "Ödeme takas ediliyor. Onaylandığı anda satıcıdan ürünü göndermesi istenecek.",
+      "unsold": "Bu açık artırma satış olmadan sona erdi.",
+      "holdsReleased": "Hiçbir tutar tahsil edilmedi ve ayrılan tüm tutarlar serbest bırakıldı.",
+      "cancelled": "Bu açık artırma iptal edildi."
+    },
+    "seller": {
+      "title": "Satıcı",
+      "delivered": "{settled} üründen {delivered} tanesi teslim edildi",
+      "inFlight": "Şu anda yolda: {count}",
+      "strikes": "Bu satıcının ihlalleri: {count}",
+      "firstItem": "İlk ürünü — henüz gösterilecek bir teslimat geçmişi yok.",
+      "escrowPromise": "Kazanan tutar, kazanan ürünün ulaştığını onaylayana kadar emanette tutulur."
+    },
+    "history": {
+      "title": "Teklif geçmişi",
+      "none": "Henüz teklif yok. İlk siz olun.",
+      "you": "Siz",
+      "bidder": "Teklif veren {n}",
+      "status": {
+        "outbid": "Geçildi",
+        "retracted": "Geri çekildi",
+        "won": "Kazandı",
+        "lost": "Kaybetti"
+      }
+    },
+    "bidBox": {
+      "lead": "Teklif verin",
+      "youAreWinning": "En yüksek teklif sizde.",
+      "label": "Üst sınırınız",
+      "minimum": "En az {min} TRX",
+      "incrementIs": "teklifler {step} TRX'lik adımlarla yükselir",
+      "maximumExplainer": "Bu, ödemeyi kabul ettiğiniz en yüksek tutardır; ödeyeceğiniz tutar değil. Sizi önde tutmak için yalnızca gerektiği kadar teklif veririz — ama cüzdanınızda üst sınırınızın tamamını ayırırız, çünkü tahsil etmemiz gerekebilecek tutar odur.",
+      "yourMax": "Buradaki üst sınırınız: {max} TRX",
+      "yourHold": "{hold} TRX ayrıldı",
+      "available": "Teklif vermek için {available} TRX kullanılabilir.",
+      "availableUnknown": "Bakiyenizi şu anda kontrol edemedik. Yine de teklif verebilirsiniz — kontrol o sırada yapılır.",
+      "notANumber": "Rakamlarla bir tutar girin.",
+      "belowMinimum": "Buradaki alt sınır {min} TRX.",
+      "overBalance": "Bu, kullanılabilir {available} TRX tutarınızdan fazla.",
+      "submit": "Teklif ver",
+      "raiseMax": "Üst sınırı yükselt",
+      "working": "İşleniyor…",
+      "retract": "Teklifimi geri çek",
+      "retractClosed": "Bitişe bu kadar yakınken teklif geri çekilemez.",
+      "yourOwnAuction": "Bu sizin açık artırmanız, bu yüzden teklif veremezsiniz.",
+      "signInLead": "Bu ürüne teklif vermek için giriş yapın.",
+      "signIn": "Giriş yap",
+      "outcome": {
+        "ok": "Teklifiniz alındı.",
+        "outbidByProxy": "Biri zaten daha yükseğine izin vermişti ve hâlâ önde. Cüzdanınızdan hiçbir tutar ayrılmadı.",
+        "tooLow": "Çok düşük — alt sınır artık {min} TRX.",
+        "insufficient": "Kullanılabilir bakiyeniz bu üst sınırı karşılamıyor.",
+        "ownAuction": "Kendi açık artırmanıza teklif veremezsiniz.",
+        "ended": "Bu açık artırma sona erdi.",
+        "notLive": "Bu açık artırma teklif almıyor.",
+        "gone": "Bu açık artırma artık mevcut değil.",
+        "blocked": "Hesabınız şu anda teklif veremiyor.",
+        "retracted": "Teklifiniz geri çekildi ve paranız yeniden serbest.",
+        "tooLateToRetract": "Bitişe bu kadar yakınken teklif geri çekilemez.",
+        "noActiveBid": "Geri çekilecek aktif bir teklifiniz yok.",
+        "generic": "Bu işlem tamamlanamadı. Lütfen tekrar deneyin."
+      }
+    }
   }
 }

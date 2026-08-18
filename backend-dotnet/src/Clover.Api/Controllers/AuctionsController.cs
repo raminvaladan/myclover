@@ -1,0 +1,128 @@
+using Clover.Api.Auth;
+using Clover.Api.Infrastructure;
+using Clover.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Clover.Api.Controllers;
+
+/// <summary>
+/// /api/v1/auctions/* — the auction surface. Marketplace A2.
+///
+/// <para><b>A1 shipped the engine with no HTTP face at all. This is it</b>, and it is deliberately
+/// three routes: read the board, bid, retract. Everything else an auction does — proxy resolution, the
+/// anti-snipe extension, the hold swap, the retraction guard, closing — is decided in SQL under a row
+/// lock and must not be re-derived here. A controller that recomputed any of it would be a second
+/// opinion about money, formed outside the lock the first one was formed inside.</para>
+///
+/// <para><b>Reads are anonymous, writes are not</b> — the shape <c>TournamentsController</c> already
+/// uses. An auction is a public object: a stranger may look at one, watch the price move and decide
+/// whether to sign up. Being asked to log in before you can see what is for sale is the opposite of a
+/// marketplace. Bidding requires an account, because a bid is a claim on a wallet.</para>
+///
+/// <para><b>🩸 The whole surface is behind <c>auctions_enabled</c>, and the switch is asked FIRST —
+/// before authentication.</b> While dark, every route here answers <b>404</b>, so a probe cannot tell
+/// this apart from a path that does not exist; a 401 would confirm it is real. Admins bypass, which is
+/// what makes the surface testable on production before it is opened. Note the asymmetry A1 already
+/// encodes and this preserves: <c>AuctionSweeper</c> reads NO switch, because closing an auction
+/// somebody has bid on is an obligation, and an operator flipping a flag must never be able to strand
+/// reserved coin. Rule 5 of this initiative.</para>
+///
+/// <para><b>Rate limiting</b> is the platform's existing ASP.NET limiter, which covers every
+/// <c>/api/v1</c> route including these. A6 revisits whether bidding deserves a tighter bucket of its
+/// own; it does not get one here on a guess.</para>
+/// </summary>
+[ApiController]
+[Route("auctions")]
+public sealed class AuctionsController(AuctionService auctions, AuctionBoardService board) : ControllerBase
+{
+    /// <summary>
+    /// The board, the bid history and — when there is a session — this caller's own position in it.
+    ///
+    /// <para>Anonymous, and this is the endpoint the public page polls. What each viewer may see is
+    /// decided in <see cref="AuctionBoardService"/>, not here: a controller that trimmed fields would
+    /// be a second place for "may this person see the reserve" to be answered.</para>
+    ///
+    /// <para>404 covers all three of "no such auction", "still a draft" and "the surface is dark". They
+    /// are one answer on purpose — distinguishing them would turn this into an oracle for which ids
+    /// exist.</para>
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Board(Guid id, CancellationToken ct)
+        => await board.GetJsonAsync(id, User.UserId(), ct) is { } json
+            ? RawJson.Ok(json)
+            : throw new NotFoundException();
+
+    /// <summary>What a bidder sends. <c>max_sun</c> is an AUTHORISATION, not the board price.</summary>
+    public sealed record BidRequest(long MaxSun);
+
+    /// <summary>
+    /// Place or raise a bid.
+    ///
+    /// <para>🩸 The body carries the bidder's authorised MAXIMUM — the ceiling the platform may be
+    /// asked to capture — and that is what gets held, not the price the board will show. The UI is
+    /// written to say so in words, because a bidder who thinks they are reserving the visible number
+    /// and finds their whole ceiling held is the single most likely support ticket this phase can
+    /// create.</para>
+    ///
+    /// <para>The answer is always 200 with an <c>outcome</c> token, including for the refusals —
+    /// <c>too_low:&lt;min&gt;</c>, <c>insufficient</c>, <c>own_auction</c>, <c>auction_ended</c>,
+    /// <c>outbid_by_proxy</c>. These are DECISIONS the engine returned after doing real work (an
+    /// outbid-by-proxy raises the board and writes a bid row), not errors, and P1b's scar is exactly
+    /// this: signalling a decision by throwing would roll back the writes that decision consists of.
+    /// The HTTP error codes stay for the things that genuinely are errors — no session, no such
+    /// auction, no wallet.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/bid")]
+    public async Task<IActionResult> Bid(Guid id, [FromBody] BidRequest body, CancellationToken ct)
+    {
+        var r = await auctions.BidAsync(id, User.RequireUserId(), body.MaxSun, ct);
+        return Ok(new
+        {
+            outcome = r.Outcome,
+            bid_id = r.BidId,
+            // What the board shows now. On `outbid_by_proxy` this is the price the incumbent's standing
+            // maximum pushed it to — the bidder lost, and the number still moved.
+            bid_sun = r.BidSun,
+            available_sun = r.AvailableSun,
+        });
+    }
+
+    /// <summary>
+    /// What this caller may authorise here, right now — their spendable balance, in this auction's own
+    /// network and sun domain.
+    ///
+    /// <para>Its own route rather than a field on the board, because it reads the chain over HTTP and
+    /// the board is polled by every spectator on the page. The bid box asks when it opens and after a
+    /// bid lands; nothing asks it on a timer.</para>
+    ///
+    /// <para>Answering this to the caller about their OWN wallet reveals nothing they cannot already
+    /// read on their dashboard — which is what settles the handoff's second open question in favour of
+    /// pre-empting the refusal rather than letting <c>claim_auction_bid</c> deliver it after they have
+    /// committed to a number.</para>
+    /// </summary>
+    [HttpGet("{id:guid}/affordability")]
+    public async Task<IActionResult> Affordability(Guid id, CancellationToken ct)
+    {
+        var a = await auctions.AffordabilityAsync(id, User.RequireUserId(), ct);
+        return Ok(new
+        {
+            available_sun = a.AvailableSun,
+            hold_sun = a.HoldSun,
+            fee_buffer_sun = a.FeeBufferSun,
+            network = a.Network,
+        });
+    }
+
+    /// <summary>
+    /// Withdraw a live bid, and hand the board back to the next standing bidder.
+    ///
+    /// <para>Refused inside the anti-snipe window (<c>too_late_to_retract</c>) — otherwise a bidder runs
+    /// the price up, pulls out in the last seconds and leaves the item to a partner at the underbid.
+    /// The window is <c>retract_bid</c>'s decision; this route only carries the token back.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/retract")]
+    public async Task<IActionResult> Retract(Guid id, CancellationToken ct)
+        => Ok(new { outcome = await auctions.RetractForUserAsync(id, User.RequireUserId(), ct) });
+}

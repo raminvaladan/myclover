@@ -2801,5 +2801,105 @@
     "firstItem": "这是他的第一件物品——暂无送达记录可供参考。",
     "escrowPromise": "彩票款项将托管保存，直到中奖者确认收到物品。若物品始终未送达，中奖者将获得其全额估计价值。",
     "collectedIsEscrow": "托管保存，直到中奖者确认收到物品。"
+  },
+  "auctions": {
+    "loading": "加载中…",
+    "openingBid": "起拍价",
+    "currentBid": "当前出价",
+    "bidCount": "{count, plural, other {# 次出价}}",
+    "noBids": "暂无出价",
+    "bidderCount": "{count, plural, other {# 位竞拍者}}",
+    "reserveMet": "已达保留价",
+    "reserveNotMet": "未达保留价",
+    "startsSoon": "本场拍卖尚未开始。",
+    "endsIn": "距结束",
+    "daysAnd": "{days} 天 {time}",
+    "antiSnipeNote": "在最后 {seconds} 秒内出价会顺延结束时间，因此没人能仅凭最后一刻赶到就赢下。",
+    "extended": "{count, plural, other {因末段出价已延长 # 次}}",
+    "shipsWorldwide": "全球均可寄送",
+    "coveredYou": "可以寄送给您。",
+    "notCoveredYou": "无法寄送到您所在的国家/地区。",
+    "meta": {
+      "notFoundTitle": "未找到该拍卖",
+      "titleSuffix": "MY CLOVER 拍卖",
+      "descriptionFallback": "出价自 {price} TRX 起。链上结算，物品由第三方托管，直至买家确认收到。"
+    },
+    "notAvailable": {
+      "title": "该拍卖不可用",
+      "body": "它可能已被下架，或尚未对公众开放。"
+    },
+    "facts": {
+      "condition": "成色",
+      "worth": "估价",
+      "shipping": "可寄送至"
+    },
+    "verdict": {
+      "closing": "时间已到，正在结束本场拍卖…",
+      "sold": "以 {price} TRX 成交。",
+      "youWon": "您赢得了本场拍卖。",
+      "wonBy": "由 {who} 拍得。",
+      "settling": "款项正在结算。确认后将通知卖家寄出物品。",
+      "unsold": "本场拍卖流拍。",
+      "holdsReleased": "未扣取任何款项，所有冻结金额均已释放。",
+      "cancelled": "本场拍卖已取消。"
+    },
+    "seller": {
+      "title": "卖家",
+      "delivered": "已送达 {delivered} / {settled}",
+      "inFlight": "正在寄送途中：{count}",
+      "strikes": "该卖家的违规记录：{count}",
+      "firstItem": "这是他的第一件物品——暂无配送记录可供参考。",
+      "escrowPromise": "成交金额将由第三方托管，直至买家确认收到物品。"
+    },
+    "history": {
+      "title": "出价记录",
+      "none": "暂无出价，来做第一位吧。",
+      "you": "你",
+      "bidder": "竞拍者 {n}",
+      "status": {
+        "outbid": "已被超越",
+        "retracted": "已撤回",
+        "won": "成交",
+        "lost": "未中"
+      }
+    },
+    "bidBox": {
+      "lead": "参与出价",
+      "youAreWinning": "您目前出价最高。",
+      "label": "您的最高价",
+      "minimum": "最低 {min} TRX",
+      "incrementIs": "每次加价 {step} TRX",
+      "maximumExplainer": "这是您愿意支付的上限，而不是您实际支付的金额。我们只会加到刚好让您保持领先，但会在您的钱包中冻结全部上限金额，因为那才是可能需要扣取的数额。",
+      "yourMax": "您在此的上限：{max} TRX",
+      "yourHold": "已冻结 {hold} TRX",
+      "available": "您有 {available} TRX 可用于出价。",
+      "availableUnknown": "暂时无法查询您的余额。您仍可出价——届时会进行核验。",
+      "notANumber": "请用数字输入金额。",
+      "belowMinimum": "此处最低为 {min} TRX。",
+      "overBalance": "超过了您可用的 {available} TRX。",
+      "submit": "出价",
+      "raiseMax": "提高上限",
+      "working": "处理中…",
+      "retract": "撤回我的出价",
+      "retractClosed": "临近结束，出价无法撤回。",
+      "yourOwnAuction": "这是您自己的拍卖，因此无法出价。",
+      "signInLead": "登录后即可为该物品出价。",
+      "signIn": "登录",
+      "outcome": {
+        "ok": "您的出价已记录。",
+        "outbidByProxy": "已有人设定了更高的上限并仍然领先。您的钱包未被冻结任何金额。",
+        "tooLow": "出价过低——目前最低为 {min} TRX。",
+        "insufficient": "您的可用余额不足以覆盖该上限。",
+        "ownAuction": "您不能为自己的拍卖出价。",
+        "ended": "本场拍卖已结束。",
+        "notLive": "本场拍卖不接受出价。",
+        "gone": "本场拍卖已不存在。",
+        "blocked": "您的账户当前无法出价。",
+        "retracted": "您的出价已撤回，冻结的资金已重新释放。",
+        "tooLateToRetract": "临近结束，出价无法撤回。",
+        "noActiveBid": "您没有可撤回的有效出价。",
+        "generic": "操作未成功，请重试。"
+      }
+    }
   }
 }

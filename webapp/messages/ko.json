@@ -2801,5 +2801,105 @@
     "firstItem": "첫 상품입니다 — 아직 보여 드릴 배송 기록이 없습니다.",
     "escrowPromise": "티켓 대금은 당첨자가 물품 수령을 확인할 때까지 에스크로에 보관됩니다. 끝내 도착하지 않으면 당첨자에게 추정 가치 전액이 지급됩니다.",
     "collectedIsEscrow": "당첨자가 수령을 확인할 때까지 에스크로에 보관됩니다."
+  },
+  "auctions": {
+    "loading": "불러오는 중…",
+    "openingBid": "시작가",
+    "currentBid": "현재 입찰가",
+    "bidCount": "{count, plural, other {입찰 #건}}",
+    "noBids": "아직 입찰이 없습니다",
+    "bidderCount": "{count, plural, other {입찰자 #명}}",
+    "reserveMet": "최저 낙찰가 충족",
+    "reserveNotMet": "최저 낙찰가 미달",
+    "startsSoon": "이 경매는 아직 시작되지 않았습니다.",
+    "endsIn": "종료까지",
+    "daysAnd": "{days}일 {time}",
+    "antiSnipeNote": "종료 {seconds}초 이내에 입찰하면 마감 시간이 뒤로 밀립니다. 마지막에 왔다는 이유만으로 낙찰되지는 않습니다.",
+    "extended": "{count, plural, other {마감 직전 입찰로 #회 연장되었습니다}}",
+    "shipsWorldwide": "전 세계 어디든",
+    "coveredYou": "고객님께 발송할 수 있습니다.",
+    "notCoveredYou": "고객님의 국가로는 발송할 수 없습니다.",
+    "meta": {
+      "notFoundTitle": "경매를 찾을 수 없습니다",
+      "titleSuffix": "MY CLOVER 경매",
+      "descriptionFallback": "{price} TRX부터 입찰이 열려 있습니다. 온체인으로 정산되며, 낙찰자가 수령을 확인할 때까지 물품은 에스크로에 보관됩니다."
+    },
+    "notAvailable": {
+      "title": "이 경매는 이용할 수 없습니다",
+      "body": "내려갔거나, 아직 공개되지 않았을 수 있습니다."
+    },
+    "facts": {
+      "condition": "상태",
+      "worth": "예상 가치",
+      "shipping": "발송 가능 지역"
+    },
+    "verdict": {
+      "closing": "시간이 종료되었습니다. 경매를 마감하는 중…",
+      "sold": "{price} TRX에 낙찰되었습니다.",
+      "youWon": "이 경매에서 낙찰되셨습니다.",
+      "wonBy": "{who} 님이 낙찰했습니다.",
+      "settling": "결제를 정산하고 있습니다. 확인되는 대로 판매자에게 발송을 요청합니다.",
+      "unsold": "이 경매는 낙찰 없이 종료되었습니다.",
+      "holdsReleased": "청구된 금액은 없으며, 확보되었던 금액은 모두 해제되었습니다.",
+      "cancelled": "이 경매는 취소되었습니다."
+    },
+    "seller": {
+      "title": "판매자",
+      "delivered": "{settled}건 중 {delivered}건 배송 완료",
+      "inFlight": "현재 배송 중: {count}",
+      "strikes": "이 판매자의 위반: {count}",
+      "firstItem": "첫 물품입니다 — 아직 보여드릴 배송 이력이 없습니다.",
+      "escrowPromise": "낙찰 금액은 낙찰자가 물품 수령을 확인할 때까지 에스크로에 보관됩니다."
+    },
+    "history": {
+      "title": "입찰 내역",
+      "none": "아직 입찰이 없습니다. 첫 입찰자가 되어 보세요.",
+      "you": "나",
+      "bidder": "입찰자 {n}",
+      "status": {
+        "outbid": "경신됨",
+        "retracted": "철회됨",
+        "won": "낙찰",
+        "lost": "유찰"
+      }
+    },
+    "bidBox": {
+      "lead": "입찰하기",
+      "youAreWinning": "현재 최고가 입찰자입니다.",
+      "label": "최대 금액",
+      "minimum": "최소 {min} TRX",
+      "incrementIs": "입찰은 {step} TRX 단위로 올라갑니다",
+      "maximumExplainer": "이 금액은 실제로 지불하는 금액이 아니라, 지불할 의사가 있는 최대 금액입니다. 앞서 있도록 필요한 만큼만 자동으로 입찰하지만, 지갑에서는 최대 금액 전액을 확보합니다. 청구될 수 있는 금액이 바로 그 금액이기 때문입니다.",
+      "yourMax": "여기서의 최대 금액: {max} TRX",
+      "yourHold": "{hold} TRX 확보됨",
+      "available": "입찰에 사용할 수 있는 금액은 {available} TRX입니다.",
+      "availableUnknown": "지금은 잔액을 확인하지 못했습니다. 그래도 입찰할 수 있으며, 그때 확인됩니다.",
+      "notANumber": "금액을 숫자로 입력하세요.",
+      "belowMinimum": "여기서의 최소 금액은 {min} TRX입니다.",
+      "overBalance": "사용 가능한 {available} TRX를 초과합니다.",
+      "submit": "입찰",
+      "raiseMax": "최대 금액 올리기",
+      "working": "처리 중…",
+      "retract": "내 입찰 철회",
+      "retractClosed": "마감이 임박해 입찰을 철회할 수 없습니다.",
+      "yourOwnAuction": "본인의 경매이므로 입찰할 수 없습니다.",
+      "signInLead": "이 물품에 입찰하려면 로그인하세요.",
+      "signIn": "로그인",
+      "outcome": {
+        "ok": "입찰이 접수되었습니다.",
+        "outbidByProxy": "이미 더 높은 금액을 설정한 분이 있어 여전히 앞서 있습니다. 회원님 지갑에서는 아무것도 확보되지 않았습니다.",
+        "tooLow": "금액이 낮습니다 — 현재 최소 금액은 {min} TRX입니다.",
+        "insufficient": "사용 가능한 잔액으로는 해당 최대 금액을 감당할 수 없습니다.",
+        "ownAuction": "본인의 경매에는 입찰할 수 없습니다.",
+        "ended": "이 경매는 종료되었습니다.",
+        "notLive": "이 경매는 입찰을 받지 않습니다.",
+        "gone": "이 경매는 더 이상 존재하지 않습니다.",
+        "blocked": "현재 계정으로는 입찰할 수 없습니다.",
+        "retracted": "입찰이 철회되었고 확보되었던 금액이 다시 해제되었습니다.",
+        "tooLateToRetract": "마감이 임박해 입찰을 철회할 수 없습니다.",
+        "noActiveBid": "철회할 유효한 입찰이 없습니다.",
+        "generic": "처리하지 못했습니다. 다시 시도해 주세요."
+      }
+    }
   }
 }

@@ -2801,5 +2801,105 @@
     "firstItem": "Su primer artículo — aún no hay historial de entregas.",
     "escrowPromise": "El dinero de los boletos queda en depósito hasta que el ganador confirme que el artículo llegó. Si nunca llega, se le paga su valor estimado completo.",
     "collectedIsEscrow": "En depósito hasta que el ganador confirme que el artículo llegó."
+  },
+  "auctions": {
+    "loading": "Cargando…",
+    "openingBid": "Puja inicial",
+    "currentBid": "Puja actual",
+    "bidCount": "{count, plural, one {# puja} other {# pujas}}",
+    "noBids": "Aún no hay pujas",
+    "bidderCount": "{count, plural, one {# postor} other {# postores}}",
+    "reserveMet": "Precio de reserva alcanzado",
+    "reserveNotMet": "Precio de reserva no alcanzado",
+    "startsSoon": "Esta subasta aún no ha comenzado.",
+    "endsIn": "Termina en",
+    "daysAnd": "{days} d {time}",
+    "antiSnipeNote": "Una puja en los últimos {seconds} segundos retrasa el reloj, así que nadie gana solo por llegar el último.",
+    "extended": "{count, plural, one {# prórroga por una puja tardía} other {# prórrogas por pujas tardías}}",
+    "shipsWorldwide": "A cualquier parte del mundo",
+    "coveredYou": "Se puede enviar hasta usted.",
+    "notCoveredYou": "No se puede enviar a su país.",
+    "meta": {
+      "notFoundTitle": "Subasta no encontrada",
+      "titleSuffix": "subasta en MY CLOVER",
+      "descriptionFallback": "Las pujas están abiertas desde {price} TRX. Liquidación on-chain, con el artículo en depósito hasta que el ganador confirme que llegó."
+    },
+    "notAvailable": {
+      "title": "Esta subasta no está disponible",
+      "body": "Puede que se haya retirado o que todavía no esté abierta al público."
+    },
+    "facts": {
+      "condition": "Estado",
+      "worth": "Valor estimado",
+      "shipping": "Se puede enviar a"
+    },
+    "verdict": {
+      "closing": "El tiempo se ha agotado. Cerrando la subasta…",
+      "sold": "Vendido por {price} TRX.",
+      "youWon": "Ha ganado esta subasta.",
+      "wonBy": "Ganada por {who}.",
+      "settling": "El pago se está liquidando. Se pedirá al vendedor que envíe el artículo en cuanto se confirme.",
+      "unsold": "Esta subasta terminó sin venta.",
+      "holdsReleased": "No se cobró nada y todos los importes reservados han quedado liberados.",
+      "cancelled": "Esta subasta fue cancelada."
+    },
+    "seller": {
+      "title": "El vendedor",
+      "delivered": "{delivered} entregados de {settled}",
+      "inFlight": "En camino ahora mismo: {count}",
+      "strikes": "Faltas de este vendedor: {count}",
+      "firstItem": "Su primer artículo: todavía no hay historial de entregas.",
+      "escrowPromise": "El importe ganador queda en depósito hasta que el ganador confirme que el artículo llegó."
+    },
+    "history": {
+      "title": "Historial de pujas",
+      "none": "Todavía no hay pujas. Sea el primero.",
+      "you": "Usted",
+      "bidder": "Postor {n}",
+      "status": {
+        "outbid": "Superada",
+        "retracted": "Retirada",
+        "won": "Ganada",
+        "lost": "Perdida"
+      }
+    },
+    "bidBox": {
+      "lead": "Hacer una puja",
+      "youAreWinning": "Es usted el mejor postor.",
+      "label": "Su máximo",
+      "minimum": "Mínimo {min} TRX",
+      "incrementIs": "las pujas suben en tramos de {step} TRX",
+      "maximumExplainer": "Es lo máximo que está dispuesto a pagar, no lo que paga. Pujamos solo lo necesario para mantenerle por delante, pero reservamos su máximo completo en su monedero, porque eso es lo que podríamos tener que cobrar.",
+      "yourMax": "Su máximo aquí: {max} TRX",
+      "yourHold": "{hold} TRX reservados",
+      "available": "Tiene {available} TRX disponibles para pujar.",
+      "availableUnknown": "No hemos podido comprobar su saldo en este momento. Puede pujar igualmente: se comprobará al hacerlo.",
+      "notANumber": "Introduzca un importe, en cifras.",
+      "belowMinimum": "El mínimo aquí es {min} TRX.",
+      "overBalance": "Eso supera los {available} TRX de los que dispone.",
+      "submit": "Pujar",
+      "raiseMax": "Subir mi máximo",
+      "working": "Procesando…",
+      "retract": "Retirar mi puja",
+      "retractClosed": "Una puja no puede retirarse tan cerca del final.",
+      "yourOwnAuction": "Esta es su propia subasta, así que no puede pujar en ella.",
+      "signInLead": "Inicie sesión para pujar por este artículo.",
+      "signIn": "Iniciar sesión",
+      "outcome": {
+        "ok": "Su puja está registrada.",
+        "outbidByProxy": "Alguien ya había autorizado más, así que sigue por delante. No se reservó nada de su monedero.",
+        "tooLow": "Demasiado baja: el mínimo ahora es {min} TRX.",
+        "insufficient": "No tiene saldo disponible suficiente para cubrir ese máximo.",
+        "ownAuction": "No puede pujar en su propia subasta.",
+        "ended": "Esta subasta ha terminado.",
+        "notLive": "Esta subasta no admite pujas.",
+        "gone": "Esta subasta ya no existe.",
+        "blocked": "Su cuenta no puede pujar en este momento.",
+        "retracted": "Su puja se ha retirado y sus fondos están libres de nuevo.",
+        "tooLateToRetract": "Una puja no puede retirarse tan cerca del final.",
+        "noActiveBid": "No tiene ninguna puja activa que retirar.",
+        "generic": "No se ha podido completar. Inténtelo de nuevo."
+      }
+    }
   }
 }
