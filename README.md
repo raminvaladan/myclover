@@ -73,6 +73,9 @@ creator already had.
 - **Up to 50 winners**, with a creator‑set prize split that must sum to 100% and never pay a
   lower place more than a higher one
 - **Target‑based lotteries** — miss the target and every buyer is automatically refunded
+- **Product‑prize lotteries** — the prize is a real object rather than coin. The draw pays nobody:
+  the pot goes into escrow, the winner gives a shipping address, and the creator is paid only once
+  delivery is confirmed. One winner, because there is one parcel
 - Optional ticket caps, categories, cover images, and shareable referral codes
 - `draft → active → sealed → drawing → completed` (plus `refunding` / `cancelled`)
 
@@ -1401,13 +1404,13 @@ Core groups:
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
-| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `disputes`, `dispute_evidence`, `marketplace_strikes` |
+| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's four tables
+The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's ten tables
 are **service‑served**: RLS denies all client access, and the API, admin panel and wallet service read
 them with the service role. On the marketplace tables the closed door is the *grant* rather than the
 policy — the browser holds no privilege on any of them, so a future phase that wants one has to name
@@ -1518,32 +1521,42 @@ creating (optional; it decides which browse page the lottery lands on), visitors
 structured data, hreflang and a sitemap entry.
 
 **A marketplace — product‑prize lotteries and an auction house — is being built underneath the running
-product. Seven phases are live, and none of it is reachable yet, which is deliberate.** Both features
-rest on being able to reserve money that has not moved, so the first thing built was the answer to
-*how much of this wallet is actually spendable* — one database function replacing five hand‑copied
-formulas, two of which were already wrong. Then the admin primitives every new operator screen is
-built from, the fee console, the seventeen categories, and the product model: what a physical prize
-*is*, with a six‑photo gallery and a shipping‑coverage list that decides who may enter at all.
+product. Eight phases are live, and as of 2026‑08‑19 the first half of it is reachable: a creator can
+raffle a real object.** Both features rest on being able to reserve money that has not moved, so the
+first thing built was the answer to *how much of this wallet is actually spendable* — one database
+function replacing five hand‑copied formulas, two of which were already wrong. Then the admin
+primitives every new operator screen is built from, the fee console, the seventeen categories, and the
+product model: what a physical prize *is*, with a six‑photo gallery and a shipping‑coverage list that
+decides who may enter at all.
 
-On top of that sits the part that has to be trustworthy. **A product draw pays nobody.** The pot moves
-into a dedicated escrow wallet and a delivery runs on deadlines — address, postage, confirmation —
-where **silence always resolves, in both directions**: an overdue address or shipment fails and
-compensates the winner, while an overdue confirmation counts as delivered and pays the seller, because
-a seller who did everything asked of them must not be held hostage by a winner who never clicks. The
-one exception is a dispute, which deliberately stops the clock, because *did this parcel actually
-arrive?* is a question no timer can answer; it goes to a human arbiter whose verdict moves the escrow
-through the same settlement path an ordinary delivery uses.
+On top of that sits the part that has to be trustworthy. **A product draw pays nobody.** It is the
+same engine, the same commitment and the same beacon as a cash draw — `/verify` cannot tell them
+apart — but instead of three transfers out there is one transfer in: the pot moves to a dedicated
+escrow wallet, and an `escrows` row records that the seller is owed 90% and the platform 10%, neither
+of which is paid until a parcel arrives. A delivery then runs on deadlines — address, postage,
+confirmation — where **silence always resolves, and not always the same way**: an overdue *shipment*
+fails and compensates the winner, while an overdue *confirmation* counts as delivered and pays the
+seller, because a seller who did everything asked of them must not be held hostage by a winner who
+never clicks. The one exception is a dispute, which deliberately stops the clock, because *did this
+parcel actually arrive?* is a question no timer can answer; it goes to a human arbiter whose verdict
+moves the escrow through the same settlement path an ordinary delivery uses.
 
-Where a winner simply vanishes, **the lottery is drawn again** rather than the pot going to anybody —
-so the prize reaches a real participant and nobody profits from somebody else's silence. That is
-capped at three re‑draws, after which the ticket buyers are refunded, and each re‑draw carries its own
-commitment and beacon so it stays as verifiable as the first.
+The third kind of silence is a winner who never appears at all, and there **the lottery is drawn
+again** rather than the pot going to anybody — so the prize reaches a real participant and nobody
+profits from somebody else's silence. It is automatic and deliberately not a button: a creator who
+would rather keep the item could simply never press one, and a hold that nothing releases is
+indistinguishable from taking the money. Each re‑draw carries **its own commitment, its own beacon
+block and its own participant hash**, and publishes who was excluded, so a second round is exactly as
+checkable by a stranger as the first — the original draw is never rewritten, because it is the thing
+`/verify` proves. After three rounds the ticket buyers are refunded, one payment per person who
+actually paid.
 
-**Nothing above can be reached by a member today**: no product can be created, no escrow funded, no
-delivery started. The phase that connects the machinery to the product is next, and it is also what
-mints the two escrow wallets and starts the first on‑chain transfer. The eighteen‑phase plan:
-[`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state, what remains, and the traps
-each phase already paid for: [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).
+**What a member can do today**: file a product‑prize lottery from the create wizard, sell tickets for
+it, and have it draw into escrow with the delivery clock running. **What is still owed**: the public
+product page and the country gate that stops somebody winning an item that cannot be posted to them.
+The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
+what remains, and the traps each phase already paid for:
+[`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).
 
 TRON is the live settlement chain, and **the platform settles on TRON mainnet as of 2026‑08‑03**;
 the admin switches it between the **Nile testnet** and **mainnet** from `/admin/network`. The .NET

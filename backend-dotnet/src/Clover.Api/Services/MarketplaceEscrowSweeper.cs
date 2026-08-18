@@ -16,11 +16,16 @@ namespace Clover.Api.Services;
 /// something that reliably expires it, "the creator is paid after confirmed delivery" would mean
 /// "money sits for ever if the winner stops answering". This is that something.</para>
 ///
-/// <para>Three things happen on a tick, in this order, and the order is deliberate:</para>
+/// <para>Five things happen on a tick, in this order, and the order is the whole design — each step
+/// can create work for the next, so one pass carries an event all the way from "the clock ran out" to
+/// "the coin has been sent" instead of advancing it one stage per minute:</para>
 /// <list type="number">
 /// <item><b>Reconcile</b> the legs already in flight, so an escrow whose funding confirmed a moment ago
 /// opens its fulfilment on THIS tick rather than the next.</item>
 /// <item><b>Expire</b> the deadlines that have passed.</item>
+/// <item><b>Re-draw</b> (P1) — an address deadline that just expired forfeits its winner and parks the
+/// escrow at <c>awaiting_redraw</c>; this opens, seals and reveals the rounds that follow.</item>
+/// <item><b>Settle</b> (P1) — send every transfer that any decision above has made owed.</item>
 /// <item><b>Audit</b>, periodically — ask the database whether any escrow fails to add up. Every
 /// invariant is asserted at write time, so this can only find what did NOT go through the machine.</item>
 /// </list>
@@ -63,9 +68,18 @@ public sealed class MarketplaceEscrowSweeper(
             {
                 using var scope = scopes.CreateScope();
                 var escrow = scope.ServiceProvider.GetRequiredService<MarketplaceEscrowService>();
+                var draws = scope.ServiceProvider.GetRequiredService<DrawService>();
 
                 await escrow.ReconcileAsync(stoppingToken);
                 await escrow.ExpireDeadlinesAsync(stoppingToken);
+                // Marketplace P1. After the deadlines, because an address deadline that just expired
+                // parks its escrow at `awaiting_redraw` and this is what picks it up — on the same tick
+                // rather than a minute later.
+                await escrow.DriveRedrawsAsync(draws, stoppingToken);
+                // And last, because every step above can DECIDE that coin is owed: a fulfilment that
+                // auto-confirmed, an arbiter's verdict landing, a re-draw running out. Settling at the
+                // end of the tick means a decision made at its start is paid out within the same minute.
+                await escrow.SettleAsync(stoppingToken);
 
                 if (DateTimeOffset.UtcNow >= nextAudit)
                 {

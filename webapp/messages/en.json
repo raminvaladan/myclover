@@ -128,7 +128,8 @@
     "plans": "Plans",
     "support": "Support",
     "games": "Games",
-    "tournaments": "Tournaments"
+    "tournaments": "Tournaments",
+    "fulfilments": "Deliveries"
   },
   "header": {
     "getPremium": "Get Premium",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ Draw happens automatically at the scheduled date & time",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Platform fee: 10% · Creator fee: 10% · Prize pool: 80%",
-      "next": "Next: Cover Image →"
+      "next": "Next: Cover Image →",
+      "typeProduct": "Product prize",
+      "typeProductHint": "Give away a real item. Ticket money is held in escrow until the winner confirms it arrived.",
+      "productSection": "The prize",
+      "productSectionHint": "Describe the item you are sending, and where you can send it.",
+      "productOneWinner": "One winner — there is one item to send, so the prize is not split.",
+      "productEscrowNote": "Nobody is paid at the draw. The pot is held in escrow and released to you once the winner confirms delivery.",
+      "infoDrawProduct": "The draw runs automatically at the date you set.",
+      "infoFeesProduct": "Platform fee 10%. You receive 90% after the item is delivered and confirmed."
     },
     "step3": {
       "coverLabel": "Cover Image (optional)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ Uploading…",
       "publishing": "⏳ Publishing…",
       "publish": "Publish Lottery",
-      "noImageNote": "No image selected — it will publish without a cover."
+      "noImageNote": "No image selected — it will publish without a cover.",
+      "galleryLabel": "Photos of the item",
+      "galleryHint": "Up to 6 photos. The first one is the main image.",
+      "publishHintProduct": "Once published, the terms and the item are fixed. You will be asked to post it after the draw."
     },
     "errors": {
       "titleRequired": "Title is required",
@@ -854,7 +866,10 @@
       "uploadFailed": "Upload failed: {error}",
       "requestFailed": "Request failed",
       "networkFailed": "Couldn’t reach the server — check your connection and try again. Nothing was saved, and your draft is still here.",
-      "serverError": "The server returned an unexpected response ({status}). Please try again."
+      "serverError": "The server returned an unexpected response ({status}). Please try again.",
+      "productIncomplete": "Fill in every field about the item, including a valid value.",
+      "productCoverage": "Choose worldwide shipping, or at least one country you can send to.",
+      "productUnavailable": "Product lotteries are not available right now."
     }
   },
   "pro": {

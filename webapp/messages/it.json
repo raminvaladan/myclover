@@ -128,7 +128,8 @@
     "plans": "Piani",
     "support": "Assistenza",
     "games": "Giochi",
-    "tournaments": "Tornei"
+    "tournaments": "Tornei",
+    "fulfilments": "Consegne"
   },
   "header": {
     "getPremium": "Passa a Pro",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ L'estrazione avviene automaticamente alla data e ora previste",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Commissione piattaforma: 10% · Commissione creatore: 10% · Montepremi: 80%",
-      "next": "Avanti: Immagine di copertina →"
+      "next": "Avanti: Immagine di copertina →",
+      "typeProduct": "Premio in natura",
+      "typeProductHint": "Metti in palio un oggetto reale. Il denaro dei biglietti resta in deposito finché il vincitore non conferma la consegna.",
+      "productSection": "Il premio",
+      "productSectionHint": "Descrivi l’oggetto che spedirai e dove puoi spedirlo.",
+      "productOneWinner": "Un vincitore: c’è un solo oggetto da spedire, quindi il premio non si divide.",
+      "productEscrowNote": "All’estrazione non viene pagato nessuno. Il montepremi resta in deposito e ti viene versato quando il vincitore conferma la consegna.",
+      "infoDrawProduct": "L’estrazione parte automaticamente alla data che imposti.",
+      "infoFeesProduct": "Commissione della piattaforma 10%. Ricevi il 90% dopo la consegna e la conferma."
     },
     "step3": {
       "coverLabel": "Immagine di copertina (facoltativa)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ Caricamento…",
       "publishing": "⏳ Pubblicazione…",
       "publish": "Pubblica lotteria",
-      "noImageNote": "Nessuna immagine selezionata — verrà pubblicata senza copertina."
+      "noImageNote": "Nessuna immagine selezionata — verrà pubblicata senza copertina.",
+      "galleryLabel": "Foto dell’oggetto",
+      "galleryHint": "Fino a 6 foto. La prima è l’immagine principale.",
+      "publishHintProduct": "Dopo la pubblicazione le condizioni e l’oggetto sono fissati. Ti verrà chiesto di spedirlo dopo l’estrazione."
     },
     "errors": {
       "titleRequired": "Il titolo è obbligatorio",
@@ -854,7 +866,10 @@
       "uploadFailed": "Caricamento non riuscito: {error}",
       "requestFailed": "Richiesta non riuscita",
       "networkFailed": "Impossibile raggiungere il server: controlla la connessione e riprova. Non è stato salvato nulla e la tua bozza è ancora qui.",
-      "serverError": "Il server ha restituito una risposta imprevista ({status}). Riprova."
+      "serverError": "Il server ha restituito una risposta imprevista ({status}). Riprova.",
+      "productIncomplete": "Compila tutti i campi dell’oggetto, incluso un valore valido.",
+      "productCoverage": "Scegli la spedizione mondiale o almeno un paese.",
+      "productUnavailable": "Le lotterie con premio in natura non sono disponibili al momento."
     }
   },
   "pro": {

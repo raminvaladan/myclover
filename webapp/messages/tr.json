@@ -128,7 +128,8 @@
     "plans": "Planlar",
     "support": "Destek",
     "games": "Oyunlar",
-    "tournaments": "Turnuvalar"
+    "tournaments": "Turnuvalar",
+    "fulfilments": "Teslimatlar"
   },
   "header": {
     "getPremium": "Pro'ya geç",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ Çekiliş, planlanan tarih ve saatte otomatik gerçekleşir",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Platform ücreti: 10% · Oluşturan ücreti: 10% · Ödül havuzu: 80%",
-      "next": "İleri: Kapak görseli →"
+      "next": "İleri: Kapak görseli →",
+      "typeProduct": "Ürün ödülü",
+      "typeProductHint": "Gerçek bir eşya hediye edin. Bilet parası, kazanan teslim aldığını onaylayana kadar emanette tutulur.",
+      "productSection": "Ödül",
+      "productSectionHint": "Göndereceğiniz eşyayı ve nerelere gönderebildiğinizi anlatın.",
+      "productOneWinner": "Tek kazanan — gönderilecek tek bir eşya var, bu yüzden ödül bölünmez.",
+      "productEscrowNote": "Çekilişte kimseye ödeme yapılmaz. Havuz emanette tutulur ve kazanan teslimatı onaylayınca size ödenir.",
+      "infoDrawProduct": "Çekiliş, belirlediğiniz tarihte otomatik olarak yapılır.",
+      "infoFeesProduct": "Platform komisyonu %10. Eşya teslim edilip onaylandıktan sonra %90’ını alırsınız."
     },
     "step3": {
       "coverLabel": "Kapak görseli (isteğe bağlı)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ Yükleniyor…",
       "publishing": "⏳ Yayınlanıyor…",
       "publish": "Çekilişi yayınla",
-      "noImageNote": "Görsel seçilmedi — kapaksız yayınlanacak."
+      "noImageNote": "Görsel seçilmedi — kapaksız yayınlanacak.",
+      "galleryLabel": "Eşyanın fotoğrafları",
+      "galleryHint": "En fazla 6 fotoğraf. İlki ana görseldir.",
+      "publishHintProduct": "Yayınlandıktan sonra koşullar ve eşya sabitlenir. Çekilişten sonra göndermeniz istenecek."
     },
     "errors": {
       "titleRequired": "Başlık gerekli",
@@ -854,7 +866,10 @@
       "uploadFailed": "Yükleme başarısız: {error}",
       "requestFailed": "İstek başarısız",
       "networkFailed": "Sunucuya ulaşılamadı — bağlantınızı kontrol edip tekrar deneyin. Hiçbir şey kaydedilmedi, taslağınız duruyor.",
-      "serverError": "Sunucu beklenmeyen bir yanıt döndürdü ({status}). Lütfen tekrar deneyin."
+      "serverError": "Sunucu beklenmeyen bir yanıt döndürdü ({status}). Lütfen tekrar deneyin.",
+      "productIncomplete": "Eşyayla ilgili tüm alanları, geçerli bir değer dahil, doldurun.",
+      "productCoverage": "Dünya geneline gönderimi ya da en az bir ülkeyi seçin.",
+      "productUnavailable": "Ürün çekilişleri şu anda kullanılamıyor."
     }
   },
   "pro": {

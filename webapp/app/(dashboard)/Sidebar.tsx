@@ -41,16 +41,43 @@ export default function Sidebar() {
   // ⚠️ `/play/tournaments`, NOT `/tournaments`: the latter is the PUBLIC bracket surface, matched by
   // prefix in proxy.ts BEFORE the auth check. See the header of the page this points at.
   const games = useGamesNav()
-  const items: NavItem[] = games.hubHref
-    ? [
-        // Between "Lotteries" and "Wallet": it is a place to go and do something, which is what the
-        // items above it are, and it is not a money screen, which is what the ones below are.
-        ...NAV.slice(0, 7),
-        { key: 'games', tkey: 'games', icon: 'games.png', href: games.hubHref },
-        { key: 'tournaments', tkey: 'tournaments', icon: 'tournament.png', href: '/play/tournaments' },
-        ...NAV.slice(7),
-      ]
-    : NAV
+
+  // Marketplace P1. The Deliveries entry appears only for somebody who is actually a party to one —
+  // the same rule the Games entry follows, and for a stronger reason here: `/fulfilments` correctly
+  // shows "nothing to deliver" to everyone else, and a permanent menu item leading to an empty page
+  // is how a section teaches people to ignore it. It appears the moment a product lottery draws them
+  // a prize, with nothing to deploy.
+  //
+  // Fail-closed like `useGamesNav`: an unreachable API draws no entry. Briefly missing beats a menu
+  // item that 404s.
+  const [hasFulfilments, setHasFulfilments] = useState(false)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/fulfilments')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (alive) setHasFulfilments(Array.isArray(d?.fulfilments) && d.fulfilments.length > 0) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const items: NavItem[] = (() => {
+    const base = games.hubHref
+      ? [
+          // Between "Lotteries" and "Wallet": it is a place to go and do something, which is what the
+          // items above it are, and it is not a money screen, which is what the ones below are.
+          ...NAV.slice(0, 7),
+          { key: 'games', tkey: 'games', icon: 'games.png', href: games.hubHref },
+          { key: 'tournaments', tkey: 'tournaments', icon: 'tournament.png', href: '/play/tournaments' },
+          ...NAV.slice(7),
+        ]
+      : NAV
+    if (!hasFulfilments) return base
+    // Directly above Support: it is where you go when a parcel needs something from you, which is
+    // the same kind of errand.
+    const at = base.findIndex(i => i.key === 'support')
+    const entry: NavItem = { key: 'fulfilments', tkey: 'fulfilments', icon: 'order_history.png', href: '/fulfilments' }
+    return at < 0 ? [...base, entry] : [...base.slice(0, at), entry, ...base.slice(at)]
+  })()
 
   useEffect(() => {
     setTab(new URLSearchParams(window.location.search).get('tab'))

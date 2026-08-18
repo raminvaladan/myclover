@@ -108,6 +108,8 @@ public class ReconcilerOwnershipTests
     [InlineData("escrow_fund")]
     [InlineData("escrow_release")]
     [InlineData("escrow_compensation")]
+    [InlineData("escrow_refund")]
+    [InlineData("escrow_postage")]
     public void TheMarketplaceReconcilerClaimsEveryEscrowLeg(string type)
         => Assert.Contains(type, TxTypes(MarketplaceSql()));
 

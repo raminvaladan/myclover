@@ -128,7 +128,8 @@
     "plans": "Planes",
     "support": "Soporte",
     "games": "Juegos",
-    "tournaments": "Torneos"
+    "tournaments": "Torneos",
+    "fulfilments": "Entregas"
   },
   "header": {
     "getPremium": "Hazte Pro",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ El sorteo ocurre automáticamente en la fecha y hora programadas",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Comisión de la plataforma: 10% · Comisión del creador: 10% · Fondo de premios: 80%",
-      "next": "Siguiente: Imagen de portada →"
+      "next": "Siguiente: Imagen de portada →",
+      "typeProduct": "Premio en producto",
+      "typeProductHint": "Sortea un artículo real. El dinero de los boletos queda en depósito hasta que el ganador confirme que llegó.",
+      "productSection": "El premio",
+      "productSectionHint": "Describe el artículo que vas a enviar y a dónde puedes enviarlo.",
+      "productOneWinner": "Un ganador: hay un artículo para enviar, así que el premio no se reparte.",
+      "productEscrowNote": "Nadie cobra en el sorteo. El bote queda en depósito y se te entrega cuando el ganador confirme la entrega.",
+      "infoDrawProduct": "El sorteo se ejecuta automáticamente en la fecha que fijes.",
+      "infoFeesProduct": "Comisión de la plataforma 10 %. Recibes el 90 % una vez entregado y confirmado el artículo."
     },
     "step3": {
       "coverLabel": "Imagen de portada (opcional)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ Subiendo…",
       "publishing": "⏳ Publicando…",
       "publish": "Publicar lotería",
-      "noImageNote": "No se seleccionó imagen — se publicará sin portada."
+      "noImageNote": "No se seleccionó imagen — se publicará sin portada.",
+      "galleryLabel": "Fotos del artículo",
+      "galleryHint": "Hasta 6 fotos. La primera es la imagen principal.",
+      "publishHintProduct": "Una vez publicado, las condiciones y el artículo quedan fijados. Se te pedirá enviarlo tras el sorteo."
     },
     "errors": {
       "titleRequired": "El título es obligatorio",
@@ -854,7 +866,10 @@
       "uploadFailed": "La subida falló: {error}",
       "requestFailed": "La solicitud falló",
       "networkFailed": "No se pudo conectar con el servidor: comprueba tu conexión e inténtalo de nuevo. No se guardó nada y tu borrador sigue aquí.",
-      "serverError": "El servidor devolvió una respuesta inesperada ({status}). Inténtalo de nuevo."
+      "serverError": "El servidor devolvió una respuesta inesperada ({status}). Inténtalo de nuevo.",
+      "productIncomplete": "Rellena todos los campos del artículo, incluido un valor válido.",
+      "productCoverage": "Elige envío mundial o al menos un país.",
+      "productUnavailable": "Los sorteos de producto no están disponibles ahora mismo."
     }
   },
   "pro": {

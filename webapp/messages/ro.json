@@ -128,7 +128,8 @@
     "plans": "Planuri",
     "support": "Asistență",
     "games": "Jocuri",
-    "tournaments": "Turnee"
+    "tournaments": "Turnee",
+    "fulfilments": "Livrări"
   },
   "header": {
     "getPremium": "Treceți la Pro",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ Extragerea are loc automat la data și ora programate",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Comision platformă: 10% · Comision creator: 10% · Fond de premii: 80%",
-      "next": "Înainte: Imagine de copertă →"
+      "next": "Înainte: Imagine de copertă →",
+      "typeProduct": "Premiu în obiect",
+      "typeProductHint": "Oferiți un obiect real. Banii pe bilete rămân în escrow până când câștigătorul confirmă primirea.",
+      "productSection": "Premiul",
+      "productSectionHint": "Descrieți obiectul pe care îl veți trimite și unde îl puteți trimite.",
+      "productOneWinner": "Un singur câștigător — există un obiect de trimis, deci premiul nu se împarte.",
+      "productEscrowNote": "La extragere nu se plătește nimeni. Suma rămâne în escrow și vă este virată după ce câștigătorul confirmă livrarea.",
+      "infoDrawProduct": "Extragerea se face automat la data stabilită de dvs.",
+      "infoFeesProduct": "Comision platformă 10%. Primiți 90% după livrare și confirmare."
     },
     "step3": {
       "coverLabel": "Imagine de copertă (opțional)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ Se încarcă…",
       "publishing": "⏳ Se publică…",
       "publish": "Publicați loteria",
-      "noImageNote": "Nicio imagine selectată — va fi publicată fără copertă."
+      "noImageNote": "Nicio imagine selectată — va fi publicată fără copertă.",
+      "galleryLabel": "Fotografii ale obiectului",
+      "galleryHint": "Până la 6 fotografii. Prima este imaginea principală.",
+      "publishHintProduct": "După publicare, condițiile și obiectul sunt fixate. După extragere vi se va cere să îl expediați."
     },
     "errors": {
       "titleRequired": "Titlul este obligatoriu",
@@ -854,7 +866,10 @@
       "uploadFailed": "Încărcarea a eșuat: {error}",
       "requestFailed": "Cererea a eșuat",
       "networkFailed": "Serverul nu a putut fi contactat — verifică conexiunea și încearcă din nou. Nu s-a salvat nimic, iar ciorna ta este încă aici.",
-      "serverError": "Serverul a returnat un răspuns neașteptat ({status}). Te rugăm să încerci din nou."
+      "serverError": "Serverul a returnat un răspuns neașteptat ({status}). Te rugăm să încerci din nou.",
+      "productIncomplete": "Completați toate câmpurile despre obiect, inclusiv o valoare validă.",
+      "productCoverage": "Alegeți livrare în toată lumea sau cel puțin o țară.",
+      "productUnavailable": "Loteriile cu premii în obiecte nu sunt disponibile momentan."
     }
   },
   "pro": {

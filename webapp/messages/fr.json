@@ -128,7 +128,8 @@
     "plans": "Forfaits",
     "support": "Assistance",
     "games": "Jeux",
-    "tournaments": "Tournois"
+    "tournaments": "Tournois",
+    "fulfilments": "Livraisons"
   },
   "header": {
     "getPremium": "Obtenir Pro",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ Le tirage a lieu automatiquement à la date et l'heure prévues",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Frais de plateforme : 10% · Frais du créateur : 10% · Cagnotte : 80%",
-      "next": "Suivant : Image de couverture →"
+      "next": "Suivant : Image de couverture →",
+      "typeProduct": "Lot en nature",
+      "typeProductHint": "Offrez un objet réel. L’argent des billets est séquestré jusqu’à ce que le gagnant confirme la réception.",
+      "productSection": "Le lot",
+      "productSectionHint": "Décrivez l’objet que vous enverrez, et où vous pouvez l’envoyer.",
+      "productOneWinner": "Un seul gagnant — il y a un objet à envoyer, le lot n’est donc pas partagé.",
+      "productEscrowNote": "Personne n’est payé au tirage. La cagnotte est séquestrée puis vous est versée dès que le gagnant confirme la livraison.",
+      "infoDrawProduct": "Le tirage se lance automatiquement à la date que vous fixez.",
+      "infoFeesProduct": "Frais de plateforme 10 %. Vous recevez 90 % après livraison et confirmation."
     },
     "step3": {
       "coverLabel": "Image de couverture (facultatif)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ Téléversement…",
       "publishing": "⏳ Publication…",
       "publish": "Publier la loterie",
-      "noImageNote": "Aucune image sélectionnée — sera publiée sans couverture."
+      "noImageNote": "Aucune image sélectionnée — sera publiée sans couverture.",
+      "galleryLabel": "Photos de l’objet",
+      "galleryHint": "Jusqu’à 6 photos. La première est l’image principale.",
+      "publishHintProduct": "Une fois publié, les conditions et l’objet sont figés. Il vous sera demandé de l’expédier après le tirage."
     },
     "errors": {
       "titleRequired": "Le titre est requis",
@@ -854,7 +866,10 @@
       "uploadFailed": "Échec du téléversement : {error}",
       "requestFailed": "Échec de la requête",
       "networkFailed": "Impossible de joindre le serveur — vérifiez votre connexion et réessayez. Rien n’a été enregistré, votre brouillon est toujours là.",
-      "serverError": "Le serveur a renvoyé une réponse inattendue ({status}). Veuillez réessayer."
+      "serverError": "Le serveur a renvoyé une réponse inattendue ({status}). Veuillez réessayer.",
+      "productIncomplete": "Remplissez tous les champs de l’objet, y compris une valeur valide.",
+      "productCoverage": "Choisissez l’expédition mondiale, ou au moins un pays.",
+      "productUnavailable": "Les loteries à lot en nature ne sont pas disponibles pour le moment."
     }
   },
   "pro": {

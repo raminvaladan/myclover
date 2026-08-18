@@ -633,10 +633,16 @@ public sealed class DrawService(
               -- paid, and paying the platform fee only after the seller's leg confirms. Claimed here,
               -- an escrow would sit in `funding` for ever while its coin had already moved — the exact
               -- shape of the 2026-08-01 tournament incident, on a bigger pot.
+              --
+              -- ✅ AND P1'S TWO, on the same terms: `escrow_refund` is one buyer's share of a pot that
+              -- never found a winner, and the escrow closes only when EVERY such row has landed —
+              -- follow-up this method has no concept of. `escrow_postage` reimburses a seller whose
+              -- parcel came back. Both are owned by the same marketplace reconciler as the trio above.
               and t.type not in ('game_stake'::tx_type, 'game_payout'::tx_type,
                                  'tournament_entry'::tx_type, 'tournament_prize'::tx_type,
                                  'escrow_fund'::tx_type, 'escrow_release'::tx_type,
-                                 'escrow_compensation'::tx_type)
+                                 'escrow_compensation'::tx_type,
+                                 'escrow_refund'::tx_type, 'escrow_postage'::tx_type)
             order by t.created_at asc
             limit 200
             """;
@@ -1157,6 +1163,254 @@ public sealed class DrawService(
         }
     }
 
+    // ══════════════════════════════════════════════════════════════════════════════════════════════
+    // ── MARKETPLACE P1: THE RE-DRAW ──
+    // ══════════════════════════════════════════════════════════════════════════════════════════════
+    //
+    // Ramin's ruling of 2026-08-18, in code. A product-prize winner who never gives a shipping address
+    // forfeits, and the draw RUNS AGAIN without them — so the prize reaches a real participant, the
+    // creator sells what they listed, and nobody is enriched by somebody else's silence.
+    //
+    // 🚨 THE LOAD-BEARING PART, and it is not the sampling: **each round carries its OWN commitment and
+    // its OWN beacon block, and publishes who was excluded.** This platform's entire claim is a draw a
+    // stranger can check; re-using round 0's seed would mean the second outcome was already determined
+    // when the first was published, and "we drew again, trust us" is exactly the sentence the
+    // commitment scheme exists to make unnecessary.
+    //
+    // Same two phases as a first draw, for the same reason — a commitment is only worth anything if it
+    // is published BEFORE the entropy it will be combined with exists:
+    //   SealRedrawAsync   → freeze the reduced line, publish SHA256(server_seed), pick a FUTURE block
+    //   RevealRedrawAsync → that block is now final; master seed = SHA256(seed | hash | line hash)
+    //
+    // What is deliberately NOT re-run: the pot. It is already in the escrow wallet and does not move —
+    // only `escrows.beneficiary_id` changes. A re-draw picks a new person to owe, not new money.
+
+    /// <summary>
+    /// Freeze a re-draw round: rebuild the line without anybody who has forfeited, hash it, publish a
+    /// commitment and commit to a future beacon block. Idempotent — a round that is not
+    /// <c>pending</c> is skipped.
+    /// </summary>
+    public async Task<object> SealRedrawAsync(Guid redrawId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var r = await conn.QuerySingleOrDefaultAsync<RedrawRow?>(new CommandDefinition(
+            """
+            select rd.id as Id, rd.lottery_id as LotteryId, rd.escrow_id as EscrowId, rd.round as Round,
+                   rd.status as Status, rd.excluded_user_id as ExcludedUserId,
+                   rd.server_seed as ServerSeed, rd.participants_hash as ParticipantsHash,
+                   rd.beacon_network as BeaconNetwork, rd.beacon_block_height as BeaconBlockHeight,
+                   rd.beacon_block_hash as BeaconBlockHash, rd.master_seed as MasterSeed,
+                   rd.draw_settings_snapshot::text as SettingsSnapshotJson,
+                   l.network as Network, l.title as Title, l.winners_config::text as WinnersConfigJson
+              from lottery_redraws rd join lotteries l on l.id = rd.lottery_id
+             where rd.id = @id
+            """, new { id = redrawId }, cancellationToken: ct));
+        if (r is null) throw new NotFoundException("Re-draw not found");
+        if (r.Status != "pending") return new { redraw_id = redrawId, skipped = r.Status };
+
+        // The eligible line = the ORIGINAL frozen entries minus every user any round has excluded.
+        //
+        // Frozen, not re-read from `lottery_tickets`: the participant set was fixed at seal and must
+        // not be able to grow afterwards. Somebody who did not buy a ticket before the lottery closed
+        // cannot become eligible because the first winner went quiet.
+        //
+        // The exclusion is by USER, not by ticket. A holder of five tickets who forfeits forfeits all
+        // five — otherwise the same person could be drawn again from their own remaining tickets, which
+        // is precisely the outcome this rule exists to prevent.
+        var entries = (await conn.QueryAsync<(Guid TicketId, Guid UserId, int Points, string? Code)>(new CommandDefinition(
+            """
+            select e.ticket_id, e.user_id, e.points, e.ticket_code
+              from lottery_draw_entries e
+             where e.lottery_id = @lid
+               and e.user_id not in (select excluded_user_id from lottery_redraws where escrow_id = @eid)
+             order by e.seq
+            """, new { lid = r.LotteryId, eid = r.EscrowId }, cancellationToken: ct)))
+            .Select(t => new DrawEntry(t.TicketId.ToString(), t.Code ?? "", t.UserId.ToString(), t.Points))
+            .ToList();
+
+        if (entries.Count == 0)
+        {
+            // Everybody eligible has already forfeited. The cap was never reached, but there is nothing
+            // to reach it with — so the pot goes back to the buyers, which is the same terminal answer.
+            var payers = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+                "select public.escrow_redraw_exhausted(@id)", new { id = redrawId }, cancellationToken: ct));
+            logger.LogWarning("Re-draw {Id} (round {Round}) has no eligible tickets left — refunding {N} buyer(s)",
+                redrawId, r.Round, payers);
+            return new { redraw_id = redrawId, status = "exhausted", refund_payers = payers };
+        }
+
+        // The SNAPSHOTTED knobs of round 0, not the live ones. An admin retuning the boost between
+        // rounds must not change the weights halfway through one lottery — the buyers committed once.
+        var lotterySnapshot = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "select draw_settings_snapshot::text from lotteries where id = @id", new { id = r.LotteryId }, cancellationToken: ct));
+        var settings = string.IsNullOrEmpty(lotterySnapshot)
+            ? await LoadDrawSettingsAsync(conn, ct)
+            : DrawSettings.FromJson(lotterySnapshot);
+
+        // One winner, because there is one parcel. The terms are hashed into the line (canonical v2)
+        // so that restating what a place pays, after the fact, is detectable.
+        var terms = DrawTerms.FromJson(1, r.WinnersConfigJson);
+        var (line, participantsHash, _) = ProvablyFairDraw.ComputeLine(entries, settings, terms);
+
+        var network = r.Network ?? "";
+        var head = await beacon.GetHeadNumberAsync(network, ct);
+        if (head is null)
+            throw new BadRequestException($"Beacon head unavailable on '{network}' — the re-draw seal will retry");
+
+        var serverSeed = DrawCrypto.NewServerSeedHex();
+        var commitment = DrawCrypto.Commit(serverSeed);
+        var countdown = settings.CountdownSeconds;
+        var snapshot = JsonSerializer.Serialize(new
+        {
+            points_boost_max = settings.BoostMaxMilli / 1000.0,
+            points_half_boost = settings.HalfBoostPoints,
+            user_weight_cap_percent = settings.UserWeightCapPercent,
+            countdown_seconds = countdown,
+            canonical_version = ProvablyFairDraw.CanonicalVersion,
+        });
+
+        await using (var tx = await conn.BeginTransactionAsync(ct))
+        {
+            // pending → sealed in the same predicate that writes the commitment, so two sweeper passes
+            // racing means the loser writes nothing rather than publishing a second commitment for a
+            // round that already has one.
+            var flipped = await conn.ExecuteAsync(new CommandDefinition(
+                """
+                update lottery_redraws set
+                  status = 'sealed', sealed_at = now(),
+                  draw_scheduled_at = now() + make_interval(secs => @cd),
+                  server_seed = @seed, draw_commitment = @commit, participants_hash = @ph,
+                  beacon_network = @net, beacon_block_height = @h,
+                  draw_settings_snapshot = @snap::jsonb, entries_count = @n
+                where id = @id and status = 'pending'
+                """,
+                new
+                {
+                    id = redrawId, cd = countdown, seed = serverSeed, commit = commitment, ph = participantsHash,
+                    net = network, h = head.Value + BeaconOffsetBlocks, snap = snapshot, n = line.Count,
+                }, tx, cancellationToken: ct));
+            if (flipped == 0) { await tx.RollbackAsync(ct); return new { redraw_id = redrawId, skipped = "not_pending" }; }
+
+            foreach (var t in line)
+            {
+                await conn.ExecuteAsync(new CommandDefinition(
+                    """
+                    insert into lottery_redraw_entries (redraw_id, ticket_id, user_id, ticket_code, points, weight, seq)
+                    values (@rid, @tid::uuid, @uid::uuid, @code, @points, @weight::numeric, @seq)
+                    on conflict (redraw_id, ticket_id) do nothing
+                    """,
+                    new { rid = redrawId, tid = t.TicketId, uid = t.UserId, code = t.TicketCode, points = t.Points, weight = t.Weight.ToString(), seq = t.Seq },
+                    tx, cancellationToken: ct));
+            }
+            await tx.CommitAsync(ct);
+        }
+
+        logger.LogInformation("=== Re-draw sealed: \"{Title}\" round {Round} — {N} entries, reveal in {Cd}s (beacon #{H} on {Net}) ===",
+            r.Title, r.Round, line.Count, countdown, head.Value + BeaconOffsetBlocks, network);
+
+        return new
+        {
+            redraw_id = redrawId, round = r.Round, status = "sealed", entries = line.Count,
+            commitment, participants_hash = participantsHash,
+            beacon = new { network, block_height = head.Value + BeaconOffsetBlocks },
+            countdown_seconds = countdown,
+        };
+    }
+
+    /// <summary>
+    /// Run a sealed re-draw's reveal: resolve the committed beacon block, derive the master seed,
+    /// sample one winner from the round's own frozen line, and hand the result to
+    /// <c>escrow_apply_redraw()</c> — which moves the beneficiary and opens the new fulfilment in one
+    /// transaction. Idempotent, and safe to call before the block is final (it says so and retries).
+    /// </summary>
+    public async Task<object> RevealRedrawAsync(Guid redrawId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        var r = await conn.QuerySingleOrDefaultAsync<RedrawRow?>(new CommandDefinition(
+            """
+            select rd.id as Id, rd.lottery_id as LotteryId, rd.escrow_id as EscrowId, rd.round as Round,
+                   rd.status as Status, rd.excluded_user_id as ExcludedUserId,
+                   rd.server_seed as ServerSeed, rd.participants_hash as ParticipantsHash,
+                   rd.beacon_network as BeaconNetwork, rd.beacon_block_height as BeaconBlockHeight,
+                   rd.beacon_block_hash as BeaconBlockHash, rd.master_seed as MasterSeed,
+                   rd.draw_settings_snapshot::text as SettingsSnapshotJson,
+                   l.network as Network, l.title as Title, l.winners_config::text as WinnersConfigJson
+              from lottery_redraws rd join lotteries l on l.id = rd.lottery_id
+             where rd.id = @id
+            """, new { id = redrawId }, cancellationToken: ct));
+        if (r is null) throw new NotFoundException("Re-draw not found");
+        if (r.Status != "sealed") return new { redraw_id = redrawId, skipped = r.Status };
+
+        // The committed block, now that it exists. Not final yet → say so and come back; the countdown
+        // is far longer than TRON finality, so this is a transient answer rather than a fault.
+        var blockHash = r.BeaconBlockHash;
+        if (string.IsNullOrEmpty(blockHash))
+        {
+            if (string.IsNullOrEmpty(r.BeaconNetwork) || r.BeaconBlockHeight is null)
+                throw new BadRequestException("Re-draw is missing its beacon — cannot reveal");
+            blockHash = await beacon.GetBlockHashAsync(r.BeaconNetwork, r.BeaconBlockHeight.Value, ct);
+            if (string.IsNullOrEmpty(blockHash))
+                return new { redraw_id = redrawId, skipped = "beacon block not final yet" };
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update lottery_redraws set beacon_block_hash = @h where id = @id and beacon_block_hash is null",
+                new { id = redrawId, h = blockHash }, cancellationToken: ct));
+        }
+
+        if (string.IsNullOrEmpty(r.ServerSeed) || string.IsNullOrEmpty(r.ParticipantsHash))
+            throw new BadRequestException("Re-draw is missing its seal secret — cannot reveal");
+        var masterSeed = r.MasterSeed;
+        if (string.IsNullOrEmpty(masterSeed))
+            masterSeed = DrawCrypto.MasterSeed(r.ServerSeed, blockHash, r.ParticipantsHash);
+
+        var lineRows = await conn.QueryAsync<(int Seq, Guid TicketId, string? Code, Guid UserId, int Points, string Weight)>(new CommandDefinition(
+            "select seq, ticket_id, ticket_code, user_id, points, weight::text as weight from lottery_redraw_entries where redraw_id = @id order by seq",
+            new { id = redrawId }, cancellationToken: ct));
+        var line = lineRows
+            .Select(x => new WeightedTicket(x.Seq, x.TicketId.ToString(), x.Code ?? "", x.UserId.ToString(), x.Points, BigInteger.Parse(x.Weight)))
+            .ToList();
+        if (line.Count == 0)
+        {
+            var payers = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+                "select public.escrow_redraw_exhausted(@id)", new { id = redrawId }, cancellationToken: ct));
+            return new { redraw_id = redrawId, status = "exhausted", refund_payers = payers };
+        }
+
+        var winner = ProvablyFairDraw.Sample(line, 1, masterSeed).Single();
+
+        // One call, one transaction: the round closes, the pot's beneficiary changes, and the new
+        // fulfilment starts its clock. Splitting them would leave a window in which an escrowed pot
+        // belongs to nobody — and `escrow_apply_redraw` re-asserts the exclusions before it writes, so
+        // a line built wrong is refused here rather than discovered as a re-drawn forfeiter.
+        var fulfilmentId = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
+            "select public.escrow_apply_redraw(@rid, @uid::uuid, @tid::uuid, @seed, @hash)",
+            new { rid = redrawId, uid = winner.UserId, tid = winner.TicketId, seed = masterSeed, hash = blockHash },
+            cancellationToken: ct));
+
+        logger.LogInformation("=== Re-draw REVEALED: \"{Title}\" round {Round} → new winner {Uid} (fulfilment {Fid}) ===",
+            r.Title, r.Round, winner.UserId, fulfilmentId);
+
+        // The lottery's public pages now say something different — a new winner, an extra round on the
+        // verify page. Fire-and-forget, exactly as the first draw does.
+        _ = indexNow.SubmitAsync([$"/verify/{r.LotteryId}", $"/lottery/{r.LotteryId}"]);
+
+        return new
+        {
+            redraw_id = redrawId, round = r.Round, status = "drawn",
+            winner_user_id = winner.UserId, winner_ticket_id = winner.TicketId,
+            excluded_user_id = r.ExcludedUserId, master_seed = masterSeed,
+            beacon = new { network = r.BeaconNetwork, block_height = r.BeaconBlockHeight, block_hash = blockHash },
+            fulfilment_id = fulfilmentId, entries = line.Count,
+        };
+    }
+
+    private sealed record RedrawRow(
+        Guid Id, Guid LotteryId, Guid EscrowId, int Round, string Status, Guid ExcludedUserId,
+        string? ServerSeed, string? ParticipantsHash, string? BeaconNetwork, long? BeaconBlockHeight,
+        string? BeaconBlockHash, string? MasterSeed, string? SettingsSnapshotJson,
+        string? Network, string Title, string? WinnersConfigJson);
+
     // ── the reveal itself ───────────────────────────────────────────────────────
 
     private async Task<object> RunDrawAsync(string lotteryId, CancellationToken ct)
@@ -1173,7 +1427,8 @@ public sealed class DrawService(
                    network as Network, token as Token,
                    draw_commitment as DrawCommitment, server_seed as ServerSeed, master_seed as MasterSeed,
                    participants_hash as ParticipantsHash, beacon_network as BeaconNetwork,
-                   beacon_block_height as BeaconBlockHeight, beacon_block_hash as BeaconBlockHash
+                   beacon_block_height as BeaconBlockHeight, beacon_block_hash as BeaconBlockHash,
+                   type::text as Type, product_id as ProductId
             from lotteries where id = @id::uuid
             """,
             new { id = lotteryId }, cancellationToken: ct));
@@ -1302,6 +1557,67 @@ public sealed class DrawService(
 
         var lotteryWalletId = lottery.LotteryWalletId!.Value.ToString();
         var lotteryWalletAddress = lottery.LotteryWalletAddress!;
+
+        // ══════════════════════════════════════════════════════════════════════════════════════════
+        // ── MARKETPLACE P1: THE FORK. A product lottery pays NOBODY here. ──
+        // ══════════════════════════════════════════════════════════════════════════════════════════
+        //
+        // Everything above this line is identical for all three lottery types, and that is the point:
+        // the seal, the beacon, the master seed, the sampling and the persisted winner row are the
+        // same engine and the same canonical bytes, so `/verify/{id}` and `draw-verify.ts` do not know
+        // a product lottery from a cash one. What differs is only what the money does next.
+        //
+        // Instead of three transfers out (prize, platform fee, creator fee) there is ONE, into a
+        // dedicated escrow wallet, and an `escrows` row saying who is owed what out of it. Nobody is
+        // paid until a parcel arrives — which is the entire promise of the marketplace, and the reason
+        // the creator's 90% is called a fee and not a payout.
+        //
+        // Note what is NOT done here: the fulfilment is not opened. `MarketplaceEscrowService` opens it
+        // when the funding transfer CONFIRMS, because a winner asked for their address against a pot
+        // that then failed to move would be promised a product paid for by nothing.
+        if (lottery.Type == "product_prize")
+        {
+            var escrowOutcome = await FundProductEscrowAsync(conn, lotteryId, lottery,
+                lotteryWalletId, lotteryWalletAddress, drawResult, ct);
+
+            await conn.ExecuteAsync(new CommandDefinition(
+                "update lotteries set status = 'completed'::lottery_status, drawn_at = now(), updated_at = now() where id = @id::uuid",
+                new { id = lotteryId }, cancellationToken: ct));
+
+            // Everyone who did not win is told, exactly as on the cash path.
+            var productTicketUsers = (await conn.QueryAsync<Guid>(new CommandDefinition(
+                "select distinct user_id from lottery_tickets where lottery_id = @id::uuid and status = 'active'",
+                new { id = lotteryId }, cancellationToken: ct))).Select(u => u.ToString()).ToList();
+            var productWinnerIds = drawResult.Winners.Select(w => w.UserId).ToHashSet();
+            await notifications.InsertLotteryClosedBulkAsync(
+                productTicketUsers.Where(uid => !productWinnerIds.Contains(uid)).ToList(), lottery.Title, lotteryId, ct);
+
+            logger.LogInformation("=== Product lottery {Id} COMPLETED — pot escrowed, delivery starts ===", lotteryId);
+            _ = indexNow.SubmitAsync([$"/verify/{lotteryId}", $"/lottery/{lotteryId}"]);
+
+            return new
+            {
+                lottery_id = lotteryId,
+                title = lottery.Title,
+                master_seed = drawResult.Seed,
+                commitment = drawResult.PoolAHash,
+                participants_hash = drawResult.PoolBHash,
+                beacon = new { network = lottery.BeaconNetwork, block_height = lottery.BeaconBlockHeight, block_hash = blockHash },
+                total_participants = participants.Count,
+                winners = drawResult.Winners.Select(w => new Dictionary<string, object?>
+                {
+                    ["place"] = w.Place, ["pool"] = w.Pool, ["prize_usdt"] = 0.0, ["status"] = "escrowed",
+                }).ToList(),
+                escrow = escrowOutcome,
+                totals = new
+                {
+                    collected_usdt = totalSun / 1e6,
+                    prize_pool_usdt = 0.0,
+                    platform_fee_usdt = platformFeeSun / 1e6,
+                    creator_fee_usdt = creatorFeeSun / 1e6,
+                },
+            };
+        }
 
         // ── pay winners (idempotent — already-paid places are skipped) ──
         var winnerResults = new List<Dictionary<string, object?>>();
@@ -1476,6 +1792,203 @@ public sealed class DrawService(
                 platform_fee_usdt = platformFeeSun / 1e6,
                 creator_fee_usdt = creatorFeeSun / 1e6,
             },
+        };
+    }
+
+    /// <summary>
+    /// Marketplace P1 — move a product lottery's pot from its own wallet into the escrow wallet, and
+    /// record who is owed what out of it. The one transfer a product draw makes.
+    ///
+    /// <para><b>🩸 Claim-row-first, for the reason that cost a doubled platform fee on 2026-07-22.</b>
+    /// The <c>escrows</c> row and its <c>transactions</c> row are both written BEFORE anything is
+    /// broadcast, and the escrow's <c>fund_transaction_id</c> is the gate a retry reads. A gate written
+    /// after the side effect cannot guard the side effect: if the row fails to write we have sent
+    /// nothing, and if it is written nothing sends a second time.</para>
+    ///
+    /// <para><b>Why <c>amount_sun</c> is the pot MINUS one fee-reserve, and not the pot.</b> Every
+    /// outgoing native transfer withholds <c>NativeFeeReserveSmallest</c> from the amount so the sending
+    /// wallet can pay its own burn, so the escrow wallet physically receives (pot − reserve). Recording
+    /// the full pot would make <c>escrows.amount_sun</c> a number the wallet has never held, and
+    /// <c>escrow_settlement_audit()</c>'s rule — the completed legs sum to the pot — would fail on every
+    /// single escrow. Booking what actually arrives also makes the settlement arithmetic solvent: the
+    /// two out-legs each withhold a reserve of their own, so the wallet spends (amount − 2·reserve +
+    /// two burns) out of (amount), and a burn is about half a reserve. The same margin holds for an
+    /// N-way refund, where it is N reserves against N burns.</para>
+    ///
+    /// <para>Returns a small object for the draw's response; it never throws for a missing escrow
+    /// wallet. An unfunded escrow sits at <c>funding</c>, which <c>escrow_settlement_audit()</c> reports
+    /// after two hours and the alert bus escalates — the money is still in the lottery wallet and the
+    /// draw itself is complete and correct.</para>
+    /// </summary>
+    private async Task<object> FundProductEscrowAsync(
+        NpgsqlConnection conn, string lotteryId, LotteryRow lottery,
+        string lotteryWalletId, string lotteryWalletAddress, DrawResult drawResult, CancellationToken ct)
+    {
+        var winner = drawResult.Winners.FirstOrDefault();
+        if (winner is null) throw new BadRequestException("A product lottery drew no winner — refusing to escrow");
+        if (lottery.ProductId is null) throw new BadRequestException("A product lottery has no product — refusing to escrow");
+
+        var reserve = ChainGas.For(lottery.Network).NativeFeeReserveSmallest;
+        var potSun = lottery.TotalCollected;
+
+        // A pot that cannot pay for its own settlement is not an escrow, it is a trap: the coin would
+        // arrive and then be unmovable. Three reserves is the floor — funding, then two out-legs.
+        // Unreachable in practice (it means a product lottery sold under ~1.5 TRX of tickets in total)
+        // and stated out loud rather than discovered as a stuck escrow weeks later.
+        if (potSun <= reserve * 3)
+        {
+            logger.LogError("Product lottery {Id}: pot {Pot} is too small to escrow on {Net} (reserve {R})",
+                lotteryId, potSun, lottery.Network, reserve);
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "crit", Category = "escrow", Title = "A product lottery's pot is too small to escrow",
+                Detail = $"Lottery {lotteryId} collected {potSun} sun, which cannot cover the three network "
+                       + $"burns its escrow settlement needs on {lottery.Network}. Nothing was sent; the pot is "
+                       + "still in the lottery wallet and needs a manual decision.",
+                Data = new { lottery_id = lotteryId, pot_sun = potSun, reserve },
+                DedupKey = $"escrow_pot_too_small_{lotteryId}", Source = "draw",
+            }, ct);
+            return new { status = "skipped", reason = "pot too small to escrow" };
+        }
+
+        var amountSun = potSun - reserve;                              // what the escrow wallet will hold
+        var platformFeeSun = amountSun * lottery.PlatformFeePercent / 100;
+        var sellerShareSun = amountSun - platformFeeSun;               // the remainder, so the two sum EXACTLY
+
+        // ── the escrow row, first. UNIQUE(lottery_id) makes this the idempotency anchor for a
+        //    re-entered draw (crash recovery / force-reveal): the second attempt reads back the first
+        //    attempt's row rather than escrowing the same pot twice.
+        var escrowId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+            """
+            insert into escrows (source_kind, lottery_id, product_id, seller_id, beneficiary_id, network,
+                                 amount_sun, seller_share_sun, platform_fee_sun, status)
+            values ('lottery', @lid::uuid, @pid::uuid, @seller::uuid, @winner::uuid, @net,
+                    @amount, @seller_share, @platform_fee, 'funding')
+            on conflict (lottery_id) where lottery_id is not null do nothing
+            returning id
+            """,
+            new
+            {
+                lid = lotteryId, pid = lottery.ProductId, seller = lottery.CreatorId, winner = winner.UserId,
+                net = lottery.Network, amount = amountSun, seller_share = sellerShareSun, platform_fee = platformFeeSun,
+            }, cancellationToken: ct));
+
+        if (escrowId is null)
+        {
+            var existing = await conn.QuerySingleOrDefaultAsync<(Guid Id, string Status, Guid? FundTx)?>(new CommandDefinition(
+                "select id, status, fund_transaction_id from escrows where lottery_id = @lid::uuid",
+                new { lid = lotteryId }, cancellationToken: ct));
+            if (existing is null) throw new BadRequestException("Escrow insert conflicted but no escrow exists");
+            // Already funded (or funding) → the reconciler owns it. Re-sending here is exactly the
+            // double-spend the claim row exists to prevent.
+            if (existing.Value.FundTx is not null || existing.Value.Status != "funding")
+            {
+                logger.LogInformation("Product lottery {Id}: escrow {Eid} already {Status} — leaving it alone",
+                    lotteryId, existing.Value.Id, existing.Value.Status);
+                return new { escrow_id = existing.Value.Id, status = existing.Value.Status, skipped = "already funded" };
+            }
+            escrowId = existing.Value.Id;
+        }
+
+        // ── the escrow wallet on THIS lottery's network. Absent → nothing is sent; the escrow stays at
+        //    `funding` and the audit reports it. Deliberately not fatal: the draw happened, the winner
+        //    is real, and the pot is safe where it is.
+        var escrowWallet = await GetActiveWalletAsync("lottery_escrow_wallet", lottery.Network, ct);
+        if (escrowWallet is null)
+        {
+            logger.LogError("Product lottery {Id}: no active lottery_escrow_wallet on {Net} — the pot stays put",
+                lotteryId, lottery.Network);
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "crit", Category = "escrow", Title = "No escrow wallet on this network",
+                Detail = $"Lottery {lotteryId} drew a winner but there is no active `lottery_escrow_wallet` on "
+                       + $"{lottery.Network}, so its pot could not be escrowed and no delivery can start. "
+                       + "Generate one in /admin/finance and the funding will be retried.",
+                Data = new { lottery_id = lotteryId, escrow_id = escrowId, network = lottery.Network },
+                DedupKey = $"escrow_wallet_missing_{lottery.Network}", Source = "draw",
+            }, ct);
+            return new { escrow_id = escrowId, status = "funding", reason = "no escrow wallet on this network" };
+        }
+
+        // ── the ledger row, written BEFORE the transfer and claimed onto the escrow in the same
+        //    transaction. This pair is the gate: after it, nothing can send this pot again.
+        Guid fundTxId;
+        await using (var dbTx = await conn.BeginTransactionAsync(ct))
+        {
+            fundTxId = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
+                """
+                insert into transactions (user_id, wallet_id, type, status, amount, currency, network,
+                                          from_address, to_address, tx_hash, lottery_id, note, confirmed_at)
+                values (@uid::uuid, @wid::uuid, 'escrow_fund'::tx_type, 'pending'::tx_status, @amount, @currency,
+                        @network, @from, @to, null, @lid::uuid, @note, null)
+                returning id
+                """,
+                new
+                {
+                    uid = SystemUserId, wid = escrowWallet.Value.WalletId, amount = amountSun,
+                    currency = lottery.Token, network = lottery.Network,
+                    from = lotteryWalletAddress, to = escrowWallet.Value.Address, lid = lotteryId,
+                    note = $"Escrow funding — {lottery.Title}",
+                }, dbTx, cancellationToken: ct));
+
+            var claimed = await conn.ExecuteAsync(new CommandDefinition(
+                "update escrows set fund_transaction_id = @tx where id = @id and fund_transaction_id is null and status = 'funding'",
+                new { id = escrowId, tx = fundTxId }, dbTx, cancellationToken: ct));
+            if (claimed == 0)
+            {
+                await dbTx.RollbackAsync(ct);
+                logger.LogWarning("Product lottery {Id}: escrow {Eid} was claimed by a concurrent draw — not sending", lotteryId, escrowId);
+                return new { escrow_id = escrowId, status = "funding", skipped = "claimed elsewhere" };
+            }
+            await dbTx.CommitAsync(ct);
+        }
+
+        // ── send it. Same shape as every other payout: net of the reserve, accept_unconfirmed so a lost
+        //    reply still yields a hash the reconciler can resolve.
+        string? txHash;
+        try
+        {
+            txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+            {
+                from_wallet_id = lotteryWalletId,
+                from_wallet_address = lotteryWalletAddress,
+                to_address = escrowWallet.Value.Address,
+                amount_smallest = amountSun.ToString(CultureInfo.InvariantCulture),
+                network = lottery.Network,
+                accept_unconfirmed = true,
+            }, ct);
+        }
+        catch (BadRequestException)
+        {
+            // The wallet service ANSWERED and refused: nothing was signed and nothing moved, so the claim
+            // is released and the next tick of the draw/retry path can build a NEW transfer.
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                update transactions set status = 'failed'::tx_status where id = @tx and status = 'pending'::tx_status;
+                update escrows set fund_transaction_id = null where id = @id and fund_transaction_id = @tx;
+                """,
+                new { tx = fundTxId, id = escrowId }, cancellationToken: ct));
+            throw;
+        }
+        // Any other failure — a timeout, a dropped connection — means we did NOT hear back, which is not
+        // the same as "it did not happen". The row stays `pending` with no hash and needs a human. Leaving
+        // a pot unmoved is recoverable; moving it twice is not.
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update transactions set status = 'confirming'::tx_status, tx_hash = @h where id = @id and status = 'pending'::tx_status",
+            new { id = fundTxId, h = txHash }, cancellationToken: ct));
+
+        logger.LogInformation("Product lottery {Id}: escrowed {Amount} sun → {Addr} (tx {Hash}); fulfilment opens on confirmation",
+            lotteryId, amountSun, escrowWallet.Value.Address, txHash);
+
+        return new
+        {
+            escrow_id = escrowId,
+            status = "funding",
+            amount_sun = amountSun,
+            seller_share_sun = sellerShareSun,
+            platform_fee_sun = platformFeeSun,
+            tx_hash = txHash,
         };
     }
 
@@ -2023,7 +2536,10 @@ public sealed class DrawService(
         int WinnersPercent, int PlatformFeePercent, int CreatorFeePercent, Guid CreatorId,
         string Network, string Token,
         string? DrawCommitment, string? ServerSeed, string? MasterSeed, string? ParticipantsHash,
-        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash);
+        string? BeaconNetwork, long? BeaconBlockHeight, string? BeaconBlockHash,
+        // Marketplace P1 — the two fields that fork the payout. `Type` is read as text because the
+        // branch is a string compare in one place, and `ProductId` is NULL on every other type.
+        string Type, Guid? ProductId);
 
     private sealed record DrawWinner(string UserId, string TicketId, int Place, string Pool);
     private sealed record DrawResult(List<DrawWinner> Winners, string Seed, string PoolAHash, string PoolBHash);

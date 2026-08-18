@@ -7,9 +7,9 @@ namespace Clover.Worker.Schedulers;
 
 /// <summary>
 /// Every 60s advances lottery SETTLEMENT through the provably-fair "Live Glass Draw" lifecycle:
-///  • active + closed (time_based past its end, OR target_based that hit its target) → SEAL (freeze the
-///    participants + start the live countdown; a safety net for the immediate seal-on-hit the ticket
-///    handler fires);
+///  • active + closed (time_based or product_prize past its end, OR target_based that hit its target) →
+///    SEAL (freeze the participants + start the live countdown; a safety net for the immediate
+///    seal-on-hit the ticket handler fires);
 ///  • sealed whose countdown elapsed (<c>draw_scheduled_at ≤ now()</c>) → REVEAL (run the draw + payout);
 ///  • target_based past its deadline WITHOUT hitting the target → refund all buyers;
 ///  • stuck <c>drawing</c> / <c>refunding</c> → re-enter that path (crash recovery).
@@ -45,7 +45,12 @@ public sealed class LotteryDrawScheduler(IServiceScopeFactory scopeFactory, ILog
                    or status = 'refunding'::lottery_status
                    or (status = 'sealed'::lottery_status and draw_scheduled_at is not null and draw_scheduled_at <= now())
                    or (status = 'active'::lottery_status and (
-                         (type = 'time_based'::lottery_type and ends_at <= now())
+                         -- Marketplace P1: a product lottery closes on its end date and nothing else.
+                         -- It is deliberately the time-based rule rather than a third one — a target
+                         -- would mean "draw early once enough money is in", and the thing being given
+                         -- away is one physical object whose value does not change with the takings.
+                         (type in ('time_based'::lottery_type, 'product_prize'::lottery_type)
+                          and ends_at <= now())
                          or (type = 'target_based'::lottery_type and (
                                (target_amount is not null and total_collected >= target_amount)
                                or (ends_at is not null and ends_at <= now())

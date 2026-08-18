@@ -128,7 +128,8 @@
     "plans": "Pläne",
     "support": "Support",
     "games": "Spiele",
-    "tournaments": "Turniere"
+    "tournaments": "Turniere",
+    "fulfilments": "Lieferungen"
   },
   "header": {
     "getPremium": "Pro holen",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ Die Ziehung erfolgt automatisch zum geplanten Datum & Zeit",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Plattformgebühr: 10% · Erstellergebühr: 10% · Gewinnpool: 80%",
-      "next": "Weiter: Titelbild →"
+      "next": "Weiter: Titelbild →",
+      "typeProduct": "Sachpreis",
+      "typeProductHint": "Verlose einen echten Gegenstand. Das Ticketgeld bleibt treuhänderisch hinterlegt, bis der Gewinner den Erhalt bestätigt.",
+      "productSection": "Der Preis",
+      "productSectionHint": "Beschreibe den Gegenstand, den du versendest, und wohin du versenden kannst.",
+      "productOneWinner": "Ein Gewinner — es gibt einen Gegenstand, der Preis wird nicht geteilt.",
+      "productEscrowNote": "Bei der Ziehung wird niemand ausgezahlt. Der Topf bleibt treuhänderisch hinterlegt und geht an dich, sobald der Gewinner die Lieferung bestätigt.",
+      "infoDrawProduct": "Die Ziehung läuft automatisch zum von dir gesetzten Termin.",
+      "infoFeesProduct": "Plattformgebühr 10 %. Du erhältst 90 %, nachdem der Gegenstand geliefert und bestätigt wurde."
     },
     "step3": {
       "coverLabel": "Titelbild (optional)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ Wird hochgeladen…",
       "publishing": "⏳ Wird veröffentlicht…",
       "publish": "Lotterie veröffentlichen",
-      "noImageNote": "Kein Bild gewählt — wird ohne Titelbild veröffentlicht."
+      "noImageNote": "Kein Bild gewählt — wird ohne Titelbild veröffentlicht.",
+      "galleryLabel": "Fotos des Gegenstands",
+      "galleryHint": "Bis zu 6 Fotos. Das erste ist das Hauptbild.",
+      "publishHintProduct": "Nach der Veröffentlichung sind Bedingungen und Gegenstand fix. Nach der Ziehung wirst du zum Versand aufgefordert."
     },
     "errors": {
       "titleRequired": "Titel ist erforderlich",
@@ -854,7 +866,10 @@
       "uploadFailed": "Upload fehlgeschlagen: {error}",
       "requestFailed": "Anfrage fehlgeschlagen",
       "networkFailed": "Server nicht erreichbar — bitte Verbindung prüfen und erneut versuchen. Es wurde nichts gespeichert, dein Entwurf ist noch da.",
-      "serverError": "Der Server hat eine unerwartete Antwort gesendet ({status}). Bitte versuche es erneut."
+      "serverError": "Der Server hat eine unerwartete Antwort gesendet ({status}). Bitte versuche es erneut.",
+      "productIncomplete": "Fülle alle Felder zum Gegenstand aus, einschließlich eines gültigen Werts.",
+      "productCoverage": "Wähle weltweiten Versand oder mindestens ein Land.",
+      "productUnavailable": "Sachpreis-Lotterien sind derzeit nicht verfügbar."
     }
   },
   "pro": {

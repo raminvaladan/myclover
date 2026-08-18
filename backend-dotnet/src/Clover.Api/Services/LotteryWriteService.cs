@@ -165,12 +165,23 @@ public sealed class LotteryWriteService(
         var winnersConfigJson = ValidateAndNormalizeWinnersConfig(dto.WinnersConfig ?? [], dto.WinnerCount ?? 0);
 
         await using var conn = await db.OpenAsync(ct);
+
+        // Marketplace P1 — the product a product-prize lottery is promising, checked before anything is
+        // written. The schema already refuses a `product_prize` row with no product, but it cannot
+        // refuse the WRONG product, and each of these three is a different way to promise something
+        // that will not arrive.
+        if (dto.Type == "product_prize")
+            await AssertProductIsGiveableAsync(conn, creatorId, lotteryId, dto.ProductId!, ct);
+
         string? updated;
         try
         {
             updated = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
                 """
-                with upd as (
+                with fees as (
+                  select value as v from platform_settings where key = 'fee_settings'
+                ),
+                upd as (
                   update lotteries set
                     type = @type::lottery_type,
                     ticket_price = @ticketPrice,
@@ -180,6 +191,37 @@ public sealed class LotteryWriteService(
                     ends_at = @endsAt::timestamptz,
                     timezone = @timezone,
                     target_amount = @targetAmount,
+                    product_id = @productId::uuid,
+                    -- Marketplace P1: the product split is SNAPSHOTTED here, from the same F1 console
+                    -- step 1 read the classic one from, with a per-field coalesce for the same reason —
+                    -- this row carries a lottery's terms for its whole life and must never be written
+                    -- from a missing or malformed setting.
+                    --
+                    -- `winners_percent = 0` is what makes DrawService's existing formula produce a zero
+                    -- prize pool with no special case, and `valid_percents` (the three must total 100)
+                    -- is what makes 0/90/10 the only legal product shape.
+                    --
+                    -- The third arm is the one that is easy to forget: switching a draft BACK from
+                    -- product to cash must restore a real prize pool. Recognising "it was a product
+                    -- lottery" as winners_percent = 0 keeps every other edit byte-identical to before —
+                    -- a cash draft is never re-snapshotted mid-wizard just because it was saved twice.
+                    platform_fee_percent = case
+                      when @type = 'product_prize' then
+                        coalesce(((select v from fees)->'product_lottery'->>'platform_percent')::int, 10)
+                      when winners_percent = 0 then
+                        coalesce(((select v from fees)->'lottery'->>'platform_percent')::int, 10)
+                      else platform_fee_percent end,
+                    creator_fee_percent = case
+                      when @type = 'product_prize' then
+                        coalesce(((select v from fees)->'product_lottery'->>'creator_percent')::int, 90)
+                      when winners_percent = 0 then
+                        coalesce(((select v from fees)->'lottery'->>'creator_percent')::int, 10)
+                      else creator_fee_percent end,
+                    winners_percent = case
+                      when @type = 'product_prize' then 0
+                      when winners_percent = 0 then
+                        coalesce(((select v from fees)->'lottery'->>'winners_percent')::int, 80)
+                      else winners_percent end,
                     draft_step = 2,
                     updated_at = now()
                   where id = @lotteryId::uuid
@@ -202,6 +244,9 @@ public sealed class LotteryWriteService(
                     timezone = dto.Timezone,
                     // Only a target-based lottery carries a target; time-based clears it (user may have switched).
                     targetAmount = dto.Type == "target_based" ? dto.TargetAmount : (long?)null,
+                    // Likewise the product: switching away from product_prize must CLEAR it, or the
+                    // schema's `lotteries_product_shape` would refuse the publish with a constraint name.
+                    productId = dto.Type == "product_prize" ? dto.ProductId : null,
                 }, cancellationToken: ct));
         }
         catch (PostgresException e)
@@ -216,6 +261,48 @@ public sealed class LotteryWriteService(
         if (updated is null)
             throw new BadRequestException("This lottery was published while you were editing it — its terms are now fixed.");
         return updated;
+    }
+
+    private sealed record GiveableProduct(Guid SellerId, string Status, int LiveElsewhere);
+
+    /// <summary>
+    /// Marketplace P1 — may this creator give away this product, in this lottery?
+    ///
+    /// <para>Three refusals, and each is a different way to advertise a prize that will not arrive.
+    /// <b>Not yours</b>: raffling somebody else's listing would escrow a pot against an item its owner
+    /// never promised. <b>Archived</b>: the seller has withdrawn it. <b>Already promised</b>: the same
+    /// physical object cannot back two escrows — the second winner's parcel does not exist, and the
+    /// failure would surface weeks later as a delivery nobody can complete.</para>
+    ///
+    /// <para>Checked here rather than left to the schema because the schema cannot express any of them:
+    /// <c>lotteries_product_shape</c> proves a product-prize lottery HAS a product, never that it has
+    /// the right one. The publish-time gate is this method plus the creator's own ownership of the
+    /// draft, which <see cref="AssertOwnerAsync"/> has already proved by the time we get here.</para>
+    /// </summary>
+    private static async Task AssertProductIsGiveableAsync(
+        NpgsqlConnection conn, string creatorId, string lotteryId, string productId, CancellationToken ct)
+    {
+        var p = await conn.QuerySingleOrDefaultAsync<GiveableProduct?>(new CommandDefinition(
+            """
+            select p.seller_id as SellerId, p.status as Status,
+                   (select count(*)::int from lotteries l
+                     where l.product_id = p.id
+                       and l.id <> @lotteryId::uuid
+                       and l.status not in ('cancelled'::lottery_status, 'completed'::lottery_status)
+                   ) as LiveElsewhere
+              from products p
+             where p.id = @productId::uuid
+            """,
+            new { productId, lotteryId }, cancellationToken: ct));
+
+        if (p is null)
+            throw new BadRequestException("That product no longer exists.");
+        if (p.SellerId.ToString() != creatorId)
+            throw new BadRequestException("You can only give away a product you listed yourself.");
+        if (p.Status == "archived")
+            throw new BadRequestException("That product has been archived — restore it before giving it away.");
+        if (p.LiveElsewhere > 0)
+            throw new BadRequestException("That product is already the prize in another lottery.");
     }
 
     // POST /lottery/creator/:id/publish (200) → the now-active lottery row (idempotent).
@@ -279,6 +366,22 @@ public sealed class LotteryWriteService(
             return await conn.ExecuteScalarAsync<string>(new CommandDefinition(
                 "select row_to_json(l)::text from lotteries l where l.id = @lotteryId::uuid",
                 new { lotteryId }, cancellationToken: ct)) ?? "null";
+        }
+
+        // Marketplace P1: a published product lottery is a public promise about that item, so the
+        // product leaves `draft`. It is what stops the seller deleting it out from under the buyers —
+        // M2's delete guard refuses anything that is not a draft — and what puts it in the indexed
+        // category listings. Conditional on the type so a cash lottery can never list a product.
+        await using (var conn = await db.OpenAsync(ct))
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                update products set status = 'listed', updated_at = now()
+                 where id = (select product_id from lotteries
+                              where id = @lotteryId::uuid and type = 'product_prize'::lottery_type)
+                   and status = 'draft'
+                """,
+                new { lotteryId }, cancellationToken: ct));
         }
 
         // Best-effort creator notification (never blocks the response).

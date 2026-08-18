@@ -128,7 +128,8 @@
     "plans": "Planos",
     "support": "Apoio",
     "games": "Jogos",
-    "tournaments": "Torneios"
+    "tournaments": "Torneios",
+    "fulfilments": "Entregas"
   },
   "header": {
     "getPremium": "Torne-se Pro",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ O sorteio acontece automaticamente na data e hora agendadas",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 Taxa da plataforma: 10% · Taxa do criador: 10% · Prémio acumulado: 80%",
-      "next": "Seguinte: Imagem de capa →"
+      "next": "Seguinte: Imagem de capa →",
+      "typeProduct": "Prêmio em produto",
+      "typeProductHint": "Sorteie um artigo real. O dinheiro dos bilhetes fica em custódia até o vencedor confirmar que chegou.",
+      "productSection": "O prémio",
+      "productSectionHint": "Descreva o artigo que vai enviar e para onde consegue enviar.",
+      "productOneWinner": "Um vencedor — há um artigo para enviar, por isso o prémio não é dividido.",
+      "productEscrowNote": "Ninguém recebe no sorteio. O valor fica em custódia e é-lhe entregue quando o vencedor confirmar a entrega.",
+      "infoDrawProduct": "O sorteio roda automaticamente na data que você definir.",
+      "infoFeesProduct": "Taxa da plataforma 10%. Você recebe 90% após a entrega ser confirmada."
     },
     "step3": {
       "coverLabel": "Imagem de capa (opcional)",
@@ -839,7 +848,10 @@
       "uploading": "⏳ A carregar…",
       "publishing": "⏳ A publicar…",
       "publish": "Publicar lotaria",
-      "noImageNote": "Nenhuma imagem selecionada — será publicada sem capa."
+      "noImageNote": "Nenhuma imagem selecionada — será publicada sem capa.",
+      "galleryLabel": "Fotografias do artigo",
+      "galleryHint": "Até 6 fotografias. A primeira é a imagem principal.",
+      "publishHintProduct": "Depois de publicado, as condições e o artigo ficam fixos. Ser-lhe-á pedido que o envie após o sorteio."
     },
     "errors": {
       "titleRequired": "O título é obrigatório",
@@ -854,7 +866,10 @@
       "uploadFailed": "Falha no carregamento: {error}",
       "requestFailed": "O pedido falhou",
       "networkFailed": "Não foi possível contactar o servidor — verifique a sua ligação e tente novamente. Nada foi guardado e o seu rascunho continua aqui.",
-      "serverError": "O servidor devolveu uma resposta inesperada ({status}). Tente novamente."
+      "serverError": "O servidor devolveu uma resposta inesperada ({status}). Tente novamente.",
+      "productIncomplete": "Preencha todos os campos do artigo, incluindo um valor válido.",
+      "productCoverage": "Escolha envio mundial ou pelo menos um país.",
+      "productUnavailable": "Os sorteios de produto não estão disponíveis de momento."
     }
   },
   "pro": {

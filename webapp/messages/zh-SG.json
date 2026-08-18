@@ -128,7 +128,8 @@
     "plans": "套餐",
     "support": "客服",
     "games": "游戏",
-    "tournaments": "锦标赛"
+    "tournaments": "锦标赛",
+    "fulfilments": "配送"
   },
   "header": {
     "getPremium": "获取 Pro",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ 开奖将在预定日期和时间自动进行",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 平台手续费：10% · 创建者手续费：10% · 奖池：80%",
-      "next": "下一步：封面图片 →"
+      "next": "下一步：封面图片 →",
+      "typeProduct": "实物奖品",
+      "typeProductHint": "送出一件真实物品。票款将托管，直到中奖者确认收货。",
+      "productSection": "奖品",
+      "productSectionHint": "描述你要寄出的物品，以及可以寄往哪些地方。",
+      "productOneWinner": "一位中奖者——只有一件物品要寄出，因此奖品不拆分。",
+      "productEscrowNote": "开奖时不向任何人付款。奖金托管，待中奖者确认收货后支付给你。",
+      "infoDrawProduct": "开奖将在你设定的日期自动进行。",
+      "infoFeesProduct": "平台费 10%。物品送达并确认后，你将获得 90%。"
     },
     "step3": {
       "coverLabel": "封面图片（可选）",
@@ -839,7 +848,10 @@
       "uploading": "⏳ 上传中…",
       "publishing": "⏳ 发布中…",
       "publish": "发布抽奖",
-      "noImageNote": "未选择图片——将不带封面发布。"
+      "noImageNote": "未选择图片——将不带封面发布。",
+      "galleryLabel": "物品照片",
+      "galleryHint": "最多 6 张。第一张为主图。",
+      "publishHintProduct": "发布后条款和物品即固定。开奖后我们会请你寄出。"
     },
     "errors": {
       "titleRequired": "标题为必填项",
@@ -854,7 +866,10 @@
       "uploadFailed": "上传失败：{error}",
       "requestFailed": "请求失败",
       "networkFailed": "无法连接服务器 — 请检查网络后重试。未保存任何内容，草稿仍在。",
-      "serverError": "服务器返回了意外响应（{status}）。请重试。"
+      "serverError": "服务器返回了意外响应（{status}）。请重试。",
+      "productIncomplete": "请填写物品的全部字段，包括有效的价值。",
+      "productCoverage": "请选择全球配送，或至少一个国家。",
+      "productUnavailable": "实物奖品抽奖目前不可用。"
     }
   },
   "pro": {

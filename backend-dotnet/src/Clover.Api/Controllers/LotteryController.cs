@@ -261,6 +261,12 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
 
         if (dto.MaxTickets is < 1) errors.Add("max_tickets must not be less than 1");
 
+        // Lottery type (default time_based). Read BEFORE winner_count, because a product lottery's
+        // winner count is not the creator's to choose — there is one parcel.
+        var type = dto.Type ?? "time_based";
+        if (type is not ("time_based" or "target_based" or "product_prize"))
+            errors.Add("type must be 'time_based', 'target_based' or 'product_prize'");
+
         if (dto.WinnerCount is null)
         {
             errors.Add("winner_count must be an integer number");
@@ -270,6 +276,10 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
         {
             if (dto.WinnerCount < 1) errors.Add("winner_count must not be less than 1");
             if (dto.WinnerCount > 50) errors.Add("winner_count must not be greater than 50");
+            // Marketplace P1. The DB says the same thing (`lotteries_product_single_winner`); this is
+            // here so the creator is told which field is wrong rather than shown a constraint name.
+            if (type == "product_prize" && dto.WinnerCount != 1)
+                errors.Add("winner_count must be 1 for a product-prize lottery — there is one item to send");
         }
 
         if (dto.WinnersConfig is null) errors.Add("winners_config must be an array");
@@ -280,10 +290,6 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
             errors.Add("ends_at must be a valid ISO 8601 date string");
         else parsedEnds = endsVal;
 
-        // Lottery type (default time_based) + target-based requirements.
-        var type = dto.Type ?? "time_based";
-        if (type is not ("time_based" or "target_based"))
-            errors.Add("type must be 'time_based' or 'target_based'");
         if (type == "target_based")
         {
             if (dto.TargetAmount is null or <= 0)
@@ -291,6 +297,29 @@ public sealed partial class LotteryController(Db db, LotteryReadService lottery,
             // The deadline is a refund fallback, capped at 1 year out.
             if (parsedEnds is not null && parsedEnds.Value > DateTimeOffset.UtcNow.AddYears(1))
                 errors.Add("ends_at (deadline) must be within 1 year for a target-based lottery");
+        }
+
+        // Marketplace P1 — the product arm.
+        //
+        // A product lottery draws on its end date exactly like a time-based one; the whole difference
+        // is what happens after the winner is known. So it takes no target, and it MUST name the
+        // product it is promising: `product_id` is what the escrow, the fulfilment and every shipping
+        // rule are resolved from, and a product lottery without one is a promise with nothing behind
+        // it. `lotteries_product_shape` says the same in the schema, for the two other writers of
+        // this table.
+        if (type == "product_prize")
+        {
+            if (string.IsNullOrWhiteSpace(dto.ProductId) || !Guid.TryParse(dto.ProductId, out _))
+                errors.Add("product_id must be the UUID of the product being given away");
+            if (dto.TargetAmount is > 0)
+                errors.Add("target_amount does not apply to a product-prize lottery");
+        }
+        else if (!string.IsNullOrWhiteSpace(dto.ProductId))
+        {
+            // Refused rather than ignored. A creator who attached a product and then switched the type
+            // back would otherwise publish a cash lottery while believing they had listed their item —
+            // and their item would sit in a `listed` state nothing ever resolves.
+            errors.Add("product_id is only valid on a product-prize lottery");
         }
 
         if (errors.Count > 0) throw new ValidationException([.. errors]);
@@ -344,11 +373,13 @@ public sealed class CreateLotteryStep1Dto
     [JsonPropertyName("token")] public string? Token { get; set; }
 }
 
-/// <summary>PATCH /lottery/creator/:id/step2 body — time-based OR target-based config.</summary>
+/// <summary>PATCH /lottery/creator/:id/step2 body — time-based, target-based OR product-prize config.</summary>
 public sealed class CreateLotteryConfigDto
 {
-    // "time_based" (draws at ends_at) or "target_based" (draws when total_collected hits target_amount,
-    // with ends_at as a <1-year refund deadline). Null/omitted → time_based (back-compat).
+    // "time_based" (draws at ends_at), "target_based" (draws when total_collected hits target_amount,
+    // with ends_at as a <1-year refund deadline), or "product_prize" (marketplace P1 — draws at
+    // ends_at, pays nobody, and escrows the pot until a physical item is delivered).
+    // Null/omitted → time_based (back-compat).
     [JsonPropertyName("type")] public string? Type { get; set; }
     [JsonPropertyName("ticket_price")] public int? TicketPrice { get; set; }
     [JsonPropertyName("max_tickets")] public int? MaxTickets { get; set; }
@@ -361,6 +392,9 @@ public sealed class CreateLotteryConfigDto
     [JsonPropertyName("timezone")] public string? Timezone { get; set; }
     // Native-coin target in smallest units (e.g. sun for TRON) — required for target_based, else ignored.
     [JsonPropertyName("target_amount")] public long? TargetAmount { get; set; }
+    // Marketplace P1: the product being given away. Required for product_prize, REFUSED otherwise —
+    // see ValidateStep2 for why silently ignoring it would strand a seller's item.
+    [JsonPropertyName("product_id")] public string? ProductId { get; set; }
 }
 
 /// <summary>One winners_config entry — { place, percent } (both rounded/normalized server-side).</summary>

@@ -128,7 +128,8 @@
     "plans": "プラン",
     "support": "サポート",
     "games": "ゲーム",
-    "tournaments": "トーナメント"
+    "tournaments": "トーナメント",
+    "fulfilments": "配送"
   },
   "header": {
     "getPremium": "Pro を取得",
@@ -826,7 +827,15 @@
       "infoDraw": "⏱ 抽選は予定された日時に自動で行われます",
       "infoDrawTarget": "🎯 Draw happens automatically when the target is reached",
       "infoFees": "💎 プラットフォーム手数料：10% · 主催者手数料：10% · 賞金プール：80%",
-      "next": "次へ：カバー画像 →"
+      "next": "次へ：カバー画像 →",
+      "typeProduct": "現物賞品",
+      "typeProductHint": "実物をプレゼントします。チケット代は当選者が受取を確認するまでエスクローで保管されます。",
+      "productSection": "賞品",
+      "productSectionHint": "発送する品物と、発送可能な地域を記入してください。",
+      "productOneWinner": "当選者は1名 — 発送する品物は1つなので、賞品は分割されません。",
+      "productEscrowNote": "抽選時には誰にも支払われません。代金はエスクローで保管され、当選者が受取を確認した後にお支払いします。",
+      "infoDrawProduct": "抽選は設定した日時に自動で実行されます。",
+      "infoFeesProduct": "プラットフォーム手数料は10%。品物の配達と確認の後、90%を受け取ります。"
     },
     "step3": {
       "coverLabel": "カバー画像（任意）",
@@ -839,7 +848,10 @@
       "uploading": "⏳ アップロード中…",
       "publishing": "⏳ 公開中…",
       "publish": "抽選を公開",
-      "noImageNote": "画像が選択されていません——カバーなしで公開されます。"
+      "noImageNote": "画像が選択されていません——カバーなしで公開されます。",
+      "galleryLabel": "品物の写真",
+      "galleryHint": "最大6枚。1枚目がメイン画像になります。",
+      "publishHintProduct": "公開後は条件と品物が確定します。抽選後に発送のご依頼をします。"
     },
     "errors": {
       "titleRequired": "タイトルは必須です",
@@ -854,7 +866,10 @@
       "uploadFailed": "アップロードに失敗しました：{error}",
       "requestFailed": "リクエストに失敗しました",
       "networkFailed": "サーバーに接続できませんでした。接続を確認してもう一度お試しください。保存された内容はなく、下書きはそのまま残っています。",
-      "serverError": "サーバーから予期しない応答が返されました（{status}）。もう一度お試しください。"
+      "serverError": "サーバーから予期しない応答が返されました（{status}）。もう一度お試しください。",
+      "productIncomplete": "有効な価値を含め、品物に関するすべての項目を入力してください。",
+      "productCoverage": "全世界発送、または少なくとも1つの国を選んでください。",
+      "productUnavailable": "現物賞品の抽選は現在ご利用いただけません。"
     }
   },
   "pro": {

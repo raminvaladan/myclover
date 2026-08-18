@@ -11,6 +11,12 @@ import {
   creatorChainOptions, settlementTokens, chainIcon,
 } from '@/lib/chains'
 import { detectTimeZone, listTimeZones, zonedInputToUtcIso, zoneLabel } from '@/lib/tz'
+import ProductFields, {
+  EMPTY_PRODUCT_FORM, toProductDraft, type ProductFormState, type ProductCategoryOption,
+} from '@/components/marketplace/ProductFields'
+import ShippingCoverage from '@/components/marketplace/ShippingCoverage'
+import ProductGallery from '@/components/marketplace/ProductGallery'
+import type { ProductImage } from '@/lib/marketplace/products'
 import DateTimePicker from './DateTimePicker'
 import LottieIcon from '@/components/LottieIcon'
 import PageLoader from '@/components/PageLoader'
@@ -51,7 +57,18 @@ export default function CreateLotteryPage() {
   const [activeNet, setActiveNet] = useState<string | null>(null)
   const [network, setNetwork] = useState('')
   const [token, setToken] = useState('')
-  const [lotteryType, setLotteryType] = useState<'time_based' | 'target_based'>('time_based')
+  const [lotteryType, setLotteryType] = useState<'time_based' | 'target_based' | 'product_prize'>('time_based')
+  // Marketplace P1. The third type is offered only when the marketplace is switched on: a tile that
+  // leads to a 404 from `POST /api/products` is worse than no tile at all. Fail-closed — the fetch
+  // resolving to anything unexpected leaves this false.
+  const [productsOn, setProductsOn] = useState(false)
+  const [productForm, setProductForm] = useState<ProductFormState>(EMPTY_PRODUCT_FORM)
+  // The product row, once created. Kept in state so a step-2 that fails AFTER the product was saved
+  // updates that same product on the retry instead of leaving a new orphan behind every time.
+  const [productId, setProductId] = useState('')
+  const [productImages, setProductImages] = useState<ProductImage[]>([])
+  const [showProductErrors, setShowProductErrors] = useState(false)
+  const isProduct = lotteryType === 'product_prize'
   const [ticketPrice, setTicketPrice] = useState('')
   const [maxTickets, setMaxTickets] = useState('')
   const [targetAmount, setTargetAmount] = useState('')
@@ -88,12 +105,39 @@ export default function CreateLotteryPage() {
     })
   }
 
+  /**
+   * Choosing the lottery type, and the one side effect that goes with it.
+   *
+   * A product lottery has one winner and one parcel, so the winners table is not a choice the creator
+   * gets to make — the DTO and the schema both force it too, and leaving a five-way split on screen
+   * while the backend silently rewrites it is how somebody ends up believing they advertised
+   * something they did not.
+   *
+   * 🩸 Done HERE and not in an effect on `lotteryType`. An effect that calls setState synchronously
+   * fires a second render pass for a value that was already known at the click — `react-hooks/
+   * set-state-in-effect` rejects it, and it is right to: picking the type IS the event, so the state
+   * it implies belongs in the handler rather than in something that watches for the change afterwards.
+   */
+  const chooseType = (k: 'time_based' | 'target_based' | 'product_prize') => {
+    setLotteryType(k)
+    if (k === 'product_prize') setWinners([{ place: 1, percent: '100' }])
+  }
+
   const updatePercent = (index: number, val: string) => {
     // Keep the raw typed string (digits only) so the field can be empty/edited
     // freely instead of snapping back to 0 or fighting the controlled number value.
     const digits = val.replace(/\D/g, '')
     setWinners(prev => prev.map((w, i) => i === index ? { ...w, percent: digits } : w))
   }
+
+  useEffect(() => {
+    // Marketplace P1: is the product type available at all? Fail-closed — a network error, a
+    // non-JSON body or a missing field all leave the tile hidden, which is where it already is.
+    fetch('/api/marketplace/settings')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => setProductsOn(d?.productsEnabled === true))
+      .catch(() => setProductsOn(false))
+  }, [])
 
   useEffect(() => {
     // Gate on the caller's own role (read via RLS, like the dashboard). Not a creator → the hub.
@@ -200,6 +244,37 @@ export default function CreateLotteryPage() {
     return data
   }
 
+  /**
+   * Marketplace P1 — the product half of step 2, which talks to the webapp's OWN routes rather than
+   * to the .NET engine through the proxy.
+   *
+   * Separate from `apiCall` for one reason that matters: these routes answer `{ error, problems }`
+   * where the engine answers `{ message }`, so sharing one reader would print "Request failed" over
+   * a response that named the exact field the seller got wrong. `problems` is a list of validator
+   * codes from `validateProductDraft` — the same list the form runs — so it is translated here.
+   */
+  const productApi = async (method: string, url: string, body: object) => {
+    let res: Response
+    try {
+      res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    } catch { throw new Error(t('errors.networkFailed')) }
+
+    const raw = await res.text()
+    let data: Record<string, unknown> | null
+    try { data = raw ? JSON.parse(raw) : {} } catch { data = null }
+
+    if (!res.ok) {
+      // A 404 here means the marketplace switch went off between page load and submit. Saying
+      // "not found" would be true and useless; saying the feature is unavailable is both.
+      if (res.status === 404) throw new Error(t('errors.productUnavailable'))
+      const problems = Array.isArray(data?.problems) ? (data!.problems as string[]) : []
+      if (problems.length) { setShowProductErrors(true); throw new Error(t('errors.productIncomplete')) }
+      throw new Error(t('errors.serverError', { status: res.status }))
+    }
+    if (data === null) throw new Error(t('errors.serverError', { status: res.status }))
+    return data as { product?: { id?: string; images?: ProductImage[] } }
+  }
+
   const handleStep1 = async () => {
     if (!title.trim()) { setError(t('errors.titleRequired')); return }
     setError(''); setLoading(true)
@@ -229,8 +304,19 @@ export default function CreateLotteryPage() {
     if (!ticketPrice || Number(ticketPrice) <= 0) { setError(t('errors.validPrice')); return }
     if (lotteryType === 'target_based' && (!targetAmount || Number(targetAmount) <= 0)) { setError(t('errors.validTarget')); return }
     if (!endsAt) { setError(t(lotteryType === 'target_based' ? 'errors.deadlineRequired' : 'errors.endDateRequired')); return }
-    if (totalPercent !== 100) { setError(t('errors.percentSum', { total: totalPercent })); return }
-    if (!monotonicOk) { setError(t('errors.percentMonotonic')); return }
+    // A product lottery pays no prize pool, so the winners table is not shown and its percentages
+    // are not a thing to validate. Guarding on the type rather than on "is the table rendered"
+    // keeps the two facts from drifting apart.
+    if (!isProduct && totalPercent !== 100) { setError(t('errors.percentSum', { total: totalPercent })); return }
+    if (!isProduct && !monotonicOk) { setError(t('errors.percentMonotonic')); return }
+    // The product's own fields, checked by the SAME function the API validates with, so the message
+    // a seller sees here is the message they would have got from the server.
+    if (isProduct && toProductDraft(productForm) === null) {
+      setShowProductErrors(true); setError(t('errors.productIncomplete')); return
+    }
+    if (isProduct && !productForm.shipsWorldwide && productForm.shipsTo.length === 0) {
+      setShowProductErrors(true); setError(t('errors.productCoverage')); return
+    }
 
     setError(''); setLoading(true)
     try {
@@ -253,6 +339,24 @@ export default function CreateLotteryPage() {
       if (maxTickets) body.max_tickets = Number(maxTickets)
       // Target is set in the chain's native coin; store it in smallest units (6dp on TRON), like ticket_price.
       if (lotteryType === 'target_based') body.target_amount = Math.round(Number(targetAmount) * 1_000_000)
+
+      // Marketplace P1. The product is saved FIRST, because step 2 must be handed a `product_id`
+      // that already exists — `lotteries.product_id` is a foreign key, and the schema refuses a
+      // product-prize lottery without one.
+      //
+      // 🩸 Create once, then UPDATE. Storing the id means a step-2 that fails after the product was
+      // written (a validation error on the lottery half, a dropped connection) retries against the
+      // same product instead of leaving a fresh orphan in the seller's list on every attempt.
+      if (isProduct) {
+        const draft = toProductDraft(productForm)!
+        const saved = productId
+          ? await productApi('PATCH', `/api/products/${productId}`, draft)
+          : await productApi('POST', '/api/products', draft)
+        if (typeof saved?.product?.id !== 'string') throw new Error(t('errors.requestFailed'))
+        setProductId(saved.product.id)
+        setProductImages(saved.product.images ?? [])
+        body.product_id = saved.product.id
+      }
 
       await apiCall('PATCH', `/lottery/creator/${lotteryId}/step2`, body)
       setStep(3)
@@ -305,7 +409,10 @@ export default function CreateLotteryPage() {
   }
 
   const stepLabels = [t('steps.basicInfo'), t('steps.configure'), t('steps.coverImage')]
-  const step2Blocked = loading || totalPercent !== 100 || !monotonicOk
+  // A product lottery has no percentages to sum, so the cash form's two gates must not hold its
+  // button hostage. Its own completeness is checked in `handleStep2`, where a failure can say WHICH
+  // field is wrong — a permanently greyed-out button that never explains itself is the worse trade.
+  const step2Blocked = loading || (!isProduct && (totalPercent !== 100 || !monotonicOk))
 
   // Hold the wizard until the creator gate resolves (avoids a flash of the form before a redirect).
   if (checking) {
@@ -443,10 +550,15 @@ export default function CreateLotteryPage() {
                 {([
                   { k: 'time_based' as const, lottie: '/lottie/lottery_time.json', label: t('step2.typeTime') },
                   { k: 'target_based' as const, lottie: '/lottie/target.json', label: t('step2.typeTarget') },
+                  // Marketplace P1. Present only when the marketplace is on, so the wizard never
+                  // offers a path whose first API call would answer 404.
+                  ...(productsOn
+                    ? [{ k: 'product_prize' as const, lottie: '/lottie/gift_premium.json', label: t('step2.typeProduct') }]
+                    : []),
                 ]).map(ty => {
                   const sel = lotteryType === ty.k
                   return (
-                    <button key={ty.k} type="button" onClick={() => setLotteryType(ty.k)}
+                    <button key={ty.k} type="button" onClick={() => chooseType(ty.k)}
                       className={`cl-type ${sel ? 'sel' : ''}`}>
                       <LottieIcon src={ty.lottie} style={{ width: 62, height: 62 }} />
                       <span className="cl-type-label">{stripLeadEmoji(ty.label)}</span>
@@ -459,8 +571,40 @@ export default function CreateLotteryPage() {
                   )
                 })}
               </div>
-              <p className="cl-hint">{lotteryType === 'time_based' ? t('step2.typeTimeHint') : t('step2.typeTargetHint')}</p>
+              <p className="cl-hint">
+                {isProduct ? t('step2.typeProductHint')
+                  : lotteryType === 'time_based' ? t('step2.typeTimeHint')
+                  : t('step2.typeTargetHint')}
+              </p>
             </div>
+
+            {/* ══ the prize itself — marketplace P1 ══
+                Rendered inside step 2 rather than as a step of its own: the product IS this
+                lottery's configuration, and splitting it out would leave step 2 asking "what are
+                you giving away?" with no answer on screen. */}
+            {isProduct && (
+              <div className="cl-product">
+                <div className="cl-product-head">
+                  <span className="cl-product-badge">{t('step2.productSection')}</span>
+                  <p className="cl-hint" style={{ margin: 0 }}>{t('step2.productSectionHint')}</p>
+                </div>
+                <ProductFields
+                  form={productForm}
+                  onChange={(patch) => setProductForm(prev => ({ ...prev, ...patch }))}
+                  categories={categories as ProductCategoryOption[]}
+                  symbol={token || chains.find(c => c.code === network)?.native_symbol || ''}
+                  disabled={loading}
+                  showErrors={showProductErrors}
+                />
+                <ShippingCoverage
+                  shipsWorldwide={productForm.shipsWorldwide}
+                  shipsTo={productForm.shipsTo}
+                  onChange={(next) => setProductForm(prev => ({ ...prev, ...next }))}
+                  disabled={loading}
+                  showError={showProductErrors}
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -475,7 +619,10 @@ export default function CreateLotteryPage() {
               </div>
             </div>
 
-            {lotteryType === 'time_based' ? (
+            {/* A product lottery closes on a date, exactly like a time-based one — there is no
+                target, because the thing being given away is one object whose value does not change
+                with the takings. */}
+            {lotteryType !== 'target_based' ? (
               <div>
                 <label style={labelStyle}>{t('step2.drawLabel')}</label>
                 <DateTimePicker value={endsAt} onChange={setEndsAt} min={new Date()} />
@@ -510,7 +657,15 @@ export default function CreateLotteryPage() {
               <p className="cl-hint">{t('step2.timezoneHint')}</p>
             </div>
 
-            {/* winners */}
+            {/* winners — replaced entirely for a product lottery, which has one parcel and
+                therefore one winner. Saying so is better than rendering a locked stepper: a
+                disabled control still reads as a choice somebody took away. */}
+            {isProduct ? (
+              <div className="cl-info">
+                <p>{t('step2.productOneWinner')}</p>
+                <p>{t('step2.productEscrowNote')}</p>
+              </div>
+            ) : (
             <div>
               <div className="flex items-center justify-between mb-3">
                 <label style={{ ...labelStyle, marginBottom: 0 }}>{t('step2.winnersLabel')}</label>
@@ -545,11 +700,14 @@ export default function CreateLotteryPage() {
               </div>
               {!monotonicOk && <p className="text-xs mt-1.5 px-1" style={{ color: 'var(--error)' }}>{t('step2.monotonicWarn')}</p>}
             </div>
+            )}
 
             {/* info */}
             <div className="cl-info">
-              <p>{lotteryType === 'time_based' ? t('step2.infoDraw') : t('step2.infoDrawTarget')}</p>
-              <p>{t('step2.infoFees')}</p>
+              <p>{isProduct ? t('step2.infoDrawProduct')
+                : lotteryType === 'time_based' ? t('step2.infoDraw')
+                : t('step2.infoDrawTarget')}</p>
+              <p>{isProduct ? t('step2.infoFeesProduct') : t('step2.infoFees')}</p>
             </div>
 
             <div className="flex gap-3">
@@ -607,9 +765,25 @@ export default function CreateLotteryPage() {
               )}
             </div>
 
+            {/* the prize gallery — marketplace P1. Only here, because uploading needs the product
+                to exist and it is created at the end of step 2. Optional: a product with no photos
+                is a worse listing, not an invalid one. */}
+            {isProduct && productId && (
+              <div>
+                <label style={labelStyle}>{t('step3.galleryLabel')}</label>
+                <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{t('step3.galleryHint')}</p>
+                <ProductGallery
+                  productId={productId}
+                  images={productImages}
+                  onChange={setProductImages}
+                  disabled={loading}
+                />
+              </div>
+            )}
+
             <div className="cl-info cl-info-row">
               <LottieIcon src="/lottie/warning.json" style={{ width: 28, height: 28, flexShrink: 0 }} />
-              <p style={{ color: 'var(--text-secondary)' }}>{t('step3.publishHint')}</p>
+              <p style={{ color: 'var(--text-secondary)' }}>{isProduct ? t('step3.publishHintProduct') : t('step3.publishHint')}</p>
             </div>
 
             <div className="flex gap-3">
@@ -700,7 +874,23 @@ export default function CreateLotteryPage() {
         .cl-note { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; line-height: 1.5; color: var(--text-secondary); margin-top: 2px; }
 
         /* type cards */
-        .cl-types { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        /* auto-fit rather than a fixed 1fr 1fr: marketplace P1 adds a THIRD tile, and only when the
+           marketplace is on — so the column count has to follow the number of tiles actually
+           rendered instead of being restated in two places. Two per row on a phone, three on
+           desktop, and the two-tile layout is unchanged from before. */
+        .cl-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; }
+        /* the product section — set apart from the cash fields around it, because it is asking about
+           a physical object rather than about the lottery's terms. */
+        .cl-product {
+          display: flex; flex-direction: column; gap: 16px;
+          border: 1.5px dashed var(--border); border-radius: 18px; padding: 16px;
+          background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+        }
+        .cl-product-head { display: flex; flex-direction: column; gap: 4px; }
+        .cl-product-badge {
+          align-self: flex-start; font-size: 12px; font-weight: 700; letter-spacing: .01em;
+          color: var(--accent-hover); text-transform: uppercase;
+        }
         .cl-type {
           position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 16px;
           border-radius: 18px; border: 1.5px solid var(--border); background: var(--bg-input); cursor: pointer;

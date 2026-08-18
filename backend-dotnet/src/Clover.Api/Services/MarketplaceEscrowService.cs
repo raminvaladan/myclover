@@ -1,3 +1,5 @@
+using System.Globalization;
+using Clover.Api.Infrastructure;
 using Clover.Core.Data;
 using Dapper;
 using Npgsql;
@@ -23,14 +25,20 @@ namespace Clover.Api.Services;
 /// exclusion safe: the types are excluded there because they are claimed HERE.
 /// <c>ReconcilerOwnershipTests</c> reads both queries and fails if that ever stops being true.</para>
 ///
-/// <para><b>What is deliberately NOT here yet, stated plainly.</b> Nothing in this class INITIATES a
-/// transfer. Funding an escrow is P1's job — it is a fork in the draw, and until a product lottery can
-/// exist there is nothing to fund — and the release/compensation legs are sent by the phase that has a
-/// funded escrow to release. This class is the CONFIRMATION and CLOCK half: it advances an escrow when
-/// a leg it did not send lands, and it enforces the deadlines. Until P1, every query here finds zero
-/// rows, which is the correct amount of work for a machine with nothing in it.</para>
+/// <para><b>P1 completed it.</b> M3 shipped this class as the CONFIRMATION and CLOCK half only —
+/// nothing in it initiated a transfer, because until a product lottery could exist there was nothing to
+/// send. <see cref="SettleAsync"/> is the other half: it drives every escrow that has been DECIDED to
+/// the transfers that carry out the decision, and it is the only place in the marketplace that moves
+/// coin out of an escrow wallet. The funding leg still belongs to the draw
+/// (<c>DrawService.FundProductEscrowAsync</c>), because that is where the pot is.</para>
+///
+/// <para><b>Every leg is claim-row-first.</b> The <c>transactions</c> row is written and stamped onto
+/// the escrow — or onto the refund row — in one transaction BEFORE anything is broadcast, and that
+/// stamped id is the gate a retry reads. A gate written after the side effect cannot guard the side
+/// effect; the platform learned that by paying one fee twice.</para>
 /// </summary>
-public sealed class MarketplaceEscrowService(Db db, WalletServiceClient wallet, ILogger<MarketplaceEscrowService> log)
+public sealed class MarketplaceEscrowService(
+    Db db, WalletServiceClient wallet, AlertsService alerts, ILogger<MarketplaceEscrowService> log)
 {
     /// <summary>
     /// The in-flight legs THIS reconciler owns. Named rather than inlined so
@@ -43,7 +51,8 @@ public sealed class MarketplaceEscrowService(Db db, WalletServiceClient wallet, 
           from public.transactions t
          where t.status = 'confirming'::tx_status and t.tx_hash is not null
            and t.type in ('escrow_fund'::tx_type, 'escrow_release'::tx_type,
-                          'escrow_compensation'::tx_type)
+                          'escrow_compensation'::tx_type,
+                          'escrow_refund'::tx_type, 'escrow_postage'::tx_type)
          order by t.created_at
          limit 100
         """;
@@ -160,9 +169,40 @@ public sealed class MarketplaceEscrowService(Db db, WalletServiceClient wallet, 
             case "escrow_compensation":
                 await CloseIfFullyPaidAsync(conn, dbTx, tx, "compensation_transaction_id", "compensated", ct);
                 break;
+
+            // P1: a seller has been reimbursed for a parcel that came back. It closes nothing on its
+            // own — the pot is still waiting for a re-draw — but it counts toward the sum that lets the
+            // escrow close later, which is why the two close paths below both include it.
+            case "escrow_postage":
+                log.LogInformation("Marketplace escrow: postage reimbursed ({Hash})", tx.TxHash);
+                break;
+
+            // P1: one buyer of a lottery that never found a winner has their money back. The escrow
+            // closes when the LAST of them does, which is a statement about the whole ledger and so
+            // lives in its own method rather than in this per-leg switch.
+            case "escrow_refund":
+            {
+                var refunded = await conn.ExecuteAsync(new CommandDefinition("""
+                    update public.escrow_refunds set status = 'sent', sent_at = now()
+                     where transaction_id = @txId and status = 'sending'
+                    """, new { txId = tx.Id }, dbTx, cancellationToken: ct));
+                if (refunded > 0)
+                    await conn.ExecuteAsync(new CommandDefinition("""
+                        select public.fulfilment_notify(
+                          r.user_id, 'escrow_refunded', 'Your ticket money has been refunded',
+                          'The lottery you bought into could not find a winner, so your payment has been returned.',
+                          jsonb_build_object('escrow_id', r.escrow_id, 'amount_sun', r.amount_sun))
+                          from public.escrow_refunds r where r.transaction_id = @txId
+                        """, new { txId = tx.Id }, dbTx, cancellationToken: ct));
+                break;
+            }
         }
 
         await dbTx.CommitAsync(ct);
+
+        // Outside the per-leg transaction on purpose: closing is a claim about EVERY refund row, so it
+        // must read them after this one has committed as `sent`.
+        if (tx.TxType == "escrow_refund") await CloseSettledRefundsAsync(conn, ct);
     }
 
     /// <summary>
@@ -182,7 +222,11 @@ public sealed class MarketplaceEscrowService(Db db, WalletServiceClient wallet, 
               select id, amount_sun,
                      coalesce((
                        select sum(t.amount)::bigint from public.transactions t
-                        where t.id in (release_transaction_id, fee_transaction_id, compensation_transaction_id)
+                        -- P1 adds the postage leg. It is part of the pot (`escrows_shares_sum` counts
+                        -- it), so an escrow that paid one and is missing it here would never reach the
+                        -- total and would never close — the money would settle and the row would not.
+                        where t.id in (release_transaction_id, fee_transaction_id,
+                                       compensation_transaction_id, postage_transaction_id)
                           and t.status = 'completed'::tx_status
                      ), 0) as paid
                 from public.escrows
@@ -241,14 +285,26 @@ public sealed class MarketplaceEscrowService(Db db, WalletServiceClient wallet, 
             """, new { id = tx.Id }, dbTx, cancellationToken: ct));
         if (moved == 0) { await dbTx.RollbackAsync(ct); return; }
 
+        // A reverted refund leg fails only that BUYER's row, not the escrow: the other buyers' money is
+        // unaffected and must keep moving. The row stays visible to `escrow_settlement_audit()`, which
+        // refuses to call an escrow refunded while anybody is still owed.
+        await conn.ExecuteAsync(new CommandDefinition("""
+            update public.escrow_refunds
+               set status = 'failed',
+                   failure_reason = 'the on-chain refund leg reverted'
+             where transaction_id = @txId and status = 'sending'
+            """, new { txId = tx.Id }, dbTx, cancellationToken: ct));
+
         await conn.ExecuteAsync(new CommandDefinition("""
             update public.escrows
                set status = 'failed',
                    failure_reason = 'an on-chain escrow leg reverted: ' || @txType
              where (fund_transaction_id = @txId
                     or release_transaction_id = @txId
-                    or compensation_transaction_id = @txId)
-               and status not in ('released','compensated')
+                    or compensation_transaction_id = @txId
+                    or fee_transaction_id = @txId
+                    or postage_transaction_id = @txId)
+               and status not in ('released','compensated','refunded','refunding')
             """, new { txId = tx.Id, txType = tx.TxType }, dbTx, cancellationToken: ct));
 
         await dbTx.CommitAsync(ct);
@@ -256,6 +312,294 @@ public sealed class MarketplaceEscrowService(Db db, WalletServiceClient wallet, 
         // escalate that to a crit — so this log line is a convenience, not the alarm.
         log.LogError("Marketplace escrow: {Type} REVERTED on-chain ({Hash}) — the escrow is parked for an operator",
             tx.TxType, tx.TxHash);
+    }
+
+    /* ═══════════════════════ settle: the half M3 could not build ═══════════════════════ */
+
+    private sealed record PendingLeg(
+        Guid EscrowId, string Network, Guid RecipientId, long AmountSun, string TxType, string LegColumn,
+        string Note, Guid? RefundId);
+
+    /// <summary>
+    /// Carry out every decision that has been made and not yet paid. One pass, and every leg it sends
+    /// is idempotent by a claim row it writes first.
+    ///
+    /// <para><b>Four decisions, five legs.</b> A <c>releasing</c> escrow owes the seller their share and
+    /// the platform its fee. A <c>compensating</c> one owes the winner the seller's share instead — the
+    /// item never arrived, so its value is theirs — and the platform its fee all the same, because the
+    /// escrow ran and the split was agreed when the tickets were sold. An escrow with a postage award
+    /// owes the seller their wasted postage. A <c>refunding</c> one owes every buyer their money back.</para>
+    ///
+    /// <para><b>Why this is a sweep and not a call at the point of decision.</b> The decisions are made
+    /// in five different places — a confirmation, a deadline, an arbiter's verdict, a re-draw running
+    /// out — and three of them are database functions that cannot send a transfer. Making each one
+    /// initiate its own payout would put the money path in five places and give a crash between the
+    /// decision and the transfer no owner at all. Reading "what has been decided and not yet paid" out
+    /// of the rows makes the recovery path and the happy path the same code.</para>
+    ///
+    /// <para><b>A recipient with no wallet on this chain is skipped, not failed.</b> They keep their
+    /// claim: the leg stays unsent and is retried every tick, and the audit escalates if it stays that
+    /// way. Marking it failed would need a human to notice and undo it.</para>
+    /// </summary>
+    public async Task<object> SettleAsync(CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        // Everything owed, in one read. Each row already names the column that claims it, so the sender
+        // below is one loop rather than four near-identical ones.
+        var legs = (await conn.QueryAsync<PendingLeg>(new CommandDefinition("""
+            -- the seller's share of a delivered product
+            select e.id as EscrowId, e.network as Network, e.seller_id as RecipientId,
+                   e.seller_share_sun as AmountSun, 'escrow_release' as TxType,
+                   'release_transaction_id' as LegColumn,
+                   'Escrow released — your item was delivered' as Note, null::uuid as RefundId
+              from public.escrows e
+             where e.status = 'releasing' and e.release_transaction_id is null and e.seller_share_sun > 0
+
+            union all
+            -- the winner's compensation for a product that never arrived
+            select e.id, e.network, e.beneficiary_id, e.seller_share_sun, 'escrow_compensation',
+                   'compensation_transaction_id',
+                   'Compensation — your prize could not be delivered', null::uuid
+              from public.escrows e
+             where e.status = 'compensating' and e.compensation_transaction_id is null and e.seller_share_sun > 0
+
+            union all
+            -- the platform's cut, on BOTH of those paths. It is owed either way: the escrow ran, and
+            -- the split was fixed when the tickets were sold. `escrow_settlement_audit()` will not let
+            -- an escrow close until this leg has landed with the other one.
+            select e.id, e.network,
+                   '00000000-0000-0000-0000-000000000001'::uuid, e.platform_fee_sun, 'escrow_release',
+                   'fee_transaction_id', 'Marketplace platform fee', null::uuid
+              from public.escrows e
+             where e.status in ('releasing','compensating') and e.fee_transaction_id is null
+               and e.platform_fee_sun > 0
+
+            union all
+            -- postage for a parcel that came back (M4 ruled `redraw`; P1 is what pays it)
+            select e.id, e.network, e.seller_id, e.postage_award_sun, 'escrow_postage',
+                   'postage_transaction_id', 'Postage reimbursed — the parcel came back', null::uuid
+              from public.escrows e
+             where e.postage_award_sun > 0 and e.postage_transaction_id is null
+               and e.status in ('awaiting_redraw','held','releasing','compensating','refunding')
+
+            union all
+            -- and one row per buyer of a lottery that never found a winner
+            select e.id, e.network, r.user_id, r.amount_sun, 'escrow_refund',
+                   'escrow_refunds.transaction_id', 'Refund — this lottery found no winner', r.id
+              from public.escrow_refunds r
+              join public.escrows e on e.id = r.escrow_id
+             where r.status = 'pending' and e.status = 'refunding' and r.amount_sun > 0
+
+            limit 100
+            """, cancellationToken: ct))).AsList();
+
+        if (legs.Count == 0) return new { sent = 0 };
+
+        int sent = 0, skipped = 0, failed = 0;
+        foreach (var leg in legs)
+        {
+            try
+            {
+                if (await SendLegAsync(conn, leg, ct)) sent++; else skipped++;
+            }
+            catch (Exception e)
+            {
+                failed++;
+                log.LogError(e, "Marketplace escrow {Id}: the {Type} leg could not be sent", leg.EscrowId, leg.TxType);
+            }
+        }
+
+        // A refunding escrow closes when its LEDGER is clear, not when three named legs have landed —
+        // so unlike the other resolutions it needs a check of its own. Run after the sends so the last
+        // refund of a batch closes on the tick that confirms it rather than the next.
+        await CloseSettledRefundsAsync(conn, ct);
+
+        if (sent > 0 || failed > 0)
+            log.LogInformation("Marketplace escrow settle: {S} sent, {K} waiting on a wallet, {F} failed (of {T})",
+                sent, skipped, failed, legs.Count);
+        return new { sent, skipped, failed, considered = legs.Count };
+    }
+
+    /// <summary>
+    /// Send one leg: resolve the recipient's wallet on the escrow's own chain, write the claim row,
+    /// stamp it, and only then broadcast. Returns false when the recipient has no wallet on this chain
+    /// — a skip, not a failure; nothing is written and the next tick tries again.
+    /// </summary>
+    private async Task<bool> SendLegAsync(NpgsqlConnection conn, PendingLeg leg, CancellationToken ct)
+    {
+        var escrowWallet = await conn.QuerySingleOrDefaultAsync<(Guid WalletId, string Address)?>(new CommandDefinition("""
+            select wallet_id as WalletId, address as Address from public.platform_wallets
+             where role = 'lottery_escrow_wallet' and network = @net and is_active = true
+            """, new { net = leg.Network }, cancellationToken: ct));
+        if (escrowWallet is null)
+        {
+            await alerts.RaiseAsync(new RaiseAlert
+            {
+                Level = "crit", Category = "escrow", Title = "No escrow wallet to pay out from",
+                Detail = $"Escrow {leg.EscrowId} owes a {leg.TxType} leg on {leg.Network}, but there is no active "
+                       + "`lottery_escrow_wallet` on that network. Nothing can be settled until one exists.",
+                Data = new { escrow_id = leg.EscrowId, network = leg.Network, tx_type = leg.TxType },
+                DedupKey = $"escrow_payout_wallet_missing_{leg.Network}", Source = "marketplace",
+            }, ct);
+            return false;
+        }
+
+        // The recipient's wallet on the ESCROW's network. Multi-chain: `wallets` is UNIQUE(user_id,
+        // network), so scoping by network yields at most one row — an unscoped read would throw for
+        // anybody holding wallets on several chains.
+        var to = await conn.QuerySingleOrDefaultAsync<(Guid Id, string DepositAddress)?>(new CommandDefinition(
+            "select id, deposit_address from public.wallets where user_id = @uid and network = @net and is_active = true",
+            new { uid = leg.RecipientId, net = leg.Network }, cancellationToken: ct));
+        if (to is null)
+        {
+            log.LogWarning("Marketplace escrow {Id}: {Type} recipient {Uid} has no wallet on {Net} — retrying next tick",
+                leg.EscrowId, leg.TxType, leg.RecipientId, leg.Network);
+            return false;
+        }
+
+        // Native-coin-only: the escrow wallet pays this transfer's burn out of the amount, exactly as
+        // every other payout on the platform does. `escrows.amount_sun` was booked at draw as what the
+        // wallet actually RECEIVED, which is what leaves room for these withholdings — see
+        // `DrawService.FundProductEscrowAsync`.
+        var reserve = ChainGas.For(leg.Network).NativeFeeReserveSmallest;
+        var sendAmount = leg.AmountSun - reserve;
+        if (sendAmount <= 0)
+        {
+            log.LogWarning("Marketplace escrow {Id}: {Type} of {Amt} sun is below the {Net} fee reserve — not sending",
+                leg.EscrowId, leg.TxType, leg.AmountSun, leg.Network);
+            return false;
+        }
+
+        // ── claim first. The ledger row is written and stamped onto the escrow (or the refund row) in
+        //    ONE transaction; after it commits, no retry can send this leg again. `transactions.amount`
+        //    carries the GROSS share rather than the net sent, because `escrow_settlement_audit()`'s
+        //    rule is that the completed legs sum to the pot — a ledger recording net would make every
+        //    correctly-settled escrow look short by one network burn per leg.
+        Guid txId;
+        await using (var dbTx = await conn.BeginTransactionAsync(ct))
+        {
+            txId = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition("""
+                insert into public.transactions (user_id, wallet_id, type, status, amount, currency, network,
+                                                 from_address, to_address, tx_hash, note, confirmed_at)
+                values (@uid, @wid, @type::tx_type, 'pending'::tx_status, @amount,
+                        (select token from public.lotteries l join public.escrows e on e.lottery_id = l.id where e.id = @eid),
+                        @net, @from, @to, null, @note, null)
+                returning id
+                """, new
+                {
+                    uid = leg.RecipientId, wid = to.Value.Id, type = leg.TxType, amount = leg.AmountSun,
+                    eid = leg.EscrowId, net = leg.Network, from = escrowWallet.Value.Address,
+                    to = to.Value.DepositAddress, note = leg.Note,
+                }, dbTx, cancellationToken: ct));
+
+            int claimed;
+            if (leg.RefundId is { } refundId)
+            {
+                claimed = await conn.ExecuteAsync(new CommandDefinition("""
+                    update public.escrow_refunds set status = 'sending', transaction_id = @tx
+                     where id = @rid and status = 'pending' and transaction_id is null
+                    """, new { rid = refundId, tx = txId }, dbTx, cancellationToken: ct));
+            }
+            else
+            {
+                // The column name comes from this method's own SQL above, never from a request — it is
+                // one of four literals in a union, and there is no path by which a caller reaches it.
+                claimed = await conn.ExecuteAsync(new CommandDefinition($"""
+                    update public.escrows set {leg.LegColumn} = @tx
+                     where id = @eid and {leg.LegColumn} is null
+                    """, new { eid = leg.EscrowId, tx = txId }, dbTx, cancellationToken: ct));
+            }
+
+            if (claimed == 0)
+            {
+                await dbTx.RollbackAsync(ct);
+                log.LogInformation("Marketplace escrow {Id}: the {Type} leg was claimed by another pass", leg.EscrowId, leg.TxType);
+                return false;
+            }
+            await dbTx.CommitAsync(ct);
+        }
+
+        string? txHash;
+        try
+        {
+            txHash = await wallet.TreasuryPostAsync("/transfer/trx", new
+            {
+                from_wallet_id = escrowWallet.Value.WalletId.ToString(),
+                from_wallet_address = escrowWallet.Value.Address,
+                to_address = to.Value.DepositAddress,
+                amount_smallest = sendAmount.ToString(CultureInfo.InvariantCulture),
+                network = leg.Network,
+                accept_unconfirmed = true,
+            }, ct);
+        }
+        catch (BadRequestException)
+        {
+            // The wallet service ANSWERED and refused, so nothing was signed and nothing moved. Release
+            // the claim — a refusal that permanently blocked the leg would strand the money — and let
+            // the next tick build a fresh transfer.
+            await ReleaseLegClaimAsync(conn, leg, txId, ct);
+            throw;
+        }
+        // Anything else (a timeout, a dropped connection) means we did NOT hear back, which is not the
+        // same fact as "it did not happen". The claim STAYS, the row keeps its null hash, and a person
+        // resolves it against the chain. Leaving coin unmoved is recoverable; moving it twice is not.
+
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update public.transactions set status = 'confirming'::tx_status, tx_hash = @h where id = @id and status = 'pending'::tx_status",
+            new { id = txId, h = txHash }, cancellationToken: ct));
+
+        log.LogInformation("Marketplace escrow {Id}: sent {Type} of {Amt} sun to {Addr} (tx {Hash})",
+            leg.EscrowId, leg.TxType, leg.AmountSun, to.Value.DepositAddress, txHash);
+
+        // Pace successive transfers out of one wallet, exactly as the draw's payout loop does.
+        await Task.Delay(2000, ct);
+        return true;
+    }
+
+    private async Task ReleaseLegClaimAsync(NpgsqlConnection conn, PendingLeg leg, Guid txId, CancellationToken ct)
+    {
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update public.transactions set status = 'failed'::tx_status where id = @tx and status = 'pending'::tx_status",
+            new { tx = txId }, cancellationToken: ct));
+
+        if (leg.RefundId is { } refundId)
+        {
+            await conn.ExecuteAsync(new CommandDefinition("""
+                update public.escrow_refunds set status = 'pending', transaction_id = null
+                 where id = @rid and transaction_id = @tx
+                """, new { rid = refundId, tx = txId }, cancellationToken: ct));
+        }
+        else
+        {
+            await conn.ExecuteAsync(new CommandDefinition($"""
+                update public.escrows set {leg.LegColumn} = null where id = @eid and {leg.LegColumn} = @tx
+                """, new { eid = leg.EscrowId, tx = txId }, cancellationToken: ct));
+        }
+    }
+
+    /// <summary>
+    /// Close a refunding escrow once every buyer has been paid.
+    ///
+    /// <para>The other two resolutions close in <see cref="CloseIfFullyPaidAsync"/> on the arithmetic of
+    /// three named legs. A refund has as many legs as there were buyers, so its closing condition is a
+    /// statement about the ledger instead: nobody is still owed. `escrow_settlement_audit()` asserts the
+    /// same claim from the other side, which is what makes a row that skipped this method visible.</para>
+    /// </summary>
+    private async Task CloseSettledRefundsAsync(NpgsqlConnection conn, CancellationToken ct)
+    {
+        var closed = (await conn.QueryAsync<Guid>(new CommandDefinition("""
+            update public.escrows e
+               set status = 'refunded', closed_at = now()
+             where e.status = 'refunding'
+               and exists (select 1 from public.escrow_refunds r where r.escrow_id = e.id)
+               and not exists (select 1 from public.escrow_refunds r
+                                where r.escrow_id = e.id and r.status <> 'sent')
+            returning e.id
+            """, cancellationToken: ct))).AsList();
+
+        foreach (var id in closed)
+            log.LogInformation("Marketplace escrow {Id} is refunded — every buyer has been paid back", id);
     }
 
     /* ═══════════════════════ the clock ═══════════════════════ */
@@ -286,6 +630,92 @@ public sealed class MarketplaceEscrowService(Db db, WalletServiceClient wallet, 
                 log.LogInformation("Marketplace fulfilment {Id}: {Action} on deadline", id, action);
         }
         return rows.Count;
+    }
+
+    /* ═══════════════════════ the re-draw, driven ═══════════════════════ */
+
+    /// <summary>
+    /// Turn the re-draw engine one step for every escrow that needs it. Marketplace P1, and the
+    /// mechanical half of Ramin's 2026-08-18 ruling.
+    ///
+    /// <para>Three steps, each idempotent, each safe to run against a row already past it:</para>
+    /// <list type="number">
+    /// <item><b>Open</b> — an escrow sitting at <c>awaiting_redraw</c> gets a round. Both ways of
+    /// getting there are handled by the same SQL function: a winner who never appeared (the deadline)
+    /// and an arbiter who ruled the parcel came back (M4). If the cap has been reached it opens no
+    /// round and starts the refund instead, which is why a NULL here is a normal answer.</item>
+    /// <item><b>Seal</b> — freeze the reduced line and publish this round's own commitment + beacon.</item>
+    /// <item><b>Reveal</b> — once the countdown elapses, draw and attach the new winner.</item>
+    /// </list>
+    ///
+    /// <para><b>🩸 Automatic, and never a button.</b> A creator-triggered re-draw would be a lever: they
+    /// could re-draw or not depending on who came up next, and a creator who would rather keep the item
+    /// could simply never press it — leaving the buyers' money in escrow for ever. A hold that nothing
+    /// releases is indistinguishable from taking the money, and that is the one outcome this design
+    /// forbids. So it is a sweeper, on a clock, with no human in the loop.</para>
+    /// </summary>
+    public async Task<object> DriveRedrawsAsync(DrawService draws, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+
+        int opened = 0, sealedCount = 0, revealed = 0;
+
+        // 1) every escrow waiting for a round to exist
+        var waiting = (await conn.QueryAsync<Guid>(new CommandDefinition("""
+            select e.id from public.escrows e
+             where e.status = 'awaiting_redraw'
+               and not exists (select 1 from public.lottery_redraws r
+                                where r.escrow_id = e.id and r.status in ('pending','sealed'))
+             order by e.resolved_at
+             limit 50
+            """, cancellationToken: ct))).AsList();
+
+        foreach (var escrowId in waiting)
+        {
+            try
+            {
+                var redrawId = await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+                    "select public.escrow_open_redraw(@id)", new { id = escrowId }, cancellationToken: ct));
+                if (redrawId is null)
+                    log.LogInformation("Marketplace escrow {Id}: out of re-draws — the buyers are being refunded", escrowId);
+                else { opened++; log.LogInformation("Marketplace escrow {Id}: re-draw round opened ({Rid})", escrowId, redrawId); }
+            }
+            catch (Exception e)
+            {
+                log.LogError(e, "Marketplace escrow {Id}: could not open a re-draw round", escrowId);
+            }
+        }
+
+        // 2) seal, then 3) reveal. Read together and dispatched by status so a round opened a moment ago
+        //    seals on THIS tick rather than the next — the same reason the sweeper reconciles before it
+        //    expires deadlines.
+        var rounds = (await conn.QueryAsync<(Guid Id, string Status)>(new CommandDefinition("""
+            select id, status from public.lottery_redraws
+             where status = 'pending'
+                or (status = 'sealed' and draw_scheduled_at is not null and draw_scheduled_at <= now())
+             order by created_at
+             limit 50
+            """, cancellationToken: ct))).AsList();
+
+        foreach (var (id, status) in rounds)
+        {
+            try
+            {
+                if (status == "pending") { await draws.SealRedrawAsync(id, ct); sealedCount++; }
+                else { await draws.RevealRedrawAsync(id, ct); revealed++; }
+            }
+            catch (Exception e)
+            {
+                // One stuck round must not stop the others, and it stays visible: the alert checks
+                // escalate a round that has been pending or sealed-past-due for over an hour.
+                log.LogError(e, "Marketplace re-draw {Id}: the {Step} step failed", id, status == "pending" ? "seal" : "reveal");
+            }
+        }
+
+        if (opened > 0 || sealedCount > 0 || revealed > 0)
+            log.LogInformation("Marketplace re-draws: {O} opened, {S} sealed, {R} revealed", opened, sealedCount, revealed);
+
+        return new { opened, sealed_count = sealedCount, revealed };
     }
 
     /// <summary>
