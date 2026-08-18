@@ -1,19 +1,19 @@
 # Marketplace — everything shipped, everything owed, and where it goes next
 
-**Rewritten 2026-08-20, at the close of the session that shipped P2 and A1.**
+**Updated 2026-08-21, at the close of the session that shipped A2.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
-**Every number below was read off the live database and the deployed box on 2026-08-20, not from
-memory.** Where something is unproven, it says so.
+**Every number below was read off the live database and the deployed box, not from memory.** Where
+something is unproven, it says so.
 
 ## ▶ START HERE IF YOU ARE THE NEXT SESSION
 
-The next phase is **A2 — the bidding UX**. Its brief is **§3e**; read that, then §2 for what is
-actually live. §3d explains the engine A2 sits on and §5 lists the traps this initiative has already
-paid for.
+The next phase is **A3 — listings + discovery, and the seller's create-an-auction wizard**. Read
+**§3f** (what A2 built and what it left you), then §2 for what is actually live, then §3d for the
+engine underneath. §5 lists the traps this initiative has already paid for.
 
-**One sentence of orientation:** the product-lottery half of the marketplace is complete and public,
-the auction half has a proven money engine and no face at all, and every marketplace table on
-production is still empty — the machinery works and nobody has walked through it yet.
+**One sentence of orientation:** the product-lottery half is complete and public, the auction half now
+has both a proven money engine *and* a bidding surface — but **there is still no way to create an
+auction**, the switch is off, and every marketplace table on production is empty.
 
 ---
 
@@ -32,19 +32,21 @@ production is still empty — the machinery works and nobody has walked through 
 | **P1 — Product-prize lottery** | ✅ built, deployed, probed | `8e82416` + `f27771f` |
 | **P1b — Forfeit reminders** | ✅ built, deployed, probed | `5896618` |
 | **P2 — Public page + gated purchase** | ✅ built, deployed, probed | this session |
-| **A1 — Auction hold engine (dark)** | ✅ built, deployed, probed | this session |
-| AD2 — Remaining admin tooling | ▶ **NEXT** (or A2) | — |
-| P3–P4, A2–A6 | not started | — |
+| **A1 — Auction hold engine (dark)** | ✅ built, deployed, probed | `d520e55` |
+| **A2 — Bidding UX (dark)** | ✅ built, deployed, probed | this session |
+| A3 — Listings + discovery | ▶ **NEXT** (or AD2) | — |
+| P3–P4, A4–A6 | not started | — |
 
-`master` is clean and pushed at `2064c8f`. The box (`54.37.99.20`) is at the same code, 8/8 pm2
-processes online, `https://myclover.win` → 200.
+The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online, `https://myclover.win` → 200,
+worker showing zero `tick failed`.
 
 ### 🎯 The one sentence that explains the state
 
-**The product lottery is finished and public; the auction has its money floor and no face.** A creator
-can file a product-prize lottery, a stranger can see the object and buy in only if the seller can post
-to them, and the draw escrows the pot with the delivery clock running. An auction can hold a bidder's
-coin honestly — but nothing yet lets anyone create or bid on one.
+**The product lottery is finished and public; the auction can now be bid on, but not yet listed.** A
+creator can file a product-prize lottery, a stranger can see the object and buy in only if the seller
+can post to them, and the draw escrows the pot with the delivery clock running. An auction holds a
+bidder's coin honestly and has a public page, a live price board and a working bid box — **and there
+is no route by which one comes into existence.** That is A3.
 
 ### The ledger, in one place
 
@@ -52,7 +54,7 @@ coin honestly — but nothing yet lets anyone create or bid on one.
 |---|---|---|
 | **Money floor** | spendable balance (M0), fee console (F1), auction holds (A1) | — |
 | **Product lottery** | model (M2), escrow + fulfilment (M3), disputes (M4), creation + draw (P1), reminders + forfeit (P1b), public page + country gate (P2) | nothing |
-| **Auction** | hold engine + sweeper + reconciler ownership (A1) | bidding UX (**A2**), listings + discovery (A3), capture + settlement (A4), eBay parity (A5), hardening + open (A6) |
+| **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2) | listings + discovery + **the create wizard** (**A3**), capture + settlement (A4), eBay parity (A5), hardening + open (A6) |
 | **Admin** | primitives (AD1), dispute arbitration (M4) | remaining toolbars + the escrow-wallet surface in `/admin/finance` (AD2) |
 | **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — A3 flips it |
 
@@ -339,7 +341,7 @@ are 0.302 TRX against TRON's 0.5 TRX fee reserve, so they parked as STALLED with
 machinery behaved correctly. What is unanswered is a product question — what should happen to a fee
 smaller than the cost of sending it — and it is queued as its own task.
 
-## 3e. ⛔ What A2 must do — the brief
+## 3e. 📋 The brief A2 was given (kept for the record — see §3f for what was built)
 
 **A1 built the engine; A2 gives it a face.** Almost every RULE already exists and is proven on
 production — proxy bidding, the anti-snipe extension, the retraction guard, the hold swap. A2 is the
@@ -414,6 +416,100 @@ A2's client may *predict* an outcome for responsiveness, but the server's token 
    their balance to themselves before they commit) is a UX call.
 3. **Is there a Buy-It-Now?** The plan puts it in A5. If A2's layout does not leave room for it, A5
    becomes a redesign.
+
+## 3f. ✅ A2 — the auction's face (dark)
+
+Three commits: the surface, an ordering fix the probe found, and a correction to the reasoning behind
+it. **No migration** — A2 is code only.
+
+**What exists now.** `AuctionsController` at `/api/v1/auctions/{id}` — board (anonymous), `bid`,
+`retract`, `affordability` — plus `AuctionBoardService` (the public projection), the client data layer
+in `lib/marketplace/auctions{,-client}.ts`, and the page at `/auction/[id]` with its SSR hero, live
+board, bid box and price history. `/auction` and `/auctions` are both registered in `proxy.ts`
+`localizedRoutes`, so **A3 does not have to touch middleware**. 22 locales, 79 keys.
+
+### The decisions worth knowing
+
+- 🏗️ **The money routes are .NET, not Next.** `AuctionService` was already there, the chain-balance
+  read is there, and A6 wants the ASP.NET rate limiter. The public page is Next and reads the same
+  API with no credentials — one visibility story rather than two that can drift.
+- 🎯 **Bidders are anonymous, permanently.** "Bidder N" per auction, `dense_rank` over first bid.
+  The handoff left this open; naming losers beside what they were willing to pay publishes a person's
+  budget on an indexed page and cannot be undone. The **seller is named** (they are the counterparty);
+  the **winner** is named to the seller and to themselves only.
+- 🎯 **Three things the projection never says:** the reserve's value (only met/unmet), another
+  bidder's `max_sun` (publishing the leader's ceiling makes proxy bidding pointless), and anybody's
+  identity. All three live in `AuctionBoardService` — rule 7, because RLS cannot hide a COLUMN.
+- ⏱️ **The clock is the server's.** Every response carries `server_time`; the client keeps the skew
+  and every deadline comparison goes through it. A phone two minutes fast would otherwise show an
+  auction as finished while it was still taking bids, hiding the bid box exactly when it matters.
+- 💰 **`affordability` is its own route, deliberately not a board field.** It reads the chain over
+  HTTP; folding it into a surface every spectator polls would put a wallet-service round trip on the
+  hot path. It also **adds back the caller's own live hold**, as `claim_auction_bid` does — without
+  that, a serious bidder is told they cannot raise their own bid.
+- ⚠️ **`min_next_sun` is a PREDICTION.** It restates `claim_auction_bid`'s rule (including the
+  incumbent's exemption from the increment) so the box can show a number. The server's
+  `too_low:<min>` token is the truth and the client is written to believe it over that field.
+
+### 🩸 What the probe and the gates found that nothing else could
+
+1. **A dark write route was announcing itself.** The controller documented "switch first, then auth"
+   and did the opposite: the API's `FallbackPolicy` is middleware and 401'd before any action code
+   ran. Fixed with `[AllowAnonymous]` + a nullable caller resolved by hand. **Then the probe measured
+   the premise and it was wrong too** — on this API an anonymous request to a *nonexistent*
+   `/api/v1` path answers **401**, not 404, so a 404 does not camouflage anything. The ordering is
+   still right (dark is one answer for everybody; 401 keeps its real meaning once open), but the
+   stated reason was corrected rather than left to mislead the next phase.
+2. **🩸 There is no realtime, and the brief said there would be.** §3e.2 said `REPLICA IDENTITY FULL`
+   was already set so A2 would not meet the filtered-UPDATE trap. It is set — and it is not
+   sufficient. Read off the live DB: `anon`/`authenticated` hold **zero grants** on all three auction
+   tables, RLS is on with **zero policies**, and none is in the `supabase_realtime` publication. A
+   browser channel would have delivered nothing to anyone, **silently**. Granting would also punch
+   through the surface switch, since no policy can see `auctions_enabled`. **So: poll, for everybody**
+   — the conclusion the tournaments phase reached for the same reason.
+3. **eslint caught two real defects `tsc` and `next build` could not**: `Date.now()` during render
+   (`react-hooks/purity`) and setState in an effect body. The correct pattern was already in the repo.
+4. **`i18n:check` caught a third**: its placeholder scanner reads `/\{\s*(\w+)/` and **cannot tell an
+   ICU plural BRANCH from a variable**, so `=0 {No bids yet}` registers a phantom placeholder named
+   `No`. Every plural here starts its branches with `#` for exactly that reason. It also caught
+   pt-BR using `{step}` twice — placeholder COUNT is compared, not just the set.
+5. **A probe assertion was wrong before it was right.** `LIKE '%25000000%'` fired because the
+   fixture's estimated value was `250000000` — a substring, not a leak. **Choose probe constants that
+   cannot be substrings of each other**, or the strongest assertion in the file is the flakiest.
+
+### 🔬 How it was verified on production
+
+A real product + auction were committed on the box (10 TRX opening, 40 TRX reserve, 300s anti-snipe,
+2h clock), then:
+
+| | |
+|---|---|
+| dark, on a **real** auction row | board `404`, bid `404`, page 200 rendering "not available" **and no title** |
+| switch flipped on | board `200`, anonymous bid `401`, affordability `401` |
+| board content | reserve reported met/unmet with **`40000000` absent from the payload**, seller named, `server_time` present |
+| the rendered page, read back as **text** | "Opening bid : 10 TRX · reserve not met · live", the title, the shipping line — via `:3001` **and** via `https://myclover.win` |
+| money-shaped sweep | **zero** `0.00 TRX` claims anywhere on the page (P2 shipped four) |
+
+The projection itself was proven by a 9-group probe generated **from the shipped C# source**, run
+inside `BEGIN … ROLLBACK` with a real bid through `claim_auction_bid`: hold = the authorised max
+(23.7 TRX) not the board price, the leader's ceiling absent from a stranger's board, the bidder's own
+ceiling present for them, `min_next` = board+increment for a challenger and board for the incumbent,
+`can_retract` true outside the window. **Mutation-tested**: serving `max_sun` to everyone failed
+**exactly two** assertions and left the other seven groups passing. **Controls carried**: the seller
+IS named, so the "nobody is named" assertions are not passing on an empty projection.
+
+Torn down with assertions: 0 products / 0 auctions / 0 bids / 0 ledger / 0 images, and
+`auctions_enabled` back to `false` — verified over HTTP as well as in SQL.
+
+### ⏳ What A2 leaves for A3
+
+- **No way to create an auction.** The seller wizard is A3's, and until it exists nothing can reach
+  this surface except by hand.
+- **No `Product`/`Offer` JSON-LD, no sitemap entry, no listing page** — deliberate. A page nothing
+  links to should not be asking Google to index it.
+- **The switch stays OFF.** A3 flips it.
+- 🩸 **Nothing authed may live under `/auction` or `/auctions`** — `localizedRoutes` matches on
+  PREFIX and returns before the auth logic. A `(dashboard)` page needs a `protectedRoutes` entry.
 
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
