@@ -1,9 +1,19 @@
 # Marketplace — everything shipped, everything owed, and where it goes next
 
-**Rewritten 2026-08-20, at the close of the session that shipped P2.**
+**Rewritten 2026-08-20, at the close of the session that shipped P2 and A1.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
-**Every number below was read off the live database and the deployed site, not from memory** —
-§2 on 2026-08-19 and §3 on 2026-08-20. Where something is unproven, it says so.
+**Every number below was read off the live database and the deployed box on 2026-08-20, not from
+memory.** Where something is unproven, it says so.
+
+## ▶ START HERE IF YOU ARE THE NEXT SESSION
+
+The next phase is **A2 — the bidding UX**. Its brief is **§3e**; read that, then §2 for what is
+actually live. §3d explains the engine A2 sits on and §5 lists the traps this initiative has already
+paid for.
+
+**One sentence of orientation:** the product-lottery half of the marketplace is complete and public,
+the auction half has a proven money engine and no face at all, and every marketplace table on
+production is still empty — the machinery works and nobody has walked through it yet.
 
 ---
 
@@ -31,33 +41,51 @@ processes online, `https://myclover.win` → 200.
 
 ### 🎯 The one sentence that explains the state
 
-**Both halves of the product lottery now work, and the auction house has its money floor.** A creator
-can file a product lottery, a stranger can see the object and buy into it only if the seller can post to
-them, and — as of A1 — an auction can hold a bidder's coin honestly: reserved when it is provably there,
-released the instant it stops being owed, never doubled. What is left is the auction SURFACE (A2/A3),
-its capture leg (A4) and operator tooling (AD2). Nothing on the lottery side is owed.
+**The product lottery is finished and public; the auction has its money floor and no face.** A creator
+can file a product-prize lottery, a stranger can see the object and buy in only if the seller can post
+to them, and the draw escrows the pot with the delivery clock running. An auction can hold a bidder's
+coin honestly — but nothing yet lets anyone create or bid on one.
+
+### The ledger, in one place
+
+| | Done | Owed |
+|---|---|---|
+| **Money floor** | spendable balance (M0), fee console (F1), auction holds (A1) | — |
+| **Product lottery** | model (M2), escrow + fulfilment (M3), disputes (M4), creation + draw (P1), reminders + forfeit (P1b), public page + country gate (P2) | nothing |
+| **Auction** | hold engine + sweeper + reconciler ownership (A1) | bidding UX (**A2**), listings + discovery (A3), capture + settlement (A4), eBay parity (A5), hardening + open (A6) |
+| **Admin** | primitives (AD1), dispute arbitration (M4) | remaining toolbars + the escrow-wallet surface in `/admin/finance` (AD2) |
+| **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — A3 flips it |
+
+⚠️ **Ramin's, not a phase's:** the product-lottery path is live on mainnet and has never been run
+end to end by a human. See §7.
 
 ---
 
-## 2. Live database state, read on 2026-08-19
+## 2. Live database state, read on 2026-08-20
 
 ```
 tables    products, product_images, escrows, fulfillments, disputes, dispute_evidence,
-          marketplace_strikes, lottery_redraws, lottery_redraw_entries,
-          escrow_refunds, fulfilment_reminders                                 ← all 11 exist
-rows      products=0  escrows=0  fulfillments=0  disputes=0  redraws=0  refunds=0
-                                            ← still nothing real; P1 opened the door, nobody walked in
-grants    browser privileges across all 10 tables ......................... 0   ← THE check that matters
+          marketplace_strikes, lottery_redraws, lottery_redraw_entries, escrow_refunds,
+          fulfilment_reminders                                            ← M-phase, 11
+          auctions, auction_bids, auction_ledger                          ← A1, 3   (14 total)
+rows      EVERY marketplace table is EMPTY. products=0 escrows=0 fulfillments=0 disputes=0
+          redraws=0 refunds=0 auctions=0 auction_bids=0 auction_ledger=0
+          ← the machinery is complete and nobody has walked through it yet
+grants    browser privileges across all 14 tables ............................ 0   ← THE check
 buckets   product-images (public) · dispute-evidence (PRIVATE)
-settings  marketplace_settings = { products_enabled: TRUE, address_days: 7, ship_days: 7,
-                                   confirm_days: 30, silent_winner_resolution: "redraw",
-                                   silent_winner_max_redraws: 3 }
+settings  marketplace_settings = { products_enabled: TRUE,  auctions_enabled: FALSE,
+                                   address_days: 7, ship_days: 7, confirm_days: 30,
+                                   silent_winner_resolution: "redraw", silent_winner_max_redraws: 3,
+                                   auction_anti_snipe_secs: 300, auction_max_days: 14 }
 fees      fee_settings.product_lottery = { platform 10, creator 90 }
-wallets   pro, platform_fee, backgammon_wallet (×2 networks)
-          + lottery_escrow_wallet  TSnTrExwZP6XcCgyW9y1bXnpxzwbLHzKs1  (tron_mainnet)
-          + auction_escrow_wallet  TX4ewcMnoJG26Y5v8uQvDrjgTTNSuLZRzT  (tron_mainnet)
+          fee_settings.auction         = { commission 10 }
+wallets   lottery_escrow_wallet  TSnTrExwZP6XcCgyW9y1bXnpxzwbLHzKs1  (tron_mainnet)
+          auction_escrow_wallet  TX4ewcMnoJG26Y5v8uQvDrjgTTNSuLZRzT  (tron_mainnet)
 enum      lottery_type = time_based, target_based, product_prize
-audit     escrow_settlement_audit() rows: 0 · open marketplace alerts: 0
+          tx_type gained escrow_fund/release/compensation/refund/postage (M3,P1) + auction_capture (A1)
+balance   spendable_balance_parts → TABLE(available, in_flight, frozen, game_hold, auction_hold)
+audit     escrow_settlement_audit() rows: 0 · open MARKETPLACE alerts: 0
+pm2       8/8 online
 ```
 
 ⚠️ **Nothing tracks applied migrations** — there is no `schema_migrations` table, so a file sitting in
@@ -69,18 +97,20 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `20260819180000` (country mandatory), `20260820100000` (P2 — the country gate),
 `20260821100000`+`20260821100100` (A1 — the auction hold engine).
 
-### SQL functions live on the box
+### SQL functions live on the box (read from `pg_proc`, 2026-08-20)
 
-`spendable_balance_sun` · `spendable_balance_parts` · `product_images_reorder` · `fulfilment_open` ·
-`fulfilment_provide_address` · `fulfilment_mark_shipped` · `fulfilment_confirm_receipt` ·
-`fulfilment_choose_cash` · `fulfilment_expire_deadlines` · `fulfilment_open_dispute` ·
+`spendable_balance_sun` · `spendable_balance_parts` · `product_images_reorder` ·
+`product_images_compact` · `products_normalize` · `products_block_delete_when_live` ·
+`marketplace_settings_int` · `fulfilment_open` · `fulfilment_provide_address` ·
+`fulfilment_mark_shipped` · `fulfilment_confirm_receipt` · `fulfilment_choose_cash` ·
+`fulfilment_expire_deadlines` · `fulfilment_fail` · `fulfilment_open_dispute` · `fulfilment_notify` ·
 `dispute_rule` · `seller_fulfilment_stats` · `escrow_settlement_audit` ·
 `marketplace_run_alert_checks` · **P1:** `fulfilment_forfeit_to_redraw` · `escrow_open_redraw` ·
 `escrow_apply_redraw` · `escrow_begin_refund` · `escrow_redraw_exhausted` · **P1b:**
 `fulfilment_reminders_due` · `fulfilment_send_reminders` · **P2:** `coverage_admits` ·
 `product_ships_to` (+ the gate inside `reserve_lottery_tickets`'s 4-arg overload) · **A1:**
-`auction_hold_sun` · `claim_auction_bid` · `release_auction_hold` · `retract_bid` · `auction_close_due`
-(+ `spendable_balance_parts` rebuilt with a fifth OUT column, `auction_hold`)
+`auction_hold_sun` · `claim_auction_bid` · `release_auction_hold` · `retract_bid` ·
+`auction_close_due` · `auction_ledger_block_rewrite` · `auction_bids_block_rewrite`
 
 ### Code surfaces
 
@@ -309,6 +339,82 @@ are 0.302 TRX against TRON's 0.5 TRX fee reserve, so they parked as STALLED with
 machinery behaved correctly. What is unanswered is a product question — what should happen to a fee
 smaller than the cost of sending it — and it is queued as its own task.
 
+## 3e. ⛔ What A2 must do — the brief
+
+**A1 built the engine; A2 gives it a face.** Almost every RULE already exists and is proven on
+production — proxy bidding, the anti-snipe extension, the retraction guard, the hold swap. A2 is the
+surface plus the API routes, and its job is mostly to *not re-implement* what SQL already decides.
+
+### 3e.1 The routes
+
+There are none yet. A1 ships zero HTTP surface. A2 needs, at minimum:
+
+- `POST /api/auctions/[id]/bid` — reads the bidder's chain balance **outside** the transaction, then
+  calls `AuctionService.PlaceBidAsync`. The .NET half already exists and is unused.
+- `POST /api/auctions/[id]/retract` — `AuctionService.RetractAsync`.
+- `GET /api/auctions/[id]` — the board, the bid history, the viewer's own position.
+
+🩸 **Every one of these sits behind `auctions_enabled`**, via a guard shaped like
+`requireProductAccess()` in `lib/marketplace/guard.ts` — feature-switch FIRST, then auth, so a dark
+route is indistinguishable from one that does not exist. (Rule 5: a FEATURE gets a fail-closed switch.
+Note the asymmetry A1 already encodes — the *sweeper* reads no switch, because closing an auction
+somebody has bid on is an obligation, not a feature.)
+
+### 3e.2 The live bid feed
+
+- Copy `components/draw/useDrawState.ts` — the event-table + poll-backstop shape.
+- 🩸 **Poll-only for anonymous spectators.** The reasoning is written out in
+  `app/[locale]/tournaments/[id]/PublicBracketClient.tsx`; do not open a realtime socket per logged-out
+  visitor.
+- ⚠️ **`REPLICA IDENTITY FULL` is already set** on all three auction tables. It was set in A1 while they
+  were empty precisely so A2 does not have to discover the filtered-realtime-UPDATE trap the hard way.
+  The tell for getting this wrong is "the price only updates when I refresh".
+
+### 3e.3 The bid box
+
+- 🩸 **A number field must never rewrite what was typed.** `type="text"` + `inputMode`, keep the raw
+  string, REPORT validity. `components/marketplace/ProductFields.tsx` already does this for the
+  estimated-value field — copy it, do not invent a second approach.
+- The box collects a **MAXIMUM**, and the UI has to say so. `claim_auction_bid` holds the authorised
+  max, not the board price, so a bidder who thinks they are bidding the visible number will be
+  surprised by how much of their balance is reserved. This is the single most likely support ticket A2
+  can create, and it is a copy problem, not a code problem.
+- `too_low:<min>` comes back with the minimum in the token — parse it and say the number.
+
+### 3e.4 What NOT to rebuild
+
+Every one of these is already decided in SQL and must not be re-derived in TypeScript:
+
+| Already done | Where |
+|---|---|
+| proxy resolution (who wins the board, at what price) | `claim_auction_bid` |
+| the anti-snipe extension | `claim_auction_bid` — **not** the sweeper |
+| the retraction guard inside the window | `retract_bid` |
+| the hold swap + the one-live-hold invariant | `claim_auction_bid` |
+| closing, reserve-not-met, sold→`settling` | `auction_close_due` |
+| the balance a bidder actually has | `spendable_balance_parts` (5 OUT columns now) |
+
+A2's client may *predict* an outcome for responsiveness, but the server's token is the truth.
+
+### 3e.5 The rest
+
+- 22-locale strings for everything, no ICU plurals unless genuinely needed (see P2's note).
+- `/auction` and `/auctions` must go in `proxy.ts` **`localizedRoutes`** — and 🩸 **`protectedRoutes` is
+  a prefix match**, so nothing authed may live under those prefixes. A new `(dashboard)` page needs a
+  `protectedRoutes` entry instead; `/fulfilments` shipped answering 200 to logged-out requests because
+  that was missed, and only a deploy probe found it.
+- The public listing page, category pages and JSON-LD are **A3**, not A2.
+
+### 3e.6 Open questions A2 should settle before building
+
+1. **Does an auction show the underbidder's identity?** eBay hides it. The bid history is a public
+   price board either way, but naming losers is a product decision nobody has made.
+2. **What does the bid box show a member with insufficient balance?** `claim_auction_bid` answers
+   `insufficient` with their available figure; whether the UI pre-empts that (and therefore reveals
+   their balance to themselves before they commit) is a UX call.
+3. **Is there a Buy-It-Now?** The plan puts it in A5. If A2's layout does not leave room for it, A5
+   becomes a redesign.
+
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
 So a later phase can tell what exists without reading five commits.
@@ -407,6 +513,16 @@ Each of these cost an apply, a build or a deploy. They are listed because P1 wil
 | **A component declared inside another's render** | Loses the caret on every keystroke. eslint `react-hooks/static-components` catches it; shipped, it reads as "the form is broken". |
 | **The Iran link resets mid-transfer** | Ship the tar as a FILE and compare `sha256sum` on both sides **before extracting**. It has caught a truncated transfer more than once. |
 | **A `CREATE OR REPLACE` on a function you did not write** | A silent revert. `admin_run_alert_checks()` was deliberately left alone; the marketplace has its own checks called alongside it. |
+| 🆕 **An assertion whose FAILURE branch has never run is a comment** | In plpgsql `text_array \|\| 'a sentence'` binds to `anyarray \|\| anyarray` → "malformed array literal", **on the failure path only**. P2's proof block had it: every assertion passed, the migration printed OK, and it was invisible until a deliberately-broken function was injected to watch the block fail. Cast every message `::text`. |
+| 🆕 **`information_schema.columns` does not list a function's OUT parameters** | A1's proof asked it whether `spendable_balance_parts` had gained `auction_hold` and got 0/5 for a function that was correct. Use `pg_get_function_result`. |
+| 🆕 **The `RETURNS TABLE` scope trap, a SECOND time** | A1's `auction_close_due` named OUT columns `auction_id` and `amount_sun`; both shadow real `auction_bids` columns → ambiguous **at runtime only**. Prefix every OUT column and alias every table in the body. |
+| 🆕 **A UI change needs the WHOLE surface read back, not the bit you edited** | P2 suppressed the gold prize-pool block and reported it as the fix. There were FOUR money-shaped sections; the detail page had its own type badge, its own countdown label, a PRIZE DISTRIBUTION table saying "0.00 TRX" and a POOL SPLIT row saying "0%". All passed tsc, eslint, `next build`, 1226 tests and the SQL proof. |
+| 🆕 **.NET dll markers need TWO different `strings` invocations** | SQL/user literals are UTF-16 in the `#US` heap (`strings -el`); CLASS names are UTF-8 in `#Strings` (plain `strings`). Carry a pre-existing symbol that must be >0 in BOTH dlls — it exposed two wrong probes in one session. |
+| 🆕 **`webapp/scripts/deploy-web.sh` is tracked at mode 100644** | Every `git archive` extract lands it non-executable → `Permission denied`. Run `bash ./scripts/deploy-web.sh`. |
+| 🆕 **A heredoc inside a heredoc over ssh yields NO output** | And if the script created rows first, they survive. A probe's teardown must not depend on the plumbing that created the fixture. Ship the script as a file, `tr -d '
+'` on the way. |
+| 🆕 **`psql -Atc "INSERT … RETURNING id"` returns the id AND `INSERT 0 1`** | The captured variable holds two lines and every later query fails on an invalid uuid. `\| head -1`. |
+| 🆕 **Deleting a probe product needs `status='draft'` first** | `products_block_delete_when_live()` refuses a `listed` one, and under `--single-transaction` its RAISE rolls back deletes that already succeeded. |
 
 ---
 
@@ -458,6 +574,12 @@ forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c
   `/fulfilments` was. Pre-existing; deliberately not touched from inside a feature phase.
 - 🚨 **The local `webapp/.env.local` points at the retired cloud project.** Ramin's environment,
   gitignored, left alone — but it is why local verification proves compilation only.
+- 🆕 ⚠️ **Dust-sized fee payouts have no answer yet.** On 2026-08-18 a real lottery (`0eb42c84…`) drew
+  on its own timer; the winner was paid, but both fee legs were 0.302 TRX against TRON's 0.5 TRX fee
+  reserve, so they parked as STALLED with `warn` alerts. **The machinery behaved correctly** — it did
+  not retry for ever and did not silently drop the coin. What is unanswered is a product question:
+  what should happen to a fee smaller than the cost of sending it? Queued as its own task. Not caused
+  by any marketplace phase, but it will recur on every small pot.
 
 ### Ramin's — and there IS something to test now
 
