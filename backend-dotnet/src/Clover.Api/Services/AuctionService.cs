@@ -180,12 +180,12 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     /// CLOSED.</para>
     ///
     /// <para>🩸 <b>This is why the write routes carry <c>[AllowAnonymous]</c> and resolve their caller
-    /// by hand.</b> The API's <c>FallbackPolicy</c> requires an authenticated user, and it runs in
-    /// middleware — before any action code. Left to it, an anonymous POST to a bid route would answer
-    /// <b>401 while the surface is dark</b>, which tells a prober the path is real; a route that does
-    /// not exist answers 404. The switch has to be asked before the session for the two to be
-    /// indistinguishable, and middleware cannot do that, so the actions opt out and this runs
-    /// first.</para>
+    /// by hand.</b> The API's <c>FallbackPolicy</c> requires an authenticated user and runs in
+    /// middleware, before any action code. Left to it, a dark route would be answered by SESSION
+    /// rather than by SWITCH — 401 to a stranger, 404 to a member — so "is this feature on" would be
+    /// readable off the difference. Asked here first, dark is <b>404 to everybody</b>, and 401 keeps
+    /// its real meaning: the surface is open and the caller is not signed in. See
+    /// <c>AuctionsController</c> for what this does and does not buy.</para>
     /// </summary>
     private static async Task AssertSurfaceOpenAsync(NpgsqlConnection conn, string? userId, CancellationToken ct)
     {

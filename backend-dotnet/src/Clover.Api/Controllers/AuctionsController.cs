@@ -21,14 +21,27 @@ namespace Clover.Api.Controllers;
 /// marketplace. Bidding requires an account, because a bid is a claim on a wallet.</para>
 ///
 /// <para><b>🩸 The whole surface is behind <c>auctions_enabled</c>, and the switch is asked FIRST —
-/// before authentication.</b> While dark, every route here answers <b>404</b>, so a probe cannot tell
-/// this apart from a path that does not exist; a 401 would confirm it is real. That is why the write
-/// routes carry <c>[AllowAnonymous]</c> and resolve their caller by hand: the API's
-/// <c>FallbackPolicy</c> is middleware and would 401 a dark route before any of this code ran. Admins
-/// bypass, which is what makes the surface testable on production before it is opened. Note the asymmetry A1 already
-/// encodes and this preserves: <c>AuctionSweeper</c> reads NO switch, because closing an auction
-/// somebody has bid on is an obligation, and an operator flipping a flag must never be able to strand
-/// reserved coin. Rule 5 of this initiative.</para>
+/// before authentication.</b> While dark, all four routes answer <b>404 to everybody</b>: anonymous
+/// visitor, signed-in member, either way, and with no auction data in the body. That uniformity is why
+/// the write routes carry <c>[AllowAnonymous]</c> and resolve their caller by hand — the API's
+/// <c>FallbackPolicy</c> is middleware and runs before any line of this file, so left in charge it
+/// would decide the answer by session rather than by switch. It also gives the right answer once the
+/// surface IS open: an anonymous bid is a 401, because the switch passed and the session did not.</para>
+///
+/// <para>⚠️ <b>What that 404 does NOT buy, stated so nobody re-derives it wrongly.</b> The obvious
+/// claim — "404 makes a dark route look like one that does not exist" — is FALSE on this API, and it
+/// was measured rather than assumed (2026-08-21): an anonymous request to a nonexistent
+/// <c>/api/v1/…</c> path answers <b>401</b>, because the <c>FallbackPolicy</c> covers unmatched routes
+/// too; only an authenticated caller gets 404. So a dark route here is, if anything, slightly MORE
+/// distinguishable than an absent one. That is fine, and the reason is worth writing down: this
+/// surface's existence was never secret. <c>/auction/[id]</c> is a deployed public page whose own
+/// client bundle names these endpoints. The switch protects the auction DATA — the board, the bids,
+/// the balances — not the fact that auctions are being built.</para>
+///
+/// <para>Admins bypass, which is what makes the surface testable on production before it is opened.
+/// Note the asymmetry A1 already encodes and this preserves: <c>AuctionSweeper</c> reads NO switch,
+/// because closing an auction somebody has bid on is an obligation, and an operator flipping a flag
+/// must never be able to strand reserved coin. Rule 5 of this initiative.</para>
 ///
 /// <para><b>Rate limiting</b> is the platform's existing ASP.NET limiter, which covers every
 /// <c>/api/v1</c> route including these. A6 revisits whether bidding deserves a tighter bucket of its
@@ -81,10 +94,10 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     public async Task<IActionResult> Bid(Guid id, [FromBody] BidRequest body, CancellationToken ct)
     {
         // 🩸 `[AllowAnonymous]` + a NULLABLE caller, on a route that plainly requires an account.
-        // The API's FallbackPolicy runs in middleware, before any action code, so leaving it in
-        // charge would answer 401 to an anonymous probe WHILE THE SURFACE IS DARK — and 401 says
-        // "this path is real", where an absent route says 404. `BidAsync` asks the switch first and
-        // the session second, which is the only order in which the two are indistinguishable.
+        // The FallbackPolicy runs in middleware, ahead of every line here, so left in charge it would
+        // answer a dark route by SESSION (401 anonymous / 404 authenticated) instead of by SWITCH.
+        // `BidAsync` asks the switch first and the session second, so dark is one answer for everyone
+        // and 401 means what it should: the surface is open and you are not signed in.
         var r = await auctions.BidAsync(id, User.UserId(), body.MaxSun, ct);
         return Ok(new
         {
