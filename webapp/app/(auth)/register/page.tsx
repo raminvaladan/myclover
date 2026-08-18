@@ -34,7 +34,11 @@ function RegisterForm() {
     email: z.string().email(t('validation.email')),
     username: z.string().min(3, t('validation.usernameMin')).max(30).regex(/^[a-zA-Z0-9_]+$/, t('validation.usernameChars')),
     name: z.string().min(2, t('validation.nameMin')).max(60),
-    country: z.string().min(2, t('validation.country')),
+    // Validated as the RULE, not as a length. The picker cannot emit anything else, but the
+    // database now REFUSES a completed account without a valid country — and GoTrue reports any
+    // trigger failure as its own generic "Database error saving new user", so a malformed value
+    // that got this far would surface as an unexplained failure instead of a named field.
+    country: z.string().regex(/^[A-Z]{2}$/, t('validation.country')),
     // The 18+ gate the Terms have always claimed. Two refinements, deliberately: "you left it
     // blank" and "you are too young" are different answers and the user is owed the right one.
     date_of_birth: z.string()

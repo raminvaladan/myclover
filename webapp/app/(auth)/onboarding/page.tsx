@@ -53,7 +53,11 @@ function OnboardingWizard() {
       .min(3, tr('validation.usernameMin'))
       .max(20, tr('validation.usernameChars'))
       .regex(/^[a-zA-Z0-9_]+$/, tr('validation.usernameChars')),
-    country: z.string().min(2, tr('validation.country')),
+    // Validated as the RULE, not as a length. The picker cannot emit anything else, but the
+    // database now REFUSES a completed account without a valid country — and GoTrue reports any
+    // trigger failure as its own generic "Database error saving new user", so a malformed value
+    // that got this far would surface as an unexplained failure instead of a named field.
+    country: z.string().regex(/^[A-Z]{2}$/, tr('validation.country')),
     // The register form asks for this too. An OAuth signup skips that form entirely, so without
     // it here the 18+ gate would have a Google-shaped hole straight through it.
     date_of_birth: z.string()

@@ -131,10 +131,12 @@ The ticket **OWNER's** country must be in the product's coverage.
   can drift.
 - **A client-side pre-check too**, so nobody discovers this at the payment step — but the SQL gate is
   the enforcement, because the pre-check is advisory and the API is callable directly.
-- ❓ **Open question for Ramin, worth asking before building:** what should a member with **no country
-  set** see? Refusing them is safe but silently excludes everyone who never filled in their profile;
-  allowing them defeats the gate. A prompt to set their country at purchase time is probably the
-  right answer, but it is a product decision, not a technical one.
+- ✅ **ANSWERED 2026-08-19 — the question no longer exists.** Ramin made country **mandatory**
+  (`20260819180000_country_is_mandatory.sql`): a trigger on `public.users` refuses to mark an account
+  complete without one, and refuses to let one be cleared. So P2's gate can assume every account it
+  can see has a country, and does not need a "what about members without one" branch at all.
+  ⚠️ The one case that still exists is a half-finished OAuth account (`onboarded_at IS NULL`) — but
+  `proxy.ts` holds those on `/onboarding`, so they cannot reach a purchase.
 
 ### 3.3 The rest
 

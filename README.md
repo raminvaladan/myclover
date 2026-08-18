@@ -79,6 +79,14 @@ creator already had.
 - Optional ticket caps, categories, cover images, and shareable referral codes
 - `draft → active → sealed → drawing → completed` (plus `refunding` / `cancelled`)
 
+### Accounts
+
+- **Country is mandatory**, and enforced in three layers — the form, the onboarding API, and a
+  database trigger that refuses to mark an account complete without one and refuses to let a country
+  be cleared afterwards. It is what makes a product lottery's shipping rule answerable: a member with
+  no country could neither be admitted nor excluded honestly. Half‑finished OAuth accounts are exempt
+  by design — they have not been asked yet, and `/onboarding` is where they are.
+
 ### Tickets
 - **Multi‑ticket purchase** — up to 100 per transaction, each its own draw entry
 - **Buy one for someone else** — the first thing the buy flow asks is who the ticket is for; name the
