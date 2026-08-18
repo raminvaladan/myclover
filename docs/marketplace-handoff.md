@@ -176,6 +176,49 @@ Migration `20260820100000_p2_country_gate.sql`. Three objects: `coverage_admits(
   is what makes the 200 evidence instead of a coincidence. `seller_fulfilment_stats` through PostgREST
   returns an **array** even for its single row, the mirror image of M4's trap.
 
+### 3.4 🩸 What the deploy probe found that nothing else could
+
+Deployed as `98fa89f`, then `d694e3e`. The probe built ONE real product lottery on production
+(`hidden = true`), read the deployed page back, and deleted it.
+
+**Three defects survived tsc, eslint, `next build`, 1226 .NET tests and the SQL proof.** All three were
+found by reading the WHOLE rendered page as text rather than by checking the thing I had just edited:
+
+| What it said | Why it was wrong |
+|---|---|
+| `🎯 Target Based` | The detail page has its **own** type badge, separate from the two browse cards. Third copy of the two-way `type` question. |
+| `DRAW CLOSES IN` | Same place, same cause. A product lottery ends on a deadline; it is neither of the two. |
+| `PRIZE DISTRIBUTION · 1st Place · 100% · 0.00 TRX` | The constraints force that config, so the table was an itemised claim that the winner receives nothing. |
+| `POOL SPLIT · Prize Pool (0%) · 0.00 TRX` | Same. The platform/creator rows are real and were kept. |
+
+🎯 **The lesson worth carrying: I fixed the gold hero block and reported it as though it were the set.**
+There were four money-shaped sections on that page. A targeted check on the one you just edited cannot
+find the other three — only reading the whole surface can. The control after the fix is that
+`Platform Fee (10%)` and `Creator Fee (90%)` **survived**, and a cash lottery on the same build still
+renders every section untouched.
+
+🩸 **Three of my own probes were wrong first and had to be corrected**, which is its own warning:
+
+1. `strings` found **zero** of the new .NET literals in both the live dll and the backup. .NET stores
+   string literals in the `#US` heap as **UTF-16** — `strings -el` found 2/1/1 live and 0/0/0 in the
+   pre-deploy backup, with `RECIPIENT_IS_HOST` present in both as the control.
+2. A `limit 6` on the country query returned six IR rows and cut off the **US** row — which was the
+   entire control. Without it, "the gate refuses everybody" would have passed.
+3. "272 web errors" was a grep with no date filter. The newest was **2026-08-09**; after the deploy,
+   **zero**.
+
+🩸 **A new deploy trap:** `webapp/scripts/deploy-web.sh` is tracked at mode **100644**, so every
+`git archive` extract lands it non-executable and the runbook's `./scripts/deploy-web.sh` dies with
+`Permission denied`. Worked around with `bash ./scripts/deploy-web.sh`.
+
+🩸 **The teardown proved a guard, too.** `products_block_delete_when_live()` refused to delete a
+`listed` product, and because the teardown ran `--single-transaction` the whole thing rolled back —
+including the lottery delete that had already succeeded. Set `status = 'draft'` first, then delete.
+
+✅ Green at the end: 8/8 pm2 online + `pm2 save`, **0** worker `tick failed`, **0** sweeper
+`tick failed`, **0** web errors after the reload, `/` `/browse` `/faq` all 200, **0** open alerts,
+**0** settlement-audit rows, and the database back to 0 products / 0 images / 0 escrows / 16 lotteries.
+
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
 So a later phase can tell what exists without reading five commits.
