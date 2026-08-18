@@ -5,7 +5,9 @@ import { useLocale, useTranslations } from 'next-intl'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import AddressForm from './AddressForm'
 import TrackingForm from './TrackingForm'
+import DisputePanel from './DisputePanel'
 import { formatSun } from '@/lib/marketplace/products'
+import { canDispute } from '@/lib/marketplace/disputes'
 import {
   availableActions, deadlineTone, hoursUntil, isTerminal, waitingOn,
   type Fulfilment, type ShippingAddress,
@@ -229,6 +231,25 @@ export default function FulfilmentPanel({
         onConfirm={() => post({ action: 'confirm_receipt' })}
         onCancel={() => setConfirming(false)}
       />
+      {/* ── M4: raising a dispute, or living with one ──
+          Placed after the actions on purpose. A dispute stops the clock and hands the parcel to a
+          human, so it is the thing you reach for when the ordinary moves are not the answer — not
+          the first button on the card. */}
+      <DisputePanel
+        fulfilmentId={f.id}
+        dispute={f.dispute}
+        disputable={canDispute(f.status)}
+        onOpened={async () => {
+          // Re-read: opening a dispute also moved the fulfilment to `disputed` and stopped its
+          // deadline, neither of which this component could have predicted.
+          const res = await fetch(`/api/fulfilments/${f.id}`)
+          if (res.ok) {
+            const json = await res.json().catch(() => ({}))
+            if (json.fulfilment) onChanged(json.fulfilment as Fulfilment)
+          }
+        }}
+      />
+
       <ConfirmDialog
         open={cashing}
         loading={busy}

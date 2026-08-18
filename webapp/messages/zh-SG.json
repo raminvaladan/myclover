@@ -2650,7 +2650,11 @@
       "country": "请选择国家/地区。",
       "wrongParty": "在这笔配送中，您无权执行该操作。",
       "wrongState": "这笔配送已进入下一阶段。请刷新页面。",
-      "invalid": "请检查上面的字段。"
+      "invalid": "请检查上面的字段。",
+      "reason": "请说明发生了什么，至少 10 个字符。",
+      "alreadyDisputed": "这笔配送已在争议中。",
+      "alreadyRuled": "已作出决定，无法再补充。",
+      "evidenceFull": "您已添加达到上限的文件数量。"
     },
     "value": "价值约 {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "改为领取现金？",
       "message": "将从托管中向您支付约 {amount}，商品将不会寄出。此操作无法撤销。",
       "button": "领取现金"
+    },
+    "dispute": {
+      "raise": "这笔配送有问题",
+      "formTitle": "告诉我们发生了什么",
+      "stopsTheClock": "提出申诉会暂停这笔配送的所有期限——在有人阅读之前，不会进行任何结算。",
+      "reasonPlaceholder": "本应送达什么、实际发生了什么，以及时间。",
+      "submit": "提出申诉",
+      "sending": "⏳ 发送中…",
+      "openTitle": "这笔配送处于争议中",
+      "openedByYou": "您已提出申诉，管理员会进行审核。",
+      "openedByThem": "对方已提出申诉，管理员会进行审核。",
+      "clockStopped": "计时已暂停，在作出决定前不会结算。",
+      "evidenceTitle": "证据",
+      "evidenceCount": "您已添加 {mine} 项，双方合计 {total} 项。",
+      "addEvidence": "添加照片或收据",
+      "uploading": "⏳ 上传中…",
+      "evidenceFull": "已达上限",
+      "verdictTitle": "决定",
+      "verdict": {
+        "release_to_seller": "判定卖家胜诉——托管款项已释放给卖家。",
+        "compensate_winner": "申诉成立——改为向中奖者支付该物品的价值。",
+        "redraw": "包裹已退回卖家，因此本次抽奖将重新进行。"
+      }
     }
   }
 }

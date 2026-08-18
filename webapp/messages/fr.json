@@ -2650,7 +2650,11 @@
       "country": "Choisissez un pays.",
       "wrongParty": "Cette action ne vous revient pas sur cette livraison.",
       "wrongState": "Cette livraison a déjà avancé. Rechargez la page.",
-      "invalid": "Veuillez vérifier les champs ci-dessus."
+      "invalid": "Veuillez vérifier les champs ci-dessus.",
+      "reason": "Dites ce qui s'est passé, en au moins 10 caractères.",
+      "alreadyDisputed": "Cette livraison est déjà en litige.",
+      "alreadyRuled": "La décision est déjà prise, plus rien ne peut être ajouté.",
+      "evidenceFull": "Vous avez ajouté le nombre maximal de fichiers."
     },
     "value": "Vaut environ {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Prendre l'argent à la place ?",
       "message": "Environ {amount} vous seront versés depuis le séquestre et l'article ne sera pas envoyé. Irréversible.",
       "button": "Prendre l'argent"
+    },
+    "dispute": {
+      "raise": "Un problème avec cette livraison",
+      "formTitle": "Dites-nous ce qui s'est passé",
+      "stopsTheClock": "Ouvrir un litige met en pause tous les délais de cette livraison : rien ne se règle tant qu'une personne ne l'a pas lu.",
+      "reasonPlaceholder": "Ce qui devait arriver, ce qui s'est réellement passé, et quand.",
+      "submit": "Ouvrir un litige",
+      "sending": "⏳ Envoi…",
+      "openTitle": "Cette livraison est en litige",
+      "openedByYou": "Vous avez ouvert un litige. Un modérateur va l'examiner.",
+      "openedByThem": "L'autre partie a ouvert un litige. Un modérateur va l'examiner.",
+      "clockStopped": "Le compte à rebours est arrêté et rien ne se règle avant la décision.",
+      "evidenceTitle": "Preuves",
+      "evidenceCount": "Vous en avez ajouté {mine}. {total} au total, les deux parties confondues.",
+      "addEvidence": "Ajouter une photo ou un reçu",
+      "uploading": "⏳ Envoi en cours…",
+      "evidenceFull": "Vous avez atteint le maximum",
+      "verdictTitle": "La décision",
+      "verdict": {
+        "release_to_seller": "Tranché en faveur du vendeur — le séquestre lui a été versé.",
+        "compensate_winner": "Litige retenu — le gagnant reçoit la valeur de l'article.",
+        "redraw": "Le colis est revenu au vendeur, cette loterie sera donc tirée à nouveau."
+      }
     }
   }
 }

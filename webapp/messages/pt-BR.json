@@ -2650,7 +2650,11 @@
       "country": "Escolha um país.",
       "wrongParty": "Essa ação não é sua nesta entrega.",
       "wrongState": "Esta entrega já avançou. Recarregue a página.",
-      "invalid": "Verifique os campos acima."
+      "invalid": "Verifique os campos acima.",
+      "reason": "Conte o que aconteceu, com pelo menos 10 caracteres.",
+      "alreadyDisputed": "Esta entrega já está em disputa.",
+      "alreadyRuled": "A decisão já foi tomada, nada mais pode ser adicionado.",
+      "evidenceFull": "Você adicionou o máximo de arquivos."
     },
     "value": "Vale cerca de {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Ficar com o dinheiro?",
       "message": "Você receberá cerca de {amount} do escrow e o item não será enviado. Isso não pode ser desfeito.",
       "button": "Ficar com o dinheiro"
+    },
+    "dispute": {
+      "raise": "Algo errado com esta entrega",
+      "formTitle": "Conte o que aconteceu",
+      "stopsTheClock": "Abrir isto pausa todos os prazos desta entrega — nada é liquidado até uma pessoa ler.",
+      "reasonPlaceholder": "O que deveria chegar, o que realmente aconteceu e quando.",
+      "submit": "Abrir disputa",
+      "sending": "⏳ Enviando…",
+      "openTitle": "Esta entrega está em disputa",
+      "openedByYou": "Você abriu uma disputa. Um moderador vai analisar.",
+      "openedByThem": "A outra parte abriu uma disputa. Um moderador vai analisar.",
+      "clockStopped": "O relógio está pausado e nada é liquidado até haver uma decisão.",
+      "evidenceTitle": "Provas",
+      "evidenceCount": "Você adicionou {mine}. {total} no total, contando os dois lados.",
+      "addEvidence": "Adicionar foto ou recibo",
+      "uploading": "⏳ Enviando…",
+      "evidenceFull": "Você chegou ao máximo",
+      "verdictTitle": "A decisão",
+      "verdict": {
+        "release_to_seller": "Decidido a favor do vendedor — o escrow foi liberado para ele.",
+        "compensate_winner": "Acolhida — o ganhador recebe o valor do item.",
+        "redraw": "A encomenda voltou ao vendedor, então esta loteria será sorteada de novo."
+      }
     }
   }
 }

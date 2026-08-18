@@ -2650,7 +2650,11 @@
       "country": "Escolha um país.",
       "wrongParty": "Essa ação não lhe pertence nesta entrega.",
       "wrongState": "Esta entrega já avançou. Recarregue a página.",
-      "invalid": "Verifique os campos acima."
+      "invalid": "Verifique os campos acima.",
+      "reason": "Diga o que aconteceu, com pelo menos 10 caracteres.",
+      "alreadyDisputed": "Esta entrega já está em litígio.",
+      "alreadyRuled": "A decisão já foi tomada, não pode ser acrescentado mais nada.",
+      "evidenceFull": "Adicionou o número máximo de ficheiros."
     },
     "value": "Vale cerca de {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Receber o dinheiro em vez disso?",
       "message": "Receberá cerca de {amount} da caução e o artigo não será enviado. Não pode ser desfeito.",
       "button": "Receber o dinheiro"
+    },
+    "dispute": {
+      "raise": "Algo está errado com esta entrega",
+      "formTitle": "Diga-nos o que aconteceu",
+      "stopsTheClock": "Abrir isto suspende todos os prazos desta entrega — nada é liquidado até uma pessoa a ler.",
+      "reasonPlaceholder": "O que devia chegar, o que aconteceu realmente e quando.",
+      "submit": "Abrir litígio",
+      "sending": "⏳ A enviar…",
+      "openTitle": "Esta entrega está em litígio",
+      "openedByYou": "Abriu um litígio. Um moderador irá analisá-lo.",
+      "openedByThem": "A outra parte abriu um litígio. Um moderador irá analisá-lo.",
+      "clockStopped": "O relógio está parado e nada é liquidado até haver uma decisão.",
+      "evidenceTitle": "Provas",
+      "evidenceCount": "Adicionou {mine}. {total} no total, contando ambas as partes.",
+      "addEvidence": "Adicionar fotografia ou recibo",
+      "uploading": "⏳ A enviar…",
+      "evidenceFull": "Atingiu o máximo",
+      "verdictTitle": "A decisão",
+      "verdict": {
+        "release_to_seller": "Decidido a favor do vendedor — a caução foi-lhe libertada.",
+        "compensate_winner": "Deferido — o vencedor recebe o valor do artigo.",
+        "redraw": "A encomenda voltou ao vendedor, pelo que este sorteio será repetido."
+      }
     }
   }
 }

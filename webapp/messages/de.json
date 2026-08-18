@@ -2650,7 +2650,11 @@
       "country": "Land wählen.",
       "wrongParty": "Diese Aktion steht Ihnen bei dieser Lieferung nicht zu.",
       "wrongState": "Diese Lieferung ist weiter fortgeschritten. Seite neu laden.",
-      "invalid": "Bitte prüfen Sie die Felder oben."
+      "invalid": "Bitte prüfen Sie die Felder oben.",
+      "reason": "Schildern Sie, was passiert ist — mindestens 10 Zeichen.",
+      "alreadyDisputed": "Diese Lieferung ist bereits im Streitfall.",
+      "alreadyRuled": "Es wurde bereits entschieden, es kann nichts mehr ergänzt werden.",
+      "evidenceFull": "Sie haben die maximale Anzahl an Dateien hinzugefügt."
     },
     "value": "Wert etwa {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Stattdessen Geld nehmen?",
       "message": "Ihnen werden etwa {amount} aus dem Treuhandkonto ausgezahlt und der Artikel wird nicht versendet. Das ist nicht rückgängig zu machen.",
       "button": "Geld nehmen"
+    },
+    "dispute": {
+      "raise": "Mit dieser Lieferung stimmt etwas nicht",
+      "formTitle": "Schildern Sie, was passiert ist",
+      "stopsTheClock": "Damit werden alle Fristen dieser Lieferung angehalten — nichts wird abgerechnet, bis ein Mensch es gelesen hat.",
+      "reasonPlaceholder": "Was ankommen sollte, was tatsächlich passiert ist, und wann.",
+      "submit": "Streitfall melden",
+      "sending": "⏳ Wird gesendet…",
+      "openTitle": "Diese Lieferung ist im Streitfall",
+      "openedByYou": "Sie haben einen Streitfall gemeldet. Ein Moderator prüft ihn.",
+      "openedByThem": "Die Gegenseite hat einen Streitfall gemeldet. Ein Moderator prüft ihn.",
+      "clockStopped": "Die Uhr steht, und bis zur Entscheidung wird nichts abgerechnet.",
+      "evidenceTitle": "Nachweise",
+      "evidenceCount": "Sie haben {mine} hinzugefügt. Insgesamt {total} von beiden Seiten.",
+      "addEvidence": "Foto oder Beleg hinzufügen",
+      "uploading": "⏳ Wird hochgeladen…",
+      "evidenceFull": "Maximum erreicht",
+      "verdictTitle": "Die Entscheidung",
+      "verdict": {
+        "release_to_seller": "Zugunsten des Verkäufers entschieden — das Treuhandkonto wurde an ihn freigegeben.",
+        "compensate_winner": "Stattgegeben — dem Gewinner wird stattdessen der Wert ausgezahlt.",
+        "redraw": "Das Paket kam zum Verkäufer zurück, daher wird diese Verlosung erneut gezogen."
+      }
     }
   }
 }

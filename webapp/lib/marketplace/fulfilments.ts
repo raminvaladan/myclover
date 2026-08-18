@@ -1,3 +1,5 @@
+import type { Dispute, DisputeVerdict } from '@/lib/marketplace/disputes'
+
 /**
  * MY CLOVER — the fulfilment model (marketplace M3). Pure data + pure functions.
  *
@@ -81,6 +83,8 @@ export interface Fulfilment {
   confirmedAt: string | null
   failureReason: string | null
   createdAt: string
+  /** Marketplace M4. Present once either side has disputed it; the verdict lands here too. */
+  dispute: Dispute | null
 }
 
 /* ───────────────────────────── the projection rule ───────────────────────────── */
@@ -217,6 +221,33 @@ export interface FulfilmentRow {
     cash_alternative: boolean
     product_images?: { url: string; sort_order: number }[] | null
   } | null
+  /**
+   * 🩸 **Either shape, and that was a real bug.** `disputes.fulfilment_id` is UNIQUE, so PostgREST
+   * detects a ONE-TO-ONE relation and returns a single OBJECT here — not the array a reverse embed
+   * normally gives. The first version of this typed it as an array and read `[0]`, which is
+   * `undefined` on an object: the query succeeded, nothing errored, and a disputed delivery simply
+   * never showed its dispute. Caught by the deploy probe, not by tsc, not by the build.
+   * Normalized in `mapDispute` rather than pinned, because the shape is the serializer's business.
+   */
+  disputes?: DisputeRowEmbed | DisputeRowEmbed[] | null
+}
+
+/** One dispute as the embed returns it. */
+export interface DisputeRowEmbed {
+  id: string
+  status: 'open' | 'resolved'
+  opened_by: string
+  opened_role: 'winner' | 'seller'
+  reason: string
+  verdict: DisputeVerdict | null
+  parcel_returned: boolean | null
+  arbiter_note: string | null
+  ruled_at: string | null
+  created_at: string
+  dispute_evidence?: {
+    id: string; uploaded_by: string; file_name: string; mime_type: string
+    size_bytes: number; created_at: string
+  }[] | null
 }
 
 /** The deadline that is actually running for a given status. Only one ever is. */
@@ -261,6 +292,40 @@ export function mapFulfilment(
     confirmedAt: row.confirmed_at,
     failureReason: row.failure_reason,
     createdAt: row.created_at,
+    dispute: mapDispute(row, viewerId),
+  }
+}
+
+/**
+ * The embedded dispute, from this viewer's side.
+ *
+ * 🩸 Evidence is reduced to `mine` rather than naming who filed what. Before a verdict, telling one
+ * party which files the other has filed turns an evidence surface into a race — you would learn what
+ * to answer. Both sides' files reach the ARBITER in full; that is the audience for them.
+ */
+function mapDispute(row: FulfilmentRow, viewerId: string): Dispute | null {
+  const raw = row.disputes
+  const d = Array.isArray(raw) ? raw[0] : raw
+  if (!d) return null
+  return {
+    id: d.id,
+    status: d.status,
+    openedRole: d.opened_role,
+    openedByMe: d.opened_by === viewerId,
+    reason: d.reason,
+    verdict: d.verdict,
+    parcelReturned: d.parcel_returned,
+    arbiterNote: d.arbiter_note,
+    ruledAt: d.ruled_at,
+    createdAt: d.created_at,
+    evidence: (d.dispute_evidence ?? []).map((e) => ({
+      id: e.id,
+      fileName: e.file_name,
+      mimeType: e.mime_type,
+      sizeBytes: e.size_bytes,
+      createdAt: e.created_at,
+      mine: e.uploaded_by === viewerId,
+    })),
   }
 }
 
@@ -269,4 +334,6 @@ export const FULFILMENT_COLUMNS =
   'id, escrow_id, status, seller_id, winner_id, address, tracking_carrier, tracking_number, ' +
   'address_due_at, ship_due_at, confirm_due_at, address_provided_at, shipped_at, confirmed_at, ' +
   'failure_reason, created_at, ' +
-  'products(title, estimated_value_sun, cash_alternative, product_images(url, sort_order))'
+  'products(title, estimated_value_sun, cash_alternative, product_images(url, sort_order)), ' +
+  'disputes(id, status, opened_by, opened_role, reason, verdict, parcel_returned, arbiter_note, ' +
+  'ruled_at, created_at, dispute_evidence(id, uploaded_by, file_name, mime_type, size_bytes, created_at))'

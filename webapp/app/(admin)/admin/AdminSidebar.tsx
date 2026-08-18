@@ -53,6 +53,9 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     { label: 'Games', icon: I.dice, href: '/admin/games', cap: 'games.view' },
   ] },
   { title: 'Communication', items: [
+    // Marketplace M4. One entry: the dispute queue is the only marketplace surface an operator has
+    // to act on, and a menu of empty pages is not a section.
+    { label: 'Disputes', icon: I.shield, href: '/admin/marketplace/disputes', cap: 'marketplace.view' },
     { label: 'Support', icon: I.lifebuoy, href: '/admin/support', cap: 'support.view' },
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
   ] },

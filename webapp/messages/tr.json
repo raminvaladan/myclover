@@ -2650,7 +2650,11 @@
       "country": "Bir ülke seçin.",
       "wrongParty": "Bu teslimatta bu işlem size ait değil.",
       "wrongState": "Bu teslimat çoktan ilerledi. Sayfayı yenileyin.",
-      "invalid": "Lütfen yukarıdaki alanları kontrol edin."
+      "invalid": "Lütfen yukarıdaki alanları kontrol edin.",
+      "reason": "Ne olduğunu en az 10 karakterle yazın.",
+      "alreadyDisputed": "Bu teslimat zaten itiraz sürecinde.",
+      "alreadyRuled": "Karar zaten verildi, başka bir şey eklenemez.",
+      "evidenceFull": "En fazla sayıda dosya eklediniz."
     },
     "value": "Yaklaşık {amount} değerinde",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Yerine nakit alalım mı?",
       "message": "Emanetten yaklaşık {amount} ödenecek ve ürün gönderilmeyecek. Geri alınamaz.",
       "button": "Nakdi alıyorum"
+    },
+    "dispute": {
+      "raise": "Bu teslimatta bir sorun var",
+      "formTitle": "Ne olduğunu anlatın",
+      "stopsTheClock": "Bunu açmak bu teslimatın tüm sürelerini durdurur — bir insan okuyana kadar hiçbir şey sonuçlanmaz.",
+      "reasonPlaceholder": "Ne gelmesi gerekiyordu, gerçekte ne oldu ve ne zaman.",
+      "submit": "İtiraz aç",
+      "sending": "⏳ Gönderiliyor…",
+      "openTitle": "Bu teslimat itiraz sürecinde",
+      "openedByYou": "Bir itiraz açtınız. Bir moderatör inceleyecek.",
+      "openedByThem": "Karşı taraf itiraz açtı. Bir moderatör inceleyecek.",
+      "clockStopped": "Sayaç durdu ve karar verilene kadar hiçbir şey sonuçlanmaz.",
+      "evidenceTitle": "Kanıtlar",
+      "evidenceCount": "{mine} tane eklediniz. İki taraf toplamda {total} tane.",
+      "addEvidence": "Fotoğraf veya fiş ekle",
+      "uploading": "⏳ Yükleniyor…",
+      "evidenceFull": "Üst sınıra ulaştınız",
+      "verdictTitle": "Karar",
+      "verdict": {
+        "release_to_seller": "Satıcı lehine karar verildi — emanet ona serbest bırakıldı.",
+        "compensate_winner": "İtiraz kabul edildi — kazanana ürünün değeri ödeniyor.",
+        "redraw": "Kargo satıcıya geri döndü, bu yüzden bu çekiliş yeniden yapılacak."
+      }
     }
   }
 }

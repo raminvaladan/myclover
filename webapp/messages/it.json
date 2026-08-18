@@ -2650,7 +2650,11 @@
       "country": "Scegli un paese.",
       "wrongParty": "Quell'azione non ti spetta su questa spedizione.",
       "wrongState": "Questa spedizione è già andata avanti. Ricarica la pagina.",
-      "invalid": "Controlla i campi sopra."
+      "invalid": "Controlla i campi sopra.",
+      "reason": "Racconta cosa è successo, con almeno 10 caratteri.",
+      "alreadyDisputed": "Questa spedizione è già contestata.",
+      "alreadyRuled": "La decisione è già stata presa, non si può aggiungere altro.",
+      "evidenceFull": "Hai aggiunto il numero massimo di file."
     },
     "value": "Vale circa {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Prendere il denaro invece?",
       "message": "Ti verranno pagati circa {amount} dal deposito e l'oggetto non sarà spedito. Non è reversibile.",
       "button": "Prendo il denaro"
+    },
+    "dispute": {
+      "raise": "C'è un problema con questa spedizione",
+      "formTitle": "Raccontaci cosa è successo",
+      "stopsTheClock": "Aprire una contestazione mette in pausa tutte le scadenze: nulla viene liquidato finché una persona non l'ha letta.",
+      "reasonPlaceholder": "Cosa doveva arrivare, cosa è successo davvero e quando.",
+      "submit": "Apri una contestazione",
+      "sending": "⏳ Invio…",
+      "openTitle": "Questa spedizione è contestata",
+      "openedByYou": "Hai aperto una contestazione. Un moderatore la esaminerà.",
+      "openedByThem": "L'altra parte ha aperto una contestazione. Un moderatore la esaminerà.",
+      "clockStopped": "Il conto alla rovescia è fermo e nulla viene liquidato fino alla decisione.",
+      "evidenceTitle": "Prove",
+      "evidenceCount": "Ne hai aggiunte {mine}. {total} in totale, da entrambe le parti.",
+      "addEvidence": "Aggiungi foto o ricevuta",
+      "uploading": "⏳ Caricamento…",
+      "evidenceFull": "Hai raggiunto il massimo",
+      "verdictTitle": "La decisione",
+      "verdict": {
+        "release_to_seller": "Deciso a favore del venditore — il deposito gli è stato rilasciato.",
+        "compensate_winner": "Accolta — al vincitore viene pagato il valore dell'oggetto.",
+        "redraw": "Il pacco è tornato al venditore, quindi questa lotteria sarà estratta di nuovo."
+      }
     }
   }
 }

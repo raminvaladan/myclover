@@ -1963,7 +1963,71 @@ async function execSupportSaveCategory(
   return { ok: true }
 }
 
+
+/* ── marketplace: delivery disputes (marketplace.adjudicate) ── */
+//
+// Marketplace M4. Like the games verdicts, this calls a DATABASE function rather than writing the
+// rows itself: `dispute_rule` resolves the dispute, moves the fulfilment, moves the escrow into the
+// SAME `releasing`/`compensating` states an undisputed delivery reaches, mints the strike and notifies
+// both sides — in one transaction. An UPDATE written here would be a second settlement path, in a
+// second language, that nothing holds to the first.
+//
+// The payload carries the verdict and ids, never amounts. The split was snapshotted onto the escrow at
+// draw and is re-read inside the function at execution time, which matters because an approval can be
+// granted hours after it was requested and a queued payload must not be able to pin a stale number.
+async function execRuleDispute(
+  p: { disputeId: string; verdict: string; parcelReturned: boolean; note: string; postageSun?: number },
+  actorId: string,
+): Promise<GateResult> {
+  const note = (p.note || '').trim().slice(0, 2000)
+  // Checked here as well as in the function so an approver's click cannot fail on something the
+  // requester could have fixed when they filed it.
+  if (note.length < 10) return { ok: false, error: 'A verdict needs a written reason — somebody loses money here and is owed it.' }
+  if (typeof p.parcelReturned !== 'boolean') {
+    return { ok: false, error: 'Answer whether the parcel came back to the seller. That question decides the verdict.' }
+  }
+
+  const { data, error } = await createAdminClient().rpc('dispute_rule', {
+    p_dispute_id: p.disputeId,
+    p_arbiter: actorId,
+    p_verdict: p.verdict,
+    p_parcel_returned: p.parcelReturned,
+    p_note: note,
+    p_postage_sun: Math.max(0, Math.floor(Number(p.postageSun ?? 0))),
+  })
+  if (error) return { ok: false, error: error.message }
+  // The function answers with a word rather than throwing, so an already-ruled dispute is a clear
+  // sentence in the approval queue instead of a 500 that tells the approver nothing.
+  if (typeof data !== 'string' || !data.startsWith('ruled:')) {
+    return { ok: false, error: `Cannot rule on this dispute: ${data}` }
+  }
+
+  await audit(actorId, 'marketplace.rule_dispute', 'dispute', p.disputeId, {
+    verdict: p.verdict, parcel_returned: p.parcelReturned, postage_sun: p.postageSun ?? 0,
+  })
+  revalidatePath('/admin/marketplace/disputes')
+  revalidatePath(`/admin/marketplace/disputes/${p.disputeId}`)
+  return { ok: true }
+}
+
 export const REGISTRY: Record<string, RegistryEntry> = {
+  'marketplace.rule_dispute': {
+    // Defaults to `approval` when granted, like every other money verdict here: this decides whether
+    // an escrowed pot goes to the seller, to the winner, or back into a re-draw.
+    capability: 'marketplace.adjudicate',
+    // Spelled out in words rather than left as a verdict key. A second admin reading the queue is
+    // being asked to agree with a decision about somebody's money, and "release_to_seller" is not a
+    // sentence anybody should have to decode first.
+    describe: (p) =>
+      p.verdict === 'release_to_seller'
+        ? `Rule a disputed delivery IN THE SELLER'S FAVOUR and release the escrow to them`
+        : p.verdict === 'compensate_winner'
+          ? `UPHOLD a disputed delivery — pay the winner the item's value and strike the seller`
+          : `Rule that the parcel came BACK — the lottery is drawn again and nobody is paid yet`,
+    target: (p) => ({ type: 'dispute', id: p.disputeId ?? null }),
+    execute: execRuleDispute,
+  },
+
   'comment.set_deleted': {
     capability: 'comments.moderate',
     describe: (p) => `${p.deleted ? 'Delete' : 'Restore'} a comment`,

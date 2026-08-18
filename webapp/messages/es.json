@@ -2650,7 +2650,11 @@
       "country": "Elige un país.",
       "wrongParty": "Esa acción no te corresponde en este envío.",
       "wrongState": "Este envío ya ha avanzado. Recarga la página.",
-      "invalid": "Revisa los campos de arriba."
+      "invalid": "Revisa los campos de arriba.",
+      "reason": "Cuenta qué ha pasado, con al menos 10 caracteres.",
+      "alreadyDisputed": "Este envío ya está en disputa.",
+      "alreadyRuled": "Ya se ha decidido, no se puede añadir nada más.",
+      "evidenceFull": "Has añadido el máximo de archivos."
     },
     "value": "Vale unos {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "¿Tomar el efectivo en su lugar?",
       "message": "Se te pagarán unos {amount} desde el depósito y el artículo no se enviará. Esto no se puede deshacer.",
       "button": "Tomar el efectivo"
+    },
+    "dispute": {
+      "raise": "Algo va mal con este envío",
+      "formTitle": "Cuéntanos qué ha pasado",
+      "stopsTheClock": "Abrir esto pausa todos los plazos de este envío: nada se liquida hasta que una persona lo lea.",
+      "reasonPlaceholder": "Qué debía llegar, qué pasó realmente y cuándo.",
+      "submit": "Abrir disputa",
+      "sending": "⏳ Enviando…",
+      "openTitle": "Este envío está en disputa",
+      "openedByYou": "Has abierto una disputa. Un moderador la revisará.",
+      "openedByThem": "La otra parte ha abierto una disputa. Un moderador la revisará.",
+      "clockStopped": "El reloj está en pausa y nada se liquida hasta que se decida.",
+      "evidenceTitle": "Pruebas",
+      "evidenceCount": "Has añadido {mine}. {total} en total, contando ambas partes.",
+      "addEvidence": "Añadir foto o recibo",
+      "uploading": "⏳ Subiendo…",
+      "evidenceFull": "Has llegado al máximo",
+      "verdictTitle": "La decisión",
+      "verdict": {
+        "release_to_seller": "Decidido a favor del vendedor: se le liberó el depósito.",
+        "compensate_winner": "Estimada: se paga al ganador el valor del artículo.",
+        "redraw": "El paquete volvió al vendedor, así que esta lotería se sorteará de nuevo."
+      }
     }
   }
 }

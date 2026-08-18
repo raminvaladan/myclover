@@ -115,6 +115,22 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    key: 'marketplace',
+    label: 'Marketplace',
+    blurb: 'Product-prize deliveries: the parcels in flight, and the disputes about them.',
+    viewCap: 'marketplace.view',
+    capabilities: [
+      { key: 'marketplace.view', label: 'View deliveries', description: 'Browse product deliveries, their deadlines and their disputes.', approvable: false },
+      { key: 'marketplace.moderate', label: 'Delivery ops', description: 'Read a dispute in full, including the evidence both sides filed.', approvable: true },
+      // A delivery verdict decides where an escrowed pot goes - to the seller, to the winner as
+      // compensation, or back into a re-draw. Somebody loses money whichever way it lands, and the
+      // loser is by definition a person who believes they were robbed. It gets the same treatment as
+      // `games.adjudicate` and every other money verdict here: it defaults to `approval` when
+      // granted, so a second admin normally has to agree before it executes.
+      { key: 'marketplace.adjudicate', label: 'Rule on disputes', description: 'Decide a disputed delivery - release the escrow to the seller, compensate the winner, or send the lottery back to a re-draw. Moves real funds.', approvable: true },
+    ],
+  },
+  {
     key: 'broadcast',
     label: 'Broadcast',
     blurb: 'Platform-wide announcements and the public Telegram channel.',

@@ -2650,7 +2650,11 @@
       "country": "Alege o țară.",
       "wrongParty": "Această acțiune nu îți aparține pentru această livrare.",
       "wrongState": "Această livrare a avansat deja. Reîncarcă pagina.",
-      "invalid": "Verifică câmpurile de mai sus."
+      "invalid": "Verifică câmpurile de mai sus.",
+      "reason": "Spune ce s-a întâmplat, în cel puțin 10 caractere.",
+      "alreadyDisputed": "Această livrare este deja în dispută.",
+      "alreadyRuled": "Decizia a fost deja luată, nu se mai poate adăuga nimic.",
+      "evidenceFull": "Ai adăugat numărul maxim de fișiere."
     },
     "value": "Valorează aproximativ {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Iei banii în schimb?",
       "message": "Ți se vor plăti aproximativ {amount} din escrow și obiectul nu va fi trimis. Nu poate fi anulat.",
       "button": "Iau banii"
+    },
+    "dispute": {
+      "raise": "Ceva nu e în regulă cu această livrare",
+      "formTitle": "Spune-ne ce s-a întâmplat",
+      "stopsTheClock": "Deschiderea unei dispute oprește toate termenele acestei livrări — nimic nu se decontează până nu o citește o persoană.",
+      "reasonPlaceholder": "Ce trebuia să ajungă, ce s-a întâmplat de fapt și când.",
+      "submit": "Deschide o dispută",
+      "sending": "⏳ Se trimite…",
+      "openTitle": "Această livrare este în dispută",
+      "openedByYou": "Ai deschis o dispută. Un moderator o va analiza.",
+      "openedByThem": "Cealaltă parte a deschis o dispută. Un moderator o va analiza.",
+      "clockStopped": "Cronometrul este oprit și nimic nu se decontează până la o decizie.",
+      "evidenceTitle": "Dovezi",
+      "evidenceCount": "Ai adăugat {mine}. {total} în total, de la ambele părți.",
+      "addEvidence": "Adaugă o fotografie sau o chitanță",
+      "uploading": "⏳ Se încarcă…",
+      "evidenceFull": "Ai atins maximul",
+      "verdictTitle": "Decizia",
+      "verdict": {
+        "release_to_seller": "Decis în favoarea vânzătorului — escrow-ul i-a fost eliberat.",
+        "compensate_winner": "Admisă — câștigătorului i se plătește valoarea obiectului.",
+        "redraw": "Coletul s-a întors la vânzător, așa că această tragere se va repeta."
+      }
     }
   }
 }

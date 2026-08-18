@@ -16,7 +16,8 @@ Everything below was verified against the **live** database and the deployed sit
 | **M1 — Categories live** | ✅ built, deployed, verified | `cc0040a` |
 | **M2 — Product model** | ✅ built, deployed, verified | `fdf6376` |
 | **M3 — Escrow + fulfilment** | 🟡 **engine + both forms built and deployed**; the wallets and the transfer-initiating legs remain | `cf03c59`, see `git log` |
-| M4, P1–P4, A1–A6, AD2 | not started | — |
+| **M4 — Disputes + arbitration** | ✅ built, deployed, verified | see `git log` |
+| P1–P4, A1–A6, AD2 | not started | — |
 
 `master` is clean and pushed. The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online,
 `https://myclover.win` → 200.
@@ -34,6 +35,8 @@ M2  product-images bucket      : public, 5 MB, image mimes only
 M3  escrows / fulfillments     : 0/0   M3  deadline knobs            : 7 / 7 / 30 days
 M3  client grants: table 0, column 0, function EXECUTE 0
 M3  escrow wallets minted      : 0     M3  silent_winner_resolution  : redraw (max 3)
+M4  disputes / evidence / strikes: 0/0/0   M4  dispute-evidence bucket : PRIVATE
+M4  client grants: table 0, column 0, function EXECUTE 0
 ```
 
 Re-verified 2026-08-17 after the M2 deploy, on the box. The **three zero grant counts are the check

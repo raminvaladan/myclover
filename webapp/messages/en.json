@@ -2650,7 +2650,11 @@
       "country": "Choose a country.",
       "wrongParty": "That action isn't yours to take on this delivery.",
       "wrongState": "This delivery has already moved on. Reload the page.",
-      "invalid": "Please check the fields above."
+      "invalid": "Please check the fields above.",
+      "reason": "Say what happened, in at least 10 characters.",
+      "alreadyDisputed": "This delivery is already in dispute.",
+      "alreadyRuled": "A decision has already been made, so nothing more can be added.",
+      "evidenceFull": "You've added as many files as you can."
     },
     "value": "Worth about {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "Take the cash instead?",
       "message": "You'll be paid about {amount} from escrow and the item will not be sent. This cannot be undone.",
       "button": "Take the cash"
+    },
+    "dispute": {
+      "raise": "Something's wrong with this delivery",
+      "formTitle": "Tell us what happened",
+      "stopsTheClock": "Raising this pauses every deadline on this delivery — nothing settles until a person has read it.",
+      "reasonPlaceholder": "What was supposed to arrive, what actually happened, and when.",
+      "submit": "Raise a dispute",
+      "sending": "⏳ Sending…",
+      "openTitle": "This delivery is in dispute",
+      "openedByYou": "You raised a dispute. A moderator will review it.",
+      "openedByThem": "The other side raised a dispute. A moderator will review it.",
+      "clockStopped": "The clock is paused and nothing settles until a decision is made.",
+      "evidenceTitle": "Evidence",
+      "evidenceCount": "You've added {mine}. {total} in total, counting both sides.",
+      "addEvidence": "Add a photo or receipt",
+      "uploading": "⏳ Uploading…",
+      "evidenceFull": "You've added the maximum",
+      "verdictTitle": "The decision",
+      "verdict": {
+        "release_to_seller": "Decided in the seller's favour — the escrow was released to them.",
+        "compensate_winner": "Upheld — the winner is paid the item's value instead.",
+        "redraw": "The parcel came back to the seller, so this lottery will be drawn again."
+      }
     }
   }
 }

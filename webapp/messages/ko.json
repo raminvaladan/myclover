@@ -2650,7 +2650,11 @@
       "country": "국가를 선택하세요.",
       "wrongParty": "이 배송에서 해당 작업을 수행할 권한이 없습니다.",
       "wrongState": "이 배송은 이미 다음 단계로 넘어갔습니다. 페이지를 새로고침하세요.",
-      "invalid": "위 항목을 확인하세요."
+      "invalid": "위 항목을 확인하세요.",
+      "reason": "무슨 일이 있었는지 10자 이상으로 적어주세요.",
+      "alreadyDisputed": "이 배송은 이미 분쟁 중입니다.",
+      "alreadyRuled": "이미 결정이 내려져 더 추가할 수 없습니다.",
+      "evidenceFull": "추가할 수 있는 파일 수를 모두 사용했습니다."
     },
     "value": "가치 약 {amount}",
     "common": {
@@ -2736,6 +2740,29 @@
       "title": "대신 현금을 받으시겠습니까?",
       "message": "에스크로에서 약 {amount}이 지급되고 물품은 발송되지 않습니다. 되돌릴 수 없습니다.",
       "button": "현금 받기"
+    },
+    "dispute": {
+      "raise": "이 배송에 문제가 있습니다",
+      "formTitle": "무슨 일이 있었는지 알려주세요",
+      "stopsTheClock": "이의를 제기하면 이 배송의 모든 기한이 멈춥니다. 담당자가 읽기 전까지 아무것도 정산되지 않습니다.",
+      "reasonPlaceholder": "무엇이 도착했어야 하는지, 실제로 무슨 일이 있었는지, 언제인지.",
+      "submit": "이의 제기",
+      "sending": "⏳ 보내는 중…",
+      "openTitle": "이 배송은 분쟁 중입니다",
+      "openedByYou": "이의를 제기하셨습니다. 담당자가 검토합니다.",
+      "openedByThem": "상대방이 이의를 제기했습니다. 담당자가 검토합니다.",
+      "clockStopped": "타이머가 멈췄으며 결정이 날 때까지 정산되지 않습니다.",
+      "evidenceTitle": "증거",
+      "evidenceCount": "{mine}개를 추가하셨습니다. 양측 합쳐 총 {total}개입니다.",
+      "addEvidence": "사진 또는 영수증 추가",
+      "uploading": "⏳ 업로드 중…",
+      "evidenceFull": "최대 개수에 도달했습니다",
+      "verdictTitle": "결정",
+      "verdict": {
+        "release_to_seller": "판매자에게 유리하게 결정되어 에스크로가 지급되었습니다.",
+        "compensate_winner": "이의가 인정되어 당첨자에게 물품 가치가 지급됩니다.",
+        "redraw": "소포가 판매자에게 반송되어 이 추첨은 다시 진행됩니다."
+      }
     }
   }
 }
