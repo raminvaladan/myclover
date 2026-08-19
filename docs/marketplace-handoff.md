@@ -1,19 +1,25 @@
 # Marketplace — everything shipped, everything owed, and where it goes next
 
-**Updated 2026-08-21, at the close of the session that shipped A2.**
+**Updated 2026-08-21, at the close of the session that shipped A2 and A3.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
 **Every number below was read off the live database and the deployed box, not from memory.** Where
 something is unproven, it says so.
 
 ## ▶ START HERE IF YOU ARE THE NEXT SESSION
 
-The next phase is **A3 — listings + discovery, and the seller's create-an-auction wizard**. Read
-**§3f** (what A2 built and what it left you), then §2 for what is actually live, then §3d for the
-engine underneath. §5 lists the traps this initiative has already paid for.
+The next phase is **A4 — capture + settlement**: the leg that collects the winner's payment and hands
+the item to the M3/M4 fulfilment core. Read **§3g** (what A3 built and what it left you), then §2 for
+what is actually live, then §3d/§3f for the engine and the surface underneath.
 
-**One sentence of orientation:** the product-lottery half is complete and public, the auction half now
-has both a proven money engine *and* a bidding surface — but **there is still no way to create an
-auction**, the switch is off, and every marketplace table on production is empty.
+**One sentence of orientation:** the auction is complete up to the moment a winner has to pay — a
+creator can list an item, strangers can browse and bid, the clock decides, and then **nothing
+collects the money**. That is A4, and it is why the switch is still off.
+
+🚨 **DO NOT FLIP `auctions_enabled` BEFORE A4.** The plan's phase table and A2's own handoff note both
+said A3 would open the surface. They are wrong. Without capture, an auction closes `sold`, the sweeper
+moves it to `settling` with the winner's hold still on their wallet, and no code path ever takes the
+payment — a buyer, a seller and a reserved balance all left hanging with no way forward. A6 flips it,
+after A4 exists.
 
 ---
 
@@ -33,20 +39,21 @@ auction**, the switch is off, and every marketplace table on production is empty
 | **P1b — Forfeit reminders** | ✅ built, deployed, probed | `5896618` |
 | **P2 — Public page + gated purchase** | ✅ built, deployed, probed | this session |
 | **A1 — Auction hold engine (dark)** | ✅ built, deployed, probed | `d520e55` |
-| **A2 — Bidding UX (dark)** | ✅ built, deployed, probed | this session |
-| A3 — Listings + discovery | ▶ **NEXT** (or AD2) | — |
-| P3–P4, A4–A6 | not started | — |
+| **A2 — Bidding UX (dark)** | ✅ built, deployed, probed | `c7c46ec` + `43f20a0` |
+| **A3 — Listings + discovery (dark)** | ✅ built, deployed, probed | this session |
+| A4 — Capture + settlement | ▶ **NEXT** (or AD2) | — |
+| P3–P4, A5–A6 | not started | — |
 
 The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online, `https://myclover.win` → 200,
 worker showing zero `tick failed`.
 
 ### 🎯 The one sentence that explains the state
 
-**The product lottery is finished and public; the auction can now be bid on, but not yet listed.** A
-creator can file a product-prize lottery, a stranger can see the object and buy in only if the seller
-can post to them, and the draw escrows the pot with the delivery clock running. An auction holds a
-bidder's coin honestly and has a public page, a live price board and a working bid box — **and there
-is no route by which one comes into existence.** That is A3.
+**The product lottery is finished and public; the auction works end to end right up until somebody
+has to pay.** A creator can file a product-prize lottery, and separately can now list an auction: the
+item, the terms, a public page, a browsable list, a live price board and a working bid box. The clock
+closes it and names a winner. **What does not exist is the leg that collects that winner's payment** —
+so the surface stays dark. That is A4.
 
 ### The ledger, in one place
 
@@ -54,9 +61,9 @@ is no route by which one comes into existence.** That is A3.
 |---|---|---|
 | **Money floor** | spendable balance (M0), fee console (F1), auction holds (A1) | — |
 | **Product lottery** | model (M2), escrow + fulfilment (M3), disputes (M4), creation + draw (P1), reminders + forfeit (P1b), public page + country gate (P2) | nothing |
-| **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2) | listings + discovery + **the create wizard** (**A3**), capture + settlement (A4), eBay parity (A5), hardening + open (A6) |
+| **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2), create wizard + listings + discovery + watchlist + SEO (A3) | **capture + settlement (A4)**, eBay parity (A5), hardening + open (A6) |
 | **Admin** | primitives (AD1), dispute arbitration (M4) | remaining toolbars + the escrow-wallet surface in `/admin/finance` (AD2) |
-| **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — A3 flips it |
+| **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — **A6 flips it, after A4**, never before |
 
 ⚠️ **Ramin's, not a phase's:** the product-lottery path is live on mainnet and has never been run
 end to end by a human. See §7.
@@ -510,6 +517,90 @@ Torn down with assertions: 0 products / 0 auctions / 0 bids / 0 ledger / 0 image
 - **The switch stays OFF.** A3 flips it.
 - 🩸 **Nothing authed may live under `/auction` or `/auctions`** — `localizedRoutes` matches on
   PREFIX and returns before the auth logic. A `(dashboard)` page needs a `protectedRoutes` entry.
+
+## 3g. ✅ A3 — listing, browsing, finding (dark)
+
+One commit, one migration (`20260821200000_a3_watchlist.sql`, applied by hand, idempotent).
+
+**What exists now.** `/create/auction` (the seller's wizard), `/auctions` and `/auctions/[category]`
+(the public list), `POST /api/v1/auctions` (create), `GET /api/v1/auctions` (list: category, search,
+four sorts, paging), `POST|DELETE /api/v1/auctions/{id}/watch`, a watch button and count on the item
+page, `Product` + `Offer` JSON-LD, and sitemap entries. 50 new keys × 22 locales.
+
+### The decisions worth knowing
+
+- 🔒 **Listing is a CREATOR privilege**, the same gate `/create` applies to a lottery, enforced in the
+  wizard (so a non-creator is sent to the hub) and again in `CreateAsync` (which is the one that
+  counts). The platform had already answered "who may offer goods to strangers for money"; a second
+  answer here would make it two. It is also the reversible direction.
+- 🩸 **Two saves, not one.** The item is created through M2's `/api/products` first, because the
+  gallery uploads against a product id. The wizard reuses `ProductFields`, `ShippingCoverage` and
+  `ProductGallery` rather than growing a second product form.
+- 🩸 **Everything that can drift is SNAPSHOTTED at creation** — commission from `fee_settings.auction`,
+  anti-snipe from `marketplace_settings`. Rule 3. **A4 must read them from the ROW, not from settings.**
+- 🩸 **The product goes `listed` in the SAME transaction as the auction**, because
+  `products_block_delete_when_live()` keys on that status. Left `draft`, the item under a live auction
+  would still be deletable.
+- 🩸 **`sort` is a NAME against a closed set, never a column.** It comes from a query string, and a
+  column name from a query string is an injection however carefully interpolated. An unrecognised
+  value falls back to the default rather than 400 — a crawler following a mangled link gets a list.
+- 🩸 **The listing pages are 100% SERVER and `force-dynamic`.** A client component inside a server list
+  forces a `<Suspense>` that never reveals under this app's async next-intl root layout (`/browse`'s
+  scar), and `revalidate` is forbidden here: an auction's price moves every few seconds and a cached
+  page would go on advertising a surface an operator had switched off. Everything — sort, search,
+  category, page — is in the URL and navigates by `<a>` / a GET form, so it works with JS off.
+- 🩸 **`auction_watchers` is the ONLY table in this initiative whose FKs CASCADE.** A bid, a hold and a
+  ledger row are somebody's money and are RESTRICT; a watch is a bookmark that reserves nothing, and
+  leaving it RESTRICT would let a bookmark block deletion of the auction it points at.
+- 🎯 **A watch is a COUNT, never a list.** A watcher has expressed interest without committing to
+  anything; naming them would be a worse disclosure than naming a bidder.
+- 🎯 **The reserve is still never emitted** — not on a card, not in the list payload, not in JSON-LD.
+  Structured data is more public than the page: machine-read, cached and re-syndicated.
+
+### 🩸 What the gates and the probe found
+
+1. **eslint caught two more defects `tsc` and `next build` could not**: `Date.now()` in a card's
+   render (`react-hooks/purity`) and a watch count mirrored into state and synced by an effect
+   (`react-hooks/set-state-in-effect`). Both were fixed at the source rather than silenced — the list
+   payload now carries the DATABASE's `now()` so every card counts from one instant, and the watch
+   button reads the board directly instead of keeping a second copy of one number.
+2. **Reused `common.search`, `common.back`, `browse.prev`, `browse.next`, `browse.allCategories`**
+   rather than minting synonyms — 5 keys × 22 locales that did not need to exist.
+
+### 🔬 How it was verified on production
+
+A real product + auction were armed on the box, then:
+
+| | |
+|---|---|
+| dark | list API **200 with `total: 0`** (not 404 — an empty list is what a dark section looks like), create **404**, watch **404**, `/auctions` renders the empty state and **not the item's title**, sitemap mentions `/auctions` **0 times** |
+| switch on | create **401** anonymous, watch **401** — switch passed, session did not |
+| the list | `total: 1`, correct price/reserve-state/category/image/seller, **`40000000` absent from the payload** |
+| filters | real category **1**, wrong category **0**, `q=telescope` **1**, `q=zzzznope` **0** — each one demonstrably able to EXCLUDE |
+| `sort=;drop table` | **200**, falls back to the default |
+| rendered pages | `/auctions` and `/auctions/art-design` both show the item; **zero `0.00 TRX` claims** anywhere |
+| JSON-LD | `Product` + `Offer`, `price=10 TRX`, `InStock`, `priceValidUntil` set, `UsedCondition`, **no reserve** |
+| sitemap | 0 references while dark → present once open, including this auction's own URL |
+
+**Mutation-tested.** Deleting the `(v.is_admin or c.is_on)` clause from the list query made the dark
+list return the auction — **0 → 1**. That is the evidence the clause is what hides it, rather than the
+absence of data.
+
+⚠️ The sitemap counts in the probe read 432 and 24 rather than 1: `grep -c` counts LINES, and every URL
+carries a 22-locale hreflang cluster. Inflated count, correct behaviour — worth knowing before somebody
+reads it as a bug.
+
+Torn down with assertions: 0 products / 0 auctions / 0 bids / 0 ledger / 0 images / 0 watchers, switch
+verified back to `false`.
+
+### ⏳ What A3 leaves for A4
+
+- **The capture.** An auction can be won and cannot be paid for. Everything else waits on this.
+- 🩸 `auctions_one_live_per_product` covers `scheduled|live|ended|settling`, so a product stays locked
+  until settlement finishes — A4 moving the status past `settling` is what releases it.
+- 🩸 `escrows.amount_sun` is the pot MINUS one fee reserve (P1's rule). The auction capture must book
+  the same way or `escrow_settlement_audit()` fails on every escrow.
+- **The switch is A6's**, after A4.
 
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
