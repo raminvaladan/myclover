@@ -1534,9 +1534,10 @@ creating (optional; it decides which browse page the lottery lands on), visitors
 structured data, hreflang and a sitemap entry.
 
 **A marketplace — product‑prize lotteries and an auction house — is being built underneath the running
-product. Eleven phases are live: as of 2026‑08‑21 the whole lottery half works — a creator can raffle a
-real object, and a stranger can see it and buy into it — and the auction house has its money floor and
-its bidding surface.** Both features rest on being able to
+product. Twelve phases are live: as of 2026‑08‑21 the whole lottery half works — a creator can raffle a
+real object, and a stranger can see it and buy into it — and the auction house is complete up to the
+moment a winner pays: a creator can list an item, strangers can browse and bid on it, and the clock
+decides.** Both features rest on being able to
 reserve money that has not moved, so the
 first thing built was the answer to *how much of this wallet is actually spendable* — one database
 function replacing five hand‑copied formulas, two of which were already wrong. Then the admin
@@ -1612,12 +1613,22 @@ nowhere else, since naming losers beside what they were willing to pay would pub
 permanently. The seller is named, because you are buying from a person. The reserve is reported only as
 met or unmet, never as a number, and one bidder's standing maximum is never shown to another.
 
+A verified creator can now list one. The create‑auction wizard reuses the same item model the lottery
+wizard uses — photographs, condition, shipping coverage — and adds the terms: an opening price, a bid
+increment, a duration, and an optional reserve. Everything that could later drift is copied onto the
+listing at that moment: the commission and the anti‑snipe window are **snapshots**, because a seller
+and every bidder agreed to the rules the listing showed them, and an operator turning a knob must not
+retroactively change how a running auction ends. `/auctions` browses what is running, by category,
+search and four orders, entirely server‑rendered so it works without JavaScript and a crawler can
+follow it.
+
 **What a member can do today**: file a product‑prize lottery from the create wizard, and have anyone
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
-it draw into escrow with the delivery clock running. **What is still owed**: the seller's
-create‑an‑auction flow and the public auction listings, the leg that collects a winner's payment, the
-remaining operator tooling for deliveries, and the escrow‑wallet view in `/admin/finance`. The auction
-surface ships switched off — an operator opens it.
+it draw into escrow with the delivery clock running. **What is still owed**: the leg that collects a
+winner's payment and hands the item to the fulfilment core, the remaining operator tooling for
+deliveries, and the escrow‑wallet view in `/admin/finance`. **The auction surface ships switched
+off, and stays off until that payment leg exists** — an auction that can be won but not paid for
+would strand a buyer, a seller and the coin reserved between them.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

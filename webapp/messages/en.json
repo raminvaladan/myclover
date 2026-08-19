@@ -2900,6 +2900,62 @@
         "noActiveBid": "You have no live bid to withdraw.",
         "generic": "That did not go through. Please try again."
       }
+    },
+    "watch": "Watch",
+    "watching": "Watching",
+    "watchCount": "{count, plural, one {# watcher} other {# watchers}}",
+    "endsInShort": "Ends in {time}",
+    "leftDH": "{d}d {h}h",
+    "leftHM": "{h}h {m}m",
+    "leftM": "{m}m",
+    "searchPlaceholder": "Search auctions…",
+    "categories": "Categories",
+    "resultCount": "{count, plural, one {# auction} other {# auctions}}",
+    "empty": "No auctions are running right now.",
+    "emptySearch": "Nothing matches “{q}”.",
+    "pagination": "Pagination",
+    "pageOf": "Page {page} of {total}",
+    "sort": {
+      "label": "Sort",
+      "ending": "Ending soonest",
+      "newest": "Newest",
+      "priceLow": "Price: low to high",
+      "priceHigh": "Price: high to low"
+    },
+    "list": {
+      "title": "Auctions",
+      "description": "Bid on real items from verified sellers. Every sale settles on-chain, and the item stays in escrow until the buyer confirms it arrived.",
+      "categoryTitle": "{category} auctions",
+      "categoryDescription": "Live auctions filed under {category}.",
+      "allAuctions": "All auctions"
+    },
+    "create": {
+      "title": "List an auction",
+      "subtitle": "Describe the item, set your terms, and let the bidding decide the price.",
+      "step1": "1 · The item",
+      "step2": "2 · The terms",
+      "itemIncomplete": "Fill in the item details before continuing.",
+      "saving": "Saving…",
+      "next": "Continue",
+      "needPhoto": "Add at least one photo — an auction cannot be listed without one.",
+      "startPrice": "Opening price",
+      "startPriceHint": "Where the bidding starts.",
+      "increment": "Bid increment",
+      "incrementHint": "The smallest step between bids.",
+      "reserve": "Reserve price",
+      "reserveHint": "The item will not sell below this. Bidders are told whether it has been met, never what it is. Leave it empty for no reserve.",
+      "reserveTooLow": "A reserve cannot be below the opening price.",
+      "duration": "How long it runs",
+      "durationHint": "A bid in the final minutes pushes the clock back, so nobody can win by arriving last.",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "publish": "List it",
+      "publishing": "Listing…",
+      "summaryOpening": "Bidding opens at {price} TRX.",
+      "summaryIncrement": "Bids rise in steps of {step} TRX.",
+      "summaryReserve": "It will not sell below your reserve.",
+      "summaryNoReserve": "No reserve — it sells to the highest bidder.",
+      "summaryFee": "The platform takes its commission from the sale; the rest is yours once the buyer confirms the item arrived."
     }
   }
 }

@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { countryName, flagClass } from '@/lib/countries'
 import { productShipsTo } from '@/lib/marketplace/products'
 import { coinLabel, isBiddable, type AuctionBid, type AuctionBoard } from '@/lib/marketplace/auctions'
-import { useAuctionBoard, useNow, msRemaining } from '@/lib/marketplace/auctions-client'
+import { useAuctionBoard, useNow, msRemaining, setWatching } from '@/lib/marketplace/auctions-client'
 import BidBox from './BidBox'
 
 /**
@@ -120,6 +120,7 @@ export default function AuctionClient({ id }: { id: string }) {
           </p>
 
           <Clock board={board} msLeft={msLeft} live={live} t={t} />
+          <WatchButton board={board} onDone={refresh} t={t} />
         </section>
 
         {live && <BidBox auction={board} onDone={refresh} />}
@@ -227,6 +228,56 @@ function Clock({
         <span className="cl-au-clock-note">{t('extended', { count: board.extension_count })}</span>
       )}
     </div>
+  )
+}
+
+/**
+ * Watch / unwatch, plus the count. Marketplace A3.
+ *
+ * 🩸 The count is taken from the server's answer rather than incremented locally. Two people watching
+ * the same auction in the same second would each render a number one too low, and neither copy would
+ * ever correct itself — the button is cheap to be right about, so it is.
+ *
+ * A logged-out visitor sees the count and no button: a bookmark needs somewhere to keep it.
+ */
+function WatchButton({
+  board, onDone, t,
+}: {
+  board: AuctionBoard
+  onDone: () => Promise<unknown>
+  t: ReturnType<typeof useTranslations>
+}) {
+  const [busy, setBusy] = useState(false)
+
+  // 🩸 NOTHING is mirrored into state. The obvious version keeps a local copy of the count and
+  // syncs it from props in an effect — which `react-hooks/set-state-in-effect` refuses, and rightly:
+  // two sources for one number is two numbers, and the copy is the one that goes stale when somebody
+  // else watches the same auction. The board is the only source; `onDone()` re-reads it after a
+  // press, so the button settles on the server's answer rather than on one this tab invented.
+  const on = board.you.watching
+  const count = board.watch_count
+
+  if (!board.you.signed_in) {
+    return count > 0 ? <p className="cl-au-note cl-au-note--dim">{t('watchCount', { count })}</p> : null
+  }
+
+  async function toggle() {
+    setBusy(true)
+    try {
+      await setWatching(board.id, !on)
+      await onDone()
+    } catch {
+      /* leave the button as it was — the next poll settles it */
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <button className="cl-au-watch" onClick={() => void toggle()} disabled={busy} aria-pressed={on}>
+      {on ? '★' : '☆'} {on ? t('watching') : t('watch')}
+      {count > 0 && <span className="cl-au-watch-n">{count}</span>}
+    </button>
   )
 }
 

@@ -2900,6 +2900,62 @@
         "noActiveBid": "철회할 유효한 입찰이 없습니다.",
         "generic": "처리하지 못했습니다. 다시 시도해 주세요."
       }
+    },
+    "watch": "관심",
+    "watching": "관심 등록됨",
+    "watchCount": "{count, plural, other {관심 #명}}",
+    "endsInShort": "{time} 후 종료",
+    "leftDH": "{d}일 {h}시간",
+    "leftHM": "{h}시간 {m}분",
+    "leftM": "{m}분",
+    "searchPlaceholder": "경매 검색…",
+    "categories": "카테고리",
+    "resultCount": "{count, plural, other {경매 #건}}",
+    "empty": "현재 진행 중인 경매가 없습니다.",
+    "emptySearch": "“{q}”와 일치하는 항목이 없습니다.",
+    "pagination": "페이지 이동",
+    "pageOf": "{total}페이지 중 {page}페이지",
+    "sort": {
+      "label": "정렬",
+      "ending": "종료 임박순",
+      "newest": "최신순",
+      "priceLow": "가격 낮은순",
+      "priceHigh": "가격 높은순"
+    },
+    "list": {
+      "title": "경매",
+      "description": "인증된 판매자의 실물에 입찰하세요. 모든 거래는 온체인으로 정산되며, 낙찰자가 수령을 확인할 때까지 물품은 에스크로에 보관됩니다.",
+      "categoryTitle": "{category} 경매",
+      "categoryDescription": "{category} 카테고리에서 진행 중인 경매입니다.",
+      "allAuctions": "전체 경매"
+    },
+    "create": {
+      "title": "경매 등록",
+      "subtitle": "물품을 설명하고 조건을 정한 뒤, 가격은 입찰에 맡기세요.",
+      "step1": "1 · 물품",
+      "step2": "2 · 조건",
+      "itemIncomplete": "계속하기 전에 물품 정보를 입력하세요.",
+      "saving": "저장 중…",
+      "next": "계속",
+      "needPhoto": "사진을 최소 한 장 추가하세요 — 사진 없이는 경매를 등록할 수 없습니다.",
+      "startPrice": "시작가",
+      "startPriceHint": "입찰이 시작되는 금액입니다.",
+      "increment": "입찰 단위",
+      "incrementHint": "두 입찰 사이의 최소 간격입니다.",
+      "reserve": "최저 낙찰가",
+      "reserveHint": "이 금액 아래로는 판매되지 않습니다. 입찰자에게는 도달 여부만 알려지고 금액은 결코 공개되지 않습니다. 설정하지 않으려면 비워 두세요.",
+      "reserveTooLow": "최저 낙찰가는 시작가보다 낮을 수 없습니다.",
+      "duration": "진행 기간",
+      "durationHint": "마감 직전 입찰은 종료 시간을 뒤로 미룹니다. 마지막에 왔다는 이유만으로 낙찰되지는 않습니다.",
+      "hours": "{count, plural, other {#시간}}",
+      "days": "{count, plural, other {#일}}",
+      "publish": "등록",
+      "publishing": "등록 중…",
+      "summaryOpening": "입찰은 {price} TRX부터 시작합니다.",
+      "summaryIncrement": "입찰은 {step} TRX 단위로 올라갑니다.",
+      "summaryReserve": "설정하신 최저 낙찰가 아래로는 판매되지 않습니다.",
+      "summaryNoReserve": "최저 낙찰가 없음 — 최고가 입찰자가 가져갑니다.",
+      "summaryFee": "플랫폼은 판매 대금에서 수수료를 가져갑니다. 나머지는 구매자가 물품 수령을 확인하는 즉시 회원님의 것입니다."
     }
   }
 }

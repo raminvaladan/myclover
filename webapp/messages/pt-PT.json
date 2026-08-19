@@ -2900,6 +2900,62 @@
         "noActiveBid": "Não tem nenhuma licitação ativa para retirar.",
         "generic": "Não foi possível concluir. Tente novamente."
       }
+    },
+    "watch": "Seguir",
+    "watching": "A seguir",
+    "watchCount": "{count, plural, one {# interessado} other {# interessados}}",
+    "endsInShort": "Termina em {time}",
+    "leftDH": "{d} d {h} h",
+    "leftHM": "{h} h {m} min",
+    "leftM": "{m} min",
+    "searchPlaceholder": "Procurar leilões…",
+    "categories": "Categorias",
+    "resultCount": "{count, plural, one {# leilão} other {# leilões}}",
+    "empty": "Não há leilões a decorrer neste momento.",
+    "emptySearch": "Nada corresponde a «{q}».",
+    "pagination": "Paginação",
+    "pageOf": "Página {page} de {total}",
+    "sort": {
+      "label": "Ordenar",
+      "ending": "A terminar primeiro",
+      "newest": "Mais recentes",
+      "priceLow": "Preço: do menor ao maior",
+      "priceHigh": "Preço: do maior ao menor"
+    },
+    "list": {
+      "title": "Leilões",
+      "description": "Licite em artigos reais de vendedores verificados. Cada venda é liquidada on-chain e o artigo fica em depósito até o comprador confirmar que chegou.",
+      "categoryTitle": "Leilões de {category}",
+      "categoryDescription": "Leilões a decorrer na categoria {category}.",
+      "allAuctions": "Todos os leilões"
+    },
+    "create": {
+      "title": "Publicar um leilão",
+      "subtitle": "Descreva o artigo, defina as suas condições e deixe as licitações decidirem o preço.",
+      "step1": "1 · O artigo",
+      "step2": "2 · As condições",
+      "itemIncomplete": "Preencha os dados do artigo antes de continuar.",
+      "saving": "A guardar…",
+      "next": "Continuar",
+      "needPhoto": "Adicione pelo menos uma fotografia — sem ela não é possível publicar um leilão.",
+      "startPrice": "Licitação inicial",
+      "startPriceHint": "Onde começam as licitações.",
+      "increment": "Incremento",
+      "incrementHint": "O menor passo entre duas licitações.",
+      "reserve": "Preço mínimo",
+      "reserveHint": "O artigo não será vendido abaixo disto. Os licitantes sabem se foi atingido, nunca qual é. Deixe vazio para não definir.",
+      "reserveTooLow": "O preço mínimo não pode ser inferior à licitação inicial.",
+      "duration": "Duração",
+      "durationHint": "Uma licitação nos minutos finais adia o relógio — assim ninguém ganha apenas por chegar em último.",
+      "hours": "{count, plural, one {# hora} other {# horas}}",
+      "days": "{count, plural, one {# dia} other {# dias}}",
+      "publish": "Publicar",
+      "publishing": "A publicar…",
+      "summaryOpening": "As licitações abrem em {price} TRX.",
+      "summaryIncrement": "As licitações sobem em passos de {step} TRX.",
+      "summaryReserve": "Não será vendido abaixo do seu preço mínimo.",
+      "summaryNoReserve": "Sem preço mínimo — fica para quem licitar mais alto.",
+      "summaryFee": "A plataforma retém a sua comissão da venda; o resto é seu assim que o comprador confirmar que o artigo chegou."
     }
   }
 }

@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { getTranslations } from 'next-intl/server'
 import { localizedAlternates } from '@/lib/seo/hreflang'
+import JsonLd from '@/components/seo/JsonLd'
+import { auctionJsonLd } from '@/lib/seo/jsonld'
 import { getPublicAuction, coinLabel } from '@/lib/marketplace/auctions'
 import AuctionClient from './AuctionClient'
 import SsrAuctionHero from './SsrAuctionHero'
@@ -26,9 +28,12 @@ import './auction.css'
  * not a bug to route around: opening the surface is an operator's decision. Admins bypass, which is
  * how it gets tested on production first.
  *
- * 🩸 **No JSON-LD here.** `Product` + `Offer` structured data is A3's, together with the listing pages
- * and the sitemap. Emitting an `Offer` for an auction that nothing links to yet would ask Google to
- * index a page it cannot reach, on a surface that is still switched off.
+ * **JSON-LD arrived with A3** (`Product` + `Offer`), now that `/auctions` links here and the sitemap
+ * lists live auctions. It is emitted only for an auction the API actually served — while the surface
+ * is dark there is no auction to describe, so nothing is emitted and nothing is advertised.
+ *
+ * 🩸 `JsonLd` is a SIBLING of the hero rather than a child: the hero is `display:none` after
+ * hydration, and structured data must survive that.
  */
 
 type Params = { params: Promise<{ locale: string; id: string }> }
@@ -76,7 +81,26 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 async function Hero({ id, locale }: { id: string; locale: string }) {
   const a = await getPublicAuction(id)
   if (!a) return null
-  return <SsrAuctionHero a={a} locale={locale} />
+  return (
+    <>
+      <JsonLd
+        data={auctionJsonLd({
+          id: a.id,
+          title: a.product.title,
+          description: a.product.description,
+          image: a.product.images[0]?.url ?? null,
+          condition: a.product.condition,
+          status: a.status,
+          endsAt: a.ends_at,
+          // The ONE price expression, shared with the hero and the cards.
+          priceSun: a.current_bid_sun ?? a.start_price_sun,
+          sellerName: a.seller.display_name || a.seller.username,
+          category: a.product.category?.name ?? null,
+        })}
+      />
+      <SsrAuctionHero a={a} locale={locale} />
+    </>
+  )
 }
 
 export default async function AuctionPage({ params }: Params) {

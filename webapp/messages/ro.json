@@ -2900,6 +2900,62 @@
         "noActiveBid": "Nu aveți nicio ofertă activă de retras.",
         "generic": "Nu s-a putut finaliza. Încercați din nou."
       }
+    },
+    "watch": "Urmărește",
+    "watching": "Urmărită",
+    "watchCount": "{count, plural, one {# urmăritor} few {# urmăritori} other {# de urmăritori}}",
+    "endsInShort": "Se încheie în {time}",
+    "leftDH": "{d} z {h} h",
+    "leftHM": "{h} h {m} min",
+    "leftM": "{m} min",
+    "searchPlaceholder": "Caută licitații…",
+    "categories": "Categorii",
+    "resultCount": "{count, plural, one {# licitație} few {# licitații} other {# de licitații}}",
+    "empty": "Nu există licitații în desfășurare acum.",
+    "emptySearch": "Nimic nu corespunde cu „{q}”.",
+    "pagination": "Paginare",
+    "pageOf": "Pagina {page} din {total}",
+    "sort": {
+      "label": "Sortare",
+      "ending": "Se încheie curând",
+      "newest": "Cele mai noi",
+      "priceLow": "Preț: crescător",
+      "priceHigh": "Preț: descrescător"
+    },
+    "list": {
+      "title": "Licitații",
+      "description": "Licitați pentru obiecte reale de la vânzători verificați. Fiecare vânzare se decontează on-chain, iar obiectul rămâne în escrow până când cumpărătorul confirmă că a ajuns.",
+      "categoryTitle": "Licitații {category}",
+      "categoryDescription": "Licitații în desfășurare în categoria {category}.",
+      "allAuctions": "Toate licitațiile"
+    },
+    "create": {
+      "title": "Publică o licitație",
+      "subtitle": "Descrieți obiectul, stabiliți condițiile și lăsați ofertele să decidă prețul.",
+      "step1": "1 · Obiectul",
+      "step2": "2 · Condițiile",
+      "itemIncomplete": "Completați datele obiectului înainte de a continua.",
+      "saving": "Se salvează…",
+      "next": "Continuă",
+      "needPhoto": "Adăugați cel puțin o fotografie — fără ea o licitație nu poate fi publicată.",
+      "startPrice": "Preț de pornire",
+      "startPriceHint": "De aici pornesc ofertele.",
+      "increment": "Pas de licitare",
+      "incrementHint": "Cel mai mic pas între două oferte.",
+      "reserve": "Preț de rezervă",
+      "reserveHint": "Sub această sumă obiectul nu se vinde. Ofertanților li se spune dacă a fost atins, niciodată cât este. Lăsați gol pentru a nu stabili unul.",
+      "reserveTooLow": "Rezerva nu poate fi sub prețul de pornire.",
+      "duration": "Cât durează",
+      "durationHint": "O ofertă în ultimele minute amână ceasul, așa că nimeni nu câștigă doar pentru că a venit ultimul.",
+      "hours": "{count, plural, one {# oră} few {# ore} other {# de ore}}",
+      "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
+      "publish": "Publică",
+      "publishing": "Se publică…",
+      "summaryOpening": "Licitarea începe de la {price} TRX.",
+      "summaryIncrement": "Ofertele cresc în pași de {step} TRX.",
+      "summaryReserve": "Nu se va vinde sub rezerva dumneavoastră.",
+      "summaryNoReserve": "Fără rezervă — revine celui care oferă cel mai mult.",
+      "summaryFee": "Platforma își reține comisionul din vânzare; restul este al dumneavoastră imediat ce cumpărătorul confirmă că obiectul a ajuns."
     }
   }
 }

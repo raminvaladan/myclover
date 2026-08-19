@@ -2900,6 +2900,62 @@
         "noActiveBid": "取り消せる有効な入札がありません。",
         "generic": "処理できませんでした。もう一度お試しください。"
       }
+    },
+    "watch": "ウォッチ",
+    "watching": "ウォッチ中",
+    "watchCount": "{count, plural, other {ウォッチ # 人}}",
+    "endsInShort": "残り {time}",
+    "leftDH": "{d}日 {h}時間",
+    "leftHM": "{h}時間 {m}分",
+    "leftM": "{m}分",
+    "searchPlaceholder": "オークションを検索…",
+    "categories": "カテゴリ",
+    "resultCount": "{count, plural, other {# 件のオークション}}",
+    "empty": "現在開催中のオークションはありません。",
+    "emptySearch": "「{q}」に一致するものはありませんでした。",
+    "pagination": "ページ送り",
+    "pageOf": "{total} ページ中 {page} ページ",
+    "sort": {
+      "label": "並び替え",
+      "ending": "終了が近い順",
+      "newest": "新着順",
+      "priceLow": "価格の安い順",
+      "priceHigh": "価格の高い順"
+    },
+    "list": {
+      "title": "オークション",
+      "description": "認証された出品者の実物に入札できます。すべての取引はオンチェーンで決済され、落札者が受け取りを確認するまで商品はエスクローで保管されます。",
+      "categoryTitle": "{category}のオークション",
+      "categoryDescription": "{category}カテゴリで開催中のオークション。",
+      "allAuctions": "すべてのオークション"
+    },
+    "create": {
+      "title": "オークションに出品",
+      "subtitle": "商品を説明し、条件を決めたら、価格は入札に委ねましょう。",
+      "step1": "1 · 商品",
+      "step2": "2 · 条件",
+      "itemIncomplete": "先に商品の情報を入力してください。",
+      "saving": "保存中…",
+      "next": "次へ",
+      "needPhoto": "写真を最低1枚追加してください。写真がないと出品できません。",
+      "startPrice": "開始価格",
+      "startPriceHint": "入札はここから始まります。",
+      "increment": "入札単位",
+      "incrementHint": "入札と入札の最小の差です。",
+      "reserve": "最低落札価格",
+      "reserveHint": "これを下回る価格では売却されません。入札者には達したかどうかだけが伝わり、金額は決して伝わりません。設定しない場合は空欄のままにしてください。",
+      "reserveTooLow": "最低落札価格を開始価格より低くすることはできません。",
+      "duration": "開催期間",
+      "durationHint": "終了間際の入札は終了時刻を延長します。最後に来ただけで落札できることはありません。",
+      "hours": "{count, plural, other {# 時間}}",
+      "days": "{count, plural, other {# 日}}",
+      "publish": "出品する",
+      "publishing": "出品中…",
+      "summaryOpening": "入札は {price} TRX から始まります。",
+      "summaryIncrement": "入札は {step} TRX 刻みで上がります。",
+      "summaryReserve": "最低落札価格を下回る価格では売却されません。",
+      "summaryNoReserve": "最低落札価格なし — 最高額入札者が落札します。",
+      "summaryFee": "プラットフォームは売上から手数料を差し引きます。残りは、落札者が商品の受け取りを確認した時点であなたのものになります。"
     }
   }
 }

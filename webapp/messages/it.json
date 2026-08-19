@@ -2900,6 +2900,62 @@
         "noActiveBid": "Non ha offerte attive da ritirare.",
         "generic": "Non è andata a buon fine. Riprovi."
       }
+    },
+    "watch": "Segui",
+    "watching": "Seguita",
+    "watchCount": "{count, plural, one {# interessato} other {# interessati}}",
+    "endsInShort": "Termina tra {time}",
+    "leftDH": "{d} g {h} h",
+    "leftHM": "{h} h {m} min",
+    "leftM": "{m} min",
+    "searchPlaceholder": "Cerca tra le aste…",
+    "categories": "Categorie",
+    "resultCount": "{count, plural, one {# asta} other {# aste}}",
+    "empty": "Al momento non ci sono aste in corso.",
+    "emptySearch": "Nessun risultato per «{q}».",
+    "pagination": "Paginazione",
+    "pageOf": "Pagina {page} di {total}",
+    "sort": {
+      "label": "Ordina",
+      "ending": "In scadenza",
+      "newest": "Più recenti",
+      "priceLow": "Prezzo: dal più basso",
+      "priceHigh": "Prezzo: dal più alto"
+    },
+    "list": {
+      "title": "Aste",
+      "description": "Fai offerte su oggetti reali di venditori verificati. Ogni vendita si regola on-chain e l'oggetto resta in deposito finché l'acquirente non conferma di averlo ricevuto.",
+      "categoryTitle": "Aste di {category}",
+      "categoryDescription": "Aste in corso nella categoria {category}.",
+      "allAuctions": "Tutte le aste"
+    },
+    "create": {
+      "title": "Metti all'asta",
+      "subtitle": "Descrivi l'oggetto, imposta le tue condizioni e lascia che siano le offerte a decidere il prezzo.",
+      "step1": "1 · L'oggetto",
+      "step2": "2 · Le condizioni",
+      "itemIncomplete": "Completa i dati dell'oggetto prima di proseguire.",
+      "saving": "Salvataggio…",
+      "next": "Continua",
+      "needPhoto": "Aggiungi almeno una foto: senza non si può pubblicare un'asta.",
+      "startPrice": "Prezzo di partenza",
+      "startPriceHint": "Da qui parte l'asta.",
+      "increment": "Rilancio minimo",
+      "incrementHint": "Il salto più piccolo fra due offerte.",
+      "reserve": "Prezzo di riserva",
+      "reserveHint": "Sotto questa cifra l'oggetto non viene venduto. Agli offerenti si dice se è stata raggiunta, mai quale sia. Lascia vuoto per non impostarla.",
+      "reserveTooLow": "La riserva non può essere inferiore al prezzo di partenza.",
+      "duration": "Quanto dura",
+      "durationHint": "Un'offerta negli ultimi minuti sposta avanti l'orologio: nessuno vince solo perché arriva per ultimo.",
+      "hours": "{count, plural, one {# ora} other {# ore}}",
+      "days": "{count, plural, one {# giorno} other {# giorni}}",
+      "publish": "Pubblica",
+      "publishing": "Pubblicazione…",
+      "summaryOpening": "Le offerte partono da {price} TRX.",
+      "summaryIncrement": "Le offerte salgono a scatti di {step} TRX.",
+      "summaryReserve": "Non verrà venduto sotto la tua riserva.",
+      "summaryNoReserve": "Senza riserva: va al miglior offerente.",
+      "summaryFee": "La piattaforma trattiene la sua commissione dalla vendita; il resto è tuo appena l'acquirente conferma di aver ricevuto l'oggetto."
     }
   }
 }

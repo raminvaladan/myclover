@@ -361,4 +361,208 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
         if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
         return Guid.TryParse(userId, out var id) ? id : throw new BadRequestException("Not a valid account id.");
     }
+
+    /* ═══════════════════════════ A3 — listing an auction ═══════════════════════════ */
+
+    /// <summary>What a seller sends to open an auction. Every amount is in sun.</summary>
+    public sealed record CreateAuctionInput(
+        Guid ProductId,
+        long StartPriceSun,
+        long? ReservePriceSun,
+        long BidIncrementSun,
+        int DurationHours,
+        DateTimeOffset? StartsAt);
+
+    /// <summary>The terms an auction is SNAPSHOTTED with. Read once, at creation, and never again.</summary>
+    private sealed class AuctionTerms
+    {
+        public int CommissionPercent { get; init; }
+        public int AntiSnipeSeconds { get; init; }
+        public int MaxDays { get; init; }
+        public string Network { get; init; } = "";
+    }
+
+    /// <summary>
+    /// Open an auction over a product this seller already owns. Marketplace A3.
+    ///
+    /// <para><b>Two calls, not one.</b> The product is created first, through M2's existing
+    /// <c>/api/products</c> — its validator, its coverage rules, its six-photo gallery. This method
+    /// takes an existing DRAFT and puts terms on it. Rebuilding product validation here would be a
+    /// second answer to "what is a sellable object", and M2 already answered it.</para>
+    ///
+    /// <para><b>🩸 Hosting is a creator privilege, and an auction is hosting.</b> The same gate
+    /// <c>/create</c> applies to a lottery: <c>role in (creator, admin)</c>. The platform's answer to
+    /// "who may offer goods to strangers for money" is already "a verified creator", and answering it
+    /// differently here would make it two answers. It is also the reversible direction — opening this
+    /// to every member later is a settings change, while un-listing strangers' auctions after the fact
+    /// is not.</para>
+    ///
+    /// <para><b>🩸 Everything that can drift is SNAPSHOTTED here.</b> The commission comes from F1's
+    /// fee console and the anti-snipe window from `marketplace_settings`, and both are copied onto the
+    /// row. Rule 3 of this initiative: a seller and every bidder agreed to the rules the listing showed
+    /// them, and an operator turning a knob must not retroactively change how a running auction ends.</para>
+    /// </summary>
+    public async Task<Guid> CreateAsync(string? userId, string jwtRole, CreateAuctionInput input,
+                                        CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);   // 404 while dark — for everybody
+        var seller = RequireUser(userId);                 // 401 once it is open
+
+        // 403 here is correct and is NOT the leak the switch guards against: by this line the surface
+        // is open and the caller is identified, so "you are signed in and may not sell" is the true
+        // answer rather than a hint about an unreleased feature.
+        if (jwtRole is not ("creator" or "admin"))
+        {
+            var role = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+                "select role::text from public.users where id = @uid::uuid",
+                new { uid = seller }, cancellationToken: ct));
+            if (role is not ("creator" or "admin"))
+                throw new ForbiddenException("Only verified creators can list an auction.");
+        }
+
+        var terms = await conn.QuerySingleAsync<AuctionTerms>(new CommandDefinition(
+            """
+            select coalesce(((select s.value from public.platform_settings s where s.key = 'fee_settings')
+                              #>> '{auction,commission_percent}')::int, 10)          as CommissionPercent,
+                   coalesce(((select s.value from public.platform_settings s where s.key = 'marketplace_settings')
+                              ->> 'auction_anti_snipe_secs')::int, 300)              as AntiSnipeSeconds,
+                   coalesce(((select s.value from public.platform_settings s where s.key = 'marketplace_settings')
+                              ->> 'auction_max_days')::int, 14)                      as MaxDays,
+                   public.active_network_dbvalue()                                   as Network
+            """, cancellationToken: ct));
+
+        ValidateTerms(input, terms);
+
+        // The product must be the caller's, and a DRAFT. Once an auction points at it, its terms are
+        // what a bidder was shown — the same reason `requireDraft` exists on the product routes.
+        var product = await conn.QuerySingleOrDefaultAsync<(Guid Id, Guid Seller, string Status, Guid? Category, int Images)>(
+            new CommandDefinition(
+            """
+            select p.id, p.seller_id, p.status, p.category_id,
+                   (select count(*) from public.product_images i where i.product_id = p.id)::int
+              from public.products p
+             where p.id = @pid::uuid
+            """, new { pid = input.ProductId }, cancellationToken: ct));
+
+        // 404 rather than 403 for somebody else's product — 403 would confirm the id is real and turn
+        // this into an oracle for enumerating other sellers' products. M2 makes the same call.
+        if (product.Id == Guid.Empty || product.Seller != seller) throw new NotFoundException();
+        if (product.Status != "draft") throw new ConflictException("That item is already listed.");
+        if (product.Category is null) throw new BadRequestException("Pick a category for the item first.");
+        if (product.Images == 0) throw new BadRequestException("Add at least one photo of the item first.");
+
+        var startsAt = input.StartsAt ?? DateTimeOffset.UtcNow;
+        var endsAt = startsAt.AddHours(input.DurationHours);
+
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var id = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
+            """
+            insert into public.auctions
+              (product_id, seller_id, network, status,
+               start_price_sun, reserve_price_sun, bid_increment_sun,
+               starts_at, ends_at, anti_snipe_seconds, commission_percent)
+            values
+              (@pid::uuid, @sid::uuid, @net,
+               case when @starts > now() then 'scheduled' else 'live' end,
+               @start, @reserve, @inc,
+               @starts, @ends, @snipe, @commission)
+            returning id
+            """,
+            new
+            {
+                pid = input.ProductId, sid = seller, net = terms.Network,
+                start = input.StartPriceSun, reserve = input.ReservePriceSun, inc = input.BidIncrementSun,
+                starts = startsAt, ends = endsAt,
+                snipe = terms.AntiSnipeSeconds, commission = terms.CommissionPercent,
+            }, tx, cancellationToken: ct));
+
+        // 🩸 `listed` in the SAME transaction as the auction. The product's own delete guard
+        // (`products_block_delete_when_live`) keys on this status, so a product that stayed `draft`
+        // while an auction pointed at it would be deletable out from under a live listing.
+        await conn.ExecuteAsync(new CommandDefinition(
+            "update public.products set status = 'listed', updated_at = now() where id = @pid::uuid",
+            new { pid = input.ProductId }, tx, cancellationToken: ct));
+
+        await tx.CommitAsync(ct);
+
+        log.LogInformation("Auction {Auction} listed by {Seller} ({Start} sun, ends {Ends})",
+            id, seller, input.StartPriceSun, endsAt);
+        return id;
+    }
+
+    /// <summary>
+    /// The seller's terms, checked before anything is written.
+    ///
+    /// <para>The database re-asserts most of this (`auctions_prices_positive`, `auctions_reserve_sane`,
+    /// `auctions_window_sane`), and that is the guarantee. This exists so a seller gets a sentence they
+    /// can act on instead of a constraint name — and so the ceiling on duration, which is a SETTING and
+    /// therefore not expressible as a CHECK, is enforced at all.</para>
+    /// </summary>
+    private static void ValidateTerms(CreateAuctionInput i, AuctionTerms t)
+    {
+        if (i.StartPriceSun <= 0) throw new BadRequestException("Set an opening price.");
+        if (i.BidIncrementSun <= 0) throw new BadRequestException("Set a bid increment.");
+        if (i.ReservePriceSun is { } r && r < i.StartPriceSun)
+            throw new BadRequestException("A reserve cannot be below the opening price.");
+        if (i.DurationHours < 1)
+            throw new BadRequestException("An auction has to run for at least an hour.");
+        if (i.DurationHours > t.MaxDays * 24)
+            throw new BadRequestException($"An auction can run for at most {t.MaxDays} days.");
+        // A scheduled start is allowed; a start in the PAST is not, because `ends_at` is derived from
+        // it and a backdated start would silently shorten the auction the seller thought they set.
+        if (i.StartsAt is { } s && s < DateTimeOffset.UtcNow.AddMinutes(-5))
+            throw new BadRequestException("A start time cannot be in the past.");
+    }
+
+    /* ═══════════════════════════ A3 — the watchlist ═══════════════════════════ */
+
+    /// <summary>
+    /// Watch or unwatch an auction. Marketplace A3.
+    ///
+    /// <para>A bookmark and nothing more: it reserves no coin, obliges nobody, and is idempotent in
+    /// both directions — <c>ON CONFLICT DO NOTHING</c> going in, a plain DELETE coming out. A member
+    /// pressing the button twice on a flaky connection must not be an error, and must not produce two
+    /// rows: the primary key is the pair, so it cannot.</para>
+    ///
+    /// <para>The auction must be visible to this caller before it can be watched — same switch, same
+    /// draft rule — so a watch cannot be used to confirm that a hidden auction exists.</para>
+    /// </summary>
+    public async Task<int> WatchAsync(Guid auctionId, string? userId, bool watching, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var uid = RequireUser(userId);
+
+        var visible = await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+            """
+            select exists (
+              select 1 from public.auctions a
+               where a.id = @aid::uuid
+                 and (a.status <> 'draft' or a.seller_id = @uid::uuid)
+            )
+            """, new { aid = auctionId, uid }, cancellationToken: ct));
+        if (!visible) throw new NotFoundException();
+
+        if (watching)
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                insert into public.auction_watchers (auction_id, user_id)
+                values (@aid::uuid, @uid::uuid)
+                on conflict do nothing
+                """, new { aid = auctionId, uid }, cancellationToken: ct));
+        }
+        else
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                "delete from public.auction_watchers where auction_id = @aid::uuid and user_id = @uid::uuid",
+                new { aid = auctionId, uid }, cancellationToken: ct));
+        }
+
+        return await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+            "select count(*)::int from public.auction_watchers where auction_id = @aid::uuid",
+            new { aid = auctionId }, cancellationToken: ct));
+    }
 }

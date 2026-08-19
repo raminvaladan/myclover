@@ -2900,6 +2900,62 @@
         "noActiveBid": "No tiene ninguna puja activa que retirar.",
         "generic": "No se ha podido completar. Inténtelo de nuevo."
       }
+    },
+    "watch": "Seguir",
+    "watching": "Siguiendo",
+    "watchCount": "{count, plural, one {# interesado} other {# interesados}}",
+    "endsInShort": "Termina en {time}",
+    "leftDH": "{d} d {h} h",
+    "leftHM": "{h} h {m} min",
+    "leftM": "{m} min",
+    "searchPlaceholder": "Buscar subastas…",
+    "categories": "Categorías",
+    "resultCount": "{count, plural, one {# subasta} other {# subastas}}",
+    "empty": "Ahora mismo no hay subastas en curso.",
+    "emptySearch": "Nada coincide con «{q}».",
+    "pagination": "Paginación",
+    "pageOf": "Página {page} de {total}",
+    "sort": {
+      "label": "Ordenar",
+      "ending": "Terminan antes",
+      "newest": "Más recientes",
+      "priceLow": "Precio: de menor a mayor",
+      "priceHigh": "Precio: de mayor a menor"
+    },
+    "list": {
+      "title": "Subastas",
+      "description": "Puje por artículos reales de vendedores verificados. Cada venta se liquida on-chain y el artículo queda en depósito hasta que el comprador confirma que llegó.",
+      "categoryTitle": "Subastas de {category}",
+      "categoryDescription": "Subastas en curso en la categoría {category}.",
+      "allAuctions": "Todas las subastas"
+    },
+    "create": {
+      "title": "Publicar una subasta",
+      "subtitle": "Describa el artículo, fije sus condiciones y deje que las pujas decidan el precio.",
+      "step1": "1 · El artículo",
+      "step2": "2 · Las condiciones",
+      "itemIncomplete": "Complete los datos del artículo antes de continuar.",
+      "saving": "Guardando…",
+      "next": "Continuar",
+      "needPhoto": "Añada al menos una foto: sin foto no se puede publicar una subasta.",
+      "startPrice": "Precio de salida",
+      "startPriceHint": "Donde empiezan las pujas.",
+      "increment": "Incremento de puja",
+      "incrementHint": "El menor salto entre dos pujas.",
+      "reserve": "Precio de reserva",
+      "reserveHint": "El artículo no se venderá por debajo. A los pujadores se les dice si se ha alcanzado, nunca cuál es. Déjelo vacío para no fijar reserva.",
+      "reserveTooLow": "La reserva no puede ser inferior al precio de salida.",
+      "duration": "Cuánto dura",
+      "durationHint": "Una puja en los últimos minutos retrasa el reloj, así que nadie gana solo por llegar el último.",
+      "hours": "{count, plural, one {# hora} other {# horas}}",
+      "days": "{count, plural, one {# día} other {# días}}",
+      "publish": "Publicar",
+      "publishing": "Publicando…",
+      "summaryOpening": "Las pujas abren en {price} TRX.",
+      "summaryIncrement": "Las pujas suben en tramos de {step} TRX.",
+      "summaryReserve": "No se venderá por debajo de su reserva.",
+      "summaryNoReserve": "Sin reserva: se lo lleva la puja más alta.",
+      "summaryFee": "La plataforma cobra su comisión de la venta; el resto es suyo en cuanto el comprador confirme que el artículo llegó."
     }
   }
 }

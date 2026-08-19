@@ -52,6 +52,44 @@ namespace Clover.Api.Controllers;
 public sealed class AuctionsController(AuctionService auctions, AuctionBoardService board) : ControllerBase
 {
     /// <summary>
+    /// The public list. Marketplace A3.
+    ///
+    /// <para>Anonymous, paged, and filtered by category, title and sort. While the surface is dark it
+    /// answers an EMPTY page rather than 404 — a list of nothing is what a section nobody has opened
+    /// looks like from outside, and it lets the listing page render its ordinary "nothing here yet"
+    /// state instead of a special case.</para>
+    ///
+    /// <para>🩸 <paramref name="sort"/> is a NAME resolved against a closed set, never a column. It
+    /// arrives from a query string, and a column name taken from a query string is an injection
+    /// however carefully it is interpolated. An unrecognised value falls back to the default rather
+    /// than 400: a crawler following a mangled link should get the list.</para>
+    /// </summary>
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> List(
+        CancellationToken ct,
+        [FromQuery] string? category = null,
+        [FromQuery] string? q = null,
+        [FromQuery] string? sort = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 24,
+        [FromQuery] bool watching = false)
+    {
+        var order = sort?.Trim().ToLowerInvariant() switch
+        {
+            "new" or "newest"    => AuctionBoardService.AuctionSort.Newest,
+            "price" or "price_low" => AuctionBoardService.AuctionSort.PriceLow,
+            "price_high"         => AuctionBoardService.AuctionSort.PriceHigh,
+            _                    => AuctionBoardService.AuctionSort.EndingSoon,
+        };
+        // `watching` is only meaningful for somebody with a session; for a stranger it is silently
+        // ignored rather than refused, because it is a filter and not a permission.
+        return RawJson.Ok(await board.ListJsonAsync(
+            User.UserId(), category, q, order, page, pageSize,
+            watching && User.UserId() is not null, ct));
+    }
+
+    /// <summary>
     /// The board, the bid history and — when there is a session — this caller's own position in it.
     ///
     /// <para>Anonymous, and this is the endpoint the public page polls. What each viewer may see is
@@ -148,4 +186,47 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [AllowAnonymous]
     public async Task<IActionResult> Retract(Guid id, CancellationToken ct)
         => Ok(new { outcome = await auctions.RetractForUserAsync(id, User.UserId(), ct) });
+
+    /* ═══════════════════════════ A3 ═══════════════════════════ */
+
+    /// <summary>What a seller posts to open an auction. Amounts in sun; the item already exists.</summary>
+    public sealed record CreateRequest(
+        Guid ProductId, long StartPriceSun, long? ReservePriceSun, long BidIncrementSun,
+        int DurationHours, DateTimeOffset? StartsAt);
+
+    /// <summary>
+    /// List an auction over a product the caller already created. Marketplace A3.
+    ///
+    /// <para>The product comes first, through M2's <c>/api/products</c> — this puts terms on an
+    /// existing draft. Creator-gated, exactly as hosting a lottery is: the platform's answer to "who
+    /// may offer goods to strangers for money" is already "a verified creator", and a second answer
+    /// here would be a second answer to one question.</para>
+    /// </summary>
+    [HttpPost]
+    [AllowAnonymous]
+    public async Task<IActionResult> Create([FromBody] CreateRequest body, CancellationToken ct)
+    {
+        var id = await auctions.CreateAsync(User.UserId(), User.Role(), new AuctionService.CreateAuctionInput(
+            body.ProductId, body.StartPriceSun, body.ReservePriceSun, body.BidIncrementSun,
+            body.DurationHours, body.StartsAt), ct);
+        return RawJson.Created($$"""{"id":"{{id}}"}""");
+    }
+
+    /// <summary>
+    /// Watch or unwatch. Marketplace A3.
+    ///
+    /// <para>Idempotent in both directions — pressing it twice on a flaky connection is not an error
+    /// and does not produce two rows. Returns the new count so the button can settle on the server's
+    /// number rather than on one the client incremented for itself.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/watch")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Watch(Guid id, CancellationToken ct)
+        => Ok(new { watching = true, watch_count = await auctions.WatchAsync(id, User.UserId(), true, ct) });
+
+    /// <summary>Stop watching. See <see cref="Watch"/>.</summary>
+    [HttpDelete("{id:guid}/watch")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Unwatch(Guid id, CancellationToken ct)
+        => Ok(new { watching = false, watch_count = await auctions.WatchAsync(id, User.UserId(), false, ct) });
 }

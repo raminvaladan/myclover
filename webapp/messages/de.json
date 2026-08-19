@@ -2900,6 +2900,62 @@
         "noActiveBid": "Sie haben kein aktives Gebot zum Zurückziehen.",
         "generic": "Das hat nicht geklappt. Bitte versuchen Sie es erneut."
       }
+    },
+    "watch": "Merken",
+    "watching": "Gemerkt",
+    "watchCount": "{count, plural, one {# Beobachter} other {# Beobachter}}",
+    "endsInShort": "Endet in {time}",
+    "leftDH": "{d} T {h} Std",
+    "leftHM": "{h} Std {m} Min",
+    "leftM": "{m} Min",
+    "searchPlaceholder": "Auktionen durchsuchen…",
+    "categories": "Kategorien",
+    "resultCount": "{count, plural, one {# Auktion} other {# Auktionen}}",
+    "empty": "Derzeit laufen keine Auktionen.",
+    "emptySearch": "Nichts passt zu „{q}“.",
+    "pagination": "Seitennavigation",
+    "pageOf": "Seite {page} von {total}",
+    "sort": {
+      "label": "Sortieren",
+      "ending": "Endet am ehesten",
+      "newest": "Neueste",
+      "priceLow": "Preis: aufsteigend",
+      "priceHigh": "Preis: absteigend"
+    },
+    "list": {
+      "title": "Auktionen",
+      "description": "Bieten Sie auf echte Artikel von verifizierten Verkäufern. Jeder Verkauf wird on-chain abgewickelt, und der Artikel bleibt treuhänderisch verwahrt, bis der Käufer den Erhalt bestätigt.",
+      "categoryTitle": "{category}-Auktionen",
+      "categoryDescription": "Laufende Auktionen in der Kategorie {category}.",
+      "allAuctions": "Alle Auktionen"
+    },
+    "create": {
+      "title": "Auktion einstellen",
+      "subtitle": "Beschreiben Sie den Artikel, legen Sie Ihre Bedingungen fest, und lassen Sie das Bieten den Preis bestimmen.",
+      "step1": "1 · Der Artikel",
+      "step2": "2 · Die Bedingungen",
+      "itemIncomplete": "Bitte die Artikelangaben ausfüllen, bevor es weitergeht.",
+      "saving": "Wird gespeichert…",
+      "next": "Weiter",
+      "needPhoto": "Fügen Sie mindestens ein Foto hinzu — ohne Foto kann keine Auktion eingestellt werden.",
+      "startPrice": "Startpreis",
+      "startPriceHint": "Hier beginnt das Bieten.",
+      "increment": "Erhöhungsschritt",
+      "incrementHint": "Der kleinste Abstand zwischen zwei Geboten.",
+      "reserve": "Mindestpreis",
+      "reserveHint": "Unter diesem Betrag wird der Artikel nicht verkauft. Bietern wird gesagt, ob er erreicht ist — nie, wie hoch er ist. Leer lassen für keinen Mindestpreis.",
+      "reserveTooLow": "Der Mindestpreis darf nicht unter dem Startpreis liegen.",
+      "duration": "Laufzeit",
+      "durationHint": "Ein Gebot in den letzten Minuten verlängert die Uhr — so gewinnt niemand allein dadurch, dass er zuletzt kommt.",
+      "hours": "{count, plural, one {# Stunde} other {# Stunden}}",
+      "days": "{count, plural, one {# Tag} other {# Tage}}",
+      "publish": "Einstellen",
+      "publishing": "Wird eingestellt…",
+      "summaryOpening": "Das Bieten beginnt bei {price} TRX.",
+      "summaryIncrement": "Gebote steigen in Schritten von {step} TRX.",
+      "summaryReserve": "Unter Ihrem Mindestpreis wird nicht verkauft.",
+      "summaryNoReserve": "Kein Mindestpreis — der Höchstbietende erhält den Zuschlag.",
+      "summaryFee": "Die Plattform behält ihre Provision vom Verkauf ein; der Rest gehört Ihnen, sobald der Käufer den Erhalt des Artikels bestätigt."
     }
   }
 }

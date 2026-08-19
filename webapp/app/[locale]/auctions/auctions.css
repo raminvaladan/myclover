@@ -1,0 +1,122 @@
+/* ══════════════════════════════════════════════════════════════════════════════════════════════
+   /auctions and /auctions/[category] — the public list. Marketplace A3.
+
+   Scoped `cl-al-*`. Everything is a platform token; the two meaning-carrying hues are declared once
+   at the top so a theme change has one place to visit (`dark-accents-dont-survive-a-light-theme`).
+   ══════════════════════════════════════════════════════════════════════════════════════════════ */
+
+.cl-al-page {
+  --al-ok: #157347;
+  --al-warn: #9a3412;
+  min-height: 100vh;
+  background: var(--bg-primary, #f8fafc);
+}
+
+.cl-al-head {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 16px 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.cl-al-home { flex: 0 0 auto; line-height: 0; }
+.cl-al-h1 { font-size: 26px; font-weight: 700; color: var(--text-primary); line-height: 1.2; }
+.cl-al-lead { margin-top: 6px; font-size: 14px; color: var(--text-secondary); }
+.cl-al-lead a { color: var(--text-secondary); text-decoration: underline; }
+
+.cl-al { max-width: 1120px; margin: 0 auto; padding: 8px 16px 64px; }
+
+/* ── search ── */
+.cl-al-search { display: flex; gap: 8px; margin: 12px 0 16px; }
+.cl-al-search input {
+  flex: 1; min-width: 0;
+  padding: 10px 14px; font-size: 15px;
+  border: 1px solid var(--border, #e5e7eb); border-radius: 10px;
+  background: var(--bg-card, #fff); color: var(--text-primary);
+}
+.cl-al-search input:focus { outline: 2px solid var(--brand-primary, #16a34a); outline-offset: -2px; }
+.cl-al-search button {
+  padding: 10px 18px; border: 0; border-radius: 10px;
+  background: var(--brand-primary, #16a34a); color: #fff;
+  font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
+/* ── category chips + sort ── */
+.cl-al-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.cl-al-chip {
+  padding: 7px 13px; border-radius: 999px; font-size: 13px; text-decoration: none;
+  background: var(--bg-card, #fff); border: 1px solid var(--border, #e5e7eb);
+  color: var(--text-primary);
+}
+.cl-al-chip.is-on { background: linear-gradient(135deg, #1C3F2A, #2E6B50); color: #fff; border-color: transparent; }
+
+.cl-al-sorts {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-bottom: 16px; font-size: 13px;
+}
+.cl-al-sort { color: var(--text-secondary); text-decoration: none; }
+.cl-al-sort.is-on { color: var(--text-primary); font-weight: 700; text-decoration: underline; }
+.cl-al-count { margin-left: auto; color: var(--text-secondary); }
+
+/* ── grid ── */
+.cl-al-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.cl-al-card {
+  display: flex; flex-direction: column;
+  border: 1px solid var(--border, #e5e7eb); border-radius: 14px;
+  background: var(--bg-card, #fff);
+  overflow: hidden; text-decoration: none;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.cl-al-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgb(0 0 0 / 8%); }
+
+.cl-al-thumb {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-2, #f4f4f5);
+  display: flex; align-items: center; justify-content: center;
+}
+.cl-al-thumb img {
+  width: 100%; height: 100%;
+  /* `contain`, not `cover` — this is a real object somebody is buying, and cropping the corners off
+     the photograph of the thing being sold is the one thing a marketplace image must not do. */
+  object-fit: contain;
+}
+.cl-al-noimg { color: var(--text-secondary); font-size: 24px; }
+.cl-al-cat {
+  position: absolute; left: 8px; top: 8px;
+  padding: 3px 9px; border-radius: 999px; font-size: 11px;
+  background: rgb(255 255 255 / 92%); color: var(--text-primary);
+}
+
+.cl-al-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+.cl-al-title {
+  font-size: 15px; font-weight: 600; color: var(--text-primary); line-height: 1.35;
+  /* Two lines, then ellipsis: a seller-written title can be 120 characters and a card is not a page. */
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cl-al-price { display: flex; flex-direction: column; gap: 1px; }
+.cl-al-price-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+.cl-al-price strong { font-size: 19px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.cl-al-meta, .cl-al-clock { font-size: 12px; color: var(--text-secondary); }
+.cl-al-ok { color: var(--al-ok); }
+.cl-al-warn { color: var(--al-warn); }
+
+.cl-al-empty {
+  padding: 48px 16px; text-align: center;
+  color: var(--text-secondary); font-size: 15px;
+}
+
+/* ── pager ── */
+.cl-al-pager {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  margin-top: 28px; font-size: 14px;
+}
+.cl-al-pager a { color: var(--text-primary); text-decoration: none; padding: 8px 14px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; background: var(--bg-card, #fff); }
+.cl-al-pager span[aria-disabled] { color: var(--text-secondary); opacity: .4; padding: 8px 14px; }
+.cl-al-page { color: var(--text-secondary); font-variant-numeric: tabular-nums; }

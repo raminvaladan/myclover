@@ -5,6 +5,7 @@ import { hreflangLanguages } from '@/lib/seo/hreflang'
 import { getPublicRegistry } from '@/lib/games/public'
 import { listPublicTournaments } from '@/lib/games/tournaments-public'
 import { getPublicCategories } from '@/lib/seo/categories'
+import { listPublicAuctions } from '@/lib/marketplace/auctions'
 
 // Always render at request time. Two reasons: (1) the build host cannot always
 // reach Supabase (geo-restricted), so prerendering at build would bake an empty
@@ -156,7 +157,48 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }))
     }
 
-    return [...staticEntries, ...lotteryEntries, ...verifyEntries, ...creatorEntries]
+    // Auctions (marketplace A3) — the same rule as games and tournaments, and here it matters more
+    // than anywhere else on this file. `listPublicAuctions` asks the API with NO credentials, so it
+    // sees exactly what a crawler sees: while `auctions_enabled` is false the API answers an empty
+    // page, nothing is added, and the section is not advertised. A sitemap entry for a page that
+    // renders "not available" both wastes crawl budget and announces a surface we have deliberately
+    // not opened. `/auctions` itself is listed only when there is at least one auction on it.
+    let auctionEntries: MetadataRoute.Sitemap = []
+    try {
+      // One page's worth. A sitemap is a crawl hint, not an export, and the list page itself is the
+      // path to the rest — deep-paging it here would publish hundreds of URLs that change hourly.
+      const auctions = await listPublicAuctions({ pageSize: 60, sort: 'ending' })
+      if (auctions.items.length > 0) {
+        auctionEntries.push({
+          url: `${SITE_URL}/auctions`,
+          changeFrequency: 'hourly',
+          priority: 0.8,
+          alternates: { languages: hreflangLanguages('/auctions') },
+        })
+        // Fetched here rather than reused: the category loop above iterates its result inline, and
+        // reaching for a variable that does not exist is how a build breaks at the last step.
+        for (const c of await getPublicCategories('en')) {
+          auctionEntries.push({
+            url: `${SITE_URL}/auctions/${c.slug}`,
+            changeFrequency: 'daily',
+            priority: 0.6,
+            alternates: { languages: hreflangLanguages(`/auctions/${c.slug}`) },
+          })
+        }
+        auctionEntries = auctionEntries.concat(auctions.items.map((a) => ({
+          url: `${SITE_URL}/auction/${a.id}`,
+          // An auction's price and clock move constantly, so `hourly` is the honest hint. There is no
+          // lastModified: the board changes without the row's own timestamp necessarily moving.
+          changeFrequency: 'hourly' as const,
+          priority: 0.7,
+          alternates: { languages: hreflangLanguages(`/auction/${a.id}`) },
+        })))
+      }
+    } catch {
+      /* the auction API being unreachable must never take the whole sitemap down */
+    }
+
+    return [...staticEntries, ...lotteryEntries, ...verifyEntries, ...creatorEntries, ...auctionEntries]
   } catch {
     // DB unreachable (e.g. a build/preview host without Supabase access): serve a
     // valid sitemap of the static pages rather than a 500. The dynamic URLs fill

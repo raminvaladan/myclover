@@ -2900,6 +2900,62 @@
         "noActiveBid": "Você não tem lance ativo para retirar.",
         "generic": "Não foi possível concluir. Tente novamente."
       }
+    },
+    "watch": "Acompanhar",
+    "watching": "Acompanhando",
+    "watchCount": "{count, plural, one {# interessado} other {# interessados}}",
+    "endsInShort": "Termina em {time}",
+    "leftDH": "{d} d {h} h",
+    "leftHM": "{h} h {m} min",
+    "leftM": "{m} min",
+    "searchPlaceholder": "Buscar leilões…",
+    "categories": "Categorias",
+    "resultCount": "{count, plural, one {# leilão} other {# leilões}}",
+    "empty": "Nenhum leilão em andamento agora.",
+    "emptySearch": "Nada corresponde a “{q}”.",
+    "pagination": "Paginação",
+    "pageOf": "Página {page} de {total}",
+    "sort": {
+      "label": "Ordenar",
+      "ending": "Terminando antes",
+      "newest": "Mais recentes",
+      "priceLow": "Preço: do menor ao maior",
+      "priceHigh": "Preço: do maior ao menor"
+    },
+    "list": {
+      "title": "Leilões",
+      "description": "Dê lances em itens reais de vendedores verificados. Toda venda é liquidada on-chain, e o item fica em custódia até o comprador confirmar que chegou.",
+      "categoryTitle": "Leilões de {category}",
+      "categoryDescription": "Leilões em andamento na categoria {category}.",
+      "allAuctions": "Todos os leilões"
+    },
+    "create": {
+      "title": "Anunciar um leilão",
+      "subtitle": "Descreva o item, defina suas condições e deixe os lances decidirem o preço.",
+      "step1": "1 · O item",
+      "step2": "2 · As condições",
+      "itemIncomplete": "Preencha os dados do item antes de continuar.",
+      "saving": "Salvando…",
+      "next": "Continuar",
+      "needPhoto": "Adicione ao menos uma foto — sem foto não dá para anunciar um leilão.",
+      "startPrice": "Lance inicial",
+      "startPriceHint": "Onde os lances começam.",
+      "increment": "Incremento de lance",
+      "incrementHint": "O menor passo entre dois lances.",
+      "reserve": "Preço mínimo",
+      "reserveHint": "O item não será vendido abaixo disso. Os participantes sabem se foi atingido, nunca qual é. Deixe vazio para não definir.",
+      "reserveTooLow": "O preço mínimo não pode ser menor que o lance inicial.",
+      "duration": "Quanto tempo dura",
+      "durationHint": "Um lance nos minutos finais empurra o relógio para frente — assim ninguém ganha só por chegar por último.",
+      "hours": "{count, plural, one {# hora} other {# horas}}",
+      "days": "{count, plural, one {# dia} other {# dias}}",
+      "publish": "Anunciar",
+      "publishing": "Anunciando…",
+      "summaryOpening": "Os lances abrem em {price} TRX.",
+      "summaryIncrement": "Os lances sobem em passos de {step} TRX.",
+      "summaryReserve": "Não será vendido abaixo do seu preço mínimo.",
+      "summaryNoReserve": "Sem preço mínimo — fica com quem der o maior lance.",
+      "summaryFee": "A plataforma fica com a comissão da venda; o restante é seu assim que o comprador confirmar que o item chegou."
     }
   }
 }

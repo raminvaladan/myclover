@@ -140,6 +140,10 @@ public sealed class AuctionBoardService(Db db)
                                      or coalesce(au.current_bid_sun, 0) >= au.reserve_price_sun),
               'bid_count',          (select count(*) from public.auction_bids b where b.auction_id = au.id),
               'bidder_count',       (select count(*) from seq),
+              -- A3: how many people are watching. A COUNT and never a list — a watcher is a person
+              -- who has expressed interest without committing to anything, and naming them would be
+              -- a worse disclosure than naming a bidder.
+              'watch_count',        (select count(*) from public.auction_watchers w where w.auction_id = au.id),
               'seller', json_build_object(
                  'username',     su.username,
                  'display_name', su.display_name,
@@ -183,7 +187,10 @@ public sealed class AuctionBoardService(Db db)
                  'can_retract', (au.status = 'live'
                                  and exists (select 1 from mine)
                                  and not (au.anti_snipe_seconds > 0
-                                          and au.ends_at - now() < make_interval(secs => au.anti_snipe_seconds)))
+                                          and au.ends_at - now() < make_interval(secs => au.anti_snipe_seconds))),
+                 -- A3. Their own bookmark, and only ever their own.
+                 'watching', exists (select 1 from public.auction_watchers w
+                                      where w.auction_id = au.id and w.user_id = v.id)
               ),
               'winner', case
                  when au.winner_id is null then null
@@ -205,5 +212,135 @@ public sealed class AuctionBoardService(Db db)
               left join public.lottery_categories c on c.id = p.category_id
             """,
             new { aid = auctionId, uid = viewerId }, cancellationToken: ct));
+    }
+
+    /* ═══════════════════════════ A3 — the public list ═══════════════════════════ */
+
+    /// <summary>How a visitor may order the list. A NAME, never a column — see the summary below.</summary>
+    public enum AuctionSort { EndingSoon, Newest, PriceLow, PriceHigh }
+
+    /// <summary>
+    /// The public auction list. Marketplace A3.
+    ///
+    /// <para>Same switch, same place, same reason as <see cref="GetJsonAsync"/> — it is inside the
+    /// query, so while the surface is dark this returns an empty page rather than a filtered one. An
+    /// empty list IS what a dark section looks like from outside, and it is what the sitemap and the
+    /// category pages then correctly decline to advertise.</para>
+    ///
+    /// <para>🩸 <b>The sort is an enum, not a string the caller supplies.</b> `sort=` arrives from a
+    /// query string, and a column name taken from a query string is an injection even when it is
+    /// interpolated "carefully". Every branch below is written out; an unrecognised value is not an
+    /// error but the default, because a crawler following a mangled link should get the list rather
+    /// than a 400. The same reasoning as speed presets in the games lobby: <b>a sort is a NAME</b>.</para>
+    ///
+    /// <para><b>What a card carries is deliberately less than the board.</b> One image, the price, the
+    /// clock, the counts. No bid history, no viewer position, no seller reputation — a list of forty
+    /// cards that each carried a bid history would be forty times the query for information nobody can
+    /// read at that size.</para>
+    /// </summary>
+    public async Task<string> ListJsonAsync(
+        string? viewerId, string? categorySlug, string? query, AuctionSort sort,
+        int page, int pageSize, bool watchedOnly = false, CancellationToken ct = default)
+    {
+        // Bounded here rather than trusted: `pageSize` comes off a query string, and an unbounded page
+        // size is a way to ask the database for every auction ever listed in one request.
+        pageSize = Math.Clamp(pageSize, 1, 60);
+        page = Math.Max(page, 1);
+
+        // The ORDER BY is chosen from a closed set. Nothing from the caller reaches the SQL text.
+        var order = sort switch
+        {
+            AuctionSort.Newest    => "a.created_at desc",
+            AuctionSort.PriceLow  => "coalesce(a.current_bid_sun, a.start_price_sun) asc, a.ends_at asc",
+            AuctionSort.PriceHigh => "coalesce(a.current_bid_sun, a.start_price_sun) desc, a.ends_at asc",
+            // Ending soonest is the default because it is the only order in which the top of the list
+            // is the thing a bidder most needs to see.
+            _                     => "a.ends_at asc",
+        };
+
+        await using var conn = await db.OpenAsync(ct);
+
+        return await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+            $"""
+            with viewer as (
+              select @uid::uuid as id,
+                     coalesce((select u.role::text = 'admin' from public.users u where u.id = @uid::uuid), false) as is_admin
+            ),
+            cfg as (
+              select coalesce(((select s.value from public.platform_settings s
+                                 where s.key = 'marketplace_settings') ->> 'auctions_enabled')::boolean, false) as is_on
+            ),
+            visible as (
+              select a.*, p.title, p.category_id
+                from public.auctions a
+                join public.products p on p.id = a.product_id
+               cross join viewer v cross join cfg c
+               where (v.is_admin or c.is_on)
+                 -- What a stranger may browse. `ended`/`settling`/`sold` are deliberately absent: a
+                 -- list is for things you can still act on, and the item page remains reachable by
+                 -- direct link for anyone following an old one.
+                 and a.status in ('scheduled', 'live')
+                 and (@cat::text is null or exists (
+                        select 1 from public.lottery_categories lc
+                         where lc.id = p.category_id and lc.slug = @cat))
+                 -- Title search only. Descriptions are long, seller-written and unindexed, and
+                 -- matching them would make every query a sequential scan over free text.
+                 and (@q::text is null or p.title ilike '%' || @q || '%')
+                 and (not @watched or exists (
+                        select 1 from public.auction_watchers w
+                         where w.auction_id = a.id and w.user_id = v.id))
+            )
+            select json_build_object(
+              'total', (select count(*) from visible),
+              -- The DATABASE's clock, so every card on the page counts down from one instant and the
+              -- list agrees with the item page's `server_time`. It also keeps `Date.now()` out of a
+              -- component's render, which `react-hooks/purity` refuses and is right to.
+              'now',   now(),
+              'page',  @page,
+              'page_size', @size,
+              'items', coalesce((
+                select json_agg(json_build_object(
+                  'id',                a.id,
+                  'status',            a.status,
+                  'ends_at',           a.ends_at,
+                  'starts_at',         a.starts_at,
+                  'start_price_sun',   a.start_price_sun,
+                  'current_bid_sun',   a.current_bid_sun,
+                  'bid_increment_sun', a.bid_increment_sun,
+                  'has_reserve',       (a.reserve_price_sun is not null),
+                  'reserve_met',       (a.reserve_price_sun is null
+                                        or coalesce(a.current_bid_sun, 0) >= a.reserve_price_sun),
+                  'bid_count',   (select count(*) from public.auction_bids b where b.auction_id = a.id),
+                  'watch_count', (select count(*) from public.auction_watchers w where w.auction_id = a.id),
+                  'watching',    exists (select 1 from public.auction_watchers w
+                                          where w.auction_id = a.id and w.user_id = (select id from viewer)),
+                  'title',       a.title,
+                  -- ONE image. A grid shows one thumbnail per card, and shipping six per card would
+                  -- multiply the payload by six for pixels nobody renders.
+                  'image',       (select i.url from public.product_images i
+                                   where i.product_id = a.product_id
+                                   order by i.sort_order, i.created_at limit 1),
+                  'category',    (select case when lc.id is null then null else
+                                    json_build_object('slug', lc.slug, 'name', lc.name,
+                                                      'name_i18n', lc.name_i18n, 'icon', lc.icon) end
+                                   from public.lottery_categories lc where lc.id = a.category_id),
+                  'seller',      (select json_build_object('username', su.username,
+                                                           'display_name', su.display_name)
+                                   from public.users su where su.id = a.seller_id)
+                ) order by {order})
+                from (select * from visible a order by {order} offset @off limit @size) a
+              ), '[]'::json)
+            )::text
+            """,
+            new
+            {
+                uid = viewerId,
+                cat = string.IsNullOrWhiteSpace(categorySlug) ? null : categorySlug.Trim(),
+                q = string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
+                watched = watchedOnly,
+                page,
+                size = pageSize,
+                off = (page - 1) * pageSize,
+            }, cancellationToken: ct)) ?? """{"total":0,"items":[]}""";
     }
 }

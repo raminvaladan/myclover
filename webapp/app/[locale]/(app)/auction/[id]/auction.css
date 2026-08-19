@@ -186,3 +186,18 @@
    were shown when they decided to bid, and quietly deleting a line rewrites that. */
 .cl-au-bid.is-retracted .cl-au-bid-amt { text-decoration: line-through; opacity: .6; }
 .cl-au-bid.is-won .cl-au-bid-amt { color: var(--au-ok); font-weight: 700; }
+
+/* ── watch (A3) ── */
+.cl-au-watch {
+  margin-top: 10px;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--border-color, #e5e7eb); border-radius: 999px;
+  background: var(--surface-1, #fff); color: var(--text-primary);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.cl-au-watch:disabled { opacity: .6; cursor: not-allowed; }
+.cl-au-watch[aria-pressed="true"] { border-color: var(--brand-primary, #16a34a); }
+.cl-au-watch-n {
+  font-variant-numeric: tabular-nums; font-weight: 400; color: var(--text-secondary);
+}

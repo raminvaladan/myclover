@@ -144,6 +144,42 @@ export async function getAffordability(id: string): Promise<Affordability | null
   }
 }
 
+/* ───────────────────────────── A3 — listing an auction ───────────────────────────── */
+
+export interface CreateAuctionInput {
+  productId: string
+  startPriceSun: number
+  reservePriceSun: number | null
+  bidIncrementSun: number
+  durationHours: number
+  startsAt?: string
+}
+
+/**
+ * Open an auction over a product the caller already created.
+ *
+ * Creator-gated on the server; a non-creator gets 403 with a sentence, which the wizard shows rather
+ * than translating away — the answer "only verified creators can list an auction" is the real one.
+ */
+export async function createAuction(input: CreateAuctionInput): Promise<{ id: string }> {
+  const res = await authed('/api/v1/auctions', { method: 'POST', body: JSON.stringify(input) })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as { id: string }
+}
+
+/**
+ * Watch or unwatch. Returns the server's count.
+ *
+ * 🩸 The count comes back from the server and is used verbatim, rather than the client incrementing
+ * its own copy: two people watching the same auction in the same second would otherwise each render a
+ * number that is one too low, and neither would ever correct itself.
+ */
+export async function setWatching(id: string, watching: boolean): Promise<{ watching: boolean; watch_count: number }> {
+  const res = await authed(`/api/v1/auctions/${id}/watch`, { method: watching ? 'POST' : 'DELETE' })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as { watching: boolean; watch_count: number }
+}
+
 /* ───────────────────────────── the live feed ───────────────────────────── */
 
 /**

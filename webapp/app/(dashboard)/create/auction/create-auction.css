@@ -1,0 +1,97 @@
+/* ══════════════════════════════════════════════════════════════════════════════════════════════
+   /create/auction — the seller's wizard. Marketplace A3.
+
+   Scoped `cl-ca-*`, built on the platform's own tokens so it inherits the dashboard's light theme
+   rather than restating it. `dark-accents-dont-survive-a-light-theme` is the scar: nothing here
+   hard-codes a colour that carries meaning.
+   ══════════════════════════════════════════════════════════════════════════════════════════════ */
+
+.cl-ca {
+  --ca-bad: #b91c1c;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 16px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cl-ca-head { display: flex; flex-direction: column; gap: 6px; }
+.cl-ca-title { font-size: 24px; font-weight: 700; color: var(--text-primary); }
+.cl-ca-sub { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+
+.cl-ca-steps {
+  display: flex; gap: 8px; list-style: none; margin: 8px 0 0; padding: 0;
+  font-size: 13px; color: var(--text-secondary);
+}
+.cl-ca-steps li {
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--surface-2, #f4f4f5);
+  border: 1px solid transparent;
+}
+.cl-ca-steps li.is-on {
+  color: var(--text-primary); font-weight: 600;
+  border-color: var(--brand-primary, #16a34a);
+  background: var(--surface-1, #fff);
+}
+
+.cl-ca-card {
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--surface-1, #fff);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Two money fields side by side on a desktop, stacked on a phone — a seller fills this in on a
+   phone as often as not, and two 50%-width numeric fields there are two fields nobody can read. */
+.cl-ca-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 620px) { .cl-ca-grid { grid-template-columns: 1fr; } }
+
+.cl-ca-label { display: block; font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+.cl-ca-opt { color: var(--text-secondary); font-weight: 400; }
+
+.cl-ca-field { display: flex; align-items: stretch; }
+.cl-ca-input {
+  flex: 1; min-width: 0;
+  font-size: 16px; font-variant-numeric: tabular-nums;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #d4d4d8); border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--surface-1, #fff); color: var(--text-primary);
+}
+.cl-ca-input:focus { outline: 2px solid var(--brand-primary, #16a34a); outline-offset: -2px; }
+.cl-ca-input.is-bad { border-color: var(--ca-bad); }
+.cl-ca-suffix {
+  display: flex; align-items: center; padding: 0 12px;
+  border: 1px solid var(--border-color, #d4d4d8); border-radius: 0 10px 10px 0;
+  background: var(--surface-2, #f4f4f5); color: var(--text-secondary);
+  font-size: 14px; font-weight: 600;
+}
+
+.cl-ca-hint { font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.5; }
+.cl-ca-error { font-size: 13px; color: var(--ca-bad); line-height: 1.5; }
+
+.cl-ca-summary {
+  background: var(--surface-2, #f9fafb);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 14px; color: var(--text-primary);
+}
+
+.cl-ca-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.cl-ca-cta {
+  padding: 11px 20px; border: 0; border-radius: 10px;
+  background: var(--brand-primary, #16a34a); color: #fff;
+  font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.cl-ca-cta:disabled { opacity: .5; cursor: not-allowed; }
+
+.cl-ca-link {
+  background: none; border: 0; padding: 8px 0;
+  color: var(--text-secondary); font-size: 14px; text-decoration: underline; cursor: pointer;
+}

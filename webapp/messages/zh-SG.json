@@ -2900,6 +2900,62 @@
         "noActiveBid": "您没有可撤回的有效出价。",
         "generic": "操作没有成功，请再试一次。"
       }
+    },
+    "watch": "关注",
+    "watching": "已关注",
+    "watchCount": "{count, plural, other {# 人关注}}",
+    "endsInShort": "{time} 后结束",
+    "leftDH": "{d} 天 {h} 小时",
+    "leftHM": "{h} 小时 {m} 分",
+    "leftM": "{m} 分",
+    "searchPlaceholder": "搜索拍卖…",
+    "categories": "分类",
+    "resultCount": "{count, plural, other {# 场拍卖}}",
+    "empty": "目前没有进行中的拍卖。",
+    "emptySearch": "没有与“{q}”匹配的结果。",
+    "pagination": "分页",
+    "pageOf": "第 {page} 页，共 {total} 页",
+    "sort": {
+      "label": "排序",
+      "ending": "即将结束",
+      "newest": "最新",
+      "priceLow": "价格由低到高",
+      "priceHigh": "价格由高到低"
+    },
+    "list": {
+      "title": "拍卖",
+      "description": "竞标来自认证卖家的真实物品。每笔成交都在链上结算，物品由第三方托管，直到买家确认收到为止。",
+      "categoryTitle": "{category}拍卖",
+      "categoryDescription": "{category}分类下进行中的拍卖。",
+      "allAuctions": "全部拍卖"
+    },
+    "create": {
+      "title": "发布拍卖",
+      "subtitle": "描述物品、设定条件，价格就交给竞标来决定。",
+      "step1": "1 · 物品",
+      "step2": "2 · 条件",
+      "itemIncomplete": "请先填写物品资料再继续。",
+      "saving": "保存中…",
+      "next": "继续",
+      "needPhoto": "至少添加一张照片——没有照片就无法发布拍卖。",
+      "startPrice": "起拍价",
+      "startPriceHint": "竞标从这里开始。",
+      "increment": "加价幅度",
+      "incrementHint": "两次出价之间的最小间隔。",
+      "reserve": "底价",
+      "reserveHint": "低于这个价格不会成交。竞标者只会知道是否达到，永远不会知道具体金额。留空表示不设底价。",
+      "reserveTooLow": "底价不能低于起拍价。",
+      "duration": "持续多久",
+      "durationHint": "最后几分钟内的出价会顺延结束时间，因此没人能只靠最后一刻赶到就赢。",
+      "hours": "{count, plural, other {# 小时}}",
+      "days": "{count, plural, other {# 天}}",
+      "publish": "发布",
+      "publishing": "发布中…",
+      "summaryOpening": "竞标自 {price} TRX 起。",
+      "summaryIncrement": "每次加价 {step} TRX。",
+      "summaryReserve": "低于您设定的底价不会成交。",
+      "summaryNoReserve": "不设底价——出价最高者得。",
+      "summaryFee": "平台从成交额中抽取佣金；买家确认收到物品后，余款就归您所有。"
     }
   }
 }

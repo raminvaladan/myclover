@@ -2900,6 +2900,62 @@
         "noActiveBid": "Vous n'avez aucune enchère active à retirer.",
         "generic": "L'opération n'a pas abouti. Veuillez réessayer."
       }
+    },
+    "watch": "Suivre",
+    "watching": "Suivie",
+    "watchCount": "{count, plural, one {# personne intéressée} other {# personnes intéressées}}",
+    "endsInShort": "Se termine dans {time}",
+    "leftDH": "{d} j {h} h",
+    "leftHM": "{h} h {m} min",
+    "leftM": "{m} min",
+    "searchPlaceholder": "Rechercher une vente…",
+    "categories": "Catégories",
+    "resultCount": "{count, plural, one {# vente} other {# ventes}}",
+    "empty": "Aucune vente en cours pour le moment.",
+    "emptySearch": "Rien ne correspond à « {q} ».",
+    "pagination": "Pagination",
+    "pageOf": "Page {page} sur {total}",
+    "sort": {
+      "label": "Trier",
+      "ending": "Se terminant bientôt",
+      "newest": "Plus récentes",
+      "priceLow": "Prix : croissant",
+      "priceHigh": "Prix : décroissant"
+    },
+    "list": {
+      "title": "Ventes aux enchères",
+      "description": "Enchérissez sur de vrais objets proposés par des vendeurs vérifiés. Chaque vente est réglée on-chain, et l'objet reste sous séquestre jusqu'à ce que l'acheteur confirme sa réception.",
+      "categoryTitle": "Ventes : {category}",
+      "categoryDescription": "Ventes en cours dans la catégorie {category}.",
+      "allAuctions": "Toutes les ventes"
+    },
+    "create": {
+      "title": "Mettre un objet aux enchères",
+      "subtitle": "Décrivez l'objet, fixez vos conditions, et laissez les enchères décider du prix.",
+      "step1": "1 · L'objet",
+      "step2": "2 · Les conditions",
+      "itemIncomplete": "Complétez les informations sur l'objet avant de continuer.",
+      "saving": "Enregistrement…",
+      "next": "Continuer",
+      "needPhoto": "Ajoutez au moins une photo — une vente ne peut pas être publiée sans.",
+      "startPrice": "Mise à prix",
+      "startPriceHint": "Le point de départ des enchères.",
+      "increment": "Pas d'enchère",
+      "incrementHint": "Le plus petit écart entre deux enchères.",
+      "reserve": "Prix de réserve",
+      "reserveHint": "L'objet ne sera pas vendu en dessous. Les enchérisseurs savent s'il est atteint, jamais son montant. Laissez vide pour ne pas en fixer.",
+      "reserveTooLow": "Un prix de réserve ne peut pas être inférieur à la mise à prix.",
+      "duration": "Durée",
+      "durationHint": "Une enchère dans les dernières minutes repousse le chrono : personne ne gagne simplement en arrivant en dernier.",
+      "hours": "{count, plural, one {# heure} other {# heures}}",
+      "days": "{count, plural, one {# jour} other {# jours}}",
+      "publish": "Publier",
+      "publishing": "Publication…",
+      "summaryOpening": "Les enchères démarrent à {price} TRX.",
+      "summaryIncrement": "Les enchères montent par paliers de {step} TRX.",
+      "summaryReserve": "L'objet ne sera pas vendu en dessous de votre réserve.",
+      "summaryNoReserve": "Sans réserve — il revient au plus offrant.",
+      "summaryFee": "La plateforme prélève sa commission sur la vente ; le reste vous revient dès que l'acheteur confirme la réception de l'objet."
     }
   }
 }

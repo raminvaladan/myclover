@@ -515,3 +515,100 @@ export function categoryPageJsonLd(
     ]),
   ]
 }
+
+/* ═══════════════════════════ auctions (marketplace A3) ═══════════════════════════ */
+
+/**
+ * A `Product` with an `Offer` for one live auction. Marketplace A3.
+ *
+ * 🩸 **`price` is what the auction ACTUALLY costs right now** — the standing bid, or the opening
+ * price when nobody has bid. Publishing the opening price on an auction that has already run to ten
+ * times it would be a false price in structured data, which is the one thing Google penalises here
+ * harder than having none at all.
+ *
+ * 🩸 **The reserve is never emitted, not even as `priceSpecification`.** A reserve whose number is
+ * public is not a reserve, and structured data is more public than the page: it is machine-read,
+ * cached and re-syndicated. `AuctionBoardService` refuses to serve the number at all, so this could
+ * not leak it even by accident — stated here so nobody "improves" it later.
+ *
+ * `priceValidUntil` is the auction's end. After that the offer genuinely expires: whatever the item
+ * sells for, it is no longer available at this price, and an offer with no expiry on a page that
+ * stops being true is a stale rich result.
+ */
+export function auctionJsonLd(a: {
+  id: string
+  title: string
+  description: string | null
+  image: string | null
+  condition: string | null
+  status: string
+  endsAt: string
+  priceSun: number
+  sellerName: string | null
+  category: string | null
+}): object[] {
+  // schema.org wants a decimal in the offer's currency. The platform settles in TRX, and `sun` is
+  // 1e-6 of it — the same one conversion the whole app uses, never a second formula.
+  const price = (a.priceSun / 1_000_000).toString()
+
+  // Live and scheduled auctions are in stock; anything else is not. `sold` is deliberately
+  // SoldOut rather than Discontinued: the item existed and went, which is a different claim.
+  const availability =
+    a.status === 'live' || a.status === 'scheduled' ? 'https://schema.org/InStock'
+    : a.status === 'sold' || a.status === 'settling' ? 'https://schema.org/SoldOut'
+    : 'https://schema.org/OutOfStock'
+
+  const CONDITIONS: Record<string, string> = {
+    new: 'https://schema.org/NewCondition',
+    like_new: 'https://schema.org/NewCondition',
+    refurbished: 'https://schema.org/RefurbishedCondition',
+    used_good: 'https://schema.org/UsedCondition',
+    used_fair: 'https://schema.org/UsedCondition',
+  }
+
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: a.title,
+      ...(a.description ? { description: a.description.slice(0, 500) } : {}),
+      ...(a.image ? { image: [a.image] } : {}),
+      ...(a.category ? { category: a.category } : {}),
+      url: `${SITE_URL}/auction/${a.id}`,
+      offers: {
+        '@type': 'Offer',
+        url: `${SITE_URL}/auction/${a.id}`,
+        price,
+        priceCurrency: 'TRX',
+        priceValidUntil: a.endsAt,
+        availability,
+        ...(a.condition && CONDITIONS[a.condition] ? { itemCondition: CONDITIONS[a.condition] } : {}),
+        ...(a.sellerName ? { seller: { '@type': 'Person', name: a.sellerName } } : {}),
+      },
+    },
+    breadcrumbList([
+      { name: 'MY CLOVER', url: SITE_URL },
+      { name: 'Auctions', url: `${SITE_URL}/auctions` },
+      { name: a.title, url: `${SITE_URL}/auction/${a.id}` },
+    ]),
+  ]
+}
+
+/**
+ * The `/auctions` list as an ItemList. Emitted only when the list is non-empty — a structured-data
+ * list advertising an empty section is a request to index nothing.
+ *
+ * `lp` is the locale prefix so the URLs match the page's own links and its canonical cluster.
+ */
+export function auctionListJsonLd(items: { id: string; title: string }[], lp = ''): object {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    itemListElement: items.map((it, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: `${SITE_URL}${lp}/auction/${it.id}`,
+      name: it.title,
+    })),
+  }
+}

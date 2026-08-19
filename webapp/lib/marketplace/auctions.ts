@@ -95,6 +95,8 @@ export interface AuctionYou {
    */
   min_next_sun: number
   can_retract: boolean
+  /** A3: this viewer's own bookmark, and only ever their own. */
+  watching: boolean
 }
 
 export interface AuctionBoard {
@@ -114,6 +116,8 @@ export interface AuctionBoard {
   reserve_met: boolean
   bid_count: number
   bidder_count: number
+  /** A3: how many people are watching. A COUNT and never a list. */
+  watch_count: number
   seller: AuctionSeller
   reputation: AuctionReputation | null
   product: AuctionProduct
@@ -145,6 +149,75 @@ export async function getPublicAuction(id: string): Promise<AuctionBoard | null>
   } catch {
     // The API being unreachable must not 500 a public page — the posture `app/sitemap.ts` uses.
     return null
+  }
+}
+
+/* ───────────────────────────── A3 — the public list ───────────────────────────── */
+
+/** One card. Deliberately less than a board: one image, the price, the clock, the counts. */
+export interface AuctionCard {
+  id: string
+  status: AuctionBoard['status']
+  starts_at: string
+  ends_at: string
+  start_price_sun: number
+  current_bid_sun: number | null
+  bid_increment_sun: number
+  has_reserve: boolean
+  reserve_met: boolean
+  bid_count: number
+  watch_count: number
+  watching: boolean
+  title: string
+  image: string | null
+  category: { slug: string; name: string; name_i18n: Record<string, string> | null; icon: string | null } | null
+  seller: { username: string | null; display_name: string | null } | null
+}
+
+export interface AuctionPage {
+  total: number
+  page: number
+  page_size: number
+  items: AuctionCard[]
+  /** The server's clock at the moment of this read — every card counts down from the same instant. */
+  now: string
+}
+
+export type AuctionSort = 'ending' | 'new' | 'price' | 'price_high'
+
+/** The sorts the list offers, as NAMES. Never a column — see `AuctionBoardService.ListJsonAsync`. */
+export const AUCTION_SORTS: AuctionSort[] = ['ending', 'new', 'price', 'price_high']
+
+const EMPTY_PAGE: AuctionPage = { total: 0, page: 1, page_size: 24, items: [], now: '' }
+
+/**
+ * The public list, with no credentials attached.
+ *
+ * 🩸 While the surface is dark this returns an EMPTY page rather than null, and that is the same
+ * decision the API makes: a section nobody has opened looks, from outside, exactly like a section
+ * with nothing in it. The page then renders its ordinary empty state instead of a special case, and
+ * the sitemap correctly advertises nothing.
+ */
+export async function listPublicAuctions(opts: {
+  category?: string
+  q?: string
+  sort?: AuctionSort
+  page?: number
+  pageSize?: number
+} = {}): Promise<AuctionPage> {
+  const qs = new URLSearchParams()
+  if (opts.category) qs.set('category', opts.category)
+  if (opts.q) qs.set('q', opts.q)
+  if (opts.sort) qs.set('sort', opts.sort)
+  if (opts.page) qs.set('page', String(opts.page))
+  if (opts.pageSize) qs.set('pageSize', String(opts.pageSize))
+
+  try {
+    const res = await fetch(`${API}/api/v1/auctions?${qs}`, { cache: 'no-store' })
+    return res.ok ? ((await res.json()) as AuctionPage) : EMPTY_PAGE
+  } catch {
+    // The API being unreachable must not 500 a public page — the posture `app/sitemap.ts` uses.
+    return EMPTY_PAGE
   }
 }
 

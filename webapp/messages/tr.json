@@ -2900,6 +2900,62 @@
         "noActiveBid": "Geri çekilecek aktif bir teklifiniz yok.",
         "generic": "Bu işlem tamamlanamadı. Lütfen tekrar deneyin."
       }
+    },
+    "watch": "Takip et",
+    "watching": "Takipte",
+    "watchCount": "{count, plural, one {# takipçi} other {# takipçi}}",
+    "endsInShort": "Bitişine {time}",
+    "leftDH": "{d} g {h} sa",
+    "leftHM": "{h} sa {m} dk",
+    "leftM": "{m} dk",
+    "searchPlaceholder": "Açık artırmalarda ara…",
+    "categories": "Kategoriler",
+    "resultCount": "{count, plural, one {# açık artırma} other {# açık artırma}}",
+    "empty": "Şu anda devam eden açık artırma yok.",
+    "emptySearch": "“{q}” ile eşleşen bir şey yok.",
+    "pagination": "Sayfalama",
+    "pageOf": "Sayfa {page} / {total}",
+    "sort": {
+      "label": "Sırala",
+      "ending": "En yakında bitenler",
+      "newest": "En yeniler",
+      "priceLow": "Fiyat: artan",
+      "priceHigh": "Fiyat: azalan"
+    },
+    "list": {
+      "title": "Açık artırmalar",
+      "description": "Doğrulanmış satıcıların gerçek ürünlerine teklif verin. Her satış zincir üstünde takas edilir ve ürün, alıcı ulaştığını onaylayana kadar emanette kalır.",
+      "categoryTitle": "{category} açık artırmaları",
+      "categoryDescription": "{category} kategorisindeki devam eden açık artırmalar.",
+      "allAuctions": "Tüm açık artırmalar"
+    },
+    "create": {
+      "title": "Açık artırma yayınla",
+      "subtitle": "Ürünü anlatın, koşullarınızı belirleyin ve fiyata teklifler karar versin.",
+      "step1": "1 · Ürün",
+      "step2": "2 · Koşullar",
+      "itemIncomplete": "Devam etmeden önce ürün bilgilerini doldurun.",
+      "saving": "Kaydediliyor…",
+      "next": "Devam",
+      "needPhoto": "En az bir fotoğraf ekleyin — fotoğrafsız açık artırma yayınlanamaz.",
+      "startPrice": "Açılış fiyatı",
+      "startPriceHint": "Teklifler buradan başlar.",
+      "increment": "Teklif artışı",
+      "incrementHint": "İki teklif arasındaki en küçük adım.",
+      "reserve": "Rezerv fiyatı",
+      "reserveHint": "Bunun altına satılmaz. Teklif verenlere ulaşılıp ulaşılmadığı söylenir, tutarı asla. Belirlememek için boş bırakın.",
+      "reserveTooLow": "Rezerv fiyatı açılış fiyatının altında olamaz.",
+      "duration": "Ne kadar sürer",
+      "durationHint": "Son dakikalarda verilen bir teklif süreyi ileri atar; böylece kimse yalnızca en son geldiği için kazanamaz.",
+      "hours": "{count, plural, one {# saat} other {# saat}}",
+      "days": "{count, plural, one {# gün} other {# gün}}",
+      "publish": "Yayınla",
+      "publishing": "Yayınlanıyor…",
+      "summaryOpening": "Teklifler {price} TRX ile açılır.",
+      "summaryIncrement": "Teklifler {step} TRX'lik adımlarla yükselir.",
+      "summaryReserve": "Rezerv fiyatınızın altına satılmaz.",
+      "summaryNoReserve": "Rezerv yok — en yüksek teklifi veren alır.",
+      "summaryFee": "Platform komisyonunu satıştan alır; gerisi, alıcı ürünün ulaştığını onayladığı anda sizindir."
     }
   }
 }
