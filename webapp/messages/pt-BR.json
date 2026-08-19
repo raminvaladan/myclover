@@ -2956,6 +2956,26 @@
       "summaryReserve": "Não será vendido abaixo do seu preço mínimo.",
       "summaryNoReserve": "Sem preço mínimo — fica com quem der o maior lance.",
       "summaryFee": "A plataforma fica com a comissão da venda; o restante é seu assim que o comprador confirmar que o item chegou."
+    },
+    "secondChance": {
+      "title": "O item é seu, se você ainda quiser",
+      "lead": "O maior licitante não conseguiu concluir o pagamento, então este leilão está sendo oferecido a você pelo seu próprio lance máximo.",
+      "price": "Você pagaria {amount} TRX",
+      "notReserved": "Nada está reservado na sua carteira agora — seu dinheiro foi liberado assim que você foi superado. Ao aceitar, este valor vai para custódia e só chega ao vendedor depois que você confirmar que o item chegou.",
+      "deadline": "Esta oferta fica aberta até {when}.",
+      "expired": "Esta oferta expirou.",
+      "accept": "Quero o item",
+      "decline": "Não, obrigado",
+      "busy": "Processando…",
+      "outcome": {
+        "accepted": "O item é seu. Estamos cobrando seu pagamento e, assim que ele for liquidado, pediremos um endereço de entrega.",
+        "declined": "Obrigado por avisar. O item foi oferecido ao próximo licitante.",
+        "insufficient": "Você precisa de {need} TRX disponíveis para levar o item e tem {have} TRX. A oferta continua aberta até o prazo, então você pode recarregar e tentar de novo.",
+        "expired": "Esta oferta expirou e o item seguiu adiante.",
+        "noOffer": "Não há nenhuma oferta aberta para você neste leilão.",
+        "gone": "Este leilão não está mais disponível.",
+        "generic": "Não foi possível concluir. Tente novamente."
+      }
     }
   }
 }

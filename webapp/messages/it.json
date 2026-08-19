@@ -2956,6 +2956,26 @@
       "summaryReserve": "Non verrà venduto sotto la tua riserva.",
       "summaryNoReserve": "Senza riserva: va al miglior offerente.",
       "summaryFee": "La piattaforma trattiene la sua commissione dalla vendita; il resto è tuo appena l'acquirente conferma di aver ricevuto l'oggetto."
+    },
+    "secondChance": {
+      "title": "L'oggetto è tuo, se lo vuoi ancora",
+      "lead": "Il miglior offerente non è riuscito a completare il pagamento, quindi questa asta viene offerta a te al tuo stesso rilancio massimo.",
+      "price": "Pagheresti {amount} TRX",
+      "notReserved": "Al momento non c'è nulla di bloccato sul tuo portafoglio: i tuoi fondi sono stati liberati appena sei stato superato. Accettando, questo importo passa in deposito e arriva al venditore solo dopo che avrai confermato la consegna.",
+      "deadline": "Questa offerta è valida fino al {when}.",
+      "expired": "Questa offerta è scaduta.",
+      "accept": "Prendo l'oggetto",
+      "decline": "No, grazie",
+      "busy": "In corso…",
+      "outcome": {
+        "accepted": "L'oggetto è tuo. Stiamo incassando il pagamento e, appena regolato, ti chiederemo un indirizzo di spedizione.",
+        "declined": "Grazie per avercelo detto. L'oggetto è stato offerto al prossimo offerente.",
+        "insufficient": "Ti servono {need} TRX disponibili per prenderlo e ne hai {have}. L'offerta resta valida fino alla scadenza: puoi ricaricare e riprovare.",
+        "expired": "Questa offerta è scaduta e l'oggetto è passato ad altri.",
+        "noOffer": "Non hai nessuna offerta aperta su quest'asta.",
+        "gone": "Quest'asta non è più disponibile.",
+        "generic": "Non è stato possibile completare l'operazione. Riprova."
+      }
     }
   }
 }

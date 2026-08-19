@@ -51,6 +51,20 @@ public sealed class AuctionSweeper(
                 using var scope = scopes.CreateScope();
                 var auctions = scope.ServiceProvider.GetRequiredService<AuctionService>();
                 await auctions.CloseDueAsync(stoppingToken);
+
+                // Marketplace A4, and the order is deliberate: an auction that closed a moment ago has
+                // its capture attempted on THIS tick rather than ten seconds later. A winner watching
+                // the clock hit zero should see their payment taken while they are still on the page,
+                // not after they have gone to look for it.
+                //
+                // 🩸 It is a SEPARATE service, not another method on AuctionService, because the two
+                // answer to different rules. `AuctionService` is the member-facing half and everything
+                // on it asks `auctions_enabled` first; the capture reads no switch at all, because
+                // collecting a payment somebody authorised is an obligation and an operator must not
+                // be able to strand it by flipping a flag. Keeping them apart is what stops a later
+                // hand from "consistently" adding a switch check to a money path that must not have one.
+                var settlement = scope.ServiceProvider.GetRequiredService<AuctionSettlementService>();
+                await settlement.CaptureDueAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

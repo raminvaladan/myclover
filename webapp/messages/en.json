@@ -2956,6 +2956,26 @@
       "summaryReserve": "It will not sell below your reserve.",
       "summaryNoReserve": "No reserve — it sells to the highest bidder.",
       "summaryFee": "The platform takes its commission from the sale; the rest is yours once the buyer confirms the item arrived."
+    },
+    "secondChance": {
+      "title": "The item is yours if you still want it",
+      "lead": "The winning bidder could not complete their payment, so this auction is being offered to you at your own maximum bid.",
+      "price": "You would pay {amount} TRX",
+      "notReserved": "Nothing is reserved from your wallet right now — you got your money back the moment you were outbid. Accepting takes this amount into escrow, and it reaches the seller only after you confirm the item arrived.",
+      "deadline": "This offer is open until {when}.",
+      "expired": "This offer has expired.",
+      "accept": "Take the item",
+      "decline": "No thanks",
+      "busy": "Working…",
+      "outcome": {
+        "accepted": "The item is yours. We are collecting your payment now, and you will be asked for a delivery address as soon as it settles.",
+        "declined": "Thanks for letting us know. The item has been offered to the next bidder.",
+        "insufficient": "You need {need} TRX available to take this, and you have {have} TRX. The offer stays open until its deadline, so you can top up and try again.",
+        "expired": "This offer has expired and the item has moved on.",
+        "noOffer": "There is no offer open for you on this auction.",
+        "gone": "This auction is no longer available.",
+        "generic": "That could not be completed. Please try again."
+      }
     }
   }
 }

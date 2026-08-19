@@ -1,25 +1,25 @@
 # Marketplace — everything shipped, everything owed, and where it goes next
 
-**Updated 2026-08-21, at the close of the session that shipped A2 and A3.**
+**Updated 2026-08-22, at the close of the session that shipped A4.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
 **Every number below was read off the live database and the deployed box, not from memory.** Where
 something is unproven, it says so.
 
 ## ▶ START HERE IF YOU ARE THE NEXT SESSION
 
-The next phase is **A4 — capture + settlement**: the leg that collects the winner's payment and hands
-the item to the M3/M4 fulfilment core. **Read §3h — that is A4's brief**, then §3g for what A3 just
-built, §2 for what is actually live on the box, and §3d/§3f for the engine and the surface underneath.
+**The auction is now complete end to end.** A creator lists an item, strangers browse and bid, the
+clock decides, the winner's payment is captured on-chain, an escrow opens and the M3/M4 fulfilment
+core delivers it — the same core a product lottery uses, with no branch of its own. **Read §3h for
+what A4 built and what it found.**
 
-**One sentence of orientation:** the auction is complete up to the moment a winner has to pay — a
-creator can list an item, strangers can browse and bid, the clock decides, and then **nothing
-collects the money**. That is A4, and it is why the switch is still off.
+The next phase is **A5 (eBay parity — Buy-It-Now, seller ratings, Q&A)** or **AD2 (the admin
+consoles)**; either can go first, and AD2 is the one an operator will feel first, because a capture
+that lands in an unknown state currently has no screen. **A6 is what flips the switch**, after a
+concurrency load test, rate limits on bidding and an RLS audit.
 
-🚨 **DO NOT FLIP `auctions_enabled` BEFORE A4.** The plan's phase table and A2's own handoff note both
-said A3 would open the surface. They are wrong. Without capture, an auction closes `sold`, the sweeper
-moves it to `settling` with the winner's hold still on their wallet, and no code path ever takes the
-payment — a buyer, a seller and a reserved balance all left hanging with no way forward. A6 flips it,
-after A4 exists.
+🚨 **`auctions_enabled` IS STILL `false`, and A4 did not change that.** It is A6's to flip, and the
+reason is no longer "the money leg is missing" — it is that the money leg has never been run by a
+human against a real wallet. See §7.
 
 ---
 
@@ -40,20 +40,23 @@ after A4 exists.
 | **P2 — Public page + gated purchase** | ✅ built, deployed, probed | this session |
 | **A1 — Auction hold engine (dark)** | ✅ built, deployed, probed | `d520e55` |
 | **A2 — Bidding UX (dark)** | ✅ built, deployed, probed | `c7c46ec` + `43f20a0` |
-| **A3 — Listings + discovery (dark)** | ✅ built, deployed, probed | this session |
-| A4 — Capture + settlement | ▶ **NEXT** (or AD2) | — |
-| P3–P4, A5–A6 | not started | — |
+| **A3 — Listings + discovery (dark)** | ✅ built, deployed, probed | `6a5e444` |
+| **A4 — Capture + settlement (dark)** | ✅ built, deployed, probed | this session |
+| A5 — eBay parity · AD2 — admin consoles | ▶ **NEXT** (either order) | — |
+| P3–P4, A6 | not started | — |
 
 The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online, `https://myclover.win` → 200,
 worker showing zero `tick failed`.
 
 ### 🎯 The one sentence that explains the state
 
-**The product lottery is finished and public; the auction works end to end right up until somebody
-has to pay.** A creator can file a product-prize lottery, and separately can now list an auction: the
-item, the terms, a public page, a browsable list, a live price board and a working bid box. The clock
-closes it and names a winner. **What does not exist is the leg that collects that winner's payment** —
-so the surface stays dark. That is A4.
+**Both product lines are now complete machines; one is public and one is still dark.** A creator can
+file a product-prize lottery, and separately can list an auction: the item, the terms, a public page,
+a browsable list, a live price board, a working bid box. The clock closes it, names a winner,
+**captures their payment on-chain, opens an escrow and hands it to the fulfilment core** — address,
+shipping, confirmation, dispute, compensation, every deadline — with no code of its own. If the winner
+cannot pay, the item cascades down the book to the next bidder as a second-chance offer. The surface
+stays dark because nobody has yet run it with a real wallet, not because anything is missing.
 
 ### The ledger, in one place
 
@@ -61,38 +64,45 @@ so the surface stays dark. That is A4.
 |---|---|---|
 | **Money floor** | spendable balance (M0), fee console (F1), auction holds (A1) | — |
 | **Product lottery** | model (M2), escrow + fulfilment (M3), disputes (M4), creation + draw (P1), reminders + forfeit (P1b), public page + country gate (P2) | nothing |
-| **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2), create wizard + listings + discovery + watchlist + SEO (A3) | **capture + settlement (A4)**, eBay parity (A5), hardening + open (A6) |
+| **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2), create wizard + listings + discovery + watchlist + SEO (A3), **capture + escrow + second chance (A4)** | eBay parity (A5), hardening + open (A6) |
 | **Admin** | primitives (AD1), dispute arbitration (M4) | remaining toolbars + the escrow-wallet surface in `/admin/finance` (AD2) |
-| **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — **A6 flips it, after A4**, never before |
+| **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — **A6 flips it**, after the hardening pass and a human's first real capture |
 
 ⚠️ **Ramin's, not a phase's:** the product-lottery path is live on mainnet and has never been run
 end to end by a human. See §7.
 
 ---
 
-## 2. Live database state, read on 2026-08-21 (after A3)
+## 2. Live database state, read on 2026-08-22 (after A4)
 
 ```
 tables    products, product_images, escrows, fulfillments, disputes, dispute_evidence,
           marketplace_strikes, lottery_redraws, lottery_redraw_entries, escrow_refunds,
           fulfilment_reminders                                            ← M-phase, 11
           auctions, auction_bids, auction_ledger                          ← A1, 3
-          auction_watchers                                                ← A3, 1   (15 total)
+          auction_watchers                                                ← A3, 1
+          auction_second_chances                                          ← A4, 1   (16 total)
 rows      EVERY marketplace table is EMPTY. products=0 escrows=0 fulfillments=0 disputes=0
           redraws=0 auctions=0 auction_bids=0 auction_ledger=0 auction_watchers=0
-          ← the machinery is complete and nobody has walked through it yet
-grants    browser privileges across all 15 tables ............................ 0   ← THE check
+          auction_second_chances=0 marketplace_strikes=0
+          ← the machinery is COMPLETE and nobody has walked through it yet
+grants    browser privileges across all 16 tables ............................ 0   ← THE check
 buckets   product-images (public) · dispute-evidence (PRIVATE)
 settings  marketplace_settings = { products_enabled: TRUE,  auctions_enabled: FALSE,
                                    address_days: 7, ship_days: 7, confirm_days: 30,
                                    silent_winner_resolution: "redraw", silent_winner_max_redraws: 3,
-                                   auction_anti_snipe_secs: 300, auction_max_days: 14 }
+                                   auction_anti_snipe_secs: 300, auction_max_days: 14,
+                                   auction_second_chance_hours: 48,           ← A4
+                                   auction_capture_max_attempts: 3 }          ← A4
 fees      fee_settings.product_lottery = { platform 10, creator 90 }
           fee_settings.auction         = { commission 10 }
 wallets   lottery_escrow_wallet  TSnTrExwZP6XcCgyW9y1bXnpxzwbLHzKs1  (tron_mainnet)
           auction_escrow_wallet  TX4ewcMnoJG26Y5v8uQvDrjgTTNSuLZRzT  (tron_mainnet)
 enum      lottery_type = time_based, target_based, product_prize
           tx_type gained escrow_fund/release/compensation/refund/postage (M3,P1) + auction_capture (A1)
+          A4 minted NO tx_type — every leg it moves already had one (see 20260822100000's header)
+escrows   source_kind now ('lottery','auction'); escrows_source_arm is a REAL XOR; auction_id + a
+          partial UNIQUE mirroring escrows_lottery_key
 balance   spendable_balance_parts → TABLE(available, in_flight, frozen, game_hold, auction_hold)
 audit     escrow_settlement_audit() rows: 0 · open MARKETPLACE alerts: 0
 pm2       8/8 online
@@ -106,12 +116,16 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `20260819100000`+`20260819100100` (P1), `20260819160000` (P1b),
 `20260819180000` (country mandatory), `20260820100000` (P2 — the country gate),
 `20260821100000`+`20260821100100` (A1 — the auction hold engine),
-`20260821200000` (A3 — the watchlist + three listing indexes).
+`20260821200000` (A3 — the watchlist + three listing indexes),
+`20260822100000`+`20260822100100` (A4 — the capture, the escrow arm and the second chance).
 
-🩸 **What A4 will find missing, measured 2026-08-21:** `escrows` still accepts ONLY a lottery.
-`escrows_source_kind_check` is `CHECK (source_kind = 'lottery')`, `escrows_source_arm` hard-codes
-`lottery_id IS NOT NULL`, and there is **no `auction_id` column**. A4 needs a migration before it can
-write one row. See §3h.2.
+✅ **What A4 found missing and fixed, measured 2026-08-21 and closed 2026-08-22:** `escrows` accepted
+ONLY a lottery — `escrows_source_kind_check` was `CHECK (source_kind = 'lottery')`, `escrows_source_arm`
+hard-coded `lottery_id IS NOT NULL`, and there was no `auction_id` column. All three are now the
+two-armed XOR, proven with real rows and a positive control. **What was NOT missing, and this is the
+measured half of §2.3:** `fulfilment_open`, `escrow_settlement_audit` and `fulfilment_expire_deadlines`
+key on `escrows.id` alone with no join to `lotteries` anywhere, so the entire M3/M4 core works on an
+auction escrow **unchanged** — the migration asserts that and will fail loudly if anybody adds one.
 
 ### SQL functions live on the box (read from `pg_proc`, 2026-08-20)
 
@@ -126,7 +140,9 @@ write one row. See §3h.2.
 `fulfilment_reminders_due` · `fulfilment_send_reminders` · **P2:** `coverage_admits` ·
 `product_ships_to` (+ the gate inside `reserve_lottery_tickets`'s 4-arg overload) · **A1:**
 `auction_hold_sun` · `claim_auction_bid` · `release_auction_hold` · `retract_bid` ·
-`auction_close_due` · `auction_ledger_block_rewrite` · `auction_bids_block_rewrite`
+`auction_close_due` · `auction_ledger_block_rewrite` · `auction_bids_block_rewrite` · **A4:**
+`auction_settle_due` · `auction_offer_next_runner_up` · `auction_capture_confirmed` ·
+`auction_capture_failed` · `auction_second_chance_respond` · `auction_second_chance_expire`
 
 ### Code surfaces
 
@@ -146,8 +162,15 @@ write one row. See §3h.2.
   `lib/seo/jsonld.ts`, the third type branch in both browse cards, `.cl-pp-*` in `app/globals.css`
 - **.NET (P2)**: `MapReserveError`'s two gate tokens + `CountryFromToken`, and the
   `country_not_covered` arm of `ResolveRecipientAsync`
+- **.NET (A4)**: `AuctionSettlementService.cs` (capture + the settlement floor),
+  `AuctionService.RespondToSecondChanceAsync`, the `auction_capture` arms in
+  `MarketplaceEscrowService.ConfirmAsync`/`RevertAsync`, `PendingLeg`'s `WalletRole` + `Currency`,
+  `AuctionBoardService`'s `you.second_chance` + the live-claim guard on `winner`
+- **Webapp (A4)**: `SecondChancePanel.tsx`, `respondToSecondChance()` in `auctions-client.ts`,
+  `AuctionYou.second_chance`, `.cl-au-box--offer` in `auction.css`
 - **i18n**: the `marketplace` namespace, 144 keys × 22 locales, plus 15 P1 keys in `createLottery`/`nav`,
-  plus P2's 20 (`productPrize`, `lotteryCard.productPrize`, one `buyTicket.recipient.reason`)
+  plus P2's 20 (`productPrize`, `lotteryCard.productPrize`, one `buyTicket.recipient.reason`),
+  plus A4's 10 (`auctions.secondChance.*`, no ICU plurals)
 
 ---
 
@@ -609,88 +632,147 @@ verified back to `false`.
   the same way or `escrow_settlement_audit()` fails on every escrow.
 - **The switch is A6's**, after A4.
 
-## 3h. ⛔ What A4 must do — the brief
+## 3h. ✅ A4 — capture + settlement (dark)
 
-**A4 is the last thing between this feature and being openable.** Everything above it works: an item
-can be listed, browsed, bid on, and the clock closes it and names a winner. Then the winner has to
-pay, and nothing does that.
+Two migrations (`20260822100000` labels, then `20260822100100` the engine), one new .NET service, one
+new panel, 10 keys × 22 locales. **The auction is now a complete machine.**
 
-### 3h.1 What happens today when an auction sells
+**What exists now.** `auction_settle_due()` reports who still owes money; `AuctionSettlementService`
+captures it from the winner's own wallet into `auction_escrow_wallet`; `auction_capture_confirmed()`
+releases the hold, books the capture and the commission, **opens the escrow and calls
+`fulfilment_open()`**; and when a capture provably fails, `auction_capture_failed()` strikes the
+defaulter and offers the item down the book through `auction_second_chances`. `POST
+/api/v1/auctions/{id}/second-chance` and `SecondChancePanel` are the human half.
 
-`auction_close_due()` sets `status = 'settling'`, stamps `winner_id` + `winning_bid_sun`, marks the
-winning bid `won`, and — deliberately — **keeps the winner's hold**. `AuctionService.CloseDueAsync`
-notifies them ("we will ask the seller to ship it once payment settles"). And there it stops. Nothing
-transfers, nothing opens an escrow, no fulfilment exists. **That sentence in the notification is a
-promise A4 has to make true.**
+### The decisions worth knowing
 
-### 3h.2 🩸 The schema does not accept an auction escrow yet — MEASURED, not assumed
+- 🩸 **The claim is on the AUCTION, not on an escrow row — the one place A4 departs from P1.** P1
+  writes its escrow first and gates on `escrows.fund_transaction_id`, because the pot it escrows is
+  already the platform's and the only question is which wallet holds it. A capture takes coin out of a
+  MEMBER's wallet and can be refused outright, so an escrow written before the answer is a promise
+  about money nobody has — and it names a beneficiary a second-chance offer would then have to
+  rewrite. `auctions.capture_transaction_id` is the gate (the `game_matches.collect_tx_id` shape), and
+  **the escrow is born `held`, at confirmation.** There is no `funding` state for an auction escrow
+  and the audit never had to be taught to forgive one.
+- 🎯 **A capture is owed while the claimant's own bid still says `won`.** That single condition is all
+  `auction_settle_due()` tests, and it is why no extra flag exists: a failed capture marks the bid
+  `lost` and the work disappears; an accepted second chance marks the new bidder's `won` and it comes
+  back. The invariant is readable off the data rather than trusted to a status field.
+- 🩸 **The hold is released at CONFIRMATION, never at broadcast.** Until the transfer is in a block the
+  winner's chain balance still shows the coin — releasing earlier lets them spend it twice, releasing
+  later freezes money they no longer have. `GameEscrowService.ConfirmAsync` does exactly this on a
+  collected stake, and it is why A1 deliberately kept the hold through `settling`.
+- 🩸 **Three outcomes, not two, and conflating the last two is how one auction charges two people.**
+  A hash → `confirming`, the reconciler owns it. A REFUSAL (the wallet service answered) → nothing was
+  signed, so the claim is released and the item cascades. **UNKNOWN** (timeout, dropped connection,
+  ambiguous broadcast) → the claim STAYS, the row keeps its null hash, a `crit` alert is raised and a
+  person resolves it. `auction_capture_failed()` is called only on proof that nothing moved.
+- 🎯 **A second chance is an OFFER, not a fallback.** A1 established that only the TOP bidder ever
+  holds funds, so the runner-up's coin was never reserved — accepting is a money action that re-reads
+  their chain balance and takes a fresh hold. `insufficient` deliberately does **not** consume the
+  offer: their wallet may be funded ten minutes from now, and taking the item away for looking at it
+  while short would punish checking.
+- 🎯 **The offer price is `least(their authorised max, the last hammer price)`.** Their ceiling is what
+  they told the platform they would pay; the hammer is what the item actually made. Charging above
+  either would invent a price nobody agreed to, and the `least` makes a cascade monotonically
+  non-increasing — an item cannot get more expensive as it runs out of buyers. The reserve still binds.
+- 🩸 **One offer per member per auction, EVER** — not one live one. That unique index is the cascade's
+  terminator: eligibility is "has no row here", so a member who declined cannot be asked again and the
+  loop is impossible rather than merely unlikely.
+- 🩸 **The product goes `archived` on a sale, and that is a guard.** `auctions_one_live_per_product`
+  only covers `scheduled|live|ended|settling`, so moving to `sold` FREES the product — a seller could
+  have listed the same physical object again while its fulfilment was still running, owing it to two
+  people. An unsold auction puts it back to `draft` so it can be relisted honestly.
+- 🧮 **The dust question finally has an answer, and it is a floor at LISTING time.** Both escrow payout
+  legs withhold a network fee reserve, so a hammer price whose 10% commission is under 0.5 TRX
+  produces an escrow that can never be closed. `AuctionSettlementService.MinimumHammerSun()` is
+  enforced in `ValidateTerms` (≈**5 TRX** on TRON at 10%) and again at capture, because
+  `commission_percent` is snapshotted per auction and an older listing may carry a percentage the
+  first check never saw. This is §7's open question answered for auctions; it remains open for lottery
+  fees.
+- 🩸 **A strike points at its auction.** `marketplace_strikes` gained `auction_id`, because A4 mints
+  the first strike with neither a dispute nor a fulfilment behind it, and rule 11 says evidence is a
+  row. A partial unique index makes a retry loop unable to turn a transient wallet problem into a
+  permanent reputation.
+- ⏱️ **Two clocks, deliberately apart.** The capture runs on `AuctionSweeper`'s **ten-second** tick, so
+  a winner watching the clock hit zero sees their payment taken while they are still on the page. The
+  second-chance expiry runs on `MarketplaceEscrowSweeper`'s **one-minute** tick, with every other
+  deadline on the platform — nothing about an offer nobody has answered gets more urgent by being
+  checked six times a minute.
+- 🩸 **`AuctionSettlementService` is a separate class from `AuctionService`, and that is not tidiness.**
+  Everything on `AuctionService` asks `auctions_enabled` first; the capture reads **no switch at all**,
+  because collecting a payment somebody authorised is an obligation and an operator must not be able
+  to strand a reserved coin by flipping a flag (rule 5). Keeping them apart is what stops a later hand
+  from "consistently" adding a switch check to a money path that must not have one.
 
-Read off production on 2026-08-21:
+### 🩸 What reading the WHOLE settle path found — two real defects, neither caught by a gate
 
-```
-escrows_source_kind_check :: CHECK (source_kind = 'lottery')
-escrows_source_arm        :: CHECK (source_kind = 'lottery' AND lottery_id IS NOT NULL)
-```
+P2's lesson applied deliberately rather than re-learned. Before writing anything, `SettleAsync` /
+`SendLegAsync` were read end to end rather than only where A4's diff would land, and **both halves of
+the M3 payout leg were wrong for an auction escrow**:
 
-`escrows` has **no `auction_id` column**, and both CHECKs hard-code the lottery arm. So A4 needs a
-migration before it can write a single row:
+| What it did | Why it breaks on an auction |
+|---|---|
+| `where role = 'lottery_escrow_wallet'` — hardcoded | An auction escrow's coin is in `auction_escrow_wallet`. Paying its seller would have spent the **lottery** wallet's balance — the exact cross-contamination §2.5 minted two independent wallets to prevent — and left neither wallet's invariant true. |
+| `currency` = `(select token from lotteries join escrows …)` | An auction has no lottery, so the subquery returns NULL. `transactions.currency` is **nullable**, so it would have inserted silently and produced a payout row with no currency. |
 
-- add `auction_id uuid REFERENCES public.auctions(id)`,
-- widen `escrows_source_kind_check` to `('lottery','auction')`,
-- rewrite `escrows_source_arm` as a real XOR — exactly one of `lottery_id` / `auction_id`, matching
-  `source_kind`,
-- add the partial UNIQUE on `auction_id` that mirrors the one on `lottery_id`, because that index is
-  what makes a re-entered capture idempotent rather than a second escrow over the same sale.
+Both now come from the escrow itself, computed once outside the union: the wallet role from
+`auction_id is not null`, the currency from `coalesce(lotteries.token, chains.native_symbol)`. Neither
+would have failed `tsc`, the build, 1228 tests or the SQL proof — the only thing that finds them is
+reading the path the new data will actually travel.
 
-✅ **What A4 does NOT need a migration for:** `auction_capture` is already a `tx_type` and is already
-in BOTH reconcilers' ownership lists (A1 shipped the label and the denylist entry together, with
-`ReconcilerOwnershipTests` covering it). `auction_escrow_wallet` already exists and is funded-capable
-on mainnet — `TX4ewcMnoJG26Y5v8uQvDrjgTTNSuLZRzT`. And **`fulfillments` keys off `escrow_id` alone**,
-so the moment an auction escrow exists the whole M3/M4 fulfilment core — address, shipping, confirm,
-dispute, compensation, the deadline sweeper — works on it with no change. That is §2.3's "one
-fulfilment core, two consumers" actually holding.
+A third, on the read side: **`AuctionBoardService` would have named the defaulter as the winner.**
+`winner_id` survives a failed capture (it is cleared only when the auction goes unsold), so between a
+defaulted payment and the next bidder's answer the board would have told the seller their item had
+sold to the person who had just failed to pay for it. The projection now requires that bidder's own
+bid to still say `won` — the same condition `auction_settle_due()` tests.
 
-### 3h.3 The capture itself
+### 🩸 What the apply and the probe found
 
-The hard leg, and the plan's §2.2 already states its shape:
+1. **The migration's own proof block would not parse.** `RAISE EXCEPTION 'literal'::text` is a syntax
+   error — a RAISE format is a literal, not an expression, so the `::text` that P2's array-concat trap
+   demands belongs on the *interpolated argument* and nowhere else. The first apply died on it and
+   rolled back whole. The useful half: it proves plpgsql parses **every** branch of a DO block at
+   creation, including the ones that never execute.
+2. **`products_condition_check` is `new|like_new|used_good|used_fair|refurbished`** — not `used`. A
+   probe fixture is a schema assertion whether you meant it as one or not.
 
-- transfer **winner's wallet → `auction_escrow_wallet`**, written **claim-row-first** (the
-  `write-before-side-effect` rule: a gate that reads a row written AFTER the side effect cannot guard
-  it).
-- the winner's hold is released **only when the capture confirms on-chain** — the loser-side asymmetry
-  `GameEscrowService` already uses. Releasing it at `sold` would let the winner empty the wallet
-  between the close and the transfer.
-- 🧮 **`escrows.amount_sun` is the pot MINUS one fee reserve — what the wallet RECEIVES.** P1's rule.
-  Mirror `DrawService.cs:~1868`, which is the exact insert to copy: `amount_sun`, `seller_share_sun`,
-  `platform_fee_sun`, and `escrows_shares_sum` demands the three sum EXACTLY.
-- the commission is `auctions.commission_percent` — **read the ROW, not `fee_settings`.** It was
-  snapshotted at creation precisely so an operator's later edit cannot change a running auction.
-- capture failure (a drained wallet despite the hold — should be impossible after M0, code it anyway)
-  → strike + **second-chance offer to the runner-up**. 🩸 Note what A1 established: only the TOP bidder
-  ever holds funds, so the runner-up's coin is NOT reserved and the second chance is an offer they can
-  decline or fail, not a fallback that is guaranteed to work.
+### 🔬 How it was verified on production
 
-### 3h.4 Things A4 will trip over
+A real product + auction + three real bidders were built on the box **inside `BEGIN … ROLLBACK`**, and
+every bid went through the real `claim_auction_bid`. The board arithmetic was traced by hand first and
+then asserted, so the fixture could not quietly drift into proving something else: B authorises 17.3 →
+board 8.0; C authorises 11.9 → loses to B's proxy, board 12.9; A authorises 23.7 → beats B's ceiling,
+**hammer 18.3**.
 
-- 🩸 **`auctions_one_live_per_product` covers `scheduled|live|ended|settling`.** The product stays
-  locked for the whole settlement, which is correct — and it means A4 moving the status past
-  `settling` is what finally frees it. A capture that leaves an auction in `settling` for ever also
-  leaves the seller unable to relist.
-- 🩸 **A new `tx_type` — if A4 mints one — needs TWO migrations** and a same-commit `DrawService`
-  denylist entry. It probably needs none: `auction_capture` in, `escrow_release` /
-  `escrow_compensation` out, all three already exist.
-- 🩸 **The sweeper reads no switch, and must keep not reading one.** Rule 5: closing and settling an
-  auction somebody has bid on is an OBLIGATION. Only the *features* sit behind `auctions_enabled`.
-- ⚠️ **Dust.** A commission of a few tenths of a TRX against TRON's 0.5 TRX reserve is the unanswered
-  product question already logged in §7. An auction commission will hit it sooner than a lottery fee
-  did, because a cheap item is a normal auction.
+| Group | What was proven |
+|---|---|
+| 1 | close → `settling`, winner named, **hold still 23.7** (the authorised max, not the board) · CONTROL: both losing holds released |
+| 2 | `auction_settle_due()` returns exactly this auction, at the hammer, with the **snapshotted** 10% |
+| 3 | capture confirmed → escrow `held` with `amount = hammer`, fee and share summing exactly, `lottery_id` NULL, hold released, capture + commission booked, auction `sold`, product **`archived`**, **`fulfilment_open()` ran on an auction escrow**, `escrow_settlement_audit()` silent, and a re-entered capture returns the SAME escrow |
+| 4 | capture failed → hold released, bid `lost`, **strike carrying `auction_id`** · CONTROL: no innocent bidder struck · no escrow opened · auction removed from the capture queue |
+| 5 | `insufficient` does **not** consume the offer and takes no hold |
+| 6 | accept → hold at 17.3, auction re-pointed, **re-enters the capture queue at the offer price** |
+| 7 | the same member cannot be offered the item twice — the cascade cannot loop |
+| 8 | the escrow arm is a **real XOR**: both arms → refused, mismatched kind → refused, a second escrow over one sale → refused, **and the legitimate insert accepted** (the control without which all three would pass on a constraint that refused everything) |
 
-### 3h.5 Only after A4
+**Mutation-tested twice, and each mutant was killed by exactly one assertion.** Charging the hammer
+instead of `least(max, hammer)` failed **4d** and nothing else (`offer is 18300000 — expected
+least(their max 17300000, hammer 18300000)`). Removing the hold release from
+`auction_capture_confirmed` failed **3l** and nothing else. Afterwards: zero functions containing the
+mutant marker, both real bodies intact, and every marketplace table back to **0 rows**.
 
-**A5** (Buy-It-Now — the bid box already leaves the layout slot for it, seller ratings, Q&A),
-then **A6** (concurrency load test, rate limits on bidding, an RLS audit per the column-grant recipe
-on `auctions`/`auction_bids`/`auction_ledger`/`auction_watchers`, full E2E) — **and A6 is what flips
-`auctions_enabled`.**
+### ⏳ What A4 leaves
+
+- **Nothing in the machine.** Every state an auction can reach now has a next move.
+- **AD2 has more to show than it did**: `capture_error`, `capture_attempts` and the second-chance
+  ledger are all readable and none of them has a screen. A capture parked as UNKNOWN raises a `crit`
+  alert and is resolved by hand against the chain — that is the one operator path with no UI at all.
+- **A5** — Buy-It-Now (the bid box still leaves its layout slot), seller ratings, Q&A.
+- **A6** — concurrency load test, rate limits on bidding, an RLS audit over
+  `auctions`/`auction_bids`/`auction_ledger`/`auction_watchers`/**`auction_second_chances`** per the
+  column-grant recipe, full E2E — **and A6 is what flips `auctions_enabled`.**
+
 
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
@@ -733,8 +815,8 @@ Listed apart so P2 does not absorb them by accident.
   coin is the one thing §2.5 forbids. Also: a product-lottery panel in `/admin/lotteries/[id]`, where
   the money panel does not apply, and an escrow/fulfilment monitor.
 - **P4** — the announcement, and Ramin's own E2E.
-- **A4–A6** — the capture leg, eBay parity, and the hardening pass that opens the switch. A1, A2 and
-  A3 are done: the engine, the bidding surface and the listings all ship dark.
+- **A5–A6** — eBay parity, and the hardening pass that opens the switch. A1–A4 are done: the engine,
+  the bidding surface, the listings and the money leg all ship dark.
 
 ---
 
@@ -796,6 +878,8 @@ Each of these cost an apply, a build or a deploy. They are listed because P1 wil
 | 🆕 **The `RETURNS TABLE` scope trap, a SECOND time** | A1's `auction_close_due` named OUT columns `auction_id` and `amount_sun`; both shadow real `auction_bids` columns → ambiguous **at runtime only**. Prefix every OUT column and alias every table in the body. |
 | 🆕 **A UI change needs the WHOLE surface read back, not the bit you edited** | P2 suppressed the gold prize-pool block and reported it as the fix. There were FOUR money-shaped sections; the detail page had its own type badge, its own countdown label, a PRIZE DISTRIBUTION table saying "0.00 TRX" and a POOL SPLIT row saying "0%". All passed tsc, eslint, `next build`, 1226 tests and the SQL proof. |
 | 🆕 **.NET dll markers need TWO different `strings` invocations** | SQL/user literals are UTF-16 in the `#US` heap (`strings -el`); CLASS names are UTF-8 in `#Strings` (plain `strings`). Carry a pre-existing symbol that must be >0 in BOTH dlls — it exposed two wrong probes in one session. |
+| 🆕 **`RAISE EXCEPTION 'literal'::text` is a SYNTAX ERROR** | A RAISE format is a literal, not an expression, so the `::text` that the array-concat trap demands goes on the *interpolated argument* only. A4's first apply died on it and rolled back whole — which also proves plpgsql parses **every** branch of a DO block at creation, including the ones that never run. |
+| 🆕 **A shared payout path can hardcode the thing that is about to stop being shared** | `SendLegAsync` read `role = 'lottery_escrow_wallet'` and took its currency from a `lotteries` join. Correct for every escrow that had ever existed; both silently wrong the moment an auction funded one — the first would have paid a seller out of the **other** product line's wallet, the second inserts NULL because `transactions.currency` is nullable. `tsc`, the build, 1228 tests and the SQL proof were all green. Only reading the path the NEW data travels finds these. |
 | 🆕 **`webapp/scripts/deploy-web.sh` is tracked at mode 100644** | Every `git archive` extract lands it non-executable → `Permission denied`. Run `bash ./scripts/deploy-web.sh`. |
 | 🆕 **A heredoc inside a heredoc over ssh yields NO output** | And if the script created rows first, they survive. A probe's teardown must not depend on the plumbing that created the fixture. Ship the script as a file, `tr -d '
 '` on the way. |
@@ -839,9 +923,13 @@ forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c
   production. ⚠️ The note that used to sit here — "A2 is where `REPLICA IDENTITY FULL` starts
   mattering" — turned out to be wrong in an instructive way: it is set and it is **not sufficient**,
   so there is no realtime anywhere in the auction surface. See §3f.
-- **A4 — NEXT, and it is the last thing standing between this feature and being openable.** The
-  capture leg. ⚠️ It must book the auction escrow's `amount_sun` the way P1 does — what the wallet
-  RECEIVES, not the headline — and it is what releases the winner's hold. **Full brief in §3h.**
+- ✅ **A4 — DONE.** The capture leg, the escrow arm and the second-chance cascade all shipped and were
+  probed on production with a mutation test. ⚠️ The note that used to sit here — "it must book
+  `amount_sun` the way P1 does, the pot MINUS a reserve" — turned out to be **wrong for an auction**,
+  and instructively so: P1 subtracts a reserve because the sending wallet's whole balance IS the pot,
+  whereas a bidder's wallet was made to keep a fee buffer back by `claim_auction_bid`. So an auction
+  escrow's `amount_sun` is the hammer price **exactly**, which is still "what the wallet receives".
+  See §3h.
 - **AD2** — the remaining five admin toolbars, and the §2.5 escrow-wallet surface in `/admin/finance`
   (platform-owed / user-owed split, sweep management).
 - **A5–A6** — eBay parity and the hardening pass, then the switch.
@@ -855,7 +943,11 @@ forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c
   `/fulfilments` was. Pre-existing; deliberately not touched from inside a feature phase.
 - 🚨 **The local `webapp/.env.local` points at the retired cloud project.** Ramin's environment,
   gitignored, left alone — but it is why local verification proves compilation only.
-- 🆕 ⚠️ **Dust-sized fee payouts have no answer yet.** On 2026-08-18 a real lottery (`0eb42c84…`) drew
+- 🟡 ⚠️ **Dust-sized fee payouts — ANSWERED for auctions, still open for lotteries.** A4 added a
+  settlement FLOOR (`AuctionSettlementService.MinimumHammerSun`, ≈5 TRX on TRON at 10%): an auction
+  whose commission would be smaller than the network fee reserve is refused at listing, and refused
+  again at capture before a member's coin is taken. A lottery pot has no equivalent floor and the
+  original incident stands: on 2026-08-18 a real lottery (`0eb42c84…`) drew
   on its own timer; the winner was paid, but both fee legs were 0.302 TRX against TRON's 0.5 TRX fee
   reserve, so they parked as STALLED with `warn` alerts. **The machinery behaved correctly** — it did
   not retry for ever and did not silently drop the coin. What is unanswered is a product question:
@@ -869,9 +961,24 @@ auction route answers 404 and `/auctions` renders an empty list.
 
 **An admin bypasses the switch**, so the whole surface can be walked on production before it is
 opened: sign in as `myclover.win@gmail.com`, go to `/create/auction`, list a real item, and the
-public page, the price board, the bid box, the watch button and `/auctions` all work. ⚠️ **But do
-not let a test auction actually close on mainnet.** Without A4 it will sit in `settling` with the
-winner's hold still on their wallet and no way forward — cancel it, or give it a long clock.
+public page, the price board, the bid box, the watch button and `/auctions` all work.
+
+✅ **A4 REPLACES the warning that used to sit here.** It said: do not let a test auction close on
+mainnet, because it would sit in `settling` with the winner's hold stranded and no way forward. That
+was true and it is now false — an auction that closes captures the winner's payment, opens an escrow
+and starts a fulfilment. **Letting one close is now the single most valuable thing anybody can do
+with this feature**, because the capture is the one leg no human has ever run.
+
+⚠️ **What to know before doing it, on mainnet, with real TRX:**
+- The capture moves the **full hammer price** out of the winning bidder's own wallet. Two accounts are
+  needed — the seller cannot bid (`own_auction` is refused in SQL).
+- The opening price must be at least **~5 TRX** (the settlement floor); the wizard refuses less.
+- The bidder's wallet needs the hammer price **plus** a 0.5 TRX fee reserve, which is what
+  `claim_auction_bid` already makes them keep back.
+- After it closes, the capture is attempted within **ten seconds**. Watch it with
+  `pm2 logs clover-api | grep -i auction`, then check `escrows`, `fulfillments` and `/fulfilments`.
+- From there it is the ordinary M3 fulfilment: address → ship → confirm, on `address_days` /
+  `ship_days` / `confirm_days`. Shorten those settings first if a week is too slow, and put them back.
 
 ### Ramin's — and there IS something to test now
 

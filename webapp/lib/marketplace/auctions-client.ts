@@ -120,6 +120,35 @@ export async function retractBid(id: string): Promise<{ outcome: string }> {
   return (await res.json()) as { outcome: string }
 }
 
+/** What `auction_second_chance_respond` decided. `outcome` is a TOKEN, never a sentence. */
+export interface SecondChanceOutcome {
+  outcome: string
+  amount_sun: number
+  /** Populated on `insufficient` — what they actually have, so the panel can say the number. */
+  available_sun: number
+}
+
+/**
+ * Take the item, or turn it down, after the auction's winner failed to pay. Marketplace A4.
+ *
+ * 🩸 **Accepting SPENDS money.** This member was outbid and got their coin back the same second, so
+ * nothing has been reserved for them since — the balance question is asked for the first time when
+ * they press Accept, and `insufficient` is a perfectly ordinary answer. The offer STANDS after one:
+ * their wallet may be funded ten minutes from now, and consuming the offer because somebody looked
+ * at it while short would take the item away for the crime of checking.
+ *
+ * Every refusal is a 200 with a token, for P1b's reason — these are decisions the engine returned
+ * after doing real work, not errors. Genuine errors (no session, no wallet) still throw.
+ */
+export async function respondToSecondChance(id: string, accept: boolean): Promise<SecondChanceOutcome> {
+  const res = await authed(`/api/v1/auctions/${id}/second-chance`, {
+    method: 'POST',
+    body: JSON.stringify({ accept }),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as SecondChanceOutcome
+}
+
 export interface Affordability {
   available_sun: number
   hold_sun: number

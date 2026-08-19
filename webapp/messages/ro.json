@@ -2956,6 +2956,26 @@
       "summaryReserve": "Nu se va vinde sub rezerva dumneavoastră.",
       "summaryNoReserve": "Fără rezervă — revine celui care oferă cel mai mult.",
       "summaryFee": "Platforma își reține comisionul din vânzare; restul este al dumneavoastră imediat ce cumpărătorul confirmă că obiectul a ajuns."
+    },
+    "secondChance": {
+      "title": "Obiectul este al tău, dacă îl mai vrei",
+      "lead": "Câștigătorul licitației nu a putut finaliza plata, așa că această licitație îți este oferită la propria ta ofertă maximă.",
+      "price": "Ai plăti {amount} TRX",
+      "notReserved": "În acest moment nu este rezervat nimic din portofelul tău — banii ți-au fost eliberați imediat ce ai fost depășit. Prin acceptare, această sumă intră în custodie și ajunge la vânzător doar după ce confirmi că obiectul a sosit.",
+      "deadline": "Oferta este valabilă până la {when}.",
+      "expired": "Această ofertă a expirat.",
+      "accept": "Iau obiectul",
+      "decline": "Nu, mulțumesc",
+      "busy": "Se procesează…",
+      "outcome": {
+        "accepted": "Obiectul este al tău. Îți încasăm plata, iar de îndată ce se decontează îți vom cere o adresă de livrare.",
+        "declined": "Mulțumim că ne-ai spus. Obiectul a fost oferit următorului ofertant.",
+        "insufficient": "Ai nevoie de {need} TRX disponibili ca să îl iei și ai {have} TRX. Oferta rămâne valabilă până la termen, deci poți alimenta și încerca din nou.",
+        "expired": "Această ofertă a expirat, iar obiectul a mers mai departe.",
+        "noOffer": "Nu ai nicio ofertă deschisă la această licitație.",
+        "gone": "Această licitație nu mai este disponibilă.",
+        "generic": "Operațiunea nu a putut fi finalizată. Încearcă din nou."
+      }
     }
   }
 }

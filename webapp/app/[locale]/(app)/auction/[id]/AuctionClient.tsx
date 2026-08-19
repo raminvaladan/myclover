@@ -8,6 +8,7 @@ import { productShipsTo } from '@/lib/marketplace/products'
 import { coinLabel, isBiddable, type AuctionBid, type AuctionBoard } from '@/lib/marketplace/auctions'
 import { useAuctionBoard, useNow, msRemaining, setWatching } from '@/lib/marketplace/auctions-client'
 import BidBox from './BidBox'
+import SecondChancePanel from './SecondChancePanel'
 
 /**
  * /auction/[id] — the live auction page. Marketplace A2.
@@ -122,6 +123,10 @@ export default function AuctionClient({ id }: { id: string }) {
           <Clock board={board} msLeft={msLeft} live={live} t={t} />
           <WatchButton board={board} onDone={refresh} t={t} />
         </section>
+
+        {/* A4. Above the verdict, because for the one person who can see it this IS the verdict —
+            and it carries a deadline. Renders null for everybody else, always. */}
+        <SecondChancePanel auction={board} skewMs={skewMs} onDone={refresh} />
 
         {live && <BidBox auction={board} onDone={refresh} />}
         {!live && <Verdict board={board} t={t} locale={locale} />}

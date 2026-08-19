@@ -2956,6 +2956,26 @@
       "summaryReserve": "No se venderá por debajo de su reserva.",
       "summaryNoReserve": "Sin reserva: se lo lleva la puja más alta.",
       "summaryFee": "La plataforma cobra su comisión de la venta; el resto es suyo en cuanto el comprador confirme que el artículo llegó."
+    },
+    "secondChance": {
+      "title": "El artículo es tuyo si todavía lo quieres",
+      "lead": "El pujador ganador no pudo completar su pago, así que esta subasta se te ofrece por tu propia puja máxima.",
+      "price": "Pagarías {amount} TRX",
+      "notReserved": "Ahora mismo no hay nada reservado de tu monedero: recuperaste tu dinero en cuanto te superaron. Al aceptar, este importe pasa a depósito y solo llega al vendedor cuando confirmes que el artículo ha llegado.",
+      "deadline": "Esta oferta está abierta hasta {when}.",
+      "expired": "Esta oferta ha caducado.",
+      "accept": "Quedármelo",
+      "decline": "No, gracias",
+      "busy": "Procesando…",
+      "outcome": {
+        "accepted": "El artículo es tuyo. Estamos cobrando tu pago y, en cuanto se liquide, te pediremos una dirección de envío.",
+        "declined": "Gracias por avisarnos. El artículo se ha ofrecido al siguiente pujador.",
+        "insufficient": "Necesitas {need} TRX disponibles para quedártelo y tienes {have} TRX. La oferta sigue abierta hasta su fecha límite, así que puedes recargar e intentarlo de nuevo.",
+        "expired": "Esta oferta ha caducado y el artículo ha seguido su camino.",
+        "noOffer": "No tienes ninguna oferta abierta en esta subasta.",
+        "gone": "Esta subasta ya no está disponible.",
+        "generic": "No se ha podido completar. Inténtalo de nuevo."
+      }
     }
   }
 }

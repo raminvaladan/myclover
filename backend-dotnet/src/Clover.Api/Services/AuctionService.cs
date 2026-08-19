@@ -350,6 +350,66 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
         return await RetractAsync(auctionId, bidder, ct);
     }
 
+    /* ═══════════════════════════ A4 — answering a second-chance offer ═══════════════════════════ */
+
+    /// <summary>What a second-chance answer comes back as. `Outcome` is a token, never a sentence.</summary>
+    public sealed record SecondChanceResult(string Outcome, long AmountSun, long AvailableSun);
+
+    /// <summary>
+    /// Accept or decline the item after the auction's winner could not pay. Marketplace A4.
+    ///
+    /// <para><b>🩸 Accepting is a MONEY action, and that is the whole difference between this and every
+    /// other second-chance system.</b> A1 established that only the TOP bidder ever holds funds, so
+    /// this member's coin was never reserved — they were outbid and got it back the same second. The
+    /// offer is therefore a request for money they are free to have spent in the meantime, and the
+    /// balance question is asked here for the first time. It may well be no.</para>
+    ///
+    /// <para>The ordering is <see cref="BidAsync"/>'s, for <see cref="BidAsync"/>'s reason: switch,
+    /// session, wallet, chain balance — every expensive thing — BEFORE
+    /// <c>auction_second_chance_respond</c> takes the auction's row lock. The chain read is an HTTP
+    /// hop to the Go wallet service and holding a row lock across it is how a lock becomes a stall.</para>
+    ///
+    /// <para><b>The balance read is STRICT</b>, and here that matters more than it does on a bid: a
+    /// wallet service that cannot answer must not read as zero, because "you cannot afford this" would
+    /// consume nothing but would send somebody away from an offer that expires.</para>
+    ///
+    /// <para>A DECLINE deliberately does not read a balance at all. Saying no costs nothing and must
+    /// not be blocked by a wallet service having a bad minute.</para>
+    /// </summary>
+    public async Task<SecondChanceResult> RespondToSecondChanceAsync(
+        Guid auctionId, string? userId, bool accept, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        // Switch, THEN session — the ordering that makes a dark route 404 for everybody.
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var user = RequireUser(userId);
+
+        long chainSun = 0, feeBuffer = 0;
+        if (accept)
+        {
+            var ctx = await LoadBidContextAsync(conn, auctionId, user, ct);
+            if (ctx.Address is null)
+                throw new BadRequestException("You need a wallet on this network before you can take the item.");
+
+            chainSun = await ReadChainSunAsync(ctx.Address, ctx.Network, ct);
+            // The same reserve every other spend path withholds: the wallet has to be able to pay the
+            // burn on the capture that follows, exactly as it would have on a bid.
+            feeBuffer = ChainGas.For(ctx.Network).NativeFeeReserveSmallest;
+        }
+
+        var row = await conn.QuerySingleAsync<SecondChanceResult>(new CommandDefinition(
+            """
+            select res_outcome as Outcome, res_amount_sun as AmountSun, res_available_sun as AvailableSun
+              from public.auction_second_chance_respond(@aid::uuid, @uid::uuid, @accept, @chain, @fee, 180)
+            """,
+            new { aid = auctionId, uid = user, accept, chain = chainSun, fee = feeBuffer },
+            cancellationToken: ct));
+
+        log.LogInformation("Auction {Auction}: second chance answered by {User} — {Outcome}",
+            auctionId, user, row.Outcome);
+        return row;
+    }
+
     /// <summary>
     /// The caller's own id, or 401 — asked only AFTER the surface has been found open, so that a dark
     /// route cannot be told apart from one that does not exist. A malformed claim is refused as 400
@@ -504,6 +564,18 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     {
         if (i.StartPriceSun <= 0) throw new BadRequestException("Set an opening price.");
         if (i.BidIncrementSun <= 0) throw new BadRequestException("Set a bid increment.");
+
+        // 🩸 Marketplace A4 — an auction that cannot pay for its own settlement must be refused HERE,
+        // before anybody bids on it. Both escrow payout legs withhold a network fee reserve, so a
+        // hammer price whose 10% commission is smaller than that reserve produces an escrow that can
+        // never be closed and a buyer's coin that can never be released. Caught at capture as well,
+        // but by then a seller has waited out a whole auction and a winner has been named — and the
+        // only honest thing left to do is give the item back.
+        var floorSun = AuctionSettlementService.MinimumHammerSun(t.Network, t.CommissionPercent);
+        if (i.StartPriceSun < floorSun)
+            throw new BadRequestException(
+                $"The opening price is too low to settle: it has to be at least {floorSun / 1_000_000m:0.######} "
+                + "so the payout to you and the platform's commission can both cover their network fee.");
         if (i.ReservePriceSun is { } r && r < i.StartPriceSun)
             throw new BadRequestException("A reserve cannot be below the opening price.");
         if (i.DurationHours < 1)

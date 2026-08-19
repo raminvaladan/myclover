@@ -2956,6 +2956,26 @@
       "summaryReserve": "L'objet ne sera pas vendu en dessous de votre réserve.",
       "summaryNoReserve": "Sans réserve — il revient au plus offrant.",
       "summaryFee": "La plateforme prélève sa commission sur la vente ; le reste vous revient dès que l'acheteur confirme la réception de l'objet."
+    },
+    "secondChance": {
+      "title": "L'objet est à vous si vous le voulez toujours",
+      "lead": "L'enchérisseur gagnant n'a pas pu finaliser son paiement : cette enchère vous est donc proposée au montant maximal que vous aviez autorisé.",
+      "price": "Vous paieriez {amount} TRX",
+      "notReserved": "Rien n'est réservé sur votre portefeuille pour l'instant — votre argent a été libéré dès que vous avez été surenchéri. En acceptant, ce montant passe sous séquestre et ne parvient au vendeur qu'après votre confirmation de réception.",
+      "deadline": "Cette offre est valable jusqu'au {when}.",
+      "expired": "Cette offre a expiré.",
+      "accept": "Je prends l'objet",
+      "decline": "Non merci",
+      "busy": "En cours…",
+      "outcome": {
+        "accepted": "L'objet est à vous. Nous encaissons votre paiement ; dès qu'il sera réglé, nous vous demanderons une adresse de livraison.",
+        "declined": "Merci de nous l'avoir dit. L'objet a été proposé à l'enchérisseur suivant.",
+        "insufficient": "Il vous faut {need} TRX disponibles pour le prendre, et vous avez {have} TRX. L'offre reste valable jusqu'à sa date limite : vous pouvez recharger et réessayer.",
+        "expired": "Cette offre a expiré et l'objet est passé au suivant.",
+        "noOffer": "Aucune offre ne vous est ouverte sur cette enchère.",
+        "gone": "Cette enchère n'est plus disponible.",
+        "generic": "Cela n'a pas pu être effectué. Veuillez réessayer."
+      }
     }
   }
 }

@@ -1417,13 +1417,13 @@ Core groups:
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
-| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `fulfilment_reminders`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds`, `auctions`, `auction_bids`, `auction_ledger` |
+| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `fulfilment_reminders`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds`, `auctions`, `auction_bids`, `auction_ledger`, `auction_watchers`, `auction_second_chances` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's fourteen tables
+The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's sixteen tables
 are **service‑served**: RLS denies all client access, and the API, admin panel and wallet service read
 them with the service role. On the marketplace tables the closed door is the *grant* rather than the
 policy — the browser holds no privilege on any of them, so a future phase that wants one has to name
@@ -1534,10 +1534,11 @@ creating (optional; it decides which browse page the lottery lands on), visitors
 structured data, hreflang and a sitemap entry.
 
 **A marketplace — product‑prize lotteries and an auction house — is being built underneath the running
-product. Twelve phases are live: as of 2026‑08‑21 the whole lottery half works — a creator can raffle a
-real object, and a stranger can see it and buy into it — and the auction house is complete up to the
-moment a winner pays: a creator can list an item, strangers can browse and bid on it, and the clock
-decides.** Both features rest on being able to
+product. Thirteen phases are live: as of 2026‑08‑22 both halves are complete machines — a creator can
+raffle a real object or auction it, a stranger can see it and buy in or bid, and at the end the money
+is collected, held in escrow and released only against a confirmed delivery.** The auction half is
+built and switched **off**, waiting on a hardening pass rather than on any missing piece. Both features
+rest on being able to
 reserve money that has not moved, so the
 first thing built was the answer to *how much of this wallet is actually spendable* — one database
 function replacing five hand‑copied formulas, two of which were already wrong. Then the admin
@@ -1603,7 +1604,7 @@ guarded too: a bid placed inside the closing window extends the auction, and a b
 inside that same window — otherwise running the price up and pulling out at the end is a way to hand an
 item to a partner cheaply.
 
-That engine now has a face. An auction has a public page — photographs, condition, where it can be
+That engine now has a face and, since 2026‑08‑22, a till. An auction has a public page — photographs, condition, where it can be
 sent, the seller's delivery record, a clock that counts against the *server's* time rather than the
 reader's, and a price board anyone can watch without an account. The bid box asks for a **maximum**
 and says so plainly, because the reservation covers the ceiling rather than the visible price, and a
@@ -1622,13 +1623,29 @@ retroactively change how a running auction ends. `/auctions` browses what is run
 search and four orders, entirely server‑rendered so it works without JavaScript and a crawler can
 follow it.
 
+When the clock stops, the winner's payment is collected from their own wallet into the auction escrow
+wallet, and only then is their reservation released — until the transfer is inside a block their coin
+is still visibly theirs, so freeing it earlier would let the same money be spent twice and freeing it
+later would freeze money they no longer have. A collected payment opens an escrow and hands it to
+**the same delivery machinery a product lottery uses** — address, postage, confirmation, disputes,
+compensation, every deadline — with no separate path of its own, which is the whole point of having
+built that core once.
+
+A payment can also fail, and the honest answer to that is not to punish the seller. If the winner's
+wallet cannot pay, the item is offered down the book to the next bidder at *their own* authorised
+maximum — never more, and never more than the item actually made, so an item cannot get dearer as it
+runs out of buyers. That is an **offer**, not a fallback: only the top bidder ever had coin reserved,
+so the underbidder is being asked for money that is genuinely theirs to refuse, and being short of it
+does not cost them the offer. Each member can be asked once per auction, which is what stops the chain
+from circling. A sale that nobody takes returns the item to its seller, unsold and relistable.
+
 **What a member can do today**: file a product‑prize lottery from the create wizard, and have anyone
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
-it draw into escrow with the delivery clock running. **What is still owed**: the leg that collects a
-winner's payment and hands the item to the fulfilment core, the remaining operator tooling for
-deliveries, and the escrow‑wallet view in `/admin/finance`. **The auction surface ships switched
-off, and stays off until that payment leg exists** — an auction that can be won but not paid for
-would strand a buyer, a seller and the coin reserved between them.
+it draw into escrow with the delivery clock running. **What is still owed**: eBay‑style extras
+(buy‑it‑now, seller ratings, questions), the remaining operator tooling for deliveries, and the
+escrow‑wallet view in `/admin/finance`. **The auction surface ships switched off** — not because
+anything is missing now, but because a money path nobody has yet run against a real wallet should not
+be opened to strangers on the strength of a passing test.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

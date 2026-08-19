@@ -2956,6 +2956,26 @@
       "summaryReserve": "Rezerv fiyatınızın altına satılmaz.",
       "summaryNoReserve": "Rezerv yok — en yüksek teklifi veren alır.",
       "summaryFee": "Platform komisyonunu satıştan alır; gerisi, alıcı ürünün ulaştığını onayladığı anda sizindir."
+    },
+    "secondChance": {
+      "title": "Hâlâ istiyorsanız ürün sizin",
+      "lead": "Açık artırmayı kazanan kişi ödemesini tamamlayamadı; bu yüzden ürün, kendi verdiğiniz en yüksek teklif üzerinden size sunuluyor.",
+      "price": "{amount} TRX ödeyeceksiniz",
+      "notReserved": "Şu anda cüzdanınızda ayrılmış hiçbir tutar yok — teklifiniz geçildiği anda paranız serbest bırakılmıştı. Kabul ettiğinizde bu tutar emanete alınır ve ürünün ulaştığını onaylamadan satıcıya geçmez.",
+      "deadline": "Bu teklif {when} tarihine kadar geçerli.",
+      "expired": "Bu teklifin süresi doldu.",
+      "accept": "Ürünü alıyorum",
+      "decline": "Hayır, teşekkürler",
+      "busy": "İşleniyor…",
+      "outcome": {
+        "accepted": "Ürün sizin. Ödemenizi şimdi tahsil ediyoruz; hesaplaşma tamamlanır tamamlanmaz sizden teslimat adresi isteyeceğiz.",
+        "declined": "Bildirdiğiniz için teşekkürler. Ürün bir sonraki teklif sahibine sunuldu.",
+        "insufficient": "Bunu alabilmek için {need} TRX kullanılabilir bakiyeye ihtiyacınız var; {have} TRX'niz var. Teklif süresi dolana kadar açık kalır, yükleme yapıp tekrar deneyebilirsiniz.",
+        "expired": "Bu teklifin süresi doldu ve ürün başkasına geçti.",
+        "noOffer": "Bu açık artırmada size açık bir teklif yok.",
+        "gone": "Bu açık artırma artık mevcut değil.",
+        "generic": "Bu işlem tamamlanamadı. Lütfen tekrar deneyin."
+      }
     }
   }
 }

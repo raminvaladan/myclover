@@ -167,6 +167,53 @@ public sealed class MarketplaceEscrowService(
                 break;
             }
 
+            // Marketplace A4 — the winning bidder's coin is in the auction escrow wallet, in a block.
+            //
+            // 🩸 THIS is the only correct moment to release their hold. Until the transfer was mined
+            // their chain balance still showed the coin, so releasing at broadcast would have let them
+            // spend it twice; releasing later would freeze money they no longer have. The same
+            // loser-side asymmetry `GameEscrowService.ConfirmAsync` uses on a collected stake, and the
+            // reason A1 deliberately kept the hold through `settling`.
+            //
+            // Everything that must be true afterwards — hold released, capture and commission booked,
+            // the escrow opened `held`, the auction `sold`, the product archived and the fulfilment
+            // running — happens inside `auction_capture_confirmed` as ONE statement, because the
+            // failure mode of splitting it is an escrow with no fulfilment or a hold nothing releases.
+            case "auction_capture":
+            {
+                var auctionId = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
+                    "select id from public.auctions where capture_transaction_id = @txId",
+                    new { txId = tx.Id }, dbTx, cancellationToken: ct));
+
+                if (auctionId is { } aid)
+                {
+                    // Idempotent at the database: `escrows_auction_key` is UNIQUE, so a duplicate tick
+                    // reads back the first escrow instead of opening a second one over the same sale.
+                    var escrowId = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
+                        "select public.auction_capture_confirmed(@aid, @txId)",
+                        new { aid, txId = tx.Id }, dbTx, cancellationToken: ct));
+                    log.LogInformation(
+                        "Auction {Auction}: capture confirmed on-chain — escrow {Escrow} is held and the fulfilment is open",
+                        aid, escrowId);
+                }
+                else
+                {
+                    // A capture transaction with no auction claiming it cannot be resolved by a retry,
+                    // and it is coin that HAS moved. Loud, once, rather than silently skipped.
+                    log.LogError("Auction capture {Tx} confirmed but no auction claims it — the coin has moved with no owner", tx.Id);
+                    await alerts.RaiseAsync(new RaiseAlert
+                    {
+                        Level = "crit", Category = "escrow", Title = "An auction capture confirmed with no auction",
+                        Detail = $"Transaction {tx.Id} is a confirmed `auction_capture` but no auction row holds it "
+                               + "in `capture_transaction_id`. A member's coin is in the auction escrow wallet and "
+                               + "nothing owns it.",
+                        Data = new { transaction_id = tx.Id, tx_hash = tx.TxHash },
+                        DedupKey = $"auction_capture_orphan_{tx.Id}", Source = "marketplace",
+                    }, ct);
+                }
+                break;
+            }
+
             // The seller has been paid. The platform's own cut is a SEPARATE leg and is sent after
             // this one confirms, so the escrow closes only when both have landed — which is what makes
             // `escrow_settlement_audit()`'s "the completed transfers add up to the pot" true.
@@ -316,6 +363,30 @@ public sealed class MarketplaceEscrowService(
             """, new { txId = tx.Id, txType = tx.TxType }, dbTx, cancellationToken: ct));
 
         await dbTx.CommitAsync(ct);
+
+        // Marketplace A4 — a reverted CAPTURE is not an operator's problem, it is the auction's next
+        // move. The chain saying "reverted" is proof that nothing moved, which is the one condition
+        // under which the winner's hold may be released and the item re-offered: releasing on a
+        // timeout instead would risk one auction taking money from two people.
+        //
+        // Deliberately AFTER the commit above and outside its transaction. `auction_capture_failed`
+        // takes the auction's row lock, notifies, strikes and cascades to the next underbidder — a
+        // chain of writes that must not be able to roll back the `failed` transaction row that
+        // justifies it. Note also that no escrow exists to fail here: A4 opens the escrow only on
+        // CONFIRMATION, so the update above matched nothing for this leg, by design.
+        if (tx.TxType == "auction_capture")
+        {
+            var auctionId = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
+                "select id from public.auctions where capture_transaction_id = @txId",
+                new { txId = tx.Id }, cancellationToken: ct));
+            if (auctionId is { } aid)
+            {
+                var outcome = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+                    "select public.auction_capture_failed(@aid, @reason, true)",
+                    new { aid, reason = "the capture transfer reverted on-chain" }, cancellationToken: ct));
+                log.LogWarning("Auction {Auction}: capture REVERTED on-chain — {Outcome}", aid, outcome);
+            }
+        }
         // `escrow_settlement_audit()` reports every `failed` escrow, and the marketplace alert checks
         // escalate that to a crit — so this log line is a convenience, not the alarm.
         log.LogError("Marketplace escrow: {Type} REVERTED on-chain ({Hash}) — the escrow is parked for an operator",
@@ -326,7 +397,7 @@ public sealed class MarketplaceEscrowService(
 
     private sealed record PendingLeg(
         Guid EscrowId, string Network, Guid RecipientId, long AmountSun, string TxType, string LegColumn,
-        string Note, Guid? RefundId);
+        string Note, Guid? RefundId, string WalletRole, string? Currency);
 
     /// <summary>
     /// Carry out every decision that has been made and not yet paid. One pass, and every leg it sends
@@ -355,7 +426,17 @@ public sealed class MarketplaceEscrowService(
 
         // Everything owed, in one read. Each row already names the column that claims it, so the sender
         // below is one loop rather than four near-identical ones.
+        //
+        // 🩸 **The two derived columns are computed ONCE, outside the union, and A4 is why they exist
+        // at all.** Until an auction could fund an escrow, every row here came from a product lottery,
+        // so `SendLegAsync` could hardcode `lottery_escrow_wallet` and read the currency off
+        // `lotteries.token`. Both are wrong the moment an auction escrow appears: its coin is in the
+        // AUCTION escrow wallet (paying a seller out of the lottery wallet would move a different
+        // product line's money), and it has no lottery to take a token from, so the currency came back
+        // NULL — silently, because `transactions.currency` is nullable. Neither would have failed a
+        // build or a test; both were found by reading the whole settle path rather than the diff.
         var legs = (await conn.QueryAsync<PendingLeg>(new CommandDefinition("""
+            with owed as (
             -- the seller's share of a delivered product
             select e.id as EscrowId, e.network as Network, e.seller_id as RecipientId,
                    e.seller_share_sun as AmountSun, 'escrow_release' as TxType,
@@ -398,8 +479,23 @@ public sealed class MarketplaceEscrowService(
               from public.escrow_refunds r
               join public.escrows e on e.id = r.escrow_id
              where r.status = 'pending' and e.status = 'refunding' and r.amount_sun > 0
-
-            limit 100
+            )
+            select o.EscrowId, o.Network, o.RecipientId, o.AmountSun, o.TxType, o.LegColumn,
+                   o.Note, o.RefundId,
+                   -- WHICH wallet holds this escrow's coin. §2.5's two wallets are deliberately
+                   -- independent — "a defect in one product line can't touch another's funds" — and
+                   -- that isolation is only real if the payout reads the source rather than assuming.
+                   case when esc.auction_id is not null
+                        then 'auction_escrow_wallet' else 'lottery_escrow_wallet' end as WalletRole,
+                   -- A lottery states its own token; an auction has only a network, so the currency is
+                   -- the chain's native symbol. Native-coin-only, so for a lottery the two agree — the
+                   -- coalesce is the honest way to say "whichever of the two this escrow has".
+                   coalesce(lot.token, ch.native_symbol) as Currency
+              from owed o
+              join public.escrows esc on esc.id = o.EscrowId
+              left join public.lotteries lot on lot.id = esc.lottery_id
+              left join public.chains ch on ch.code = esc.network
+             limit 100
             """, cancellationToken: ct))).AsList();
 
         if (legs.Count == 0) return new { sent = 0 };
@@ -436,19 +532,23 @@ public sealed class MarketplaceEscrowService(
     /// </summary>
     private async Task<bool> SendLegAsync(NpgsqlConnection conn, PendingLeg leg, CancellationToken ct)
     {
+        // 🩸 The role comes from the ESCROW, never from a constant. A4: an auction escrow's coin lives
+        // in `auction_escrow_wallet`, and paying its seller out of `lottery_escrow_wallet` would spend
+        // a different product line's money — the exact cross-contamination §2.5 minted two independent
+        // wallets to prevent, and it would have balanced neither wallet's invariant afterwards.
         var escrowWallet = await conn.QuerySingleOrDefaultAsync<(Guid WalletId, string Address)?>(new CommandDefinition("""
             select wallet_id as WalletId, address as Address from public.platform_wallets
-             where role = 'lottery_escrow_wallet' and network = @net and is_active = true
-            """, new { net = leg.Network }, cancellationToken: ct));
+             where role = @role and network = @net and is_active = true
+            """, new { role = leg.WalletRole, net = leg.Network }, cancellationToken: ct));
         if (escrowWallet is null)
         {
             await alerts.RaiseAsync(new RaiseAlert
             {
                 Level = "crit", Category = "escrow", Title = "No escrow wallet to pay out from",
                 Detail = $"Escrow {leg.EscrowId} owes a {leg.TxType} leg on {leg.Network}, but there is no active "
-                       + "`lottery_escrow_wallet` on that network. Nothing can be settled until one exists.",
-                Data = new { escrow_id = leg.EscrowId, network = leg.Network, tx_type = leg.TxType },
-                DedupKey = $"escrow_payout_wallet_missing_{leg.Network}", Source = "marketplace",
+                       + $"`{leg.WalletRole}` on that network. Nothing can be settled until one exists.",
+                Data = new { escrow_id = leg.EscrowId, network = leg.Network, tx_type = leg.TxType, role = leg.WalletRole },
+                DedupKey = $"escrow_payout_wallet_missing_{leg.WalletRole}_{leg.Network}", Source = "marketplace",
             }, ct);
             return false;
         }
@@ -490,14 +590,13 @@ public sealed class MarketplaceEscrowService(
             txId = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition("""
                 insert into public.transactions (user_id, wallet_id, type, status, amount, currency, network,
                                                  from_address, to_address, tx_hash, note, confirmed_at)
-                values (@uid, @wid, @type::tx_type, 'pending'::tx_status, @amount,
-                        (select token from public.lotteries l join public.escrows e on e.lottery_id = l.id where e.id = @eid),
+                values (@uid, @wid, @type::tx_type, 'pending'::tx_status, @amount, @currency,
                         @net, @from, @to, null, @note, null)
                 returning id
                 """, new
                 {
                     uid = leg.RecipientId, wid = to.Value.Id, type = leg.TxType, amount = leg.AmountSun,
-                    eid = leg.EscrowId, net = leg.Network, from = escrowWallet.Value.Address,
+                    currency = leg.Currency, net = leg.Network, from = escrowWallet.Value.Address,
                     to = to.Value.DepositAddress, note = leg.Note,
                 }, dbTx, cancellationToken: ct));
 

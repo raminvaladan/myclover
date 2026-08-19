@@ -97,6 +97,17 @@ export interface AuctionYou {
   can_retract: boolean
   /** A3: this viewer's own bookmark, and only ever their own. */
   watching: boolean
+  /**
+   * A4: the item, offered to THIS viewer because the auction's winner could not pay.
+   *
+   * 🩸 Served only to the person being asked. An offer names an underbidder and the maximum they were
+   * willing to pay, and A2 made bidders permanently anonymous exactly so that number stays private —
+   * so this is a projection rule (`AuctionBoardService`), not something RLS could have done.
+   *
+   * Their coin is NOT reserved: only the top bidder ever held funds, so accepting spends money that
+   * may no longer be there. `null` for everybody, always, except during their own live offer.
+   */
+  second_chance: { amount_sun: number; due_at: string } | null
 }
 
 export interface AuctionBoard {

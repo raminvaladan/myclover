@@ -2956,6 +2956,26 @@
       "summaryReserve": "Unter Ihrem Mindestpreis wird nicht verkauft.",
       "summaryNoReserve": "Kein Mindestpreis — der Höchstbietende erhält den Zuschlag.",
       "summaryFee": "Die Plattform behält ihre Provision vom Verkauf ein; der Rest gehört Ihnen, sobald der Käufer den Erhalt des Artikels bestätigt."
+    },
+    "secondChance": {
+      "title": "Der Artikel gehört Ihnen, wenn Sie ihn noch möchten",
+      "lead": "Der Höchstbietende konnte seine Zahlung nicht abschließen, deshalb wird Ihnen diese Auktion zu Ihrem eigenen Höchstgebot angeboten.",
+      "price": "Sie würden {amount} TRX zahlen",
+      "notReserved": "Aus Ihrer Wallet ist derzeit nichts reserviert — Ihr Geld wurde freigegeben, sobald Sie überboten wurden. Mit der Annahme geht dieser Betrag in die Treuhand und erreicht den Verkäufer erst, wenn Sie den Erhalt bestätigt haben.",
+      "deadline": "Dieses Angebot gilt bis {when}.",
+      "expired": "Dieses Angebot ist abgelaufen.",
+      "accept": "Artikel nehmen",
+      "decline": "Nein, danke",
+      "busy": "Wird ausgeführt…",
+      "outcome": {
+        "accepted": "Der Artikel gehört Ihnen. Wir ziehen Ihre Zahlung gerade ein; sobald sie abgewickelt ist, fragen wir nach Ihrer Lieferadresse.",
+        "declined": "Danke für die Rückmeldung. Der Artikel wurde dem nächsten Bieter angeboten.",
+        "insufficient": "Sie brauchen {need} TRX verfügbar, um das anzunehmen, und haben {have} TRX. Das Angebot bleibt bis zum Ablauf bestehen — Sie können aufladen und es erneut versuchen.",
+        "expired": "Dieses Angebot ist abgelaufen und der Artikel ist weitergegangen.",
+        "noOffer": "Für Sie ist bei dieser Auktion kein Angebot offen.",
+        "gone": "Diese Auktion ist nicht mehr verfügbar.",
+        "generic": "Das konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+      }
     }
   }
 }

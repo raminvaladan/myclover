@@ -187,6 +187,34 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     public async Task<IActionResult> Retract(Guid id, CancellationToken ct)
         => Ok(new { outcome = await auctions.RetractForUserAsync(id, User.UserId(), ct) });
 
+    /* ═══════════════════════════ A4 ═══════════════════════════ */
+
+    /// <summary>Whether the underbidder is taking the item. Sent by the second-chance panel.</summary>
+    public sealed record SecondChanceRequest(bool Accept);
+
+    /// <summary>
+    /// Answer a second-chance offer — the item, after the auction's winner could not pay.
+    /// Marketplace A4.
+    ///
+    /// <para><b>Accepting SPENDS money.</b> The caller's coin was never reserved (A1 holds only the top
+    /// bidder's), so accepting re-reads their chain balance and takes a fresh hold before the auction
+    /// is re-pointed at them. A refusal comes back as a token — <c>insufficient</c> with the figure
+    /// they actually have, <c>offer_expired</c>, <c>no_offer</c> — and not as an HTTP error, because
+    /// every one of those is an ANSWER rather than a fault, and rule 9 of this initiative is that a
+    /// decision is returned rather than raised.</para>
+    ///
+    /// <para>🩸 <c>insufficient</c> deliberately leaves the offer STANDING. Their wallet may be funded
+    /// ten minutes from now and the offer runs until its deadline; consuming it because somebody
+    /// looked at it while short would take the item away for the crime of checking.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/second-chance")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SecondChance(Guid id, [FromBody] SecondChanceRequest body, CancellationToken ct)
+    {
+        var r = await auctions.RespondToSecondChanceAsync(id, User.UserId(), body.Accept, ct);
+        return Ok(new { outcome = r.Outcome, amount_sun = r.AmountSun, available_sun = r.AvailableSun });
+    }
+
     /* ═══════════════════════════ A3 ═══════════════════════════ */
 
     /// <summary>What a seller posts to open an auction. Amounts in sun; the item already exists.</summary>

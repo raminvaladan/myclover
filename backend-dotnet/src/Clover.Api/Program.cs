@@ -92,6 +92,7 @@ builder.Services.AddHostedService<MarketplaceEscrowSweeper>();
 // whole event. `auctions_enabled` is false and nothing creates a row yet, so every tick finds zero.
 builder.Services.AddScoped<AuctionService>();
 builder.Services.AddScoped<AuctionBoardService>();   // marketplace A2 — the public projection
+builder.Services.AddScoped<AuctionSettlementService>();  // marketplace A4 — the capture leg
 builder.Services.AddHostedService<AuctionSweeper>();
 // Draw engine — the API runs it synchronously for the manual creator/admin draw routes (the worker
 // runs the same service for queued draws). DrawLock is the process-wide in-flight guard (singleton).

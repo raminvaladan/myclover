@@ -190,10 +190,30 @@ public sealed class AuctionBoardService(Db db)
                                           and au.ends_at - now() < make_interval(secs => au.anti_snipe_seconds))),
                  -- A3. Their own bookmark, and only ever their own.
                  'watching', exists (select 1 from public.auction_watchers w
-                                      where w.auction_id = au.id and w.user_id = v.id)
+                                      where w.auction_id = au.id and w.user_id = v.id),
+                 -- A4. The item, offered to THIS viewer after the winner could not pay.
+                 --
+                 -- 🩸 Scoped to `v.id` and therefore invisible to everybody else, which is rule 7 of
+                 -- this initiative doing its job: RLS cannot hide a COLUMN, so "only the person being
+                 -- asked sees the offer" has to be enforced where a row becomes a response. It is not
+                 -- a nicety — an offer names an underbidder AND the maximum they were willing to pay,
+                 -- and A2 made bidders permanently anonymous precisely so that number stays private.
+                 'second_chance', (
+                    select json_build_object('amount_sun', s.amount_sun, 'due_at', s.due_at)
+                      from public.auction_second_chances s
+                     where s.auction_id = au.id and s.user_id = v.id and s.status = 'offered')
               ),
               'winner', case
                  when au.winner_id is null then null
+                 -- 🩸 A4. `winner_id` survives a failed capture — it is cleared only when the auction
+                 -- goes unsold — so between a defaulted payment and the next bidder's answer this row
+                 -- still names somebody who is no longer buying anything. Presenting them as the
+                 -- winner would tell the seller their item had sold to a person who had just failed to
+                 -- pay for it. The claim is live only while that bidder's own bid still says `won`,
+                 -- which is the same condition `auction_settle_due()` tests.
+                 when not exists (select 1 from public.auction_bids b
+                                   where b.auction_id = au.id and b.bidder_id = au.winner_id
+                                     and b.status = 'won') then null
                  when v.is_admin or au.seller_id = v.id or au.winner_id = v.id
                    then json_build_object('username', wu.username, 'display_name', wu.display_name,
                                           'avatar_url', wu.avatar_url, 'amount_sun', au.winning_bid_sun,

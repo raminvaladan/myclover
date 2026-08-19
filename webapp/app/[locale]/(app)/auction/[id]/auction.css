@@ -201,3 +201,28 @@
 .cl-au-watch-n {
   font-variant-numeric: tabular-nums; font-weight: 400; color: var(--text-secondary);
 }
+
+/* ───────────────────────── A4 — the second-chance offer ─────────────────────────
+   One box, and it is the only thing on this page that asks somebody for money they have not already
+   committed. It gets an accent border for that reason and for no other: everything else here either
+   reports a price or takes a bid from a wallet that is already reserved.
+
+   🎨 Every colour is a token with a light fallback, like the rest of this file — the public auction
+   page is ivory, not the dark cloth the game table uses, and an accent hard-coded for one theme is
+   invisible in the other. */
+.cl-au-box--offer {
+  border-color: var(--brand-primary, #16a34a);
+  box-shadow: 0 0 0 1px var(--brand-primary, #16a34a) inset;
+}
+/* The number they would pay. Deliberately large: an offer whose price the reader has to hunt for is
+   an offer they can accept without having read it. */
+.cl-au-offer-price {
+  font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.cl-au-offer-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px;
+}
+/* Accept must not be the same weight as No — but No must still be plainly reachable, because an
+   offer with a deadline and a hidden decline is a dark pattern. */
+.cl-au-offer-actions .cl-au-cta { margin-top: 0; }
