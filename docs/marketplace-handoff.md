@@ -8,8 +8,8 @@ something is unproven, it says so.
 ## ▶ START HERE IF YOU ARE THE NEXT SESSION
 
 The next phase is **A4 — capture + settlement**: the leg that collects the winner's payment and hands
-the item to the M3/M4 fulfilment core. Read **§3g** (what A3 built and what it left you), then §2 for
-what is actually live, then §3d/§3f for the engine and the surface underneath.
+the item to the M3/M4 fulfilment core. **Read §3h — that is A4's brief**, then §3g for what A3 just
+built, §2 for what is actually live on the box, and §3d/§3f for the engine and the surface underneath.
 
 **One sentence of orientation:** the auction is complete up to the moment a winner has to pay — a
 creator can list an item, strangers can browse and bid, the clock decides, and then **nothing
@@ -70,17 +70,18 @@ end to end by a human. See §7.
 
 ---
 
-## 2. Live database state, read on 2026-08-20
+## 2. Live database state, read on 2026-08-21 (after A3)
 
 ```
 tables    products, product_images, escrows, fulfillments, disputes, dispute_evidence,
           marketplace_strikes, lottery_redraws, lottery_redraw_entries, escrow_refunds,
           fulfilment_reminders                                            ← M-phase, 11
-          auctions, auction_bids, auction_ledger                          ← A1, 3   (14 total)
+          auctions, auction_bids, auction_ledger                          ← A1, 3
+          auction_watchers                                                ← A3, 1   (15 total)
 rows      EVERY marketplace table is EMPTY. products=0 escrows=0 fulfillments=0 disputes=0
-          redraws=0 refunds=0 auctions=0 auction_bids=0 auction_ledger=0
+          redraws=0 auctions=0 auction_bids=0 auction_ledger=0 auction_watchers=0
           ← the machinery is complete and nobody has walked through it yet
-grants    browser privileges across all 14 tables ............................ 0   ← THE check
+grants    browser privileges across all 15 tables ............................ 0   ← THE check
 buckets   product-images (public) · dispute-evidence (PRIVATE)
 settings  marketplace_settings = { products_enabled: TRUE,  auctions_enabled: FALSE,
                                    address_days: 7, ship_days: 7, confirm_days: 30,
@@ -104,7 +105,13 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `20260818090000` (the ruling), `20260818120000`+`20260818120100` (M4),
 `20260819100000`+`20260819100100` (P1), `20260819160000` (P1b),
 `20260819180000` (country mandatory), `20260820100000` (P2 — the country gate),
-`20260821100000`+`20260821100100` (A1 — the auction hold engine).
+`20260821100000`+`20260821100100` (A1 — the auction hold engine),
+`20260821200000` (A3 — the watchlist + three listing indexes).
+
+🩸 **What A4 will find missing, measured 2026-08-21:** `escrows` still accepts ONLY a lottery.
+`escrows_source_kind_check` is `CHECK (source_kind = 'lottery')`, `escrows_source_arm` hard-codes
+`lottery_id IS NOT NULL`, and there is **no `auction_id` column**. A4 needs a migration before it can
+write one row. See §3h.2.
 
 ### SQL functions live on the box (read from `pg_proc`, 2026-08-20)
 
@@ -602,6 +609,89 @@ verified back to `false`.
   the same way or `escrow_settlement_audit()` fails on every escrow.
 - **The switch is A6's**, after A4.
 
+## 3h. ⛔ What A4 must do — the brief
+
+**A4 is the last thing between this feature and being openable.** Everything above it works: an item
+can be listed, browsed, bid on, and the clock closes it and names a winner. Then the winner has to
+pay, and nothing does that.
+
+### 3h.1 What happens today when an auction sells
+
+`auction_close_due()` sets `status = 'settling'`, stamps `winner_id` + `winning_bid_sun`, marks the
+winning bid `won`, and — deliberately — **keeps the winner's hold**. `AuctionService.CloseDueAsync`
+notifies them ("we will ask the seller to ship it once payment settles"). And there it stops. Nothing
+transfers, nothing opens an escrow, no fulfilment exists. **That sentence in the notification is a
+promise A4 has to make true.**
+
+### 3h.2 🩸 The schema does not accept an auction escrow yet — MEASURED, not assumed
+
+Read off production on 2026-08-21:
+
+```
+escrows_source_kind_check :: CHECK (source_kind = 'lottery')
+escrows_source_arm        :: CHECK (source_kind = 'lottery' AND lottery_id IS NOT NULL)
+```
+
+`escrows` has **no `auction_id` column**, and both CHECKs hard-code the lottery arm. So A4 needs a
+migration before it can write a single row:
+
+- add `auction_id uuid REFERENCES public.auctions(id)`,
+- widen `escrows_source_kind_check` to `('lottery','auction')`,
+- rewrite `escrows_source_arm` as a real XOR — exactly one of `lottery_id` / `auction_id`, matching
+  `source_kind`,
+- add the partial UNIQUE on `auction_id` that mirrors the one on `lottery_id`, because that index is
+  what makes a re-entered capture idempotent rather than a second escrow over the same sale.
+
+✅ **What A4 does NOT need a migration for:** `auction_capture` is already a `tx_type` and is already
+in BOTH reconcilers' ownership lists (A1 shipped the label and the denylist entry together, with
+`ReconcilerOwnershipTests` covering it). `auction_escrow_wallet` already exists and is funded-capable
+on mainnet — `TX4ewcMnoJG26Y5v8uQvDrjgTTNSuLZRzT`. And **`fulfillments` keys off `escrow_id` alone**,
+so the moment an auction escrow exists the whole M3/M4 fulfilment core — address, shipping, confirm,
+dispute, compensation, the deadline sweeper — works on it with no change. That is §2.3's "one
+fulfilment core, two consumers" actually holding.
+
+### 3h.3 The capture itself
+
+The hard leg, and the plan's §2.2 already states its shape:
+
+- transfer **winner's wallet → `auction_escrow_wallet`**, written **claim-row-first** (the
+  `write-before-side-effect` rule: a gate that reads a row written AFTER the side effect cannot guard
+  it).
+- the winner's hold is released **only when the capture confirms on-chain** — the loser-side asymmetry
+  `GameEscrowService` already uses. Releasing it at `sold` would let the winner empty the wallet
+  between the close and the transfer.
+- 🧮 **`escrows.amount_sun` is the pot MINUS one fee reserve — what the wallet RECEIVES.** P1's rule.
+  Mirror `DrawService.cs:~1868`, which is the exact insert to copy: `amount_sun`, `seller_share_sun`,
+  `platform_fee_sun`, and `escrows_shares_sum` demands the three sum EXACTLY.
+- the commission is `auctions.commission_percent` — **read the ROW, not `fee_settings`.** It was
+  snapshotted at creation precisely so an operator's later edit cannot change a running auction.
+- capture failure (a drained wallet despite the hold — should be impossible after M0, code it anyway)
+  → strike + **second-chance offer to the runner-up**. 🩸 Note what A1 established: only the TOP bidder
+  ever holds funds, so the runner-up's coin is NOT reserved and the second chance is an offer they can
+  decline or fail, not a fallback that is guaranteed to work.
+
+### 3h.4 Things A4 will trip over
+
+- 🩸 **`auctions_one_live_per_product` covers `scheduled|live|ended|settling`.** The product stays
+  locked for the whole settlement, which is correct — and it means A4 moving the status past
+  `settling` is what finally frees it. A capture that leaves an auction in `settling` for ever also
+  leaves the seller unable to relist.
+- 🩸 **A new `tx_type` — if A4 mints one — needs TWO migrations** and a same-commit `DrawService`
+  denylist entry. It probably needs none: `auction_capture` in, `escrow_release` /
+  `escrow_compensation` out, all three already exist.
+- 🩸 **The sweeper reads no switch, and must keep not reading one.** Rule 5: closing and settling an
+  auction somebody has bid on is an OBLIGATION. Only the *features* sit behind `auctions_enabled`.
+- ⚠️ **Dust.** A commission of a few tenths of a TRX against TRON's 0.5 TRX reserve is the unanswered
+  product question already logged in §7. An auction commission will hit it sooner than a lottery fee
+  did, because a cheap item is a normal auction.
+
+### 3h.5 Only after A4
+
+**A5** (Buy-It-Now — the bid box already leaves the layout slot for it, seller ratings, Q&A),
+then **A6** (concurrency load test, rate limits on bidding, an RLS audit per the column-grant recipe
+on `auctions`/`auction_bids`/`auction_ledger`/`auction_watchers`, full E2E) — **and A6 is what flips
+`auctions_enabled`.**
+
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
 So a later phase can tell what exists without reading five commits.
@@ -643,7 +733,8 @@ Listed apart so P2 does not absorb them by accident.
   coin is the one thing §2.5 forbids. Also: a product-lottery panel in `/admin/lotteries/[id]`, where
   the money panel does not apply, and an escrow/fulfilment monitor.
 - **P4** — the announcement, and Ramin's own E2E.
-- **A1–A6** — auctions on the same fulfilment core.
+- **A4–A6** — the capture leg, eBay parity, and the hardening pass that opens the switch. A1, A2 and
+  A3 are done: the engine, the bidding surface and the listings all ship dark.
 
 ---
 
@@ -744,10 +835,13 @@ one item that was outstanding when this section was first written — the day-1/
 forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c8f`).
 
 ### Owed by later phases
-- **A2/A3** — the bidding UX and the listings/discovery surface, on top of A1's engine. **A2 is where
-  `REPLICA IDENTITY FULL` on the three auction tables starts mattering** (it is already set).
-- **A4** — the capture leg. ⚠️ It must book the auction escrow's `amount_sun` the way P1 does — what
-  the wallet RECEIVES, not the headline — and it is what releases the winner's hold.
+- ✅ **A2/A3 — DONE.** The bidding surface and the listings both shipped and were probed on
+  production. ⚠️ The note that used to sit here — "A2 is where `REPLICA IDENTITY FULL` starts
+  mattering" — turned out to be wrong in an instructive way: it is set and it is **not sufficient**,
+  so there is no realtime anywhere in the auction surface. See §3f.
+- **A4 — NEXT, and it is the last thing standing between this feature and being openable.** The
+  capture leg. ⚠️ It must book the auction escrow's `amount_sun` the way P1 does — what the wallet
+  RECEIVES, not the headline — and it is what releases the winner's hold. **Full brief in §3h.**
 - **AD2** — the remaining five admin toolbars, and the §2.5 escrow-wallet surface in `/admin/finance`
   (platform-owed / user-owed split, sweep management).
 - **A5–A6** — eBay parity and the hardening pass, then the switch.
@@ -767,6 +861,17 @@ forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c
   not retry for ever and did not silently drop the coin. What is unanswered is a product question:
   what should happen to a fee smaller than the cost of sending it? Queued as its own task. Not caused
   by any marketplace phase, but it will recur on every small pot.
+
+### 🆕 The auction half, and what can honestly be tested today
+
+**Nothing, by a normal member — and that is deliberate.** `auctions_enabled` is `false`, so every
+auction route answers 404 and `/auctions` renders an empty list.
+
+**An admin bypasses the switch**, so the whole surface can be walked on production before it is
+opened: sign in as `myclover.win@gmail.com`, go to `/create/auction`, list a real item, and the
+public page, the price board, the bid box, the watch button and `/auctions` all work. ⚠️ **But do
+not let a test auction actually close on mainnet.** Without A4 it will sit in `settling` with the
+winner's hold still on their wallet and no way forward — cancel it, or give it a long clock.
 
 ### Ramin's — and there IS something to test now
 
