@@ -246,8 +246,18 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
         return Ok(new { outcome = r.Outcome, amount_sun = r.AmountSun, available_sun = r.AvailableSun });
     }
 
-    /// <summary>What somebody asks about a listing. Plain text; the API moderates it.</summary>
-    public sealed record AskRequest(string Body);
+    /// <summary>
+    /// What somebody asks about a listing. Plain text; the API moderates it.
+    ///
+    /// <para>🩸 <b>NULLABLE, and that is the surface switch talking.</b> A required non-nullable
+    /// string makes MODEL BINDING refuse an empty body with a 400 — and model binding runs before any
+    /// line of the action, so a dark route would answer 400 to a malformed probe and 404 to a
+    /// well-formed one. That is the switch leaking through the shape of a DTO. Nullable here means
+    /// binding always succeeds, the switch always decides, and dark is one answer for everybody; the
+    /// service then refuses an empty question with a sentence a human can act on, which is a better
+    /// 400 than the framework's anyway. Caught by a deploy probe whose control was an A4 route.</para>
+    /// </summary>
+    public sealed record AskRequest(string? Body);
 
     /// <summary>
     /// Ask the seller a question. Marketplace A5.
@@ -265,12 +275,15 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [AllowAnonymous]
     public async Task<IActionResult> Ask(Guid id, [FromBody] AskRequest body, CancellationToken ct)
     {
-        var r = await auctions.AskQuestionAsync(id, User.UserId(), body.Body, ct);
+        var r = await auctions.AskQuestionAsync(id, User.UserId(), body.Body ?? "", ct);
         return Ok(new { outcome = r.Outcome, question_id = r.QuestionId });
     }
 
-    /// <summary>The seller's answer. Moderated exactly as the question is — it is public text too.</summary>
-    public sealed record AnswerRequest(string Body);
+    /// <summary>
+    /// The seller's answer. Moderated exactly as the question is — it is public text too.
+    /// Nullable for <see cref="AskRequest"/>'s reason: the switch decides, not model binding.
+    /// </summary>
+    public sealed record AnswerRequest(string? Body);
 
     /// <summary>
     /// Answer a question, which is what PUBLISHES the question and the answer as a pair.
@@ -280,7 +293,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [HttpPost("questions/{questionId:guid}/answer")]
     [AllowAnonymous]
     public async Task<IActionResult> Answer(Guid questionId, [FromBody] AnswerRequest body, CancellationToken ct)
-        => Ok(new { outcome = await auctions.AnswerQuestionAsync(questionId, User.UserId(), body.Body, ct) });
+        => Ok(new { outcome = await auctions.AnswerQuestionAsync(questionId, User.UserId(), body.Body ?? "", ct) });
 
     /// <summary>Decline to answer. It stays private for ever, and the asker is not told. Marketplace A5.</summary>
     [HttpPost("questions/{questionId:guid}/dismiss")]
@@ -288,8 +301,12 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     public async Task<IActionResult> Dismiss(Guid questionId, CancellationToken ct)
         => Ok(new { outcome = await auctions.DismissQuestionAsync(questionId, User.UserId(), ct) });
 
-    /// <summary>What a member saves. The query as PARTS — a stored URL would break with the route.</summary>
-    public sealed record SaveSearchRequest(string Label, string? Q, string? Category, string? Sort);
+    /// <summary>
+    /// What a member saves. The query as PARTS — a stored URL would break with the route.
+    /// <c>Label</c> is nullable for <see cref="AskRequest"/>'s reason: the switch decides, not model
+    /// binding.
+    /// </summary>
+    public sealed record SaveSearchRequest(string? Label, string? Q, string? Category, string? Sort);
 
     /// <summary>This member's saved searches. Marketplace A5.</summary>
     [HttpGet("saved-searches")]
@@ -318,7 +335,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
         => Ok(new
         {
             id = await auctions.SaveSearchAsync(
-                User.UserId(), body.Label, body.Q, body.Category, body.Sort, ct),
+                User.UserId(), body.Label ?? "", body.Q, body.Category, body.Sort, ct),
         });
 
     /// <summary>Forget one. Scoped to its owner, so somebody else's id deletes nothing. Marketplace A5.</summary>
