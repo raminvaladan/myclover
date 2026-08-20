@@ -129,7 +129,8 @@
     "support": "Підтримка",
     "games": "Ігри",
     "tournaments": "Турніри",
-    "fulfilments": "Доставки"
+    "fulfilments": "Доставки",
+    "myAuctions": "Мої аукціони"
   },
   "header": {
     "getPremium": "Отримати Pro",

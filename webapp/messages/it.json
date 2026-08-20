@@ -129,7 +129,8 @@
     "support": "Assistenza",
     "games": "Giochi",
     "tournaments": "Tornei",
-    "fulfilments": "Consegne"
+    "fulfilments": "Consegne",
+    "myAuctions": "Le mie aste"
   },
   "header": {
     "getPremium": "Passa a Pro",

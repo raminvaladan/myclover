@@ -129,7 +129,8 @@
     "support": "고객지원",
     "games": "게임",
     "tournaments": "토너먼트",
-    "fulfilments": "배송"
+    "fulfilments": "배송",
+    "myAuctions": "내 경매"
   },
   "header": {
     "getPremium": "Pro 받기",

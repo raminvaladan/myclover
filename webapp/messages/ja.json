@@ -129,7 +129,8 @@
     "support": "サポート",
     "games": "ゲーム",
     "tournaments": "トーナメント",
-    "fulfilments": "配送"
+    "fulfilments": "配送",
+    "myAuctions": "マイオークション"
   },
   "header": {
     "getPremium": "Pro を取得",

@@ -129,7 +129,8 @@
     "support": "Assistance",
     "games": "Jeux",
     "tournaments": "Tournois",
-    "fulfilments": "Livraisons"
+    "fulfilments": "Livraisons",
+    "myAuctions": "Mes enchères"
   },
   "header": {
     "getPremium": "Obtenir Pro",

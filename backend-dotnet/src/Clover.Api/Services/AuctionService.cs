@@ -273,17 +273,37 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     /// </summary>
     public async Task<BidResult> BidAsync(Guid auctionId, string? userId, long maxSun, CancellationToken ct = default)
     {
-        await using var conn = await db.OpenAsync(ct);
-        // Switch, THEN session. Reversing these two lines is the whole leak — see AssertSurfaceOpenAsync.
-        await AssertSurfaceOpenAsync(conn, userId, ct);
-        var bidder = RequireUser(userId);
+        // 🩸🩸 A6: THE CONNECTION IS GIVEN BACK BEFORE THE CHAIN READ, AND THAT BRACE IS THE FIX.
+        //
+        // A2 was careful that no auction ROW LOCK is held across the wallet-service hop, and that is
+        // still true — the lock is taken inside `PlaceBidAsync`, on its own connection. But holding
+        // no lock is not the same as holding nothing: this method used to keep a POOLED CONNECTION
+        // open across `ReadChainSunAsync` and then call `PlaceBidAsync`, which opens a SECOND one
+        // while the first was still in scope. Two connections per bid, at peak, out of a pool of
+        // ten (`Maximum Pool Size=10`, production) — so FIVE concurrent bidders exhausted it and the
+        // sixth blocked for up to the 15 s connection timeout.
+        //
+        // 🎯 That is precisely the failure §3l.1 says this ordering exists to prevent — "a stall
+        // caused by the wallet service" — arriving through the pool instead of through the lock. An
+        // auction's last minutes are when every bidder in the world is on this path at once, so the
+        // scarce resource has to be released before the slow call, not merely un-locked.
+        Guid bidder;
+        BidContext ctx;
+        await using (var conn = await db.OpenAsync(ct))
+        {
+            // Switch, THEN session. Reversing these two lines is the whole leak — see AssertSurfaceOpenAsync.
+            await AssertSurfaceOpenAsync(conn, userId, ct);
+            bidder = RequireUser(userId);
 
-        if (maxSun <= 0) throw new BadRequestException("A bid has to be an amount.");
+            if (maxSun <= 0) throw new BadRequestException("A bid has to be an amount.");
 
-        var ctx = await LoadBidContextAsync(conn, auctionId, bidder, ct);
+            ctx = await LoadBidContextAsync(conn, auctionId, bidder, ct);
+        }
+
         if (ctx.Address is null)
             throw new BadRequestException("You need a wallet on this network before you can bid.");
 
+        // Holding NOTHING across this hop — no lock, and now no pooled connection either.
         var chainSun = await ReadChainSunAsync(ctx.Address, ctx.Network, ct);
 
         // The same reserve every other spend path withholds. A bidder whose whole wallet is authorised
@@ -318,15 +338,26 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     /// </summary>
     public async Task<Affordability> AffordabilityAsync(Guid auctionId, string? userId, CancellationToken ct = default)
     {
-        await using var conn = await db.OpenAsync(ct);
-        await AssertSurfaceOpenAsync(conn, userId, ct);
-        var uid = RequireUser(userId);
+        // 🩸 A6, and this route matters most for it: it calls the wallet service over HTTP on EVERY
+        // request, so a connection held across that hop is a pool slot rented for the length of
+        // somebody else's network. Same shape as `BidAsync` — hand the connection back, make the
+        // slow call holding nothing, then take a fresh one for the arithmetic. Cheap here because
+        // nothing spans the two: every Dapper call below is its own transaction either way.
+        Guid uid;
+        BidContext ctx;
+        await using (var c0 = await db.OpenAsync(ct))
+        {
+            await AssertSurfaceOpenAsync(c0, userId, ct);
+            uid = RequireUser(userId);
+            ctx = await LoadBidContextAsync(c0, auctionId, uid, ct);
+        }
 
-        var ctx = await LoadBidContextAsync(conn, auctionId, uid, ct);
         if (ctx.Address is null)
             throw new BadRequestException("You need a wallet on this network before you can bid.");
 
         var chainSun = await ReadChainSunAsync(ctx.Address, ctx.Network, ct);
+
+        await using var conn = await db.OpenAsync(ct);
         var parts = await SpendableBalance.PartsAsync(conn, uid.ToString(), ctx.Network, chainSun, ct);
         var feeBuffer = ChainGas.For(ctx.Network).NativeFeeReserveSmallest;
 

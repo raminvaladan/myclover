@@ -129,7 +129,8 @@
     "support": "Support",
     "games": "Spiele",
     "tournaments": "Turniere",
-    "fulfilments": "Lieferungen"
+    "fulfilments": "Lieferungen",
+    "myAuctions": "Meine Auktionen"
   },
   "header": {
     "getPremium": "Pro holen",

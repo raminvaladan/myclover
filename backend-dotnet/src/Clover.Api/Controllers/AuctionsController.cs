@@ -3,6 +3,7 @@ using Clover.Api.Infrastructure;
 using Clover.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Clover.Api.Controllers;
 
@@ -43,9 +44,20 @@ namespace Clover.Api.Controllers;
 /// because closing an auction somebody has bid on is an obligation, and an operator flipping a flag
 /// must never be able to strand reserved coin. Rule 5 of this initiative.</para>
 ///
-/// <para><b>Rate limiting</b> is the platform's existing ASP.NET limiter, which covers every
-/// <c>/api/v1</c> route including these. A6 revisits whether bidding deserves a tighter bucket of its
-/// own; it does not get one here on a guess.</para>
+/// <para><b>Rate limiting — A6 answered the question A2 deferred.</b> Three named buckets now sit on
+/// top of the global one: <c>auction-bid</c> (20/min/user), <c>auction-quote</c> (25/min/user) and
+/// <c>auction-write</c> (10/min/user). Each number is justified in <c>RateLimitPolicies</c> against
+/// the 300 s anti-snipe window, because a limit that refuses a genuine last-second bid does the same
+/// harm sniping does.</para>
+///
+/// <para>🩸 <b>The read routes deliberately carry NO named policy, and that is not an oversight.</b>
+/// <c>Board</c> is POLLED — every 2 s inside the anti-snipe window (<c>ENDGAME_MS</c>), which is
+/// 30 requests a minute from a spectator who is doing nothing wrong. A named bucket there would
+/// throttle watching an auction end, which is the one thing this surface exists to let people do. It
+/// is also why A6 had to raise the GLOBAL ceiling: a named policy stacks on top of the global limiter
+/// rather than replacing it, so at the old 60/min two open endgame tabs spent the entire budget on
+/// polling and the bidder's own bid came back 429 — in the endgame, which is precisely the harm the
+/// bid limit was chosen to avoid.</para>
 /// </summary>
 [ApiController]
 [Route("auctions")]
@@ -130,6 +142,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// The HTTP error codes stay for the things that genuinely are errors — no session, no such
     /// auction, no wallet.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionBid)]
     [HttpPost("{id:guid}/bid")]
     [AllowAnonymous]
     public async Task<IActionResult> Bid(Guid id, [FromBody] BidRequest body, CancellationToken ct)
@@ -164,6 +177,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// pre-empting the refusal rather than letting <c>claim_auction_bid</c> deliver it after they have
     /// committed to a number.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionQuote)]
     [HttpGet("{id:guid}/affordability")]
     [AllowAnonymous]
     public async Task<IActionResult> Affordability(Guid id, CancellationToken ct)
@@ -185,6 +199,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// the price up, pulls out in the last seconds and leaves the item to a partner at the underbid.
     /// The window is <c>retract_bid</c>'s decision; this route only carries the token back.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("{id:guid}/retract")]
     [AllowAnonymous]
     public async Task<IActionResult> Retract(Guid id, CancellationToken ct)
@@ -210,6 +225,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// ten minutes from now and the offer runs until its deadline; consuming it because somebody
     /// looked at it while short would take the item away for the crime of checking.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("{id:guid}/second-chance")]
     [AllowAnonymous]
     public async Task<IActionResult> SecondChance(Guid id, [FromBody] SecondChanceRequest body, CancellationToken ct)
@@ -238,6 +254,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// <c>below_settlement_floor:&lt;floor&gt;</c>. Rule 9: these are decisions the engine returned
     /// after doing real work, not faults.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("{id:guid}/buy-now")]
     [AllowAnonymous]
     public async Task<IActionResult> BuyNow(Guid id, CancellationToken ct)
@@ -271,6 +288,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// same <c>platform_settings.comment_moderation</c> row the admin panel edits. A rejection is a
     /// 400 carrying the same sentence the lottery comment path uses.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("{id:guid}/questions")]
     [AllowAnonymous]
     public async Task<IActionResult> Ask(Guid id, [FromBody] AskRequest body, CancellationToken ct)
@@ -290,12 +308,14 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// Marketplace A5. Refused as a token (<c>not_the_seller</c>, <c>already_resolved:…</c>) rather
     /// than an HTTP error, because both are answers rather than faults.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("questions/{questionId:guid}/answer")]
     [AllowAnonymous]
     public async Task<IActionResult> Answer(Guid questionId, [FromBody] AnswerRequest body, CancellationToken ct)
         => Ok(new { outcome = await auctions.AnswerQuestionAsync(questionId, User.UserId(), body.Body ?? "", ct) });
 
     /// <summary>Decline to answer. It stays private for ever, and the asker is not told. Marketplace A5.</summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("questions/{questionId:guid}/dismiss")]
     [AllowAnonymous]
     public async Task<IActionResult> Dismiss(Guid questionId, CancellationToken ct)
@@ -329,6 +349,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// "email me when something matches" is a sweeper, a digest and a delivery preference, which is
     /// its own phase rather than a field.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("saved-searches")]
     [AllowAnonymous]
     public async Task<IActionResult> SaveSearch([FromBody] SaveSearchRequest body, CancellationToken ct)
@@ -339,6 +360,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
         });
 
     /// <summary>Forget one. Scoped to its owner, so somebody else's id deletes nothing. Marketplace A5.</summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpDelete("saved-searches/{searchId:guid}")]
     [AllowAnonymous]
     public async Task<IActionResult> DeleteSavedSearch(Guid searchId, CancellationToken ct)
@@ -364,6 +386,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// may offer goods to strangers for money" is already "a verified creator", and a second answer
     /// here would be a second answer to one question.</para>
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost]
     [AllowAnonymous]
     public async Task<IActionResult> Create([FromBody] CreateRequest body, CancellationToken ct)
@@ -380,6 +403,11 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     /// <para>Idempotent in both directions — pressing it twice on a flaky connection is not an error
     /// and does not produce two rows. Returns the new count so the button can settle on the server's
     /// number rather than on one the client incremented for itself.</para>
+    ///
+    /// <para>⚠️ <b>Left on the global bucket on purpose (A6).</b> Watching is a per-card toggle on a
+    /// grid, so somebody working down a page of listings legitimately presses it a dozen times in a
+    /// minute — the <c>auction-write</c> bucket is sized for acts a person performs once, and would
+    /// turn ordinary browsing into a 429. It writes one row, holds no lock and calls nothing.</para>
     /// </summary>
     [HttpPost("{id:guid}/watch")]
     [AllowAnonymous]

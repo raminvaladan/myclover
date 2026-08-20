@@ -129,7 +129,8 @@
     "support": "Soporte",
     "games": "Juegos",
     "tournaments": "Torneos",
-    "fulfilments": "Entregas"
+    "fulfilments": "Entregas",
+    "myAuctions": "Mis subastas"
   },
   "header": {
     "getPremium": "Hazte Pro",

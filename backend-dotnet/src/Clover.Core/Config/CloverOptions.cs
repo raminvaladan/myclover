@@ -98,8 +98,24 @@ public sealed class CloverOptions
     public sealed class ThrottleOptions
     {
         public bool Enabled { get; set; } = true;
-        /// <summary>Global default — max requests per window per user (or per IP when anonymous).</summary>
-        public int Limit { get; set; } = 60;
+        /// <summary>
+        /// Global default — max requests per window per user (or per IP when anonymous).
+        ///
+        /// <para><b>🩸 Raised from 60 to 180 by A6, and the arithmetic is the justification.</b> A
+        /// named policy STACKS ON TOP of this bucket rather than replacing it, so the global ceiling
+        /// is what a request actually hits first. The auction board polls every <b>2 s</b> inside the
+        /// anti-snipe window (<c>ENDGAME_MS</c> in <c>auctions-client.ts</c>) — 30 requests a minute
+        /// per open auction, from a spectator doing nothing wrong. At 60 that meant <b>two endgame
+        /// tabs consumed the entire budget on polling and the bidder's own bid came back 429</b>, in
+        /// the endgame, which is exactly the harm the bid limit exists to prevent.</para>
+        ///
+        /// <para>180 covers three simultaneous endgames (90/min) plus ordinary dashboard and wallet
+        /// traffic with headroom, and is still 3 requests a second — a bar a runaway client loop
+        /// clears instantly. The real protection did not move: every route that costs something (a
+        /// lock, a chain read, an email, a moderation pass) carries a named bucket far tighter than
+        /// this, and those numbers are unchanged.</para>
+        /// </summary>
+        public int Limit { get; set; } = 180;
         /// <summary>Window length in ms, shared by every bucket.</summary>
         public int TtlMs { get; set; } = 60_000;
         /// <summary>POST /auth/register — per client IP, per window.</summary>
@@ -110,9 +126,46 @@ public sealed class CloverOptions
         public int Forgot { get; set; } = 3;
         /// <summary>POST /lottery/:id/tickets — per authenticated user, per window.</summary>
         public int BuyTicket { get; set; } = 10;
+
+        /* ═══════════════════════ Marketplace A6 ═══════════════════════ */
+
         /// <summary>
-        /// Trust the leftmost X-Forwarded-For hop for the per-IP buckets. Enable ONLY behind a trusted
-        /// reverse proxy / CDN (otherwise a client can spoof the header to dodge per-IP limits).
+        /// POST /auctions/:id/bid — per authenticated user, per window. Justified against the 300 s
+        /// anti-snipe window; see <c>RateLimitPolicies.AuctionBid</c> for the reasoning, which is the
+        /// part §3l.2 of the handoff required to be written down rather than guessed.
+        /// </summary>
+        public int AuctionBid { get; set; } = 20;
+
+        /// <summary>
+        /// GET /auctions/:id/affordability — per authenticated user, per window. The route that reads
+        /// the chain over HTTP on every call, and so the one that most needed a bucket of its own.
+        /// </summary>
+        public int AuctionQuote { get; set; } = 25;
+
+        /// <summary>
+        /// The auction writes that are not a bid (buy-now, retract, second-chance, Q&amp;A, listing,
+        /// saved search) — per authenticated user, per window.
+        /// </summary>
+        public int AuctionWrite { get; set; } = 10;
+
+        /// <summary>
+        /// The header carrying the true client address, for the per-IP buckets. Default
+        /// <c>X-Real-IP</c>, which this deployment's nginx sets with <c>$remote_addr</c> — it
+        /// OVERWRITES anything the caller sent, so it cannot be spoofed, and Cloudflare real-ip is
+        /// already resolved into it.
+        ///
+        /// <para>🩸 Empty means "use the connection address", which on this box is the LOOPBACK
+        /// address for every request — one shared bucket for every anonymous caller on the platform.
+        /// A6 found production in exactly that state and proved it. Only empty this if the api stops
+        /// sitting behind a proxy that sets the header.</para>
+        /// </summary>
+        public string RealIpHeader { get; set; } = "X-Real-IP";
+
+        /// <summary>
+        /// Fall back to X-Forwarded-For when <see cref="RealIpHeader"/> is absent. Enable ONLY behind a
+        /// trusted reverse proxy / CDN. 🩸 The RIGHTMOST hop is read, not the leftmost: nginx APPENDS
+        /// with <c>$proxy_add_x_forwarded_for</c>, so the leftmost entry is whatever the client chose
+        /// to send and keying on it hands an attacker a fresh bucket per request.
         /// </summary>
         public bool TrustForwardedFor { get; set; } = false;
     }

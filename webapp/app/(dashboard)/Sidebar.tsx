@@ -60,6 +60,26 @@ export default function Sidebar() {
     return () => { alive = false }
   }, [])
 
+  // Marketplace A6. My auctions rides the SWITCH, not the viewer's own activity — which is a
+  // different rule from Deliveries directly above, and deliberately so. A delivery is an errand that
+  // happens TO you, so an entry before there is one leads nowhere. A watchlist is somewhere you go to
+  // START, and while the surface was dark there was no door at all: A5 shipped the page reachable
+  // only through the "Save this search" link on `/auctions`. The moment the operator opens the
+  // section, the way in should exist for everybody.
+  //
+  // Fail-closed like the two gates above it: `getMarketplaceSettings()` resolves a missing key, a
+  // malformed value or an unreachable database to OFF, so a bad answer hides the entry rather than
+  // drawing one that leads to a 404.
+  const [auctionsOpen, setAuctionsOpen] = useState(false)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/marketplace/settings')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (alive) setAuctionsOpen(d?.auctionsEnabled === true) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
   const items: NavItem[] = (() => {
     const base = games.hubHref
       ? [
@@ -71,12 +91,24 @@ export default function Sidebar() {
           ...NAV.slice(7),
         ]
       : NAV
-    if (!hasFulfilments) return base
-    // Directly above Support: it is where you go when a parcel needs something from you, which is
-    // the same kind of errand.
+    // Both extras land directly above Support, in the order Deliveries then My auctions: they are
+    // the two "something of yours is elsewhere on this site" entries, and Support stays last.
+    const extras: NavItem[] = []
+    if (hasFulfilments) {
+      // Where you go when a parcel needs something from you.
+      extras.push({ key: 'fulfilments', tkey: 'fulfilments', icon: 'order_history.png', href: '/fulfilments' })
+    }
+    if (auctionsOpen) {
+      // ⚠️ `/my-auctions`, NEVER `/auctions/mine`: `proxy.ts` matches `localizedRoutes` by PREFIX and
+      // returns on a match, before any auth logic runs, so an authed page under `/auctions` would be
+      // swallowed by the intl middleware and served with no guard. See the page's own header.
+      // `stocks.png` (a price climbing), not a second `order_history.png` — two adjacent entries
+      // sharing one glyph is a menu that has stopped distinguishing them.
+      extras.push({ key: 'myAuctions', tkey: 'myAuctions', icon: 'stocks.png', href: '/my-auctions' })
+    }
+    if (extras.length === 0) return base
     const at = base.findIndex(i => i.key === 'support')
-    const entry: NavItem = { key: 'fulfilments', tkey: 'fulfilments', icon: 'order_history.png', href: '/fulfilments' }
-    return at < 0 ? [...base, entry] : [...base.slice(0, at), entry, ...base.slice(at)]
+    return at < 0 ? [...base, ...extras] : [...base.slice(0, at), ...extras, ...base.slice(at)]
   })()
 
   useEffect(() => {

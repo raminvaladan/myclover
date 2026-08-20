@@ -129,7 +129,8 @@
     "support": "ช่วยเหลือ",
     "games": "เกม",
     "tournaments": "ทัวร์นาเมนต์",
-    "fulfilments": "การจัดส่ง"
+    "fulfilments": "การจัดส่ง",
+    "myAuctions": "การประมูลของฉัน"
   },
   "header": {
     "getPremium": "รับ Pro",

@@ -24,6 +24,9 @@ import { getMarketplaceSettings } from '@/lib/marketplace/settings'
 export const runtime = 'nodejs'
 
 export async function GET() {
-  const { productsEnabled } = await getMarketplaceSettings()
-  return NextResponse.json({ productsEnabled })
+  // A6 adds `auctionsEnabled`, for the `/my-auctions` menu entry. Safe for exactly the reason stated
+  // above: it is one boolean that the site already shows — with the switch on, `/auctions` lists
+  // auctions to anybody. It gates nothing; the .NET API asks the same row on every auction route.
+  const { productsEnabled, auctionsEnabled } = await getMarketplaceSettings()
+  return NextResponse.json({ productsEnabled, auctionsEnabled })
 }

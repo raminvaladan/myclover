@@ -1205,10 +1205,22 @@ The plan, the phases and what is left are in
   reconciler, which is the **only** thing that marks a prize paid: settlement is not complete until
   it has confirmed the transfer against the chain.
 - **Rate limiting** — two tiers, because they are two processes on two ports:
-  - **API (`:5080`)** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 60 req/min per user (or per
-    IP when anonymous), with tighter buckets on register (5), login (10), forgot‑password (3), and
-    buy‑ticket (10). Buckets are **per‑process**, which is only correct because the API runs fork ×1 —
-    scaling it out requires backing them with Redis via `Clover:RedisUrl`.
+  - **API (`:5080`)** — ASP.NET `PartitionedRateLimiter` in `Clover.Api`: 180 req/min per user (or
+    per client IP when anonymous), with tighter buckets stacked on top of it — register (5), login
+    (10), forgot‑password (3), buy‑ticket (10), and on the auction routes bid (20), affordability
+    (25) and the auction writes (10). The auction numbers are argued against the 300‑second
+    anti‑snipe window rather than picked, because a limit that refuses a genuine last‑second bid
+    does the same harm sniping does. The polled routes — the live bid board, watch/unwatch — carry
+    no bucket of their own on purpose: the board is read every two seconds while an auction is
+    closing, and throttling that is throttling *watching an auction end*. Buckets are
+    **per‑process**, which is only correct because the API runs fork ×1 — scaling it out requires
+    backing them with Redis via `Clover:RedisUrl`.
+
+    > The anonymous bucket is keyed on the client address nginx puts in `X‑Real‑IP`, not on the
+    > connection's own address. That distinction is load‑bearing rather than pedantic: the API binds
+    > loopback behind nginx, so keying on the connection made *every anonymous caller on the
+    > platform share one bucket* — "ten logins a minute" was ten for the whole internet. It had
+    > never fired, because the site has never carried enough anonymous traffic to reach it.
   - **Web (`:3001`)** — `webapp/proxy.ts` limits `/api/*` to 120 req/min per IP, and `/api/withdraw`
     to **5**. Both answer **429 + `Retry-After`**. These buckets are per‑process too, and the web tier
     runs fork ×4, so the real ceiling is ~4× — deliberate, since the thing it chiefly protects (each
@@ -1372,7 +1384,7 @@ npx next build          # the real gate (Next 16 does NOT run eslint during buil
 npx eslint app lib      # lint is a separate, currently-non-blocking step
 
 cd backend-dotnet
-dotnet test Clover.slnx # 1,168 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + the doubling cube + fair dice + stakes + replay, rate limits
+dotnet test Clover.slnx # 1,232 xUnit tests — draw engine, backgammon engine + clock + speed presets + match scoring + the doubling cube + fair dice + stakes + replay, rate limits + bucket keying
 
 cd crypto-wallet-service
 go test ./...           # 57 tests — deposit scanner, HD derivation, signing, chain adapters
@@ -1434,7 +1446,10 @@ The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the mark
 are **service‑served**: RLS denies all client access, and the API, admin panel and wallet service read
 them with the service role. On the marketplace tables the closed door is the *grant* rather than the
 policy — the browser holds no privilege on any of them, so a future phase that wants one has to name
-the columns it opens, and every column added after it stays denied by default. That matters most on
+the columns it opens, and every column added after it stays denied by default. Auditing that means
+**three** counts and not one: table privileges, *column* privileges, and function `EXECUTE`. The
+third is the one that rots quietly — this database grants `EXECUTE ON FUNCTIONS` to the browser roles
+by default, so every function is born reachable and each revoke is load‑bearing. That matters most on
 `fulfillments`, which holds a postal address: "the seller sees it only once the winner has given it"
 is a rule about a **column**, and row‑level security cannot express one, so it is enforced where it
 can be — in the code that projects the row.
@@ -1668,12 +1683,15 @@ delivered nothing, and stars alone cannot tell those two apart.
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
 it draw into escrow with the delivery clock running. Operators can see all of it: what each escrow wallet
 owes and to whom, every delivery and the clock on it, and any payment parked waiting on a person.
-**What is still owed**: proving the auction under concurrent load and opening it, and sweeping the
+**What is still owed**: opening the auction, and sweeping the
 platform's own commission out of the escrow wallets — the split it would need is now computed, but
 moving coin out of a wallet holding customer money is its own job and has deliberately not been built
-on the strength of a number being available. **The auction surface ships switched off** — not because
-anything is missing now, but because a money path nobody has yet run against a real wallet should not
-be opened to strangers on the strength of a passing test.
+on the strength of a number being available. The auction has since been put under load: three storms against the deployed
+database — a hundred and eighty contending transactions on a single auction row, an anti‑snipe storm,
+and forty simultaneous races between an instant purchase and a bid — left the invariant that matters
+intact every time, with no deadlocks and nothing half‑written. **The auction surface still ships
+switched off** — not because anything is missing now, but because a money path nobody has yet run
+against a real wallet should not be opened to strangers on the strength of a passing test.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

@@ -25,9 +25,21 @@ import { createAdminClient } from '@/lib/supabase/admin'
 export interface MarketplaceSettings {
   /** Product create/update/delete + gallery upload. P1 is what flips this on. */
   productsEnabled: boolean
+  /**
+   * The auction surface: listing, the board, bidding, Buy-It-Now, Q&A. A6 is what flips this on.
+   *
+   * 🩸 Turning it back OFF hides the surface; it does NOT stop the machine. `AuctionSweeper` and
+   * `AuctionSettlementService` read no switch at all, because closing an auction somebody has bid on
+   * and collecting a payment somebody authorised are obligations (rule 5 of this initiative). So
+   * "we can always switch it off again" is true only BEFORE the first bid.
+   */
+  auctionsEnabled: boolean
 }
 
-export const MARKETPLACE_DEFAULTS: MarketplaceSettings = { productsEnabled: false }
+export const MARKETPLACE_DEFAULTS: MarketplaceSettings = {
+  productsEnabled: false,
+  auctionsEnabled: false,
+}
 
 export async function getMarketplaceSettings(): Promise<MarketplaceSettings> {
   try {
@@ -42,7 +54,10 @@ export async function getMarketplaceSettings(): Promise<MarketplaceSettings> {
     const value = data.value as Record<string, unknown>
     // `=== true` and not a truthy test: a string "false" out of a hand-edited settings row is
     // truthy, and that is the one input this function most has to get right.
-    return { productsEnabled: value.products_enabled === true }
+    return {
+      productsEnabled: value.products_enabled === true,
+      auctionsEnabled: value.auctions_enabled === true,
+    }
   } catch {
     return MARKETPLACE_DEFAULTS
   }
@@ -51,4 +66,16 @@ export async function getMarketplaceSettings(): Promise<MarketplaceSettings> {
 /** True when the product endpoints may run at all. */
 export async function productsEnabled(): Promise<boolean> {
   return (await getMarketplaceSettings()).productsEnabled
+}
+
+/**
+ * True when the auction surface is open.
+ *
+ * ⚠️ For DRAWING things, not for GUARDING them. The auction endpoints live on the .NET API and ask
+ * `marketplace_settings` themselves under the row lock; this is the webapp's read of the same row so
+ * a client component can decide whether to show a menu entry. A guard that lived here would be a
+ * second answer to a question the API already answers authoritatively.
+ */
+export async function auctionsEnabled(): Promise<boolean> {
+  return (await getMarketplaceSettings()).auctionsEnabled
 }
