@@ -1,6 +1,6 @@
 # Marketplace — everything shipped, everything owed, and where it goes next
 
-**Updated 2026-08-23, at the close of the session that shipped AD2.**
+**Updated 2026-08-23, at the close of the session that shipped A4 and AD2.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
 **Every number below was read off the live database and the deployed box, not from memory.** Where
 something is unproven, it says so.
@@ -12,10 +12,20 @@ clock decides, the winner's payment is captured on-chain, an escrow opens and th
 core delivers it — the same core a product lottery uses, with no branch of its own. **Read §3h for
 what A4 built and what it found.**
 
-The next phase is **A5 (eBay parity — Buy-It-Now, seller ratings, Q&A)**, and then **A6**, which is
-what flips the switch after a concurrency load test, rate limits on bidding and an RLS audit.
-**AD2 shipped** — an operator can now see whose money is in each escrow wallet, every escrow and its
-clock, and any auction capture parked waiting for a human. **Read §3i.**
+The next phase is **A5 — eBay parity**. **Read §3j — that is A5's brief**, then §3h (what A4 built,
+which A5's Buy-It-Now must route through rather than duplicate) and §2 (what is actually live on the
+box). After A5 comes **A6**, which is what flips the switch, after a concurrency load test, rate
+limits on bidding and an RLS audit.
+
+**One sentence of orientation:** the auction is a complete, working machine that nobody can reach —
+list, bid, close, capture, escrow, deliver, dispute, compensate, all of it built and probed — and A5
+is the first phase whose absence breaks nothing. It adds the things a stranger needs in order to
+*trust* a listing: an instant-buy price, a seller's rating, a public question, a seller's page.
+
+🩸 **The one thing to get right in A5 is that Buy-It-Now is a CAPTURE, not a bid.** Route it through
+A4's existing settlement path and A5 writes no money-moving code at all. Route it through
+`claim_auction_bid` and there are suddenly two ways to close an auction, which is where every
+invariant in A1 and A4 lives. §3j.1 has the exact shape.
 
 🚨 **`auctions_enabled` IS STILL `false`, and A4 did not change that.** It is A6's to flip, and the
 reason is no longer "the money leg is missing" — it is that the money leg has never been run by a
@@ -37,14 +47,15 @@ human against a real wallet. See §7.
 | **M4 — Disputes + arbitration** | ✅ built, deployed, verified | `fd8540f` |
 | **P1 — Product-prize lottery** | ✅ built, deployed, probed | `8e82416` + `f27771f` |
 | **P1b — Forfeit reminders** | ✅ built, deployed, probed | `5896618` |
-| **P2 — Public page + gated purchase** | ✅ built, deployed, probed | this session |
+| **P2 — Public page + gated purchase** | ✅ built, deployed, probed | `98fa89f` + `d694e3e` |
 | **A1 — Auction hold engine (dark)** | ✅ built, deployed, probed | `d520e55` |
 | **A2 — Bidding UX (dark)** | ✅ built, deployed, probed | `c7c46ec` + `43f20a0` |
 | **A3 — Listings + discovery (dark)** | ✅ built, deployed, probed | `6a5e444` |
-| **A4 — Capture + settlement (dark)** | ✅ built, deployed, probed | this session |
-| **AD2 — Marketplace admin consoles** | ✅ built, deployed, probed | this session |
-| A5 — eBay parity | ▶ **NEXT** | — |
-| P3–P4, A6 | not started | — |
+| **A4 — Capture + settlement (dark)** | ✅ built, deployed, probed | `136efd1` |
+| **AD2 — Marketplace admin consoles** | ✅ built, deployed, probed | `ca88a1d` |
+| A5 — eBay parity | ▶ **NEXT — brief in §3j** | — |
+| A6 — hardening + open the switch | after A5 | — |
+| P3–P4 | not started | — |
 
 The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online, `https://myclover.win` → 200,
 worker showing zero `tick failed`.
@@ -71,6 +82,40 @@ stays dark because nobody has yet run it with a real wallet, not because anythin
 
 ⚠️ **Ramin's, not a phase's:** the product-lottery path is live on mainnet and has never been run
 end to end by a human. See §7.
+
+### 📋 Everything that remains, in one list
+
+Ordered by what blocks what. Nothing above the line can be skipped to reach the switch.
+
+**Phases, in order**
+
+1. **A5 — eBay parity.** ▶ NEXT. Buy-It-Now, reserve UX, ratings, Q&A, seller page, saved searches.
+   **Brief in §3j.** Nothing breaks if it is not built — it is the first phase that is about trust
+   rather than mechanism.
+2. **A6 — hardening, and the switch.** Concurrency load test, rate limits on bidding, an RLS audit
+   over `auctions` / `auction_bids` / `auction_ledger` / `auction_watchers` /
+   `auction_second_chances` per the column-grant recipe, full E2E. **A6 is what flips
+   `auctions_enabled`** — and it should not, until a human has run one real capture (below).
+3. **P3–P4** — the product-lottery announcement, and Ramin's own end-to-end run.
+
+**Owed, but not blocking a phase**
+
+- **The escrow-wallet SWEEP.** AD2 made the platform/user split computable (`escrow_wallet_accounting`);
+  spending it is not built and must not be bolted on. Its own phase, its own probe, Ramin's sign-off.
+  The wallets stay out of `SWEEP_ROLES` until then.
+- **A product-lottery panel in `/admin/lotteries/[id]`**, where the cash money panel does not apply.
+- **The category manager**, and per-seller reputation surfacing in admin.
+- 🩸 **Dust-sized fee payouts on the LOTTERY side.** A4 gave auctions a settlement floor (~5 TRX on
+  TRON); a lottery pot has no equivalent, and the 2026-08-18 incident (two 0.302 TRX fee legs parked
+  STALLED against a 0.5 TRX reserve) still has no product answer. Not caused by this initiative.
+
+**Ramin's, and the most valuable thing outstanding**
+
+- 🎯 **Run one real auction to completion on mainnet.** The capture leg has never been executed by a
+  human. Everything about it is proven in `BEGIN … ROLLBACK`, mutation-tested, and was watched running
+  live via the dust guard with **0 broadcast** — but no real TRX has ever moved through it. Conditions
+  are in §7. **A6 should not flip the switch before this happens.**
+- **The product-lottery E2E**, which has also never been run end to end by a person.
 
 ---
 
@@ -898,6 +943,112 @@ auction with no winner, which is A1 enforcing exactly what it exists to enforce.
 - 🩸 **No admin ACTION was added at all** — AD2 is entirely read-only. Every marketplace write still
   goes through M4's arbitration path with its `requireCapability` + approval queue. That is deliberate:
   a screen that only reads cannot make a settlement worse, and it was the missing half.
+
+
+## 3j. ⛔ What A5 must do — the brief
+
+**A5 is eBay parity: the things a seller expects that the machine does not need.** Every phase before
+it was load-bearing — the auction cannot work without a hold engine, a bid box, a listing or a
+capture. A5 is the first phase where nothing breaks if it is not built, which changes what "done"
+means: the bar is *does this make a stranger trust the listing*, not *does the money balance*.
+
+The plan's row (§321): **Buy-It-Now, reserve-price UX, seller ratings + reviews (post-fulfilment only,
+one per transaction), public Q&A on listings (moderated via the existing comment rails), a seller page
+(active listings + reputation), saved searches.**
+
+### 3j.1 🩸 Buy-It-Now is a CAPTURE, not a bid — and that is the whole design
+
+The tempting shape is "a bid that happens to equal the BIN price", routed through
+`claim_auction_bid`. **It is the wrong one.** A bid reserves money and waits for a clock; a BIN ends
+the auction *now* and owes payment immediately. Routing it through the bidding path would mean a
+second way to close an auction, and closing is where every invariant in A1 and A4 lives.
+
+**The shape that reuses everything:** BIN is `auction_second_chance_respond`'s accept arm,
+generalised. That function already does exactly the right sequence, and it is proven:
+
+1. read the buyer's chain balance **outside** the transaction (the `claim_game_stakes` shape),
+2. take the auction's row lock, then the user's, in that order,
+3. check affordability against `spendable_balance_sun` minus the fee buffer,
+4. write a `bid_hold` ledger row,
+5. re-point `winner_id` / `winning_bid_sun`, mark their bid `won`, and stop.
+
+…and then **the existing capture path picks it up on the next ten-second tick**, because
+`auction_settle_due()` tests one thing: *is a capture owed while the claimant's own bid says `won`*.
+A5 writes no money-moving code at all if it lands here. It inherits the claim column, the three-outcome
+discipline, the escrow born `held`, `fulfilment_open()`, and the second-chance cascade on failure.
+
+🎯 **So: a BIN sets `status = 'settling'` and a winner. It does not transfer anything.**
+
+### 3j.2 The four BIN rules that are product decisions, not code
+
+Nobody has made these. A5 must, and must write down which it chose:
+
+1. **Does BIN survive the first bid?** eBay removes it once bidding starts (or once the reserve is
+   met). Keeping it means somebody can end an auction over other people's live bids; removing it means
+   the seller loses the option the moment one person bids 1 TRX above the opening.
+2. **BIN vs the reserve.** A BIN below the reserve makes the reserve meaningless. It should be
+   refused at listing — a schema CHECK, not a form validation.
+3. **BIN vs the board.** A BIN at or below `current_bid_sun` would sell the item under a standing
+   bid. Refuse at the moment of purchase, in SQL, under the row lock.
+4. **The settlement floor still binds.** `AuctionSettlementService.MinimumHammerSun()` (≈5 TRX on
+   TRON at 10%) applies to the BIN price exactly as it does to the opening price — an item bought
+   instantly for 2 TRX produces an escrow that can never be paid out.
+
+### 3j.3 Ratings — and the trap P2 already paid for
+
+`seller_fulfilment_stats()` has been live since M4 and is **already on the auction board** (as
+`reputation`) and on the product-lottery page. It is the OBJECTIVE record: delivered, failed,
+disputed-lost, strikes, in-flight. A5 adds the SUBJECTIVE layer on top of it.
+
+- 🩸 **A rating must key off a `fulfillments` row, and only a `confirmed` or `cash_settled` one.** One
+  per transaction, enforced by a UNIQUE index rather than by the API. A rating from somebody who never
+  received anything is not a rating, and a rating that can be left twice is a campaign.
+- 🩸 **Stars must not REPLACE the objective record — P2's `hasTrackRecord()` scar.** A new seller and a
+  seller who failed everything both have `delivered = 0`, so rendering "0 delivered" for the first is
+  an accusation the data does not support. "No ratings yet" has exactly the same problem. Whatever A5
+  renders for an unrated seller must be a neutral first-item line, not an empty five-star row.
+- ⚠️ **`in_flight` is busy, not suspect** — the type comment in `auctions.ts` says so, and any new
+  reputation display has to keep saying it.
+
+### 3j.4 Q&A — reuse the moderation rails, and do not undo A2's anonymity
+
+- ✅ `lib/admin/comment-moderation.ts` already has `findFirstViolation()` / `normalizeRules()`, and
+  `getCommentModeration()` in `lib/admin/comments.ts` reads the operator's configured rules. **Use
+  them.** A second answer to "what may a stranger post" is a second thing to keep in step.
+- 🩸 **A question on an auction listing is PUBLIC and indexed.** A2 made bidders permanently anonymous
+  ("Bidder 2", per auction, nowhere else) precisely so that naming losers beside what they were
+  willing to pay cannot publish somebody's budget. **A Q&A that shows a username beside a question,
+  on a page that also shows the bid history, undoes that** — the reader can align the two lists. Decide
+  the identity rule for Q&A *before* building it, and state it.
+- The seller answering is named already; they are the counterparty.
+
+### 3j.5 The seller page — do not mint a second identity surface
+
+`/u/[username]` exists. A "seller page" is that profile plus their live listings and their fulfilment
+record. Creating `/seller/[id]` would give one person two public pages that disagree the moment either
+is edited.
+
+### 3j.6 Traps A5 will meet, all already paid for
+
+| | |
+|---|---|
+| A new SQL function | every `RETURNS TABLE` OUT column gets a `res_` prefix — it shadows a real column and fails at **runtime only**. Four phases have paid for this. |
+| A new enum label | **its own migration**, applied first. A label cannot be USED in the transaction that adds it. |
+| A new table | `pg_default_acl` grants ALL to anon/authenticated — the REVOKE is load-bearing, and the proof must check **all three** counts (table, column, function EXECUTE). |
+| A `RAISE` | a decision is **RETURNED**, never raised — a RAISE rolls back the function's own writes. And `RAISE EXCEPTION 'literal'::text` is a syntax error. |
+| i18n | 22 locales, **no ICU plurals** unless genuinely needed; every plural branch starts with `#` or `i18n:check` reads it as a phantom placeholder. |
+| eslint | catches what `tsc` and `next build` cannot — `Date.now()` in render, setState in an effect body. **Run `npx eslint app lib` before deploying.** |
+| Routing | nothing authed may live under `/auction` or `/auctions` (prefix match in `proxy.ts` `localizedRoutes`); a new `(dashboard)` page needs a `protectedRoutes` entry. |
+| The UI | **read the WHOLE surface back, not your diff.** P2 fixed one of four money-shaped sections and reported it as the set. |
+| Any shared path | if it gains a second consumer, **read the path the NEW data travels.** `SendLegAsync` hardcoded the lottery wallet and would have paid an auction seller out of it. |
+
+### 3j.7 What A5 must NOT do
+
+- **It must not flip `auctions_enabled`.** That is A6's, after the hardening pass.
+- **It must not add a second money path.** If a feature needs coin to move, it routes through the A4
+  capture — see §3j.1.
+- **It must not publish the reserve's value.** Not on a card, not in a payload, not in JSON-LD. "Reserve
+  UX" means saying *met / not met* more clearly, never saying the number.
 
 
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
